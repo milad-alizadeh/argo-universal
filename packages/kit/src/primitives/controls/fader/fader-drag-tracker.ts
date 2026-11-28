@@ -23,6 +23,24 @@ export interface Moved {
   dy: number;
 }
 
+const holdToDimMs = 200;
+
+// Decide on the first movement outside the touch slop so a swipe cannot become a dim after it starts.
+export function faderPress(
+  { dx, dy }: Moved,
+  vertical: boolean,
+  elapsed: number,
+): 'wait' | 'scroll' | 'dim' {
+  'worklet';
+
+  const main = Math.abs(vertical ? dy : dx);
+  const cross = Math.abs(vertical ? dx : dy);
+
+  if (Math.max(main, cross) <= faderDragThreshold) return 'wait';
+
+  return elapsed >= holdToDimMs && main > cross ? 'dim' : 'scroll';
+}
+
 const mainOf = (
   moved: Moved,
   orientation: DragSource['orientation'],

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { DragTracker, type DragSource } from './fader-drag-tracker';
+import { DragTracker, faderPress, type DragSource } from './fader-drag-tracker';
 
 interface FaderFixture {
   source: DragSource;
@@ -45,4 +45,16 @@ it('ends a stationary hold without a brightness preview', () => {
   tracker.begin();
 
   expect(tracker.finish()).toBeUndefined();
+});
+
+it('gives the first movement of a quick swipe to scrolling', () => {
+  expect(faderPress({ dx: 0, dy: 12 }, true, 40)).toBe('scroll');
+});
+
+it('gives movement along the Fader after a hold to brightness', () => {
+  expect(faderPress({ dx: 0, dy: 12 }, true, 250)).toBe('dim');
+});
+
+it('waits through small touch movements', () => {
+  expect(faderPress({ dx: 0, dy: 2 }, true, 250)).toBe('wait');
 });
