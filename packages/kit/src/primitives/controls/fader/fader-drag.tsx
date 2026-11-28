@@ -14,28 +14,37 @@ export interface DragFrameProps extends ViewProps {
 
 const slop: [number, number] = [-faderDragThreshold, faderDragThreshold];
 
+const holdToDimMs = 200;
+
+// Go beyond the native long-press slop so movement before the hold can only fail.
+const heldSlop: [number, number] = [-16, 16];
+
 /*
- * The containing scroll view waits for this pan to recognize or fail. Movement
- * across the Fader's axis fails the pan, leaving the scroll view free to move.
+ * Along the scroll axis, a quick swipe scrolls and a hold starts dimming.
+ * A Fader across that axis can recognize immediately.
  */
 export function DragFrame({ source, ...frame }: DragFrameProps): ReactElement {
   const scroll = useContext(ScrollGestureContext);
   const [tracker] = useState(() => new DragTracker(source));
   const vertical = source.orientation === 'vertical';
+  const sharesScrollAxis = scroll?.horizontal === !vertical;
+  const activationSlop = sharesScrollAxis ? heldSlop : slop;
 
   useEffect(() => tracker.update(source));
 
   const gesture = usePanGesture({
     runOnJS: true,
     enabled: !source.disabled,
-    block: scroll,
-    activeOffsetX: vertical ? undefined : slop,
-    activeOffsetY: vertical ? slop : undefined,
+    block: scroll?.gesture,
+    activateAfterLongPress: sharesScrollAxis ? holdToDimMs : undefined,
+    activeOffsetX: vertical ? undefined : activationSlop,
+    activeOffsetY: vertical ? activationSlop : undefined,
     failOffsetX: vertical ? slop : undefined,
     failOffsetY: vertical ? undefined : slop,
     onActivate: () => tracker.begin(),
     onUpdate: ({ translationX, translationY }) =>
-      tracker.dragBy({ dx: translationX, dy: translationY }),
+      tracker.previewBy({ dx: translationX, dy: translationY }),
+    onDeactivate: ({ canceled }) => tracker.finish(canceled),
   });
 
   return (

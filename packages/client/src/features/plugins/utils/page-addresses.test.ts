@@ -78,6 +78,21 @@ it('shows a new Page state only once its address has drawn', async () => {
   expect(stateOf()).toEqual({ query: 'crash' });
 });
 
+it('keeps the rendered rows when a new Page state changes only the Screen title', async () => {
+  const cache = cacheOverMemory();
+  const screen = onScreen(cache, issues);
+
+  await settled();
+  const before = rowsOf(screen.answer());
+  await cache.addresses.change(issues, { query: 'bug' });
+  const edited = onScreen(cache, issues);
+
+  expect(kept(edited.answer()).root.props.title).toBe('bug');
+  expect(rowsOf(edited.answer())[0]).toBe(before[0]);
+  edited.leave();
+  screen.leave();
+});
+
 it('reads the first page again for an empty change, as a pull, and keeps the pages already loaded', async () => {
   const cache = cacheOverMemory();
 

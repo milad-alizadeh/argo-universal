@@ -18,6 +18,7 @@ const sourceOf = (
   props: FaderProps,
   state: Pick<FaderState, 'orientation' | 'control'>,
   size: DragSource['size'],
+  preview: Pick<DragSource, 'onPreview' | 'onDragEnd'>,
 ): DragSource => ({
   orientation: state.orientation,
   disabled: props.disabled ?? false,
@@ -25,6 +26,7 @@ const sourceOf = (
   value: state.control.value,
   size,
   onDrag: state.control.set,
+  ...preview,
 });
 
 // Everything a Fader holds besides its drawing: its direction, its value and what it listens to.
@@ -32,10 +34,21 @@ export function useFader(props: FaderProps): FaderState {
   const orientation = props.orientation ?? faderDefaults.orientation;
   const control = useFaderValue(props);
   const [size, setSize] = useState(unmeasured);
-  const source = sourceOf(props, { orientation, control }, size);
+  const [preview, setPreview] = useState<number>();
+  const shown =
+    preview === undefined
+      ? control
+      : { ...control, value: preview, hasPendingValue: true };
+  const source = sourceOf(props, { orientation, control }, size, {
+    onPreview: setPreview,
+    onDragEnd: (value) => {
+      setPreview(undefined);
+      if (value !== undefined) control.set(value);
+    },
+  });
 
   const onLayout: ViewProps['onLayout'] = (event) =>
     setSize(event.nativeEvent.layout);
 
-  return { orientation, control, source, onLayout };
+  return { orientation, control: shown, source, onLayout };
 }

@@ -12,6 +12,8 @@ export interface DragSource {
   value: number;
   size: { width: number; height: number };
   onDrag: (value: number) => void;
+  onPreview: (value: number) => void;
+  onDragEnd: (value?: number) => void;
 }
 
 export interface Point {
@@ -64,6 +66,7 @@ export class DragTracker {
   private press: Point | undefined;
   private dragging = false;
   private from = 0;
+  private preview: number | undefined;
   private source: DragSource;
 
   public constructor(source: DragSource) {
@@ -79,9 +82,28 @@ export class DragTracker {
   }
 
   public dragBy(moved: Moved): void {
-    const share = shareOf(moved, this.source);
+    this.source.onDrag(this.valueAt(moved));
+  }
 
-    this.source.onDrag(dragged(this.from, share, this.source.range));
+  public previewBy(moved: Moved): void {
+    const value = this.valueAt(moved);
+
+    if (value === (this.preview ?? this.from)) return;
+
+    this.preview = value;
+    this.source.onPreview(value);
+  }
+
+  public finish(canceled: boolean): void {
+    if (this.preview === undefined) return;
+
+    const value = this.preview;
+    this.preview = undefined;
+    this.source.onDragEnd(canceled ? undefined : value);
+  }
+
+  private valueAt(moved: Moved): number {
+    return dragged(this.from, shareOf(moved, this.source), this.source.range);
   }
 
   public down(at: Point): void {
