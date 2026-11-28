@@ -5,7 +5,7 @@ import { attachMenuActions } from './composer-attach-choices';
 import type { AttachLayout } from './composer-toolbar-types';
 import { usesPhoneComposer } from './phone-composer';
 
-// iOS and Android: a circle the size of Send that opens the system's menu, which suits a few short choices better than a sheet.
+// The iPhone groups attachments and Permission in a sheet. Other native layouts keep the system menu.
 export function ComposerAttachMenu(layout: AttachLayout): React.JSX.Element {
   if (usesPhoneComposer(layout.wide))
     return <ComposerActionsSheet {...layout} />;

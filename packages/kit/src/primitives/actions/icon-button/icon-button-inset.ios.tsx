@@ -1,7 +1,12 @@
 import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 import { useUniwind } from 'uniwind';
-import { insetControlNeutral, insetControlTarget } from '#kit/inset-control';
+import {
+  insetControlHeight,
+  insetControlNeutral,
+  insetControlTarget,
+  insetControlWidth,
+} from '#kit/inset-control';
 import { cn } from '#kit/utils';
 import { Icon } from '#primitives/content/icon';
 import { LiquidGlass } from '#primitives/content/liquid-glass';
@@ -9,7 +14,11 @@ import type { IconButtonProps } from './icon-button';
 import { variantOf } from './icon-button-defaults';
 import { pressOf } from './icon-button-press';
 
-const circle = 'size-8 items-center justify-center rounded-full';
+const circle = cn(
+  insetControlHeight,
+  insetControlWidth,
+  'items-center justify-center rounded-full',
+);
 
 // iOS stock glass ties the painted circle to its Button size. The inset drawing gives each circle an independent Pressable.
 export function InsetIconButton(props: IconButtonProps): ReactElement {
@@ -25,6 +34,7 @@ export function InsetIconButton(props: IconButtonProps): ReactElement {
         selected: props.selected,
       }}
       aria-busy={props['aria-busy']}
+      aria-pressed={props['aria-pressed']}
       disabled={props.disabled ?? false}
       onPress={pressOf(props)}
       testID={props.testID}

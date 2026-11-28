@@ -60,7 +60,7 @@ const hostedGlyphSizes = {
 const styles = liquidGlassAvailable ? glassStyles : borderedStyles;
 
 /*
- * Expo UI's icon button: the label is the spoken name, the glyph its image, and the control size the size. A glyph
+ * The stock Expo UI button: the label is the spoken name, the glyph its image, and the control size the size. A glyph
  * with no SF Symbol is the Button's own label view, and VoiceOver names the Button from the spoken name.
  */
 export function IconButton(props: IconButtonProps): ReactElement {

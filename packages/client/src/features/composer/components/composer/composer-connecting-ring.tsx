@@ -1,4 +1,5 @@
 import { useAnimatedStyle } from '@repo/kit/animated-hooks';
+import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { useEffect } from 'react';
 import Animated, {
@@ -83,13 +84,20 @@ function useTurnStyle(): ReturnType<typeof useAnimatedStyle> {
  * Option B of the Conversation page's connecting state: End's X is already there, and an arc turns round it inside the circle.
  * It sits over the End button and takes no press, so pressing End still cancels the call. It fades in and out.
  */
-export function ConnectingRing(): React.JSX.Element {
+export function ConnectingRing({
+  inset,
+}: {
+  inset: boolean;
+}): React.JSX.Element {
   const style = useTurnStyle();
 
   return (
     <Animated.View
       testID={connectingRingId}
-      className="pointer-events-none absolute inset-0"
+      className={cn(
+        'pointer-events-none absolute inset-0',
+        inset && 'items-center justify-center',
+      )}
       style={style}
       entering={ringEntering}
       exiting={ringExiting}

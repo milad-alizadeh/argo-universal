@@ -1,7 +1,8 @@
 import {
   insetControlNeutral,
-  insetControlSurface,
+  insetControlHeight,
   insetControlTarget,
+  insetControlWidth,
 } from '#kit/inset-control';
 import { cn } from '#kit/utils';
 import type { PillProps } from './pill-props';
@@ -30,8 +31,10 @@ export const pillTouchClass = ({
   inset,
 }: Pick<PillProps, 'iconOnly' | 'fill' | 'inset'>): string =>
   cn(
-    'group min-w-0 shrink min-h-7 native:min-h-11 android:min-h-12 native:min-w-11 android:min-w-12 justify-center web:outline-none',
-    inset && insetControlTarget,
+    'group min-w-0 shrink justify-center web:outline-none',
+    inset
+      ? insetControlTarget
+      : 'min-h-7 native:min-h-11 android:min-h-12 native:min-w-11 android:min-w-12',
     iconOnly ? 'items-center' : 'items-start',
     fill && 'w-full',
   );
@@ -44,7 +47,7 @@ export const pillContentClass = ({
   cn(
     pillGeometry('control'),
     'max-w-full shrink border border-transparent',
-    inset && cn(insetControlSurface, insetControlNeutral),
-    iconOnly && cn('px-0 justify-center', inset ? 'w-8' : 'w-7'),
+    inset && cn(insetControlHeight, insetControlNeutral),
+    iconOnly && cn('px-0 justify-center', inset ? insetControlWidth : 'w-7'),
     fill && 'w-full',
   );

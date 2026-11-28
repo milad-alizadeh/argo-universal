@@ -13,9 +13,12 @@ type IconButtonProps = React.ComponentProps<typeof IconButton>;
 type PrimaryAction = (layout: SendLayout) => IconButtonProps;
 
 function sendAction(layout: SendLayout): IconButtonProps {
+  const queue = sendsToQueue(layout.props);
+
   return {
-    accessibilityLabel: sendsToQueue(layout.props) ? 'Queue' : 'Send',
+    accessibilityLabel: queue ? 'Queue' : 'Send',
     icon: 'arrow-up',
+    glassTint: queue ? undefined : 'dark',
     disabled: layout.sendState !== 'ready',
     onPress: layout.send,
   };

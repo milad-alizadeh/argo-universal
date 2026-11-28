@@ -6,6 +6,7 @@ import { useAfterClose } from '../../hooks/use-after-close';
 import { useComposerOverlay } from '../../hooks/use-composer-overlay';
 import {
   configurationLabel,
+  isDangerous,
   selectedChoice,
   selection,
 } from '../composer-configuration/configuration-values';
@@ -47,7 +48,12 @@ export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
           layout={layout}
           close={after.close}
           permission={
-            mode ? configurationLabel(current?.name ?? '') : undefined
+            mode
+              ? {
+                  value: configurationLabel(current?.name ?? ''),
+                  unrestricted: isDangerous(current),
+                }
+              : undefined
           }
         />
       </Sheet.Screen>
@@ -67,7 +73,7 @@ export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
 interface ActionGroupsProps {
   layout: AttachLayout;
   close: ReturnType<typeof useAfterClose>['close'];
-  permission: string | undefined;
+  permission: PermissionLinkProps | undefined;
 }
 
 function ActionGroups({
@@ -87,7 +93,7 @@ function ActionGroups({
       </FieldGroup.Section>
       {permission !== undefined && (
         <FieldGroup.Section>
-          <PermissionLink value={permission} />
+          <PermissionLink {...permission} />
         </FieldGroup.Section>
       )}
       <FieldGroup.Section>
@@ -110,21 +116,32 @@ function Action({
     <FieldGroup.Link
       title={title}
       action
-      roomy
       disabled={!run}
       onPress={() => close(run)}
     />
   );
 }
 
-function PermissionLink({ value }: { value: string }): ReactElement {
+interface PermissionLinkProps {
+  value: string;
+  unrestricted: boolean;
+}
+
+function PermissionLink({
+  value,
+  unrestricted,
+}: PermissionLinkProps): ReactElement {
   const sheet = useSheet();
 
   return (
     <FieldGroup.Link
       title="Permission"
       value={value}
-      roomy
+      status={
+        unrestricted
+          ? { label: 'Unrestricted access', tone: 'danger' }
+          : undefined
+      }
       onPress={() => sheet.push(permissionPage)}
     />
   );

@@ -54,13 +54,8 @@ export const PermissionShowsConfirmedValue: Story = {
     const open = canvas.getByRole('button', { name: 'Composer actions' });
 
     await userEvent.click(open);
-    await expect(
-      await body.findByRole('button', { name: 'Camera' }),
-    ).toBeVisible();
-    await expect(body.getByRole('button', { name: 'Add files' })).toBeVisible();
-    await expect(body.getByRole('button', { name: 'Photos' })).toBeVisible();
     await userEvent.click(
-      body.getByRole('link', { name: /Permission.*Auto review/ }),
+      await body.findByRole('link', { name: /Permission.*Auto review/ }),
     );
     await userEvent.click(
       await body.findByRole('radio', { name: 'Workspace access' }),
@@ -70,5 +65,19 @@ export const PermissionShowsConfirmedValue: Story = {
     await expect(
       await body.findByRole('link', { name: /Permission.*Workspace access/ }),
     ).toBeVisible();
+  },
+};
+
+export const AttachmentActions: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const body = within(document.body);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Composer actions' }),
+    );
+    await expect(
+      await body.findByRole('button', { name: 'Camera' }),
+    ).toBeVisible();
+    await expect(body.getByRole('button', { name: 'Add files' })).toBeVisible();
+    await expect(body.getByRole('button', { name: 'Photos' })).toBeVisible();
   },
 };

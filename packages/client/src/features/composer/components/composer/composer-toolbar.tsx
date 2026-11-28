@@ -136,9 +136,7 @@ function ComposerSendButton(layout: SendLayout): React.JSX.Element {
 }
 
 // While the call connects, End carries the turning ring; the voice button and End turn into each other as a call starts and ends.
-function PrimaryButton(
-  layout: SendLayout & { wide: boolean },
-): React.JSX.Element {
+function PrimaryButton(layout: SendLayout): React.JSX.Element {
   const morph = useCallGlyphMorph(layout.sendState);
 
   return (
@@ -146,21 +144,20 @@ function PrimaryButton(
       <Animated.View style={morph}>
         <IconButton {...sendButtonProps(layout)} />
       </Animated.View>
-      {layout.sendState === 'connecting' && <ConnectingRing />}
+      {layout.sendState === 'connecting' && (
+        <ConnectingRing inset={usesPhoneComposer(layout.wide)} />
+      )}
     </View>
   );
 }
 
 function sendButtonProps(
-  layout: SendLayout & { wide: boolean },
+  layout: SendLayout,
 ): React.ComponentProps<typeof IconButton> {
-  const action = sendButtonAction(layout);
-
   return {
-    ...action,
+    ...sendButtonAction(layout),
     ...filledSendProps,
     inset: usesPhoneComposer(layout.wide),
-    glassTint: action.accessibilityLabel === 'Send' ? 'dark' : undefined,
     'aria-busy': layout.sendState === 'sending',
   };
 }
