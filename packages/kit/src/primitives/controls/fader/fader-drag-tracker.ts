@@ -1,4 +1,3 @@
-import { isRightToLeft } from './fader-direction';
 import { dragged, type FaderRange } from './fader-math';
 import type { FaderProps } from './fader-props';
 
@@ -11,7 +10,7 @@ export interface DragSource {
   range: FaderRange;
   value: number;
   size: { width: number; height: number };
-  onDrag: (value: number) => void;
+  isRightToLeft: () => boolean;
 }
 
 export interface Point {
@@ -22,6 +21,24 @@ export interface Point {
 export interface Moved {
   dx: number;
   dy: number;
+}
+
+const holdToDimMs = 200;
+
+// Decide on the first movement outside the touch slop so a swipe cannot become a dim after it starts.
+export function faderPress(
+  { dx, dy }: Moved,
+  vertical: boolean,
+  elapsed: number,
+): 'wait' | 'scroll' | 'dim' {
+  'worklet';
+
+  const main = Math.abs(vertical ? dy : dx);
+  const cross = Math.abs(vertical ? dx : dy);
+
+  if (Math.max(main, cross) <= faderDragThreshold) return 'wait';
+
+  return elapsed >= holdToDimMs && main > cross ? 'dim' : 'scroll';
 }
 
 const mainOf = (
@@ -48,13 +65,14 @@ export const along = (moved: Moved, source: DragSource): boolean =>
 const ratio = (part: number, whole: number): number =>
   whole === 0 ? 0 : part / whole;
 
-const leading = (share: number): number => (isRightToLeft() ? -share : share);
+const leading = (share: number, rightToLeft: boolean): number =>
+  rightToLeft ? -share : share;
 
 // The share of the surface's length a drag covered, positive towards a larger value: up a vertical one, towards the trailing edge of a horizontal one.
 export const shareOf = (moved: Moved, source: DragSource): number =>
   source.orientation === 'vertical'
     ? -ratio(moved.dy, source.size.height)
-    : leading(ratio(moved.dx, source.size.width));
+    : leading(ratio(moved.dx, source.size.width), source.isRightToLeft());
 
 /*
  * One touch's drag, whichever event system feeds it. It holds the latest props, handed to `update` after each render,
@@ -64,6 +82,7 @@ export class DragTracker {
   private press: Point | undefined;
   private dragging = false;
   private from = 0;
+  private preview: number | undefined;
   private source: DragSource;
 
   public constructor(source: DragSource) {
@@ -78,10 +97,26 @@ export class DragTracker {
     this.from = this.source.value;
   }
 
-  public dragBy(moved: Moved): void {
-    const share = shareOf(moved, this.source);
+  public previewBy(moved: Moved): number | undefined {
+    const value = this.valueAt(moved);
 
-    this.source.onDrag(dragged(this.from, share, this.source.range));
+    if (value === (this.preview ?? this.from)) return;
+
+    this.preview = value;
+
+    return value;
+  }
+
+  public finish(): number | undefined {
+    const value = this.preview;
+
+    this.preview = undefined;
+
+    return value;
+  }
+
+  private valueAt(moved: Moved): number {
+    return dragged(this.from, shareOf(moved, this.source), this.source.range);
   }
 
   public down(at: Point): void {
@@ -91,20 +126,20 @@ export class DragTracker {
   }
 
   // Moves the value when the touch is a drag; true on the move that makes it one, when the touch is the surface's.
-  public move(at: Point): boolean {
+  public move(at: Point, onDrag: (value: number) => void): boolean {
     const moved = this.movedTo(at);
 
-    return moved ? this.follow(moved) : false;
+    return moved ? this.follow(moved, onDrag) : false;
   }
 
   public up(): void {
     this.press = undefined;
   }
 
-  private follow(moved: Moved): boolean {
+  private follow(moved: Moved, onDrag: (value: number) => void): boolean {
     const began = this.begins(moved);
 
-    if (this.dragging) this.dragBy(moved);
+    if (this.dragging) onDrag(this.valueAt(moved));
 
     return began;
   }

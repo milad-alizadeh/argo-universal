@@ -35,13 +35,20 @@ function useComposerText(layout: TextLayout): MessageField {
   };
 }
 
+export const sessionMessagePlaceholder = 'Message the Agent';
+
 function textInputProps(layout: Omit<TextLayout, 'field'>): MessageField {
-  const { props, inactive, send, modifiedSend } = layout;
+  const { props, inactive, send, modifiedSend, wide } = layout;
+
+  const placeholder =
+    !wide && props.conversation?.kind === 'connecting'
+      ? sessionMessagePlaceholder
+      : (props.placeholder ?? '');
 
   return {
     accessibilityLabel: 'Message',
     autoFocus: !inactive,
-    placeholder: props.placeholder ?? '',
+    placeholder,
     value: props.draft.text,
     disabled: inactive,
     ...draftChanges(props),

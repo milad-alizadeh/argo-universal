@@ -82,3 +82,13 @@ export const bandReconnectingComposer = onCall(
   { ...connected, state: 'none', trouble: 'reconnecting' },
   '3:14',
 );
+
+export const bandThinkingComposer = onCall(
+  { ...connected, state: 'thinking' },
+  '3:02',
+);
+
+export const bandBlockedComposer = onCall(
+  { ...connected, trouble: 'microphone-blocked' },
+  '3:20',
+);
