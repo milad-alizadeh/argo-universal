@@ -1,18 +1,19 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { DragTracker, type DragSource } from './fader-drag-tracker';
 
-vi.mock('react-native', () => ({
-  I18nManager: { isRTL: false },
-  Platform: { OS: 'ios' },
-}));
+interface FaderFixture {
+  source: DragSource;
+  tracker: DragTracker;
+}
 
-function fader() {
+function fader(): FaderFixture {
   const source = {
     orientation: 'vertical',
     disabled: false,
     range: { minimumValue: 0, maximumValue: 100, step: 1 },
     size: { width: 160, height: 200 },
     value: 80,
+    isRightToLeft: (): boolean => false,
   } satisfies DragSource;
 
   return { source, tracker: new DragTracker(source) };

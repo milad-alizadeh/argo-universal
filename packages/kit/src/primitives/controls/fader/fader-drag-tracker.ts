@@ -1,4 +1,3 @@
-import { isRightToLeft } from './fader-direction';
 import { dragged, type FaderRange } from './fader-math';
 import type { FaderProps } from './fader-props';
 
@@ -11,6 +10,7 @@ export interface DragSource {
   range: FaderRange;
   value: number;
   size: { width: number; height: number };
+  isRightToLeft: () => boolean;
 }
 
 export interface Point {
@@ -47,13 +47,14 @@ export const along = (moved: Moved, source: DragSource): boolean =>
 const ratio = (part: number, whole: number): number =>
   whole === 0 ? 0 : part / whole;
 
-const leading = (share: number): number => (isRightToLeft() ? -share : share);
+const leading = (share: number, rightToLeft: boolean): number =>
+  rightToLeft ? -share : share;
 
 // The share of the surface's length a drag covered, positive towards a larger value: up a vertical one, towards the trailing edge of a horizontal one.
 export const shareOf = (moved: Moved, source: DragSource): number =>
   source.orientation === 'vertical'
     ? -ratio(moved.dy, source.size.height)
-    : leading(ratio(moved.dx, source.size.width));
+    : leading(ratio(moved.dx, source.size.width), source.isRightToLeft());
 
 /*
  * One touch's drag, whichever event system feeds it. It holds the latest props, handed to `update` after each render,
@@ -84,6 +85,7 @@ export class DragTracker {
     if (value === (this.preview ?? this.from)) return;
 
     this.preview = value;
+
     return value;
   }
 

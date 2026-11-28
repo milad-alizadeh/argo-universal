@@ -1,6 +1,7 @@
 import { faderDefaults } from '@repo/contracts/kit-tokens';
 import { useState } from 'react';
 import type { ViewProps } from 'react-native';
+import { isRightToLeft } from './fader-direction';
 import type { DragSource } from './fader-drag-tracker';
 import type { FaderProps } from './fader-props';
 import { useFaderValue, type FaderValue } from './fader-value';
@@ -24,20 +25,24 @@ export function useFader(props: FaderProps): FaderState {
   const control = useFaderValue(props);
   const [size, setSize] = useState(unmeasured);
   const [preview, setPreview] = useState<number>();
+
   const shown =
     preview === undefined
       ? control
       : { ...control, value: preview, hasPendingValue: true };
+
   const source: FaderState['source'] = {
     orientation,
     disabled: props.disabled ?? false,
     range: props,
     value: control.value,
     size,
+    isRightToLeft,
     onDrag: control.set,
     onPreview: setPreview,
     onDragEnd: (value) => {
       setPreview(undefined);
+
       if (value !== undefined) control.set(value);
     },
   };

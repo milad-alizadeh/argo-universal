@@ -26,7 +26,9 @@ const slop: [number, number] = [-faderDragThreshold, faderDragThreshold];
 const holdToDimMs = 200;
 
 // Go beyond the native long-press slop so movement before the hold can only fail.
-const heldSlop: [number, number] = [-16, 16];
+const heldThreshold = 16;
+
+const heldSlop: [number, number] = [-heldThreshold, heldThreshold];
 
 /*
  * Along the scroll axis, a quick swipe scrolls and a hold starts dimming.
