@@ -9,9 +9,10 @@ import {
   loadedAgents,
   type UsageLimitsRead,
 } from '#features/agents';
-import type {
-  ComposerConfigurationProps,
-  ComposerProps,
+import {
+  type ComposerConfigurationProps,
+  type ComposerProps,
+  sessionMessagePlaceholder,
 } from '#features/composer';
 import type { useBlobUrl } from '#features/connection';
 import { conversationPlaceholder } from '#features/conversation';
@@ -133,7 +134,7 @@ const draftProps = (commands: SessionCommands): DraftProps => ({
 });
 
 const placeholderOf = ({ conversation }: OpenSession): string =>
-  conversationPlaceholder(conversation) ?? 'Message the Agent';
+  conversationPlaceholder(conversation) ?? sessionMessagePlaceholder;
 
 // An open Session always offers Argo's Slash commands, whether or not its Agent has reported any.
 const slashCommandsOf = (open: OpenSession): ComposerProps['slashCommands'] =>

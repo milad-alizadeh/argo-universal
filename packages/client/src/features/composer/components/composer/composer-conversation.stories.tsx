@@ -4,7 +4,10 @@ import { action } from 'storybook/actions';
 import { SessionColumn } from '#lib/product/session-column';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import { Composer } from './composer';
-import { bandConnectingComposer } from './composer-conversation-band-fixtures';
+import {
+  bandConnectingComposer,
+  bandMutedComposer,
+} from './composer-conversation-band-fixtures';
 import {
   callElsewhereComposer,
   conversationBothMutedComposer,
@@ -79,3 +82,5 @@ export const ConversationInAnotherSession: Story = {
  * states are in `Conversation/ConversationBand`.
  */
 export const BandConnecting: Story = { args: bandConnectingComposer };
+
+export const BandMuted: Story = { args: bandMutedComposer };

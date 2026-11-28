@@ -4,6 +4,7 @@ import type * as React from 'react';
 import { useState } from 'react';
 import { type LayoutChangeEvent, View } from 'react-native';
 import Animated, { type SharedValue } from 'react-native-reanimated';
+import { useContentWide } from '#lib/product/content-layout';
 import type { VoiceSpectrum } from '../../types/conversation-connection';
 import type { BandFrame } from './band-frame';
 import {
@@ -111,14 +112,20 @@ function Bars({
   );
 }
 
-// The bars fill the room the label leaves; their count follows its width.
-function BarStrip(props: StripProps): React.JSX.Element {
+// The bar count follows the room left beside the timer and any visible label.
+function BarStrip({
+  label,
+  ...props
+}: StripProps & { label?: string }): React.JSX.Element {
   const [width, setWidth] = useState(0);
 
   return (
     <View
       testID="conversation-band-strip"
-      aria-hidden
+      aria-hidden={label === undefined}
+      accessible={label !== undefined}
+      accessibilityRole={label === undefined ? undefined : 'image'}
+      accessibilityLabel={label}
       className="min-w-0 flex-1"
       style={{ height: stripHeight }}
       onLayout={(event) => setWidth(measured(event))}
@@ -143,17 +150,24 @@ function Timer({ elapsed }: { elapsed: string }): React.JSX.Element {
 interface LabelProps {
   look: BandLook;
   elapsed: string;
+  showStateLabel: boolean;
 }
 
-function BandLabel({ look, elapsed }: LabelProps): React.JSX.Element {
+function BandLabel({
+  look,
+  elapsed,
+  showStateLabel,
+}: LabelProps): React.JSX.Element {
   return (
     <View
       testID="conversation-band-label"
       className="ml-4 shrink-0 flex-row items-baseline gap-1.25"
     >
-      <Text role="badge" tone={look.tone}>
-        {look.label}
-      </Text>
+      {showStateLabel && (
+        <Text role="badge" tone={look.tone}>
+          {look.label}
+        </Text>
+      )}
       {look.timer && <Timer elapsed={elapsed} />}
     </View>
   );
@@ -165,11 +179,18 @@ export function ConversationBand(
   props: ConversationBandProps,
 ): React.JSX.Element {
   const look = bandLookOf(props.call);
+  const wide = useContentWide();
 
   return (
     <View testID="conversation-band" className={rowClass}>
-      <BarStrip state={look.state} spectrum={props.spectrum} />
-      <BandLabel look={look} elapsed={props.elapsed} />
+      <BarStrip
+        state={look.state}
+        spectrum={props.spectrum}
+        label={wide ? undefined : look.label}
+      />
+      {(wide || look.timer) && (
+        <BandLabel look={look} elapsed={props.elapsed} showStateLabel={wide} />
+      )}
     </View>
   );
 }
