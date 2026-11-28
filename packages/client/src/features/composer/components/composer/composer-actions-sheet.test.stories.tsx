@@ -46,6 +46,7 @@ const meta = {
 } satisfies Meta<typeof ComposerActions>;
 
 export default meta;
+
 type Story = StoryObj<typeof meta>;
 
 export const PermissionShowsConfirmedValue: Story = {

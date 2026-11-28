@@ -55,6 +55,7 @@ type SurfaceProps = IconButtonProps & { darkGlass: boolean; pressed: boolean };
 
 function InsetSurface(props: SurfaceProps): ReactElement {
   const primary = variantOf(props) === 'primary';
+
   const glyph = (
     <Icon
       name={props.icon}
@@ -63,14 +64,15 @@ function InsetSurface(props: SurfaceProps): ReactElement {
       className={glyphInk(props, primary)}
     />
   );
+
   const pressLook = props.pressed && 'opacity-75';
 
   return props.darkGlass ? (
     <LiquidGlass
       corners="pill"
       darkTint
-      className={cn(circle, 'border border-neutral-400', pressLook)}
-      fallbackClassName="bg-neutral-950"
+      className={cn(circle, 'border border-inset-control-border', pressLook)}
+      fallbackClassName="bg-content"
     >
       {glyph}
     </LiquidGlass>
@@ -79,7 +81,7 @@ function InsetSurface(props: SurfaceProps): ReactElement {
       className={cn(
         circle,
         primary
-          ? 'bg-neutral-800 dark:bg-neutral-200'
+          ? 'bg-inset-control-primary'
           : cn('border', insetControlNeutral),
         pressLook,
       )}
@@ -92,9 +94,7 @@ function InsetSurface(props: SurfaceProps): ReactElement {
 function glyphInk(props: SurfaceProps, primary: boolean): string {
   if (props.danger) return 'text-danger';
 
-  return props.darkGlass
-    ? 'text-white'
-    : primary
-      ? 'text-white dark:text-neutral-950'
-      : 'text-foreground';
+  if (props.darkGlass) return 'text-inset-control-glass-foreground';
+
+  return primary ? 'text-inset-control-primary-foreground' : 'text-foreground';
 }

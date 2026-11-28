@@ -21,7 +21,7 @@ function selectionFailureKey(): string {
 }
 
 export interface PickActions {
-  attachCamera?: () => Promise<void>;
+  attachCamera?: () => void;
   attachImages: () => Promise<void>;
   attachFiles: () => Promise<void>;
   attachDroppedFiles: (dropped: DroppedFiles) => Promise<void>;
@@ -33,7 +33,7 @@ export function pickActions(
   return {
     attachCamera:
       Platform.OS === 'ios' && !Platform.isPad
-        ? () => attach(pickCamera, dispatch)
+        ? () => void attach(pickCamera, dispatch)
         : undefined,
     attachImages: () => attach(pickImages, dispatch),
     attachFiles: () => attach(pickFiles, dispatch),

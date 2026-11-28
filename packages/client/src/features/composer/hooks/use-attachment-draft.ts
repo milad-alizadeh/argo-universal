@@ -26,7 +26,7 @@ import { useKeptDraft } from './use-kept-draft';
 export interface AttachmentDraft {
   draft: ComposerDraft;
   changeDraft: (next: ComposerDraft) => void;
-  attachCamera?: () => Promise<void>;
+  attachCamera?: () => void;
   attachImages: () => Promise<void>;
   attachFiles: () => Promise<void>;
   attachDroppedFiles: (dropped: DroppedFiles) => Promise<void>;

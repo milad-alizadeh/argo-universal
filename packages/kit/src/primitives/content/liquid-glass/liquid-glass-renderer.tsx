@@ -95,13 +95,15 @@ function useGlassViewProps(
   const { colorScheme } = useNativeTheme();
   const darkTint = useCSSVariable('--color-neutral-900');
 
-  return {
+  const surface: React.ComponentProps<NativeGlassPlatform['GlassView']> = {
     glassEffectStyle: props.withoutEffect ? 'none' : 'regular',
     isInteractive: interactiveEffect(props),
     colorScheme,
-    ...(props.darkTint && typeof darkTint === 'string' && !props.withoutEffect
-      ? { tintColor: darkTint }
-      : {}),
     className: cn(glassLayout(props), glassSurface(props)),
   };
+
+  if (props.darkTint && typeof darkTint === 'string' && !props.withoutEffect)
+    surface.tintColor = darkTint;
+
+  return surface;
 }

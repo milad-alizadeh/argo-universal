@@ -113,6 +113,7 @@ function ComposerConfigurationActions(
   layout: ConfigurationActionsLayout,
 ): React.JSX.Element | null {
   if (!layout.props.configuration) return null;
+
   if (usesPhoneComposer(layout.wide) && !layout.props.queueEdit) return null;
 
   const controls = {

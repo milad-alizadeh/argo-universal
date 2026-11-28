@@ -23,6 +23,14 @@ export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
   const configuration = layout.props.configuration;
   const mode = configuration && selection(configuration, 'mode');
   const current = configuration && selectedChoice(configuration, 'mode');
+
+  const permission = mode
+    ? {
+        value: configurationLabel(current?.name ?? ''),
+        unrestricted: isDangerous(current),
+      }
+    : undefined;
+
   const { choose } = usePendingChoices(configuration);
 
   return (
@@ -47,14 +55,7 @@ export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
         <ActionGroups
           layout={layout}
           close={after.close}
-          permission={
-            mode
-              ? {
-                  value: configurationLabel(current?.name ?? ''),
-                  unrestricted: isDangerous(current),
-                }
-              : undefined
-          }
+          permission={permission}
         />
       </Sheet.Screen>
       {configuration && mode ? (

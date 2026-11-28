@@ -115,6 +115,7 @@ export async function pickImages(): Promise<PickedAttachment[]> {
 
 export async function pickCamera(): Promise<PickedAttachment[]> {
   const permission = await requestCameraPermissionsAsync();
+
   if (!permission.granted) throw new Error('Camera access is unavailable');
 
   return pickedImages(
