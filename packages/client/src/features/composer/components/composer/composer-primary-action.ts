@@ -10,22 +10,36 @@ export const conversationButtonId = 'composer-conversation';
 
 type IconButtonProps = React.ComponentProps<typeof IconButton>;
 
-type PrimaryAction = (layout: SendLayout) => IconButtonProps;
+type PrimaryAction = (layout: SendLayout, phone: boolean) => IconButtonProps;
 
-function sendAction(layout: SendLayout): IconButtonProps {
+function conversationGlyph(
+  ending: boolean,
+  crossfade: boolean,
+): Pick<IconButtonProps, 'icon' | 'alternateIcon'> {
+  if (!crossfade) return { icon: ending ? 'close' : 'voice-bars' };
+
   return {
-    accessibilityLabel: sendsToQueue(layout.props) ? 'Queue' : 'Send',
+    icon: 'voice-bars',
+    alternateIcon: { name: 'close', visible: ending },
+  };
+}
+
+function sendAction(layout: SendLayout, phone: boolean): IconButtonProps {
+  const queue = sendsToQueue(layout.props);
+  return {
+    accessibilityLabel: queue ? 'Queue' : 'Send',
     icon: 'arrow-up',
+    appearance: phone && !queue ? 'prominent-neutral' : undefined,
     disabled: layout.sendState !== 'ready',
     onPress: layout.send,
   };
 }
 
-function endAction(layout: SendLayout): IconButtonProps {
+function endAction(layout: SendLayout, crossfade: boolean): IconButtonProps {
   return {
     accessibilityLabel: 'End',
     testID: endButtonId,
-    icon: 'close',
+    ...conversationGlyph(true, crossfade),
     onPress: (): void => endOf(layout.props.conversation)?.(),
   };
 }
@@ -51,11 +65,14 @@ function stopButtonAction(layout: Pick<SendLayout, 'props'>): IconButtonProps {
 }
 
 // Option B of the Conversation page's button states: Send's circle with the voice bars, which starts a call.
-function conversationAction(layout: SendLayout): IconButtonProps {
+function conversationAction(
+  layout: SendLayout,
+  crossfade: boolean,
+): IconButtonProps {
   return {
     accessibilityLabel: 'Start Conversation',
     testID: conversationButtonId,
-    icon: 'voice-bars',
+    ...conversationGlyph(false, crossfade),
     onPress: (): void => startOf(layout.props.conversation)?.(),
   };
 }
@@ -70,5 +87,7 @@ const primaryActions: Record<SendLayout['sendState'], PrimaryAction> = {
   conversation: conversationAction,
 };
 
-export const sendButtonAction = (layout: SendLayout): IconButtonProps =>
-  primaryActions[layout.sendState](layout);
+export const sendButtonAction = (
+  layout: SendLayout,
+  phone: boolean,
+): IconButtonProps => primaryActions[layout.sendState](layout, phone);

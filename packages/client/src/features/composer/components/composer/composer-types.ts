@@ -113,6 +113,7 @@ export interface ComposerLayout {
   // The message field, for choices that write into it.
   field: {
     attach: RefCallback<RichTextareaHandle>;
+    focus: () => void;
     insertWord: (word: string) => void;
   };
   wide: boolean;

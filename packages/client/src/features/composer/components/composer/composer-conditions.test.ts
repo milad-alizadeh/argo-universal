@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import { callPointer, sendButtonState } from './composer-conditions';
+import { sendButtonAction } from './composer-primary-action';
 import type {
   ComposerProps,
   ComposerConversation,
@@ -89,6 +90,39 @@ const shown = (props: ComposerProps): Shown =>
   callPointer(props) ? 'pointer' : sendButtonState(props);
 
 describe('send button', () => {
+  it('offers the current phone action with the same glyph pair', () => {
+    const onStart = vi.fn();
+    const onEnd = vi.fn();
+    const props = composer(idle);
+    const start = sendButtonAction(
+      {
+        props: { ...props, conversation: { kind: 'start', onStart } },
+        sendState: 'conversation',
+        callPointer: undefined,
+        send: noop,
+      },
+      true,
+    );
+    const end = sendButtonAction(
+      {
+        props: { ...props, conversation: { kind: 'connecting', onEnd } },
+        sendState: 'connecting',
+        callPointer: undefined,
+        send: noop,
+      },
+      true,
+    );
+
+    expect(end.icon).toBe(start.icon);
+    expect(start.alternateIcon?.name).toBe(end.alternateIcon?.name);
+    expect(start.alternateIcon?.visible).toBe(false);
+    expect(end.alternateIcon?.visible).toBe(true);
+    start.onPress?.();
+    end.onPress?.();
+    expect(onStart).toHaveBeenCalledOnce();
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
   it.each(rows)(
     'with a %s draft, conversation slot %s and Turn %s shows %s',
     (...row) => {

@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactElement } from 'react';
 import type { Pressable } from 'react-native';
+import type { IconSymbol } from '../../../symbols/icon-symbol';
 import type { KitProps } from '../../kit-props';
 import { WebIconButton } from './icon-button-web';
 
@@ -17,6 +18,10 @@ export type IconButtonProps = IconButtonDataProps & {
   danger?: boolean;
   // On the web, a 28 box on a line of 28 controls, such as the Composer's beside its Pills.
   control?: boolean;
+  // A second glyph in the same button. The action and spoken label always describe the current state.
+  alternateIcon?: { name: IconSymbol; visible: boolean };
+  // Keep the primary action's neutral glass treatment across themes.
+  appearance?: 'prominent-neutral';
 } & Omit<
     ComponentProps<typeof Pressable>,
     keyof IconButtonDataProps | 'children' | 'style' | 'className' | 'ref'

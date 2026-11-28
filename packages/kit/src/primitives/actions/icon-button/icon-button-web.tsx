@@ -26,6 +26,8 @@ const owned = new Set([
   'muted',
   'danger',
   'control',
+  'alternateIcon',
+  'appearance',
   'accessibilityLabel',
   'disabled',
   'onPress',
@@ -77,7 +79,9 @@ function WebGlyph(props: IconButtonProps): ReactElement {
 
   return (
     <Icon
-      name={props.icon}
+      name={
+        props.alternateIcon?.visible ? props.alternateIcon.name : props.icon
+      }
       size={webGlyphOf(sizeOf(props))}
       filled={props.selected ?? false}
       className={glyph}
