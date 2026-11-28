@@ -374,11 +374,11 @@ const sessionSetup = setup({
     ),
     toolCallHooks,
     saveArchive: fromPromise<
-      void,
+      Awaited<ReturnType<typeof saveSessionArchive>>,
       { context: SessionContext; writer: WriterActorRef | undefined }
     >(({ input }) => saveSessionArchive(input.context, input.writer)),
     undoArchive: fromPromise<
-      void,
+      Awaited<ReturnType<typeof saveSessionArchive>>,
       { context: SessionContext; writer: WriterActorRef | undefined }
     >(({ input }) => saveSessionArchive(input.context, input.writer, null)),
     removeCheckout: fromPromise<void, SessionContext>(({ input, signal }) =>
@@ -1353,7 +1353,12 @@ export const sessionMachine = sessionSetup.createMachine({
                   context,
                   writer: context.input.writer,
                 }),
-                onDone: { target: 'closing' },
+                onDone: {
+                  target: 'closing',
+                  actions: assign({
+                    archivePausedSchedules: ({ event }) => event.output,
+                  }),
+                },
                 onError: {
                   target: 'closing',
                   actions: [

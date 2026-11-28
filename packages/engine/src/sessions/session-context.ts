@@ -7,6 +7,7 @@ import type {
   SessionConfigOption,
   SlashCommand,
   SessionOpenError,
+  SessionUnarchiveOutput,
   ShellRecord,
 } from '@repo/contracts';
 import type { CoreHooks } from '@repo/contracts/plugins';
@@ -128,6 +129,7 @@ export interface SessionContext extends SessionData, AgentWorkState {
   queueCommitted: Promise<void>;
   dispatchingQueueId: string | null;
   archiveRequested: boolean;
+  archivePausedSchedules?: SessionUnarchiveOutput['resumableSchedules'];
   archiveTerminals?: ArchiveTerminals;
   activeTurnId: string | null;
   // When the running Turn started, in epoch milliseconds.
