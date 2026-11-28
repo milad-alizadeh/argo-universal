@@ -4,9 +4,10 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { type JSX, Profiler, useState } from 'react';
 import { Button } from 'react-native';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { personSaid, voiceSaid } from '../transcript/transcript-fixtures';
 import { Feed } from './feed';
+import { feedScrollId, scrolledToEnd, settleWait } from './feed-reader.mocks';
 import { feedArgs } from './paged-feed.mocks';
 
 const meta = {
@@ -104,5 +105,68 @@ export const RepeatedPartialSkipsTheFeedList: Story = {
 
     await expect(repeated.FeedList).toBeUndefined();
     await expect(repeated.FeedRow).toBeUndefined();
+  },
+};
+
+const speechHistory = Array.from({ length: 30 }, (_, index) => ({
+  ...personSaid.item,
+  row: {
+    ...personSaid.item.row,
+    id: 'history-' + index,
+    position: index + 1,
+    revision: index + 1,
+  },
+}));
+
+function GrowingSpeech(): JSX.Element {
+  const [expanded, setExpanded] = useState(false);
+  const text = expanded ? (continued + '. ').repeat(16) : voice.text;
+  return (
+    <>
+      <Button title="Expand speech" onPress={() => setExpanded(true)} />
+      <Feed
+        {...feedArgs}
+        sessionId="conversation-motion"
+        conversationActive
+        items={speechHistory}
+        partials={[{ ...voice, text }]}
+      />
+    </>
+  );
+}
+
+export const FollowsGrowingSpeechThroughIntermediateOffsets: Story = {
+  render: () => <GrowingSpeech />,
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout('phone');
+    const scroll = await canvas.findByTestId(feedScrollId);
+    await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true), settleWait);
+    const start = scroll.scrollTop;
+    const offsets = new Set<number>();
+    let frame = 0;
+
+    function sample(): void {
+      offsets.add(scroll.scrollTop);
+      frame = requestAnimationFrame(sample);
+    }
+
+    frame = requestAnimationFrame(sample);
+    try {
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Expand speech' }),
+      );
+      await waitFor(() => {
+        expect(scroll.scrollTop).toBeGreaterThan(start + 40);
+        expect(scrolledToEnd(scroll)).toBe(true);
+      }, settleWait);
+    } finally {
+      cancelAnimationFrame(frame);
+    }
+
+    const end = scroll.scrollTop;
+    const intermediate = [...offsets].filter(
+      (offset) => offset > start + 1 && offset < end - 2,
+    );
+    await expect(intermediate.length).toBeGreaterThan(1);
   },
 };

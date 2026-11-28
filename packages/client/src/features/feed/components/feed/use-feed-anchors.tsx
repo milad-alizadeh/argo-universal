@@ -63,7 +63,13 @@ export function useFeedAnchors(input: AnchorInput): FeedAnchors {
     enabled &&
     (animatesTurn || input.conversationActive === true);
 
-  const motion = useFeedEndMotion(input.list, animatesTurn, followsLiveRows);
+  const animatesWebSpeech =
+    Platform.OS === 'web' && enabled && input.conversationActive === true;
+  const motion = useFeedEndMotion(
+    input.list,
+    animatesTurn || animatesWebSpeech,
+    followsLiveRows,
+  );
 
   const follows = followsFeedEnd(enabled, input.atEnd);
 
