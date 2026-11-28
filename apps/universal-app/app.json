@@ -64,6 +64,7 @@
             "deploymentTarget": "18.0"
           },
           "android": {
+            "extraProguardRules": "# Jitsi WebRTC M155 ships an unused JNI shim for an omitted Java decoder. Remove once the upstream AAR drops the shim.\n-dontwarn org.webrtc.Dav1dDecoder$Natives",
             "usesCleartextTraffic": true,
             "minSdkVersion": 28
           }
