@@ -40,8 +40,10 @@ function useTurn(): SharedValue<number> {
   useEffect(() => {
     if (reducedMotion) {
       turn.set(0);
+
       return;
     }
+
     const timing = { duration: turnMilliseconds, easing: Easing.linear };
     turn.set(
       withRepeat(

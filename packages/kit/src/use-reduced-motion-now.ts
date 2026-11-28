@@ -7,6 +7,7 @@ export function useReducedMotionNow(): boolean {
   const [reducedMotion, setReducedMotion] = useState(useReducedMotion());
   useEffect(() => {
     let needsSnapshot = true;
+
     const change = AccessibilityInfo.addEventListener(
       'reduceMotionChanged',
       (enabled) => {
@@ -14,11 +15,12 @@ export function useReducedMotionNow(): boolean {
         setReducedMotion(enabled);
       },
     );
+
     void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
       if (needsSnapshot) setReducedMotion(enabled);
     });
 
-    return () => {
+    return (): void => {
       needsSnapshot = false;
       change.remove();
     };

@@ -91,9 +91,10 @@ const shown = (props: ComposerProps): Shown =>
 
 describe('send button', () => {
   it('offers the current phone action with the same glyph pair', () => {
-    const onStart = vi.fn();
-    const onEnd = vi.fn();
+    const onStart = vi.fn<() => void>();
+    const onEnd = vi.fn<() => void>();
     const props = composer(idle);
+
     const start = sendButtonAction(
       {
         props: { ...props, conversation: { kind: 'start', onStart } },
@@ -103,6 +104,7 @@ describe('send button', () => {
       },
       true,
     );
+
     const end = sendButtonAction(
       {
         props: { ...props, conversation: { kind: 'connecting', onEnd } },

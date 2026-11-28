@@ -26,6 +26,7 @@ function conversationGlyph(
 
 function sendAction(layout: SendLayout, phone: boolean): IconButtonProps {
   const queue = sendsToQueue(layout.props);
+
   return {
     accessibilityLabel: queue ? 'Queue' : 'Send',
     icon: 'arrow-up',

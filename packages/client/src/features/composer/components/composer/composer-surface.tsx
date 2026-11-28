@@ -17,6 +17,7 @@ import { ComposerTypography } from './composer-typography';
 type MessageField = React.ComponentProps<typeof RichTextarea>;
 
 type SurfaceProps = { layout: CardLayout; field: MessageField; phone: boolean };
+
 type DraftProps = SurfaceProps & {
   insetStyle?: ReturnType<typeof useComposerEdgeMotion>['insetStyle'];
 };
@@ -106,6 +107,7 @@ export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
   const edge = edgeOf(props.layout.props);
   const animated = props.phone && Platform.OS !== 'web';
   const motion = useComposerEdgeMotion(edge, animated);
+
   const field = {
     ...props.field,
     fieldClassName: cn(

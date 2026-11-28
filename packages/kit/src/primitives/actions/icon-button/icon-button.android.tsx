@@ -57,6 +57,7 @@ export function ComposeControl(props: IconButtonProps): ReactElement {
 }
 
 const glyphEnter = EnterTransition.fadeIn();
+
 const glyphExit = ExitTransition.fadeOut();
 
 function CrossfadingGlyph({

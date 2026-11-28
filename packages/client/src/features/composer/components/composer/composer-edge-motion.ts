@@ -10,14 +10,25 @@ import {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { decelerate } from './composer-conversation-motion';
+import { type AnimatedStyle, decelerate } from './composer-conversation-motion';
 
 // The field has six points of padding of its own. Restore the other six as the band leaves.
 const additionalInset = 6;
 
-export function useComposerEdgeMotion(edge: ReactNode, enabled: boolean) {
+type ComposerEdgeMotion = {
+  edge: ReactNode;
+  bandStyle: AnimatedStyle;
+  insetStyle: AnimatedStyle;
+  measure: (event: LayoutChangeEvent) => void;
+};
+
+export function useComposerEdgeMotion(
+  edge: ReactNode,
+  enabled: boolean,
+): ComposerEdgeMotion {
   const open = Boolean(edge);
   const [keptEdge, setKeptEdge] = useState(edge);
+
   if (enabled && open && edge !== keptEdge) setKeptEdge(edge);
 
   const [height, setHeight] = useState(0);
@@ -29,9 +40,11 @@ export function useComposerEdgeMotion(edge: ReactNode, enabled: boolean) {
 
     // Cancellation can happen after the worklet has already posted its completion.
     let current = true;
+
     const clearEdge = (): void => {
       if (current) setKeptEdge(null);
     };
+
     const duration = open ? motionDuration.enter : motionDuration.exit;
     progress.set(
       withTiming(
@@ -49,7 +62,7 @@ export function useComposerEdgeMotion(edge: ReactNode, enabled: boolean) {
       ),
     );
 
-    return () => {
+    return (): void => {
       current = false;
       cancelAnimation(progress);
     };
@@ -59,6 +72,7 @@ export function useComposerEdgeMotion(edge: ReactNode, enabled: boolean) {
     () => ({ height: height * progress.get(), opacity: progress.get() }),
     [height, progress],
   );
+
   const insetStyle = useAnimatedStyle(
     () => ({ height: additionalInset * (1 - progress.get()) }),
     [progress],

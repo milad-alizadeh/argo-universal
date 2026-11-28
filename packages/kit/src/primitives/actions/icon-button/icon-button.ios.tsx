@@ -20,6 +20,7 @@ import { useCSSVariable, useUniwind } from 'uniwind';
 import { Icon, IconSlot } from '#primitives/content/icon';
 import { liquidGlassAvailable } from '#primitives/content/liquid-glass';
 import { Host } from '#primitives/native/host';
+import { millisecondsPerSecond } from '../../../format-elapsed';
 import { motionDuration } from '../../../motion';
 import { nativeIconName } from '../../../symbols/native-icon-name';
 import { useReducedMotionNow } from '../../../use-reduced-motion-now';
@@ -105,6 +106,7 @@ function useIconButtonModifiers(
   const { theme } = useUniwind();
   const dark = useCSSVariable('--color-neutral-900');
   const modifiers = swiftButtonModifiers(props, fixed);
+
   if (
     liquidGlassAvailable &&
     props.appearance === 'prominent-neutral' &&
@@ -135,7 +137,9 @@ function CustomGlyph(
   );
 }
 
-const glyphFade = Animation.easeInOut({ duration: motionDuration.exit / 1000 });
+const glyphFade = Animation.easeInOut({
+  duration: motionDuration.exit / millisecondsPerSecond,
+});
 
 function CrossfadingGlyph({
   alternateIcon,
