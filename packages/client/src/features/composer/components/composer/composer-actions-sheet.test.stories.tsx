@@ -12,7 +12,7 @@ function ComposerActions(): ReactElement {
     <ComposerActionsSheet
       wide={false}
       inactive={false}
-      field={{ attach: fn(), insertWord: fn() }}
+      field={{ attach: fn(), focus: fn(), insertWord: fn() }}
       props={{
         onAttachImages: fn(),
         onAttachCamera: fn(),
