@@ -3,6 +3,7 @@ import { useLayoutEffect } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 import {
   type FeedEndMotion,
+  type FeedLiveFollow,
   followEnd,
   followViewport,
 } from './feed-end-motion';
@@ -54,7 +55,7 @@ function useWatchFeed(list: ListRef, animated: boolean): FeedEndMotion {
 export function useFeedEndMotion(
   list: ListRef,
   enabled: boolean,
-  _followsLiveRows: boolean,
+  _liveFollow: FeedLiveFollow | undefined,
 ): FeedEndMotion {
   const reduced = useReducedMotion();
 

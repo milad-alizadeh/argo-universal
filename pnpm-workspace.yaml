@@ -273,4 +273,5 @@ hoistPattern:
   - "*"
 
 patchedDependencies:
+  "@legendapp/list@3.7.3": patches/@legendapp__list@3.7.3.patch
   expo-router@58.0.25: patches/expo-router@58.0.25.patch

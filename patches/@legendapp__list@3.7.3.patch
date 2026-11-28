@@ -1,0 +1,137 @@
+diff --git a/react-native.d.ts b/react-native.d.ts
+index 620943910396c7336a5575a39b058e4a47b69ef5..3522e222cbf3bfa34a041856736778644905ed82 100644
+--- a/react-native.d.ts
++++ b/react-native.d.ts
+@@ -550,6 +550,8 @@ interface MaintainScrollAtEndOptions {
+      * Whether maintainScrollAtEnd should animate when it scrolls to the end.
+      */
+     animated?: boolean;
++    /** On iOS, extend an animated automatic end-follow when new layout moves its destination. */
++    retargetOnGrowth?: boolean;
+     /**
+      * Which events should keep the list pinned to the end.
+      * - If omitted, object values default to all triggers.
+diff --git a/react-native.js b/react-native.js
+index 440b0ad0d8af34e5dc4ae9b2a21a7addd2d71efb..81170236e863e322a130f90552df2b202ff17643 100644
+--- a/react-native.js
++++ b/react-native.js
+@@ -2358,6 +2358,39 @@ function reissueClampedNativeEndScroll(ctx) {
+     }
+   }
+ }
++// Coalesce intermediate measurements before extending an automatic native end-follow.
++const endRetargetDelayMs = 32;
++const endRetargetMinGrowth = 12;
++const endRetargetViewportFraction = 0.25;
++const initialEndRetargetOffsets = new WeakMap();
++function scheduleAnimatedEndRetarget(ctx) {
++  const state = ctx.state;
++  const active = state.scrollingTo;
++  if (!active?.isScrollToEnd || !active.animated || active.isInitialScroll || state.maintainingScrollAtEnd !== "animated") {
++    return;
++  }
++  state.scheduledWork.timeout(() => {
++    if (state.isUnmounted || state.scrollingTo !== active || state.maintainingScrollAtEnd !== "animated" ||
++        !state.props.maintainScrollAtEnd?.retargetOnGrowth || state.isDragging ||
++        state.userScrollContentSize !== void 0 || state.endFollowInterrupted || state.pendingNativeMVCPAdjust) {
++      return;
++    }
++    const previousOffset = active.targetOffset;
++    const nextOffset = getCurrentTargetOffset(ctx, active);
++    if (previousOffset === void 0 || nextOffset <= state.scrollPending + 1) {
++      return;
++    }
++    const initialOffset = initialEndRetargetOffsets.get(active) ?? previousOffset;
++    const growth = nextOffset - previousOffset;
++    // Limit cumulative early retargets. Large moves use the usual retry.
++    if (growth < endRetargetMinGrowth || nextOffset - initialOffset > state.scrollLength * endRetargetViewportFraction) {
++      return;
++    }
++    initialEndRetargetOffsets.set(active, initialOffset);
++    active.targetOffset = nextOffset;
++    scrollToFallbackOffset(ctx, nextOffset, true);
++  }, endRetargetDelayMs, "maintainScrollAtEndRetarget");
++}
+ function doMaintainScrollAtEnd(ctx, options) {
+   var _a3, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
+   const state = ctx.state;
+@@ -2420,6 +2453,9 @@ function doMaintainScrollAtEnd(ctx, options) {
+     return false;
+   }
+   if (state.scrollingTo || state.pendingScrollResolve) {
++    if (Platform.OS === "ios" && maintainScrollAtEnd.retargetOnGrowth) {
++      scheduleAnimatedEndRetarget(ctx);
++    }
+     if ((options == null ? void 0 : options.immediate) && !maintainScrollAtEnd.animated && ((_o = state.scrollingTo) == null ? void 0 : _o.isScrollToEnd) && !state.scrollingTo.animated) {
+       state.pendingMaintainScrollAtEnd = false;
+       ctx.scrollToEnd({ animated: false });
+@@ -8453,6 +8489,7 @@ function normalizeMaintainScrollAtEnd(value) {
+   const hasExplicitOn = !!options && "on" in options;
+   return {
+     animated: (_a3 = options == null ? void 0 : options.animated) != null ? _a3 : false,
++    retargetOnGrowth: options?.retargetOnGrowth === true,
+     onDataChange: hasExplicitOn ? (on == null ? void 0 : on.dataChange) || ((on == null ? void 0 : on.dataAppend) ? "append" : false) : true,
+     onFooterLayout: hasExplicitOn ? (_b = on == null ? void 0 : on.footerLayout) != null ? _b : false : true,
+     onItemLayout: hasExplicitOn ? (_c = on == null ? void 0 : on.itemLayout) != null ? _c : false : true,
+diff --git a/react-native.mjs b/react-native.mjs
+index b95e1f86d2cd76d5dbaf1340fdc37f3f1990e9ee..79cc3b8a4dee11f05e5f897e22b26b767323277c 100644
+--- a/react-native.mjs
++++ b/react-native.mjs
+@@ -2337,6 +2337,39 @@ function reissueClampedNativeEndScroll(ctx) {
+     }
+   }
+ }
++// Coalesce intermediate measurements before extending an automatic native end-follow.
++const endRetargetDelayMs = 32;
++const endRetargetMinGrowth = 12;
++const endRetargetViewportFraction = 0.25;
++const initialEndRetargetOffsets = new WeakMap();
++function scheduleAnimatedEndRetarget(ctx) {
++  const state = ctx.state;
++  const active = state.scrollingTo;
++  if (!active?.isScrollToEnd || !active.animated || active.isInitialScroll || state.maintainingScrollAtEnd !== "animated") {
++    return;
++  }
++  state.scheduledWork.timeout(() => {
++    if (state.isUnmounted || state.scrollingTo !== active || state.maintainingScrollAtEnd !== "animated" ||
++        !state.props.maintainScrollAtEnd?.retargetOnGrowth || state.isDragging ||
++        state.userScrollContentSize !== void 0 || state.endFollowInterrupted || state.pendingNativeMVCPAdjust) {
++      return;
++    }
++    const previousOffset = active.targetOffset;
++    const nextOffset = getCurrentTargetOffset(ctx, active);
++    if (previousOffset === void 0 || nextOffset <= state.scrollPending + 1) {
++      return;
++    }
++    const initialOffset = initialEndRetargetOffsets.get(active) ?? previousOffset;
++    const growth = nextOffset - previousOffset;
++    // Limit cumulative early retargets. Large moves use the usual retry.
++    if (growth < endRetargetMinGrowth || nextOffset - initialOffset > state.scrollLength * endRetargetViewportFraction) {
++      return;
++    }
++    initialEndRetargetOffsets.set(active, initialOffset);
++    active.targetOffset = nextOffset;
++    scrollToFallbackOffset(ctx, nextOffset, true);
++  }, endRetargetDelayMs, "maintainScrollAtEndRetarget");
++}
+ function doMaintainScrollAtEnd(ctx, options) {
+   var _a3, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
+   const state = ctx.state;
+@@ -2399,6 +2432,9 @@ function doMaintainScrollAtEnd(ctx, options) {
+     return false;
+   }
+   if (state.scrollingTo || state.pendingScrollResolve) {
++    if (Platform.OS === "ios" && maintainScrollAtEnd.retargetOnGrowth) {
++      scheduleAnimatedEndRetarget(ctx);
++    }
+     if ((options == null ? void 0 : options.immediate) && !maintainScrollAtEnd.animated && ((_o = state.scrollingTo) == null ? void 0 : _o.isScrollToEnd) && !state.scrollingTo.animated) {
+       state.pendingMaintainScrollAtEnd = false;
+       ctx.scrollToEnd({ animated: false });
+@@ -8432,6 +8468,7 @@ function normalizeMaintainScrollAtEnd(value) {
+   const hasExplicitOn = !!options && "on" in options;
+   return {
+     animated: (_a3 = options == null ? void 0 : options.animated) != null ? _a3 : false,
++    retargetOnGrowth: options?.retargetOnGrowth === true,
+     onDataChange: hasExplicitOn ? (on == null ? void 0 : on.dataChange) || ((on == null ? void 0 : on.dataAppend) ? "append" : false) : true,
+     onFooterLayout: hasExplicitOn ? (_b = on == null ? void 0 : on.footerLayout) != null ? _b : false : true,
+     onItemLayout: hasExplicitOn ? (_c = on == null ? void 0 : on.itemLayout) != null ? _c : false : true,
