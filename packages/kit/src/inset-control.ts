@@ -5,5 +5,4 @@ export const insetControlHeight = 'min-h-8';
 
 export const insetControlWidth = 'w-8';
 
-export const insetControlNeutral =
-  'border-inset-control-border bg-inset-control';
+export const insetControlNeutral = 'bg-inset-control';
