@@ -238,6 +238,16 @@ export function writeToDevice(
   };
 
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+    if (event.type === 'removed') {
+      const { queryHash } = event.query;
+
+      // The throttler closes over this query.
+      writers.get(queryHash)?.cancel();
+      writers.delete(queryHash);
+      written.delete(queryHash);
+      return;
+    }
+
     if (event.type !== 'updated' || event.action.type !== 'success') return;
 
     if (shouldKeep(event.query)) writerFor(event.query).maybeExecute();
@@ -252,6 +262,8 @@ export function writeToDevice(
     stop: (): void => {
       unsubscribe();
       flush();
+      writers.clear();
+      written.clear();
     },
   };
 }
