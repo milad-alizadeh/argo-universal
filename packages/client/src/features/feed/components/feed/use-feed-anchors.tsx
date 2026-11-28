@@ -65,6 +65,7 @@ export function useFeedAnchors(input: AnchorInput): FeedAnchors {
 
   const animatesWebSpeech =
     Platform.OS === 'web' && enabled && input.conversationActive === true;
+
   const motion = useFeedEndMotion(
     input.list,
     animatesTurn || animatesWebSpeech,

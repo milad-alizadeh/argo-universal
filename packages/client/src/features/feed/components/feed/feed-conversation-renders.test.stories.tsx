@@ -121,6 +121,7 @@ const speechHistory = Array.from({ length: 30 }, (_, index) => ({
 function GrowingSpeech(): JSX.Element {
   const [expanded, setExpanded] = useState(false);
   const text = expanded ? (continued + '. ').repeat(4) : voice.text;
+
   return (
     <>
       <Button title="Expand speech" onPress={() => setExpanded(true)} />
@@ -151,22 +152,25 @@ export const FollowsGrowingSpeechThroughIntermediateOffsets: Story = {
     }
 
     frame = requestAnimationFrame(sample);
+
     try {
       await userEvent.click(
         canvas.getByRole('button', { name: 'Expand speech' }),
       );
-      await waitFor(() => {
-        expect(scroll.scrollTop).toBeGreaterThan(start);
-        expect(scrolledToEnd(scroll)).toBe(true);
+      await waitFor(async () => {
+        await expect(scroll.scrollTop).toBeGreaterThan(start);
+        await expect(scrolledToEnd(scroll)).toBe(true);
       }, settleWait);
     } finally {
       cancelAnimationFrame(frame);
     }
 
     const end = scroll.scrollTop;
+
     const intermediate = [...offsets].filter(
       (offset) => offset > start + 1 && offset < end - 2,
     );
+
     await expect(intermediate.length).toBeGreaterThan(0);
   },
 };
