@@ -90,9 +90,7 @@ function InsetSurface(props: SurfaceProps): ReactElement {
     <View
       className={cn(
         circle,
-        primary
-          ? 'bg-inset-control-primary'
-          : cn('border', insetControlNeutral),
+        primary ? 'bg-inset-control-primary' : insetControlNeutral,
         pressLook,
       )}
     >
