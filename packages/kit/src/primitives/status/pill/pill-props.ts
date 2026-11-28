@@ -11,4 +11,5 @@ export type PillProps = Omit<KitProps<'Pill'>, 'onPress'> &
     onPress?: ComponentProps<typeof Pressable>['onPress'];
     leading?: ReactElement;
     trailing?: ReactElement;
+    inset?: boolean;
   };

@@ -17,6 +17,9 @@ export type IconButtonProps = IconButtonDataProps & {
   danger?: boolean;
   // On the web, a 28 box on a line of 28 controls, such as the Composer's beside its Pills.
   control?: boolean;
+  // iOS Composer: a 32-point control in a 48-point touch target.
+  inset?: boolean;
+  glassTint?: 'dark';
 } & Omit<
     ComponentProps<typeof Pressable>,
     keyof IconButtonDataProps | 'children' | 'style' | 'className' | 'ref'

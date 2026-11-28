@@ -57,7 +57,12 @@ export interface OpenSession {
 
 type DraftProps = Pick<
   ComposerProps,
-  'draft' | 'onDraftChange' | 'onAttachImages' | 'onAttachFiles' | 'onSend'
+  | 'draft'
+  | 'onDraftChange'
+  | 'onAttachCamera'
+  | 'onAttachImages'
+  | 'onAttachFiles'
+  | 'onSend'
 >;
 
 const isTurnRunning = (snapshot: SessionSnapshot): boolean =>
@@ -121,6 +126,7 @@ function configurationProps(open: OpenSession): ComposerConfigurationProps {
 const draftProps = (commands: SessionCommands): DraftProps => ({
   draft: commands.draft,
   onDraftChange: commands.changeDraft,
+  onAttachCamera: commands.attachCamera,
   onAttachImages: () => void commands.attachImages(),
   onAttachFiles: () => void commands.attachFiles(),
   onSend: (sent) => void commands.sendDraft(sent),

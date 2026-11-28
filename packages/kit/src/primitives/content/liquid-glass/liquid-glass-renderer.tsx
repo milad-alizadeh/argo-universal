@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { useContext, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
+import { useCSSVariable } from 'uniwind';
 import { useNativeTheme } from '#kit/native-theme';
 import { cn } from '#kit/utils';
 import { FallbackSurface } from './liquid-glass-fallback';
@@ -92,11 +93,17 @@ function useGlassViewProps(
   props: SystemGlassProps,
 ): React.ComponentProps<NativeGlassPlatform['GlassView']> {
   const { colorScheme } = useNativeTheme();
+  const darkTint = useCSSVariable('--color-neutral-900');
 
-  return {
+  const surface: React.ComponentProps<NativeGlassPlatform['GlassView']> = {
     glassEffectStyle: props.withoutEffect ? 'none' : 'regular',
     isInteractive: interactiveEffect(props),
     colorScheme,
     className: cn(glassLayout(props), glassSurface(props)),
   };
+
+  if (props.darkTint && typeof darkTint === 'string' && !props.withoutEffect)
+    surface.tintColor = darkTint;
+
+  return surface;
 }

@@ -36,12 +36,13 @@ export const promptComposerProps = (
 });
 
 const attachOf = ({
+  onAttachCamera,
   onAttachImages,
   onAttachFiles,
 }: ReadySessionNewViewProps): Pick<
   ComposerProps,
-  'onAttachImages' | 'onAttachFiles'
-> => ({ onAttachImages, onAttachFiles });
+  'onAttachCamera' | 'onAttachImages' | 'onAttachFiles'
+> => ({ onAttachCamera, onAttachImages, onAttachFiles });
 
 const attachmentErrorOf = (
   props: ReadySessionNewViewProps,

@@ -20,6 +20,7 @@ import { useFixedSizeChrome } from './fixed-size-chrome';
 import type { IconButtonProps } from './icon-button';
 import { sizeOf, variantOf } from './icon-button-defaults';
 import { iconButtonGlyph } from './icon-button-glyph';
+import { InsetIconButton } from './icon-button-inset.ios';
 import { pressOf } from './icon-button-press';
 
 type SwiftProps = ComponentProps<typeof SwiftButton>;
@@ -59,10 +60,18 @@ const hostedGlyphSizes = {
 const styles = liquidGlassAvailable ? glassStyles : borderedStyles;
 
 /*
- * Expo UI's icon button: the label is the spoken name, the glyph its image, and the control size the size. A glyph
+ * The stock Expo UI button: the label is the spoken name, the glyph its image, and the control size the size. A glyph
  * with no SF Symbol is the Button's own label view, and VoiceOver names the Button from the spoken name.
  */
 export function IconButton(props: IconButtonProps): ReactElement {
+  return props.inset ? (
+    <InsetIconButton {...props} />
+  ) : (
+    <SystemIconButton {...props} />
+  );
+}
+
+function SystemIconButton(props: IconButtonProps): ReactElement {
   const fixed = useFixedSizeChrome();
   const glyph = iconButtonGlyph(props.icon, props.selected ?? false);
 

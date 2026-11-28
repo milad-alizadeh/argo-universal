@@ -1,0 +1,149 @@
+import { IconButton } from '@repo/kit/primitives/actions/icon-button';
+import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
+import { Sheet, useSheet } from '@repo/kit/primitives/overlays/sheet';
+import type { ReactElement } from 'react';
+import { useAfterClose } from '../../hooks/use-after-close';
+import { useComposerOverlay } from '../../hooks/use-composer-overlay';
+import {
+  configurationLabel,
+  isDangerous,
+  selectedChoice,
+  selection,
+} from '../composer-configuration/configuration-values';
+import { ModeContents } from '../composer-configuration/mode-choices';
+import { usePendingChoices } from '../composer-configuration/use-pending-choices';
+import { slashCommandsChoice } from './composer-slash-commands-choice';
+import type { AttachLayout } from './composer-toolbar-types';
+
+const permissionPage = 'mode';
+
+export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
+  const [open, setOpen] = useComposerOverlay(layout.inactive);
+  const after = useAfterClose(setOpen);
+  const configuration = layout.props.configuration;
+  const mode = configuration && selection(configuration, 'mode');
+  const current = configuration && selectedChoice(configuration, 'mode');
+
+  const permission = mode
+    ? {
+        value: configurationLabel(current?.name ?? ''),
+        unrestricted: isDangerous(current),
+      }
+    : undefined;
+
+  const { choose } = usePendingChoices(configuration);
+
+  return (
+    <Sheet
+      label="Composer"
+      open={open}
+      onOpenChange={after.onOpenChange}
+      onClosed={after.closed}
+      contentScrolls
+      detents={['medium', 'large']}
+      trigger={
+        <IconButton
+          icon="add"
+          variant="secondary"
+          inset
+          accessibilityLabel="Composer actions"
+          disabled={layout.inactive}
+        />
+      }
+    >
+      <Sheet.Screen name="actions" title="Composer">
+        <ActionGroups
+          layout={layout}
+          close={after.close}
+          permission={permission}
+        />
+      </Sheet.Screen>
+      {configuration && mode ? (
+        <Sheet.Screen name={permissionPage} title="Mode">
+          <ModeContents
+            configuration={{ ...configuration, onConfigChange: choose }}
+            mode={mode}
+            close={after.close}
+          />
+        </Sheet.Screen>
+      ) : null}
+    </Sheet>
+  );
+}
+
+interface ActionGroupsProps {
+  layout: AttachLayout;
+  close: ReturnType<typeof useAfterClose>['close'];
+  permission: PermissionLinkProps | undefined;
+}
+
+function ActionGroups({
+  layout,
+  close,
+  permission,
+}: ActionGroupsProps): ReactElement {
+  const { props } = layout;
+  const commands = slashCommandsChoice(layout);
+
+  return (
+    <FieldGroup>
+      <FieldGroup.Section>
+        <Action title="Camera" run={props.onAttachCamera} close={close} />
+        <Action title="Add files" run={props.onAttachFiles} close={close} />
+        <Action title="Photos" run={props.onAttachImages} close={close} />
+      </FieldGroup.Section>
+      {permission !== undefined && (
+        <FieldGroup.Section>
+          <PermissionLink {...permission} />
+        </FieldGroup.Section>
+      )}
+      <FieldGroup.Section>
+        <Action title={commands.label} run={commands.onPress} close={close} />
+      </FieldGroup.Section>
+    </FieldGroup>
+  );
+}
+
+function Action({
+  title,
+  run,
+  close,
+}: {
+  title: string;
+  run?: () => void;
+  close: ActionGroupsProps['close'];
+}): ReactElement {
+  return (
+    <FieldGroup.Link
+      title={title}
+      action
+      disabled={!run}
+      onPress={() => close(run)}
+    />
+  );
+}
+
+interface PermissionLinkProps {
+  value: string;
+  unrestricted: boolean;
+}
+
+function PermissionLink({
+  value,
+  unrestricted,
+}: PermissionLinkProps): ReactElement {
+  const sheet = useSheet();
+
+  return (
+    <FieldGroup.Link
+      title="Permission"
+      value={value}
+      status={
+        unrestricted
+          ? { label: 'Unrestricted access', tone: 'danger' }
+          : undefined
+      }
+      onPress={() => sheet.push(permissionPage)}
+    />
+  );
+}

@@ -12,6 +12,8 @@ export interface LiquidGlassProps {
   glass?: boolean;
   // Whether the glass answers touches, as a pressable chip does.
   interactive?: boolean;
+  // The dark neutral tint for a prominent control with a light foreground.
+  darkTint?: boolean;
   // Inherits a parent material on native and fallback paths without another effect.
   inherit?: boolean;
   children: ReactNode;

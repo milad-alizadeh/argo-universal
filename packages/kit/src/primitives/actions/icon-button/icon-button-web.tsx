@@ -26,6 +26,8 @@ const owned = new Set([
   'muted',
   'danger',
   'control',
+  'inset',
+  'glassTint',
   'accessibilityLabel',
   'disabled',
   'onPress',
