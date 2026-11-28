@@ -8,6 +8,7 @@ import {
   ReduceMotion,
   runOnJS,
   useSharedValue,
+  type WithTimingConfig,
   withTiming,
 } from 'react-native-reanimated';
 import { type AnimatedStyle, decelerate } from './composer-conversation-motion';
@@ -21,6 +22,16 @@ type ComposerEdgeMotion = {
   insetStyle: AnimatedStyle;
   measure: (event: LayoutChangeEvent) => void;
 };
+
+function revealTiming(open: boolean, reducedMotion: boolean): WithTimingConfig {
+  const duration = open ? motionDuration.enter : motionDuration.exit;
+
+  return {
+    duration: reducedMotion ? 0 : duration,
+    easing: decelerate,
+    reduceMotion: ReduceMotion.Never,
+  };
+}
 
 export function useComposerEdgeMotion(
   edge: ReactNode,
@@ -45,15 +56,10 @@ export function useComposerEdgeMotion(
       if (current) setKeptEdge(null);
     };
 
-    const duration = open ? motionDuration.enter : motionDuration.exit;
     progress.set(
       withTiming(
         Number(open),
-        {
-          duration: reducedMotion ? 0 : duration,
-          easing: decelerate,
-          reduceMotion: ReduceMotion.Never,
-        },
+        revealTiming(open, reducedMotion),
         (finished) => {
           'worklet';
 
@@ -82,7 +88,6 @@ export function useComposerEdgeMotion(
     edge: edge || keptEdge,
     bandStyle,
     insetStyle,
-    measure: (event: LayoutChangeEvent): void =>
-      setHeight(event.nativeEvent.layout.height),
+    measure: ({ nativeEvent }): void => setHeight(nativeEvent.layout.height),
   };
 }
