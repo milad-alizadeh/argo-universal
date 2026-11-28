@@ -1,5 +1,9 @@
 import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
-import { type FeedEndMotion, followEnd } from './feed-end-motion';
+import {
+  type FeedEndMotion,
+  type FeedLiveFollow,
+  followEnd,
+} from './feed-end-motion';
 import type { ListRef } from './keep-place';
 
 // Follow new keys even when their size matches the estimate. Later text growth follows its measured layout.
@@ -16,12 +20,13 @@ const animatedConversationFollow: FeedEndMotion = {
 export function useFeedEndMotion(
   _list: ListRef,
   _enabled: boolean,
-  followsLiveRows: boolean,
-  conversationActive: boolean,
+  liveFollow: FeedLiveFollow | undefined,
 ): FeedEndMotion {
   const reduced = useReducedMotionNow();
 
-  if (!followsLiveRows || reduced) return followEnd;
+  if (!liveFollow || reduced) return followEnd;
 
-  return conversationActive ? animatedConversationFollow : animatedFollowEnd;
+  return liveFollow === 'conversation'
+    ? animatedConversationFollow
+    : animatedFollowEnd;
 }

@@ -61,11 +61,12 @@ export function useFeedAnchors(input: AnchorInput): FeedAnchors {
   const followsLiveRows =
     Platform.OS === 'ios' && (animatesTurn || animatesSpeech);
 
+  const liveFollow = animatesSpeech ? 'conversation' : 'turn';
+
   const motion = useFeedEndMotion(
     input.list,
     animatesTurn || (Platform.OS === 'web' && animatesSpeech),
-    followsLiveRows,
-    animatesSpeech,
+    followsLiveRows ? liveFollow : undefined,
   );
 
   const follows = followsFeedEnd(enabled, input.atEnd);

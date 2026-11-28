@@ -12,10 +12,10 @@ index 620943910396c7336a5575a39b058e4a47b69ef5..3522e222cbf3bfa34a04185673677864
       * Which events should keep the list pinned to the end.
       * - If omitted, object values default to all triggers.
 diff --git a/react-native.js b/react-native.js
-index 440b0ad0d8af34e5dc4ae9b2a21a7addd2d71efb..84b87267c7baa9e802d0c8754d06239583d95c62 100644
+index 440b0ad0d8af34e5dc4ae9b2a21a7addd2d71efb..acc00f617d1082d4e2008ffcc65ef79a4fdac73c 100644
 --- a/react-native.js
 +++ b/react-native.js
-@@ -2358,6 +2358,30 @@ function reissueClampedNativeEndScroll(ctx) {
+@@ -2358,6 +2358,35 @@ function reissueClampedNativeEndScroll(ctx) {
      }
    }
  }
@@ -36,7 +36,12 @@ index 440b0ad0d8af34e5dc4ae9b2a21a7addd2d71efb..84b87267c7baa9e802d0c8754d062395
 +    }
 +    const previousOffset = active.targetOffset;
 +    const nextOffset = getCurrentTargetOffset(ctx, active);
-+    if (previousOffset === void 0 || nextOffset - previousOffset < endRetargetMinGrowth || nextOffset <= state.scrollPending + 1) {
++    if (previousOffset === void 0 || nextOffset <= state.scrollPending + 1) {
++      return;
++    }
++    const growth = nextOffset - previousOffset;
++    // Keep the existing pinned render range for small retargets. Large moves use the usual retry.
++    if (growth < endRetargetMinGrowth || growth > state.scrollLength / 4) {
 +      return;
 +    }
 +    active.targetOffset = nextOffset;
@@ -46,7 +51,7 @@ index 440b0ad0d8af34e5dc4ae9b2a21a7addd2d71efb..84b87267c7baa9e802d0c8754d062395
  function doMaintainScrollAtEnd(ctx, options) {
    var _a3, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
    const state = ctx.state;
-@@ -2420,6 +2444,9 @@ function doMaintainScrollAtEnd(ctx, options) {
+@@ -2420,6 +2449,9 @@ function doMaintainScrollAtEnd(ctx, options) {
      return false;
    }
    if (state.scrollingTo || state.pendingScrollResolve) {
@@ -56,7 +61,7 @@ index 440b0ad0d8af34e5dc4ae9b2a21a7addd2d71efb..84b87267c7baa9e802d0c8754d062395
      if ((options == null ? void 0 : options.immediate) && !maintainScrollAtEnd.animated && ((_o = state.scrollingTo) == null ? void 0 : _o.isScrollToEnd) && !state.scrollingTo.animated) {
        state.pendingMaintainScrollAtEnd = false;
        ctx.scrollToEnd({ animated: false });
-@@ -8453,6 +8480,7 @@ function normalizeMaintainScrollAtEnd(value) {
+@@ -8453,6 +8485,7 @@ function normalizeMaintainScrollAtEnd(value) {
    const hasExplicitOn = !!options && "on" in options;
    return {
      animated: (_a3 = options == null ? void 0 : options.animated) != null ? _a3 : false,
@@ -65,10 +70,10 @@ index 440b0ad0d8af34e5dc4ae9b2a21a7addd2d71efb..84b87267c7baa9e802d0c8754d062395
      onFooterLayout: hasExplicitOn ? (_b = on == null ? void 0 : on.footerLayout) != null ? _b : false : true,
      onItemLayout: hasExplicitOn ? (_c = on == null ? void 0 : on.itemLayout) != null ? _c : false : true,
 diff --git a/react-native.mjs b/react-native.mjs
-index b95e1f86d2cd76d5dbaf1340fdc37f3f1990e9ee..5ee703780c69852883cb1e4ec85a4c5546dd472a 100644
+index b95e1f86d2cd76d5dbaf1340fdc37f3f1990e9ee..e2d66d4d092c9e62cde74160b7c3f63812ab21f8 100644
 --- a/react-native.mjs
 +++ b/react-native.mjs
-@@ -2337,6 +2337,30 @@ function reissueClampedNativeEndScroll(ctx) {
+@@ -2337,6 +2337,35 @@ function reissueClampedNativeEndScroll(ctx) {
      }
    }
  }
@@ -89,7 +94,12 @@ index b95e1f86d2cd76d5dbaf1340fdc37f3f1990e9ee..5ee703780c69852883cb1e4ec85a4c55
 +    }
 +    const previousOffset = active.targetOffset;
 +    const nextOffset = getCurrentTargetOffset(ctx, active);
-+    if (previousOffset === void 0 || nextOffset - previousOffset < endRetargetMinGrowth || nextOffset <= state.scrollPending + 1) {
++    if (previousOffset === void 0 || nextOffset <= state.scrollPending + 1) {
++      return;
++    }
++    const growth = nextOffset - previousOffset;
++    // Keep the existing pinned render range for small retargets. Large moves use the usual retry.
++    if (growth < endRetargetMinGrowth || growth > state.scrollLength / 4) {
 +      return;
 +    }
 +    active.targetOffset = nextOffset;
@@ -99,7 +109,7 @@ index b95e1f86d2cd76d5dbaf1340fdc37f3f1990e9ee..5ee703780c69852883cb1e4ec85a4c55
  function doMaintainScrollAtEnd(ctx, options) {
    var _a3, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
    const state = ctx.state;
-@@ -2399,6 +2423,9 @@ function doMaintainScrollAtEnd(ctx, options) {
+@@ -2399,6 +2428,9 @@ function doMaintainScrollAtEnd(ctx, options) {
      return false;
    }
    if (state.scrollingTo || state.pendingScrollResolve) {
@@ -109,7 +119,7 @@ index b95e1f86d2cd76d5dbaf1340fdc37f3f1990e9ee..5ee703780c69852883cb1e4ec85a4c55
      if ((options == null ? void 0 : options.immediate) && !maintainScrollAtEnd.animated && ((_o = state.scrollingTo) == null ? void 0 : _o.isScrollToEnd) && !state.scrollingTo.animated) {
        state.pendingMaintainScrollAtEnd = false;
        ctx.scrollToEnd({ animated: false });
-@@ -8432,6 +8459,7 @@ function normalizeMaintainScrollAtEnd(value) {
+@@ -8432,6 +8464,7 @@ function normalizeMaintainScrollAtEnd(value) {
    const hasExplicitOn = !!options && "on" in options;
    return {
      animated: (_a3 = options == null ? void 0 : options.animated) != null ? _a3 : false,
