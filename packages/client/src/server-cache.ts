@@ -191,6 +191,23 @@ interface DeviceWriter {
   stop: () => void;
 }
 
+function deviceWriteThrottler(
+  write: () => Promise<void>,
+): LiteThrottler<() => void> {
+  return new LiteThrottler(
+    () => {
+      // A write the Device refuses is lost; the query is written again when it next changes.
+      write().catch(() => {});
+    },
+    {
+      wait: writeEveryMs,
+      // A restored query gets the age of the saved copy just after the restore.
+      leading: false,
+      trailing: true,
+    },
+  );
+}
+
 // Writes each kept query to the Device as it changes.
 export function writeToDevice(
   queryClient: QueryClient,
@@ -218,19 +235,7 @@ export function writeToDevice(
 
   const writerFor = (query: Query): LiteThrottler<() => void> => {
     const writer =
-      writers.get(query.queryHash) ??
-      new LiteThrottler<() => void>(
-        () => {
-          // A write the Device refuses is lost; the query is written again when it next changes.
-          write(query).catch(() => {});
-        },
-        {
-          wait: writeEveryMs,
-          // Not at once: a restored query is written with the age the Device kept it at, which the persister sets just after the restore.
-          leading: false,
-          trailing: true,
-        },
-      );
+      writers.get(query.queryHash) ?? deviceWriteThrottler(() => write(query));
 
     writers.set(query.queryHash, writer);
 
@@ -238,6 +243,17 @@ export function writeToDevice(
   };
 
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+    if (event.type === 'removed') {
+      const { queryHash } = event.query;
+
+      // The throttler closes over this query.
+      writers.get(queryHash)?.cancel();
+      writers.delete(queryHash);
+      written.delete(queryHash);
+
+      return;
+    }
+
     if (event.type !== 'updated' || event.action.type !== 'success') return;
 
     if (shouldKeep(event.query)) writerFor(event.query).maybeExecute();
@@ -252,6 +268,8 @@ export function writeToDevice(
     stop: (): void => {
       unsubscribe();
       flush();
+      writers.clear();
+      written.clear();
     },
   };
 }
