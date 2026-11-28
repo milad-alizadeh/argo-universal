@@ -57,19 +57,15 @@ export function useFeedAnchors(input: AnchorInput): FeedAnchors {
   const shown = useScreenFocused();
   const enabled = shown && !input.opensAtStart;
   const animatesTurn = enabled && input.turnRunning;
-
+  const animatesSpeech = enabled && input.conversationActive === true;
   const followsLiveRows =
-    Platform.OS === 'ios' &&
-    enabled &&
-    (animatesTurn || input.conversationActive === true);
-
-  const animatesWebSpeech =
-    Platform.OS === 'web' && enabled && input.conversationActive === true;
+    Platform.OS === 'ios' && (animatesTurn || animatesSpeech);
 
   const motion = useFeedEndMotion(
     input.list,
-    animatesTurn || animatesWebSpeech,
+    animatesTurn || (Platform.OS === 'web' && animatesSpeech),
     followsLiveRows,
+    animatesSpeech,
   );
 
   const follows = followsFeedEnd(enabled, input.atEnd);

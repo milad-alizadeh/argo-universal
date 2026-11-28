@@ -5,6 +5,7 @@ export function useFeedEndMotion(
   _list: ListRef,
   _enabled: boolean,
   _followsLiveRows: boolean,
+  _conversationActive: boolean,
 ): FeedEndMotion {
   return followEnd;
 }

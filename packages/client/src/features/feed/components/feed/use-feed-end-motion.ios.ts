@@ -8,12 +8,20 @@ const animatedFollowEnd: FeedEndMotion = {
   on: { layout: true, footerLayout: true, dataAppend: true, itemLayout: true },
 };
 
+const animatedConversationFollow: FeedEndMotion = {
+  ...animatedFollowEnd,
+  retargetOnGrowth: true,
+};
+
 export function useFeedEndMotion(
   _list: ListRef,
   _enabled: boolean,
   followsLiveRows: boolean,
+  conversationActive: boolean,
 ): FeedEndMotion {
   const reduced = useReducedMotionNow();
 
-  return followsLiveRows && !reduced ? animatedFollowEnd : followEnd;
+  if (!followsLiveRows || reduced) return followEnd;
+
+  return conversationActive ? animatedConversationFollow : animatedFollowEnd;
 }

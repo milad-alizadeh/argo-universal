@@ -55,6 +55,7 @@ export function useFeedEndMotion(
   list: ListRef,
   enabled: boolean,
   _followsLiveRows: boolean,
+  _conversationActive: boolean,
 ): FeedEndMotion {
   const reduced = useReducedMotion();
 
