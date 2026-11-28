@@ -77,7 +77,11 @@ export function ScrollFadeView({
 
   return (
     <ScrollFadeFrame {...frame} className={classNames.frame}>
-      {coordinateChildGestures ? <ScrollGesture>{view}</ScrollGesture> : view}
+      {coordinateChildGestures ? (
+        <ScrollGesture horizontal={props.horizontal}>{view}</ScrollGesture>
+      ) : (
+        view
+      )}
     </ScrollFadeFrame>
   );
 }

@@ -8,6 +8,7 @@ import { loadMoreAt } from '@repo/contracts/plugins/page-calls';
 import type { WireNode } from '@repo/contracts/plugins/wire';
 import {
   hashKey,
+  replaceEqualDeep,
   type QueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
@@ -141,8 +142,21 @@ export class PageAddresses {
     key: string,
     next: PageState,
   ): Promise<void> {
+    const before = this.shown(opening);
+    const tree = this.treeAt(this.addressOf(opening, next));
+
     try {
-      await this.client.fetchQuery(this.treeAt(this.addressOf(opening, next)));
+      await this.client.fetchQuery({
+        ...tree,
+        queryFn: async () => {
+          const answer = await tree.queryFn();
+
+          // The first draw at a new address can still reuse nodes from the tree on screen.
+          return before && answer.ok
+            ? { ...answer, root: replaceEqualDeep(before, answer.root) }
+            : answer;
+        },
+      });
     } catch (error) {
       this.asked.landed(key, next);
 

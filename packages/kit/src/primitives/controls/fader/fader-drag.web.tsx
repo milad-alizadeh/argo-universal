@@ -1,7 +1,10 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { View, type PointerEvent, type ViewProps } from 'react-native';
-import type { DragFrameProps } from './fader-drag';
-import { DragTracker, type Point } from './fader-drag-tracker';
+import { DragTracker, type DragSource, type Point } from './fader-drag-tracker';
+
+interface DragFrameProps extends ViewProps {
+  source: DragSource & { onDrag: (value: number) => void };
+}
 
 const pointOf = ({ nativeEvent }: PointerEvent): Point => ({
   x: nativeEvent.clientX,
@@ -16,10 +19,13 @@ function capture(event: PointerEvent): void {
     currentTarget.setPointerCapture(event.nativeEvent.pointerId);
 }
 
-const handlersFor = (tracker: DragTracker): ViewProps => ({
+const handlersFor = (
+  tracker: DragTracker,
+  onDrag: (value: number) => void,
+): ViewProps => ({
   onPointerDown: (event) => tracker.down(pointOf(event)),
   onPointerMove: (event) => {
-    if (tracker.move(pointOf(event))) capture(event);
+    if (tracker.move(pointOf(event), onDrag)) capture(event);
   },
   onPointerUp: () => tracker.up(),
   onPointerCancel: () => tracker.up(),
@@ -31,9 +37,7 @@ const handlersFor = (tracker: DragTracker): ViewProps => ({
  */
 export function DragFrame({ source, ...frame }: DragFrameProps): ReactElement {
   const [tracker] = useState(() => new DragTracker(source));
-  const [handlers] = useState(() => handlersFor(tracker));
-
   useEffect(() => tracker.update(source));
 
-  return <View {...frame} {...handlers} />;
+  return <View {...frame} {...handlersFor(tracker, source.onDrag)} />;
 }
