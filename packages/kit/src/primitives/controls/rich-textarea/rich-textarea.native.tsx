@@ -120,6 +120,7 @@ function useFieldHandle(
   const inputRef = useRef<TextInputInstance>(null);
 
   const handle = (): RichTextareaHandle => ({
+    focus: (): void => inputRef.current?.focus(),
     insertWord: (word): void => {
       inputRef.current?.focus();
       insertWord(word);

@@ -1,4 +1,9 @@
+import { Icon } from '@expo/ui';
 import {
+  AnimatedVisibility,
+  Box,
+  EnterTransition,
+  ExitTransition,
   FilledIconButton,
   IconButton as ComposeIconButton,
   FilledTonalIconButton,
@@ -7,7 +12,11 @@ import { semantics } from '@expo/ui/jetpack-compose/modifiers';
 import type { ComponentProps, ReactElement } from 'react';
 import { useNativeTheme } from '#kit/native-theme';
 import { Host } from '#primitives/native/host';
+import { useIconPixels } from '../../../symbols/icon-size';
+import { resolveIcon } from '../../../symbols/icon-symbol';
 import { NativeIcon } from '../../../symbols/native-icon';
+import { svgDrawing } from '../../../symbols/svg-drawings.android';
+import { useReducedMotionNow } from '../../../use-reduced-motion-now';
 import type { IconButtonProps } from './icon-button';
 import { androidGlyphOf, androidModifiersOf } from './icon-button-android-size';
 import { sizeOf, variantOf } from './icon-button-defaults';
@@ -38,16 +47,62 @@ export function ComposeControl(props: IconButtonProps): ReactElement {
 
   return (
     <Control {...useComposeProps(props)}>
-      <ControlIcon {...props} />
+      {props.alternateIcon ? (
+        <CrossfadingGlyph {...props} alternateIcon={props.alternateIcon} />
+      ) : (
+        <ControlIcon {...props} />
+      )}
     </Control>
   );
 }
 
+const glyphEnter = EnterTransition.fadeIn();
+
+const glyphExit = ExitTransition.fadeOut();
+
+function CrossfadingGlyph({
+  alternateIcon,
+  ...props
+}: IconButtonProps &
+  Required<Pick<IconButtonProps, 'alternateIcon'>>): ReactElement {
+  const reducedMotion = useReducedMotionNow();
+  const { visible, name } = alternateIcon;
+
+  if (reducedMotion)
+    return <ControlIcon {...props} icon={visible ? name : props.icon} />;
+
+  return (
+    <Box contentAlignment="center">
+      <AnimatedVisibility
+        visible={!visible}
+        enterTransition={glyphEnter}
+        exitTransition={glyphExit}
+      >
+        <ControlIcon {...props} />
+      </AnimatedVisibility>
+      <AnimatedVisibility
+        visible={visible}
+        enterTransition={glyphEnter}
+        exitTransition={glyphExit}
+      >
+        <ControlIcon {...props} icon={name} />
+      </AnimatedVisibility>
+    </Box>
+  );
+}
+
 function ControlIcon(props: IconButtonProps): ReactElement {
+  const { symbol } = resolveIcon(props.icon);
+  const size = androidGlyphOf(sizeOf(props));
+  const pixels = useIconPixels(size);
+
+  if ('svg' in symbol)
+    return <Icon name={svgDrawing(symbol.svg)} size={pixels} />;
+
   return (
     <NativeIcon
       name={props.icon}
-      size={androidGlyphOf(sizeOf(props))}
+      size={size}
       filled={props.selected ?? false}
       color={undefined}
     />

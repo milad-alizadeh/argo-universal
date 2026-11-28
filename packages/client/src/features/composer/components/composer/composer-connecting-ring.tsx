@@ -1,10 +1,12 @@
 import { useAnimatedStyle } from '@repo/kit/animated-hooks';
+import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { useEffect } from 'react';
 import Animated, {
   cancelAnimation,
   Easing,
+  ReduceMotion,
   type SharedValue,
   useSharedValue,
   withRepeat,
@@ -32,14 +34,29 @@ const fullTurn = 360;
 const arcPath = 'M14 2.5A11.5 11.5 0 0 1 25.5 14';
 
 function useTurn(): SharedValue<number> {
+  const reducedMotion = useReducedMotionNow();
   const turn = useSharedValue(0);
 
   useEffect(() => {
+    if (reducedMotion) {
+      turn.set(0);
+
+      return;
+    }
+
     const timing = { duration: turnMilliseconds, easing: Easing.linear };
-    turn.set(withRepeat(withTiming(1, timing), -1));
+    turn.set(
+      withRepeat(
+        withTiming(1, timing),
+        -1,
+        false,
+        undefined,
+        ReduceMotion.Never,
+      ),
+    );
 
     return (): void => cancelAnimation(turn);
-  }, [turn]);
+  }, [reducedMotion, turn]);
 
   return turn;
 }
@@ -85,9 +102,9 @@ function useTurnStyle(): ReturnType<typeof useAnimatedStyle> {
  * It sits over the End button and takes no press, so pressing End still cancels the call. It fades in and out.
  */
 export function ConnectingRing({
-  inset,
+  centered,
 }: {
-  inset: boolean;
+  centered: boolean;
 }): React.JSX.Element {
   const style = useTurnStyle();
 
@@ -96,7 +113,7 @@ export function ConnectingRing({
       testID={connectingRingId}
       className={cn(
         'pointer-events-none absolute inset-0',
-        inset && 'items-center justify-center',
+        centered && 'items-center justify-center',
       )}
       style={style}
       entering={ringEntering}

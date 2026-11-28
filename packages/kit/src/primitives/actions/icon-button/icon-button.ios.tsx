@@ -73,7 +73,12 @@ export function IconButton(props: IconButtonProps): ReactElement {
 
 function SystemIconButton(props: IconButtonProps): ReactElement {
   const fixed = useFixedSizeChrome();
-  const glyph = iconButtonGlyph(props.icon, props.selected ?? false);
+
+  const icon = props.alternateIcon?.visible
+    ? props.alternateIcon.name
+    : props.icon;
+
+  const glyph = iconButtonGlyph(icon, props.selected ?? false);
 
   return (
     <Host seed="primary" matchContents>
@@ -95,7 +100,7 @@ function SystemIconButton(props: IconButtonProps): ReactElement {
           {glyph.kind === 'asset' ? (
             <Image assetName={glyph.name} />
           ) : (
-            <HostedGlyph {...props} />
+            <HostedGlyph {...props} icon={icon} />
           )}
         </SwiftButton>
       )}

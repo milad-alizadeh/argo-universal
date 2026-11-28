@@ -11,7 +11,11 @@ function layoutOf(
   return {
     wide,
     inactive: false,
-    field: { attach: vi.fn<() => void>(), insertWord },
+    field: {
+      attach: vi.fn<() => void>(),
+      focus: vi.fn<() => void>(),
+      insertWord,
+    },
     props: { onAttachImages: vi.fn<() => void>(), ...props },
   };
 }

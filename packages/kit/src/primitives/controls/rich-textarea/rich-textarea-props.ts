@@ -16,6 +16,7 @@ export type { ReferenceOption } from './rich-textarea-references';
 
 // What a parent can ask of the field, on every platform.
 export interface RichTextareaHandle {
+  focus: () => void;
   // Focuses the field and puts the word at the caret, a space before it when the text there is not whitespace.
   insertWord: (word: string) => void;
 }

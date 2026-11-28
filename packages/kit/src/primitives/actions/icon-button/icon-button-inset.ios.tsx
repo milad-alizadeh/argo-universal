@@ -1,5 +1,11 @@
-import type { ReactElement } from 'react';
+import { type ReactElement, useLayoutEffect } from 'react';
 import { Pressable, View } from 'react-native';
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useUniwind } from 'uniwind';
 import {
   insetControlHeight,
@@ -10,6 +16,9 @@ import {
 import { cn } from '#kit/utils';
 import { Icon } from '#primitives/content/icon';
 import { LiquidGlass } from '#primitives/content/liquid-glass';
+import { bezierEasing } from '../../../bezier-easing';
+import { easingCurve, motionDuration } from '../../../motion';
+import { useReducedMotionNow } from '../../../use-reduced-motion-now';
 import type { IconButtonProps } from './icon-button';
 import { variantOf } from './icon-button-defaults';
 import { pressOf } from './icon-button-press';
@@ -54,14 +63,16 @@ type SurfaceProps = IconButtonProps & { darkGlass: boolean; pressed: boolean };
 
 function InsetSurface(props: SurfaceProps): ReactElement {
   const primary = variantOf(props) === 'primary';
+  const ink = glyphInk(props, primary);
 
-  const glyph = (
-    <Icon
-      name={props.icon}
-      size="sm"
-      filled={props.selected ?? false}
-      className={glyphInk(props, primary)}
+  const glyph = props.alternateIcon ? (
+    <InsetGlyphCrossfade
+      {...props}
+      alternateIcon={props.alternateIcon}
+      ink={ink}
     />
+  ) : (
+    <InsetGlyph {...props} ink={ink} />
   );
 
   const pressLook = props.pressed && 'opacity-75';
@@ -86,6 +97,64 @@ function InsetSurface(props: SurfaceProps): ReactElement {
       )}
     >
       {glyph}
+    </View>
+  );
+}
+
+type GlyphProps = Pick<IconButtonProps, 'icon' | 'selected'> & { ink: string };
+
+function InsetGlyph({ icon, selected, ink }: GlyphProps): ReactElement {
+  return (
+    <Icon name={icon} size="sm" filled={selected ?? false} className={ink} />
+  );
+}
+
+const fade = {
+  duration: motionDuration.exit,
+  easing: bezierEasing(easingCurve.standard),
+  reduceMotion: ReduceMotion.Never,
+};
+
+function InsetGlyphCrossfade({
+  alternateIcon,
+  ...props
+}: GlyphProps &
+  Required<Pick<IconButtonProps, 'alternateIcon'>>): ReactElement {
+  const target = Number(alternateIcon.visible);
+  const reducedMotion = useReducedMotionNow();
+  const progress = useSharedValue(target);
+
+  useLayoutEffect(() => {
+    progress.set(reducedMotion ? target : withTiming(target, fade));
+  }, [progress, reducedMotion, target]);
+
+  const primaryOpacity = useAnimatedStyle(() => ({
+    opacity: 1 - progress.get(),
+  }));
+
+  const alternateOpacity = useAnimatedStyle(() => ({
+    opacity: progress.get(),
+  }));
+
+  if (reducedMotion)
+    return (
+      <InsetGlyph
+        {...props}
+        icon={alternateIcon.visible ? alternateIcon.name : props.icon}
+      />
+    );
+
+  return (
+    <View pointerEvents="none" accessible={false} accessibilityElementsHidden>
+      <Animated.View style={primaryOpacity}>
+        <InsetGlyph {...props} />
+      </Animated.View>
+      <Animated.View
+        className="absolute inset-0 items-center justify-center"
+        style={alternateOpacity}
+      >
+        <InsetGlyph {...props} icon={alternateIcon.name} />
+      </Animated.View>
     </View>
   );
 }

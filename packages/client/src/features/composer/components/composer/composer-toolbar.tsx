@@ -1,7 +1,7 @@
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import {
   ComposerAgentModelControl,
@@ -136,27 +136,39 @@ function ComposerSendButton(layout: SendLayout): React.JSX.Element {
   );
 }
 
-// While the call connects, End carries the turning ring; the voice button and End turn into each other as a call starts and ends.
 function PrimaryButton(layout: SendLayout): React.JSX.Element {
-  const morph = useCallGlyphMorph(layout.sendState);
+  const phone =
+    usesPhoneComposer(layout.wide) ||
+    (!layout.wide && Platform.OS === 'android');
 
   return (
     <View>
-      <Animated.View style={morph}>
-        <IconButton {...sendButtonProps(layout)} />
-      </Animated.View>
-      {layout.sendState === 'connecting' && (
-        <ConnectingRing inset={usesPhoneComposer(layout.wide)} />
+      {phone ? (
+        <IconButton {...sendButtonProps(layout, true)} />
+      ) : (
+        <MorphingButton {...layout} />
       )}
+      {layout.sendState === 'connecting' && <ConnectingRing centered={phone} />}
     </View>
+  );
+}
+
+function MorphingButton(layout: SendLayout): React.JSX.Element {
+  const morph = useCallGlyphMorph(layout.sendState);
+
+  return (
+    <Animated.View style={morph}>
+      <IconButton {...sendButtonProps(layout, false)} />
+    </Animated.View>
   );
 }
 
 function sendButtonProps(
   layout: SendLayout,
+  phone: boolean,
 ): React.ComponentProps<typeof IconButton> {
   return {
-    ...sendButtonAction(layout),
+    ...sendButtonAction(layout, phone),
     ...filledSendProps,
     inset: usesPhoneComposer(layout.wide),
     'aria-busy': layout.sendState === 'sending',
