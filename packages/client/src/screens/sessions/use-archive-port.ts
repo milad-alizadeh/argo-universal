@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useTRPC, useTRPCClient, type TRPC } from '#features/connection';
-import { archivedToast } from '#features/sessions';
+import { archivedToast, resumeSchedulesToast } from '#features/sessions';
 import type { ArchivePort } from './archive-session-mutations';
 
 type SessionListData = SessionListOutput | InfiniteData<SessionListOutput>;
@@ -54,6 +54,10 @@ function announce(title: string, undo: () => void): void {
   showToast({ ...archivedToast(undo), title });
 }
 
+function offerResume(count: number, resume: () => void): void {
+  showToast(resumeSchedulesToast(count, resume));
+}
+
 function listCalls(
   queryClient: QueryClient,
   trpc: TRPC,
@@ -81,7 +85,7 @@ async function sendArchive(
     );
 }
 
-type Calls = Pick<ArchivePort, 'archive' | 'unarchive'> & {
+type Calls = Pick<ArchivePort, 'archive' | 'unarchive' | 'resume'> & {
   inspect: (
     sessionId: string,
   ) => Promise<SessionArchiveOutput['checkoutConfirmation']>;
@@ -96,13 +100,29 @@ async function inspectCheckout(
   ).checkoutConfirmation;
 }
 
-function serverCalls(client: ReturnType<typeof useTRPCClient>): Calls {
+function serverCalls(
+  client: ReturnType<typeof useTRPCClient>,
+  queryClient: QueryClient,
+  trpc: TRPC,
+): Calls {
   return {
     inspect: (sessionId) => inspectCheckout(client, sessionId),
     archive: (sessionId, checkoutApproval) =>
       sendArchive(client, sessionId, checkoutApproval),
-    unarchive: async (sessionId) => {
-      await client.session.unarchive.mutate({ sessionId });
+    unarchive: (sessionId) => client.session.unarchive.mutate({ sessionId }),
+    resume: async (schedule) => {
+      await client.session.manageSchedule.mutate({
+        ...schedule,
+        action: 'resume',
+      });
+      void queryClient.invalidateQueries(
+        trpc.project.scheduleList.pathFilter(),
+      );
+      void queryClient.invalidateQueries(
+        trpc.session.listSchedules.queryFilter({
+          sessionId: schedule.sessionId,
+        }),
+      );
     },
   };
 }
@@ -115,9 +135,10 @@ export function useArchivePort(): ArchivePort & Calls {
 
   return useMemo(
     () => ({
-      ...serverCalls(client),
+      ...serverCalls(client, queryClient, trpc),
       ...listCalls(queryClient, trpc),
       announce,
+      offerResume,
       fail: showFailure,
     }),
     [client, trpc, queryClient],

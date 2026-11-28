@@ -77,7 +77,19 @@ it('edits the instructions of a paused task Schedule and keeps its Agent and Che
   ]);
 }, 30000);
 
-it('pauses every Schedule of a Session when the Session is archived', async () => {
+async function expectPausedSchedules(
+  session: Awaited<ReturnType<typeof startAcpEngine>>['caller']['session'],
+  target: { sessionId: string },
+  ids: readonly string[],
+): Promise<void> {
+  const paused = (await session.listSchedules(target))
+    .filter((schedule) => schedule.paused)
+    .map(({ id }) => id);
+
+  expect(paused.sort()).toEqual([...ids].sort());
+}
+
+it('offers only the Schedules paused by Archive when the Session is restored', async () => {
   const host = await startAcpEngine({ steps: [] });
   const { project, session } = host.caller;
 
@@ -87,23 +99,62 @@ it('pauses every Schedule of a Session when the Session is archived', async () =
     cadence: { type: 'interval', intervalSeconds: 3600 },
   });
 
-  await session.schedulePrompt({
-    sessionId: saved.sessionId,
+  const target = { sessionId: saved.sessionId };
+
+  const schedule = {
+    ...target,
     intervalSeconds: 3600,
-    prompt: [{ type: 'text', text: 'Check the deploy' }],
+    prompt: [{ type: 'text' as const, text: 'Check the deploy' }],
+  };
+
+  const followUp = await session.schedulePrompt(schedule);
+  const manuallyPaused = await session.schedulePrompt(schedule);
+  await session.manageSchedule({
+    ...target,
+    id: manuallyPaused.id,
+    action: 'pause',
   });
   await waitForAcpSessionIdle(host, saved.sessionId);
-  await session.archive({ sessionId: saved.sessionId });
 
-  await expect
-    .poll(async () =>
-      (await session.listSchedules({ sessionId: saved.sessionId })).map(
-        ({ paused }) => paused,
-      ),
-    )
-    .toEqual([true, true]);
+  await session.archive(target);
+
+  await expectPausedSchedules(session, target, [
+    saved.id,
+    followUp.id,
+    manuallyPaused.id,
+  ]);
   expect(await project.scheduleList({ projectId })).toMatchObject([
     { id: saved.id, paused: true },
+  ]);
+
+  const { resumableSchedules } = await session.unarchive(target);
+  expect(resumableSchedules).toEqual(
+    expect.arrayContaining([
+      { ...target, id: saved.id },
+      { ...target, id: followUp.id },
+    ]),
+  );
+  expect(resumableSchedules).toHaveLength(2);
+  await expectPausedSchedules(session, target, [
+    saved.id,
+    followUp.id,
+    manuallyPaused.id,
+  ]);
+
+  for (const item of resumableSchedules ?? []) {
+    await session.manageSchedule({ ...item, action: 'resume' });
+  }
+
+  await expectPausedSchedules(session, target, [manuallyPaused.id]);
+
+  await session.archive(target);
+  await expect(
+    session.manageSchedule({ ...target, id: saved.id, action: 'resume' }),
+  ).rejects.toThrow('Only a Schedule in an active Session can resume');
+  await expectPausedSchedules(session, target, [
+    saved.id,
+    followUp.id,
+    manuallyPaused.id,
   ]);
 }, 30000);
 

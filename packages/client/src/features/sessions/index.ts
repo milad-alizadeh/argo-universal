@@ -250,6 +250,8 @@ export {
 
 export { archivedToast } from './components/archive-session/archived-toast';
 
+export { resumeSchedulesToast } from './components/archive-session/resume-schedules-toast';
+
 export { SessionRow } from './components/session-row/session-row';
 
 export {

@@ -38,6 +38,12 @@ export const SessionUnarchiveInput = z.strictObject({
 
 export type SessionUnarchiveInput = z.infer<typeof SessionUnarchiveInput>;
 
-export const SessionUnarchiveOutput = z.strictObject({});
+export const SessionUnarchiveOutput = z.strictObject({
+  resumableSchedules: z
+    .array(
+      z.strictObject({ sessionId: sessionColumns.shape.id, id: z.string() }),
+    )
+    .optional(),
+});
 
 export type SessionUnarchiveOutput = z.infer<typeof SessionUnarchiveOutput>;

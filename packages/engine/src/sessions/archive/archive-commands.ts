@@ -3,6 +3,7 @@ import type {
   SessionUnarchiveOutput,
 } from '@repo/contracts';
 import { TRPCError } from '@trpc/server';
+import { resumableArchiveSchedules } from '../schedule-state';
 import { sendSessionCommand } from '../session-command';
 import type { SessionActorRef } from '../session-machine';
 import type { HandlerSources } from '../session-sources';
@@ -159,5 +160,10 @@ export async function unarchiveSession(
 
   requireUndoSucceeded(outcome);
 
-  return {};
+  const resumableSchedules = resumableArchiveSchedules(
+    sources.database,
+    outcome.context.archivePausedSchedules ?? [],
+  );
+
+  return resumableSchedules.length ? { resumableSchedules } : {};
 }

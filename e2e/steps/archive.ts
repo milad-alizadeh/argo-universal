@@ -3,8 +3,10 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import type { Locator, Page } from '@playwright/test';
+import { z } from 'zod';
 import { expect } from '../fixtures';
 import { localRequests } from './agent-requests';
+import { sessionId } from './feed';
 import { Given, When, Then } from './fixtures';
 import {
   archivedSessionRow,
@@ -12,6 +14,7 @@ import {
   openSessionRow,
   sessionRow,
 } from './live-session';
+import { mutate, mutateWithResult, query } from './server-query';
 
 const archivedToastTitle = /session archived/i;
 
@@ -142,5 +145,97 @@ Then(
     await expect(
       menu.getByRole('menuitem', { name: 'Rename', exact: true }),
     ).toBeEnabled();
+  },
+);
+
+const scheduleId = z.object({ id: z.string() });
+
+const scheduleStates = z.array(
+  z.object({
+    paused: z.boolean(),
+    prompt: z.array(z.object({ text: z.string() })),
+  }),
+);
+
+const activeSchedule = 'Check the active Schedule';
+
+const pausedSchedule = 'Check the manually paused Schedule';
+
+Given(
+  'the Session has an active Schedule and a manually paused Schedule',
+  async ({ page, server }): Promise<void> => {
+    const target = { sessionId: sessionId(page) };
+    const connection = { page, httpUrl: server.httpUrl };
+
+    const createSchedule = (
+      text: string,
+    ): Promise<z.infer<typeof scheduleId>> =>
+      mutateWithResult({
+        ...connection,
+        procedure: 'session.schedulePrompt',
+        input: {
+          ...target,
+          intervalSeconds: 3600,
+          prompt: [{ type: 'text', text }],
+        },
+        output: scheduleId,
+      });
+
+    await createSchedule(activeSchedule);
+    const { id } = await createSchedule(pausedSchedule);
+    await mutate({
+      ...connection,
+      procedure: 'session.manageSchedule',
+      input: { ...target, id, action: 'pause' },
+    });
+  },
+);
+
+async function expectSchedules(
+  page: Page,
+  httpUrl: string,
+  activeIsPaused: boolean,
+): Promise<void> {
+  const row = liveSessionRow(page);
+
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect
+    .poll(() =>
+      query({
+        page,
+        httpUrl,
+        procedure: 'session.listSchedules',
+        input: { sessionId: sessionId(page) },
+        output: scheduleStates,
+      }),
+    )
+    .toEqual(
+      expect.arrayContaining([
+        { paused: activeIsPaused, prompt: [{ text: activeSchedule }] },
+        { paused: true, prompt: [{ text: pausedSchedule }] },
+      ]),
+    );
+}
+
+const resumeOffer = (page: Page): Locator =>
+  page.getByRole('button', { name: 'Resume', exact: true });
+
+Then(
+  'both Schedules are paused and Resume is offered',
+  async ({ page, server }): Promise<void> => {
+    await expect(resumeOffer(page)).toBeVisible();
+    await expectSchedules(page, server.httpUrl, true);
+  },
+);
+
+When('I resume the Schedule after Undo', async ({ page }): Promise<void> => {
+  await resumeOffer(page).click();
+});
+
+Then(
+  'only the manually paused Schedule stays paused',
+  async ({ page, server }): Promise<void> => {
+    await expectSchedules(page, server.httpUrl, false);
   },
 );

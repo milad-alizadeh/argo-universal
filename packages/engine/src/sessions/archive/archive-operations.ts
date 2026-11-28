@@ -57,7 +57,7 @@ export async function saveSessionArchive(
   context: SessionContext,
   writer: WriterActorRef | undefined,
   archivedAt: number | null = context.input.now(),
-): Promise<void> {
+): Promise<SessionArchiveJob['pausedSchedules']> {
   if (!writer) throw new Error('Database Writer is unavailable');
 
   const { database } = context.input;
@@ -66,13 +66,13 @@ export async function saveSessionArchive(
   const keep =
     archivedAt !== null && projectKeepsCheckout(database, context.projectId);
 
-  await writeDatabaseJobAndWaitForCommit(
-    writer,
-    new SessionArchiveJob(sessionIds, archivedAt, keep),
-    true,
-  );
+  const job = new SessionArchiveJob(sessionIds, archivedAt, keep);
+
+  await writeDatabaseJobAndWaitForCommit(writer, job, true);
 
   if (archivedAt !== null) await closeArchivedTerminals(context, sessionIds);
+
+  return job.pausedSchedules;
 }
 
 async function closeArchivedTerminals(
