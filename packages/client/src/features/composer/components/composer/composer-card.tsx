@@ -44,14 +44,21 @@ const fieldClass = 'px-4 wide:px-4.75 pb-2 type-body';
 const fieldClassOf = (props: TextLayout['props']): string =>
   cn(fieldClass, edgeOf(props) ? 'pt-1.5' : 'pt-3');
 
+export const sessionMessagePlaceholder = 'Message the Agent';
+
 function textInputProps(layout: Omit<TextLayout, 'field'>): MessageField {
-  const { props, inactive, send, modifiedSend } = layout;
+  const { props, inactive, send, modifiedSend, wide } = layout;
+
+  const placeholder =
+    !wide && props.conversation?.kind === 'connecting'
+      ? sessionMessagePlaceholder
+      : (props.placeholder ?? '');
 
   return {
     accessibilityLabel: 'Message',
     fieldClassName: fieldClassOf(props),
     autoFocus: !inactive,
-    placeholder: props.placeholder ?? '',
+    placeholder,
     value: props.draft.text,
     disabled: inactive,
     ...draftChanges(props),
