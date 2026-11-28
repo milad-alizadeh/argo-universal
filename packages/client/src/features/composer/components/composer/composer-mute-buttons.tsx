@@ -12,6 +12,7 @@ import type {
   ComposerConversation,
   ComposerConversationMutes,
 } from './composer-types';
+import { usesPhoneComposer } from './phone-composer';
 
 export const microphoneButtonId = 'composer-microphone';
 
@@ -26,10 +27,13 @@ type MuteButton = {
 };
 
 // Mic and speaker: Muted circles beside End, as the Conversation page draws them. A muted one swaps to its slashed glyph, in red.
-function MuteIconButton(button: MuteButton): React.JSX.Element {
+function MuteIconButton(
+  button: MuteButton & { inset: boolean },
+): React.JSX.Element {
   return (
     <IconButton
       variant="secondary"
+      inset={button.inset}
       size="sm"
       control
       testID={button.id}
@@ -103,10 +107,11 @@ const muteRowClass = (leaving: boolean): string =>
 function ShownMute(props: {
   style: CallControlsMotion['room'];
   button: MuteButton;
+  inset?: boolean;
 }): React.JSX.Element {
   return (
     <Animated.View style={props.style}>
-      <MuteIconButton {...props.button} />
+      <MuteIconButton {...props.button} inset={props.inset ?? false} />
     </Animated.View>
   );
 }
@@ -118,7 +123,11 @@ function AnimatedMuteButtons(props: ShownMutes): React.JSX.Element {
   return (
     <Animated.View className="flex-row" style={motion.room}>
       <View className={muteRowClass(props.leaving)} onLayout={motion.measure}>
-        <ShownMute style={microphone} button={microphoneOf(props.mutes)} />
+        <ShownMute
+          style={microphone}
+          button={microphoneOf(props.mutes)}
+          inset={usesPhoneComposer(props.wide)}
+        />
         {props.wide && (
           <ShownMute style={speaker} button={speakerOf(props.mutes)} />
         )}

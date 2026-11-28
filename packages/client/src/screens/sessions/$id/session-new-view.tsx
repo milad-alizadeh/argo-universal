@@ -45,6 +45,7 @@ export interface ReadySessionNewViewProps {
   // The first prompt; sending it opens the Session.
   draft: ComposerDraft;
   onDraftChange: (draft: ComposerDraft) => void;
+  onAttachCamera?: () => void;
   onAttachImages: () => void;
   onAttachFiles: () => void;
   onDropFiles: (dropped: DroppedFiles) => void;

@@ -23,6 +23,7 @@ import type {
   ConfigurationActionsLayout,
   SendLayout,
 } from './composer-toolbar-types';
+import { usesPhoneComposer } from './phone-composer';
 
 /*
  * Attach and Send keep theirs, so a fixed glyph is never squeezed out of its box and painted over the pill
@@ -45,15 +46,21 @@ export function ComposerToolbar(layout: ToolbarLayout): React.JSX.Element {
  * `grow`, not `flex-1`: a zero basis would make the group's width count for nothing when the row decides
  * where to break, and the pills inside it would be crushed instead of moved to their own line.
  */
-const leftControlsClassName = (inactive: boolean): string =>
+const leftControlsClassName = (inactive: boolean, inset: boolean): string =>
   cn(
-    'min-w-0 max-w-full grow flex-row items-center gap-1',
+    'min-w-0 max-w-full grow flex-row items-center',
+    inset ? 'gap-2' : 'gap-1',
     inactive ? 'pointer-events-none' : 'pointer-events-box-none',
   );
 
 function ComposerLeftControls(layout: LeftControlsLayout): React.JSX.Element {
   return (
-    <View className={leftControlsClassName(layout.configurationInactive)}>
+    <View
+      className={leftControlsClassName(
+        layout.configurationInactive,
+        usesPhoneComposer(layout.wide),
+      )}
+    >
       <View className="shrink-0">
         <ComposerAttachmentOrCancel {...layout} />
       </View>
@@ -106,6 +113,7 @@ function ComposerConfigurationActions(
   layout: ConfigurationActionsLayout,
 ): React.JSX.Element | null {
   if (!layout.props.configuration) return null;
+  if (usesPhoneComposer(layout.wide) && !layout.props.queueEdit) return null;
 
   const controls = {
     configuration: layout.props.configuration,
@@ -118,14 +126,19 @@ function ComposerConfigurationActions(
 // The primary slot: Send, Stop, the voice button or End, or, with the call in another Session, the pointer to it.
 function ComposerSendButton(layout: SendLayout): React.JSX.Element {
   return layout.callPointer ? (
-    <ComposerCallPointer elsewhere={layout.callPointer} />
+    <ComposerCallPointer
+      elsewhere={layout.callPointer}
+      inset={usesPhoneComposer(layout.wide)}
+    />
   ) : (
     <PrimaryButton {...layout} />
   );
 }
 
 // While the call connects, End carries the turning ring; the voice button and End turn into each other as a call starts and ends.
-function PrimaryButton(layout: SendLayout): React.JSX.Element {
+function PrimaryButton(
+  layout: SendLayout & { wide: boolean },
+): React.JSX.Element {
   const morph = useCallGlyphMorph(layout.sendState);
 
   return (
@@ -139,13 +152,15 @@ function PrimaryButton(layout: SendLayout): React.JSX.Element {
 }
 
 function sendButtonProps(
-  layout: SendLayout,
+  layout: SendLayout & { wide: boolean },
 ): React.ComponentProps<typeof IconButton> {
   const action = sendButtonAction(layout);
 
   return {
     ...action,
     ...filledSendProps,
+    inset: usesPhoneComposer(layout.wide),
+    glassTint: action.accessibilityLabel === 'Send' ? 'dark' : undefined,
     'aria-busy': layout.sendState === 'sending',
   };
 }

@@ -35,15 +35,17 @@ function LiveDot(): React.JSX.Element {
  */
 export function ComposerCallPointer({
   elsewhere,
+  inset,
 }: {
   elsewhere: ComposerConversationElsewhere;
+  inset: boolean;
 }): React.JSX.Element {
   const props = pointerProps(elsewhere);
 
   return (
     <View>
       <Tooltip label={props.accessibilityLabel}>
-        <IconButton {...props} />
+        <IconButton {...props} inset={inset} />
       </Tooltip>
       <LiveDot />
     </View>
