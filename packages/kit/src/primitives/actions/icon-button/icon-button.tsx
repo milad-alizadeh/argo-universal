@@ -20,8 +20,9 @@ export type IconButtonProps = IconButtonDataProps & {
   control?: boolean;
   // A second glyph in the same button. The action and spoken label always describe the current state.
   alternateIcon?: { name: IconSymbol; visible: boolean };
-  // Keep the primary action's neutral glass treatment across themes.
-  appearance?: 'prominent-neutral';
+  // iOS Composer: a 32-point control in a 48-point touch target.
+  inset?: boolean;
+  glassTint?: 'dark';
 } & Omit<
     ComponentProps<typeof Pressable>,
     keyof IconButtonDataProps | 'children' | 'style' | 'className' | 'ref'

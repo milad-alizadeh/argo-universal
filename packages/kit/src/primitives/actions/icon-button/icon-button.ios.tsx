@@ -1,33 +1,26 @@
 import { RNHostView } from '@expo/ui';
-import { Button as SwiftButton, Image, ZStack } from '@expo/ui/swift-ui';
+import { Button as SwiftButton, Image } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
-  animation,
-  Animation,
   buttonBorderShape,
   buttonStyle,
   controlSize,
   disabled,
   dynamicTypeSize,
   labelStyle,
-  opacity,
-  tint,
 } from '@expo/ui/swift-ui/modifiers';
 import type { IconSize } from '@repo/contracts/kit-symbols';
 import type { IconButtonSize } from '@repo/contracts/kit-tokens';
 import type { ComponentProps, ReactElement } from 'react';
-import { useCSSVariable, useUniwind } from 'uniwind';
 import { Icon, IconSlot } from '#primitives/content/icon';
 import { liquidGlassAvailable } from '#primitives/content/liquid-glass';
 import { Host } from '#primitives/native/host';
-import { millisecondsPerSecond } from '../../../format-elapsed';
-import { motionDuration } from '../../../motion';
 import { nativeIconName } from '../../../symbols/native-icon-name';
-import { useReducedMotionNow } from '../../../use-reduced-motion-now';
 import { useFixedSizeChrome } from './fixed-size-chrome';
 import type { IconButtonProps } from './icon-button';
 import { sizeOf, variantOf } from './icon-button-defaults';
 import { iconButtonGlyph } from './icon-button-glyph';
+import { InsetIconButton } from './icon-button-inset.ios';
 import { pressOf } from './icon-button-press';
 
 type SwiftProps = ComponentProps<typeof SwiftButton>;
@@ -67,100 +60,59 @@ const hostedGlyphSizes = {
 const styles = liquidGlassAvailable ? glassStyles : borderedStyles;
 
 /*
- * Expo UI's icon button: the label is the spoken name, the glyph its image, and the control size the size. A glyph
+ * The stock Expo UI button: the label is the spoken name, the glyph its image, and the control size the size. A glyph
  * with no SF Symbol is the Button's own label view, and VoiceOver names the Button from the spoken name.
  */
 export function IconButton(props: IconButtonProps): ReactElement {
+  return props.inset ? (
+    <InsetIconButton {...props} />
+  ) : (
+    <SystemIconButton {...props} />
+  );
+}
+
+function SystemIconButton(props: IconButtonProps): ReactElement {
   const fixed = useFixedSizeChrome();
-  const glyph = iconButtonGlyph(props.icon, props.selected ?? false);
-  const modifiers = useIconButtonModifiers(props, fixed);
+
+  const icon = props.alternateIcon?.visible
+    ? props.alternateIcon.name
+    : props.icon;
+
+  const glyph = iconButtonGlyph(icon, props.selected ?? false);
 
   return (
     <Host seed="primary" matchContents>
-      {!props.alternateIcon && glyph.kind === 'system' ? (
+      {glyph.kind === 'system' ? (
         <SwiftButton
           label={props.accessibilityLabel}
           systemImage={glyph.name}
-          modifiers={modifiers}
+          modifiers={swiftButtonModifiers(props, fixed)}
           onPress={pressOf(props)}
         />
       ) : (
         <SwiftButton
           modifiers={[
-            ...modifiers,
+            ...swiftButtonModifiers(props, fixed),
             accessibilityLabel(props.accessibilityLabel),
           ]}
           onPress={pressOf(props)}
         >
-          <CustomGlyph {...props} glyph={glyph} />
+          {glyph.kind === 'asset' ? (
+            <Image assetName={glyph.name} />
+          ) : (
+            <HostedGlyph {...props} icon={icon} />
+          )}
         </SwiftButton>
       )}
     </Host>
   );
 }
 
-function useIconButtonModifiers(
-  props: IconButtonProps,
-  fixed: boolean,
-): NonNullable<SwiftProps['modifiers']> {
-  const { theme } = useUniwind();
-  const dark = useCSSVariable('--color-neutral-900');
-  const modifiers = swiftButtonModifiers(props, fixed);
-
-  if (
-    liquidGlassAvailable &&
-    props.appearance === 'prominent-neutral' &&
-    theme === 'dark' &&
-    typeof dark === 'string'
-  )
-    modifiers.push(tint(dark));
-
-  return modifiers;
-}
-
 // The glyph's colour is the one SwiftUI gives a system image: the prominent circle's foreground, else the tint.
 type HostedGlyphProps = Pick<
   IconButtonProps,
-  'icon' | 'variant' | 'size' | 'disabled' | 'selected'
+  'icon' | 'variant' | 'size' | 'disabled'
 >;
-
-function CustomGlyph(
-  props: IconButtonProps & { glyph: ReturnType<typeof iconButtonGlyph> },
-): ReactElement {
-  if (props.alternateIcon)
-    return <CrossfadingGlyph {...props} alternateIcon={props.alternateIcon} />;
-
-  return props.glyph.kind === 'asset' ? (
-    <Image assetName={props.glyph.name} />
-  ) : (
-    <HostedGlyph {...props} />
-  );
-}
-
-const glyphFade = Animation.easeInOut({
-  duration: motionDuration.exit / millisecondsPerSecond,
-});
-
-function CrossfadingGlyph({
-  alternateIcon,
-  ...props
-}: HostedGlyphProps &
-  Required<Pick<IconButtonProps, 'alternateIcon'>>): ReactElement {
-  const reducedMotion = useReducedMotionNow();
-  const { visible, name } = alternateIcon;
-  const motion = reducedMotion ? [] : [animation(glyphFade, visible)];
-
-  return (
-    <ZStack>
-      <ZStack modifiers={[opacity(visible ? 0 : 1), ...motion]}>
-        <HostedGlyph {...props} />
-      </ZStack>
-      <ZStack modifiers={[opacity(visible ? 1 : 0), ...motion]}>
-        <HostedGlyph {...props} icon={name} />
-      </ZStack>
-    </ZStack>
-  );
-}
 
 const hostedGlyphClass = (props: HostedGlyphProps): string => {
   if (props.disabled) return 'text-muted-foreground';
@@ -182,11 +134,7 @@ function HostedGlyph(props: HostedGlyphProps): ReactElement {
         pointerEvents="none"
         {...inertGlyphSlot}
       >
-        <Icon
-          name={props.icon}
-          filled={props.selected ?? false}
-          className={hostedGlyphClass(props)}
-        />
+        <Icon name={props.icon} className={hostedGlyphClass(props)} />
       </IconSlot>
     </RNHostView>
   );

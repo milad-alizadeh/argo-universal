@@ -24,13 +24,13 @@ function conversationGlyph(
   };
 }
 
-function sendAction(layout: SendLayout, phone: boolean): IconButtonProps {
+function sendAction(layout: SendLayout): IconButtonProps {
   const queue = sendsToQueue(layout.props);
 
   return {
     accessibilityLabel: queue ? 'Queue' : 'Send',
     icon: 'arrow-up',
-    appearance: phone && !queue ? 'prominent-neutral' : undefined,
+    glassTint: queue ? undefined : 'dark',
     disabled: layout.sendState !== 'ready',
     onPress: layout.send,
   };

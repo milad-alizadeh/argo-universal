@@ -6,6 +6,7 @@ export type AttachLayout = Pick<
 > & {
   props: Pick<
     ComposerProps,
+    | 'configuration'
     | 'queueEdit'
     | 'onAttachImages'
     | 'onAttachCamera'
@@ -24,13 +25,16 @@ export type PhoneStatusLayout = Pick<ComposerLayout, 'wide' | 'inactive'> & {
   props: Pick<ComposerProps, 'status'>;
 };
 
-export type ConfigurationActionsLayout = Pick<ComposerLayout, 'inactive'> & {
-  props: Pick<ComposerProps, 'configuration'>;
+export type ConfigurationActionsLayout = Pick<
+  ComposerLayout,
+  'inactive' | 'wide'
+> & {
+  props: Pick<ComposerProps, 'configuration' | 'queueEdit'>;
 };
 
 export type SendLayout = Pick<
   ComposerLayout,
-  'sendState' | 'callPointer' | 'send'
+  'sendState' | 'callPointer' | 'send' | 'wide'
 > & {
   props: Pick<
     ComposerProps,

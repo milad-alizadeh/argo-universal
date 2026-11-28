@@ -53,7 +53,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Argo uses the camera to read the code on your computer.",
+          "cameraPermission": "Argo uses the camera to pair a Device and attach photos to a prompt.",
           "recordAudioAndroid": false
         }
       ],
@@ -73,7 +73,7 @@
         "@config-plugins/react-native-webrtc",
         {
           "microphonePermission": "Argo uses the microphone so you can talk to a Session.",
-          "cameraPermission": "Argo uses the camera to read the code on your computer."
+          "cameraPermission": "Argo uses the camera to pair a Device and attach photos to a prompt."
         }
       ],
       "./plugins/with-custom-symbols.mjs",

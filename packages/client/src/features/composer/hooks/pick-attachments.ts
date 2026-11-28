@@ -5,7 +5,12 @@ import {
 } from '@repo/contracts';
 import { getDocumentAsync } from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { launchImageLibraryAsync } from 'expo-image-picker';
+import {
+  launchCameraAsync,
+  launchImageLibraryAsync,
+  requestCameraPermissionsAsync,
+  type ImagePickerResult,
+} from 'expo-image-picker';
 import type { PickedAttachment } from '../utils/attachment-draft';
 
 interface ChosenFile {
@@ -99,13 +104,27 @@ function imageName(file: File | Blob): string {
 
 // Opens the photo library, or the browser's file chooser, and returns none when the user cancels.
 export async function pickImages(): Promise<PickedAttachment[]> {
-  const result = await launchImageLibraryAsync({
-    mediaTypes: ['images'],
-    allowsMultipleSelection: true,
-    quality: 1,
-  });
+  return pickedImages(
+    await launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      quality: 1,
+    }),
+  );
+}
 
-  if (result.canceled) return [];
+export async function pickCamera(): Promise<PickedAttachment[]> {
+  const permission = await requestCameraPermissionsAsync();
+
+  if (!permission.granted) throw new Error('Camera access is unavailable');
+
+  return pickedImages(
+    await launchCameraAsync({ mediaTypes: ['images'], quality: 1 }),
+  );
+}
+
+function pickedImages(result: ImagePickerResult): Promise<PickedAttachment[]> {
+  if (result.canceled) return Promise.resolve([]);
 
   return fromPicker(result.assets, (asset, file) => ({
     key: asset.assetId ?? asset.uri,

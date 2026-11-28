@@ -253,6 +253,37 @@ it('writes only the query that changed', async () => {
   expect(written.mock.calls[0]?.[0]).toContain('session-1');
 });
 
+it('restores the latest saved Feed after reopening an evicted Feed', async () => {
+  const app = startApp('studio');
+  const key = feedKey('session-1');
+  app.queryClient.setQueryData(key, heldFeed);
+  await vi.advanceTimersByTimeAsync(writeWindowMs);
+
+  app.queryClient.removeQueries({ queryKey: key, exact: true });
+  const reopened = revised(1);
+  app.queryClient.setQueryData(key, reopened);
+  await app.quit();
+
+  const restarted = startApp('studio');
+  expect(await restarted.read(key)).toEqual(reopened);
+  await restarted.quit();
+});
+
+it('leaves the saved Feed copy when an evicted query has a write queued', async () => {
+  const app = startApp('studio');
+  const key = feedKey('session-1');
+  app.queryClient.setQueryData(key, heldFeed);
+  await vi.advanceTimersByTimeAsync(writeWindowMs);
+
+  app.queryClient.setQueryData(key, revised(1));
+  app.queryClient.removeQueries({ queryKey: key, exact: true });
+  await app.quit();
+
+  const restarted = startApp('studio');
+  expect(await restarted.read(key)).toEqual(heldFeed);
+  await restarted.quit();
+});
+
 it('writes what is waiting when the App goes to the background, which may be the last it runs', async () => {
   const app = startApp('studio');
   const written = vi.spyOn(AsyncStorage, 'setItem');

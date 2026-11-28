@@ -101,6 +101,7 @@ describe('send button', () => {
         sendState: 'conversation',
         callPointer: undefined,
         send: noop,
+        wide: false,
       },
       true,
     );
@@ -111,6 +112,7 @@ describe('send button', () => {
         sendState: 'connecting',
         callPointer: undefined,
         send: noop,
+        wide: false,
       },
       true,
     );

@@ -1,6 +1,7 @@
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { Tooltip } from '@repo/kit/primitives/overlays/tooltip';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
+import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { View } from 'react-native';
 import type { ComposerConversationElsewhere } from './composer-types';
@@ -21,9 +22,14 @@ const pointerProps = (
 });
 
 // A live call, shown as the running Session's dot on the button's corner.
-function LiveDot(): React.JSX.Element {
+function LiveDot({ inset }: { inset: boolean }): React.JSX.Element {
   return (
-    <View className="pointer-events-none absolute -top-0.5 -right-0.5">
+    <View
+      className={cn(
+        'pointer-events-none absolute',
+        inset ? 'top-1.5 right-1.5' : '-top-0.5 -right-0.5',
+      )}
+    >
       <StatusDot tone="success" pulse />
     </View>
   );
@@ -35,17 +41,19 @@ function LiveDot(): React.JSX.Element {
  */
 export function ComposerCallPointer({
   elsewhere,
+  inset,
 }: {
   elsewhere: ComposerConversationElsewhere;
+  inset: boolean;
 }): React.JSX.Element {
   const props = pointerProps(elsewhere);
 
   return (
     <View>
       <Tooltip label={props.accessibilityLabel}>
-        <IconButton {...props} />
+        <IconButton {...props} inset={inset} />
       </Tooltip>
-      <LiveDot />
+      <LiveDot inset={inset} />
     </View>
   );
 }

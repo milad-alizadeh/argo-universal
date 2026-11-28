@@ -4,6 +4,7 @@ import type { NewSessionWiring, ReadyProps } from './new-session-wiring';
 type DraftProps = ReadyProps<
   | 'draft'
   | 'onDraftChange'
+  | 'onAttachCamera'
   | 'onAttachImages'
   | 'onAttachFiles'
   | 'onDropFiles'
@@ -18,6 +19,7 @@ export const draftProps = ({
 }: NewSessionWiring): DraftProps => ({
   draft: attachmentDraft.draft,
   onDraftChange: attachmentDraft.changeDraft,
+  onAttachCamera: attachmentDraft.attachCamera,
   onAttachImages: () => void attachmentDraft.attachImages(),
   onAttachFiles: () => void attachmentDraft.attachFiles(),
   onDropFiles: (dropped) => void attachmentDraft.attachDroppedFiles(dropped),
