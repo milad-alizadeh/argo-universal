@@ -39,6 +39,7 @@ function MuteIconButton(
       testID={button.id}
       accessibilityLabel={button.label}
       aria-pressed={button.muted}
+      accessibilityState={{ selected: button.muted }}
       danger={button.muted}
       icon={button.icon}
       onPress={button.onPress}

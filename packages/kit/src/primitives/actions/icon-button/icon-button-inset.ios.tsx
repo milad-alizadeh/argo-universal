@@ -31,10 +31,9 @@ export function InsetIconButton(props: IconButtonProps): ReactElement {
       accessibilityLabel={props.accessibilityLabel}
       accessibilityState={{
         ...props.accessibilityState,
-        selected: props.selected,
+        selected: props.selected ?? props.accessibilityState?.selected,
       }}
       aria-busy={props['aria-busy']}
-      aria-pressed={props['aria-pressed']}
       disabled={props.disabled ?? false}
       onPress={pressOf(props)}
       testID={props.testID}

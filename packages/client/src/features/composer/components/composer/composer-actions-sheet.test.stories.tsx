@@ -40,7 +40,7 @@ function ComposerActions(): ReactElement {
 }
 
 const meta = {
-  title: 'Tests/Composer/ComposerActions',
+  title: 'Tests/Composer/ActionsSheet',
   component: ComposerActions,
   beforeEach: (): Promise<void> => settleLayout('phone'),
 } satisfies Meta<typeof ComposerActions>;
