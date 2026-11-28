@@ -58,6 +58,7 @@ export function useFeedAnchors(input: AnchorInput): FeedAnchors {
   const enabled = shown && !input.opensAtStart;
   const animatesTurn = enabled && input.turnRunning;
   const animatesSpeech = enabled && input.conversationActive === true;
+
   const followsLiveRows =
     Platform.OS === 'ios' && (animatesTurn || animatesSpeech);
 
