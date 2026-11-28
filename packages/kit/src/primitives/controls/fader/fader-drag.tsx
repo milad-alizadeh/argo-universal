@@ -1,4 +1,10 @@
-import { useContext, useEffect, useState, type ReactElement } from 'react';
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import { View, type ViewProps } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { ScrollGestureContext } from '../../../scroll-fade/scroll-gesture';
@@ -8,8 +14,11 @@ import {
   type DragSource,
 } from './fader-drag-tracker';
 
-export interface DragFrameProps extends ViewProps {
-  source: DragSource;
+interface DragFrameProps extends ViewProps {
+  source: DragSource & {
+    onPreview: (value: number) => void;
+    onDragEnd: (value?: number) => void;
+  };
 }
 
 const slop: [number, number] = [-faderDragThreshold, faderDragThreshold];
@@ -26,11 +35,15 @@ const heldSlop: [number, number] = [-16, 16];
 export function DragFrame({ source, ...frame }: DragFrameProps): ReactElement {
   const scroll = useContext(ScrollGestureContext);
   const [tracker] = useState(() => new DragTracker(source));
+  const latest = useRef(source);
   const vertical = source.orientation === 'vertical';
   const sharesScrollAxis = scroll?.horizontal === !vertical;
   const activationSlop = sharesScrollAxis ? heldSlop : slop;
 
-  useEffect(() => tracker.update(source));
+  useEffect(() => {
+    latest.current = source;
+    tracker.update(source);
+  });
 
   const gesture = usePanGesture({
     runOnJS: true,
@@ -42,9 +55,17 @@ export function DragFrame({ source, ...frame }: DragFrameProps): ReactElement {
     failOffsetX: vertical ? slop : undefined,
     failOffsetY: vertical ? undefined : slop,
     onActivate: () => tracker.begin(),
-    onUpdate: ({ translationX, translationY }) =>
-      tracker.previewBy({ dx: translationX, dy: translationY }),
-    onDeactivate: ({ canceled }) => tracker.finish(canceled),
+    onUpdate: ({ translationX, translationY }) => {
+      const value = tracker.previewBy({ dx: translationX, dy: translationY });
+
+      if (value !== undefined) latest.current.onPreview(value);
+    },
+    onDeactivate: ({ canceled }) => {
+      const value = tracker.finish();
+
+      if (value !== undefined)
+        latest.current.onDragEnd(canceled ? undefined : value);
+    },
   });
 
   return (

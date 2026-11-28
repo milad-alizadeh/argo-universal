@@ -11,9 +11,6 @@ export interface DragSource {
   range: FaderRange;
   value: number;
   size: { width: number; height: number };
-  onDrag: (value: number) => void;
-  onPreview: (value: number) => void;
-  onDragEnd: (value?: number) => void;
 }
 
 export interface Point {
@@ -81,25 +78,21 @@ export class DragTracker {
     this.from = this.source.value;
   }
 
-  public dragBy(moved: Moved): void {
-    this.source.onDrag(this.valueAt(moved));
-  }
-
-  public previewBy(moved: Moved): void {
+  public previewBy(moved: Moved): number | undefined {
     const value = this.valueAt(moved);
 
     if (value === (this.preview ?? this.from)) return;
 
     this.preview = value;
-    this.source.onPreview(value);
+    return value;
   }
 
-  public finish(canceled: boolean): void {
-    if (this.preview === undefined) return;
-
+  public finish(): number | undefined {
     const value = this.preview;
+
     this.preview = undefined;
-    this.source.onDragEnd(canceled ? undefined : value);
+
+    return value;
   }
 
   private valueAt(moved: Moved): number {
@@ -113,20 +106,20 @@ export class DragTracker {
   }
 
   // Moves the value when the touch is a drag; true on the move that makes it one, when the touch is the surface's.
-  public move(at: Point): boolean {
+  public move(at: Point, onDrag: (value: number) => void): boolean {
     const moved = this.movedTo(at);
 
-    return moved ? this.follow(moved) : false;
+    return moved ? this.follow(moved, onDrag) : false;
   }
 
   public up(): void {
     this.press = undefined;
   }
 
-  private follow(moved: Moved): boolean {
+  private follow(moved: Moved, onDrag: (value: number) => void): boolean {
     const began = this.begins(moved);
 
-    if (this.dragging) this.dragBy(moved);
+    if (this.dragging) onDrag(this.valueAt(moved));
 
     return began;
   }

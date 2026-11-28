@@ -13,42 +13,35 @@ function fader() {
     range: { minimumValue: 0, maximumValue: 100, step: 1 },
     size: { width: 160, height: 200 },
     value: 80,
-    onDrag: vi.fn(),
-    onPreview: vi.fn(),
-    onDragEnd: vi.fn(),
   } satisfies DragSource;
 
   return { source, tracker: new DragTracker(source) };
 }
 
-it('previews the native drag from its starting value and commits only the final level', () => {
+it('previews a drag from its starting value even if the source changes', () => {
   const { source, tracker } = fader();
+
+  tracker.begin();
+  expect(tracker.previewBy({ dx: 0, dy: 20 })).toBe(70);
+  tracker.update({ ...source, value: 10 });
+  expect(tracker.previewBy({ dx: 0, dy: 20.5 })).toBeUndefined();
+  expect(tracker.previewBy({ dx: 0, dy: 60 })).toBe(50);
+});
+
+it('ends a drag with its final preview only once', () => {
+  const { tracker } = fader();
 
   tracker.begin();
   tracker.previewBy({ dx: 0, dy: 20 });
-  tracker.update({ ...source, value: 10 });
-  tracker.previewBy({ dx: 0, dy: 20.5 });
   tracker.previewBy({ dx: 0, dy: 60 });
 
-  expect(source.onPreview.mock.calls).toEqual([[70], [50]]);
-  expect(source.onDrag).not.toHaveBeenCalled();
-  expect(source.onDragEnd).not.toHaveBeenCalled();
-
-  tracker.finish(false);
-  expect(source.onDragEnd.mock.calls).toEqual([[50]]);
+  expect(tracker.finish()).toBe(50);
+  expect(tracker.finish()).toBeUndefined();
 });
 
-it('clears a canceled preview and ignores a hold without movement', () => {
-  const { source, tracker } = fader();
-
+it('ends a stationary hold without a brightness preview', () => {
+  const { tracker } = fader();
   tracker.begin();
-  tracker.finish(false);
-  expect(source.onDragEnd).not.toHaveBeenCalled();
 
-  tracker.begin();
-  tracker.previewBy({ dx: 0, dy: 60 });
-  tracker.finish(true);
-
-  expect(source.onDragEnd.mock.calls).toEqual([[undefined]]);
-  expect(source.onDrag).not.toHaveBeenCalled();
+  expect(tracker.finish()).toBeUndefined();
 });
