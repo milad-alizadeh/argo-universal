@@ -12,7 +12,7 @@ index 620943910396c7336a5575a39b058e4a47b69ef5..3522e222cbf3bfa34a04185673677864
       * Which events should keep the list pinned to the end.
       * - If omitted, object values default to all triggers.
 diff --git a/react-native.js b/react-native.js
-index 440b0ad0d8af34e5dc4ae9b2a21a7addd2d71efb..81170236e863e322a130f90552df2b202ff17643 100644
+index 440b0ad0d8af34e5dc4ae9b2a21a7addd2d71efb..a6e048061b7252f583d4c0120d9ee770f4e856cf 100644
 --- a/react-native.js
 +++ b/react-native.js
 @@ -2358,6 +2358,39 @@ function reissueClampedNativeEndScroll(ctx) {
@@ -65,7 +65,19 @@ index 440b0ad0d8af34e5dc4ae9b2a21a7addd2d71efb..81170236e863e322a130f90552df2b20
      if ((options == null ? void 0 : options.immediate) && !maintainScrollAtEnd.animated && ((_o = state.scrollingTo) == null ? void 0 : _o.isScrollToEnd) && !state.scrollingTo.animated) {
        state.pendingMaintainScrollAtEnd = false;
        ctx.scrollToEnd({ animated: false });
-@@ -8453,6 +8489,7 @@ function normalizeMaintainScrollAtEnd(value) {
+@@ -3314,7 +3350,10 @@
+       resetDidFinish: shouldResetDidFinish
+     });
+     rearmBootstrapInitialScroll(ctx, {
+-      scroll: resolveInitialScrollOffset(ctx, target),
++      // An appended row has no offset before its first layout pass.
++      scroll: Platform.OS === "ios" && initialScrollAtEnd && !state.didFinishInitialScroll && target.index !== void 0 && state.positions[target.index] === void 0
++        ? getObservedBootstrapInitialScrollOffset(state)
++        : resolveInitialScrollOffset(ctx, target),
+       seedContentOffset: shouldResetDidFinish && !bootstrapInitialScroll ? getObservedBootstrapInitialScrollOffset(state) : void 0,
+       targetIndexSeed: target.index
+     });
+@@ -8453,6 +8492,7 @@ function normalizeMaintainScrollAtEnd(value) {
    const hasExplicitOn = !!options && "on" in options;
    return {
      animated: (_a3 = options == null ? void 0 : options.animated) != null ? _a3 : false,
@@ -74,7 +86,7 @@ index 440b0ad0d8af34e5dc4ae9b2a21a7addd2d71efb..81170236e863e322a130f90552df2b20
      onFooterLayout: hasExplicitOn ? (_b = on == null ? void 0 : on.footerLayout) != null ? _b : false : true,
      onItemLayout: hasExplicitOn ? (_c = on == null ? void 0 : on.itemLayout) != null ? _c : false : true,
 diff --git a/react-native.mjs b/react-native.mjs
-index b95e1f86d2cd76d5dbaf1340fdc37f3f1990e9ee..79cc3b8a4dee11f05e5f897e22b26b767323277c 100644
+index b95e1f86d2cd76d5dbaf1340fdc37f3f1990e9ee..4c6ebb5d2d942870633b5e211482d0364afbfe4b 100644
 --- a/react-native.mjs
 +++ b/react-native.mjs
 @@ -2337,6 +2337,39 @@ function reissueClampedNativeEndScroll(ctx) {
@@ -127,7 +139,19 @@ index b95e1f86d2cd76d5dbaf1340fdc37f3f1990e9ee..79cc3b8a4dee11f05e5f897e22b26b76
      if ((options == null ? void 0 : options.immediate) && !maintainScrollAtEnd.animated && ((_o = state.scrollingTo) == null ? void 0 : _o.isScrollToEnd) && !state.scrollingTo.animated) {
        state.pendingMaintainScrollAtEnd = false;
        ctx.scrollToEnd({ animated: false });
-@@ -8432,6 +8468,7 @@ function normalizeMaintainScrollAtEnd(value) {
+@@ -3293,7 +3329,10 @@
+       resetDidFinish: shouldResetDidFinish
+     });
+     rearmBootstrapInitialScroll(ctx, {
+-      scroll: resolveInitialScrollOffset(ctx, target),
++      // An appended row has no offset before its first layout pass.
++      scroll: Platform.OS === "ios" && initialScrollAtEnd && !state.didFinishInitialScroll && target.index !== void 0 && state.positions[target.index] === void 0
++        ? getObservedBootstrapInitialScrollOffset(state)
++        : resolveInitialScrollOffset(ctx, target),
+       seedContentOffset: shouldResetDidFinish && !bootstrapInitialScroll ? getObservedBootstrapInitialScrollOffset(state) : void 0,
+       targetIndexSeed: target.index
+     });
+@@ -8432,6 +8471,7 @@ function normalizeMaintainScrollAtEnd(value) {
    const hasExplicitOn = !!options && "on" in options;
    return {
      animated: (_a3 = options == null ? void 0 : options.animated) != null ? _a3 : false,
