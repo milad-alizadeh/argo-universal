@@ -3,6 +3,7 @@ import { type ListProps } from '@repo/kit/primitives/lists/list';
 import type * as React from 'react';
 import { type RefObject, useCallback } from 'react';
 import { Platform } from 'react-native';
+import { useContentWide } from '#lib/product/content-layout';
 import { useFeedFade } from '#lib/product/feed-fade';
 import { feedRowViewability } from '../feed-row-visibility';
 import type { FeedEntry } from './feed-entry';
@@ -45,6 +46,8 @@ const nativeDrawDistance = 1600;
 
 // Until the list has settled it draws about a screen and a half; the rest of the distance is added after.
 const openingDrawDistance = 600;
+
+const webOpeningDrawDistance = 400;
 
 // Dragging the Feed takes the keyboard down: with the finger on iOS, at once on Android. Web's list is a plain element, which takes neither.
 const keyboardProps = Platform.select({
@@ -158,6 +161,7 @@ function useFeedListProps(input: FeedScrollProps): FeedListProps {
   const motion = useCollapsibleMotion(list);
   const items = useFeedRowData(entries);
   const anchors = useFeedAnchors(input);
+  const wide = useContentWide();
 
   return {
     items,
@@ -168,7 +172,7 @@ function useFeedListProps(input: FeedScrollProps): FeedListProps {
     // Older rows are not asked for while the list is still placing the rows it opened on.
     onStartReached: props.settled ? props.onStartReached : undefined,
     onReady: props.onReady,
-    ...settledDrawDistance(props.settled),
+    ...settledDrawDistance(props.settled, wide),
     header: <LoadingEarlier loading={props.loadingOlder} />,
   };
 }
@@ -176,8 +180,14 @@ function useFeedListProps(input: FeedScrollProps): FeedListProps {
 // Fewer rows draw while the list opens; the rest are added once it has settled.
 const settledDrawDistance = (
   settled: boolean,
+  wide: boolean,
 ): Pick<FeedListProps, 'drawDistance'> =>
-  settled || Platform.OS === 'web' ? {} : { drawDistance: openingDrawDistance };
+  settled || (Platform.OS === 'web' && !wide)
+    ? {}
+    : {
+        drawDistance:
+          Platform.OS === 'web' ? webOpeningDrawDistance : openingDrawDistance,
+      };
 
 // On iOS, opening at the end lays out the last row and the Composer clearance together.
 function getInitialScrollProps({
