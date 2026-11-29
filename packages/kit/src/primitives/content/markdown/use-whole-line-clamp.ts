@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { LayoutChangeEvent, View } from 'react-native';
+import { Platform, type LayoutChangeEvent, type View } from 'react-native';
 import {
   type ClampLeaf,
   type ClampLeafRegistry,
@@ -9,6 +9,16 @@ import {
 import { type MeasuredLeaf, wholeLineCut } from './whole-line-cut';
 
 type ContentView = React.ComponentRef<typeof View>;
+
+function measuredLineHeight(leaf: ClampLeaf): number | undefined {
+  if (Platform.OS === 'web' && leaf.isText && leaf.node instanceof Element) {
+    const height = Number.parseFloat(getComputedStyle(leaf.node).lineHeight);
+
+    if (Number.isFinite(height)) return height;
+  }
+
+  return leaf.lineHeight;
+}
 
 function measureLeaf(
   leaf: ClampLeaf,
@@ -19,7 +29,7 @@ function measureLeaf(
       content,
       // measureLayout reports the leaf's left, top, width and height.
       (...[_left, top = 0, _width, height = 0]: number[]) =>
-        resolve({ y: top, height, lineHeight: leaf.lineHeight }),
+        resolve({ y: top, height, lineHeight: measuredLineHeight(leaf) }),
       () => resolve(null),
     );
   });

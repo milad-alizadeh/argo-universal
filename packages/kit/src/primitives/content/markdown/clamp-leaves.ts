@@ -1,6 +1,10 @@
 import type * as React from 'react';
 import { createContext, useCallback, useContext, useMemo, useRef } from 'react';
-import type { TextLayoutEvent, ViewInstance } from 'react-native';
+import {
+  Platform,
+  type TextLayoutEvent,
+  type ViewInstance,
+} from 'react-native';
 import { type TextRole, useTextStyle } from '#primitives/content/text';
 
 type MeasurableNode = Pick<ViewInstance, 'measureLayout'>;
@@ -9,6 +13,7 @@ type MeasurableNode = Pick<ViewInstance, 'measureLayout'>;
 export interface ClampLeaf {
   node: MeasurableNode;
   lineHeight?: number;
+  isText?: true;
 }
 
 export interface ClampLeafRegistry {
@@ -73,7 +78,12 @@ function registerLeaf(
   styled: number | undefined,
 ): (() => void) | undefined {
   if (!node || !registry) return;
-  const leaf: ClampLeaf = { node, lineHeight: heightOf(drawn, styled) };
+
+  const leaf: ClampLeaf = {
+    node,
+    lineHeight: heightOf(drawn, styled),
+    isText: true,
+  };
 
   slot.current = leaf;
 
@@ -144,12 +154,12 @@ function useDrawnLine(
   );
 }
 
-/*
- * Text a clamp cuts between the lines of. The style's line height is what the web draws; native scales it by the system font size,
- * and Android does so by a curve rather than a factor, so native text says what its first line drew.
- */
+const useLeafLineHeight =
+  Platform.OS === 'web' ? (): undefined => {} : useLineHeight;
+
+// Native reports the drawn height because Android font scaling is nonlinear.
 export function useClampText(role: TextRole): ClampText {
-  const { ref, slot, drawn } = useLeafRef(useLineHeight(role));
+  const { ref, slot, drawn } = useLeafRef(useLeafLineHeight(role));
   const bound = useMemo(() => ({ slot, drawn }), [slot, drawn]);
 
   return { ref, onTextLayout: useDrawnLine(bound, role) };
