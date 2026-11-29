@@ -15,7 +15,6 @@ import {
 import { type DroppedFiles, FileDropPane } from './file-drop/file-drop-pane';
 import { GlassComposer } from './glass-composer';
 import { KeyboardAvoidingContent, Screen } from './screen/screen';
-import { SessionBarRow } from './session-bar-row';
 import { ComposerColumn, sessionSurface } from './session-column';
 import {
   filledClass,
@@ -26,8 +25,6 @@ import {
 export interface SessionLayoutProps {
   // Draws nothing itself: the Session's Screen header is the band's on a wide window and the stack's on a phone, and what this holds only claims the band's Workbench.
   header: ReactNode;
-  // One line under the header, the Plugins' Session bar; it stays put while the Feed scrolls. A page with a Workbench draws none: the lines are its cards.
-  bar?: ReactNode;
   // Full pane width, so it scrolls from anywhere in the pane; its rows sit in SessionColumns.
   feed: ReactNode;
   composer: ReactNode;
@@ -62,7 +59,6 @@ function OverlapComposerLayout(props: SessionLayoutProps): React.JSX.Element {
       className={overlapSurface}
     >
       {props.header}
-      <SessionBarRow>{props.bar}</SessionBarRow>
       <OverlapContent {...props} />
     </Screen>
   );
@@ -123,21 +119,13 @@ function OverlapComposer(props: { children: ReactNode }): React.JSX.Element {
   );
 }
 
-// A Session bar already sits below the floating header, so the stage starts under both.
-function useStageTop(bar: ReactNode): number {
-  const headerHeight = useFloatingHeaderHeight();
-
-  return bar ? 0 : headerHeight;
-}
-
 // The Feed runs to the screen's bottom edge behind the glass Composer, which keeps the stock glass bars' space below it until the keyboard opens.
 function GlassComposerLayout(props: SessionLayoutProps): React.JSX.Element {
-  const top = useStageTop(props.bar);
+  const top = useFloatingHeaderHeight();
 
   return (
     <Screen testID="session-layout" edges={[]} className={sessionSurface}>
       {props.header}
-      <SessionBarRow>{props.bar}</SessionBarRow>
       <KeyboardAvoidingContent>
         <GlassComposerStage {...props} top={top} />
         {props.panel}

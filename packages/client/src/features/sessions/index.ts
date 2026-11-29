@@ -266,7 +266,6 @@ export {
 } from './components/session-row/session-row-props';
 
 export {
-  SessionBar,
   type SessionBarEntry,
   type SessionBarProps,
 } from './components/session-bar/session-bar';

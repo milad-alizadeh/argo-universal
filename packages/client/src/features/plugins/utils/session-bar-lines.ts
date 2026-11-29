@@ -28,7 +28,7 @@ const pageOf = ({
 });
 
 /*
- * A Session's bar from what the reader read: the first Plugin's line, in Slot order, and the rest for "+N". The
+ * A Session's bar from what the reader read: the first Plugin's line, in Slot order, and the rest after it. The
  * reader has already left out the Plugins this Device turned off, so hiding one gives the line to the next. No bar
  * while no Plugin left on answers.
  */

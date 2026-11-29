@@ -2,7 +2,6 @@ import type * as React from 'react';
 import {
   ArchivedBanner,
   SessionBandClaim,
-  SessionBar,
   TerminalSignIn,
   type SessionBarProps,
   type SessionPanels,
@@ -13,14 +12,13 @@ import { phoneChangesPill, sessionFeed } from './session-changes-pill';
 import { SessionComposer } from './session-composer';
 import type { OpenSessionViewProps } from './session-detail-view';
 
-// The Session bar's lines are Workbench cards where the page has a Workbench, and the layout draws them under a phone's header.
+// The Session bar's lines are Workbench cards, in the column on a wide window and in the Workbench sheet on a phone.
 export const sessionParts = (
   props: OpenSessionViewProps,
   panels: SessionPanels,
   wide: boolean,
 ): React.ComponentProps<typeof SessionLayout> => ({
   header: bandClaim(props, panels),
-  bar: sessionBar(props),
   feed: sessionFeed(props, panels, wide),
   composer: sessionBottom(props, phoneChangesPill(props, panels, wide)),
   panel: props.signInTerminal && <TerminalSignIn {...props.signInTerminal} />,
@@ -40,9 +38,6 @@ const bandClaim = (
 const barForWorkbench = (
   props: OpenSessionViewProps,
 ): SessionBarProps | undefined => (props.preview ? undefined : props.bar);
-
-const sessionBar = (props: OpenSessionViewProps): React.ReactNode =>
-  props.preview || !props.bar ? null : <SessionBar {...props.bar} />;
 
 const hasDraft = (props: OpenSessionViewProps): boolean =>
   !props.preview && !props.archived;

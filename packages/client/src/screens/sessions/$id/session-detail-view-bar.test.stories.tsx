@@ -47,10 +47,10 @@ const onOpenOf = (
 
 const workbenchId = 'desktop-workbench';
 
-// The strip's "+2", which only the strip under a phone's header draws.
+// The "+2" that would list the other Plugins' lines under a header.
 const moreLines = '2 more Plugin lines';
 
-// A card opens its Plugin's page, so it is spoken as the strip's Open is.
+// A card is spoken by the Plugin whose page it opens.
 const openName = (pluginName: string): string => `Open ${pluginName}`;
 
 type Canvas = ReturnType<typeof within>;
@@ -201,12 +201,15 @@ export const HidingTheWorkbenchHidesTheLines: Story = {
   },
 };
 
-// A phone has no Workbench column, so the line keeps its strip under the header.
-export const PhoneKeepsTheStrip: Story = {
+// A phone draws nothing under its header either: the lines are in its Workbench sheet.
+export const PhoneDrawsNoStrip: Story = {
+  decorators: [withStack()],
   beforeEach: (): Promise<void> => settleLayout(layoutWidths.phone),
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText(issue.text)).toBeVisible();
-    await expect(canvas.getByRole('button', { name: moreLines })).toBeVisible();
+    await canvas.findByRole('button', { name: 'Workbench' });
+
+    await expect(canvas.queryByText(issue.text)).toBeNull();
+    await expect(canvas.queryByRole('button', { name: moreLines })).toBeNull();
   },
 };
 

@@ -159,7 +159,7 @@ export const addOnlySlots = [
     limit: { phone: 1, desktop: 3, perPlugin: 8 },
     refreshMs: sessionChangesSlot.refreshMs,
   }),
-  // One Plugin card holds its lines on desktop; the phone strip keeps the rest behind "+N" (ADR-0035).
+  // One Workbench card holds each Plugin's lines; nothing is drawn under the header (ADR-0035).
   itemsSlotEntry(sessionBarSlotId, SessionRowContext, {
     key: 'sessionId',
     item: SessionBarItem,
