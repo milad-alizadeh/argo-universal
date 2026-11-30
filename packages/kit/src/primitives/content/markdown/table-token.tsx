@@ -45,6 +45,7 @@ function tableColumns(
 
   return token.header.map((cell, index) => {
     const end = token.align[index] === 'right';
+
     const paddingEnd =
       end &&
       index + 1 < token.header.length &&

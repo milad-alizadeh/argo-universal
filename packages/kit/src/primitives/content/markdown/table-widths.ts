@@ -31,6 +31,7 @@ const longest = (texts: readonly string[]): number =>
 // One column's width from every line of text in it, its heading included.
 export function columnWidth(texts: readonly string[]): ColumnWidth {
   const chars = clamp(longest(texts), leastChars, mostChars);
+
   return {
     grow: chars <= keptChars ? 0 : chars,
     minWidth: Math.round(Math.min(chars, keptChars) * charWidth),
@@ -46,7 +47,9 @@ export function columnWidths(
   const widths = Array.from({ length: columns }, (_, column) =>
     columnWidth(rows.map((row) => row[column] ?? '')),
   );
+
   const last = widths.at(-1);
+
   if (last && widths.every(({ grow }) => grow === 0)) last.grow = 1;
 
   return widths;

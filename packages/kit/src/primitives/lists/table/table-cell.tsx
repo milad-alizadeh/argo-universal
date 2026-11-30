@@ -56,6 +56,7 @@ export function scrolledColumnStyle(
   inset = 0,
 ): ViewStyle | undefined {
   const width = paddedMinWidth(column);
+
   if (width === undefined) return undefined;
 
   return { width: width + inset, paddingEnd: column.paddingEnd };
