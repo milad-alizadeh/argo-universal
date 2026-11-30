@@ -12,6 +12,7 @@ async function openSessionMenu({
   userEvent,
 }: WorkbenchInteraction): Promise<ReturnType<typeof within>> {
   await userEvent.click(await canvas.findByRole('button', { name: 'More' }));
+
   return within(await screen.findByRole('menu'));
 }
 
