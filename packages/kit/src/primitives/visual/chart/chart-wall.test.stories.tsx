@@ -43,17 +43,28 @@ export const FirstVisibleChartsDrawAfterScroll: Story = {
         );
     };
 
-    const drawingMask = (): boolean[] =>
-      visibleCharts().slice(0, budget).map(isChartDrawingReady);
+    const slotOrderMatches = (): boolean => {
+      const charts = visibleCharts();
 
-    const firstSlotsDraw = Array.from({ length: budget }, () => true);
-    await expect.poll(drawingMask, { timeout: 10_000 }).toEqual(firstSlotsDraw);
+      return (
+        charts.length > budget &&
+        charts.every(
+          (chart, index) => isChartDrawingReady(chart) === index < budget,
+        )
+      );
+    };
 
-    scroller.scrollTop = scroller.clientHeight * 0.69;
+    await expect.poll(slotOrderMatches, { timeout: 10_000 }).toBe(true);
+
+    // Put the fourth row at the top, moving still-mounted tiles out of view.
+    const fourthRow = canvas.getByRole('img', { name: 'Metric 18' });
+    scroller.scrollTop +=
+      fourthRow.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top;
 
     await expect
       .poll(() => visibleCharts()[0]?.getAttribute('aria-label'))
-      .not.toBe('Metric 0');
-    await expect.poll(drawingMask, { timeout: 10_000 }).toEqual(firstSlotsDraw);
+      .toBe('Metric 18');
+    await expect.poll(slotOrderMatches, { timeout: 10_000 }).toBe(true);
   },
 };

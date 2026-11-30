@@ -1,8 +1,7 @@
-import { useContext, useEffect, type ReactElement, type Ref } from 'react';
-import { View, type ViewInstance, type ViewStyle } from 'react-native';
-import { SvgCell } from '#primitives/visual';
+import { useContext, useEffect, type ReactElement } from 'react';
+import { View, type ViewStyle } from 'react-native';
+import { DrawingCell } from '#primitives/visual';
 import { TileVisibility } from './tile-visibility';
-import { useTileIntersection } from './use-tile-intersection';
 
 type CellProps = {
   children: ReactElement;
@@ -14,23 +13,20 @@ type CellProps = {
 };
 
 export function TileCell(props: CellProps): ReactElement {
-  const visible = useContext(TileVisibility).has(props.index);
-  const { visible: intersects = true, attach } = useTileIntersection();
+  const { indices, listId } = useContext(TileVisibility);
+  const visible = indices.has(props.index);
   useReleasedHeight(props);
 
   return (
-    <SvgCell value={{ index: props.index, visible, intersects }}>
-      <CellFrame {...props} attach={attach} />
-    </SvgCell>
+    <DrawingCell value={{ visible, listId, index: props.index }}>
+      <CellFrame {...props} />
+    </DrawingCell>
   );
 }
 
-function CellFrame(
-  props: CellProps & { attach?: Ref<ViewInstance> },
-): ReactElement {
+function CellFrame(props: CellProps): ReactElement {
   return (
     <View
-      ref={props.attach}
       onLayout={(event) => {
         if (props.horizontal)
           props.onHeight(props.index, event.nativeEvent.layout.height);

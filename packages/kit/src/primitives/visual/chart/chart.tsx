@@ -6,6 +6,7 @@ import { useSvgDrawing } from '../svg/svg-budget';
 import type { ChartProps } from './chart-data';
 import { ChartLoader } from './chart-loader';
 import { ChartTable } from './chart-table';
+import { useChartIntersection } from './use-chart-intersection';
 import { useTableMounted } from './use-table-mounted';
 
 export type { ChartProps } from './chart-data';
@@ -70,14 +71,22 @@ export function Chart({
   ...props
 }: ChartProps & { fallback?: ReactElement }): React.JSX.Element {
   const tile = useContext(ListTileContext);
-  const draws = useSvgDrawing('skia');
+  const { visible, attach } = useChartIntersection(tile !== null);
+  const draws = useSvgDrawing('skia', visible);
   const table = useTableMounted();
 
-  if (fallback && !draws) return fallback;
+  if (fallback && !draws)
+    return attach ? (
+      <View ref={attach} style={tileFrame}>
+        {fallback}
+      </View>
+    ) : (
+      fallback
+    );
 
   // The table sits beside the labelled drawing: inside it, an image or button would hide the rows.
   const chart = (
-    <View style={tile ? tileFrame : inlineFrame}>
+    <View ref={attach} style={tile ? tileFrame : inlineFrame}>
       <ChartImage props={props}>
         {fallback ? (
           <ChartLoader {...props} />
