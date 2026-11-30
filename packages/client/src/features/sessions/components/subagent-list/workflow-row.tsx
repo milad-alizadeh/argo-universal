@@ -2,7 +2,10 @@ import type { Workflow, WorkflowAgent } from '@repo/contracts';
 import { ListItem } from '@repo/kit/primitives/lists/list-item';
 import { TintedAvatar } from '@repo/kit/tinted-avatar';
 import type { JSX } from 'react';
-import { workflowMarkDescriptor } from '../../../../lib/product/subagents/subagent-role';
+import {
+  workflowAgentMarkDescriptor,
+  workflowMarkDescriptor,
+} from '../../../../lib/product/subagents/subagent-role';
 import {
   workflowAgentSupporting,
   workflowIsRunning,
@@ -10,8 +13,14 @@ import {
   workflowSupporting,
 } from './workflow-format';
 
-function WorkflowMark({ running }: { running: boolean }): JSX.Element {
-  const { label, status, ...mark } = workflowMarkDescriptor(running);
+type MarkDescriptor = ReturnType<typeof workflowMarkDescriptor>;
+
+function WorkflowMark({
+  mark: descriptor,
+}: {
+  mark: MarkDescriptor;
+}): JSX.Element {
+  const { label, status, ...mark } = descriptor;
 
   return (
     <TintedAvatar
@@ -29,7 +38,11 @@ const agentRow = (agent: WorkflowAgent, index: number): JSX.Element => (
     title={agent.label}
     tone={agent.state === 'running' ? undefined : 'muted'}
     subtitle={workflowAgentSupporting(agent) || undefined}
-    leading={<WorkflowMark running={agent.state === 'running'} />}
+    leading={
+      <WorkflowMark
+        mark={workflowAgentMarkDescriptor(agent.state === 'running')}
+      />
+    }
   />
 );
 
@@ -48,7 +61,7 @@ export function WorkflowRow({
       title={workflow.name}
       tone={running ? undefined : 'muted'}
       subtitle={workflowSupporting(workflow, now)}
-      leading={<WorkflowMark running={running} />}
+      leading={<WorkflowMark mark={workflowMarkDescriptor(running)} />}
       progress={workflowProgress(workflow)}
     >
       {workflow.agents.map(agentRow)}

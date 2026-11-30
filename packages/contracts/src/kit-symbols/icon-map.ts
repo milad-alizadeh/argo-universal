@@ -140,6 +140,7 @@ export const iconSymbols = {
   usage: { sf: 'gauge.medium', material: 'speed' },
   'view-3d': { sf: 'cube.transparent', material: 'view_in_ar' },
   'voice-bars': { svg: 'voice-bars' },
+  workflow: { svg: 'workflow' },
   voice: { sf: 'mic', sfFilled: 'mic.fill', material: 'mic' },
   'voice-off': { sf: 'mic.slash', material: 'mic_off' },
   web: { sf: 'globe', material: 'language' },
