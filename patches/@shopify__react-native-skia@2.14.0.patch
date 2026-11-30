@@ -1,51 +1,163 @@
 diff --git a/lib/commonjs/views/SkiaPictureView.web.js b/lib/commonjs/views/SkiaPictureView.web.js
-index 25a6a0baabe841110401c963453dd7fa1ea7cadd..17b3c9f84a11483f5d401e66bde9734ff0fba1da 100644
+index 25a6a0baabe841110401c963453dd7fa1ea7cadd..ae9dc252c925b9dc4ca1d5ac0c804b9908c98937 100644
 --- a/lib/commonjs/views/SkiaPictureView.web.js
 +++ b/lib/commonjs/views/SkiaPictureView.web.js
-@@ -322,10 +322,8 @@ class StaticWebGLRenderer {
-       if (!grContext) {
-         throw new Error("Could not create a graphics context");
-       }
--      const ctx = tempCanvas.getContext("webgl2");
--      if (ctx) {
--        ctx.drawingBufferColorSpace = "display-p3";
--      }
-+      // The temporary canvas is copied to an sRGB 2D canvas. Keep the
-+      // WebGL buffer in sRGB too so drawImage preserves the Skia colours.
-       const webglSurface = CanvasKit.MakeOnScreenGLSurface(grContext, tempCanvas.width, tempCanvas.height, CanvasKit.ColorSpace.SRGB);
-       if (!webglSurface) {
-         throw new Error("Could not create WebGL surface");
+@@ -371,27 +371,30 @@ class StaticWebGLRenderer {
+     }
+   }
+   draw(picture) {
+-    const renderResult = this.renderPictureToSurface(picture);
+-    if (!renderResult) {
++    const { canvas } = this;
++    this.pd = window.devicePixelRatio;
++    if (canvas.clientWidth === 0 || canvas.clientHeight === 0) {
+       return;
+     }
+-    const {
+-      tempCanvas
+-    } = renderResult;
+-    const ctx2d = this.canvas.getContext("2d");
+-    if (!ctx2d) {
+-      this.cleanupRenderResult(renderResult);
+-      throw new Error("Could not get 2D context");
+-    }
+-
+-    // Set canvas dimensions to match pixel density
+-    this.canvas.width = this.canvas.clientWidth * this.pd;
+-    this.canvas.height = this.canvas.clientHeight * this.pd;
++    canvas.width = canvas.clientWidth * this.pd;
++    canvas.height = canvas.clientHeight * this.pd;
+
+-    // Draw the tempCanvas scaled down to the display size
+-    ctx2d.drawImage(tempCanvas, 0, 0, tempCanvas.width, tempCanvas.height, 0, 0, this.canvas.clientWidth * this.pd, this.canvas.clientHeight * this.pd);
+-    this.cleanupRenderResult(renderResult);
++    // Rasterize in sRGB and leave the resulting pixels in the 2D canvas.
++    // Still plots need no WebGL context, even while the live views recycle.
++    const surface = CanvasKit.MakeSWCanvasSurface(canvas);
++    if (!surface) {
++      throw new Error("Could not create software canvas surface");
++    }
++    try {
++      const skiaCanvas = new _JsiSkSurface.JsiSkSurface(CanvasKit, surface).getCanvas();
++      skiaCanvas.scale(this.pd, this.pd);
++      skiaCanvas.drawPicture(picture);
++      surface.flush();
++    } finally {
++      surface.dispose();
++    }
+   }
++
+   makeImageSnapshot(picture, rect) {
+     if (!this.cachedImage) {
+       const renderResult = this.renderPictureToSurface(picture);
 diff --git a/lib/module/views/SkiaPictureView.web.js b/lib/module/views/SkiaPictureView.web.js
-index 366693e31f9a6b9d6631f33bd680b914d7d0f171..b59a50f7ba847559b6a735fa8d1bbcb02b16d25c 100644
+index 366693e31f9a6b9d6631f33bd680b914d7d0f171..0e7233cd6ccabc7a25b12bd200ba22d61ea412cf 100644
 --- a/lib/module/views/SkiaPictureView.web.js
 +++ b/lib/module/views/SkiaPictureView.web.js
-@@ -316,10 +316,8 @@ class StaticWebGLRenderer {
-       if (!grContext) {
-         throw new Error("Could not create a graphics context");
-       }
--      const ctx = tempCanvas.getContext("webgl2");
--      if (ctx) {
--        ctx.drawingBufferColorSpace = "display-p3";
--      }
-+      // The temporary canvas is copied to an sRGB 2D canvas. Keep the
-+      // WebGL buffer in sRGB too so drawImage preserves the Skia colours.
-       const webglSurface = CanvasKit.MakeOnScreenGLSurface(grContext, tempCanvas.width, tempCanvas.height, CanvasKit.ColorSpace.SRGB);
-       if (!webglSurface) {
-         throw new Error("Could not create WebGL surface");
+@@ -365,27 +365,30 @@ class StaticWebGLRenderer {
+     }
+   }
+   draw(picture) {
+-    const renderResult = this.renderPictureToSurface(picture);
+-    if (!renderResult) {
++    const { canvas } = this;
++    this.pd = window.devicePixelRatio;
++    if (canvas.clientWidth === 0 || canvas.clientHeight === 0) {
+       return;
+     }
+-    const {
+-      tempCanvas
+-    } = renderResult;
+-    const ctx2d = this.canvas.getContext("2d");
+-    if (!ctx2d) {
+-      this.cleanupRenderResult(renderResult);
+-      throw new Error("Could not get 2D context");
+-    }
+-
+-    // Set canvas dimensions to match pixel density
+-    this.canvas.width = this.canvas.clientWidth * this.pd;
+-    this.canvas.height = this.canvas.clientHeight * this.pd;
++    canvas.width = canvas.clientWidth * this.pd;
++    canvas.height = canvas.clientHeight * this.pd;
+
+-    // Draw the tempCanvas scaled down to the display size
+-    ctx2d.drawImage(tempCanvas, 0, 0, tempCanvas.width, tempCanvas.height, 0, 0, this.canvas.clientWidth * this.pd, this.canvas.clientHeight * this.pd);
+-    this.cleanupRenderResult(renderResult);
++    // Rasterize in sRGB and leave the resulting pixels in the 2D canvas.
++    // Still plots need no WebGL context, even while the live views recycle.
++    const surface = CanvasKit.MakeSWCanvasSurface(canvas);
++    if (!surface) {
++      throw new Error("Could not create software canvas surface");
++    }
++    try {
++      const skiaCanvas = new JsiSkSurface(CanvasKit, surface).getCanvas();
++      skiaCanvas.scale(this.pd, this.pd);
++      skiaCanvas.drawPicture(picture);
++      surface.flush();
++    } finally {
++      surface.dispose();
++    }
+   }
++
+   makeImageSnapshot(picture, rect) {
+     if (!this.cachedImage) {
+       const renderResult = this.renderPictureToSurface(picture);
 diff --git a/src/views/SkiaPictureView.web.tsx b/src/views/SkiaPictureView.web.tsx
-index c5f307929fe6339b93d51bbcf11ad78217b95562..8153b90d6e9bc00da76bfe496a7b59b81ca7ca75 100644
+index c5f307929fe6339b93d51bbcf11ad78217b95562..d9ca7cfdfef207b4b04280ca4e3cb61d4c104d15 100644
 --- a/src/views/SkiaPictureView.web.tsx
 +++ b/src/views/SkiaPictureView.web.tsx
-@@ -357,10 +357,8 @@ class StaticWebGLRenderer implements Renderer {
-       if (!grContext) {
-         throw new Error("Could not create a graphics context");
-       }
--      const ctx = tempCanvas.getContext("webgl2");
--      if (ctx) {
--        ctx.drawingBufferColorSpace = "display-p3";
--      }
-+      // The temporary canvas is copied to an sRGB 2D canvas. Keep the
-+      // WebGL buffer in sRGB too so drawImage preserves the Skia colours.
-       const webglSurface = CanvasKit.MakeOnScreenGLSurface(
-         grContext,
-         tempCanvas.width,
+@@ -419,35 +419,28 @@ class StaticWebGLRenderer implements Renderer {
+   }
+
+   draw(picture: SkPicture): void {
+-    const renderResult = this.renderPictureToSurface(picture);
+-    if (!renderResult) {
++    const { canvas } = this;
++    this.pd = window.devicePixelRatio;
++    if (canvas.clientWidth === 0 || canvas.clientHeight === 0) {
+       return;
+     }
+-    const { tempCanvas } = renderResult;
+-    const ctx2d = this.canvas.getContext("2d");
+-    if (!ctx2d) {
+-      this.cleanupRenderResult(renderResult);
+-      throw new Error("Could not get 2D context");
+-    }
+-
+-    // Set canvas dimensions to match pixel density
+-    this.canvas.width = this.canvas.clientWidth * this.pd;
+-    this.canvas.height = this.canvas.clientHeight * this.pd;
+-
+-    // Draw the tempCanvas scaled down to the display size
+-    ctx2d.drawImage(
+-      tempCanvas,
+-      0,
+-      0,
+-      tempCanvas.width,
+-      tempCanvas.height,
+-      0,
+-      0,
+-      this.canvas.clientWidth * this.pd,
+-      this.canvas.clientHeight * this.pd
+-    );
++    canvas.width = canvas.clientWidth * this.pd;
++    canvas.height = canvas.clientHeight * this.pd;
+
+-    this.cleanupRenderResult(renderResult);
++    // Rasterize in sRGB and leave the resulting pixels in the 2D canvas.
++    // Still plots need no WebGL context, even while the live views recycle.
++    const surface = CanvasKit.MakeSWCanvasSurface(canvas);
++    if (!surface) {
++      throw new Error("Could not create software canvas surface");
++    }
++    try {
++      const skiaCanvas = new JsiSkSurface(CanvasKit, surface).getCanvas();
++      skiaCanvas.scale(this.pd, this.pd);
++      skiaCanvas.drawPicture(picture);
++      surface.flush();
++    } finally {
++      surface.dispose();
++    }
+   }
+
+   makeImageSnapshot(picture: SkPicture, rect?: SkRect): SkImage | null {
