@@ -969,7 +969,7 @@
       }
     },
     {
-      // Primitives use one another through their indexes. Contracts supplies only their shared kit tokens, never domain types.
+      // Primitives use one another through their indexes. Contracts supplies only their shared kit tokens, never domain types. The Sheet alone takes ListItem from its file (see list-move-picker-drawing).
       "files": [
         "packages/kit/src/primitives/*/*.tsx",
         "packages/kit/src/primitives/*/*/*"
@@ -989,7 +989,7 @@
                 "message": "Import a primitive through its folder's index, @repo/kit/primitives/<group>/<name>; only files inside the kit import its files."
               },
               {
-                "regex": "^(\\.\\./)+(actions|content|fields|inputs|layout|lists|native|overlays|scaffolds|status|visual)(/|$)",
+                "regex": "^(\\.\\./)+(?!lists/list-item/list-item$)(actions|content|fields|inputs|layout|lists|native|overlays|scaffolds|status|visual)(/|$)",
                 "message": "Import another primitive through its folder's index, #primitives/<group>/<name>."
               },
               {

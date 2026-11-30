@@ -12,6 +12,8 @@ import {
   PopoverContent,
   PopoverTitle,
 } from '#primitives/overlays/popover';
+import { drawsMovePicker } from '../list/list-move-picker-drawing';
+import { ListItem } from './list-item';
 import type { ListItemProps } from './list-item-props';
 
 // The picker's rows are ListItems; the row passes its own component in, as this file is part of it.
@@ -109,7 +111,7 @@ function PickerPopover(props: PickerProps): ReactElement {
 }
 
 // Over a movable row while its Move to… picker is open; nothing otherwise.
-export function RowMovePicker(props: {
+function RowMovePicker(props: {
   id: string | undefined;
   Row: PickerRow;
 }): ReactNode {
@@ -117,3 +119,6 @@ export function RowMovePicker(props: {
 
   return picker ? <PickerPopover picker={picker} Row={props.Row} /> : null;
 }
+
+// Every movable row, ListItem or a native grouped List's FieldGroup row, opens this picker, its places listed as ListItems.
+drawsMovePicker(({ id }) => <RowMovePicker id={id} Row={ListItem} />);
