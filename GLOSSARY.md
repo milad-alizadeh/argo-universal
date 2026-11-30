@@ -316,6 +316,9 @@ _Avoid_: Project Schedule, Session follow-up, scheduled run
 The git working tree that a Session runs in: its own worktree, or the Project's main checkout.
 _Avoid_: Workspace, worktree (when the main checkout is also possible)
 
+**Checkout choice**:
+The Checkout a Project's new Sessions take, set in the Project's settings: a new worktree from a base branch, or the main checkout. A `session.new` that names no Checkout takes it, and only a Session the person starts saves its own Checkout as the new choice.
+
 **Run Configuration**:
 A named way to run a Project's own app, such as its dev server, that the Project checks in for every Checkout to use. A group of Run Configurations starts and stops together.
 _Avoid_: Launch config, launch.json, task, script, profile

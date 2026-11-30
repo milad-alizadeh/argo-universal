@@ -5,7 +5,7 @@ const work = [{ type: 'text', text: 'Work' }];
 
 const newSession = 'session.new';
 
-it('starts a Session in the caller’s Project, with its Agent, on the main Checkout, when session.new names only the Prompt', async () => {
+it('starts a Session in the caller’s Project, with its Agent, leaving the Checkout to the Project, when session.new names only the Prompt', async () => {
   const { outcome, invoked } = await scoped(
     operation(newSession, { prompt: work }),
   );
@@ -17,7 +17,6 @@ it('starts a Session in the caller’s Project, with its Agent, on the main Chec
       params: {
         projectId: 'p1',
         agent: 'caller-agent',
-        checkout: { type: 'main' },
         configOptions: [],
         prompt: work,
       },

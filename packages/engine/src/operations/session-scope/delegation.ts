@@ -1,7 +1,7 @@
 import type {
-  SessionNewInput,
   SessionNewOutput,
   SessionNewParams,
+  SessionStartParams,
   SessionPromptInput,
   SessionPromptOutput,
 } from '@repo/contracts';
@@ -77,7 +77,7 @@ export class Delegation {
   private callerDefaults(
     caller: SessionCaller,
     params: SessionNewParams,
-  ): SessionNewInput {
+  ): SessionStartParams {
     return {
       ...params,
       projectId: params.projectId ?? caller.projectId,
@@ -86,7 +86,7 @@ export class Delegation {
   }
   private startDelegated(
     caller: SessionCaller,
-    input: SessionNewInput,
+    input: SessionStartParams,
     sessionId: string,
   ): Delegated {
     const start = { kind: 'new' as const, input, sessionId };
