@@ -86,7 +86,11 @@ export const InvalidChartShowsSource: Story = {
   },
 };
 
-const pairedLabels = ['PRs opened and merged', 'CI runs by result'];
+// A titled Chart reads its label then its subtitle.
+const pairedLabels = [
+  'PRs opened and merged, Per week, last 6 weeks',
+  'CI runs by result, Per week, last 6 weeks',
+];
 
 // Back-to-back Charts sit side by side on a wide Feed and one above the other on a phone.
 export const PairedChartsShareARow: Story = {
