@@ -196,4 +196,5 @@ export const commandLinesGroup = {
     ...failedCommandsGroup.group,
     items: failedCommandsGroup.group.items.map(sentAsCommandLines),
   },
+  initialOpen: true,
 } satisfies ToolCallGroupFixture;
