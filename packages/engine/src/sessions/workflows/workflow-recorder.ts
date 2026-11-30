@@ -47,6 +47,7 @@ const asError = (cause: unknown): Error =>
 export class WorkflowRecorder {
   private readonly workflows = new Map<string, WorkflowRecord>();
   private pending: Promise<void> = Promise.resolve();
+  private readonly collecting = new Set<Promise<void>>();
   public constructor(private readonly input: WorkflowRecorderInput) {}
   // A new Agent connection cannot report a workflow an earlier one started, so those are lost.
   public attach(destination: AcpSessionDestination): AcpSessionDestination {
@@ -54,8 +55,10 @@ export class WorkflowRecorder {
 
     return { ...destination, asyncTask: (update) => this.observe(update) };
   }
-  public drain(): Promise<void> {
-    return this.pending;
+  // Waits for every write, and for output files still being read.
+  public async drain(): Promise<void> {
+    await Promise.all(this.collecting);
+    await this.pending;
   }
   private observe(update: AsyncTaskUpdate): void {
     if (update.sessionUpdate === 'async_task_spawned') {
@@ -81,7 +84,11 @@ export class WorkflowRecorder {
     this.store(endedWorkflow(record, state, this.input.now()));
     const path = update.outputFilePath;
 
-    if (path) void this.collectOutput(update.asyncTaskId, path);
+    if (path) this.track(this.collectOutput(update.asyncTaskId, path));
+  }
+  private track(collection: Promise<void>): void {
+    this.collecting.add(collection);
+    void collection.finally(() => this.collecting.delete(collection));
   }
   // A file that never reads keeps the progress the Agent reported; it is no storage failure.
   private async collectOutput(id: string, path: string): Promise<void> {

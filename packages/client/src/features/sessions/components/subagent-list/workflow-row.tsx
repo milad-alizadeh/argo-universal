@@ -22,9 +22,10 @@ function WorkflowMark({ running }: { running: boolean }): JSX.Element {
   );
 }
 
-const agentRow = (agent: WorkflowAgent): JSX.Element => (
+// Agents may share a label, so a row is keyed by its place in the workflow.
+const agentRow = (agent: WorkflowAgent, index: number): JSX.Element => (
   <ListItem
-    key={agent.label}
+    key={`${index}:${agent.label}`}
     title={agent.label}
     tone={agent.state === 'running' ? undefined : 'muted'}
     subtitle={workflowAgentSupporting(agent) || undefined}
@@ -44,7 +45,6 @@ export function WorkflowRow({
 
   return (
     <ListItem
-      key={workflow.id}
       title={workflow.name}
       tone={running ? undefined : 'muted'}
       subtitle={workflowSupporting(workflow, now)}

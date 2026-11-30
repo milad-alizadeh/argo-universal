@@ -1,4 +1,5 @@
 import type { Subagent, Workflow } from '@repo/contracts';
+import { workflowIsRunning } from './workflow-format';
 
 export interface SubagentListProps {
   subagents: Subagent[];
@@ -23,7 +24,7 @@ export const agentEntries = ({
 
 export const entryIsActive = (entry: AgentEntry): boolean =>
   entry.kind === 'workflow'
-    ? entry.workflow.state === 'running'
+    ? workflowIsRunning(entry.workflow)
     : entry.subagent.state !== 'idle';
 
 export const entryKey = (entry: AgentEntry): string =>
