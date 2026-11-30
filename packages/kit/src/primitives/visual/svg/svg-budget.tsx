@@ -122,14 +122,10 @@ function useCellDrawing(
 ): CellDrawing {
   const inherited = useContext(BudgetContext);
   const cell = useContext(DrawingCell);
+  const tileBudget = cell ? budgetFor(inherited, kind) : null;
 
   return {
-    budget:
-      intersection !== undefined
-        ? webChartBudget
-        : cell
-          ? budgetFor(inherited, kind)
-          : null,
+    budget: intersection === undefined ? tileBudget : webChartBudget,
     visible: intersection ?? cell?.visible ?? true,
     index: intersection === undefined ? 0 : (cell?.index ?? 0),
     listId: intersection === undefined ? '' : (cell?.listId ?? ''),

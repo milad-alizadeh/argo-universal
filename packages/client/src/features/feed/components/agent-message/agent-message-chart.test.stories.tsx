@@ -87,6 +87,7 @@ export const InvalidChartShowsSource: Story = {
 };
 
 const feedChartCount = 18;
+
 const feedChartKeys = Array.from(
   { length: feedChartCount },
   (_, index) => `chart-${index}`,
