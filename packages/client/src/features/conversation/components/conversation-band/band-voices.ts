@@ -14,6 +14,19 @@ export interface Voices {
   agent: readonly number[];
 }
 
+// Whether the bands held are the ones just read, so a silent or unchanged frame sends nothing to the UI thread.
+export function sameBands(
+  held: readonly number[],
+  read: ArrayLike<number>,
+): boolean {
+  if (held.length !== read.length) return false;
+
+  for (let index = 0; index < held.length; index++)
+    if (held[index] !== read[index]) return false;
+
+  return true;
+}
+
 // A band's own strength and the voice's overall level share a bar's height.
 const bandShare = 0.6;
 

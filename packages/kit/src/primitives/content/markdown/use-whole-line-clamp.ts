@@ -1,12 +1,12 @@
 import type * as React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, type LayoutChangeEvent, type View } from 'react-native';
 import {
   type ClampLeaf,
   type ClampLeafRegistry,
   useLineHeight,
 } from './clamp-leaves';
-import { type MeasuredLeaf, wholeLineCut } from './whole-line-cut';
+import { type AskLeaf, measuredCut } from './measured-cut';
 
 type ContentView = React.ComponentRef<typeof View>;
 
@@ -20,37 +20,16 @@ function measuredLineHeight(leaf: ClampLeaf): number | undefined {
   return leaf.lineHeight;
 }
 
-function measureLeaf(
-  leaf: ClampLeaf,
-  content: ContentView,
-): Promise<MeasuredLeaf | null> {
-  return new Promise((resolve) => {
+const askLeaf =
+  (leaf: ClampLeaf, content: ContentView): AskLeaf =>
+  (onMeasured) =>
     leaf.node.measureLayout(
       content,
       // measureLayout reports the leaf's left, top, width and height.
       (...[_left, top = 0, _width, height = 0]: number[]) =>
-        resolve({ y: top, height, lineHeight: measuredLineHeight(leaf) }),
-      () => resolve(null),
+        onMeasured({ y: top, height, lineHeight: measuredLineHeight(leaf) }),
+      () => onMeasured(null),
     );
-  });
-}
-
-function isMeasured(leaf: MeasuredLeaf | null): leaf is MeasuredLeaf {
-  return leaf !== null;
-}
-
-// Where to cut content that runs past the limit: after the last line or block that fits whole.
-async function measuredCut(
-  leaves: Iterable<ClampLeaf>,
-  content: ContentView,
-  limit: number,
-): Promise<number | undefined> {
-  const measured = await Promise.all(
-    [...leaves].map((leaf) => measureLeaf(leaf, content)),
-  );
-
-  return wholeLineCut(measured.filter(isMeasured), limit);
-}
 
 export interface WholeLineClamp {
   leafRegistry: ClampLeafRegistry;
@@ -96,8 +75,9 @@ function measureCut(measure: CutMeasure): (() => void) | undefined {
 
   if (passed === undefined || !view) return;
   let latest = true;
-  void measuredCut(measure.leaves.current, view, passed).then((measured) => {
-    if (latest) onCut(measured ?? passed);
+  const leaves = [...measure.leaves.current].map((leaf) => askLeaf(leaf, view));
+  measuredCut(leaves, passed, (cut) => {
+    if (latest) onCut(cut);
   });
 
   return (): void => {
@@ -105,13 +85,13 @@ function measureCut(measure: CutMeasure): (() => void) | undefined {
   };
 }
 
-// Measures the cut whenever the content or the limit changes; a cut measured for an earlier one is dropped.
+// Measures the cut whenever the content or the limit changes, before the screen draws where the platform allows; a cut measured for an earlier one is dropped.
 function useMeasuredCut(
   passed: number | undefined,
   { leaves, content, height }: MeasuredContent,
 ): number | undefined {
   const [cut, setCut] = useState<number>();
-  useEffect(
+  useLayoutEffect(
     () => measureCut({ passed, leaves, content, onCut: setCut }),
     [passed, height, leaves, content],
   );
@@ -119,8 +99,18 @@ function useMeasuredCut(
   return passed === undefined ? undefined : cut;
 }
 
-function useLayoutHeight(): [number, (event: LayoutChangeEvent) => void] {
+// A list places the next rows against a row's first size, so native reads the height in the commit that draws the content; a later change still arrives by onLayout.
+function useLayoutHeight(
+  content: Content,
+): [number, (event: LayoutChangeEvent) => void] {
   const [height, setHeight] = useState(0);
+
+  useLayoutEffect(() => {
+    if (Platform.OS === 'web') return;
+    content.current?.measure((...[_x, _y, _width, measured = 0]: number[]) =>
+      setHeight(measured),
+    );
+  });
 
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     setHeight(event.nativeEvent.layout.height);
@@ -135,7 +125,7 @@ function useClipOnLayout(
   leaves: Leaves,
   content: Content,
 ): ClipOnLayout {
-  const [height, onContentLayout] = useLayoutHeight();
+  const [height, onContentLayout] = useLayoutHeight(content);
   const passed = passedLimit(height, limit);
   const cut = useMeasuredCut(passed, { leaves, content, height });
 

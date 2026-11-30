@@ -17,7 +17,7 @@ import {
   type Palette,
 } from './band-frame';
 import type { BandState } from './band-motion';
-import type { Voices } from './band-voices';
+import { sameBands, type Voices } from './band-voices';
 
 interface BandSettings {
   state: BandState;
@@ -66,8 +66,8 @@ function usePalette(): Palette {
 
 /*
  * The call's sound comes from the JS thread (the analyser lives there on the web); this copies it into a shared value
- * each frame, so the UI thread reads it without React rendering. Without a source the bands stay silent: a phone
- * carries no call audio yet.
+ * when it changes, so the UI thread reads it without React rendering and a frame with the same sound sends nothing:
+ * a phone's levels change ten times a second, not sixty. Without a source the bands stay silent.
  */
 function useConversations(spectrum?: () => VoiceSpectrum): SharedValue<Voices> {
   const voices = useSharedValue(noVoices);
@@ -76,11 +76,16 @@ function useConversations(spectrum?: () => VoiceSpectrum): SharedValue<Voices> {
     if (!spectrum) return;
 
     let frame = 0;
+    let held = noVoices;
 
     const read = (): void => {
       const bands = spectrum();
 
-      voices.set({ user: [...bands.input], agent: [...bands.output] });
+      if (!sameVoices(held, bands)) {
+        held = { user: [...bands.input], agent: [...bands.output] };
+        voices.set(held);
+      }
+
       frame = requestAnimationFrame(read);
     };
 
@@ -91,6 +96,9 @@ function useConversations(spectrum?: () => VoiceSpectrum): SharedValue<Voices> {
 
   return voices;
 }
+
+const sameVoices = (held: Voices, read: VoiceSpectrum): boolean =>
+  sameBands(held.user, read.input) && sameBands(held.agent, read.output);
 
 const millisecondsPerSecond = 1000;
 
