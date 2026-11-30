@@ -33,7 +33,7 @@ async function instructionsSent(
 }
 
 describe('What a GPT-Live call is told', () => {
-  it("puts Argo's own instructions first, then the voice's style, the custom instructions, and the briefing last", async () => {
+  it("puts Argo's own instructions first, then the voice's style and the custom instructions", async () => {
     const told = await instructionsSent({ style, instructions: custom });
 
     expect(told).toMatch(/^Your name is Argo\./);
@@ -42,9 +42,9 @@ describe('What a GPT-Live call is told', () => {
       told.indexOf('Hand the person'),
       told.indexOf(style),
       told.indexOf(custom),
-      told.indexOf(request.briefing),
     ];
 
+    expect(told).not.toContain(request.briefing);
     expect(order.every((at) => at > 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
@@ -101,12 +101,17 @@ describe('What a GPT-Live call is told', () => {
     expect(told).not.toContain('coding Agent');
   });
 
-  it('turns the filler off and seeds the opening as a developer message, as the service honours them', async () => {
+  it('turns the filler off and seeds the briefing before the opening note', async () => {
     await instructionsSent({ filler: false, opening: 'Greet me as Sam.' });
 
     expect(fixture?.endpoint.created.at(0)?.session).toMatchObject({
       delegation: { type: 'client', ack_filler: false },
       initial_items: [
+        {
+          type: 'message',
+          role: 'developer',
+          content: [{ type: 'input_text', text: request.briefing }],
+        },
         {
           type: 'message',
           role: 'developer',
@@ -116,21 +121,26 @@ describe('What a GPT-Live call is told', () => {
     });
   });
 
-  it('sends no opening when there is none', async () => {
+  it('seeds only the briefing when there is no opening note', async () => {
     await instructionsSent({ filler: true });
 
     const session = createdSession();
 
     expect(session).toMatchObject({
       delegation: { type: 'client', ack_filler: true },
+      initial_items: [
+        {
+          type: 'message',
+          role: 'developer',
+          content: [{ type: 'input_text', text: request.briefing }],
+        },
+      ],
     });
-    expect(session).not.toHaveProperty('initial_items');
   });
 
   it('adds nothing for a style or instructions the person did not give', async () => {
     const told = await instructionsSent({});
 
     expect(told).not.toMatch(/speak:|instructions:/i);
-    expect(told.endsWith(request.briefing)).toBe(true);
   });
 });
