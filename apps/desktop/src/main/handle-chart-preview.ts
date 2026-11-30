@@ -123,8 +123,13 @@ async function capture(
     );
   } finally {
     clearTimeout(deadline);
-    view.webContents.close();
+    const contents = view.webContents;
+
+    const closed = once(contents, 'destroyed');
+
+    contents.close();
     host.destroy();
+    await closed;
   }
 }
 
