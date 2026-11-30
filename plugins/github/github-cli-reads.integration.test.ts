@@ -8,6 +8,7 @@ import {
   repository,
   resetSeconds,
 } from './github-cli-fixture';
+import { set } from './auto-merge-fixture';
 import { attach, changesOf, discover } from './journey-calls-fixture';
 import { journey, signedOutJourney } from './journey-fixture';
 import { refreshed } from './journey-watch-fixture';
@@ -113,6 +114,24 @@ it(
     await refreshed(run);
 
     expect(await cliCalls(directory)).toBeGreaterThan(refused);
+  },
+  slow,
+);
+
+// An organization that has not approved Argo's app refuses the Project Account on its repositories; the CLI still reads them.
+it(
+  'turns on Auto-fix through the CLI when the organization refuses the Project Account',
+  async () => {
+    const run = await journey({ path: await cliPath('success') });
+
+    await attach(run, reference);
+    run.github.failWith.status = 403;
+    run.github.failWith.message =
+      'The organization has enabled OAuth App access restrictions.';
+
+    await expect(
+      set(run, { kind: 'fix', on: true, firstEnable: true }),
+    ).resolves.toMatchObject({ on: true });
   },
   slow,
 );

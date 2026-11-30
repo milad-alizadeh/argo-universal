@@ -20,16 +20,22 @@ import { defineViewerReads } from './pull-viewer';
 import { watchProject } from './pull-watch';
 import type { SessionCaller } from './session-caller';
 
+// Every read takes the one `fetch` that falls back to the GitHub CLI, so an organization that refuses Argo's app refuses none.
 function sourceOf(argo: Argo, fetch: Argo['fetch']): ChangesSource {
+  const reading = { ...argo, fetch };
+
   return {
     store: createPullStore(argo),
-    automations: { fix: createAutoFix(argo), archive: createAutoArchive(argo) },
+    automations: {
+      fix: createAutoFix(reading),
+      archive: createAutoArchive(reading),
+    },
     records: createPullRecords(argo),
     reads: {
-      ...definePullReads({ ...argo, fetch }),
-      ...defineAutomationReads(argo),
-      ...defineCommentsReads(argo),
-      ...defineViewerReads(argo),
+      ...definePullReads(reading),
+      ...defineAutomationReads(reading),
+      ...defineCommentsReads(reading),
+      ...defineViewerReads(reading),
     },
     readState: argo.queries.readState,
   };
