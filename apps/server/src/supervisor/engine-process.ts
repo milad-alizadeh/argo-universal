@@ -37,7 +37,7 @@ type Send = (event: EngineEvent) => void;
 // Where the Engine recorded its Shells, and how long it gets to stop before its group is killed.
 type ReleaseLimits = { home: string; graceMs: number };
 
-// Starts the Engine as a process group leader, and releases it with every Agent and Shell it launched.
+// Starts the Engine as a group leader. ACP Agent groups watch for Engine IPC disconnect.
 export const engineProcess = fromCallback<EngineCommand, EngineProcessInput>(
   ({ input, sendBack, receive }): (() => void) => {
     const engine = startEngine(input);
@@ -79,7 +79,7 @@ const releaseLimits = (input: EngineProcessInput): ReleaseLimits => ({
   graceMs: input.killTimeoutMs ?? engineStopGraceMs,
 });
 
-// The Engine's group goes first, then its recorded Shell groups; the callback releases once for every caller, since two would race on Shell records.
+// Release the Engine group first, then its recorded Shell groups. Concurrent callers share one release.
 const releaseEngine = async (
   engine: ChildHandle,
   { home, graceMs }: ReleaseLimits,

@@ -1,12 +1,19 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { SessionNotification } from '@agentclientprotocol/sdk';
 import { scriptedAgentCommand } from '@repo/mocks/agent/scripted-agent-launch';
+import { isAlive } from '@repo/process';
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { z } from 'zod';
 import {
   createResourceDestination,
   createResourceOpening,
   deferLaunch,
   resourceLaunch,
 } from '#mocks/acp-resource';
+import { processIsRunning } from '#mocks/shell-process';
 import { createAcpResources } from '../index';
 
 const readProcessId = (sessionId: string): number =>
@@ -134,3 +141,76 @@ it('a real Agent exit reports its status and final stderr block', async () => {
   });
   await expect(prompt).rejects.toThrow(/closed|exit|stream/i);
 });
+
+it.each(['close', 'exit'] as const)(
+  'reaps an Agent’s worker on %s and preserves a sibling Session’s Agent',
+  async (ending) => {
+    const home = await mkdtemp(join(tmpdir(), 'argo-acp-process-'));
+    const marker = join(home, 'term');
+    const resources = createAcpResources({
+      sessionAccess: (id) => ({
+        environment: { token: id, home, cliDirectory: home },
+        release: () => {},
+      }),
+    });
+    const pids: number[] = [];
+    onTestFinished(async () => {
+      for (const pid of pids)
+        if (processIsRunning(pid)) process.kill(pid, 'SIGKILL');
+      await resources.shutdown();
+      await rm(home, { recursive: true, force: true });
+    });
+    const base = createResourceOpening();
+    const first = await resources.open({
+      ...base,
+      sessionId: 'first',
+      launch: deferLaunch({
+        ...resourceLaunch,
+        cwd: home,
+        executable: process.execPath,
+        args: [
+          fileURLToPath(
+            new URL('../../../../mocks/acp-process-agent.ts', import.meta.url),
+          ),
+          marker,
+        ],
+      }),
+    });
+    const worker = z
+      .number()
+      .int()
+      .positive()
+      .parse(first.initialization._meta?.['workerPid']);
+    const agent = readProcessId(first.sessionId);
+    pids.push(agent, worker);
+    const sibling = await resources.open({
+      ...base,
+      sessionId: 'sibling',
+      launch: deferLaunch({
+        ...resourceLaunch,
+        ...scriptedAgentCommand('reply'),
+        cwd: home,
+      }),
+    });
+    const siblingAgent = readProcessId(sibling.sessionId);
+    expect(siblingAgent).not.toBe(agent);
+    expect(isAlive(worker)).toBe(true);
+
+    if (ending === 'close') await first.close();
+    else process.kill(agent, 'SIGKILL');
+
+    await expect
+      .poll(() => processIsRunning(worker), { timeout: 5_000 })
+      .toBe(false);
+    expect(await readFile(marker, 'utf8')).toBe('SIGTERM');
+    expect(isAlive(agent)).toBe(false);
+    expect(isAlive(siblingAgent)).toBe(true);
+    await expect(
+      sibling.agent.request('session/prompt', {
+        sessionId: sibling.sessionId,
+        prompt: [{ type: 'text', text: 'Still running' }],
+      }),
+    ).resolves.toMatchObject({ stopReason: 'end_turn' });
+  },
+  15_000,
+);

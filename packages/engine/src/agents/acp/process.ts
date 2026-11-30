@@ -1,7 +1,12 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { hasExited, once, releaseProcessGroup } from '@repo/process';
+import { supportsProcessGroups } from '@repo/process/group';
+import { z } from 'zod';
 import type { AgentLaunch } from '..';
 import { agentEnvironment } from '../launch/agent-environment';
 import { ProcessOutput, exitDrainMs } from './process-output';
+import { agentProcessWrapper } from './process-wrapper';
 import type { AcpProcess } from './resources/resource-types';
 
 export { AgentProcessExitError } from './process-output';
@@ -11,7 +16,7 @@ export type AcpChild = ChildProcessWithoutNullStreams;
 const quote = (argument: string): string =>
   `'${argument.replaceAll("'", "'\\''")}'`;
 
-const ownProcess = (child: ChildProcessWithoutNullStreams): AcpProcess => {
+const ownProcess = (child: AcpChild): AcpProcess => {
   const output = new ProcessOutput(child);
   const exited = output.observeExit();
 
@@ -26,28 +31,108 @@ const ownProcess = (child: ChildProcessWithoutNullStreams): AcpProcess => {
   };
 };
 
-const spawnAgent = (
-  launch: AgentLaunch,
-  environment: NodeJS.ProcessEnv,
-  detached = false,
-): ChildProcessWithoutNullStreams =>
-  spawn(
-    process.env.SHELL ?? '/bin/sh',
-    ['-c', `exec ${[launch.executable, ...launch.args].map(quote).join(' ')}`],
-    {
-      cwd: launch.cwd,
-      env: environment,
-      detached,
-      stdio: 'pipe',
+const agentCommand = (launch: AgentLaunch) => ({
+  command: process.env.SHELL ?? '/bin/sh',
+  args: [
+    '-c',
+    `exec ${[launch.executable, ...launch.args].map(quote).join(' ')}`,
+  ],
+});
+
+const spawnAgent = (launch: AgentLaunch, env: NodeJS.ProcessEnv): AcpChild => {
+  const { command, args } = agentCommand(launch);
+
+  return spawn(command, args, {
+    cwd: launch.cwd,
+    env,
+    detached: supportsProcessGroups,
+    stdio: 'pipe',
+  });
+};
+
+const AgentExit = z.object({
+  code: z.number().nullable(),
+  signal: z.string().nullable(),
+});
+
+const agentStopGraceMs = 500;
+
+async function releaseAgentGroup(pid: number | undefined): Promise<void> {
+  if (pid === undefined) return;
+
+  try {
+    process.kill(-pid, 'SIGTERM');
+    await delay(agentStopGraceMs);
+  } catch (error) {
+    if (!isMissingGroup(error)) throw error;
+  }
+
+  if ((await releaseProcessGroup(pid)) !== 'released')
+    throw new Error(`Agent process group ${pid} did not stop`);
+}
+
+const isMissingGroup = (error: unknown): boolean =>
+  error instanceof Error &&
+  'code' in error &&
+  (error.code === 'ESRCH' || error.code === 'EPERM');
+
+function superviseAgent(child: AcpChild): AcpProcess {
+  const output = new ProcessOutput(child);
+  const agentExit = new Promise<z.infer<typeof AgentExit>>(
+    (resolve, reject) => {
+      child.once('message', (message) => {
+        const parsed = AgentExit.safeParse(message);
+        if (parsed.success) resolve(parsed.data);
+        else reject(parsed.error);
+      });
     },
   );
+  const release = once(() => releaseAgentGroup(child.pid));
+  const exited = output.observeExit(agentExit);
 
-export const launchAcpProcess = async (
+  void exited.then(release).catch(console.error);
+
+  return {
+    stream: output.stream(),
+    exited,
+    exitError: output.exitError,
+    terminate: async () => {
+      await release();
+      await exited;
+    },
+  };
+}
+
+export async function launchAcpProcess(
   launch: AgentLaunch,
-): Promise<AcpProcess> =>
-  ownProcess(spawnAgent(launch, await agentEnvironment(launch)));
+): Promise<AcpProcess> {
+  const env = await agentEnvironment(launch);
+  if (!supportsProcessGroups) return ownProcess(spawnAgent(launch, env));
 
-const ownsGroup = process.platform !== 'win32';
+  const child = spawn(process.execPath, ['-e', agentProcessWrapper], {
+    cwd: launch.cwd,
+    env: { NODE_ENV: process.env.NODE_ENV },
+    detached: true,
+    stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
+  });
+  const agent = superviseAgent(child);
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      child.send({ ...agentCommand(launch), env }, (error) => {
+        if (error) reject(error);
+        else resolve();
+      });
+    });
+  } catch (error) {
+    // A failed launch still owns the wrapper if it started.
+    if (!hasExited(child)) await agent.terminate();
+
+    throw error;
+  }
+
+  return agent;
+}
 
 export async function launchAgentStatus(
   launch: AgentLaunch,
@@ -58,7 +143,7 @@ export async function launchAgentStatus(
 
   signal.throwIfAborted();
 
-  return spawnAgent(command, env, ownsGroup);
+  return spawnAgent(command, env);
 }
 
 export function stopAgentStatus(child: AcpChild): void {
@@ -72,7 +157,7 @@ export function stopAgentStatus(child: AcpChild): void {
 }
 
 function signalStatus(child: AcpChild, pid: number): void {
-  if (ownsGroup) process.kill(-pid, 'SIGKILL');
+  if (supportsProcessGroups) process.kill(-pid, 'SIGKILL');
   else child.kill('SIGKILL');
 }
 
