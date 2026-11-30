@@ -53,8 +53,8 @@ describe('a request for work from the voice', () => {
     });
   });
 
-  // An Agent that compacts its context mid-call forgets the first Prompt's instruction, so every Prompt repeats it.
-  it('carries the voice instruction to the Agent in every Prompt of a call, and stores a later request as spoken', async () => {
+  // An Agent that compacts its context during a Conversation forgets the first Prompt's instruction, so every Prompt repeats it.
+  it('carries the voice instruction to the Agent in every Prompt of a Conversation, and stores a later request as spoken', async () => {
     const work = await startConversationWork([
       { prompt: firstJob, messages: ['[COMPLETE] One'] },
       { prompt: secondJob, messages: ['[COMPLETE] Two'] },

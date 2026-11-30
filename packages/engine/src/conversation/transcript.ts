@@ -92,8 +92,8 @@ const feedOf = (
  */
 export type ReadOut = {
   spared: string | null;
-  // When the relay handed the voice the result, and whether the voice has begun saying it, for the Server's log.
-  since: number;
+  // For the Server's log: when the relay handed the voice the result, and whether the voice has begun saying it.
+  handedAt: number;
   begun: boolean;
 };
 
@@ -103,7 +103,7 @@ export const readOutFrom = (
   partials: readonly ConversationPartial[],
   now: number,
 ): ReadOut =>
-  readOut ?? { spared: voiceSaying(partials), since: now, begun: false };
+  readOut ?? { spared: voiceSaying(partials), handedAt: now, begun: false };
 
 // The id of the voice's words still being said, if any.
 const voiceSaying = (partials: readonly ConversationPartial[]): string | null =>
@@ -114,7 +114,6 @@ const isReadOut = (readOut: ReadOut | null, event: TranscriptEvent): boolean =>
   speakerOf(event) === 'voice' &&
   event.id !== readOut.spared;
 
-// The person speaking ends the read-out; the voice's first words of it begin it.
 export function readOutAfter(
   readOut: ReadOut | null,
   event: TranscriptEvent,
@@ -126,14 +125,14 @@ export function readOutAfter(
     : readOut;
 }
 
-// What the Server's log says of a read-out the voice has not begun: that it began, or that the person spoke first.
-export function readOutNote(
+// A read-out the voice has not begun is logged once: when it begins, or when the person speaks first.
+export function readOutLogLine(
   readOut: ReadOut | null,
   event: TranscriptEvent,
   now: number,
 ): string | null {
   if (readOut === null || readOut.begun) return null;
-  const waited = now - readOut.since;
+  const waited = now - readOut.handedAt;
 
   if (speakerOf(event) === 'person')
     return `the person spoke ${waited} ms after a hand-over the voice had not begun reading out`;

@@ -37,7 +37,7 @@ import {
   isTranscript,
   readOutAfter,
   readOutFrom,
-  readOutNote,
+  readOutLogLine,
   storeTranscript,
   withTranscript,
   type HearingCall,
@@ -187,6 +187,15 @@ const finished = (
 });
 
 // The running call as its transcript is kept: where, and whether the voice is reading out a result.
+// A line of the running Conversation's in the Server's log.
+function logConversation(
+  context: ConversationContext,
+  line: string | null,
+): void {
+  if (context.call && line)
+    context.log(`Conversation ${context.call.conversationId}: ${line}`);
+}
+
 const hearing = (context: ConversationContext): HearingCall => ({
   ...runningCall(context),
   readOut: context.readOut,
@@ -302,20 +311,20 @@ const conversationSetup = setup({
       assertEvent(event, 'voice.say');
       const { say } = event;
 
-      if (context.call && say.kind !== 'image' && say.delivery === 'speak')
-        context.log(
-          `call ${context.call.conversationId}: handed the voice a ${say.kind} to speak: ${Buffer.byteLength(say.text)} bytes`,
+      if (say.kind !== 'image' && say.delivery === 'speak')
+        logConversation(
+          context,
+          `handed the voice a ${say.kind} to speak: ${Buffer.byteLength(say.text)} bytes`,
         );
     },
-    // Whether the voice began a read-out it was handed, or the person spoke first, goes to the Server's log.
     logReadOut: ({ context, event }): void => {
       const heard = transcriptOf(event);
 
-      if (!heard) return;
-      const note = readOutNote(context.readOut, heard, context.now());
-
-      if (context.call && note)
-        context.log(`call ${context.call.conversationId}: ${note}`);
+      if (heard)
+        logConversation(
+          context,
+          readOutLogLine(context.readOut, heard, context.now()),
+        );
     },
     recordFailure: assign(({ event }): Partial<ConversationContext> => {
       assertEvent(event, 'call.failed');

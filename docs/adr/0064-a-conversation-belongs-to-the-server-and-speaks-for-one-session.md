@@ -119,6 +119,7 @@ The owner approved this amendment on 2026-11-22. An explicit hang-up still ends 
 
 Owner amendment, 2026-11-30. An Agent compacted its context two minutes into a Conversation, and its summary kept no copy of the instruction the first Prompt carried. Every message after that was unmarked, so each counted as progress, and only the Turn-end fallback read an answer out.
 
-- **The first Prompt still opens with the instruction.** It is counted as before, and it still tells a call's opening request from a follow-up.
-- **Every later Prompt repeats it as background.** The Engine adds it to the Agent-only background block it already sends with a spoken request, after the Session history. A request that joins a waiting Prompt reaches the Agent inside that Prompt, which already carries the instruction.
+- **The first Prompt still opens with the instruction.** It is counted as before, and it still tells a Conversation's opening request from a follow-up.
+- **Every later Prompt repeats it for the Agent alone.** The Engine sends it as an Agent-only block of its own ahead of the Session history, so it never reads as past dialogue. A request that joins a waiting Prompt reaches the Agent inside that Prompt, which already carries the instruction.
 - **The Feed and the queue keep the request as spoken.** A later Prompt's row never shows the instruction.
+- **The Server's log traces each read-out.** It notes what the voice is handed to speak, with its size, and whether the voice began reading it out or the person spoke first, so a voice that stays silent leaves a trace.
