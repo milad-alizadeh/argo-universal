@@ -28,6 +28,17 @@ const command = (change: Partial<ToolCallUpdate>): ToolCallUpdate => ({
   ...change,
 });
 
+// claude-agent-acp's shape for a command with no description: titled by its command line, sent as raw input.
+const sentAsLine = (
+  line: string,
+  change: Partial<ToolCallUpdate> = {},
+): ToolCallUpdate =>
+  command({ content: [], rawInput: { command: line }, title: line, ...change });
+
+// The title a group draws for the command line.
+const shown = (line: string): string =>
+  toolCallTitle(sentAsLine(line), false, true);
+
 describe('toolCallTitle for a command', () => {
   it.each([
     { title: 'Terminal', expected: description },
@@ -62,5 +73,43 @@ describe('toolCallTitle for a command', () => {
     });
 
     expect(toolCallTitle(row, true)).toBe(description);
+  });
+});
+
+describe('toolCallTitle for a command sent only as raw input', () => {
+  const line = 'ls packages; grep -rn subagent packages/client/src';
+
+  it('is no title of its own when the title is the command line', () => {
+    const row = sentAsLine(line, { status: 'completed' });
+
+    expect(toolCallTitle(row)).toBe('Ran command');
+  });
+
+  it('shows the command line in a group', () => {
+    expect(shown(line)).toBe(line);
+  });
+});
+
+describe('toolCallTitle for a command that opens by changing directory', () => {
+  it.each([
+    [
+      'cd /Users/someone/.argo/worktrees/30ec09b7/golden; ls packages',
+      'ls packages',
+    ],
+    ['cd /repo && pnpm test', 'pnpm test'],
+    ['cd "/a path/with spaces" && git status', 'git status'],
+    ["cd '/quoted' ;  rg subagent", 'rg subagent'],
+  ])('leaves out the cd in "%s"', (line, expected) => {
+    expect(shown(line)).toBe(expected);
+  });
+
+  it.each([
+    'cd /repo',
+    'cd /repo || exit 1',
+    'echo cd /repo && ls',
+    'cd packages/engine && pnpm test',
+    'cd - ; ls',
+  ])('keeps "%s" whole', (line) => {
+    expect(shown(line)).toBe(line);
   });
 });

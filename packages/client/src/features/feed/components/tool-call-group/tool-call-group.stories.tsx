@@ -17,6 +17,7 @@ import {
   runningGroup,
   settledGroup,
   failedCommandsGroup,
+  commandLinesGroup,
   imageReadsExpandedGroup,
   imageReadsGroup,
 } from './tool-call-group-fixtures';
@@ -64,6 +65,9 @@ export const AwaitingApproval: Story = { args: awaitingApprovalGroup };
 export const AllowedOnce: Story = { args: allowedOnceGroup };
 
 export const FailedCommands: Story = { args: failedCommandsGroup };
+
+// Commands an Agent titled by their command lines, each opening by changing into the Checkout.
+export const CommandLines: Story = { args: commandLinesGroup };
 
 export const AnsweredLiveHeader: Story = { args: allowedOnceHeaderGroup };
 

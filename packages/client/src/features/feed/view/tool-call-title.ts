@@ -16,8 +16,14 @@ function commandLabel(row: ToolCallUpdate): string | undefined {
 
   if (facts.explores) return undefined;
 
-  return facts.command?.trim();
+  return facts.command && withoutLeadingCd(facts.command.trim());
 }
+
+// Agents open commands by changing into the Checkout, a long absolute path hiding what differs; a relative cd stays.
+const leadingCd = /^cd\s+(?:"\/[^"]*"|'\/[^']*'|\/\S*)\s*(?:;|&&)\s*(?=\S)/;
+
+const withoutLeadingCd = (command: string): string =>
+  command.replace(leadingCd, '');
 
 const actionTitles: Partial<
   Record<CommandAction['type'], (action: CommandAction) => string>
