@@ -231,12 +231,13 @@
    node and no JavaScript a frame. Not a mask: under one, the desktop app drew the
    band inside the Composer's glass as well. */
 .shimmer-text {
-  --shimmer-rest: 0.45;
+  /* A percentage, not a fraction scaled in calc(): Uniwind also reads this file for the phones and cannot parse that calc. */
+  --shimmer-rest: 45%;
   /* Sixteen characters wide, as the native sweep's band is, at about half an em each. */
   --shimmer-band: 8em;
   --shimmer-rest-color: color-mix(
     in srgb,
-    currentColor calc(var(--shimmer-rest) * 100%),
+    currentColor var(--shimmer-rest),
     transparent
   );
   /* The fill is cleared, not the colour, so the backgrounds still read the line's own colour. */
@@ -253,7 +254,7 @@
 }
 /* An emphasized line rests brighter, so its band carries it less far. */
 .shimmer-text-emphasized {
-  --shimmer-rest: 0.7;
+  --shimmer-rest: 70%;
 }
 @keyframes shimmer-text-sweep {
   from {

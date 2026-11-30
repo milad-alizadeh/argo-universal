@@ -11,7 +11,7 @@ import {
 } from '../../../list-look-context';
 import { nestedRows, nestsChildren } from '../../../list-tree';
 import { useSeparatorCovered } from '../../../row-highlights';
-import { drawsMovePicker } from '../list/list-move-picker-drawing';
+import { ListMovePicker } from '../list/list-move-picker-drawing';
 import {
   drawsPlaceholderRows,
   type PlaceholderRowProps,
@@ -23,7 +23,6 @@ import {
 } from './list-item-content-selection';
 import { drawingContent } from './list-item-drawing-content';
 import { leadingLaneOf } from './list-item-lane';
-import { RowMovePicker } from './list-item-move-picker';
 import { NestingItem } from './list-item-nesting';
 import { hasLeading } from './list-item-parts';
 import { ItemPress, rowMenu, type DrawingProps } from './list-item-press';
@@ -95,7 +94,7 @@ function ItemSurface(props: DrawingProps): ReactElement {
     >
       <PressedContent props={props} drawing={drawing} tile={tile !== null} />
       <RowDetails tile={tile !== null} props={props} drawing={drawing} />
-      <RowMovePicker id={props.id} Row={ListItem} />
+      <ListMovePicker id={props.id} />
     </View>
   );
 }
@@ -110,9 +109,6 @@ export function ListItem({ children, ...props }: ListItemProps): ReactElement {
 
 // A List lifts child ListItems to rows of their own; it hands them on to this row's tree lane instead.
 nestsChildren(ListItem);
-
-// A native grouped List's FieldGroup rows open the same Move to… picker, its places listed as ListItems.
-drawsMovePicker(({ id }) => <RowMovePicker id={id} Row={ListItem} />);
 
 // A List with no rows of its own stands in for itself with rows of this shape.
 drawsPlaceholderRows((props: PlaceholderRowProps) => <ListItem {...props} />);
