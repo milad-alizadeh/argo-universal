@@ -10,6 +10,7 @@ import {
   severalAllowOptionsPermission,
   severalRejectOptionsPermission,
   toolCallPermission,
+  longToolCallPermission,
 } from './permission-request-fixtures';
 
 // The request in the Composer's tray, where a Session shows it.
@@ -52,6 +53,8 @@ type Story = StoryObj<typeof meta>;
  * carrying a plan, is PlanRequest's own story.
  */
 export const ToolCall: Story = { args: toolCallPermission };
+
+export const LongToolCall: Story = { args: longToolCallPermission };
 
 // Two allow options: the group leads with Allow once and a chevron picks the other.
 export const SeveralAllowOptions: Story = {
