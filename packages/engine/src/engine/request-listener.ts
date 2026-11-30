@@ -129,7 +129,9 @@ function isProvenUpload(
     blobUploadPath.test(request.url ?? '') &&
     request.headers['content-type']?.startsWith('multipart/form-data') ===
       true &&
-    requestIdentity(options, request) !== undefined
+    provenIdentity(request.socket, () =>
+      options.guard.provesRequest(request),
+    ) !== undefined
   );
 }
 

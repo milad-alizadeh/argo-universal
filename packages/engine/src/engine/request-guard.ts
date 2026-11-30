@@ -27,6 +27,8 @@ export interface RequestGuardDeps {
 }
 
 export interface RequestGuard {
+  // Check Server Device proof during routing without recording a rejection.
+  provesRequest: (request: ProvingRequest) => boolean;
   // Whether a plain-HTTP request proved it comes from the Server Device, the only Device the loopback door serves.
   allowsRequest: (request: ProvingRequest) => boolean;
   // Whether a WebSocket Connection proved the same, once its parameters have arrived.
@@ -49,9 +51,13 @@ const allowsOrigin = (origin: string | undefined): boolean =>
 export function createRequestGuard(deps: RequestGuardDeps): RequestGuard {
   const report = createReporter();
 
+  const provesRequest = (request: ProvingRequest): boolean =>
+    proves(deps, request);
+
   return {
+    provesRequest,
     allowsRequest: (request) =>
-      proves(deps, request) || refuse(report, request),
+      provesRequest(request) || refuse(report, request),
     allowsConnection: (connection) =>
       provesConnection(deps, connection) ||
       refuseConnection(report, connection),
