@@ -1,11 +1,15 @@
+import type { LegendListRef } from '@legendapp/list/react-native';
 import { LiteThrottler } from '@tanstack/pacer-lite';
 import {
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
 } from 'react';
+import { useScreenFocused } from '#lib/product/navigation/navigation';
+import { rememberFeedPosition } from './feed-scroll-memory';
 
 // A scroll event comes every frame; a few saves a second keep the read position close enough.
 const positionSaveWait = 250;
@@ -54,4 +58,19 @@ export function useFeedPositionSave(
   return useCallback((): void => {
     if (focused) throttler.maybeExecute();
   }, [focused, throttler]);
+}
+
+// The list's scroll handler: it remembers where the reader is in this Session's Feed, for the next time it opens.
+export function useFeedOnScroll(
+  sessionId: string | undefined,
+  list: RefObject<LegendListRef | null>,
+): () => void {
+  const focused = useScreenFocused();
+
+  const save = useCallback(
+    (id: string | undefined) => rememberFeedPosition(id, list),
+    [list],
+  );
+
+  return useFeedPositionSave(sessionId, focused, save);
 }

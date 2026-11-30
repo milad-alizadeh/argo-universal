@@ -10,20 +10,26 @@ type ListRef = RefObject<{
   getState: () => Pick<LegendListState, 'listen'>;
 } | null>;
 
+// Legend List's own `isAtEnd`: whether the list's end is on screen, whatever it is following.
 const listenAtEnd = (
   list: ListRef,
   onAtEndChange: (atEnd: boolean) => void,
 ): (() => void) | undefined =>
-  list.current
-    ?.getState()
-    .listen('isWithinMaintainScrollAtEndThreshold', onAtEndChange);
+  list.current?.getState().listen('isAtEnd', onAtEndChange);
 
-// The newest row's key when the reader left the end of a list that follows its end, as the Feed and a Shell's output do; null while they are at the end.
+/*
+ * The newest row's key when the reader left the end of a list that follows its end, as the Feed and a Shell's output
+ * do; null while they are at the end. A list that opens away from its end says so with `opensAway`, since its
+ * `isAtEnd` never changes until the reader reaches the end.
+ */
 export function useNewestKeyWhenLeftEnd(
   list: ListRef,
   newestKey: string,
+  opensAway = false,
 ): string | null {
-  const [leftEndAt, setLeftEndAt] = useState<string | null>(null);
+  const [leftEndAt, setLeftEndAt] = useState<string | null>(
+    opensAway ? newestKey : null,
+  );
 
   const onAtEndChange = useEffectEvent((atEnd: boolean) =>
     setLeftEndAt(atEnd ? null : newestKey),
