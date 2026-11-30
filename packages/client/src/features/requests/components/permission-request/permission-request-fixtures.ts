@@ -80,3 +80,11 @@ export const argoAlwaysAllowPermission = {
   },
   state: { kind: 'open' },
 } satisfies PermissionRequestFixture;
+
+export const longToolCallPermission = {
+  ...toolCallPermission,
+  input: Array.from(
+    { length: 40 },
+    (_, index) => `printf '%s\\n' 'Release checklist item ${index + 1}'`,
+  ).join('\n'),
+} satisfies PermissionRequestFixture;

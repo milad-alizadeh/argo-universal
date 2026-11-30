@@ -1,6 +1,6 @@
 import { Text } from '@repo/kit/primitives/content/text';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import {
   PlanRequest,
   type PlanRequestActions,
@@ -45,6 +45,7 @@ function ToolPermissionRequest(props: PermissionRequestProps): ReactNode {
     <RequestCard
       surface="tray"
       sheetLabel={props.request.title}
+      fittedSheet={Platform.OS !== 'web'}
       state={props.state}
       error={props.error}
       {...answering(answers)}
@@ -74,7 +75,7 @@ function PermissionBody(props: PermissionRequestProps): ReactNode {
   const input = permissionInput(props);
 
   return (
-    <View className="gap-4 px-4 pt-1 wide:gap-3 wide:px-0 wide:pt-0">
+    <View className="gap-4 pt-1 ios:pt-9 web:px-4 wide:gap-3 wide:px-0 wide:pt-0">
       <RequestHeading
         icon="hand"
         title={props.request.title}
@@ -93,7 +94,7 @@ const permissionReason = (props: PermissionRequestProps): string | undefined =>
 
 function PermissionInput({ input }: { input: string }): ReactNode {
   return (
-    <View className="min-h-13 rounded-xl android:rounded-2xl bg-muted px-4 py-3.5 wide:min-h-11 wide:bg-card wide:px-3.5 wide:py-2 wide:shadow-control">
+    <View className="ios:mx-4 android:mx-4 min-h-13 rounded-xl android:rounded-2xl bg-muted px-4 py-3.5 wide:mx-0 wide:min-h-11 wide:bg-card wide:px-3.5 wide:py-2 wide:shadow-control">
       <Text role="code">{input}</Text>
     </View>
   );

@@ -1,5 +1,6 @@
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { settleLayout, wideBreakpoint } from '@repo/kit/mocks/story-layout';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import {
   allow,
   deny,
@@ -12,6 +13,7 @@ import {
   type Story,
 } from '../../../../../mocks/requests/permission/permission-story-context.test.mocks';
 import { permissionProps, permissionMocks } from '../request.mocks';
+import { longToolCallPermission } from './permission-request-fixtures';
 
 const meta = {
   ...permissionTestMeta,
@@ -65,3 +67,42 @@ function conflict(width: number): Story {
 export const ConflictPhone = conflict(390);
 
 export const ConflictWide = conflict(1440);
+
+export const LongRequestKeepsActionsReachable: Story = {
+  args: longToolCallPermission,
+  beforeEach: (): Promise<void> => settleLayout('phone'),
+  play: async ({ args }) => {
+    const dialog = await within(document.body).findByRole('dialog');
+    await settleOverlays(dialog);
+    const sheet = within(dialog);
+    const body = sheet.getByRole('region', { name: args.request.title });
+    const allow = sheet.getByRole('button', { name: allowOnceLabel });
+    const deny = sheet.getByRole('button', { name: 'Deny' });
+
+    await expect(
+      sheet.getByRole('heading', { name: args.request.title }),
+    ).toBeVisible();
+    await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+
+    const actions = [allow, deny];
+
+    const actionTops = actions.map(
+      (button) => button.getBoundingClientRect().top,
+    );
+
+    for (const button of actions) {
+      const rect = button.getBoundingClientRect();
+
+      await expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight);
+      await expect(rect.top).toBeGreaterThanOrEqual(
+        body.getBoundingClientRect().bottom,
+      );
+    }
+
+    body.scrollTop = body.scrollHeight;
+    await waitFor(() => expect(body.scrollTop).toBeGreaterThan(0));
+    await expect(
+      [allow, deny].map((button) => button.getBoundingClientRect().top),
+    ).toEqual(actionTops);
+  },
+};
