@@ -3,11 +3,7 @@ import type * as React from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
-import {
-  contentFill,
-  ContentWidthProvider,
-  HasWorkbenchProvider,
-} from '#lib/product/content-layout';
+import { contentFill, ContentWidthProvider } from '#lib/product/content-layout';
 import { FramePane } from '../components/frame-pane/frame-pane';
 import { useFrameOffset } from '../hooks/use-frame-offset';
 import type { FrameMotion } from '../utils/frame-timing';
@@ -118,9 +114,7 @@ export function ScaffoldPage({
   return (
     <View className="flex-1 flex-row" style={pageTop(parts)}>
       <FramePane testID="desktop-detail" {...pagePlacement(parts)}>
-        <HasWorkbenchProvider value={parts.framed}>
-          <PageContent parts={parts}>{children}</PageContent>
-        </HasWorkbenchProvider>
+        <PageContent parts={parts}>{children}</PageContent>
       </FramePane>
     </View>
   );
