@@ -1,6 +1,6 @@
 import type { SessionConfigOption } from '@repo/contracts';
 import type { SessionContext } from '../session-context';
-import { requireOfferedChoice } from './offered';
+import { requireOfferedChoice, resolveConfigChoice } from './offered';
 import { toConfigValues } from './option-values';
 import {
   applyChoices,
@@ -29,7 +29,10 @@ export const sendChoice = (
   if (!choice) throw new Error('No Session configuration choice');
   requireOfferedChoice(context.configOptions, choice);
 
-  return sendConfigChoice(sessionTarget(context), choice);
+  return sendConfigChoice(
+    sessionTarget(context),
+    resolveConfigChoice(context.configOptions, choice),
+  );
 };
 
 const restoredChoices = (

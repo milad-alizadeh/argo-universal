@@ -7,6 +7,7 @@ import {
   hasChoice,
   isOfferedConfigChoice,
   requireOfferedChoice,
+  resolveConfigChoice,
 } from './offered';
 import { nextChoice } from './starting-order';
 import type { AgentConfigValue } from './values';
@@ -80,8 +81,10 @@ function requireRestored(
 async function applyChoice(
   target: ConfigurationTarget,
   list: ChoiceList,
-  choice: AgentConfigValue,
+  requested: AgentConfigValue,
 ): Promise<SessionConfigOption[]> {
+  const choice = resolveConfigChoice(list.options, requested);
+
   if (!admits(list.options, choice, list.required)) return list.options;
 
   const options = await sendConfigChoice(target, choice);

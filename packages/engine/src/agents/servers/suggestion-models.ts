@@ -1,4 +1,6 @@
 import {
+  foldDefaultModel,
+  resolveDefaultModelValue,
   SessionConfigOption,
   SuggestionModelChoice,
   type AgentSuggestionModel,
@@ -54,7 +56,10 @@ export const modelValues = (option: {
 };
 
 // The models the Agent offered most recently, in any Project; none until it has run a Session.
-const offeredModels = (database: Database, id: string): ModelChoice[] => {
+const offeredModelOption = (
+  database: Database,
+  id: string,
+): SessionConfigOption | undefined => {
   const row = database
     .select({ configOptions: agentOptions.configOptions })
     .from(agentOptions)
@@ -64,24 +69,33 @@ const offeredModels = (database: Database, id: string): ModelChoice[] => {
 
   const options = SessionConfigOption.array().safeParse(row?.configOptions);
 
-  return options.success ? modelsIn(options.data) : [];
+  const model = options.data?.find((option) => option.category === 'model');
+
+  return model && foldDefaultModel(model);
 };
 
-const modelsIn = (options: SessionConfigOption[]): ModelChoice[] => {
-  const model = options.find((option) => option.category === 'model');
+function resolveSuggestionModel(
+  option: SessionConfigOption | undefined,
+  choice: SuggestionModelChoice,
+): SuggestionModelChoice {
+  if (choice.type === 'session') return choice;
 
-  return model ? modelValues(model) : [];
-};
+  return { ...choice, value: resolveDefaultModelValue(option, choice.value) };
+}
 
 export const readSuggestionModels = (
   database: Database,
 ): AgentSuggestionModel[] =>
-  readAgentServers(database).map(({ id, name }) => ({
-    id,
-    name,
-    choice: readSuggestionModel(database, id),
-    models: offeredModels(database, id),
-  }));
+  readAgentServers(database).map(({ id, name }) => {
+    const option = offeredModelOption(database, id);
+
+    return {
+      id,
+      name,
+      choice: resolveSuggestionModel(option, readSuggestionModel(database, id)),
+      models: option ? modelValues(option) : [],
+    };
+  });
 
 export class SuggestionModelJob implements WriterJob {
   public constructor(

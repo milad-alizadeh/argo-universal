@@ -1,5 +1,6 @@
 import {
   configurationChoices,
+  resolveDefaultModelValue,
   type SessionConfigOption,
 } from '@repo/contracts';
 import { TRPCError } from '@trpc/server';
@@ -18,6 +19,25 @@ export const findOption = (
 ): SessionConfigOption | undefined =>
   options.find((option): boolean => option.configId === configId);
 
+// Saved and held choices can still name the default that ACP folded into a concrete model.
+export const resolveConfigValue = (
+  option: SessionConfigOption | undefined,
+  value: AgentConfigValue['value'],
+): AgentConfigValue['value'] =>
+  typeof value === 'string' ? resolveDefaultModelValue(option, value) : value;
+
+export function resolveConfigChoice(
+  options: readonly SessionConfigOption[],
+  choice: AgentConfigValue,
+): AgentConfigValue {
+  const value = resolveConfigValue(
+    findOption(options, choice.configId),
+    choice.value,
+  );
+
+  return value === choice.value ? choice : { ...choice, value };
+}
+
 const offersValue = (
   option: SessionConfigOption,
   value: AgentConfigValue['value'],
@@ -32,7 +52,10 @@ export const isOfferedConfigChoice = (
 ): boolean => {
   const option = findOption(options, choice.configId);
 
-  return option !== undefined && offersValue(option, choice.value);
+  return (
+    option !== undefined &&
+    offersValue(option, resolveConfigValue(option, choice.value))
+  );
 };
 
 export function requireOfferedChoice(

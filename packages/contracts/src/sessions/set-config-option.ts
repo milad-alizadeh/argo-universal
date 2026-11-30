@@ -90,6 +90,8 @@ export const SessionConfigOption = z.discriminatedUnion('type', [
     ...configOptionBase,
     type: z.literal('select'),
     currentValue: z.string(),
+    // The concrete value of an Agent default folded by Argo.
+    defaultModelValue: z.string().optional(),
     options: z.union([
       z.array(SessionConfigSelectOption),
       z.array(SessionConfigSelectGroup),

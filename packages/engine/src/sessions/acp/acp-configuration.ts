@@ -5,6 +5,9 @@ import type {
 } from '@agentclientprotocol/sdk';
 import {
   ConfigOptionMeta,
+  defaultModelAlias,
+  defaultModelTarget,
+  foldDefaultModel,
   SessionConfigOptionCategory,
   type SessionConfigOption,
   type SessionConfigSelectOption,
@@ -63,17 +66,31 @@ const readSelectChoices = (
         readChoice('group' in choice ? rejectMixedChoices() : choice),
       );
 
+export function resolveAcpModelValue(
+  option: AcpConfigOption,
+  value: string,
+): string {
+  if (
+    value !== defaultModelAlias ||
+    option.type !== 'select' ||
+    option.category !== 'model'
+  )
+    return value;
+
+  return defaultModelTarget(option.options) ?? value;
+}
+
 const readOption = (option: AcpConfigOption): SessionConfigOption => {
   const fields = readFields(option);
 
   return option.type === 'boolean'
     ? { ...fields, type: 'boolean', currentValue: option.currentValue }
-    : {
+    : foldDefaultModel({
         ...fields,
         type: 'select',
         currentValue: option.currentValue,
         options: readSelectChoices(option.options),
-      };
+      });
 };
 
 export const readAcpConfiguration = (

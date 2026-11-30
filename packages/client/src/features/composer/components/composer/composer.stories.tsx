@@ -18,6 +18,7 @@ import { useQueueExample } from '../prompt-queue/queue-example.mocks';
 import { Composer } from './composer';
 import {
   attachedImageComposer,
+  claudeModelComposer,
   disabledComposer,
   emptyComposer,
   longWorktreeComposer,
@@ -179,6 +180,16 @@ export const OversizedAttachment: Story = {
 
 // Inside a Session: the Plan tray sits above the card and the status tray below it.
 export const InSession: Story = { args: startedSessionComposer };
+
+export const ClaudeModel: Story = {
+  args: {
+    ...claudeModelComposer,
+    configuration: {
+      ...claudeModelComposer.configuration,
+      onConfigChange: fn(),
+    },
+  },
+};
 
 // Beside a Workbench or Inspector the column can sit at the narrowest wide width: a long worktree name truncates in the tray.
 export const LongWorktree: Story = {

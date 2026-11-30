@@ -1,5 +1,6 @@
 import {
   AgentConfiguration,
+  foldDefaultModel,
   type SessionAgentOptionsInput,
 } from '@repo/contracts';
 import type { Database } from '@repo/db';
@@ -39,12 +40,17 @@ export const ownerWhere = (owner: SessionAgentOptionsInput): SQL | undefined =>
     eq(agentOptions.projectId, owner.projectId),
   );
 
-export const decode = (row: typeof agentOptions.$inferSelect): Stored => ({
-  ...AgentConfiguration.parse({
+export function decode(row: typeof agentOptions.$inferSelect): Stored {
+  const configuration = AgentConfiguration.parse({
     agent: row.agent,
     projectId: row.projectId,
     configOptions: row.configOptions,
     commands: row.commands,
-  }),
-  revision: row.revision,
-});
+  });
+
+  return {
+    ...configuration,
+    configOptions: configuration.configOptions.map(foldDefaultModel),
+    revision: row.revision,
+  };
+}

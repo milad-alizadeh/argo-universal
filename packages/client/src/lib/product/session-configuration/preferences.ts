@@ -2,6 +2,7 @@ import {
   configurationChoices,
   configurationEffortChoices,
   isModelOption,
+  resolveDefaultModelValue,
   startingCategories,
   startingCategory,
   type SessionConfigOption,
@@ -34,8 +35,12 @@ function withSavedChoice(
   saved: SavedChoices,
   offered: SessionConfigSelectOption[] = configurationChoices(option),
 ): RememberedOption | undefined {
+  const preference = saved[option.category];
+
   const value = [
-    saved[option.category],
+    preference === undefined
+      ? undefined
+      : resolveDefaultModelValue(option, preference),
     option.currentValue,
     firstChoice(offered),
   ].find((candidate) => offered.some((choice) => choice.value === candidate));

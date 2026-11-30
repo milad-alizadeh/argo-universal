@@ -46,6 +46,8 @@ export * from './save-plan';
 
 export * from './session-configuration';
 
+export * from './default-model';
+
 export * from './set-config-option';
 
 export * from './shells';
