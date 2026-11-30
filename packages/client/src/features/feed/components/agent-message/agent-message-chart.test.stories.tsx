@@ -107,11 +107,11 @@ export const DrawsPastWebGLLimit: Story = {
     const canvas = await mount();
 
     await waitFor(
-      () => {
+      async () => {
         const charts = canvas.getAllByRole('img', { name: chartLabel });
 
-        expect(charts).toHaveLength(feedChartCount);
-        expect(charts.every(isChartDrawingReady)).toBe(true);
+        await expect(charts).toHaveLength(feedChartCount);
+        await expect(charts.every(isChartDrawingReady)).toBe(true);
       },
       { timeout: 15_000 },
     );
