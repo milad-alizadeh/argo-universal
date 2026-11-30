@@ -166,7 +166,9 @@ export class AcpConnection {
     private readonly hooks: ConnectionHooks,
   ) {}
   public async start(launch: AgentLaunch): Promise<this> {
-    this.launching = (this.input.launchProcess ?? launchAcpProcess)(launch);
+    this.launching =
+      this.input.launchProcess?.(launch) ??
+      launchAcpProcess(launch, this.input.runtimeDirectory);
     const process = await this.launching;
     this.connection = this.connect(process.stream);
     this.observeExit(process, this.connection);

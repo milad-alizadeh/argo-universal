@@ -97,6 +97,7 @@ export type AcpProcess = {
 };
 
 export type AcpResourceInput = {
+  runtimeDirectory?: string;
   sessionAccess?: (
     sessionId: string,
     projectId: string,

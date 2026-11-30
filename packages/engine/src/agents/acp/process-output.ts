@@ -66,6 +66,7 @@ export class ProcessOutput {
       this.child.once('error', reject);
       this.child.once('exit', (code, signal) => resolve({ code, signal }));
     });
+
     const exit = agentExit ? Promise.race([agentExit, childExit]) : childExit;
 
     return exit.then(

@@ -1,5 +1,7 @@
-// The wrapper keeps the group owned until cleanup, even if the Agent exits first.
-// Its IPC channel also releases the group if the Engine dies without stopping it.
+/*
+ * The wrapper holds group identity after the Agent exits.
+ * Losing the Engine IPC channel triggers cleanup even without a stop request.
+ */
 export const agentProcessWrapper = `
 const { spawn } = require('node:child_process');
 const stop = () => process.kill(-process.pid, 'SIGKILL');

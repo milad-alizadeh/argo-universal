@@ -35,7 +35,7 @@ export function commandOfProcessGroupLeader(pid: number): string | undefined {
     const result = execFileSync(
       '/bin/ps',
       ['-p', String(pid), '-ww', '-o', 'pgid=,stat=,command='],
-      { encoding: 'utf8' },
+      { encoding: 'utf8', timeout: inspectionTimeoutMs, killSignal: 'SIGKILL' },
     );
 
     const [group, state, ...command] = result.trim().split(/\s+/);
@@ -47,6 +47,8 @@ export function commandOfProcessGroupLeader(pid: number): string | undefined {
     return undefined;
   }
 }
+
+const inspectionTimeoutMs = 1000;
 
 const goneGroupCodes = new Set<unknown>(['ESRCH', 'EPERM']);
 
@@ -70,6 +72,8 @@ const operatingSystem: GroupPort = {
         ['-A', '-o', 'pgid=', '-o', 'stat='],
         {
           encoding: 'utf8',
+          timeout: inspectionTimeoutMs,
+          killSignal: 'SIGKILL',
         },
       );
 
@@ -80,6 +84,26 @@ const operatingSystem: GroupPort = {
     }
   },
 };
+
+export const hasLiveProcessGroup = (group: number): boolean =>
+  operatingSystem.hasLiveMember(group);
+
+// Give every member a chance to exit before forcing the remaining group down.
+export async function stopProcessGroup(
+  group: number,
+  graceMs: number,
+): Promise<GroupRelease> {
+  if (!supportsProcessGroups) return 'unresolved';
+
+  try {
+    process.kill(-group, 'SIGTERM');
+    await sleep(graceMs);
+  } catch (error) {
+    if (!isGoneGroupError(error)) return 'unresolved';
+  }
+
+  return releaseProcessGroup(group);
+}
 
 const tableHasLiveMember = (table: string, group: number): boolean =>
   table.split('\n').some((line): boolean => {

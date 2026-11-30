@@ -29,3 +29,5 @@ export {
 export type { ExitNotice } from './exit-notice';
 
 export { steerAcpSession } from './connection/steering';
+
+export { releaseAgentGroups } from './process-recovery';

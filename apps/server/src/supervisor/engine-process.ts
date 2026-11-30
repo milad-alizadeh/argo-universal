@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { releaseAgentGroups } from '@repo/engine/agent-runtime';
 import { EngineMessage } from '@repo/engine/ipc';
 import { resolveRuntimeDirectory } from '@repo/engine/server-runtime';
 import { releaseShellGroups } from '@repo/engine/shell-runtime';
@@ -79,20 +80,21 @@ const releaseLimits = (input: EngineProcessInput): ReleaseLimits => ({
   graceMs: input.killTimeoutMs ?? engineStopGraceMs,
 });
 
-// Release the Engine group first, then its recorded Shell groups. Concurrent callers share one release.
+// Release the Engine group first, then recorded Agent and Background Task groups.
 const releaseEngine = async (
   engine: ChildHandle,
   { home, graceMs }: ReleaseLimits,
 ): Promise<GroupRelease> => {
   if ((await engine.stop(graceMs)) !== 'released') return 'unresolved';
 
-  try {
-    await releaseShellGroups(home);
+  const groups = await Promise.allSettled([
+    releaseAgentGroups(home),
+    releaseShellGroups(home),
+  ]);
 
-    return 'released';
-  } catch {
-    return 'unresolved';
-  }
+  return groups.every((group) => group.status === 'fulfilled')
+    ? 'released'
+    : 'unresolved';
 };
 
 const reportExit = (send: Send, outcome: GroupRelease): void =>

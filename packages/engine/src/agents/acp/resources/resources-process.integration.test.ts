@@ -14,7 +14,9 @@ import {
   resourceLaunch,
 } from '#mocks/acp-resource';
 import { processIsRunning } from '#mocks/shell-process';
-import { createAcpResources } from '../index';
+import { createAcpResources, type SessionProcessAccess } from '../index';
+
+const promptMethod = 'session/prompt';
 
 const readProcessId = (sessionId: string): number =>
   Number(sessionId.split(':')[0]);
@@ -79,7 +81,7 @@ it.each([1, 4, 8])(
 
     await Promise.all(
       leases.map((lease) =>
-        lease.agent.request('session/prompt', {
+        lease.agent.request(promptMethod, {
           sessionId: lease.sessionId,
           prompt: [{ type: 'text', text: 'Start' }],
         }),
@@ -129,7 +131,7 @@ it('a real Agent exit reports its status and final stderr block', async () => {
     }),
   });
 
-  const prompt = lease.agent.request('session/prompt', {
+  const prompt = lease.agent.request(promptMethod, {
     sessionId: lease.sessionId,
     prompt: [{ type: 'text', text: 'Exit' }],
   });
@@ -147,12 +149,14 @@ it.each(['close', 'exit'] as const)(
   async (ending) => {
     const home = await mkdtemp(join(tmpdir(), 'argo-acp-process-'));
     const marker = join(home, 'term');
+
     const resources = createAcpResources({
-      sessionAccess: (id) => ({
+      sessionAccess: (id): SessionProcessAccess => ({
         environment: { token: id, home, cliDirectory: home },
         release: () => {},
       }),
     });
+
     const pids: number[] = [];
     onTestFinished(async () => {
       for (const pid of pids)
@@ -161,6 +165,7 @@ it.each(['close', 'exit'] as const)(
       await rm(home, { recursive: true, force: true });
     });
     const base = createResourceOpening();
+
     const first = await resources.open({
       ...base,
       sessionId: 'first',
@@ -176,13 +181,16 @@ it.each(['close', 'exit'] as const)(
         ],
       }),
     });
+
     const worker = z
       .number()
       .int()
       .positive()
       .parse(first.initialization._meta?.['workerPid']);
+
     const agent = readProcessId(first.sessionId);
     pids.push(agent, worker);
+
     const sibling = await resources.open({
       ...base,
       sessionId: 'sibling',
@@ -192,6 +200,7 @@ it.each(['close', 'exit'] as const)(
         cwd: home,
       }),
     });
+
     const siblingAgent = readProcessId(sibling.sessionId);
     expect(siblingAgent).not.toBe(agent);
     expect(isAlive(worker)).toBe(true);
@@ -203,10 +212,10 @@ it.each(['close', 'exit'] as const)(
       .poll(() => processIsRunning(worker), { timeout: 5_000 })
       .toBe(false);
     expect(await readFile(marker, 'utf8')).toBe('SIGTERM');
-    expect(isAlive(agent)).toBe(false);
+    await expect.poll(() => isAlive(agent)).toBe(false);
     expect(isAlive(siblingAgent)).toBe(true);
     await expect(
-      sibling.agent.request('session/prompt', {
+      sibling.agent.request(promptMethod, {
         sessionId: sibling.sessionId,
         prompt: [{ type: 'text', text: 'Still running' }],
       }),

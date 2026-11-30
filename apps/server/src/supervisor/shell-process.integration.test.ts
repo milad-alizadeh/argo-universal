@@ -16,6 +16,13 @@ const owners = [
     ),
     folderName: 'shell-processes',
   },
+  {
+    kind: 'Agent',
+    entry: fileURLToPath(
+      new URL('../../mocks/agent-engine.ts', import.meta.url),
+    ),
+    folderName: 'agent-processes',
+  },
 ];
 
 const changeProcesses = (
@@ -75,10 +82,17 @@ it.each(
       .toContain('engine.ready');
 
     const pids = z
-      .object({ engine: z.number(), command: z.number(), wrapper: z.number() })
+      .object({
+        engine: z.number(),
+        command: z.number(),
+        wrapper: z.number(),
+        launcher: z.number().optional(),
+      })
       .parse(JSON.parse(await readFile(join(folder, 'pids.json'), 'utf8')));
 
     owned.push(pids.command, pids.wrapper);
+
+    if (pids.launcher) owned.push(pids.launcher);
 
     changeProcesses(mode, pids);
     const engine = actor.getSnapshot().children['engine'];
@@ -88,7 +102,7 @@ it.each(
     await expect
       .poll(() => events, { timeout: 10000 })
       .toContain('engine.exited');
-    expect([pids.command, pids.wrapper].map(isAlive)).toEqual([false, false]);
+    await expect.poll(() => owned.some(isAlive)).toBe(false);
     expect(await readdir(join(folder, folderName))).toEqual([]);
   },
   30000,
