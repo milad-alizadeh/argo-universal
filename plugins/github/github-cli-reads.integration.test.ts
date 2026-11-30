@@ -122,16 +122,19 @@ it(
 it(
   'turns on Auto-fix through the CLI when the organization refuses the Project Account',
   async () => {
-    const run = await journey({ path: await cliPath('success') });
+    const directory = await cliDirectory('success');
+    const run = await journey({ path: [directory] });
 
     await attach(run, reference);
     run.github.failWith.status = 403;
     run.github.failWith.message =
       'The organization has enabled OAuth App access restrictions.';
+    const before = await cliCalls(directory);
 
     await expect(
       set(run, { kind: 'fix', on: true, firstEnable: true }),
     ).resolves.toMatchObject({ on: true });
+    expect(await cliCalls(directory)).toBeGreaterThan(before);
   },
   slow,
 );

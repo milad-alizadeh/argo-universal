@@ -75,12 +75,8 @@ function registerAutomation(argo: Argo, { source, pulls }: Parts): void {
   );
 }
 
-export function registerOperations(
-  argo: Argo,
-  { source, pulls }: Parts,
-  fetch: Argo['fetch'],
-): void {
-  const scope = { ...scopeOf(argo, source, pulls), fetch };
+export function registerOperations(argo: Argo, { source, pulls }: Parts): void {
+  const scope = scopeOf(argo, source, pulls);
 
   registerAttach(argo, scope);
   registerAutomation(argo, { source, pulls });
