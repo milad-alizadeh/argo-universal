@@ -2,12 +2,13 @@ import { useCollapsibleHovered } from '@repo/kit/primitives/layout/collapsible';
 import type { ReactNode } from 'react';
 import type * as React from 'react';
 import { Platform, Text } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import {
   piecesOf,
   shimmered,
   shimmerOpacity,
   useBandSweep,
+  useShimmerHeld,
   useShimmerStyle,
 } from './shimmer-sweep';
 import { ShimmerText } from './shimmer-text';
@@ -19,16 +20,16 @@ interface TitleProps {
 
 interface TitleSweep {
   hovered: boolean;
-  reduced: boolean;
+  held: boolean;
   sweep: ReturnType<typeof useBandSweep>;
 }
 
 function useTitleSweep(text: string): TitleSweep {
   const hovered = useCollapsibleHovered();
-  const reduced = useReducedMotion();
-  const sweep = useBandSweep(reduced, text.length + 2);
+  const held = useShimmerHeld();
+  const sweep = useBandSweep(held, text.length + 2);
 
-  return { hovered, reduced, sweep };
+  return { hovered, held, sweep };
 }
 
 interface LabelProps {
@@ -37,7 +38,7 @@ interface LabelProps {
 }
 
 function shimmerContent({ text, state }: LabelProps): React.ReactNode {
-  if (state.reduced) return text;
+  if (state.held) return text;
 
   return shimmered({
     pieces: piecesOf(text),
@@ -86,7 +87,7 @@ function ShimmerChevron(
   });
 
   return (
-    <Animated.View style={state.reduced ? undefined : style}>
+    <Animated.View style={state.held ? undefined : style}>
       {chevron}
     </Animated.View>
   );

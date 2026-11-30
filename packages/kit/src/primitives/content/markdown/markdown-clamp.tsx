@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { ClampLeaves } from './clamp-leaves';
 import { useWholeLineClamp, type WholeLineClamp } from './use-whole-line-clamp';
@@ -27,7 +27,8 @@ function LineClamp({
   const clamp = useWholeLineClamp(lines);
   const { overflowing } = clamp;
 
-  useEffect(
+  // Told before the screen draws, so a "Show more" the caller adds lands in the same frame as the clamp.
+  useLayoutEffect(
     () => onOverflowChange?.(overflowing),
     [overflowing, onOverflowChange],
   );

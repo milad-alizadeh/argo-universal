@@ -37,6 +37,31 @@ export function childTree(parent: TreeRow, last: boolean): TreeRow {
 
 export const useTreeRow = (): TreeRow | null => use(ListTreeContext);
 
+const sameRails = (a: readonly boolean[], b: readonly boolean[]): boolean =>
+  a.length === b.length && a.every((rail, index) => rail === b[index]);
+
+const sameParent = (a: TreeRow['parent'], b: TreeRow['parent']): boolean =>
+  a === b ||
+  (a !== undefined &&
+    b !== undefined &&
+    a.open === b.open &&
+    a.key === b.key &&
+    a.toggle === b.toggle);
+
+// Whether two rows draw the same tree lane. A List builds its rows' places again whenever its rows change, so a row compares its place by what it draws.
+export function sameTreeRow(a?: TreeRow, b?: TreeRow): boolean {
+  if (a === b) return true;
+
+  if (!a || !b) return false;
+
+  return (
+    a.depth === b.depth &&
+    a.last === b.last &&
+    sameRails(a.through, b.through) &&
+    sameParent(a.parent, b.parent)
+  );
+}
+
 // The components whose child ListItems nest under them; ListItem registers itself, so the List never imports it.
 type RowComponent = JSXElementConstructor<never>;
 

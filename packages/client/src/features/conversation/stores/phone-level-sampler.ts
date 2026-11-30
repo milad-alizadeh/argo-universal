@@ -29,10 +29,13 @@ function peerAudioLevelsOf(report: StatsReport): VoiceLevels {
   return levels;
 }
 
-const levelSampleIntervalMs = 50;
+// The band smooths between readings on the UI thread, so ten a second move it as well as twenty did.
+const levelSampleIntervalMs = 100;
 
 export class PhoneLevelSampler {
   private closed = false;
+  // A read still out: the next one waits for it, so slow stats never pile up on the JS thread.
+  private reading = false;
   private timer: ReturnType<typeof setInterval> | undefined;
 
   public constructor(
@@ -44,7 +47,13 @@ export class PhoneLevelSampler {
     if (this.closed || this.timer !== undefined) return;
 
     this.timer = setInterval(() => {
-      void this.sample().catch(() => {});
+      if (this.reading) return;
+      this.reading = true;
+      void this.sample()
+        .catch(() => {})
+        .finally(() => {
+          this.reading = false;
+        });
     }, levelSampleIntervalMs);
   }
 

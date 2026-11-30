@@ -6,10 +6,17 @@ import {
 import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { transcriptStyle } from '../transcript/transcript-style';
 
 const clampedLines = 4;
+
+/*
+ * A phone's Feed places the next rows against a row's first height, and a clamp only knows its height after it has
+ * measured its lines. So a prompt is read whole on iOS and Android, with no Show more, and its height is the one it
+ * is first laid out with. The web's list measures before it paints, and keeps the clamp.
+ */
+const clampsPrompts = Platform.OS === 'web';
 
 // "Show more" lands a layout after the bubble, which Legend List on the web misses until it next measures every row, so the Feed tells it.
 function useSyncLayoutWhenClampChanges(clamped: boolean): void {
@@ -53,7 +60,10 @@ export function UserMessageBubble({
   partial = false,
   unclamped = false,
 }: BubbleProps): React.JSX.Element {
-  const { clamped, expand, markdown } = useBubbleExpansion(partial, unclamped);
+  const { clamped, expand, markdown } = useBubbleExpansion(
+    partial,
+    unclamped || !clampsPrompts,
+  );
 
   return (
     <View className={bubbleClassName}>

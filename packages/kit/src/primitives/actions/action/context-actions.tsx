@@ -15,8 +15,8 @@ export interface ContextActionsProps {
   actions?: ReactNode;
   // Kit-only: Actions Argo adds after them, such as a List row's Move Section. They claim their shortcuts as Argo's own, in a Plugin's tree too.
   builtIn?: ReactNode;
-  // Kit-only: the menu's meta, with the element's name.
-  menu?: ContextMenuMeta & Pick<ContextMenuProps, 'spoken'>;
+  // Kit-only: the menu's meta, with the element's name and whether it keeps its own layout.
+  menu?: ContextMenuMeta & Pick<ContextMenuProps, 'spoken' | 'ownLayout'>;
   // What the context menu opens on.
   children: ContextMenuProps['children'];
 }
