@@ -11,10 +11,11 @@ const picker: PickerRegistry = {};
 
 /*
  * The Move to… picker lists its places as ListItems, and ListItem draws it over a row it opens from. A native grouped
- * List's rows are FieldGroup rows, so it draws the picker itself; the list-item folder hands its drawing in, as
- * ListItem hands nestsChildren its rows, since this folder cannot import ListItem, which imports it. The picker
- * imports this file directly: through the folder's index, Android loads ListItem while the index is still loading,
- * and the hand-in reads undefined.
+ * List's rows are FieldGroup rows, so it draws the picker itself. This folder cannot import ListItem, which imports
+ * it, and ListItem cannot import the picker: the picker opens in a Popover, a Sheet on a phone, and a Sheet's links
+ * are ListItems, so the Sheet imports ListItem's file and the list-item index hands the picker in. The picker imports
+ * this file directly: through the folder's index, Android loads ListItem while the index is still loading, and the
+ * hand-in reads undefined.
  */
 export function drawsMovePicker(component: PickerDrawing): void {
   picker.Drawing = component;

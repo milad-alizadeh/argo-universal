@@ -969,7 +969,7 @@
       }
     },
     {
-      // Primitives use one another through their indexes. Contracts supplies only their shared kit tokens, never domain types. The Sheet takes ListItem from its file, as the list-item index loads the Move to… picker, whose phone Popover is the Sheet.
+      // Primitives use one another through their indexes. Contracts supplies only their shared kit tokens, never domain types. The Sheet alone takes ListItem from its file (see list-move-picker-drawing).
       "files": [
         "packages/kit/src/primitives/*/*.tsx",
         "packages/kit/src/primitives/*/*/*"

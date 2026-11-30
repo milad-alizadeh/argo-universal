@@ -1,7 +1,4 @@
-/*
- * Hands ListItem's Move to… picker to the List. ListItem cannot import it: the picker opens in a Popover, a Sheet on
- * a phone, and the Sheet's links are ListItems.
- */
+// Hands the List its Move to… picker; list-move-picker-drawing says why ListItem cannot.
 import './list-item-move-picker';
 
 export { ListItem, ListItemFrame } from './list-item';
