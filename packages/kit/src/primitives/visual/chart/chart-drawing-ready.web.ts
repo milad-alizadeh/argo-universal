@@ -11,7 +11,14 @@ function labelsReady(root: HTMLElement): boolean {
 export function isChartDrawingReady(root: HTMLElement): boolean {
   const canvas = root.querySelector('canvas');
 
-  if (!canvas?.width || !canvas.height || !labelsReady(root)) return false;
+  // The browser supplies default dimensions even before Skia allocates a surface.
+  if (
+    !canvas?.hasAttribute('width') ||
+    !canvas.width ||
+    !canvas.height ||
+    !labelsReady(root)
+  )
+    return false;
 
   const { width, height } = canvas.getBoundingClientRect();
 

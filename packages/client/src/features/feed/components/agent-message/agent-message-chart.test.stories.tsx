@@ -1,9 +1,10 @@
 import { eachLayout, settleLayout } from '@repo/kit/mocks/story-layout';
+import { isChartDrawingReady } from '@repo/kit/primitives/visual';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState } from 'react';
 import type * as React from 'react';
 import { Button } from 'react-native';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { AgentMessage } from './agent-message';
 import {
   chartAnswer,
@@ -83,6 +84,38 @@ export const InvalidChartShowsSource: Story = {
       '"kind":"histogram"',
     );
     await expect(canvas.queryByRole('table')).toBeNull();
+  },
+};
+
+const feedChartCount = 18;
+
+const feedChartKeys = Array.from(
+  { length: feedChartCount },
+  (_, index) => `chart-${index}`,
+);
+
+export const DrawsPastWebGLLimit: Story = {
+  render: (args) => (
+    <>
+      {feedChartKeys.map((key) => (
+        <AgentMessage key={key} {...args} />
+      ))}
+    </>
+  ),
+  play: async ({ mount }) => {
+    // Fit every message in the preview so they all need a drawing at once.
+    await settleLayout('phone', 4800);
+    const canvas = await mount();
+
+    await waitFor(
+      async () => {
+        const charts = canvas.getAllByRole('img', { name: chartLabel });
+
+        await expect(charts).toHaveLength(feedChartCount);
+        await expect(charts.every(isChartDrawingReady)).toBe(true);
+      },
+      { timeout: 15_000 },
+    );
   },
 };
 
