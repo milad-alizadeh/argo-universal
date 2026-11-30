@@ -6,11 +6,16 @@ import { Chart } from './chart';
 import {
   areaChart,
   barChart,
+  categoriesChart,
+  divergingChart,
   donutChart,
   gridlinesLineChart,
   groupedBarChart,
   lineChart,
+  orderedChart,
+  outcomesChart,
   pieChart,
+  rolesChart,
   scatterChart,
   stackedAreaChart,
   stackedBarChart,
@@ -53,3 +58,13 @@ export const Scatter: Story = { args: scatterChart };
 export const Pie: Story = { args: pieChart };
 
 export const Donut: Story = { args: donutChart };
+
+export const Roles: Story = { args: rolesChart };
+
+export const Outcomes: Story = { args: outcomesChart };
+
+export const Categories: Story = { args: categoriesChart };
+
+export const Ordered: Story = { args: orderedChart };
+
+export const Diverging: Story = { args: divergingChart };

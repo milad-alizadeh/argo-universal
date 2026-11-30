@@ -1013,7 +1013,8 @@
                   "!@repo/contracts/kit-symbols",
                   "!@repo/contracts/kit-moves",
                   "!@repo/contracts/kit-presses",
-                  "!@repo/contracts/kit-diagram"
+                  "!@repo/contracts/kit-diagram",
+                  "!@repo/contracts/kit-chart"
                 ],
                 "message": "The UI kit cannot import feature or domain packages (A2)."
               }

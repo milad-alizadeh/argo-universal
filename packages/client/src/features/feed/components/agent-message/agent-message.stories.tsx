@@ -5,6 +5,8 @@ import {
   answeredMessage,
   chartAnswer,
   invalidChart,
+  pairedCharts,
+  rolesChart,
   streamingChart,
   streamingMessage,
 } from './agent-message-fixtures';
@@ -45,5 +47,12 @@ export const StreamingChart: Story = {
 
 export const InvalidChart: Story = {
   args: invalidChart,
+  decorators: feedWidth,
+};
+
+export const RolesChart: Story = { args: rolesChart, decorators: feedWidth };
+
+export const PairedCharts: Story = {
+  args: pairedCharts,
   decorators: feedWidth,
 };

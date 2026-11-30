@@ -1,7 +1,7 @@
 import type { AgentMessage as AgentMessageRow } from '@repo/contracts';
 import { memo } from 'react';
 import { FeedContent } from '../feed-content/feed-content';
-import { renderChartFence } from './chart-fence';
+import { pairsChartFence, renderChartFence } from './chart-fence';
 
 export interface AgentMessageProps {
   row: AgentMessageRow;
@@ -20,6 +20,7 @@ export const AgentMessage = memo(function AgentMessage({
       streaming={streaming}
       rowId={row.id}
       renderFence={renderChartFence}
+      pairsFence={pairsChartFence}
     />
   );
 });

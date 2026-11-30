@@ -46,3 +46,49 @@ export const chartAnswer = chartMessage(openChart + '\n```');
 export const streamingChart = chartMessage(openChart, true);
 
 export const invalidChart = chartMessage('```chart\n{"kind":"histogram"}\n```');
+
+const weeks = (values: number[]): { x: number; y: number }[] =>
+  values.map((y, index) => ({ x: index + 1, y }));
+
+const pullRequests = {
+  kind: 'line',
+  label: 'PRs opened and merged',
+  subtitle: 'Per week, last 6 weeks',
+  series: [
+    {
+      name: 'Opened',
+      role: 'compare',
+      points: weeks([14, 19, 17, 24, 22, 28]),
+    },
+    {
+      name: 'Merged',
+      role: 'subject',
+      points: weeks([11, 15, 16, 20, 21, 25]),
+    },
+  ],
+};
+
+const ciRuns = {
+  kind: 'bar',
+  label: 'CI runs by result',
+  subtitle: 'Per week, last 6 weeks',
+  stacked: true,
+  series: [
+    { name: 'Passed', role: 'good', points: weeks([42, 46, 44, 60, 64, 71]) },
+    { name: 'Flaky', role: 'risk', points: weeks([10, 9, 12, 3, 3, 0]) },
+    { name: 'Failed', role: 'bad', points: weeks([10, 6, 8, 3, 0, 3]) },
+  ],
+};
+
+const fence = (data: typeof pullRequests | typeof ciRuns): string =>
+  '```chart\n' + JSON.stringify(data) + '\n```';
+
+// A Chart whose series say what they are, so their colours follow.
+export const rolesChart = chartMessage(
+  `Merges kept up with new PRs, and the gap closed in week 6.\n\n${fence(pullRequests)}`,
+);
+
+// Two fences back to back share a row on a wide Feed and stack on a phone.
+export const pairedCharts = chartMessage(
+  `Throughput rose while CI got steadier. Both moved in week 4.\n\n${fence(pullRequests)}\n\n${fence(ciRuns)}`,
+);
