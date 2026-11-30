@@ -6,6 +6,7 @@ import {
   delegatedPrompt,
   imagePrompt,
   markdownPrompt,
+  spokenPrompt,
 } from './user-message-fixtures';
 
 const meta = {
@@ -32,6 +33,9 @@ export const Images: Story = { args: imagePrompt };
 
 // Longer than four lines: the bubble clamps behind Show more.
 export const Clamped: Story = { args: clampedPrompt };
+
+// What the person said on a Conversation shows whole, however long, with no Show more.
+export const Spoken: Story = { args: spokenPrompt };
 
 // A Session-sent Prompt keeps its sender visible above the existing message body.
 export const Delegated: Story = { args: delegatedPrompt };

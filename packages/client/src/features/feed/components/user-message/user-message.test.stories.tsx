@@ -11,8 +11,8 @@ import {
   recordedPrompt,
   recordedUserMessage,
 } from '../../../../lib/product/feed-message.mocks';
-import { personSaid } from '../transcript/transcript-fixtures';
 import { UserMessage } from './user-message';
+import { spokenPrompt } from './user-message-fixtures';
 
 const meta = {
   title: 'Tests/Feed/UserMessage',
@@ -301,12 +301,7 @@ export const SecondAgentShowMoreWide = showsMore('agent-2', layoutWidths.wide);
 // What the person said on a Conversation is never clamped: every line shows, with no Show more.
 function conversationUnclamped(width: number): Story {
   return {
-    args: {
-      row: {
-        ...personSaid.item.row,
-        content: recordedPrompt('agent-1', markdownRecording).content,
-      },
-    },
+    args: spokenPrompt,
     play: async ({ canvas, canvasElement }) => {
       await settleLayout(width);
       await waitFor(() =>
