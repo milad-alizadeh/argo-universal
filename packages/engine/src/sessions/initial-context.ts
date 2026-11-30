@@ -13,6 +13,7 @@ import {
   type SessionMachineInput,
 } from './session-context';
 import { createShells, readShellRecords } from './shells';
+import { WorkflowRecorder } from './workflows';
 
 const shellCallbacks = (
   send: (event: SessionEvent) => void,
@@ -29,11 +30,31 @@ type ShellState = Pick<
   'acpLifetime' | 'shellRuntime' | 'shells'
 >;
 
+// Workflow storage failing stops the Session's storage as a Shell's does.
+const workflowRecorder = (
+  input: SessionMachineInput,
+  send: (event: SessionEvent) => void,
+): WorkflowRecorder =>
+  new WorkflowRecorder({
+    sessionId: input.sessionId,
+    database: input.database,
+    writer: input.writer,
+    now: input.now,
+    failed: (error): void => {
+      console.error('Workflow storage failed', error);
+      send({ type: storageFailingEvent });
+    },
+  });
+
 const initialShellState = (
   input: SessionMachineInput,
   shellRuntime: ReturnType<typeof createShells>,
+  workflows: WorkflowRecorder,
 ): ShellState => ({
-  acpLifetime: new AcpSessionLifetime(input.acp, input.createId, shellRuntime),
+  acpLifetime: new AcpSessionLifetime(input.acp, input.createId, {
+    shells: shellRuntime,
+    workflows,
+  }),
   shellRuntime,
   shells: readShellRecords(input.database, input.sessionId),
 });
@@ -51,7 +72,7 @@ export const initialSessionContext = (
     ...initialSessionData(input),
     ...initialTurnState(),
     ...initialAdmissionState(input),
-    ...initialShellState(input, shellRuntime),
+    ...initialShellState(input, shellRuntime, workflowRecorder(input, send)),
     ...initialAcpState(input),
   };
 };

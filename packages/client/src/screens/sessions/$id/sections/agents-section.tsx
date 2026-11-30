@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { WorkbenchAgents, WorkbenchMoreAgents } from '#features/sessions';
-import type { SubagentListProps } from '#features/sessions';
+import {
+  sessionAgentsRunning,
+  type SubagentListProps,
+} from '#features/sessions';
 import { SessionAgentsTab } from '../session-agents-tab';
 import type { SessionInspectorContent } from '../session-inspector-content';
 import { agentsFacts } from './agents-facts';
@@ -43,10 +46,8 @@ export const agentsSection: SessionSection = {
     footer: agentsFooter(content, tab),
   }),
   tab: ({ subagents = noAgents, renderSubagentFeed, openSubagentFeed }) => ({
-    count: subagents.subagents.length,
-    countTone: subagents.subagents.some((one) => one.state !== 'idle')
-      ? 'success'
-      : 'muted',
+    count: agentsFacts.count({ subagents }),
+    countTone: sessionAgentsRunning(subagents) ? 'success' : 'muted',
     body: (
       <SessionAgentsTab
         {...subagents}

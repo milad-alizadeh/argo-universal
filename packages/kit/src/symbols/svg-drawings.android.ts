@@ -10,6 +10,7 @@ import gitPullRequestDraft from './assets/svg-drawings/git-pull-request-draft.xm
 import gitPullRequest from './assets/svg-drawings/git-pull-request.xml';
 import grip from './assets/svg-drawings/grip.xml';
 import voiceBars from './assets/svg-drawings/voice-bars.xml';
+import workflow from './assets/svg-drawings/workflow.xml';
 import type { SvgSymbolName } from './svg-symbols';
 
 /*
@@ -30,6 +31,7 @@ const drawings = {
   'git-pull-request-closed': gitPullRequestClosed,
   'git-pull-request-conflict': gitPullRequestConflict,
   'git-pull-request-draft': gitPullRequestDraft,
+  workflow,
 } as const satisfies Record<SvgSymbolName, number>;
 
 export const svgDrawing = (name: SvgSymbolName): ImageSourcePropType =>

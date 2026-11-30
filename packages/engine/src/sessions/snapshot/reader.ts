@@ -12,6 +12,7 @@ import { createQueuedSessionReader } from '../session-record';
 import { readLatestTurn } from '../session-storage';
 import { storedShells } from '../shells/reader';
 import { createSubagentsReader } from '../subagents';
+import { storedWorkflows } from '../workflows';
 import {
   toSessionSnapshot,
   type FeedSnapshot,
@@ -82,6 +83,7 @@ export class SessionSnapshotReader {
       promptQueue: PromptQueue.parse(stored.promptQueue),
       subagents: this.readSubagents(sessionId),
       shells: storedShells(this.deps.database, sessionId),
+      workflows: storedWorkflows(this.deps.database, sessionId),
     };
   }
 

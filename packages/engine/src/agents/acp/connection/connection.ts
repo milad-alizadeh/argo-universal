@@ -29,6 +29,10 @@ import type {
   AcpConnectionLease,
   AcpSessionLease,
 } from '../resources/resource-types';
+import {
+  createAsyncTaskReader,
+  type AsyncTaskNotification,
+} from './async-tasks';
 import { createAgentClient, awaitAcpOpening } from './client';
 import { createDraftSubagentTranslator } from './draft-subagent-updates';
 import { negotiateAcpInitialize } from './initialize';
@@ -150,6 +154,9 @@ export class AcpConnection {
   private readonly readers = createAcpResponseReaders(
     createRejectionCounter('ACP responses'),
   );
+  private readonly readAsyncTask = createAsyncTaskReader(
+    createRejectionCounter('ACP async task updates'),
+  );
   private readonly translateDraftSubagents = createDraftSubagentTranslator(
     createRejectionCounter('ACP draft subagent updates'),
   );
@@ -264,6 +271,13 @@ export class AcpConnection {
     if (this.subagents.associate(notification, owner))
       owner.destination.update(notification);
   };
+  private asyncTask(notification?: AsyncTaskNotification): undefined {
+    if (!notification) return;
+
+    this.subagents
+      .owner(notification.sessionId)
+      ?.destination.asyncTask?.(notification.update);
+  }
   // Usage limits belong to the sign-in, so an update from any of the connection's sessions counts.
   private publishUsageLimits(notification: SessionNotification): void {
     const launch = this.initialized?.launch;
@@ -384,6 +398,9 @@ export class AcpConnection {
     return readable.pipeThrough(
       new TransformStream({
         transform: async (message, controller) => {
+          const task = this.readAsyncTask(message);
+
+          if (task.held) return this.asyncTask(task.notification);
           const registered = this.registerResponse(message);
 
           for (const translated of this.translateDraftSubagents(message))

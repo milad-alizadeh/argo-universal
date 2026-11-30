@@ -292,6 +292,10 @@ _Avoid_: Subagent, child agent, task agent
 What an Agent (the second sense) is for: Explore, Plan, Implement, Review, Test or General. Its parent's Agent declares it through `session.declareSubagentRole` before the spawn, since most Agents' spawn tools cannot carry one; a role the Agent itself reports counts only when none was declared, and an Agent with neither is General. Argo draws each role with its own mark, in its own colour, in the Feed and the Agents list.
 _Avoid_: Agent type, subagent type
 
+**Workflow**:
+A named run of agents in phases that a Session's Agent starts in the background, as Claude Code's dynamic workflows do. Its agents are not Sessions and have no Feed; the Agents list shows the Workflow as a parent row, its phases as the step bar and its agents nested under it, and each agent counts as one of the Session's Agents. The Server stores each Workflow with its Session and loses one still running when a new Agent connection opens.
+_Avoid_: Background task (that is a Shell), job, pipeline
+
 **Usage limit**:
 One limit on the plan an Agent is signed in with, such as Claude's 5-hour or weekly window, read from what the Agent reports. Each says how much is used, when it resets and whether it is exhausted; a number the Agent did not report is unknown, never zero. The Server keeps the latest Usage limits for each Agent and Project, the same pair its sign-in is kept for. The shape follows Copilot's quota observations.
 _Avoid_: Quota, rate limit, plan limit, subscription usage

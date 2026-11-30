@@ -61,3 +61,29 @@ export function subagentMarkDescriptor(subagent: Subagent): AgentMark {
     dimmed: subagent.state === 'idle',
   };
 }
+
+const workflowMark = {
+  icon: 'workflow',
+  tone: 'success',
+} as const satisfies SubagentRoleMark;
+
+const runningMark = (
+  running: boolean,
+): Pick<AgentMark, 'status' | 'dimmed'> => ({
+  status: running ? statusMarks.running : undefined,
+  dimmed: !running,
+});
+
+// A workflow draws the grid from its design (Paper, 2026-11-30), with its running status.
+export function workflowMarkDescriptor(running: boolean): AgentMark {
+  return { ...workflowMark, ...runningMark(running), label: 'Workflow' };
+}
+
+// A workflow's agents have no role, so they take the General mark.
+export function workflowAgentMarkDescriptor(running: boolean): AgentMark {
+  return {
+    ...roles.general,
+    ...runningMark(running),
+    label: subagentMarkLabel(null),
+  };
+}

@@ -62,4 +62,6 @@ export * from './todos';
 
 export * from './subagent';
 
+export * from './workflow';
+
 export * from './prompt-queue';
