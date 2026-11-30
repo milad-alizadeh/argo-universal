@@ -43,6 +43,8 @@ export interface ContextMenuProps {
   groupTitles?: readonly (string | undefined)[];
   // iOS draws this page above the menu as the element's preview, and a tap on it opens the page; without one the element itself lifts.
   preview?: Href;
+  // The element is laid out with its siblings in the commit that draws it, as a row of a recycled list must be. iOS then lifts it with UIKit's menu, since its SwiftUI menu sizes the element a layout late; Android and the web lay every element out this way.
+  ownLayout?: boolean;
   // How the element reads. iOS reads it for an element with a `preview`, whose trigger hides the element's own accessibility.
   spoken?: SpokenElement;
   // A double-click on the element runs its main edit, such as renaming a row; phones have none.
