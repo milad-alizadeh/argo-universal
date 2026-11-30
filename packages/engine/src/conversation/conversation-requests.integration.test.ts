@@ -53,7 +53,8 @@ describe('a request for work from the voice', () => {
     });
   });
 
-  it('carries the voice instruction in the first Prompt of a call and not the later ones', async () => {
+  // An Agent that compacts its context during a Conversation forgets the first Prompt's instruction, so every Prompt repeats it.
+  it('carries the voice instruction to the Agent in every Prompt of a Conversation, and stores a later request as spoken', async () => {
     const work = await startConversationWork([
       { prompt: firstJob, messages: ['[COMPLETE] One'] },
       { prompt: secondJob, messages: ['[COMPLETE] Two'] },
@@ -69,8 +70,13 @@ describe('a request for work from the voice', () => {
       promptText(request),
     );
 
-    expect(first).toMatch(/\[STATUS\][\s\S]*\[COMPLETE\][\s\S]*\[ANALYSIS\]/);
-    expect(second).not.toContain('[STATUS]');
+    const instruction = /\[STATUS\][\s\S]*\[COMPLETE\][\s\S]*\[ANALYSIS\]/;
+
+    expect(first).toMatch(instruction);
+    expect(second).toMatch(instruction);
     expect(second).toContain(secondJob);
+    await expect
+      .poll(async () => (await work.promptRows())[1])
+      .toMatchObject({ content: [{ type: 'text', text: secondJob }] });
   });
 });

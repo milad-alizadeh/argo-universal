@@ -90,28 +90,57 @@ const feedOf = (
  * answer is the record and the read-out only says it again, so its words are neither stored nor drawn. The voice turn
  * already under way at the hand-over, such as the filler line, is the voice's own and is kept.
  */
-export type ReadOut = { spared: string | null };
+export type ReadOut = {
+  spared: string | null;
+  // For the Server's log: when the relay handed the voice the result, and whether the voice has begun saying it.
+  handedAt: number;
+  begun: boolean;
+};
 
 // The read-out that starts when the relay hands the voice a result; a result handed over during one continues it.
 export const readOutFrom = (
   readOut: ReadOut | null,
   partials: readonly ConversationPartial[],
-): ReadOut => readOut ?? { spared: voiceSaying(partials) };
+  now: number,
+): ReadOut =>
+  readOut ?? { spared: voiceSaying(partials), handedAt: now, begun: false };
 
 // The id of the voice's words still being said, if any.
 const voiceSaying = (partials: readonly ConversationPartial[]): string | null =>
   partials.find(({ speaker }) => speaker === 'voice')?.id ?? null;
 
-// The person speaking ends the read-out.
-export const readOutAfter = (
-  readOut: ReadOut | null,
-  event: TranscriptEvent,
-): ReadOut | null => (speakerOf(event) === 'person' ? null : readOut);
-
 const isReadOut = (readOut: ReadOut | null, event: TranscriptEvent): boolean =>
   readOut !== null &&
   speakerOf(event) === 'voice' &&
   event.id !== readOut.spared;
+
+export function readOutAfter(
+  readOut: ReadOut | null,
+  event: TranscriptEvent,
+): ReadOut | null {
+  if (speakerOf(event) === 'person') return null;
+
+  return readOut && isReadOut(readOut, event)
+    ? { ...readOut, begun: true }
+    : readOut;
+}
+
+// A read-out the voice has not begun is logged once: when it begins, or when the person speaks first.
+export function readOutLogLine(
+  readOut: ReadOut | null,
+  event: TranscriptEvent,
+  now: number,
+): string | null {
+  if (readOut === null || readOut.begun) return null;
+  const waited = now - readOut.handedAt;
+
+  if (speakerOf(event) === 'person')
+    return `the person spoke ${waited} ms after a hand-over the voice had not begun reading out`;
+
+  return isReadOut(readOut, event)
+    ? `the voice began the read-out ${waited} ms after the hand-over`
+    : null;
+}
 
 // A running call as its transcript is kept: where it is stored, and whether the voice is reading out a result.
 export type HearingCall = {
