@@ -4,7 +4,6 @@ import type {
   VoicePeer,
   VoicePlayback,
 } from '../types/conversation-environment';
-import { peerStatsOf, type PeerStats } from '../utils/peer-stats';
 import { BrowserClipPlayback, BrowserRecording } from './browser-clips';
 import { BrowserMicrophone } from './browser-microphone';
 import { BrowserSilence } from './browser-silence';
@@ -48,11 +47,6 @@ class BrowserPeer implements VoicePeer {
 
   public onVoice(listener: (stream: MediaStream) => void): void {
     this.connection.addEventListener('track', firstVoiceStream(listener));
-  }
-
-  // SPIKE (latency on a phone): the desktop baseline reads the same stats the phone does.
-  public async stats(): Promise<PeerStats> {
-    return peerStatsOf(await this.connection.getStats());
   }
 
   public close(): void {

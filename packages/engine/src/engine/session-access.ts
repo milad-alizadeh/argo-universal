@@ -22,7 +22,11 @@ export function sessionAccessServices(
 
   return {
     sessionTokens,
-    acpResources: createAcpResources({ ...input.acp, sessionAccess }),
+    acpResources: createAcpResources({
+      ...input.acp,
+      sessionAccess,
+      runtimeDirectory: input.home,
+    }),
   };
 }
 

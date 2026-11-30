@@ -36,6 +36,8 @@ Each has the nine shade tokens, `--color-tone-<tone>-100` through `-900`, revers
 Only marks take them: the tinted avatar, the tone mark and the leading mark of `FieldGroup.Link`, which the phone's Agents list draws through. A Plugin can therefore choose either hue for a leading mark, as it chooses any other tone there. Canvas `intensity`, `Text` and `Icon` do not take them.
 Orange was rejected as too close to amber, and red stays `danger`.
 
+Owner amendment, 2026-11-30: four more hue tones, `cyan`, `indigo`, `lime` and `slate`, give Chart categories enough colours that mean nothing (ADR-0028). Each has the nine shade tokens, reversed in dark mode. Chart series draw from them through the Chart's palette only; no Plugin prop names them, and the marks above keep `teal` and `pink`. Orange stays out.
+
 ## Colour as data
 
 Owner amendment, 2026-11-20: a Plugin may pass a colour when the colour is the data itself, such as a light's colour, a calendar's or a label's. Tones still name meanings, and everything else still takes them. A second owner amendment the same day adds `Fader` `fill`: a Fader is a range control whose surface holds any kit content, its fill showing the value as a share of the range.

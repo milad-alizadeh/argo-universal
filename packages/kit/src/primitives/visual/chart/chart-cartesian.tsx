@@ -7,7 +7,6 @@ import {
   type CartesianChartRenderArg,
 } from 'victory-native';
 import { type NativeTheme } from '../../../native-theme';
-import { toneColor } from '../canvas/canvas-colors';
 import { ChartAxes, type ChartScales } from './chart-axes';
 import {
   type BarSlots,
@@ -26,12 +25,14 @@ import {
   rowsConfig,
 } from './chart-plot-config';
 import { ChartSurface, type ChartLayout } from './chart-surface';
+import type { SeriesStyle } from './use-series-styles';
 
 export const fill = { flex: 1, pointerEvents: 'none' } as const;
 
 export interface CartesianDrawingProps {
   props: ChartProps;
   theme: NativeTheme;
+  styles: SeriesStyle[];
   still?: boolean;
 }
 
@@ -45,9 +46,6 @@ interface Geometry {
   bounds: ChartBounds | undefined;
   handlers: Handlers;
 }
-
-const seriesColors = (props: ChartProps, theme: NativeTheme): string[] =>
-  props.series.map(({ tone }) => toneColor(tone, theme) ?? '');
 
 function useCartesianData({
   series,
@@ -74,7 +72,7 @@ function useGeometry(): Geometry {
 
 function drawSeries(
   arg: CartesianChartRenderArg<ChartRow, SeriesKey>,
-  { props, theme, data, slots }: Drawing,
+  { props, styles, data, slots }: Drawing,
 ): React.ReactNode {
   const plot = {
     points: data.keys.map((key) => arg.points[key] ?? []),
@@ -83,7 +81,7 @@ function drawSeries(
     barCount: slots.count,
   };
 
-  return drawMarks(props, plot, seriesColors(props, theme));
+  return drawMarks(props, plot, styles);
 }
 
 interface PlotInput {

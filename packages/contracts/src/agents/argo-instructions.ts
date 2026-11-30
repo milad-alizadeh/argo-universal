@@ -63,7 +63,8 @@ const charts: ArgoInstruction = {
   name: 'Charts',
   text:
     'Argo draws ```chart fences in Agent messages. Before sending one, pass the exact fence to chart.preview using operation_run. ' +
-    'Use operation_list with {"id":"chart.preview"} for the fields and a copyable example.',
+    'Use operation_list with {"id":"chart.preview"} for the fields and a copyable example. ' +
+    'Colour carries meaning: give a series a role such as subject, baseline or bad, or let the palette colour it, and never pick a tone for looks.',
 };
 
 // `gh pr create` leaves a pull request unattached, so the Agent attaches it itself.

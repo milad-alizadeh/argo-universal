@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
-import { ListItem } from '#primitives/lists/list-item';
+import { ListItem } from '../../lists/list-item/list-item';
 import {
   pushDestination,
   registerDestination,

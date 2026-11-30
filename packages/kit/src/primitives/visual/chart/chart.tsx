@@ -4,6 +4,7 @@ import { ListTileContext } from '../../../list-context';
 import { CanvasBoundary, CanvasFallback } from '../canvas/canvas-boundary';
 import { useSvgDrawing } from '../svg/svg-budget';
 import type { ChartProps } from './chart-data';
+import { ChartHeading } from './chart-heading';
 import { ChartLoader } from './chart-loader';
 import { ChartTable } from './chart-table';
 import { useChartIntersection } from './use-chart-intersection';
@@ -24,9 +25,12 @@ const inlineFrame = {
 
 const stretch = { flex: 1 } as const;
 
+const imageLabel = ({ label, subtitle }: ChartProps): string =>
+  subtitle ? `${label}, ${subtitle}` : label;
+
 const pressProps = (props: ChartProps): PressableProps => ({
   accessible: true,
-  accessibilityLabel: props.label,
+  accessibilityLabel: imageLabel(props),
   accessibilityRole: props.onPress ? 'button' : 'image',
   onPress: props.onPress,
   style: stretch,
@@ -75,23 +79,32 @@ export function Chart({
   const tile = useContext(ListTileContext);
   const { visible, attach } = useChartIntersection();
   const live = useSvgDrawing('skia', visible);
-  const still = visible === true && !live;
-  const draws = live || still;
+  const draws = visible ?? live;
   const table = useTableMounted();
 
   if (fallback && visible === undefined && !draws) return fallback;
 
   // The table sits beside the labelled drawing: inside it, an image or button would hide the rows.
-  const chart = (
+  const drawing = (
     <View ref={attach} style={tile ? tileFrame : inlineFrame}>
       <ChartImage props={props}>
         {fallback && draws ? (
-          <ChartLoader {...props} still={still} />
+          <ChartLoader {...props} still={!live} />
         ) : (
-          <LabelledDrawing props={props} draws={draws} still={still} />
+          <LabelledDrawing props={props} draws={draws} still={!live} />
         )}
       </ChartImage>
       {table ? <ChartTable props={props} /> : null}
+    </View>
+  );
+
+  // A tile's card names the Chart; standing alone, it carries its own title and legend.
+  const chart = tile ? (
+    drawing
+  ) : (
+    <View className="w-full gap-2.5">
+      <ChartHeading props={props} />
+      {drawing}
     </View>
   );
 

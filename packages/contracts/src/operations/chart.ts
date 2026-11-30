@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { tones } from '../kit-tokens';
+import { chartPalettes, chartRoles } from '../kit-tokens';
 import {
   chartLimits,
-  chartProps,
+  chartFields,
   visualLabelLength,
 } from '../plugins/visual-props';
 import type { ImageVisibility } from './image-visibility';
@@ -10,7 +10,7 @@ import type { OperationDefinition } from './index';
 
 const example = [
   '```chart',
-  '{"kind":"line","label":"Weekly deliveries","series":[{"name":"Delivered","tone":"info","points":[{"x":1,"y":12},{"x":2,"y":19}]}]}',
+  '{"kind":"line","label":"Weekly deliveries","subtitle":"Per week","series":[{"name":"Delivered","role":"subject","points":[{"x":1,"y":12},{"x":2,"y":19}]},{"name":"Last month","role":"baseline","points":[{"x":1,"y":10},{"x":2,"y":14}]}]}',
   '```',
 ].join('\n');
 
@@ -101,10 +101,13 @@ const ChartPreviewInput = z.strictObject({
   fence: z.string().meta({
     description:
       'Supply one complete chart fence, including the opening and closing markers, with strict JSON inside. ' +
-      `Set kind to one of ${chartProps.shape.kind.options.join(', ')} and give the Chart a label of ${visualLabelLength.minimum} to ${visualLabelLength.maximum} characters. ` +
-      `Use series for up to ${chartLimits.series} named series. Each series has a name of ${visualLabelLength.minimum} to ${visualLabelLength.maximum} characters, a distinct tone, and up to ${chartLimits.pointsPerSeries} points. ` +
-      `The available tones are ${tones.join(', ')}. Each point has finite numeric x and y values. Each x must be unique within its series. ` +
-      'The optional stacked and grid fields are booleans. Omit action fields.',
+      `Set kind to one of ${chartFields.shape.kind.options.join(', ')} and give the Chart a label of ${visualLabelLength.minimum} to ${visualLabelLength.maximum} characters; the label is its visible title. An optional subtitle gives the range or unit. ` +
+      `Use series for up to ${chartLimits.series} named series. Each series has a name of ${visualLabelLength.minimum} to ${visualLabelLength.maximum} characters and up to ${chartLimits.pointsPerSeries} points. ` +
+      `Colour carries meaning, so do not pick colours. Give a series a role when it means something: ${chartRoles.join(', ')}. ` +
+      'subject is the main series, compare a rival of equal weight, baseline a previous period or average (grey dashes), target a goal or limit (dark dots), and good, risk and bad are outcomes such as passed, flaky and failed. ' +
+      `Series without a role take colours from the palette: ${chartPalettes.join(', ')}. Use categories for unordered groups such as Projects, ordered for sizes or weeks, and diverging for a scale from bad to good (at most seven series). Two series may not draw alike. ` +
+      'Each point has finite numeric x and y values. Each x must be unique within its series. ' +
+      'The optional stacked and grid fields are booleans. Omit action fields. Two chart fences sent back to back share a row on wide screens.',
     examples: [example],
   }),
   width: ChartPreviewWidth.optional().describe(

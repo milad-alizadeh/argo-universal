@@ -1,7 +1,6 @@
 import { View } from 'react-native';
 import { Pie as PieChart, PolarChart } from 'victory-native';
 import { type NativeTheme, useNativeTheme } from '../../../native-theme';
-import { toneColor } from '../canvas/canvas-colors';
 import { chartPadding } from './chart-axes';
 import { CartesianDrawing, fill } from './chart-cartesian';
 import {
@@ -13,6 +12,7 @@ import {
 } from './chart-data';
 import { ChartLegend } from './chart-legend';
 import { ChartSurface } from './chart-surface';
+import { type SeriesStyle, useSeriesStyles } from './use-series-styles';
 
 export type ChartRendererProps = ChartProps & { still?: boolean };
 
@@ -24,11 +24,12 @@ export default function ChartRenderer({
   ...props
 }: ChartRendererProps): React.JSX.Element {
   const theme = useNativeTheme();
+  const styles = useSeriesStyles(props);
   const Drawing = isPolar(props.kind) ? PieDrawing : CartesianDrawing;
 
   return (
     <View style={fill}>
-      <Drawing props={props} theme={theme} still={still} />
+      <Drawing props={props} theme={theme} styles={styles} still={still} />
     </View>
   );
 }
@@ -36,6 +37,7 @@ export default function ChartRenderer({
 interface PieDrawingProps {
   props: ChartProps;
   theme: NativeTheme;
+  styles: SeriesStyle[];
   still?: boolean;
 }
 
@@ -46,18 +48,18 @@ const pieBox = { flex: 1, padding: chartPadding.top } as const;
 
 type Colored = { [K in keyof PieSlice]: PieSlice[K] } & { color: string };
 
-const sliceColors = (slices: PieSlice[], theme: NativeTheme): Colored[] =>
+const sliceColors = (slices: PieSlice[], styles: SeriesStyle[]): Colored[] =>
   slices.map((slice) => ({
     ...slice,
-    color: toneColor(slice.tone, theme) ?? '',
+    color: styles[slice.index]?.color ?? '',
   }));
 
 function PieDrawing({
   props,
-  theme,
+  styles,
   still,
 }: PieDrawingProps): React.JSX.Element {
-  const slices = sliceColors(pieSlices(props.series), theme);
+  const slices = sliceColors(pieSlices(props.series), styles);
 
   const colors = Object.fromEntries(
     slices.map(({ key, color }) => [key, color]),

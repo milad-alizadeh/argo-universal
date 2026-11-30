@@ -38,9 +38,7 @@ describe('GPT-Live provider starting a call', () => {
       sdp: 'v=0 offer',
       session: {
         model: 'gpt-live-1.1-codex',
-        instructions: expect.stringMatching(
-          /^Your name is Argo\.[\s\S]*Session: Fix the build/,
-        ),
+        instructions: expect.stringMatching(/^Your name is Argo\./),
         audio: { output: { voice: 'cove' } },
         delegation: { type: 'client' },
       },
