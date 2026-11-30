@@ -2,6 +2,7 @@ import {
   recordedPrompt,
   recordedUserMessage,
 } from '../../../../lib/product/feed-message.mocks';
+import { personSaid } from '../transcript/transcript-fixtures';
 import type { UserMessageProps } from './user-message';
 
 // A story supplies where images load from; a fixture is the prompt as the person sent it.
@@ -44,4 +45,9 @@ export const pluginPrompt = {
       },
     },
   },
+} satisfies UserMessageFixture;
+
+// What the person said on a Conversation, long enough that a typed prompt would clamp.
+export const spokenPrompt = {
+  row: { ...personSaid.item.row, content: clampedPrompt.row.content },
 } satisfies UserMessageFixture;
