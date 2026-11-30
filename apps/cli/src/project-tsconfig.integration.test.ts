@@ -24,9 +24,10 @@ it('starts the Argo MCP server from a Checkout that remaps zod', async () => {
     env: { PATH: process.env.PATH ?? '' },
   });
 
-  const startupError = await client
-    .connect(transport)
-    .catch((error: unknown) => error);
-  expect(startupError, mcpStderr(client)).toBeUndefined();
-  expect(client.getServerVersion()?.name, mcpStderr(client)).toBe('argo');
+  const server = await client.connect(transport).then(
+    () => ({ name: client.getServerVersion()?.name }),
+    () => ({ stderr: mcpStderr(client) }),
+  );
+
+  expect(server).toEqual({ name: 'argo' });
 }, 30_000);
