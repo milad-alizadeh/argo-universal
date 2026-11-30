@@ -7,7 +7,7 @@ import {
   useSharedValue,
 } from 'react-native-reanimated';
 import { useCSSVariable } from 'uniwind';
-import type { VoiceSpectrum } from '../../types/conversation-connection';
+import type { SpectrumSource } from '../../types/conversation-connection';
 import { rgbOf, type Rgb } from './band-colour';
 import {
   newSim,
@@ -65,31 +65,32 @@ function usePalette(): Palette {
 }
 
 /*
- * The call's sound comes from the JS thread (the analyser lives there on the web); this copies it into a shared value
- * each frame, so the UI thread reads it without React rendering. Without a source the bands stay silent: a phone
- * carries no call audio yet.
+ * A page's sound comes from the JS thread, where its analysers live: this copies it into a shared value each frame, so
+ * the UI thread reads it without React rendering. A phone's levels are written on the UI thread already, so its shared
+ * value is read as it is and nothing runs here. Without a source the bands stay silent.
  */
-function useConversations(spectrum?: () => VoiceSpectrum): SharedValue<Voices> {
-  const voices = useSharedValue(noVoices);
+function useVoices(source?: SpectrumSource): SharedValue<Voices> {
+  const copied = useSharedValue(noVoices);
+  const read = typeof source === 'function' ? source : undefined;
 
   useEffect(() => {
-    if (!spectrum) return;
+    if (!read) return;
 
     let frame = 0;
 
-    const read = (): void => {
-      const bands = spectrum();
+    const copy = (): void => {
+      const bands = read();
 
-      voices.set({ user: [...bands.input], agent: [...bands.output] });
-      frame = requestAnimationFrame(read);
+      copied.set({ user: [...bands.input], agent: [...bands.output] });
+      frame = requestAnimationFrame(copy);
     };
 
-    frame = requestAnimationFrame(read);
+    frame = requestAnimationFrame(copy);
 
     return (): void => cancelAnimationFrame(frame);
-  }, [spectrum, voices]);
+  }, [read, copied]);
 
-  return voices;
+  return typeof source === 'object' ? source : copied;
 }
 
 const millisecondsPerSecond = 1000;
@@ -158,10 +159,10 @@ function useSettings(
 export function useBandFrame(
   state: BandState,
   count: number,
-  spectrum?: () => VoiceSpectrum,
+  spectrum?: SpectrumSource,
 ): SharedValue<BandFrame> {
   const settings = useSettings(state, count);
-  const voices = useConversations(spectrum);
+  const voices = useVoices(spectrum);
   const frame = useSharedValue(emptyFrame);
   const sim = useSharedValue(newSim());
 

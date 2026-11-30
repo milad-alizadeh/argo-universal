@@ -1,11 +1,15 @@
+import { installOnUIRuntime, requireOptionalNativeModule } from 'expo';
 import { setAudioModeAsync } from 'expo-audio';
 import { Platform } from 'react-native';
+import { makeMutable } from 'react-native-reanimated';
 import {
   mediaDevices,
   RTCPeerConnection,
   RTCSessionDescription,
   type MediaStream as PhoneStream,
 } from 'react-native-webrtc';
+import { createSerializable, getUIRuntimeHolder } from 'react-native-worklets';
+import type { VoiceBands } from '../types/conversation-connection';
 import type {
   ConversationEnvironment,
   Microphone,
@@ -17,7 +21,7 @@ import {
   microphoneReplacer,
   offerWithCandidates,
 } from './peer-media';
-import { PhoneLevelSampler } from './phone-level-sampler';
+import { phoneBandsOf, PhoneLevels, type LevelsNative } from './phone-levels';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
 
 function configureConversationAudio(): void {
@@ -35,19 +39,36 @@ function configureConversationAudio(): void {
   });
 }
 
-// The levels the peer's stats gave last. A phone has no AnalyserNode, so the band is moved by these.
-const levels = { input: 0, output: 0 };
+// Reads the peer's levels natively; null on Android and on a build made before the module.
+const native = requireOptionalNativeModule<LevelsNative>(
+  'ArgoConversationLevels',
+);
 
-// A stats level is linear and speech sits low in it; the band expects speech to reach most of its height.
-const bandLevelGain = 1.5;
+const silent: VoiceBands = { user: [0], agent: [0] };
 
-const bandLevelOf = (level: number): number =>
-  Math.min(1, Math.sqrt(level) * bandLevelGain);
+/*
+ * Both voices' bands, written on the UI thread by `onLevels` and read there by the Band's step. A phone has no
+ * AnalyserNode, so the band is moved by these, and the JS thread takes no part in a reading.
+ */
+const bands = makeMutable(silent);
+
+// The peer's stats still carry a muted microphone's level, so `onLevels` silences it.
+const microphoneMuted = makeMutable(false);
+
+// Expo calls a worklet on the UI runtime once it is installed there.
+if (native) installOnUIRuntime(getUIRuntimeHolder());
+
+// What `ArgoConversationLevels` calls on the UI runtime with each reading.
+const onLevels = createSerializable((input: number, output: number): void => {
+  'worklet';
+
+  bands.set(phoneBandsOf({ input, output }, microphoneMuted.get()));
+});
 
 class PhoneMicrophone implements Microphone {
-  private muted = false;
-
-  public constructor(public readonly stream: PhoneStream) {}
+  public constructor(public readonly stream: PhoneStream) {
+    microphoneMuted.set(false);
+  }
 
   public stop(): void {
     for (const track of this.stream.getTracks()) track.stop();
@@ -55,7 +76,7 @@ class PhoneMicrophone implements Microphone {
   }
 
   public setMuted(muted: boolean): void {
-    this.muted = muted;
+    microphoneMuted.set(muted);
 
     for (const track of this.stream.getAudioTracks()) track.enabled = !muted;
   }
@@ -64,7 +85,7 @@ class PhoneMicrophone implements Microphone {
   public setGain(): void {}
 
   public level(): number {
-    return this.muted ? 0 : bandLevelOf(levels.input);
+    return bands.get().user[0] ?? 0;
   }
 
   public spectrum(into: Float32Array): void {
@@ -81,10 +102,7 @@ const streamOf = (microphone: Microphone): PhoneStream => {
 
 class PhonePeer implements VoicePeer<PhoneStream> {
   private readonly connection = new RTCPeerConnection();
-  private readonly levelSampler = new PhoneLevelSampler(
-    () => this.connection.getStats(),
-    levels,
-  );
+  private readonly levels = new PhoneLevels(native, onLevels);
 
   public async offer(microphone: Microphone): Promise<string> {
     const stream = streamOf(microphone);
@@ -94,7 +112,8 @@ class PhonePeer implements VoicePeer<PhoneStream> {
 
     const offer = await offerWithCandidates(this.connection);
 
-    this.levelSampler.start();
+    // The id react-native-webrtc keeps this connection under, which the native module finds it by.
+    this.levels.start(this.connection._pcId);
 
     return offer;
   }
@@ -112,7 +131,7 @@ class PhonePeer implements VoicePeer<PhoneStream> {
   }
 
   public close(): void {
-    this.levelSampler.stop();
+    this.levels.stop();
     this.connection.close();
   }
 }
@@ -137,7 +156,7 @@ class PhonePlayback implements VoicePlayback {
   public setSpeaker(): void {}
 
   public level(): number {
-    return bandLevelOf(levels.output);
+    return bands.get().agent[0] ?? 0;
   }
 
   public spectrum(into: Float32Array): void {
@@ -168,6 +187,7 @@ const environment: ConversationEnvironment<PhoneStream> = {
   playVoice: (stream) => new PhonePlayback(stream),
   recordVoice: () => null,
   playClip: () => noPlayback,
+  bands,
 };
 
 export const phoneConversationEnvironment: ConversationEnvironment<PhoneStream> | null =

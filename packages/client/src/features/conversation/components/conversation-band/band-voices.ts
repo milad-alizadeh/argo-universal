@@ -1,3 +1,4 @@
+import type { VoiceBands } from '../../types/conversation-connection';
 import {
   clamp01,
   easeToward,
@@ -8,11 +9,8 @@ import {
   type Tick,
 } from './band-motion';
 
-// Both voices' bands, smoothed, low to high.
-export interface Voices {
-  user: readonly number[];
-  agent: readonly number[];
-}
+// Both voices' bands, low to high.
+export type Voices = VoiceBands;
 
 // A band's own strength and the voice's overall level share a bar's height.
 const bandShare = 0.6;

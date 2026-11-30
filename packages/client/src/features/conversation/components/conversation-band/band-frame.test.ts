@@ -25,6 +25,22 @@ describe('the bars at rest', () => {
   });
 });
 
+describe('a phone’s one band per voice', () => {
+  it.each(['listening', 'talking'] as const)(
+    'draws the bars sixteen equal bands draw while %s',
+    (state) => {
+      const voice = state === 'listening' ? 'user' : 'agent';
+      const spread = heightsOf(run(1, { state, [voice]: speech(0.3) }));
+      const single = heightsOf(run(1, { state, [voice]: [0.3] }));
+
+      expect(single).toHaveLength(spread.length);
+
+      for (const [index, height] of single.entries())
+        expect(height).toBeCloseTo(spread[index] ?? 0, 9);
+    },
+  );
+});
+
 describe('speech', () => {
   const person = run(1, { state: 'listening', user: speech(0.3) });
   const agent = run(1, { state: 'talking', agent: speech(0.3) });

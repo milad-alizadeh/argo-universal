@@ -1,0 +1,92 @@
+import XCTest
+
+@testable import LevelCore
+
+// The vectors are `../../../fixtures/level-vectors.json`: stats reports as the peer gives them, and the levels each one holds.
+private struct Vector {
+  let name: String
+  let stats: [LevelStat]
+  let levels: ConversationLevels
+}
+
+private func levels(_ value: Any?) -> ConversationLevels {
+  let pair = value as? [String: Double] ?? [:]
+  return ConversationLevels(input: pair["input"] ?? -1, output: pair["output"] ?? -1)
+}
+
+private func loadVectors() throws -> [Vector] {
+  let path = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .appendingPathComponent("fixtures/level-vectors.json")
+  let cases = try JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [[String: Any]] ?? []
+  return cases.map { each in
+    let stats = (each["stats"] as? [[String: Any]] ?? []).map { stat in
+      LevelStat(type: stat["type"] as? String ?? "", values: stat["values"] as? [String: Any] ?? [:])
+    }
+    return Vector(name: each["name"] as? String ?? "", stats: stats, levels: levels(each["levels"]))
+  }
+}
+
+private func audio(_ type: String, _ level: Double) -> LevelStat {
+  LevelStat(type: type, values: ["kind": "audio", "audioLevel": level])
+}
+
+/// Stands in for the peer: holds each read until the test answers it.
+private final class Reads {
+  var pending: [([LevelStat]) -> Void] = []
+  var emitted: [ConversationLevels] = []
+
+  lazy var poll = LevelPoll(
+    read: { [unowned self] answer in pending.append(answer) },
+    emit: { [unowned self] levels in emitted.append(levels) })
+}
+
+final class LevelCoreTests: XCTestCase {
+  func testReadsTheLevelsOfEachReport() throws {
+    let vectors = try loadVectors()
+
+    XCTAssertFalse(vectors.isEmpty)
+    for vector in vectors {
+      XCTAssertEqual(LevelCore.levels(of: vector.stats), vector.levels, vector.name)
+    }
+  }
+
+  func testALevelThatIsNotFiniteReadsAsSilence() {
+    let stats = [audio("media-source", .nan), audio("inbound-rtp", .infinity)]
+
+    XCTAssertEqual(LevelCore.levels(of: stats), .silent)
+  }
+
+  func testEachTickEmitsTheLevelsItRead() {
+    let reads = Reads()
+
+    reads.poll.tick()
+    reads.pending.removeFirst()([audio("media-source", 0.04), audio("inbound-rtp", 0.16)])
+
+    XCTAssertEqual(reads.emitted, [ConversationLevels(input: 0.04, output: 0.16)])
+  }
+
+  func testATickWaitsForTheReadBeforeIt() {
+    let reads = Reads()
+
+    reads.poll.tick()
+    reads.poll.tick()
+    XCTAssertEqual(reads.pending.count, 1)
+
+    reads.pending.removeFirst()([])
+    reads.poll.tick()
+    XCTAssertEqual(reads.pending.count, 1)
+  }
+
+  func testStoppingRestsTheLevelsAndDropsALateRead() {
+    let reads = Reads()
+
+    reads.poll.tick()
+    reads.poll.stop()
+    reads.pending.removeFirst()([audio("media-source", 0.5)])
+    reads.poll.tick()
+
+    XCTAssertEqual(reads.emitted, [.silent])
+    XCTAssertTrue(reads.pending.isEmpty)
+  }
+}
