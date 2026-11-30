@@ -43,9 +43,7 @@ function ElementMenu(props: ContextMenuProps): ReactElement {
       <Link.Trigger>
         <View>{props.children}</View>
       </Link.Trigger>
-      <Link.Menu title={props.title}>
-        {contextMenuSections(props).map(previewMenuGroup)}
-      </Link.Menu>
+      {linkMenu(props)}
     </Link>
   );
 }
@@ -126,9 +124,7 @@ function PreviewMenu(props: PreviewMenuProps): ReactElement {
           <View>{props.children}</View>
         </Link.Trigger>
         <Link.Preview style={previewSize} />
-        <Link.Menu title={props.title}>
-          {contextMenuSections(props).map(previewMenuGroup)}
-        </Link.Menu>
+        {linkMenu(props)}
       </Link>
     </View>
   );
@@ -140,6 +136,13 @@ const spokenProps = (spoken: SpokenElement = {}): ViewProps => ({
   accessibilityHint: spoken.hint,
   accessibilityState: spoken.state,
 });
+
+// A Link reads its menu from its own children, so this builds the element rather than a component. The root Link.Menu's `title` heads the menu.
+const linkMenu = (props: ContextMenuProps): ReactElement => (
+  <Link.Menu title={props.title}>
+    {contextMenuSections(props).map(previewMenuGroup)}
+  </Link.Menu>
+);
 
 // Link.Menu keeps only Link.Menu and Link.MenuAction elements among its children, so these build elements rather than components.
 const previewMenuGroup = (section: NativeMenuSection): ReactElement => (
