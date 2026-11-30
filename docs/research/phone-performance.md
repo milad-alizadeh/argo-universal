@@ -61,6 +61,24 @@ In every long reopen the first frame after the press was one JS block of 1.5 to 
 
 No leak is shown. The cache and the mounted tree are small, so the size is the dev bundle plus short-lived garbage from rendering. The floor did rise 50 MB in two minutes, which a longer run on a Release build has to explain. Today's only Jetsam report does not name Argo.
 
+## After the fixes on this branch
+
+Taken on 30 November on the same phone, with the dev build serving this branch (which also holds PR #2774 and `main` as of `63fefece8`). The Session is the same one, about 830 rows and 142,000 pt. "Before" is the main checkout at `5eed7d531`.
+
+| Scenario | Before | After |
+|---|---|---|
+| Conversation running, nothing streaming, 20 s windows | 30–45 fps, 5–9 s in slow frames | 35–41 fps, 8–9 s in slow frames |
+| A window with text arriving (184 runs) | 5.5–20 fps | 38.7 fps |
+| One silent minute on the Feed in a Conversation, JS thread busy | 51 s of 60 s (not a controlled minute) | 12.6 s of 60 s |
+| One minute with the owner speaking, JS thread busy | not taken | 33.4 s of 60 s |
+| Slow scripted scroll, 19.2 s planned | 37.3 s, 2–3 fps | 25.5–50.6 s, 4.7–11.3 fps |
+| Hard flings and long jumps, 15.3 s planned | 70.2 and 73.1 s; longest stall 5.1 s | 21.0 and 43.9 s; longest stall 1.2 and 2.1 s |
+| Rows that changed height after they were drawn, per fling pass | 218 and 494, by up to 1176 pt | 0 in three passes |
+
+The fling plan: two rounds of eight animated jumps of 6000 pt up and eight down, one every 300 ms (about 20,000 pt a second), then six unanimated jumps across the Feed.
+
+What the numbers do not show is a smooth Feed. Hard flings still stall the JS thread for most of the run, and the owner still sees blank space (cause 11). A Conversation with nothing streaming is no better than before.
+
 ## Root causes
 
 ### 1. The Sessions list redraws every row, hidden or not
@@ -84,9 +102,14 @@ This is the most likely cause of the 1 fps the owner saw scrolling the list: eac
 
 `shimmer-sweep.tsx` splits the line into characters and gives each an animated opacity. A nested `Text` is not a view, so Reanimated cannot set its opacity directly: every frame commits the line and lays it out again on the main thread. The worst window recorded 649 character renders and a 3.8 s stall.
 
-### 4. The wave bars animate layout props
+### 4. The wave's levels come through the JS thread
 
-Each bar's animated style sets `height` and `top` (`conversation-band.tsx`), for about 30 bars. Layout props always go through a commit and a layout pass. Not yet changed: see the plan.
+The bars themselves step on the UI thread (`useFrameCallback` in `use-band-frame.ts`), but each bar's animated style sets `height` and `top`, which go through a commit and a layout pass, for about 30 bars. Their input is the JS thread's:
+
+- On a phone the levels come from WebRTC `getStats`. `PhoneLevelSampler` asked every 50 ms without waiting for the last answer. A phone has no spectrum: all 16 bands hold the one level.
+- A JS `requestAnimationFrame` loop copied both voices' bands into a shared value on every frame, silent or not.
+
+Changed on this branch: the sampler asks ten times a second and never while a read is out, and the loop sends the bands only when they changed. In the one-minute profiles `getStats` and the frame loop cost under 0.5 s of JS time, so this is not where the heat comes from; it removes wake-ups, no more. The design that takes the levels off the JS thread is in "Voice waves without the JS thread" below.
 
 ### 5. Reanimated applies every animated style through a commit
 
@@ -112,6 +135,36 @@ Three `Argo-2026-11-30-*.ips` reports for `dev.argo.app.release` end at launch i
 ### 9. A Conversation does not come back by itself (separate finding, partly tested)
 
 After each of the two App deaths during this work the Conversation stayed ended until the owner started it again. The owner also reports losing sound, or the whole Conversation, when the Server restarts or the Connection drops. Neither of those was tested here: restarting the Server or Metro was off limits. It is a finding of its own, apart from frame rate, and needs its own test: restart the Server and drop the network mid-Conversation, and record whether sound returns without a tap.
+
+### 10. A prompt with Show more reached its height in three turns
+
+Recording every change to the list's size map during a scripted scroll showed 24 of the 27 rows that changed height after their first draw were prompts with "Show more". Each went 167 pt, 143 pt, 169 pt over 150 to 400 ms, every time the list drew it: the clamp took the content's height from `onLayout`, measured each line with an async call for the cut, and the bubble added "Show more" from a passive effect. The list placed the next rows against the first height, so they sat over each other until the JS thread reached the later turns.
+
+Two changes, in this order. React Native answers `measure` inside the call (checked on the phone), so the clamp now reads the height and the cut in layout effects and all of it lands before the screen draws. Then, by the owner's decision, a phone's prompts are not clamped at all: on iOS and Android a prompt shows its whole text with no "Show more", and its height is the one it is first laid out with. A long delegated prompt now fills more than a screen. The web keeps the clamp.
+
+### 11. Fast scrolling outruns the JS thread, and the screen goes blank
+
+The owner sees blank space on fast scrolls. Stills of the real screen taken about every 1.45 s during one fling pass on this branch: of about 16 taken while flinging, 2 showed a completely empty Feed and 1 a third empty. Everything filled in within about 0.5 s of the scrolling stopping, and nothing was still blank, empty or drawn over another row 8 s later. Rows that "do not load at all" were not reproduced once the scroll stopped.
+
+The list's settings are not the limit:
+
+- `drawDistance` is 1600 pt on iOS and Android (600 pt until the list has settled after opening). A hard fling covers 1600 pt in about 80 ms.
+- `estimatedItemSize` is 138 pt, with a measured average per row kind through `getItemType`.
+- `recycleItems` is on. A row's content is keyed by its entry, so a recycled cell still mounts its content fresh.
+
+The limit is the JS thread, which draws every row. It was stalled for 29 to 50 s of each 13.8 s fling plan. A profile of a fling shows no single hot function: 20% is the Fabric commit and layout (`completeRoot`), 9% garbage collection, 9% React's context propagation, and about 11% is cost of the dev build and the attached debugger. Which props and which list are right for the Feed is the Feed list research Session's question (`docs/research/feed-list-architecture.md`); this report only measures.
+
+### 12. The phone gets warm
+
+No device CPU, UI-thread or battery reading was possible: `xctrace` drops over Wi-Fi and the phone was not on a cable. What was measured is the JS thread, with no probe installed and no scripted scrolling:
+
+- Silent minute on the Feed in a Conversation: busy 12.6 s of 60 s on this branch.
+- A minute with the owner speaking: busy 33.4 s of 60 s. Almost all of it is React committing the Session screen (32.9 s under `performWorkOnRoot`) while components themselves rendered for about 1 s: each commit of this tree costs tens of milliseconds on the dev build whatever changed. About 9 s of the 33 s is dev-only (`logComponentRender`, `createTask`).
+- A minute on main: busy 51 s of 60 s, but the owner and a running Agent were not held still for it.
+
+What kept running with nothing changing, on main: the Sessions list behind the Feed redrawing rows (cause 1), the shimmer (cause 3), the call timer once a second, the latency panel (since removed on `main`), and the Session screen rendering 2.5 to 4.5 times a second and redrawing the Feed each time because `loadOlder` was a new function on every render. This branch fixes the first two and the last.
+
+A large share of the heat during this work was the measuring itself: minutes of scripted flinging on a dev build with a profiler attached keep the JS thread at 100%. The app's own share needs a cable and a Release build to state in watts or CPU percent.
 
 ## Why a cached Feed is not instant
 
@@ -142,9 +195,23 @@ No custom cache or store is needed; the pieces are TanStack's and Legend List's 
 - **Render cached rows first, reconcile after.** Already the design: draw from the cache, then apply events after the held revision. Keep it, and do not request older history until the list has settled.
 - **Stop rows moving.** Keys are already stable (`rowKey`). Open at the end with the list's own `initialScrollIndex` / `maintainScrollAtEnd` instead of a seek after mount, keep per-type size estimates current, and remove the animations that change a row's height after it is drawn (cause 2).
 
+## Voice waves without the JS thread
+
+The owner's direction: the audio level and the wave must not go through the JS thread. What is there today is in cause 4. `react-native-webrtc` 155.0.1 exposes no level event and no audio renderer to JS or to another module; its only audio hooks are `WebRTCModuleOptions.audioDevice` on iOS and `audioDeviceModule` on Android. Whether the bundled libwebrtc lets a second module attach a renderer to the remote track (`RTCAudioRenderer`, `AudioTrackSink`) was not verified: the Pods and Gradle caches were not readable here.
+
+| Option | Level source | JS thread | Native rebuild | Risk |
+|---|---|---|---|---|
+| A. Native code writes a level the UI-thread frame callback reads (an atomic the worklet reads, or `scheduleOnUI` from C++) | Native tap on the WebRTC tracks | Out of the loop | Yes | High: worklets 0.13 documents `createSynchronizable` for JS, but no supported way for Swift or Kotlin to write one; the C++ "stable API" is for library authors and has changed between versions |
+| B. A native wave view (Expo Modules view, `CADisplayLink` / `Choreographer`) that reads levels and draws itself | Native tap on the WebRTC tracks | Out of the loop | Yes | Medium to high: the band's motion and look are ported to Swift and Kotlin and kept matching the web's; the new view needs a design |
+| C. Keep the JS source, make it cheap | `getStats`, ten times a second | Wakes for each reading only | No | Low |
+
+Recommendation: C is done on this branch. For the native step, first prove the level source on a build: can a module of ours attach to the remote track and the microphone without replacing the audio device. If it can, prefer B for the phone: it uses only documented Expo Modules and platform APIs, where A leans on worklets internals, against the rule to use libraries the documented way. Either needs a native rebuild and the owner's decision; nothing native was built.
+
+Open decisions for the owner: whether a real spectrum is wanted on the phone (today all bands show one level), and whether a native view may replace the JS-drawn band on iOS and Android.
+
 ## Fix plan, ranked
 
-Expected gains are estimates from the measurements above until an "after" run replaces them.
+Measured results are in "After the fixes on this branch"; the gains below for work not started are estimates.
 
 | # | Fix | State | Expected gain |
 |---|---|---|---|
@@ -152,11 +219,15 @@ Expected gains are estimates from the measurements above until an "after" run re
 | 2 | Arriving text shows at once on iOS and Android | Done on this branch | Removes a render, a commit and a paragraph layout per frame per run; removes the Feed movement the fade caused |
 | 3 | Shimmer line holds still on iOS and Android | Done on this branch | Removes a commit and a line layout per frame per shimmering line, and one main-thread text layout per frame from the deadlock |
 | 4 | Back falls back to the section's list when nothing is below | Done on this branch, with a test | No red error, no dead Back |
-| 5 | Wave bars: draw with transform and colour only, read the spectrum without the JS thread | Not started | Removes about 30 layout updates per frame; makes the waves independent of JS stalls |
+| 5 | Wave levels: ask ten times a second, never overlapping; send bands only when they change | Done on this branch, with tests | Removes a JS wake-up per frame and overlapping stats reads |
+| 5b | Wave bars: native levels and drawing off the JS thread (see "Voice waves without the JS thread") | Not started; needs a native rebuild and a decision | Makes the waves independent of JS stalls |
 | 6 | Turn on `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` | Not started; needs a native rebuild | Remaining opacity, transform and colour animations skip the commit entirely |
 | 7 | Bound the Feed window held in memory on leaving a Session | Not started | Long reopen first rows from about 2 s toward the 0.4 s a short window measured |
 | 8 | Open the Feed at its end with the list's own props; page older history only after it settles | Not started; builds on PR #2774 | Scroll moves on open from 2–3 to 0 |
 | 9 | Rebuild and reinstall the Release app; take every later number on it | Not started | About 28% less JS work in daily use, and honest timings |
+| 11 | A phone's prompts show whole, with no Show more; the web's clamp measures before the screen draws | Done on this branch, with a test of the cut | Rows changing height after they were drawn: 218–494 per fling pass to 0 |
+| 12 | The Feed's `loadOlder` stays the same function between renders | Done on this branch | The Feed no longer redraws each time the Session screen renders |
+| 13 | Blank space on fast scrolls | Not started here; the Feed list research Session owns it | See cause 11 |
 | 10 | Report the text-measure lock deadlock upstream, with both crash logs | Not started | Removes the hazard itself |
 
 Follow-ups for the animations removed in 2 and 3, once the rest is smooth:
@@ -166,7 +237,9 @@ Follow-ups for the animations removed in 2 and 3, once the rest is smooth:
 
 ## Open questions
 
-- **UI-thread hitches and native memory.** Need the USB cable.
+- **UI-thread hitches, native memory, device CPU and energy.** Need the USB cable.
+- **How much of the fling stall is the dev build.** `expo start --no-dev` against the Debug client (`docs/agents/profiling.md`) would show production-mode JS without a rebuild; not tried on the phone.
+- **Reopen after the fixes.** Not measured again on this branch.
 - **Why the heap floor rose 50 MB in two minutes.** Needs a longer run on a Release build.
 - **Which observer makes `NSTextStorage` wait for the main thread.** No catch-all observer was found in the Pods; it may be UIKit's own.
 
