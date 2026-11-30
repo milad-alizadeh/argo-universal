@@ -3,6 +3,7 @@ import { Platform, Pressable, View, type ViewStyle } from 'react-native';
 import { Icon } from '#primitives/content/icon';
 import { Text } from '#primitives/content/text';
 import { useSkeletonLoading } from '#primitives/status/skeleton';
+import { Spinner } from '#primitives/status/spinner';
 import { useSizeClass } from '../../../use-size-class/use-size-class';
 import { isRightToLeft } from '../../controls/fader/fader-direction';
 import { Gradient } from '../../controls/fader/fader-gradient';
@@ -26,10 +27,27 @@ function nativeFill(colours: string[] | null): ViewStyle | undefined {
   };
 }
 
+// The corner badge: a spinner while the press waits to be confirmed, else the check of the selected tile.
+function Badge({ pending }: { pending: boolean }): ReactElement {
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute top-3 end-3 rounded-full bg-card p-1"
+    >
+      {pending ? (
+        <Spinner accessibilityLabel="Waiting" />
+      ) : (
+        <Icon name="check" size="sm" />
+      )}
+    </View>
+  );
+}
+
 export function GradientTile({
   title,
   fill,
   selected,
+  pending,
   onPress,
 }: Props): ReactElement {
   const height =
@@ -41,12 +59,17 @@ export function GradientTile({
 
   const ink = colours ? inkOver(colours) : null;
 
+  const marked = !loading && selected === true;
+
+  const waiting = !loading && pending === true;
+
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, busy: waiting }}
       aria-pressed={selected}
+      aria-busy={waiting}
       className="overflow-hidden rounded-2xl bg-muted p-3 active:opacity-80"
       style={{ height, ...nativeFill(colours) }}
       onPress={onPress}
@@ -58,22 +81,18 @@ export function GradientTile({
       ) : null}
       <Text
         role="row"
-        className={selected && !loading ? 'pe-7' : undefined}
+        className={marked || waiting ? 'pe-7' : undefined}
         style={ink ? { color: ink === 'dark' ? 'black' : 'white' } : undefined}
       >
         {title}
       </Text>
-      {selected && !loading && (
-        <>
-          <View
-            pointerEvents="none"
-            className="absolute inset-0 rounded-2xl border-2 border-foreground"
-          />
-          <View className="absolute top-3 end-3 rounded-full bg-card p-1">
-            <Icon name="check" size="sm" />
-          </View>
-        </>
+      {marked && (
+        <View
+          pointerEvents="none"
+          className="absolute inset-0 rounded-2xl border-2 border-foreground"
+        />
       )}
+      {(marked || waiting) && <Badge pending={waiting} />}
     </Pressable>
   );
 }

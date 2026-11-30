@@ -1,6 +1,7 @@
 import { Inspector } from '@repo/kit/primitives/scaffolds/inspector';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
+import { useState } from 'react';
 import { action } from 'storybook/actions';
 import { sectionOrder } from '../../../lib/product/navigation/sections';
 import { InspectorFilesMock } from './inspector-files.mocks';
@@ -89,4 +90,32 @@ export const MediumInspector: Story = {
       </Inspector>
     </>
   ),
+};
+
+// A page that owns no Session but holds its own Inspector, as a Plugin's page: Expand and the Inspector toggle, without the Workbench's.
+export const PageInspector: Story = {
+  name: 'Page Inspector',
+  args: openInspectorScaffold,
+  render: (args) => <PageInspectorMock {...args} />,
+};
+
+// The page's Inspector follows its own toggle and Expand, as a Plugin page's does.
+function PageInspectorMock(args: ScaffoldMockProps): React.JSX.Element {
+  const [inspectorState, setInspectorState] = useState(args.inspectorState);
+
+  return (
+    <ScaffoldMock
+      {...args}
+      band={null}
+      inspectorState={inspectorState}
+      onInspectorStateChange={setInspectorState}
+    />
+  );
+}
+
+// The same page with its Inspector closed: the toggle waits on the title bar's trailing capsule to open it again.
+export const PageInspectorClosed: Story = {
+  name: 'Page Inspector closed',
+  args: wideScaffold,
+  render: (args) => <ScaffoldMock {...args} band={null} />,
 };

@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useClaim } from '#kit/place';
+import { useDrawnPage } from '#kit/use-shown-page';
 import { ActionShortcutScope } from '#primitives/actions/action';
 import {
   HeadingRow,
@@ -21,10 +22,17 @@ export type ScreenStackHeaderProps = Omit<ScreenProps, 'children'> & {
 
 type Drawing = ScreenStackHeaderProps & ReturnType<typeof useHeaderDrawing>;
 
-// The title bar this header's title and buttons go to, where it asks for one and draws a heading at all.
+/*
+ * The title bar this header's title and buttons go to, where it asks for one and draws a heading at all. Only the drawn
+ * page holds it: a page kept behind another section's lets go, so its title and buttons leave the shown page's bar.
+ */
 function useHeadingInTitleBar(drawing: Drawing): boolean {
   const bar = useTitleBar();
-  const wanted = drawing.inTitleBar === true && drawing.plan.site === 'heading';
+  const drawn = useDrawnPage();
+
+  const wanted =
+    drawn && drawing.inTitleBar === true && drawing.plan.site === 'heading';
+
   const target = wanted ? bar : undefined;
   useClaim(target?.title, <HeadingRow {...drawing} placement="bar" />);
   useClaim(target?.actions, <TitleBarActions {...drawing} />);

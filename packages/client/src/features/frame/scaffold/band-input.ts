@@ -2,7 +2,13 @@ import type { BandGeometryInput, WindowBox } from './band-geometry';
 import type { ScaffoldPartProps } from './use-scaffold-layout';
 import { hasWindowHistory } from './window-history';
 
-// What the title bar's geometry reads of the Scaffold: whether it holds a list and a Session, and the layout.
+// Expand and the Inspector toggle show for the Session the page claimed, or for an Inspector the shown page holds, as a Plugin's.
+export const hasPinnedControls = ({
+  scaffold,
+}: Pick<ScaffoldPartProps, 'scaffold'>): boolean =>
+  Boolean(scaffold.band?.session) || scaffold.inspectorAvailable;
+
+// What the title bar's geometry reads of the Scaffold: whether it holds a list and the pinned Inspector controls, and the layout.
 export const bandGeometryInput = ({
   scaffold,
   layout,
@@ -10,7 +16,7 @@ export const bandGeometryInput = ({
   layout,
   listed: Boolean(scaffold.list),
   history: hasWindowHistory,
-  session: Boolean(scaffold.band?.session),
+  pinned: hasPinnedControls({ scaffold }),
   movingWidth: layout.movingWidth,
 });
 

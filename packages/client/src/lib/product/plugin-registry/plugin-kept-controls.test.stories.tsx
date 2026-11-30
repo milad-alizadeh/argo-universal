@@ -126,3 +126,47 @@ export const DraftClearsWhenFocusLeaves: Story = {
     await waitFor(() => expect(field).toHaveValue('Renamed'));
   },
 };
+
+const inspector = (open: boolean): WireNode => ({
+  type: 'Inspector',
+  key: 'scenes',
+  props: {
+    title: 'Scenes',
+    closeLabel: 'Done',
+    open,
+    search: { label: 'Search scenes' },
+    value: '',
+    onOpenChange: { pageState: { editorOpen: { $payload: true } } },
+    onChangeText: { bind: 'sceneSearch' },
+  },
+  children: [],
+  slots: {},
+});
+
+function InspectorPage(): React.JSX.Element {
+  const [root, setRoot] = useState(() => inspector(true));
+  useEffect(() => {
+    server.sends.mockImplementation(setRoot);
+  }, []);
+
+  return <PluginTree root={root} onPageCall={onPageCall} />;
+}
+
+// Closing an Inspector echoes its `open`, never into its search's text: opened again, the search is still empty.
+export const ClosingKeepsTheSearchText: Story = {
+  render: () => <InspectorPage />,
+  play: async ({ canvas, userEvent }) => {
+    onPageCall.mockClear();
+    await userEvent.click(await canvas.findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(onPageCall).toHaveBeenCalled());
+
+    server.sends(inspector(false));
+    server.sends(inspector(true));
+
+    const search = await canvas.findByRole('searchbox', {
+      name: 'Search scenes',
+    });
+
+    await expect(search).toHaveValue('');
+  },
+};

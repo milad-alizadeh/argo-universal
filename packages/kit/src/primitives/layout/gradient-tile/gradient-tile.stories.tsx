@@ -23,6 +23,8 @@ export const Default: Story = {};
 
 export const Selected: Story = { args: { selected: true } };
 
+export const Pending: Story = { args: { pending: true } };
+
 export const Pressed: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.pointer({

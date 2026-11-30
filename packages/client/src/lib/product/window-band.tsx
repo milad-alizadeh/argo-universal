@@ -15,8 +15,9 @@ import { use, type ReactNode } from 'react';
 
 /*
  * What the page that owns a Session hands the band: its overview, and how its Inspector opens. The band's controls over
- * the Workbench and the Inspector act on this, so only a page that claims it draws them; Settings, Projects, Agents,
- * Plugins and a Plugin's own screens own no Session, claim nothing here, and the band draws without those controls.
+ * the Workbench and the Inspector act on this, so only a page that claims it draws the Workbench toggle; Settings,
+ * Projects, Agents, Plugins and a Plugin's own screens own no Session and claim nothing here. A page that holds its own
+ * Inspector, as a Plugin's can, still gets Expand and the Inspector toggle.
  */
 export interface WindowBandSession {
   sessionId?: string;

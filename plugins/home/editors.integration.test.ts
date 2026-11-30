@@ -119,15 +119,30 @@ it(
 );
 
 it(
-  'keeps the scene marker until Hue confirms the recall',
+  'waits on the pressed scene, and keeps the marker until Hue confirms the recall',
   async () => {
     const home = await startHome();
     const page = await connected(home);
 
     home.hue.home.deferRecall = true;
     await page.press(roomEdit);
-    await page.press('Relax');
+    const recall = home.hue.holdNextPut();
+
+    await Promise.all([
+      page.press('Relax'),
+      recall.requested.then((): void => {
+        try {
+          expect(page.find('Relax').props).toMatchObject({
+            selected: false,
+            pending: true,
+          });
+        } finally {
+          recall.release();
+        }
+      }),
+    ]);
     expect(page.find('Focus').props.selected).toBe(true);
+    expect(page.find('Relax').props.pending).toBeUndefined();
 
     for (const scene of home.hue.home.scenes)
       scene.active = scene.name === 'Relax';
