@@ -10,6 +10,7 @@ import {
 } from '@repo/contracts/operations/chart';
 import { BaseWindow, ipcMain, session, WebContentsView } from 'electron';
 import { appOrigin, handleAppProtocol } from './app-protocol';
+import { disposeChartPreview } from './dispose-chart-preview';
 import { isTrustedWindow } from './trusted-window';
 
 const deadlineMs = 17_000;
@@ -33,17 +34,15 @@ function previewScript(draft: ChartPreviewDraft): string {
 
 interface Drawing {
   page: string;
-  view: WebContentsView;
+  contents: Electron.WebContents;
   draft: ChartPreviewDraft;
 }
 
 async function draw({
   page,
-  view,
+  contents,
   draft,
 }: Drawing): Promise<ChartPreviewAnswer> {
-  const contents = view.webContents;
-
   await contents.loadURL(page);
 
   const bounds = ChartPreviewBounds.safeParse(
@@ -69,11 +68,11 @@ async function draw({
   };
 }
 
-function previewView(
+function createPreviewContents(
   host: BaseWindow,
   width: number,
   rendererSession: Electron.Session,
-): WebContentsView {
+): Electron.WebContents {
   const view = new WebContentsView({
     webPreferences: {
       session: rendererSession,
@@ -89,18 +88,7 @@ function previewView(
   view.webContents.on('will-navigate', (event) => event.preventDefault());
   view.webContents.on('will-redirect', (event) => event.preventDefault());
 
-  return view;
-}
-
-async function disposePreview(
-  host: BaseWindow,
-  contents: Electron.WebContents,
-): Promise<void> {
-  const closed = once(contents, 'destroyed');
-
-  contents.close();
-  host.destroy();
-  await closed;
+  return view.webContents;
 }
 
 async function capture(
@@ -114,7 +102,7 @@ async function capture(
     show: false,
   });
 
-  const view = previewView(host, draft.width, rendererSession);
+  const contents = createPreviewContents(host, draft.width, rendererSession);
 
   const timeout = Promise.withResolvers<ChartPreviewAnswer>();
 
@@ -127,14 +115,17 @@ async function capture(
   );
 
   try {
-    return await Promise.race([draw({ page, view, draft }), timeout.promise]);
+    return await Promise.race([
+      draw({ page, contents, draft }),
+      timeout.promise,
+    ]);
   } catch {
     return unavailable(
       'The desktop Chart renderer could not draw the preview.',
     );
   } finally {
     clearTimeout(deadline);
-    await disposePreview(host, view.webContents);
+    await disposeChartPreview(host, contents);
   }
 }
 
