@@ -1,6 +1,5 @@
 import type { SubagentState, SubagentUpdate } from '@repo/contracts';
 import { feedRow, turn } from '@repo/db/schema';
-import { smallModelUpdate } from '@repo/mocks/agent/acp-configuration';
 import { subagentSessionId } from '@repo/mocks/agent/subagent-scenarios';
 import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
@@ -187,10 +186,28 @@ it('rejects Subagent queries for an unknown parent Session', async (): Promise<v
   ).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
-it('keeps a model reported before the child starts its Turn', async () => {
+it('keeps the concrete default model reported before the child starts its Turn', async () => {
   const { database, childId } = await played([
     associate(subagentSessionId),
-    onTranscript(smallModelUpdate, subagentSessionId),
+    onTranscript(
+      {
+        sessionUpdate: 'config_option_update',
+        configOptions: [
+          {
+            id: 'model',
+            type: 'select',
+            category: 'model',
+            name: 'Model',
+            currentValue: 'default',
+            options: [
+              { value: 'default', name: 'Default', description: 'Opus 5.5' },
+              { value: 'opus', name: 'Opus 5.5' },
+            ],
+          },
+        ],
+      },
+      subagentSessionId,
+    ),
     onTranscript({
       sessionUpdate: 'subagent_update',
       sessionId: subagentSessionId,
@@ -204,5 +221,5 @@ it('keeps a model reported before the child starts its Turn', async () => {
     .where(eq(turn.sessionId, childId(subagentSessionId)))
     .get();
 
-  expect(stored).toMatchObject({ status: 'running', model: 'small' });
+  expect(stored).toMatchObject({ status: 'running', model: 'opus' });
 });

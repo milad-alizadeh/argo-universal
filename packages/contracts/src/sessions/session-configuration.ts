@@ -5,6 +5,16 @@ import type {
 
 type SelectOption = Extract<SessionConfigOption, { type: 'select' }>;
 
+// Older choices can still refer to the default row folded out of an Agent's model list.
+export function resolveDefaultModelValue(
+  option: SessionConfigOption | undefined,
+  value: string,
+): string {
+  return value === 'default' && option?.type === 'select'
+    ? (option.defaultModelValue ?? value)
+    : value;
+}
+
 type Classified = Pick<SessionConfigOption, 'category' | 'configId'>;
 
 /*

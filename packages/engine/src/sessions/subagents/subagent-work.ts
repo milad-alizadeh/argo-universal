@@ -4,6 +4,7 @@ import type {
 } from '@agentclientprotocol/sdk';
 import { StopReason } from '@repo/contracts';
 import { readAcpUsage } from '../../agents';
+import { resolveAcpModelValue } from '../acp/acp-configuration';
 import { acpTurnUsage } from '../acp/prompts/usage';
 import { TurnUpdateJob } from '../session-storage';
 import type { ChildFeed } from './child-feed';
@@ -32,7 +33,7 @@ export function updateChildModel(
   const model = options.find((option) => option.category === 'model');
 
   return model?.type === 'select'
-    ? withModel(write, child, model.currentValue)
+    ? withModel(write, child, resolveAcpModelValue(model, model.currentValue))
     : child;
 }
 

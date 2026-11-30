@@ -10,6 +10,7 @@ import {
   type DeferredAgentLaunch,
 } from '../../../agents';
 import { modelValues } from '../../../agents/servers/suggestion-models';
+import { resolveAcpModelValue } from '../acp-configuration';
 import type { BackgroundRequest } from './background-request';
 
 export async function backgroundLaunch({
@@ -46,14 +47,21 @@ function chosenModel(
 
   const option = offeringOption(lease, choice.value);
 
-  return option && { configId: option.id, value: choice.value };
+  return (
+    option && {
+      configId: option.id,
+      value: resolveAcpModelValue(option, choice.value),
+    }
+  );
 }
 
 // The background session's model option, when it offers this value.
 const offeringOption = (
   lease: AcpSessionLease,
   value: string,
-): { id: string } | undefined =>
+):
+  | NonNullable<AcpSessionLease['response']['configOptions']>[number]
+  | undefined =>
   lease.response.configOptions?.find(
     (candidate) =>
       candidate.category === 'model' &&
