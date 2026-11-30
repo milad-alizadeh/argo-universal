@@ -173,6 +173,34 @@ it('an uploaded binary file is linked to a copy holding its exact bytes', async 
   });
 });
 
+it.each([
+  { name: 'recording.mov', type: 'video/quicktime', mime: 'video/quicktime' },
+  { name: 'recording.mp4', type: '', mime: 'video/mp4' },
+])(
+  'delivers $name to the Agent as a file link, even when its contents look like text',
+  async ({ name, type, mime }) => {
+    const contents = 'video bytes';
+
+    const { request, blob, host } = await promptWithUpload(
+      true,
+      new File([contents], name, { type }),
+    );
+
+    const uri = fileUri(host, blob, name);
+
+    expect(request.prompt).toEqual([
+      {
+        type: 'resource_link',
+        uri,
+        name,
+        mimeType: mime,
+        size: contents.length,
+      },
+    ]);
+    expect(await readFile(fileURLToPath(uri), 'utf8')).toBe(contents);
+  },
+);
+
 it('an uploaded file keeps its Blob for the Session that sent it', async () => {
   const { blob, host } = await promptWithUpload(
     true,

@@ -1,4 +1,4 @@
-import { maxBlobUploadMebibytes } from '@repo/contracts';
+import { attachmentLimitMebibytes } from '@repo/contracts';
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
@@ -10,7 +10,7 @@ import {
   useQueueComposer,
 } from '../prompt-queue/use-queue-composer';
 import { ComposerControls } from './composer-card';
-import { oversizedAttachmentIds, sendButtonState } from './composer-conditions';
+import { oversizedAttachments, sendButtonState } from './composer-conditions';
 import { EdgeTypographySource } from './composer-edge-typography';
 import { useComposerLayout } from './composer-layout';
 import { ComposerTray } from './composer-tray';
@@ -62,11 +62,23 @@ function useComposerClass(): string {
   );
 }
 
-const attachmentLimitMessage = `Attachment exceeds ${maxBlobUploadMebibytes} MB.`;
-
 function useComposerToasts(props: ComposerProps): void {
   const { error, errorKey } = props;
-  const key = oversizedAttachmentIds(props).sort().join('\n');
+  const attachments = oversizedAttachments(props);
+  const first = attachments[0];
+
+  const key = attachments
+    .map(({ id }) => id)
+    .sort()
+    .join('\n');
+
   useErrorToast(error ? { title: error, key: errorKey } : undefined);
-  useErrorToast(key ? { title: attachmentLimitMessage, key } : undefined);
+  useErrorToast(
+    first
+      ? {
+          title: `Attachment exceeds ${attachmentLimitMebibytes(first.mimeType)} MB.`,
+          key,
+        }
+      : undefined,
+  );
 }

@@ -1,3 +1,4 @@
+import { maxVideoAttachmentMebibytes } from '@repo/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import { callPointer, sendButtonState } from './composer-conditions';
@@ -166,3 +167,30 @@ describe('send button', () => {
     expect(shown({ ...composer(idle), disabled: true })).toBe('blocked');
   });
 });
+
+const maxVideoBytes = maxVideoAttachmentMebibytes * 1_048_576;
+
+it.each([
+  { bytes: maxVideoBytes, expected: 'ready' },
+  { bytes: maxVideoBytes + 1, expected: 'blocked' },
+])(
+  'makes Send $expected for a video of $bytes bytes',
+  ({ bytes, expected }) => {
+    const props = composerProps({
+      draft: {
+        text: '',
+        attachments: [
+          {
+            id: 'video',
+            name: 'recording.mp4',
+            uri: 'blob:recording',
+            mimeType: 'video/mp4',
+            bytes,
+          },
+        ],
+      },
+    });
+
+    expect(sendButtonState(props)).toBe(expected);
+  },
+);

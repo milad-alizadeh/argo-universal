@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BlobUploadOutput, maxBlobUploadBytes } from '@repo/contracts';
 import { expect, it } from 'vitest';
@@ -29,6 +30,35 @@ it('stores an upload sent as multipart FormData over HTTP', async (): Promise<vo
   );
 
   expect(await stored.text()).toBe('png');
+});
+
+it('stores an MP4 from Files with its exact bytes and media type', async () => {
+  const bytes = await readFile(
+    new URL('../../../../mocks/media/clip.mp4', import.meta.url),
+  );
+
+  const form = new FormData();
+  form.set('file', new Blob([bytes]), 'clip.mp4');
+
+  const uploaded = await fetch(`http://127.0.0.1:${port}/trpc/blob.upload`, {
+    method: 'POST',
+    headers: appOrigin,
+    body: form,
+  });
+
+  const { result } = z
+    .object({ result: z.object({ data: BlobUploadOutput }) })
+    .parse(await uploaded.json());
+
+  expect(uploaded.status).toBe(200);
+  expect(result.data).toMatchObject({ mime: 'video/mp4', bytes: bytes.length });
+
+  const stored = await fetch(
+    `http://127.0.0.1:${port}/blobs/${result.data.blobId}`,
+    { headers: appOrigin },
+  );
+
+  expect(Buffer.from(await stored.arrayBuffer())).toEqual(bytes);
 });
 
 it('refuses an upload over 20 MB before reading all of it', async (): Promise<void> => {

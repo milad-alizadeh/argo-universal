@@ -1,4 +1,4 @@
-import { maxBlobUploadBytes } from '@repo/contracts';
+import { attachmentLimitBytes } from '@repo/contracts';
 import type {
   ComposerProps,
   ComposerConversation,
@@ -7,13 +7,15 @@ import type {
 } from './composer-types';
 
 function hasOversizedAttachment(props: ComposerProps): boolean {
-  return oversizedAttachmentIds(props).length > 0;
+  return oversizedAttachments(props).length > 0;
 }
 
-export function oversizedAttachmentIds(props: ComposerProps): string[] {
-  return props.draft.attachments
-    .filter((attachment) => attachment.bytes > maxBlobUploadBytes)
-    .map((attachment) => attachment.id);
+export function oversizedAttachments(
+  props: ComposerProps,
+): ComposerProps['draft']['attachments'] {
+  return props.draft.attachments.filter(
+    ({ bytes, mimeType }) => bytes > attachmentLimitBytes(mimeType),
+  );
 }
 
 export function isInactive(props: ComposerProps): boolean {

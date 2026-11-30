@@ -4,6 +4,7 @@ import { UserMessage } from './user-message';
 import {
   clampedPrompt,
   delegatedPrompt,
+  file,
   imagePrompt,
   markdownPrompt,
   spokenPrompt,
@@ -20,16 +21,13 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/*
- * No story for a prompt's file chips: no recording holds a prompt with a resource
- * reference, and a fixture may not invent one.
- */
-
 // A prompt as the person sent it: a right-aligned bubble of markdown.
 export const Markdown: Story = { args: markdownPrompt };
 
 // An attached image sits above the bubble.
 export const Images: Story = { args: imagePrompt };
+
+export const File: Story = { args: file };
 
 // Longer than four lines: the bubble clamps behind Show more.
 export const Clamped: Story = { args: clampedPrompt };
