@@ -83,7 +83,3 @@ export function workflowProgress(
     accessibilityLabel: `Phases: ${done} of ${total} complete`,
   };
 }
-
-// Every agent a workflow ran counts as one of the Session's Agents.
-export const workflowAgentCount = (workflows: readonly Workflow[]): number =>
-  workflows.reduce((count, workflow) => count + workflow.agents.length, 0);

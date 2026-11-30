@@ -1,7 +1,6 @@
 import type { Workflow } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import {
-  workflowAgentCount,
   workflowModelName,
   workflowProgress,
   workflowSupporting,
@@ -53,8 +52,4 @@ describe('workflowSupporting', () => {
       '6 agents · Finished · 4m 56s · 412.3k tokens',
     );
   });
-});
-
-it('counts every agent of every workflow', () => {
-  expect(workflowAgentCount([runningWorkflow, finishedWorkflow])).toBe(11);
 });
