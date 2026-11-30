@@ -29,6 +29,7 @@ import type {
   AcpConnectionLease,
   AcpSessionLease,
 } from '../resources/resource-types';
+import { recordAsyncTask } from './async-task-probe';
 import { createAgentClient, awaitAcpOpening } from './client';
 import { createDraftSubagentTranslator } from './draft-subagent-updates';
 import { negotiateAcpInitialize } from './initialize';
@@ -385,6 +386,7 @@ export class AcpConnection {
       new TransformStream({
         transform: async (message, controller) => {
           const registered = this.registerResponse(message);
+          if (recordAsyncTask(message)) return;
 
           for (const translated of this.translateDraftSubagents(message))
             controller.enqueue(translated);
