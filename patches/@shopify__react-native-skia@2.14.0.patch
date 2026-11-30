@@ -1,6 +1,3 @@
-diff --git a/android/README.md b/android/README.md
-deleted file mode 100644
-index ac2fbda377ad1213c02f090138f48054e5660547..0000000000000000000000000000000000000000
 diff --git a/lib/commonjs/views/SkiaPictureView.web.js b/lib/commonjs/views/SkiaPictureView.web.js
 index 25a6a0baabe841110401c963453dd7fa1ea7cadd..17b3c9f84a11483f5d401e66bde9734ff0fba1da 100644
 --- a/lib/commonjs/views/SkiaPictureView.web.js
