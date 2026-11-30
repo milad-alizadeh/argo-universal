@@ -1,9 +1,4 @@
 import type { BlobRef, ImageContent } from '@repo/contracts';
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from '@repo/kit/primitives/overlays/dialog';
 import type * as React from 'react';
 import {
   createContext,
@@ -13,9 +8,9 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { Image, Pressable, View } from 'react-native';
-import { useOpenImageStyle } from '../hooks/use-open-image-style';
 import { imageLabel } from '../view/image-label';
 import type { KeyedImage } from '../view/keyed-image';
+import { OpenImage } from './open-image';
 
 // `watch` is there when an image's URL arrives later: it starts the read and tells the readers of that one Blob, and no others, to ask again.
 export interface ImageUrl {
@@ -56,45 +51,9 @@ function useBlobUri(loadImage: ImageUrl, image: ImageContent): string {
   return useSyncExternalStore(subscribe, () => loadImage(blob));
 }
 
-interface ImageSourceProps {
+export interface ImageSourceProps {
   image: ImageContent;
   uri: string;
-}
-
-function FullImage({ image, uri }: ImageSourceProps): React.JSX.Element {
-  const label = imageLabel(image) ?? 'Image';
-
-  return (
-    <>
-      <DialogTitle className="sr-only">{label}</DialogTitle>
-      <Image
-        source={{ uri }}
-        resizeMode="contain"
-        accessibilityLabel={label}
-        style={useOpenImageStyle(image.blob)}
-      />
-    </>
-  );
-}
-
-interface OpenImageProps extends ImageSourceProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-// One image at its full size, over the page; its title and label follow the image it is given.
-export function OpenImage({
-  image,
-  uri,
-  ...dialog
-}: OpenImageProps): React.JSX.Element {
-  return (
-    <Dialog {...dialog}>
-      <DialogContent className="w-auto min-w-0 gap-0 overflow-hidden p-0 sm:max-w-none">
-        <FullImage image={image} uri={uri} />
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 // `feed` sits in a message; `row` ends a Tool call row; `stack` overlaps in a group header.
