@@ -163,6 +163,28 @@ async function readProjectDetail({
   return { checkoutChoice: choice, remoteHost, folderExists: true };
 }
 
+// The Checkout a new Session takes when its start names none: the one the Project's list shows.
+export async function readProjectCheckoutChoice(
+  database: Database,
+  projectId: ProjectsBranchesInput['projectId'],
+): Promise<ProjectCheckoutChoice> {
+  const stored = database
+    .select()
+    .from(project)
+    .where(eq(project.id, projectId))
+    .get();
+
+  if (!stored)
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: `No Project ${projectId}`,
+    });
+
+  const { checkoutChoice } = await readProjectDetail(stored);
+
+  return ProjectCheckoutChoice.parse(checkoutChoice);
+}
+
 export async function readStoredProject(
   storedProject: StoredProject,
   rejections: Rejections,

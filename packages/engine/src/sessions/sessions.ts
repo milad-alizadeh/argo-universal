@@ -1,14 +1,14 @@
 import type {
   SentPromptSender,
-  SessionNewInput,
-  SessionNewParams,
   SessionPromptInput,
+  SessionStartParams,
 } from '@repo/contracts';
 import type {
   PluginPromptAnswer,
   PluginWithdrawAnswer,
 } from '@repo/contracts/plugins/argo-calls';
 import { TRPCError } from '@trpc/server';
+import { readProjectCheckoutChoice } from '../projects';
 import { archiveSessionFromPlugin } from './archive/plugin-archive';
 import { SessionArchives } from './archive/session-archives';
 import { ConversationSessionWork } from './conversation-session-work';
@@ -104,18 +104,30 @@ export class Sessions {
     await this.sources.open.ready(sessionId, 'session.open');
     this.sources.autoStartRuns?.(sessionId);
   }
-  // Starts a new Session; the request's signal also stops its admission.
-  public create(
-    input: SessionNewInput & Pick<SessionNewParams, 'followThrough'>,
+  // Starts a new Session, in the Project's Checkout choice unless it names one; the request's signal also stops its admission.
+  public async create(
+    input: SessionStartParams,
     request: NativeStartRequest,
   ): ReturnType<typeof startSessionCreation> {
-    const { followThrough, ...creation } = input;
+    const { followThrough, checkout, ...creation } = input;
 
     const sender = followThrough
       ? this.delegatedSender(request.sender, input.prompt.length > 0)
       : request.sender;
 
-    return startSessionCreation(this.sources, creation, { ...request, sender });
+    return startSessionCreation(
+      this.sources,
+      {
+        ...creation,
+        checkout:
+          checkout ??
+          (await readProjectCheckoutChoice(
+            this.sources.database,
+            creation.projectId,
+          )),
+      },
+      { ...request, sender },
+    );
   }
   private delegatedSender(
     sender: NativeStartRequest['sender'],

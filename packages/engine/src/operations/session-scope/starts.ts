@@ -1,10 +1,10 @@
-import type { SessionNewInput } from '@repo/contracts';
+import type { SessionStartParams } from '@repo/contracts';
 import type { SessionDirectory } from '../../sessions';
 import type { SessionCaller } from '../session-tokens';
 import { startedByCaller } from './rules';
 
 export type StartTarget =
-  | { kind: 'new'; input: SessionNewInput; sessionId: string }
+  | { kind: 'new'; input: SessionStartParams; sessionId: string }
   | { kind: 'prompt'; sessionId: string };
 
 // A reserved running slot, held until the start or Prompt settles; `exceeded` says which limit refused it, and why.
