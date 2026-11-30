@@ -68,7 +68,13 @@ export const UserMessage = memo(function UserMessage({
       <PromptSenderCaption row={row} />
       <ReferenceChips references={references} />
       <MessageImages images={images} imageUrl={imageUrl} />
-      {text.length > 0 && <UserMessageBubble text={text} partial={partial} />}
+      {text.length > 0 && (
+        <UserMessageBubble
+          text={text}
+          partial={partial}
+          unclamped={row.sessionUpdate === 'person_transcript'}
+        />
+      )}
     </View>
   );
 });

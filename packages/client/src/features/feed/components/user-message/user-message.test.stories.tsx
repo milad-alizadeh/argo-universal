@@ -11,6 +11,7 @@ import {
   recordedPrompt,
   recordedUserMessage,
 } from '../../../../lib/product/feed-message.mocks';
+import { personSaid } from '../transcript/transcript-fixtures';
 import { UserMessage } from './user-message';
 
 const meta = {
@@ -296,6 +297,35 @@ export const SecondAgentShowMorePhone = showsMore(
 export const SecondAgentShowMoreNarrow = showsMore('agent-2', narrowWidth);
 
 export const SecondAgentShowMoreWide = showsMore('agent-2', layoutWidths.wide);
+
+// What the person said on a Conversation is never clamped: every line shows, with no Show more.
+function conversationUnclamped(width: number): Story {
+  return {
+    args: {
+      row: {
+        ...personSaid.item.row,
+        content: recordedPrompt('agent-1', markdownRecording).content,
+      },
+    },
+    play: async ({ canvas, canvasElement }) => {
+      await settleLayout(width);
+      await waitFor(() =>
+        expect(new Set(lineViews(canvasElement))).toEqual(new Set(['shown'])),
+      );
+      await expect(
+        canvas.queryByRole('button', { name: 'Show more' }),
+      ).toBeNull();
+    },
+  };
+}
+
+export const ConversationTranscriptUnclampedPhone = conversationUnclamped(
+  layoutWidths.phone,
+);
+
+export const ConversationTranscriptUnclampedWide = conversationUnclamped(
+  layoutWidths.wide,
+);
 
 /*
  * The same prompt fits on a wide screen, then clamps again to whole lines once the window narrows. The prompt is
