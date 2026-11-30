@@ -32,7 +32,7 @@ function withoutDefaultModel(
 }
 
 type ModelChoice = Pick<SessionConfigSelectOption, 'name' | 'value'> & {
-  description?: string | null | undefined;
+  description?: SessionConfigSelectOption['description'] | null;
 };
 
 export function defaultModelTarget(
