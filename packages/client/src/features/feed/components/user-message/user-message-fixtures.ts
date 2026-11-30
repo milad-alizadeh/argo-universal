@@ -16,6 +16,10 @@ export const imagePrompt = {
   row: recordedUserMessage('agent-2', 'image-prompt'),
 } satisfies UserMessageFixture;
 
+export const file = {
+  row: recordedPrompt('agent-1', 'video-prompt'),
+} satisfies UserMessageFixture;
+
 export const clampedPrompt = {
   row: recordedUserMessage('agent-2', 'markdown-answer'),
 } satisfies UserMessageFixture;

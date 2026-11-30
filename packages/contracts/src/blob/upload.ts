@@ -7,6 +7,32 @@ export const maxBlobUploadMebibytes = 20;
 
 export const maxBlobUploadBytes = maxBlobUploadMebibytes * bytesPerMebibyte;
 
+export const maxVideoAttachmentMebibytes = 500;
+
+export const isVideoAttachment = (mimeType: string): boolean =>
+  mimeType.startsWith('video/');
+
+export const attachmentLimitMebibytes = (mimeType: string): number =>
+  isVideoAttachment(mimeType)
+    ? maxVideoAttachmentMebibytes
+    : maxBlobUploadMebibytes;
+
+export const attachmentLimitBytes = (mimeType: string): number =>
+  attachmentLimitMebibytes(mimeType) * bytesPerMebibyte;
+
+export function attachmentMime(mimeType: string, name: string): string {
+  if (mimeType && mimeType !== 'application/octet-stream') return mimeType;
+
+  const dot = name.lastIndexOf('.');
+  const extension = dot < 0 ? '' : name.slice(dot).toLowerCase();
+
+  if (extension === '.mov') return 'video/quicktime';
+
+  if (extension === '.mp4') return 'video/mp4';
+
+  return mimeType;
+}
+
 // The image formats an Agent reads as pictures; the Server recognises these from their bytes, and any other file goes as a file.
 const promptImageMimeTypes: ReadonlySet<string> = new Set([
   'image/png',

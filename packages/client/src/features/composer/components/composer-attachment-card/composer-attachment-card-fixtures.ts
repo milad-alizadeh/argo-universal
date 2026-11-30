@@ -1,6 +1,6 @@
+import { attachmentLimitBytes } from '@repo/contracts';
 import {
   composerImage,
-  composerOtherFile,
   composerTextFile,
   oversizedComposerImage,
 } from '../../../../../mocks/composer-mock';
@@ -23,8 +23,22 @@ export const textFileAttachment = {
 
 // Any other file shows its kind instead of a preview.
 export const otherFileAttachment = {
-  attachment: composerOtherFile,
+  attachment: {
+    id: 'video',
+    name: 'clip.mp4',
+    uri: '',
+    bytes: 85_765,
+    mimeType: 'video/mp4',
+  },
   disabled: false,
+} satisfies AttachmentFixture;
+
+export const fileTooLarge = {
+  ...otherFileAttachment,
+  attachment: {
+    ...otherFileAttachment.attachment,
+    bytes: attachmentLimitBytes(otherFileAttachment.attachment.mimeType) + 1,
+  },
 } satisfies AttachmentFixture;
 
 // Past the upload limit: the tile takes the danger border.
