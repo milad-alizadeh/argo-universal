@@ -64,7 +64,7 @@ function useComposerClass(): string {
 
 function useComposerToasts(props: ComposerProps): void {
   const { error, errorKey } = props;
-  const attachments = oversizedAttachments(props);
+  const attachments = oversizedAttachments(props.draft.attachments);
   const first = attachments[0];
 
   const key = attachments

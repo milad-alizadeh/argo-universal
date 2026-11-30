@@ -177,6 +177,9 @@ it.each([
   'makes Send $expected for a video of $bytes bytes',
   ({ bytes, expected }) => {
     const props = composerProps({
+      onDraftChange: noop,
+      onAttachImages: noop,
+      onSend: noop,
       draft: {
         text: '',
         attachments: [

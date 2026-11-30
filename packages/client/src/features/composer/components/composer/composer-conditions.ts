@@ -7,13 +7,13 @@ import type {
 } from './composer-types';
 
 function hasOversizedAttachment(props: ComposerProps): boolean {
-  return oversizedAttachments(props).length > 0;
+  return oversizedAttachments(props.draft.attachments).length > 0;
 }
 
 export function oversizedAttachments(
-  props: ComposerProps,
+  attachments: ComposerProps['draft']['attachments'],
 ): ComposerProps['draft']['attachments'] {
-  return props.draft.attachments.filter(
+  return attachments.filter(
     ({ bytes, mimeType }) => bytes > attachmentLimitBytes(mimeType),
   );
 }

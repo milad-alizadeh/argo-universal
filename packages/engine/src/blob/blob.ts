@@ -89,9 +89,8 @@ export async function uploadBlob(
   const blobId = blobIdentity(bytes);
   await writeBlobFile(resources.blobsFolder, blobId, bytes);
   const metadata = { id: blobId, mime, bytes: bytes.length };
-  await saveMetadata(resources.databaseWriter, metadata);
 
-  return { blobId, mime, bytes: bytes.length };
+  return saveMetadata(resources.databaseWriter, metadata);
 }
 
 const blobIdentity = (bytes: Buffer): string =>
@@ -110,12 +109,14 @@ const checkUploadSize = (size: number, mimeType: string): void => {
 const saveMetadata = async (
   writer: WriterActorRef,
   blobMetadata: { id: string; mime: string; bytes: number },
-): Promise<void> => {
-  await writeDatabaseJobAndWaitForCommit(
-    writer,
-    new BlobMetadataUpsertJob({ blob: blobMetadata }),
-    true,
-  );
+): Promise<BlobUploadOutput> => {
+  const job = new BlobMetadataUpsertJob({ blob: blobMetadata });
+
+  await writeDatabaseJobAndWaitForCommit(writer, job, true);
+
+  if (!job.stored) throw new Error('The committed Blob metadata is missing');
+
+  return job.stored;
 };
 
 export async function removeUnusedBlobs(options: {

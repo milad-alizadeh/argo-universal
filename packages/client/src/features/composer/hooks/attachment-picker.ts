@@ -111,11 +111,11 @@ function imageName(file: File | Blob): string {
 }
 
 // Opens the photo library, or the browser's file chooser, and returns none when the user cancels.
-export async function pickImages(
+export async function pickLibraryMedia(
   openLibrary: typeof launchImageLibraryAsync,
   fileAt: FileAt,
 ): Promise<PickedAttachment[]> {
-  return pickedImages(
+  return pickedMedia(
     await openLibrary({
       mediaTypes: ['images', 'videos'],
       allowsMultipleSelection: true,
@@ -125,7 +125,7 @@ export async function pickImages(
   );
 }
 
-export function pickedImages(
+export function pickedMedia(
   result: ImagePickerResult,
   fileAt: FileAt,
 ): Promise<PickedAttachment[]> {

@@ -9,7 +9,7 @@ import {
   droppedFiles,
   pickCamera,
   pickFiles,
-  pickImages,
+  pickLibraryMedia,
 } from './pick-attachments';
 
 let selectionFailures = 0;
@@ -35,7 +35,7 @@ export function pickActions(
       Platform.OS === 'ios' && !Platform.isPad
         ? () => void attach(pickCamera, dispatch)
         : undefined,
-    attachImages: () => attach(pickImages, dispatch),
+    attachImages: () => attach(pickLibraryMedia, dispatch),
     attachFiles: () => attach(pickFiles, dispatch),
     attachDroppedFiles: (dropped) => attachDropped(dropped, dispatch),
   };
