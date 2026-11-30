@@ -131,7 +131,7 @@ export class ControlField {
   }
 
   private echoed(edit: Edit): boolean {
-    return this.echoes(edit) && Object.is(edit.value, this.current);
+    return this.carriesOwnValue(edit) && Object.is(edit.value, this.current);
   }
 
   /*
@@ -139,7 +139,7 @@ export class ControlField {
    * search's `value`; the field holds one, so an edit of the other must not land in it, or closing the Inspector would
    * show `false` as its search text.
    */
-  private echoes(edit: Edit): boolean {
+  private carriesOwnValue(edit: Edit): boolean {
     return (
       edit.rules.value !== undefined && edit.rules.value === this.rules.value
     );
@@ -149,7 +149,7 @@ export class ControlField {
     const sequence =
       Math.max(this.accepted.sequence, ...this.pending.keys()) + 1;
 
-    const value = this.echoes(edit) ? edit.value : this.current;
+    const value = this.carriesOwnValue(edit) ? edit.value : this.current;
 
     this.pending.set(sequence, { value, blocks: edit.rules.blocks });
 

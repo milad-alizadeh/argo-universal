@@ -86,14 +86,11 @@ export const leadingPill = (
   );
 
 // The buttons on the closed Inspector's capsule: the page's and the Workbench's, then the pinned pair.
-function trailingButtons({
-  pinned: held,
-  movingWidth,
-}: BandGeometryInput): number {
-  const pinned = pinnedWidth(held);
-  const gap = pinned > 0 && movingWidth > 0 ? bandButtonGap : 0;
+function trailingButtons({ pinned, movingWidth }: BandGeometryInput): number {
+  const pinnedButtons = pinnedWidth(pinned);
+  const gap = pinnedButtons > 0 && movingWidth > 0 ? bandButtonGap : 0;
 
-  return movingWidth + gap + pinned;
+  return movingWidth + gap + pinnedButtons;
 }
 
 // The closed Inspector's capsule, ending on the panes' right edge; none with no buttons to hold.
