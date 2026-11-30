@@ -6,6 +6,19 @@ import { z } from 'zod';
 import { home, port, readdirSafe } from '#mocks/engine-http';
 import { appOrigin } from '#mocks/plugin-assets';
 
+const videoFixture = readFileSync(
+  new URL('../../../../mocks/media/clip.mp4', import.meta.url),
+);
+
+// A valid MP4 free box makes the fixture larger without changing its video stream.
+const largeClip = (): Buffer => {
+  const padding = Buffer.alloc(21 * 1_048_576 - videoFixture.length);
+  padding.writeUInt32BE(padding.length);
+  padding.write('free', 4, 'ascii');
+
+  return Buffer.concat([videoFixture, padding]);
+};
+
 it.each([
   {
     name: 'image.png',
@@ -15,10 +28,14 @@ it.each([
   },
   {
     name: 'clip.mp4',
-    bytes: readFileSync(
-      new URL('../../../../mocks/media/clip.mp4', import.meta.url),
-    ),
+    bytes: videoFixture,
     type: '',
+    mime: 'video/mp4',
+  },
+  {
+    name: 'large.mp4',
+    bytes: largeClip(),
+    type: 'video/mp4',
     mime: 'video/mp4',
   },
 ])(
@@ -46,11 +63,11 @@ it.each([
       { headers: appOrigin },
     );
 
-    expect(Buffer.from(await stored.arrayBuffer())).toEqual(bytes);
+    expect(Buffer.from(await stored.arrayBuffer()).equals(bytes)).toBe(true);
   },
 );
 
-it('refuses an upload over 20 MB before reading all of it', async (): Promise<void> => {
+it('refuses a non-video upload over 20 MiB', async (): Promise<void> => {
   const form = new FormData();
   form.set('file', new Blob([new Uint8Array(maxBlobUploadBytes + 1)]));
 

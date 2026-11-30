@@ -7,7 +7,7 @@ export const maxBlobUploadMebibytes = 20;
 
 export const maxBlobUploadBytes = maxBlobUploadMebibytes * bytesPerMebibyte;
 
-export const maxVideoAttachmentMebibytes = maxBlobUploadMebibytes;
+export const maxVideoAttachmentMebibytes = 500;
 
 export const isVideoAttachment = (mimeType: string): boolean =>
   mimeType.startsWith('video/');
