@@ -1,38 +1,32 @@
 import { type ReactNode, useState } from 'react';
 import { type LayoutChangeEvent, View } from 'react-native';
 
-// --breakpoint-medium: below it a row of fences stacks, as the phone's Feed does.
+// --breakpoint-medium, read against the row's own width: a Feed beside a sidebar is narrower than its window.
 const pairWidth = 600;
 
+// gap-x-6: the space between a pair.
 const columnGap = 24;
 
-const rowGap = 16;
-
-const columns = (width: number): number => (width >= pairWidth ? 2 : 1);
-
 const cellWidth = (width: number): number =>
-  columns(width) === 2 ? (width - columnGap) / 2 : width;
+  width >= pairWidth ? (width - columnGap) / 2 : width;
 
-// Until measured, the fences stack, so a phone never draws a squeezed row first.
+// Until measured, the fences stack: a fence sizes from the row, so the row must hold its own width first.
 export function FenceRow({
   cells,
 }: {
   cells: { key: string; node: ReactNode }[];
 }): React.JSX.Element {
-  const [width, setWidth] = useState(0);
+  const [width, setWidth] = useState<number>();
 
   const onLayout = (event: LayoutChangeEvent): void =>
     setWidth(event.nativeEvent.layout.width);
 
   return (
-    <View
-      onLayout={onLayout}
-      style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap, rowGap }}
-    >
+    <View onLayout={onLayout} className="flex-row flex-wrap gap-x-6 gap-y-4">
       {cells.map(({ key, node }) => (
         <View
           key={key}
-          style={{ width: width > 0 ? cellWidth(width) : '100%' }}
+          style={{ width: width === undefined ? '100%' : cellWidth(width) }}
         >
           {node}
         </View>

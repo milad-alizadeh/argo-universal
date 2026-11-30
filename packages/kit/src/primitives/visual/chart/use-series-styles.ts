@@ -20,8 +20,11 @@ export interface SeriesStyle {
 
 const families = [...tones, ...hueTones];
 
+const shadeToken = (family: string, shade: number): string =>
+  `--color-tone-${family}-${toneShadeSteps[shade]}`;
+
 const shadeTokens = families.flatMap((family) =>
-  toneShadeSteps.map((step) => `--color-tone-${family}-${step}`),
+  toneShadeSteps.map((_, shade) => shadeToken(family, shade)),
 );
 
 const toneSet: ReadonlySet<string> = new Set(tones);
@@ -37,8 +40,7 @@ function swatchColor(
   if (shade === undefined)
     return (isTone(family) && toneColor(family, theme)) || '';
 
-  const value =
-    shades[families.indexOf(family) * toneShadeSteps.length + shade];
+  const value = shades[shadeTokens.indexOf(shadeToken(family, shade))];
 
   return typeof value === 'string' ? skiaColor(value) : '';
 }

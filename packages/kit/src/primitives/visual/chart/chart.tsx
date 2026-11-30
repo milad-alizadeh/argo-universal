@@ -24,9 +24,6 @@ const inlineFrame = {
 
 const stretch = { flex: 1 } as const;
 
-// The heading sits above the plot, so the plot keeps its proportions.
-const standalone = { width: '100%', gap: 10 } as const;
-
 const imageLabel = ({ label, subtitle }: ChartProps): string =>
   subtitle ? `${label}, ${subtitle}` : label;
 
@@ -100,7 +97,7 @@ export function Chart({
   const chart = tile ? (
     drawing
   ) : (
-    <View style={standalone}>
+    <View className="w-full gap-2.5">
       <ChartHeading props={props} />
       {drawing}
     </View>

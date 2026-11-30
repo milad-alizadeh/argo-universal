@@ -32,22 +32,22 @@ type SwatchChart = Pick<ChartFieldsData, 'palette'> & {
 };
 
 // Shade indexes count from the 100 step as 0.
-const step = { s200: 1, s300: 2, s400: 3, s500: 4, s700: 6 } as const;
+const shadeIndex = { s200: 1, s300: 2, s400: 3, s500: 4, s700: 6 } as const;
 
-const plain = (family: ChartSwatch['family'], shade?: number): ChartSwatch =>
+const solid = (family: ChartSwatch['family'], shade?: number): ChartSwatch =>
   shade === undefined
     ? { family, line: 'solid', emphasis: false }
     : { family, shade, line: 'solid', emphasis: false };
 
 // A role names what a series is, so it looks the same in every Session.
 const roleSwatches: Record<ChartRole, ChartSwatch> = {
-  subject: { ...plain('info'), emphasis: true },
-  compare: plain('done'),
-  baseline: { ...plain('muted', step.s400), line: 'dashed' },
-  target: { ...plain('neutral'), line: 'dotted' },
-  good: plain('success'),
-  risk: plain('warning'),
-  bad: plain('danger'),
+  subject: { ...solid('info'), emphasis: true },
+  compare: solid('done'),
+  baseline: { ...solid('muted', shadeIndex.s400), line: 'dashed' },
+  target: { ...solid('neutral'), line: 'dotted' },
+  good: solid('success'),
+  risk: solid('warning'),
+  bad: solid('danger'),
 };
 
 // The category hues: blue and violet first, then the hues with no meaning. Pure red and green are left out.
@@ -66,16 +66,16 @@ const categoryShade = 5;
 
 // Bad to good through a quiet middle: the stops a diverging palette spreads its series across.
 const divergingStops: ChartSwatch[] = [
-  plain('danger', step.s700),
-  plain('danger', step.s500),
-  plain('danger', step.s300),
-  plain('muted', step.s200),
-  plain('success', step.s300),
-  plain('success', step.s500),
-  plain('success', step.s700),
+  solid('danger', shadeIndex.s700),
+  solid('danger', shadeIndex.s500),
+  solid('danger', shadeIndex.s300),
+  solid('muted', shadeIndex.s200),
+  solid('success', shadeIndex.s300),
+  solid('success', shadeIndex.s500),
+  solid('success', shadeIndex.s700),
 ];
 
-const ordered = { first: 1, last: 8, single: 5 } as const;
+const orderedRange = { first: 1, last: 8, single: 5 } as const;
 
 function spread(index: number, count: number, last: number): number {
   return count > 1 ? Math.round((index * last) / (count - 1)) : last / 2;
@@ -85,7 +85,7 @@ function categories(count: number, used: Set<string>): ChartSwatch[] {
   const free = categoryFamilies.filter((family) => !used.has(family));
 
   return Array.from({ length: count }, (_, index) =>
-    plain(free[index % Math.max(free.length, 1)] ?? 'slate', categoryShade),
+    solid(free[index % Math.max(free.length, 1)] ?? 'slate', categoryShade),
   );
 }
 
@@ -93,11 +93,12 @@ function orderedShades(count: number, used: Set<string>): ChartSwatch[] {
   const family = used.has('info') ? 'teal' : 'info';
 
   return Array.from({ length: count }, (_, index) =>
-    plain(
+    solid(
       family,
       count > 1
-        ? ordered.first + spread(index, count, ordered.last - ordered.first)
-        : ordered.single,
+        ? orderedRange.first +
+            spread(index, count, orderedRange.last - orderedRange.first)
+        : orderedRange.single,
     ),
   );
 }
@@ -108,7 +109,7 @@ function diverging(count: number): ChartSwatch[] {
   return Array.from(
     { length: count },
     (_, index) =>
-      divergingStops[Math.round(spread(index, count, last))] ?? plain('muted'),
+      divergingStops[Math.round(spread(index, count, last))] ?? solid('muted'),
   );
 }
 
@@ -127,7 +128,7 @@ function paletteSwatches(
 function namedSwatch(series: SwatchSeries): ChartSwatch | undefined {
   if (series.role) return roleSwatches[series.role];
 
-  return series.tone ? plain(series.tone) : undefined;
+  return series.tone ? solid(series.tone) : undefined;
 }
 
 /** Each series' swatch, in order: a role or tone first, then the Chart's palette for the rest. */
@@ -136,15 +137,13 @@ export function chartSwatches(chart: SwatchChart): ChartSwatch[] {
   const used = new Set(named.flatMap((swatch) => swatch?.family ?? []));
   const unnamed = named.filter((swatch) => !swatch).length;
 
-  const rest = paletteSwatches(
+  const fromPalette = paletteSwatches(
     chart.palette ?? chartDefaults.palette,
     unnamed,
     used,
   );
 
-  let next = 0;
-
-  return named.map((swatch) => swatch ?? rest[next++] ?? plain('muted'));
+  return named.map((swatch) => swatch ?? fromPalette.shift() ?? solid('muted'));
 }
 
 /** Two series with the same key would draw alike. */

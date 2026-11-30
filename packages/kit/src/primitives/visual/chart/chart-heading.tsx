@@ -1,42 +1,15 @@
-import { View, type ViewStyle } from 'react-native';
+import { View } from 'react-native';
 import { Text } from '#primitives/content/text';
 import { type ChartProps, isPolar, seriesKey } from './chart-data';
 import { chartHeading } from './chart-drawing-markers';
 import { type SeriesStyle, useSeriesStyles } from './use-series-styles';
 
-const heading = { gap: 8 } as const;
-
-const legend = {
-  flexDirection: 'row',
-  flexWrap: 'wrap',
-  columnGap: 16,
-  rowGap: 4,
-} as const;
-
-const entry = { flexDirection: 'row', alignItems: 'center', gap: 6 } as const;
-
-const swatchSize = 10;
-
-const swatch = (color: string): ViewStyle => ({
-  width: swatchSize,
-  height: swatchSize,
-  borderRadius: 3,
-  backgroundColor: color,
-});
+// The Paper legend's swatch corner, between the radius scale's steps.
+const swatchCorner = 3;
 
 // A pie names its slices beside it, and one series is named by the title.
 const hasLegend = ({ kind, series }: ChartProps): boolean =>
   !isPolar(kind) && series.length > 1;
-
-const legendEntries = (
-  { series }: ChartProps,
-  styles: SeriesStyle[],
-): { key: string; name: string; color: string }[] =>
-  series.map(({ name }, index) => ({
-    key: seriesKey(index),
-    name,
-    color: styles[index]?.color ?? '',
-  }));
 
 function Legend({
   props,
@@ -46,10 +19,16 @@ function Legend({
   styles: SeriesStyle[];
 }): React.JSX.Element {
   return (
-    <View style={legend}>
-      {legendEntries(props, styles).map(({ key, name, color }) => (
-        <View key={key} style={entry}>
-          <View style={swatch(color)} />
+    <View className="flex-row flex-wrap gap-x-4 gap-y-1">
+      {props.series.map(({ name }, index) => (
+        <View key={seriesKey(index)} className="flex-row items-center gap-1.5">
+          <View
+            className="size-2.5"
+            style={{
+              borderRadius: swatchCorner,
+              backgroundColor: styles[index]?.color,
+            }}
+          />
           <Text role="secondary" numberOfLines={1}>
             {name}
           </Text>
@@ -68,7 +47,7 @@ export function ChartHeading({
   const styles = useSeriesStyles(props);
 
   return (
-    <View aria-hidden style={heading} testID={chartHeading}>
+    <View aria-hidden className="gap-2" testID={chartHeading}>
       <View>
         <Text role="heading" aria-level={3}>
           {props.label}
