@@ -7,7 +7,7 @@ import { expect, test } from '../fixtures';
 import { releaseAgent } from './agent-requests';
 import { readAgent } from './agents';
 import { Given, When, Then } from './fixtures';
-import { onPhone } from './frame';
+import { onPhone, openPhoneWorkbench } from './frame';
 import { submitButton } from './new-session';
 
 const updatedGreeting = 'Hello Argo';
@@ -107,7 +107,7 @@ async function expectPhoneEntry(page: Page, count: number): Promise<void> {
 }
 
 async function phoneFilesEntry(page: Page, count: number): Promise<Locator> {
-  await page.getByRole('button', { name: 'Workbench', exact: true }).click();
+  await openPhoneWorkbench(page);
 
   return page.getByRole('dialog', { name: 'Workbench' }).getByRole('link', {
     name: count === 0 ? /^Changed files(?:, 0)?$/u : `Changed files, ${count}`,
