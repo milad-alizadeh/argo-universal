@@ -186,7 +186,6 @@ const finished = (
   readOut: null,
 });
 
-// The running call as its transcript is kept: where, and whether the voice is reading out a result.
 // A line of the running Conversation's in the Server's log.
 function logConversation(
   context: ConversationContext,
@@ -196,6 +195,7 @@ function logConversation(
     context.log(`Conversation ${context.call.conversationId}: ${line}`);
 }
 
+// The running call as its transcript is kept: where, and whether the voice is reading out a result.
 const hearing = (context: ConversationContext): HearingCall => ({
   ...runningCall(context),
   readOut: context.readOut,

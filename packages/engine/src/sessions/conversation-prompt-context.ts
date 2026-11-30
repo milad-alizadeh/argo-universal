@@ -55,6 +55,7 @@ export function withConversationContext(
   const background = history
     ? [assistantText([...historyLines(history), 'Current request follows.'])]
     : [];
+
   const instruction = beginsCall ? [] : [assistantText([voiceInstruction])];
 
   return [...instruction, ...background, ...prompt];
