@@ -37,6 +37,7 @@ export const archivedIsReadOnly: Story = {
 
       if (wide) {
         await expect(canvas.queryByRole('button', { name: 'More' })).toBeNull();
+
         return;
       }
 
