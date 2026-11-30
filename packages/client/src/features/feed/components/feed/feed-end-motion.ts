@@ -17,18 +17,11 @@ const animatedFollowEnd: FeedEndMotion = {
   on: { layout: true, footerLayout: true, dataAppend: true, itemLayout: true },
 };
 
-const animatedConversationFollow: FeedEndMotion = {
-  ...animatedFollowEnd,
-  retargetOnGrowth: true,
-};
-
 export function iosFeedEndMotion(
   reduced: boolean,
   liveFollow?: FeedLiveFollow,
 ): FeedEndMotion {
   if (!liveFollow || reduced) return followEnd;
 
-  return liveFollow === 'conversation'
-    ? animatedConversationFollow
-    : animatedFollowEnd;
+  return animatedFollowEnd;
 }
