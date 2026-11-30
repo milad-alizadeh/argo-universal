@@ -108,9 +108,17 @@ Owner amendment, 2026-11-20 (#2506, #2507). A Session started during a Conversat
 Owner amendment, 2026-11-21. While the Session's Turn ran and its Agent could not be steered, every request the voice handed over waited as a Queued Prompt of its own, so a voice that kept asking filled the queue, and each Prompt repeated the voice instruction because none had started yet.
 
 - **A request joins the Conversation's Prompt still waiting.** While a Queued Prompt from the Conversation waits, is not starting and no App holds it for editing, a new request from the Conversation is added to its end instead of queuing a Prompt of its own. One Turn takes them together, and every request in it follows that Turn. Once that Prompt starts, or while the person edits it, the next request queues as before. Prompts from anyone else never join.
-- **Only the first Prompt carries the voice instruction.** It is counted as given once a Prompt carrying it is sent, even if that Prompt is still queued; it is given again only when that Prompt is refused or leaves the queue without a Turn.
+- **Only the first Prompt carries the voice instruction.** It is counted as given once a Prompt carrying it is sent, even if that Prompt is still queued; it is given again only when that Prompt is refused or leaves the queue without a Turn. (amended below)
 - **The queue shows what the person asked.** A Queued Prompt's row is read without the voice instruction, and editing it keeps the instruction for the Agent.
 
 ## A brief App reconnect keeps the Conversation
 
 The owner approved this amendment on 2026-11-22. An explicit hang-up still ends the Conversation immediately. When the App Connection closes, the Engine allows 15 seconds for the same running App on the same Device to reconnect, because the Server cannot always distinguish a quit from a network interruption. If the App does not return in time, the existing App-disconnected Notice records the end. Audio stays with the original peer, so a fresh App instance cannot take over the Conversation.
+
+## Every Prompt from a Conversation repeats the voice instruction
+
+Owner amendment, 2026-11-30. An Agent compacted its context two minutes into a Conversation, and its summary kept no copy of the instruction the first Prompt carried. Every message after that was unmarked, so each counted as progress, and only the Turn-end fallback read an answer out.
+
+- **The first Prompt still opens with the instruction.** It is counted as before, and it still tells a call's opening request from a follow-up.
+- **Every later Prompt repeats it as background.** The Engine adds it to the Agent-only background block it already sends with a spoken request, after the Session history. A request that joins a waiting Prompt reaches the Agent inside that Prompt, which already carries the instruction.
+- **The Feed and the queue keep the request as spoken.** A later Prompt's row never shows the instruction.

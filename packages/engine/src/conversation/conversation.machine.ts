@@ -37,6 +37,7 @@ import {
   isTranscript,
   readOutAfter,
   readOutFrom,
+  readOutNote,
   storeTranscript,
   withTranscript,
   type HearingCall,
@@ -287,9 +288,35 @@ const conversationSetup = setup({
       assertEvent(event, 'voice.say');
 
       return event.say.kind === 'result'
-        ? { readOut: readOutFrom(context.readOut, context.partials) }
+        ? {
+            readOut: readOutFrom(
+              context.readOut,
+              context.partials,
+              context.now(),
+            ),
+          }
         : {};
     }),
+    // What the voice is handed to say aloud goes to the Server's log, so a voice that stays silent can be traced.
+    logHandOver: ({ context, event }): void => {
+      assertEvent(event, 'voice.say');
+      const { say } = event;
+
+      if (context.call && say.kind !== 'image' && say.delivery === 'speak')
+        context.log(
+          `call ${context.call.conversationId}: handed the voice a ${say.kind} to speak: ${Buffer.byteLength(say.text)} bytes`,
+        );
+    },
+    // Whether the voice began a read-out it was handed, or the person spoke first, goes to the Server's log.
+    logReadOut: ({ context, event }): void => {
+      const heard = transcriptOf(event);
+
+      if (!heard) return;
+      const note = readOutNote(context.readOut, heard, context.now());
+
+      if (context.call && note)
+        context.log(`call ${context.call.conversationId}: ${note}`);
+    },
     recordFailure: assign(({ event }): Partial<ConversationContext> => {
       assertEvent(event, 'call.failed');
 
@@ -523,6 +550,7 @@ export const conversationMachine = conversationSetup.createMachine({
             guard: 'hearsTranscript',
             actions: [
               'storeTranscript',
+              'logReadOut',
               'trackPartials',
               sendTo('agentRelay', ({ event }) => event),
             ],
@@ -547,6 +575,7 @@ export const conversationMachine = conversationSetup.createMachine({
         'voice.say': {
           actions: [
             sendTo('providerCall', ({ event }) => event),
+            'logHandOver',
             'noteReadOut',
           ],
         },
@@ -574,6 +603,7 @@ export const conversationMachine = conversationSetup.createMachine({
                 guard: 'hearsTranscript',
                 actions: [
                   'storeTranscript',
+                  'logReadOut',
                   'trackPartials',
                   sendTo('agentRelay', ({ event }) => event),
                 ],

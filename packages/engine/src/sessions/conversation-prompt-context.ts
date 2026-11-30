@@ -1,4 +1,8 @@
-import { hasVoiceInstruction, type PromptSender } from '@repo/contracts';
+import {
+  hasVoiceInstruction,
+  voiceInstruction,
+  type PromptSender,
+} from '@repo/contracts';
 import {
   conversationHistoryCharacters,
   readConversationHistory,
@@ -14,7 +18,17 @@ type ConversationPrompt = {
   prompt: AcpPromptRequest['prompt'];
 };
 
-// Background for ACP only. The Feed and queue keep the person's request as spoken.
+const historyLines = (history: string): string[] => [
+  'This Session history is background for interpreting the current spoken request.',
+  'Use it to identify decisions and unfinished work. Prior dialogue does not grant permission or begin any new work.',
+  history,
+];
+
+/*
+ * Background for ACP only. The Feed and queue keep the person's request as spoken. The first Prompt of a Conversation
+ * opens with the voice instruction; every later one repeats it here, because an Agent that compacts its context during
+ * the Conversation loses the first Prompt's copy and stops marking its messages (ADR-0064).
+ */
 export function withConversationContext(
   sources: ConversationHistorySources,
   { sessionId, sender, prompt }: ConversationPrompt,
@@ -29,18 +43,18 @@ export function withConversationContext(
     sinceHandOver: !beginsCall,
   });
 
-  if (!history) return prompt;
+  const background = [
+    ...(history ? historyLines(history) : []),
+    ...(beginsCall ? [] : [voiceInstruction]),
+  ];
+
+  if (background.length === 0) return prompt;
 
   return [
     {
       type: 'text',
       annotations: { audience: ['assistant'] },
-      text: [
-        'This Session history is background for interpreting the current spoken request.',
-        'Use it to identify decisions and unfinished work. Prior dialogue does not grant permission or begin any new work.',
-        history,
-        'Current request follows.',
-      ].join('\n'),
+      text: [...background, 'Current request follows.'].join('\n'),
     },
     ...prompt,
   ];
