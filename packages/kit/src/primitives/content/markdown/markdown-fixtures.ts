@@ -24,6 +24,13 @@ export const tableMarkdown = {
   text: '| Name | Value |\n| --- | --- |\n| Size | Small |',
 } satisfies MarkdownProps;
 
+export const proseTableMarkdown = {
+  text: `| # | Workstream | Features / fixes | What changed |
+| --- | --- | ---: | --- |
+| 1 | Sessions & Schedules | 1 / 1 | **Merged** the calendar view with the activity timeline so people can see upcoming events and recent changes in one place. |
+| 2 | Search | 2 / 0 | Added filters for date and status and kept the current results visible while the next page loads. |`,
+} satisfies MarkdownProps;
+
 export const longToolName =
   'mcp__claude_ai_Datadog__manage_datadog_error_tracking_issue_comments';
 

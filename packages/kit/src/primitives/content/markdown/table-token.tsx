@@ -3,6 +3,7 @@ import { useContext, type ReactElement } from 'react';
 import { withOccurrenceKeys } from '#kit/occurrence-keys';
 import { Text } from '#primitives/content/text';
 import { Table, type TableProps } from '#primitives/lists/table';
+import { useSpacing } from '../../../use-spacing';
 import { ClampedBlock } from './clamped-block';
 import { InlineTokens } from './inline-tokens';
 import type { BlockTokenProps } from './markdown-tokens';
@@ -36,17 +37,31 @@ const tableTexts = (token: Tokens.Table): string[][] => [
   ...token.rows.map((row) => row.map((cell) => cell.text)),
 ];
 
-function tableColumns(token: Tokens.Table): TableProps['columns'] {
+function tableColumns(
+  token: Tokens.Table,
+  endPadding: number,
+): TableProps['columns'] {
   const widths = columnWidths(tableTexts(token));
 
-  return token.header.map((cell, index) => ({
-    id: String(index),
-    title: inlineText(cell.tokens),
-    header: <InlineTokens tokens={cell.tokens} />,
-    ...widths[index],
-    align:
-      token.align[index] === 'right' ? ('end' as const) : ('start' as const),
-  }));
+  return token.header.map((cell, index) => {
+    const end = token.align[index] === 'right';
+
+    const paddingEnd =
+      end &&
+      index + 1 < token.header.length &&
+      token.align[index + 1] !== 'right'
+        ? endPadding
+        : undefined;
+
+    return {
+      id: String(index),
+      title: inlineText(cell.tokens),
+      header: <InlineTokens tokens={cell.tokens} />,
+      ...widths[index],
+      align: end ? 'end' : 'start',
+      paddingEnd,
+    };
+  });
 }
 
 // A Markdown table grows in source order. Each successive row keeps its key as any cell changes.
@@ -64,9 +79,11 @@ function tableRows(token: Tokens.Table): ReactElement[] {
 export function TableToken({
   token,
 }: BlockTokenProps<Tokens.Table>): ReactElement {
+  const endPadding = useSpacing('--spacing-4');
+
   return (
     <ClampedBlock>
-      <Table columns={tableColumns(token)} overflow="scroll">
+      <Table columns={tableColumns(token, endPadding)} overflow="scroll">
         {tableRows(token)}
       </Table>
     </ClampedBlock>

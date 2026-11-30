@@ -12,6 +12,7 @@ import {
   quoteAndBreakMarkdown,
   codeMarkdown,
   tableMarkdown,
+  proseTableMarkdown,
   longCellTableMarkdown,
   streamingMarkdown,
   startingParagraphMarkdown,
@@ -38,6 +39,8 @@ export const QuoteAndBreak: Story = { args: quoteAndBreakMarkdown };
 export const Code: Story = { args: codeMarkdown };
 
 export const Table: Story = { args: tableMarkdown };
+
+export const ProseTable: Story = { args: proseTableMarkdown };
 
 export const TableLongCells: Story = { args: longCellTableMarkdown };
 
