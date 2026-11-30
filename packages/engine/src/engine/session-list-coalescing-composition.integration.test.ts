@@ -15,7 +15,11 @@ it('shares one coalesced list read for three subscribers across fifty changes', 
     type: 'changed',
     session: { sessionId: 'session-1' },
   });
-  expect((await counts.next()).value).toEqual({ attention: 0, running: 0 });
+  expect((await counts.next()).value).toEqual({
+    attention: 0,
+    scheduledAttention: 0,
+    running: 0,
+  });
   expect(counted.metrics.sessionReads).toBe(1);
   await vi.advanceTimersByTimeAsync(100);
   counted.metrics.sessionReads = 0;
@@ -43,7 +47,11 @@ it('shares one coalesced list read for three subscribers across fifty changes', 
     type: 'changed',
     session: { title: 'Change 50', status: 'unread' },
   });
-  expect((await nextCounts).value).toEqual({ attention: 1, running: 0 });
+  expect((await nextCounts).value).toEqual({
+    attention: 1,
+    scheduledAttention: 0,
+    running: 0,
+  });
 });
 
 it('keeps shared list readers active after one subscriber disconnects', async (): Promise<void> => {
@@ -59,7 +67,11 @@ it('keeps shared list readers active after one subscriber disconnects', async ()
   await vi.advanceTimersByTimeAsync(100);
   await first.next();
   await second.next();
-  expect((await counts.next()).value).toEqual({ attention: 1, running: 0 });
+  expect((await counts.next()).value).toEqual({
+    attention: 1,
+    scheduledAttention: 0,
+    running: 0,
+  });
   expect(await finishSubscription(first)).toMatchObject({ done: true });
   counted.metrics.sessionReads = 0;
   const survivorChange = second.next();
@@ -77,5 +89,9 @@ it('keeps shared list readers active after one subscriber disconnects', async ()
     type: 'changed',
     session: { title: 'Survives one disconnect' },
   });
-  expect((await survivorCounts).value).toEqual({ attention: 0, running: 0 });
+  expect((await survivorCounts).value).toEqual({
+    attention: 0,
+    scheduledAttention: 0,
+    running: 0,
+  });
 });

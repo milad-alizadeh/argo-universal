@@ -10,6 +10,7 @@ import {
   manyPluginSectionsRail,
   ownPluginIconRail,
   pluginBadgeRail,
+  scheduledAttentionRail,
 } from './frame-rail-fixtures';
 
 // The rail at a window's height on the glass's tint, which the Frame draws behind it.
@@ -33,6 +34,7 @@ const meta = {
     hasSidebar: { control: 'boolean' },
     selectedSection: { control: 'select', options: [...sectionOrder] },
     attentionCount: { control: 'number' },
+    scheduledAttentionCount: { control: 'number' },
     pluginBadges: { control: false },
     sidebarShown: { control: 'boolean' },
     onSectionChange: { control: false },
@@ -50,6 +52,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Expanded: Story = { args: expandedRail };
+
+// A task's Unread run counts on Scheduled, where it is listed, not on Sessions.
+export const ScheduledAttention: Story = { args: scheduledAttentionRail };
 
 // With the sidebar hidden the tiles take the collapsed column and the tablet's edge goes.
 export const Collapsed: Story = { args: collapsedRail };

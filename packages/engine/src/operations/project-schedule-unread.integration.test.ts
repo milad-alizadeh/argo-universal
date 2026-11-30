@@ -1,13 +1,13 @@
 import type { PromptRequest } from '@agentclientprotocol/sdk';
-import type { SessionInfo } from '@repo/contracts';
+import type { SessionCounts, SessionInfo } from '@repo/contracts';
 import { expect, it, onTestFinished } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 
 type Host = Awaited<ReturnType<typeof startAcpEngine>>;
 
-// Every attention count the badge is drawn from, from before the Schedule exists.
-async function recordAttention(host: Host): Promise<number[]> {
+// Every count the badges are drawn from, from before the Schedule exists.
+async function recordCounts(host: Host): Promise<SessionCounts[]> {
   const controller = new AbortController();
   onTestFinished((): void => controller.abort());
 
@@ -15,10 +15,10 @@ async function recordAttention(host: Host): Promise<number[]> {
     .createCaller({ signal: controller.signal })
     .session.counts();
 
-  const seen: number[] = [];
+  const seen: SessionCounts[] = [];
 
   void (async (): Promise<void> => {
-    for await (const value of counts) seen.push(value.attention);
+    for await (const value of counts) seen.push(value);
   })().catch((): void => undefined);
 
   await expect.poll(() => seen.length).toBeGreaterThan(0);
@@ -39,7 +39,7 @@ it('marks a task Schedule Session Unread when a run ends, never when the Schedul
 
   const { project, session } = host.caller;
 
-  const attention = await recordAttention(host);
+  const counts = await recordCounts(host);
 
   const schedule = await project.scheduleCreate({
     projectId: 'project-1',
@@ -58,8 +58,8 @@ it('marks a task Schedule Session Unread when a run ends, never when the Schedul
   expect((await session.list({ taskSessions: 'exclude' })).sessions).toEqual(
     [],
   );
-  // The save never reached the badge, not even between its writes.
-  expect(attention).not.toContain(1);
+  // The save never reached a badge, not even between its writes.
+  expect(counts.map(({ attention }) => attention)).not.toContain(1);
 
   await project.scheduleRunNow({
     projectId: schedule.projectId,
@@ -71,7 +71,10 @@ it('marks a task Schedule Session Unread when a run ends, never when the Schedul
   expect(await listed()).toMatchObject([
     { sessionId: schedule.sessionId, status: 'unread' },
   ]);
-  await expect.poll(() => attention.at(-1)).toBe(1);
+  // Scheduled lists the task Session, so its badge counts it, not the Sessions one.
+  await expect
+    .poll(() => counts.at(-1))
+    .toMatchObject({ attention: 1, scheduledAttention: 1 });
 
   const { maxRevision } = await session.get({ sessionId: schedule.sessionId });
   await session.markSeen({
@@ -79,7 +82,9 @@ it('marks a task Schedule Session Unread when a run ends, never when the Schedul
     revision: maxRevision,
   });
 
-  await expect.poll(() => attention.at(-1)).toBe(0);
+  await expect
+    .poll(() => counts.at(-1))
+    .toMatchObject({ attention: 0, scheduledAttention: 0 });
 }, 30_000);
 
 it('marks a Session Unread when its own Schedule runs after it was seen', async (): Promise<void> => {
@@ -108,8 +113,8 @@ it('marks a Session Unread when its own Schedule runs after it was seen', async 
   const seen = await session.get({ sessionId });
   await session.markSeen({ sessionId, revision: seen.maxRevision });
 
-  const attention = await recordAttention(host);
-  expect(attention.at(-1)).toBe(0);
+  const counts = await recordCounts(host);
+  expect(counts.at(-1)?.attention).toBe(0);
 
   await session.schedulePrompt({
     sessionId,
@@ -122,5 +127,8 @@ it('marks a Session Unread when its own Schedule runs after it was seen', async 
   expect(
     (await session.list({ taskSessions: 'exclude' })).sessions,
   ).toMatchObject([{ sessionId, status: 'unread' }]);
-  await expect.poll(() => attention.at(-1)).toBe(1);
+  // A Schedule made inside a Session leaves it in Sessions, so Scheduled never counts it.
+  await expect
+    .poll(() => counts.at(-1))
+    .toMatchObject({ attention: 1, scheduledAttention: 0 });
 }, 30_000);

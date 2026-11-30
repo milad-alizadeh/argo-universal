@@ -1,4 +1,3 @@
-import type { PluginBadge } from '@repo/contracts/plugins/runtime';
 import { ScrollView } from '@repo/kit/primitives/layout/scroll-view';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
@@ -8,18 +7,18 @@ import {
   type Section,
   type NavigationSection,
 } from '../../../../lib/product/navigation/sections';
-import { sectionBadge } from '../../utils/section-badge';
+import {
+  type SectionBadgeCounts,
+  sectionBadge,
+} from '../../utils/section-badge';
 import { RailTile, type RailTileProps } from './rail-tile';
 import { railTiles } from './rail-tile-style';
 
-export interface FrameRailProps {
+export interface FrameRailProps extends SectionBadgeCounts {
   items: readonly NavigationSection[];
   // A Plugin page has no list, so no sidebar to toggle.
   hasSidebar: boolean;
   selectedSection: Section;
-  attentionCount: number;
-  // Each Plugin nav item's own count.
-  pluginBadges?: readonly PluginBadge[];
   sidebarShown: boolean;
   onSectionChange: (section: Section) => void;
   onSidebarShownChange: (shown: boolean) => void;
@@ -51,11 +50,7 @@ function railSectionProps(
   return {
     section,
     selected: props.selectedSection === section.id,
-    badge: sectionBadge(
-      section.id,
-      props.attentionCount,
-      props.pluginBadges ?? [],
-    ),
+    badge: sectionBadge(section.id, props),
     onSectionChange: props.onSectionChange,
   };
 }
