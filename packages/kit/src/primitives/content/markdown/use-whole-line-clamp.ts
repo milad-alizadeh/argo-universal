@@ -85,7 +85,7 @@ function measureCut(measure: CutMeasure): (() => void) | undefined {
   };
 }
 
-// Measures the cut whenever the content or the limit changes, before the screen draws where the platform allows; a cut measured for an earlier one is dropped.
+// Measures the cut whenever the content or the limit changes, in a layout effect: native answers inside it, so the cut lands before the screen draws, and the web starts its measure a paint sooner than a passive effect would. A cut measured for an earlier content or limit is dropped.
 function useMeasuredCut(
   passed: number | undefined,
   { leaves, content, height }: MeasuredContent,
@@ -99,7 +99,7 @@ function useMeasuredCut(
   return passed === undefined ? undefined : cut;
 }
 
-// A list places the next rows against a row's first size, so native reads the height in the commit that draws the content; a later change still arrives by onLayout.
+// A list places the next rows against a row's first size, so native reads the height in the commit that draws the content; a later change still arrives by onLayout. The effect has no dependencies because any render may change the content's height; a height that did not change sets nothing.
 function useLayoutHeight(
   content: Content,
 ): [number, (event: LayoutChangeEvent) => void] {

@@ -138,13 +138,13 @@ After each of the two App deaths during this work the Conversation stayed ended 
 
 ### 10. A prompt with Show more reached its height in three turns
 
-Recording every change to the list's size map during a scripted scroll showed 24 of the 27 rows that changed height after their first draw were prompts with "Show more". Each went 167 pt, 143 pt, 169 pt over 150 to 400 ms, every time the list drew it: the clamp took the content's height from `onLayout`, measured each line with an async call for the cut, and the bubble added "Show more" from a passive effect. The list placed the next rows against the first height, so they sat over each other until the JS thread reached the later turns.
+Recording every change to the list's size map during a scripted scroll showed 24 of the 27 rows that changed height after their first draw were prompts with "Show more". Each went 167 pt, 143 pt, 169 pt over 150 to 400 ms, every time the list drew it: the clamp took the content's height from `onLayout`, measured each line with an async call for the cut, and the bubble added "Show more" from a passive effect. The list placed the next rows against the first height, so they sat over each other until the JS thread reached the later turns. The other three rows were a running Tool call and a transcript still being spoken, which grow because their content does.
 
 Two changes, in this order. React Native answers `measure` inside the call (checked on the phone), so the clamp now reads the height and the cut in layout effects and all of it lands before the screen draws. Then, by the owner's decision, a phone's prompts are not clamped at all: on iOS and Android a prompt shows its whole text with no "Show more", and its height is the one it is first laid out with. A long delegated prompt now fills more than a screen. The web keeps the clamp.
 
 ### 11. Fast scrolling outruns the JS thread, and the screen goes blank
 
-The owner sees blank space on fast scrolls. Stills of the real screen taken about every 1.45 s during one fling pass on this branch: of about 16 taken while flinging, 2 showed a completely empty Feed and 1 a third empty. Everything filled in within about 0.5 s of the scrolling stopping, and nothing was still blank, empty or drawn over another row 8 s later. Rows that "do not load at all" were not reproduced once the scroll stopped.
+The owner sees blank space on fast scrolls. Stills of the real screen taken about every 1.45 s during one fling pass on this branch: of about 16 taken while flinging, 2 showed a completely empty Feed and 1 a third empty. Everything filled in within about 0.5 s of the scrolling stopping, and nothing was still blank, empty or drawn over another row 8 s later. Rows that "do not load at all" were not reproduced once the scroll stopped. How long a blank lasts was not measured: this phone does not offer screen recording to the Mac, the stills are 1.45 s apart, and the JS thread, the only other place to measure from, is stalled exactly while the screen is blank. Overlap while new rows load was looked for in the same stills and in the rows' on-screen frames and not seen on this branch; that is 23 stills, not proof.
 
 The list's settings are not the limit:
 
@@ -162,7 +162,7 @@ No device CPU, UI-thread or battery reading was possible: `xctrace` drops over W
 - A minute with the owner speaking: busy 33.4 s of 60 s. Almost all of it is React committing the Session screen (32.9 s under `performWorkOnRoot`) while components themselves rendered for about 1 s: each commit of this tree costs tens of milliseconds on the dev build whatever changed. About 9 s of the 33 s is dev-only (`logComponentRender`, `createTask`).
 - A minute on main: busy 51 s of 60 s, but the owner and a running Agent were not held still for it.
 
-What kept running with nothing changing, on main: the Sessions list behind the Feed redrawing rows (cause 1), the shimmer (cause 3), the call timer once a second, the latency panel (since removed on `main`), and the Session screen rendering 2.5 to 4.5 times a second and redrawing the Feed each time because `loadOlder` was a new function on every render. This branch fixes the first two and the last.
+What kept running with nothing changing, on main: the Sessions list behind the Feed redrawing rows (cause 1), the shimmer (cause 3), the call timer once a second, the latency panel (since removed on `main`), and the Session screen rendering 2.5 to 4.5 times a second and redrawing the Feed each time because `loadOlder` was a new function on every render. This branch fixes the first two; the change for the last is in but was not measured again on the phone.
 
 A large share of the heat during this work was the measuring itself: minutes of scripted flinging on a dev build with a profiler attached keep the JS thread at 100%. The app's own share needs a cable and a Release build to state in watts or CPU percent.
 
@@ -226,7 +226,7 @@ Measured results are in "After the fixes on this branch"; the gains below for wo
 | 8 | Open the Feed at its end with the list's own props; page older history only after it settles | Not started; builds on PR #2774 | Scroll moves on open from 2–3 to 0 |
 | 9 | Rebuild and reinstall the Release app; take every later number on it | Not started | About 28% less JS work in daily use, and honest timings |
 | 11 | A phone's prompts show whole, with no Show more; the web's clamp measures before the screen draws | Done on this branch, with a test of the cut | Rows changing height after they were drawn: 218–494 per fling pass to 0 |
-| 12 | The Feed's `loadOlder` stays the same function between renders | Done on this branch | The Feed no longer redraws each time the Session screen renders |
+| 12 | The Feed's `loadOlder` stays the same function between renders | Done on this branch; not re-measured on the phone and no test | The Feed should no longer redraw each time the Session screen renders |
 | 13 | Blank space on fast scrolls | Not started here; the Feed list research Session owns it | See cause 11 |
 | 10 | Report the text-measure lock deadlock upstream, with both crash logs | Not started | Removes the hazard itself |
 

@@ -17,7 +17,7 @@ import {
   type Palette,
 } from './band-frame';
 import type { BandState } from './band-motion';
-import { sameBands, type Voices } from './band-voices';
+import { sameVoices, type Voices } from './band-voices';
 
 interface BandSettings {
   state: BandState;
@@ -96,9 +96,6 @@ function useConversations(spectrum?: () => VoiceSpectrum): SharedValue<Voices> {
 
   return voices;
 }
-
-const sameVoices = (held: Voices, read: VoiceSpectrum): boolean =>
-  sameBands(held.user, read.input) && sameBands(held.agent, read.output);
 
 const millisecondsPerSecond = 1000;
 
