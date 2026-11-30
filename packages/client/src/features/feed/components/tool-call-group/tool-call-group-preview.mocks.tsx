@@ -28,6 +28,10 @@ function RecordedCommand({
 }: {
   activity: ToolCallActivity;
 }): React.JSX.Element {
+  // As in the Feed, a command with no terminal draws as a plain Tool call row.
+  if (!activity.row.content.some((block) => block.type === 'terminal'))
+    return <ToolCallRow row={activity.row} />;
+
   return (
     <CommandRow
       row={activity.row}

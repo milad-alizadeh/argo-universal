@@ -160,3 +160,41 @@ export const imageReadsExpandedGroup = {
   ...imageReadsGroup,
   initialOpen: true,
 } satisfies ToolCallGroupFixture;
+
+const checkout =
+  '/Users/someone/.argo/worktrees/30ec09b7fb1d3cc67de7ecf425cac9c98110099090ef/golden-willow';
+
+const subagentCommands = [
+  'ls packages/engine/src/sessions/subagents/',
+  'grep -rn -i "subagent" packages/client/src | head -40',
+];
+
+// claude-agent-acp's shape for a command sent with no description: titled by its command line, which opens with a cd.
+function sentAsCommandLine(row: ToolCallUpdate, index: number): ToolCallUpdate {
+  const command = `cd ${checkout}; ${subagentCommands[index % subagentCommands.length]}`;
+
+  return {
+    ...row,
+    title: command,
+    rawInput: { command },
+    content: row.content.filter((block) => block.type !== 'terminal'),
+    _meta: undefined,
+  };
+}
+
+const sentAsCommandLines = (
+  activity: FeedActivity,
+  index: number,
+): FeedActivity =>
+  activity.type === 'tool_call' && activity.row.kind === 'execute'
+    ? { ...activity, row: sentAsCommandLine(activity.row, index) }
+    : activity;
+
+// Commands an Agent sent with no description, each changing into the Checkout first.
+export const commandLinesGroup = {
+  group: {
+    ...failedCommandsGroup.group,
+    items: failedCommandsGroup.group.items.map(sentAsCommandLines),
+  },
+  initialOpen: true,
+} satisfies ToolCallGroupFixture;

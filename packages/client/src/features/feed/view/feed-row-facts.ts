@@ -115,7 +115,12 @@ const descriptionOf = (row: ToolCallUpdate): string | undefined =>
   extensionOf(row)?.description?.trim();
 
 const isPlaceholder = (row: ToolCallUpdate): boolean =>
-  [terminalCommandOf(row), adapterPlaceholderTitle, ''].includes(row.title);
+  [
+    terminalCommandOf(row),
+    rawCommandOf(row),
+    adapterPlaceholderTitle,
+    '',
+  ].includes(row.title);
 
 const CommandInput = z.object({ command: z.string() });
 
