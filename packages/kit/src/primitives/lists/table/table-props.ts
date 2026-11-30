@@ -18,6 +18,8 @@ export type TableColumn = KitProps<'Table'>['columns'][number] & {
   grow?: number;
   /** Kit-only: the width a grown column never goes under. */
   minWidth?: number;
+  /** Kit-only: trailing padding included in the column's minimum width. */
+  paddingEnd?: number;
 };
 
 export type TableSort = NonNullable<TableProps['sort']>;

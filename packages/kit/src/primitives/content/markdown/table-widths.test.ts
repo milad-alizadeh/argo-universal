@@ -4,22 +4,41 @@ import { columnWidths } from './table-widths';
 const grows = (rows: string[][]): number[] =>
   columnWidths(rows).map((width) => width.grow);
 
-it('gives the column holding the longest text the larger share', () => {
-  const [number = 0, prose = 0] = grows([
-    ['#', 'Current state'],
-    ['1396', 'A long sentence about what is left to do here.'],
+it('fixes short columns at their content widths and lets prose grow', () => {
+  const [number, workstream, prose] = columnWidths([
+    ['#', 'Workstream', 'Current state'],
+    [
+      '1396',
+      'Sessions & Schedules',
+      'A long sentence about what is left to do here.',
+    ],
   ]);
 
-  expect(prose).toBeGreaterThan(number);
+  expect(number).toEqual({ grow: 0, minWidth: 51 });
+  expect(workstream).toEqual({ grow: 0, minWidth: 170 });
+  expect(prose?.grow).toBeGreaterThan(0);
 });
 
 it('keeps equal columns equal', () => {
   const [left, right] = grows([
     ['Column one', 'Column two'],
-    ['A value here', 'A value here'],
+    [
+      'A matching sentence in both columns.',
+      'A matching sentence in both columns.',
+    ],
   ]);
 
   expect(left).toBe(right);
+});
+
+it('lets the last column fill the remaining width when every column is short', () => {
+  const [first, last] = columnWidths([
+    ['Name', 'Value'],
+    ['Size', 'Small'],
+  ]);
+
+  expect(first?.grow).toBe(0);
+  expect(last?.grow).toBeGreaterThan(0);
 });
 
 it('counts a heading when it is longer than every cell', () => {

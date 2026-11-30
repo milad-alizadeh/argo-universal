@@ -18,7 +18,7 @@ const leastChars = 6;
 const mostChars = 44;
 
 // The characters a column keeps room for before it wraps, and the average width of one at body size.
-const keptChars = 18;
+const keptChars = 20;
 
 const charWidth = 8.5;
 
@@ -31,9 +31,8 @@ const longest = (texts: readonly string[]): number =>
 // One column's width from every line of text in it, its heading included.
 export function columnWidth(texts: readonly string[]): ColumnWidth {
   const chars = clamp(longest(texts), leastChars, mostChars);
-
   return {
-    grow: chars,
+    grow: chars <= keptChars ? 0 : chars,
     minWidth: Math.round(Math.min(chars, keptChars) * charWidth),
   };
 }
@@ -44,7 +43,11 @@ export function columnWidths(
 ): ColumnWidth[] {
   const columns = rows.reduce((most, row) => Math.max(most, row.length), 0);
 
-  return Array.from({ length: columns }, (_, column) =>
+  const widths = Array.from({ length: columns }, (_, column) =>
     columnWidth(rows.map((row) => row[column] ?? '')),
   );
+  const last = widths.at(-1);
+  if (last && widths.every(({ grow }) => grow === 0)) last.grow = 1;
+
+  return widths;
 }

@@ -31,7 +31,12 @@ export function columnClass(column: TableColumn, first: boolean): string {
 export function columnStyle(column: TableColumn): ViewStyle | undefined {
   if (column.grow === undefined) return undefined;
 
-  return { flexGrow: column.grow, flexBasis: 0, minWidth: column.minWidth };
+  return {
+    flexGrow: column.grow,
+    flexBasis: 0,
+    minWidth: column.minWidth,
+    paddingEnd: column.paddingEnd,
+  };
 }
 
 /*
@@ -46,7 +51,7 @@ export function scrolledColumnStyle(
 ): ViewStyle | undefined {
   if (column.minWidth === undefined) return undefined;
 
-  return { width: column.minWidth + inset };
+  return { width: column.minWidth + inset, paddingEnd: column.paddingEnd };
 }
 
 // A drawn cell on a ListItem: Android writes it under the title, as its other ListItems do; elsewhere it trails.
