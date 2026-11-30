@@ -8,6 +8,6 @@ export interface ChartIntersection {
 
 const nativeIntersection = {};
 
-export function useChartIntersection(_tile: boolean): ChartIntersection {
+export function useChartIntersection(): ChartIntersection {
   return nativeIntersection;
 }

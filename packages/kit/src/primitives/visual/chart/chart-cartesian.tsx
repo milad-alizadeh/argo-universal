@@ -25,12 +25,14 @@ import {
   layoutConfig,
   rowsConfig,
 } from './chart-plot-config';
+import { ChartSurface, type ChartLayout } from './chart-surface';
 
 export const fill = { flex: 1, pointerEvents: 'none' } as const;
 
 export interface CartesianDrawingProps {
   props: ChartProps;
   theme: NativeTheme;
+  still?: boolean;
 }
 
 interface Drawing extends CartesianDrawingProps {
@@ -87,15 +89,21 @@ function drawSeries(
 interface PlotInput {
   drawing: Drawing;
   handlers: Handlers;
+  layout: ChartLayout;
 }
 
-function CartesianPlot({ drawing, handlers }: PlotInput): React.JSX.Element {
+function CartesianPlot({
+  drawing,
+  handlers,
+  layout,
+}: PlotInput): React.JSX.Element {
   return (
     <CartesianChart
       {...rowsConfig(drawing.data)}
       {...layoutConfig(drawing)}
       {...axisConfig(drawing.props, drawing.theme, drawing.data.rows.length)}
       {...handlers}
+      {...layout}
     >
       {(arg) => drawSeries(arg, drawing)}
     </CartesianChart>
@@ -129,7 +137,15 @@ export function CartesianDrawing(
 
   return (
     <View style={fill}>
-      <CartesianPlot drawing={drawing} handlers={geometry.handlers} />
+      <ChartSurface still={input.still}>
+        {(layout) => (
+          <CartesianPlot
+            drawing={drawing}
+            handlers={geometry.handlers}
+            layout={layout}
+          />
+        )}
+      </ChartSurface>
       <Axes geometry={geometry} columns={data.rows.length} />
     </View>
   );

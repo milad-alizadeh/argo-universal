@@ -52,13 +52,15 @@ function ChartImage({
 function LabelledDrawing({
   props,
   draws,
+  still,
 }: {
   props: ChartProps;
   draws: boolean;
+  still: boolean;
 }): React.JSX.Element {
   return draws ? (
     <CanvasBoundary label={props.label} source={props.series}>
-      <ChartLoader {...props} />
+      <ChartLoader {...props} still={still} />
     </CanvasBoundary>
   ) : (
     <CanvasFallback label={props.label} />
@@ -71,27 +73,22 @@ export function Chart({
   ...props
 }: ChartProps & { fallback?: ReactElement }): React.JSX.Element {
   const tile = useContext(ListTileContext);
-  const { visible, attach } = useChartIntersection(tile !== null);
-  const draws = useSvgDrawing('skia', visible);
+  const { visible, attach } = useChartIntersection();
+  const live = useSvgDrawing('skia', visible);
+  const still = visible === true && !live;
+  const draws = live || still;
   const table = useTableMounted();
 
-  if (fallback && !draws)
-    return attach ? (
-      <View ref={attach} style={tileFrame}>
-        {fallback}
-      </View>
-    ) : (
-      fallback
-    );
+  if (fallback && visible === undefined && !draws) return fallback;
 
   // The table sits beside the labelled drawing: inside it, an image or button would hide the rows.
   const chart = (
     <View ref={attach} style={tile ? tileFrame : inlineFrame}>
       <ChartImage props={props}>
-        {fallback ? (
-          <ChartLoader {...props} />
+        {fallback && draws ? (
+          <ChartLoader {...props} still={still} />
         ) : (
-          <LabelledDrawing props={props} draws={draws} />
+          <LabelledDrawing props={props} draws={draws} still={still} />
         )}
       </ChartImage>
       {table ? <ChartTable props={props} /> : null}

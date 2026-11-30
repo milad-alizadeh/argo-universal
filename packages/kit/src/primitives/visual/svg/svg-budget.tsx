@@ -64,10 +64,12 @@ class DrawingBudget {
 
     // Within each list, visual order outranks recycled cells' subscriptions.
     const slots = new Set<string>();
+
     for (const [id, { listId }] of entries.sort(
       ([, a], [, b]) => a.index - b.index,
     )) {
       const remaining = listSlots.get(listId) ?? 0;
+
       if (remaining === 0) continue;
 
       slots.add(id);
@@ -77,6 +79,9 @@ class DrawingBudget {
     return slots;
   }
 }
+
+// Inline Feed Charts and tile Lists share the browser's page-wide context limit.
+const webChartBudget = new DrawingBudget(tileLimits.skia);
 
 const BudgetContext = createContext<Budgets | null>(null);
 
@@ -119,7 +124,12 @@ function useCellDrawing(
   const cell = useContext(DrawingCell);
 
   return {
-    budget: cell ? budgetFor(inherited, kind) : null,
+    budget:
+      intersection !== undefined
+        ? webChartBudget
+        : cell
+          ? budgetFor(inherited, kind)
+          : null,
     visible: intersection ?? cell?.visible ?? true,
     index: intersection === undefined ? 0 : (cell?.index ?? 0),
     listId: intersection === undefined ? '' : (cell?.listId ?? ''),

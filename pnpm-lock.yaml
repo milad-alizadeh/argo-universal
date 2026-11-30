@@ -686,6 +686,7 @@ catalogs:
 
 patchedDependencies:
   '@legendapp/list@3.7.3': ca91ad28783cd02938094f549fdc8d9d980664b56cdfe543752a8fe54d6605a7
+  '@shopify/react-native-skia@2.14.0': e9ec7e1975f030c758cfe931ba5123068770255646b3235fa6fe5fb3feac9f83
   expo-router@58.0.25: 4a9edf03fb59cb2d90fa0a02b8a6713f2cf3170354c4a01bb20e7d994b8c9dd9
 
 importers:
@@ -1025,7 +1026,7 @@ importers:
         version: link:../../tooling/uniwind
       '@shopify/react-native-skia':
         specifier: 'catalog:'
-        version: 2.14.0(37b4fd2ac3da7d41dd2bca83b7d8b6df)
+        version: 2.14.0(patch_hash=e9ec7e1975f030c758cfe931ba5123068770255646b3235fa6fe5fb3feac9f83)(37b4fd2ac3da7d41dd2bca83b7d8b6df)
       '@storybook/addon-ondevice-actions':
         specifier: 'catalog:'
         version: 10.6.0(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(storybook@10.6.1(@types/react@19.3.0)(prettier@3.9.9)(react@19.3.0))
@@ -1754,7 +1755,7 @@ importers:
         version: link:../contracts
       '@shopify/react-native-skia':
         specifier: 'catalog:'
-        version: 2.14.0(37b4fd2ac3da7d41dd2bca83b7d8b6df)
+        version: 2.14.0(patch_hash=e9ec7e1975f030c758cfe931ba5123068770255646b3235fa6fe5fb3feac9f83)(37b4fd2ac3da7d41dd2bca83b7d8b6df)
       burnt:
         specifier: 'catalog:'
         version: 0.13.0(@types/react@19.3.0)(expo@58.0.17)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -1835,7 +1836,7 @@ importers:
         version: 1.1.2(@types/react-dom@19.2.3(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       victory-native:
         specifier: 'catalog:'
-        version: 42.0.1(d0afcfc5ac1030c9d66a4f72a41d00f0)
+        version: 42.0.1(a29f1ff0d60d0855d4f8d79774f8a00e)
       zod:
         specifier: 'catalog:'
         version: 4.6.5
@@ -13575,7 +13576,7 @@ snapshots:
       estree-walker: 2.0.2
       picomatch: 4.0.7
 
-  '@shopify/react-native-skia@2.14.0(37b4fd2ac3da7d41dd2bca83b7d8b6df)':
+  '@shopify/react-native-skia@2.14.0(patch_hash=e9ec7e1975f030c758cfe931ba5123068770255646b3235fa6fe5fb3feac9f83)(37b4fd2ac3da7d41dd2bca83b7d8b6df)':
     dependencies:
       canvaskit-wasm: 0.41.0
       react: 19.3.0
@@ -18588,9 +18589,9 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
 
-  victory-native@42.0.1(d0afcfc5ac1030c9d66a4f72a41d00f0):
+  victory-native@42.0.1(a29f1ff0d60d0855d4f8d79774f8a00e):
     dependencies:
-      '@shopify/react-native-skia': 2.14.0(37b4fd2ac3da7d41dd2bca83b7d8b6df)
+      '@shopify/react-native-skia': 2.14.0(patch_hash=e9ec7e1975f030c758cfe931ba5123068770255646b3235fa6fe5fb3feac9f83)(37b4fd2ac3da7d41dd2bca83b7d8b6df)
       d3-scale: 4.0.2
       d3-shape: 3.2.0
       d3-zoom: 3.0.0

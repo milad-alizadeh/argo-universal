@@ -15,9 +15,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const budget = 14;
+
 const metricName = /^Metric \d+$/;
 
-export const FirstVisibleChartsDrawAfterScroll: Story = {
+export const EveryVisibleChartDraws: Story = {
   ...Wall,
   play: async ({ mount }) => {
     await settleLayout('wide');
@@ -43,18 +44,33 @@ export const FirstVisibleChartsDrawAfterScroll: Story = {
         );
     };
 
-    const slotOrderMatches = (): boolean => {
-      const charts = visibleCharts();
+    const drawingModes = (): string[] =>
+      visibleCharts()
+        .map((chart, index) => {
+          if (!isChartDrawingReady(chart)) return `undrawn ${index}`;
 
-      return (
-        charts.length > budget &&
-        charts.every(
-          (chart, index) => isChartDrawingReady(chart) === index < budget,
-        )
-      );
-    };
+          const drawing = chart.querySelector('canvas');
+          const still = drawing?.getContext('2d');
 
-    await expect.poll(slotOrderMatches, { timeout: 10_000 }).toBe(true);
+          if (index < budget) return still ? `unexpected still ${index}` : '';
+
+          if (!drawing || !still) return `missing still ${index}`;
+
+          const { data } = still.getImageData(
+            0,
+            0,
+            drawing.width,
+            drawing.height,
+          );
+
+          return data.some((alpha, channel) => channel % 4 === 3 && alpha > 0)
+            ? ''
+            : `empty still ${index}`;
+        })
+        .filter(Boolean);
+
+    await expect.poll(() => visibleCharts().length).toBeGreaterThan(budget);
+    await expect.poll(drawingModes, { timeout: 10_000 }).toEqual([]);
 
     // Put the fourth row at the top, moving still-mounted tiles out of view.
     const fourthRow = canvas.getByRole('img', { name: 'Metric 18' });
@@ -65,6 +81,6 @@ export const FirstVisibleChartsDrawAfterScroll: Story = {
     await expect
       .poll(() => visibleCharts()[0]?.getAttribute('aria-label'))
       .toBe('Metric 18');
-    await expect.poll(slotOrderMatches, { timeout: 10_000 }).toBe(true);
+    await expect.poll(drawingModes, { timeout: 10_000 }).toEqual([]);
   },
 };
