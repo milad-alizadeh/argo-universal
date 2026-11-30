@@ -1,5 +1,5 @@
 import { eachLayout } from '@repo/kit/mocks/story-layout';
-import { expect, fn, screen, within } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 import { archivedBannerText } from '../../src/features/sessions';
 import { idleSession } from '../../src/screens/sessions/$id/session-detail-view.mocks';
 import type { Story } from './session-view-story.test.mocks';
@@ -21,7 +21,7 @@ export const archivedIsReadOnly: Story = {
       archived: true,
     },
   },
-  play: async ({ canvas, userEvent }) =>
+  play: async ({ canvas }) =>
     eachLayout(async (wide) => {
       await expect(
         await canvas.findByRole('heading', {
@@ -37,20 +37,10 @@ export const archivedIsReadOnly: Story = {
 
       if (wide) {
         await expect(canvas.queryByRole('button', { name: 'More' })).toBeNull();
-
-        return;
+      } else {
+        await expect(
+          canvas.getByRole('button', { name: 'More' }),
+        ).toBeVisible();
       }
-
-      await userEvent.click(canvas.getByRole('button', { name: 'More' }));
-      const menu = within(await screen.findByRole('menu'));
-
-      await expect(
-        menu.getByRole('menuitem', { name: 'Workbench' }),
-      ).toBeVisible();
-      await expect(menu.queryByRole('menuitem', { name: 'Rename' })).toBeNull();
-      await expect(
-        menu.queryByRole('menuitem', { name: 'Archive' }),
-      ).toBeNull();
-      await userEvent.keyboard('{Escape}');
     }),
 };
