@@ -20,13 +20,13 @@ import { defineViewerReads } from './pull-viewer';
 import { watchProject } from './pull-watch';
 import type { SessionCaller } from './session-caller';
 
-function sourceOf(argo: Argo, fetch: Argo['fetch']): ChangesSource {
+function sourceOf(argo: Argo): ChangesSource {
   return {
     store: createPullStore(argo),
     automations: { fix: createAutoFix(argo), archive: createAutoArchive(argo) },
     records: createPullRecords(argo),
     reads: {
-      ...definePullReads({ ...argo, fetch }),
+      ...definePullReads(argo),
       ...defineAutomationReads(argo),
       ...defineCommentsReads(argo),
       ...defineViewerReads(argo),
@@ -118,16 +118,19 @@ function registerWatch(argo: Argo, { source, pulls }: Parts): void {
   });
 }
 
-export function register(argo: Argo): void {
-  const fetch = githubReadFetch(argo);
-
-  const source = sourceOf(argo, fetch);
-
+/*
+ * Every part of the Plugin reads GitHub through the one `fetch` that falls back to the GitHub CLI, so a repository in an
+ * organization that has not approved Argo's app still reads. Only `GET /repos/` reads are diverted; writes stay on the
+ * Project's Account.
+ */
+export function register(host: Argo): void {
+  const argo = { ...host, fetch: githubReadFetch(host) };
+  const source = sourceOf(argo);
   const pulls = createPulls(source, () => argo.changed());
 
   definePace(argo);
-  registerOperations(argo, { source, pulls }, fetch);
-  registerFiles({ ...argo, fetch }, { source, pulls });
+  registerOperations(argo, { source, pulls });
+  registerFiles(argo, { source, pulls });
   registerChanges(argo, { source, pulls });
   registerRowItems(argo, { source, pulls });
   registerLinkMarks(argo, pulls);

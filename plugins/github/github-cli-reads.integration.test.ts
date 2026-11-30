@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { set } from './auto-merge-fixture';
 import {
   cliCalls,
   cliCheck,
@@ -113,6 +114,27 @@ it(
     await refreshed(run);
 
     expect(await cliCalls(directory)).toBeGreaterThan(refused);
+  },
+  slow,
+);
+
+// An organization that has not approved Argo's app refuses the Project Account on its repositories; the CLI still reads them.
+it(
+  'turns on Auto-fix through the CLI when the organization refuses the Project Account',
+  async () => {
+    const directory = await cliDirectory('success');
+    const run = await journey({ path: [directory] });
+
+    await attach(run, reference);
+    run.github.failWith.status = 403;
+    run.github.failWith.message =
+      'The organization has enabled OAuth App access restrictions.';
+    const before = await cliCalls(directory);
+
+    await expect(
+      set(run, { kind: 'fix', on: true, firstEnable: true }),
+    ).resolves.toMatchObject({ on: true });
+    expect(await cliCalls(directory)).toBeGreaterThan(before);
   },
   slow,
 );
