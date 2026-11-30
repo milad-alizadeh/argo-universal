@@ -1,4 +1,3 @@
-import type { PluginBadge } from '@repo/contracts/plugins/runtime';
 import { productName } from '@repo/contracts/product-identity';
 import type { BadgeCount } from '@repo/kit/badge-count';
 import { Text } from '@repo/kit/primitives/content/text';
@@ -13,16 +12,16 @@ import {
   type Section,
   type NavigationSection,
 } from '../../../../lib/product/navigation/sections';
-import { sectionBadge } from '../../utils/section-badge';
+import {
+  type SectionBadgeCounts,
+  sectionBadge,
+} from '../../utils/section-badge';
 import { DrawerFocusScope } from './drawer-focus-scope';
 
-interface DrawerNavigation {
+// The counts give the Sessions, Scheduled and Plugin rows their badges.
+interface DrawerNavigation extends SectionBadgeCounts {
   items: readonly NavigationSection[];
   selectedSection: Section;
-  // The Sessions that need input or are Unread, for the Sessions row's badge.
-  attentionCount: number;
-  // Each Plugin nav item's own count, for its row's badge.
-  pluginBadges?: readonly PluginBadge[];
   // A row was picked; the drawer closes, and a new section shows.
   onSectionChange: (section: Section) => void;
 }
@@ -43,12 +42,7 @@ function sectionItem(
 const rowBadge = (
   section: NavigationSection,
   navigation: DrawerNavigation,
-): BadgeCount =>
-  sectionBadge(
-    section.id,
-    navigation.attentionCount,
-    navigation.pluginBadges ?? [],
-  );
+): BadgeCount => sectionBadge(section.id, navigation);
 
 function SectionButton({
   section,

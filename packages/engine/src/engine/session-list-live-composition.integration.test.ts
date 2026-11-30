@@ -49,7 +49,11 @@ it('sends live list changes and attention/running counts through request and Tur
   const { caller, controller } = watchEngineList(createCaller);
   const counts = (await caller.session.counts())[Symbol.asyncIterator]();
   const updates = (await caller.session.listUpdates())[Symbol.asyncIterator]();
-  expect((await counts.next()).value).toEqual({ attention: 0, running: 0 });
+  expect((await counts.next()).value).toEqual({
+    attention: 0,
+    scheduledAttention: 0,
+    running: 0,
+  });
   expect((await updates.next()).value).toMatchObject({
     type: 'changed',
     session: { sessionId: 'session-1', status: 'idle' },
@@ -66,7 +70,11 @@ it('sends live list changes and attention/running counts through request and Tur
     sessionId: 'session-1',
     prompt: [{ type: 'text', text: 'Hello' }],
   });
-  expect((await counts.next()).value).toEqual({ attention: 0, running: 1 });
+  expect((await counts.next()).value).toEqual({
+    attention: 0,
+    scheduledAttention: 0,
+    running: 1,
+  });
   await requireScriptedProcessAt(input.agent.processes).play(
     [
       {
@@ -80,7 +88,11 @@ it('sends live list changes and attention/running counts through request and Tur
     ],
     'owned-1',
   );
-  expect((await counts.next()).value).toEqual({ attention: 1, running: 1 });
+  expect((await counts.next()).value).toEqual({
+    attention: 1,
+    scheduledAttention: 0,
+    running: 1,
+  });
   const pending = await caller.session.list({ archived: false });
   expect(pending.sessions[0]).toMatchObject({
     status: 'needs_input',
@@ -100,7 +112,11 @@ it('sends live list changes and attention/running counts through request and Tur
     'owned-1',
   );
   completed.resolve();
-  expect((await counts.next()).value).toEqual({ attention: 1, running: 0 });
+  expect((await counts.next()).value).toEqual({
+    attention: 1,
+    scheduledAttention: 0,
+    running: 0,
+  });
   await expect
     .poll(
       async (): Promise<SessionInfo | undefined> =>

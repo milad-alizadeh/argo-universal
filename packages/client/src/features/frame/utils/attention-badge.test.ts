@@ -11,10 +11,14 @@ describe('attentionBadge', () => {
 });
 
 describe('sectionAttentionCount', () => {
+  // Four need attention, one of them a task Session that Scheduled lists.
+  const counts = { attention: 4, scheduledAttention: 1 };
+
   it.each([
-    ['sessions', 4],
+    ['sessions', 3],
+    ['scheduled', 1],
     ['settings', 0],
   ] as const)('gives %s a count of %i', (section, expected) => {
-    expect(sectionAttentionCount(section, 4)).toBe(expected);
+    expect(sectionAttentionCount(section, counts)).toBe(expected);
   });
 });

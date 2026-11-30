@@ -2,7 +2,8 @@ import type { PluginBadge } from '@repo/contracts/plugins/runtime';
 import { useSubscription } from '@trpc/tanstack-react-query';
 import { useResubscribeOnReconnect } from '#features/connection';
 import { useTRPC } from '#features/connection';
-import { useAttentionCount } from './use-attention-count';
+import type { SectionBadgeCounts } from '../utils/section-badge';
+import { useAttentionCounts } from './use-attention-counts';
 
 const noBadges: readonly PluginBadge[] = [];
 
@@ -15,18 +16,17 @@ function usePluginBadges(): readonly PluginBadge[] {
   return badges.data ?? noBadges;
 }
 
-export interface SectionBadgeCounts {
-  attentionCount: number;
-  pluginBadges: readonly PluginBadge[];
-}
+// The counts every rail tile and drawer row badge is drawn from, live from the Server.
+export function useSectionBadgeCounts(): Required<SectionBadgeCounts> {
+  const { attention, scheduledAttention } = useAttentionCounts();
 
-// The counts every rail tile and drawer row badge is drawn from.
-export function useSectionBadgeCounts(): SectionBadgeCounts {
   return {
-    attentionCount: useAttentionCount(),
+    attentionCount: attention,
+    scheduledAttentionCount: scheduledAttention,
     pluginBadges: usePluginBadges(),
   };
 }
 
 // Whether any Session needs attention, which ☰ marks with a dot or badge on a narrow root.
-export const useNeedsAttention = (): boolean => useAttentionCount() > 0;
+export const useNeedsAttention = (): boolean =>
+  useAttentionCounts().attention > 0;

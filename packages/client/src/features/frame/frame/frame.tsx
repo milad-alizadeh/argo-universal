@@ -150,7 +150,7 @@ export function FramePage({ children }: FramePageProps): React.JSX.Element {
 
 export type SectionDrawerProps = Omit<
   PhoneDrawerContentProps,
-  'attentionCount' | 'pluginBadges'
+  'attentionCount' | 'scheduledAttentionCount' | 'pluginBadges'
 >;
 
 // A compact window's drawer of sections, with the live attention and Plugin badge counts; the drawing is `PhoneDrawerContent`.
