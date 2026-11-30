@@ -1,47 +1,61 @@
 import { appendFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AnyMessage, ClientCapabilities } from '@agentclientprotocol/sdk';
+import { z } from 'zod';
 
 /*
- * Prototype, off by default. ARGO_ASYNC_TASKS=1 advertises JetBrains AIR's `asyncTasks`, so
- * claude-agent-acp reports background tasks (workflows, background agents, shells, monitors) as
- * `async_task_spawned`, `async_task_progress` and `async_task_state_update`. They are appended to
- * ARGO_ASYNC_TASKS_LOG as JSON lines and not dispatched: no Argo update carries them yet.
+ * Prototype, off by default, awaiting the owner's call on an ADR-0016 exception: no Argo update
+ * carries a background workflow yet, so claude-agent-acp's JetBrains AIR async task updates are
+ * kept for inspection and held back from the SDK, which would reject them.
  */
 const enabled = (): boolean => process.env.ARGO_ASYNC_TASKS === '1';
 
-const asyncTaskUpdates = new Set([
-  'async_task_spawned',
-  'async_task_progress',
-  'async_task_state_update',
-]);
+const logPath = (): string =>
+  process.env.ARGO_ASYNC_TASKS_LOG ?? join(tmpdir(), 'argo-async-tasks.jsonl');
 
-export const withAsyncTaskProbe = (
+const airAsyncTasks = { version: 1, capabilities: ['asyncTasks'] };
+
+const AsyncTaskUpdate = z.object({
+  method: z.literal('session/update'),
+  params: z.object({
+    update: z.object({
+      sessionUpdate: z.enum([
+        'async_task_spawned',
+        'async_task_progress',
+        'async_task_state_update',
+      ]),
+    }),
+  }),
+});
+
+export const advertiseAsyncTasks = (
   capabilities: ClientCapabilities,
 ): ClientCapabilities =>
   enabled()
     ? {
         ...capabilities,
-        _meta: {
-          ...capabilities._meta,
-          jetbrains: { air: { version: 1, capabilities: ['asyncTasks'] } },
-        },
+        _meta: { ...capabilities._meta, jetbrains: { air: airAsyncTasks } },
       }
     : capabilities;
 
-const sessionUpdateKind = (message: AnyMessage): unknown =>
-  'method' in message && message.method === 'session/update'
-    ? (message.params as { update?: { sessionUpdate?: unknown } } | undefined)
-        ?.update?.sessionUpdate
-    : undefined;
+export type WriteLine = (line: string) => void;
 
-/** True when the message was an async task update, recorded and held back from the SDK. */
-export const recordAsyncTask = (message: AnyMessage): boolean => {
-  const kind = sessionUpdateKind(message);
-  if (typeof kind !== 'string' || !asyncTaskUpdates.has(kind)) return false;
+const appendToLog: WriteLine = (line) => appendFileSync(logPath(), line);
 
-  const log = process.env.ARGO_ASYNC_TASKS_LOG;
-  if (log)
-    appendFileSync(log, `${JSON.stringify({ at: Date.now(), message })}\n`);
+/** Whether the message was an async task update, kept and held back from the SDK. */
+export function consumeAsyncTaskUpdate(
+  message: AnyMessage,
+  write: WriteLine = appendToLog,
+): boolean {
+  if (!enabled() || !AsyncTaskUpdate.safeParse(message).success) return false;
+
+  // The probe must never take the connection down with it.
+  try {
+    write(`${JSON.stringify({ at: Date.now(), message })}\n`);
+  } catch (error) {
+    console.error('ACP async task probe could not write its log', error);
+  }
 
   return true;
-};
+}

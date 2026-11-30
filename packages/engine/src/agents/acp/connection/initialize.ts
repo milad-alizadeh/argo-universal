@@ -3,7 +3,7 @@ import type {
   ClientContext,
   InitializeResponse,
 } from '@agentclientprotocol/sdk';
-import { withAsyncTaskProbe } from './async-task-probe';
+import { advertiseAsyncTasks } from './async-task-probe';
 import type { createAcpResponseReaders } from './response-readers';
 
 type Readers = ReturnType<typeof createAcpResponseReaders>;
@@ -43,5 +43,5 @@ export const negotiateAcpInitialize = (
   negotiate(
     agent,
     readers,
-    withAsyncTaskProbe({ ...clientCapabilities, terminal: true }),
+    advertiseAsyncTasks({ ...clientCapabilities, terminal: true }),
   );
