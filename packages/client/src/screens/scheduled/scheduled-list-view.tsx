@@ -189,10 +189,30 @@ function entryKind(entry: ScheduleEntry): string {
 const entryKey = (entry: ScheduleEntry): string =>
   typeof entry === 'string' ? entry : entry.id;
 
+// A heading is its own Section and each row belongs to the heading above it, so the grouped card starts below the heading.
+function entrySections(
+  entries: readonly ScheduleEntry[],
+): (entry: ScheduleEntry) => string | undefined {
+  const sections = new Map<ScheduleEntry, string>();
+  let section: ScheduleSection | undefined;
+
+  for (const entry of entries) {
+    if (typeof entry === 'string') {
+      section = entry;
+      sections.set(entry, `heading:${entry}`);
+    } else if (section) {
+      sections.set(entry, section);
+    }
+  }
+
+  return (entry) => sections.get(entry);
+}
+
 function ScheduleRows(props: ScheduledListViewProps): ReactElement {
   const gutterHeld = useSidebarGutterHeld();
   const [pausedExpanded, setPausedExpanded] = useState(true);
   const nesting = useSessionNesting(useContentWide());
+  const items = scheduleEntries(props, pausedExpanded, nesting.folded);
 
   const renderEntry = (entry: ScheduleEntry): ReactElement => {
     if (typeof entry !== 'string') return nestedRow(entry, nesting, props);
@@ -217,7 +237,8 @@ function ScheduleRows(props: ScheduledListViewProps): ReactElement {
       fit={false}
       {...sessionsListLook('regular', gutterHeld ? 'inset' : 'padded')}
       paddingTop={sessionsListTopPadding}
-      items={scheduleEntries(props, pausedExpanded, nesting.folded)}
+      items={items}
+      getSectionKey={entrySections(items)}
       extraData={{
         selectedId: props.selectedId,
         selectedChildId: props.selectedChildId,

@@ -1,4 +1,4 @@
-import type { ConversationSetup, ConversationStartRequest } from '../provider';
+import type { ConversationSetup } from '../provider';
 
 // Argo's own words, always first, so nothing the person writes can take them back.
 const argoInstructions = [
@@ -26,9 +26,9 @@ const chosen = ({ style, instructions }: ConversationSetup): string[] => [
     : []),
 ];
 
-// Argo's instructions, then the voice's style, then the person's instructions, then the briefing.
-export const callInstructions = (request: ConversationStartRequest): string =>
-  [argoInstructions, ...chosen(request), request.briefing].join('\n');
+// Argo's instructions, then the voice's style and the person's instructions.
+export const callInstructions = (setup: ConversationSetup): string =>
+  [argoInstructions, ...chosen(setup)].join('\n');
 
 // A preview speaks in the style the person is trying out.
 export const previewInstructionsOf = (style: string | undefined): string =>

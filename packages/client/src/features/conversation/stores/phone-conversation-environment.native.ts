@@ -12,19 +12,13 @@ import type {
   VoicePeer,
   VoicePlayback,
 } from '../types/conversation-environment';
-import { peerStatsOf, type PeerStats } from '../utils/peer-stats';
 import {
   firstVoiceStream,
   microphoneReplacer,
   offerWithCandidates,
 } from './peer-media';
+import { PhoneLevelSampler } from './phone-level-sampler';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
-
-/*
- * SPIKE (latency on a phone, docs/research/voice-mode.md): the least a phone needs to carry a real Conversation, so its
- * latency can be measured against the desktop App's. Left out on purpose: choosing a device,
- * microphone gain, voice previews, a real spectrum and recovery from a network change.
- */
 
 function configureConversationAudio(): void {
   void setAudioModeAsync({
@@ -66,7 +60,7 @@ class PhoneMicrophone implements Microphone {
     for (const track of this.stream.getAudioTracks()) track.enabled = !muted;
   }
 
-  // Left out of the spike: the microphone is sent as the phone gives it.
+  // The microphone is sent as the phone gives it.
   public setGain(): void {}
 
   public level(): number {
@@ -87,6 +81,10 @@ const streamOf = (microphone: Microphone): PhoneStream => {
 
 class PhonePeer implements VoicePeer<PhoneStream> {
   private readonly connection = new RTCPeerConnection();
+  private readonly levelSampler = new PhoneLevelSampler(
+    () => this.connection.getStats(),
+    levels,
+  );
 
   public async offer(microphone: Microphone): Promise<string> {
     const stream = streamOf(microphone);
@@ -94,7 +92,11 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     for (const track of stream.getTracks())
       this.connection.addTrack(track, stream);
 
-    return offerWithCandidates(this.connection);
+    const offer = await offerWithCandidates(this.connection);
+
+    this.levelSampler.start();
+
+    return offer;
   }
 
   public replaceMicrophone = microphoneReplacer(this.connection, streamOf);
@@ -109,18 +111,9 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     this.connection.addEventListener('track', firstVoiceStream(listener));
   }
 
-  public async stats(): Promise<PeerStats> {
-    const stats = peerStatsOf(await this.connection.getStats());
-    levels.input = stats.input;
-    levels.output = stats.output;
-
-    return stats;
-  }
-
   public close(): void {
+    this.levelSampler.stop();
     this.connection.close();
-    levels.input = 0;
-    levels.output = 0;
   }
 }
 
@@ -140,7 +133,7 @@ class PhonePlayback implements VoicePlayback {
     for (const track of this.stream.getAudioTracks()) track._setVolume(volume);
   }
 
-  // Left out of the spike: the phone's own route decides.
+  // The phone's own route decides.
   public setSpeaker(): void {}
 
   public level(): number {
@@ -156,7 +149,7 @@ class PhonePlayback implements VoicePlayback {
   }
 }
 
-// Voice previews are left out of the spike, so a stored greeting plays nothing.
+// The phone does not play stored greetings yet.
 const noPlayback: VoicePlayback = {
   stop: () => {},
   setVolume: () => {},

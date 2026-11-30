@@ -5,7 +5,7 @@ import type {
 import { z } from 'zod';
 import type { AgentLaunch } from '../../agents';
 import {
-  forgetTerminalOwner as removeShellRecord,
+  forgetProcessOwner as removeShellRecord,
   recordTerminalOwner as recordShellGroup,
 } from '../../lib/terminal-owner-record';
 import {

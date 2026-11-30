@@ -1,7 +1,6 @@
 import { View } from 'react-native';
 import { Pie as PieChart, PolarChart } from 'victory-native';
 import { type NativeTheme, useNativeTheme } from '../../../native-theme';
-import { toneColor } from '../canvas/canvas-colors';
 import { chartPadding } from './chart-axes';
 import { CartesianDrawing, fill } from './chart-cartesian';
 import {
@@ -12,17 +11,25 @@ import {
   pieSlices,
 } from './chart-data';
 import { ChartLegend } from './chart-legend';
+import { ChartSurface } from './chart-surface';
+import { type SeriesStyle, useSeriesStyles } from './use-series-styles';
+
+export type ChartRendererProps = ChartProps & { still?: boolean };
 
 const donutHole = '60%';
 
 // Victory draws; the kit Text over it labels the axes, since CanvasKit cannot reach system fonts.
-export default function ChartRenderer(props: ChartProps): React.JSX.Element {
+export default function ChartRenderer({
+  still,
+  ...props
+}: ChartRendererProps): React.JSX.Element {
   const theme = useNativeTheme();
+  const styles = useSeriesStyles(props);
   const Drawing = isPolar(props.kind) ? PieDrawing : CartesianDrawing;
 
   return (
     <View style={fill}>
-      <Drawing props={props} theme={theme} />
+      <Drawing props={props} theme={theme} styles={styles} still={still} />
     </View>
   );
 }
@@ -30,6 +37,8 @@ export default function ChartRenderer(props: ChartProps): React.JSX.Element {
 interface PieDrawingProps {
   props: ChartProps;
   theme: NativeTheme;
+  styles: SeriesStyle[];
+  still?: boolean;
 }
 
 const side = { flexDirection: 'row' } as const;
@@ -39,14 +48,18 @@ const pieBox = { flex: 1, padding: chartPadding.top } as const;
 
 type Colored = { [K in keyof PieSlice]: PieSlice[K] } & { color: string };
 
-const sliceColors = (slices: PieSlice[], theme: NativeTheme): Colored[] =>
+const sliceColors = (slices: PieSlice[], styles: SeriesStyle[]): Colored[] =>
   slices.map((slice) => ({
     ...slice,
-    color: toneColor(slice.tone, theme) ?? '',
+    color: styles[slice.index]?.color ?? '',
   }));
 
-function PieDrawing({ props, theme }: PieDrawingProps): React.JSX.Element {
-  const slices = sliceColors(pieSlices(props.series), theme);
+function PieDrawing({
+  props,
+  styles,
+  still,
+}: PieDrawingProps): React.JSX.Element {
+  const slices = sliceColors(pieSlices(props.series), styles);
 
   const colors = Object.fromEntries(
     slices.map(({ key, color }) => [key, color]),
@@ -55,7 +68,7 @@ function PieDrawing({ props, theme }: PieDrawingProps): React.JSX.Element {
   return (
     <View style={[fill, side]}>
       <View style={pieBox}>
-        <Pie slices={slices} kind={props.kind} />
+        <Pie slices={slices} kind={props.kind} still={still} />
       </View>
       <ChartLegend rows={pieLegend(props.series)} colors={colors} />
     </View>
@@ -65,13 +78,25 @@ function PieDrawing({ props, theme }: PieDrawingProps): React.JSX.Element {
 function Pie({
   slices,
   kind,
+  still,
 }: {
   slices: Colored[];
   kind: string;
+  still?: boolean;
 }): React.JSX.Element {
   return (
-    <PolarChart data={slices} labelKey="name" valueKey="value" colorKey="color">
-      <PieChart.Chart innerRadius={kind === 'donut' ? donutHole : 0} />
-    </PolarChart>
+    <ChartSurface still={still}>
+      {(layout) => (
+        <PolarChart
+          {...layout}
+          data={slices}
+          labelKey="name"
+          valueKey="value"
+          colorKey="color"
+        >
+          <PieChart.Chart innerRadius={kind === 'donut' ? donutHole : 0} />
+        </PolarChart>
+      )}
+    </ChartSurface>
   );
 }

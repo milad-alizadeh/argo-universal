@@ -1,3 +1,7 @@
 export { Markdown } from './markdown';
 
-export type { MarkdownFence, MarkdownProps } from './markdown-props';
+export type {
+  MarkdownFence,
+  MarkdownFencePairing,
+  MarkdownProps,
+} from './markdown-props';

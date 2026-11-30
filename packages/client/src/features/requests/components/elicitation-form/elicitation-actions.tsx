@@ -1,7 +1,7 @@
 import { Button, type ButtonProps } from '@repo/kit/primitives/actions/button';
 import type { ReactElement } from 'react';
-import { Platform } from 'react-native';
 import { useContentWide } from '#lib/product/content-layout';
+import { requestActionSize } from '../request-card/request-action';
 
 export type ElicitationActionsProps = {
   // Submit on the last page, Next before it.
@@ -32,7 +32,7 @@ export function ElicitationActions(
 
 function actionProps(wide: boolean): Pick<ButtonProps, 'size' | 'fullWidth'> {
   return {
-    size: wide || Platform.OS === 'web' ? 'sm' : 'md',
+    size: requestActionSize(wide),
     fullWidth: !wide,
   };
 }

@@ -5,7 +5,8 @@ import { type ImageStep, imageBeside } from '../view/feed-images';
 import type { FeedViewItem } from '../view/feed-view';
 import type { KeyedImage } from '../view/keyed-image';
 import type { ImageUrl } from './feed-image';
-import { OpenFeedImageContext, OpenImage } from './feed-image';
+import { OpenFeedImageContext } from './feed-image';
+import { OpenImage } from './open-image';
 
 interface FeedImagesProps {
   items: readonly FeedViewItem[];

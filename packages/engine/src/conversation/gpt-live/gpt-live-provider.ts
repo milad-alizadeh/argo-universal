@@ -79,6 +79,7 @@ export class GptLiveProvider implements ConversationProvider {
     return this.open({
       offer: request.offer,
       instructions: callInstructions(request),
+      briefing: request.briefing,
       voice: request.voice,
       filler: request.filler,
       opening: request.opening,

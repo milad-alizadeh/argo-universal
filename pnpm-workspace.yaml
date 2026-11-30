@@ -100,7 +100,7 @@ catalog:
   "@tanstack/pacer-lite": 0.1.1
   "@tanstack/react-form": 1.33.5
   ajv: 8.20.0
-  lru-cache: 11.5.3
+  lru-cache: 11.5.4
   ajv-formats: 3.0.1
   "@tanstack/query-persist-client-core": 5.104.1
   "@tanstack/react-query": 5.104.1
@@ -274,4 +274,5 @@ hoistPattern:
 
 patchedDependencies:
   "@legendapp/list@3.7.3": patches/@legendapp__list@3.7.3.patch
+  "@shopify/react-native-skia@2.14.0": patches/@shopify__react-native-skia@2.14.0.patch
   expo-router@58.0.25: patches/expo-router@58.0.25.patch

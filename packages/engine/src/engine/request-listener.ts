@@ -3,7 +3,7 @@ import type {
   RequestListener,
   ServerResponse,
 } from 'node:http';
-import { maxBlobUploadBytes } from '@repo/contracts';
+import { attachmentLimitBytes, maxBlobUploadBytes } from '@repo/contracts';
 import type { CreateHTTPContextOptions } from '@trpc/server/adapters/standalone';
 import { createHTTPHandler } from '@trpc/server/adapters/standalone';
 import { createRpcContext, type RpcContext } from '../rpc/connection';
@@ -24,10 +24,15 @@ export interface RequestListenerOptions {
 
 const blobUrlPattern = /^\/blobs\/([^/?]*)(\?.*)?$/;
 
-// The largest upload plus 64 KiB for multipart headers; tRPC stops reading a longer body.
+// tRPC stops reading at the file ceiling plus room for multipart headers.
 const multipartHeaderBytes = 65_536;
 
 const maxBodySize = maxBlobUploadBytes + multipartHeaderBytes;
+
+const maxVideoBodySize =
+  attachmentLimitBytes('video/mp4') + multipartHeaderBytes;
+
+const blobUploadPath = /^\/trpc\/blob\.upload(?:\?|$)/;
 
 type Dispatch = {
   options: RequestListenerOptions;
@@ -87,13 +92,8 @@ function bytesRoute(
 }
 
 function createTrpcHandler(options: RequestListenerOptions): RequestListener {
-  const handleTRPC = createHTTPHandler({
-    router: options.router,
-    createContext: ({ req }: CreateHTTPContextOptions): RpcContext =>
-      httpContext(options, req),
-    basePath: '/trpc/',
-    maxBodySize,
-  });
+  const normal = trpcWithLimit(options, maxBodySize);
+  const upload = trpcWithLimit(options, maxVideoBodySize);
 
   return (request, response): void => {
     const { origin } = request.headers;
@@ -101,8 +101,38 @@ function createTrpcHandler(options: RequestListenerOptions): RequestListener {
     // A web App or desktop app on an Origin of its own may read the answer only with this header, and only an Origin this Server serves gets it.
     if (origin !== undefined && options.guard.allowsOrigin(origin))
       response.setHeader('access-control-allow-origin', origin);
-    handleTRPC(request, response);
+    const handler = isProvenUpload(options, request) ? upload : normal;
+
+    handler(request, response);
   };
+}
+
+function trpcWithLimit(
+  options: RequestListenerOptions,
+  bodyLimit: number,
+): RequestListener {
+  return createHTTPHandler({
+    router: options.router,
+    createContext: ({ req }: CreateHTTPContextOptions): RpcContext =>
+      httpContext(options, req),
+    basePath: '/trpc/',
+    maxBodySize: bodyLimit,
+  });
+}
+
+function isProvenUpload(
+  options: RequestListenerOptions,
+  request: IncomingMessage,
+): boolean {
+  return (
+    request.method === 'POST' &&
+    blobUploadPath.test(request.url ?? '') &&
+    request.headers['content-type']?.startsWith('multipart/form-data') ===
+      true &&
+    provenIdentity(request.socket, () =>
+      options.guard.provesRequest(request),
+    ) !== undefined
+  );
 }
 
 function handleBlob(

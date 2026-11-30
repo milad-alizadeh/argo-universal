@@ -27,6 +27,7 @@ export type CallOpening = {
   offer: string;
   instructions: string;
   voice?: string;
+  briefing?: string;
   // Whether the voice says a short line when it hands work over; the service's own default when left out.
   filler?: boolean;
   // Given to the voice before the call starts.
@@ -66,7 +67,11 @@ function sessionOf(opening: CallOpening): CallSession {
     delegation: { type: 'client', ack_filler: opening.filler },
   };
 
-  if (opening.opening) session.initial_items = [seeded(opening.opening)];
+  const initialItems = [opening.briefing, opening.opening].filter(
+    (text): text is string => !!text,
+  );
+
+  if (initialItems.length) session.initial_items = initialItems.map(seeded);
 
   return session;
 }

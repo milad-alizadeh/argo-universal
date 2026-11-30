@@ -1,5 +1,10 @@
-import { writeFileSync } from 'node:fs';
-import type { SessionUpdate, UserMessage } from '@repo/contracts';
+import { readFileSync, writeFileSync } from 'node:fs';
+import {
+  blobPath,
+  type SessionNewInput,
+  type SessionUpdate,
+  type UserMessage,
+} from '@repo/contracts';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from './acp-engine';
 import { waitForAcpSessionIdle } from './acp-feed';
@@ -27,14 +32,16 @@ const markdownPrompt = [
 
 const recordPrompt = async (
   agent: string,
-  text: string,
+  prepare: (
+    host: Awaited<ReturnType<typeof startAcpEngine>>,
+  ) => SessionNewInput['prompt'] | Promise<SessionNewInput['prompt']>,
 ): Promise<UserMessage> => {
   const host = await startAcpEngine({ steps: [] }, undefined, agent);
 
   const created = await host.caller.session.new({
     ...emptySessionInput,
     agent,
-    prompt: [{ type: 'text', text }],
+    prompt: await prepare(host),
   });
 
   await waitForAcpSessionIdle(host, created.sessionId);
@@ -63,18 +70,51 @@ const readRecordedPrompt = async (
 const isUserMessage = (row: SessionUpdate): row is UserMessage =>
   row.sessionUpdate === 'user_message';
 
-it('records the markdown prompt each Agent stores', async () => {
+const videoPrompt = async (
+  host: Awaited<ReturnType<typeof startAcpEngine>>,
+): Promise<SessionNewInput['prompt']> => {
+  const name = 'clip.mp4';
+
+  const bytes = readFileSync(
+    new URL(`../../../mocks/media/${name}`, import.meta.url),
+  );
+
+  const form = new FormData();
+  form.set('file', new Blob([bytes], { type: 'video/mp4' }), name);
+
+  const blob = await host.caller.blob.upload(form);
+
+  return [
+    {
+      type: 'resource_link',
+      name,
+      uri: blobPath(blob.blobId),
+      mimeType: blob.mime,
+      size: blob.bytes,
+      blob,
+    },
+  ];
+};
+
+it('records the markdown and video prompts stored by the Engine', async () => {
   const recordings = [];
 
   for (const agent of ['agent-1', 'agent-2'])
     recordings.push({
       agent,
       recording: 'markdown-prompt',
-      row: await recordPrompt(agent, markdownPrompt),
+      row: await recordPrompt(agent, () => [
+        { type: 'text', text: markdownPrompt },
+      ]),
     });
   expect(recordings.map(({ row }) => row.content)).toEqual([
     [{ type: 'text', text: markdownPrompt }],
     [{ type: 'text', text: markdownPrompt }],
   ]);
+  recordings.push({
+    agent: 'agent-1',
+    recording: 'video-prompt',
+    row: await recordPrompt('agent-1', videoPrompt),
+  });
   writeFileSync(recordingFile, `${JSON.stringify(recordings, null, 2)}\n`);
 });

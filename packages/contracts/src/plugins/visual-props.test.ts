@@ -40,3 +40,53 @@ it('allows two series to share an x value', () => {
     chartProps.safeParse({ ...chart, series: [series, other] }).success,
   ).toBe(true);
 });
+
+const points = [{ x: 0, y: 1 }];
+
+it('lets a series name its role instead of a tone', () => {
+  const result = chartProps.safeParse({
+    ...chart,
+    subtitle: 'Per week',
+    series: [
+      { name: 'This week', role: 'subject', points },
+      { name: 'Last week', role: 'baseline', points },
+    ],
+  });
+
+  expect(result.success).toBe(true);
+});
+
+it('refuses a series that sets both a role and a tone', () => {
+  const result = chartProps.safeParse({
+    ...chart,
+    series: [{ name: 'Merged', role: 'subject', tone: 'info', points }],
+  });
+
+  expect(result.error?.issues[0]?.message).toBe(
+    'a series takes a role or a tone, not both',
+  );
+});
+
+it('refuses two series that would draw in the same colour', () => {
+  const result = chartProps.safeParse({
+    ...chart,
+    series: [
+      { name: 'Failed', role: 'bad', points },
+      { name: 'Errored', role: 'bad', points },
+    ],
+  });
+
+  expect(result.error?.issues[0]?.message).toBe(
+    'series must draw in distinct colours',
+  );
+});
+
+it('colours series without a role or tone from the palette', () => {
+  const result = chartProps.safeParse({
+    ...chart,
+    palette: 'ordered',
+    series: ['S', 'M', 'L'].map((name) => ({ name, points })),
+  });
+
+  expect(result.success).toBe(true);
+});

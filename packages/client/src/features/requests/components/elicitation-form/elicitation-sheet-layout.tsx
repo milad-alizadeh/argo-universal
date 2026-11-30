@@ -1,11 +1,9 @@
-import { Sheet, type SheetProps } from '@repo/kit/primitives/overlays/sheet';
-import { cn } from '@repo/kit/utils';
+import type { SheetProps } from '@repo/kit/primitives/overlays/sheet';
 import { useEffect, useRef, type ReactElement } from 'react';
 import { Platform, View } from 'react-native';
-import { ContentWidthProvider } from '#lib/product/content-layout';
 import { useRequestKeyboard } from '../../hooks/use-request-keyboard';
 import { RequestError } from '../request-card/request-card';
-import { RequestFooter } from '../request-card/request-footer';
+import { RequestSheet } from '../request-card/request-sheet';
 import { ElicitationActions } from './elicitation-actions';
 import {
   cancel,
@@ -13,26 +11,24 @@ import {
   type ElicitationView,
 } from './elicitation-body';
 import type { ElicitationFormProps } from './elicitation-form-props';
-import { elicitationSheetLayout } from './elicitation-sheet-detents';
 
 type ViewProps = { view: ElicitationView };
 
-const sheetLayout = elicitationSheetLayout(Platform.OS);
+const inset = Platform.OS !== 'web';
 
-const fillsSheet = sheetLayout.contentScrolls === true;
-
-// The actions sit in the sheet's footer, in view at any height it rests at.
 export function ElicitationSheetLayout({ view }: ViewProps): ReactElement {
   return (
-    <Sheet
-      open
+    <RequestSheet
       label={view.props.request.message}
-      footer={<SheetFooter view={view} />}
-      {...sheetLayout}
+      inset={inset}
+      state={view.state}
+      actions={
+        <ElicitationActions {...view.actions} inactive={view.inactive} />
+      }
       {...useSheetDismissal(view.props)}
     >
       <SheetBody view={view} />
-    </Sheet>
+    </RequestSheet>
   );
 }
 
@@ -41,11 +37,10 @@ function SheetBody({ view }: ViewProps): ReactElement {
   const answered = view.state.kind === 'answered';
 
   return (
-    <View
-      nativeID={nativeID}
-      className={cn(fillsSheet && 'flex-1', answered && 'opacity-50')}
-    >
-      <ElicitationBody view={view} fill={fillsSheet} />
+    <View nativeID={nativeID} className={answered ? 'opacity-50' : undefined}>
+      <ElicitationBody view={view} inset={inset} />
+      {view.validation}
+      <RequestError error={view.error} />
     </View>
   );
 }
@@ -58,22 +53,6 @@ const useSheetKeyboard = (view: ElicitationView): string =>
     onEnter: view.onEnter,
     onEscape: () => cancel(view),
   });
-
-function SheetFooter({ view }: ViewProps): ReactElement {
-  return (
-    <ContentWidthProvider wide={false}>
-      {view.validation}
-      <RequestError error={view.error} />
-      <RequestFooter
-        surface="tray"
-        state={view.state}
-        actions={
-          <ElicitationActions {...view.actions} inactive={view.inactive} />
-        }
-      />
-    </ContentWidthProvider>
-  );
-}
 
 type SheetDismissal = Pick<SheetProps, 'dismissible' | 'onOpenChange'>;
 

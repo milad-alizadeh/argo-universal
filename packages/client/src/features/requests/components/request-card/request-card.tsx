@@ -31,6 +31,7 @@ export interface RequestCardProps extends Pick<
   footerClassName?: string;
   mutedStatus?: boolean;
   sheetLabel?: string;
+  fittedSheet?: boolean;
   surface?: 'card' | 'tray';
 }
 

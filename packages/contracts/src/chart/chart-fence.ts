@@ -1,6 +1,4 @@
-import { chartProps } from '../plugins/visual-props';
-
-const chartData = chartProps.omit({ onPress: true });
+import { chartData } from '../plugins/visual-props';
 
 const openingFence = /^ {0,3}(`{3,}|~{3,})[ \t]*chart[ \t]*(?![\s\S])/iu;
 

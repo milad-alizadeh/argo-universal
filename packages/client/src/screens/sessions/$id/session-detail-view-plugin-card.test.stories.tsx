@@ -1,7 +1,8 @@
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import {
   coverageCard,
   coverageCardSummary,
@@ -160,11 +161,16 @@ export const AMenuRowInACardOpensTheTabAndKeepsItsMenu: Story = {
 
     await userEvent.pointer({ keys: '[MouseRight]', target: row });
 
-    const item = await within(document.body).findByRole('menuitem', {
-      name: 'Archive',
-    });
+    const portal = within(document.body);
 
-    await waitFor(() => expect(item).toBeVisible());
+    await portal.findByRole('menu');
+    // The menu's rows are queryable while its entrance still has zero opacity.
+    await settleOverlays();
+    await expect(
+      within(portal.getByRole('menu')).getByRole('menuitem', {
+        name: 'Archive',
+      }),
+    ).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(row);
 

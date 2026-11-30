@@ -1,4 +1,4 @@
-import { isPromptImage, maxBlobUploadBytes } from '@repo/contracts';
+import { attachmentLimitBytes, isPromptImage } from '@repo/contracts';
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
@@ -49,8 +49,8 @@ const extensionOf = (name: string): string => {
   return dot > 0 ? name.slice(dot + 1).toUpperCase() : '';
 };
 
-const cardBorder = (attachment: ComposerAttachment): string =>
-  attachment.bytes > maxBlobUploadBytes ? 'border-danger' : 'border-border';
+const cardBorder = ({ bytes, mimeType }: ComposerAttachment): string =>
+  bytes > attachmentLimitBytes(mimeType) ? 'border-danger' : 'border-border';
 
 // An attached image, or a file with its first lines or its kind, and a Remove button.
 export function ComposerAttachmentCard(

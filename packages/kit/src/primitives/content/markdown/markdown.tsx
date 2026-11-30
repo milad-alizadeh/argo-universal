@@ -8,6 +8,7 @@ import { ArrivalsContext, useArrivals } from './markdown-arrivals';
 import { MarkdownClamp } from './markdown-clamp';
 import type { MarkdownProps } from './markdown-props';
 import {
+  MarkdownFencePairing,
   MarkdownFenceRendering,
   MarkdownSelectable,
   MarkdownTone,
@@ -19,13 +20,16 @@ export const Markdown = memo(function Markdown({
   tone,
   selectable = false,
   renderFence,
+  pairsFence,
   ...rest
 }: MarkdownProps) {
   return (
     <MarkdownTone value={tone}>
       <MarkdownSelectable value={selectable}>
         <MarkdownFenceRendering value={renderFence}>
-          <ClampedContent {...rest} />
+          <MarkdownFencePairing value={pairsFence}>
+            <ClampedContent {...rest} />
+          </MarkdownFencePairing>
         </MarkdownFenceRendering>
       </MarkdownSelectable>
     </MarkdownTone>
