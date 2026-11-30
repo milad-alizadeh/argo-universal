@@ -12,13 +12,14 @@ export interface ConversationConnection {
   accept: (answer: string, conversationId?: string) => Promise<void>;
   // The Server's Conversation this App has answered with its own media peer.
   conversationId: () => string | undefined;
+  failedConversationId: () => string | undefined;
   // Stops the microphone sending sound without ending the call. A connection with no call running ignores it.
   setMicrophoneMuted: (muted: boolean) => void;
   // Sets the voice's output volume to zero, or back, without ending the call. A connection with no call running ignores it.
   setSpeakerMuted: (muted: boolean) => void;
   // What is muted now. The connection is the only owner of this: every call starts unmuted, and so does the time after one.
   mutes: () => ConversationMutes;
-  // Calls the listener when a mute changes; the returned function stops listening.
+  // Calls the listener when a mute changes or the media peer fails; the returned function stops listening.
   subscribe: (listener: () => void) => () => void;
   // Uses this microphone and speaker from the next call on, and moves a running call to them; null follows the system.
   chooseDevices: (choice: ConversationDeviceChoice) => Promise<void>;

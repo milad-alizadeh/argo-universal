@@ -2,35 +2,52 @@ import type { Conversation, ConversationStatus } from '@repo/contracts';
 import { listenerSet } from '@repo/kit/listener-set';
 import { useSyncExternalStore } from 'react';
 
+export interface ConversationPlacement {
+  sessionId: string;
+  signal: AbortSignal;
+}
+
 /*
  * The call the person has just asked for, before the Server has it. Opening the microphone, making the offer and the
  * Server's start take a moment, and the Conversation's band shows from the press, so the App holds the Session it is placing
  * the call in until the Server's own call takes over or the start fails. One Conversation runs per App, so one is held.
  */
 class PlacedConversation {
-  private sessionId: string | null = null;
+  private placement: { sessionId: string; controller: AbortController } | null =
+    null;
   private readonly listeners = listenerSet();
 
-  public read = (): string | null => this.sessionId;
+  public read = (): string | null => this.placement?.sessionId ?? null;
 
   public subscribe = this.listeners.subscribe;
 
-  public place(sessionId: string): void {
-    this.set(sessionId);
+  public place(sessionId: string): ConversationPlacement {
+    this.placement?.controller.abort();
+    const controller = new AbortController();
+
+    this.placement = { sessionId, controller };
+    this.listeners.notify();
+
+    return { sessionId, signal: controller.signal };
   }
 
-  // Whether the call placed in this Session is still wanted: ending it before the Server answered lets it go.
   public holds(sessionId: string): boolean {
-    return this.sessionId === sessionId;
+    return this.read() === sessionId;
   }
 
-  // The Server has the call, or the start failed or was ended: only that Session's placing is let go.
   public release(sessionId: string): void {
-    if (this.holds(sessionId)) this.set(null);
+    if (!this.holds(sessionId)) return;
+    this.placement?.controller.abort();
+    this.clear();
   }
 
-  private set(sessionId: string | null): void {
-    this.sessionId = sessionId;
+  // A later placement in the same Session keeps its own place.
+  public finish(placement: ConversationPlacement): void {
+    if (this.placement?.controller.signal === placement.signal) this.clear();
+  }
+
+  private clear(): void {
+    this.placement = null;
     this.listeners.notify();
   }
 }

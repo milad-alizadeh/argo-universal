@@ -36,7 +36,7 @@ function useStartHere(
 ): () => void {
   const start = useStartCall(connection, resumeFeed);
 
-  return () => start(sessionId);
+  return () => void start(sessionId);
 }
 
 // Ending lets go of a call still being placed here, and ends the Server's call if it has one.

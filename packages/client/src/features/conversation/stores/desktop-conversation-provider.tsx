@@ -1,9 +1,16 @@
 import type { ConversationStatus } from '@repo/contracts';
-import { useEffect, useMemo, type JSX, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+  type JSX,
+  type ReactNode,
+} from 'react';
+import { AppState } from 'react-native';
 import { useConnectionState } from '#features/connection';
 import { useShowsServer } from '#features/servers';
 import { useStartCall } from '../hooks/use-conversation-reads';
-import { useConversationStatus } from '../hooks/use-conversation-status';
+import { useServerConversationStatus } from '../hooks/use-conversation-status';
 import { useReportedConversationDevices } from '../hooks/use-reported-conversation-devices';
 import type { ConversationConnection } from '../types/conversation-connection';
 import { followConversation } from '../utils/follow-conversation';
@@ -26,6 +33,14 @@ function connectionFor(desktop: boolean): ConversationConnection | null {
     : null;
 }
 
+const appIsActive = (): boolean => AppState.currentState === 'active';
+
+function observeAppState(notify: () => void): () => void {
+  const subscription = AppState.addEventListener('change', notify);
+
+  return () => subscription.remove();
+}
+
 interface HostProps {
   connection: ConversationConnection;
   // The Server's standing for the call, as `conversation.watch` gives it.
@@ -43,12 +58,32 @@ export function ConversationConnectionHost({
   connection,
   status,
   reopen,
-  online,
+  online = true,
   children,
 }: HostProps): JSX.Element {
+  const active = useSyncExternalStore(
+    observeAppState,
+    appIsActive,
+    appIsActive,
+  );
+
   const hear = useMemo(() => followConversation(connection), [connection]);
 
-  useEffect(() => hear(status, reopen, online), [hear, status, reopen, online]);
+  const failed = useSyncExternalStore(
+    connection.subscribe,
+    connection.failedConversationId,
+    connection.failedConversationId,
+  );
+
+  useEffect(
+    () =>
+      hear(status, reopen, {
+        online,
+        active,
+        ...(failed && { failed }),
+      }),
+    [hear, status, reopen, online, active, failed],
+  );
 
   return (
     <ConversationConnectionProvider value={connection}>
@@ -67,7 +102,7 @@ function ServerConversationHost({
   return (
     <ConversationConnectionHost
       connection={connection}
-      status={useConversationStatus()}
+      status={useServerConversationStatus()}
       online={useConnectionState() === 'open'}
       reopen={reopen}
     >

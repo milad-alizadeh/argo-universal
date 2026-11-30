@@ -16,6 +16,7 @@ import {
   firstVoiceStream,
   microphoneReplacer,
   offerWithCandidates,
+  watchPeerFailure,
 } from './peer-media';
 import {
   configureConversationAudio,
@@ -94,6 +95,10 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     await this.connection.setRemoteDescription(
       new RTCSessionDescription({ type: 'answer', sdp: answer }),
     );
+  }
+
+  public onFailure(listener: () => void): void {
+    watchPeerFailure(this.connection, listener);
   }
 
   public onVoice(listener: (stream: PhoneStream) => void): void {

@@ -10,7 +10,7 @@ import type {
   ConversationUpdate,
 } from '@repo/contracts';
 import { waitFor } from 'xstate';
-import type { RpcConnection } from '../rpc';
+import { appOfConnection, type RpcConnection } from '../rpc';
 import { Changes } from './changes';
 import {
   answerOf,
@@ -93,10 +93,13 @@ export class Conversations implements ConversationsPort {
     connection?: AbortSignal,
   ): Promise<ConversationStartOutput> {
     await this.requireStartable();
-    connection?.throwIfAborted();
     this.previews.end();
     const event = await this.callStart(input, connection);
     const { conversationId } = event;
+
+    connection?.throwIfAborted();
+
+    if (input.replaceConversationId) this.replaceLostPeer(input, connection);
     this.actor.send(event);
     requireBegun(this.snapshot(), conversationId);
     this.devices.used(connection);
@@ -104,7 +107,41 @@ export class Conversations implements ConversationsPort {
     return answerOf(await waitFor(this.actor, startSettled), conversationId);
   }
 
-  public end(sessionId?: string): ConversationEndOutput {
+  private replaceLostPeer(
+    input: ConversationStartInput,
+    connection: AbortSignal | undefined,
+  ): void {
+    const call = this.snapshot().context.call;
+    const source = call?.connection;
+    const app = source && appOfConnection(source);
+
+    if (
+      !call ||
+      !source ||
+      !connection ||
+      call.conversationId !== input.replaceConversationId ||
+      call.sessionId !== input.sessionId ||
+      (connection !== source && (!app || appOfConnection(connection) !== app))
+    )
+      throw noConversation();
+
+    this.ends({
+      type: 'call.end',
+      reason: 'app-disconnected',
+      sessionId: call.sessionId,
+    });
+  }
+
+  public end(
+    sessionId?: string,
+    conversationId?: string,
+  ): ConversationEndOutput {
+    if (
+      conversationId &&
+      this.snapshot().context.call?.conversationId !== conversationId
+    )
+      return { ended: false };
+
     return {
       ended: this.ends({ type: 'call.end', reason: 'person', sessionId }),
     };
@@ -181,7 +218,8 @@ export class Conversations implements ConversationsPort {
     return {
       type: 'call.start',
       conversationId: randomUUID(),
-      ...input,
+      sessionId: input.sessionId,
+      offer: input.offer,
       setup,
       conduct: conductOf(this.choices.options()),
       connection,
