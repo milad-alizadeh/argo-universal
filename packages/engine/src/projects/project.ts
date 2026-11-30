@@ -92,22 +92,27 @@ async function readStoredCheckoutChoice(
   return { type: 'worktree', baseBranch };
 }
 
-export function readProjectPath(
+export function readStoredProjectById(
   database: Database,
   projectId: ProjectsBranchesInput['projectId'],
-): string {
+): StoredProject {
   const stored = database
-    .select({ path: project.path })
+    .select()
     .from(project)
     .where(eq(project.id, projectId))
     .get();
 
-  if (stored) return stored.path;
+  if (stored) return stored;
   throw new TRPCError({
     code: 'NOT_FOUND',
     message: `No Project ${projectId}`,
   });
 }
+
+export const readProjectPath = (
+  database: Database,
+  projectId: ProjectsBranchesInput['projectId'],
+): string => readStoredProjectById(database, projectId).path;
 
 const hostNames = new Map([
   ['github.com', 'GitHub'],
@@ -139,24 +144,27 @@ type ProjectDetail = Pick<ProjectInfo, 'remoteHost' | 'folderExists'> & {
 };
 
 // A Project whose folder is gone keeps its stored choice and reads nothing from Git.
-const missingFolderDetail = (
+const readFolderCheckoutChoice = (
+  path: string,
   checkoutChoice: StoredProject['checkoutChoice'],
-): ProjectDetail => ({
-  checkoutChoice: checkoutChoice ?? { type: 'main' },
-  remoteHost: null,
-  folderExists: false,
-});
+): Promise<NonNullable<StoredProject['checkoutChoice']>> =>
+  checkoutChoice
+    ? readStoredCheckoutChoice(path, checkoutChoice)
+    : readDefaultCheckoutChoice(path);
 
 async function readProjectDetail({
   path,
   checkoutChoice,
 }: StoredProject): Promise<ProjectDetail> {
-  if (!(await isFolder(path))) return missingFolderDetail(checkoutChoice);
+  if (!(await isFolder(path)))
+    return {
+      checkoutChoice: checkoutChoice ?? { type: 'main' },
+      remoteHost: null,
+      folderExists: false,
+    };
 
   const [choice, remoteHost] = await Promise.all([
-    checkoutChoice
-      ? readStoredCheckoutChoice(path, checkoutChoice)
-      : readDefaultCheckoutChoice(path),
+    readFolderCheckoutChoice(path, checkoutChoice),
     readRemoteHost(path),
   ]);
 
@@ -168,21 +176,13 @@ export async function readProjectCheckoutChoice(
   database: Database,
   projectId: ProjectsBranchesInput['projectId'],
 ): Promise<ProjectCheckoutChoice> {
-  const stored = database
-    .select()
-    .from(project)
-    .where(eq(project.id, projectId))
-    .get();
+  const { path, checkoutChoice } = readStoredProjectById(database, projectId);
 
-  if (!stored)
-    throw new TRPCError({
-      code: 'NOT_FOUND',
-      message: `No Project ${projectId}`,
-    });
-
-  const { checkoutChoice } = await readProjectDetail(stored);
-
-  return ProjectCheckoutChoice.parse(checkoutChoice);
+  return ProjectCheckoutChoice.parse(
+    (await isFolder(path))
+      ? await readFolderCheckoutChoice(path, checkoutChoice)
+      : (checkoutChoice ?? { type: 'main' }),
+  );
 }
 
 export async function readStoredProject(

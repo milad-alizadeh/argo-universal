@@ -4,7 +4,7 @@ import { project } from '@repo/db/schema';
 import { TRPCError } from '@trpc/server';
 import { eq } from 'drizzle-orm';
 import { listProjectBranches } from './branches';
-import { readStoredProject } from './project';
+import { readStoredProject, readStoredProjectById } from './project';
 
 type StoredProject = typeof project.$inferSelect;
 
@@ -21,20 +21,6 @@ async function refuseUnknownBranch(
     message: `No branch ${baseBranch}`,
   });
 }
-
-const readStored = (database: Database, projectId: string): StoredProject => {
-  const stored = database
-    .select()
-    .from(project)
-    .where(eq(project.id, projectId))
-    .get();
-
-  if (stored) return stored;
-  throw new TRPCError({
-    code: 'NOT_FOUND',
-    message: `No Project ${projectId}`,
-  });
-};
 
 const writeProject = (database: Database, updated: StoredProject): void => {
   database
@@ -53,7 +39,7 @@ export async function updateProject(
   rejections: Parameters<typeof readStoredProject>[1],
   { projectId, ...changes }: ProjectUpdateInput,
 ): Promise<ProjectInfo> {
-  const updated = { ...readStored(database, projectId), ...changes };
+  const updated = { ...readStoredProjectById(database, projectId), ...changes };
 
   if (changes.checkoutChoice?.type === 'worktree')
     await refuseUnknownBranch(
