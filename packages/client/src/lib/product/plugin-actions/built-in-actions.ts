@@ -3,7 +3,7 @@ import { showToast } from '@repo/kit/primitives/overlays/toast';
 import { setStringAsync } from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
-import { newSessionHref, sessionHref } from '../navigation/navigation';
+import { goBack, newSessionHref, sessionHref } from '../navigation/navigation';
 import { pageShown } from '../navigation/shown-page';
 import { shareContent } from './share';
 import { mayRun } from './web-action';
@@ -53,7 +53,7 @@ const runners: Runners = {
     await setStringAsync(text);
   },
   share: shareContent,
-  pop: () => router.back(),
+  pop: goBack,
 };
 
 async function dispatch<Each extends Name>(

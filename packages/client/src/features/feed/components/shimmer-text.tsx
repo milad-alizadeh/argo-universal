@@ -3,9 +3,13 @@ import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { useContext } from 'react';
 import { Platform } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 import { FeedRowVisible } from './feed-row-visibility';
-import { piecesOf, shimmered, useBandSweep } from './shimmer-sweep';
+import {
+  piecesOf,
+  shimmered,
+  useBandSweep,
+  useShimmerHeld,
+} from './shimmer-sweep';
 
 interface ShimmerTextProps {
   text: string;
@@ -50,9 +54,9 @@ function SweptShimmer({
   className,
   emphasized,
 }: ShimmerProps): React.JSX.Element {
-  const reducedMotion = useReducedMotion();
+  const held = useShimmerHeld();
   const visible = useContext(FeedRowVisible);
-  const paused = reducedMotion || !visible;
+  const paused = held || !visible;
   const sweep = useBandSweep(paused, text.length);
 
   return (

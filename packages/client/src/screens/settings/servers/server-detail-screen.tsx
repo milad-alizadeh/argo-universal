@@ -7,6 +7,7 @@ import {
   useAppServerStates,
   useServerHistory,
 } from '#features/servers';
+import { goBack } from '#lib/product/navigation/navigation';
 import { ServerDetailView, type ServerDetailLoad } from './server-detail-view';
 import { serverTimes } from './server-times';
 import { useUnpairServer } from './use-unpair-server';
@@ -33,11 +34,7 @@ export function ServerDetailScreen({
   );
 }
 
-function useLeave(): () => void {
-  const router = useRouter();
-
-  return () => router.back();
-}
+const useLeave = (): (() => void) => goBack;
 
 function usePairAgain(): () => void {
   const router = useRouter();

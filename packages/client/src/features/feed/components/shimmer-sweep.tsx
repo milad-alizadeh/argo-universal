@@ -3,14 +3,27 @@ import { useAnimatedStyle } from '@repo/kit/animated-hooks';
 import { withOccurrenceKeys } from '@repo/kit/occurrence-keys';
 import type * as React from 'react';
 import { useEffect, useMemo } from 'react';
+import { Platform } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
   type SharedValue,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+
+/*
+ * Whether the line holds still. Reduced motion holds it, and so do iOS and Android for now: the sweep there animates one
+ * Text per character, a Text inside a line is not a view, and so every frame commits the line and lays it out again on
+ * the main thread (docs/research/phone-performance.md). The web sweeps in CSS and never draws these pieces.
+ */
+export function useShimmerHeld(): boolean {
+  const reduced = useReducedMotion();
+
+  return reduced || Platform.OS !== 'web';
+}
 
 // How many characters the bright band spans on each side of its centre.
 const bandHalfWidth = 8;

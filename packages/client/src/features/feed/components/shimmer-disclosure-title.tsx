@@ -2,12 +2,13 @@ import { useCollapsibleHovered } from '@repo/kit/primitives/layout/collapsible';
 import type { ReactNode } from 'react';
 import type * as React from 'react';
 import { Platform, Text } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import {
   piecesOf,
   shimmered,
   shimmerOpacity,
   useBandSweep,
+  useShimmerHeld,
   useShimmerStyle,
 } from './shimmer-sweep';
 import { ShimmerText } from './shimmer-text';
@@ -25,7 +26,7 @@ interface TitleSweep {
 
 function useTitleSweep(text: string): TitleSweep {
   const hovered = useCollapsibleHovered();
-  const reduced = useReducedMotion();
+  const reduced = useShimmerHeld();
   const sweep = useBandSweep(reduced, text.length + 2);
 
   return { hovered, reduced, sweep };

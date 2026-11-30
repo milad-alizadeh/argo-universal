@@ -1,5 +1,7 @@
+import { renderCounter } from '@repo/kit/mocks/render-counts';
 import { activeSessions, projectsList } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { Profiler } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import {
   type LiveSessionListFixture,
@@ -22,13 +24,19 @@ type Mount = Parameters<NonNullable<Story['play']>>[0]['mount'];
 
 const firstTitle = activeSessions.sessions[0]?.title ?? '';
 
+const renders = renderCounter();
+
 // The list is drawn, its subscription has started, and no read is still on its way.
 async function openedList(
   mount: Mount,
   canvasElement: HTMLElement,
   fixture: LiveSessionListFixture,
 ): Promise<ReturnType<typeof within>> {
-  await mount(<LiveSessionListPreview fixture={fixture} />);
+  await mount(
+    <Profiler id={renders.id} onRender={renders.onRender}>
+      <LiveSessionListPreview fixture={fixture} />
+    </Profiler>,
+  );
   const canvas = within(canvasElement);
 
   await expect(await canvas.findAllByText(firstTitle)).not.toHaveLength(0);
@@ -45,6 +53,30 @@ export const ReadsTheListOnceWhenItOpens: Story = {
     await openedList(mount, canvasElement, fixture);
 
     await expect(fixture.listReads()).toBe(1);
+  },
+};
+
+// A Session that changes draws its own row again; the rows around it keep theirs.
+export const AChangedSessionRedrawsItsOwnRowOnly: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const fixture = liveSessionListFixture();
+    const canvas = await openedList(mount, canvasElement, fixture);
+    const [listed] = activeSessions.sessions;
+
+    if (!listed) throw new Error('The fixture lists no Session');
+
+    const title = 'Renamed while the list is open';
+
+    const counts = await renders.during(canvasElement, async () => {
+      fixture.sendSession({ ...listed, title });
+      await expect(await canvas.findAllByText(title)).not.toHaveLength(0);
+    });
+
+    await expect(counts.SessionListRow?.updates).toMatchObject([
+      { session: { sessionId: listed.sessionId } },
+    ]);
+    // The view is handed the changed Sessions and nothing else: the Agents and the refresh keep their identity.
+    await expect(counts.SessionListView?.changedProps).toEqual(['sessions']);
   },
 };
 
