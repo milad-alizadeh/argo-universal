@@ -24,12 +24,18 @@ function recordStderr(client: Client, transport: StdioClientTransport): void {
 
 type LauncherEnvironment = NonNullable<StdioServerParameters['env']>;
 
+interface McpClientFixture {
+  client: Client;
+  transport: StdioClientTransport;
+}
+
 export function createMcpClient(
   home: string,
   token?: string,
   options: { cwd?: string; env?: LauncherEnvironment } = {},
-): { client: Client; transport: StdioClientTransport } {
+): McpClientFixture {
   const client = new Client({ name: 'argo-test', version: '1.0.0' });
+
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [entry, 'mcp'],
@@ -40,6 +46,7 @@ export function createMcpClient(
 
   recordStderr(client, transport);
   onTestFinished(() => client.close());
+
   return { client, transport };
 }
 
