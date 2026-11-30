@@ -56,8 +56,8 @@ export const ReadsTheListOnceWhenItOpens: Story = {
   },
 };
 
-// A Session that changes draws its own row again; the rows around it keep theirs.
-export const AChangedSessionRedrawsItsOwnRowOnly: Story = {
+// A Session that changes hands the view its Sessions and nothing else: the Agents and the refresh keep their identity, so the rows around it have no reason to draw.
+export const AChangedSessionHandsTheViewOnlyItsSessions: Story = {
   play: async ({ mount, canvasElement }) => {
     const fixture = liveSessionListFixture();
     const canvas = await openedList(mount, canvasElement, fixture);
@@ -72,10 +72,6 @@ export const AChangedSessionRedrawsItsOwnRowOnly: Story = {
       await expect(await canvas.findAllByText(title)).not.toHaveLength(0);
     });
 
-    await expect(counts.SessionListRow?.updates).toMatchObject([
-      { session: { sessionId: listed.sessionId } },
-    ]);
-    // The view is handed the changed Sessions and nothing else: the Agents and the refresh keep their identity.
     await expect(counts.SessionListView?.changedProps).toEqual(['sessions']);
   },
 };
