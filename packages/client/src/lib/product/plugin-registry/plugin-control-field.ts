@@ -131,8 +131,17 @@ export class ControlField {
   }
 
   private echoed(edit: Edit): boolean {
+    return this.echoes(edit) && Object.is(edit.value, this.current);
+  }
+
+  /*
+   * Whether the edit's payload is this field's value. A node may echo two props, as an Inspector echoes `open` and its
+   * search's `value`; the field holds one, so an edit of the other must not land in it, or closing the Inspector would
+   * show `false` as its search text.
+   */
+  private echoes(edit: Edit): boolean {
     return (
-      edit.rules.value !== undefined && Object.is(edit.value, this.current)
+      edit.rules.value !== undefined && edit.rules.value === this.rules.value
     );
   }
 
@@ -140,7 +149,7 @@ export class ControlField {
     const sequence =
       Math.max(this.accepted.sequence, ...this.pending.keys()) + 1;
 
-    const value = edit.rules.value ? edit.value : this.current;
+    const value = this.echoes(edit) ? edit.value : this.current;
 
     this.pending.set(sequence, { value, blocks: edit.rules.blocks });
 

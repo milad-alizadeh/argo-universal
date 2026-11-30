@@ -36,15 +36,15 @@ export interface BandGeometryInput {
   listed: boolean;
   // Whether the title bar has Back and Forward.
   history: boolean;
-  // The Session's Expand and Inspector toggle, pinned at the row's end.
-  session: boolean;
+  // Expand and the Inspector toggle, pinned at the row's end, for a Session or a page's own Inspector.
+  pinned: boolean;
   // The page's buttons and the Workbench toggle, which ride the Inspector's edge, as laid out.
   movingWidth: number;
 }
 
 // The buttons pinned at the trailing end: Expand, then the Inspector toggle.
-const pinnedWidth = (session: boolean): number =>
-  session ? bandButton * 2 + bandButtonGap : 0;
+const pinnedWidth = (pinned: boolean): number =>
+  pinned ? bandButton * 2 + bandButtonGap : 0;
 
 type RowInput = {
   layout: Pick<BandGeometryInput['layout'], 'safeTop' | 'panesTop'>;
@@ -86,8 +86,11 @@ export const leadingPill = (
   );
 
 // The buttons on the closed Inspector's capsule: the page's and the Workbench's, then the pinned pair.
-function trailingButtons({ session, movingWidth }: BandGeometryInput): number {
-  const pinned = pinnedWidth(session);
+function trailingButtons({
+  pinned: held,
+  movingWidth,
+}: BandGeometryInput): number {
+  const pinned = pinnedWidth(held);
   const gap = pinned > 0 && movingWidth > 0 ? bandButtonGap : 0;
 
   return movingWidth + gap + pinned;
@@ -121,7 +124,7 @@ export function movingPlace(
   const { inspector } = input.layout;
 
   if (inspector.open) return { left: inspector.offset + inspectorRowPadding };
-  const pinned = pinnedWidth(input.session);
+  const pinned = pinnedWidth(input.pinned);
 
   return {
     right: pinnedRight(input) + pinned + (pinned > 0 ? bandButtonGap : 0),

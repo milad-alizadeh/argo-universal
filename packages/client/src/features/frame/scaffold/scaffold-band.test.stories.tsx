@@ -32,11 +32,15 @@ const pageAction = 'Page action';
 
 const backLabel = 'Back';
 
+const expandInspector = 'Expand Inspector';
+
+const hideInspector = 'Hide Inspector';
+
 const labelOf = (button: HTMLElement): string | null =>
   button.getAttribute('aria-label');
 
 // The trailing controls, in the order the band draws them.
-const trailingNames = [workbenchToggle, 'Expand Inspector', 'Show Inspector'];
+const trailingNames = [workbenchToggle, expandInspector, 'Show Inspector'];
 
 const sessionBand: WindowBandView = {
   session: {
@@ -119,7 +123,7 @@ function trailingCapsule(width: number): ScaffoldStory {
       await expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
 
       await expect(
-        canvas.getByRole('button', { name: 'Expand Inspector' }),
+        canvas.getByRole('button', { name: expandInspector }),
       ).toBeDisabled();
 
       for (const sidebarShown of [false, true]) {
@@ -147,14 +151,33 @@ export const OpenInspectorHoldsItsControls: ScaffoldStory = {
       await controlled.render({ inspectorState });
       await expect(canvas.queryByTestId(trailingCapsuleID)).toBeNull();
 
-      for (const name of [workbenchToggle, 'Hide Inspector'])
+      for (const name of [workbenchToggle, hideInspector])
         await expectInInspectorRow(canvas, name);
     }
 
     await controlled.render({ inspectorState: 'open' });
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Hide Inspector' }),
+    await userEvent.click(canvas.getByRole('button', { name: hideInspector }));
+    await expect(controlled.onInspectorStateChange).toHaveBeenCalledWith(
+      'closed',
     );
+  }),
+};
+
+// A page that holds its own Inspector, as a Plugin's does, gets Expand and the Inspector toggle without a Session's Workbench toggle.
+export const PageInspectorGetsItsToggle: ScaffoldStory = {
+  args: { band: null, inspectorAvailable: true },
+  play: controlledPlay(async ({ canvas, userEvent }, controlled) => {
+    await settleLayout(1440);
+    await controlled.render({ inspectorState: 'open' });
+
+    for (const name of [expandInspector, hideInspector])
+      await expectInInspectorRow(canvas, name);
+
+    await expect(
+      canvas.queryByRole('button', { name: workbenchToggle }),
+    ).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: hideInspector }));
     await expect(controlled.onInspectorStateChange).toHaveBeenCalledWith(
       'closed',
     );
@@ -453,7 +476,7 @@ function bandGeometry(canvas: ScaffoldCanvas): BandGeometry {
 }
 
 /*
- * A page that owns no Session claims nothing, so the band draws no control it has no subject for, and keeps the box
+ * A page that owns no Session and holds no Inspector claims nothing, so the band draws no control it has no subject for, and keeps the box
  * and the leading group it has where the controls are drawn.
  */
 export const PageWithoutASessionDropsTheTrailingControls: ScaffoldStory = {
@@ -461,7 +484,8 @@ export const PageWithoutASessionDropsTheTrailingControls: ScaffoldStory = {
   play: controlledPlay(async ({ canvas }, controlled) => {
     await settleLayout('wide');
     const withSession = bandGeometry(canvas);
-    await controlled.render({ band: null });
+    // A page with neither a Session nor an Inspector of its own, as Settings.
+    await controlled.render({ band: null, inspectorAvailable: false });
     await expect(canvas.getByTestId(windowBand)).toBeVisible();
     await expect(canvas.queryByTestId(trailingGroup)).toBeNull();
 

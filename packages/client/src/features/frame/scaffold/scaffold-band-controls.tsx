@@ -11,7 +11,7 @@ import type { BandRef } from '../hooks/band-motion-types';
 import { BandCapsule } from './band-capsule';
 import { bandToggleAppearance } from './band-control-appearance';
 import { movingPlace, pinnedRight, trailingPill } from './band-geometry';
-import { bandGeometryInput, inBand } from './band-input';
+import { bandGeometryInput, hasPinnedControls, inBand } from './band-input';
 import { workbenchDrawn } from './frame-layout';
 import { inspectorOffered, moveInspector } from './inspector-column';
 import type { PartReads, ScaffoldPartProps } from './use-scaffold-layout';
@@ -96,10 +96,8 @@ function MovingControls(parts: ScaffoldPartProps): ReactNode {
   );
 }
 
-const hasControls = ({
-  scaffold,
-}: Pick<ScaffoldPartProps, 'scaffold'>): boolean =>
-  Boolean(scaffold.band?.session ?? scaffold.band?.actions);
+const hasControls = (parts: Pick<ScaffoldPartProps, 'scaffold'>): boolean =>
+  Boolean(parts.scaffold.band?.actions) || hasPinnedControls(parts);
 
 type MovingProps = ScaffoldPartProps & { movingRef: BandRef };
 
@@ -134,7 +132,7 @@ function MovingGroup({ movingRef, ...parts }: MovingProps): ReactElement {
 
 // Expand and the Inspector toggle keep one place in the window, open or closed, at the panes' right edge.
 function PinnedGroup(parts: ScaffoldPartProps): ReactElement | null {
-  if (!parts.scaffold.band?.session) return null;
+  if (!hasPinnedControls(parts)) return null;
 
   return (
     <View
