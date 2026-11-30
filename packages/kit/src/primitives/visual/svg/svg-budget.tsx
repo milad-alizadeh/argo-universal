@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { Platform } from 'react-native';
 
 // Chromium keeps 16 live WebGL contexts a page and Skia takes one per chart, so Skia tiles stop short of it.
 const tileLimits = { svg: 24, skia: 14 };
@@ -15,13 +16,23 @@ type DrawingKind = keyof typeof tileLimits;
 
 type Budgets = Record<DrawingKind, DrawingBudget>;
 
+interface DrawingEntry {
+  index: number;
+  listener: () => void;
+}
+
 class DrawingBudget {
-  private readonly entries = new Map<string, () => void>();
+  private readonly entries = new Map<string, DrawingEntry>();
+  private slots = new Set<string>();
 
   public constructor(private readonly limit: number) {}
 
-  public subscribe(id: string, listener: () => void): () => void {
-    this.entries.set(id, listener);
+  public subscribe(
+    id: string,
+    index: number,
+    listener: () => void,
+  ): () => void {
+    this.entries.set(id, { index, listener });
     this.notify();
 
     return () => {
@@ -31,11 +42,16 @@ class DrawingBudget {
   }
 
   public draws(id: string): boolean {
-    return [...this.entries.keys()].slice(0, this.limit).includes(id);
+    return this.slots.has(id);
   }
 
   private notify(): void {
-    for (const listener of this.entries.values()) listener();
+    // A recycled cell keeps its subscription while visible. Rank by its row index,
+    // so earlier tiles take precedence even when they became visible later.
+    const ordered = [...this.entries].sort(([, a], [, b]) => a.index - b.index);
+    this.slots = new Set(ordered.slice(0, this.limit).map(([id]) => id));
+
+    for (const { listener } of this.entries.values()) listener();
   }
 }
 
@@ -46,7 +62,13 @@ const newBudgets = (): Budgets => ({
   skia: new DrawingBudget(tileLimits.skia),
 });
 
-export const SvgCellVisible = createContext<boolean | null>(null);
+interface TileDrawing {
+  index: number;
+  visible: boolean;
+  intersects: boolean;
+}
+
+export const SvgCell = createContext<TileDrawing | null>(null);
 
 // A screen shares one budget across its lists; recycled cells release their place when hidden.
 export function SvgBudget({ children }: { children: ReactNode }): ReactNode {
@@ -61,6 +83,7 @@ const noSubscription = (): (() => void) => () => {};
 interface CellDrawing {
   budget: DrawingBudget | null;
   visible: boolean;
+  index: number;
 }
 
 const budgetFor = (
@@ -70,22 +93,25 @@ const budgetFor = (
 
 function useCellDrawing(kind: DrawingKind): CellDrawing {
   const inherited = useContext(BudgetContext);
-  const cell = useContext(SvgCellVisible);
+  const cell = useContext(SvgCell);
+
+  const webChart = kind === 'skia' && Platform.OS === 'web';
 
   return {
-    budget: cell === null ? null : budgetFor(inherited, kind),
-    visible: cell ?? true,
+    budget: cell ? budgetFor(inherited, kind) : null,
+    visible: (webChart ? cell?.intersects : cell?.visible) ?? true,
+    index: webChart ? (cell?.index ?? 0) : 0,
   };
 }
 
 export function useSvgDrawing(kind: DrawingKind = 'svg'): boolean {
-  const { budget, visible } = useCellDrawing(kind);
+  const { budget, visible, index } = useCellDrawing(kind);
   const id = useId();
 
   const subscribe = useCallback(
     (listener: () => void) =>
-      subscribeDrawing({ budget, visible }, id, listener),
-    [budget, visible, id],
+      subscribeDrawing({ budget, visible, index }, id, listener),
+    [budget, visible, index, id],
   );
 
   return useSyncExternalStore(
@@ -96,9 +122,11 @@ export function useSvgDrawing(kind: DrawingKind = 'svg'): boolean {
 }
 
 function subscribeDrawing(
-  { budget, visible }: CellDrawing,
+  { budget, visible, index }: CellDrawing,
   id: string,
   listener: () => void,
 ): () => void {
-  return budget && visible ? budget.subscribe(id, listener) : noSubscription();
+  return budget && visible
+    ? budget.subscribe(id, index, listener)
+    : noSubscription();
 }

@@ -50,6 +50,7 @@ function ChartTile(tile: Tile): React.JSX.Element {
 export const Wall: Story = {
   render: () => (
     <List
+      accessibilityLabel="Metrics"
       layout="grid"
       columns="auto"
       tileSize="sm"
