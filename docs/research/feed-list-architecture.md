@@ -330,6 +330,47 @@ Step 6 is the risky one. Each corrector was added for a fault somebody saw. Remo
 
 The fallback is the plain ScrollView with a bounded window, the last row of the comparison. It cannot overlap, because Yoga places the rows. It costs mounting every row in the window on open, and it needs a rule for dropping rows far from the reader, which is custom code this repo avoids. It is worth a prototype on a device only if the Release measurement after step 3 still shows rows over each other with no row changing height. I would not switch to FlashList in any case. It moves us sideways.
 
+## What was built, and what the iPhone measured
+
+Added 2026-11-30, after the rebuild. ADR-0069 records the decision. Numbers are from an iPhone 16 Pro on a Debug build, in a Session of about 830 rows and 142,000 pt.
+
+What changed: Legend List 3.9.2 with one patch hunk left (upstream #547 / PR #549); the Feed draws `LegendList` itself with only its documented props; the frame-loop anchor steering, the three anchoring modes, the animated follow, the hand-written row sizes, the restore-and-seek code and the web wheel and glide code are deleted.
+
+| Measure | Before the rebuild (#2784's head) | After |
+|---|---|---|
+| Rows drawn over each other during a fling pass | 0 ms | 0 ms |
+| Rows that changed height after their first layout | 0 | 0 |
+| Scripted fling plan of 13.8 s (Legend's `scrollToOffset`) | 31.7 s | 28.4 to 28.9 s |
+| Cold open: first rows, scroll moves | not taken | 0.9 to 1.1 s, 1 to 2 moves |
+| Reopen of an idle Session: first rows, scroll moves | not taken | 0.7 s, 0 moves |
+
+### Collapsibles
+
+Opening and closing a Tool call or a Tool call group, three times each, sampled every JavaScript frame.
+
+| | Animated, as before | Snapped |
+|---|---|---|
+| Height steps per toggle | 11 to 15 over 150 to 420 ms | 1 |
+| Frames over 34 ms per toggle | 2 to 6, the longest 567 ms | the one commit, 100 to 290 ms |
+| Header drift with the row in view | 0 pt | 0 pt |
+| Rows in view while a row above them toggles | moved back 1 to 5 times, by up to 52 pt | 0 pt in Legend's own positions; one scroll adjustment of exactly the size change |
+| Rows over each other | 0 frames | 0 frames |
+
+The animation was a JavaScript frame loop that set React state and laid the list out again on every step, so it ran at about a third of the frame rate. Asking the list to measure on every step with `useSyncLayout` did not stop the rows in view from moving back. Only the single step did.
+
+### Blank screen on a hard fling
+
+Legend's own `scrollToOffset` renders its destination before it scrolls, so a scripted pass with it shows 1 to 3 blank stills of about 15. A finger does not do that. Scrolling the native scroll view directly, 6,000 pt every 300 ms, is the honest test, and stills agree with a per-frame estimate of how much of the view the mounted rows cover.
+
+| Setting | More than half the view blank, per pass of about 28 s | Pass time | Longest JavaScript stall |
+|---|---|---|---|
+| `drawDistance` 1600, as shipped | 14.0 to 17.5 s; 9 to 10 blank stills of about 21 | 27 to 29 s | 1.1 to 1.2 s |
+| `drawDistance` 3200 | 10.8 to 13.5 s | 30 s | 1.4 s |
+| `drawDistance` 6400 | 6.9 to 7.6 s | 32 to 35 s | 1.6 s |
+| `recycleItems` off | 16.4 to 18.3 s | 27 to 30 s | 1.0 to 1.1 s |
+
+A larger `drawDistance` is the only prop that reduces the blank time, and it lengthens each stall. The JavaScript thread ran at 2 to 3 frames a second through every pass, so the limit is JavaScript on this build. Production-mode JavaScript on the phone has not been measured. Until it is, the shipped `drawDistance` stays at 1600.
+
 ## Not verified
 
 - Nothing in this report was measured on a Release build. The JavaScript frame rates are from a Debug build.
