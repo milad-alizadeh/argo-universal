@@ -17,23 +17,12 @@ import {
   microphoneReplacer,
   offerWithCandidates,
 } from './peer-media';
+import {
+  configureConversationAudio,
+  openPhoneCapture,
+} from './phone-conversation-audio';
 import { PhoneLevelSampler } from './phone-level-sampler';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
-
-function configureConversationAudio(): void {
-  void setAudioModeAsync({
-    playsInSilentMode: true,
-    allowsRecording: true,
-    shouldRouteThroughEarpiece: false,
-    interruptionMode: 'doNotMix',
-    shouldPlayInBackground: true,
-    allowsBackgroundRecording: true,
-  }).catch((cause: unknown) => {
-    const message = cause instanceof Error ? cause.message : String(cause);
-
-    console.error('Could not configure iPhone Conversation audio', message);
-  });
-}
 
 // The levels the peer's stats gave last. A phone has no AnalyserNode, so the band is moved by these.
 const levels = { input: 0, output: 0 };
@@ -124,7 +113,9 @@ class PhonePeer implements VoicePeer<PhoneStream> {
 class PhonePlayback implements VoicePlayback {
   private readonly cancelSpeakerRoute =
     Platform.OS === 'ios'
-      ? requestPhoneSpeakerRoute(configureConversationAudio)
+      ? requestPhoneSpeakerRoute(
+          () => void configureConversationAudio(setAudioModeAsync),
+        )
       : undefined;
 
   public constructor(private readonly stream: PhoneStream) {}
@@ -158,9 +149,17 @@ const noPlayback: VoicePlayback = {
   spectrum: (into) => void into.fill(0),
 };
 
+const capturePhoneMicrophone = (): Promise<PhoneStream> =>
+  mediaDevices.getUserMedia({ audio: true });
+
 const environment: ConversationEnvironment<PhoneStream> = {
-  openMicrophone: async () =>
-    new PhoneMicrophone(await mediaDevices.getUserMedia({ audio: true })),
+  openMicrophone: async () => {
+    const stream = await (Platform.OS === 'ios'
+      ? openPhoneCapture(setAudioModeAsync, capturePhoneMicrophone)
+      : capturePhoneMicrophone());
+
+    return new PhoneMicrophone(stream);
+  },
   openSilence: () => {
     throw new Error('A phone plays no voice preview yet.');
   },

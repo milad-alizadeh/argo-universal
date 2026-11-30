@@ -9,7 +9,9 @@ export interface ConversationConnection {
   // Opens the connection and returns the offer the Conversation provider answers.
   createOffer: () => Promise<string>;
   // Completes the connection with the provider's answer.
-  accept: (answer: string) => Promise<void>;
+  accept: (answer: string, conversationId?: string) => Promise<void>;
+  // The Server's Conversation this App has answered with its own media peer.
+  conversationId: () => string | undefined;
   // Stops the microphone sending sound without ending the call. A connection with no call running ignores it.
   setMicrophoneMuted: (muted: boolean) => void;
   // Sets the voice's output volume to zero, or back, without ending the call. A connection with no call running ignores it.

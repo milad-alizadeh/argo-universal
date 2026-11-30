@@ -1,8 +1,10 @@
-import type { ConversationStatus } from '@repo/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
 import { createWebRtcConversationConnection } from '../stores/webrtc-conversation-connection';
-import type { ConversationConnection } from '../types/conversation-connection';
+import type {
+  ConversationConnection,
+  ConversationMutes,
+} from '../types/conversation-connection';
 import { followConversation } from './follow-conversation';
 import { callIn, statusOf } from './session-conversation.test.mocks';
 
@@ -10,7 +12,7 @@ interface App {
   environment: FakeEnvironment;
   connection: ConversationConnection;
   // Where the statuses the App hears from the Server go.
-  hear: (status: ConversationStatus) => void;
+  hear: ReturnType<typeof followConversation>;
 }
 
 function app(): App {
@@ -31,6 +33,105 @@ describe("the App's voice connection follows the Server's call", () => {
 
     expect(environment.microphone.stopped).toBe(true);
     expect(environment.peer.closed).toBe(true);
+  });
+
+  it.each(['app-disconnected', 'server-restart', 'person'] as const)(
+    'only reopens this App’s lost Conversation after %s',
+    async (reason) => {
+      const { connection } = app();
+
+      const reopen =
+        vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
+
+      const hear = followConversation(connection);
+      const call = callIn('s1');
+      await connection.createOffer();
+      await connection.accept('answer', call.conversationId);
+      hear(statusOf(call));
+
+      const ended =
+        reason === 'server-restart'
+          ? null
+          : {
+              conversationId: call.conversationId,
+              sessionId: call.sessionId,
+              reason,
+            };
+
+      hear(statusOf(null, { ended }), reopen);
+      hear(statusOf(null, { ended }), reopen);
+
+      expect(reopen.mock.calls).toEqual(
+        reason === 'person'
+          ? []
+          : [['s1', { microphone: false, speaker: false }]],
+      );
+    },
+  );
+
+  it('waits for the replacement Engine and keeps the previous mutes', async () => {
+    const { environment, connection, hear } = app();
+
+    const reopen =
+      vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
+
+    const call = callIn('s1');
+    await connection.createOffer();
+    await connection.accept('answer', call.conversationId);
+    hear(statusOf(call));
+
+    connection.setMicrophoneMuted(true);
+
+    const ended = {
+      conversationId: call.conversationId,
+      sessionId: call.sessionId,
+      reason: 'engine-stopped' as const,
+    };
+
+    hear(statusOf(null, { ended }), reopen);
+    expect(environment.microphone.stopped).toBe(true);
+
+    hear(statusOf(null), reopen, false);
+
+    expect(reopen).not.toHaveBeenCalled();
+
+    hear(statusOf(null), reopen);
+
+    expect(reopen).toHaveBeenCalledExactlyOnceWith('s1', {
+      microphone: true,
+      speaker: false,
+    });
+  });
+
+  it('keeps the same peer when the Server keeps the Conversation across a brief outage', async () => {
+    const { environment, connection, hear } = app();
+
+    const reopen =
+      vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
+
+    const call = callIn('s1');
+    await connection.createOffer();
+    await connection.accept('answer', call.conversationId);
+    hear(statusOf(call));
+
+    hear(statusOf(call), reopen, false);
+    hear(statusOf(call), reopen);
+
+    expect(reopen).not.toHaveBeenCalled();
+    expect(environment.peer.closed).toBe(false);
+  });
+
+  it('cannot reopen a Conversation carried by another App', () => {
+    const { hear } = app();
+
+    const reopen =
+      vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
+
+    hear(statusOf(callIn('s1')), reopen);
+    hear(statusOf(null), reopen, false);
+    hear(statusOf(null), reopen);
+
+    expect(reopen).not.toHaveBeenCalled();
   });
 
   it('keeps the microphone while the call runs', async () => {

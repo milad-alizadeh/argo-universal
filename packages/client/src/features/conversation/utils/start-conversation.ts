@@ -1,9 +1,10 @@
+import type { ConversationStartOutput } from '@repo/contracts';
 import type { ConversationConnection } from '../types/conversation-connection';
 import { offerTo } from './offer-to';
 
 interface CallStart {
   // Asks the Server to start the call with the offer; resolves with the Conversation provider's answer.
-  send: (offer: string) => Promise<{ answer: string }>;
+  send: (offer: string) => Promise<ConversationStartOutput>;
   // Opens the page's live Feed again when the Server had closed it.
   resumeFeed: () => void;
 }
@@ -20,7 +21,8 @@ export const startConversation = (
   offerTo(connection, (offer) =>
     send(offer)
       .then(
-        ({ answer }) => connection?.accept(answer),
+        ({ answer, conversationId }) =>
+          connection?.accept(answer, conversationId),
         () => connection?.close(),
       )
       .finally(resumeFeed),

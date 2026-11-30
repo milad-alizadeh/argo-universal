@@ -1,6 +1,8 @@
 import type { ConversationStatus } from '@repo/contracts';
 import { useEffect, useMemo, type JSX, type ReactNode } from 'react';
+import { useConnectionState } from '#features/connection';
 import { useShowsServer } from '#features/servers';
+import { useStartCall } from '../hooks/use-conversation-reads';
 import { useConversationStatus } from '../hooks/use-conversation-status';
 import { useReportedConversationDevices } from '../hooks/use-reported-conversation-devices';
 import type { ConversationConnection } from '../types/conversation-connection';
@@ -28,6 +30,8 @@ interface HostProps {
   connection: ConversationConnection;
   // The Server's standing for the call, as `conversation.watch` gives it.
   status: ConversationStatus;
+  reopen?: ReturnType<typeof useStartCall>;
+  online?: boolean;
   children: ReactNode;
 }
 
@@ -38,11 +42,13 @@ interface HostProps {
 export function ConversationConnectionHost({
   connection,
   status,
+  reopen,
+  online,
   children,
 }: HostProps): JSX.Element {
   const hear = useMemo(() => followConversation(connection), [connection]);
 
-  useEffect(() => hear(status), [hear, status]);
+  useEffect(() => hear(status, reopen, online), [hear, status, reopen, online]);
 
   return (
     <ConversationConnectionProvider value={connection}>
@@ -52,9 +58,21 @@ export function ConversationConnectionHost({
 }
 
 // The host, following the Server's call from the root of the App.
-function ServerConversationHost(props: Omit<HostProps, 'status'>): JSX.Element {
+function ServerConversationHost({
+  connection,
+  children,
+}: Pick<HostProps, 'connection' | 'children'>): JSX.Element {
+  const reopen = useStartCall(connection);
+
   return (
-    <ConversationConnectionHost {...props} status={useConversationStatus()} />
+    <ConversationConnectionHost
+      connection={connection}
+      status={useConversationStatus()}
+      online={useConnectionState() === 'open'}
+      reopen={reopen}
+    >
+      {children}
+    </ConversationConnectionHost>
   );
 }
 

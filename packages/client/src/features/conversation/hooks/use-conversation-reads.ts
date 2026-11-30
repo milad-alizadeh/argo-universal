@@ -1,8 +1,14 @@
-import type { ConversationStartInput } from '@repo/contracts';
+import type {
+  ConversationStartInput,
+  ConversationStartOutput,
+} from '@repo/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTRPC } from '#features/connection';
 import { placedConversation } from '../stores/placed-conversation';
-import type { ConversationConnection } from '../types/conversation-connection';
+import type {
+  ConversationConnection,
+  ConversationMutes,
+} from '../types/conversation-connection';
 import { startConversation } from '../utils/start-conversation';
 
 // A Session's title as the Sessions list reads it; none until it loads, or without a Session.
@@ -22,9 +28,12 @@ export function useSessionTitle(
 
 const nothingToResume = (): void => {};
 
-type Start = (input: ConversationStartInput) => Promise<{ answer: string }>;
+type Start = (
+  input: ConversationStartInput,
+) => Promise<ConversationStartOutput>;
 
 interface Placing {
+  mutes?: ConversationMutes;
   start: Start;
   end: (sessionId: string) => void;
   // Reads the Server's status again, so it carries the call before the placed one gives way.
@@ -42,7 +51,7 @@ const unwanted = (): Error =>
 function sendWhileWanted(
   sessionId: string,
   { start, end }: Pick<Placing, 'start' | 'end'>,
-): (offer: string) => Promise<{ answer: string }> {
+): (offer: string) => Promise<ConversationStartOutput> {
   return async (offer) => {
     if (!placedConversation.holds(sessionId)) throw unwanted();
     const started = await start({ sessionId, offer });
@@ -59,8 +68,17 @@ async function placeCall(
   connection: ConversationConnection | null,
   placing: Placing,
 ): Promise<void> {
+  const { mutes } = placing;
+  const send = sendWhileWanted(sessionId, placing);
   await startConversation(connection, {
-    send: sendWhileWanted(sessionId, placing),
+    send: (offer) => {
+      if (mutes) {
+        connection?.setMicrophoneMuted(mutes.microphone);
+        connection?.setSpeakerMuted(mutes.speaker);
+      }
+
+      return send(offer);
+    },
     resumeFeed: placing.resumeFeed,
   });
   await placing.refresh();
@@ -89,11 +107,14 @@ function usePlacing(resumeFeed: () => void): Placing {
 export function useStartCall(
   connection: ConversationConnection | null,
   resumeFeed: () => void = nothingToResume,
-): (sessionId: string) => void {
+): (sessionId: string, mutes?: ConversationMutes) => void {
   const placing = usePlacing(resumeFeed);
 
-  return (sessionId) => {
+  return (sessionId, mutes) => {
     placedConversation.place(sessionId);
-    void placeCall(sessionId, connection, placing);
+    void placeCall(sessionId, connection, {
+      ...placing,
+      ...(mutes && { mutes }),
+    });
   };
 }

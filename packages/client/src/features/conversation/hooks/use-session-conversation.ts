@@ -58,7 +58,10 @@ function useActions(
 
   return {
     start: useStartHere(page, connection),
-    end: () => endHere(page.sessionId, end.mutate),
+    end: () => {
+      connection?.close();
+      endHere(page.sessionId, end.mutate);
+    },
     setMicrophoneMuted: mutes.setMicrophoneMuted,
     setSpeakerMuted: mutes.setSpeakerMuted,
     open: (target) => navigate(sessionHref(target)),

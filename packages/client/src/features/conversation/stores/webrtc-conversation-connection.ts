@@ -37,6 +37,7 @@ const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
  * A call is never recorded or stored; only a preview's greeting may be, for the Server to keep (ADR-0064).
  */
 class WebRtcConversationConnection<Stream> implements ConversationConnection {
+  private answeredId: string | undefined;
   private held: HeldConversation<Stream> | undefined;
   private readonly previews = new ConnectionPreview<Stream>();
   // The microphone and speaker this Device chose; every call starts on them.
@@ -126,8 +127,17 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     return held;
   }
 
-  public async accept(answer: string): Promise<void> {
-    await this.held?.peer.accept(answer);
+  public async accept(answer: string, conversationId?: string): Promise<void> {
+    const held = this.held;
+
+    if (!held) return;
+    await held.peer.accept(answer);
+
+    if (this.held === held) this.answeredId = conversationId;
+  }
+
+  public conversationId(): string | undefined {
+    return this.answeredId;
   }
 
   public setMicrophoneMuted(muted: boolean): void {
@@ -176,6 +186,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   public close(): void {
     const { held } = this;
     this.held = undefined;
+    this.answeredId = undefined;
     this.store.reset();
     held?.release();
   }
