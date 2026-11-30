@@ -102,6 +102,7 @@
     "./kit-tokens": "./src/kit-tokens.ts",
     "./chart-fence": "./src/chart/chart-fence.ts",
     "./kit-diagram": "./src/diagram/index.ts",
+    "./kit-chart": "./src/chart/chart-swatches.ts",
     "./kit-moves": "./src/kit-moves.ts",
     "./kit-presses": "./src/kit-presses.ts",
     "./plugins/wire-node-key": "./src/plugins/wire-node-key.ts",

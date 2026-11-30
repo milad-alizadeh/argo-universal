@@ -10,8 +10,10 @@ import {
 import { View } from 'react-native';
 import { markdownBlockClassNames } from '#kit/markdown-marks';
 import { cn } from '#kit/utils';
-import { keyedBlocks, keyedTokens } from './block-keys';
+import { type KeyedToken, keyedBlocks, keyedTokens } from './block-keys';
 import { ClampText } from './clamp-text';
+import { FenceRow } from './fence-row';
+import { blockRuns } from './fence-runs';
 import {
   CodeToken,
   DefToken,
@@ -23,7 +25,7 @@ import {
   TextToken,
 } from './leaf-block-tokens';
 import { type BlockTokenProps, byType } from './markdown-tokens';
-import { MarkdownTone } from './markdown-tone';
+import { MarkdownFencePairing, MarkdownTone } from './markdown-tone';
 import { TableToken } from './table-token';
 
 interface ListItemProps {
@@ -130,11 +132,25 @@ const Block = memo(function Block({
 });
 
 export function Blocks({ tokens, streaming }: BlocksProps): ReactNode[] {
+  const pairs = useContext(MarkdownFencePairing);
   const blocks = keyedBlocks(tokens);
+  const lastKey = blocks.at(-1)?.key;
 
-  const last = blocks.length - 1;
+  const draw = ({ token, key }: KeyedToken): ReactNode => (
+    <Block key={key} token={token} streaming={streaming && key === lastKey} />
+  );
 
-  return blocks.map(({ token, key }, index) => (
-    <Block key={key} token={token} streaming={streaming && index === last} />
-  ));
+  return blockRuns(blocks, pairs).map((run) =>
+    run.kind === 'block' ? (
+      draw(run.block)
+    ) : (
+      <FenceRow
+        key={run.key}
+        cells={run.blocks.map((block) => ({
+          key: block.key,
+          node: draw(block),
+        }))}
+      />
+    ),
+  );
 }

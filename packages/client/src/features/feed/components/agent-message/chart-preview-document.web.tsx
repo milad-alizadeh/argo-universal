@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Uniwind } from 'uniwind';
 import { FeedContent } from '../feed-content/feed-content';
-import { renderChartFence } from './chart-fence';
+import { pairsChartFence, renderChartFence } from './chart-fence';
 import {
   awaitChartDrawing,
   chartPreviewRootId,
@@ -68,6 +68,7 @@ export function ChartPreviewDocument(): React.JSX.Element | null {
       <FeedContent
         content={[{ type: 'text', text: draft.fence }]}
         renderFence={renderChartFence}
+        pairsFence={pairsChartFence}
       />
     </View>
   );

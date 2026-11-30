@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { chartDefaults, tones } from '../kit-tokens';
+import { chartSwatches, swatchKey } from '../chart/chart-swatches';
+import { chartDefaults, chartPalettes, chartRoles, tones } from '../kit-tokens';
 import { svgProps } from './core-kit-props';
 import { svgCharacterLimit } from './wire-limits';
 
@@ -18,16 +19,34 @@ const point = z.strictObject({ x: number, y: number });
 
 const series = z.strictObject({
   name: label,
-  tone: z.enum(tones),
+  role: z
+    .enum(chartRoles)
+    .optional()
+    .describe(
+      'What the series is: subject, compare, baseline, target, good, risk or bad. Argo picks its colour and line.',
+    ),
+  tone: z.enum(tones).optional(),
   points: z
     .array(point)
     .max(chartLimits.pointsPerSeries)
     .refine(distinctXs, 'each series must use distinct x values'),
 });
 
-export const chartProps = z.strictObject({
+export const chartFields = z.strictObject({
   kind: z.enum(['line', 'bar', 'area', 'scatter', 'pie', 'donut']),
-  label,
+  label: label.describe(
+    "The Chart's title, shown above it when it stands alone.",
+  ),
+  subtitle: label
+    .optional()
+    .describe('A line under the title, such as the range or unit.'),
+  palette: z
+    .enum(chartPalettes)
+    .optional()
+    .meta({ default: chartDefaults.palette })
+    .describe(
+      'Colours for series without a role or tone: categories, ordered (light to dark) or diverging (bad to good).',
+    ),
   stacked: z.boolean().optional(),
   grid: z
     .boolean()
@@ -38,8 +57,21 @@ export const chartProps = z.strictObject({
   series: z
     .array(series)
     .max(chartLimits.series)
-    .refine(distinctTones, 'series must use distinct tones'),
+    .refine(singleColourSource, 'a series takes a role or a tone, not both'),
 });
+
+// Two series that resolve to one colour and line could not be told apart.
+export const withDistinctSwatches = <
+  T extends z.ZodType<z.output<typeof chartFields>>,
+>(
+  schema: T,
+): T =>
+  schema.refine(distinctSwatches, {
+    message: 'series must draw in distinct colours',
+    path: ['series'],
+  });
+
+export const chartProps = withDistinctSwatches(chartFields);
 
 export const canvasProps = z.strictObject({
   label,
@@ -98,8 +130,16 @@ export const visualSchemas = new Map<string, z.ZodObject>(
   Object.entries({ Svg: svgProps.strict(), ...visualDataProps }),
 );
 
-function distinctTones(data: z.output<typeof series>[]): boolean {
-  return new Set(data.map((item) => item.tone)).size === data.length;
+function singleColourSource(data: z.output<typeof series>[]): boolean {
+  return data.every((item) => !(item.role && item.tone));
+}
+
+export type ChartFieldsData = z.output<typeof chartFields>;
+
+function distinctSwatches(chart: ChartFieldsData): boolean {
+  const keys = chartSwatches(chart).map(swatchKey);
+
+  return new Set(keys).size === keys.length;
 }
 
 function distinctXs(points: z.output<typeof point>[]): boolean {

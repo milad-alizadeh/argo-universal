@@ -130,8 +130,8 @@ describe('pieSlices', () => {
     const empty: ChartSeries = { name: 'Docs', tone: 'muted', points: [] };
 
     expect(pieSlices([files, tests, empty])).toEqual([
-      { key: 's0', name: 'Files', tone: 'info', value: 8 },
-      { key: 's1', name: 'Tests', tone: 'success', value: 5 },
+      { key: 's0', index: 0, name: 'Files', value: 8 },
+      { key: 's1', index: 1, name: 'Tests', value: 5 },
     ]);
   });
 
@@ -164,10 +164,10 @@ describe('chartTable', () => {
 });
 
 describe('pieLegend', () => {
-  it('names each slice with its tone and share of the whole', () => {
+  it('names each slice with its share of the whole', () => {
     expect(pieLegend([files, tests])).toEqual([
-      { key: 's0', name: 'Files', tone: 'info', percent: '62%' },
-      { key: 's1', name: 'Tests', tone: 'success', percent: '38%' },
+      { key: 's0', name: 'Files', percent: '62%' },
+      { key: 's1', name: 'Tests', percent: '38%' },
     ]);
   });
 

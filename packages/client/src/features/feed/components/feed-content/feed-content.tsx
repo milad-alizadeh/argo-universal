@@ -84,6 +84,7 @@ function FeedNonTextContent({
 interface TextDrawing {
   streaming: boolean;
   renderFence?: MarkdownProps['renderFence'];
+  pairsFence?: MarkdownProps['pairsFence'];
   // Words a Conversation is still saying draw in the muted colour; nothing else about the text changes.
   tone?: 'muted';
 }
@@ -96,7 +97,7 @@ interface FeedContentBlockProps extends TextDrawing {
 
 const markdown = (
   text: string,
-  { streaming, tone, renderFence }: TextDrawing,
+  { streaming, tone, renderFence, pairsFence }: TextDrawing,
 ): React.JSX.Element => (
   <Markdown
     text={text}
@@ -104,6 +105,7 @@ const markdown = (
     selectable
     tone={tone}
     renderFence={renderFence}
+    pairsFence={pairsFence}
   />
 );
 
@@ -136,7 +138,7 @@ const keyedBlocks = ({
   rowId,
 }: KeyedBlocks): ({ key: string } & Omit<
   FeedContentBlockProps,
-  'tone' | 'renderFence'
+  'tone' | 'renderFence' | 'pairsFence'
 >)[] =>
   withOccurrenceKeys(content, blockType).map(({ item, key }, index) => ({
     key,
@@ -149,6 +151,7 @@ interface FeedContentProps {
   content: readonly ContentBlock[];
   streaming?: boolean;
   renderFence?: MarkdownProps['renderFence'];
+  pairsFence?: MarkdownProps['pairsFence'];
   tone?: 'muted';
   // The row the blocks belong to, so its images open among the Feed's other images.
   rowId?: string;
@@ -158,6 +161,7 @@ export function FeedContent({
   content,
   streaming = false,
   renderFence,
+  pairsFence,
   tone,
   rowId,
 }: FeedContentProps): React.JSX.Element {
@@ -169,6 +173,7 @@ export function FeedContent({
           {...block}
           tone={tone}
           renderFence={renderFence}
+          pairsFence={pairsFence}
         />
       ))}
     </View>

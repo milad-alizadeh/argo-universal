@@ -4,6 +4,7 @@ import { ListTileContext } from '../../../list-context';
 import { CanvasBoundary, CanvasFallback } from '../canvas/canvas-boundary';
 import { useSvgDrawing } from '../svg/svg-budget';
 import type { ChartProps } from './chart-data';
+import { ChartHeading } from './chart-heading';
 import { ChartLoader } from './chart-loader';
 import { ChartTable } from './chart-table';
 import { useTableMounted } from './use-table-mounted';
@@ -23,9 +24,15 @@ const inlineFrame = {
 
 const stretch = { flex: 1 } as const;
 
+// The heading sits above the plot, so the plot keeps its proportions.
+const standalone = { width: '100%', gap: 10 } as const;
+
+const imageLabel = ({ label, subtitle }: ChartProps): string =>
+  subtitle ? `${label}, ${subtitle}` : label;
+
 const pressProps = (props: ChartProps): PressableProps => ({
   accessible: true,
-  accessibilityLabel: props.label,
+  accessibilityLabel: imageLabel(props),
   accessibilityRole: props.onPress ? 'button' : 'image',
   onPress: props.onPress,
   style: stretch,
@@ -76,7 +83,7 @@ export function Chart({
   if (fallback && !draws) return fallback;
 
   // The table sits beside the labelled drawing: inside it, an image or button would hide the rows.
-  const chart = (
+  const drawing = (
     <View style={tile ? tileFrame : inlineFrame}>
       <ChartImage props={props}>
         {fallback ? (
@@ -86,6 +93,16 @@ export function Chart({
         )}
       </ChartImage>
       {table ? <ChartTable props={props} /> : null}
+    </View>
+  );
+
+  // A tile's card names the Chart; standing alone, it carries its own title and legend.
+  const chart = tile ? (
+    drawing
+  ) : (
+    <View style={standalone}>
+      <ChartHeading props={props} />
+      {drawing}
     </View>
   );
 
