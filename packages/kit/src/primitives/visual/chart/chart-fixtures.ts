@@ -1,12 +1,9 @@
-import {
-  chartFields,
-  withDistinctSwatches,
-} from '@repo/contracts/plugins/visual-props';
+import { chartData } from '@repo/contracts/plugins/visual-props';
 import fixtures from '@repo/mocks/plugins/chart.json' with { type: 'json' };
 import type { ChartProps } from './chart';
 
 // One Plugin-shaped chart per kind, shared with the registry story and the Server's validation test.
-const drawnProps = withDistinctSwatches(chartFields.omit({ onPress: true }));
+const drawnProps = chartData;
 
 const chart = (name: keyof typeof fixtures): ChartProps =>
   drawnProps.parse(fixtures[name]);

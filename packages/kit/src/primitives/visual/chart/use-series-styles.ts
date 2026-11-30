@@ -43,7 +43,7 @@ function swatchColor(
   return typeof value === 'string' ? skiaColor(value) : '';
 }
 
-// Each series' colour and line from its role, tone or the Chart's palette, in the current theme.
+// Shades resolve through CSS variables, since the native theme carries only the semantic tones.
 export function useSeriesStyles(
   props: Pick<ChartProps, 'series' | 'palette'>,
 ): SeriesStyle[] {

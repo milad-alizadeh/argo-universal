@@ -46,3 +46,12 @@ it('keeps an existing tone as it was', () => {
 
   expect(only).toEqual({ family: 'warning', line: 'solid', emphasis: false });
 });
+
+it('moves an ordered palette off blue when the subject holds it', () => {
+  const swatches = chartSwatches({
+    palette: 'ordered',
+    series: [{ role: 'subject' }, {}, {}],
+  });
+
+  expect(families(swatches)).toEqual(['info', 'teal1', 'teal8']);
+});

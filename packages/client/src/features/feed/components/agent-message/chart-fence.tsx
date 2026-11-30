@@ -1,12 +1,16 @@
-import type { MarkdownFence } from '@repo/kit/primitives/content/markdown';
+import type {
+  MarkdownFence,
+  MarkdownFencePairing,
+} from '@repo/kit/primitives/content/markdown';
 import { Chart } from '@repo/kit/primitives/visual';
 import { parsedChartFence } from './parsed-chart-fence';
 
 const isChart = (language: string | undefined): boolean =>
   language?.trim().toLowerCase() === 'chart';
 
-// Two Charts sent back to back share a row on a wide Feed (ADR-0066).
-export const pairsChartFence = isChart;
+// Two drawn Charts sent back to back share a row on a wide Feed (ADR-0066); an open or broken fence stands alone.
+export const pairsChartFence: MarkdownFencePairing = ({ language, raw }) =>
+  isChart(language) && parsedChartFence(raw).valid;
 
 export function renderChartFence({
   language,

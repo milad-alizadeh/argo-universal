@@ -73,6 +73,11 @@ export const withDistinctSwatches = <
 
 export const chartProps = withDistinctSwatches(chartFields);
 
+// A Chart as data alone, as an Agent's fence and the kit's fixtures carry it.
+export const chartData = withDistinctSwatches(
+  chartFields.omit({ onPress: true }),
+);
+
 export const canvasProps = z.strictObject({
   label,
   width: number.positive(),

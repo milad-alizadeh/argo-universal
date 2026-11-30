@@ -105,7 +105,7 @@ const ChartPreviewInput = z.strictObject({
       `Use series for up to ${chartLimits.series} named series. Each series has a name of ${visualLabelLength.minimum} to ${visualLabelLength.maximum} characters and up to ${chartLimits.pointsPerSeries} points. ` +
       `Colour carries meaning, so do not pick colours. Give a series a role when it means something: ${chartRoles.join(', ')}. ` +
       'subject is the main series, compare a rival of equal weight, baseline a previous period or average (grey dashes), target a goal or limit (dark dots), and good, risk and bad are outcomes such as passed, flaky and failed. ' +
-      `Series without a role take colours from the palette: ${chartPalettes.join(', ')}. Use categories for unordered groups such as Projects, ordered for sizes or weeks, and diverging for a scale from bad to good. ` +
+      `Series without a role take colours from the palette: ${chartPalettes.join(', ')}. Use categories for unordered groups such as Projects, ordered for sizes or weeks, and diverging for a scale from bad to good (at most seven series). Two series may not draw alike. ` +
       'Each point has finite numeric x and y values. Each x must be unique within its series. ' +
       'The optional stacked and grid fields are booleans. Omit action fields. Two chart fences sent back to back share a row on wide screens.',
     examples: [example],

@@ -31,7 +31,7 @@ type SwatchChart = Pick<ChartFieldsData, 'palette'> & {
   series: readonly SwatchSeries[];
 };
 
-// Shade steps 200, 300, 400, 500 and 700, counted from 100 as 0.
+// Shade indexes count from the 100 step as 0.
 const step = { s200: 1, s300: 2, s400: 3, s500: 4, s700: 6 } as const;
 
 const plain = (family: ChartSwatch['family'], shade?: number): ChartSwatch =>
@@ -89,10 +89,12 @@ function categories(count: number, used: Set<string>): ChartSwatch[] {
   );
 }
 
-function orderedShades(count: number): ChartSwatch[] {
+function orderedShades(count: number, used: Set<string>): ChartSwatch[] {
+  const family = used.has('info') ? 'teal' : 'info';
+
   return Array.from({ length: count }, (_, index) =>
     plain(
-      'info',
+      family,
       count > 1
         ? ordered.first + spread(index, count, ordered.last - ordered.first)
         : ordered.single,
@@ -115,7 +117,7 @@ function paletteSwatches(
   count: number,
   used: Set<string>,
 ): ChartSwatch[] {
-  if (palette === 'ordered') return orderedShades(count);
+  if (palette === 'ordered') return orderedShades(count, used);
 
   if (palette === 'diverging') return diverging(count);
 

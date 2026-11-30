@@ -13,7 +13,7 @@ const columns = (width: number): number => (width >= pairWidth ? 2 : 1);
 const cellWidth = (width: number): number =>
   columns(width) === 2 ? (width - columnGap) / 2 : width;
 
-// Two to a row from the medium width, one below it; until measured, the fences stack.
+// Until measured, the fences stack, so a phone never draws a squeezed row first.
 export function FenceRow({
   cells,
 }: {

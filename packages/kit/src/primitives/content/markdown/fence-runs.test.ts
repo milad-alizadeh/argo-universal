@@ -3,7 +3,7 @@ import { lexMarkdown } from '#kit/lex-markdown';
 import { keyedBlocks } from './block-keys';
 import { blockRuns } from './fence-runs';
 
-const pairsChart = (language: string | undefined): boolean =>
+const pairsChart = ({ language }: { language?: string }): boolean =>
   language === 'chart';
 
 const runKinds = (text: string): string[] =>
@@ -37,4 +37,15 @@ it('never pairs a fence the reader does not accept', () => {
     'code',
     'code',
   ]);
+});
+
+const refused = ({ raw }: { raw: string }): boolean => !raw.includes('{}');
+
+it('leaves a fence the reader refuses out of the row', () => {
+  const kinds = blockRuns(
+    keyedBlocks(lexMarkdown(`${fence('chart')}\n\n${fence('chart')}`)),
+    refused,
+  ).map((run) => run.kind);
+
+  expect(kinds).toEqual(['block', 'block']);
 });

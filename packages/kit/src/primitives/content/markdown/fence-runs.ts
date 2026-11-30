@@ -1,5 +1,6 @@
 import type { Token, Tokens } from 'marked';
 import type { KeyedToken } from './block-keys';
+import type { MarkdownFencePairing } from './markdown-props';
 
 export type BlockRun =
   | { kind: 'block'; block: KeyedToken }
@@ -9,9 +10,13 @@ const isCode = (token: Token): token is Tokens.Code => token.type === 'code';
 
 function pairable(
   { token }: KeyedToken,
-  pairs: ((language: string | undefined) => boolean) | undefined,
+  pairs: MarkdownFencePairing | undefined,
 ): boolean {
-  return pairs !== undefined && isCode(token) && pairs(token.lang || undefined);
+  return (
+    pairs !== undefined &&
+    isCode(token) &&
+    pairs({ language: token.lang || undefined, raw: token.raw })
+  );
 }
 
 function closeRun(run: KeyedToken[]): BlockRun[] {
@@ -24,10 +29,9 @@ function closeRun(run: KeyedToken[]): BlockRun[] {
     : [{ kind: 'row', key: `row-${first.key}`, blocks: run }];
 }
 
-// Back-to-back fences the reader pairs become one row; every other block stands alone.
 export function blockRuns(
   blocks: KeyedToken[],
-  pairs: ((language: string | undefined) => boolean) | undefined,
+  pairs: MarkdownFencePairing | undefined,
 ): BlockRun[] {
   const { runs, open } = blocks.reduce<{
     runs: BlockRun[];
