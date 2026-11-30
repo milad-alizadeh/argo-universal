@@ -20,21 +20,17 @@ export interface ServerDetailScreenProps {
 export function ServerDetailScreen({
   serverId,
 }: ServerDetailScreenProps): React.JSX.Element {
-  const back = useLeave();
-
   return (
     <ServerDetailView
       server={useServerDetail(serverId)}
-      onShow={useShow(serverId, back)}
+      onShow={useShow(serverId, goBack)}
       onTryAgain={useTryAgain(serverId)}
       onPairAgain={usePairAgain()}
-      onUnpair={useUnpairServer(serverId, back)}
-      onBack={back}
+      onUnpair={useUnpairServer(serverId, goBack)}
+      onBack={goBack}
     />
   );
 }
-
-const useLeave = (): (() => void) => goBack;
 
 function usePairAgain(): () => void {
   const router = useRouter();

@@ -1,6 +1,6 @@
 # Phone performance: dropped frames, slow reopen, and the watchdog crash
 
-Measured 2026-11-30 on an iPhone 16 Pro (iOS 27.2.1) running the Debug build of `main` at 5eed7d531, served by the main checkout's Metro. Sources are the device's own crash logs, the Hermes debugger (CDP) attached through Metro, and this repo's code. Where something was not measured, it says so.
+Researched 2026-11-30 by measuring an iPhone 16 Pro (iOS 27.2.1) running the Debug build of `main` at 5eed7d531, served by the main checkout's Metro. Sources are the device's own crash logs, the Hermes debugger (CDP) attached through Metro, and this repo's code. Where something was not measured, it says so.
 
 Short answer: the JS thread is saturated, mostly by renders nobody sees. The Sessions list redraws every row several times a second while hidden; the Markdown fade, the shimmer and the wave bars each force a commit and a layout pass per frame; and those per-frame layouts are also one half of a deadlock that iOS ends by killing the App. The cache is in place and is not what makes a reopen slow: drawing from it is.
 
@@ -109,6 +109,10 @@ Three `Argo-2026-11-30-*.ips` reports for `dev.argo.app.release` end at launch i
 
 "The action 'GO_BACK' was not handled by any navigator" appeared once while a script was pressing Back. The script only called `router.back()` when `router.canGoBack()` was true, so the likeliest cause is its Back landing together with a Back the owner pressed. The App has the same gap on its own: `goBack()` (New Project's Cancel and done), the Server page's Back and a Plugin's `pop` action called `router.back()` with no check, which fails on a page opened by a link or left alone by a reload.
 
+### 9. A Conversation does not come back by itself (separate finding, partly tested)
+
+After each of the two App deaths during this work the Conversation stayed ended until the owner started it again. The owner also reports losing sound, or the whole Conversation, when the Server restarts or the Connection drops. Neither of those was tested here: restarting the Server or Metro was off limits. It is a finding of its own, apart from frame rate, and needs its own test: restart the Server and drop the network mid-Conversation, and record whether sound returns without a tap.
+
 ## Why a cached Feed is not instant
 
 The cache exists, is persisted, and is not gated on the network. What #2685 planned, #2709 built:
@@ -162,7 +166,6 @@ Follow-ups for the animations removed in 2 and 3, once the rest is smooth:
 
 ## Open questions
 
-- **Does a Conversation recover by itself after a Server restart or a network drop?** Not tested: restarting the Server or Metro was off limits during this work. What was seen: after each of the two App deaths the Conversation did not come back until the owner started it again. Treat recovery as a separate finding to test.
 - **UI-thread hitches and native memory.** Need the USB cable.
 - **Why the heap floor rose 50 MB in two minutes.** Needs a longer run on a Release build.
 - **Which observer makes `NSTextStorage` wait for the main thread.** No catch-all observer was found in the Pods; it may be UIKit's own.

@@ -56,10 +56,10 @@ const rowSurface = (
   ...rowFade(animate),
 });
 
-// Whether two sets of props hold the same values under the same names.
 type RowValues = Omit<SessionListRowProps, 'tree'>;
 
-function sameValues(before: RowValues, after: RowValues): boolean {
+// Whether a row's props other than its tree place are the same ones: the same names, each holding the same value.
+function sameOtherProps(before: RowValues, after: RowValues): boolean {
   const kept = new Map(Object.entries(after));
   const entries = Object.entries(before);
 
@@ -75,7 +75,8 @@ function sameValues(before: RowValues, after: RowValues): boolean {
 const sameRow = (
   { tree: placeBefore, ...before }: SessionListRowProps,
   { tree: placeAfter, ...after }: SessionListRowProps,
-): boolean => sameTreeRow(placeBefore, placeAfter) && sameValues(before, after);
+): boolean =>
+  sameTreeRow(placeBefore, placeAfter) && sameOtherProps(before, after);
 
 // Each row is held in a container of its own, so the space between rows is the container's: web rows sit 2 apart, flat; a phone's cards and grouped rows space themselves.
 export const SessionListRow = memo(function SessionListRow({
