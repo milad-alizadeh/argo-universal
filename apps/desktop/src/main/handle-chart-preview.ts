@@ -92,6 +92,17 @@ function previewView(
   return view;
 }
 
+async function disposePreview(
+  host: BaseWindow,
+  contents: Electron.WebContents,
+): Promise<void> {
+  const closed = once(contents, 'destroyed');
+
+  contents.close();
+  host.destroy();
+  await closed;
+}
+
 async function capture(
   draft: ChartPreviewDraft,
   page: string,
@@ -123,13 +134,7 @@ async function capture(
     );
   } finally {
     clearTimeout(deadline);
-    const contents = view.webContents;
-
-    const closed = once(contents, 'destroyed');
-
-    contents.close();
-    host.destroy();
-    await closed;
+    await disposePreview(host, view.webContents);
   }
 }
 
