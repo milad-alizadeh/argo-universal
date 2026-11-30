@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState } from 'react';
+import { View } from 'react-native';
 import { kitArgTypes } from '#kit/kit-arg-types';
 import { Button } from '#primitives/actions/button';
 import { contentActionClass, Pressable } from '#primitives/actions/pressable';
@@ -9,6 +10,7 @@ import { useCentresOverlays } from '#primitives/overlays/centred-overlay';
 import {
   Dialog,
   DialogCancel,
+  DialogContent,
   DialogFooter,
   DialogForm,
   DialogTrigger,
@@ -73,6 +75,29 @@ type Story = StoryObj<typeof meta>;
 // A dialog is a composition — trigger, header, fields, footer — so it keeps its own render.
 export const Default: Story = {
   render: (): React.JSX.Element => <ProfileDialog />,
+};
+
+// `fit` hugs its content edge to edge, as an opened picture, with no padding of its own.
+function PictureDialog(): React.JSX.Element {
+  return (
+    <Dialog>
+      <DialogTrigger>
+        <Pressable
+          role="button"
+          className={contentActionClass({ variant: 'outline' })}
+        >
+          <Text>{'Open picture'}</Text>
+        </Pressable>
+      </DialogTrigger>
+      <DialogContent size="fit" accessibilityLabel="Picture">
+        <View className="h-60 w-90 bg-muted" />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export const FitsContent: Story = {
+  render: (): React.JSX.Element => <PictureDialog />,
 };
 
 function ProfileField({ label, defaultValue }: Field): React.JSX.Element {
