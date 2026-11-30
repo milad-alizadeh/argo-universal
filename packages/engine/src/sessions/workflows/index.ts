@@ -1,6 +1,3 @@
-export {
-  WorkflowRecorder,
-  type WorkflowRecorderInput,
-} from './workflow-recorder';
+export { WorkflowRecorder } from './workflow-recorder';
 
 export { storedWorkflows } from './storage';

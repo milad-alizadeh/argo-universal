@@ -26,7 +26,7 @@ export class WorkflowWriteJob implements WriterJob, AnnouncedJob {
   }
 }
 
-export const readWorkflowRecords = (
+const readWorkflowRecords = (
   database: Database,
   sessionId: string,
 ): WorkflowRecord[] =>
@@ -51,7 +51,7 @@ export const readRunningWorkflows = (
     .all()
     .map((row) => WorkflowRecord.parse(row));
 
-export const toWorkflow = (
+const toWorkflow = (
   { progress, ...record }: WorkflowRecord,
   now: number,
 ): Workflow => ({

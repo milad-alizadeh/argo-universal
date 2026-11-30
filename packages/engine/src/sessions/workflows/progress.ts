@@ -15,7 +15,7 @@ type Progress = Extract<
   { sessionUpdate: 'async_task_progress' }
 >;
 
-export const noProgress: WorkflowProgress = { phases: [], agents: [] };
+const noProgress: WorkflowProgress = { phases: [], agents: [] };
 
 export const spawnedWorkflow = (
   sessionId: string,
