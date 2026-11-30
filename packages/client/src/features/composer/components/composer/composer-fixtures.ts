@@ -97,7 +97,9 @@ export const startedSessionComposer = {
   sessionStarted: true,
 } satisfies ComposerFixture;
 
-const [claudeRecording] = newSessionCatalogs.bothAvailable;
+const claudeRecording = newSessionCatalogs.bothAvailable.find(
+  (agent) => agent.id === 'agent-one',
+);
 
 if (!claudeRecording) throw new Error('Recorded catalog needs a Claude Agent.');
 

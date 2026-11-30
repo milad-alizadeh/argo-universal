@@ -1,4 +1,5 @@
 import {
+  foldDefaultModel,
   resolveDefaultModelValue,
   SessionConfigOption,
   SuggestionModelChoice,
@@ -68,7 +69,9 @@ const offeredModelOption = (
 
   const options = SessionConfigOption.array().safeParse(row?.configOptions);
 
-  return options.data?.find((option) => option.category === 'model');
+  const model = options.data?.find((option) => option.category === 'model');
+
+  return model && foldDefaultModel(model);
 };
 
 function resolveSuggestionModel(

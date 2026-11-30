@@ -3,6 +3,7 @@ import type {
   SessionConfigOption,
   SetSessionConfigOptionRequest,
 } from '@agentclientprotocol/sdk';
+import { agentOptions } from '@repo/db/schema';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
@@ -62,28 +63,45 @@ it('discovers and saves the concrete default model', async () => {
   }
 });
 
-it('shows a saved default suggestion model as its concrete choice', async () => {
-  const host = await startAcpEngine(
-    optionsScenario([], {
-      result: { sessionId: optionsSessionId, configOptions: [model] },
-    }),
-  );
+it('folds a pre-upgrade cached model list before discovery can refresh it', async () => {
+  const host = await startAcpEngine(optionsScenario([]));
 
-  const { agent: id } = optionsInput();
+  const input = optionsInput();
 
+  const { id: configId, ...storedModel } = model;
+
+  host.database
+    .insert(agentOptions)
+    .values({
+      ...input,
+      configOptions: [{ ...storedModel, configId }],
+      revision: 1,
+    })
+    .run();
   await host.caller.agent.setSuggestionModel({
-    id,
+    id: input.agent,
     choice: { type: 'model', value: 'default' },
   });
-  await collectOptions(host.caller.session.agentOptions(optionsInput()));
 
   expect(await host.caller.agent.getSuggestionModels()).toContainEqual(
     expect.objectContaining({
-      id,
+      id: input.agent,
       choice: { type: 'model', value: 'opus' },
       models: [opus, haiku],
     }),
   );
+
+  const stream = (await host.caller.session.agentOptions(input))[
+    Symbol.asyncIterator
+  ]();
+
+  try {
+    expect((await stream.next()).value?.configOptions).toMatchObject([
+      { configId: 'model', currentValue: 'opus', options: [opus, haiku] },
+    ]);
+  } finally {
+    await stream.return?.();
+  }
 });
 
 it('reopens a Session with its previously saved default by sending the concrete model', async () => {

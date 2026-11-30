@@ -5,6 +5,9 @@ import type {
 } from '@agentclientprotocol/sdk';
 import {
   ConfigOptionMeta,
+  defaultModelAlias,
+  defaultModelTarget,
+  foldDefaultModel,
   SessionConfigOptionCategory,
   type SessionConfigOption,
   type SessionConfigSelectOption,
@@ -63,75 +66,18 @@ const readSelectChoices = (
         readChoice('group' in choice ? rejectMixedChoices() : choice),
       );
 
-type SelectOption = Extract<SessionConfigOption, { type: 'select' }>;
-
-const isConcreteModel = ({ value }: SessionConfigSelectOption): boolean =>
-  value !== 'default';
-
-function withoutDefaultModel(
-  options: SelectOption['options'],
-): SelectOption['options'] {
-  if (
-    options.every(
-      (choice): choice is SessionConfigSelectGroup => 'groupId' in choice,
-    )
-  ) {
-    return options.map((group) => ({
-      ...group,
-      options: group.options.filter(isConcreteModel),
-    }));
-  }
-
-  return options.filter(
-    (choice): choice is SessionConfigSelectOption =>
-      'value' in choice && isConcreteModel(choice),
-  );
-}
-
-type ModelChoice = Pick<AcpSelectOption, 'name' | 'value' | 'description'>;
-
-function defaultModelTarget(
-  options: readonly (ModelChoice | { options: readonly ModelChoice[] })[],
-): string | undefined {
-  const choices = options.flatMap((entry) =>
-    'options' in entry ? entry.options : [entry],
-  );
-
-  const defaultModel = choices.find(({ value }) => value === 'default');
-
-  return choices.find(
-    ({ value, name }) =>
-      value !== 'default' && name === defaultModel?.description,
-  )?.value;
-}
-
 export function resolveAcpModelValue(
   option: AcpConfigOption,
   value: string,
 ): string {
   if (
-    value !== 'default' ||
+    value !== defaultModelAlias ||
     option.type !== 'select' ||
     option.category !== 'model'
   )
     return value;
 
   return defaultModelTarget(option.options) ?? value;
-}
-
-function foldDefaultModel(option: SelectOption): SelectOption {
-  if (option.category !== 'model') return option;
-  const target = defaultModelTarget(option.options);
-
-  if (target === undefined) return option;
-
-  return {
-    ...option,
-    currentValue:
-      option.currentValue === 'default' ? target : option.currentValue,
-    options: withoutDefaultModel(option.options),
-    defaultModelValue: target,
-  };
 }
 
 const readOption = (option: AcpConfigOption): SessionConfigOption => {
