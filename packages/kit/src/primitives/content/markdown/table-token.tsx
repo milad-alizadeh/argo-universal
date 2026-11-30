@@ -37,25 +37,26 @@ const tableTexts = (token: Tokens.Table): string[][] => [
   ...token.rows.map((row) => row.map((cell) => cell.text)),
 ];
 
-function tableColumns(token: Tokens.Table, gap: number): TableProps['columns'] {
+function tableColumns(
+  token: Tokens.Table,
+  endPadding: number,
+): TableProps['columns'] {
   const widths = columnWidths(tableTexts(token));
 
   return token.header.map((cell, index) => {
-    const width = widths[index];
     const end = token.align[index] === 'right';
     const paddingEnd =
       end &&
       index + 1 < token.header.length &&
       token.align[index + 1] !== 'right'
-        ? gap
+        ? endPadding
         : undefined;
 
     return {
       id: String(index),
       title: inlineText(cell.tokens),
       header: <InlineTokens tokens={cell.tokens} />,
-      grow: width?.grow,
-      minWidth: width && width.minWidth + (paddingEnd ?? 0),
+      ...widths[index],
       align: end ? 'end' : 'start',
       paddingEnd,
     };
@@ -77,11 +78,11 @@ function tableRows(token: Tokens.Table): ReactElement[] {
 export function TableToken({
   token,
 }: BlockTokenProps<Tokens.Table>): ReactElement {
-  const gap = useSpacing('--spacing-4');
+  const endPadding = useSpacing('--spacing-4');
 
   return (
     <ClampedBlock>
-      <Table columns={tableColumns(token, gap)} overflow="scroll">
+      <Table columns={tableColumns(token, endPadding)} overflow="scroll">
         {tableRows(token)}
       </Table>
     </ClampedBlock>

@@ -4,8 +4,8 @@ import { columnWidths } from './table-widths';
 const grows = (rows: string[][]): number[] =>
   columnWidths(rows).map((width) => width.grow);
 
-it('fixes short columns at their content widths and lets prose grow', () => {
-  const [number, workstream, prose] = columnWidths([
+it('fixes short columns at their content widths when there is prose', () => {
+  const [number, workstream] = columnWidths([
     ['#', 'Workstream', 'Current state'],
     [
       '1396',
@@ -16,6 +16,11 @@ it('fixes short columns at their content widths and lets prose grow', () => {
 
   expect(number).toEqual({ grow: 0, minWidth: 51 });
   expect(workstream).toEqual({ grow: 0, minWidth: 170 });
+});
+
+it('gives a column just past the short-column cutoff room to grow', () => {
+  const [prose] = columnWidths([['A short sentence here', 'Value']]);
+
   expect(prose?.grow).toBeGreaterThan(0);
 });
 
