@@ -1,9 +1,17 @@
 import type { PromptRequest } from '@agentclientprotocol/sdk';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 import { offer } from '#mocks/conversation-engine';
 import { promptText } from '#mocks/conversation-work';
+import {
+  personSaid,
+  personTurnDone,
+  sessionStarted,
+  voiceSaid,
+  voiceTurnDone,
+} from '#mocks/gpt-live-frames';
+import { fixtureOf, signedIn } from '#mocks/gpt-live-setup';
 import { FakeConversationProvider } from './fake-provider';
 
 const decision = 'Terminal opens the current Run. New Terminal opens a shell.';
@@ -11,6 +19,97 @@ const decision = 'Terminal opens the current Run. New Terminal opens a shell.';
 const outstanding = 'The desktop and phone designs still need approval.';
 
 const unrelated = 'A decision in another Session.';
+
+it.each(['hang-up', 'Agent reload'])(
+  'sends Session history when GPT-Live opens a new Conversation after %s',
+  async (reopen) => {
+    const { endpoint, provider, close } = await fixtureOf(
+      [signedIn('t1')],
+      ['t1'],
+    );
+
+    onTestFinished(close);
+
+    const host = await startAcpEngine({
+      steps: [
+        {
+          type: 'update',
+          update: {
+            sessionUpdate: 'compaction_update',
+            compactionId: 'compaction-1',
+            status: 'completed',
+            summary: [{ type: 'text', text: 'The desktop design is pending.' }],
+          },
+        },
+        {
+          type: 'update',
+          update: {
+            sessionUpdate: 'agent_message_chunk',
+            content: { type: 'text', text: 'The preview build is ready.' },
+          },
+        },
+      ],
+      conversationProvider: provider,
+    });
+
+    const { sessionId } = await host.caller.session.new({
+      ...emptySessionInput,
+      prompt: [{ type: 'text', text: 'Check the preview build.' }],
+    });
+
+    await waitForAcpSessionIdle(host, sessionId);
+
+    await host.caller.conversation.start({ sessionId, offer });
+    endpoint.send(sessionStarted);
+    endpoint.send(personTurnDone);
+    endpoint.send(voiceTurnDone);
+
+    await expect
+      .poll(async () => {
+        const { rows } = await host.caller.feed.page({
+          sessionId,
+          direction: 'tail',
+        });
+
+        return rows.map((row) => row.sessionUpdate);
+      })
+      .toEqual(
+        expect.arrayContaining(['person_transcript', 'voice_transcript']),
+      );
+
+    await host.caller.conversation.end({ sessionId });
+
+    if (reopen === 'Agent reload')
+      await host.caller.session.reload({ sessionId });
+
+    await host.caller.conversation.start({ sessionId, offer });
+
+    const history = [
+      "Agent's Compaction summary: The desktop design is pending.",
+      'Agent: The preview build is ready.',
+      `Person: ${personSaid}`,
+      `Voice: ${voiceSaid}`,
+    ];
+
+    expect(endpoint.created).toHaveLength(2);
+    expect(endpoint.created[1]?.session.initial_items).toEqual([
+      {
+        type: 'message',
+        role: 'developer',
+        content: [
+          {
+            type: 'input_text',
+            text: expect.stringMatching(
+              new RegExp(
+                history.map((line) => RegExp.escape(line)).join('[\\s\\S]+'),
+              ),
+            ),
+          },
+        ],
+      },
+    ]);
+  },
+);
 
 async function startHistory(): Promise<{
   host: Awaited<ReturnType<typeof startAcpEngine>>;
