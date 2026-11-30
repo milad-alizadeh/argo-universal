@@ -1,5 +1,5 @@
 import {
-  forgetTerminalOwner,
+  forgetProcessOwner,
   terminalOwners,
 } from '../../lib/terminal-owner-record';
 import { hasGroupOwner, hasLiveGroupMembers } from './shell-group-members';
@@ -15,6 +15,6 @@ export async function releaseShellGroups(home: string): Promise<void> {
       await releaseShellGroup(record.pid);
     }
 
-    await forgetTerminalOwner(path);
+    await forgetProcessOwner(path);
   }
 }

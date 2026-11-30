@@ -41,17 +41,22 @@ const writeShellProcessRecord = async (
 };
 
 // Background Tasks and checkout Terminals share the stored format, including records from older Servers.
-const folderIn = (home: string): string => join(home, 'shell-processes');
+type OwnerFolder = 'shell-processes' | 'agent-processes';
+
+const shellOwners: OwnerFolder = 'shell-processes';
+
+const agentOwners: OwnerFolder = 'agent-processes';
 
 const StoredRecord = jsonCodec(ShellProcessRecord);
 
 const Missing = z.object({ code: z.literal('ENOENT') });
 
-export async function recordTerminalOwner(
+async function recordOwner(
   home: string,
+  directory: OwnerFolder,
   record: ShellProcessRecord,
 ): Promise<string> {
-  const folder = folderIn(home);
+  const folder = join(home, directory);
   await mkdir(folder, { recursive: true, mode: 0o700 });
   const path = join(folder, `${record.token}.json`);
   await writeShellProcessRecord(path, record);
@@ -59,7 +64,17 @@ export async function recordTerminalOwner(
   return path;
 }
 
-export const forgetTerminalOwner = (path: string): Promise<void> =>
+export const recordTerminalOwner = (
+  home: string,
+  record: ShellProcessRecord,
+): Promise<string> => recordOwner(home, shellOwners, record);
+
+export const recordAgentOwner = (
+  home: string,
+  record: Omit<ShellProcessRecord, 'checkoutTerminal'>,
+): Promise<string> => recordOwner(home, agentOwners, record);
+
+export const forgetProcessOwner = (path: string): Promise<void> =>
   rm(path, { force: true });
 
 async function recordNames(folder: string): Promise<string[]> {
@@ -73,16 +88,30 @@ async function recordNames(folder: string): Promise<string[]> {
 
 type StoredOwner = { path: string; record: ShellProcessRecord };
 
-export async function* terminalOwners(
+async function* owners(
   home: string,
+  directory: OwnerFolder,
 ): AsyncGenerator<StoredOwner> {
-  const folder = folderIn(home);
+  const folder = join(home, directory);
 
   for (const name of await recordNames(folder)) {
     if (!name.endsWith('.json') && !name.endsWith('.json.pending')) continue;
     const path = join(folder, name);
-    const record = StoredRecord.parse(await readFile(path, 'utf8'));
+    const parsed = StoredRecord.safeParse(await readFile(path, 'utf8'));
 
-    yield { path, record };
+    if (parsed.success) {
+      yield { path, record: parsed.data };
+    } else if (directory === agentOwners && name.endsWith('.pending')) {
+      // Agent launch waits for the final record. A partial write owns no Agent.
+      await forgetProcessOwner(path);
+    } else {
+      throw parsed.error;
+    }
   }
 }
+
+export const terminalOwners = (home: string): AsyncGenerator<StoredOwner> =>
+  owners(home, shellOwners);
+
+export const agentProcessOwners = (home: string): AsyncGenerator<StoredOwner> =>
+  owners(home, agentOwners);

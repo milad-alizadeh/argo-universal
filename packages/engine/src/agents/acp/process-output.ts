@@ -13,6 +13,8 @@ import type { AcpChild } from './process';
 
 export const exitDrainMs = 250;
 
+type AgentExit = { code: number | null; signal: string | null };
+
 // The Notice shows only the stderr tail; an idle Agent can log for hours.
 const stderrLimit = 16_384;
 
@@ -24,7 +26,7 @@ export class AgentProcessExitError extends Error {
   }
   public constructor(
     public readonly code: number | null,
-    signal: NodeJS.Signals | null,
+    signal: string | null,
     public readonly stderr: string,
   ) {
     super(
@@ -59,22 +61,22 @@ export class ProcessOutput {
     });
     child.once('close', () => this.closed.resolve());
   }
-  public observeExit(): Promise<void> {
-    const exited = Promise.withResolvers<void>();
-    this.child.once('error', (error) => {
-      this.failure = error;
-      exited.resolve();
-    });
-    this.child.once('exit', (code, signal) => {
-      void this.finishExit(code, signal).then(exited.resolve);
+  public observeExit(agentExit?: Promise<AgentExit>): Promise<void> {
+    const childExit = new Promise<AgentExit>((resolve, reject) => {
+      this.child.once('error', reject);
+      this.child.once('exit', (code, signal) => resolve({ code, signal }));
     });
 
-    return exited.promise;
+    const exit = agentExit ? Promise.race([agentExit, childExit]) : childExit;
+
+    return exit.then(
+      (status) => this.finishExit(status),
+      (error: Error) => {
+        this.failure = error;
+      },
+    );
   }
-  private async finishExit(
-    code: number | null,
-    signal: NodeJS.Signals | null,
-  ): Promise<void> {
+  private async finishExit({ code, signal }: AgentExit): Promise<void> {
     // The status is known now; a connection that closes during the drain still reports it.
     this.failure = new AgentProcessExitError(code, signal, this.stderr.trim());
     await this.drain();

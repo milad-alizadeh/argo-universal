@@ -69,10 +69,16 @@ function accessEnvironment(
 export const agentEnvironment = async (
   launch: AgentLaunch,
   defaults: Readonly<Record<string, string>> = {},
-): Promise<NodeJS.ProcessEnv> =>
-  applySessionEnvironment(launch, {
+): Promise<NodeJS.ProcessEnv> => {
+  const environment = applySessionEnvironment(launch, {
     ...(await shellEnvironment(launch.cwd)),
     ...defaults,
     ...launch.env,
     ...vendorEnvironment(launch),
   });
+
+  // The dev Engine uses Node watch IPC. Agents and their workers own their IPC.
+  delete environment.WATCH_REPORT_DEPENDENCIES;
+
+  return environment;
+};

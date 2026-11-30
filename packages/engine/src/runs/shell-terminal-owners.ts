@@ -7,7 +7,7 @@ import {
   terminalOwnerToken,
 } from '../lib/terminal-owner';
 import {
-  forgetTerminalOwner,
+  forgetProcessOwner,
   recordTerminalOwner,
   terminalOwners,
 } from '../lib/terminal-owner-record';
@@ -23,7 +23,7 @@ export async function recordCheckoutTerminalOwner(
     checkoutTerminal: true,
   });
 
-  return () => forgetTerminalOwner(path);
+  return () => forgetProcessOwner(path);
 }
 
 export async function recoverShellTerminals(home: string): Promise<void> {
@@ -40,7 +40,7 @@ export async function recoverShellTerminals(home: string): Promise<void> {
       label: 'engine',
       line: `Shell Terminal ${record.token} marked lost after Engine exit`,
     });
-    await forgetTerminalOwner(path);
+    await forgetProcessOwner(path);
   }
 
   // On Linux the recording is part of process ownership proof. Release owners before deleting recordings.

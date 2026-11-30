@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { releaseAgentGroups } from '@repo/engine/agent-runtime';
 import { EngineMessage } from '@repo/engine/ipc';
 import { resolveRuntimeDirectory } from '@repo/engine/server-runtime';
 import { releaseShellGroups } from '@repo/engine/shell-runtime';
@@ -37,7 +38,7 @@ type Send = (event: EngineEvent) => void;
 // Where the Engine recorded its Shells, and how long it gets to stop before its group is killed.
 type ReleaseLimits = { home: string; graceMs: number };
 
-// Starts the Engine as a process group leader, and releases it with every Agent and Shell it launched.
+// Starts the Engine as a group leader. ACP Agent groups watch for Engine IPC disconnect.
 export const engineProcess = fromCallback<EngineCommand, EngineProcessInput>(
   ({ input, sendBack, receive }): (() => void) => {
     const engine = startEngine(input);
@@ -79,20 +80,21 @@ const releaseLimits = (input: EngineProcessInput): ReleaseLimits => ({
   graceMs: input.killTimeoutMs ?? engineStopGraceMs,
 });
 
-// The Engine's group goes first, then its recorded Shell groups; the callback releases once for every caller, since two would race on Shell records.
+// Release the Engine group first, then recorded Agent and Background Task groups.
 const releaseEngine = async (
   engine: ChildHandle,
   { home, graceMs }: ReleaseLimits,
 ): Promise<GroupRelease> => {
   if ((await engine.stop(graceMs)) !== 'released') return 'unresolved';
 
-  try {
-    await releaseShellGroups(home);
+  const groups = await Promise.allSettled([
+    releaseAgentGroups(home),
+    releaseShellGroups(home),
+  ]);
 
-    return 'released';
-  } catch {
-    return 'unresolved';
-  }
+  return groups.every((group) => group.status === 'fulfilled')
+    ? 'released'
+    : 'unresolved';
 };
 
 const reportExit = (send: Send, outcome: GroupRelease): void =>
