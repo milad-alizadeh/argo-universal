@@ -54,8 +54,8 @@ type ModalProps = Omit<React.ComponentProps<typeof CentredModal>, 'children'>;
 function modalProps(props: ContentProps): ModalProps {
   return {
     accessibilityLabel: props.accessibilityLabel,
-    // A dialog named by its label, not a DialogTitle, still gives the web's screen readers a title.
-    label: props.accessibilityLabel,
+    // A picture has no DialogTitle; its label gives the web's screen readers a title. Other dialogs show their own.
+    label: props.size === 'fit' ? props.accessibilityLabel : undefined,
     dismissible: props.dismissible,
     onCloseAutoFocus: props.onCloseAutoFocus,
     className: cn(
