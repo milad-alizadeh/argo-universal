@@ -4,6 +4,11 @@ export { SubagentList } from './components/subagent-list/subagent-list';
 
 export { subagentStateLabel } from './components/subagent-list/subagent-format';
 
+export {
+  sessionAgentCount,
+  sessionAgentsRunning,
+} from './components/subagent-list/agent-count';
+
 export { type SubagentListProps } from './components/subagent-list/subagent-list';
 
 export {

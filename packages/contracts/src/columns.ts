@@ -12,6 +12,7 @@ import {
   run,
   session,
   shell,
+  workflow,
   turn,
 } from '@repo/db/schema';
 import { createSelectSchema } from 'drizzle-orm/zod';
@@ -32,6 +33,8 @@ export const agentServerColumns = createSelectSchema(agentServers);
 export const registryCacheColumns = createSelectSchema(registryCache);
 
 export const shellColumns = createSelectSchema(shell);
+
+export const workflowColumns = createSelectSchema(workflow);
 
 export const runColumns = createSelectSchema(run);
 

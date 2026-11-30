@@ -1,3 +1,4 @@
+import { sessionAgentCount } from '#features/sessions';
 import type { SessionInspectorContent } from '../session-inspector-content';
 import type { SectionFacts, SessionItems } from './session-section';
 
@@ -6,7 +7,8 @@ export const agentsFacts = {
   key: 'subagents',
   title: 'Agents',
   icon: 'agent',
-  offered: ({ subagents }: SessionItems): boolean => Boolean(subagents?.length),
+  offered: ({ subagents, workflows }: SessionItems): boolean =>
+    Boolean(subagents?.length || workflows?.length),
   count: ({ subagents }: SessionInspectorContent): number =>
-    subagents?.subagents.length ?? 0,
+    subagents ? sessionAgentCount(subagents) : 0,
 } satisfies SectionFacts;

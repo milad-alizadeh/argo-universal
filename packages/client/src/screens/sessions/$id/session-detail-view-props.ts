@@ -179,5 +179,8 @@ export function toSessionViewProps(
 function sessionAgents(
   open: OpenSessionSources,
 ): NonNullable<OpenSessionViewProps['subagents']> {
-  return { subagents: open.snapshot.subagents };
+  return {
+    subagents: open.snapshot.subagents,
+    workflows: open.snapshot.workflows,
+  };
 }

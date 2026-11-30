@@ -15,6 +15,7 @@ import type { LaunchLoginTerminal } from '../..';
 import type { AuthChanges } from '../../auth/auth-changes';
 import type { ConnectionAuthentication } from '../../auth/authenticate';
 import type { UsageLimits } from '../../usage-limits';
+import type { AsyncTaskUpdate } from '../connection/async-tasks';
 import type { TerminalRequests } from '../connection/terminal-requests';
 
 // ACP's `systemPrompt` on session/new, resume and load, which the SDK this Engine builds on does not type yet.
@@ -36,6 +37,8 @@ export type AcpSessionDestination = {
   registrationFinished?: Promise<void>;
   terminalRequests?: TerminalRequests;
   update: (notification: SessionNotification) => undefined;
+  // A JetBrains AIR async task update from the Agent, which no ACP update carries (ADR-0016).
+  asyncTask?: (update: AsyncTaskUpdate) => void;
   failed: (cause: unknown) => void;
   requestPermission: ClientRequestHandlersByMethod['session/request_permission'];
   createElicitation: ClientRequestHandlersByMethod['elicitation/create'];

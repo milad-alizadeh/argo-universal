@@ -20,6 +20,7 @@ export type StoredSnapshot = Pick<
   | 'archivedAt'
   | 'checkout'
   | 'subagents'
+  | 'workflows'
   | 'shells'
 >;
 
@@ -43,6 +44,7 @@ type StoredFields = Pick<
   | 'archivedAt'
   | 'checkout'
   | 'subagents'
+  | 'workflows'
 >;
 
 type SessionFields = Pick<
@@ -89,6 +91,7 @@ function storedFields(stored: StoredSnapshot): StoredFields {
     archivedAt: stored.archivedAt,
     checkout: stored.checkout,
     subagents: stored.subagents,
+    workflows: stored.workflows,
   };
 }
 

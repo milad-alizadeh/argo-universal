@@ -8,6 +8,7 @@ import { PromptQueue, emptyPromptQueue } from './prompt-queue';
 import { SessionConfigOption } from './set-config-option';
 import { Shell } from './shells';
 import { Subagent } from './subagent';
+import { Workflow } from './workflow';
 
 export * from './elicitation';
 
@@ -123,6 +124,7 @@ export const SessionSnapshot = z.strictObject({
   changes: ChangesSummary,
   shells: z.array(Shell).default([]),
   subagents: z.array(Subagent),
+  workflows: z.array(Workflow).default([]),
   maxRevision: sessionColumns.shape.maxRevision,
   epoch: sessionColumns.shape.epoch,
 });

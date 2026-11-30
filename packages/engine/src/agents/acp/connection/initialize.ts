@@ -3,7 +3,7 @@ import type {
   ClientContext,
   InitializeResponse,
 } from '@agentclientprotocol/sdk';
-import { advertiseAsyncTasks } from './async-task-probe';
+import { advertiseAsyncTasks } from './async-tasks';
 import type { createAcpResponseReaders } from './response-readers';
 
 type Readers = ReturnType<typeof createAcpResponseReaders>;

@@ -61,3 +61,13 @@ export function subagentMarkDescriptor(subagent: Subagent): AgentMark {
     dimmed: subagent.state === 'idle',
   };
 }
+
+// A workflow and its agents have no role, so they take the General mark and its running status.
+export function workflowMarkDescriptor(running: boolean): AgentMark {
+  return {
+    ...roles.general,
+    label: subagentMarkLabel(null),
+    status: running ? statusMarks.running : undefined,
+    dimmed: !running,
+  };
+}

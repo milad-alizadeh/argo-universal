@@ -3,7 +3,7 @@ import { formatElapsed } from '@repo/kit/format-elapsed';
 
 const thousand = 1_000;
 
-function tokensLabel(tokens: number | null): string | null {
+export function tokensLabel(tokens: number | null): string | null {
   if (tokens === null) return null;
 
   if (tokens < thousand) return `${tokens} tokens`;
@@ -34,7 +34,7 @@ export function subagentStateLabel(subagent: Subagent): string {
 }
 
 // The parts of a row's line, leaving out what the Agent did not send.
-const joined = (parts: (string | null)[]): string =>
+export const joined = (parts: (string | null)[]): string =>
   parts.filter((part) => part !== null).join(' · ');
 
 function durationLabel(subagent: Subagent, now: number): string {
