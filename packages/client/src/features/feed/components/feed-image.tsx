@@ -51,7 +51,7 @@ function useBlobUri(loadImage: ImageUrl, image: ImageContent): string {
   return useSyncExternalStore(subscribe, () => loadImage(blob));
 }
 
-export interface ImageSourceProps {
+interface ImageSourceProps {
   image: ImageContent;
   uri: string;
 }

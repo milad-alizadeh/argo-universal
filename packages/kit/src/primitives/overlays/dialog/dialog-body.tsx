@@ -45,17 +45,24 @@ export function DialogBody(props: ContentProps): React.JSX.Element {
   );
 }
 
+// A dialog that fits its content draws no padding, gap or minimum width of its own.
+export const fitClassName =
+  'w-auto min-w-0 gap-0 overflow-hidden p-0 sm:max-w-none';
+
 type ModalProps = Omit<React.ComponentProps<typeof CentredModal>, 'children'>;
 
 function modalProps(props: ContentProps): ModalProps {
   return {
     accessibilityLabel: props.accessibilityLabel,
+    // A dialog named by its label, not a DialogTitle, still gives the web's screen readers a title.
+    label: props.accessibilityLabel,
     dismissible: props.dismissible,
     onCloseAutoFocus: props.onCloseAutoFocus,
     className: cn(
       contentClassName,
       props.size === 'sm' && 'sm:max-w-100',
       props.size === 'lg' && 'web:w-128',
+      props.size === 'fit' && fitClassName,
       props.className,
     ),
   };

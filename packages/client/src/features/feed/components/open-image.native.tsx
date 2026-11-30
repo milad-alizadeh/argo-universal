@@ -1,7 +1,10 @@
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import type * as React from 'react';
+import { useRef } from 'react';
 import {
   Image,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Modal,
   Pressable,
   ScrollView,
@@ -20,7 +23,7 @@ const closeButtonGap = 8;
 
 /*
  * The phone's lightbox: the image fills the whole screen on black, as wide or as tall as its shape lets it be.
- * A tap on the image or the black around it, the close button, Back and the system's escape gesture all close it.
+ * A tap on the unzoomed image or the black around it, the close button, Back and the system's escape gesture all close it.
  */
 export function OpenImage({
   image,
@@ -62,9 +65,29 @@ interface ZoomableImageProps {
   onPress: () => void;
 }
 
+// A tap closes the lightbox only at the image's own size, so a tap while zoomed in does not lose the place.
+interface TapCloses {
+  onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  onPress: () => void;
+}
+
+function useTapCloses(close: () => void): TapCloses {
+  const zoom = useRef(1);
+
+  return {
+    onScroll: (event) => {
+      zoom.current = event.nativeEvent.zoomScale ?? 1;
+    },
+    onPress: () => {
+      if (zoom.current <= 1) close();
+    },
+  };
+}
+
 function ZoomableImage(props: ZoomableImageProps): React.JSX.Element {
   const window = useWindowDimensions();
   const size = { width: window.width, height: window.height };
+  const tap = useTapCloses(props.onPress);
 
   return (
     <ScrollView
@@ -75,8 +98,10 @@ function ZoomableImage(props: ZoomableImageProps): React.JSX.Element {
       showsHorizontalScrollIndicator={false}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={size}
+      onScroll={tap.onScroll}
+      scrollEventThrottle={16}
     >
-      <Pressable accessible={false} onPress={props.onPress} style={size}>
+      <Pressable accessible={false} onPress={tap.onPress} style={size}>
         <Image
           source={{ uri: props.uri }}
           resizeMode="contain"

@@ -5,7 +5,7 @@ import {
   CentredModalTrigger,
   useCentresOverlays,
 } from '#primitives/overlays/centred-overlay';
-import { DialogBody } from './dialog-body';
+import { DialogBody, fitClassName } from './dialog-body';
 import type {
   DialogContentProps as ContentProps,
   DialogProps,
@@ -35,7 +35,10 @@ function PlainDialog(props: ContentProps): React.JSX.Element {
       label={props.accessibilityLabel}
       dismissible={props.dismissible}
     >
-      <NarrowDialogBody {...props} />
+      <NarrowDialogBody
+        {...props}
+        className={cn(props.size === 'fit' && fitClassName, props.className)}
+      />
     </DialogSheet>
   );
 }
