@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { set } from './auto-merge-fixture';
 import {
   cliCalls,
   cliCheck,
@@ -8,7 +9,6 @@ import {
   repository,
   resetSeconds,
 } from './github-cli-fixture';
-import { set } from './auto-merge-fixture';
 import { attach, changesOf, discover } from './journey-calls-fixture';
 import { journey, signedOutJourney } from './journey-fixture';
 import { refreshed } from './journey-watch-fixture';
