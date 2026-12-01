@@ -1,0 +1,61 @@
+[
+  {
+    "name": "the microphone and the voice",
+    "stats": [
+      {
+        "type": "media-source",
+        "values": { "kind": "audio", "audioLevel": 0.04 }
+      },
+      {
+        "type": "inbound-rtp",
+        "values": { "kind": "audio", "audioLevel": 0.16 }
+      }
+    ],
+    "levels": { "input": 0.04, "output": 0.16 }
+  },
+  {
+    "name": "the kind under its older name",
+    "stats": [
+      {
+        "type": "inbound-rtp",
+        "values": { "mediaType": "audio", "audioLevel": 0.5 }
+      }
+    ],
+    "levels": { "input": 0, "output": 0.5 }
+  },
+  {
+    "name": "video and other stats are not levels",
+    "stats": [
+      {
+        "type": "media-source",
+        "values": { "kind": "video", "audioLevel": 1 }
+      },
+      {
+        "type": "outbound-rtp",
+        "values": { "kind": "audio", "audioLevel": 1 }
+      },
+      { "type": "transport", "values": { "bytesSent": 1200 } },
+      {
+        "type": "media-source",
+        "values": { "kind": "audio", "audioLevel": 0.25 }
+      }
+    ],
+    "levels": { "input": 0.25, "output": 0 }
+  },
+  {
+    "name": "a stat with no level reads as silence",
+    "stats": [
+      { "type": "media-source", "values": { "kind": "audio" } },
+      {
+        "type": "inbound-rtp",
+        "values": { "kind": "audio", "audioLevel": "loud" }
+      }
+    ],
+    "levels": { "input": 0, "output": 0 }
+  },
+  {
+    "name": "an empty report",
+    "stats": [],
+    "levels": { "input": 0, "output": 0 }
+  }
+]

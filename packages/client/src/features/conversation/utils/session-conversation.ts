@@ -11,7 +11,7 @@ import type {
 import type { ConversationBandProps } from '../components/conversation-band/conversation-band';
 import type {
   ConversationMutes,
-  VoiceSpectrum,
+  SpectrumSource,
 } from '../types/conversation-connection';
 
 // What the view asks of the App when the person presses something.
@@ -34,7 +34,7 @@ export interface SessionConversationInput {
   // What the connection holds muted; the connection is the only owner of it.
   mutes: ConversationMutes;
   // The App's own bands of speech, read by the band each frame.
-  spectrum: () => VoiceSpectrum;
+  spectrum: SpectrumSource;
   // A Session's title as the Sessions list reads it, when it is known.
   titleOf: (sessionId: string) => string | undefined;
   actions: SessionConversationActions;

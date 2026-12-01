@@ -1,0 +1,78 @@
+import Foundation
+
+/// How loud the microphone and the voice are, as the peer's stats give them: linear, from 0 to 1.
+struct ConversationLevels: Equatable {
+  var input: Double
+  var output: Double
+
+  static let silent = ConversationLevels(input: 0, output: 0)
+}
+
+/// One stat of a peer's report, reduced to what a level needs.
+struct LevelStat {
+  let type: String
+  let values: [String: Any]
+}
+
+/// The level path with no Expo and no WebRTC in it, so it runs on a Mac (`swift test` in `../swift-tests`).
+enum LevelCore {
+  /// The sent microphone's level is the audio `media-source` stat's; the received voice's is the audio `inbound-rtp` stat's.
+  static func levels(of stats: [LevelStat]) -> ConversationLevels {
+    var levels = ConversationLevels.silent
+
+    for stat in stats where isAudio(stat) {
+      if stat.type == "media-source" { levels.input = level(of: stat) }
+      if stat.type == "inbound-rtp" { levels.output = level(of: stat) }
+    }
+    return levels
+  }
+
+  private static func isAudio(_ stat: LevelStat) -> Bool {
+    stat.values["kind"] as? String == "audio" || stat.values["mediaType"] as? String == "audio"
+  }
+
+  private static func level(of stat: LevelStat) -> Double {
+    guard let level = (stat.values["audioLevel"] as? NSNumber)?.doubleValue, level.isFinite else { return 0 }
+    return level
+  }
+}
+
+/// One poll of a peer's levels: a read at a time, and nothing after it ends but silence. It ends when it is stopped or when a read finds the connection gone. Not thread-safe; its owner keeps every call on one queue.
+final class LevelPoll {
+  private let read: (@escaping ([LevelStat]?) -> Void) -> Void
+  private let emit: (ConversationLevels) -> Void
+  private let ended: () -> Void
+  private var reading = false
+  private var stopped = false
+
+  /// `read` answers nil when the connection is gone; `ended` is called once, when the poll stops for either reason.
+  init(
+    read: @escaping (@escaping ([LevelStat]?) -> Void) -> Void,
+    emit: @escaping (ConversationLevels) -> Void,
+    ended: @escaping () -> Void
+  ) {
+    self.read = read
+    self.emit = emit
+    self.ended = ended
+  }
+
+  /// Reads the levels unless the read before it is still out.
+  func tick() {
+    if stopped || reading { return }
+    reading = true
+    read { [self] stats in
+      reading = false
+      if stopped { return }
+      guard let stats else { return stop() }
+      emit(LevelCore.levels(of: stats))
+    }
+  }
+
+  /// Rests the levels; a read still out is dropped when it answers.
+  func stop() {
+    if stopped { return }
+    stopped = true
+    emit(.silent)
+    ended()
+  }
+}

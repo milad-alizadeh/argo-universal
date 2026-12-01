@@ -7,7 +7,10 @@ import {
   useSharedValue,
 } from 'react-native-reanimated';
 import { useCSSVariable } from 'uniwind';
-import type { VoiceSpectrum } from '../../types/conversation-connection';
+import type {
+  SpectrumSource,
+  VoiceBands,
+} from '../../types/conversation-connection';
 import { rgbOf, type Rgb } from './band-colour';
 import {
   newSim,
@@ -17,7 +20,7 @@ import {
   type Palette,
 } from './band-frame';
 import type { BandState } from './band-motion';
-import { sameVoices, type Voices } from './band-voices';
+import { sameVoices } from './band-voices';
 
 interface BandSettings {
   state: BandState;
@@ -26,7 +29,7 @@ interface BandSettings {
   reduced: boolean;
 }
 
-const noVoices: Voices = { user: [], agent: [] };
+const noVoices: VoiceBands = { user: [], agent: [] };
 
 const emptyFrame: BandFrame = { heights: [], fills: [] };
 
@@ -65,36 +68,38 @@ function usePalette(): Palette {
 }
 
 /*
- * The call's sound comes from the JS thread (the analyser lives there on the web); this copies it into a shared value
- * when it changes, so the UI thread reads it without React rendering and a frame with the same sound sends nothing:
- * a phone's levels change ten times a second, not sixty. Without a source the bands stay silent.
+ * A page's sound comes from the JS thread, where its analysers live: this copies it into a shared value when it
+ * changes, so the UI thread reads it without React rendering and a frame with the same sound sends nothing. A phone's
+ * levels are written on the UI thread already, so its shared value is read as it is and nothing runs here. Without a
+ * source the bands stay silent.
  */
-function useConversations(spectrum?: () => VoiceSpectrum): SharedValue<Voices> {
-  const voices = useSharedValue(noVoices);
+function useVoices(source?: SpectrumSource): SharedValue<VoiceBands> {
+  const copied = useSharedValue(noVoices);
+  const read = typeof source === 'function' ? source : undefined;
 
   useEffect(() => {
-    if (!spectrum) return;
+    if (!read) return;
 
     let frame = 0;
     let held = noVoices;
 
-    const read = (): void => {
-      const bands = spectrum();
+    const copy = (): void => {
+      const bands = read();
 
       if (!sameVoices(held, bands)) {
         held = { user: [...bands.input], agent: [...bands.output] };
-        voices.set(held);
+        copied.set(held);
       }
 
-      frame = requestAnimationFrame(read);
+      frame = requestAnimationFrame(copy);
     };
 
-    frame = requestAnimationFrame(read);
+    frame = requestAnimationFrame(copy);
 
     return (): void => cancelAnimationFrame(frame);
-  }, [spectrum, voices]);
+  }, [read, copied]);
 
-  return voices;
+  return typeof source === 'object' ? source : copied;
 }
 
 const millisecondsPerSecond = 1000;
@@ -104,7 +109,7 @@ const longestFrame = 0.1;
 
 interface Running {
   settings: SharedValue<BandSettings>;
-  voices: SharedValue<Voices>;
+  voices: SharedValue<VoiceBands>;
   sim: SharedValue<BandSim>;
   frame: SharedValue<BandFrame>;
 }
@@ -163,10 +168,10 @@ function useSettings(
 export function useBandFrame(
   state: BandState,
   count: number,
-  spectrum?: () => VoiceSpectrum,
+  spectrum?: SpectrumSource,
 ): SharedValue<BandFrame> {
   const settings = useSettings(state, count);
-  const voices = useConversations(spectrum);
+  const voices = useVoices(spectrum);
   const frame = useSharedValue(emptyFrame);
   const sim = useSharedValue(newSim());
 
