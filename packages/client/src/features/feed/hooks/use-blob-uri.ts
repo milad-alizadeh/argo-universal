@@ -9,16 +9,32 @@ export interface ImageUrl {
 
 const nobody = (): void => {};
 
-// One image's URL. When it arrives, only the images of this Blob draw again, not every row of the Feed.
-export function useBlobUri(loadImage: ImageUrl, image: ImageContent): string {
-  const { blob } = image;
-  const { blobId } = blob;
+const nothing = (): string => '';
+
+/*
+ * A Blob's URL, empty while there is no Blob yet. When it arrives, only the readers of this Blob draw again, not every
+ * row of the Feed, and a read that `watch` started stops when the last of them leaves.
+ */
+export function useBlobRefUri(
+  loadImage: ImageUrl,
+  blob: BlobRef | undefined,
+): string {
+  const blobId = blob?.blobId;
 
   const subscribe = useCallback(
     (changed: () => void): (() => void) =>
-      loadImage.watch?.(blobId, changed) ?? nobody,
+      blobId === undefined
+        ? nobody
+        : (loadImage.watch?.(blobId, changed) ?? nobody),
     [loadImage, blobId],
   );
 
-  return useSyncExternalStore(subscribe, () => loadImage(blob));
+  return useSyncExternalStore(
+    subscribe,
+    blob ? () => loadImage(blob) : nothing,
+  );
 }
+
+// One image's URL.
+export const useBlobUri = (loadImage: ImageUrl, image: ImageContent): string =>
+  useBlobRefUri(loadImage, image.blob);

@@ -57,13 +57,12 @@ const imageSignatures: [mime: string, matches: (bytes: Buffer) => boolean][] = [
   ],
 ];
 
-const mimeOf = (bytes: Buffer, declared: string): string => {
-  const detected = imageSignatures.find(([, matches]): boolean =>
-    matches(bytes),
-  );
+// The image type the first bytes of a file name, or nothing when they match none of the four formats.
+export const sniffImageMime = (bytes: Buffer): string | undefined =>
+  imageSignatures.find(([, matches]): boolean => matches(bytes))?.[0];
 
-  return detected ? detected[0] : declaredMime(declared);
-};
+const mimeOf = (bytes: Buffer, declared: string): string =>
+  sniffImageMime(bytes) ?? declaredMime(declared);
 
 const declaredMime = (declared: string): string =>
   declared || 'application/octet-stream';
@@ -106,7 +105,7 @@ const checkUploadSize = (size: number, mimeType: string): void => {
     });
 };
 
-const saveMetadata = async (
+export const saveMetadata = async (
   writer: WriterActorRef,
   blobMetadata: { id: string; mime: string; bytes: number },
 ): Promise<BlobUploadOutput> => {

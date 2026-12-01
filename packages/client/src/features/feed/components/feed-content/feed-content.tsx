@@ -7,10 +7,13 @@ import {
   type MarkdownProps,
 } from '@repo/kit/primitives/content/markdown';
 import type * as React from 'react';
+import { useMemo } from 'react';
 import { View } from 'react-native';
+import { mediaInText, mediaOfLink } from '../../view/feed-media-links';
 import { imageKeyAt } from '../../view/keyed-image';
 import { FeedDisclosure } from '../feed-disclosure';
 import { FeedImage } from '../feed-image';
+import { FeedMediaList } from '../feed-media/feed-media-list';
 import { UnsupportedFeedContent } from '../feed-notice/feed-notice';
 
 type ResourceLinkBlock = Extract<ContentBlock, { type: 'resource_link' }>;
@@ -54,13 +57,40 @@ function ResourceReference({
   );
 }
 
-const resourceLink = (block: ResourceLinkBlock): React.JSX.Element => (
-  <ResourceReference
-    name={block.title ?? block.name}
-    uri={block.uri}
-    description={block.description}
-  />
-);
+// A video or an image draws as itself; any other file as a reference to open.
+function ResourceLinkContent({
+  block,
+}: {
+  block: ResourceLinkBlock;
+}): React.JSX.Element {
+  const media = mediaOfLink(block);
+
+  return media ? (
+    <FeedMediaList sources={[media]} />
+  ) : (
+    <ResourceReference
+      name={block.title ?? block.name}
+      uri={block.uri}
+      description={block.description}
+    />
+  );
+}
+
+// The videos and images a finished text names, under it; a text still arriving names none yet.
+function TextMedia({
+  text,
+  streaming,
+}: {
+  text: string;
+  streaming: boolean;
+}): React.JSX.Element | null {
+  const sources = useMemo(
+    () => (streaming ? [] : mediaInText(text)),
+    [text, streaming],
+  );
+
+  return <FeedMediaList sources={sources} />;
+}
 
 function FeedNonTextContent({
   block,
@@ -99,14 +129,17 @@ const markdown = (
   text: string,
   { streaming, tone, renderFence, pairsFence }: TextDrawing,
 ): React.JSX.Element => (
-  <Markdown
-    text={text}
-    streaming={streaming}
-    selectable
-    tone={tone}
-    renderFence={renderFence}
-    pairsFence={pairsFence}
-  />
+  <>
+    <Markdown
+      text={text}
+      streaming={streaming}
+      selectable
+      tone={tone}
+      renderFence={renderFence}
+      pairsFence={pairsFence}
+    />
+    <TextMedia text={text} streaming={streaming} />
+  </>
 );
 
 function FeedContentBlock({
@@ -117,7 +150,7 @@ function FeedContentBlock({
   if (block.type === 'text') return markdown(block.text, drawing);
 
   return block.type === 'resource_link' ? (
-    resourceLink(block)
+    <ResourceLinkContent block={block} />
   ) : (
     <FeedNonTextContent block={block} imageKey={imageKey} />
   );

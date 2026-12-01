@@ -49,7 +49,7 @@ export { FeedRowsJob } from './feed-rows-job';
 
 export { outputBlobStored } from './stored-output';
 
-export { writeBlobFile } from './blob-files';
+export { BlobTooLarge, writeBlobFile, writeBlobStream } from './blob-files';
 
 export { publishTurnContent } from './publication';
 

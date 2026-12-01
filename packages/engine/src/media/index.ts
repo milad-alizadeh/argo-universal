@@ -1,0 +1,1 @@
+export { createMediaRouter } from './router';
