@@ -18,10 +18,10 @@ const realtimeNames = [
   { account: 'orbit', realtime: 'spruce' },
 ];
 
-export const realtimeVoiceOf = (account: string): string =>
+const realtimeVoiceOf = (account: string): string =>
   realtimeNames.find((name) => name.account === account)?.realtime ?? account;
 
-export const accountVoiceOf = (realtime: string): string =>
+const accountVoiceOf = (realtime: string): string =>
   realtimeNames.find((name) => name.realtime === realtime)?.account ?? realtime;
 
 const AccountSettings = z.object({

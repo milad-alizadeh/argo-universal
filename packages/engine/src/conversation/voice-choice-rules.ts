@@ -16,7 +16,7 @@ export const refuse = (message: string): TRPCError =>
   new TRPCError({ code: 'BAD_REQUEST', message });
 
 // The refusal of a voice the account does not list.
-export const noSuchVoice = (id: string): TRPCError =>
+const noSuchVoice = (id: string): TRPCError =>
   refuse(`There is no voice ${id}`);
 
 // The language Codex desktop asks for when none is given: the one this Server's Mac is set to.
