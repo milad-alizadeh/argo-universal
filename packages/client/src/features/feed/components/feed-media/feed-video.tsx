@@ -81,7 +81,7 @@ function StoredVideo({ blob, name }: StoredVideoProps): React.JSX.Element {
 
 /*
  * A file an Agent named on the Server Device plays once the Server has copied it into a Blob. One it will not read keeps
- * its name card, so the row keeps its height (ADR-0069), and does not open.
+ * its name card, so the row keeps its height, and does not open.
  */
 function LocalVideo({
   path,

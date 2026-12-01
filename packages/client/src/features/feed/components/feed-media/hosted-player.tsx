@@ -2,9 +2,7 @@ import type * as React from 'react';
 import type { HostedPlayerProps } from './hosted-player-props';
 
 // A browser draws the video site's player in a frame; the site's own controls and fullscreen button come with it.
-export function HostedPlayer({
-  embedUrl,
-}: HostedPlayerProps): React.JSX.Element {
+function HostedPlayer({ embedUrl }: HostedPlayerProps): React.JSX.Element {
   return (
     <iframe
       src={embedUrl}

@@ -31,14 +31,18 @@ export const hour = {
   orientation: 'landscape',
 } satisfies Fixture;
 
+// A story's args are laid over the meta's, so what is missing here is said as missing.
 export const nameOnly = {
   name: 'checkout-flow.mov',
+  poster: '',
+  durationSeconds: null,
   orientation: 'landscape',
 } satisfies Fixture;
 
 export const hosted = {
   name: 'Designing for the Dynamic Island',
   poster: storyPosterUri,
+  durationSeconds: null,
   caption: 'YouTube',
   orientation: 'landscape',
 } satisfies Fixture;

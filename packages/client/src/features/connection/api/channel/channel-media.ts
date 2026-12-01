@@ -1,6 +1,5 @@
+import { unknownMime } from '@repo/contracts';
 import { memoryMedia, objectUrls, type MediaStore } from './media-store-core';
-
-const fallbackMime = 'application/octet-stream';
 
 // How much of a video one ranged read asks for: small enough to hold in memory, large enough that the channel's per-request cost is small.
 export const videoPartBytes = 4_194_304;
@@ -108,7 +107,7 @@ export class ChannelMedia {
     const response = await this.read(path, { signal });
 
     if (!response.ok) throw new Error(`The Server answered ${response.status}`);
-    const mime = response.headers.get('content-type') ?? fallbackMime;
+    const mime = response.headers.get('content-type') ?? unknownMime;
     const bytes = new Uint8Array(await response.arrayBuffer());
 
     await this.store.keep(path, bytes, mime);
@@ -121,7 +120,7 @@ export class ChannelMedia {
     keepParts: NonNullable<MediaStore['keepParts']>,
   ): Promise<void> {
     const first = await this.readPart(path, 0, signal);
-    const mime = first.headers.get('content-type') ?? fallbackMime;
+    const mime = first.headers.get('content-type') ?? unknownMime;
 
     await keepParts(path, this.parts(path, first, signal), mime);
   }

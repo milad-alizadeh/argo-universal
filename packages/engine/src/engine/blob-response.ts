@@ -2,6 +2,7 @@ import type { FileHandle } from 'node:fs/promises';
 import { open } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import { unknownMime } from '@repo/contracts';
 import type { Database } from '@repo/db';
 import { z } from 'zod';
 import { storedBlobMime } from '../blob';
@@ -11,9 +12,6 @@ import type { RequestGuard } from './request-guard';
 
 // A blob id is the sha256 of its content, so it cannot name a path outside the blobs folder.
 const BlobId = z.string().regex(/^[0-9a-f]{64}$/);
-
-// What a file with no stored type is served as.
-const unknownMime = 'application/octet-stream';
 
 type BlobSources = {
   guard: RequestGuard;

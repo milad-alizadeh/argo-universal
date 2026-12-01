@@ -1,13 +1,19 @@
+import Constants from 'expo-constants';
 import type * as React from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { HostedPlayerProps } from './hosted-player-props';
 
 /*
- * The page the player loads from names the app, so the video site sees who embeds it: YouTube's player refuses
- * a page with no Referer (error 153).
+ * The page the player loads from names the app by its bundle identifier, as YouTube asks of apps, so the video site
+ * sees who embeds it: its player refuses a page with no Referer (error 153). The identifier comes from the app config.
  */
-const appOrigin = 'https://dev.argo.app';
+const appIdentifier =
+  Platform.OS === 'ios'
+    ? Constants.expoConfig?.ios?.bundleIdentifier
+    : Constants.expoConfig?.android?.package;
+
+const appOrigin = appIdentifier ? `https://${appIdentifier}` : undefined;
 
 const escapedAttribute = (text: string): string =>
   text.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
@@ -19,9 +25,7 @@ const playerPage = (embedUrl: string): string => `<!doctype html>
 </head><body><iframe src="${escapedAttribute(embedUrl)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>`;
 
 // The video site's embedded player, in a WebView centred in the full-screen player and as wide as the screen.
-export function HostedPlayer({
-  embedUrl,
-}: HostedPlayerProps): React.JSX.Element {
+function HostedPlayer({ embedUrl }: HostedPlayerProps): React.JSX.Element {
   return (
     <View className="flex-1 justify-center">
       <View className="aspect-video w-full">

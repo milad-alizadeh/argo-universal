@@ -73,7 +73,7 @@ function ImageCard({ name, uri }: ImageCardProps): React.JSX.Element {
 
 /*
  * A file an Agent named on the Server Device draws once the Server has copied it into a Blob. Until then, and for good when
- * the Server will not read it, its name stands in, so the row keeps its height (ADR-0069).
+ * the Server will not read it, its name stands in, so the row keeps its height.
  */
 function LocalImage({
   path,

@@ -1,6 +1,6 @@
 import { Dialog, DialogContent } from '@repo/kit/primitives/overlays/dialog';
 import type * as React from 'react';
-import { HostedPlayer } from './hosted-player';
+import HostedPlayer from './hosted-player';
 import type { OpenVideoProps, PlayableVideo } from './open-video-props';
 
 // A browser plays a video in a 16:9 frame, as wide as the window allows up to a large screen's width.

@@ -1,6 +1,7 @@
 import type { BlobRef, ContentBlock } from '@repo/contracts';
 import { lexMarkdown } from '@repo/kit/lex-markdown';
 import type { Token } from 'marked';
+import { secondsPerHour, secondsPerMinute } from './video-time';
 
 // The video sites whose own embedded player opens a link (YouTube's terms require its player, #2794).
 export type HostedProvider =
@@ -29,14 +30,14 @@ export type FeedVideoSource =
   | { kind: 'direct'; href: string; name: string };
 
 // An image an Agent named by its path on the Server Device, which a phone cannot open by that path (#2792).
-export interface LocalImageSource {
+interface LocalImageSource {
   kind: 'local-image';
   path: string;
   name: string;
 }
 
 // An image on the web, which the Device loads itself, as a browser would.
-export interface WebImageSource {
+interface WebImageSource {
   kind: 'web-image';
   href: string;
   name: string;
@@ -95,10 +96,6 @@ const parsedUrl = (href: string): URL | null => {
 const hostOf = (url: URL): string => url.hostname.replace(/^(www|m)\./, '');
 
 const videoIdPattern = /^[\w-]{6,40}$/;
-
-const secondsPerMinute = 60;
-
-const secondsPerHour = 3600;
 
 // `t=1m30s`, `t=90s` or `t=90` as whole seconds.
 function startSeconds(url: URL): number | null {
@@ -359,7 +356,7 @@ const isVideoMime = (mime: string | undefined): boolean =>
   mime?.startsWith('video/') === true;
 
 // A file reference that is a video: a stored one by its Blob, or one the Agent named by its path.
-export function videoOfLink(link: ResourceLink): FeedVideoSource | null {
+function videoOfLink(link: ResourceLink): FeedVideoSource | null {
   const name = link.title ?? link.name;
 
   if (link.blob && (isVideoMime(link.blob.mime) || isVideoMime(link.mimeType)))

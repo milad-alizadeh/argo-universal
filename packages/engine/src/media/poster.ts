@@ -14,7 +14,7 @@ const posterWidth = 640;
 // Runs one program with its arguments and no shell; a test substitutes one that runs nothing.
 export type RunTool = (command: string, args: string[]) => Promise<void>;
 
-export const runTool: RunTool = async (command, args) => {
+const runTool: RunTool = async (command, args) => {
   await execFileAsync(command, args, { timeout: toolTimeoutMs });
 };
 

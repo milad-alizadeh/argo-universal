@@ -2,6 +2,7 @@ import { MediaBadge, PlayMark } from '@repo/kit/primitives/content/media-marks';
 import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { Image, Pressable, View } from 'react-native';
+import { videoDuration } from '../../view/video-time';
 import { NameCard } from './name-card';
 
 // How the poster stands: the video's own orientation, so a phone's screen recording stands tall beside a landscape clip.
@@ -9,31 +10,13 @@ export type VideoOrientation = 'landscape' | 'portrait' | 'square';
 
 /*
  * Every poster is one height whatever its orientation, so a row keeps the height it first drew with when the
- * video's orientation arrives after it (ADR-0069). Only the width follows the orientation.
+ * video's orientation arrives after it. Only the width follows the orientation.
  */
 const posterWidths: Record<VideoOrientation, string> = {
   landscape: 'w-53',
   portrait: 'w-17',
   square: 'w-30',
 };
-
-const secondsPerMinute = 60;
-
-const secondsPerHour = 3600;
-
-const twoDigits = (value: number): string => String(value).padStart(2, '0');
-
-// `0:42`, `31:07`, `1:02:05`, as a video player writes a length.
-export function videoDuration(totalSeconds: number): string {
-  const whole = Math.round(totalSeconds);
-  const hours = Math.floor(whole / secondsPerHour);
-  const minutes = Math.floor((whole % secondsPerHour) / secondsPerMinute);
-  const seconds = twoDigits(whole % secondsPerMinute);
-
-  return hours > 0
-    ? `${hours}:${twoDigits(minutes)}:${seconds}`
-    : `${minutes}:${seconds}`;
-}
 
 export interface VideoThumbnailProps {
   // The video's name or title, for its label and for a card with no poster.

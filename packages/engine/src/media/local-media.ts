@@ -1,3 +1,4 @@
+import { constants } from 'node:fs';
 import { type FileHandle, open, stat } from 'node:fs/promises';
 import { attachmentLimitBytes, type BlobRef } from '@repo/contracts';
 import type { Database } from '@repo/db';
@@ -25,6 +26,12 @@ export type LocalMediaDeps = BlobUploadDeps & {
 };
 
 const sniffedBytes = 12;
+
+// A link in the last step is not followed, and a pipe swapped in after the check does not wait for a writer.
+const openFlags =
+  constants.O_RDONLY |
+  (constants.O_NOFOLLOW ?? 0) |
+  (constants.O_NONBLOCK ?? 0);
 
 const checkoutOf = (
   database: Database,
@@ -82,13 +89,29 @@ async function storeMedia(
   path: string,
   kind: KnownKind,
 ): Promise<BlobRef | null> {
-  const file = await open(path, 'r');
+  const file = await open(path, openFlags);
 
   try {
+    if (!(await stillThere(file, path))) return null;
+
     return await storeOpened(deps, file, kind);
   } finally {
     await file.close();
   }
+}
+
+/*
+ * The opened file is the one that was checked: its path still resolves to itself, and names the same file as the handle.
+ * A folder on the way swapped for a link between the check and the open is refused.
+ */
+async function stillThere(file: FileHandle, path: string): Promise<boolean> {
+  const [opened, named, real] = await Promise.all([
+    file.stat(),
+    stat(path).catch(() => null),
+    realPathOf(path),
+  ]);
+
+  return real === path && opened.dev === named?.dev && opened.ino === named.ino;
 }
 
 async function storeOpened(

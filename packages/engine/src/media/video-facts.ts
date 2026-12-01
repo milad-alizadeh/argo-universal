@@ -3,9 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { VideoFacts, type BlobRef } from '@repo/contracts';
 import type { Database } from '@repo/db';
-import { blob } from '@repo/db/schema';
-import { eq } from 'drizzle-orm';
-import { type BlobUploadDeps, uploadBlob } from '../blob';
+import { type BlobUploadDeps, storedBlobMime, uploadBlob } from '../blob';
 import { readMp4Facts, type Mp4Facts } from './mp4-facts';
 import { extractPoster, type PosterSources } from './poster';
 
@@ -29,27 +27,15 @@ const readableMimes: ReadonlySet<string> = new Set([
   'video/quicktime',
 ]);
 
-type StoredVideo = { mime: string };
-
-const storedVideo = (
+// The stored type of a video Blob, or nothing when the Blob is gone or is not a video.
+const videoMimeOf = (
   database: Database,
   blobId: string,
-): StoredVideo | undefined => {
-  const stored = database
-    .select({ mime: blob.mime })
-    .from(blob)
-    .where(eq(blob.id, blobId))
-    .get();
+): string | undefined => {
+  const mime = storedBlobMime(database, blobId);
 
-  return stored?.mime.startsWith('video/') ? stored : undefined;
+  return mime?.startsWith('video/') ? mime : undefined;
 };
-
-const blobExists = (database: Database, blobId: string): boolean =>
-  database
-    .select({ id: blob.id })
-    .from(blob)
-    .where(eq(blob.id, blobId))
-    .get() !== undefined;
 
 // Beside the Blobs, so a Server moved with its folder takes what it learned along.
 const factsFileOf = (blobsFolder: string, blobId: string): string =>
@@ -85,7 +71,8 @@ function parseFacts(text: string | undefined): VideoFacts | undefined {
 }
 
 const posterKept = (database: Database, facts: VideoFacts): boolean =>
-  facts.poster === null || blobExists(database, facts.poster.blobId);
+  facts.poster === null ||
+  storedBlobMime(database, facts.poster.blobId) !== undefined;
 
 async function writeCached(
   deps: VideoFactsDeps,
@@ -152,20 +139,16 @@ export function createVideoFacts(
   };
 
   const learn = async (blobId: string): Promise<VideoFacts> => {
-    const stored = storedVideo(deps.database, blobId);
+    const mime = videoMimeOf(deps.database, blobId);
 
-    if (!stored) return noFacts;
+    if (!mime) return noFacts;
     const cached = await readCached(deps, blobId);
 
     if (cached) return cached;
 
     const path = join(deps.blobsFolder, blobId);
 
-    const facts = await compute(
-      deps,
-      { blobId, path, mime: stored.mime },
-      report,
-    );
+    const facts = await compute(deps, { blobId, path, mime }, report);
 
     await writeCached(deps, blobId, facts);
 

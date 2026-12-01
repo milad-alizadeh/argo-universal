@@ -29,11 +29,11 @@ const blobOf = (blobId: string, mime: string): BlobRef => ({
   bytes: 1,
 });
 
-export const storyVideoBlob = blobOf('story-video', 'video/mp4');
+const storyVideoBlob = blobOf('story-video', 'video/mp4');
 
-export const storyPortraitBlob = blobOf('story-portrait-video', 'video/mp4');
+const storyPortraitBlob = blobOf('story-portrait-video', 'video/mp4');
 
-export const storyBareVideoBlob = blobOf('story-bare-video', 'video/quicktime');
+const storyBareVideoBlob = blobOf('story-bare-video', 'video/quicktime');
 
 const storyPosterBlob = blobOf('story-poster', 'image/jpeg');
 
