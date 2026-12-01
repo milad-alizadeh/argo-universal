@@ -18,6 +18,8 @@ type Canvas = Parameters<NonNullable<Story['play']>>[0]['canvas'];
 
 type User = Parameters<NonNullable<Story['play']>>[0]['userEvent'];
 
+const stopRun = fn<(name: string) => void>();
+
 type Props = {
   closed: (id: string) => void;
   draft?: () => void;
@@ -50,7 +52,7 @@ function ShellPreview({ closed, draft }: Props): ReactElement {
               onStop: fn(),
             },
         onStart: fn(),
-        onStop: fn(),
+        onStop: stopRun,
         onRestart: fn(),
         renderTerminal: () => null,
         renderShell: () => null,
@@ -91,6 +93,8 @@ type Story = StoryObj<typeof meta>;
 
 const newTerminal = 'New Terminal';
 
+const terminalIcon = 'Terminal';
+
 const hideTerminal = 'Hide Terminal';
 
 const showTerminal = 'Show Terminal';
@@ -100,7 +104,7 @@ async function openNewTerminalFromHeader(
   canvas: Canvas,
   userEvent: User,
 ): Promise<void> {
-  const icon = await canvas.findByRole('button', { name: 'Terminal' });
+  const icon = await canvas.findByRole('button', { name: terminalIcon });
 
   await settleOverlays(icon);
   await userEvent.click(icon);
@@ -193,6 +197,29 @@ export const ClosesDesktopShellFromTheHeader: Story = {
   },
 };
 
+export const ClosingARunTabNeverStopsItOrClosesAShell: Story = {
+  play: async ({ args, canvas, userEvent }) => {
+    stopRun.mockClear();
+
+    const icon = await canvas.findByRole('button', { name: terminalIcon });
+
+    await settleOverlays(icon);
+    await userEvent.click(icon);
+
+    const run = await within(document.body).findByRole('menuitem', {
+      name: 'web',
+    });
+
+    await settleOverlays(run);
+    await userEvent.click(run);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Close web' }),
+    );
+    await expect(args.closed).not.toHaveBeenCalled();
+    await expect(stopRun).not.toHaveBeenCalled();
+  },
+};
+
 export const ShowsTheLastTerminalFromTheHeader: Story = {
   play: async ({ canvas, userEvent }) => {
     await openNewTerminalFromHeader(canvas, userEvent);
@@ -248,6 +275,46 @@ export const OpensFullScreenFromThePhoneRunsSheet: Story = {
     await expect(
       context.canvas.queryByRole('button', { name: new RegExp(firstShell) }),
     ).toBeNull();
+
+    // The Runs list and group stay as they were.
+    const again = await openWorkbench(context);
+    const manage = again.getByRole('link', { name: /^Manage Runs/ });
+
+    await settleOverlays(manage);
+    await context.userEvent.click(manage);
+    await expect(
+      await again.findByRole('button', { name: 'Stop dev group' }),
+    ).toBeVisible();
+    await expect(
+      again.getByRole('button', { name: 'Open web Terminal' }),
+    ).toBeVisible();
+  },
+};
+
+export const ReopensAHiddenPhoneShellFromItsRow: Story = {
+  ...phone,
+  play: async (context) => {
+    await openNewTerminalFromHeader(context.canvas, context.userEvent);
+    await context.userEvent.click(
+      await context.canvas.findByRole('button', { name: hideTerminal }),
+    );
+    await expect(context.args.closed).not.toHaveBeenCalled();
+
+    const sheet = await openWorkbench(context);
+    const manage = sheet.getByRole('link', { name: /^Manage Runs/ });
+
+    await settleOverlays(manage);
+    await context.userEvent.click(manage);
+
+    const row = await sheet.findByRole('button', { name: reopenFirstShell });
+
+    await settleOverlays(row);
+    await context.userEvent.click(row);
+    await expect(
+      await context.canvas.findByRole('button', {
+        name: new RegExp(firstShell),
+      }),
+    ).toBeVisible();
   },
 };
 
