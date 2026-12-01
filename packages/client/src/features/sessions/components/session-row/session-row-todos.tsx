@@ -4,6 +4,11 @@ import type {
   ProgressBarProps,
   ProgressSteps,
 } from '@repo/kit/primitives/status/progress-bar';
+import type { StatusDotProps } from '@repo/kit/primitives/status/status-dot';
+import {
+  sessionStatusDot,
+  sessionStatusLabels,
+} from '../../session-status-dot';
 
 const statusTones = {
   needs_input: 'warning',
@@ -74,4 +79,25 @@ function progressLabel({ done, inProgress = 0, total }: Plan): string {
   const complete = `Todos: ${done} of ${total} complete`;
 
   return inProgress > 0 ? `${complete}, ${inProgress} in progress` : complete;
+}
+
+type TodoPie = Required<
+  Pick<StatusDotProps, 'tone' | 'progress' | 'pulse' | 'accessibilityLabel'>
+>;
+
+/*
+ * Paper "Pie · Session row": while a Session has Todos left, its status dot grows into a pie of the share done, in
+ * the bar's tone. It pulses while the work is live or the Session waits on you, as the dot does.
+ */
+export function sessionTodoPie(session: SessionWork): TodoPie | undefined {
+  const { plan } = session;
+
+  if (!plan || !unfinished(plan)) return undefined;
+
+  return {
+    tone: barTone(session),
+    progress: plan.done / plan.total,
+    pulse: sessionStatusDot(session.status).pulse || workIsLive(session),
+    accessibilityLabel: `${sessionStatusLabels[session.status]}, ${progressLabel(plan)}`,
+  };
 }

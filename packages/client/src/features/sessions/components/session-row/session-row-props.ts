@@ -15,7 +15,7 @@ export interface SessionRowProps {
   plugins?: SessionRowPlugins;
   // Opens a Plugin's page, when one of its items is pressed.
   onOpenPluginPage?: OpenPluginItemPage;
-  // Regular: the title, metadata and Plan bar. Compact: one line.
+  // Regular: the title, metadata, and a Todo pie for its status while Todos are left. Compact: one line.
   layout?: SessionsLayout;
   onSelect: (sessionId: string) => void;
   onRename?: (sessionId: string) => void;

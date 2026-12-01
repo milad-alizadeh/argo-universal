@@ -27,7 +27,7 @@ import {
   sessionRowLabel,
 } from './session-row-props';
 import { sidebarDrawing, useSidebarRows } from './session-row-sidebar';
-import { compactStatusDot } from './session-row-status';
+import { compactStatus as statusOfRow } from './session-row-status';
 
 type CompactEndProps = Pick<
   SessionRowProps,
@@ -48,7 +48,7 @@ const compactStatus = (
   sidebar: boolean,
 ): React.ReactNode =>
   statusUnlessCalled(
-    compactStatusDot(props.session.status, sidebar),
+    statusOfRow(props.session, sidebar),
     props.call,
   );
 

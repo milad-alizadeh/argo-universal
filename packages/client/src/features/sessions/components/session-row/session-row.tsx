@@ -16,7 +16,6 @@ import { sessionRowMenu } from './session-row-menu';
 import { sessionMetaLine } from './session-row-meta-line';
 import { type SessionRowProps, sessionRowLabel } from './session-row-props';
 import { sidebarDrawing, useSidebarRows } from './session-row-sidebar';
-import { sessionProgress } from './session-row-todos';
 
 export type { SessionRowProps } from './session-row-props';
 
@@ -40,7 +39,7 @@ function rowIdentity(props: CalledRow): RowIdentity {
   };
 }
 
-// Regular: the title line with the Session's status and time, then a meta line while it has anything to show.
+// Regular: the title line with the Session's time and status (its Todo pie while it has Todos left), then a meta line while it has anything to show.
 function RegularRow(props: CalledRow): React.JSX.Element {
   const sidebar = useSidebarRows();
 
@@ -52,7 +51,6 @@ function RegularRow(props: CalledRow): React.JSX.Element {
       leading={<SessionMark {...props} />}
       {...regularEnds(props, sidebar)}
       metaAccessories={sessionMetaLine(props, sidebar)}
-      progress={sessionProgress(props.session)}
     />
   );
 }
