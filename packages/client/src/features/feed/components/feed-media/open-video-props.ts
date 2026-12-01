@@ -4,6 +4,11 @@ export type PlayableVideo =
   | { kind: 'embed'; embedUrl: string; href: string };
 
 export interface OpenVideoProps {
+  /*
+   * The player is drawn only while open. Its modal stays mounted and is hidden rather than removed,
+   * since iOS can leave a removed modal on screen.
+   */
+  open: boolean;
   name: string;
   // Empty while a paired Server's video is still arriving.
   video: PlayableVideo;

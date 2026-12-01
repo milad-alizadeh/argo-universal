@@ -1,8 +1,8 @@
 import { Dialog, DialogContent } from '@repo/kit/primitives/overlays/dialog';
-import { useKeepAwake } from 'expo-keep-awake';
 import type * as React from 'react';
 import HostedPlayer from './hosted-player';
 import type { OpenVideoProps, PlayableVideo } from './open-video-props';
+import { StayAwake } from './stay-awake';
 
 // A browser plays a video in a 16:9 frame, as wide as the window allows up to a large screen's width.
 const frameClassName = 'aspect-video w-240 max-w-full bg-scrim';
@@ -32,18 +32,21 @@ function Played({
 
 // The browser's player in a dialog over the page, playing at once. The phone's full-screen player is in the `.native` file.
 export function OpenVideo({
+  open,
   name,
   video,
   onClose,
 }: OpenVideoProps): React.JSX.Element {
-  // The screen stays on while a video is open, as a web view's player does not hold it on by itself.
-  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
-
   return (
-    <Dialog open onOpenChange={(open) => open || onClose()}>
+    <Dialog open={open} onOpenChange={(opened) => opened || onClose()}>
       <DialogContent size="fit" accessibilityLabel={name}>
         <div className={frameClassName}>
-          <Played video={video} name={name} />
+          {open && (
+            <>
+              <StayAwake />
+              <Played video={video} name={name} />
+            </>
+          )}
         </div>
       </DialogContent>
     </Dialog>

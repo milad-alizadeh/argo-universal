@@ -18,18 +18,26 @@ const providerNames: Record<HostedProvider, string> = {
 
 // A stored video, playing from the Server's range route; a paired Server's arrives first, so the player waits for it.
 function OpenStoredVideo({
+  open,
   blob,
   name,
   onClose,
 }: {
+  open: boolean;
   blob: BlobRef | undefined;
   name: string;
   onClose: () => void;
 }): React.JSX.Element {
-  const uri = useFeedMedia().useVideoUri(blob);
+  // Only an opened player asks for the file, so a closed one starts no read.
+  const uri = useFeedMedia().useVideoUri(open ? blob : undefined);
 
   return (
-    <OpenVideo name={name} video={{ kind: 'file', uri }} onClose={onClose} />
+    <OpenVideo
+      open={open}
+      name={name}
+      video={{ kind: 'file', uri }}
+      onClose={onClose}
+    />
   );
 }
 
@@ -51,13 +59,12 @@ function StoredVideo({ blob, name }: StoredVideoProps): React.JSX.Element {
         poster={poster}
         onPress={() => setOpen(true)}
       />
-      {open && (
-        <OpenStoredVideo
-          blob={blob}
-          name={name}
-          onClose={() => setOpen(false)}
-        />
-      )}
+      <OpenStoredVideo
+        open={open}
+        blob={blob}
+        name={name}
+        onClose={() => setOpen(false)}
+      />
     </>
   );
 }
@@ -101,13 +108,12 @@ function OpenableVideo(props: OpenableVideoProps): React.JSX.Element {
         caption={props.caption}
         onPress={() => setOpen(true)}
       />
-      {open && (
-        <OpenVideo
-          name={props.name}
-          video={props.video}
-          onClose={() => setOpen(false)}
-        />
-      )}
+      <OpenVideo
+        open={open}
+        name={props.name}
+        video={props.video}
+        onClose={() => setOpen(false)}
+      />
     </>
   );
 }

@@ -8,11 +8,13 @@ const meta = {
   title: 'Feed/OpenVideo',
   component: OpenVideo,
   argTypes: {
+    open: { control: 'boolean' },
     name: { control: 'text' },
     video: { control: false },
     onClose: { control: false },
   },
   args: {
+    open: true,
     name: 'checkout-flow.mov',
     video: { kind: 'file', uri: storyClipUri },
     onClose: fn(),
