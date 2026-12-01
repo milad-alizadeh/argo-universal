@@ -1,5 +1,7 @@
 package expo.modules.argoconversationlevels
 
+import android.os.Handler
+import android.os.Looper
 import com.facebook.react.bridge.ReactContext
 import com.oney.WebRTCModule.WebRTCModule
 import expo.modules.kotlin.exception.CodedException
@@ -31,6 +33,13 @@ class ArgoConversationLevelsModule : Module() {
   // One Conversation's levels at a time.
   private var reading: Reading? = null
 
+  /*
+   * The UI runtime runs on the main thread. expo-modules-core 58's `Worklet.schedule` with arguments keeps a reference to a stack variable
+   * (`scheduleWithArgs` in its `Worklet.cpp`) and crashes when the worklet runs later, so each reading is posted to the main thread and run
+   * there with `execute`, as `@expo/ui` runs its worklets.
+   */
+  private val main = Handler(Looper.getMainLooper())
+
   override fun definition() = ModuleDefinition {
     Name("ArgoConversationLevels")
 
@@ -41,7 +50,9 @@ class ArgoConversationLevelsModule : Module() {
       val runtime = appContext.uiRuntime
 
       thread.execute {
-        startReading(peerConnectionId, webRTC) { levels -> onLevels.schedule(runtime, levels.input, levels.output) }
+        startReading(peerConnectionId, webRTC) { levels ->
+          main.post { onLevels.execute(runtime, levels.input, levels.output) }
+        }
       }
     }
 
