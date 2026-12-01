@@ -71,10 +71,20 @@ case "$platform" in
     ;;
   android)
     adb_device=(adb -s "$device")
-    "${adb_device[@]}" shell am force-stop "$app"
     launch=(--es ArgoVoiceGlowBenchmark "$state")
     if [[ $trace == cold ]]; then launch+=(--ez ArgoVoiceGlowColdMount true); fi
-    "${adb_device[@]}" shell am start -W -n "$app/$entry" "${launch[@]}" > "$out/launch.txt"
+    for attempt in 1 2 3; do
+      "${adb_device[@]}" shell am force-stop "$app"
+      sleep 1
+      "${adb_device[@]}" shell am start -W -n "$app/$entry" "${launch[@]}" > "$out/launch.txt"
+      if grep -q '^LaunchState: COLD' "$out/launch.txt"; then break; fi
+      cat "$out/launch.txt" >> "$out/rejected-launches.txt"
+    done
+    if ! grep -q '^LaunchState: COLD' "$out/launch.txt"; then
+      touch "$out/DISCARD"
+      echo "Unable to verify an Android cold process launch" >&2
+      exit 1
+    fi
     sleep "$warmup"
     script_dir=$(cd "$(dirname "$0")" && pwd)
     if [[ $trace == threads || $trace == cold ]]; then
