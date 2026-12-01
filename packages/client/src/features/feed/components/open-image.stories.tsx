@@ -43,5 +43,5 @@ export const Open: Story = {};
 
 // Opened among the Feed's images: a phone swipes left and right between them; the web steps with its arrow keys.
 export const Pages: Story = {
-  args: { ...pages, pages: { ...pages.pages, onShow: fn() } },
+  args: { ...pages, pages: { ...pages.pages, onSwipe: fn() } },
 };

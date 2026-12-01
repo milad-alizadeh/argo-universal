@@ -3,10 +3,10 @@ import type { ImageUrl } from '../hooks/use-blob-uri';
 import type { ImagePages } from '../view/feed-images';
 import type { KeyedImage } from '../view/keyed-image';
 
-// The images a phone's lightbox swipes between, and what it tells the Feed when another one settles.
+// The images a phone's lightbox swipes between; it tells the Feed which one a swipe settles on.
 export interface OpenImagePages extends ImagePages {
   imageUrl: ImageUrl;
-  onShow: (image: KeyedImage) => void;
+  onSwipe: (image: KeyedImage) => void;
 }
 
 export interface OpenImageProps {

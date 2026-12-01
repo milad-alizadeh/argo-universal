@@ -23,34 +23,41 @@ interface OpenFeedImage {
   // The image last opened, kept while its dialog closes.
   shown: KeyedImage | null;
   open: boolean;
-  // Where `shown` sat among the Feed's images when it opened; a phone swipes from there.
+  // The Feed's images as they stood when one opened; a phone swipes through them.
   opened: ImagePages | null;
   show: (image: KeyedImage) => void;
   // A swipe settled on another image.
-  onShow: (image: KeyedImage) => void;
+  onSwipe: (image: KeyedImage) => void;
   onOpenChange: (open: boolean) => void;
 }
 
 function useOpenFeedImage(items: readonly FeedViewItem[]): OpenFeedImage {
   const [shown, setShown] = useState<KeyedImage | null>(null);
-  const [openedAt, setOpenedAt] = useState<KeyedImage | null>(null);
+  const [opening, setOpening] = useState<KeyedImage | null>(null);
+  const [opened, setOpened] = useState<ImagePages | null>(null);
   const [open, onOpenChange] = useState(false);
 
   const show = useCallback((image: KeyedImage): void => {
     setShown(image);
-    setOpenedAt(image);
+    setOpening(image);
     onOpenChange(true);
   }, []);
+
+  /*
+   * The Feed's images are read once, as one opens, not on every Feed update: the pages hold still
+   * under a swipe while the Agent writes, and through the dialog's fade-out.
+   */
+  if (opening) {
+    setOpening(null);
+    setOpened(imagePages(items, opening));
+  }
 
   // Left and Right read the Feed's images only when a key is pressed.
   useImageStepKeys(open, (by: ImageStep): void =>
     setShown((image) => image && imageBeside(items, image, by)),
   );
 
-  // Read once an image has opened, and kept while its dialog fades out, so the page shown does not change under it.
-  const opened = openedAt ? imagePages(items, openedAt) : null;
-
-  return { shown, open, opened, show, onShow: setShown, onOpenChange };
+  return { shown, open, opened, show, onSwipe: setShown, onOpenChange };
 }
 
 interface ShownImageProps
@@ -61,7 +68,7 @@ function ShownImage({
   shown,
   opened,
   imageUrl,
-  onShow,
+  onSwipe,
   ...dialog
 }: ShownImageProps): React.JSX.Element | null {
   return shown ? (
@@ -69,7 +76,7 @@ function ShownImage({
       {...dialog}
       image={shown.image}
       uri={imageUrl(shown.image.blob)}
-      pages={opened ? { ...opened, imageUrl, onShow } : undefined}
+      pages={opened ? { ...opened, imageUrl, onSwipe } : undefined}
     />
   ) : null;
 }

@@ -74,49 +74,47 @@ interface ImagePagerProps extends OpenImagePages {
 
 const keyOf = (page: KeyedImage): string => page.key;
 
-/*
- * A horizontal paging list, one screen-wide page per image, opened at the tapped one. Only the pages
- * beside the one shown are drawn, and each loads its own image. When a swipe settles, the Feed hears
- * which image is shown.
- */
+// Only the pages beside the one shown are drawn. Keyed on the window's width, so a turned phone redraws at the page it showed.
 function ImagePager({
   images,
   index,
   imageUrl,
-  onShow,
+  onSwipe,
   onPress,
 }: ImagePagerProps): React.JSX.Element {
   const { width } = useWindowDimensions();
-  // The list opens at the tapped image once; later swipes move it, not this.
-  const [initialIndex] = useState(index);
+  const [at, setAt] = useState(index);
 
   const renderItem: ListRenderItem<KeyedImage> = ({ item }) => (
     <ImagePage image={item.image} imageUrl={imageUrl} onPress={onPress} />
   );
 
   const settle = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
-    const shown = images[Math.round(event.nativeEvent.contentOffset.x / width)];
+    const page = Math.round(event.nativeEvent.contentOffset.x / width);
+    const shown = images[page];
 
-    if (shown) onShow(shown);
+    if (!shown) return;
+    setAt(page);
+    onSwipe(shown);
   };
 
   return (
     <FlatList
+      key={width}
       data={images}
       keyExtractor={keyOf}
       renderItem={renderItem}
       horizontal
       pagingEnabled
-      initialScrollIndex={initialIndex}
-      getItemLayout={(_, at) => ({
+      initialScrollIndex={at}
+      getItemLayout={(_, page) => ({
         length: width,
-        offset: width * at,
-        index: at,
+        offset: width * page,
+        index: page,
       })}
       initialNumToRender={1}
       maxToRenderPerBatch={2}
       windowSize={3}
-      maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
       showsHorizontalScrollIndicator={false}
       onMomentumScrollEnd={settle}
     />
@@ -129,14 +127,14 @@ interface ImagePageProps {
   onPress: () => void;
 }
 
-function ImagePage(props: ImagePageProps): React.JSX.Element {
-  return (
-    <ZoomableImage
-      uri={useBlobUri(props.imageUrl, props.image)}
-      label={labelOf(props.image)}
-      onPress={props.onPress}
-    />
-  );
+function ImagePage({
+  image,
+  imageUrl,
+  onPress,
+}: ImagePageProps): React.JSX.Element {
+  const uri = useBlobUri(imageUrl, image);
+
+  return <ZoomableImage uri={uri} label={labelOf(image)} onPress={onPress} />;
 }
 
 interface ZoomableImageProps {

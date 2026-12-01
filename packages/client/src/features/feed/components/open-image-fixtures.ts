@@ -38,5 +38,5 @@ export const pages = {
   uri: squareUrl(image('green').blob),
   pages: { ...opened, imageUrl: squareUrl },
 } satisfies Omit<OpenImageProps, 'open' | 'onOpenChange' | 'pages'> & {
-  pages: Omit<NonNullable<OpenImageProps['pages']>, 'onShow'>;
+  pages: Omit<NonNullable<OpenImageProps['pages']>, 'onSwipe'>;
 };
