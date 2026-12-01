@@ -60,12 +60,21 @@ export class AgentWords {
       this.speak({ kind, text: piece, delivery });
   }
 
+  // Said at once even while the person speaks: a failure, a Session waiting on them, or the answer to their own request.
+  public tellUrgently(text: string, delivery: VoiceDelivery): void {
+    for (const piece of inPieces(text))
+      this.speak({ kind: 'tell', text: piece, delivery, urgent: true });
+  }
+
   public turnEnded(ended: Ended): void {
     const { resultSent, last } = this.turn;
     this.turn = freshTurn();
 
     if (!resultSent && last) this.handOver(last);
-    this.tell(endingText(ended), endingDelivery(ended, told(resultSent, last)));
+    const delivery = endingDelivery(ended, told(resultSent, last));
+
+    if (ended.error === null) this.tell(endingText(ended), delivery);
+    else this.tellUrgently(endingText(ended), delivery);
   }
 
   // The Agent's answer, for the voice to read out.

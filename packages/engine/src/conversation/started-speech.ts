@@ -61,6 +61,12 @@ const startedSpeech = (
     ? startedEnding(happening)
     : startedWaiting(happening);
 
+// News that waits on the person or reports a failure is said at once, even while the person speaks (#2811).
+export const isUrgentNews = (happening: Told): boolean =>
+  happening.type === 'elicitation.waiting' ||
+  happening.type === 'started.waiting' ||
+  (happening.type === 'started.ended' && happening.error !== null);
+
 // What the voice says of a question its Session asks, or of a Session or Agent its Session started (ADR-0064).
 export function speechOf(happening: Told): string {
   if (happening.type === 'elicitation.waiting')
