@@ -4,6 +4,7 @@ data_sources {
   config {
     name: "linux.ftrace"
     ftrace_config {
+      atrace_apps: "@APP_ID@"
       ftrace_events: "sched/sched_switch"
       ftrace_events: "sched/sched_process_exit"
       ftrace_events: "task/task_newtask"

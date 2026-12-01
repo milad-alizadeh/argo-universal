@@ -2,6 +2,7 @@ package expo.modules.argoconversationlevels
 
 import android.os.Handler
 import android.os.Looper
+import android.os.Trace
 import com.facebook.react.bridge.ReactContext
 import com.oney.WebRTCModule.WebRTCModule
 import expo.modules.kotlin.exception.CodedException
@@ -57,6 +58,16 @@ class ArgoConversationLevelsModule : Module() {
     Name("ArgoConversationLevels")
 
     Function("benchmarkMode") { benchmarkMode() }
+
+    Function("benchmarkColdMount") {
+      benchmarkMode() != null &&
+        appContext.currentActivity?.intent?.getBooleanExtra("ArgoVoiceGlowColdMount", false) == true
+    }
+
+    Function("benchmarkMountRequested") {
+      Trace.beginSection("ArgoVoiceGlowMount")
+      Trace.endSection()
+    }
 
     // `peerConnectionId` is the id react-native-webrtc keeps the connection under; `onLevels(input, output)` runs on the UI runtime.
     Function("start") { peerConnectionId: Int, onLevels: Worklet ->
