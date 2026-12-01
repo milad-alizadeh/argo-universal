@@ -41,7 +41,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Open: Story = {};
 
-// Opened among the Feed's images: a phone swipes left and right between them; the web steps with its arrow keys.
+// Opened among the Feed's images: a swipe or a sideways trackpad scroll moves between them.
 export const Pages: Story = {
   args: { ...pages, pages: { ...pages.pages, onSwipe: fn() } },
 };

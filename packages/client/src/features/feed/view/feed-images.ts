@@ -46,7 +46,7 @@ export function imageBeside(
   return (index === -1 ? undefined : images[index + by]) ?? open;
 }
 
-// The images an open image pages between on a phone, and the place of the open one among them.
+// The images an open image swipes between, and the place of the shown one among them.
 export interface ImagePages {
   images: readonly KeyedImage[];
   index: number;

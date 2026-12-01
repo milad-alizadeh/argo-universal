@@ -23,7 +23,7 @@ interface OpenFeedImage {
   // The image last opened, kept while its dialog closes.
   shown: KeyedImage | null;
   open: boolean;
-  // The Feed's images as they stood when one opened; a phone swipes through them.
+  // The Feed's images as they stood when one opened; a swipe moves through them.
   opened: ImagePages | null;
   show: (image: KeyedImage) => void;
   // A swipe settled on another image.
@@ -63,6 +63,16 @@ function useOpenFeedImage(items: readonly FeedViewItem[]): OpenFeedImage {
 interface ShownImageProps
   extends Omit<OpenFeedImage, 'show'>, Pick<FeedImagesProps, 'imageUrl'> {}
 
+// The opened pages, at the shown image's place among them; none once a key steps to an image that arrived after.
+function shownPages(
+  opened: ImagePages | null,
+  shown: KeyedImage,
+): ImagePages | undefined {
+  const index = opened?.images.findIndex(({ key }) => key === shown.key) ?? -1;
+
+  return opened && index !== -1 ? { images: opened.images, index } : undefined;
+}
+
 // The image last opened, at its full size; it stays drawn while its dialog closes.
 function ShownImage({
   shown,
@@ -71,14 +81,18 @@ function ShownImage({
   onSwipe,
   ...dialog
 }: ShownImageProps): React.JSX.Element | null {
-  return shown ? (
+  if (!shown) return null;
+
+  const pages = shownPages(opened, shown);
+
+  return (
     <OpenImage
       {...dialog}
       image={shown.image}
       uri={imageUrl(shown.image.blob)}
-      pages={opened ? { ...opened, imageUrl, onSwipe } : undefined}
+      pages={pages && { ...pages, imageUrl, onSwipe }}
     />
-  ) : null;
+  );
 }
 
 /*
