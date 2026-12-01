@@ -27,6 +27,7 @@ import {
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { stoppedOverQueueSession } from './session-detail-view-stopped-queue.mocks';
 import { subagentsSession } from './session-detail-view-subagents.mocks';
+import { ConversationCallRehearsal } from './session-detail-view-undertone-call.mocks';
 import {
   agentTalksSession,
   quietSession,
@@ -167,6 +168,12 @@ export const ConversationThinking: Story = {
 // Nobody speaks: a trace of orange says the call is still open.
 export const ConversationQuiet: Story = {
   args: { state: 'open', ...quietSession },
+};
+
+// A call going round by itself, four seconds a part: the person talks, the Agent thinks, the Agent answers, then nobody speaks.
+export const ConversationLightThroughACall: Story = {
+  args: { state: 'open', ...quietSession },
+  render: (): React.JSX.Element => <ConversationCallRehearsal />,
 };
 
 export const Opening: Story = { args: { state: 'opening' } };
