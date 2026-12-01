@@ -2,9 +2,11 @@ import type * as React from 'react';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { useResolveClassNames } from 'uniwind';
+import { cn } from '#kit/utils';
 import type { Tone } from '#primitives/content/text';
 import { useBlinkingStyle } from './blinking-dot';
 
+// Whole class names, as Uniwind reads them from the source; the dot's fill map is their bg- twin.
 const toneText: Record<Tone, string> = {
   neutral: 'text-foreground',
   muted: 'text-muted-foreground',
@@ -31,6 +33,7 @@ interface StatusPieProps {
   pulse: boolean;
   testID?: string;
   accessibilityLabel?: string;
+  className?: string;
 }
 
 const share = (progress: number): number => Math.min(1, Math.max(0, progress));
@@ -51,7 +54,7 @@ export function StatusPie(props: StatusPieProps): React.JSX.Element {
       accessibilityRole={props.accessibilityLabel ? 'image' : undefined}
       accessibilityLabel={props.accessibilityLabel}
       style={style}
-      className="size-4 shrink-0 wide:size-3.5"
+      className={cn('size-4 shrink-0 wide:size-3.5', props.className)}
     >
       <Svg width="100%" height="100%" viewBox={`0 0 ${box} ${box}`}>
         <Circle
@@ -71,8 +74,8 @@ export function StatusPie(props: StatusPieProps): React.JSX.Element {
             stroke={color}
             strokeWidth={wedgeRadius * 2}
             strokeDasharray={`${wedge} ${wedgeCircumference}`}
-            rotation={-90}
-            origin={`${centre}, ${centre}`}
+            // From twelve o'clock: one SVG transform, which iOS, Android and the web draw alike.
+            transform={`rotate(-90 ${centre} ${centre})`}
           />
         )}
       </Svg>

@@ -39,12 +39,12 @@ function todoPie(session: SessionInfo, label: string): Story {
 
 export const FailedTodos: Story = todoPie(
   { ...sessionRows.failed, plan: { done: 2, total: 3 } },
-  'Failed, Todos: 2 of 3 complete',
+  'Todos: 2 of 3 complete',
 );
 
 export const LastStepInProgress: Story = todoPie(
   { ...sessionRows.running, plan: { done: 3, inProgress: 1, total: 4 } },
-  'Running, Todos: 3 of 4 complete, 1 in progress',
+  'Todos: 3 of 4 complete, 1 in progress',
 );
 
 export const LastStepInProgressDark: Story = {
@@ -60,7 +60,7 @@ function backgroundWork(session: SessionInfo, runningDot: string): Story {
       for (const width of widths) {
         await settleLayout(width);
         await expect(canvas.getByTestId('session-status')).toHaveAccessibleName(
-          'Idle, Todos: 3 of 5 complete',
+          'Todos: 3 of 5 complete',
         );
         await expect(canvas.getByTestId(runningDot)).toBeVisible();
       }

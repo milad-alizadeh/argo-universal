@@ -5,10 +5,7 @@ import type {
   ProgressSteps,
 } from '@repo/kit/primitives/status/progress-bar';
 import type { StatusDotProps } from '@repo/kit/primitives/status/status-dot';
-import {
-  sessionStatusDot,
-  sessionStatusLabels,
-} from '../../session-status-dot';
+import { sessionStatusDot } from '../../session-status-dot';
 
 const statusTones = {
   needs_input: 'warning',
@@ -24,7 +21,7 @@ function unfinished(plan: Plan): boolean {
   return plan.total > 0 && plan.done < plan.total;
 }
 
-type SessionWork = Pick<
+export type SessionWork = Pick<
   SessionInfo,
   'plan' | 'status' | 'shells' | 'subagents'
 >;
@@ -98,6 +95,7 @@ export function sessionTodoPie(session: SessionWork): TodoPie | undefined {
     tone: barTone(session),
     progress: plan.done / plan.total,
     pulse: sessionStatusDot(session.status).pulse || workIsLive(session),
-    accessibilityLabel: `${sessionStatusLabels[session.status]}, ${progressLabel(plan)}`,
+    // The row's label already names the status.
+    accessibilityLabel: progressLabel(plan),
   };
 }

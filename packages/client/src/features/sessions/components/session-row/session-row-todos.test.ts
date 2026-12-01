@@ -90,7 +90,7 @@ describe('sessionTodoPie', () => {
       tone: 'success',
       progress: 0.4,
       pulse: true,
-      accessibilityLabel: 'Running, Todos: 2 of 5 complete',
+      accessibilityLabel: 'Todos: 2 of 5 complete',
     });
   });
 

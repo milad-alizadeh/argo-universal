@@ -27,6 +27,7 @@ export function StatusDot(props: StatusDotProps): ReactElement {
         pulse={props.pulse ?? statusDotDefaults.pulse}
         testID={props.testID}
         accessibilityLabel={props.accessibilityLabel}
+        className={props.className}
       />
     );
 
