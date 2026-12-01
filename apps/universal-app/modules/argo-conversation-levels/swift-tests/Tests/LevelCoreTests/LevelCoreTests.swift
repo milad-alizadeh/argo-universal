@@ -44,6 +44,12 @@ private final class Reads {
 }
 
 final class LevelCoreTests: XCTestCase {
+  func testBenchmarkEmitsSilenceOrTheSteppedVoice() {
+    XCTAssertEqual(LevelCore.benchmarkLevels(speaking: false, time: 0.5), .silent)
+    XCTAssertEqual(LevelCore.benchmarkLevels(speaking: true, time: 0), ConversationLevels(input: 0, output: 0.5))
+    XCTAssertEqual(LevelCore.benchmarkLevels(speaking: true, time: 0.5).output, 0.8236067977, accuracy: 1e-9)
+  }
+
   func testReadsTheLevelsOfEachReport() throws {
     let vectors = try loadVectors()
 

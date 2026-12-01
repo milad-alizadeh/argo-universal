@@ -16,6 +16,11 @@ struct LevelStat {
 
 /// The level path with no Expo and no WebRTC in it, so it runs on a Mac (`swift test` in `../swift-tests`).
 enum LevelCore {
+  static func benchmarkLevels(speaking: Bool, time: Double) -> ConversationLevels {
+    let output = speaking ? 0.5 + 0.4 * sin(2 * .pi * 0.7 * time) : 0
+    return ConversationLevels(input: 0, output: output)
+  }
+
   /// The sent microphone's level is the audio `media-source` stat's; the received voice's is the audio `inbound-rtp` stat's.
   static func levels(of stats: [LevelStat]) -> ConversationLevels {
     var levels = ConversationLevels.silent

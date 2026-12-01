@@ -33,6 +33,13 @@ class LevelCoreTest {
   }
 
   @Test
+  fun benchmarkEmitsSilenceOrTheSteppedVoice() {
+    assertEquals(ConversationLevels.silent, LevelCore.benchmarkLevels(false, 0.5))
+    assertEquals(ConversationLevels(0.0, 0.5), LevelCore.benchmarkLevels(true, 0.0))
+    assertEquals(0.8236067977, LevelCore.benchmarkLevels(true, 0.5).output, 1e-9)
+  }
+
+  @Test
   fun readsTheLevelsOfEachReport() {
     assertTrue(vectors.length() > 0)
 

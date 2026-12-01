@@ -12,6 +12,11 @@ class LevelStat(val type: String, val values: Map<String, Any?>)
 
 /** The level path with no Expo and no WebRTC in it, so it runs on the JVM (`LevelCoreTest`). The iOS twin is `ios/LevelCore.swift`. */
 object LevelCore {
+  fun benchmarkLevels(speaking: Boolean, time: Double): ConversationLevels {
+    val output = if (speaking) 0.5 + 0.4 * kotlin.math.sin(2 * Math.PI * 0.7 * time) else 0.0
+    return ConversationLevels(0.0, output)
+  }
+
   /** The sent microphone's level is the audio `media-source` stat's; the received voice's is the audio `inbound-rtp` stat's. */
   fun levelsOf(stats: List<LevelStat>): ConversationLevels {
     var levels = ConversationLevels.silent

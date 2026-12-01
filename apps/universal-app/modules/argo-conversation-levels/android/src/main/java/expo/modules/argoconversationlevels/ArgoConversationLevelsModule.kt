@@ -15,12 +15,13 @@ import org.webrtc.PeerConnection
 
 // libwebrtc updates a level about nine times a second, so reading faster returns the same number.
 private const val READ_INTERVAL_MS = 100L
+private const val BENCHMARK_PEER = -1
 
 private class WebRTCModuleMissingException :
   CodedException("react-native-webrtc's module was not found, so there is no peer connection to read.")
 
-/** The peer connection being read, its poll and the timer that ticks it. */
-private class Reading(val peer: Int, val poll: LevelPoll, val timer: ScheduledFuture<*>)
+/** The peer connection being read and how to stop its timer. */
+private class Reading(val peer: Int, val stop: () -> Unit)
 
 /**
  * Reads a Conversation's levels with no JavaScript thread in the loop: a native timer asks the peer connection for its stats, and a worklet on the
@@ -46,20 +47,33 @@ class ArgoConversationLevelsModule : Module() {
    */
   private val main = Handler(Looper.getMainLooper())
 
+  private fun benchmarkMode(): String? =
+    when (val mode = appContext.currentActivity?.intent?.getStringExtra("ArgoVoiceGlowBenchmark")) {
+      "resting", "silent", "speaking" -> mode
+      else -> null
+    }
+
   override fun definition() = ModuleDefinition {
     Name("ArgoConversationLevels")
 
+    Function("benchmarkMode") { benchmarkMode() }
+
     // `peerConnectionId` is the id react-native-webrtc keeps the connection under; `onLevels(input, output)` runs on the UI runtime.
     Function("start") { peerConnectionId: Int, onLevels: Worklet ->
-      val react = appContext.reactContext as? ReactContext
-      val webRTC = react?.getNativeModule(WebRTCModule::class.java) ?: throw WebRTCModuleMissingException()
       val runtime = appContext.uiRuntime
-
-      thread.execute {
-        startReading(peerConnectionId, webRTC) { levels ->
-          latestLevels = levels
-          main.post { onLevels.execute(runtime, levels.input, levels.output) }
+      val emit: (ConversationLevels) -> Unit = { levels ->
+        latestLevels = levels
+        main.post { onLevels.execute(runtime, levels.input, levels.output) }
+      }
+      if (peerConnectionId == BENCHMARK_PEER) {
+        val mode = benchmarkMode()
+        if (mode == "silent" || mode == "speaking") {
+          thread.execute { startBenchmark(mode == "speaking", emit) }
         }
+      } else {
+        val react = appContext.reactContext as? ReactContext
+        val webRTC = react?.getNativeModule(WebRTCModule::class.java) ?: throw WebRTCModuleMissingException()
+        thread.execute { startReading(peerConnectionId, webRTC, emit) }
       }
     }
 
@@ -74,6 +88,24 @@ class ArgoConversationLevelsModule : Module() {
     }
   }
 
+  private fun startBenchmark(speaking: Boolean, emit: (ConversationLevels) -> Unit) {
+    stopReading()
+    val start = System.nanoTime()
+    var previousStep = -1L
+    val timer = thread.scheduleAtFixedRate({
+      val step = (System.nanoTime() - start) / TimeUnit.MILLISECONDS.toNanos(READ_INTERVAL_MS)
+      if (step != previousStep) {
+        previousStep = step
+        val time = step * READ_INTERVAL_MS / 1000.0
+        emit(LevelCore.benchmarkLevels(speaking, time))
+      }
+    }, 0, READ_INTERVAL_MS, TimeUnit.MILLISECONDS)
+    reading = Reading(BENCHMARK_PEER) {
+      timer.cancel(false)
+      emit(ConversationLevels.silent)
+    }
+  }
+
   // Starting another connection's reading ends the one before it.
   private fun startReading(peer: Int, webRTC: WebRTCModule, emit: (ConversationLevels) -> Unit) {
     stopReading()
@@ -82,11 +114,11 @@ class ArgoConversationLevelsModule : Module() {
     val poll = LevelPoll({ answer -> readStats(peer, webRTC) { stats -> thread.execute { answer(stats) } } }, emit, { timer.cancel(false) })
 
     timer = thread.scheduleAtFixedRate({ poll.tick() }, 0, READ_INTERVAL_MS, TimeUnit.MILLISECONDS)
-    reading = Reading(peer, poll, timer)
+    reading = Reading(peer, poll::stop)
   }
 
   private fun stopReading() {
-    reading?.poll?.stop()
+    reading?.stop?.invoke()
     reading = null
   }
 
