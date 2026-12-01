@@ -20,6 +20,7 @@ import {
   type Palette,
 } from './band-frame';
 import type { BandState } from './band-motion';
+import { sameVoices } from './band-voices';
 
 interface BandSettings {
   state: BandState;
@@ -67,9 +68,10 @@ function usePalette(): Palette {
 }
 
 /*
- * A page's sound comes from the JS thread, where its analysers live: this copies it into a shared value each frame, so
- * the UI thread reads it without React rendering. A phone's levels are written on the UI thread already, so its shared
- * value is read as it is and nothing runs here. Without a source the bands stay silent.
+ * A page's sound comes from the JS thread, where its analysers live: this copies it into a shared value when it
+ * changes, so the UI thread reads it without React rendering and a frame with the same sound sends nothing. A phone's
+ * levels are written on the UI thread already, so its shared value is read as it is and nothing runs here. Without a
+ * source the bands stay silent.
  */
 function useVoices(source?: SpectrumSource): SharedValue<VoiceBands> {
   const copied = useSharedValue(noVoices);
@@ -79,11 +81,16 @@ function useVoices(source?: SpectrumSource): SharedValue<VoiceBands> {
     if (!read) return;
 
     let frame = 0;
+    let held = noVoices;
 
     const copy = (): void => {
       const bands = read();
 
-      copied.set({ user: [...bands.input], agent: [...bands.output] });
+      if (!sameVoices(held, bands)) {
+        held = { user: [...bands.input], agent: [...bands.output] };
+        copied.set(held);
+      }
+
       frame = requestAnimationFrame(copy);
     };
 

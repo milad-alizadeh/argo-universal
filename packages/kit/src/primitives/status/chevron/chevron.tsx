@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { Platform, View, type ViewStyle } from 'react-native';
 import Animated, { ReduceMotion, withTiming } from 'react-native-reanimated';
-import { Icon } from '#primitives/content/icon';
+import { Icon, useIconSize } from '#primitives/content/icon';
 import { useAnimatedStyle, useDerivedValue } from '../../../animated-hooks';
 import { motionDuration, quarterTurnDegrees } from '../../../motion';
 import { iosChevronScale } from '../../../symbols/chevron-scale';
@@ -38,7 +38,7 @@ function ChevronGlyph(props: ChevronProps): React.JSX.Element {
 function HalfChevron(props: ChevronProps): React.JSX.Element {
   return (
     <View
-      style={useIconBox(props.beside ?? 'sm')}
+      style={useIconBox(useIconSize(props.beside))}
       className="items-center justify-center"
     >
       <View style={{ transform: [{ scale: iosChevronScale }] }}>
@@ -51,7 +51,7 @@ function HalfChevron(props: ChevronProps): React.JSX.Element {
 function ChevronIcon(props: ChevronProps): React.JSX.Element {
   return (
     <Icon
-      size={props.beside ?? 'sm'}
+      size={props.beside}
       name={iconNames[props.direction]}
       className={cn('text-muted-foreground', props.className)}
     />

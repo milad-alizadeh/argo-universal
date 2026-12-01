@@ -1,4 +1,8 @@
-import { ListTreeContext, type TreeRow } from '@repo/kit/list-tree';
+import {
+  ListTreeContext,
+  sameTreeRow,
+  type TreeRow,
+} from '@repo/kit/list-tree';
 import { ListItem } from '@repo/kit/primitives/lists/list-item';
 import type * as React from 'react';
 import { memo, useCallback } from 'react';
@@ -52,6 +56,28 @@ const rowSurface = (
   ...rowFade(animate),
 });
 
+type RowValues = Omit<SessionListRowProps, 'tree'>;
+
+// Whether a row's props other than its tree place are the same ones: the same names, each holding the same value.
+function sameOtherProps(before: RowValues, after: RowValues): boolean {
+  const kept = new Map(Object.entries(after));
+  const entries = Object.entries(before);
+
+  return (
+    entries.length === kept.size &&
+    entries.every(
+      ([key, value]) => kept.has(key) && Object.is(value, kept.get(key)),
+    )
+  );
+}
+
+// The list builds every row's place in the tree again whenever it draws, so a row redraws for its place only when the lane it draws changes.
+const sameRow = (
+  { tree: placeBefore, ...before }: SessionListRowProps,
+  { tree: placeAfter, ...after }: SessionListRowProps,
+): boolean =>
+  sameTreeRow(placeBefore, placeAfter) && sameOtherProps(before, after);
+
 // Each row is held in a container of its own, so the space between rows is the container's: web rows sit 2 apart, flat; a phone's cards and grouped rows space themselves.
 export const SessionListRow = memo(function SessionListRow({
   animate,
@@ -68,7 +94,7 @@ export const SessionListRow = memo(function SessionListRow({
       <SessionTreeRow {...props} />
     </Animated.View>
   );
-});
+}, sameRow);
 
 export interface ProjectListHeadingProps {
   id: string;

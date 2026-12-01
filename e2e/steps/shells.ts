@@ -5,7 +5,7 @@ import { expect, test } from '../fixtures';
 import { releaseAgent } from './agent-requests';
 import { readAgent } from './agents';
 import { Given, When, Then } from './fixtures';
-import { onPhone } from './frame';
+import { onPhone, openPhoneWorkbench } from './frame';
 import { chooseLocalCheckout, sendPrompt } from './new-session';
 
 Given(
@@ -27,8 +27,7 @@ function shellEntry(page: Page): Locator {
 }
 
 async function openWorkbenchSheet(page: Page): Promise<void> {
-  if (onPhone(page))
-    await page.getByRole('button', { name: 'Workbench', exact: true }).click();
+  if (onPhone(page)) await openPhoneWorkbench(page);
 }
 
 async function closeWorkbenchSheet(page: Page): Promise<void> {

@@ -107,12 +107,14 @@ export const PhoneKeepsAllInMore: Story = {
 
     const more = await openMore(context);
     await expect(menuLabels(more)).toEqual([
+      'Workbench',
       'Rename',
       'Archive',
       'Open #412',
       openPreview,
       coverageReport,
     ]);
+    await expect(more.queryByRole('menuitem', { name: 'More' })).toBeNull();
   },
 };
 

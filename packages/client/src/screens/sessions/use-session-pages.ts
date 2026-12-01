@@ -90,7 +90,7 @@ export function useSessionPages(search: SessionsSearch): SessionPages {
     loadMoreFailed: sessions.isFetchNextPageError,
     isFetchingNextPage: sessions.isFetchingNextPage,
     onLoadMore: useLoadMore(sessions),
-    onRefresh: refreshPages(sessions),
+    onRefresh: useRefreshPages(sessions),
     progress: {
       failed: sessions.isLoadingError,
       pending: sessions.isPending,
@@ -99,12 +99,12 @@ export function useSessionPages(search: SessionsSearch): SessionPages {
 }
 
 // An Archive cancels the list's fetch to drop its rows, then refetches: a refresh it cancels did not fail.
-function refreshPages(sessions: SessionListQuery): () => Promise<void> {
-  return async () => {
+function useRefreshPages({ refetch }: SessionListQuery): () => Promise<void> {
+  return useCallback(async () => {
     try {
-      await sessions.refetch({ throwOnError: true });
+      await refetch({ throwOnError: true });
     } catch (error) {
       if (!isCancelledError(error)) throw error;
     }
-  };
+  }, [refetch]);
 }

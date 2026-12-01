@@ -7,6 +7,7 @@ import {
   useAppServerStates,
   useServerHistory,
 } from '#features/servers';
+import { goBack } from '#lib/product/navigation/navigation';
 import { ServerDetailView, type ServerDetailLoad } from './server-detail-view';
 import { serverTimes } from './server-times';
 import { useUnpairServer } from './use-unpair-server';
@@ -19,24 +20,16 @@ export interface ServerDetailScreenProps {
 export function ServerDetailScreen({
   serverId,
 }: ServerDetailScreenProps): React.JSX.Element {
-  const back = useLeave();
-
   return (
     <ServerDetailView
       server={useServerDetail(serverId)}
-      onShow={useShow(serverId, back)}
+      onShow={useShow(serverId, goBack)}
       onTryAgain={useTryAgain(serverId)}
       onPairAgain={usePairAgain()}
-      onUnpair={useUnpairServer(serverId, back)}
-      onBack={back}
+      onUnpair={useUnpairServer(serverId, goBack)}
+      onBack={goBack}
     />
   );
-}
-
-function useLeave(): () => void {
-  const router = useRouter();
-
-  return () => router.back();
 }
 
 function usePairAgain(): () => void {

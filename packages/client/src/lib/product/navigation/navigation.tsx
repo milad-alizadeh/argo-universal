@@ -10,10 +10,12 @@ import {
 import { usePreventRemove } from 'expo-router/react-navigation';
 import type * as React from 'react';
 import { createContext, type ReactNode, use } from 'react';
+import { backOrUp } from './back-or-up';
 import { newSessionId } from './new-session';
 import { returnParams } from './return-to';
 import { isPage, sectionOf } from './sections';
-import { pageShown } from './shown-page';
+import { pageShown, pathShown } from './shown-page';
+import { upFrom } from './up';
 
 // New Session, in the Project it was opened from when there is one, with a draft a Plugin hands it: one route draws it and the Session it becomes.
 type NewSessionParams = {
@@ -146,9 +148,9 @@ export function go(href: Href, place: Place, options: NavigateOptions): void {
   else goToOtherPage(href, place, options);
 }
 
-// Back to the page below the shown one, as the header's Back goes.
+// Back to the page below the shown one, as the header's Back goes; up to its section's list when nothing is below.
 export function goBack(): void {
-  router.back();
+  backOrUp(router, upFrom(pathShown()));
 }
 
 // Opens a page: pushed over the shown one on a narrow window, beside the list on a wide one.

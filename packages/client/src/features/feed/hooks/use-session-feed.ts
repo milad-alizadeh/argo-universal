@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useRestoreFeed } from '../api/restore-feed';
 import {
   findLiveToolCall,
@@ -44,7 +44,15 @@ export function useSessionFeed(
     onRefused: () => setRefused(true),
   });
 
-  const older = useOlderHistory(cacheId, readPage);
+  // Taken apart so `loadOlder` stays the same function between renders: the mutation's result is a new object each time, while `mutateAsync` is not, and a new `loadOlder` redraws the Feed on every render of the Session.
+  const { isPending: loadingOlder, mutateAsync: readOlder } = useOlderHistory(
+    cacheId,
+    readPage,
+  );
+
+  const loadOlder = useCallback(async () => {
+    if (!loadingOlder) await readOlder().catch(() => {});
+  }, [loadingOlder, readOlder]);
 
   return {
     view,
@@ -58,10 +66,8 @@ export function useSessionFeed(
     ready: feed.epoch !== null && snapshot !== null,
     error: query.error,
     retry: () => void query.refetch(),
-    loadingOlder: older.isPending,
-    loadOlder: async () => {
-      if (!older.isPending) await older.mutateAsync().catch(() => {});
-    },
+    loadingOlder,
+    loadOlder,
     openError: live.openError,
     retryOpen: live.retryOpen,
     resumeAfterCommand: () => {

@@ -7,6 +7,7 @@ import type { FileDiff } from '#features/feed';
 import { type SessionHeaderProps, useSessionPanels } from '#features/sessions';
 import { recordedFile } from '../../../../mocks/feed-edit-mock';
 import {
+  diffLinesPerPage,
   type MemoryCatalog,
   memoryChanges,
 } from '../../../features/changes/source/memory-changes.mocks';
@@ -72,6 +73,35 @@ export const manyChanges = catalog(always(manyFiles));
 export const hundredsOfChanges = catalog(always(moduleFiles(120)));
 
 export const hundredsFirstFile = '/repo/src/module-1/index.ts';
+
+const longPatchLines = 600;
+
+export const longPatchPath = '/repo/src/large-file.ts';
+
+export const longPatchChanges = {
+  ...catalog(
+    always([
+      {
+        ...recordedFile('agent-1'),
+        path: longPatchPath,
+        operation: 'add',
+        added: longPatchLines,
+        removed: 0,
+        hunks: [
+          {
+            header: `@@ -0,0 +1,${longPatchLines} @@`,
+            lines: Array.from({ length: longPatchLines }, (_, index) => ({
+              kind: 'added',
+              number: index + 1,
+              text: `export const field${index} = ${index};`,
+            })),
+          },
+        ],
+      },
+    ]),
+  ),
+  linesPerPage: diffLinesPerPage,
+};
 
 // The few files against main, and nothing against anything else.
 export const changesOnMain = catalog(onMain(fewFiles));

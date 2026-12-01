@@ -9,6 +9,22 @@ import {
   type Tick,
 } from './band-motion';
 
+function sameBands(held: readonly number[], read: ArrayLike<number>): boolean {
+  if (held.length !== read.length) return false;
+
+  for (let index = 0; index < held.length; index++)
+    if (held[index] !== read[index]) return false;
+
+  return true;
+}
+
+// Whether the voices held are the ones just read, so a silent or unchanged frame sends nothing to the UI thread.
+export const sameVoices = (
+  held: VoiceBands,
+  read: { input: ArrayLike<number>; output: ArrayLike<number> },
+): boolean =>
+  sameBands(held.user, read.input) && sameBands(held.agent, read.output);
+
 // A band's own strength and the voice's overall level share a bar's height.
 const bandShare = 0.6;
 
