@@ -1,13 +1,14 @@
 import ExpoModulesCore
 import ExpoModulesWorklets
 import Foundation
-import WebRTC
 import os
+import WebRTC
 
 // libwebrtc updates a level about nine times a second, so reading faster returns the same number.
 private let readIntervalMilliseconds = 100
 private let readInterval = DispatchTimeInterval.milliseconds(readIntervalMilliseconds)
 private let benchmarkPeer = -1
+private let benchmarkLog = OSLog(subsystem: "dev.argo.voice-glow", category: .pointsOfInterest)
 
 private let benchmarkMode: String? = {
   let arguments = ProcessInfo.processInfo.arguments
@@ -33,6 +34,14 @@ public final class ArgoConversationLevelsModule: Module {
     Name("ArgoConversationLevels")
 
     Function("benchmarkMode") { benchmarkMode }
+
+    Function("benchmarkColdMount") {
+      benchmarkMode != nil && ProcessInfo.processInfo.arguments.contains("-ArgoVoiceGlowColdMount")
+    }
+
+    Function("benchmarkMountRequested") {
+      os_signpost(.event, log: benchmarkLog, name: "ArgoVoiceGlowMount")
+    }
 
     // `peerConnectionId` is the id react-native-webrtc keeps the connection under; `onLevels(input, output)` runs on the UI runtime.
     Function("start") { (peerConnectionId: Int, onLevels: Worklet) in
