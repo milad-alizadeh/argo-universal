@@ -1,1 +1,1 @@
-export { MediaBadge, PlayMark } from './media-marks';
+export { PlayMark } from './media-marks';

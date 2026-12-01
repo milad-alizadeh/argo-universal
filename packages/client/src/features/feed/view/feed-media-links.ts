@@ -1,15 +1,9 @@
 import type { BlobRef, ContentBlock } from '@repo/contracts';
 import { lexMarkdown } from '@repo/kit/lex-markdown';
 import type { Token } from 'marked';
-import { secondsPerHour, secondsPerMinute } from './video-time';
 
 // The video sites whose own embedded player opens a link (YouTube's terms require its player, #2794).
-export type HostedProvider =
-  | 'youtube'
-  | 'vimeo'
-  | 'loom'
-  | 'dailymotion'
-  | 'streamable';
+export type HostedProvider = 'youtube' | 'vimeo' | 'loom';
 
 /*
  * A video the Feed draws as a poster that opens full screen:
@@ -97,6 +91,10 @@ const hostOf = (url: URL): string => url.hostname.replace(/^(www|m)\./, '');
 
 const videoIdPattern = /^[\w-]{6,40}$/;
 
+const secondsPerMinute = 60;
+
+const secondsPerHour = 3600;
+
 // `t=1m30s`, `t=90s` or `t=90` as whole seconds.
 function startSeconds(url: URL): number | null {
   const time = url.searchParams.get('t') ?? url.searchParams.get('start');
@@ -166,42 +164,12 @@ function vimeoEmbed(url: URL): string | null {
   return embed.href;
 }
 
-interface PathEmbed {
-  host: string;
-  kinds: readonly string[];
-  embed: (id: string) => string;
-}
-
-// A site whose links read `/<kind>/<id>`, such as `loom.com/share/<id>`.
-function pathEmbed(url: URL, { host, kinds, embed }: PathEmbed): string | null {
-  if (hostOf(url) !== host) return null;
+function loomEmbed(url: URL): string | null {
+  if (hostOf(url) !== 'loom.com') return null;
   const [, kind, id] = url.pathname.split('/');
 
-  return kind && kinds.includes(kind) && id && videoIdPattern.test(id)
-    ? embed(id)
-    : null;
-}
-
-const loomEmbed = (url: URL): string | null =>
-  pathEmbed(url, {
-    host: 'loom.com',
-    kinds: ['share', 'embed'],
-    embed: (id) => `https://www.loom.com/embed/${id}?autoplay=1`,
-  });
-
-const dailymotionEmbed = (url: URL): string | null =>
-  pathEmbed(url, {
-    host: 'dailymotion.com',
-    kinds: ['video'],
-    embed: (id) => `https://www.dailymotion.com/embed/video/${id}?autoplay=1`,
-  });
-
-function streamableEmbed(url: URL): string | null {
-  if (hostOf(url) !== 'streamable.com') return null;
-  const id = url.pathname.split('/').findLast(Boolean);
-
-  return id && videoIdPattern.test(id)
-    ? `https://streamable.com/e/${id}?autoplay=1`
+  return (kind === 'share' || kind === 'embed') && id && videoIdPattern.test(id)
+    ? `https://www.loom.com/embed/${id}?autoplay=1`
     : null;
 }
 
@@ -213,20 +181,12 @@ function hostedEmbed(
   if (youtube && videoIdPattern.test(youtube))
     return { provider: 'youtube', embedUrl: youtubeEmbed(youtube, url) };
 
-  const embeds: [HostedProvider, (url: URL) => string | null][] = [
-    ['vimeo', vimeoEmbed],
-    ['loom', loomEmbed],
-    ['dailymotion', dailymotionEmbed],
-    ['streamable', streamableEmbed],
-  ];
+  const vimeo = vimeoEmbed(url);
 
-  for (const [provider, embed] of embeds) {
-    const embedUrl = embed(url);
+  if (vimeo) return { provider: 'vimeo', embedUrl: vimeo };
+  const loom = loomEmbed(url);
 
-    if (embedUrl) return { provider, embedUrl };
-  }
-
-  return null;
+  return loom ? { provider: 'loom', embedUrl: loom } : null;
 }
 
 function localMedia(path: string): FeedMediaSource | null {
@@ -306,9 +266,9 @@ function namedBy(token: Token): FeedMediaSource[] | null {
     return sourceList(mediaOfHref(String(token.href)));
 
   if (token.type !== 'codespan') return null;
-  const text = textOf(token);
+  const path = localPath(textOf(token));
 
-  return localPath(text) ? sourceList(mediaOfHref(text)) : [];
+  return path ? sourceList(localMedia(path)) : [];
 }
 
 // The media a text's links, images and inline-code paths name, in reading order.
@@ -355,30 +315,15 @@ type ResourceLink = Extract<ContentBlock, { type: 'resource_link' }>;
 const isVideoMime = (mime: string | undefined): boolean =>
   mime?.startsWith('video/') === true;
 
-// A file reference that is a video: a stored one by its Blob, or one the Agent named by its path.
-function videoOfLink(link: ResourceLink): FeedVideoSource | null {
+export const feedMediaKey = sourceKey;
+
+// A file reference that is a video or an image, drawn as one under its message instead of as a reference.
+export function mediaOfLink(link: ResourceLink): FeedMediaSource | null {
   const name = link.title ?? link.name;
 
   if (link.blob && (isVideoMime(link.blob.mime) || isVideoMime(link.mimeType)))
     return { kind: 'blob', blob: link.blob, name };
   const source = mediaOfHref(link.uri);
 
-  return source?.kind === 'local' || source?.kind === 'direct'
-    ? { ...source, name }
-    : null;
-}
-
-export const feedMediaKey = sourceKey;
-
-// A file reference that is a video or an image, drawn as one under its message instead of as a reference.
-export function mediaOfLink(link: ResourceLink): FeedMediaSource | null {
-  const video = videoOfLink(link);
-
-  if (video) return video;
-  const source = mediaOfHref(link.uri);
-  const name = link.title ?? link.name;
-
-  return source?.kind === 'local-image' || source?.kind === 'web-image'
-    ? { ...source, name }
-    : null;
+  return source && 'name' in source ? { ...source, name } : null;
 }

@@ -1,4 +1,4 @@
-import type { BlobRef, VideoFacts } from '@repo/contracts';
+import type { BlobRef } from '@repo/contracts';
 import poster from '@repo/mocks/media/poster.jpeg';
 import { Image } from 'react-native';
 import { recordedImageUrl } from '../../../../lib/product/feed-message.mocks';
@@ -31,10 +31,6 @@ const blobOf = (blobId: string, mime: string): BlobRef => ({
 
 const storyVideoBlob = blobOf('story-video', 'video/mp4');
 
-const storyPortraitBlob = blobOf('story-portrait-video', 'video/mp4');
-
-const storyBareVideoBlob = blobOf('story-bare-video', 'video/quicktime');
-
 const storyPosterBlob = blobOf('story-poster', 'image/jpeg');
 
 const storyImageBlob = blobOf('story-image', 'image/jpeg');
@@ -51,25 +47,6 @@ const localBlobs = new Map<string, BlobRef>([
   [storyPaths.screenshot, storyImageBlob],
 ]);
 
-const clipFacts: VideoFacts = {
-  poster: storyPosterBlob,
-  durationSeconds: 42,
-  width: 1280,
-  height: 720,
-};
-
-const videoFacts = new Map<string, VideoFacts>([
-  [storyVideoBlob.blobId, clipFacts],
-  [
-    storyPortraitBlob.blobId,
-    { ...clipFacts, durationSeconds: 75, width: 1170, height: 2532 },
-  ],
-  [
-    storyBareVideoBlob.blobId,
-    { poster: null, durationSeconds: null, width: null, height: null },
-  ],
-]);
-
 const storyImages = new Set([storyPosterBlob.blobId, storyImageBlob.blobId]);
 
 // The poster and copied images draw the bundled poster; every other Blob is a recorded Feed image.
@@ -81,9 +58,8 @@ const storyImageUri = (blob: BlobRef | undefined): string => {
 
 // What a story's Server knows of the media its Feed names, at once. Every stored video plays the bundled clip.
 export const storyFeedMedia: FeedMedia = {
-  // A recorded Attachment's video has the clip's facts.
-  useVideoFacts: (blob) =>
-    blob ? (videoFacts.get(blob.blobId) ?? clipFacts) : undefined,
+  // Every video, a recorded Attachment's among them, has the clip's poster.
+  useVideoPoster: (blob) => (blob ? storyPosterBlob : undefined),
   useLocalMedia: (path) => {
     const blob = localBlobs.get(path);
 

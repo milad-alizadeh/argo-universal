@@ -1,4 +1,4 @@
-import type { BlobRef, VideoFacts } from '@repo/contracts';
+import type { BlobRef } from '@repo/contracts';
 import type * as React from 'react';
 import { useState } from 'react';
 import { useFeedMedia } from '../../hooks/feed-media-context';
@@ -8,27 +8,13 @@ import type {
 } from '../../view/feed-media-links';
 import { OpenVideo } from './open-video';
 import type { PlayableVideo } from './open-video-props';
-import { type VideoOrientation, VideoThumbnail } from './video-thumbnail';
+import { VideoThumbnail } from './video-thumbnail';
 
 const providerNames: Record<HostedProvider, string> = {
   youtube: 'YouTube',
   vimeo: 'Vimeo',
   loom: 'Loom',
-  dailymotion: 'Dailymotion',
-  streamable: 'Streamable',
 };
-
-// Wider than this is landscape and narrower than its inverse is portrait; a near-square video draws square.
-const squareTolerance = 1.15;
-
-function orientationOf(facts: VideoFacts | undefined): VideoOrientation {
-  if (!facts?.width || !facts.height) return 'landscape';
-  const ratio = facts.width / facts.height;
-
-  if (ratio > squareTolerance) return 'landscape';
-
-  return ratio < 1 / squareTolerance ? 'portrait' : 'square';
-}
 
 // A stored video, playing from the Server's range route; a paired Server's arrives first, so the player waits for it.
 function OpenStoredVideo({
@@ -52,20 +38,17 @@ interface StoredVideoProps {
   name: string;
 }
 
-// A video the Server holds: its poster, length and orientation come from the Server, which reads them from the file.
+// A video the Server holds: its poster is a frame the Server made from the file.
 function StoredVideo({ blob, name }: StoredVideoProps): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const media = useFeedMedia();
-  const facts = media.useVideoFacts(blob);
-  const poster = media.useImageUri(facts?.poster ?? undefined);
+  const poster = media.useImageUri(media.useVideoPoster(blob) ?? undefined);
 
   return (
     <>
       <VideoThumbnail
         name={name}
         poster={poster}
-        durationSeconds={facts?.durationSeconds}
-        orientation={orientationOf(facts)}
         onPress={() => setOpen(true)}
       />
       {open && (
@@ -93,7 +76,7 @@ function LocalVideo({
   const local = useFeedMedia().useLocalMedia(path);
 
   return local === null ? (
-    <VideoThumbnail name={name} orientation="landscape" />
+    <VideoThumbnail name={name} />
   ) : (
     <StoredVideo blob={local?.blob} name={name} />
   );
@@ -106,7 +89,7 @@ interface OpenableVideoProps {
   video: PlayableVideo;
 }
 
-// A video on the web: no length is known until it plays.
+// A video on the web, opened by its address.
 function OpenableVideo(props: OpenableVideoProps): React.JSX.Element {
   const [open, setOpen] = useState(false);
 
@@ -116,7 +99,6 @@ function OpenableVideo(props: OpenableVideoProps): React.JSX.Element {
         name={props.name}
         poster={props.poster}
         caption={props.caption}
-        orientation="landscape"
         onPress={() => setOpen(true)}
       />
       {open && (

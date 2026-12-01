@@ -2,7 +2,7 @@ import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { View } from 'react-native';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { storyPosterUri } from '../feed-media/feed-media.mocks';
 import { AgentMessage } from './agent-message';
 import { mediaAnswer } from './agent-message-fixtures';
@@ -94,6 +94,35 @@ export const OpensOnePlayer: Story = {
 
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(players(canvasElement.ownerDocument)).toBe(0));
+  },
+};
+
+// A screen wake lock the browser would hand out, whose release a test can see.
+class HeldWakeLock extends EventTarget implements WakeLockSentinel {
+  public readonly released = false;
+  public readonly type = 'screen';
+  public onrelease = null;
+  public readonly release = fn(async (): Promise<void> => {});
+}
+
+// An open video keeps the screen on, and lets it sleep again once closed.
+export const KeepsScreenAwake: Story = {
+  play: async ({ canvas }: PlayContext): Promise<void> => {
+    const held = new HeldWakeLock();
+
+    const request = spyOn(navigator.wakeLock, 'request').mockResolvedValue(
+      held,
+    );
+
+    try {
+      await userEvent.click(canvas.getByRole('button', { name: recording }));
+      await waitFor(() => expect(request).toHaveBeenCalledWith('screen'));
+
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(held.release).toHaveBeenCalledTimes(1));
+    } finally {
+      request.mockRestore();
+    }
   },
 };
 

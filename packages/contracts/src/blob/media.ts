@@ -22,21 +22,13 @@ export const LocalMedia = z.strictObject({ blob: BlobRef }).nullable();
 
 export type LocalMedia = z.infer<typeof LocalMedia>;
 
-export const VideoFactsInput = z.strictObject({
+export const VideoPosterInput = z.strictObject({
   blobId: BlobRef.shape.blobId,
 });
 
-export type VideoFactsInput = z.infer<typeof VideoFactsInput>;
+export type VideoPosterInput = z.infer<typeof VideoPosterInput>;
 
-/*
- * What a video's card draws before anything plays: a poster frame and the video's length and shape.
- * Each is null when the Server could not read it, and the card then draws the video's name alone.
- */
-export const VideoFacts = z.strictObject({
-  poster: BlobRef.nullable(),
-  durationSeconds: z.number().nonnegative().nullable(),
-  width: z.number().int().positive().nullable(),
-  height: z.number().int().positive().nullable(),
-});
+// A stored video's poster frame, or null when the Server could not make one, and the card then draws the video's name alone.
+export const VideoPoster = BlobRef.nullable();
 
-export type VideoFacts = z.infer<typeof VideoFacts>;
+export type VideoPoster = z.infer<typeof VideoPoster>;

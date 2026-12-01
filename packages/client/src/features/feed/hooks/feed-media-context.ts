@@ -1,7 +1,7 @@
-import type { BlobRef, VideoFacts } from '@repo/contracts';
+import type { BlobRef } from '@repo/contracts';
 import { createContext, use } from 'react';
 
-// A hosted video's poster and title, from the Server's link preview, so the phone asks the video site for nothing until it plays.
+// A hosted video's poster and title, from the Server's link preview of the site's oEmbed, so the phone asks the video site for nothing until it plays.
 export interface HostedPreview {
   title?: string;
   image?: BlobRef;
@@ -13,7 +13,8 @@ export interface HostedPreview {
  * not read. The URI hooks answer an empty string until the Blob's URL is known.
  */
 export interface FeedMedia {
-  useVideoFacts: (blob: BlobRef | undefined) => VideoFacts | undefined;
+  // A stored video's poster frame; null when the Server could not make one.
+  useVideoPoster: (blob: BlobRef | undefined) => BlobRef | null | undefined;
   useLocalMedia: (path: string) => { blob: BlobRef } | null | undefined;
   useHostedPreview: (href: string | undefined) => HostedPreview | undefined;
   // Where an image Blob, such as a poster, draws from.
@@ -28,7 +29,7 @@ const notKnown = (): undefined => {};
 const noUri = (): string => '';
 
 const nothingKnown: FeedMedia = {
-  useVideoFacts: notKnown,
+  useVideoPoster: notKnown,
   useLocalMedia: () => null,
   useHostedPreview: notKnown,
   useImageUri: noUri,

@@ -1,4 +1,4 @@
-import type { BlobRef, VideoFacts } from '@repo/contracts';
+import type { BlobRef } from '@repo/contracts';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import type * as React from 'react';
 import { createContext, use } from 'react';
@@ -13,12 +13,12 @@ import { useBlobRefUri } from './use-blob-uri';
 // The Session whose Checkout a named file is read from.
 const MediaSessionContext = createContext('');
 
-// A video's poster, length and shape do not change, so they are asked for once.
-function useVideoFacts(blob: BlobRef | undefined): VideoFacts | undefined {
+// A video's poster does not change, so it is asked for once.
+function useVideoPoster(blob: BlobRef | undefined): BlobRef | null | undefined {
   const trpc = useTRPC();
 
   return useQuery({
-    ...trpc.media.video.queryOptions(
+    ...trpc.media.poster.queryOptions(
       blob ? { blobId: blob.blobId } : skipToken,
     ),
     staleTime: Number.POSITIVE_INFINITY,
@@ -65,7 +65,7 @@ const useVideoUri = (blob: BlobRef | undefined): string =>
   useBlobRefUri(useVideoUrl(), blob);
 
 const feedMedia: FeedMedia = {
-  useVideoFacts,
+  useVideoPoster,
   useLocalMedia,
   useHostedPreview,
   useImageUri,

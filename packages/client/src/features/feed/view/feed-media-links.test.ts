@@ -35,8 +35,6 @@ it.each([
   ['https://youtube.com/shorts/dQw4w9WgXcQ', 'youtube'],
   ['https://vimeo.com/76979871', 'vimeo'],
   ['https://www.loom.com/share/0281766fa2d04bb788eaf19e65135184', 'loom'],
-  ['https://www.dailymotion.com/video/x8abcd1', 'dailymotion'],
-  ['https://streamable.com/moo1ab', 'streamable'],
 ])('knows %s as a %s video', (href, provider) => {
   expect(mediaOfHref(href)).toMatchObject({ kind: 'hosted', provider });
 });
@@ -66,6 +64,8 @@ it('tells video files and images apart by their extension', () => {
     kind: localImage,
   });
   expect(mediaOfHref('https://example.com/docs')).toBeNull();
+  expect(mediaOfHref('https://www.dailymotion.com/video/x8abcd1')).toBeNull();
+  expect(mediaOfHref('https://streamable.com/moo1ab')).toBeNull();
   expect(mediaOfHref('/Users/me/run/notes.txt')).toBeNull();
   expect(mediaOfHref('javascript:alert(1)')).toBeNull();
 });

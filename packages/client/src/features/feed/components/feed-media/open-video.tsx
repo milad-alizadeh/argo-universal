@@ -1,4 +1,5 @@
 import { Dialog, DialogContent } from '@repo/kit/primitives/overlays/dialog';
+import { useKeepAwake } from 'expo-keep-awake';
 import type * as React from 'react';
 import HostedPlayer from './hosted-player';
 import type { OpenVideoProps, PlayableVideo } from './open-video-props';
@@ -35,6 +36,9 @@ export function OpenVideo({
   video,
   onClose,
 }: OpenVideoProps): React.JSX.Element {
+  // The screen stays on while a video is open, as a web view's player does not hold it on by itself.
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
+
   return (
     <Dialog open onOpenChange={(open) => open || onClose()}>
       <DialogContent size="fit" accessibilityLabel={name}>

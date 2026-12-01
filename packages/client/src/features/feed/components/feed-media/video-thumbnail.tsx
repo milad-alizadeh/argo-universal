@@ -1,61 +1,36 @@
-import { MediaBadge, PlayMark } from '@repo/kit/primitives/content/media-marks';
+import { PlayMark } from '@repo/kit/primitives/content/media-marks';
 import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { Image, Pressable, View } from 'react-native';
-import { videoDuration } from '../../view/video-time';
 import { NameCard } from './name-card';
-
-// How the poster stands: the video's own orientation, so a phone's screen recording stands tall beside a landscape clip.
-export type VideoOrientation = 'landscape' | 'portrait' | 'square';
-
-/*
- * Every poster is one height whatever its orientation, so a row keeps the height it first drew with when the
- * video's orientation arrives after it. Only the width follows the orientation.
- */
-const posterWidths: Record<VideoOrientation, string> = {
-  landscape: 'w-53',
-  portrait: 'w-17',
-  square: 'w-30',
-};
 
 export interface VideoThumbnailProps {
   // The video's name or title, for its label and for a card with no poster.
   name: string;
   // An image URL of the poster; empty while it loads or when there is none.
   poster?: string;
-  durationSeconds?: number | null;
-  orientation: VideoOrientation;
-  // A line under the poster, such as the file's size or the site it plays from.
+  // A line under the poster, such as the site it plays from.
   caption?: string;
   // Nothing to play, such as a file the Server will not read: the card keeps its place but does not open.
   onPress?: () => void;
 }
 
-function posterLabel({
-  name,
-  durationSeconds,
-  onPress,
-}: VideoThumbnailProps): string {
-  if (!onPress) return `Video, ${name}`;
-
-  return typeof durationSeconds === 'number'
-    ? `Play video, ${name}, ${videoDuration(durationSeconds)}`
-    : `Play video, ${name}`;
-}
-
-// A video in the Feed: its poster, a play mark and its length. Nothing plays here; a press opens the player full screen.
+/*
+ * A video in the Feed: its poster and a play mark. Nothing plays here; a press opens the player full screen.
+ * Every card is one 16:9 size, so a row keeps the height it first drew with whatever arrives after.
+ */
 export function VideoThumbnail(props: VideoThumbnailProps): React.JSX.Element {
-  const { poster, durationSeconds, orientation, caption } = props;
+  const { name, poster, caption, onPress } = props;
   const drawn = poster !== undefined && poster !== '';
 
   return (
     <View className="max-w-full gap-1">
       <Pressable
         role="button"
-        aria-label={posterLabel(props)}
-        disabled={!props.onPress}
-        onPress={props.onPress}
-        className={`h-30 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted ${posterWidths[orientation]}`}
+        aria-label={onPress ? `Play video, ${name}` : `Video, ${name}`}
+        disabled={!onPress}
+        onPress={onPress}
+        className="aspect-video h-30 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted"
       >
         {drawn ? (
           <Image
@@ -64,12 +39,9 @@ export function VideoThumbnail(props: VideoThumbnailProps): React.JSX.Element {
             className="absolute inset-0"
           />
         ) : (
-          <NameCard name={props.name} />
+          <NameCard name={name} />
         )}
-        {props.onPress && <PlayMark />}
-        {typeof durationSeconds === 'number' && (
-          <MediaBadge text={videoDuration(durationSeconds)} />
-        )}
+        {onPress && <PlayMark />}
         <View
           aria-hidden
           className="pointer-events-none absolute inset-0 rounded-lg border border-border"

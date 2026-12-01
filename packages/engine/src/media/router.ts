@@ -1,19 +1,19 @@
 import {
   LocalMedia,
   LocalMediaInput,
-  VideoFacts,
-  VideoFactsInput,
+  VideoPoster,
+  VideoPosterInput,
 } from '@repo/contracts';
 import { publicProcedure, router, routerFactory } from '../rpc';
 import { copyLocalMedia, type LocalMediaDeps } from './local-media';
-import { createVideoFacts } from './video-facts';
+import { createVideoPoster } from './video-poster';
 
 export type MediaDeps = LocalMediaDeps & {
   logSessionResult?: (message: string) => void;
 };
 
 export const createMediaRouter = routerFactory((deps: MediaDeps) => {
-  const videoFacts = createVideoFacts({
+  const videoPoster = createVideoPoster({
     ...deps,
     log: deps.logSessionResult ?? ((): void => {}),
   });
@@ -28,9 +28,9 @@ export const createMediaRouter = routerFactory((deps: MediaDeps) => {
 
         return stored && { blob: stored };
       }),
-    video: publicProcedure
-      .input(VideoFactsInput)
-      .output(VideoFacts)
-      .query(({ input }) => videoFacts(input.blobId)),
+    poster: publicProcedure
+      .input(VideoPosterInput)
+      .output(VideoPoster)
+      .query(({ input }) => videoPoster(input.blobId)),
   });
 });

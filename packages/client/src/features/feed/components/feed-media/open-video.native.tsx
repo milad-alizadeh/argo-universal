@@ -1,4 +1,5 @@
 import { Spinner } from '@repo/kit/primitives/status/spinner';
+import { useKeepAwake } from 'expo-keep-awake';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import type * as React from 'react';
 import { lazy, Suspense } from 'react';
@@ -19,6 +20,9 @@ export function OpenVideo({
   video,
   onClose,
 }: OpenVideoProps): React.JSX.Element {
+  // The screen stays on while a video is open, as a web view's player does not hold it on by itself.
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
+
   return (
     <Modal
       visible

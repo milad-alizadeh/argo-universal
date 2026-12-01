@@ -479,6 +479,9 @@ catalogs:
     expo-image-picker:
       specifier: ~58.0.10
       version: 58.0.10
+    expo-keep-awake:
+      specifier: ~58.0.3
+      version: 58.0.3
     expo-linking:
       specifier: ~58.0.14
       version: 58.0.14
@@ -1365,6 +1368,9 @@ importers:
       expo-image-picker:
         specifier: 'catalog:'
         version: 58.0.10(expo@58.0.17)
+      expo-keep-awake:
+        specifier: 'catalog:'
+        version: 58.0.3(expo@58.0.17)(react@19.3.0)
       expo-router:
         specifier: 'catalog:'
         version: 58.0.25(patch_hash=4a9edf03fb59cb2d90fa0a02b8a6713f2cf3170354c4a01bb20e7d994b8c9dd9)(3b1fd9d77a9e93a6def971dc07c33694)
