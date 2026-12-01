@@ -37,7 +37,7 @@ export const diffCode = {
 
 // Five lines, the most a diff shows before it folds, with every token kind the grammar colours.
 export const swiftDiffCode = {
-  path: 'ios/LevelsModule.swift',
+  path: 'example.swift',
   diff: [
     {
       header: '@@ -4,4 +4,5 @@',
@@ -45,19 +45,19 @@ export const swiftDiffCode = {
         {
           kind: 'context',
           number: 4,
-          text: '// Starting another reading ends the one before it.',
+          text: '// Keeps at most a few items.',
         },
         {
           kind: 'context',
           number: 5,
-          text: '@objc final class LevelsModule: NSObject {',
+          text: '@objc final class Example: Base {',
         },
-        { kind: 'removed', number: 6, text: '  let MAX_PEERS = 2' },
-        { kind: 'added', number: 6, text: '  let MAX_PEERS = 4' },
+        { kind: 'removed', number: 6, text: '  let MAX_ITEMS = 2' },
+        { kind: 'added', number: 6, text: '  let MAX_ITEMS = 4' },
         {
           kind: 'added',
           number: 7,
-          text: '  func start(_ peer: Int) -> String { "peer \\(peer)" }',
+          text: '  func start(_ item: Int) -> String { "item \\(item)" }',
         },
       ],
     },
@@ -65,7 +65,7 @@ export const swiftDiffCode = {
 } satisfies CodeProps;
 
 export const kotlinDiffCode = {
-  path: 'android/LevelsModule.kt',
+  path: 'example.kt',
   diff: [
     {
       header: '@@ -4,4 +4,5 @@',
@@ -73,19 +73,19 @@ export const kotlinDiffCode = {
         {
           kind: 'context',
           number: 4,
-          text: '// Starting another reading ends the one before it.',
+          text: '// Keeps at most a few items.',
         },
         {
           kind: 'context',
           number: 5,
-          text: '@Suppress("unused") class LevelsModule : Module() {',
+          text: '@Suppress("unused") class Example : Base() {',
         },
-        { kind: 'removed', number: 6, text: '  private val MAX_PEERS = 2' },
-        { kind: 'added', number: 6, text: '  private val MAX_PEERS = 4' },
+        { kind: 'removed', number: 6, text: '  private val MAX_ITEMS = 2' },
+        { kind: 'added', number: 6, text: '  private val MAX_ITEMS = 4' },
         {
           kind: 'added',
           number: 7,
-          text: '  fun start(peer: Int): String = "peer $peer"',
+          text: '  fun start(item: Int): String = "item $item"',
         },
       ],
     },

@@ -32,27 +32,27 @@ describe('syntaxRuns', () => {
     },
   );
 
-  // The native modules are Swift and Kotlin, so their files and fence tags reach a grammar too.
+  // Swift and Kotlin files and fence tags reach a grammar too.
   it.each([
     [
-      'ArgoLevelsModule.swift',
+      'Example.swift',
       [
-        '// Polls the peer',
-        '@objc final class Levels: NSObject {',
-        '  let name: String = "levels"',
-        '  var peer: Int? = nil',
-        '  let MAX_PEERS = 4',
+        '// Keeps a few items',
+        '@objc final class Example: NSObject {',
+        '  let name: String = "items"',
+        '  var item: Int? = nil',
+        '  let MAX_ITEMS = 4',
         '}',
       ],
     ],
     [
-      'ArgoLevelsModule.kt',
+      'Example.kt',
       [
-        '// Polls the peer',
+        '// Keeps a few items',
         '@Suppress("unused")',
-        'class Levels(val peer: Int) {',
-        '  fun name(): String = "levels"',
-        '  val MAX_PEERS = 4',
+        'class Example(val item: Int) {',
+        '  fun name(): String = "items"',
+        '  val MAX_ITEMS = 4',
         '}',
       ],
     ],
@@ -63,12 +63,12 @@ describe('syntaxRuns', () => {
       runs?.filter((run) => run.text.includes(text)).map((run) => run.type);
 
     expect(joined(runs)).toBe(code);
-    expect(typesOf('// Polls the peer')).toEqual(['comment']);
+    expect(typesOf('// Keeps a few items')).toEqual(['comment']);
     expect(typesOf('class')).toContain('keyword');
-    expect(typesOf('"levels"')).toContain('string');
+    expect(typesOf('"items"')).toContain('string');
     expect(typesOf('String')).toContain('type');
-    expect(typesOf('Levels')).toEqual(['type']);
-    expect(typesOf('MAX_PEERS')).toEqual(['constant']);
+    expect(typesOf('Example')).toEqual(['type']);
+    expect(typesOf('MAX_ITEMS')).toEqual(['constant']);
   });
 
   it.each(['swift', 'kotlin', 'kt', 'kts', 'build.gradle.kts'])(
