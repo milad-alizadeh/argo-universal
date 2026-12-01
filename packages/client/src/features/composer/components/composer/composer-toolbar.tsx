@@ -73,11 +73,13 @@ function ComposerLeftControls(layout: LeftControlsLayout): React.JSX.Element {
 function ComposerAgentControl({
   props,
   configurationInactive,
+  wide,
 }: AgentControlLayout): React.JSX.Element | null {
   return props.configuration ? (
     <ComposerAgentModelControl
       configuration={props.configuration}
       disabled={configurationInactive}
+      context={wide ? undefined : props.status?.context}
     />
   ) : null;
 }
@@ -87,11 +89,9 @@ function ComposerPhoneStatus({
   wide,
   inactive,
 }: PhoneStatusLayout): React.JSX.Element | null {
-  if (wide) return null;
+  if (wide || props.configuration || !props.status) return null;
 
-  return props.status ? (
-    <ComposerStatusControls status={props.status} disabled={inactive} />
-  ) : null;
+  return <ComposerStatusControls status={props.status} disabled={inactive} />;
 }
 
 function ComposerRightControls(layout: RightControlsLayout): React.JSX.Element {

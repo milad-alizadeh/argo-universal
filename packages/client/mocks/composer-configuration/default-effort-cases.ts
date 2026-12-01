@@ -20,7 +20,6 @@ function defaultEffortCase(
   return {
     configuration,
     selected,
-    position: offered.indexOf(selected),
     configId: option.configId,
   };
 }
@@ -53,8 +52,6 @@ function recordedOfferedEfforts(
 export interface DefaultEffortCase {
   configuration: Configuration;
   selected: SessionConfigSelectOption;
-  // The default level's place among the offered levels: the slider's value.
-  position: number;
   configId: string;
 }
 

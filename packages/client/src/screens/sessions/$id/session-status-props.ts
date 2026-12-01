@@ -1,4 +1,4 @@
-import type { Plan } from '@repo/contracts';
+import { agentReportsCommand, type Plan } from '@repo/contracts';
 import type { ComposerProps } from '#features/composer';
 import { composerStatus } from '#features/sessions';
 import type { OpenSession } from './session-composer-props';
@@ -12,13 +12,40 @@ export function sessionStatusProps({
   view,
   snapshot,
   usageLimits,
+  commands,
+  options,
+  connected,
 }: OpenSession): Pick<
   ComposerProps,
   'permissionRequest' | 'writtenPlan' | 'status'
 > {
+  const status = composerStatus(
+    view.plan,
+    snapshot.usage ?? undefined,
+    usageLimits,
+  );
+
+  const send = commands.contextCommand;
+
+  const canSend =
+    connected &&
+    snapshot.state === 'idle' &&
+    !commands.promptSession.isPending &&
+    !commands.uploading;
+
+  if (status?.context && canSend) {
+    status.context = {
+      ...status.context,
+      onClear: (): void => send('clear'),
+      onCompact: agentReportsCommand(options?.commands, 'compact')
+        ? (): void => send('compact')
+        : undefined,
+    };
+  }
+
   return {
     permissionRequest: permission,
     writtenPlan: writtenPlan(view.plan),
-    status: composerStatus(view.plan, snapshot.usage ?? undefined, usageLimits),
+    status,
   };
 }

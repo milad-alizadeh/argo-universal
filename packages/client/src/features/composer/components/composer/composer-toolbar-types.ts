@@ -18,11 +18,11 @@ export type AttachLayout = Pick<
 
 export type AgentControlLayout = Pick<
   ComposerLayout,
-  'configurationInactive'
-> & { props: Pick<ComposerProps, 'configuration'> };
+  'configurationInactive' | 'wide'
+> & { props: Pick<ComposerProps, 'configuration' | 'status'> };
 
 export type PhoneStatusLayout = Pick<ComposerLayout, 'wide' | 'inactive'> & {
-  props: Pick<ComposerProps, 'status'>;
+  props: Pick<ComposerProps, 'status' | 'configuration'>;
 };
 
 export type ConfigurationActionsLayout = Pick<

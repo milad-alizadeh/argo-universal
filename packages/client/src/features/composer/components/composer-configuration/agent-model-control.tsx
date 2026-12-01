@@ -1,17 +1,17 @@
+import { buttonInteractionProps } from '@repo/kit/primitives/actions/pressable';
 import { Icon } from '@repo/kit/primitives/content/icon';
+import { Text } from '@repo/kit/primitives/content/text';
 import {
   MenuTrigger,
   type MenuTriggerProps,
 } from '@repo/kit/primitives/overlays/menu';
 import { SizeClass } from '@repo/kit/size-class/size-class';
+import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import { Platform } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useContentWide } from '#lib/product/content-layout';
+import type { ComposerContext } from '../../utils/status';
 import { ComposerPopover } from '../composer-popover/composer-popover';
-import {
-  ChipTrigger,
-  type ChipTriggerProps,
-} from '../composer-status/chip-trigger';
 import { AgentIcon } from './agent-icon';
 import { AgentModelMenu } from './agent-model-menu';
 import { AgentModelSheet } from './agent-model-sheet';
@@ -29,6 +29,7 @@ import { useOptimisticConfig } from './use-optimistic-config';
 interface ControlProps {
   configuration: ComposerConfigurationProps;
   disabled: boolean;
+  context?: ComposerContext;
 }
 
 interface TriggerProps extends ControlProps {
@@ -45,7 +46,7 @@ export function ComposerAgentModelControl(
 
   useCommitEffortFallback(props.configuration);
 
-  if (nothingToConfigure(configuration)) return null;
+  if (!props.context && nothingToConfigure(configuration)) return null;
 
   return (
     <AgentModelOverlay {...props} configuration={configuration} wide={wide} />
@@ -65,17 +66,31 @@ function nothingToConfigure(
 
 // Desktop opens the menu as a popover; everything else opens the Sheet.
 function AgentModelOverlay(props: TriggerProps): React.JSX.Element {
-  if (Platform.OS !== 'web')
-    return <AgentModelSheet {...props} trigger={agentModelTrigger(props)} />;
+  if (Platform.OS !== 'web' || !props.wide)
+    return (
+      <AgentModelSheet
+        {...props}
+        trigger={agentModelTrigger(props)}
+        showRing={!props.wide && showsRing(props)}
+      />
+    );
 
   return (
     <SizeClass
       compact={
-        <AgentModelSheet {...props} trigger={agentModelTrigger(props)} />
+        <AgentModelSheet
+          {...props}
+          trigger={agentModelTrigger(props)}
+          showRing={false}
+        />
       }
       wide={<AgentModelPopover {...props} />}
     />
   );
+}
+
+function showsRing({ configuration, context }: TriggerProps): boolean {
+  return !!context || (!!configuration.agentChoices && !!configuration.agent);
 }
 
 const agentModelPopoverLayout = {
@@ -97,26 +112,50 @@ function AgentModelPopover(props: TriggerProps): React.JSX.Element {
   );
 }
 
-/*
- * Wide, the picker Paper draws; narrow, one of the Composer's own chips. A phone's row has the width for the
- * model's name or for the mark that opens it, not both, and the pill already reads as something to press
- * (owner, 2026-10-21).
- */
+// The phone keeps the model's name beside the Agent's ring button.
 function agentModelTrigger(props: TriggerProps): React.JSX.Element {
-  if (!props.wide) return <ChipTrigger {...agentModelChipProps(props)} />;
+  if (props.wide) return <MenuTrigger {...agentModelTriggerProps(props)} />;
 
-  return <MenuTrigger {...agentModelTriggerProps(props)} />;
+  return (
+    <ModelNameButton
+      configuration={props.configuration}
+      label={triggerLabel(props)}
+      disabled={props.disabled}
+    />
+  );
 }
 
-function agentModelChipProps(props: TriggerProps): ChipTriggerProps {
-  return {
-    label: triggerLabel(props),
-    accessibilityLabel: 'Agent and model',
-    disabled: props.disabled,
-    trailing: (
-      <AgentModelTrailing configuration={props.configuration} wide={false} />
-    ),
-  };
+type ModelNameButtonProps = React.ComponentProps<typeof Pressable> & {
+  configuration: ComposerConfigurationProps;
+  label: string;
+};
+
+function ModelNameButton({
+  configuration,
+  label,
+  disabled,
+  ...props
+}: ModelNameButtonProps): React.JSX.Element {
+  return (
+    <Pressable
+      {...props}
+      {...buttonInteractionProps({ disabled })}
+      accessibilityLabel="Agent and model"
+      accessibilityValue={{ text: label }}
+      className={cn(
+        'min-h-11 min-w-0 shrink flex-row items-center gap-0.5 rounded-md px-1 web:hover:bg-hover active:bg-pressed',
+        disabled && 'opacity-35',
+      )}
+    >
+      <View className="min-w-0 shrink">
+        <Text role="control" tone="muted" numberOfLines={1}>
+          {label}
+        </Text>
+      </View>
+      <Icon name="chevron-up-down" size="sm" tone="muted" />
+      <AgentModelTrailing configuration={configuration} wide={false} />
+    </Pressable>
+  );
 }
 
 function agentModelTriggerProps(props: TriggerProps): MenuTriggerProps {

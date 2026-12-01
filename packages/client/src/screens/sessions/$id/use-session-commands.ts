@@ -11,6 +11,7 @@ import {
   useSessionConfigChange,
 } from '#features/sessions';
 import { useFollowUpSuggestionsPreference } from '#features/settings';
+import { useContextCommand } from './use-context-command';
 import { useCreatePullRequest } from './use-create-pull-request';
 import { useQueueCommand, type QueueCommandSender } from './use-prompt-queue';
 import { useRetryPrompt } from './use-retry-prompt';
@@ -34,6 +35,7 @@ export type SessionCommands = Omit<
   setConfigOption: SessionConfigChange['setConfigOption'];
   changeConfig: SessionConfigChange['change'];
   queueCommand: QueueCommandSender;
+  contextCommand: (name: 'compact' | 'clear') => void;
   sendDraft: (sent: ComposerDraft, steer?: boolean) => Promise<void>;
   // Sends a stopped Turn's prompt again and leaves the draft as it is.
   retryPrompt: (prompt: ContentBlock[]) => void;
@@ -52,6 +54,7 @@ type DraftCommands = Omit<
   | 'changeConfig'
   | 'queueCommand'
   | 'createPullRequest'
+  | 'contextCommand'
 >;
 
 interface PromptFollowUp {
@@ -70,6 +73,7 @@ export function useSessionCommands(
       target.resumeAfterCommand,
     ),
     queueCommand: useQueueCommand(target),
+    contextCommand: useContextCommand(target),
     cancelTurn: useCancelTurn(target.resumeAfterCommand),
     ...useConfigCommands(target),
   };

@@ -93,3 +93,5 @@ Expo UI's universal `List` doesn't replace LegendList for data: on web it is a p
 - **A `presentation` default that follows the parent.** Rejected: the same picker would open in place on one page and push a page on another with no line at the call site saying so. Each call site states it.
 - **Put every choice in a page, or every choice in a menu.** Rejected: a short known list should open in place, as the platforms' own settings do, and a long or searchable one needs a page with a search field.
 - **Redesign the desktop Composer popover as a drill.** Rejected by the owner on 2026-10-23: desktop stays as it is, and only phones get the drill sheet.
+
+**Owner amendment (2026-12-01, #2800).** The Agent and model sheet may host its shared Context card inside the native FieldGroup. The host is private to this sheet. Other FieldGroups continue to use the fixed row types and the outlined composition rules above.
