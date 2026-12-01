@@ -102,45 +102,50 @@ const builtWords = relayWords.startedFinished(
   'Dashboard built',
 );
 
+const checkInWords = 'Check-in: CI is green.';
+
+const notificationWords = 'The background task finished.';
+
 // A Schedule's Prompt started a Turn, and its Agent answered.
 function checkIn(call: Call): void {
   call.happen({
     type: 'agent.message',
     id: 'm1',
-    text: '[COMPLETE] Check-in: CI is green.',
+    text: `[COMPLETE] ${checkInWords}`,
     turnless: false,
   });
   call.happen({ type: 'turn.ended', stopReason: 'end_turn', error: null });
 }
 
+// The person's sentence, as heard while they say it and once they finish.
+const opening = 'So what I want next is';
+
+const finished = 'So what I want next is a chart.';
+
 const notification: SessionHappening = {
   type: 'agent.message',
   id: 'm2',
-  text: '[COMPLETE] The background task finished.',
+  text: `[COMPLETE] ${notificationWords}`,
   turnless: true,
 };
 
 it('holds news while the person is mid-sentence, and says it in order once they finish', async () => {
   const call = await connected();
 
-  call.provider.call.personSpeaking('So what I want next is');
+  call.provider.call.personSpeaking(opening);
   call.happen(dashboardBuilt);
   checkIn(call);
   call.happen(notification);
   await Promise.resolve();
   expect(call.spoken()).toEqual([]);
 
-  call.provider.call.personSays('So what I want next is a chart.');
+  call.provider.call.personSays(finished);
   await expect
     .poll(call.spoken, released)
-    .toEqual([
-      builtWords,
-      'Check-in: CI is green.',
-      'The background task finished.',
-    ]);
+    .toEqual([builtWords, checkInWords, notificationWords]);
 });
 
-it('says a Permission request and a failed Turn while the person is speaking', async () => {
+it('says a Permission request while the person is speaking', async () => {
   const call = await connected();
 
   call.provider.call.personSpeaking('Hang on');
@@ -152,30 +157,35 @@ it('says a Permission request and a failed Turn while the person is speaking', a
     kind: 'execute',
     target: null,
   });
+
+  await expect
+    .poll(call.spoken)
+    .toEqual([expect.stringContaining('Run npm run deploy')]);
+});
+
+it('says a failed Turn while the person is speaking', async () => {
+  const call = await connected();
+
+  call.provider.call.personSpeaking('Hang on');
   call.happen({
     type: 'turn.ended',
     stopReason: 'end_turn',
     error: 'Out of credits',
   });
 
-  await expect
-    .poll(call.spoken)
-    .toEqual([
-      expect.stringContaining('Run npm run deploy'),
-      relayWords.failed('Out of credits'),
-    ]);
+  await expect.poll(call.spoken).toEqual([relayWords.failed('Out of credits')]);
 });
 
 it('keeps a held result a Read-out, so the voice saying it is not stored', async () => {
   const call = await connected();
 
-  call.provider.call.personSpeaking('So what I want next is');
+  call.provider.call.personSpeaking(opening);
   checkIn(call);
-  call.provider.call.personSays('So what I want next is a chart.');
-  await expect.poll(call.spoken, released).toContain('Check-in: CI is green.');
+  call.provider.call.personSays(finished);
+  await expect.poll(call.spoken, released).toContain(checkInWords);
   const storedBefore = call.stored().length;
 
-  call.provider.call.voiceSays('Check-in: CI is green.', 'voice-2');
+  call.provider.call.voiceSays(checkInWords, 'voice-2');
 
   expect(call.stored()).toHaveLength(storedBefore);
 });

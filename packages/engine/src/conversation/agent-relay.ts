@@ -183,7 +183,7 @@ export class AgentRelay {
     const sent =
       outcome === relayWords.started || outcome === relayWords.steered;
 
-    this.words.tellUrgently(outcome, sent ? 'background' : 'speak');
+    this.words.tell(outcome, sent ? 'background' : 'speak', 'urgent');
   }
 
   // The call ended: nothing the person said applies any more.
@@ -235,11 +235,13 @@ export class AgentRelay {
   ): void {
     if (happening.type === 'elicitation.waiting') this.words.takeQuestion();
 
-    if (!isTold(happening)) return this.words.said(happening);
-
-    if (isUrgentNews(happening))
-      this.words.tellUrgently(speechOf(happening), 'speak');
-    else this.words.tell(speechOf(happening), 'speak');
+    if (isTold(happening))
+      this.words.tell(
+        speechOf(happening),
+        'speak',
+        isUrgentNews(happening) ? 'urgent' : 'tell',
+      );
+    else this.words.said(happening);
   }
 
   private permissionHeard(happening: PermissionHappening): void {

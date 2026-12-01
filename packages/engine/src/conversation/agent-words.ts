@@ -51,19 +51,18 @@ export class AgentWords {
     return asked;
   }
 
+  // `urgent` is a tell said at once even while the person speaks: a failure, a Session waiting on them, or the answer to their own request.
   public tell(
     text: string,
     delivery: VoiceDelivery,
-    kind: 'tell' | 'result' | 'permission' = 'tell',
+    kind: 'tell' | 'urgent' | 'result' | 'permission' = 'tell',
   ): void {
     for (const piece of inPieces(text))
-      this.speak({ kind, text: piece, delivery });
-  }
-
-  // Said at once even while the person speaks: a failure, a Session waiting on them, or the answer to their own request.
-  public tellUrgently(text: string, delivery: VoiceDelivery): void {
-    for (const piece of inPieces(text))
-      this.speak({ kind: 'tell', text: piece, delivery, urgent: true });
+      this.speak(
+        kind === 'urgent'
+          ? { kind: 'tell', text: piece, delivery, urgent: true }
+          : { kind, text: piece, delivery },
+      );
   }
 
   public turnEnded(ended: Ended): void {
@@ -71,10 +70,11 @@ export class AgentWords {
     this.turn = freshTurn();
 
     if (!resultSent && last) this.handOver(last);
-    const delivery = endingDelivery(ended, told(resultSent, last));
-
-    if (ended.error === null) this.tell(endingText(ended), delivery);
-    else this.tellUrgently(endingText(ended), delivery);
+    this.tell(
+      endingText(ended),
+      endingDelivery(ended, told(resultSent, last)),
+      ended.error === null ? 'tell' : 'urgent',
+    );
   }
 
   // The Agent's answer, for the voice to read out.

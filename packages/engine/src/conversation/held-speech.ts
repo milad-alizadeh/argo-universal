@@ -48,7 +48,7 @@ export class HeldSpeech {
       this.holdFor(heldSpeechTiming.silenceMs);
   }
 
-  // The call ended: nothing held is said. The Agent's words are in the Feed.
+  // The Conversation ended: nothing held is said. The Agent's words are in the Feed.
   public close(): void {
     clearTimeout(this.timer);
     this.timer = undefined;

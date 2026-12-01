@@ -38,16 +38,15 @@ const final = (text: string, id = 'turn-1'): ConversationProviderEvent => ({
   final: true,
 });
 
-const completed = (
-  text: string,
-  id = 'turn-1',
-): ConversationProviderEvent => ({
+const completed = (text: string, id = 'turn-1'): ConversationProviderEvent => ({
   type: 'person.turn.completed',
   id,
   text,
 });
 
-function holding(): { held: HeldSpeech; said: VoiceSay[] } {
+type Holding = { held: HeldSpeech; said: VoiceSay[] };
+
+function holding(): Holding {
   const said: VoiceSay[] = [];
   const held = new HeldSpeech((say) => said.push(say));
 
@@ -74,6 +73,7 @@ it('holds a result and a tell while the person’s turn is open', () => {
 
 it('releases held speech in order once the turn completed and the silence passed', () => {
   const { held, said } = holding();
+
   const background: VoiceSay = {
     kind: 'tell',
     text: 'Progress',
@@ -109,36 +109,36 @@ it('keeps holding when the person speaks again inside the silence', () => {
   expect(said).toEqual([result('News')]);
 });
 
-it('never holds a reply, a permission ask, an image or an urgent tell', () => {
+const reply: VoiceSay = {
+  kind: 'reply',
+  requestId: 'r1',
+  text: 'Sent to the Agent.',
+  delivery: 'speak',
+};
+
+const permission: VoiceSay = {
+  kind: 'permission',
+  text: 'Allow once, or reject?',
+  delivery: 'speak',
+};
+
+const image: VoiceSay = {
+  kind: 'image',
+  image: { mimeType: 'image/png', data: 'png' },
+};
+
+it.each([
+  ['a reply', reply],
+  ['a permission ask', permission],
+  ['an image', image],
+  ['an urgent tell', tell('The Agent’s Turn failed: out of credits', true)],
+])('never holds %s', (_name, say) => {
   const { held, said } = holding();
-  const reply: VoiceSay = {
-    kind: 'reply',
-    requestId: 'r1',
-    text: 'Sent to the Agent.',
-    delivery: 'speak',
-  };
-  const permission: VoiceSay = {
-    kind: 'permission',
-    text: 'Allow once, or reject?',
-    delivery: 'speak',
-  };
-  const image: VoiceSay = {
-    kind: 'image',
-    image: { mimeType: 'image/png', data: 'png' },
-  };
 
   held.heard(partial('Wait'));
-  held.say(reply);
-  held.say(permission);
-  held.say(image);
-  held.say(tell('The Agent’s Turn failed: out of credits', true));
+  held.say(say);
 
-  expect(said).toEqual([
-    reply,
-    permission,
-    image,
-    tell('The Agent’s Turn failed: out of credits', true),
-  ]);
+  expect(said).toEqual([say]);
 });
 
 it('releases after the stall cap when the person’s turn never completes', () => {
@@ -156,7 +156,12 @@ it('releases after the stall cap when the person’s turn never completes', () =
 it('ignores what the voice says', () => {
   const { held, said } = holding();
 
-  held.heard({ type: 'voice.transcript', id: 'v1', text: 'Sure', final: false });
+  held.heard({
+    type: 'voice.transcript',
+    id: 'v1',
+    text: 'Sure',
+    final: false,
+  });
   held.say(result('News'));
 
   expect(said).toEqual([result('News')]);
