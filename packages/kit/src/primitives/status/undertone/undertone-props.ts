@@ -24,4 +24,6 @@ export interface UndertoneProps {
   level?: UndertoneLevel;
   // A wide window's surface is broader than a phone's, and so is its light.
   wide?: boolean;
+  // What the light means, in words, for a screen reader. With none the light is hidden from it.
+  accessibilityLabel?: string;
 }

@@ -3,7 +3,7 @@ import { reduceMotion } from '@repo/kit/mocks/reduced-motion';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor } from 'storybook/test';
 import {
   rehearsedConnectMilliseconds,
   ConversationRehearsal,
@@ -32,16 +32,18 @@ const composerColumnId = 'composer-column';
 
 const bandId = 'conversation-band';
 
-// The band runs along the Composer's top edge for the length of the call, and the Feed scrolls above it.
-export const BandStaysInTheComposer: Story = {
+const lightId = 'undertone';
+
+// The light lies under the Composer for the length of the call, says its state in words, and draws no band and no timer.
+export const TheLightStaysWithTheComposer: Story = {
   play: async ({ canvas }) => {
     await settleLayout(1440);
-    const band = await canvas.findByTestId(bandId);
+    const light = await canvas.findByRole('img', { name: 'Listening' });
     const column = canvas.getByTestId(composerColumnId);
 
-    await expect(canvas.getByText('Listening')).toBeInTheDocument();
-    await expect(canvas.getByText('4:12')).toBeInTheDocument();
-    await expect(column).toContainElement(band);
+    await expect(column).toContainElement(light);
+    await expect(canvas.queryByTestId(bandId)).not.toBeInTheDocument();
+    await expect(canvas.queryByText(/^\d+:\d\d$/)).not.toBeInTheDocument();
   },
 };
 
@@ -59,17 +61,15 @@ type Canvas = Parameters<NonNullable<Story['play']>>[0]['canvas'];
 
 const settled = { timeout: rehearsedConnectMilliseconds + 2000 };
 
-// The voice button starts the call: the band opens while it connects, the call connects with its mutes, and End takes all of it away again.
+// The voice button starts the call: the field says it is connecting, the light arrives with the mutes once it connects, and End takes all of it away again.
 async function startAndEnd(canvas: Canvas): Promise<void> {
   await settleLayout(1440);
-  await expect(canvas.queryByTestId(bandId)).not.toBeInTheDocument();
+  await expect(canvas.queryByTestId(lightId)).not.toBeInTheDocument();
   await userEvent.click(
     await canvas.findByRole('button', { name: 'Start Conversation' }),
   );
-  const band = within(await canvas.findByTestId(bandId));
-
-  await band.findByText('Connecting…');
-  await band.findByText('Listening', undefined, settled);
+  await canvas.findByText('Connecting…');
+  await canvas.findByRole('img', { name: 'Listening' }, settled);
 
   const microphone = await canvas.findByRole('button', {
     name: 'Mute microphone',
@@ -78,7 +78,7 @@ async function startAndEnd(canvas: Canvas): Promise<void> {
   await waitFor(() => expect(microphone).toBeVisible());
   await userEvent.click(canvas.getByRole('button', { name: 'End' }));
   await waitFor(() =>
-    expect(canvas.queryByTestId(bandId)).not.toBeInTheDocument(),
+    expect(canvas.queryByTestId(lightId)).not.toBeInTheDocument(),
   );
   await waitFor(() =>
     expect(
@@ -90,13 +90,13 @@ async function startAndEnd(canvas: Canvas): Promise<void> {
   ).toBeInTheDocument();
 }
 
-export const BandComesAndGoesWithTheConversation: Story = {
+export const TheLightComesAndGoesWithTheConversation: Story = {
   render: (): React.JSX.Element => <ConversationRehearsal />,
   play: ({ canvas }) => startAndEnd(canvas),
 };
 
-// Under reduced motion the band and the mutes only fade, and still arrive and leave.
-export const BandComesAndGoesWithReducedMotion: Story = {
+// Under reduced motion the light holds steady and the mutes only fade, and both still arrive and leave.
+export const TheLightComesAndGoesWithReducedMotion: Story = {
   render: (): React.JSX.Element => <ConversationRehearsal />,
   beforeEach: reduceMotion,
   play: ({ canvas }) => startAndEnd(canvas),

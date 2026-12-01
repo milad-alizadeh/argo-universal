@@ -2,7 +2,7 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { Button } from '@repo/kit/primitives/actions/button';
 import type * as React from 'react';
 import { useState } from 'react';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { useSessionMutes } from '#features/conversation';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import type { Story } from '../../../../../mocks/composer/composer-story-context.test.mocks';
@@ -11,18 +11,23 @@ import { FakeConversationConnection } from '../../../../../mocks/conversation/fa
 import { Composer } from './composer';
 import { connectingRingId } from './composer-connecting-ring';
 import {
-  bandConnectingComposer,
-  bandMutedComposer,
+  bandBlockedComposer,
   bandReconnectingComposer,
-  bandTalkingComposer,
 } from './composer-conversation-band-fixtures';
 import { callPointerId } from './composer-conversation-pointer';
+import {
+  undertoneAgentTalksComposer,
+  undertoneMutedComposer,
+} from './composer-conversation-undertone-fixtures';
 import { microphoneButtonId, speakerButtonId } from './composer-mute-buttons';
 import { endButtonId, conversationButtonId } from './composer-primary-action';
 import type { ComposerConversation } from './composer-types';
 
 // The edge band's test id, as `ConversationBand` sets it.
 const bandId = 'conversation-band';
+
+// The light's test id, as the kit's `Undertone` sets it.
+const lightId = 'undertone';
 
 const meta = { ...composerTestMeta, title: 'Tests/Composer/Conversation' };
 
@@ -250,31 +255,58 @@ export const SendBesideAConversationElsewhere: Story = {
   },
 };
 
-// The edge band sits inside the one card, above the text box, with the state and the timer at its right end.
-export const BandOnAConversation: Story = {
+// A call in trouble keeps the edge band inside the one card, above the text box, with the state and the timer at its right end.
+export const BandOnACallInTrouble: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
   ),
-  args: bandTalkingComposer,
+  args: bandReconnectingComposer,
   play: async ({ canvas }) => {
     const band = canvas.getByTestId(bandId);
     const field = canvas.getByRole('textbox', { name: 'Message' });
 
     await expect(band).toBeVisible();
-    await expect(canvas.getByText('Talking')).toBeVisible();
-    await expect(canvas.getByText('2:51')).toBeVisible();
+    await expect(canvas.getByText('Reconnecting…')).toBeVisible();
+    await expect(canvas.getByText('3:14')).toBeVisible();
     await expect(band.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       field.getBoundingClientRect().top + 1,
     );
+    await expect(canvas.queryByTestId(lightId)).not.toBeInTheDocument();
   },
 };
 
-// The text box under the band is today's: the person can type throughout the call.
-export const TypingUnderTheBand: Story = {
+export const EdgeBandBlocked: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
   ),
-  args: bandTalkingComposer,
+  args: bandBlockedComposer,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Mic blocked')).toBeVisible();
+    await expect(canvas.queryByText('Listening')).not.toBeInTheDocument();
+  },
+};
+
+// On a call the light takes the band's place: no band, no timer, and the call's state is still said in words.
+export const TheLightTakesTheBandsPlace: Story = {
+  render: (args) => (
+    <Composer {...composerProps({ ...args, sessionStarted: true })} />
+  ),
+  args: undertoneAgentTalksComposer,
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('img', { name: 'Talking' }),
+    ).toBeInTheDocument();
+    await expect(canvas.queryByTestId(bandId)).not.toBeInTheDocument();
+    await expect(canvas.queryByText(/^\d+:\d\d$/)).not.toBeInTheDocument();
+  },
+};
+
+// The light takes no touches and covers nothing: the person types and presses the Composer's buttons through the call.
+export const TypingOverTheLight: Story = {
+  render: (args) => (
+    <Composer {...composerProps({ ...args, sessionStarted: true })} />
+  ),
+  args: undertoneAgentTalksComposer,
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('textbox', { name: 'Message' }));
     await userEvent.keyboard('Also run the stories');
@@ -284,43 +316,20 @@ export const TypingUnderTheBand: Story = {
         attachments: [],
       }),
     );
-    await expect(canvas.getByTestId(bandId)).toBeVisible();
+    await expect(canvas.getByTestId(lightId)).toBeInTheDocument();
   },
 };
 
-// Connecting shows no timer; reconnecting keeps counting.
-export const EdgeBandLabels: Story = {
+// A muted microphone keeps the light, and says so.
+export const TheLightSaysTheMicrophoneIsOff: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
   ),
-  args: bandConnectingComposer,
+  args: undertoneMutedComposer,
   play: async ({ canvas }) => {
     await expect(
-      within(canvas.getByTestId(bandId)).getByText('Connecting…'),
-    ).toBeVisible();
-    await expect(canvas.queryByText(/^\d+:\d\d$/)).not.toBeInTheDocument();
-  },
-};
-
-export const EdgeBandReconnecting: Story = {
-  render: (args) => (
-    <Composer {...composerProps({ ...args, sessionStarted: true })} />
-  ),
-  args: bandReconnectingComposer,
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText('Reconnecting…')).toBeVisible();
-    await expect(canvas.getByText('3:14')).toBeVisible();
-  },
-};
-
-export const EdgeBandMuted: Story = {
-  render: (args) => (
-    <Composer {...composerProps({ ...args, sessionStarted: true })} />
-  ),
-  args: bandMutedComposer,
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText('Mic off')).toBeVisible();
-    await expect(canvas.queryByText('Listening')).not.toBeInTheDocument();
+      await canvas.findByRole('img', { name: 'Mic off' }),
+    ).toBeInTheDocument();
   },
 };
 

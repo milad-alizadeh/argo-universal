@@ -2,20 +2,18 @@ import { createElement } from 'react';
 import { fn } from 'storybook/test';
 import type { ComposerConversation } from '#features/composer';
 import {
-  ConversationBand,
   conversationPlaceholder,
+  ConversationUndertone,
 } from '#features/conversation';
 import { syntheticVoiceAudio } from '../../../../mocks/conversation/synthetic-voice-audio';
 import type { OpenSessionViewProps } from './session-detail-view';
 import { idleSession } from './session-detail-view.mocks';
 
-// Sound with no microphone and no voice, so the band moves as it would on a call.
+// Sound with no microphone and no voice, so the light moves as it would on a call.
 const { spectrum } = syntheticVoiceAudio();
 
-// The call has run 4 minutes 12 seconds, as Paper's "Electron window" shows it.
-const band = createElement(ConversationBand, {
+const light = createElement(ConversationUndertone, {
   call: { state: 'listening', trouble: null, microphoneMuted: false },
-  elapsed: '4:12',
   spectrum,
 });
 
@@ -30,10 +28,10 @@ const connectedHere = {
   kind: 'connected',
   onEnd: fn(),
   mutes,
-  edge: band,
+  light,
 } satisfies ComposerConversation;
 
-// A settled Session with a Conversation running in it: the Composer on the call, with the band along its top edge.
+// A settled Session with a Conversation running in it: the Composer on the call, with the light under it.
 export const conversationSession: OpenSessionViewProps = {
   ...idleSession,
   composer: {

@@ -72,6 +72,7 @@ export function ConversationUndertone({
       light={look.light}
       level={useLevel(spectrum, look.voice)}
       wide={useContentWide()}
+      accessibilityLabel={look.label}
     />
   );
 }

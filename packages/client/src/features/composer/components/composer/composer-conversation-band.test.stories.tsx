@@ -6,13 +6,14 @@ import { meta as composerTestMeta } from '../../../../../mocks/composer/composer
 import { Composer } from './composer';
 import {
   bandBlockedComposer,
-  bandConnectingComposer,
-  bandListeningComposer,
-  bandMutedComposer,
   bandReconnectingComposer,
-  bandTalkingComposer,
-  bandThinkingComposer,
 } from './composer-conversation-band-fixtures';
+import {
+  undertoneAgentTalksComposer,
+  undertoneMutedComposer,
+  undertoneQuietComposer,
+  undertoneThinkingComposer,
+} from './composer-conversation-undertone-fixtures';
 
 const meta = { ...composerTestMeta, title: 'Tests/Composer/Conversation/Band' };
 
@@ -23,7 +24,7 @@ type Canvas = Parameters<NonNullable<Story['play']>>[0]['canvas'];
 const onCall = (
   layout: Extract<LayoutName, 'wide' | 'phone'>,
   play: (canvas: Canvas) => Promise<void>,
-  args: NonNullable<Story['args']> = bandTalkingComposer,
+  args: NonNullable<Story['args']> = bandReconnectingComposer,
 ): Story => ({
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
@@ -35,14 +36,14 @@ const onCall = (
   },
 });
 
-// The timer stays inside the band at every width.
+// A call in trouble keeps the band, and its timer stays inside it at every width.
 const bandEdges = (layout: 'wide' | 'phone'): Story =>
   onCall(layout, async (canvas) => {
     const band = canvas
       .getByTestId('conversation-band')
       .getBoundingClientRect();
 
-    const timer = canvas.getByText('2:51').getBoundingClientRect();
+    const timer = canvas.getByText('3:14').getBoundingClientRect();
 
     await expect(timer.bottom).toBeLessThanOrEqual(band.bottom);
     await expect(timer.top).toBeGreaterThanOrEqual(band.top);
@@ -52,29 +53,27 @@ export const BandEdgesWide = bandEdges('wide');
 
 export const BandEdgesPhone = bandEdges('phone');
 
+// A phone says the call's state once, as the name of the band or of the light, and never as text in the field.
 const phoneState = (args: NonNullable<Story['args']>, name: string): Story =>
   onCall(
     'phone',
     async (canvas) => {
-      await expect(await canvas.findByRole('img', { name })).toBeVisible();
+      await expect(
+        await canvas.findByRole('img', { name }),
+      ).toBeInTheDocument();
       await expect(canvas.queryByText(name)).not.toBeInTheDocument();
       await expect(canvas.queryByPlaceholderText(name)).not.toBeInTheDocument();
     },
     args,
   );
 
-export const PhoneConnecting = phoneState(
-  bandConnectingComposer,
-  'Connecting…',
-);
+export const PhoneListening = phoneState(undertoneQuietComposer, 'Listening');
 
-export const PhoneListening = phoneState(bandListeningComposer, 'Listening');
+export const PhoneTalking = phoneState(undertoneAgentTalksComposer, 'Talking');
 
-export const PhoneTalking = phoneState(bandTalkingComposer, 'Talking');
+export const PhoneThinking = phoneState(undertoneThinkingComposer, 'Thinking');
 
-export const PhoneThinking = phoneState(bandThinkingComposer, 'Thinking');
-
-export const PhoneMuted = phoneState(bandMutedComposer, 'Mic off');
+export const PhoneMuted = phoneState(undertoneMutedComposer, 'Mic off');
 
 export const PhoneReconnecting = phoneState(
   bandReconnectingComposer,

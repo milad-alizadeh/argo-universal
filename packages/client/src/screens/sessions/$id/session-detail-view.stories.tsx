@@ -138,7 +138,7 @@ export const DraggingFiles: Story = {
   },
 };
 
-// Press the voice button to start a call: the band opens along the Composer's edge while it connects, settles into listening, and End takes it away.
+// Press the voice button to start a call: the field says it is connecting, the light arrives under the Composer once it connects, and End takes it away.
 export const ConversationStartsAndEnds: Story = {
   args: { state: 'open', ...idleSession },
   render: (): React.JSX.Element => <ConversationRehearsal />,

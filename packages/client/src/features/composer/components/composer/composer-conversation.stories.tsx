@@ -5,8 +5,8 @@ import { SessionColumn } from '#lib/product/session-column';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import { Composer } from './composer';
 import {
-  bandConnectingComposer,
-  bandMutedComposer,
+  bandBlockedComposer,
+  bandReconnectingComposer,
 } from './composer-conversation-band-fixtures';
 import {
   callElsewhereComposer,
@@ -84,12 +84,12 @@ export const ConversationInAnotherSession: Story = {
 };
 
 /*
- * The Conversation band along the card's top edge, with the state and the timer at its right end. The band's own
+ * A call in trouble keeps the Conversation band along the card's top edge, which says what is wrong. The band's own
  * states are in `Conversation/ConversationBand`.
  */
-export const BandConnecting: Story = { args: bandConnectingComposer };
+export const BandReconnecting: Story = { args: bandReconnectingComposer };
 
-export const BandMuted: Story = { args: bandMutedComposer };
+export const BandBlocked: Story = { args: bandBlockedComposer };
 
 /*
  * The light under the Composer while a call runs here. It takes the band's place: who speaks reads from its colour

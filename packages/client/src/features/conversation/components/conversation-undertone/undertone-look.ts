@@ -8,6 +8,8 @@ export type LitVoice = 'user' | 'agent';
 export interface UndertoneLook {
   // The light under the Composer; none while the call connects, or is in trouble.
   light?: UndertoneLight;
+  // The call's state in words, for a screen reader; none while no light shows.
+  label?: string;
   // The voice whose level the light swells and dips with; none for a light that breathes or stays a trace.
   voice?: LitVoice;
 }
@@ -24,11 +26,18 @@ const looks: Record<BandState, UndertoneLook> = {
   thinking: { light: { tone: 'info', place: 'centre', breathes: true } },
   // A muted microphone is heard as silence: the trace stays, so the call still reads as open.
   muted: { light: person },
-  // No light is designed for a call in trouble yet (#2796): it rests until one is.
+  // No light is designed for a call in trouble yet (#2796): the band stays for it, and the light rests.
   reconnecting: rest,
   blocked: rest,
 };
 
 // What the light under the Composer shows for a call.
-export const undertoneLookOf = (call: EdgeCall): UndertoneLook =>
-  looks[bandLookOf(call).state];
+export function undertoneLookOf(call: EdgeCall): UndertoneLook {
+  const band = bandLookOf(call);
+  const look = looks[band.state];
+
+  return look.light ? { ...look, label: band.label } : look;
+}
+
+// A call in trouble has no light yet, so it keeps the band along the Composer's edge, which says what is wrong.
+export const inTrouble = (call: EdgeCall): boolean => Boolean(call.trouble);

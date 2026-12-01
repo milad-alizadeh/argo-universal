@@ -5,8 +5,8 @@ import type {
   ComposerConversationMutes,
 } from '#features/composer';
 import {
-  ConversationBand,
   conversationPlaceholder,
+  ConversationUndertone,
 } from '#features/conversation';
 import { syntheticVoiceAudio } from '../../../../mocks/conversation/synthetic-voice-audio';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
@@ -20,19 +20,14 @@ export const rehearsedConnectMilliseconds = 1800;
 
 const idleComposer = idleSession.composer;
 
-// Sound with no microphone and no voice, so the band moves as it would on a call.
+// Sound with no microphone and no voice, so the light moves as it would on a call.
 const { spectrum } = syntheticVoiceAudio();
 
-const bandFor = (call: Exclude<RehearsedCall, 'none'>): React.ReactNode =>
-  createElement(ConversationBand, {
-    call: {
-      state: call === 'connecting' ? 'none' : 'listening',
-      trouble: null,
-      microphoneMuted: false,
-    },
-    elapsed: '0:00',
-    spectrum,
-  });
+// The light under the Composer once the call has connected.
+const light = createElement(ConversationUndertone, {
+  call: { state: 'listening', trouble: null, microphoneMuted: false },
+  spectrum,
+});
 
 type Mutes = { microphone: boolean; speaker: boolean };
 
@@ -61,13 +56,8 @@ function conversationOf(rehearsal: Rehearsal): ComposerConversation {
   }
 
   return call === 'connecting'
-    ? { kind: 'connecting', onEnd, edge: bandFor('connecting') }
-    : {
-        kind: 'connected',
-        onEnd,
-        mutes: mutesOf(rehearsal),
-        edge: bandFor('connected'),
-      };
+    ? { kind: 'connecting', onEnd }
+    : { kind: 'connected', onEnd, mutes: mutesOf(rehearsal), light };
 }
 
 // The call connects a moment after it starts, as the Server reports it; ending it first cancels that.
@@ -89,7 +79,7 @@ function useConnectAfterStart(
 
 /*
  * A Session page whose Conversation the person starts and ends with the Composer's own buttons: the voice button starts
- * it, it connects a moment later, and End takes it away, so the band's entrance and exit can be watched.
+ * it, it connects a moment later, and End takes it away, so the light's entrance and exit can be watched.
  */
 export function ConversationRehearsal(): React.JSX.Element {
   const [call, setCall] = useState<RehearsedCall>('none');

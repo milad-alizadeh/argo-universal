@@ -61,3 +61,9 @@ export const undertoneQuietComposer = onCall({
   call: connected,
   spectrum: heldVoiceAudio(0, 0),
 });
+
+// The microphone is muted: the trace stays, and the mic button reads red.
+export const undertoneMutedComposer = onCall({
+  call: { ...connected, microphoneMuted: true },
+  spectrum: heldVoiceAudio(0.9, 0),
+});
