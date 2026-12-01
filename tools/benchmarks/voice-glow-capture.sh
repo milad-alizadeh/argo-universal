@@ -30,6 +30,13 @@ check_load() {
   ' || { touch "$out/DISCARD"; echo "Host load exceeds capture limit or could not be read" >&2; return 1; }
 }
 
+sample_simulator_process() {
+  {
+    python3 -c 'import time; print(time.monotonic_ns())'
+    ps -p "$1" -o time=,rss=
+  } > "$out/process-$2.txt" || true
+}
+
 check_load before
 case "$platform" in
   ios)
@@ -49,9 +56,10 @@ case "$platform" in
     sleep 5
     template='Animation Hitches'
     if [[ $trace == threads ]]; then template='Time Profiler'; fi
+    sample_simulator_process "$pid" before
     xcrun xctrace record --device "$device" --template "$template" \
       ${instrument[@]+"${instrument[@]}"} --attach "$pid" --time-limit 30s --output "$out/$trace.trace"
-    ps -p "$pid" -o rss= > "$out/rss-kib.txt" || true
+    sample_simulator_process "$pid" after
     ;;
   android)
     adb_device=(adb -s "$device")
