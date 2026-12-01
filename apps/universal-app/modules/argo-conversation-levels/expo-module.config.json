@@ -4,6 +4,8 @@
     "modules": ["ArgoConversationLevelsModule"]
   },
   "android": {
-    "modules": ["expo.modules.argoconversationlevels.ArgoConversationLevelsModule"]
+    "modules": [
+      "expo.modules.argoconversationlevels.ArgoConversationLevelsModule"
+    ]
   }
 }
