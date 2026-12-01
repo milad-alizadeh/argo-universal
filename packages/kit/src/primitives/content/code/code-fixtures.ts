@@ -35,4 +35,61 @@ export const diffCode = {
   ],
 } satisfies CodeProps;
 
+// Five lines, the most a diff shows before it folds, with every token kind the grammar colours.
+export const swiftDiffCode = {
+  path: 'ios/LevelsModule.swift',
+  diff: [
+    {
+      header: '@@ -4,4 +4,5 @@',
+      lines: [
+        {
+          kind: 'context',
+          number: 4,
+          text: '// Starting another reading ends the one before it.',
+        },
+        {
+          kind: 'context',
+          number: 5,
+          text: '@objc final class LevelsModule: NSObject {',
+        },
+        { kind: 'removed', number: 6, text: '  let MAX_PEERS = 2' },
+        { kind: 'added', number: 6, text: '  let MAX_PEERS = 4' },
+        {
+          kind: 'added',
+          number: 7,
+          text: '  func start(_ peer: Int) -> String { "peer \\(peer)" }',
+        },
+      ],
+    },
+  ],
+} satisfies CodeProps;
+
+export const kotlinDiffCode = {
+  path: 'android/LevelsModule.kt',
+  diff: [
+    {
+      header: '@@ -4,4 +4,5 @@',
+      lines: [
+        {
+          kind: 'context',
+          number: 4,
+          text: '// Starting another reading ends the one before it.',
+        },
+        {
+          kind: 'context',
+          number: 5,
+          text: '@Suppress("unused") class LevelsModule : Module() {',
+        },
+        { kind: 'removed', number: 6, text: '  private val MAX_PEERS = 2' },
+        { kind: 'added', number: 6, text: '  private val MAX_PEERS = 4' },
+        {
+          kind: 'added',
+          number: 7,
+          text: '  fun start(peer: Int): String = "peer $peer"',
+        },
+      ],
+    },
+  ],
+} satisfies CodeProps;
+
 export const longCode = { code: longSample } satisfies CodeProps;

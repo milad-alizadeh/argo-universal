@@ -2,10 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { kitArgTypes } from '#kit/kit-arg-types';
 import {
   diffCode,
+  kotlinDiffCode,
   longCode,
   noLanguageCode,
   noPathCode,
   pathAndSyntaxCode,
+  swiftDiffCode,
 } from './code-fixtures';
 import { Code } from './index';
 
@@ -26,6 +28,10 @@ export const NoPath: Story = { args: noPathCode };
 export const NoLanguage: Story = { args: noLanguageCode };
 
 export const Diff: Story = { args: diffCode };
+
+export const SwiftDiff: Story = { args: swiftDiffCode };
+
+export const KotlinDiff: Story = { args: kotlinDiffCode };
 
 export const Long: Story = {
   args: longCode,

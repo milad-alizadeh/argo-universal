@@ -32,6 +32,52 @@ describe('syntaxRuns', () => {
     },
   );
 
+  // The native modules are Swift and Kotlin, so their files and fence tags reach a grammar too.
+  it.each([
+    [
+      'ArgoLevelsModule.swift',
+      [
+        '// Polls the peer',
+        '@objc final class Levels: NSObject {',
+        '  let name: String = "levels"',
+        '  var peer: Int? = nil',
+        '  let MAX_PEERS = 4',
+        '}',
+      ],
+    ],
+    [
+      'ArgoLevelsModule.kt',
+      [
+        '// Polls the peer',
+        '@Suppress("unused")',
+        'class Levels(val peer: Int) {',
+        '  fun name(): String = "levels"',
+        '  val MAX_PEERS = 4',
+        '}',
+      ],
+    ],
+  ])('colours the keywords, strings, types, constants and comments of %s', (file, lines) => {
+    const code = lines.join('\n');
+    const runs = syntaxRuns(code, file);
+    const typesOf = (text: string) =>
+      runs?.filter((run) => run.text.includes(text)).map((run) => run.type);
+
+    expect(joined(runs)).toBe(code);
+    expect(typesOf('// Polls the peer')).toEqual(['comment']);
+    expect(typesOf('class')).toContain('keyword');
+    expect(typesOf('"levels"')).toContain('string');
+    expect(typesOf('String')).toContain('type');
+    expect(typesOf('Levels')).toEqual(['type']);
+    expect(typesOf('MAX_PEERS')).toEqual(['constant']);
+  });
+
+  it.each(['swift', 'kotlin', 'kt', 'kts', 'build.gradle.kts'])(
+    'reaches a grammar for %s',
+    (language) => {
+      expect(syntaxRuns('val x = 1', language)?.length).toBeGreaterThan(1);
+    },
+  );
+
   it('colours code of exactly the length limit, and draws one character past it plain', () => {
     // A comment exercises the cutoff without sending a long identifier through Prism's grammar.
     const atLimit = `/*${'a'.repeat(19_996)}*/`;
