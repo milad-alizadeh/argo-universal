@@ -80,9 +80,7 @@ const sameName = (one: string | null, other: string): boolean =>
 
 /*
  * The repositories whose pull requests can come from this branch of this origin: the origin itself, and the repository
- * it was forked from, where a fork's work is proposed. The origin's own default branch proposes nothing to the origin:
- * a pull request from it, such as one merging main into a feature branch, is never a Session's work, so a Session on
- * main looks only where a fork's main is proposed.
+ * it was forked from, where a fork's work is proposed. On the origin's default branch only the latter (ADR-0052).
  */
 export async function targetsOf(lookup: Lookup): Promise<string[]> {
   const info: Json = JSON.parse(
@@ -90,11 +88,11 @@ export async function targetsOf(lookup: Lookup): Promise<string[]> {
   );
 
   const parent = valueAt(info, ['parent', 'full_name']);
-  const parents = typeof parent === 'string' ? [parent] : [];
+  const upstreams = typeof parent === 'string' ? [parent] : [];
 
   return valueAt(info, ['default_branch']) === lookup.branch
-    ? parents
-    : [lookup.repository, ...parents];
+    ? upstreams
+    : [lookup.repository, ...upstreams];
 }
 
 const headOf = ({ repository, branch }: Lookup): string =>

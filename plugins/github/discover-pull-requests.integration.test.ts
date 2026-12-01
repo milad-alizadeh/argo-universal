@@ -165,12 +165,12 @@ it(
   slow,
 );
 
-// A Session on the default branch, such as a Local Checkout on main, did not open the pull requests that merge main elsewhere.
-const mergedBack = (number: number): [string, FixturePull] =>
+// A pull request merging the origin's `branch` into another of its branches: never a Session's work when `branch` is the default.
+const mergedBack = (number: number, branch: string): [string, FixturePull] =>
   pullOf(ownRepository, number, {
     state: 'closed',
     merged: true,
-    head: headFrom('owner', 'trunk'),
+    head: headFrom('owner', branch),
   });
 
 it(
@@ -179,8 +179,8 @@ it(
     const run = await journey();
 
     run.github.defaultBranches.set(ownRepository, 'trunk');
-    run.github.pulls.set(...mergedBack(30));
-    run.github.pulls.set(...mergedBack(31));
+    run.github.pulls.set(...mergedBack(30, 'trunk'));
+    run.github.pulls.set(...mergedBack(31, 'trunk'));
     switchBranch(run, 'trunk');
 
     expect(await discoverUnlessAttached(run)).toEqual({
@@ -200,7 +200,7 @@ it(
     const run = await journey();
 
     run.github.parents.set(ownRepository, upstream);
-    run.github.pulls.set(...mergedBack(32));
+    run.github.pulls.set(...mergedBack(32, 'main'));
     run.github.pulls.set(
       ...pullOf(upstream, 40, { head: headFrom('owner', 'main') }),
     );
