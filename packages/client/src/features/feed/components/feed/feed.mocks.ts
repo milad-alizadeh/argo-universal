@@ -154,9 +154,9 @@ if (arrivingAgentMessage?.sessionUpdate !== 'agent_message' || !lastLongRow)
 
 export const arrivingMessage = firstTextOf(arrivingAgentMessage);
 
-export const arrivingRow: SessionUpdate = {
+export const arrivingRow = {
   ...arrivingAgentMessage,
   id: 'arriving-row',
   position: lastLongRow.position + 1,
   revision: newestRevision + 1,
-};
+} satisfies SessionUpdate;
