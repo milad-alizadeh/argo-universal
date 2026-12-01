@@ -13,7 +13,7 @@ Argo for iOS, Android, web, and macOS: one Expo app, an Electron shell, and a lo
 - Appearance: a test-first or regression-test step covers behaviour and layout invariants only. How the UI looks is proved by before and after screenshots, not by a test (`docs/agents/storybook.md`, Tests).
 - Designs: Storybook owns how built UI looks; Paper is for exploring a design before it is built, and its board is deleted once the design ships. Before drawing in Paper, read `docs/agents/paper.md`.
 - Slow networks: to prove a channel or transport change over latency and limited bandwidth in a test, read `docs/agents/slow-network-tests.md`.
-- Native channel tests: before changing the Swift or Kotlin record path in `apps/universal-app/modules/argo-channel`, read `docs/agents/native-channel-tests.md`.
+- Native channel tests: before changing the Swift or Kotlin record path in `apps/universal-app/modules/argo-channel`, or the Conversation levels in `apps/universal-app/modules/argo-conversation-levels`, read `docs/agents/native-channel-tests.md`.
 - Profiling: before chasing a slow screen or adding a render-count test, read `docs/agents/profiling.md`.
 - Remote testing: before testing the phone away from home or pairing over Tailscale, read `docs/agents/remote-testing.md`.
 - Android emulator: before booting or driving an Android emulator, read `docs/agents/android-emulator.md`.
@@ -36,8 +36,9 @@ Single-context: the root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.
 
 - One round of agent reviews per PR; another only when the user explicitly asks. Follow-up fixes, conflict resolution and CI failures do not start one.
 - Run the `code-review` skill before you open a PR. If you have not run it yet, run it first, fix the real findings, then raise the PR.
-- A PR that changes how the UI looks carries a before and an after screenshot of each changed state; `docs/agents/storybook.md` says how to capture them. When a capture fails, stop and tell the user before opening the PR.
-- Put all evidence and images in the PR body; upload images with `gh pr create --attach` or `gh pr edit --attach`, never commit them.
+- For UI changes, include before and after screenshots of each changed state. For animations, flow changes, or new UI a still cannot show, include an end-to-end screen recording on each affected platform, in place of or alongside screenshots.
+- Follow the [screenshot](docs/agents/storybook.md#screenshots-for-a-pr) and [screen recording](docs/agents/storybook.md#screen-recordings-for-a-pr) capture instructions. If a capture fails, stop and tell the user before opening the PR.
+- Put all evidence in the PR body. Upload screenshots and recordings with `gh pr create --attach` or `gh pr edit --attach`. Never commit them.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

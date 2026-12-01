@@ -1,3 +1,4 @@
+import type { VoiceBands } from '../../types/conversation-connection';
 import {
   clamp01,
   easeToward,
@@ -7,12 +8,6 @@ import {
   type Pose,
   type Tick,
 } from './band-motion';
-
-// Both voices' bands, smoothed, low to high.
-export interface Voices {
-  user: readonly number[];
-  agent: readonly number[];
-}
 
 function sameBands(held: readonly number[], read: ArrayLike<number>): boolean {
   if (held.length !== read.length) return false;
@@ -25,7 +20,7 @@ function sameBands(held: readonly number[], read: ArrayLike<number>): boolean {
 
 // Whether the voices held are the ones just read, so a silent or unchanged frame sends nothing to the UI thread.
 export const sameVoices = (
-  held: Voices,
+  held: VoiceBands,
   read: { input: ArrayLike<number>; output: ArrayLike<number> },
 ): boolean =>
   sameBands(held.user, read.input) && sameBands(held.agent, read.output);
@@ -94,7 +89,7 @@ function texturedBy(time: number, position: number): number {
 }
 
 export function reachAt(
-  voices: Voices,
+  voices: VoiceBands,
   pose: Pose,
   place: { position: number; time: number },
 ): number {

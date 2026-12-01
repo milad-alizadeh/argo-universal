@@ -161,3 +161,29 @@ it('honors an explicit hang-up while waiting for the App', async () => {
     ended: { conversationId, reason: 'agent' },
   });
 });
+
+it('lets only the App carrying the Conversation replace a failed media peer', async () => {
+  const work = await startConversationWork([]);
+  const app = appOf(work);
+  const conversationId = await startOnApp(work, app);
+
+  const replacement = {
+    sessionId: work.sessionId,
+    offer,
+    replaceConversationId: conversationId,
+  };
+
+  await expect(
+    appOf(work).client.conversation.start.mutate(replacement),
+  ).rejects.toThrow('The Session has no Conversation');
+  expect(await work.host.caller.conversation.status()).toMatchObject({
+    conversation: { conversationId },
+  });
+
+  const next = await app.client.conversation.start.mutate(replacement);
+
+  expect(next.conversationId).not.toBe(conversationId);
+  expect(await work.host.caller.conversation.status()).toMatchObject({
+    conversation: { conversationId: next.conversationId },
+  });
+});

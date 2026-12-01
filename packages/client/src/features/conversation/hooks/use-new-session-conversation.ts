@@ -21,7 +21,7 @@ function useActions(
   const navigate = useNavigateFromShown();
 
   return {
-    start: () => openForCall(start),
+    start: () => openForCall((sessionId) => void start(sessionId)),
     open: (target) => navigate(sessionHref(target)),
   };
 }

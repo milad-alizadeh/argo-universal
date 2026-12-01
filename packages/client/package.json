@@ -17,6 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@expo/ui": "catalog:",
     "@legendapp/list": "catalog:",
     "@noble/ciphers": "catalog:",
     "@noble/curves": "catalog:",
@@ -42,10 +43,14 @@
     "expo-crypto": "catalog:",
     "expo-document-picker": "catalog:",
     "expo-file-system": "catalog:",
+    "expo-image": "catalog:",
     "expo-image-picker": "catalog:",
+    "expo-keep-awake": "catalog:",
     "expo-router": "catalog:",
     "expo-secure-store": "catalog:",
     "expo-symbols": "catalog:",
+    "expo-video": "catalog:",
+    "expo-widgets": "catalog:",
     "lru-cache": "catalog:",
     "marked": "catalog:",
     "qrcode-generator": "catalog:",
@@ -59,6 +64,8 @@
     "react-native-screens": "catalog:",
     "react-native-svg": "catalog:",
     "react-native-webrtc": "catalog:",
+    "react-native-webview": "catalog:",
+    "react-native-worklets": "catalog:",
     "react-native-zeroconf": "catalog:",
     "uniwind": "catalog:",
     "zod": "catalog:"

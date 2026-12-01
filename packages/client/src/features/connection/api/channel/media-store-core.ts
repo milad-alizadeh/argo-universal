@@ -8,6 +8,12 @@ import { bytesBase64 } from './bytes';
 export interface MediaStore {
   find: (path: string) => string | null;
   keep: (path: string, bytes: Uint8Array, mime: string) => Promise<string>;
+  // Writes a large copy, such as a video, a part at a time as the parts arrive, so the whole of it is never held in memory.
+  keepParts?: (
+    path: string,
+    parts: AsyncIterable<Uint8Array>,
+    mime: string,
+  ) => Promise<string>;
 }
 
 // A copy arriving for a Server that has been removed: not kept anywhere, so nothing of it outlives the Server.
@@ -109,6 +115,8 @@ export function withFallback(
 
   return {
     find: (path) => primary.find(path) ?? fallback.find(path),
+    // Parts are read once, so a copy the disk could not take is not held anywhere else.
+    keepParts: primary.keepParts,
     keep: async (path, bytes, mime) => {
       try {
         return await primary.keep(path, bytes, mime);

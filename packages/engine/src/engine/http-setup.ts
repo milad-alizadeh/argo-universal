@@ -129,6 +129,7 @@ async function prepareHttpSetup(
   const serverId = await readServerId(options.database, options.databaseWriter);
 
   return {
+    database: options.database,
     blobsFolder: blobsFolderIn(options.home),
     commandAdmission: options.commandAdmission ?? new AbortController(),
     notifications: new Notifications({ ...options, serverId }),

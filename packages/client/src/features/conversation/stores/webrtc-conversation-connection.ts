@@ -1,4 +1,5 @@
 import type { VoicePreviewClip } from '@repo/contracts';
+import { listenerSet } from '@repo/kit/listener-set';
 import {
   silentSpectrum,
   type ConversationConnection,
@@ -37,6 +38,10 @@ const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
  * A call is never recorded or stored; only a preview's greeting may be, for the Server to keep (ADR-0064).
  */
 class WebRtcConversationConnection<Stream> implements ConversationConnection {
+  private offerSequence = 0;
+  private answeredId: string | undefined;
+  private failed = false;
+  private readonly mediaChanges = listenerSet();
   private held: HeldConversation<Stream> | undefined;
   private readonly previews = new ConnectionPreview<Stream>();
   // The microphone and speaker this Device chose; every call starts on them.
@@ -45,7 +50,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   private sound: HeldSound = { volume: 1, gain: 1 };
   private readonly store = new ConversationMuteStore();
   // Refilled on every read, so the band reading each frame makes no garbage.
-  private readonly bands = silentSpectrum();
+  private readonly buffers = silentSpectrum();
 
   public constructor(
     private readonly environment: ConversationEnvironment<Stream>,
@@ -55,15 +60,37 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     this.close();
     this.endPreview();
 
+    const microphone = await this.openForOffer();
+
+    const held = this.hold(microphone);
+    this.watchPeer(held);
+
+    return held.peer.offer(microphone);
+  }
+
+  private async openForOffer(): Promise<Microphone> {
+    const sequence = this.offerSequence;
+
     const microphone = await openChosen(
       this.environment,
       this.devices.microphone,
     );
 
-    const held = this.hold(microphone);
-    this.held = held;
+    if (sequence === this.offerSequence) return microphone;
 
-    return held.peer.offer(microphone);
+    microphone.stop();
+
+    throw new Error('Conversation ended before microphone capture started');
+  }
+
+  private watchPeer(held: HeldConversation<Stream>): void {
+    this.held = held;
+    held.peer.onFailure?.(() => {
+      if (this.held !== held) return;
+
+      this.failed = true;
+      this.mediaChanges.notify();
+    });
   }
 
   public async preview(
@@ -126,9 +153,23 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     return held;
   }
 
-  public async accept(answer: string): Promise<void> {
-    await this.held?.peer.accept(answer);
+  public async accept(answer: string, conversationId?: string): Promise<void> {
+    const held = this.held;
+
+    if (!held) return;
+    await held.peer.accept(answer);
+
+    if (this.held === held) {
+      this.answeredId = conversationId;
+
+      this.mediaChanges.notify();
+    }
   }
+
+  public conversationId = (): string | undefined => this.answeredId;
+
+  public failedConversationId = (): string | undefined =>
+    this.failed ? this.answeredId : undefined;
 
   public setMicrophoneMuted(muted: boolean): void {
     if (!this.held) return;
@@ -156,26 +197,41 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
 
   public mutes = (): ConversationMutes => this.store.read();
 
-  public subscribe = (listener: () => void): (() => void) =>
-    this.store.subscribe(listener);
+  public subscribe = (listener: () => void): (() => void) => {
+    const stopMutes = this.store.subscribe(listener);
+    const stopMedia = this.mediaChanges.subscribe(listener);
+
+    return (): void => {
+      stopMutes();
+      stopMedia();
+    };
+  };
 
   public levels(): VoiceLevels {
     return this.held?.levels() ?? noLevels;
   }
 
+  public get bands(): ConversationConnection['bands'] {
+    return this.environment.bands;
+  }
+
   public spectrum(): VoiceSpectrum {
-    if (this.held) this.held.spectrum(this.bands);
+    if (this.held) this.held.spectrum(this.buffers);
     else {
-      this.bands.input.fill(0);
-      this.bands.output.fill(0);
+      this.buffers.input.fill(0);
+      this.buffers.output.fill(0);
     }
 
-    return this.bands;
+    return this.buffers;
   }
 
   public close(): void {
     const { held } = this;
+    this.offerSequence += 1;
     this.held = undefined;
+    this.answeredId = undefined;
+    this.failed = false;
+    this.mediaChanges.notify();
     this.store.reset();
     held?.release();
   }

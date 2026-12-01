@@ -7,6 +7,7 @@ import { useIsPreview } from 'expo-router';
 import { memo, useDeferredValue, useState } from 'react';
 import type * as React from 'react';
 import { View, type ViewStyle } from 'react-native';
+import { FeedMediaProvider } from '#features/feed';
 import {
   ConnectedReplaceableSlots,
   LinkMarksProvider,
@@ -134,7 +135,9 @@ function ConnectedSession({
   return (
     <ConnectedReplaceableSlots session={opened.session}>
       <LinkMarksProvider projectId={opened.session.projectId}>
-        <SessionPageBody {...body} />
+        <FeedMediaProvider sessionId={sessionId}>
+          <SessionPageBody {...body} />
+        </FeedMediaProvider>
       </LinkMarksProvider>
       {opened.cards.held}
     </ConnectedReplaceableSlots>

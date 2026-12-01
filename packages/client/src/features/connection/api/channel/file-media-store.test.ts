@@ -37,6 +37,13 @@ function memoryDisk(): MediaDisk {
 
       return Promise.resolve();
     },
+    writeParts: async (parts) => {
+      let size = 0;
+
+      for await (const part of parts) size += part.length;
+      clock += 1;
+      stored.set(url, { size, modificationTime: clock });
+    },
     moveOver: (name) => {
       const moved = stored.get(url);
 

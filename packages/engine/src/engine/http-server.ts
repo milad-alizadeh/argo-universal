@@ -75,6 +75,7 @@ export interface HttpServer {
 }
 
 export type HttpSetup = {
+  database: Database;
   plugins: Plugins;
   blobsFolder: string;
   commandAdmission: AbortController;

@@ -135,7 +135,10 @@ catalog:
   expo-symbols: ~58.0.4
   expo-asset: ~58.0.18
   expo-audio: ~58.0.10
+  expo-keep-awake: ~58.0.3
+  expo-widgets: 58.0.22
   expo-video: ~58.0.12
+  react-native-webview: 14.0.1
   expo-system-ui: ~58.0.6
   jscpd: 5.4.0
   jsonc-parser: 3.3.1
@@ -276,3 +279,4 @@ patchedDependencies:
   "@legendapp/list@3.9.2": patches/@legendapp__list@3.9.2.patch
   "@shopify/react-native-skia@2.14.0": patches/@shopify__react-native-skia@2.14.0.patch
   expo-router@58.0.25: patches/expo-router@58.0.25.patch
+  react-native-webrtc@155.0.1: patches/react-native-webrtc@155.0.1.patch

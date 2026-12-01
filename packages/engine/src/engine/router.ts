@@ -6,6 +6,7 @@ import { createConversationRouter } from '../conversation';
 import { createDevicesRouter } from '../devices';
 import { createFeedRouter } from '../feed';
 import { createServerLinkPreviewRouter } from '../link-preview';
+import { createMediaRouter } from '../media';
 import { createNetworkRouter } from '../network-access';
 import { createNotificationsRouter } from '../notifications';
 import { createOperationProcedures } from '../operations';
@@ -24,6 +25,7 @@ const createAppProcedures = routerFactory((deps: AppRouterDeps) =>
   router({
     blob: createBlobRouter(deps),
     linkPreview: createServerLinkPreviewRouter(deps),
+    media: createMediaRouter(deps),
     plugins: createPluginsRouter(deps.plugins),
     agents: createAgentsRouter(deps),
     system: createSystemRouter(deps),

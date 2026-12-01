@@ -1,4 +1,5 @@
 import type { VoicePreviewClip, ConversationStatus } from '@repo/contracts';
+import type { SharedValue } from 'react-native-reanimated';
 import type { ConversationDeviceChoice } from '../stores/conversation-device-choice';
 
 /*
@@ -9,14 +10,17 @@ export interface ConversationConnection {
   // Opens the connection and returns the offer the Conversation provider answers.
   createOffer: () => Promise<string>;
   // Completes the connection with the provider's answer.
-  accept: (answer: string) => Promise<void>;
+  accept: (answer: string, conversationId?: string) => Promise<void>;
+  // The Server's Conversation this App has answered with its own media peer.
+  conversationId: () => string | undefined;
+  failedConversationId: () => string | undefined;
   // Stops the microphone sending sound without ending the call. A connection with no call running ignores it.
   setMicrophoneMuted: (muted: boolean) => void;
   // Sets the voice's output volume to zero, or back, without ending the call. A connection with no call running ignores it.
   setSpeakerMuted: (muted: boolean) => void;
   // What is muted now. The connection is the only owner of this: every call starts unmuted, and so does the time after one.
   mutes: () => ConversationMutes;
-  // Calls the listener when a mute changes; the returned function stops listening.
+  // Calls the listener when the answered Conversation, mutes, or media peer state changes.
   subscribe: (listener: () => void) => () => void;
   // Uses this microphone and speaker from the next call on, and moves a running call to them; null follows the system.
   chooseDevices: (choice: ConversationDeviceChoice) => Promise<void>;
@@ -26,6 +30,8 @@ export interface ConversationConnection {
   levels: () => VoiceLevels;
   // How loud each band of speech is right now, for the microphone and the voice; the same buffers each read, refilled.
   spectrum: () => VoiceSpectrum;
+  // On a phone, both voices' bands as native code writes them on the UI thread. The Band reads this in place of `spectrum`.
+  bands?: SharedValue<VoiceBands>;
   // Hangs up and releases the microphone. A preview plays on.
   close: () => void;
   /*
@@ -69,3 +75,15 @@ export const silentSpectrum = (): VoiceSpectrum => ({
   input: new Float32Array(spectrumBands),
   output: new Float32Array(spectrumBands),
 });
+
+// Each voice's bands from 0 to 1, low to high, as the Band's step reads them on the UI thread.
+export interface VoiceBands {
+  user: readonly number[];
+  agent: readonly number[];
+}
+
+/*
+ * What moves the Band. A page's analysers live on the JS thread, so it gives a function the Band calls each frame. A
+ * phone's levels are made natively and written on the UI thread, so it gives the shared value they land in.
+ */
+export type SpectrumSource = (() => VoiceSpectrum) | SharedValue<VoiceBands>;

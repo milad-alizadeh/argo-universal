@@ -1,6 +1,10 @@
+import type { SharedValue } from 'react-native-reanimated';
 import { describe, expect, it } from 'vitest';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
-import { spectrumBands } from '../types/conversation-connection';
+import {
+  spectrumBands,
+  type VoiceBands,
+} from '../types/conversation-connection';
 import { MicrophoneUnavailable } from '../types/conversation-environment';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
@@ -9,6 +13,20 @@ const bandsOf = (bands: Float32Array): number[] =>
   [...bands].map((band) => Math.round(band * 10) / 10);
 
 const allAt = (level: number): number[] => Array(spectrumBands).fill(level);
+
+// Stands in for the shared value a phone's levels land in.
+function sharedBands(): SharedValue<VoiceBands> {
+  const value: VoiceBands = { user: [0], agent: [0] };
+
+  return {
+    value,
+    get: () => value,
+    set: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    modify: () => {},
+  };
+}
 
 async function started(refuse = false): Promise<{
   environment: FakeEnvironment;
@@ -22,6 +40,16 @@ async function started(refuse = false): Promise<{
 }
 
 describe('WebRTC voice connection', () => {
+  it('hands the Band the bands a phone writes on the UI thread, and none on a page', () => {
+    const bands = sharedBands();
+    const phone = Object.assign(new FakeEnvironment(), { bands });
+
+    expect(createWebRtcConversationConnection(phone).bands).toBe(bands);
+    expect(
+      createWebRtcConversationConnection(new FakeEnvironment()).bands,
+    ).toBeUndefined();
+  });
+
   it('offers the microphone, completes with the answer, and releases everything on close', async () => {
     const { environment, connection } = await started();
 
@@ -34,6 +62,17 @@ describe('WebRTC voice connection', () => {
 
   it('cannot start a call when the microphone is refused', async () => {
     await expect(started(true)).rejects.toBeInstanceOf(MicrophoneUnavailable);
+  });
+
+  it('notifies listeners when this App answers and releases a Conversation', async () => {
+    const { connection } = await started();
+    const conversations: (string | undefined)[] = [];
+    connection.subscribe(() => conversations.push(connection.conversationId()));
+
+    await connection.accept('v=0 own answer', 'conversation-1');
+    connection.close();
+
+    expect(conversations).toEqual(['conversation-1', undefined]);
   });
 
   it('mutes the microphone without ending the call', async () => {

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { type LayoutChangeEvent, View } from 'react-native';
 import Animated, { type SharedValue } from 'react-native-reanimated';
 import { useContentWide } from '#lib/product/content-layout';
-import type { VoiceSpectrum } from '../../types/conversation-connection';
+import type { SpectrumSource } from '../../types/conversation-connection';
 import type { BandFrame } from './band-frame';
 import {
   type BarLayout,
@@ -22,8 +22,8 @@ export interface ConversationBandProps {
   call: EdgeCall;
   // How long the call has run, as the timer reads it.
   elapsed: string;
-  // The call's bands of speech, read each frame. A phone carries no call audio yet, so it has none and the bars rest.
-  spectrum?: () => VoiceSpectrum;
+  // The call's bands of speech, read each frame: a page's function, or the shared value a phone's levels land in. With none the bars rest.
+  spectrum?: SpectrumSource;
 }
 
 interface BarProps {
@@ -73,7 +73,7 @@ function Bar(props: BarProps): React.JSX.Element {
 
 interface StripProps {
   state: BandLook['state'];
-  spectrum?: () => VoiceSpectrum;
+  spectrum?: SpectrumSource;
 }
 
 const measured = (event: LayoutChangeEvent): number =>

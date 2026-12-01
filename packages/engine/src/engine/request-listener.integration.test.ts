@@ -30,8 +30,8 @@ it.each(['abc', blobId.toUpperCase(), '..%2F..%2Fargo.db'])(
   },
 );
 
-it.each(['POST', 'HEAD', 'PUT', 'DELETE'])(
-  'answers 405 to %s on a blob with Allow: GET',
+it.each(['POST', 'PUT', 'DELETE'])(
+  'answers 405 to %s on a blob with Allow: GET, HEAD',
   async (method): Promise<void> => {
     const response = await sendHttpRequest({
       path: `/blobs/${blobId}`,
@@ -39,7 +39,7 @@ it.each(['POST', 'HEAD', 'PUT', 'DELETE'])(
     });
 
     expect(response.status).toBe(405);
-    expect(response.headers.allow).toBe('GET');
+    expect(response.headers.allow).toBe('GET, HEAD');
   },
 );
 
