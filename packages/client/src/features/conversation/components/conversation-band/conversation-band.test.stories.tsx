@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import { expect, waitFor } from 'storybook/test';
 import {
   silentSpectrum,
+  type VoiceBands,
   type VoiceSpectrum,
 } from '../../types/conversation-connection';
 import { ConversationBand } from './conversation-band';
@@ -113,5 +115,28 @@ export const LabelHugsItsText: Story = {
 
     await expect(label.right).toBeLessThanOrEqual(row.right);
     await expect(label.width).toBeCloseTo(span, 0);
+  },
+};
+
+const loud: VoiceBands = { user: [0.8], agent: [0] };
+
+// A phone gives the band the shared value its native levels land in, one band per voice, in place of a function to call.
+function PhoneBand(args: Props): React.JSX.Element {
+  return inWidth(640)({ ...args, spectrum: useSharedValue(loud) });
+}
+
+// The bars rise out of their dots from bands written on the UI thread, with nothing read on the JS thread.
+export const FollowsBandsWrittenOnTheUiThread: Story = {
+  render: (args) => <PhoneBand {...args} />,
+  play: async ({ canvas }) => {
+    const { bars } = await measure(canvas);
+
+    await waitFor(async () => {
+      const tallest = bars
+        .map(boxOf)
+        .reduce((tall, bar) => (bar.height > tall.height ? bar : tall));
+
+      await expect(tallest.height).toBeGreaterThan(2 * tallest.width);
+    });
   },
 };

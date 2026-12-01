@@ -65,6 +65,7 @@
     "react-native-svg": "catalog:",
     "react-native-webrtc": "catalog:",
     "react-native-webview": "catalog:",
+    "react-native-worklets": "catalog:",
     "react-native-zeroconf": "catalog:",
     "uniwind": "catalog:",
     "zod": "catalog:"
