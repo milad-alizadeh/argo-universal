@@ -6,6 +6,7 @@ import {
   redSquareDataUrl,
 } from '../../../lib/product/feed-message.mocks';
 import { OpenImage } from './open-image';
+import { pages } from './open-image-fixtures';
 
 const recordedImage = recordedUserMessage(
   'agent-1',
@@ -23,6 +24,7 @@ const meta = {
     open: { control: 'boolean' },
     uri: { control: 'text' },
     image: { control: false },
+    pages: { control: false },
     onOpenChange: { control: false },
   },
   args: {
@@ -38,3 +40,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Open: Story = {};
+
+// Opened among the Feed's images: a phone swipes left and right between them; the web steps with its arrow keys.
+export const Pages: Story = {
+  args: { ...pages, pages: { ...pages.pages, onShow: fn() } },
+};
