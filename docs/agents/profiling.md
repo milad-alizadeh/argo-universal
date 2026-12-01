@@ -71,7 +71,7 @@ xcrun devicectl device install app --device <udid> <own dd>/Build/Products/Relea
 ```
 
 - To use one or the other, tap its icon: "Argo" loads from Metro on the computer, "Argo Release" carries its own JavaScript and runs with Metro stopped. From the computer, `xcrun devicectl device process launch --device <udid> dev.argo.app.release` (or `dev.argo.app`).
-- `APP_VARIANT=release` (`app.config.ts`) makes it `dev.argo.app.release`, named "Argo Release", with the link scheme `argo-release`, so it installs beside `dev.argo.app` and neither answers the other's links. The Xcode project is still `Argo`. Without the variable the build replaces the development build.
+- `APP_VARIANT=release` (`app.config.ts`) makes it `dev.argo.app.release`, named "Argo Release", with the link scheme `argo-release`, so it installs beside `dev.argo.app`. The Xcode project is still `Argo`. Without the variable the build replaces the development build.
 - `generic/platform=iOS` builds without touching the phone. The team's wildcard profile signs it, so no new App ID is needed.
 - An install over the same bundle id keeps the App's data, pairing included.
 - Unset `NODE_PATH` first in a Session's shell. The Server's own start script leaves one that points at the main checkout, so `node` resolves packages the App does not depend on directly, `expo-modules-core` among them, from the main checkout and not from yours.
