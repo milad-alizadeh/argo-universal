@@ -1,7 +1,7 @@
-import type { ReactElement, ReactNode } from 'react';
-import { useLayoutEffect } from 'react';
+import type { PropsWithChildren, ReactElement, ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import { ClampLeaves } from './clamp-leaves';
+import { ClampLeaves, useLineHeight } from './clamp-leaves';
 import { useWholeLineClamp, type WholeLineClamp } from './use-whole-line-clamp';
 import { wholeLineClip } from './whole-line-clip';
 
@@ -19,12 +19,40 @@ export function MarkdownClamp(props: ClampProps): ReactNode {
   return <LineClamp {...props} />;
 }
 
-function LineClamp({
+// A body line's styled height, read above the clamps that count their lines in it; null where nothing has read it.
+const ClampLineHeight = createContext<number | null | undefined>(null);
+
+// Reads a body line's height once for every clamped message under it. Resolving a class reads the page's styles and draws its component twice, too much for each row a list draws again as it scrolls.
+export function MarkdownClampLineHeight({
+  children,
+}: PropsWithChildren): ReactElement {
+  return (
+    <ClampLineHeight value={useLineHeight('body')}>{children}</ClampLineHeight>
+  );
+}
+
+function LineClamp(props: ClampProps): ReactElement {
+  const lineHeight = useContext(ClampLineHeight);
+
+  return lineHeight === null ? (
+    <StyledLineClamp {...props} />
+  ) : (
+    <MeasuredLineClamp {...props} lineHeight={lineHeight} />
+  );
+}
+
+// A clamp with nothing above it that read the line height reads its own.
+function StyledLineClamp(props: ClampProps): ReactElement {
+  return <MeasuredLineClamp {...props} lineHeight={useLineHeight('body')} />;
+}
+
+function MeasuredLineClamp({
   lines,
+  lineHeight,
   onOverflowChange,
   children,
-}: ClampProps): ReactElement {
-  const clamp = useWholeLineClamp(lines);
+}: ClampProps & { lineHeight: number | undefined }): ReactElement {
+  const clamp = useWholeLineClamp({ lines, lineHeight, children });
   const { overflowing } = clamp;
 
   // Told before the screen draws, so a "Show more" the caller adds lands in the same frame as the clamp.

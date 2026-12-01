@@ -1,7 +1,9 @@
+import { renderCounter } from '@repo/kit/mocks/render-counts';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
+import { MarkdownClampLineHeight } from '@repo/kit/primitives/content/markdown';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Profiler, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { expect, waitFor, within } from 'storybook/test';
 import { lineViews } from '../../../../../mocks/line-views';
@@ -374,3 +376,105 @@ export const UnbrokenPathStaysInBubblePhone = unbrokenPathPrompt(
 export const UnbrokenPathStaysInBubbleWide = unbrokenPathPrompt(
   layoutWidths.wide,
 );
+
+// Every height the row is painted at, read once a frame from the frame after it mounts, and how many frames were read.
+function PaintedHeights(
+  props: React.ComponentProps<typeof UserMessage>,
+): React.JSX.Element {
+  const row = useRef<React.ComponentRef<typeof View>>(null);
+  const [heights, setHeights] = useState<number[]>([]);
+  const [frames, setFrames] = useState(0);
+  useLayoutEffect(() => {
+    let frame = requestAnimationFrame(function read() {
+      const height = row.current?.getBoundingClientRect().height ?? 0;
+
+      setHeights((painted) =>
+        painted.includes(height) ? painted : [...painted, height],
+      );
+      setFrames((read) => read + 1);
+      frame = requestAnimationFrame(read);
+    });
+
+    return (): void => cancelAnimationFrame(frame);
+  }, []);
+
+  return (
+    <View style={{ width: 320 }}>
+      <View ref={row}>
+        <UserMessage {...props} />
+      </View>
+      <Text testID="painted-heights">{heights.join(' ')}</Text>
+      <Text testID="painted-frames">{frames}</Text>
+    </View>
+  );
+}
+
+// More frames than a late cut and its Show more take to land.
+const settledFrames = 20;
+
+// A list places the next rows against a row's first size, so a clamped prompt is painted once, with its cut and its Show more, and never at another height.
+export const ClampedPromptKeepsItsFirstPaintedHeight: Story = {
+  args: { row: recordedPrompt('agent-1', markdownRecording) },
+  render: (props) => <PaintedHeights {...props} />,
+  play: async ({ canvas }) => {
+    await canvas.findByRole('button', { name: 'Show more' });
+    // A busy Mac paints fewer than twenty frames in the default second.
+    await waitFor(
+      () =>
+        expect(
+          Number(canvas.getByTestId('painted-frames').textContent),
+        ).toBeGreaterThanOrEqual(settledFrames),
+      { timeout: 10_000 },
+    );
+
+    const painted = canvas.getByTestId('painted-heights').textContent;
+
+    await expect(painted.split(' ')).toHaveLength(1);
+    await expect(Number(painted)).toBeGreaterThan(0);
+  },
+};
+
+const renders = renderCounter();
+
+const idleLabel = 'Prompt not drawn';
+
+let drawPrompt = (): void => {};
+
+// Starts without the prompt, so counting covers its first draw, under the line height a Feed reads once for its rows.
+function CountedPrompt(
+  props: React.ComponentProps<typeof UserMessage>,
+): React.JSX.Element {
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    drawPrompt = (): void => setDrawn(true);
+  }, []);
+
+  return (
+    <View style={{ width: 320 }}>
+      <Text>{idleLabel}</Text>
+      <Profiler id={renders.id} onRender={renders.onRender}>
+        <MarkdownClampLineHeight>
+          {drawn ? <UserMessage {...props} /> : null}
+        </MarkdownClampLineHeight>
+      </Profiler>
+    </View>
+  );
+}
+
+// A Feed draws a prompt again each time its row scrolls in, so the clamp draws once and again only with its cut, and resolves no class of its own.
+export const ClampedPromptInAFeedDrawsItsClampThenItsCut: Story = {
+  args: { row: recordedPrompt('agent-1', markdownRecording) },
+  render: (props) => <CountedPrompt {...props} />,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText(idleLabel);
+
+    const counts = await renders.during(canvasElement, async () => {
+      drawPrompt();
+      await canvas.findByRole('button', { name: 'Show more' });
+    });
+
+    await expect(counts.StyledLineClamp).toBeUndefined();
+    await expect(counts.MeasuredLineClamp?.mounts).toBe(1);
+    await expect(counts.MeasuredLineClamp?.updates).toHaveLength(1);
+  },
+};
