@@ -62,7 +62,7 @@ function feedDisclosureIcon(
   if (!props.icon) return undefined;
 
   return (
-    <IconSlot size="sm">
+    <IconSlot>
       <Icon name={props.icon} className={cn({ 'text-danger': props.failed })} />
     </IconSlot>
   );
