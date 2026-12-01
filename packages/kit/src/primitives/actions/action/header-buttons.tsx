@@ -147,6 +147,7 @@ function HeaderAction(props: LookProps & { action: IconAction }): ReactElement {
         icon={action.icon}
         accessibilityLabel={spokenLabel(action.label, look)}
         disabled={action.disabled}
+        selected={action.selected}
         onPress={action.onPress}
         size={look.size}
         variant="ghost"

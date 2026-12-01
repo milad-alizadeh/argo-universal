@@ -1,30 +1,33 @@
 import type { ShellTerminal } from '@repo/contracts';
-import { Sheet, useSheet } from '@repo/kit/primitives/overlays/sheet';
+import { Sheet } from '@repo/kit/primitives/overlays/sheet';
 import type { ReactElement } from 'react';
 import { type SessionRuns, WorkbenchRuns } from '#features/sessions';
 import {
   runTabKey,
-  runTerminalTab,
-  TerminalTabBody,
-} from './session-terminal-tabs';
-import { workbenchShellPage } from './session-workbench-shell-page';
+  shellTabKey,
+  type TerminalKey,
+} from './session-terminal-keys';
 
 export const workbenchRunsKey = 'runs';
 
+// A Terminal opens full screen, in the Feed's place.
+export type OpenTerminal = (key: TerminalKey) => void;
+
 export function WorkbenchRunList({
   runs,
+  onOpenTerminal,
 }: {
   runs: SessionRuns;
+  onOpenTerminal: OpenTerminal;
 }): ReactElement {
-  const { push } = useSheet();
-
-  const openShell = (shell: ShellTerminal): void =>
-    push(workbenchShellPage(shell));
+  const openShell = ({ id }: ShellTerminal): void =>
+    onOpenTerminal(shellTabKey(id));
 
   return (
     <WorkbenchRuns
       {...runs}
-      onOpen={(name) => push(runTabKey(name))}
+      compact
+      onOpen={(name) => onOpenTerminal(runTabKey(name))}
       shells={{
         rows: runs.shells ?? [],
         onOpen: openShell,
@@ -37,6 +40,7 @@ export function WorkbenchRunList({
 // The page that starts and stops the Runs and opens a Terminal, behind the Runs section's rows.
 export function workbenchRunsPage(
   runs: SessionRuns | undefined,
+  onOpenTerminal: OpenTerminal,
 ): ReactElement[] {
   if (!runs) return [];
 
@@ -47,24 +51,7 @@ export function workbenchRunsPage(
       title="Runs"
       keepsHeaderInset
     >
-      <WorkbenchRunList runs={runs} />
+      <WorkbenchRunList runs={runs} onOpenTerminal={onOpenTerminal} />
     </Sheet.Screen>,
   ];
-}
-
-export function workbenchRunPages(
-  runs: SessionRuns | undefined,
-): ReactElement[] {
-  if (!runs) return [];
-
-  return runs.runs.map(runTerminalTab).map((tab) => (
-    <Sheet.Screen
-      key={tab.key}
-      name={tab.key}
-      title={tab.title}
-      keepsHeaderInset
-    >
-      <TerminalTabBody tab={tab} controls={runs} visible compact />
-    </Sheet.Screen>
-  ));
 }

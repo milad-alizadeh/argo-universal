@@ -35,7 +35,7 @@ export const actionProps = z.object({
     .boolean()
     .optional()
     .describe(
-      'Marks the chosen Action in a submenu of choices, drawn with a check; a top-level header Action is a verb and does not use it.',
+      'Marks the chosen Action in a submenu of choices, drawn with a check; on a top-level header Action, the button of a view that is showing, drawn selected.',
     ),
   onPress: pressHandler.describe(
     'The navigation, Page state change or Operation call it makes, or a built-in App Action.',

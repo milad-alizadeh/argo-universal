@@ -69,6 +69,7 @@ export {
 export {
   closeSessionPanel,
   type SessionPanels,
+  type SessionPanelsState,
   useSessionPanels,
 } from './stores/session-panels';
 

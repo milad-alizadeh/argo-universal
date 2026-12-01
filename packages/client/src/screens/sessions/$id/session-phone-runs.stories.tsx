@@ -1,8 +1,8 @@
 import type { RunConfigurationRow } from '@repo/contracts';
-import { Sheet, useSheet } from '@repo/kit/primitives/overlays/sheet';
+import { Sheet } from '@repo/kit/primitives/overlays/sheet';
 import { showToast } from '@repo/kit/primitives/overlays/toast';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { runIsActive, RunTerminal, type SessionRuns } from '#features/sessions';
 import { partiallyReadyGroup } from '../../../../mocks/run-configurations';
 import { idleSession } from './session-detail-view.mocks';
@@ -11,14 +11,10 @@ import {
   createPhoneRunLog,
   runActions,
 } from './session-run-inspector-fixtures';
-import { runTabKey } from './session-terminal-tabs';
-import {
-  WorkbenchRunList,
-  workbenchRunPages,
-} from './session-workbench-run-pages';
+import { WorkbenchRunList } from './session-workbench-run-pages';
 import { SessionWorkbenchSheet } from './session-workbench-sheet';
 
-type Page = 'before' | 'overview' | 'list' | 'group' | 'terminal';
+type Page = 'before' | 'overview' | 'list' | 'group';
 
 function PhoneRunTerminal({
   run,
@@ -56,14 +52,6 @@ const groupControls: SessionRuns = {
   },
 };
 
-function JumpToRun(): null {
-  const { push } = useSheet();
-
-  useEffect(() => push(runTabKey('web')), [push]);
-
-  return null;
-}
-
 function OpenRuns({ page }: { page: Page }): ReactElement {
   const shown = page === 'group' ? groupControls : controls;
 
@@ -76,10 +64,8 @@ function OpenRuns({ page }: { page: Page }): ReactElement {
       contentScrolls
     >
       <Sheet.Screen name="runs" title="Runs" keepsHeaderInset>
-        <WorkbenchRunList runs={shown} />
-        {page === 'terminal' && <JumpToRun />}
+        <WorkbenchRunList runs={shown} onOpenTerminal={(): void => {}} />
       </Sheet.Screen>
-      {workbenchRunPages(shown)}
     </Sheet>
   );
 }
@@ -93,6 +79,7 @@ function PhoneRunsPreview({ page }: { page: Page }): ReactElement {
           runs: page === 'overview' ? controls : undefined,
         }}
         open
+        onOpenTerminal={(): void => {}}
         onOpenChange={(): void => {}}
       />
     );
@@ -137,6 +124,7 @@ export const DraftUnavailable: StoryObj<{
         },
       }}
       open
+      onOpenTerminal={(): void => {}}
       onOpenChange={(): void => {}}
     />
   ),
@@ -147,5 +135,3 @@ export const WorkbenchBefore: Story = { args: { page: 'before' } };
 export const Runs: Story = { args: { page: 'list' } };
 
 export const DefaultGroup: Story = { args: { page: 'group' } };
-
-export const Terminal: Story = { args: { page: 'terminal' } };

@@ -27,21 +27,23 @@ import { createRunFileLabel } from './sections/runs-section';
 import { schedulesSection } from './sections/schedules-section';
 import { shellsFacts } from './sections/shells-facts';
 import type { SessionInspectorContent } from './session-inspector-content';
-import { runTabKey, shellTabKey } from './session-terminal-tabs';
+import { runTabKey, shellTabKey } from './session-terminal-keys';
 import {
   agentRow,
   changeRows,
   taskRow,
   type Tasks,
 } from './session-workbench-details';
-import { workbenchRunsKey } from './session-workbench-run-pages';
+import {
+  type OpenTerminal,
+  workbenchRunsKey,
+} from './session-workbench-run-pages';
 import {
   type Visit,
   type WorkbenchGroup,
   type WorkbenchRow,
   WorkbenchRowList,
 } from './session-workbench-sheet-rows';
-import { workbenchShellPage } from './session-workbench-shell-page';
 
 // A Plugin card's page read as lines; none while the card holds no tree.
 export type CardLines = (card: SessionPluginCard) => readonly PluginCardLine[];
@@ -49,6 +51,7 @@ export type CardLines = (card: SessionPluginCard) => readonly PluginCardLine[];
 interface Building {
   cardLines: CardLines;
   onVisit: Visit;
+  onOpenTerminal: OpenTerminal;
 }
 
 /*
@@ -58,13 +61,13 @@ interface Building {
  */
 export function workbenchGroups(
   content: SessionInspectorContent,
-  { cardLines, onVisit }: Building,
+  { cardLines, onVisit, onOpenTerminal }: Building,
 ): WorkbenchGroup[] {
   const groups: WorkbenchGroup[] = [
     { ...changesFacts, rows: changeRows(content, onVisit) },
     agentsGroup(content, onVisit),
     tasksGroup(content, onVisit),
-    ...runsGroup(content.runs),
+    ...runsGroup(content.runs, onOpenTerminal),
     ...schedulesGroup(content),
     ...(content.pluginCards ?? []).map((card) =>
       pluginGroup(card, cardLines(card)),
@@ -142,27 +145,31 @@ const tasksGroup = (
     ? previewGroup(tasksPreview(shells), onVisit)
     : { key: shellsFacts.key, title: shellsFacts.title, rows: [] };
 
-// A named Run opens its Terminal page.
-const runRow = (run: RunConfigurationRow): WorkbenchRow => ({
-  key: runTabKey(run.name),
-  label: run.name,
-  leading: runsIcon,
-  status: {
-    label: runStatusLabel(run, 0, false),
-    tone: runStatusTone[run.status],
-  },
-  value: run.port === null ? undefined : `:${run.port}`,
-  opens: runTabKey(run.name),
-});
+// A named Run opens its Terminal full screen.
+const runRow =
+  (onOpenTerminal: OpenTerminal) =>
+  (run: RunConfigurationRow): WorkbenchRow => ({
+    key: runTabKey(run.name),
+    label: run.name,
+    leading: runsIcon,
+    status: {
+      label: runStatusLabel(run, 0, false),
+      tone: runStatusTone[run.status],
+    },
+    value: run.port === null ? undefined : `:${run.port}`,
+    navigate: () => onOpenTerminal(runTabKey(run.name)),
+  });
 
-// A Terminal the person opened opens its own page.
-const terminalRow = (shell: ShellTerminal): WorkbenchRow => ({
-  key: shellTabKey(shell.id),
-  label: shell.name,
-  leading: 'terminal',
-  value: shell.cwd,
-  opens: workbenchShellPage(shell),
-});
+// A Terminal the person opened opens full screen.
+const terminalRow =
+  (onOpenTerminal: OpenTerminal) =>
+  (shell: ShellTerminal): WorkbenchRow => ({
+    key: shellTabKey(shell.id),
+    label: shell.name,
+    leading: 'terminal',
+    value: shell.cwd,
+    navigate: () => onOpenTerminal(shellTabKey(shell.id)),
+  });
 
 function defaultGroupRow({ defaultGroup, runs }: SessionRuns): WorkbenchRow[] {
   if (!defaultGroup?.status.members.length) return [];
@@ -191,7 +198,10 @@ const manageRuns: WorkbenchRow = {
 /*
  * The Runs section offers setup when the file is missing, or previews the group, Runs and Terminals.
  */
-function runsGroup(runs: SessionRuns | undefined): WorkbenchGroup[] {
+function runsGroup(
+  runs: SessionRuns | undefined,
+  onOpenTerminal: OpenTerminal,
+): WorkbenchGroup[] {
   if (!runs) return [];
 
   if (runs.draft)
@@ -215,8 +225,8 @@ function runsGroup(runs: SessionRuns | undefined): WorkbenchGroup[] {
 
   const rows = [
     ...defaultGroupRow(runs),
-    ...runs.runs.map(runRow),
-    ...(runs.shells ?? []).map(terminalRow),
+    ...runs.runs.map(runRow(onOpenTerminal)),
+    ...(runs.shells ?? []).map(terminalRow(onOpenTerminal)),
     manageRuns,
   ];
 

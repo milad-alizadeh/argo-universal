@@ -4,6 +4,7 @@ import { SizeClass } from '@repo/kit/size-class/size-class';
 import type * as React from 'react';
 import {
   type SessionPanels,
+  type SessionPanelsState,
   type SessionPluginActions,
 } from '#features/sessions';
 import {
@@ -17,6 +18,8 @@ import {
   sessionHeaderActions,
   sessionTitleBarActions,
 } from './session-header-actions';
+import { terminalEntry } from './session-terminal-entry';
+import { runTabKey, shellTabKey } from './session-terminal-keys';
 import {
   type HeaderPlacement,
   type ToggleWorkbenchCard,
@@ -51,26 +54,106 @@ export function SessionPageHeader(
   );
 }
 
+type OpenProps = Extract<SessionDetailViewProps, { state: 'open' }>;
+
+// A phone's view is shown only while its sheet is allowed, which a blur dismisses.
+const terminalState = (
+  props: OpenProps,
+  compact: boolean,
+  panels: SessionPanels,
+): SessionPanelsState =>
+  compact && props.phoneVisible === false ? { tabs: [] } : panels.state;
+
+// Every Terminal to open, then New Terminal: what the icon offers while no Terminal is open.
+function terminalChoices(
+  props: OpenProps,
+  panels: SessionPanels,
+): React.JSX.Element[] {
+  const { runs } = props;
+  const openNew = openNewShell(runs, panels);
+
+  const terminals = [
+    ...(runs?.runs ?? []).map(({ name }) => ({ key: runTabKey(name), name })),
+    ...(runs?.shells ?? []).map(({ id, name }) => ({
+      key: shellTabKey(id),
+      name,
+    })),
+  ];
+
+  return [
+    ...(terminals.length
+      ? [
+          <Action.Section key="terminals">
+            {terminals.map(({ key, name }) => (
+              <Action
+                key={key}
+                label={name}
+                icon="terminal"
+                onPress={() => panels.select(key)}
+              />
+            ))}
+          </Action.Section>,
+        ]
+      : []),
+    ...(openNew
+      ? [
+          <Action.Section key="new">
+            <Action
+              key="new-terminal"
+              label="New Terminal"
+              icon="add"
+              onPress={openNew}
+            />
+          </Action.Section>,
+        ]
+      : []),
+  ];
+}
+
+// The Terminal icon shows or hides the Terminal view, and offers the Terminals and New Terminal while none is open.
 function terminalActions(
   props: SessionDetailViewProps,
   compact: boolean,
 ): React.JSX.Element[] {
-  if (props.state !== 'open') return [];
+  if (props.state !== 'open' || !props.inspectorPanels) return [];
 
-  const terminal = compact
-    ? props.onNewPhoneTerminal
-    : openNewShell(props.runs, props.inspectorPanels);
+  const panels = props.inspectorPanels;
+  const entry = terminalEntry(
+    props.runs,
+    terminalState(props, compact, panels),
+  );
 
-  return terminal
-    ? [
-        <Action
-          key="terminal"
-          label="New Terminal"
-          icon="terminal"
-          onPress={terminal}
-        />,
-      ]
-    : [];
+  if (entry.kind === 'choose') {
+    const choices = terminalChoices(props, panels);
+
+    return choices.length
+      ? [
+          <Action key="terminal" label="Terminal" icon="terminal">
+            {choices}
+          </Action>,
+        ]
+      : [];
+  }
+
+  if (entry.kind === 'hide')
+    return [
+      <Action
+        key="terminal"
+        label="Hide Terminal"
+        icon="terminal"
+        selected
+        onPress={panels.hide}
+      />,
+    ];
+
+  return [
+    <Action
+      key="terminal"
+      label="Show Terminal"
+      icon="terminal"
+      onPress={() => panels.select(entry.key)}
+    />,
+  ];
 }
 
 const menuOf = (

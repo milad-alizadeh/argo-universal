@@ -15,16 +15,18 @@ type Props = {
   controls: SessionRuns;
   visible?: boolean;
   compact?: boolean;
+  // The phone's Terminal picker, which names the Terminal in the icon's place.
+  picker?: ReactElement;
 };
 
-function RunHeader({ run, controls, compact }: Props): ReactElement {
+function RunHeader({ run, controls, compact, picker }: Props): ReactElement {
   const { name, status } = run;
   const active = runIsActive(run);
   const now = useClock(active, controls.now);
 
   return (
     <View className="min-w-0 flex-row items-center gap-2">
-      <Icon name="terminal" tone="muted" />
+      {picker ?? <Icon name="terminal" tone="muted" />}
       {!compact && (
         <View className="min-w-0 shrink">
           <Text numberOfLines={1}>{name}</Text>
@@ -80,10 +82,11 @@ export function RunInspector({
   controls,
   visible = true,
   compact,
+  picker,
 }: Props): ReactElement {
   return (
     <View className="min-h-0 flex-1 gap-2 px-2 pb-2">
-      <RunHeader run={run} controls={controls} compact={compact} />
+      <RunHeader {...{ run, controls, compact, picker }} />
       {run.url && <RunAddress url={run.url} compact={compact} />}
       {controls.renderTerminal(run, visible, compact)}
     </View>

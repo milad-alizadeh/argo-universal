@@ -1,37 +1,26 @@
 import type { RunConfigurationRow, ShellTerminal } from '@repo/contracts';
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import {
   RunInspector,
   type SessionRuns,
   ShellTerminalInspector,
 } from '#features/sessions';
+import {
+  isRunKey,
+  isShellKey,
+  runTabKey,
+  shellTabKey,
+  terminalTarget,
+  type TerminalKey,
+} from './session-terminal-keys';
 
-export type TerminalTarget = { name: string } | { shellId: string };
-
-const runPrefix = 'run:';
-
-const shellPrefix = 'terminal:';
-
-type RunKey = `run:${string}`;
-
-type ShellKey = `terminal:${string}`;
-
-export type TerminalKey = RunKey | ShellKey;
-
-export const runTabKey = (name: string): RunKey => `${runPrefix}${name}`;
-
-export const shellTabKey = (id: string): ShellKey => `${shellPrefix}${id}`;
-
-const isRunKey = (key: string): key is RunKey => key.startsWith(runPrefix);
-
-const isShellKey = (key: string): key is ShellKey =>
-  key.startsWith(shellPrefix);
-
-export function terminalTarget(key: TerminalKey): TerminalTarget {
-  return isShellKey(key)
-    ? { shellId: key.slice(shellPrefix.length) }
-    : { name: key.slice(runPrefix.length) };
-}
+export {
+  runTabKey,
+  shellTabKey,
+  terminalTarget,
+  type TerminalKey,
+  type TerminalTarget,
+} from './session-terminal-keys';
 
 type TerminalTab =
   | { key: string; title: string; kind: 'run'; run: RunConfigurationRow }
@@ -70,19 +59,6 @@ export function terminalTabOf(
   return shell && shellTerminalTab(shell);
 }
 
-// An open reply can reach the phone's sheet before the status stream lists that Terminal.
-export function useOpenedShellTab(
-  controls: SessionRuns | undefined,
-  opened: ShellTerminal,
-): TerminalTab | undefined {
-  const listed = terminalTabOf(controls, shellTabKey(opened.id));
-  const [seen, setSeen] = useState(false);
-
-  if (listed && !seen) setSeen(true);
-
-  return listed ?? (seen ? undefined : shellTerminalTab(opened));
-}
-
 // Closing a Run's tab hides its Terminal. Closing a shell Terminal also ends the shell.
 export function endTerminalTab(
   controls: SessionRuns | undefined,
@@ -96,6 +72,7 @@ type TerminalTabBodyProps = {
   controls: SessionRuns;
   visible?: boolean;
   compact?: boolean;
+  picker?: ReactElement;
   onClose?: () => void;
 };
 
@@ -104,13 +81,20 @@ export function TerminalTabBody({
   controls,
   visible,
   compact,
+  picker,
   onClose,
 }: TerminalTabBodyProps): ReactElement {
   if (tab.kind === 'run')
-    return <RunInspector run={tab.run} {...{ controls, visible, compact }} />;
+    return (
+      <RunInspector run={tab.run} {...{ controls, visible, compact, picker }} />
+    );
 
   return (
-    <ShellTerminalInspector shell={tab.shell} onClose={onClose ?? (() => {})}>
+    <ShellTerminalInspector
+      shell={tab.shell}
+      picker={picker}
+      onClose={onClose ?? (() => {})}
+    >
       {controls.renderShell?.(tab.shell, visible === true, compact)}
     </ShellTerminalInspector>
   );
