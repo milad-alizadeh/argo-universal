@@ -41,13 +41,24 @@ function moreEntries(
 function moreAction(
   menu: SessionMenu | undefined,
   plugins: readonly SessionPluginAction[],
+  workbench: (() => void) | undefined,
 ): React.JSX.Element[] {
   const entries = moreEntries(menu, plugins);
 
-  if (!entries.length) return [];
+  if (!workbench && !entries.length) return [];
 
   return [
     <Action key="more" label="More" icon="more">
+      {workbench && (
+        <Action.Section key="workbench">
+          <Action
+            key="open"
+            label="Workbench"
+            icon="workbench"
+            onPress={workbench}
+          />
+        </Action.Section>
+      )}
       {entries}
     </Action>,
   ];
@@ -71,17 +82,20 @@ export function sessionTitleBarActions(
   };
 }
 
-/*
- * The Session header's direct Actions precede the More menu.
- */
+interface CompactSessionActions {
+  workbench?: () => void;
+  terminal?: readonly React.JSX.Element[];
+}
+
+// The phone has one menu, with Workbench above the Session and Plugin Actions.
 export function sessionHeaderActions(
   menu: SessionMenu | undefined,
   plugins: SessionPluginActions,
-  direct: readonly React.JSX.Element[] = [],
+  { workbench, terminal }: CompactSessionActions = {},
 ): React.JSX.Element[] {
   return [
     ...plugins.beside.map(pluginAction),
-    ...direct,
-    ...moreAction(menu, plugins.menu),
+    ...(terminal ?? []),
+    ...moreAction(menu, plugins.menu, workbench),
   ];
 }

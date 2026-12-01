@@ -80,6 +80,7 @@ const filesRow = (content: SessionInspectorContent): WorkbenchRow => ({
   value: summaryOf(content)?.files.toString(),
   page: {
     title: filesTitle,
+    keepsHeaderInset: true,
     children: content.changes ? (
       <ChangesFiles {...content.changes} />
     ) : (
@@ -103,6 +104,7 @@ const changeRow = (
     status: { label: mark.label },
     page: {
       title: `Change #${change.number}`,
+      keepsHeaderInset: true,
       children: <ChangeDetail change={change} changes={changes} />,
     },
   };

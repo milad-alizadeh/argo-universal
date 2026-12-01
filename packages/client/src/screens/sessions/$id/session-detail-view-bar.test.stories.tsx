@@ -206,7 +206,7 @@ export const PhoneDrawsNoStrip: Story = {
   decorators: [withStack()],
   beforeEach: (): Promise<void> => settleLayout(layoutWidths.phone),
   play: async ({ canvas }) => {
-    await canvas.findByRole('button', { name: 'Workbench' });
+    await canvas.findByRole('button', { name: 'More' });
 
     await expect(canvas.queryByText(issue.text)).toBeNull();
     await expect(canvas.queryByRole('button', { name: moreLines })).toBeNull();

@@ -89,6 +89,10 @@ const windowSizeClass = (): SizeClass => {
   });
 };
 
+export function isNativePhone(): boolean {
+  return false;
+}
+
 const serverSizeClass = (): SizeClass => 'compact';
 
 export function useSizeClass(): SizeClass {

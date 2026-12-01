@@ -1,4 +1,5 @@
 import type { LegendListRef } from '@legendapp/list/react-native';
+import { IconSizeProvider } from '@repo/kit/primitives/content/icon';
 import { OrbContinuity } from '@repo/kit/primitives/status/orb';
 import type * as React from 'react';
 import { useRef } from 'react';
@@ -35,16 +36,18 @@ export function FeedList(props: FeedListProps): React.JSX.Element {
 
   return (
     <View style={fillShrinkable} className="web:select-text">
-      <OrbContinuity>
-        <LiveHeaderMeasurement>
-          <FeedScroll
-            {...props}
-            list={list}
-            opening={position.opening}
-            atEnd={position.atEnd}
-          />
-        </LiveHeaderMeasurement>
-      </OrbContinuity>
+      <IconSizeProvider phoneSize="md">
+        <OrbContinuity>
+          <LiveHeaderMeasurement>
+            <FeedScroll
+              {...props}
+              list={list}
+              opening={position.opening}
+              atEnd={position.atEnd}
+            />
+          </LiveHeaderMeasurement>
+        </OrbContinuity>
+      </IconSizeProvider>
       <JumpToLatestWhenAway
         list={list}
         newestKey={props.newestKey}
