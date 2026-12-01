@@ -201,7 +201,8 @@ function CloseButton(props: { onPress: () => void }): React.JSX.Element {
     >
       <IconButton
         icon="close"
-        glassTint="dark"
+        variant="secondary"
+        size="lg"
         accessibilityLabel="Close"
         onPress={props.onPress}
       />
