@@ -1,4 +1,5 @@
 import type { ConversationStatus } from '@repo/contracts';
+import { useKeepAwake } from 'expo-keep-awake';
 import {
   useEffect,
   useMemo,
@@ -6,7 +7,7 @@ import {
   type JSX,
   type ReactNode,
 } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useConnectionState } from '#features/connection';
 import { useShowsServer } from '#features/servers';
 import { useStartCall } from '../hooks/use-conversation-reads';
@@ -34,6 +35,12 @@ function connectionFor(desktop: boolean): ConversationConnection | null {
 }
 
 const appIsActive = (): boolean => AppState.currentState === 'active';
+
+function KeepConversationScreenAwake(): null {
+  useKeepAwake();
+
+  return null;
+}
 
 function observeAppState(notify: () => void): () => void {
   const subscription = AppState.addEventListener('change', notify);
@@ -75,6 +82,19 @@ export function ConversationConnectionHost({
     connection.failedConversationId,
   );
 
+  const answered = useSyncExternalStore(
+    connection.subscribe,
+    connection.conversationId,
+    connection.conversationId,
+  );
+
+  const keepScreenAwake =
+    Platform.OS === 'ios' &&
+    active &&
+    answered !== undefined &&
+    status.conversation?.conversationId === answered &&
+    !failed;
+
   useEffect(
     () =>
       hear(status, reopen, {
@@ -87,6 +107,7 @@ export function ConversationConnectionHost({
 
   return (
     <ConversationConnectionProvider value={connection}>
+      {keepScreenAwake ? <KeepConversationScreenAwake /> : null}
       {children}
     </ConversationConnectionProvider>
   );

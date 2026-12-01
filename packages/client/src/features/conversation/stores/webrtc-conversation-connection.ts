@@ -162,13 +162,11 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     if (this.held === held) {
       this.answeredId = conversationId;
 
-      if (this.failed) this.mediaChanges.notify();
+      this.mediaChanges.notify();
     }
   }
 
-  public conversationId(): string | undefined {
-    return this.answeredId;
-  }
+  public conversationId = (): string | undefined => this.answeredId;
 
   public failedConversationId = (): string | undefined =>
     this.failed ? this.answeredId : undefined;

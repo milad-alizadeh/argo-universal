@@ -43,6 +43,7 @@
     "expo-document-picker": "catalog:",
     "expo-file-system": "catalog:",
     "expo-image-picker": "catalog:",
+    "expo-keep-awake": "catalog:",
     "expo-router": "catalog:",
     "expo-secure-store": "catalog:",
     "expo-symbols": "catalog:",

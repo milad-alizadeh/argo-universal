@@ -19,7 +19,7 @@ export interface ConversationConnection {
   setSpeakerMuted: (muted: boolean) => void;
   // What is muted now. The connection is the only owner of this: every call starts unmuted, and so does the time after one.
   mutes: () => ConversationMutes;
-  // Calls the listener when a mute changes or the media peer fails; the returned function stops listening.
+  // Calls the listener when the answered Conversation, mutes, or media peer state changes.
   subscribe: (listener: () => void) => () => void;
   // Uses this microphone and speaker from the next call on, and moves a running call to them; null follows the system.
   chooseDevices: (choice: ConversationDeviceChoice) => Promise<void>;
