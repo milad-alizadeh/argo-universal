@@ -105,7 +105,7 @@ function tagged(schema: JsonSchema): string | null {
 }
 
 // An array of small objects, as `[{content, status?}]`.
-function itemShape(schema: JsonSchema): string | null {
+function itemKeys(schema: JsonSchema): string | null {
   if (schema.type !== 'array' || !isSchema(schema.items)) return null;
 
   const keys = keyList(schema.items);
@@ -114,7 +114,7 @@ function itemShape(schema: JsonSchema): string | null {
 }
 
 // What a param takes, where its name alone doesn't say: its values, its union's tags, or its items' keys.
-function shapeOf(schemas: JsonSchema[]): string | null {
+function paramHint(schemas: JsonSchema[]): string | null {
   const values = schemas.map(valuesOf);
 
   if (values.length > 0 && values.every((value) => value !== null))
@@ -124,14 +124,14 @@ function shapeOf(schemas: JsonSchema[]): string | null {
 
   if (!schema || schemas.length > 1) return null;
 
-  return tagged(schema) ?? itemShape(schema);
+  return tagged(schema) ?? itemKeys(schema);
 }
 
 const paramText = ({ name, required, schemas }: Param): string => {
   const label = optionalMark(name, required);
-  const shape = shapeOf(schemas);
+  const hint = paramHint(schemas);
 
-  return shape ? `${label}: ${shape}` : label;
+  return hint ? `${label}: ${hint}` : label;
 };
 
 // Required params first, then the optional ones marked with `?`, each with its values where they are short.
