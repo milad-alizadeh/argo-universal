@@ -23,19 +23,41 @@ Use `tools/benchmarks/voice-glow-capture.sh` once per cell repetition. Set `ARGO
 
 Compare paired Skia-minus-native deltas within each block, by platform and state. Report each raw value and the median and min–max across the three runs. Use the observed repeatability of each renderer and baseline to contextualise the delta. A consistently worse tail or jank rate warrants investigation even if medians are close. With three repeats, overlapping ranges alone are insufficient evidence of equivalence. If the noise could hide a meaningful regression, leave the comparison inconclusive.
 
-## Results
+## Results to date
 
-No Release captures have been accepted. The host remained above the 40 load limit during the build checks. At the last check, the one-, five-, and fifteen-minute averages were 60.11, 84.80, and 92.72.
+Skia built successfully in Release from `ee82ca575`. The iOS target was an iPhone 17 Pro Simulator on iOS 27.2 (24B8117). Android used the Pixel 10 Pro profile with the API 37 Google Play ARM64 image, revision 7, at 60 Hz. The emulator selected software GLES (ANGLE) and Vulkan (Lavapipe). Both fixtures used dark appearance. Neither physical phone was reachable for capture.
 
-| Platform | Renderer | Resting | Silent | Speaking |
-| --- | --- | --- | --- | --- |
-| iOS | Skia | Pending Release build | Pending Release build | Pending Release build |
-| iOS | VoiceGlowKit | Pending shared fixture | Pending native synthetic source | Pending native synthetic source |
-| Android | Skia | Pending Release build | Pending Release build | Pending Release build |
-| Android | voice-glow-compose | Pending shared fixture | Pending native synthetic source | Pending native synthetic source |
+| Platform and renderer | Resting | Silent | Speaking |
+| --- | --- | --- | --- |
+| iOS Skia | First CPU trace below. Animation Hitches unavailable. | Screenshot captured. Traces pending. | Screenshot and recording captured. Traces pending. |
+| iOS VoiceGlowKit | Awaiting relayed revision | Awaiting relayed revision | Awaiting relayed revision |
+| Android Skia | Three frame and scheduler captures below | First frame, scheduler and cold traces | First frame, scheduler and cold traces |
+| Android voice-glow-compose `241e9c3d8` | Pending | Pending | Pending |
 
-The iOS branch was inspected at `f6075aad0` and the Android branch at `4977fa69f`. Both contain their renderers and neither exposes the launch contract at those revisions. Instruments listed the paired iPhone as offline. ADB could not reach the physical Android phone.
+Android Compose at the relayed `241e9c3d8` uses Expo 58.0 and React Native 0.88.0. The Skia build uses Expo 58.1 and React Native 0.88.1 from #2828. Treat the pinned comparison as evidence from two Release builds with those framework differences. A matched follow-up needs the Compose revision on the same base.
 
-Cold mount has a separate trace path and remains unverified on both targets. The candidate uses the standalone fixture, with real Composer integration outside its scope.
+### First Resting captures
 
-**Verdict:** Inconclusive. There are no measured deltas to compare with run-to-run noise.
+iOS Instruments 27.2 rejected both PID attach attempts for Animation Hitches. A Simulator-wide capture then returned “Hitches is not supported on this platform.” Simulator-wide Time Profiler captured the app successfully at 1 ms sampling. Use `ARGO_VOICE_GLOW_IOS_ALL_PROCESSES=1` and select the PID from `launch.txt` when exporting. Frame duration and hitch counts are unavailable from that instrument on this Simulator.
+
+| Platform, run | Frame count / jank count | App CPU (% of one core) | Main thread CPU (ms) | Ending RSS (KiB) | Frame capture load, before → after |
+| --- | --- | ---: | ---: | ---: | --- |
+| iOS Skia 1 | unavailable | 0.084 | 24.0 | 222048 | 16.22/31.50/36.62 → 25.71/30.49/35.65 (Time Profiler) |
+| Android Skia 1 | 0 / 0 | 1.485 | 437.337 | 238492 | 15.59/22.55/30.15 → 15.30/21.59/29.41 |
+| Android Skia 2 | 0 / 0 | 1.330 | 392.873 | 300060 | 8.69/15.49/25.30 → 8.95/14.63/24.48 |
+| Android Skia 3 | 0 / 0 | 1.525 | 450.642 | 301240 | 9.23/13.99/23.80 → 10.10/13.56/23.13 |
+
+The iOS sample spanned 30.792 s and recorded 26 ms of app CPU, including 24 ms on the main thread. The Android CPU numbers use separate Perfetto traces of 29.861, 29.956 and 29.971 s. No named RN JS thread CPU samples appeared in these Resting captures. With zero presented Android app frames, all frame percentiles, jank rate, and main-thread time per frame are unavailable. The Android median CPU is 1.485% (1.330–1.525%). The median main-thread CPU is 437.337 ms (392.873–450.642 ms). RSS varied (median 300060 KiB, 238492–301240 KiB). Run 1 showed 53468 KiB swap PSS. Runs 2 and 3 showed zero swap. Retain the raw values and confirm matched memory conditions before using these baselines for a memory delta.
+
+### First Android active captures
+
+| State, run | HWUI frames sampled / rendered | Janky frames | p50 / p95 / p99 (ms) | Main thread CPU (ms) | Ending RSS (KiB) | Frame capture load, before → after |
+| --- | ---: | ---: | --- | ---: | ---: | --- |
+| Silent 1 | 175 / 176 | 176 | 167.073 / 268.133 / 300.410 | 19137.311 | 326148 | 15.89/14.46/20.77 → 17.51/15.10/20.69 |
+| Speaking 1 | 78 / 78 | 78 | 383.701 / 433.655 / 451.635 | 20218.144 | 330728 | 14.19/13.12/21.29 → 17.82/14.21/21.31 |
+
+Perfetto independently captured 76 late Speaking presentations over 30 seconds. On the separate Speaking cold trace, the mount marker appeared on `mqt_v_js` as expected for a one-time mount request. The first app frame event ended 63.3 ms after the marker and had an unspecified presentation status. The first reported late presentation was at 229.9 ms. The trace does not identify which frame first contained glow pixels, so neither delta is a confirmed cold-mount measurement. The iOS cold trace is pending.
+
+The candidate uses the standalone fixture.
+
+**Verdict:** Inconclusive. No paired Skia-minus-native results yet.

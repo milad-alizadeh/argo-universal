@@ -17,6 +17,10 @@ if [[ $trace == cold && $state == resting ]]; then
   exit 2
 fi
 mkdir "$out"
+trap 'touch "$out/DISCARD"' ERR
+
+warmup=12
+if [[ $trace == cold ]]; then warmup=3; fi
 
 check_load() {
   uptime | tee "$out/uptime-$1.txt" | awk -F 'load averages?: ' '
@@ -53,12 +57,16 @@ case "$platform" in
       echo "Could not identify the launched Simulator process" >&2
       exit 1
     fi
-    sleep 5
+    sleep "$warmup"
+    target=(--attach "$pid")
+    if [[ ${ARGO_VOICE_GLOW_IOS_ALL_PROCESSES:-0} == 1 ]]; then
+      target=(--all-processes)
+    fi
     template='Animation Hitches'
     if [[ $trace == threads ]]; then template='Time Profiler'; fi
     sample_simulator_process "$pid" before
     xcrun xctrace record --device "$device" --template "$template" \
-      ${instrument[@]+"${instrument[@]}"} --attach "$pid" --time-limit 30s --output "$out/$trace.trace"
+      ${instrument[@]+"${instrument[@]}"} "${target[@]}" --time-limit 30s --output "$out/$trace.trace"
     sample_simulator_process "$pid" after
     ;;
   android)
@@ -67,11 +75,14 @@ case "$platform" in
     launch=(--es ArgoVoiceGlowBenchmark "$state")
     if [[ $trace == cold ]]; then launch+=(--ez ArgoVoiceGlowColdMount true); fi
     "${adb_device[@]}" shell am start -W -n "$app/$entry" "${launch[@]}" > "$out/launch.txt"
-    sleep 5
+    sleep "$warmup"
     script_dir=$(cd "$(dirname "$0")" && pwd)
     if [[ $trace == threads || $trace == cold ]]; then
+      pid=$("${adb_device[@]}" shell pidof -s "$app" | tr -d '\r')
+      "${adb_device[@]}" shell ps -T -p "$pid" -o PID,TID,NAME > "$out/thread-names.txt"
       sed "s/@APP_ID@/$app/g" "$script_dir/voice-glow-threads.pbtxt" |
-        "${adb_device[@]}" exec-out perfetto --txt -c - -o - > "$out/$trace.perfetto-trace"
+        "${adb_device[@]}" shell -T perfetto --txt -c - -o - > "$out/$trace.perfetto-trace"
+      test -s "$out/$trace.perfetto-trace"
     else
       python3 "$script_dir/voice-glow-gfxinfo.py" record "$device" "$app" > "$out/frames.txt"
     fi
