@@ -1,48 +1,34 @@
 import type { z } from 'zod';
 import { operations, type OperationDefinition } from '.';
 import { operationJsonSchema } from './schema-json';
-
-type JsonSchema = z.core.JSONSchema.JSONSchema;
-
-type Param = { name: string; required: boolean };
-
-const variantsOf = (schema: JsonSchema): JsonSchema[] =>
-  schema.anyOf ?? schema.oneOf ?? [schema];
-
-const requiredIn = (variant: JsonSchema, name: string): boolean =>
-  variant.required?.includes(name) ?? false;
-
-// Each param once, in the order the schema names it; one a caller may leave out in any variant is optional.
-function paramsOf(schema: JsonSchema): Param[] {
-  const variants = variantsOf(schema);
-
-  const names = [
-    ...new Set(
-      variants.flatMap(({ properties }) => Object.keys(properties ?? {})),
-    ),
-  ];
-
-  return names.map((name) => ({
-    name,
-    required: variants.every((variant) => requiredIn(variant, name)),
-  }));
-}
-
-// Required params first, then the optional ones marked with `?`.
-const signature = (operation: OperationDefinition): string => {
-  const params = paramsOf(operationJsonSchema(operation.params, 'input'));
-
-  return [
-    ...params.filter(({ required }) => required).map(({ name }) => name),
-    ...params.filter(({ required }) => !required).map(({ name }) => `${name}?`),
-  ].join(', ');
-};
+import { paramsSignature } from './signature';
 
 const firstSentence = (description: string): string =>
   description.split(/(?<=\.)\s/u)[0] ?? description;
 
-const catalogLine = (operation: OperationDefinition): string =>
-  `- ${operation.id}(${signature(operation)}) ${firstSentence(operation.description)}`;
+// One Operation as the catalog lists it: its id, typed signature and first sentence.
+export const catalogEntry = (operation: OperationDefinition): string =>
+  `${operation.id}(${paramsSignature(operation.params)}) ${firstSentence(operation.description)}`;
+
+// The Operation's signature and whole input schema, as a refused call answers, so the next call can be right without looking it up.
+export function operationUsage(operation: OperationDefinition): string {
+  const { $schema: _draft, ...schema } = operationJsonSchema(
+    operation.params,
+    'input',
+  );
+
+  return [
+    `Expected: ${catalogEntry(operation)}`,
+    `Input schema: ${JSON.stringify(schema)}`,
+  ].join('\n');
+}
+
+export const catalogLine = (operation: OperationDefinition): string =>
+  `- ${catalogEntry(operation)}`;
+
+// The Operations an Agent may run: every one but the App-only ones.
+export const agentOperations = (): OperationDefinition[] =>
+  Object.values(operations).filter(({ policy }) => policy !== 'person-only');
 
 const sessionConfigExample = {
   configOptions: [{ configId: '<configId>', value: '<value>' }],
@@ -62,13 +48,13 @@ const catalogIntroduction =
 // Operations the catalog leaves out besides the App-only ones, such as the checklist's while the person has it off.
 export type CatalogChoices = { hidden?: ReadonlySet<string> };
 
-// The catalog an Agent runs Operations from without discovery calls: about 2,000 tokens, where every schema is about 29,000.
+// The catalog an Agent runs Operations from without discovery calls: about 2,700 tokens, where every schema is about 29,000.
 export const operationCatalog = ({
   hidden = new Set(),
 }: CatalogChoices = {}): string =>
   [
     catalogIntroduction,
-    ...Object.values(operations)
-      .filter(({ id, policy }) => policy !== 'person-only' && !hidden.has(id))
+    ...agentOperations()
+      .filter(({ id }) => !hidden.has(id))
       .map(catalogLine),
   ].join('\n');
