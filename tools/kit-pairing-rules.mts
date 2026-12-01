@@ -70,6 +70,8 @@ export const exemptFolders = {
   'status/selected-check': 'The check a selected row draws.',
   'status/skeleton':
     'App-only for now (ADR-0020, ADR-0040): it works its placeholders out from what its children draw, so it has no props for a Plugin to send.',
+  'status/voice-glow':
+    'App-only: the glow behind the Composer during a Conversation; a Plugin has no Conversation.',
 } satisfies Record<string, string>;
 
 // A schema name that has no drawing folder of its own, with the reason it is exempt.
