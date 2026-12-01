@@ -45,7 +45,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   private sound: HeldSound = { volume: 1, gain: 1 };
   private readonly store = new ConversationMuteStore();
   // Refilled on every read, so the band reading each frame makes no garbage.
-  private readonly bands = silentSpectrum();
+  private readonly buffers = silentSpectrum();
 
   public constructor(
     private readonly environment: ConversationEnvironment<Stream>,
@@ -163,14 +163,18 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     return this.held?.levels() ?? noLevels;
   }
 
+  public get bands(): ConversationConnection['bands'] {
+    return this.environment.bands;
+  }
+
   public spectrum(): VoiceSpectrum {
-    if (this.held) this.held.spectrum(this.bands);
+    if (this.held) this.held.spectrum(this.buffers);
     else {
-      this.bands.input.fill(0);
-      this.bands.output.fill(0);
+      this.buffers.input.fill(0);
+      this.buffers.output.fill(0);
     }
 
-    return this.bands;
+    return this.buffers;
   }
 
   public close(): void {
