@@ -20,6 +20,8 @@ export function voiceGlowBenchmarkMode(): VoiceGlowBenchmarkMode | undefined {
   return levels?.benchmarkMode?.() ?? undefined;
 }
 
+const coldMountDelayMs = 12_000;
+
 export function VoiceGlowBenchmark({
   mode,
 }: {
@@ -28,6 +30,7 @@ export function VoiceGlowBenchmark({
   const [mountGlow, setMountGlow] = useState(
     () => !levels?.benchmarkColdMount?.(),
   );
+
   const active = mode !== 'resting' && mountGlow;
 
   useEffect(() => {
@@ -37,7 +40,7 @@ export function VoiceGlowBenchmark({
     const timer = setTimeout(() => {
       levels?.benchmarkMountRequested?.();
       setMountGlow(true);
-    }, 12_000);
+    }, coldMountDelayMs);
 
     return (): void => clearTimeout(timer);
   }, [mode, mountGlow]);
