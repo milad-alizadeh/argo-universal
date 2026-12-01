@@ -2,6 +2,11 @@ import {
   recordedAgentMessage,
   streamingAgentMessage,
 } from '../../../../lib/product/feed-message.mocks';
+import {
+  storyMissingImageUrl,
+  storyPaths,
+  storyWebImageUrl,
+} from '../feed-media/feed-media.mocks';
 import type { AgentMessageProps } from './agent-message';
 
 const markdownAnswer = 'markdown-answer';
@@ -92,3 +97,18 @@ export const rolesChart = chartMessage(
 export const pairedCharts = chartMessage(
   `Throughput rose while CI got steadier. Both moved in week 4.\n\n${fence(pullRequests)}\n\n${fence(ciRuns)}`,
 );
+
+// An answer that names a screen recording and a screenshot on the Server Device, a video site's page and images on the web.
+const mediaText = [
+  `I recorded the checkout flow: \`${storyPaths.recording}\``,
+  `The settings screen after the fix: ![Settings after the fix](${storyPaths.screenshot})`,
+  'The talk I mentioned: https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  `From the docs: ![Release poster](${storyWebImageUrl}) and ![Throughput chart](${storyMissingImageUrl})`,
+].join('\n\n');
+
+export const mediaAnswer = {
+  row: {
+    ...answeredMessage.row,
+    content: [{ type: 'text', text: mediaText }],
+  },
+} satisfies AgentMessageProps;

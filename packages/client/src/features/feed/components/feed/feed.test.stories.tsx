@@ -259,7 +259,7 @@ function returningToRetainedFeed(readingHistory: boolean): Story {
 
       sendRow(arrivingRow);
 
-      // Legend List can revise estimates for other rows as this one arrives.
+      // Legend List can revise estimates for other rows as this one arrives, so the Feed's height is no signal.
       await (readingPlace
         ? canvas.findByRole('button', { name: 'Jump to latest, new rows' })
         : feed.findByText(arrivingMessage));

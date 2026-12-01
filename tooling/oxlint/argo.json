@@ -2514,6 +2514,7 @@
         "**/mocks/**",
         "packages/engine/src/system/info.ts",
         "packages/engine/src/engine/caffeinate.ts",
+        "packages/engine/src/media/poster.ts",
         "packages/engine/src/conversation/gpt-live/app-server-ask.ts",
         "packages/engine/src/plugins/host/connection.ts",
         "packages/engine/src/plugins/accounts/platform-opener.ts",

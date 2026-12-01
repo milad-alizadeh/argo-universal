@@ -1,7 +1,7 @@
 import type { BlobRef } from '@repo/contracts';
 import type { Database } from '@repo/db';
 import { blob } from '@repo/db/schema';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { StorageTransaction, WriterJob } from '../storage';
 
 type BlobMetadata = Pick<typeof blob.$inferInsert, 'id' | 'mime' | 'bytes'>;
@@ -37,3 +37,14 @@ export const storedBlobIds = (database: Database): Set<string> =>
       .all()
       .map(({ id }): string => id),
   );
+
+// The type a Blob was stored with, or nothing for an id the database does not know.
+export const storedBlobMime = (
+  database: Database,
+  blobId: string,
+): string | undefined =>
+  database
+    .select({ mime: blob.mime })
+    .from(blob)
+    .where(eq(blob.id, blobId))
+    .get()?.mime;

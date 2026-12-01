@@ -4,8 +4,8 @@ import {
   pluginAssetMediaTypes,
 } from '@repo/contracts/plugins/assets';
 import type { OpenedAsset, PluginRuntime } from '../plugins';
-import { transferAsset } from './asset-transfer';
 import { answerError, httpStatus, reportHttpFailure } from './http-response';
+import { transferRanged } from './ranged-transfer';
 import type { RequestGuard } from './request-guard';
 
 export type AssetReader = PluginRuntime['openAsset'];
@@ -135,7 +135,11 @@ async function respond(
 
   if (answerNotModified(opened, request, response)) return;
 
-  await transferAsset(opened, request, response);
+  await transferRanged(
+    { file: opened.file, bytes: opened.bytes, etag: headers.etag },
+    request,
+    response,
+  );
 }
 
 function answerNotModified(

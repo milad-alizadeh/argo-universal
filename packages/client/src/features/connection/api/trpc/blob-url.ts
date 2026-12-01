@@ -21,6 +21,20 @@ export interface BlobUrl {
 
 export const BlobUrlContext = createContext<BlobUrl | null>(null);
 
+/*
+ * Where a stored video plays from: the Server's `/blobs/:id` route on this Device, which serves ranges so the player seeks,
+ * or, for a paired Server, a file the channel writes a part at a time and that reads as empty until it is whole.
+ */
+export const VideoUrlContext = createContext<BlobUrl | null>(null);
+
+export function useVideoUrl(): BlobUrl {
+  const videoUrl = useContext(VideoUrlContext);
+
+  if (!videoUrl) throw new Error('useVideoUrl needs AppProviders');
+
+  return videoUrl;
+}
+
 // How a Blob's bytes are read from the Server: its `/blobs/:id` route, over the channel for a paired Server.
 export type BlobRead = (path: string, init?: RequestInit) => Promise<Response>;
 
@@ -60,6 +74,7 @@ export function createServerMediaUrl(serverUrl: string): MediaUrl {
 
 export interface ServerUrls {
   blobUrl: BlobUrl;
+  videoUrl: BlobUrl;
   mediaUrl: MediaUrl;
 }
 
@@ -85,6 +100,13 @@ export function useChannelUrls(
           watch: (blobId: string, changed: () => void) =>
             media.watch(blobPath(blobId), changed),
           preload: (blob: BlobRef) => media.preload(blobPath(blob.blobId)),
+        },
+      ),
+      videoUrl: Object.assign(
+        (blob: BlobRef) => media.urlFor(blobPath(blob.blobId)),
+        {
+          watch: (blobId: string, changed: () => void) =>
+            media.watchInParts(blobPath(blobId), changed),
         },
       ),
       mediaUrl: Object.assign(
