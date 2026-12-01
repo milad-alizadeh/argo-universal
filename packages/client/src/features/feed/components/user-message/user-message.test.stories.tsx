@@ -418,10 +418,13 @@ export const ClampedPromptKeepsItsFirstPaintedHeight: Story = {
   render: (props) => <PaintedHeights {...props} />,
   play: async ({ canvas }) => {
     await canvas.findByRole('button', { name: 'Show more' });
-    await waitFor(() =>
-      expect(
-        Number(canvas.getByTestId('painted-frames').textContent),
-      ).toBeGreaterThanOrEqual(settledFrames),
+    // A busy Mac paints fewer than twenty frames in the default second.
+    await waitFor(
+      () =>
+        expect(
+          Number(canvas.getByTestId('painted-frames').textContent),
+        ).toBeGreaterThanOrEqual(settledFrames),
+      { timeout: 10_000 },
     );
 
     const painted = canvas.getByTestId('painted-heights').textContent;
