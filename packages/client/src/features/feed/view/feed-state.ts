@@ -129,11 +129,21 @@ function heldPageRows(
   return page.epoch === feed.epoch ? feed.rows : [];
 }
 
-// The newest `limit` rows of the window, with the older history left to page in again; the window as is when it is no longer.
+// The newest `limit` rows of the window, with the Plan from the rows dropped held beside them and the older history left to page in again; the window as is when it is no longer.
 export function keepNewestRows(feed: FeedState, limit: number): FeedState {
   if (feed.rows.length <= limit) return feed;
 
   const rows = feed.rows.slice(-limit);
 
-  return { ...feed, rows, hasOlder: true, startCursor: startCursor(rows) };
+  const plan = feed.rows
+    .slice(0, -limit)
+    .reduce<PlanUpdate | null>((held, row) => laterPlan(held, row), feed.plan);
+
+  return {
+    ...feed,
+    rows,
+    hasOlder: true,
+    startCursor: startCursor(rows),
+    plan,
+  };
 }
