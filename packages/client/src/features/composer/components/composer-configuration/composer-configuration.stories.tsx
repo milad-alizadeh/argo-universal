@@ -1,8 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import {
+  useState,
+  type ComponentProps,
+  type Dispatch,
+  type JSX,
+  type SetStateAction,
+} from 'react';
 import { Platform, View } from 'react-native';
 import { action } from 'storybook/actions';
 import { within } from 'storybook/test';
+import { ContentWidthProvider } from '#lib/product/content-layout';
 import { updateComposerSettings } from '../../../../../mocks/composer-mock';
 import {
   ComposerAgentModelControl,
@@ -48,16 +55,29 @@ type Story = StoryObj<typeof meta>;
 export const DefaultEffort: Story = {
   name: 'Default effort',
   args: defaultEffortConfiguration,
-  render: function ConfigurationRender(args) {
-    const configuration = useInteractiveConfiguration(args.configuration);
-
-    return (
-      <View className="p-4">
-        <ComposerAgentModelControl {...args} configuration={configuration} />
-      </View>
-    );
-  },
+  render: ConfigurationRender,
 };
+
+type RenderProps = ComponentProps<typeof ComposerAgentModelControl>;
+
+function ConfigurationRender(args: RenderProps): JSX.Element {
+  const configuration = useInteractiveConfiguration(args.configuration);
+
+  return (
+    <View className="p-4">
+      <ComposerAgentModelControl {...args} configuration={configuration} />
+    </View>
+  );
+}
+
+// Portable stories also run at a desktop viewport, without Storybook's viewport toolbar.
+function PhoneConfigurationRender(args: RenderProps): JSX.Element {
+  return (
+    <ContentWidthProvider wide={false}>
+      <ConfigurationRender {...args} />
+    </ContentWidthProvider>
+  );
+}
 
 // Enough Agents and models that both lists scroll inside the picker.
 export const LongLists: Story = {
@@ -134,7 +154,7 @@ const openSheet: NonNullable<Story['play']> = async ({ canvas, userEvent }) => {
 export const ContextInUse: Story = {
   args: inUse,
   globals: darkPhone,
-  render: DefaultEffort.render,
+  render: PhoneConfigurationRender,
   play: openSheet,
 };
 

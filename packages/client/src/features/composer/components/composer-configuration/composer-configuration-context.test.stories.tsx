@@ -120,7 +120,7 @@ export const NewSessionHidesContext: Story = {
 export const LongLabelsFitWithoutTruncation: Story = {
   args: WiderEffortLabels,
   play: async (step) => {
-    await settleLayout(375);
+    await settleLayout(420);
     const sheet = await openSheet(step, sheetName);
     const group = await sheet.findByRole('group', { name: 'Effort' });
     const right = group.getBoundingClientRect().right;

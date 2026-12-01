@@ -1,9 +1,11 @@
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { settleLayout, wideBreakpoint } from '@repo/kit/mocks/story-layout';
 import { fn, within, expect, waitFor } from 'storybook/test';
 import { Composer } from '../../src/features/composer/components/composer/composer';
 import { composerProps } from '../composer-mock';
 import { type Story } from './composer-story-context.test.mocks';
 import {
+  agentModelLabel,
   chooseAgentLabel,
   runningTodoStepLabel,
   contextWindowLabel,
@@ -55,12 +57,12 @@ export function sessionControls(width: number): Story {
       await userEvent.click(
         await canvas.findByRole('button', { name: contextWindowLabel }),
       );
-      await waitFor(() =>
-        expect(overlay.getByText('Smart zone · below 20%')).toBeVisible(),
-      );
-      await userEvent.click(
-        await overlay.findByRole('button', { name: 'Compact' }),
-      );
+      await expectOpenedContext(overlay, width);
+
+      const compact = await overlay.findByRole('button', { name: 'Compact' });
+
+      await settleOverlays(compact);
+      await userEvent.click(compact);
       await expect(onCompact).toHaveBeenCalledOnce();
       await browseUsage({ canvas, userEvent, overlay, width });
       await expect(args.onStop).not.toHaveBeenCalled();
@@ -74,6 +76,27 @@ export function sessionControls(width: number): Story {
       await expect(canvas.getByRole('button', { name: 'Stop' })).toBeVisible();
     },
   };
+}
+
+async function expectOpenedContext(
+  overlay: ReturnType<typeof within>,
+  width: number,
+): Promise<void> {
+  if (width >= wideBreakpoint()) {
+    await waitFor(() =>
+      expect(overlay.getByText('Smart zone · below 20%')).toBeVisible(),
+    );
+
+    return;
+  }
+
+  const sheet = await overlay.findByRole('dialog', { name: agentModelLabel });
+
+  const meter = await within(sheet).findByRole('progressbar', {
+    name: 'Context used',
+  });
+
+  await expect(meter).toHaveAttribute('aria-valuenow', '17');
 }
 
 interface UsageBrowse {

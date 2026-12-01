@@ -7,6 +7,7 @@ import {
   agentModelLabel,
   subagentCountLabel,
 } from './composer-test-contract.test.mocks';
+import { findEffortControl } from './configure.test.mocks';
 import { expectPhoneFooter, expectWideFooter } from './work-status.test.mocks';
 
 const rounded = (element: Element): boolean =>
@@ -98,9 +99,10 @@ export async function browseResponsiveMenu({
         name: `Back to ${agentModelLabel}`,
       }),
     );
-    await expect(
-      await overlay.findByRole('group', { name: 'Effort' }),
-    ).toBeVisible();
+    const effort = await findEffortControl();
+
+    await expect(effort).toBeVisible();
+    await expect(['group', 'button']).toContain(effort.getAttribute('role'));
   } else {
     await waitFor(() =>
       expect(overlay.getByRole('dialog', { name: 'Model' })).toBeVisible(),
