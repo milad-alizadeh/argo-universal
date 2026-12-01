@@ -23,7 +23,7 @@ Use `tools/benchmarks/voice-glow-capture.sh` once per cell repetition. Set `ARGO
 
 Compare paired Skia-minus-native deltas within each block, by platform and state. Report each raw value and the median and min–max across the three runs. Use the observed repeatability of each renderer and baseline to contextualise the delta. A consistently worse tail or jank rate warrants investigation even if medians are close. With three repeats, overlapping ranges alone are insufficient evidence of equivalence. If the noise could hide a meaningful regression, leave the comparison inconclusive.
 
-## Results
+## Earlier results on unmatched builds
 
 Skia built successfully in Release from `ee82ca575` on an 18-core Apple M5 Pro with 48 GiB of memory, running macOS 27.2.1 (26B131). The iOS target was an iPhone 17 Pro Simulator on iOS 27.2 (24B8117). Android used the Pixel 10 Pro profile with the API 37 Google Play ARM64 image, revision 7, at 60 Hz. The emulator selected software GLES (ANGLE) and Vulkan (Lavapipe). Both fixtures used dark appearance. Neither physical phone was reachable for capture.
 
@@ -125,6 +125,36 @@ PID-targeted Time Profiler worked at 1 ms sampling for the table below. These ar
 
 No named RN JS thread CPU samples appeared in the measured steady-state windows. The two separate Skia cold traces contained the request marker, but the unsupported graphics instruments prevented identifying the first presented glow frame. The VoiceGlowKit revision for the comparison is pending.
 
-### Verdict
+### Earlier benchmark outcome
 
 On the pinned Android Emulator builds, **Skia is slower than Compose beyond the observed run-to-run spread**. Speaking median p50 is 368.40 ms versus 92.38 ms, with 80 versus 926 HWUI frames per 30 s. Silent also favors Compose. iOS comparison and physical-device performance remain inconclusive.
+
+## Matched-base follow-up
+
+The original Android table compares builds with different Expo and React Native versions on a software-rendered Emulator. Its UI time includes work from that software rendering setup. It cannot establish the size of a regression on an Android phone or decide the renderer choice.
+
+All three follow-up builds share main commit `006de62f5` with Expo 58.1.0 and React Native 0.88.1. The pinned revisions are Skia `83c6a2aae`, Android Compose `a448491f4` (#2830), and iOS VoiceGlowKit `cc690793b` (#2832).
+
+The same API 37 Pixel 10 Pro AVD booted with `-gpu host`. SurfaceFlinger reported the Android Emulator OpenGL ES Translator on Apple M5 Pro, GLES 3.0 (Metal). The Emulator selected host Vulkan via MoltenVK and the guest reported a Goldfish GFXStream virtual GPU backed by Apple M5 Pro. The Emulator warned that API 37 expects GLES 3.1. The graphics paths are host-accelerated and virtualized. Validate both active fixtures before accepting measurements.
+
+For iOS cadence, record the warm fixture with `simctl io recordVideo` and read sample presentation timestamps with AVAssetReader. Compare delivered samples per second, gaps between samples, and consecutive RGB changes in the lower screen band. The recorder can omit identical screens and can miss rendering updates. Run the video captures separately from CPU and memory traces. Keep physical-phone measurements in their own rows.
+
+Run `swiftc -O tools/benchmarks/voice-glow-cadence.swift -o cadence` on the Mac, then `./cadence VIDEO_PATH` to export the sample timestamps and lower-band RGB statistics. For the steady clips, use PTS in [1 s, 31 s) and calculate gaps between consecutive samples. The lower-band change counts use a mean RGB-difference threshold of 0.3 on a 0–255 scale. That threshold can miss visibly subtle changes. These are video sample timings, with no count of renderer submissions or compositor drops.
+
+### Rebased iOS Skia recording data
+
+| State and run | Video samples/s | Lower-band changes/s | Recorded gap p50 / p95 / p99 / max (ms) | Gaps >33.4 ms |
+| --- | ---: | ---: | --- | ---: |
+| Resting 1 | 0.00 | 0.00 | — | 0 |
+| Resting 2 | 0.00 | 0.00 | — | 0 |
+| Resting 3 | 0.00 | 0.00 | — | 0 |
+| Silent 1 | 59.97 | 0.00 | 16.67 / 18.33 / 20.00 / 20.00 | 0 |
+| Silent 2 | 60.00 | 0.00 | 16.67 / 18.33 / 20.00 / 20.00 | 0 |
+| Silent 3 | 60.00 | 0.00 | 16.67 / 18.33 / 20.00 / 21.67 | 0 |
+| Speaking 1 | 55.83 | 55.83 | 16.67 / 26.67 / 36.67 / 48.33 | 27 |
+| Speaking 2 | 59.30 | 59.30 | 16.67 / 18.33 / 25.00 / 68.33 | 5 |
+| Speaking 3 | 59.77 | 59.77 | 16.67 / 18.33 / 20.00 / 81.67 | 3 |
+
+The recorder delivered one initial still for each Resting clip. Silent delivered about 60 video samples per second even though the lower-band change threshold recorded zero changes. This demonstrates why the recorded sample count cannot independently describe renderer frame cadence.
+
+The first recorded Skia frames with detectable lower-band glow were at video PTS 15.817 s (Silent) and 15.787 s (Speaking). The previous samples had mean chroma near 0.48. The candidates rose to 0.63 and 0.78 respectively and were followed by sustained increases in the glow area. These are offsets from the first recorded frame. The mount signpost and recorder timebases were not aligned to frame precision, so mount-request-to-visible latency remains unverified.
