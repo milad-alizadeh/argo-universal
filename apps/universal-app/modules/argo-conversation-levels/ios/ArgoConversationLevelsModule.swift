@@ -1,6 +1,7 @@
 import ExpoModulesCore
 import ExpoModulesWorklets
 import WebRTC
+import os
 
 // libwebrtc updates a level about nine times a second, so reading faster returns the same number.
 private let readInterval = DispatchTimeInterval.milliseconds(100)
@@ -10,6 +11,12 @@ public final class ArgoConversationLevelsModule: Module {
   private let queue = DispatchQueue(label: "dev.argo.conversation-levels")
   // The peer connection being read and its poll: one Conversation's levels at a time.
   private var reading: (peer: Int, poll: LevelPoll)?
+  private let latest = OSAllocatedUnfairLock(initialState: ConversationLevels.silent)
+
+  /// The most recent native reading, or silence while no peer is being read.
+  public var latestLevels: (input: Double, output: Double) {
+    latest.withLock { ($0.input, $0.output) }
+  }
 
   public func definition() -> ModuleDefinition {
     Name("ArgoConversationLevels")
@@ -59,7 +66,10 @@ public final class ArgoConversationLevelsModule: Module {
           queue.async { answer(stats) }
         }
       },
-      emit: emit,
+      emit: { [latest] levels in
+        latest.withLock { $0 = levels }
+        emit(levels)
+      },
       ended: { timer.cancel() })
 
     timer.schedule(deadline: .now(), repeating: readInterval)
