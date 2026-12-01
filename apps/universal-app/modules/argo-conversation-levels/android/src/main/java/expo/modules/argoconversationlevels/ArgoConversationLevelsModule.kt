@@ -89,8 +89,8 @@ class ArgoConversationLevelsModule : Module() {
       val step = (System.nanoTime() - start) / TimeUnit.MILLISECONDS.toNanos(READ_INTERVAL_MS)
       if (step != previousStep) {
         previousStep = step
-        val output = if (speaking) 0.5 + 0.4 * kotlin.math.sin(2 * Math.PI * 0.7 * step / 10) else 0.0
-        emit(ConversationLevels(0.0, output))
+        val time = step * READ_INTERVAL_MS / 1000.0
+        emit(LevelCore.benchmarkLevels(speaking, time))
       }
     }, 0, READ_INTERVAL_MS, TimeUnit.MILLISECONDS)
     reading = Reading(BENCHMARK_PEER) {

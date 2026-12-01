@@ -10,11 +10,10 @@ import {
   getUIRuntimeHolder,
   type SerializableRef,
 } from 'react-native-worklets';
-
-type Mode = 'resting' | 'silent' | 'speaking';
+import type { VoiceGlowBenchmarkMode } from './voice-glow-benchmark';
 
 interface LevelsNative {
-  benchmarkMode?: () => Mode | null;
+  benchmarkMode?: () => VoiceGlowBenchmarkMode | null;
   start: (
     id: number,
     onLevels: SerializableRef<(input: number, output: number) => void>,
@@ -28,11 +27,15 @@ const levels = requireOptionalNativeModule<LevelsNative>(
 
 const benchmarkPeer = -1;
 
-export function voiceGlowBenchmarkMode(): Mode | undefined {
+export function voiceGlowBenchmarkMode(): VoiceGlowBenchmarkMode | undefined {
   return levels?.benchmarkMode?.() ?? undefined;
 }
 
-export function VoiceGlowBenchmark({ mode }: { mode: string }): ReactElement {
+export function VoiceGlowBenchmark({
+  mode,
+}: {
+  mode: VoiceGlowBenchmarkMode;
+}): ReactElement {
   const active = mode !== 'resting';
   const level = useSharedValue(0);
 
@@ -51,20 +54,28 @@ export function VoiceGlowBenchmark({ mode }: { mode: string }): ReactElement {
     return (): void => levels.stop(benchmarkPeer);
   }, [active, level]);
 
+  const card = (
+    <View className="px-4 pb-8.5">
+      <LiquidGlass corners="sheet" className="h-24.5 w-full">
+        <Text role="body" className="px-4 pt-3 text-muted-foreground">
+          Message
+        </Text>
+      </LiquidGlass>
+    </View>
+  );
+
   return (
     <View
       className="flex-1 justify-end overflow-hidden bg-content"
       testID={`voice-glow-${mode}`}
     >
-      <VoiceGlow active={active} nativeLevel={level}>
-        <View className="px-4 pb-8.5">
-          <LiquidGlass corners="sheet" className="h-24.5 w-full">
-            <Text role="body" className="px-4 pt-3 text-muted-foreground">
-              Message
-            </Text>
-          </LiquidGlass>
-        </View>
-      </VoiceGlow>
+      {active ? (
+        <VoiceGlow active nativeLevel={level}>
+          {card}
+        </VoiceGlow>
+      ) : (
+        <View className="relative min-h-0 shrink">{card}</View>
+      )}
     </View>
   );
 }

@@ -4,7 +4,8 @@ import Foundation
 import WebRTC
 
 // libwebrtc updates a level about nine times a second, so reading faster returns the same number.
-private let readInterval = DispatchTimeInterval.milliseconds(100)
+private let readIntervalMilliseconds = 100
+private let readInterval = DispatchTimeInterval.milliseconds(readIntervalMilliseconds)
 private let benchmarkPeer = -1
 
 private let benchmarkMode: String? = {
@@ -68,11 +69,11 @@ public final class ArgoConversationLevelsModule: Module {
     var previousStep: UInt64?
     timer.schedule(deadline: start, repeating: readInterval)
     timer.setEventHandler {
-      let step = (DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 100_000_000
+      let step = (DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / (UInt64(readIntervalMilliseconds) * 1_000_000)
       guard step != previousStep else { return }
       previousStep = step
-      let output = speaking ? 0.5 + 0.4 * sin(2 * .pi * 0.7 * Double(step) / 10) : 0
-      emit(ConversationLevels(input: 0, output: output))
+      let time = Double(step) * Double(readIntervalMilliseconds) / 1000
+      emit(LevelCore.benchmarkLevels(speaking: speaking, time: time))
     }
     reading = (benchmarkPeer, {
       timer.cancel()

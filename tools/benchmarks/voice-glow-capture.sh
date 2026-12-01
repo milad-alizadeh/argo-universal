@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# != 6 || ! $3 =~ ^(resting|silent|speaking)$ ]]; then
-  echo "Usage: bash $0 ios|android DEVICE resting|silent|speaking APP_ID ACTIVITY_OR_EXECUTABLE NEW_OUTPUT_DIR" >&2
+  echo "Usage: bash $0 ios|android DEVICE resting|silent|speaking APP_ID ANDROID_ACTIVITY_OR_DASH NEW_OUTPUT_DIR" >&2
   exit 2
 fi
 
@@ -31,32 +31,29 @@ case "$platform" in
   ios)
     xcrun simctl terminate "$device" "$app" 2>/dev/null || true
     xcrun simctl launch "$device" "$app" -ArgoVoiceGlowBenchmark "$state" | tee "$out/launch.txt"
+    pid=$(awk -F ': ' 'NF == 2 { print $2 }' "$out/launch.txt")
+    if [[ ! $pid =~ ^[0-9]+$ ]]; then
+      echo "Could not identify the launched Simulator process" >&2
+      exit 1
+    fi
     sleep 5
     template='Animation Hitches'
     if [[ $trace == threads ]]; then template='Time Profiler'; fi
     xcrun xctrace record --device "$device" --template "$template" \
-      --attach "$entry" --time-limit 30s --output "$out/$trace.trace"
-    pid=$(awk -F ': ' 'NF == 2 { print $2 }' "$out/launch.txt")
-    if [[ $pid =~ ^[0-9]+$ ]]; then
-      ps -p "$pid" -o rss= > "$out/rss-kib.txt" || true
-    fi
+      --attach "$pid" --time-limit 30s --output "$out/$trace.trace"
+    ps -p "$pid" -o rss= > "$out/rss-kib.txt" || true
     ;;
   android)
     adb_device=(adb -s "$device")
     "${adb_device[@]}" shell am force-stop "$app"
     "${adb_device[@]}" shell am start -W -n "$app/$entry" --es ArgoVoiceGlowBenchmark "$state" > "$out/launch.txt"
     sleep 5
+    script_dir=$(cd "$(dirname "$0")" && pwd)
     if [[ $trace == threads ]]; then
-      script_dir=$(cd "$(dirname "$0")" && pwd)
       "${adb_device[@]}" exec-out perfetto --txt -c - -o - \
         < "$script_dir/voice-glow-threads.pbtxt" > "$out/threads.perfetto-trace"
     else
-      "${adb_device[@]}" shell dumpsys gfxinfo "$app" reset > "$out/reset.txt"
-      "${adb_device[@]}" shell "for i in \$(seq 1 30); do
-        sleep 1
-        echo ==== \$i ====
-        dumpsys gfxinfo '$app' framestats
-      done" > "$out/frames.txt"
+      python3 "$script_dir/voice-glow-gfxinfo.py" record "$device" "$app" > "$out/frames.txt"
     fi
     "${adb_device[@]}" shell dumpsys meminfo "$app" > "$out/memory.txt"
     ;;

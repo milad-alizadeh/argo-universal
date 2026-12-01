@@ -5,8 +5,27 @@ import csv
 import json
 import math
 import re
+import subprocess
 import sys
+import time
 from pathlib import Path
+
+if len(sys.argv) == 4 and sys.argv[1] == "record":
+    device, app = sys.argv[2:]
+    adb = ["adb", "-s", device, "shell", "dumpsys", "gfxinfo", app]
+    subprocess.run([*adb, "reset"], stdout=subprocess.DEVNULL, check=True)
+    started = time.monotonic()
+
+    for index in range(1, 31):
+        time.sleep(max(0, started + index - time.monotonic()))
+        print(f"==== {index} ====", flush=True)
+        subprocess.run([*adb, "framestats"], check=True)
+
+    print(f"# Last snapshot completed after {time.monotonic() - started:.3f}s")
+    sys.exit()
+
+if len(sys.argv) != 2:
+    sys.exit("Usage: voice-glow-gfxinfo.py CAPTURE_DIR or record DEVICE APP_ID")
 
 capture = Path(sys.argv[1])
 if (capture / "DISCARD").exists():
@@ -18,6 +37,7 @@ for dump in re.split(r"^==== \d+ ====\s*$", text, flags=re.M)[1:]:
     window = ""
     fields = []
     for line in dump.splitlines():
+        line = line.strip()
         if line.startswith("Window:"):
             window = line.removeprefix("Window:").strip()
         if line.startswith("Flags,"):
@@ -41,6 +61,7 @@ result = {
     "frames_sampled": len(ordered),
     "frames_rendered": int(counter[1]),
     "janky_frames": int(jank[1]),
+    "jank_percent": 100 * int(jank[1]) / int(counter[1]) if int(counter[1]) else None,
     "frame_ms": {
         f"p{p}": ordered[math.ceil(len(ordered) * p / 100) - 1] if ordered else None
         for p in (50, 95, 99)
