@@ -1,9 +1,9 @@
-import { canvasRgbOf } from './canvas-rgb';
+import { canvasRgbOf } from './css-rgb-platform';
 
 /*
- * The band mixes the theme's colours on the UI thread, so it needs them as numbers. A phone reports the palette as hex
- * or `rgb()`, which are read here; the web reports it as `oklch()`, which the browser itself turns into red, green and
- * blue (`canvas-rgb.web.ts`). A colour is three numbers from 0 to 255: red, green, blue.
+ * A drawing that mixes the theme's colours itself needs them as numbers. A phone reports a token as hex or `rgb()`,
+ * which are read here; the web reports it as `oklch()`, which the browser itself turns into red, green and blue
+ * (`css-rgb-platform.web.ts`). A colour is three numbers from 0 to 255: red, green, blue.
  */
 export type Rgb = readonly number[];
 
@@ -50,8 +50,8 @@ const colourFunction = 'rgba';
 const alphaDigits = 3;
 
 /*
- * A theme colour with its strength as a CSS colour, for a bar's background. A packed number would be lighter, but the web
- * does not read one in an animated style.
+ * A theme colour with its strength as a CSS colour. A packed number would be lighter, but the web does not read one
+ * in an animated style.
  */
 export function cssColourOf(colour: Rgb, strength: number): string {
   'worklet';

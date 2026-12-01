@@ -27,6 +27,13 @@ import {
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { stoppedOverQueueSession } from './session-detail-view-stopped-queue.mocks';
 import { subagentsSession } from './session-detail-view-subagents.mocks';
+import {
+  agentTalksSession,
+  quietSession,
+  restingCallSession,
+  thinkingSession,
+  youTalkSession,
+} from './session-detail-view-undertone.mocks';
 import { usageLimitsSession } from './session-detail-view-usage.mocks';
 import {
   emptySession,
@@ -135,6 +142,31 @@ export const DraggingFiles: Story = {
 export const ConversationStartsAndEnds: Story = {
   args: { state: 'open', ...idleSession },
   render: (): React.JSX.Element => <ConversationRehearsal />,
+};
+
+// Not on a call: the Composer rests, and the voice button starts one.
+export const ConversationResting: Story = {
+  args: { state: 'open', ...restingCallSession },
+};
+
+// The person talks: speech orange under the microphone's end of the Composer. Nothing is drawn over the Feed.
+export const ConversationYouTalk: Story = {
+  args: { state: 'open', ...youTalkSession },
+};
+
+// The Agent talks: info blue under the other end.
+export const ConversationAgentTalks: Story = {
+  args: { state: 'open', ...agentTalksSession },
+};
+
+// The Agent thinks: a faint blue in the middle that breathes.
+export const ConversationThinking: Story = {
+  args: { state: 'open', ...thinkingSession },
+};
+
+// Nobody speaks: a trace of orange says the call is still open.
+export const ConversationQuiet: Story = {
+  args: { state: 'open', ...quietSession },
 };
 
 export const Opening: Story = { args: { state: 'opening' } };

@@ -43,16 +43,22 @@ export interface ComposerConversationElsewhere {
  * start, End while a call connects or runs here, with the mutes once it is connected, or the pointer to a call in
  * another Session. Absent from the props while there is nothing to offer. Text in the draft still wins: Send.
  */
+// What a call here may draw on the Composer.
+export interface ComposerCallDrawings {
+  // Along the card's top edge, above the text box.
+  edge?: ReactNode;
+  // Under the card, reaching past its sides and below it.
+  light?: ReactNode;
+}
+
 export type ComposerConversation =
   | { kind: 'start'; onStart: () => void }
-  | { kind: 'connecting'; onEnd: () => void; edge?: ReactNode }
-  | {
+  | ({ kind: 'connecting'; onEnd: () => void } & ComposerCallDrawings)
+  | ({
       kind: 'connected';
       onEnd: () => void;
       mutes: ComposerConversationMutes;
-      // A drawing of the call along the card's top edge, above the text box.
-      edge?: ReactNode;
-    }
+    } & ComposerCallDrawings)
   | ComposerConversationElsewhere;
 
 export type SendState =

@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useTRPC } from '#features/connection';
 import { sessionHref } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
-import { withEdge } from '../components/conversation-band/conversation-band-slot';
+import { withLight } from '../components/conversation-undertone/conversation-undertone-slot';
 import { useConversationConnection } from '../stores/conversation-connection-context';
 import { placedConversation } from '../stores/placed-conversation';
 import type { ConversationConnection } from '../types/conversation-connection';
@@ -116,7 +116,7 @@ function useInput(
 
 /*
  * A Session page's view of the Conversation: the one place that follows the Server's status and the connection, read
- * through `sessionConversation`. The Composer, with the band along its edge, and the Feed's partial words all come from here,
+ * through `sessionConversation`. The Composer, with the light under it, and the Feed's partial words all come from here,
  * so none of them needs another to have subscribed first.
  */
 export function useSessionConversation(
@@ -127,5 +127,5 @@ export function useSessionConversation(
   const view = sessionConversation(useInput(page, connection, status));
   const partials = useHeldPartials(view.partials);
 
-  return sessionPageConversation(connection, { ...view, partials }, withEdge);
+  return sessionPageConversation(connection, { ...view, partials }, withLight);
 }

@@ -30,6 +30,11 @@ export {
 } from './components/conversation-band/conversation-band';
 
 export {
+  ConversationUndertone,
+  type ConversationUndertoneProps,
+} from './components/conversation-undertone/conversation-undertone';
+
+export {
   useDeviceMeters,
   type DeviceMetersState,
 } from './hooks/use-device-meters';

@@ -18,6 +18,12 @@ import {
   conversationReadyComposer,
   conversationSpeakerMutedComposer,
 } from './composer-conversation-fixtures';
+import {
+  undertoneAgentTalksComposer,
+  undertoneQuietComposer,
+  undertoneThinkingComposer,
+  undertoneYouTalkComposer,
+} from './composer-conversation-undertone-fixtures';
 
 const meta = {
   title: 'Composer/Composer/Conversation',
@@ -84,3 +90,15 @@ export const ConversationInAnotherSession: Story = {
 export const BandConnecting: Story = { args: bandConnectingComposer };
 
 export const BandMuted: Story = { args: bandMutedComposer };
+
+/*
+ * The light under the Composer while a call runs here. It takes the band's place: who speaks reads from its colour
+ * and its side, and how loudly from its strength. Each story holds one moment of sound.
+ */
+export const UndertoneYouTalk: Story = { args: undertoneYouTalkComposer };
+
+export const UndertoneAgentTalks: Story = { args: undertoneAgentTalksComposer };
+
+export const UndertoneThinking: Story = { args: undertoneThinkingComposer };
+
+export const UndertoneQuiet: Story = { args: undertoneQuietComposer };

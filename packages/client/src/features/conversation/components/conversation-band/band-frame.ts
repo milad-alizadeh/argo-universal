@@ -1,3 +1,4 @@
+import { cssColourOf } from '@repo/kit/css-rgb';
 /*
  * One frame of the Conversation band: from the state, the voices' bands and the time a frame lasted, the height and
  * colour of every bar. Worklets over plain objects, so the UI thread runs the same code on every platform and a test
@@ -11,7 +12,6 @@ import {
   strengthOf,
   type Palette,
 } from './band-bars';
-import { cssColourOf } from './band-colour';
 import { barReach, barWidth } from './band-layout';
 import {
   poseTargetOf,

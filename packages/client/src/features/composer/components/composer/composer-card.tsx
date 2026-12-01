@@ -6,6 +6,7 @@ import type * as React from 'react';
 import { View } from 'react-native';
 import { useFollowUpSuggestion } from '../../hooks/use-follow-up-suggestion';
 import type { CardLayout, TextLayout } from './composer-card-types';
+import { lightOf } from './composer-edge';
 import { ComposerSurface } from './composer-surface';
 import { draftChanges, useSuggestionSources } from './composer-text-draft';
 import { ComposerBottomTray } from './composer-trays';
@@ -61,6 +62,7 @@ export function ComposerControls(layout: CardLayout): React.JSX.Element {
   return (
     <View className="w-full min-h-0 shrink">
       <SuggestionListHost />
+      {lightOf(layout.props)}
       <ComposerCard {...layout} />
       <ComposerBottomTray {...layout} />
     </View>

@@ -1,3 +1,4 @@
+import { rgbOf, type Rgb } from '@repo/kit/css-rgb';
 import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
 import { useEffect, useMemo } from 'react';
 import {
@@ -11,7 +12,6 @@ import type {
   SpectrumSource,
   VoiceBands,
 } from '../../types/conversation-connection';
-import { rgbOf, type Rgb } from './band-colour';
 import {
   newSim,
   stepBand,
