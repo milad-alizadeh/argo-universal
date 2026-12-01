@@ -12,7 +12,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { imageLabel } from '../view/image-label';
 import type { OpenImageProps } from './open-image-props';
 
 // iOS zooms a ScrollView's content by pinching; Android ignores the zoom props.
@@ -26,7 +25,7 @@ const closeButtonGap = 8;
  * A tap on the unzoomed image or the black around it, the close button, Back and the system's escape gesture all close it.
  */
 export function OpenImage({
-  image,
+  label,
   uri,
   open,
   onOpenChange,
@@ -48,11 +47,7 @@ export function OpenImage({
         className="flex-1 bg-scrim"
         onAccessibilityEscape={close}
       >
-        <ZoomableImage
-          uri={uri}
-          label={imageLabel(image) ?? 'Image'}
-          onPress={close}
-        />
+        <ZoomableImage uri={uri} label={label} onPress={close} />
         <CloseButton onPress={close} />
       </View>
     </Modal>

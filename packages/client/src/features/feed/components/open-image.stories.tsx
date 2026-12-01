@@ -22,11 +22,13 @@ const meta = {
   argTypes: {
     open: { control: 'boolean' },
     uri: { control: 'text' },
-    image: { control: false },
+    label: { control: 'text' },
+    size: { control: false },
     onOpenChange: { control: false },
   },
   args: {
-    image: { ...recordedImage, name: 'screenshot.png' },
+    label: 'screenshot.png',
+    size: recordedImage.blob,
     uri: redSquareDataUrl,
     open: true,
     onOpenChange: fn(),

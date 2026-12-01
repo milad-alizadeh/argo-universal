@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { useImageStepKeys } from '../hooks/use-image-step-keys';
 import { type ImageStep, imageBeside } from '../view/feed-images';
 import type { FeedViewItem } from '../view/feed-view';
+import { imageLabel } from '../view/image-label';
 import type { KeyedImage } from '../view/keyed-image';
 import type { ImageUrl } from './feed-image';
 import { OpenFeedImageContext } from './feed-image';
@@ -51,7 +52,8 @@ function ShownImage({
   return shown ? (
     <OpenImage
       {...dialog}
-      image={shown.image}
+      label={imageLabel(shown.image) ?? 'Image'}
+      size={shown.image.blob}
       uri={imageUrl(shown.image.blob)}
     />
   ) : null;

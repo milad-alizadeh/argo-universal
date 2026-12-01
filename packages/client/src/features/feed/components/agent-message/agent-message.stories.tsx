@@ -5,6 +5,7 @@ import {
   answeredMessage,
   chartAnswer,
   invalidChart,
+  mediaAnswer,
   pairedCharts,
   rolesChart,
   streamingChart,
@@ -28,6 +29,9 @@ export const Answered: Story = { args: answeredMessage };
 
 // The same answer caught mid-stream, so its last block streams.
 export const Streaming: Story = { args: streamingMessage };
+
+// The videos and images an answer names draw under it as thumbnails; one that cannot load keeps its name.
+export const MediaAnswer: Story = { args: mediaAnswer };
 
 // The Feed gives its Agent message the row's width in every rendering state.
 const feedWidth: Story['decorators'] = [

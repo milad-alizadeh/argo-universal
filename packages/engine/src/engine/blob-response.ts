@@ -1,15 +1,25 @@
-import type { Stats } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
 import { open } from 'node:fs/promises';
-import type { ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
+import type { Database } from '@repo/db';
 import { z } from 'zod';
+import { storedBlobMime } from '../blob';
 import { answerError, httpStatus } from './http-response';
+import { transferRanged } from './ranged-transfer';
 import type { RequestGuard } from './request-guard';
 
 // A blob id is the sha256 of its content, so it cannot name a path outside the blobs folder.
 const BlobId = z.string().regex(/^[0-9a-f]{64}$/);
+
+// What a file with no stored type is served as.
+const unknownMime = 'application/octet-stream';
+
+type BlobSources = {
+  guard: RequestGuard;
+  blobsFolder: string;
+  database: Database;
+};
 
 const openBlob = (path: string): Promise<void | FileHandle> =>
   open(path).catch((error: NodeJS.ErrnoException): void => {
@@ -17,10 +27,11 @@ const openBlob = (path: string): Promise<void | FileHandle> =>
     throw error;
   });
 
+// Answers GET and HEAD, with byte ranges so a player can seek without reading the whole file.
 export async function streamBlob(
-  options: { guard: RequestGuard; blobsFolder: string },
+  options: BlobSources,
   id: string,
-  response: ServerResponse,
+  { request, response }: { request: IncomingMessage; response: ServerResponse },
 ): Promise<void> {
   const blobId = BlobId.safeParse(id);
 
@@ -33,44 +44,48 @@ export async function streamBlob(
   const file = await openBlob(join(options.blobsFolder, blobId.data));
 
   if (!file) return answerError(response, httpStatus.notFound, 'Not found');
-  await streamOpenedBlob(file, response);
+  const mime = storedBlobMime(options.database, blobId.data) ?? unknownMime;
+  await streamOpenedBlob(
+    file,
+    { id: blobId.data, mime },
+    { request, response },
+  );
 }
 
 async function streamOpenedBlob(
   file: FileHandle,
-  response: ServerResponse,
+  blob: { id: string; mime: string },
+  { request, response }: { request: IncomingMessage; response: ServerResponse },
 ): Promise<void> {
-  const stats = await statBlob(file);
+  try {
+    const stats = await file.stat();
 
-  if (!stats.isFile()) {
+    if (!stats.isFile())
+      return answerError(response, httpStatus.notFound, 'Not found');
+
+    setBlobHeaders(response, blob);
+    await transferRanged(
+      { file, bytes: stats.size, etag: `"${blob.id}"` },
+      request,
+      response,
+    );
+  } finally {
     await file.close();
-
-    return answerError(response, httpStatus.notFound, 'Not found');
   }
-
-  response.writeHead(httpStatus.ok, {
-    'content-type': 'application/octet-stream',
-    'content-length': String(stats.size),
-  });
-  await pipeBlob(file, response);
 }
 
-async function pipeBlob(
-  file: FileHandle,
+/*
+ * The id is the SHA-256 of the content, so the answer never changes and a client may keep it for good.
+ * The stored type is the one an upload declared, so the browser may not sniff another and nothing in the file may run.
+ */
+function setBlobHeaders(
   response: ServerResponse,
-): Promise<void> {
-  // The read stream closes the file when it ends or fails.
-  await pipeline(file.createReadStream(), response).catch(
-    (error: NodeJS.ErrnoException): void => {
-      // A client that closes the socket before the end, such as an image scrolled away, is no Engine error.
-      if (error.code !== 'ERR_STREAM_PREMATURE_CLOSE') throw error;
-    },
-  );
-}
-
-async function statBlob(file: FileHandle): Promise<Stats> {
-  return file.stat().catch(async (cause: unknown): Promise<never> => {
-    await file.close();
-    throw cause;
-  });
+  blob: { id: string; mime: string },
+): void {
+  response.setHeader('content-type', blob.mime);
+  response.setHeader('accept-ranges', 'bytes');
+  response.setHeader('etag', `"${blob.id}"`);
+  response.setHeader('cache-control', 'private, max-age=31536000, immutable');
+  response.setHeader('x-content-type-options', 'nosniff');
+  response.setHeader('content-security-policy', "default-src 'none'; sandbox");
 }

@@ -37,6 +37,7 @@ export {
 
 export {
   type BlobRead,
+  type BlobUrl,
   BlobReadContext,
   BlobUrlContext,
   createServerBlobRead,
@@ -45,6 +46,8 @@ export {
   useBlobRead,
   useBlobUrl,
   useChannelUrls,
+  useVideoUrl,
+  VideoUrlContext,
 } from './api/trpc/blob-url';
 
 export {

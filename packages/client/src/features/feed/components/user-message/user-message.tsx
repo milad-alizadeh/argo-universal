@@ -1,14 +1,22 @@
 import type {
+  ContentBlock,
   UserMessage as UserMessageRow,
   PersonTranscript,
   PromptMessage,
 } from '@repo/contracts';
 import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { View } from 'react-native';
+import {
+  type FeedMediaSource,
+  mediaInText,
+  mediaOfLink,
+  uniqueMedia,
+} from '../../view/feed-media-links';
 import { contentImages, type KeyedImage } from '../../view/keyed-image';
 import { FeedImage, type ImageUrl } from '../feed-image';
+import { FeedMediaList } from '../feed-media/feed-media-list';
 import { type Reference, ReferenceChips } from './reference-chips';
 import { UserMessageBubble } from './user-message-bubble';
 
@@ -23,21 +31,36 @@ export interface UserMessageProps {
 interface MessageParts {
   text: string;
   images: KeyedImage[];
+  // The videos and images the message attaches or names, drawn as themselves rather than as references.
+  media: FeedMediaSource[];
   references: Reference[];
 }
 
-const messageParts = ({
-  id,
-  content,
-}: UserMessageProps['row']): MessageParts => ({
-  text: content
+const isReference = (block: ContentBlock): block is Reference =>
+  (block.type === 'resource_link' && !mediaOfLink(block)) ||
+  block.type === 'resource';
+
+function messageParts(
+  { id, content }: UserMessageProps['row'],
+  partial: boolean,
+): MessageParts {
+  const text = content
     .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-    .join('\n\n'),
-  images: contentImages(id, content),
-  references: content.filter(
-    (block) => block.type === 'resource_link' || block.type === 'resource',
-  ),
-});
+    .join('\n\n');
+
+  const linked = content.flatMap((block) => {
+    const media = block.type === 'resource_link' && mediaOfLink(block);
+
+    return media ? [media] : [];
+  });
+
+  return {
+    text,
+    images: contentImages(id, content),
+    media: uniqueMedia([...linked, ...(partial ? [] : mediaInText(text))]),
+    references: content.filter(isReference),
+  };
+}
 
 function MessageImages({
   images,
@@ -61,13 +84,17 @@ export const UserMessage = memo(function UserMessage({
   imageUrl,
   partial = false,
 }: UserMessageProps) {
-  const { text, images, references } = messageParts(row);
+  const { text, images, media, references } = useMemo(
+    () => messageParts(row, partial),
+    [row, partial],
+  );
 
   return (
     <View className="items-end gap-1.5">
       <PromptSenderCaption row={row} />
       <ReferenceChips references={references} />
       <MessageImages images={images} imageUrl={imageUrl} />
+      <FeedMediaList sources={media} align="end" />
       {text.length > 0 && (
         <UserMessageBubble
           text={text}

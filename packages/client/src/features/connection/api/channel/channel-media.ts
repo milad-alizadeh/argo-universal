@@ -2,6 +2,23 @@ import { memoryMedia, objectUrls, type MediaStore } from './media-store-core';
 
 const fallbackMime = 'application/octet-stream';
 
+// How much of a video one ranged read asks for: small enough to hold in memory, large enough that the channel's per-request cost is small.
+export const videoPartBytes = 4_194_304;
+
+const partialContent = 206;
+
+// `bytes 0-4194303/18874368` names the whole file's length after the slash.
+function totalBytes(response: Response): number {
+  const total = /\/(\d+)$/.exec(response.headers.get('content-range') ?? '');
+
+  if (!total?.[1]) throw new Error('The Server sent a part with no length');
+
+  return Number(total[1]);
+}
+
+const rangeOf = (start: number): string =>
+  `bytes=${start}-${start + videoPartBytes - 1}`;
+
 /*
  * The Blobs and Plugin assets of a paired Server, read inside its channel and kept by a `MediaStore`.
  * The kit asks for a URL it can hand to an image, and a paired Server has no URL (ADR-0045), so this answers with an empty one until the bytes have come. A reader watches its own path: watching starts the read, tells that reader when the bytes arrive, and stops the read if every watcher leaves first, so a row that scrolled away does not keep the queue.
@@ -9,6 +26,8 @@ const fallbackMime = 'application/octet-stream';
  */
 export class ChannelMedia {
   private readonly reading = new Map<string, AbortController>();
+  // Paths read a part at a time, such as videos, whatever else watches them.
+  private readonly inParts = new Set<string>();
   private readonly preloaded = new Set<string>();
   private readonly listeners = new Map<string, Set<() => void>>();
 
@@ -29,6 +48,16 @@ export class ChannelMedia {
 
       if (watching.size === 0) this.abandon(path);
     };
+  };
+
+  // As `watch`, for a large file such as a video: it is read in ranged parts and written to the store as they arrive.
+  public readonly watchInParts = (
+    path: string,
+    changed: () => void,
+  ): (() => void) => {
+    this.inParts.add(path);
+
+    return this.watch(path, changed);
   };
 
   // Reads `path` for a caller that cannot watch it, and keeps it whether or not anyone does.
@@ -74,6 +103,8 @@ export class ChannelMedia {
   }
 
   private async fetchAndKeep(path: string, signal: AbortSignal): Promise<void> {
+    if (this.inParts.has(path) && this.store.keepParts)
+      return this.fetchPartsAndKeep(path, signal, this.store.keepParts);
     const response = await this.read(path, { signal });
 
     if (!response.ok) throw new Error(`The Server answered ${response.status}`);
@@ -81,5 +112,54 @@ export class ChannelMedia {
     const bytes = new Uint8Array(await response.arrayBuffer());
 
     await this.store.keep(path, bytes, mime);
+  }
+
+  // The first part says the file's length and type. Each later part is asked for once the store has the one before, so one part at a time is held in memory.
+  private async fetchPartsAndKeep(
+    path: string,
+    signal: AbortSignal,
+    keepParts: NonNullable<MediaStore['keepParts']>,
+  ): Promise<void> {
+    const first = await this.readPart(path, 0, signal);
+    const mime = first.headers.get('content-type') ?? fallbackMime;
+
+    await keepParts(path, this.parts(path, first, signal), mime);
+  }
+
+  private async *parts(
+    path: string,
+    first: Response,
+    signal: AbortSignal,
+  ): AsyncGenerator<Uint8Array> {
+    let response = first;
+    let start = 0;
+
+    for (;;) {
+      const part = new Uint8Array(await response.arrayBuffer());
+
+      yield part;
+
+      // A Server that does not serve ranges sent the whole file at once.
+      if (response.status !== partialContent) return;
+      start += part.length;
+
+      if (part.length === 0 || start >= totalBytes(response)) return;
+      response = await this.readPart(path, start, signal);
+    }
+  }
+
+  private async readPart(
+    path: string,
+    start: number,
+    signal: AbortSignal,
+  ): Promise<Response> {
+    const response = await this.read(path, {
+      signal,
+      headers: { range: rangeOf(start) },
+    });
+
+    if (!response.ok) throw new Error(`The Server answered ${response.status}`);
+
+    return response;
   }
 }

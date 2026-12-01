@@ -110,12 +110,15 @@ Apple's video guidance asks for the original aspect ratio and, for a custom play
 | B · Poster, full screen | Thumbnail beside the image thumbnails | Opens a full-screen player, like the image lightbox | None: no player ever lives in a row |
 | C · Media row | A flat row: small poster, title, source and duration | Opens below the row, inline | One player; the row grows on the press, measured in the same commit (`useSyncLayout`) |
 
-## Decisions needed
+## Decisions
 
-1. The Paper option (A, B or C).
-2. Which folders an Agent's local media may be copied from into Blobs (shared with #2792).
-3. A Server-side frame extractor for Agent recordings and URLs, or name-only cards for them.
-4. Whether hosted video ships in the first build: it adds `react-native-webview` and a development build.
+Milad decided these on 2026-12-01 (#2794):
+
+1. Option B: a poster thumbnail in the Feed row. A press opens a full-screen player, as an image opens in the lightbox. The Feed row holds no player.
+2. Folders: the Server copies an Agent's local media into Blobs only from the Session's Checkout, the operating system's temporary folder and `/tmp`. Each folder and the file are resolved to their real paths, so a link that leads out is refused. Images use the same rule, which fixes #2792.
+3. Posters: an existing poster is used first, the link preview's image for a hosted video. Otherwise the Server makes a frame for a local video with ffmpeg or Quick Look, caches it, and falls back to a name-only card.
+4. Hosted video ships in the first build. It needs a new development build for `react-native-webview`. The phone loads the hosted player lazily (an ADR-0017 exception), so a build without it still plays local video.
+5. Images follow the same rules. A Markdown image or image link on the web draws from its address on the Device, and a local path goes through the same allow-list. Both open in the image lightbox.
 
 ## Sources
 

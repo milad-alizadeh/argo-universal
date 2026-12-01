@@ -126,7 +126,8 @@ function LoneImage(props: ThumbnailSource): React.JSX.Element {
       <OpenImage
         open={open}
         onOpenChange={setOpen}
-        image={props.image}
+        label={imageLabel(props.image) ?? 'Image'}
+        size={props.image.blob}
         uri={props.uri}
       />
     </>
