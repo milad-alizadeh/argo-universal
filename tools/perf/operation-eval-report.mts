@@ -30,11 +30,19 @@ const mean = (values: readonly number[]): string =>
         1,
       );
 
+const counts = [
+  'agentCallsBefore',
+  'searchesBefore',
+  'toolLoadsBefore',
+  'runsBefore',
+  'failedRunsBefore',
+] as const;
+
 const present = (values: readonly (number | null)[]): number[] =>
   values.filter((value) => value !== null);
 
 const average = <
-  Field extends 'agentCallsBefore' | 'searchesBefore' | 'toolLoadsBefore',
+  Field extends (typeof counts)[number],
 >(
   records: readonly EvalRecord[],
   field: Field,
@@ -50,11 +58,6 @@ function timing(found: readonly EvalRecord[]): string[] {
   ];
 }
 
-const counts = [
-  'agentCallsBefore',
-  'searchesBefore',
-  'toolLoadsBefore',
-] as const;
 
 // The measured columns of one row: runs that reached the Operation, its timing, the calls before it, and the Turn.
 function measured(records: readonly EvalRecord[]): string[] {
@@ -77,8 +80,8 @@ const row = (
 ): string => [agent, task, ...measured(records)].join(' | ');
 
 const header = [
-  'Agent | Task | Ran it | To Operation p50 (s) | p90 (s) | Agent calls | Searches | Tool loads | Turn p50 (s)',
-  '--- | --- | --- | --- | --- | --- | --- | --- | ---',
+  'Agent | Task | Ran it | To Operation p50 (s) | p90 (s) | Agent calls | Searches | Tool loads | Runs | Failed runs | Turn p50 (s)',
+  '--- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---',
 ];
 
 const distinct = (values: readonly string[]): string[] => [...new Set(values)];

@@ -37,12 +37,17 @@ export type RunMeasure = {
   searchesBefore: number;
   // Tool searches the Agent ran to load deferred tools, such as Claude Code's `ToolSearch`.
   toolLoadsBefore: number;
+  // The Agent's `operation_run` calls before and including the expected Operation, and how many of them failed.
+  runsBefore: number;
+  failedRunsBefore: number;
   turnMs: number | null;
   model: string | null;
   totalTokens: number | null;
 };
 
 const toolLoad = /toolsearch|tool_search|all_tools/i;
+
+const operationRun = /operation_run/i;
 
 const expectedCall = (
   calls: readonly FeedCall[],
@@ -69,10 +74,19 @@ const turnLength = ({ startedAt, endedAt }: FirstTurn): number | null =>
 function counted(
   calls: readonly FeedCall[],
   found: FeedCall | undefined,
-): Pick<RunMeasure, 'agentCallsBefore' | 'searchesBefore' | 'toolLoadsBefore'> {
+): Pick<
+  RunMeasure,
+  | 'agentCallsBefore'
+  | 'searchesBefore'
+  | 'toolLoadsBefore'
+  | 'runsBefore'
+  | 'failedRunsBefore'
+> {
   const before = found ? calls.filter((call) => call.at <= found.at) : calls;
 
   const agent = before.filter((call) => !call.argo);
+
+  const runs = agent.filter((call) => operationRun.test(call.name));
 
   return {
     agentCallsBefore: agent.length,
@@ -80,6 +94,8 @@ function counted(
       (call) => call.argo && call.name === 'operations.list',
     ).length,
     toolLoadsBefore: agent.filter((call) => toolLoad.test(call.name)).length,
+    runsBefore: runs.length,
+    failedRunsBefore: runs.filter((call) => call.status === 'failed').length,
   };
 }
 
