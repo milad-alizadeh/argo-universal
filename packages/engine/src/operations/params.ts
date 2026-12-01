@@ -1,6 +1,7 @@
 import { operations, type OperationId } from '@repo/contracts/operations';
 import {
-  catalogEntry,
+  agentOperations,
+  catalogLine,
   operationUsage,
 } from '@repo/contracts/operations/catalog';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
@@ -32,8 +33,8 @@ export function validateParams<Id extends OperationId>(
   }
 }
 
-// How many edits turn one string into the other.
-function distance(a: string, b: string): number {
+// Levenshtein distance: how many single-character edits turn one string into the other.
+function editDistance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, index) => index);
 
   for (const [i, left] of [...a].entries()) {
@@ -57,18 +58,17 @@ function distance(a: string, b: string): number {
 const closestCount = 3;
 
 // The Operations an Agent may run whose ids are nearest the one it guessed, as catalog lines.
-function closest(id: string): string[] {
+function closestEntries(id: string): string[] {
   const wanted = id.toLowerCase();
 
-  return Object.values(operations)
-    .filter(({ policy }) => policy !== 'person-only')
+  return agentOperations()
     .map((operation) => ({
       operation,
-      edits: distance(wanted, operation.id.toLowerCase()),
+      edits: editDistance(wanted, operation.id.toLowerCase()),
     }))
     .toSorted((a, b) => a.edits - b.edits)
     .slice(0, closestCount)
-    .map(({ operation }) => `- ${catalogEntry(operation)}`);
+    .map(({ operation }) => catalogLine(operation));
 }
 
 // The Server takes any id and looks it up, so an unknown one is a caller's usage error that names the nearest ones.
@@ -82,7 +82,7 @@ export function requireOperationId(id: string): OperationId {
       code: 'BAD_REQUEST',
       message: [
         `Unknown Operation ${id}. Closest:`,
-        ...closest(id),
+        ...closestEntries(id),
         'Search others with operation_list or argo operations.',
       ].join('\n'),
     });

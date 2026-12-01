@@ -23,8 +23,12 @@ export function operationUsage(operation: OperationDefinition): string {
   ].join('\n');
 }
 
-const catalogLine = (operation: OperationDefinition): string =>
+export const catalogLine = (operation: OperationDefinition): string =>
   `- ${catalogEntry(operation)}`;
+
+// The Operations an Agent may run: every one but the App-only ones.
+export const agentOperations = (): OperationDefinition[] =>
+  Object.values(operations).filter(({ policy }) => policy !== 'person-only');
 
 const sessionConfigExample = {
   configOptions: [{ configId: '<configId>', value: '<value>' }],
@@ -50,7 +54,7 @@ export const operationCatalog = ({
 }: CatalogChoices = {}): string =>
   [
     catalogIntroduction,
-    ...Object.values(operations)
-      .filter(({ id, policy }) => policy !== 'person-only' && !hidden.has(id))
+    ...agentOperations()
+      .filter(({ id }) => !hidden.has(id))
       .map(catalogLine),
   ].join('\n');

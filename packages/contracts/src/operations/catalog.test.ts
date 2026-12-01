@@ -41,10 +41,13 @@ it('shows the values a param takes where its name alone does not say', () => {
   expect(lineOf('session.setConfigOption')).toContain('type: id|boolean');
 });
 
-it('shows a union param by its type tags, and an array of small objects by its keys', () => {
+it('shows a union param by its type tags', () => {
   expect(lineOf('project.scheduleCreate')).toContain(
     'cadence: {type: interval|daily|weekdays|weekly|custom}',
   );
+});
+
+it('shows an array of small objects by its keys', () => {
   expect(lineOf('session.setTodos')).toContain(
     '(todos: [{content, status?}], sessionId?)',
   );

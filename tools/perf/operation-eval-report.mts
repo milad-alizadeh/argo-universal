@@ -41,9 +41,7 @@ const counts = [
 const present = (values: readonly (number | null)[]): number[] =>
   values.filter((value) => value !== null);
 
-const average = <
-  Field extends (typeof counts)[number],
->(
+const average = <Field extends (typeof counts)[number]>(
   records: readonly EvalRecord[],
   field: Field,
 ): string => mean(records.map((record) => record[field]));
@@ -57,7 +55,6 @@ function timing(found: readonly EvalRecord[]): string[] {
     seconds(percentile(toOperation, 0.9)),
   ];
 }
-
 
 // The measured columns of one row: runs that reached the Operation, its timing, the calls before it, and the Turn.
 function measured(records: readonly EvalRecord[]): string[] {

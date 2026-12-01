@@ -14,8 +14,18 @@ const mostKeys = 4;
 const isSchema = (value: unknown): value is JsonSchema =>
   typeof value === 'object' && value !== null;
 
+// A union's member schemas, or null when the schema is not a union.
+const unionOf = (schema: JsonSchema): JsonSchema[] | null => {
+  const members = schema.oneOf ?? schema.anyOf;
+
+  return members ? members.filter(isSchema) : null;
+};
+
 const variantsOf = (schema: JsonSchema): JsonSchema[] =>
-  (schema.anyOf ?? schema.oneOf ?? [schema]).filter(isSchema);
+  unionOf(schema) ?? [schema];
+
+const optionalMark = (name: string, required: boolean): string =>
+  required ? name : `${name}?`;
 
 const requiredIn = (variant: JsonSchema, name: string): boolean =>
   variant.required?.includes(name) ?? false;
@@ -54,11 +64,11 @@ function valuesOf(schema: JsonSchema): string[] | null {
 
   if (schema.enum) return schema.enum.map(String);
 
-  const variants = schema.anyOf ?? schema.oneOf;
+  const variants = unionOf(schema);
 
   if (!variants) return null;
 
-  const values = variants.filter(isSchema).map(valuesOf);
+  const values = variants.map(valuesOf);
 
   return values.every((value) => value !== null) ? values.flat() : null;
 }
@@ -75,19 +85,17 @@ const keyList = (schema: JsonSchema): string | null => {
   if (keys.length === 0 || keys.length > mostKeys) return null;
 
   return keys
-    .map((key) => (requiredIn(schema, key) ? key : `${key}?`))
+    .map((key) => optionalMark(key, requiredIn(schema, key)))
     .join(', ');
 };
 
 // A union of objects told apart by `type`, as `{type: a|b}`; its other fields are in the input schema.
 function tagged(schema: JsonSchema): string | null {
-  const variants = schema.oneOf ?? schema.anyOf;
+  const variants = unionOf(schema);
 
   if (!variants) return null;
 
-  const tags = variants
-    .filter(isSchema)
-    .map((variant) => propertyOf(variant, 'type')?.const);
+  const tags = variants.map((variant) => propertyOf(variant, 'type')?.const);
 
   if (tags.some((tag) => tag === undefined)) return null;
 
@@ -106,7 +114,7 @@ function itemShape(schema: JsonSchema): string | null {
 }
 
 // What a param takes, where its name alone doesn't say: its values, its union's tags, or its items' keys.
-function hint(schemas: JsonSchema[]): string | null {
+function shapeOf(schemas: JsonSchema[]): string | null {
   const values = schemas.map(valuesOf);
 
   if (values.length > 0 && values.every((value) => value !== null))
@@ -120,8 +128,8 @@ function hint(schemas: JsonSchema[]): string | null {
 }
 
 const paramText = ({ name, required, schemas }: Param): string => {
-  const label = required ? name : `${name}?`;
-  const shape = hint(schemas);
+  const label = optionalMark(name, required);
+  const shape = shapeOf(schemas);
 
   return shape ? `${label}: ${shape}` : label;
 };
