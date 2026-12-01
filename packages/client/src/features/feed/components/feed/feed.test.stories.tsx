@@ -14,12 +14,14 @@ import {
   fullyInViewport,
   markMiddleOfView,
   markSettledMiddleOfView,
+  scrollAwayFromEnd,
   scrollAwayWait,
   scrolledToEnd,
   scrollToTop,
   scrollUp,
 } from './feed-reader.mocks';
 import {
+  arrivingMessage,
   arrivingRow,
   longRows,
   olderPromptRows,
@@ -210,6 +212,7 @@ export const UserScrollStopsRestoring: Story = {
 };
 
 const switchSessionLabel = 'Switch Session';
+const returnToSessionLabel = 'Return to Session';
 
 function RetainedFeed(): React.JSX.Element {
   const [visible, setVisible] = useState(true);
@@ -217,7 +220,7 @@ function RetainedFeed(): React.JSX.Element {
   return (
     <>
       <Button
-        label={switchSessionLabel}
+        label={visible ? switchSessionLabel : returnToSessionLabel}
         onPress={() => setVisible((current) => !current)}
       />
       <RetainedPageVisibility value={visible}>
@@ -235,29 +238,37 @@ function returningToRetainedFeed(readingHistory: boolean): Story {
       const scroll = await canvas.findByTestId(feedScrollId);
       await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true));
 
-      if (readingHistory) {
-        scrollUp(scroll, scroll.clientHeight);
-        await waitFor(() => expect(scrolledToEnd(scroll)).toBe(false));
-      }
-
-      await afterTwoFrames();
-      const height = scroll.scrollHeight;
-      const offset = scroll.scrollTop;
+      if (readingHistory) await scrollAwayFromEnd(canvas, scroll);
+      const readingPlace = readingHistory
+        ? await markSettledMiddleOfView(scroll)
+        : null;
 
       const switchSession = canvas.getByRole('button', {
         name: switchSessionLabel,
       });
+      const feed = within(scroll);
 
       await userEvent.click(switchSession);
+      const returnToSession = await canvas.findByRole('button', {
+        name: returnToSessionLabel,
+      });
       sendRow(arrivingRow);
-      await waitFor(() => expect(scroll.scrollHeight).toBeGreaterThan(height));
-      await userEvent.click(switchSession);
+      // Legend List can revise estimates for other rows as this one arrives.
+      if (readingPlace) {
+        await canvas.findByRole('button', { name: 'Jump to latest, new rows' });
+      } else {
+        await feed.findByText(arrivingMessage);
+      }
+      await userEvent.click(returnToSession);
+      await canvas.findByRole('button', { name: switchSessionLabel });
 
-      if (readingHistory) {
-        await afterTwoFrames();
-        await expect(Math.abs(scroll.scrollTop - offset)).toBeLessThan(2);
+      if (readingPlace) {
+        const restored = await markSettledMiddleOfView(scroll);
+        await expect(restored.element).toBe(readingPlace.element);
+        await expect(Math.abs(restored.top - readingPlace.top)).toBeLessThan(2);
       } else {
         await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true));
+        await expect(feed.getByText(arrivingMessage)).toBeVisible();
       }
     },
   };
