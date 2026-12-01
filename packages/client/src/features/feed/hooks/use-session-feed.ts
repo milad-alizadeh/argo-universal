@@ -58,7 +58,6 @@ export function useSessionFeed(
     view,
     snapshot,
     hasOlder: feed.epoch === null || feed.hasOlder,
-    historyCursor: feed.startCursor,
     revision: feed.revision,
     workRevision: newestWorkRevision(feed.rows),
     liveToolCall: findLiveToolCall(feed.rows, snapshot),

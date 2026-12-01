@@ -6,8 +6,8 @@ import {
   OpenContext,
   contentAccessibility,
 } from './collapsible-context';
-import { LayoutSyncedContent } from './collapsible-layout-content';
 import type { CollapsibleContentProps as ContentProps } from './collapsible-props';
+import { SnappedContent } from './collapsible-snapped-content';
 import {
   useWebContentMotion,
   type WebContentMotion,
@@ -78,12 +78,11 @@ function WebContent({ forceMount, ...props }: ContentProps): ReactElement {
   );
 }
 
-// The web animates with CSS; a layout-synced list animates with its rows instead.
-export function CollapsibleContent(props: ContentProps): ReactElement {
+// The web animates with CSS; inside a virtualized list the content snaps instead.
+export function CollapsibleContent(props: ContentProps): ReactElement | null {
   const layoutSync = useContext(CollapsibleLayoutSyncContext);
 
-  if (layoutSync)
-    return <LayoutSyncedContent {...props} layoutSync={layoutSync} />;
+  if (layoutSync) return <SnappedContent {...props} layoutSync={layoutSync} />;
 
   return <WebContent {...props} />;
 }

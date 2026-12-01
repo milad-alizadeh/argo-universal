@@ -213,8 +213,8 @@ catalogs:
       specifier: 0.3.31
       version: 0.3.31
     '@legendapp/list':
-      specifier: 3.7.3
-      version: 3.7.3
+      specifier: 3.9.2
+      version: 3.9.2
     '@lexical/code':
       specifier: 0.52.0
       version: 0.52.0
@@ -685,7 +685,7 @@ catalogs:
       version: 4.6.5
 
 patchedDependencies:
-  '@legendapp/list@3.7.3': ca91ad28783cd02938094f549fdc8d9d980664b56cdfe543752a8fe54d6605a7
+  '@legendapp/list@3.9.2': 5dd3b8988ebe8ed3e851e4de5bceb32a65f6db407106ce634f7b6d8a30d3c973
   '@shopify/react-native-skia@2.14.0': ea484a5a869d6b10039152280589152df76461176c7e4183a668d3aa86c441b8
   expo-router@58.0.25: 4a9edf03fb59cb2d90fa0a02b8a6713f2cf3170354c4a01bb20e7d994b8c9dd9
 
@@ -1280,7 +1280,7 @@ importers:
     dependencies:
       '@legendapp/list':
         specifier: 'catalog:'
-        version: 3.7.3(patch_hash=ca91ad28783cd02938094f549fdc8d9d980664b56cdfe543752a8fe54d6605a7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 3.9.2(patch_hash=5dd3b8988ebe8ed3e851e4de5bceb32a65f6db407106ce634f7b6d8a30d3c973)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@noble/ciphers':
         specifier: 'catalog:'
         version: 2.4.0
@@ -1707,7 +1707,7 @@ importers:
         version: 1.0.14(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@legendapp/list':
         specifier: 'catalog:'
-        version: 3.7.3(patch_hash=ca91ad28783cd02938094f549fdc8d9d980664b56cdfe543752a8fe54d6605a7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 3.9.2(patch_hash=5dd3b8988ebe8ed3e851e4de5bceb32a65f6db407106ce634f7b6d8a30d3c973)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@lexical/code':
         specifier: 'catalog:'
         version: 0.52.0(typescript@7.0.2)
@@ -3569,8 +3569,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@legendapp/list@3.7.3':
-    resolution: {integrity: sha512-trGu1i4xo1+r6gG6GI3qrrZAfYHbB25uVj32/KnxhaQ7/eW4AqzhM5cW21Oye4dpg+180Ts1aejRuI8z6Xc4eg==}
+  '@legendapp/list@3.9.2':
+    resolution: {integrity: sha512-xIrVg6Oy1UKbYXQPc2yBfWEWBFT6T+dZ4WOSUUKmOXSkr9PhcTRjmg03vGDZJBvLoN592bzgWqAo61vKig5KLg==}
     peerDependencies:
       react: '*'
       react-dom: '*'
@@ -10563,7 +10563,7 @@ snapshots:
       '@csstools/css-color-parser': 4.2.5(@csstools/css-parser-algorithms@4.0.2(@csstools/css-tokenizer@4.0.2))(@csstools/css-tokenizer@4.0.2)
       '@csstools/css-parser-algorithms': 4.0.2(@csstools/css-tokenizer@4.0.2)
       '@csstools/css-tokenizer': 4.0.2
-      lru-cache: 11.5.3
+      lru-cache: 11.5.4
     optional: true
 
   '@asamuzakjp/dom-selector@9.2.3':
@@ -10571,7 +10571,7 @@ snapshots:
       bidi-js: 1.1.0
       css-tree: 3.2.1
       is-potential-custom-element-name: 1.0.1
-      lru-cache: 11.5.3
+      lru-cache: 11.5.4
     optional: true
 
   '@babel/code-frame@7.29.7':
@@ -12161,7 +12161,7 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@legendapp/list@3.7.3(patch_hash=ca91ad28783cd02938094f549fdc8d9d980664b56cdfe543752a8fe54d6605a7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
+  '@legendapp/list@3.9.2(patch_hash=5dd3b8988ebe8ed3e851e4de5bceb32a65f6db407106ce634f7b6d8a30d3c973)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
     dependencies:
       react: 19.3.0
       use-sync-external-store: 1.7.0(react@19.3.0)
@@ -16418,7 +16418,7 @@ snapshots:
       decimal.js: 10.6.0
       html-encoding-sniffer: 7.0.0(@noble/hashes@2.4.0)
       is-potential-custom-element-name: 1.0.1
-      lru-cache: 11.5.3
+      lru-cache: 11.5.4
       parse5: 8.0.1
       saxes: 6.0.0
       tough-cookie: 6.0.2

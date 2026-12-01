@@ -128,7 +128,6 @@ function GrowingSpeech(): JSX.Element {
       <Feed
         {...feedArgs}
         sessionId="conversation-motion"
-        conversationActive
         items={speechHistory}
         partials={[{ ...voice, text }]}
       />
@@ -136,41 +135,22 @@ function GrowingSpeech(): JSX.Element {
   );
 }
 
-export const FollowsGrowingSpeechThroughIntermediateOffsets: Story = {
+// The Feed follows its end at once (Legend List's `maintainScrollAtEnd`): growing speech leaves the reader at the end.
+export const FollowsGrowingSpeechToTheEnd: Story = {
   play: async ({ mount, userEvent }) => {
     await settleLayout('phone');
     const canvas = await mount(<GrowingSpeech />);
     const scroll = await canvas.findByTestId(feedScrollId);
     await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true), settleWait);
     const start = scroll.scrollTop;
-    const offsets = new Set<number>();
-    let frame = 0;
 
-    function sample(): void {
-      offsets.add(scroll.scrollTop);
-      frame = requestAnimationFrame(sample);
-    }
-
-    frame = requestAnimationFrame(sample);
-
-    try {
-      await userEvent.click(
-        canvas.getByRole('button', { name: 'Expand speech' }),
-      );
-      await waitFor(async () => {
-        await expect(scroll.scrollTop).toBeGreaterThan(start);
-        await expect(scrolledToEnd(scroll)).toBe(true);
-      }, settleWait);
-    } finally {
-      cancelAnimationFrame(frame);
-    }
-
-    const end = scroll.scrollTop;
-
-    const intermediate = [...offsets].filter(
-      (offset) => offset > start + 1 && offset < end - 2,
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Expand speech' }),
     );
 
-    await expect(intermediate.length).toBeGreaterThan(0);
+    await waitFor(async () => {
+      await expect(scroll.scrollTop).toBeGreaterThan(start);
+      await expect(scrolledToEnd(scroll)).toBe(true);
+    }, settleWait);
   },
 };

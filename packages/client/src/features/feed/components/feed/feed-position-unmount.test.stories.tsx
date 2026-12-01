@@ -6,8 +6,8 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { expect, waitFor } from 'storybook/test';
-import { useFeedOnScroll } from './feed-scroll-drawing';
 import { scrollMemory } from './feed-scroll-memory';
+import { useFeedOnScroll } from './use-feed-position-save';
 
 const sessionId = 'unmounting-session';
 
