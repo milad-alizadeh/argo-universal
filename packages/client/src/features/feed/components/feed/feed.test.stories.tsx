@@ -212,6 +212,7 @@ export const UserScrollStopsRestoring: Story = {
 };
 
 const switchSessionLabel = 'Switch Session';
+
 const returnToSessionLabel = 'Return to Session';
 
 function RetainedFeed(): React.JSX.Element {
@@ -239,6 +240,7 @@ function returningToRetainedFeed(readingHistory: boolean): Story {
       await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true));
 
       if (readingHistory) await scrollAwayFromEnd(canvas, scroll);
+
       const readingPlace = readingHistory
         ? await markSettledMiddleOfView(scroll)
         : null;
@@ -246,19 +248,22 @@ function returningToRetainedFeed(readingHistory: boolean): Story {
       const switchSession = canvas.getByRole('button', {
         name: switchSessionLabel,
       });
+
       const feed = within(scroll);
 
       await userEvent.click(switchSession);
+
       const returnToSession = await canvas.findByRole('button', {
         name: returnToSessionLabel,
       });
+
       sendRow(arrivingRow);
+
       // Legend List can revise estimates for other rows as this one arrives.
-      if (readingPlace) {
-        await canvas.findByRole('button', { name: 'Jump to latest, new rows' });
-      } else {
-        await feed.findByText(arrivingMessage);
-      }
+      await (readingPlace
+        ? canvas.findByRole('button', { name: 'Jump to latest, new rows' })
+        : feed.findByText(arrivingMessage));
+
       await userEvent.click(returnToSession);
       await canvas.findByRole('button', { name: switchSessionLabel });
 
