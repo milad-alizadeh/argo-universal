@@ -38,17 +38,10 @@ export function FeedList(props: FeedListProps): React.JSX.Element {
       <OrbContinuity>
         <LiveHeaderMeasurement>
           <FeedScroll
+            {...props}
             list={list}
-            entries={props.entries}
             opening={position.opening}
             atEnd={position.atEnd}
-            sessionId={props.sessionId}
-            opensAtStart={props.opensAtStart}
-            loadingOlder={props.loadingOlder}
-            onStartReached={props.onStartReached}
-            imageUrl={props.imageUrl}
-            now={props.now}
-            onOpenSubagent={props.onOpenSubagent}
           />
         </LiveHeaderMeasurement>
       </OrbContinuity>

@@ -33,7 +33,8 @@ interface OpeningInput {
 
 /*
  * A Feed read without a Composer opens on its first row. Any other opens where the reader left it, when that row is
- * among the rows held, and at its end otherwise. The list places itself from these props; the Feed never scrolls it.
+ * among the rows held, and at its end otherwise. The list places itself from these props; the Feed scrolls it only
+ * when the reader presses Jump to latest.
  */
 export function feedOpening({
   entries,

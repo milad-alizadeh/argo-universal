@@ -297,6 +297,8 @@ A check should enforce the first rule, because every fault in this report came f
 
 ### The path, in order
 
+This table is the plan as researched. Steps 3 and 5 to 8 are built; "What was built, and what the iPhone measured" below has the outcome, and ADR-0069 the decision.
+
 | # | Step | Size | State |
 |---|---|---|---|
 | 1 | Land #2774: the menu host no longer lays a message out three times | Small | Open PR |
