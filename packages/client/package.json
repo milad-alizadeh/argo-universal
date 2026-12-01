@@ -17,6 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@expo/ui": "catalog:",
     "@legendapp/list": "catalog:",
     "@noble/ciphers": "catalog:",
     "@noble/curves": "catalog:",
@@ -43,9 +44,11 @@
     "expo-document-picker": "catalog:",
     "expo-file-system": "catalog:",
     "expo-image-picker": "catalog:",
+    "expo-keep-awake": "catalog:",
     "expo-router": "catalog:",
     "expo-secure-store": "catalog:",
     "expo-symbols": "catalog:",
+    "expo-widgets": "catalog:",
     "lru-cache": "catalog:",
     "marked": "catalog:",
     "qrcode-generator": "catalog:",

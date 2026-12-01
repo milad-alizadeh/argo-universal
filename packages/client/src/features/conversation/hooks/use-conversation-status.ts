@@ -58,18 +58,23 @@ function useConversationUpdate(): ConversationUpdate | undefined {
 }
 
 // The Conversation's standing: read once, then followed from the Server on every Device, with a call this App is placing.
-export function useConversationStatus(): ConversationStatus {
+export function useServerConversationStatus(): ConversationStatus {
   const trpc = useTRPC();
   const read = useQuery(trpc.conversation.status.queryOptions());
-  const placed = usePlacedConversation();
   const update = useConversationUpdate();
 
   return useMemo(
-    () =>
-      withPlacedConversation(
-        { ...loadingStatus, ...read.data, ...update },
-        placed,
-      ),
-    [read.data, update, placed],
+    () => ({ ...loadingStatus, ...read.data, ...update }),
+    [read.data, update],
+  );
+}
+
+export function useConversationStatus(): ConversationStatus {
+  const status = useServerConversationStatus();
+  const placed = usePlacedConversation();
+
+  return useMemo(
+    () => withPlacedConversation(status, placed),
+    [status, placed],
   );
 }
