@@ -1,6 +1,9 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import appConfig from './app.config';
+import appJson from './app.json';
+
+const devClient = 'expo-dev-client';
 
 // The parts of app.json the variant touches, and one it must keep.
 const written: Partial<ExpoConfig> = {
@@ -10,7 +13,7 @@ const written: Partial<ExpoConfig> = {
     bundleIdentifier: 'dev.argo.app',
     infoPlist: { NSBonjourServices: ['_argo._tcp'] },
   },
-  plugins: ['expo-router', 'expo-dev-client'],
+  plugins: ['expo-router', devClient],
 };
 
 const context: ConfigContext = {
@@ -31,8 +34,13 @@ afterEach(() => {
 });
 
 describe('app config', () => {
+  // The variant finds the plugin by this exact entry; a tuple here would leave `exp+argo` claimed.
+  it('finds expo-dev-client in app.json as the variant looks for it', () => {
+    expect(appJson.expo.plugins).toContain(devClient);
+  });
+
   it('is app.json as written when no variant is asked for', () => {
-    expect(appConfig(context)).toBe(written);
+    expect(appConfig(context)).toEqual(written);
   });
 
   describe('the Release variant', () => {
@@ -44,17 +52,20 @@ describe('app config', () => {
       expect(release().scheme).toBe('argo-release');
     });
 
-    it('shows its own name under the icon and keeps the project name', () => {
-      const config = release();
+    it('shows its own name under the icon', () => {
+      expect(release().ios?.infoPlist?.CFBundleDisplayName).toBe(
+        'Argo Release',
+      );
+    });
 
-      expect(config.ios?.infoPlist?.CFBundleDisplayName).toBe('Argo Release');
-      expect(config.name).toBe('Argo');
+    it('keeps the name the Xcode project is made from', () => {
+      expect(release().name).toBe('Argo');
     });
 
     it('does not claim the link Expo opens a development build with', () => {
       expect(release().plugins).toEqual([
         'expo-router',
-        ['expo-dev-client', { addGeneratedScheme: false }],
+        [devClient, { addGeneratedScheme: false }],
       ]);
     });
 

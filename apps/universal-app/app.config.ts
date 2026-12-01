@@ -1,7 +1,7 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /**
- * `APP_VARIANT=release` at `expo prebuild` gives the iOS App its own bundle id, name and link schemes, so a
+ * `APP_VARIANT=release` at `expo prebuild` gives the iOS App its own bundle id, name and link scheme, so a
  * Release build installs beside the development build on one Device and neither replaces the other or
  * answers the other's links (docs.expo.dev/tutorial/eas/multiple-app-variants). Everything else comes
  * from app.json.
