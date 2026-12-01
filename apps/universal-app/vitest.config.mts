@@ -6,7 +6,11 @@ export default defineProject({
   test: {
     passWithNoTests: true,
     projects: createNodeTestProjects({
-      include: ['src/**/*.test.ts', 'plugins/**/*.test.ts'],
+      include: [
+        'src/**/*.test.ts',
+        'plugins/**/*.test.ts',
+        'app.config.test.ts',
+      ],
     }),
   },
 });

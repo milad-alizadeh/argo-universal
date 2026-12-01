@@ -39,6 +39,25 @@ cd ios && EXPO_PUBLIC_ARGO_PAIR_LINK=1 CI=1 TMPDIR=<own dir>/ xcodebuild -worksp
 xcrun simctl install <udid> <own dd>/Build/Products/Release-iphonesimulator/Argo.app
 ```
 
+**Build a Release app for a phone**, beside the development build:
+
+```sh
+cd apps/universal-app
+APP_VARIANT=release CI=1 pnpm exec expo prebuild --platform ios --no-install --clean
+(cd ios && pod install)
+cd ios && CI=1 TMPDIR=<own dir>/ xcodebuild -workspace Argo.xcworkspace -scheme Argo -configuration Release \
+  -sdk iphoneos -destination generic/platform=iOS -derivedDataPath <own dd> \
+  -allowProvisioningUpdates DEVELOPMENT_TEAM=<team id> CODE_SIGN_STYLE=Automatic build
+xcrun devicectl device install app --device <udid> <own dd>/Build/Products/Release-iphoneos/Argo.app
+```
+
+- `APP_VARIANT=release` (`app.config.ts`) makes it `dev.argo.app.release`, named "Argo Release", with the link scheme `argo-release`, so it installs beside `dev.argo.app` and neither answers the other's links. The Xcode project is still `Argo`. Without the variable the build replaces the development build.
+- `generic/platform=iOS` builds without touching the phone. The team's wildcard profile signs it, so no new App ID is needed.
+- An install over the same bundle id keeps the app's data, pairing included.
+- Unset `NODE_PATH` first in a Session's shell. The Server's own start script leaves one that points at the main checkout, so `node` resolves packages the App does not depend on directly, `expo-modules-core` among them, from the main checkout and not from yours.
+- **A Release app that dies at launch with `dyld: Symbol not found`** links a precompiled Expo module against an `ExpoModulesCore` it was not built for. `pod install` lists the precompiled ones (`📦`). Find the pair with `nm -gu <App>/Frameworks/<Module>.framework/<Module>` against `nm -gU` of `ExpoModulesCore`, then name the package in `expo.autolinking.ios.buildFromSource` in `apps/universal-app/package.json` until Expo's versions agree. `expo-camera` is there for this reason (`docs/research/release-build.md`).
+- Nothing attaches to a Release app: no Hermes debugger, no dev menu, no `console.log`. `docs/research/release-build.md` says how its numbers were taken.
+
 - Give every checkout its own `TMPDIR` (with a trailing slash, created first) when it runs `xcodebuild`. Metro's transform cache is `$TMPDIR/metro-cache`, shared by every checkout on the Mac, and a Before build followed by an After build failed with `Unable to resolve module ./../../../../../../../before/packages/...` from `expo/dom/entry.js`: the cache held the other checkout's paths. Do not delete `/tmp/metro-cache`; other agents use it. `EXPO_METRO_CACHE_KEY_VERSION` did not help.
 - Two checkouts can each run `pnpm install`, `expo prebuild` and `pod install` at once. A Release build is about 10 minutes, a cold `pod install` about 4.
 - `EXPO_PUBLIC_ARGO_PAIR_LINK=1` is the build flag that lets `argo://pair?invite=<writePairingInvite(invite)>&host=127.0.0.1&port=<port>` pair the App with no camera. The owner side is `connectOwner` from `e2e/owner.ts`: `pairing.mint`, then `pairing.allow` on the `pairing.registered` stream. The system's "Open in Argo?" sheet needs one tap.
