@@ -37,11 +37,12 @@ function layout({ endTarget }: ActivityProps): LiveActivityLayout {
 }
 
 const name = 'ArgoConversation';
+
 const activity = createLiveActivity(name, layout);
 
 function dismiss(instance: LiveActivity<ActivityProps>): void {
-  void instance.end('immediate').catch((error: unknown) => {
-    console.warn('Could not dismiss the Conversation Live Activity', error);
+  void instance.end('immediate').catch((error: Error): void => {
+    console.error('Could not dismiss the Conversation Live Activity', error);
   });
 }
 
@@ -66,9 +67,11 @@ export function ConversationLiveActivity({
         endConversation();
     });
 
-    return () => {
+    return (): void => {
       subscription.remove();
+
       if (current.current) dismiss(current.current);
+
       current.current = null;
     };
   }, [endTarget]);
@@ -79,7 +82,7 @@ export function ConversationLiveActivity({
     try {
       current.current = activity.start({ endTarget });
     } catch (error) {
-      console.warn('Could not start the Conversation Live Activity', error);
+      console.error('Could not start the Conversation Live Activity', error);
     }
   }, [active, endTarget]);
 

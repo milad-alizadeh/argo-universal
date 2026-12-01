@@ -87,27 +87,6 @@ export function ConversationConnectionHost({
     connection.failedConversationId,
   );
 
-  const answered = useSyncExternalStore(
-    connection.subscribe,
-    connection.conversationId,
-    connection.conversationId,
-  );
-
-  const conversation = status.conversation;
-  const owned =
-    conversation && conversation.conversationId === answered && !failed
-      ? conversation
-      : null;
-  const keepScreenAwake = Platform.OS === 'ios' && active && owned;
-
-  const end = (): void => {
-    if (!owned || connection.conversationId() !== owned.conversationId) return;
-
-    placedConversation.release(owned.sessionId);
-    follower.hangUp();
-    onHangUp?.(owned);
-  };
-
   useEffect(
     () =>
       follower.hear(status, reopen, {
@@ -120,6 +99,57 @@ export function ConversationConnectionHost({
 
   return (
     <ConversationConnectionProvider value={connection}>
+      <ConversationSystemControls
+        connection={connection}
+        conversation={status.conversation}
+        active={active}
+        failed={failed}
+        hangUp={() => follower.hangUp()}
+        onHangUp={onHangUp}
+      />
+      {children}
+    </ConversationConnectionProvider>
+  );
+}
+
+function ConversationSystemControls({
+  connection,
+  conversation,
+  active,
+  failed,
+  hangUp,
+  onHangUp,
+}: {
+  connection: ConversationConnection;
+  conversation: Conversation | null;
+  active: boolean;
+  failed: string | undefined;
+  hangUp: () => void;
+  onHangUp?: HostProps['onHangUp'];
+}): JSX.Element {
+  const answered = useSyncExternalStore(
+    connection.subscribe,
+    connection.conversationId,
+    connection.conversationId,
+  );
+
+  const owned =
+    conversation && conversation.conversationId === answered && !failed
+      ? conversation
+      : null;
+
+  const keepScreenAwake = Platform.OS === 'ios' && active && owned;
+
+  const end = (): void => {
+    if (!owned || connection.conversationId() !== owned.conversationId) return;
+
+    placedConversation.release(owned.sessionId);
+    hangUp();
+    onHangUp?.(owned);
+  };
+
+  return (
+    <>
       {keepScreenAwake ? <KeepConversationScreenAwake /> : null}
       {onHangUp && (
         <ConversationLiveActivity
@@ -128,8 +158,7 @@ export function ConversationConnectionHost({
           end={end}
         />
       )}
-      {children}
-    </ConversationConnectionProvider>
+    </>
   );
 }
 
