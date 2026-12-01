@@ -164,3 +164,52 @@ it(
   },
   slow,
 );
+
+// A Session on the default branch, such as a Local Checkout on main, did not open the pull requests that merge main elsewhere.
+const mergedBack = (number: number): [string, FixturePull] =>
+  pullOf(ownRepository, number, {
+    state: 'closed',
+    merged: true,
+    head: headFrom('owner', 'trunk'),
+  });
+
+it(
+  "attaches nothing on the origin's default branch, whatever pull requests come from it",
+  async () => {
+    const run = await journey();
+
+    run.github.defaultBranches.set(ownRepository, 'trunk');
+    run.github.pulls.set(...mergedBack(30));
+    run.github.pulls.set(...mergedBack(31));
+    switchBranch(run, 'trunk');
+
+    expect(await discoverUnlessAttached(run)).toEqual({
+      result: 'no-match',
+      branch: 'trunk',
+      repositories: [],
+    });
+    expect(run.github.listReads()).toEqual([]);
+    expect(await changesOf(run)).toEqual([]);
+  },
+  slow,
+);
+
+it(
+  "still finds a fork's pull request from its default branch in the repository it was forked from",
+  async () => {
+    const run = await journey();
+
+    run.github.parents.set(ownRepository, upstream);
+    run.github.pulls.set(...mergedBack(32));
+    run.github.pulls.set(
+      ...pullOf(upstream, 40, { head: headFrom('owner', 'main') }),
+    );
+    switchBranch(run, 'main');
+
+    expect(await discover(run)).toEqual({
+      result: 'found',
+      pullRequests: [{ repository: upstream, number: 40 }],
+    });
+  },
+  slow,
+);

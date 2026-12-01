@@ -68,6 +68,14 @@ Owner, 2026-11-19, #2470. A person detached a pull request and the Turn-end run 
 - **An Agent attaches a detached pull request only when the person asks.** An Agent's `github.attach` of one is refused unless it passes `again: true`. A person's attach is always the person asking.
 - The Issue tracker keeps the same mark for an Issue detached from a Session, and its `attach` takes the same `again`.
 
+## The default branch proposes nothing to its own repository
+
+Owner, 2026-12-01. A Local Session on `main` in a repository whose history holds pull requests from `main` into feature branches had every one of them attached at its first Turn end, because discovery asks for the pull requests whose head is the branch, in any state. Where this section conflicts with the sections above, this section holds.
+
+- **Discovery never looks in the origin for its default branch.** When the Session's branch is the default branch GitHub reports for the origin, `github.discover`, the Turn-end run included, does not ask the origin for that branch's pull requests. A pull request from the default branch into the same repository, such as one merging main into a feature branch, is never a Session's work.
+- **A fork's default branch is still looked for upstream.** A fork's `main` proposed to the repository it was forked from is found as before.
+- With nothing to look in, the answer is `no-match` with no repositories. Pull requests already attached stay until detached.
+
 ## The Plugin stores each pull request's last read
 
 Decided by the owner on 2026-11-14. The Session row and the Changes read the same pull request through two paths, each with its own in-memory last answer and its own rule for a slow or failed read, so the row could say Open while the Workbench drew nothing. Where this section conflicts with the decisions above, this section holds.
