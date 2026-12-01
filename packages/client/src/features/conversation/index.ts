@@ -35,5 +35,3 @@ export {
 } from './hooks/use-device-meters';
 
 export { useListedConversation } from './hooks/use-listed-conversation';
-
-export { phoneGlowLevel } from './stores/phone-glow-level';

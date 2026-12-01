@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { VoiceBeam } from 'react-native-voice-glow';
 import { useUniwind } from 'uniwind';
+import { useVoiceGlowLevel } from './voice-glow-level.native';
 import type { VoiceGlowProps } from './voice-glow-props';
 
 const fade = 96;
@@ -28,10 +29,10 @@ function GlowMask(): ReactElement {
 
 export function VoiceGlow({
   active = false,
-  nativeLevel,
   children,
 }: VoiceGlowProps): ReactElement {
   const { theme } = useUniwind();
+  const level = useVoiceGlowLevel(active);
   const [hasGlow, setHasGlow] = useState(active);
 
   if (active && !hasGlow) setHasGlow(true);
@@ -50,7 +51,7 @@ export function VoiceGlow({
             style={StyleSheet.absoluteFill}
             type="mobile"
             active={active}
-            level={nativeLevel}
+            level={level}
             theme={theme === 'dark' ? 'dark' : 'light'}
             onDeactivate={() => setHasGlow(false)}
           />

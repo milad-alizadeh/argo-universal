@@ -14,7 +14,6 @@ const meta = {
   argTypes: {
     active: { control: 'boolean' },
     level: { control: false },
-    nativeLevel: { control: false },
     children: { control: false },
   },
 } satisfies Meta<typeof VoiceGlow>;

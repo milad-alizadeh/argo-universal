@@ -1,31 +1,20 @@
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { Text } from '@repo/kit/primitives/content/text';
 import { VoiceGlow } from '@repo/kit/primitives/status/voice-glow';
-import { installOnUIRuntime, requireOptionalNativeModule } from 'expo';
-import { type ReactElement, useEffect } from 'react';
+import { requireOptionalNativeModule } from 'expo';
+import { useEffect, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
-import { useSharedValue } from 'react-native-reanimated';
-import {
-  createSerializable,
-  getUIRuntimeHolder,
-  type SerializableRef,
-} from 'react-native-worklets';
 import type { VoiceGlowBenchmarkMode } from './voice-glow-benchmark';
 
 interface LevelsNative {
   benchmarkMode?: () => VoiceGlowBenchmarkMode | null;
-  start: (
-    id: number,
-    onLevels: SerializableRef<(input: number, output: number) => void>,
-  ) => void;
-  stop: (id: number) => void;
+  benchmarkColdMount?: () => boolean;
+  benchmarkMountRequested?: () => void;
 }
 
 const levels = requireOptionalNativeModule<LevelsNative>(
   'ArgoConversationLevels',
 );
-
-const benchmarkPeer = -1;
 
 export function voiceGlowBenchmarkMode(): VoiceGlowBenchmarkMode | undefined {
   return levels?.benchmarkMode?.() ?? undefined;
@@ -36,23 +25,22 @@ export function VoiceGlowBenchmark({
 }: {
   mode: VoiceGlowBenchmarkMode;
 }): ReactElement {
-  const active = mode !== 'resting';
-  const level = useSharedValue(0);
+  const [mountGlow, setMountGlow] = useState(
+    () => !levels?.benchmarkColdMount?.(),
+  );
+  const active = mode !== 'resting' && mountGlow;
 
   useEffect(() => {
-    if (!active || !levels) return;
-    installOnUIRuntime(getUIRuntimeHolder());
-    levels.start(
-      benchmarkPeer,
-      createSerializable((input: number, output: number): void => {
-        'worklet';
+    if (mode === 'resting' || mountGlow) return;
 
-        level.set(Math.max(input, output));
-      }),
-    );
+    // Give Instruments or Perfetto time to attach while the card has no renderer.
+    const timer = setTimeout(() => {
+      levels?.benchmarkMountRequested?.();
+      setMountGlow(true);
+    }, 12_000);
 
-    return (): void => levels.stop(benchmarkPeer);
-  }, [active, level]);
+    return (): void => clearTimeout(timer);
+  }, [mode, mountGlow]);
 
   const card = (
     <View className="px-4 pb-8.5">
@@ -70,9 +58,7 @@ export function VoiceGlowBenchmark({
       testID={`voice-glow-${mode}`}
     >
       {active ? (
-        <VoiceGlow active nativeLevel={level}>
-          {card}
-        </VoiceGlow>
+        <VoiceGlow active>{card}</VoiceGlow>
       ) : (
         <View className="relative min-h-0 shrink">{card}</View>
       )}

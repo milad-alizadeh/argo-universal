@@ -8,8 +8,12 @@ fi
 
 platform=$1 device=$2 state=$3 app=$4 entry=$5 out=$6
 trace=${ARGO_VOICE_GLOW_TRACE:-frames}
-if [[ ! $trace =~ ^(frames|threads)$ ]]; then
-  echo "ARGO_VOICE_GLOW_TRACE must be frames or threads" >&2
+if [[ ! $trace =~ ^(frames|threads|cold)$ ]]; then
+  echo "ARGO_VOICE_GLOW_TRACE must be frames, threads or cold" >&2
+  exit 2
+fi
+if [[ $trace == cold && $state == resting ]]; then
+  echo "Cold mount requires Silent or Speaking" >&2
   exit 2
 fi
 mkdir "$out"
@@ -30,7 +34,13 @@ check_load before
 case "$platform" in
   ios)
     xcrun simctl terminate "$device" "$app" 2>/dev/null || true
-    xcrun simctl launch "$device" "$app" -ArgoVoiceGlowBenchmark "$state" | tee "$out/launch.txt"
+    launch=(-ArgoVoiceGlowBenchmark "$state")
+    instrument=()
+    if [[ $trace == cold ]]; then
+      launch+=(-ArgoVoiceGlowColdMount)
+      instrument=(--instrument 'Points of Interest')
+    fi
+    xcrun simctl launch "$device" "$app" "${launch[@]}" | tee "$out/launch.txt"
     pid=$(awk -F ': ' 'NF == 2 { print $2 }' "$out/launch.txt")
     if [[ ! $pid =~ ^[0-9]+$ ]]; then
       echo "Could not identify the launched Simulator process" >&2
@@ -40,18 +50,20 @@ case "$platform" in
     template='Animation Hitches'
     if [[ $trace == threads ]]; then template='Time Profiler'; fi
     xcrun xctrace record --device "$device" --template "$template" \
-      --attach "$pid" --time-limit 30s --output "$out/$trace.trace"
+      ${instrument[@]+"${instrument[@]}"} --attach "$pid" --time-limit 30s --output "$out/$trace.trace"
     ps -p "$pid" -o rss= > "$out/rss-kib.txt" || true
     ;;
   android)
     adb_device=(adb -s "$device")
     "${adb_device[@]}" shell am force-stop "$app"
-    "${adb_device[@]}" shell am start -W -n "$app/$entry" --es ArgoVoiceGlowBenchmark "$state" > "$out/launch.txt"
+    launch=(--es ArgoVoiceGlowBenchmark "$state")
+    if [[ $trace == cold ]]; then launch+=(--ez ArgoVoiceGlowColdMount true); fi
+    "${adb_device[@]}" shell am start -W -n "$app/$entry" "${launch[@]}" > "$out/launch.txt"
     sleep 5
     script_dir=$(cd "$(dirname "$0")" && pwd)
-    if [[ $trace == threads ]]; then
-      "${adb_device[@]}" exec-out perfetto --txt -c - -o - \
-        < "$script_dir/voice-glow-threads.pbtxt" > "$out/threads.perfetto-trace"
+    if [[ $trace == threads || $trace == cold ]]; then
+      sed "s/@APP_ID@/$app/g" "$script_dir/voice-glow-threads.pbtxt" |
+        "${adb_device[@]}" exec-out perfetto --txt -c - -o - > "$out/$trace.perfetto-trace"
     else
       python3 "$script_dir/voice-glow-gfxinfo.py" record "$device" "$app" > "$out/frames.txt"
     fi
