@@ -225,3 +225,154 @@ export const SendsKeysAfterMouseReportsInOneWrite: Story = {
     await expect(queued.endsWith('\u001b[B')).toBe(true);
   },
 };
+
+// xterm.js does not scroll on touch, so on a phone a swipe did nothing (#2708).
+const scrollbackLines = Array.from(
+  { length: 120 },
+  (_, line) => `line ${line + 1}`,
+);
+
+const scrollbackRecording = `${scrollbackLines.join('\r\n')}\r\n`;
+
+const recordScrollback: RunOutputSource = (_cursor, receive) => {
+  receive({
+    cursor: { runId: 'scrollback-fixture', offset: scrollbackRecording.length },
+    data: btoa(scrollbackRecording),
+  });
+
+  return (): void => {};
+};
+
+function PhoneTerminal({ listen }: { listen: RunOutputSource }): ReactElement {
+  return (
+    <View className="h-160 w-frame-list">
+      <RunTerminal
+        name={webRun.name}
+        interactive
+        connected
+        compact
+        listen={listen}
+        onInput={typeInRun}
+        onResize={resizeRun}
+      />
+    </View>
+  );
+}
+
+// A phone reports a swipe as many small moves.
+function swipe(screen: Element, distance: number): void {
+  const box = screen.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const startY = distance > 0 ? box.top + 8 : box.bottom - 8;
+  const steps = 20;
+
+  const touch = (type: string, y: number): void => {
+    const point = new Touch({
+      identifier: 1,
+      target: screen,
+      clientX: x,
+      clientY: y,
+    });
+
+    screen.dispatchEvent(
+      new TouchEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        touches: type === 'touchend' ? [] : [point],
+        changedTouches: [point],
+      }),
+    );
+  };
+
+  touch('touchstart', startY);
+
+  for (let step = 1; step <= steps; step += 1)
+    touch('touchmove', startY + (distance * step) / steps);
+
+  touch('touchend', startY + distance);
+}
+
+function drawnScreen(region: HTMLElement): Element {
+  // xterm gives its drawn screen no role; touches land on it.
+  const screen = region.querySelector('.xterm-screen');
+
+  if (!screen) throw new Error('The terminal drew no screen');
+
+  return screen;
+}
+
+export const SwipeScrollsTheScrollback: Story = {
+  render: () => <PhoneTerminal listen={recordScrollback} />,
+  play: async ({ canvas }) => {
+    const region = canvas.getByRole('region', terminalRegion);
+    const terminal = within(region);
+    const last = scrollbackLines.at(-1) ?? '';
+
+    // The drawn rows and the screen reader's rows both carry each line's text.
+    await terminal.findAllByText(last);
+    await expect(terminal.queryAllByText('line 1')).toEqual([]);
+
+    swipe(drawnScreen(region), drawnScreen(region).clientHeight);
+
+    await waitFor(() => expect(terminal.queryAllByText(last)).toEqual([]));
+
+    swipe(drawnScreen(region), -drawnScreen(region).clientHeight);
+
+    await expect(await terminal.findAllByText(last)).not.toEqual([]);
+  },
+};
+
+export const SwipeSendsTheWheelToAProgramTrackingTheMouse: Story = {
+  render: () => <PhoneTerminal listen={recordTui} />,
+  play: async ({ canvas }) => {
+    typeInRun.mockClear();
+
+    const region = canvas.getByRole('region', terminalRegion);
+
+    await within(region).findByText(tuiText);
+
+    swipe(drawnScreen(region), -drawnScreen(region).clientHeight / 2);
+
+    await waitFor(() => expect(typeInRun).toHaveBeenCalled());
+
+    const sent = typeInRun.mock.calls.map(([text]) => text).join('');
+
+    // SGR mouse reports: button 65 is the wheel scrolling down, 64 up.
+    await expect(sent).toContain('\u001b[<65;');
+    await expect(sent).not.toContain('\u001b[<64;');
+  },
+};
+
+// A full-screen program that does not track the mouse has no scrollback; xterm turns the wheel into arrow keys for it.
+const pagerText = 'pager';
+
+const pagerRecording = `\u001b[?1049h${pagerText}`;
+
+const recordPager: RunOutputSource = (_cursor, receive) => {
+  receive({
+    cursor: { runId: 'pager-fixture', offset: pagerRecording.length },
+    data: btoa(pagerRecording),
+  });
+
+  return (): void => {};
+};
+
+export const SwipeSendsArrowKeysOnTheAlternateScreen: Story = {
+  render: () => <PhoneTerminal listen={recordPager} />,
+  play: async ({ canvas }) => {
+    typeInRun.mockClear();
+
+    const region = canvas.getByRole('region', terminalRegion);
+
+    await within(region).findAllByText(pagerText);
+
+    swipe(drawnScreen(region), -drawnScreen(region).clientHeight / 2);
+
+    await waitFor(() => expect(typeInRun).toHaveBeenCalled());
+
+    const sent = typeInRun.mock.calls.map(([text]) => text).join('');
+
+    await expect(sent).toContain('\u001b[B');
+    await expect(sent).not.toContain('\u001b[A');
+  },
+};

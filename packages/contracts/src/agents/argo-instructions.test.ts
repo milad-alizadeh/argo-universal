@@ -140,3 +140,21 @@ it('asks the Agent to preview its exact Chart fence before sending it', () => {
   ])
     expect(charts).toContain(phrase);
 });
+
+// Agents started dev servers as background commands, so the app showed up as a Background Task and not as the Checkout's Run.
+it("asks the Agent to start the Project's app through Runs, naming every Operation it needs", () => {
+  const runs = argoInstructions.find(({ name }) => name === 'Runs')?.text;
+
+  for (const word of [
+    'run.status',
+    'run.start',
+    'run.restart',
+    'run.draft',
+    '.argo/run.json',
+    'run.logs',
+    'terminal.read',
+    'terminal.send',
+    'operation_run',
+  ])
+    expect(runs).toContain(word);
+});

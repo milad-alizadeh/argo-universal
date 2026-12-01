@@ -48,6 +48,8 @@ Owner amendment, 2026-11-20: the discovery line becomes the **Operation catalog*
 - **A Session caller's own ids fill what it leaves out.** `session.rename` renames the calling Session, as the Todo list Operations do, and `session.new` starts in the caller's Project with the caller's Agent. Every caller may leave out `session.new`'s Checkout, which is then the Project's Checkout choice for new Sessions, and its config options. Only a Session the person starts saves its Checkout as that choice; a Session, Plugin or Schedule start leaves it alone. Any other caller still names the Project and Agent, and a refusal says so.
 - **A description names a schema it cannot afford to spell out.** `plugin.list` spelled out the Plugin manifest, 1.4 MB of schema; its description now names the manifest in one line, and validation still uses the whole schema.
 
+Owner amendment, 2026-12-01 (#2708): an Argo instruction, **Runs**, comes before Pull requests. Agents started dev servers as their own background commands, so the app showed up as a Background Task and not as the Checkout's Run (ADR-0063); the catalog's one line for `run.start` did not change that. The instruction tells the Agent to start, restart and check the app with `run.status`, `run.start` and `run.restart`, to write a missing `.argo/run.json` with `run.draft`, to read output with `run.logs` or `terminal.read` and send keys with `terminal.send`, and keeps background commands for one-off builds and test runs.
+
 ## Considered options
 
 - **A built-in Plugin that holds only instructions.** Rejected: a person could disable it, and it would make a core behaviour look optional.

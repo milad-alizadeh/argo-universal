@@ -67,6 +67,17 @@ const charts: ArgoInstruction = {
     'Colour carries meaning: give a series a role such as subject, baseline or bad, or let the palette colour it, and never pick a tone for looks.',
 };
 
+// Agents started dev servers as background commands, so the app showed up as a Background Task and not as the Checkout's Run (ADR-0063, #2708).
+const runs: ArgoInstruction = {
+  name: 'Runs',
+  text:
+    "To start, restart or check the Project's app or a dev server, use run.status, run.start and run.restart " +
+    'through the operation_run tool of the Argo MCP server. Never start one as a background command. ' +
+    'If the Checkout has no .argo/run.json, write one with run.draft first, or edit it, then start the Run. ' +
+    'Read its output with run.logs or terminal.read. Send keys to a Run, such as r to reload Expo, with terminal.send. ' +
+    'Background commands remain fine for one-off work such as builds and test runs.',
+};
+
 // `gh pr create` leaves a pull request unattached, so the Agent attaches it itself.
 const pullRequests: ArgoInstruction = {
   name: 'Pull requests',
@@ -84,6 +95,7 @@ export const argoInstructions: readonly ArgoInstruction[] = [
   followThrough,
   diagrams,
   charts,
+  runs,
   pullRequests,
 ];
 

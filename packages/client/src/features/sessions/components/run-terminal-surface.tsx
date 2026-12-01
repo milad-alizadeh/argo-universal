@@ -8,6 +8,7 @@ import { Terminal, type ITerminalOptions } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, type ReactElement, type RefObject } from 'react';
 import { TerminalKeys } from '../../../lib/terminal/terminal-keys';
+import { scrollOnSwipe } from '../../../lib/terminal/terminal-swipe';
 import { useControlModifier } from '../../../lib/terminal/use-control-modifier';
 import type { RunTerminalColors, RunTerminalProps } from './run-terminal-props';
 import { terminalFrame } from './run-terminal-replay';
@@ -48,7 +49,10 @@ function useMountedTerminal(viewport: Host): Mounted {
     terminal.open(viewport.current);
     mounted.current = { terminal, fit };
 
+    const stopSwiping = scrollOnSwipe(viewport.current, terminal);
+
     return (): void => {
+      stopSwiping();
       mounted.current = null;
       terminal.dispose();
     };
