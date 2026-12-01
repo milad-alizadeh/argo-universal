@@ -1,23 +1,40 @@
-import type { BlobRef } from '@repo/contracts';
+import type { BlobRef, ImageContent } from '@repo/contracts';
 import { useCallback, useSyncExternalStore } from 'react';
-import type { BlobUrl } from '#features/connection';
+
+// `watch` is there when an image's URL arrives later: it starts the read and tells the readers of that one Blob, and no others, to ask again.
+export interface ImageUrl {
+  (blob: BlobRef): string;
+  watch?: (blobId: string, changed: () => void) => () => void;
+}
 
 const nobody = (): void => {};
 
 const nothing = (): string => '';
 
 /*
- * A Blob's URL, empty until it arrives. Only the readers of that one Blob draw again when it does, and a read that
- * `watch` started stops when the last of them leaves.
+ * A Blob's URL, empty while there is no Blob yet. When it arrives, only the readers of this Blob draw again, not every
+ * row of the Feed, and a read that `watch` started stops when the last of them leaves.
  */
-export function useBlobUri(url: BlobUrl, blob: BlobRef | undefined): string {
+export function useBlobRefUri(
+  loadImage: ImageUrl,
+  blob: BlobRef | undefined,
+): string {
   const blobId = blob?.blobId;
 
   const subscribe = useCallback(
     (changed: () => void): (() => void) =>
-      blobId === undefined ? nobody : (url.watch?.(blobId, changed) ?? nobody),
-    [url, blobId],
+      blobId === undefined
+        ? nobody
+        : (loadImage.watch?.(blobId, changed) ?? nobody),
+    [loadImage, blobId],
   );
 
-  return useSyncExternalStore(subscribe, blob ? () => url(blob) : nothing);
+  return useSyncExternalStore(
+    subscribe,
+    blob ? () => loadImage(blob) : nothing,
+  );
 }
+
+// One image's URL.
+export const useBlobUri = (loadImage: ImageUrl, image: ImageContent): string =>
+  useBlobRefUri(loadImage, image.blob);

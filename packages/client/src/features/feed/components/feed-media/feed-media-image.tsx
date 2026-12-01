@@ -63,8 +63,7 @@ function ImageCard({ name, uri }: ImageCardProps): React.JSX.Element {
         <OpenImage
           open
           onOpenChange={setOpen}
-          label={name}
-          size={size}
+          image={{ name, blob: size }}
           uri={uri}
         />
       )}

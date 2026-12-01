@@ -8,7 +8,7 @@ import {
   FeedMediaContext,
   type HostedPreview,
 } from './feed-media-context';
-import { useBlobUri } from './use-blob-uri';
+import { useBlobRefUri } from './use-blob-uri';
 
 // The Session whose Checkout a named file is read from.
 const MediaSessionContext = createContext('');
@@ -59,10 +59,10 @@ function useHostedPreview(href: string | undefined): HostedPreview | undefined {
 }
 
 const useImageUri = (blob: BlobRef | undefined): string =>
-  useBlobUri(useBlobUrl(), blob);
+  useBlobRefUri(useBlobUrl(), blob);
 
 const useVideoUri = (blob: BlobRef | undefined): string =>
-  useBlobUri(useVideoUrl(), blob);
+  useBlobRefUri(useVideoUrl(), blob);
 
 const feedMedia: FeedMedia = {
   useVideoFacts,

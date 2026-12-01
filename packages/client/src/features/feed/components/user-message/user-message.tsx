@@ -8,6 +8,7 @@ import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { memo, useMemo } from 'react';
 import { View } from 'react-native';
+import type { ImageUrl } from '../../hooks/use-blob-uri';
 import {
   type FeedMediaSource,
   mediaInText,
@@ -15,7 +16,7 @@ import {
   uniqueMedia,
 } from '../../view/feed-media-links';
 import { contentImages, type KeyedImage } from '../../view/keyed-image';
-import { FeedImage, type ImageUrl } from '../feed-image';
+import { FeedImage } from '../feed-image';
 import { FeedMediaList } from '../feed-media/feed-media-list';
 import { type Reference, ReferenceChips } from './reference-chips';
 import { UserMessageBubble } from './user-message-bubble';

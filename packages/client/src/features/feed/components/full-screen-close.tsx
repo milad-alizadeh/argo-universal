@@ -19,7 +19,8 @@ export function FullScreenClose(props: {
     >
       <IconButton
         icon="close"
-        glassTint="dark"
+        variant="secondary"
+        size="lg"
         accessibilityLabel="Close"
         onPress={props.onPress}
       />

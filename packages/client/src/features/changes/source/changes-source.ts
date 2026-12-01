@@ -36,6 +36,9 @@ export interface FilesPages {
   loadMore: () => void;
 }
 
+// The List virtualizes each diff page as one row. Keep its first mount to a few viewports of lines.
+export const diffLinesPerPage = 80;
+
 // One page of one file's diff, by its place among the file's pages.
 export interface DiffPageKey {
   path: string;

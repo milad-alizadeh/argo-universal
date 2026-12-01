@@ -6,6 +6,7 @@ import {
   redSquareDataUrl,
 } from '../../../lib/product/feed-message.mocks';
 import { OpenImage } from './open-image';
+import { pages } from './open-image-fixtures';
 
 const recordedImage = recordedUserMessage(
   'agent-1',
@@ -22,13 +23,12 @@ const meta = {
   argTypes: {
     open: { control: 'boolean' },
     uri: { control: 'text' },
-    label: { control: 'text' },
-    size: { control: false },
+    image: { control: false },
+    pages: { control: false },
     onOpenChange: { control: false },
   },
   args: {
-    label: 'screenshot.png',
-    size: recordedImage.blob,
+    image: { ...recordedImage, name: 'screenshot.png' },
     uri: redSquareDataUrl,
     open: true,
     onOpenChange: fn(),
@@ -40,3 +40,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Open: Story = {};
+
+// Opened among the Feed's images: a swipe or a sideways trackpad scroll moves between them.
+export const Pages: Story = {
+  args: { ...pages, pages: { ...pages.pages, onSwipe: fn() } },
+};

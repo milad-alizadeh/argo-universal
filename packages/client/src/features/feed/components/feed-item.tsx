@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { memo, Fragment } from 'react';
 import { View } from 'react-native';
+import type { ImageUrl } from '../hooks/use-blob-uri';
 import { toolCallFacts } from '../view/feed-row-facts';
 import {
   explorationTitle,
@@ -12,7 +13,6 @@ import { ChildReply, ParentResult } from './child-reply';
 import { CommandRow } from './command-row/command-row';
 import { DelegatedFeedRow } from './delegated-feed-row';
 import { EditRow } from './edit-row/edit-row';
-import type { ImageUrl } from './feed-image';
 import { FeedImageUrlContext } from './feed-image';
 import { renderRow } from './feed-message-row';
 import { FeedNotice } from './feed-notice/feed-notice';

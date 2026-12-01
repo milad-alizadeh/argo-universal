@@ -51,7 +51,7 @@ export function SessionPageHeader(
   );
 }
 
-function directActions(
+function terminalActions(
   props: SessionDetailViewProps,
   compact: boolean,
 ): React.JSX.Element[] {
@@ -61,30 +61,16 @@ function directActions(
     ? props.onNewPhoneTerminal
     : openNewShell(props.runs, props.inspectorPanels);
 
-  const workbench = compact ? props.onOpenWorkbench : undefined;
-
-  return [
-    ...(terminal
-      ? [
-          <Action
-            key="terminal"
-            label="New Terminal"
-            icon="terminal"
-            onPress={terminal}
-          />,
-        ]
-      : []),
-    ...(workbench
-      ? [
-          <Action
-            key="workbench"
-            label="Workbench"
-            icon="workbench"
-            onPress={workbench}
-          />,
-        ]
-      : []),
-  ];
+  return terminal
+    ? [
+        <Action
+          key="terminal"
+          label="New Terminal"
+          icon="terminal"
+          onPress={terminal}
+        />,
+      ]
+    : [];
 }
 
 const menuOf = (
@@ -101,11 +87,10 @@ function compactHeader(props: SessionDetailViewProps): React.JSX.Element {
   return (
     <ScreenStackHeader
       title={titleOf(props)}
-      actions={sessionHeaderActions(
-        menuOf(props),
-        pluginActionsOf(props),
-        directActions(props, true),
-      )}
+      actions={sessionHeaderActions(menuOf(props), pluginActionsOf(props), {
+        workbench: props.state === 'open' ? props.onOpenWorkbench : undefined,
+        terminal: terminalActions(props, true),
+      })}
     />
   );
 }
@@ -123,7 +108,7 @@ function wideHeader(
   const { titleMenu, actions } = sessionTitleBarActions(
     menuOf(props),
     pluginActionsOf(props),
-    directActions(props, false),
+    terminalActions(props, false),
   );
 
   return (

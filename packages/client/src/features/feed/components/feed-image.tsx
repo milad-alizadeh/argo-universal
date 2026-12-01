@@ -1,22 +1,11 @@
-import type { BlobRef, ImageContent } from '@repo/contracts';
+import type { ImageContent } from '@repo/contracts';
 import type * as React from 'react';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { createContext, useContext, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
+import { type ImageUrl, useBlobUri } from '../hooks/use-blob-uri';
 import { imageLabel } from '../view/image-label';
 import type { KeyedImage } from '../view/keyed-image';
 import { OpenImage } from './open-image';
-
-// `watch` is there when an image's URL arrives later: it starts the read and tells the readers of that one Blob, and no others, to ask again.
-export interface ImageUrl {
-  (blob: BlobRef): string;
-  watch?: (blobId: string, changed: () => void) => () => void;
-}
 
 export const FeedImageUrlContext = createContext<ImageUrl | null>(null);
 
@@ -33,22 +22,6 @@ function useImageUrl(imageUrl: ImageUrl | undefined): ImageUrl {
     throw new Error('Feed images need the Server Blob URL resolver.');
 
   return loadImage;
-}
-
-const nobody = (): void => {};
-
-// One image's URL. When it arrives, only the images of this Blob draw again, not every row of the Feed.
-function useBlobUri(loadImage: ImageUrl, image: ImageContent): string {
-  const { blob } = image;
-  const { blobId } = blob;
-
-  const subscribe = useCallback(
-    (changed: () => void): (() => void) =>
-      loadImage.watch?.(blobId, changed) ?? nobody,
-    [loadImage, blobId],
-  );
-
-  return useSyncExternalStore(subscribe, () => loadImage(blob));
 }
 
 interface ImageSourceProps {
@@ -126,8 +99,7 @@ function LoneImage(props: ThumbnailSource): React.JSX.Element {
       <OpenImage
         open={open}
         onOpenChange={setOpen}
-        label={imageLabel(props.image) ?? 'Image'}
-        size={props.image.blob}
+        image={props.image}
         uri={props.uri}
       />
     </>

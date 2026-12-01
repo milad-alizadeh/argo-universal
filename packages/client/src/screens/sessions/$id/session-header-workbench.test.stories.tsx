@@ -12,6 +12,11 @@ import {
 } from '../../../../mocks/session-view/session-view-story.test.mocks';
 import { pullRequestMocks } from '../../../features/sessions/components/session-pull-request.mocks';
 import { coverageCardSummary } from './sections/plugin-card.mocks';
+import {
+  fewChanges,
+  largeFile,
+  useMemoryChanges,
+} from './session-changes.test.mocks';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { workbenchSheetSession } from './session-detail-view-panels.test.mocks';
 import { idleSession } from './session-detail-view.mocks';
@@ -88,6 +93,62 @@ export const OpensPullRequest: Story = {
       ...workbenchSheetSession,
       header: { ...workbenchSheetSession.header, pullRequests: [pullRequest] },
     },
+  },
+};
+
+// The Checkout-backed Change's file total opens the same Changed Files destination as Workbench.
+function SessionWithCheckoutFiles(): JSX.Element {
+  const changes = useMemoryChanges(fewChanges);
+
+  return (
+    <FramedSessionPreview
+      {...workbenchSheetSession}
+      changes={changes}
+      header={{
+        ...workbenchSheetSession.header,
+        pullRequests: [{ ...pullRequest, onCheckout: true }],
+      }}
+    />
+  );
+}
+
+const startsBelow = (content: HTMLElement, heading: HTMLElement): boolean =>
+  content.getBoundingClientRect().top >= heading.getBoundingClientRect().bottom;
+
+export const CheckoutFilesStayBelowTheSheetHeader: Story = {
+  render: () => <SessionWithCheckoutFiles />,
+  play: async (context) => {
+    const sheet = await openWorkbench(context);
+
+    const change = sheet.getByRole('link', {
+      name: new RegExp(`^#${pullRequest.number} `),
+    });
+
+    await settleOverlays(change);
+    await context.userEvent.click(change);
+
+    const changeHeading = await sheet.findByRole('heading', {
+      name: `Change #${pullRequest.number}`,
+    });
+
+    const fileTotal = sheet.getByRole('button', {
+      name: "Show the Checkout's Changes against main",
+    });
+
+    await settleOverlays(fileTotal);
+    await expect(startsBelow(fileTotal, changeHeading)).toBe(true);
+    await context.userEvent.click(fileTotal);
+
+    const filesHeading = await sheet.findByRole('heading', {
+      name: 'Changed files',
+    });
+
+    const firstFile = await sheet.findByRole('button', {
+      name: `Diff for ${largeFile}`,
+    });
+
+    await settleOverlays(firstFile);
+    await expect(startsBelow(firstFile, filesHeading)).toBe(true);
   },
 };
 
