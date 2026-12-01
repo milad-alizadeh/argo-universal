@@ -33,6 +33,12 @@ import { useFeedRowSize } from './use-feed-row-size';
 // In screens from the end: only a reader at the very end is at the end, and follows the Composer.
 const endThreshold = 0.02;
 
+/*
+ * A Feed read without a Composer, as a Subagent's is, can sit in a sheet sized by its content, so its list is in
+ * the flow of its frame and takes its rows' height. Any other Feed fills its Screen, as the fade's list does.
+ */
+const inFlow = { style: { flex: 1, minWidth: '100%' } } as const;
+
 // In screens from the top: older rows load this far ahead of the reader.
 const startThreshold = 2;
 
@@ -90,6 +96,8 @@ const feedListProps = {
   keyExtractor: rowKey,
   recycleItems: true,
   maintainScrollAtEndThreshold: endThreshold,
+  // Legend List's `isNearEnd` is within this of the end, which is what Jump to latest reads.
+  onEndReachedThreshold: endThreshold,
   maintainVisibleContentPosition: true,
   // A short Feed starts at the top of the view.
   alignItemsAtEnd: false,
@@ -161,6 +169,7 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
   return {
     ...feedListProps,
     ...props.opening,
+    ...(props.opensAtStart ? inFlow : null),
     data: useFeedRowData(props.entries),
     renderItem: useRenderRow(props),
     getFixedItemSize: useFeedRowSize(),

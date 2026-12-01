@@ -33,11 +33,11 @@ export function useFeedScrollPosition(
 ): FeedScrollPosition {
   const [opening] = useState(() => feedOpening(input));
 
-  const newestKeyWhenLeftEnd = useNewestKeyWhenLeftEnd(
-    list,
-    input.newestKey,
-    opening.initialScrollIndex !== undefined,
-  );
+  const newestKeyWhenLeftEnd = useNewestKeyWhenLeftEnd(list, input.newestKey, {
+    // Where the list's end is on screen, whatever the list is following.
+    atEnd: 'isNearEnd',
+    opensAway: opening.initialScrollIndex !== undefined,
+  });
 
   return {
     opening,

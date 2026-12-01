@@ -10,32 +10,44 @@ type ListRef = RefObject<{
   getState: () => Pick<LegendListState, 'listen'>;
 } | null>;
 
-// Legend List's own `isAtEnd`: whether the list's end is on screen, whatever it is following.
+// Which of Legend List's own states says the reader is at the end.
+type AtEndState = 'isWithinMaintainScrollAtEndThreshold' | 'isNearEnd';
+
+interface LeftEndOptions {
+  /*
+   * `isWithinMaintainScrollAtEndThreshold` (the default) is true while the list follows its end. `isNearEnd` is
+   * true only while the end is within `onEndReachedThreshold` of the view, whatever the list is following.
+   */
+  atEnd?: AtEndState;
+  // The list opens away from its end, where neither state changes until the reader reaches the end.
+  opensAway?: boolean;
+}
+
 const listenAtEnd = (
   list: ListRef,
+  atEnd: AtEndState,
   onAtEndChange: (atEnd: boolean) => void,
 ): (() => void) | undefined =>
-  list.current?.getState().listen('isAtEnd', onAtEndChange);
+  list.current?.getState().listen(atEnd, onAtEndChange);
 
-/*
- * The newest row's key when the reader left the end of a list that follows its end, as the Feed and a Shell's output
- * do; null while they are at the end. A list that opens away from its end says so with `opensAway`, since its
- * `isAtEnd` never changes until the reader reaches the end.
- */
+// The newest row's key when the reader left the end of a list that follows its end, as the Feed and a Shell's output do; null while they are at the end.
 export function useNewestKeyWhenLeftEnd(
   list: ListRef,
   newestKey: string,
-  opensAway = false,
+  {
+    atEnd = 'isWithinMaintainScrollAtEndThreshold',
+    opensAway = false,
+  }: LeftEndOptions = {},
 ): string | null {
   const [leftEndAt, setLeftEndAt] = useState<string | null>(
     opensAway ? newestKey : null,
   );
 
-  const onAtEndChange = useEffectEvent((atEnd: boolean) =>
-    setLeftEndAt(atEnd ? null : newestKey),
+  const onAtEndChange = useEffectEvent((endShown: boolean) =>
+    setLeftEndAt(endShown ? null : newestKey),
   );
 
-  useEffect(() => listenAtEnd(list, onAtEndChange), [list]);
+  useEffect(() => listenAtEnd(list, atEnd, onAtEndChange), [list, atEnd]);
 
   return leftEndAt;
 }
