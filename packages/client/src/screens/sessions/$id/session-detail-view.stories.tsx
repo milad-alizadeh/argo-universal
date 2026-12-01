@@ -1,3 +1,4 @@
+import { withStack } from '@repo/kit/story-stack';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { fn } from 'storybook/test';
@@ -177,7 +178,14 @@ export const PluginActions: Story = {
 
 // As iOS and Android place them: every Plugin action inside "…".
 export const PluginActionsOnPhone: Story = {
-  args: pluginActionsSession(phonePluginActions()),
+  decorators: [withStack()],
+  args: pluginActionsSession(phonePluginActions(), {
+    ...idleSession.header,
+    menu: idleSession.header.menu && {
+      ...idleSession.header.menu,
+      handoff: { pending: false, onPress: fn() },
+    },
+  }),
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
 };
 
