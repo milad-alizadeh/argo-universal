@@ -374,3 +374,48 @@ export const UnbrokenPathStaysInBubblePhone = unbrokenPathPrompt(
 export const UnbrokenPathStaysInBubbleWide = unbrokenPathPrompt(
   layoutWidths.wide,
 );
+
+// Every height the row is painted at, read once a frame from the frame after it mounts.
+function PaintedHeights(
+  props: React.ComponentProps<typeof UserMessage>,
+): React.JSX.Element {
+  const row = useRef<React.ComponentRef<typeof View>>(null);
+  const [heights, setHeights] = useState<number[]>([]);
+  useLayoutEffect(() => {
+    let frame = requestAnimationFrame(function read() {
+      const height = row.current?.getBoundingClientRect().height ?? 0;
+
+      setHeights((painted) =>
+        painted.includes(height) ? painted : [...painted, height],
+      );
+      frame = requestAnimationFrame(read);
+    });
+
+    return (): void => cancelAnimationFrame(frame);
+  }, []);
+
+  return (
+    <View style={{ width: 320 }}>
+      <View ref={row}>
+        <UserMessage {...props} />
+      </View>
+      <Text testID="painted-heights">{heights.join(' ')}</Text>
+    </View>
+  );
+}
+
+// A list places the next rows against a row's first size, so a clamped prompt is painted once, with its cut and its Show more, and never at another height.
+export const ClampedPromptKeepsItsFirstPaintedHeight: Story = {
+  args: { row: recordedPrompt('agent-1', markdownRecording) },
+  render: (props) => <PaintedHeights {...props} />,
+  play: async ({ canvas }) => {
+    await canvas.findByRole('button', { name: 'Show more' });
+    // The frames a late cut would land in.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    const painted = canvas.getByTestId('painted-heights').textContent;
+
+    await expect(painted.split(' ')).toHaveLength(1);
+    await expect(Number(painted)).toBeGreaterThan(0);
+  },
+};

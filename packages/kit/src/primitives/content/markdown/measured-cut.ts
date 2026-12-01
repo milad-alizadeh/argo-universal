@@ -9,9 +9,9 @@ function isMeasured(leaf: MeasuredLeaf | null): leaf is MeasuredLeaf {
 
 /*
  * Where to cut content that runs past the limit: after the last line or block that fits whole.
- * Native answers a measure inside the call, so the cut is given before this returns and lands in the
- * commit that draws the content; the web answers later. A list places the next rows against a row's
- * first size, so a cut that waited a turn would move them after they were drawn.
+ * Every leaf answers inside the call, so the cut is given before this returns and lands in the commit
+ * that draws the content. A list places the next rows against a row's first size, so a cut that waited
+ * a turn would move them after they were drawn.
  */
 export function measuredCut(
   leaves: readonly AskLeaf[],

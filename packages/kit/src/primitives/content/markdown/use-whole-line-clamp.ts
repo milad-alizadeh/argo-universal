@@ -20,9 +20,29 @@ function measuredLineHeight(leaf: ClampLeaf): number | undefined {
   return leaf.lineHeight;
 }
 
+// The web's `measure` and `measureLayout` answer a task later, after the screen has drawn; the element's own box is read in place.
+function drawnBox(node: unknown): DOMRect | undefined {
+  return Platform.OS === 'web' && node instanceof Element
+    ? node.getBoundingClientRect()
+    : undefined;
+}
+
 const askLeaf =
   (leaf: ClampLeaf, content: ContentView): AskLeaf =>
-  (onMeasured) =>
+  (onMeasured) => {
+    const box = drawnBox(leaf.node);
+    const within = drawnBox(content);
+
+    if (box && within) {
+      onMeasured({
+        y: box.top - within.top,
+        height: box.height,
+        lineHeight: measuredLineHeight(leaf),
+      });
+
+      return;
+    }
+
     leaf.node.measureLayout(
       content,
       // measureLayout reports the leaf's left, top, width and height.
@@ -30,6 +50,7 @@ const askLeaf =
         onMeasured({ y: top, height, lineHeight: measuredLineHeight(leaf) }),
       () => onMeasured(null),
     );
+  };
 
 export interface WholeLineClamp {
   leafRegistry: ClampLeafRegistry;
@@ -85,7 +106,7 @@ function measureCut(measure: CutMeasure): (() => void) | undefined {
   };
 }
 
-// Measures the cut whenever the content or the limit changes, in a layout effect: native answers inside it, so the cut lands before the screen draws, and the web starts its measure a paint sooner than a passive effect would. A cut measured for an earlier content or limit is dropped.
+// Measures the cut whenever the content or the limit changes, in a layout effect: every platform answers inside it, so the cut lands before the screen draws. A cut measured for an earlier content or limit is dropped.
 function useMeasuredCut(
   passed: number | undefined,
   { leaves, content, height }: MeasuredContent,
@@ -99,14 +120,21 @@ function useMeasuredCut(
   return passed === undefined ? undefined : cut;
 }
 
-// A list places the next rows against a row's first size, so native reads the height in the commit that draws the content; a later change still arrives by onLayout. The effect has no dependencies because any render may change the content's height; a height that did not change sets nothing.
+// A list places the next rows against a row's first size, so the height is read in the commit that draws the content; a later change still arrives by onLayout. The effect has no dependencies because any render may change the content's height; a height that did not change sets nothing.
 function useLayoutHeight(
   content: Content,
 ): [number, (event: LayoutChangeEvent) => void] {
   const [height, setHeight] = useState(0);
 
   useLayoutEffect(() => {
-    if (Platform.OS === 'web') return;
+    const box = drawnBox(content.current);
+
+    if (box) {
+      setHeight(box.height);
+
+      return;
+    }
+
     content.current?.measure((...[_x, _y, _width, measured = 0]: number[]) =>
       setHeight(measured),
     );
