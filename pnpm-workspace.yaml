@@ -218,6 +218,8 @@ catalog:
   react-native-quick-base64: 3.0.2
   expo-secure-store: ~58.0.3
   expo-camera: ~58.0.14
+  "@react-native-masked-view/masked-view": 0.3.2
+  react-native-voice-glow: 0.1.1
 
 # `pnpm add` fails when a version is outside the catalog.
 catalogMode: strict

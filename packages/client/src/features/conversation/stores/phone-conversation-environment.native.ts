@@ -26,6 +26,7 @@ import {
   configureConversationAudio,
   openPhoneCapture,
 } from './phone-conversation-audio';
+import { phoneGlowLevel } from './phone-glow-level.native';
 import { phoneBandsOf, type LevelsNative } from './phone-levels';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
 
@@ -52,6 +53,7 @@ if (native) installOnUIRuntime(getUIRuntimeHolder());
 const onLevels = createSerializable((input: number, output: number): void => {
   'worklet';
 
+  phoneGlowLevel.set(Math.max(input, output));
   bands.set(phoneBandsOf({ input, output }, microphoneMuted.get()));
 });
 

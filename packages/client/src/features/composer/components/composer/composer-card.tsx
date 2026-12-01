@@ -9,6 +9,7 @@ import type { CardLayout, TextLayout } from './composer-card-types';
 import { ComposerSurface } from './composer-surface';
 import { draftChanges, useSuggestionSources } from './composer-text-draft';
 import { ComposerBottomTray } from './composer-trays';
+import { ComposerVoiceGlow } from './composer-voice-glow';
 
 /*
  * `min-h-0 shrink`, so the card gives height up to the room left above the keyboard rather than running on
@@ -61,8 +62,15 @@ export function ComposerControls(layout: CardLayout): React.JSX.Element {
   return (
     <View className="w-full min-h-0 shrink">
       <SuggestionListHost />
-      <ComposerCard {...layout} />
-      <ComposerBottomTray {...layout} />
+      <ComposerVoiceGlow
+        active={
+          layout.props.conversation?.kind === 'connecting' ||
+          layout.props.conversation?.kind === 'connected'
+        }
+      >
+        <ComposerCard {...layout} />
+        <ComposerBottomTray {...layout} />
+      </ComposerVoiceGlow>
     </View>
   );
 }

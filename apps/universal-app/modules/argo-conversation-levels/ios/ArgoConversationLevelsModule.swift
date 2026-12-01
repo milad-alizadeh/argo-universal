@@ -1,18 +1,29 @@
 import ExpoModulesCore
 import ExpoModulesWorklets
+import Foundation
 import WebRTC
 
 // libwebrtc updates a level about nine times a second, so reading faster returns the same number.
 private let readInterval = DispatchTimeInterval.milliseconds(100)
+private let benchmarkPeer = -1
+
+private let benchmarkMode: String? = {
+  let arguments = ProcessInfo.processInfo.arguments
+  guard let flag = arguments.firstIndex(of: "-ArgoVoiceGlowBenchmark"), flag + 1 < arguments.count else { return nil }
+  let mode = arguments[flag + 1]
+  return ["resting", "silent", "speaking"].contains(mode) ? mode : nil
+}()
 
 /// Reads a Conversation's levels with no JavaScript thread in the loop: a native timer asks the peer connection for its stats, and a worklet on the UI runtime takes the microphone's and the voice's level.
 public final class ArgoConversationLevelsModule: Module {
   private let queue = DispatchQueue(label: "dev.argo.conversation-levels")
   // The peer connection being read and its poll: one Conversation's levels at a time.
-  private var reading: (peer: Int, poll: LevelPoll)?
+  private var reading: (peer: Int, stop: () -> Void)?
 
   public func definition() -> ModuleDefinition {
     Name("ArgoConversationLevels")
+
+    Function("benchmarkMode") { benchmarkMode }
 
     // `peerConnectionId` is the id react-native-webrtc keeps the connection under; `onLevels(input, output)` runs on the UI runtime.
     Function("start") { (peerConnectionId: Int, onLevels: Worklet) in
@@ -35,15 +46,39 @@ public final class ArgoConversationLevelsModule: Module {
     guard let runtime = appContext?._uiRuntime as? WorkletRuntime else {
       throw UIRuntimeMissingException()
     }
+    let emit: (ConversationLevels) -> Void = { levels in
+      onLevels.schedule(on: runtime, arguments: [levels.input, levels.output])
+    }
+    if peer == benchmarkPeer {
+      if let mode = benchmarkMode, mode != "resting" {
+        queue.sync { self.startBenchmark(speaking: mode == "speaking", emit: emit) }
+      }
+      return
+    }
     guard let webRTC: NSObject = appContext?.nativeModule(named: "WebRTCModule") else {
       throw WebRTCModuleMissingException()
     }
+    queue.sync { self.startReading(peer, in: webRTC, emit: emit) }
+  }
 
-    queue.sync {
-      self.startReading(peer, in: webRTC) { levels in
-        onLevels.schedule(on: runtime, arguments: [levels.input, levels.output])
-      }
+  private func startBenchmark(speaking: Bool, emit: @escaping (ConversationLevels) -> Void) {
+    stopReading()
+    let timer = DispatchSource.makeTimerSource(queue: queue)
+    let start = DispatchTime.now()
+    var previousStep: UInt64?
+    timer.schedule(deadline: start, repeating: readInterval)
+    timer.setEventHandler {
+      let step = (DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 100_000_000
+      guard step != previousStep else { return }
+      previousStep = step
+      let output = speaking ? 0.5 + 0.4 * sin(2 * .pi * 0.7 * Double(step) / 10) : 0
+      emit(ConversationLevels(input: 0, output: output))
     }
+    reading = (benchmarkPeer, {
+      timer.cancel()
+      emit(.silent)
+    })
+    timer.resume()
   }
 
   // Starting another connection's reading ends the one before it.
@@ -65,11 +100,11 @@ public final class ArgoConversationLevelsModule: Module {
     timer.schedule(deadline: .now(), repeating: readInterval)
     timer.setEventHandler { poll.tick() }
     timer.resume()
-    reading = (peer, poll)
+    reading = (peer, poll.stop)
   }
 
   private func stopReading() {
-    reading?.poll.stop()
+    reading?.stop()
     reading = nil
   }
 }

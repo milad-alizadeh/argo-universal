@@ -4,7 +4,7 @@ import { VoiceGlow } from './voice-glow';
 import { resting, silent, speaking } from './voice-glow-fixtures';
 import { VoiceGlowHosts } from './voice-glow-hosts.mocks';
 
-// Each state behind the frosted Composer on a phone and on desktop. The iOS and Android previews draw no glow yet.
+// Each state behind the frosted Composer on a phone and on desktop.
 const meta = {
   title: 'Design System/Primitives/Status/VoiceGlow',
   component: VoiceGlow,
@@ -14,6 +14,7 @@ const meta = {
   argTypes: {
     active: { control: 'boolean' },
     level: { control: false },
+    nativeLevel: { control: false },
     children: { control: false },
   },
 } satisfies Meta<typeof VoiceGlow>;

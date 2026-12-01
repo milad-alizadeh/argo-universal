@@ -26,6 +26,10 @@ import { useUniwind, withUniwind } from 'uniwind';
 import { watchFontScale } from '@/lib/font-scale-watch';
 import { holdPhonesInPortrait } from '@/lib/phone-orientation';
 import { useNavigationTheme } from '@/lib/theme';
+import {
+  VoiceGlowBenchmark,
+  voiceGlowBenchmarkMode,
+} from '@/lib/voice-glow-benchmark';
 import { useWindowBackground } from '@/lib/window-background';
 import { RootNavigationHost } from '@/navigation/root-navigation-host';
 
@@ -71,6 +75,9 @@ const RootView = withUniwind(GestureHandlerRootView);
 
 export default function RootLayout(): React.JSX.Element {
   if (isChartPreviewDocument()) return <ChartPreviewDocument />;
+  const benchmarkMode = voiceGlowBenchmarkMode();
+
+  if (benchmarkMode) return <VoiceGlowBenchmark mode={benchmarkMode} />;
 
   return (
     // The phone drawer's gestures need this root; it sits on the content surface, as the window does.
