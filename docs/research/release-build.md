@@ -2,7 +2,7 @@
 
 Researched 2026-11-30 and 2026-12-01 on an iPhone 16 Pro (iOS 27.2.1) and an iPhone 17 simulator (iOS 27.2), from `main` at `83eedf036`. Sources are the phone's crash logs, the binaries Expo publishes on npm, a Release build made here, and numbers that build reported about itself. Where something was not measured, it says so.
 
-Short answer: the "Argo Release" App on the phone was built before #2636 and linked a precompiled `ExpoCamera` against an `ExpoModulesCore` it was not built for. `main` already builds the camera from source, so a fresh Release build starts. It now installs beside the development build through an `APP_VARIANT=release` config. Release halves the JS heap, but it does not fix the load of a Conversation: the JS thread was busy 6 to 42 s of each minute and the main thread 22 to 33 s.
+Short answer: the "Argo Release" App on the phone was built before #2636 and linked a precompiled `ExpoCamera` against an `ExpoModulesCore` it was not built for. `main` already builds the camera from source, so a fresh Release build starts. It now installs beside the development build through an `APP_VARIANT=release` config. Release halves the JS heap, but it does not fix the load of a Conversation: the JS thread was busy 6 to 42 s of each minute and the main thread 22 to 33 s. The fling plan and the Session-open timings did not run on the phone, only on a simulator.
 
 ## Why the old Release App crashed
 
@@ -66,28 +66,28 @@ Limits:
 
 ### A Conversation still loads both threads
 
-The owner used the Release App by hand for half an hour with a Conversation running, and the App sampled itself in one-minute windows the whole time. Screenshots at the start of each window show what was on screen: mostly the Sessions list with the Conversation's Session in it and six to eight Sessions running, sometimes a Feed. 23 windows were a clean 60 s. Four others ran long because iOS held the App's timers, and are left out.
+The owner used the Release App by hand for an hour with a Conversation running (00:14 to 01:15), and the App sampled itself in one-minute windows the whole time. Screenshots at the start of each window show what was on screen: mostly the Sessions list with the Conversation's Session in it and six to eight Sessions running, sometimes a Feed. 48 windows were a clean 60 s. Four others ran long and are left out; two of those, taken with the screen locked and the microphone still on, took 148 and 155 s, so iOS held the App's timers for part of them.
 
 | CPU seconds used per minute | Median | Lowest | Highest |
 |---|---|---|---|
-| JS thread | 11.9 (idle 80%) | 6.0 (idle 90%) | 42.4 (idle 29%) |
-| Main thread | 26.9 | 22.1 | 32.6 |
-| Whole process | 45.7 | 38.6 | 73.5 |
+| JS thread | 10.7 (idle 82%) | 6.0 (idle 90%) | 42.4 (idle 29%) |
+| Main thread | 27.0 | 22.1 | 32.6 |
+| Whole process | 45.5 | 37.4 | 73.5 |
 
 - The highest JS minute spent 37.1 s of its first 40 s on the JS thread, 9.3 s in each 10 s step, then 5.3 s in the last 20 s. The Feed of the Conversation's Session was on screen and the Agent was answering. That is the JS thread at 93% in a Release build.
 - The main thread never dropped under 37% of a minute, on the Sessions list as much as on a Feed. Nothing in a dev profile showed this, because the Hermes profiler only sees the JS thread. What the main thread does in that time is not known from these numbers. The per-frame commits and layouts of `docs/research/phone-performance.md` (causes 4 and 5: the wave bars set `height` and `top`, and Reanimated applies every animated style through a commit) are the candidates. A Time Profiler recording over a cable would name it.
-- The process used about three quarters of one core for the whole half hour. The battery went from 80% to 69% in 29 minutes with the screen on (23:57 to 00:26, from the screenshots), which fits the warmth the owner reports.
+- The process used about three quarters of one core for the whole hour. The battery went from 80% to 69% in 29 minutes with the screen on (23:57 to 00:26, from the screenshots), which fits the warmth the owner reports.
 
-Against the dev build of the same code (`docs/research/phone-performance.md`, "After the fixes on this branch", which is #2784 and so what this Release build holds): its silent minute on a Feed was 12.6 s of JS and its minute with the owner speaking 33.4 s, of which about 9 s was dev-only work. Those were single minutes with the owner holding still; these are minutes of real use, so the two sets are not the same test. The Release median of 11.9 s sits at the dev build's silent minute, and its worst minute is higher than the dev build's speaking minute. So a Release build does not make a Conversation cheap. The work is in what the App does each frame, not in React's dev checks.
+Against the dev build of the same code (`docs/research/phone-performance.md`, "After the fixes on this branch", which is #2784 and so what this Release build holds): its silent minute on a Feed was 12.6 s of JS and its minute with the owner speaking 33.4 s, of which about 9 s was dev-only work. Those were single minutes with the owner holding still; these are minutes of real use, so the two sets are not the same test. The Release median of 10.7 s sits just under the dev build's silent minute, and its worst minute is higher than the dev build's speaking minute. So a Release build does not make a Conversation cheap. The work is in what the App does each frame, not in React's dev checks.
 
 ### The JS heap is less than half
 
 | | Release | Dev build |
 |---|---|---|
-| JS heap in use | 73 to 189 MB | 150 to 480 MB |
-| Heap size held | 171 to 356 MB | not recorded |
+| JS heap in use | 54 to 189 MB | 150 to 480 MB |
+| Heap size held | 138 to 357 MB | not recorded |
 
-The Release floor, about 75 MB after a collection, is half the dev build's 150 MB. The size the engine holds rose to 356 MB at 00:25 and came back to about 200 MB.
+The lowest reading after a collection, 54 MB, is about a third of the dev build's floor of 150 MB. The size the engine holds rose to 357 MB at 00:25 and came back to about 200 MB.
 
 ### Not measured yet
 
