@@ -2,6 +2,7 @@ import { MediaBadge, PlayMark } from '@repo/kit/primitives/content/media-marks';
 import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { Image, Pressable, View } from 'react-native';
+import { NameCard } from './name-card';
 
 // How the poster stands: the video's own orientation, so a phone's screen recording stands tall beside a landscape clip.
 export type VideoOrientation = 'landscape' | 'portrait' | 'square';
@@ -45,17 +46,6 @@ export interface VideoThumbnailProps {
   caption?: string;
   // Nothing to play, such as a file the Server will not read: the card keeps its place but does not open.
   onPress?: () => void;
-}
-
-// No poster yet, or none could be made: the name stands in its place, under the play mark.
-function NameCard({ name }: { name: string }): React.JSX.Element {
-  return (
-    <View className="absolute inset-x-2 bottom-1.5">
-      <Text role="badge" tone="muted" numberOfLines={1}>
-        {name}
-      </Text>
-    </View>
-  );
 }
 
 function posterLabel({

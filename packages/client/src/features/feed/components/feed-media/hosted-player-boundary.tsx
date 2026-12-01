@@ -17,7 +17,8 @@ interface Props {
 }
 
 interface State {
-  failed: boolean;
+  // Set once the player has thrown.
+  broken?: true;
 }
 
 /*
@@ -25,15 +26,15 @@ interface State {
  * link instead, and a video of the Server's own plays as ever.
  */
 export class HostedPlayerBoundary extends Component<Props, State> {
-  public override state: State = { failed: false };
+  public override state: State = {};
   public static getDerivedStateFromError(): State {
-    return { failed: true };
+    return { broken: true };
   }
   public override render(): ReactNode {
-    return this.state.failed ? (
-      <OpenInBrowser href={this.props.href} />
-    ) : (
-      this.props.children
-    );
+    const { href, children } = this.props;
+
+    if (!this.state.broken) return children;
+
+    return <OpenInBrowser href={href} />;
   }
 }

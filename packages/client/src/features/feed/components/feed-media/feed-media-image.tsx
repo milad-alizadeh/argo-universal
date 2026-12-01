@@ -1,4 +1,3 @@
-import { Text } from '@repo/kit/primitives/content/text';
 import { Image } from 'expo-image';
 import type * as React from 'react';
 import { useState } from 'react';
@@ -7,23 +6,13 @@ import { useFeedMedia } from '../../hooks/feed-media-context';
 import type { ImageSize } from '../../hooks/use-open-image-style';
 import type { FeedImageSource } from '../../view/feed-media-links';
 import { OpenImage } from '../open-image';
+import { NameCard } from './name-card';
 
 // The Feed's image thumbnail, as an attached image draws.
 const thumbnailClassName =
   'h-21 w-30 shrink-0 overflow-hidden rounded-lg bg-muted';
 
 const fill = { width: '100%', height: '100%' } as const;
-
-// An image that has not loaded, or could not: its name stands in its place.
-function NameCard({ name }: { name: string }): React.JSX.Element {
-  return (
-    <View className="absolute inset-x-2 bottom-1.5">
-      <Text role="badge" tone="muted" numberOfLines={1}>
-        {name}
-      </Text>
-    </View>
-  );
-}
 
 interface ImageCardProps {
   name: string;

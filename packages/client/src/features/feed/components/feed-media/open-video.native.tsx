@@ -1,18 +1,14 @@
-import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import type * as React from 'react';
 import { lazy, Suspense } from 'react';
 import { Modal, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FullScreenClose } from '../full-screen-close';
 import { HostedPlayerBoundary } from './hosted-player-boundary';
 import type { OpenVideoProps, PlayableVideo } from './open-video-props';
 
 // The video sites' players come with the WebView library, loaded only when one opens, so a local video never needs it.
 const HostedPlayer = lazy(() => import('./hosted-player'));
-
-// The close button sits this far below the safe area's top edge, as the image lightbox's does.
-const closeButtonGap = 8;
 
 /*
  * The phone's player: the video fills the screen on black with the system's own controls, picture in picture among them.
@@ -40,7 +36,7 @@ export function OpenVideo({
         onAccessibilityEscape={onClose}
       >
         <Played video={video} name={name} />
-        <CloseButton onPress={onClose} />
+        <FullScreenClose onPress={onClose} />
       </View>
     </Modal>
   );
@@ -96,24 +92,6 @@ function Waiting(): React.JSX.Element {
   return (
     <View className="flex-1 items-center justify-center">
       <Spinner accessibilityLabel="Loading video" />
-    </View>
-  );
-}
-
-function CloseButton(props: { onPress: () => void }): React.JSX.Element {
-  const insets = useSafeAreaInsets();
-
-  return (
-    <View
-      className="absolute right-4"
-      style={{ top: insets.top + closeButtonGap }}
-    >
-      <IconButton
-        icon="close"
-        glassTint="dark"
-        accessibilityLabel="Close"
-        onPress={props.onPress}
-      />
     </View>
   );
 }

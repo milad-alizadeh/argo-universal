@@ -1,4 +1,3 @@
-import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import type * as React from 'react';
 import { useRef } from 'react';
 import {
@@ -11,14 +10,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FullScreenClose } from './full-screen-close';
 import type { OpenImageProps } from './open-image-props';
 
 // iOS zooms a ScrollView's content by pinching; Android ignores the zoom props.
 const maximumZoomScale = 4;
-
-// The close button sits this far below the safe area's top edge.
-const closeButtonGap = 8;
 
 /*
  * The phone's lightbox: the image fills the whole screen on black, as wide or as tall as its shape lets it be.
@@ -48,7 +44,7 @@ export function OpenImage({
         onAccessibilityEscape={close}
       >
         <ZoomableImage uri={uri} label={label} onPress={close} />
-        <CloseButton onPress={close} />
+        <FullScreenClose onPress={close} />
       </View>
     </Modal>
   );
@@ -105,23 +101,5 @@ function ZoomableImage(props: ZoomableImageProps): React.JSX.Element {
         />
       </Pressable>
     </ScrollView>
-  );
-}
-
-function CloseButton(props: { onPress: () => void }): React.JSX.Element {
-  const insets = useSafeAreaInsets();
-
-  return (
-    <View
-      className="absolute right-4"
-      style={{ top: insets.top + closeButtonGap }}
-    >
-      <IconButton
-        icon="close"
-        glassTint="dark"
-        accessibilityLabel="Close"
-        onPress={props.onPress}
-      />
-    </View>
   );
 }
