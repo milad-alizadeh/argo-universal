@@ -25,4 +25,17 @@ Compare paired Skia-minus-native deltas within each block, by platform and state
 
 ## Results
 
-Pending Release captures.
+No Release captures have been accepted. The host remained above the 40 load limit during the build checks. At the last check, the one-, five-, and fifteen-minute averages were 60.11, 84.80, and 92.72.
+
+| Platform | Renderer | Resting | Silent | Speaking |
+| --- | --- | --- | --- | --- |
+| iOS | Skia | Pending Release build | Pending Release build | Pending Release build |
+| iOS | VoiceGlowKit | Pending shared fixture | Pending native synthetic source | Pending native synthetic source |
+| Android | Skia | Pending Release build | Pending Release build | Pending Release build |
+| Android | voice-glow-compose | Pending shared fixture | Pending native synthetic source | Pending native synthetic source |
+
+The iOS branch was inspected at `f6075aad0` and the Android branch at `4977fa69f`. Both contain their renderers and neither exposes the launch contract at those revisions. Instruments listed the paired iPhone as offline. ADB could not reach the physical Android phone.
+
+Cold mount also needs a trace that covers both the mount request and the first presented frame containing the glow. The current script starts its steady-state captures after warm-up. Feed layering still needs visual verification in a populated Session.
+
+**Verdict:** Inconclusive. There are no measured deltas to compare with run-to-run noise.
