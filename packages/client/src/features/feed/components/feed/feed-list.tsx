@@ -1,5 +1,6 @@
 import type { LegendListRef } from '@legendapp/list/react-native';
 import { IconSizeProvider } from '@repo/kit/primitives/content/icon';
+import { MarkdownClampLineHeight } from '@repo/kit/primitives/content/markdown';
 import { OrbContinuity } from '@repo/kit/primitives/status/orb';
 import type * as React from 'react';
 import { useRef } from 'react';
@@ -39,12 +40,14 @@ export function FeedList(props: FeedListProps): React.JSX.Element {
       <IconSizeProvider phoneSize="md">
         <OrbContinuity>
           <LiveHeaderMeasurement>
-            <FeedScroll
-              {...props}
-              list={list}
-              opening={position.opening}
-              atEnd={position.atEnd}
-            />
+            <MarkdownClampLineHeight>
+              <FeedScroll
+                {...props}
+                list={list}
+                opening={position.opening}
+                atEnd={position.atEnd}
+              />
+            </MarkdownClampLineHeight>
           </LiveHeaderMeasurement>
         </OrbContinuity>
       </IconSizeProvider>

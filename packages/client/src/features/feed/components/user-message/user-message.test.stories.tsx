@@ -1,7 +1,9 @@
+import { renderCounter } from '@repo/kit/mocks/render-counts';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
+import { MarkdownClampLineHeight } from '@repo/kit/primitives/content/markdown';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Profiler, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { expect, waitFor, within } from 'storybook/test';
 import { lineViews } from '../../../../../mocks/line-views';
@@ -417,5 +419,50 @@ export const ClampedPromptKeepsItsFirstPaintedHeight: Story = {
 
     await expect(painted.split(' ')).toHaveLength(1);
     await expect(Number(painted)).toBeGreaterThan(0);
+  },
+};
+
+const renders = renderCounter();
+
+const idleLabel = 'Prompt not drawn';
+
+let drawPrompt = (): void => {};
+
+// Starts without the prompt, so counting covers its first draw, under the line height a Feed reads once for its rows.
+function CountedPrompt(
+  props: React.ComponentProps<typeof UserMessage>,
+): React.JSX.Element {
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    drawPrompt = (): void => setDrawn(true);
+  }, []);
+
+  return (
+    <View style={{ width: 320 }}>
+      <Text>{idleLabel}</Text>
+      <Profiler id={renders.id} onRender={renders.onRender}>
+        <MarkdownClampLineHeight>
+          {drawn ? <UserMessage {...props} /> : null}
+        </MarkdownClampLineHeight>
+      </Profiler>
+    </View>
+  );
+}
+
+// A Feed draws a prompt again each time its row scrolls in, so the clamp draws once and again only with its cut, and resolves no class of its own.
+export const ClampedPromptInAFeedDrawsItsClampTwice: Story = {
+  args: { row: recordedPrompt('agent-1', markdownRecording) },
+  render: (props) => <CountedPrompt {...props} />,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText(idleLabel);
+
+    const counts = await renders.during(canvasElement, async () => {
+      drawPrompt();
+      await canvas.findByRole('button', { name: 'Show more' });
+    });
+
+    await expect(counts.StyledLineClamp).toBeUndefined();
+    await expect(counts.MeasuredLineClamp?.mounts).toBe(1);
+    await expect(counts.MeasuredLineClamp?.updates).toHaveLength(1);
   },
 };

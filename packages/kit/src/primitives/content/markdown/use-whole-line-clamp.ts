@@ -1,11 +1,7 @@
 import type * as React from 'react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, type LayoutChangeEvent, type View } from 'react-native';
-import {
-  type ClampLeaf,
-  type ClampLeafRegistry,
-  useLineHeight,
-} from './clamp-leaves';
+import type { ClampLeaf, ClampLeafRegistry } from './clamp-leaves';
 import { type AskLeaf, measuredCut } from './measured-cut';
 
 type ContentView = React.ComponentRef<typeof View>;
@@ -21,7 +17,9 @@ function measuredLineHeight(leaf: ClampLeaf): number | undefined {
 }
 
 // The web's `measure` and `measureLayout` answer a task later, after the screen has drawn; the element's own box is read in place.
-function drawnBox(node: unknown): DOMRect | undefined {
+function drawnBox(
+  node: ClampLeaf['node'] | ContentView | null,
+): DOMRect | undefined {
   return Platform.OS === 'web' && node instanceof Element
     ? node.getBoundingClientRect()
     : undefined;
@@ -78,13 +76,16 @@ type Leaves = React.RefObject<Set<ClampLeaf>>;
 
 type Content = React.RefObject<ContentView | null>;
 
-interface MeasuredContent {
+interface ClampedContent {
   leaves: Leaves;
   content: Content;
-  height: number;
+  // What the content draws, which its height follows.
+  drawn: React.ReactNode;
 }
 
-interface CutMeasure extends Omit<MeasuredContent, 'height'> {
+interface CutMeasure {
+  leaves: Leaves;
+  content: Content;
   passed: number | undefined;
   onCut: (cut: number) => void;
 }
@@ -106,56 +107,67 @@ function measureCut(measure: CutMeasure): (() => void) | undefined {
   };
 }
 
-// Measures the cut whenever the content or the limit changes, in a layout effect: every platform answers inside it, so the cut lands before the screen draws. A cut measured for an earlier content or limit is dropped.
-function useMeasuredCut(
-  passed: number | undefined,
-  { leaves, content, height }: MeasuredContent,
-): number | undefined {
-  const [cut, setCut] = useState<number>();
-  useLayoutEffect(
-    () => measureCut({ passed, leaves, content, onCut: setCut }),
-    [passed, height, leaves, content],
-  );
+function readHeight(
+  view: ContentView | null,
+  onHeight: (height: number) => void,
+): void {
+  const box = drawnBox(view);
 
-  return passed === undefined ? undefined : cut;
-}
-
-// A list places the next rows against a row's first size, so the height is read in the commit that draws the content; a later change still arrives by onLayout. The effect has no dependencies because any render may change the content's height; a height that did not change sets nothing.
-function useLayoutHeight(
-  content: Content,
-): [number, (event: LayoutChangeEvent) => void] {
-  const [height, setHeight] = useState(0);
-
-  useLayoutEffect(() => {
-    const box = drawnBox(content.current);
-
-    if (box) {
-      setHeight(box.height);
-
-      return;
-    }
-
-    content.current?.measure((...[_x, _y, _width, measured = 0]: number[]) =>
-      setHeight(measured),
+  if (box) onHeight(box.height);
+  else
+    view?.measure((...[_x, _y, _width, measured = 0]: number[]) =>
+      onHeight(measured),
     );
-  });
-
-  const onLayout = useCallback((event: LayoutChangeEvent) => {
-    setHeight(event.nativeEvent.layout.height);
-  }, []);
-
-  return [height, onLayout];
 }
 
-// A recycled prompt must not contribute its full expanded height while the line measurements arrive.
-function useClipOnLayout(
+type MeasureContent = (height: number) => void;
+
+// Given the content's height, measures where to cut it, or lifts the cut when it fits. A cut measured for an earlier height or limit is dropped.
+function useCutForHeight(
   limit: number | undefined,
   leaves: Leaves,
   content: Content,
+): [number | undefined, MeasureContent] {
+  const [cut, setCut] = useState<number>();
+  const dropEarlier = useRef<(() => void) | null>(null);
+
+  const measure = useCallback<MeasureContent>(
+    (height) => {
+      const passed = passedLimit(height, limit);
+
+      dropEarlier.current?.();
+
+      if (passed === undefined) setCut(undefined);
+
+      dropEarlier.current =
+        measureCut({ passed, leaves, content, onCut: setCut }) ?? null;
+    },
+    [limit, leaves, content],
+  );
+
+  return [limit === undefined ? undefined : cut, measure];
+}
+
+/*
+ * A recycled prompt must not contribute its full expanded height while the line measurements arrive. A list
+ * places the next rows against a row's first size, so the height and the cut are read together in the commit
+ * that draws the content, and the cut lands before the screen draws. The content is read again when what it
+ * draws or its limit changes; a width that changes its height arrives by onLayout.
+ */
+function useClipOnLayout(
+  limit: number | undefined,
+  { leaves, content, drawn }: ClampedContent,
 ): ClipOnLayout {
-  const [height, onContentLayout] = useLayoutHeight(content);
-  const passed = passedLimit(height, limit);
-  const cut = useMeasuredCut(passed, { leaves, content, height });
+  const [cut, measure] = useCutForHeight(limit, leaves, content);
+
+  useLayoutEffect(() => {
+    if (limit !== undefined) readHeight(content.current, measure);
+  }, [limit, measure, content, drawn]);
+
+  const onContentLayout = useCallback(
+    (event: LayoutChangeEvent) => measure(event.nativeEvent.layout.height),
+    [measure],
+  );
 
   return {
     onContentLayout,
@@ -183,16 +195,30 @@ function useLeafRegistry(
   );
 }
 
+export interface ClampLines {
+  lines: number | undefined;
+  // The height of a body line as styled, until a line is drawn.
+  lineHeight: number | undefined;
+  children: React.ReactNode;
+}
+
 // Clamps markdown to at most `lines` body lines, cutting after the last line or block that fits whole.
-export function useWholeLineClamp(lines: number | undefined): WholeLineClamp {
-  const styled = useLineHeight('body');
-  const [drawn, setDrawn] = useState<number>();
+export function useWholeLineClamp({
+  lines,
+  lineHeight,
+  children,
+}: ClampLines): WholeLineClamp {
+  const [drawnLine, setDrawnLine] = useState<number>();
   const leaves = useRef(new Set<ClampLeaf>());
   const content = useRef<ContentView>(null);
-  const limit = clampLimit(drawn ?? styled, lines);
-  const clip = useClipOnLayout(limit, leaves, content);
+  const limit = clampLimit(drawnLine ?? lineHeight, lines);
+  const clip = useClipOnLayout(limit, { leaves, content, drawn: children });
 
-  return { leafRegistry: useLeafRegistry(leaves, setDrawn), content, ...clip };
+  return {
+    leafRegistry: useLeafRegistry(leaves, setDrawnLine),
+    content,
+    ...clip,
+  };
 }
 
 function clampLimit(

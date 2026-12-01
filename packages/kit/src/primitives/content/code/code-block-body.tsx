@@ -56,9 +56,10 @@ function CodeText(props: CodeTextProps): React.JSX.Element {
 /*
  * Declaring the bottom padding keeps a list's end gap off the code: the code's own padding belongs
  * inside the sideways scroll, so the horizontal scrollbar sits on the card's bottom edge rather than
- * floating above a strip of dead space.
+ * floating above a strip of dead space. It is a style because a class is resolved against the page's
+ * styles to learn whether it pads, too much for each code block a list draws.
  */
-const codeScrollContentClassName = 'pb-0';
+const codeScrollContentStyle = { paddingBottom: 0 } as const;
 
 // A vertical ScrollView grows by default; on iOS a fit-content parent such as the user message bubble then lays it out at its max height, leaving a blank area below the code.
 function CodeScroll(props: CodeTextProps): React.JSX.Element {
@@ -69,7 +70,7 @@ function CodeScroll(props: CodeTextProps): React.JSX.Element {
         testID="code-scroll"
         className="max-h-75 wide:max-h-100"
         surfaceClassName={trayCardSurface}
-        contentContainerClassName={codeScrollContentClassName}
+        contentContainerStyle={codeScrollContentStyle}
       >
         <HorizontalCode {...props} />
       </ScrollFadeView>

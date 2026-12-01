@@ -82,13 +82,22 @@ const classNameProp = (className: string | undefined): ScrollableProps =>
 const useClassNamePads = (className: string | undefined): boolean =>
   setsBottomPadding(useResolveClassNames(className ?? ''));
 
-// The last row rests a small gap above the bottom, where the fade lies, unless the content sets its own bottom padding.
+// Whether the scroll view scrolls sideways, as a ScrollView or a Legend List says.
+interface AxisProps {
+  horizontal?: boolean | null;
+}
+
+// The last row rests a small gap above the bottom, where the fade lies, unless the content sets its own bottom padding. A sideways scroll view takes no end gap, so its class is not resolved: that reads the page's styles, too much for each code block a list draws.
 function useEndGap({
   contentContainerStyle,
   contentContainerClassName,
-}: ScrollableProps): StyleProp<ViewStyle> {
+  horizontal,
+}: ScrollableProps & AxisProps): StyleProp<ViewStyle> {
   const endGap = useSpacing(scrollFadeEndGap);
-  const classNamePads = useClassNamePads(contentContainerClassName);
+
+  const classNamePads = useClassNamePads(
+    horizontal ? undefined : contentContainerClassName,
+  );
 
   return useMemo(
     () =>
@@ -97,11 +106,6 @@ function useEndGap({
         : withEndGap(contentContainerStyle, endGap),
     [contentContainerStyle, classNamePads, endGap],
   );
-}
-
-// Whether the scroll view scrolls sideways, as a ScrollView or a Legend List says.
-interface AxisProps {
-  horizontal?: boolean | null;
 }
 
 // The content's class and style: a vertical scroll view's gains the end gap and the column it was offered, which a horizontal one's never takes.
