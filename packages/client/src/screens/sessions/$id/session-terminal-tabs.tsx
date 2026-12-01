@@ -11,7 +11,6 @@ import {
   runTabKey,
   shellTabKey,
   terminalTarget,
-  type TerminalKey,
 } from './session-terminal-keys';
 
 export {

@@ -1,4 +1,4 @@
-import type { SessionPanelsState, SessionRuns } from '#features/sessions';
+import type { SessionPanelsState } from '#features/sessions';
 import {
   isRunKey,
   isShellKey,
@@ -6,6 +6,12 @@ import {
   runTabKey,
   shellTabKey,
 } from './session-terminal-keys';
+
+// The Runs and shells whose Terminals the Session can show.
+export interface TerminalControls {
+  runs: readonly { name: string }[];
+  shells?: readonly { id: string }[];
+}
 
 // What the header's Terminal icon does: hide the shown Terminal, bring back the last one, or offer the choices when none is open.
 export type TerminalEntry =
@@ -15,7 +21,7 @@ export type TerminalEntry =
 
 // A Run's Terminal lasts while the Run is listed, a shell's while the shell is.
 function isLive(
-  controls: SessionRuns | undefined,
+  controls: TerminalControls | undefined,
   key: string | undefined,
 ): key is TerminalKey {
   if (key === undefined) return false;
@@ -35,7 +41,7 @@ const heldTabs = ({ tabs, hidden }: SessionPanelsState): readonly string[] =>
   tabs.length > 0 ? tabs : (hidden?.tabs ?? []);
 
 export function terminalEntry(
-  controls: SessionRuns | undefined,
+  controls: TerminalControls | undefined,
   state: SessionPanelsState,
 ): TerminalEntry {
   if (isLive(controls, state.shown)) return { kind: 'hide' };

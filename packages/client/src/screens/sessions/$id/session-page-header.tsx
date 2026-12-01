@@ -118,6 +118,7 @@ function terminalActions(
   if (props.state !== 'open' || !props.inspectorPanels) return [];
 
   const panels = props.inspectorPanels;
+
   const entry = terminalEntry(
     props.runs,
     terminalState(props, compact, panels),

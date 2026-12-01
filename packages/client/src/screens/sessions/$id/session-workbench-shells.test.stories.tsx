@@ -91,6 +91,10 @@ type Story = StoryObj<typeof meta>;
 
 const newTerminal = 'New Terminal';
 
+const hideTerminal = 'Hide Terminal';
+
+const showTerminal = 'Show Terminal';
+
 // With no Terminal open the header's icon offers the Session's Terminals, and New Terminal after them.
 async function openNewTerminalFromHeader(
   canvas: Canvas,
@@ -122,9 +126,7 @@ export const OpensFromHeaderAndInspectorAndClosesEachShellIndependently: Story =
       ).toBeVisible();
 
       // The icon hides the Terminal view and leaves the shell running.
-      await userEvent.click(
-        canvas.getByRole('button', { name: 'Hide Terminal' }),
-      );
+      await userEvent.click(canvas.getByRole('button', { name: hideTerminal }));
       await expect(args.closed).not.toHaveBeenCalled();
       await expect(
         canvas.queryByRole('tabpanel', { name: firstShell }),
@@ -195,16 +197,16 @@ export const ShowsTheLastTerminalFromTheHeader: Story = {
   play: async ({ canvas, userEvent }) => {
     await openNewTerminalFromHeader(canvas, userEvent);
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Hide Terminal' }),
+      await canvas.findByRole('button', { name: hideTerminal }),
     );
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Show Terminal' }),
+      await canvas.findByRole('button', { name: showTerminal }),
     );
     await expect(
       await canvas.findByRole('tabpanel', { name: firstShell }),
     ).toBeVisible();
     await expect(
-      canvas.getByRole('button', { name: 'Hide Terminal' }),
+      canvas.getByRole('button', { name: hideTerminal }),
     ).toHaveAttribute('aria-pressed', 'true');
   },
 };
@@ -257,7 +259,7 @@ export const OpensThePhoneTerminalFromTheHeader: Story = {
       await canvas.findByRole('button', { name: new RegExp(firstShell) }),
     ).toBeVisible();
     await expect(
-      canvas.getByRole('button', { name: 'Hide Terminal' }),
+      canvas.getByRole('button', { name: hideTerminal }),
     ).toBeVisible();
   },
 };
@@ -285,14 +287,12 @@ export const SwitchesTerminalsFromThePhonePicker: Story = {
     ).toBeVisible();
 
     // Hiding the Terminal leaves the Run running and the shell open.
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Hide Terminal' }),
-    );
+    await userEvent.click(canvas.getByRole('button', { name: hideTerminal }));
     await expect(
       canvas.queryByRole('button', { name: /^Terminal, / }),
     ).toBeNull();
     await expect(
-      await canvas.findByRole('button', { name: 'Show Terminal' }),
+      await canvas.findByRole('button', { name: showTerminal }),
     ).toBeVisible();
   },
 };
