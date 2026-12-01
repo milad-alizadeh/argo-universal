@@ -27,7 +27,7 @@ export function phoneBandsOf(
 }
 
 // The worklet the native module calls on the UI runtime with the microphone's and the voice's level, as the stats give them.
-export type OnLevels = SerializableRef<(input: number, output: number) => void>;
+type OnLevels = SerializableRef<(input: number, output: number) => void>;
 
 // The `ArgoConversationLevels` native module (`apps/universal-app/modules/argo-conversation-levels`).
 export interface LevelsNative {

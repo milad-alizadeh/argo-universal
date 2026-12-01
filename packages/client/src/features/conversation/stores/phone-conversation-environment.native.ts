@@ -39,7 +39,7 @@ function configureConversationAudio(): void {
   });
 }
 
-// Reads the peer's levels natively; null on Android and on a build made before the module.
+// Reads the peer's levels natively; null on a build made before the module, where the Band rests.
 const native = requireOptionalNativeModule<LevelsNative>(
   'ArgoConversationLevels',
 );
