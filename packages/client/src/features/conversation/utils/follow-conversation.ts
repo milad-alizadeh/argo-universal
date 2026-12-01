@@ -73,6 +73,11 @@ class ConversationFollower {
     this.observeCall(status.conversation, status.ended, failed);
   };
 
+  public hangUp(): void {
+    this.pending = undefined;
+    this.connection.close();
+  }
+
   private observeCall(
     call: Conversation | null,
     ended: Ended,
@@ -163,4 +168,4 @@ class ConversationFollower {
 
 export const followConversation = (
   connection: ConversationConnection,
-): ConversationFollower['hear'] => new ConversationFollower(connection).hear;
+): ConversationFollower => new ConversationFollower(connection);

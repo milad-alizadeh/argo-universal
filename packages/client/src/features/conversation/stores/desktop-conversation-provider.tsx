@@ -1,4 +1,5 @@
-import type { ConversationStatus } from '@repo/contracts';
+import type { Conversation, ConversationStatus } from '@repo/contracts';
+import { useMutation } from '@tanstack/react-query';
 import { useKeepAwake } from 'expo-keep-awake';
 import {
   useEffect,
@@ -8,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState, Platform } from 'react-native';
-import { useConnectionState } from '#features/connection';
+import { useConnectionState, useTRPC } from '#features/connection';
 import { useShowsServer } from '#features/servers';
 import { useStartCall } from '../hooks/use-conversation-reads';
 import { useServerConversationStatus } from '../hooks/use-conversation-status';
@@ -21,7 +22,9 @@ import {
 } from './browser-conversation-environment';
 import { ConversationConnectionProvider } from './conversation-connection-context';
 import { useConversationDeviceChoice } from './conversation-device-choice';
+import { ConversationLiveActivity } from './conversation-live-activity';
 import { phoneConversationEnvironment } from './phone-conversation-environment';
+import { placedConversation } from './placed-conversation';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
 // Desktop and supported native Apps carry Conversation audio through their respective environments.
@@ -54,6 +57,7 @@ interface HostProps {
   status: ConversationStatus;
   reopen?: ReturnType<typeof useStartCall>;
   online?: boolean;
+  onHangUp?: (conversation: Conversation) => void;
   children: ReactNode;
 }
 
@@ -66,6 +70,7 @@ export function ConversationConnectionHost({
   status,
   reopen,
   online = true,
+  onHangUp,
   children,
 }: HostProps): JSX.Element {
   const active = useSyncExternalStore(
@@ -74,7 +79,7 @@ export function ConversationConnectionHost({
     appIsActive,
   );
 
-  const hear = useMemo(() => followConversation(connection), [connection]);
+  const follower = useMemo(() => followConversation(connection), [connection]);
 
   const failed = useSyncExternalStore(
     connection.subscribe,
@@ -88,26 +93,41 @@ export function ConversationConnectionHost({
     connection.conversationId,
   );
 
-  const keepScreenAwake =
-    Platform.OS === 'ios' &&
-    active &&
-    answered !== undefined &&
-    status.conversation?.conversationId === answered &&
-    !failed;
+  const conversation = status.conversation;
+  const owned =
+    conversation && conversation.conversationId === answered && !failed
+      ? conversation
+      : null;
+  const keepScreenAwake = Platform.OS === 'ios' && active && owned;
+
+  const end = (): void => {
+    if (!owned || connection.conversationId() !== owned.conversationId) return;
+
+    placedConversation.release(owned.sessionId);
+    follower.hangUp();
+    onHangUp?.(owned);
+  };
 
   useEffect(
     () =>
-      hear(status, reopen, {
+      follower.hear(status, reopen, {
         online,
         active,
         ...(failed && { failed }),
       }),
-    [hear, status, reopen, online, active, failed],
+    [follower, status, reopen, online, active, failed],
   );
 
   return (
     <ConversationConnectionProvider value={connection}>
       {keepScreenAwake ? <KeepConversationScreenAwake /> : null}
+      {onHangUp && (
+        <ConversationLiveActivity
+          active={active}
+          conversationId={owned?.conversationId}
+          end={end}
+        />
+      )}
       {children}
     </ConversationConnectionProvider>
   );
@@ -119,6 +139,7 @@ function ServerConversationHost({
   children,
 }: Pick<HostProps, 'connection' | 'children'>): JSX.Element {
   const reopen = useStartCall(connection);
+  const hangUp = useMutation(useTRPC().conversation.end.mutationOptions());
 
   return (
     <ConversationConnectionHost
@@ -126,6 +147,9 @@ function ServerConversationHost({
       status={useServerConversationStatus()}
       online={useConnectionState() === 'open'}
       reopen={reopen}
+      onHangUp={({ sessionId, conversationId }) =>
+        hangUp.mutate({ sessionId, conversationId })
+      }
     >
       {children}
     </ConversationConnectionHost>

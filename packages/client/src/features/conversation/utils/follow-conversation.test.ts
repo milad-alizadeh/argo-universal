@@ -12,14 +12,14 @@ interface App {
   environment: FakeEnvironment;
   connection: ConversationConnection;
   // Where the statuses the App hears from the Server go.
-  hear: ReturnType<typeof followConversation>;
+  hear: ReturnType<typeof followConversation>['hear'];
 }
 
 function app(): App {
   const environment = new FakeEnvironment();
   const connection = createWebRtcConversationConnection(environment);
 
-  return { environment, connection, hear: followConversation(connection) };
+  return { environment, connection, hear: followConversation(connection).hear };
 }
 
 const serverRestart = 'server-restart';
@@ -52,7 +52,7 @@ describe('recovering this App’s Conversation', () => {
       const reopen =
         vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
 
-      const hear = followConversation(connection);
+      const { hear } = followConversation(connection);
       const call = callIn('s1');
       await connection.createOffer();
       await connection.accept('answer', call.conversationId);
@@ -130,6 +130,23 @@ describe('recovering this App’s Conversation', () => {
 
     expect(reopen).not.toHaveBeenCalled();
     expect(environment.peer.closed).toBe(false);
+  });
+
+  it('does not recover a Conversation the person ends during a Connection outage', async () => {
+    const { environment, connection } = app();
+    const follower = followConversation(connection);
+    const reopen = vi.fn<() => void>();
+    const call = callIn('s1');
+    await connection.createOffer();
+    await connection.accept('answer', call.conversationId);
+    follower.hear(statusOf(call), reopen);
+    follower.hear(statusOf(null), reopen, { online: false });
+
+    follower.hangUp();
+    follower.hear(statusOf(null), reopen);
+
+    expect(environment.microphone.stopped).toBe(true);
+    expect(reopen).not.toHaveBeenCalled();
   });
 
   it('cannot reopen a Conversation carried by another App', () => {
