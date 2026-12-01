@@ -19,6 +19,8 @@ import {
 } from './memory-pages.mocks';
 import { type Paging, usePaging } from './memory-paging.mocks';
 
+export { diffLinesPerPage } from './changes-source';
+
 export type { MemoryCatalog } from './memory-pages.mocks';
 
 const listOf = (comparison: SessionComparison, path = ''): string =>
