@@ -3,22 +3,28 @@ import { Picker, Text } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
   disabled,
+  font,
   pickerStyle,
   tag,
 } from '@expo/ui/swift-ui/modifiers';
 import type { ReactElement } from 'react';
-import type {
-  SegmentedControlProps,
-  SegmentOption,
+import { useWindowDimensions } from 'react-native';
+import {
+  segmentedLabelSize,
+  type SegmentedControlProps,
+  type SegmentOption,
 } from './segmented-control-props';
 
 export function SegmentedControlDrawing(
   props: SegmentedControlProps,
 ): ReactElement {
+  const { fontScale } = useWindowDimensions();
+  const labelSize = props.sizing ? segmentedLabelSize * fontScale : undefined;
+
   return (
     <Picker {...pickerProps(props)}>
       {props.options.map((option) => (
-        <Option key={option.value} {...option} />
+        <Option key={option.value} {...option} labelSize={labelSize} />
       ))}
     </Picker>
   );
@@ -37,9 +43,17 @@ const pickerProps = (
   ],
 });
 
-function Option(props: SegmentOption): ReactElement {
+function Option(props: SegmentOption & { labelSize?: number }): ReactElement {
   return (
-    <Text modifiers={[tag(props.value), disabled(props.disabled === true)]}>
+    <Text
+      modifiers={[
+        tag(props.value),
+        disabled(props.disabled === true),
+        ...(props.labelSize
+          ? [font({ size: props.labelSize, weight: 'medium' })]
+          : []),
+      ]}
+    >
       {props.label}
     </Text>
   );

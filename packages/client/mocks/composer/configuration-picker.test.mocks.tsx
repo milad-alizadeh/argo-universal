@@ -4,7 +4,7 @@ import { recordedSessionOptions } from '@repo/mocks/app';
 import type * as React from 'react';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { within, expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { Composer } from '../../src/features/composer/components/composer/composer';
 import { composerProps, updateComposerSettings } from '../composer-mock';
 import { type Story } from './composer-story-context.test.mocks';
@@ -14,6 +14,7 @@ import {
   expectEffortFollowsModel,
   expectDangerousMode,
 } from './configuration-expectations.test.mocks';
+import { findEffortControl } from './configure.test.mocks';
 import { pickerCatalogs } from './recorded-catalog.test.mocks';
 
 export function pickers(width: number, agentIndex: number): Story {
@@ -30,15 +31,12 @@ export function pickers(width: number, agentIndex: number): Story {
       </View>
     ),
     play: async ({ canvas, userEvent }) => {
-      const overlay = within(document.body);
       await settleLayout(width);
       await userEvent.click(
         await canvas.findByRole('button', { name: agentModelLabel }),
       );
       await waitFor(async () =>
-        expect(
-          await overlay.findByRole('slider', { name: 'Effort' }),
-        ).toBeVisible(),
+        expect(await findEffortControl()).toBeVisible(),
       );
       await expectHighEffort({ canvas, userEvent, width, catalog });
 

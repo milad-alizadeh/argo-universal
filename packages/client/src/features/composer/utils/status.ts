@@ -2,6 +2,8 @@ import type { ContextUsage, PlanEntry } from '@repo/contracts';
 
 export const fullPercent = 100;
 
+export const nearlyFullPercent = 90;
+
 export const smartZonePercent = 20;
 
 export const maximumTodoStepsHeight = 264;
@@ -26,36 +28,64 @@ export interface UsageLimit {
   resets?: string;
 }
 
-export type ComposerContext = ContextUsage & { onCompact?: () => void };
+export type ComposerContext = ContextUsage & {
+  onCompact?: () => void;
+  onClear?: () => void;
+};
 
-export function contextDescription(context: ComposerContext): string {
+export function contextEstimate(context: ComposerContext): string | undefined {
   if (context.scope === 'model-call')
     return 'Estimated from the last model call.';
 
   if (context.scope === 'unverified') return 'Agent-reported estimate.';
 
-  return 'Instructions, tools, files and the conversation the Agent reads for its next reply.';
+  return undefined;
 }
 
-export function contextUsedLabel(context: ComposerContext): string {
-  return `${context.scope ? '~' : ''}${compactNumber(context.used)}`;
+export function contextDescription(context: ComposerContext): string {
+  return (
+    contextEstimate(context) ??
+    'Instructions, tools, files and the conversation the Agent reads for its next reply.'
+  );
 }
 
 export function contextZone(percent: number): 'smart' | 'dumb' {
   return percent < smartZonePercent ? 'smart' : 'dumb';
 }
 
-export function contextPercent(context: ComposerContext): number {
-  return context.size > 0
-    ? Math.round((context.used / context.size) * fullPercent)
-    : 0;
+export function contextUsedLabel(context: ComposerContext): string {
+  return `${context.scope ? '~' : ''}${compactNumber(context.used)}`;
 }
 
+export function contextFullness({ used, size }: ComposerContext): number {
+  return size > 0 ? (used / size) * fullPercent : 0;
+}
+
+export function contextPercent(context: ComposerContext): number {
+  return Math.round(contextFullness(context));
+}
+
+const compactTokens = new Intl.NumberFormat('en', {
+  notation: 'compact',
+  maximumFractionDigits: 0,
+});
+
+const tokenScales = [
+  { divisor: 1_000_000_000_000, suffix: 't' },
+  { divisor: 1_000_000_000, suffix: 'b' },
+  { divisor: 1_000_000, suffix: 'm' },
+  { divisor: 1_000, suffix: 'k' },
+];
+
+// Some native Intl implementations ignore compact notation. Keep the sheet's counts short there too.
 export function compactNumber(value: number): string {
-  return new Intl.NumberFormat('en', {
-    notation: 'compact',
-    maximumFractionDigits: 0,
-  })
-    .format(value)
-    .toLowerCase();
+  const compact = compactTokens.format(value).toLowerCase();
+
+  if (/[a-z]$/.test(compact)) return compact;
+
+  const scale = tokenScales.find(({ divisor }) => Math.abs(value) >= divisor);
+
+  return scale
+    ? `${Math.round(value / scale.divisor)}${scale.suffix}`
+    : compact;
 }

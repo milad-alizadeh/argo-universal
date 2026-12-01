@@ -99,7 +99,7 @@ export async function browseResponsiveMenu({
       }),
     );
     await expect(
-      await overlay.findByRole('slider', { name: 'Effort' }),
+      await overlay.findByRole('group', { name: 'Effort' }),
     ).toBeVisible();
   } else {
     await waitFor(() =>

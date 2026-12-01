@@ -19,6 +19,9 @@ export const ContextUsage = z.strictObject({
   used: z.int(),
   size: z.int(),
   scope: z.enum(['model-call', 'unverified']).optional(),
+  breakdown: z
+    .array(z.strictObject({ label: z.string(), tokens: z.int().nonnegative() }))
+    .optional(),
   cost: z
     .strictObject({
       amount: z.number(),

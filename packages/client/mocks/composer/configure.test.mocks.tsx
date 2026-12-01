@@ -1,6 +1,6 @@
 import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { wideBreakpoint } from '@repo/kit/mocks/story-layout';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, waitFor, within } from 'storybook/test';
 import { configurationLabel } from '../../src/features/composer/components/composer-configuration/configuration-values';
 import type { PlayContext } from './composer-story-context.test.mocks';
 import {
@@ -26,9 +26,9 @@ export interface Configure {
   open(): Promise<void>;
   // A desktop's models stay open beside Configure after a pick; a phone's page slides back to Configure.
   chooseModel(name: string): Promise<void>;
-  // `levels` are the names the slider offers, in order; its value is the index of the chosen level.
+  // `levels` are the names of the segments, in order.
   chooseEffort(levels: string[], name: string): Promise<void>;
-  // The index of the level the slider holds.
+  // The index of the selected segment.
   effort(): Promise<number>;
   // What the control's chip shows: the model on a phone, the effort level when wide.
   expectChip(model: string, effort?: string): Promise<void>;
@@ -41,9 +41,6 @@ export function configure(
   const overlay = within(document.body);
   // Pairs with the `useOptionalSheet()` the composer reads: narrower than this it is a Sheet, otherwise a popover.
   const wide = width >= wideBreakpoint();
-
-  const slider = (): Promise<HTMLInputElement> =>
-    overlay.findByRole<HTMLInputElement>('slider', { name: 'Effort' });
 
   // Radix marks a closing popover at once, before its exit transition ends.
   const modelsOpen = (): boolean =>
@@ -77,18 +74,31 @@ export function configure(
         : waitFor(() => expect(choice).not.toBeInTheDocument()));
     },
     async chooseEffort(levels, name) {
-      const input = await slider();
-      const current = Number(input.value);
+      const control = await findEffortControl();
       const target = levels.indexOf(name);
 
-      if (target < 0) throw new Error(`The slider does not offer ${name}.`);
-      input.focus();
+      if (target < 0) throw new Error(`Effort does not offer ${name}.`);
 
-      for (const index of stepsBetween(current, target))
-        await moveTo(input, index, levels);
+      for (const index of stepsBetween(effortIndex(control, levels), target))
+        await pickEffort(control, levels, index);
+
+      if (control.getAttribute('role') === 'group')
+        within(control).getByRole('button', { name }).focus();
+      else control.focus();
     },
     async effort() {
-      return Number((await slider()).value);
+      const control = await findEffortControl();
+
+      if (control instanceof HTMLInputElement) return Number(control.value);
+      const all = within(control).queryAllByRole('button');
+
+      if (all.length > 0)
+        return all.findIndex(
+          (segment) => segment.getAttribute('aria-pressed') === 'true',
+        );
+      throw new Error(
+        'Use the current effort label when the control is a menu.',
+      );
     },
     async expectChip(model, effort) {
       await expect(
@@ -108,24 +118,73 @@ function stepsBetween(from: number, to: number): number[] {
   );
 }
 
-/*
- * Sets the value through an input event: real key presses give the page user activation, and later stories'
- * image pickers would then open a file dialog that the test browser cancels.
- */
-function setValue(input: HTMLInputElement, index: number): void {
+export function queryEffortControl(): HTMLElement | null {
+  const page = within(document.body);
+
+  return (
+    page.queryByRole('slider', { name: 'Effort' }) ??
+    page.queryByRole('group', { name: 'Effort' }) ??
+    page.queryByRole('button', { name: 'Effort' })
+  );
+}
+
+export function findEffortControl(): Promise<HTMLElement> {
+  return waitFor(() => {
+    const control = queryEffortControl();
+
+    if (!control) throw new Error('Effort control has not opened.');
+
+    return control;
+  });
+}
+
+function effortIndex(control: HTMLElement, levels: string[]): number {
+  if (control instanceof HTMLInputElement) return Number(control.value);
+
+  if (control.getAttribute('role') === 'group') {
+    const selected = within(control).getByRole('button', { pressed: true });
+
+    return levels.indexOf(selected.textContent ?? '');
+  }
+
+  const trigger = within(control);
+
+  return levels.findIndex((label) => trigger.queryByText(label) !== null);
+}
+
+async function pickEffort(
+  control: HTMLElement,
+  levels: string[],
+  index: number,
+): Promise<void> {
+  if (control instanceof HTMLInputElement) return setSlider(control, index);
+
+  const name = levels[index] ?? '';
+
+  if (control.getAttribute('role') === 'group') {
+    const segment = within(control).getByRole('button', { name });
+    await fireEvent.click(segment);
+    await waitFor(() =>
+      expect(segment).toHaveAttribute('aria-pressed', 'true'),
+    );
+
+    return;
+  }
+
+  await fireEvent.click(control);
+  const choice = await within(document.body).findByRole('option', { name });
+  await fireEvent.click(choice);
+  await waitFor(() => expect(control).toHaveTextContent(name));
+}
+
+async function setSlider(
+  input: HTMLInputElement,
+  index: number,
+): Promise<void> {
   Object.getOwnPropertyDescriptor(
     HTMLInputElement.prototype,
     'value',
   )?.set?.call(input, String(index));
   input.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-async function moveTo(
-  input: HTMLInputElement,
-  index: number,
-  levels: string[],
-): Promise<void> {
-  setValue(input, index);
   await waitFor(() => expect(input).toHaveValue(String(index)));
-  await expect(input).toHaveAttribute('aria-valuetext', levels[index] ?? '');
 }

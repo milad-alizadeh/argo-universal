@@ -17,6 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@expo/ui": "catalog:",
     "@legendapp/list": "catalog:",
     "@noble/ciphers": "catalog:",
     "@noble/curves": "catalog:",

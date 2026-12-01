@@ -1,13 +1,20 @@
 import { Sheet } from '@repo/kit/primitives/overlays/sheet';
+import { useCallback, useRef, type ComponentRef, type RefObject } from 'react';
 import type * as React from 'react';
+import { Platform, View, type Pressable } from 'react-native';
 import { useAfterClose } from '../../hooks/use-after-close';
 import { useComposerOverlay } from '../../hooks/use-composer-overlay';
+import type { ComposerContext } from '../../utils/status';
+import { ContextRingButton } from '../composer-status/context-ring-button';
+import { AgentIcon } from './agent-icon';
 import { AgentModelMenu } from './agent-model-menu';
 import type { ComposerConfigurationProps } from './configuration-types';
 
 type SheetProps = {
   configuration: ComposerConfigurationProps;
   disabled: boolean;
+  context?: ComposerContext;
+  showRing?: boolean;
   trigger: React.ComponentProps<typeof Sheet>['trigger'];
 };
 
@@ -19,17 +26,70 @@ type SheetProps = {
 export function AgentModelSheet(props: SheetProps): React.JSX.Element {
   const [open, setOpen] = useComposerOverlay(props.disabled);
   const after = useAfterClose(setOpen);
+  const { ref, openRing, closed } = useRingOpener(after);
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={after.onOpenChange}
-      onClosed={after.closed}
-      {...sheetProps(props)}
-    >
-      {configurePage(addingAfterClose(props.configuration, after.close))}
-    </Sheet>
+    <View className="min-w-0 shrink flex-row items-center gap-2">
+      {props.showRing && (
+        <ContextRingButton
+          context={props.context}
+          disabled={props.disabled}
+          ref={ref}
+          onPress={openRing}
+        >
+          {props.configuration.agent && (
+            <AgentIcon agent={props.configuration.agent} size="sm" />
+          )}
+        </ContextRingButton>
+      )}
+      <Sheet
+        open={open}
+        onOpenChange={after.onOpenChange}
+        onClosed={closed}
+        keepPageHeight={Platform.OS === 'android'}
+        {...sheetProps(props)}
+      >
+        {configurePage(
+          addingAfterClose(props.configuration, after.close),
+          props.context,
+          () => after.close(),
+        )}
+      </Sheet>
+    </View>
   );
+}
+
+type RingOpener = {
+  ref: RefObject<ComponentRef<typeof Pressable> | null>;
+  openRing: () => void;
+  closed: () => void;
+};
+
+// The web Sheet restores focus to its registered trigger. After a ring launch, return it to the ring itself.
+function useRingOpener({
+  onOpenChange,
+  closed: sheetClosed,
+}: ReturnType<typeof useAfterClose>): RingOpener {
+  const ref = useRef<ComponentRef<typeof Pressable>>(null);
+  const openedFromRing = useRef(false);
+
+  const openRing = useCallback((): void => {
+    openedFromRing.current = true;
+    onOpenChange(true);
+  }, [onOpenChange]);
+
+  const closed = useCallback((): void => {
+    sheetClosed();
+
+    if (!openedFromRing.current) return;
+
+    openedFromRing.current = false;
+
+    if (Platform.OS === 'web')
+      requestAnimationFrame(() => ref.current?.focus());
+  }, [sheetClosed]);
+
+  return { ref, openRing, closed };
 }
 
 // Add Agents closes the sheet and then runs, as a Composer popover's actions do.
@@ -50,10 +110,17 @@ function addingAfterClose(
 // Sheet reads the page declaration from its direct children.
 function configurePage(
   configuration: ComposerConfigurationProps,
+  context: ComposerContext | undefined,
+  close: () => void,
 ): React.JSX.Element {
   return (
     <Sheet.Screen name="configure" title="Agent and model">
-      <AgentModelMenu configuration={configuration} wide={false} />
+      <AgentModelMenu
+        configuration={configuration}
+        wide={false}
+        context={context}
+        close={close}
+      />
     </Sheet.Screen>
   );
 }

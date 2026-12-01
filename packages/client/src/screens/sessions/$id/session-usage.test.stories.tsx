@@ -104,7 +104,30 @@ const contextRing = (
 
 export const LowDesktop = contextRing(layoutWidths.wide, low, true);
 
-export const LowPhone = contextRing(layoutWidths.phone, low, false);
+export const LowPhone: Story = {
+  render: renderUsage({ ...low.usage, scope: 'model-call' }),
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout(layoutWidths.phone);
+    const trigger = canvas.getByRole('button', { name: contextLabel });
+    await expect(trigger).not.toHaveTextContent(low.used);
+    await userEvent.click(trigger);
+
+    const panel = within(
+      await within(document.body).findByRole('dialog', {
+        name: 'Agent and model',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(panel.getByLabelText(/estimate.*last model call/i)).toBeVisible(),
+    );
+    await expect(panel.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      String(low.percent),
+    );
+    await expect(panel.queryByText(/smart zone/i)).not.toBeInTheDocument();
+  },
+};
 
 export const High = contextRing(layoutWidths.wide, high, true);
 

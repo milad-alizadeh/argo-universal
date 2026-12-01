@@ -532,6 +532,10 @@
       /* Finished work: a merged pull request, a completed issue. */
       --color-done: var(--color-violet-600);
       --color-success: var(--color-green-600);
+      --color-context-green: #009966;
+      --color-context-yellow: #d08700;
+      --color-context-orange: #f54900;
+      --color-context-red: #e7000b;
       --color-info: var(--color-blue-600);
       /* The person's own voice in a Conversation's band, beside the Agent's info blue. */
       --color-speech: var(--color-orange-500);
@@ -754,6 +758,10 @@
       --color-focus: var(--color-neutral-500);
       --color-done: var(--color-violet-400);
       --color-success: var(--color-emerald-500);
+      --color-context-green: #00bc7d;
+      --color-context-yellow: #fdc700;
+      --color-context-orange: #ff8904;
+      --color-context-red: #ff6467;
       --color-info: var(--color-blue-400);
       --color-speech: var(--color-orange-500);
       --color-warning: var(--color-amber-500);

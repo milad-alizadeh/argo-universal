@@ -104,7 +104,7 @@ export function SheetLink(props: SheetLinkProps): ReactElement {
 
 export interface SheetStack {
   pages: SheetScreenEntry[];
-  // Whether the sheet's children declare several pages; a page pushed at runtime does not make it so.
+  // Whether the sheet keeps a common height for its pages, including runtime drills when requested.
   paged: boolean;
   // The pages pushed over the root, in order.
   path: string[];
@@ -127,7 +127,12 @@ export function useSheetStack(props: SheetProps): SheetStack {
   const pages = [...declared, ...presentation.destinations];
   useScreenExits(props.open, presentation.path, pages);
 
-  return { ...presentation, pages, paged: declared.length > 1, navigation };
+  return {
+    ...presentation,
+    pages,
+    paged: props.keepPageHeight === true || declared.length > 1,
+    navigation,
+  };
 }
 
 type NavigationOwners = {

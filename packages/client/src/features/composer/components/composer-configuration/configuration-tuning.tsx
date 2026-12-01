@@ -89,3 +89,24 @@ function configurationSwitch(props: SwitchProps): React.JSX.Element {
     />
   );
 }
+
+// A phone’s Field holds the available effort levels as segments when they fit.
+export function effortSegments({
+  configuration,
+}: TuningProps): React.JSX.Element | null {
+  const { option, selected, choices } = currentEffort(configuration);
+
+  if (!option || !selected) return null;
+
+  return (
+    <FieldGroup.Segmented
+      key="effort"
+      title="Effort"
+      options={choices.map(({ name, value }) => ({ label: name, value }))}
+      value={selected.value}
+      onValueChange={(value) =>
+        configuration.onConfigChange(option.configId, value)
+      }
+    />
+  );
+}
