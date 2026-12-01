@@ -16,6 +16,8 @@ import { idleSession } from './session-detail-view.mocks';
 import { recordRun } from './session-run-inspector-fixtures';
 import { openWorkbench } from './session-workbench-sheet.test.mocks';
 
+const webPicker = 'Terminal, web';
+
 const start = fn<(name: string) => void>();
 
 const stop = fn<(name: string) => void>();
@@ -77,7 +79,7 @@ export const ControlsRunsAndOpensTheTerminalFullScreen: Story = {
 
     // The Terminal takes the Feed's place; the sheet leaves it in view.
     await expect(
-      await context.canvas.findByRole('button', { name: 'Terminal, web' }),
+      await context.canvas.findByRole('button', { name: webPicker }),
     ).toBeVisible();
     await expect(
       context.canvas.getByText('http://localhost:3100'),
@@ -133,7 +135,7 @@ export const HidesARunTerminalWithoutStoppingIt: Story = {
       sheet.getByRole('button', { name: 'Open web Terminal' }),
     );
     await expect(
-      await context.canvas.findByRole('button', { name: 'Terminal, web' }),
+      await context.canvas.findByRole('button', { name: webPicker }),
     ).toBeVisible();
     await expect(
       context.canvas.queryByRole('button', { name: /^Close$/ }),
@@ -143,7 +145,7 @@ export const HidesARunTerminalWithoutStoppingIt: Story = {
       context.canvas.getByRole('button', { name: 'Hide Terminal' }),
     );
     await expect(
-      context.canvas.queryByRole('button', { name: 'Terminal, web' }),
+      context.canvas.queryByRole('button', { name: webPicker }),
     ).toBeNull();
     await expect(stop).not.toHaveBeenCalled();
   },
