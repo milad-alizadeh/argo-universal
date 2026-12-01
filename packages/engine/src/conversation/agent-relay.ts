@@ -11,7 +11,7 @@ import type {
 } from './session-link';
 import { SpokenConsent } from './spoken-consent';
 import { isStopRequest, stopWork } from './spoken-stop';
-import { isTold, speechOf } from './started-speech';
+import { isTold, isUrgentNews, speechOf } from './started-speech';
 import {
   isPermissionHappening,
   WaitingPermission,
@@ -183,7 +183,7 @@ export class AgentRelay {
     const sent =
       outcome === relayWords.started || outcome === relayWords.steered;
 
-    this.words.tell(outcome, sent ? 'background' : 'speak');
+    this.words.tell(outcome, sent ? 'background' : 'speak', 'urgent');
   }
 
   // The call ended: nothing the person said applies any more.
@@ -235,7 +235,12 @@ export class AgentRelay {
   ): void {
     if (happening.type === 'elicitation.waiting') this.words.takeQuestion();
 
-    if (isTold(happening)) this.words.tell(speechOf(happening), 'speak');
+    if (isTold(happening))
+      this.words.tell(
+        speechOf(happening),
+        'speak',
+        isUrgentNews(happening) ? 'urgent' : 'tell',
+      );
     else this.words.said(happening);
   }
 

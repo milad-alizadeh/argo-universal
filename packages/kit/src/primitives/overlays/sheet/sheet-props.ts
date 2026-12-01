@@ -20,6 +20,8 @@ export type SheetProps = KitProps<'Sheet'> & {
   floating?: boolean;
   // The pages scroll themselves, as a FieldGroup does, so the sheet gives them its height and wraps them in no scroller of its own; a page may say otherwise.
   contentScrolls?: boolean;
+  // Opens at the stack's height when its other pages are supplied by drills at runtime.
+  keepPageHeight?: boolean;
   // Caps a fitted single page at the native viewport, with its body scrolling above any footer.
   fitToViewport?: boolean;
   // A container for actions and feedback, fixed below the scrollable page and above the safe area.

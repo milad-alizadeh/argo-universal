@@ -3,6 +3,7 @@ import {
   startConversationWork,
   type ConversationWork,
 } from '#mocks/conversation-work';
+import { heldSpeechTiming } from './held-speech';
 import { relayWords } from './relay-words';
 
 const job = 'Run the tests';
@@ -40,6 +41,9 @@ const askAndWaitForEnd = async (work: ConversationWork): Promise<void> => {
   await expect.poll(work.turnEnds).toHaveLength(2);
 };
 
+// What the voice is told waits for the person's silence after they speak (#2811).
+const afterSilence = { timeout: heldSpeechTiming.silenceMs + 2000 };
+
 describe('what the Agent says goes back to the voice', () => {
   it('advances an interview on transcribed short answers, even when the voice skips the hand-over', async () => {
     const work = await startConversationWork([
@@ -60,7 +64,7 @@ describe('what the Agent says goes back to the voice', () => {
     call.personSays('Yes', 'yes');
     call.emit({ type: 'person.turn.completed', id: 'yes', text: 'Yes' });
     await expect
-      .poll(() => spoken(work))
+      .poll(() => spoken(work), afterSilence)
       .toContain('Should we test it on iPhone?');
 
     // A late hand-over for "Yes" must leave the new question open and send no duplicate Prompt.
@@ -68,7 +72,7 @@ describe('what the Agent says goes back to the voice', () => {
     call.personSays('Okay', 'okay');
     call.emit({ type: 'person.turn.completed', id: 'okay', text: 'Okay' });
     await expect
-      .poll(() => spoken(work))
+      .poll(() => spoken(work), afterSilence)
       .toContain('Should we include Android?');
     expect(work.prompts).toHaveLength(4);
   });

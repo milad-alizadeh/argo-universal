@@ -20,3 +20,13 @@ export const pulsingStatusDot = {
   tone: 'success',
   pulse: true,
 } satisfies StatusDotProps;
+
+export const progressStatusDot = {
+  tone: 'success',
+  progress: 0.6,
+} satisfies StatusDotProps;
+
+export const startedProgressStatusDot = {
+  tone: 'warning',
+  progress: 0,
+} satisfies StatusDotProps;

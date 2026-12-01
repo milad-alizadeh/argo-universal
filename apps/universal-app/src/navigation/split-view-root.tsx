@@ -101,6 +101,10 @@ function SectionPicker({
   );
 }
 
+// The router reports its own place as an in-app path, which it can navigate back to.
+const isInAppHref = (url: string): url is Extract<Href, string> =>
+  url.startsWith('/');
+
 // Remember the router's own visible URL, including any query, for each section.
 function useSectionPages(
   section: Section,
@@ -110,7 +114,11 @@ function useSectionPages(
   const href = useUnstableGlobalHref();
 
   useEffect(() => {
-    if (inFrame && sectionOf(href.split('?')[0]) === section)
+    if (
+      inFrame &&
+      isInAppHref(href) &&
+      sectionOf(href.split('?')[0]) === section
+    )
       lastPages.current.set(section, href);
   }, [href, section, inFrame]);
 

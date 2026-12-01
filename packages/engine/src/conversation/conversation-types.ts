@@ -27,7 +27,14 @@ export type VoiceSay =
       delivery: VoiceDelivery;
     }
   | {
-      kind: 'tell' | 'result' | 'permission';
+      kind: 'tell';
+      text: string;
+      delivery: VoiceDelivery;
+      // Said at once even while the person speaks, such as a failure or a Session waiting on them.
+      urgent?: boolean;
+    }
+  | {
+      kind: 'result' | 'permission';
       text: string;
       delivery: VoiceDelivery;
     }

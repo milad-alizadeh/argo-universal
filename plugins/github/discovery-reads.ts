@@ -79,8 +79,8 @@ const sameName = (one: string | null, other: string): boolean =>
   one?.toLowerCase() === other.toLowerCase();
 
 /*
- * The repositories whose pull requests can come from this origin: the origin itself, and the repository it was forked
- * from, where a fork's work is proposed.
+ * The repositories whose pull requests can come from this branch of this origin: the origin itself, and the repository
+ * it was forked from, where a fork's work is proposed. On the origin's default branch only the latter (ADR-0052).
  */
 export async function targetsOf(lookup: Lookup): Promise<string[]> {
   const info: Json = JSON.parse(
@@ -88,10 +88,11 @@ export async function targetsOf(lookup: Lookup): Promise<string[]> {
   );
 
   const parent = valueAt(info, ['parent', 'full_name']);
+  const upstreams = typeof parent === 'string' ? [parent] : [];
 
-  return typeof parent === 'string'
-    ? [lookup.repository, parent]
-    : [lookup.repository];
+  return valueAt(info, ['default_branch']) === lookup.branch
+    ? upstreams
+    : [lookup.repository, ...upstreams];
 }
 
 const headOf = ({ repository, branch }: Lookup): string =>

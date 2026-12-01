@@ -27,7 +27,7 @@ import {
   sessionRowLabel,
 } from './session-row-props';
 import { sidebarDrawing, useSidebarRows } from './session-row-sidebar';
-import { compactStatusDot } from './session-row-status';
+import { compactStatus } from './session-row-status';
 
 type CompactEndProps = Pick<
   SessionRowProps,
@@ -43,14 +43,11 @@ function compactDetail(props: CompactEndProps): React.ReactNode {
 }
 
 // The status dot, or the Conversation's mark in its place while a call is attached.
-const compactStatus = (
+const compactEndStatus = (
   props: CompactEndProps & CalledRowProps,
   sidebar: boolean,
 ): React.ReactNode =>
-  statusUnlessCalled(
-    compactStatusDot(props.session.status, sidebar),
-    props.call,
-  );
+  statusUnlessCalled(compactStatus(props.session, sidebar), props.call);
 
 /*
  * A Compact row's end: its detail, then the status dot; a phone draws no dot while the Session is idle, a sidebar row
@@ -61,7 +58,7 @@ function compactEnd(
   sidebar: boolean,
 ): Pick<ListItemProps, 'trailing' | 'trailingAccessories'> {
   const detail = compactDetail(props);
-  const status = compactStatus(props, sidebar);
+  const status = compactEndStatus(props, sidebar);
 
   if (!hasPluginItems(props.plugins))
     return { trailing: endParts(detail, status) };

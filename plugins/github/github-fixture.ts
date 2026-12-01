@@ -53,6 +53,8 @@ export type GitHubFixture = FixtureServices & {
   stall: { until: Promise<void> | null };
   // The repository each fork was made from, by `owner/repository`.
   parents: Map<string, string>;
+  // The default branch GitHub reports, by `owner/repository`; one not set is `main`.
+  defaultBranches: Map<string, string>;
   // The merge settings GitHub reports, by `owner/repository`; one not set allows every method.
   repositories: Map<string, FixtureRepository>;
   // Set to make every GraphQL call fail with this status, once signed in.
@@ -169,6 +171,7 @@ const heldOf = (): Held & Pick<GitHubFixture, 'budget'> => ({
   files: new Map(),
   accepted: new Set(['token-1']),
   parents: new Map(),
+  defaultBranches: new Map(),
   failWith: { status: null },
   stall: { until: null },
   checks: new Map(),

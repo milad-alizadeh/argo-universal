@@ -4,16 +4,24 @@ import {
   sessionStatusDot,
   sessionStatusLabels,
 } from '../../session-status-dot';
-import { sessionProgress } from '../session-row/session-row-todos';
+import { sessionTodoPie } from '../session-row/session-row-todos';
 import { sessionAge } from './session-age';
 
 // A row's status as a Session row draws it: its dot's tone and label, bold while Unread.
 export const nativeRowStatus = (
   status: SessionInfo['status'],
+  pie?: ReturnType<typeof sessionTodoPie>,
 ): Pick<SidebarRow, 'status' | 'emphasized'> => ({
   status: {
-    tone: sessionStatusDot(status).tone,
+    tone: pie?.tone ?? sessionStatusDot(status).tone,
     label: sessionStatusLabels[status],
+    ...(pie && {
+      pie: {
+        progress: pie.progress,
+        pulse: pie.pulse,
+        label: pie.accessibilityLabel,
+      },
+    }),
   },
   emphasized: status === 'unread',
 });
@@ -21,22 +29,15 @@ export const nativeRowStatus = (
 export function nativeSessionRow(
   session: SessionInfo,
   depth?: number,
-  compact = false,
 ): SidebarRow {
-  const progress = compact ? undefined : sessionProgress(session);
-
   return {
     id: session.sessionId,
     title: session.title,
     icon: depth ? 'binoculars' : 'sessions',
-    subtitle: compact ? undefined : sessionMetadata(session),
+    subtitle: sessionMetadata(session),
     depth,
     value: sessionAge(session, Date.now()),
-    ...nativeRowStatus(session.status),
-    progress: progress && {
-      value: progress.value,
-      label: progress.accessibilityLabel,
-    },
+    ...nativeRowStatus(session.status, sessionTodoPie(session)),
   };
 }
 

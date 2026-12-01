@@ -194,6 +194,11 @@ export class FakeConversation<
     this.emit({ type: 'person.transcript', id, text, final: true });
   }
 
+  // The person is mid-sentence: their turn is open and its words may still change.
+  public personSpeaking(text: string, id = 'person'): void {
+    this.emit({ type: 'person.transcript', id, text, final: false });
+  }
+
   public voiceSays(text: string, id = 'voice'): void {
     this.emit({ type: 'voice.transcript', id, text, final: true });
   }

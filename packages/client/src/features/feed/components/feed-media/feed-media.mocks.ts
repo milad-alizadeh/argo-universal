@@ -5,14 +5,14 @@ import { recordedImageUrl } from '../../../../lib/product/feed-message.mocks';
 import { storyClip } from '../../../../lib/product/story-clip.mocks';
 import type { FeedMedia } from '../../hooks/feed-media-context';
 
-// Metro gives a bundled file as a number on a phone and as its source on the web; a player or an image reads it by its URL.
-function bundledUri(asset: number | string | { uri: string }): string {
-  if (typeof asset === 'string') return asset;
+// Metro gives a bundled file as a number on native and as { uri } on the web; a player or an image reads the URL.
+const bundledUri = (asset: number | string | { uri: string }): string => {
+  if (typeof asset === 'number') {
+    return Image.resolveAssetSource(asset)?.uri ?? '';
+  }
 
-  return typeof asset === 'number'
-    ? (Image.resolveAssetSource(asset)?.uri ?? '')
-    : asset.uri;
-}
+  return typeof asset === 'string' ? asset : asset.uri;
+};
 
 export const storyClipUri = bundledUri(storyClip);
 

@@ -1,17 +1,15 @@
 import { newSessionCatalogs } from '@repo/mocks/app';
+import type { ComponentProps } from 'react';
 import {
   composerFastModeConfiguration,
   composerLongListConfiguration,
   composerLongSettingsOptions,
   composerUnlistedEffortConfiguration,
 } from '../../../../../mocks/composer-mock';
-import type { ComposerConfigurationProps } from './composer-configuration';
+import type { ComposerAgentModelControl } from './composer-configuration';
 
 // The control declares no callback of its own: the picker's callbacks travel inside the configuration.
-interface ConfigurationFixture {
-  configuration: ComposerConfigurationProps;
-  disabled: boolean;
-}
+type ConfigurationFixture = ComponentProps<typeof ComposerAgentModelControl>;
 
 // A fixture stays plain data, so choosing an Agent here changes nothing.
 const choose = (): void => {};
@@ -69,3 +67,88 @@ export const openingConfiguration = {
   },
   disabled: false,
 } satisfies ConfigurationFixture;
+
+const breakdown = [
+  { label: 'conversation', tokens: 52_000 },
+  { label: 'tools', tokens: 14_000 },
+  { label: 'files', tokens: 6_000 },
+  { label: 'system', tokens: 4_000 },
+];
+
+export const ContextInUse = {
+  configuration: composerFastModeConfiguration(false),
+  disabled: false,
+  context: {
+    used: 76_000,
+    size: 200_000,
+    breakdown,
+    onCompact: choose,
+    onClear: choose,
+  },
+} satisfies ConfigurationFixture;
+
+export const ContextNearlyFull = {
+  ...ContextInUse,
+  context: { ...ContextInUse.context, used: 184_000 },
+} satisfies ConfigurationFixture;
+
+export const ContextWithoutBreakdown = {
+  ...ContextInUse,
+  context: { used: 120_000, size: 200_000, onClear: choose },
+} satisfies ConfigurationFixture;
+
+export const ContextAtOrange = {
+  ...ContextWithoutBreakdown,
+  context: { ...ContextWithoutBreakdown.context, used: 160_000 },
+} satisfies ConfigurationFixture;
+
+export const NewSessionSheet = {
+  ...newSessionConfiguration,
+  configuration: { ...composerFastModeConfiguration(false), agentChoices },
+} satisfies ConfigurationFixture;
+
+type EffortOption = { name: string; value: string };
+
+function effortFixture(options: EffortOption[]): ConfigurationFixture {
+  const config = NewSessionSheet.configuration;
+
+  return {
+    ...NewSessionSheet,
+    configuration: {
+      ...config,
+      configOptions: config.configOptions.map((option) => {
+        if (option.type !== 'select') return option;
+
+        if (option.category === 'model')
+          return {
+            ...option,
+            options: [{ value: option.currentValue, name: 'Opus 5.5' }],
+          };
+
+        if (option.category !== 'thought_level') return option;
+
+        return {
+          ...option,
+          currentValue: 'high',
+          options,
+        };
+      }),
+    },
+  };
+}
+
+export const WiderEffortLabels = effortFixture([
+  { name: 'Low', value: 'low' },
+  { name: 'Medium', value: 'medium' },
+  { name: 'High', value: 'high' },
+  { name: 'Extra high reasoning', value: 'xhigh' },
+]);
+
+export const EffortMenu = effortFixture([
+  { name: 'Light reasoning', value: 'low' },
+  { name: 'Medium reasoning', value: 'medium' },
+  { name: 'High reasoning', value: 'high' },
+  { name: 'Extra high reasoning', value: 'xhigh' },
+  { name: 'Maximum reasoning', value: 'max' },
+  { name: 'Extended reasoning', value: 'ultra' },
+]);

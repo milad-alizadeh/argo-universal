@@ -6,7 +6,12 @@ import {
   type PickerCatalog,
   agentModelLabel,
 } from './composer-test-contract.test.mocks';
-import { type PickerStep, configure } from './configure.test.mocks';
+import {
+  type PickerStep,
+  configure,
+  findEffortControl,
+  queryEffortControl,
+} from './configure.test.mocks';
 
 export async function expectHighEffort({
   canvas,
@@ -14,23 +19,51 @@ export async function expectHighEffort({
   width,
   catalog,
 }: PickerStep & { catalog: PickerCatalog }): Promise<void> {
-  const overlay = within(document.body);
   const picker = configure({ canvas, userEvent }, width);
   const model = catalog.highEffortModel;
   await picker.chooseModel(model.name);
-  const slider = await overlay.findByRole('slider', { name: 'Effort' });
+  const control = await findEffortControl();
   await picker.chooseEffort(catalog.highEffortLevels, catalog.highEffort);
-  await expect(slider).toHaveValue(
-    String(catalog.highEffortLevels.indexOf(catalog.highEffort)),
-  );
+
+  if (control instanceof HTMLInputElement) {
+    await expectSliderKeyboard(control, picker, catalog);
+
+    return;
+  }
+
+  if (control.getAttribute('role') !== 'group') {
+    await expect(control).toHaveTextContent(catalog.highEffort);
+    await picker.expectChip(expectedModelLabel(model.name), catalog.highEffort);
+
+    return;
+  }
+
+  const high = within(control).getByRole('button', {
+    name: catalog.highEffort,
+  });
+
+  await expect(high).toHaveAttribute('aria-pressed', 'true');
   await browserUserEvent.keyboard('{ArrowRight}');
   await picker.expectChip(
     expectedModelLabel(model.name),
     catalog.highEffortLevels[await picker.effort()],
   );
-  await expect(slider).not.toHaveValue(
-    String(catalog.highEffortLevels.indexOf(catalog.highEffort)),
+  await expect(high).toHaveAttribute('aria-pressed', 'false');
+}
+
+async function expectSliderKeyboard(
+  control: HTMLInputElement,
+  picker: ReturnType<typeof configure>,
+  catalog: PickerCatalog,
+): Promise<void> {
+  const index = catalog.highEffortLevels.indexOf(catalog.highEffort);
+  await expect(control).toHaveValue(String(index));
+  await browserUserEvent.keyboard('{ArrowRight}');
+  await picker.expectChip(
+    expectedModelLabel(catalog.highEffortModel.name),
+    catalog.highEffortLevels[await picker.effort()],
   );
+  await expect(control).not.toHaveValue(String(index));
 }
 
 export async function expectEffortFollowsModel({
@@ -39,17 +72,12 @@ export async function expectEffortFollowsModel({
   width,
   model,
 }: PickerStep & { model: SessionConfigSelectOption }): Promise<void> {
-  const overlay = within(document.body);
   await configure({ canvas, userEvent }, width).chooseModel(model.name);
 
   if (modelSupportsEffort(model))
-    await expect(
-      await overlay.findByRole('slider', { name: 'Effort' }),
-    ).toBeVisible();
+    await expect(await findEffortControl()).toBeVisible();
   else {
-    await expect(
-      overlay.queryByRole('slider', { name: 'Effort' }),
-    ).not.toBeInTheDocument();
+    await expect(queryEffortControl()).not.toBeInTheDocument();
     await expect(
       within(
         canvas.getByRole('button', { name: agentModelLabel, hidden: true }),

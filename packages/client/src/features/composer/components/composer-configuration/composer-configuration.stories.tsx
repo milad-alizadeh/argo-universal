@@ -1,13 +1,28 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { useState, type Dispatch, type SetStateAction } from 'react';
-import { View } from 'react-native';
+import {
+  useState,
+  type ComponentProps,
+  type Dispatch,
+  type JSX,
+  type SetStateAction,
+} from 'react';
+import { Platform, View } from 'react-native';
 import { action } from 'storybook/actions';
+import { within } from 'storybook/test';
+import { ContentWidthProvider } from '#lib/product/content-layout';
 import { updateComposerSettings } from '../../../../../mocks/composer-mock';
 import {
   ComposerAgentModelControl,
   type ComposerConfigurationProps,
 } from './composer-configuration';
 import {
+  ContextAtOrange as orange,
+  ContextInUse as inUse,
+  ContextNearlyFull as nearlyFull,
+  ContextWithoutBreakdown as noBreakdown,
+  EffortMenu as effortMenu,
+  NewSessionSheet as newSessionSheet,
+  WiderEffortLabels as widerEffort,
   defaultEffortConfiguration,
   fastModeConfiguration,
   longListsConfiguration,
@@ -23,6 +38,7 @@ const meta = {
   argTypes: {
     configuration: { control: false },
     disabled: { control: 'boolean' },
+    context: { control: false },
   },
 } satisfies Meta<typeof ComposerAgentModelControl>;
 
@@ -39,16 +55,29 @@ type Story = StoryObj<typeof meta>;
 export const DefaultEffort: Story = {
   name: 'Default effort',
   args: defaultEffortConfiguration,
-  render: function ConfigurationRender(args) {
-    const configuration = useInteractiveConfiguration(args.configuration);
-
-    return (
-      <View className="p-4">
-        <ComposerAgentModelControl {...args} configuration={configuration} />
-      </View>
-    );
-  },
+  render: ConfigurationRender,
 };
+
+type RenderProps = ComponentProps<typeof ComposerAgentModelControl>;
+
+function ConfigurationRender(args: RenderProps): JSX.Element {
+  const configuration = useInteractiveConfiguration(args.configuration);
+
+  return (
+    <View className="p-4">
+      <ComposerAgentModelControl {...args} configuration={configuration} />
+    </View>
+  );
+}
+
+// Portable stories also run at a desktop viewport, without Storybook's viewport toolbar.
+function PhoneConfigurationRender(args: RenderProps): JSX.Element {
+  return (
+    <ContentWidthProvider wide={false}>
+      <ConfigurationRender {...args} />
+    </ContentWidthProvider>
+  );
+}
 
 // Enough Agents and models that both lists scroll inside the picker.
 export const LongLists: Story = {
@@ -110,3 +139,70 @@ function configurationChanged(
     );
   };
 }
+
+const phone = { viewport: { value: 'phone' } };
+
+const darkPhone = { ...phone, mode: 'dark' };
+
+const openSheet: NonNullable<Story['play']> = async ({ canvas, userEvent }) => {
+  if (Platform.OS === 'web')
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Agent and model' }),
+    );
+};
+
+export const ContextInUse: Story = {
+  args: inUse,
+  globals: darkPhone,
+  render: PhoneConfigurationRender,
+  play: openSheet,
+};
+
+export const ContextNearlyFull: Story = {
+  ...ContextInUse,
+  args: nearlyFull,
+};
+
+export const ContextLight: Story = {
+  ...ContextInUse,
+  globals: { ...phone, mode: 'light' },
+};
+
+export const ContextWithoutBreakdown: Story = {
+  ...ContextInUse,
+  args: noBreakdown,
+};
+
+export const ContextAtOrange: Story = {
+  ...ContextInUse,
+  args: orange,
+};
+
+export const NewSessionSheet: Story = {
+  ...ContextInUse,
+  args: newSessionSheet,
+};
+
+export const AgentPage: Story = {
+  ...NewSessionSheet,
+  play: async (step) => {
+    if (Platform.OS !== 'web') return;
+    await openSheet(step);
+
+    const agent = await within(document.body).findByRole('button', {
+      name: /^Agent,/,
+    });
+
+    await step.userEvent.click(agent);
+  },
+};
+
+export const WiderEffortLabels: Story = {
+  ...NewSessionSheet,
+  args: widerEffort,
+};
+
+export const EffortMenu: Story = {
+  ...NewSessionSheet,
+  args: effortMenu,
+};

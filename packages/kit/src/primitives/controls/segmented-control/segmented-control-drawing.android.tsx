@@ -4,19 +4,24 @@ import {
   SingleChoiceSegmentedButtonRow,
   Text,
 } from '@expo/ui/jetpack-compose';
-import { semantics } from '@expo/ui/jetpack-compose/modifiers';
+import { fillMaxWidth, semantics } from '@expo/ui/jetpack-compose/modifiers';
 import type { ReactElement } from 'react';
 import { useNativeTheme } from '#kit/native-theme';
-import type {
-  SegmentedControlProps,
-  SegmentOption,
+import {
+  segmentedLabelSize,
+  type SegmentedControlProps,
+  type SegmentOption,
 } from './segmented-control-props';
 
 export function SegmentedControlDrawing(
   props: SegmentedControlProps,
 ): ReactElement {
   const colors = useColors();
-  const modifiers = [semantics({ contentDescription: props.label })];
+
+  const modifiers = [
+    semantics({ contentDescription: props.label }),
+    ...(props.sizing ? [fillMaxWidth()] : []),
+  ];
 
   return (
     <SingleChoiceSegmentedButtonRow modifiers={modifiers}>
@@ -36,7 +41,11 @@ function Segment(props: SegmentProps): ReactElement {
   return (
     <SegmentedButton {...segmentProps(props)}>
       <SegmentedButton.Label>
-        <Text>{props.option.label}</Text>
+        <Text
+          style={props.sizing ? { fontSize: segmentedLabelSize } : undefined}
+        >
+          {props.option.label}
+        </Text>
       </SegmentedButton.Label>
     </SegmentedButton>
   );

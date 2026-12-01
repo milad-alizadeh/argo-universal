@@ -10,7 +10,9 @@ import {
   infoStatusDot,
   mutedStatusDot,
   neutralStatusDot,
+  progressStatusDot,
   pulsingStatusDot,
+  startedProgressStatusDot,
   successStatusDot,
   warningStatusDot,
 } from './status-dot-fixtures';
@@ -51,3 +53,9 @@ export const Danger: Story = { args: dangerStatusDot };
 export const Done: Story = { args: doneStatusDot };
 
 export const Pulsing: Story = { args: pulsingStatusDot };
+
+// A share of work done: the dot grows into a ring that fills like a pie.
+export const Progress: Story = { args: progressStatusDot };
+
+// Nothing done yet: the empty ring.
+export const NothingDone: Story = { args: startedProgressStatusDot };

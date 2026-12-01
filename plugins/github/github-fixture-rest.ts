@@ -9,6 +9,7 @@ export type Held = Pick<
   | 'files'
   | 'accepted'
   | 'parents'
+  | 'defaultBranches'
   | 'failWith'
   | 'stall'
   | 'checks'
@@ -164,6 +165,7 @@ function repoAnswer(held: Held, repository: string): FixtureAnswer {
     json: {
       ...settingsOf(held, repository),
       full_name: repository,
+      default_branch: held.defaultBranches.get(repository) ?? 'main',
       parent: parent ? { full_name: parent } : null,
     },
   };

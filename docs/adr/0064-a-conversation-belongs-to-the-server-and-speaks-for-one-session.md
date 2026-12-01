@@ -136,3 +136,13 @@ Owner amendment, 2026-11-30. An Agent compacted its context two minutes into a C
 - **Every later Prompt repeats it for the Agent alone.** The Engine sends it as an Agent-only block of its own ahead of the Session history, so it never reads as past dialogue. A request that joins a waiting Prompt reaches the Agent inside that Prompt, which already carries the instruction.
 - **The Feed and the queue keep the request as spoken.** A later Prompt's row never shows the instruction.
 - **The Server's log traces each read-out.** It notes what the voice is handed to speak, with its size, and whether the voice began reading it out or the person spoke first, so a voice that stays silent leaves a trace.
+
+## The voice waits for the person to finish speaking
+
+Owner amendment, 2026-12-01 (#2811). The voice spoke a Started Session's hand-back, a Schedule's check-in and a task notification over the person mid-sentence. GPT-Live takes turns itself and cannot be told how (sending turn detection ends the Conversation, above), and it speaks a `speakable` append as soon as it arrives. So Argo now chooses when to send. This changes "The voice watches the Sessions its Session started": news is no longer said as it comes.
+
+- **News waits while the person speaks.** From the person's first words until their turn ends and about a second of silence follows, what the voice would be told waits. It is then told in the order it came, spoken and background alike. A turn that never ends releases it after three seconds with no word from the person.
+- **Urgent words never wait.** The answer to the person's own request, a Permission request, a picture of the screen, a failed Turn, a failed Started Session, and a Session or Agent waiting on the person are told at once.
+- **Only the person's speech holds it.** The voice's own speech does not.
+- **A Conversation that ends drops what waits.** The Agent's messages are in the Feed.
+- **A held result is still a Read-out.** The Read-out starts when the voice is handed the result, so a result that waited is not stored when the voice says it.

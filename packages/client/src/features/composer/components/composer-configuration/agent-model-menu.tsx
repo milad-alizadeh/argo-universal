@@ -2,13 +2,19 @@ import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import { PopoverHoverGroup } from '@repo/kit/primitives/overlays/popover';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
+import type { ComposerContext } from '../../utils/status';
+import { ContextField } from '../composer-status/context-field';
 import { agentRow } from './agent-row';
 import { configurationPicker } from './configuration-picker';
 import {
   loadingSections,
   useConfigurationRows,
 } from './configuration-skeleton';
-import { effortControl, switchOptions } from './configuration-tuning';
+import {
+  effortControl,
+  effortSegments,
+  switchOptions,
+} from './configuration-tuning';
 import type { ComposerConfigurationProps } from './configuration-types';
 import {
   currentEffort,
@@ -27,6 +33,8 @@ interface MenuProps {
 interface ContentsProps extends MenuProps {
   // The desktop popover's menu, rather than a sheet's page.
   wide: boolean;
+  context?: ComposerContext;
+  close?: () => void;
 }
 
 interface SectionProps extends ContentsProps {
@@ -39,16 +47,24 @@ const nothing = (): void => {};
 /*
  * Configure's settings as a FieldGroup, with no section titles (ADR-0042): the Agent, Model and the Agent's
  * other choices open their pages beside it on a desktop and push them on the Sheet's own stack elsewhere; Effort
- * is a slider and the Agent's on/off options are toggles.
+ * is a segmented control and the Agent's on/off options are toggles.
  */
 export function AgentModelMenu(props: ContentsProps): ReactElement {
   const layout = useMenuLayout(props);
   const sections = useMenuSections(props);
+  const { context, close } = props;
 
   return (
     <View className="native:flex-1 bg-content web:wide:bg-card" {...layout}>
       <PopoverHoverGroup>
-        <FieldGroup>{sections}</FieldGroup>
+        <FieldGroup>
+          {context && close && (
+            <FieldGroup.Section>
+              <ContextField context={context} close={close} />
+            </FieldGroup.Section>
+          )}
+          {sections}
+        </FieldGroup>
         <ConfigurationStatus configuration={props.configuration} />
       </PopoverHoverGroup>
     </View>
@@ -130,7 +146,8 @@ function tuningSection(props: ContentsProps): ReactElement | null {
   if (!hasTuning(configuration)) return null;
 
   const switchRows = switchOptions({ configuration });
-  const effort = effortControl({ configuration });
+  const drawEffort = props.wide ? effortControl : effortSegments;
+  const effort = drawEffort({ configuration });
 
   return (
     <FieldGroup.Section key="tuning">
