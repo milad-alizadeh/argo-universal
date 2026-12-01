@@ -4,6 +4,7 @@ import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import { recordedDeepFeed } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState } from 'react';
+import { View } from 'react-native';
 import { expect, waitFor, within } from 'storybook/test';
 import { Feed } from './feed';
 import {
@@ -14,12 +15,14 @@ import {
   fullyInViewport,
   markMiddleOfView,
   markSettledMiddleOfView,
+  scrollAwayFromEnd,
   scrollAwayWait,
   scrolledToEnd,
   scrollToTop,
   scrollUp,
 } from './feed-reader.mocks';
 import {
+  arrivingMessage,
   arrivingRow,
   longRows,
   olderPromptRows,
@@ -211,17 +214,24 @@ export const UserScrollStopsRestoring: Story = {
 
 const switchSessionLabel = 'Switch Session';
 
+const returnToSessionLabel = 'Return to Session';
+
 function RetainedFeed(): React.JSX.Element {
   const [visible, setVisible] = useState(true);
 
   return (
     <>
       <Button
-        label={switchSessionLabel}
+        label={visible ? switchSessionLabel : returnToSessionLabel}
         onPress={() => setVisible((current) => !current)}
       />
       <RetainedPageVisibility value={visible}>
-        <PagedFeed {...feedArgs} rows={longRows} />
+        <View
+          aria-hidden={!visible}
+          className={visible ? 'flex-1' : 'flex-1 web:invisible'}
+        >
+          <PagedFeed {...feedArgs} rows={longRows} />
+        </View>
       </RetainedPageVisibility>
     </>
   );
@@ -232,32 +242,49 @@ function returningToRetainedFeed(readingHistory: boolean): Story {
     render: () => <RetainedFeed />,
     play: async ({ canvas, userEvent }) => {
       await settleLayout('wide');
+
       const scroll = await canvas.findByTestId(feedScrollId);
+      const feed = within(scroll);
+
       await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true));
 
-      if (readingHistory) {
-        scrollUp(scroll, scroll.clientHeight);
-        await waitFor(() => expect(scrolledToEnd(scroll)).toBe(false));
-      }
+      if (readingHistory) await scrollAwayFromEnd(canvas, scroll);
 
-      await afterTwoFrames();
-      const height = scroll.scrollHeight;
-      const offset = scroll.scrollTop;
+      const reading = readingHistory
+        ? await markSettledMiddleOfView(scroll)
+        : undefined;
 
-      const switchSession = canvas.getByRole('button', {
-        name: switchSessionLabel,
+      const text = reading?.element.textContent;
+
+      await userEvent.click(
+        canvas.getByRole('button', { name: switchSessionLabel }),
+      );
+
+      const returnToSession = await canvas.findByRole('button', {
+        name: returnToSessionLabel,
       });
 
-      await userEvent.click(switchSession);
+      await expect(scroll).not.toBeVisible();
       sendRow(arrivingRow);
-      await waitFor(() => expect(scroll.scrollHeight).toBeGreaterThan(height));
-      await userEvent.click(switchSession);
 
-      if (readingHistory) {
-        await afterTwoFrames();
-        await expect(Math.abs(scroll.scrollTop - offset)).toBeLessThan(2);
+      // Measuring rows after scrolling up can shrink the list by more than a new row adds.
+      await (reading
+        ? canvas.findByLabelText('Jump to latest, new rows')
+        : feed.findByText(arrivingMessage));
+
+      await userEvent.click(returnToSession);
+      await waitFor(() => expect(scroll).toBeVisible());
+
+      if (reading) {
+        await waitFor(async () => {
+          const returned = await markSettledMiddleOfView(scroll);
+          await expect(returned.element.textContent).toBe(text);
+          await expect(Math.abs(returned.top - reading.top)).toBeLessThan(2);
+          await expect(scrolledToEnd(scroll)).toBe(false);
+        }, scrollAwayWait);
       } else {
         await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true));
+        await expect(feed.getByText(arrivingMessage)).toBeVisible();
       }
     },
   };
