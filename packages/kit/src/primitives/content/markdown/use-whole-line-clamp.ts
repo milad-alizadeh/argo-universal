@@ -29,11 +29,11 @@ const askLeaf =
   (leaf: ClampLeaf, content: ContentView): AskLeaf =>
   (onMeasured) => {
     const box = drawnBox(leaf.node);
-    const within = drawnBox(content);
+    const contentBox = drawnBox(content);
 
-    if (box && within) {
+    if (box && contentBox) {
       onMeasured({
-        y: box.top - within.top,
+        y: box.top - contentBox.top,
         height: box.height,
         lineHeight: measuredLineHeight(leaf),
       });

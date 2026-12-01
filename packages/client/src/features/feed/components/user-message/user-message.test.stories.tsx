@@ -377,12 +377,13 @@ export const UnbrokenPathStaysInBubbleWide = unbrokenPathPrompt(
   layoutWidths.wide,
 );
 
-// Every height the row is painted at, read once a frame from the frame after it mounts.
+// Every height the row is painted at, read once a frame from the frame after it mounts, and how many frames were read.
 function PaintedHeights(
   props: React.ComponentProps<typeof UserMessage>,
 ): React.JSX.Element {
   const row = useRef<React.ComponentRef<typeof View>>(null);
   const [heights, setHeights] = useState<number[]>([]);
+  const [frames, setFrames] = useState(0);
   useLayoutEffect(() => {
     let frame = requestAnimationFrame(function read() {
       const height = row.current?.getBoundingClientRect().height ?? 0;
@@ -390,6 +391,7 @@ function PaintedHeights(
       setHeights((painted) =>
         painted.includes(height) ? painted : [...painted, height],
       );
+      setFrames((read) => read + 1);
       frame = requestAnimationFrame(read);
     });
 
@@ -402,9 +404,13 @@ function PaintedHeights(
         <UserMessage {...props} />
       </View>
       <Text testID="painted-heights">{heights.join(' ')}</Text>
+      <Text testID="painted-frames">{frames}</Text>
     </View>
   );
 }
+
+// More frames than a late cut and its Show more take to land.
+const settledFrames = 20;
 
 // A list places the next rows against a row's first size, so a clamped prompt is painted once, with its cut and its Show more, and never at another height.
 export const ClampedPromptKeepsItsFirstPaintedHeight: Story = {
@@ -412,8 +418,11 @@ export const ClampedPromptKeepsItsFirstPaintedHeight: Story = {
   render: (props) => <PaintedHeights {...props} />,
   play: async ({ canvas }) => {
     await canvas.findByRole('button', { name: 'Show more' });
-    // The frames a late cut would land in.
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await waitFor(() =>
+      expect(
+        Number(canvas.getByTestId('painted-frames').textContent),
+      ).toBeGreaterThanOrEqual(settledFrames),
+    );
 
     const painted = canvas.getByTestId('painted-heights').textContent;
 
@@ -450,7 +459,7 @@ function CountedPrompt(
 }
 
 // A Feed draws a prompt again each time its row scrolls in, so the clamp draws once and again only with its cut, and resolves no class of its own.
-export const ClampedPromptInAFeedDrawsItsClampTwice: Story = {
+export const ClampedPromptInAFeedDrawsItsClampThenItsCut: Story = {
   args: { row: recordedPrompt('agent-1', markdownRecording) },
   render: (props) => <CountedPrompt {...props} />,
   play: async ({ canvas, canvasElement }) => {
