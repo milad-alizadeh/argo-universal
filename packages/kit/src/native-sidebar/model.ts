@@ -21,8 +21,8 @@ export interface SidebarRow {
   status?: {
     tone: 'success' | 'warning' | 'info' | 'danger' | 'muted';
     label: string;
+    pie?: { progress: number; pulse: boolean; label: string };
   };
-  progress?: { value: number; label?: string };
   emphasized?: boolean;
   selected?: boolean;
   onPress?: () => void;
