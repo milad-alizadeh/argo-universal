@@ -47,10 +47,7 @@ const compactEndStatus = (
   props: CompactEndProps & CalledRowProps,
   sidebar: boolean,
 ): React.ReactNode =>
-  statusUnlessCalled(
-    compactStatus(props.session, sidebar),
-    props.call,
-  );
+  statusUnlessCalled(compactStatus(props.session, sidebar), props.call);
 
 /*
  * A Compact row's end: its detail, then the status dot; a phone draws no dot while the Session is idle, a sidebar row

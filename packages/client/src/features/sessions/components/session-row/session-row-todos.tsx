@@ -83,7 +83,7 @@ type TodoPie = Required<
 >;
 
 /*
- * Paper "Pie · Session row": while a Session has Todos left, its status dot grows into a pie of the share done, in
+ * Paper "Pie · Session row": while a Session has plan steps left, its status dot grows into a pie of the share done, in
  * the bar's tone. It pulses while the work is live or the Session waits on you, as the dot does.
  */
 export function sessionTodoPie(session: SessionWork): TodoPie | undefined {

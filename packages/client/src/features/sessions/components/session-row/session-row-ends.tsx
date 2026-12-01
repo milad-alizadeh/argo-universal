@@ -34,7 +34,7 @@ const sidebarTimeOf = (age: string | undefined): React.ReactNode =>
     </Text>
   );
 
-// A row ends its title line on the time, while the Session is quiet, then its status: the Todo pie or the dot.
+// A row ends its title line on the time, while the Session is quiet, then its status: the progress pie or the dot.
 const statusEnds = (props: SessionRowProps, sidebar: boolean): RegularEnds => {
   const dot = rowStatus(props.session);
 

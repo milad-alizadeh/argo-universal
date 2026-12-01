@@ -78,7 +78,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-// A working Session shows no time, and its Todo pie fills as plan steps are done.
+// A working Session shows no time, and its progress pie fills as plan steps are done.
 export const Running: Story = {
   args: runningSession,
   play: async ({ canvas, userEvent }) => {
@@ -86,7 +86,7 @@ export const Running: Story = {
   },
 };
 
-// A phone draws the sidebar row's anatomy at phone type, in a grouped card: the bare logo, then the Todo pie at the end.
+// A phone draws the sidebar row's anatomy at phone type, in a grouped card: the bare logo, then the progress pie at the end.
 export const PhoneLook: Story = {
   args: {
     ...runningSession,
@@ -125,7 +125,7 @@ export const Failed: Story = { args: failedSession };
 // Nothing is running: no status dot ends the row, and a finished Plan draws no pie.
 export const Idle: Story = { args: idleSession };
 
-// The Turn ended with Todos left and nothing running: a muted pie in the dot's place.
+// The Turn ended with plan steps left and nothing running: a muted pie in the dot's place.
 export const TodosLeft: Story = { args: todosLeftSession };
 
 // The Turn ended but a Background Task still runs: the count keeps its dot, and the pie stays green and pulses.

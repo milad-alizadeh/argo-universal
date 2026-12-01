@@ -13,14 +13,14 @@ export function rowStatusDot(status: SessionInfo['status']): React.ReactNode {
   return status === 'idle' ? undefined : statusDot(status);
 }
 
-// The Todo pie in the status dot's place while the Session has Todos left, on every platform and in either layout.
+// The progress pie in the status dot's place while the Session has plan steps left, on every platform and in either layout.
 function todoPie(session: SessionWork): React.ReactNode {
   const pie = sessionTodoPie(session);
 
   return pie && <StatusDot {...pie} testID="session-status" />;
 }
 
-// A row's status: its Todo pie, else its dot.
+// A row's status: its progress pie, else its dot.
 export function rowStatus(session: SessionWork): React.ReactNode {
   return todoPie(session) ?? rowStatusDot(session.status);
 }

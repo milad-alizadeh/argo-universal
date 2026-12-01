@@ -74,7 +74,9 @@ describe('sessionProgress', () => {
   });
 });
 
-function todoPie(work: Partial<SessionWork>): ReturnType<typeof sessionTodoPie> {
+function todoPie(
+  work: Partial<SessionWork>,
+): ReturnType<typeof sessionTodoPie> {
   return sessionTodoPie({
     plan: { done: 2, total: 5 },
     status: 'idle',

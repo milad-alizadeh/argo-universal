@@ -39,7 +39,7 @@ function rowIdentity(props: CalledRow): RowIdentity {
   };
 }
 
-// Regular: the title line with the Session's time and status (its Todo pie while it has Todos left), then a meta line while it has anything to show.
+// Regular: the title line with the Session's time and status (its progress pie while it has plan steps left), then a meta line while it has anything to show.
 function RegularRow(props: CalledRow): React.JSX.Element {
   const sidebar = useSidebarRows();
 

@@ -20,10 +20,15 @@ const toneText: Record<Tone, string> = {
 
 // Drawn in a 14 box: a ring, and inside it a wedge drawn as a dashed stroke as wide as its own diameter.
 const box = 14;
+
 const centre = box / 2;
+
 const ringRadius = 6;
+
 const ringWidth = 1.5;
+
 const wedgeRadius = 2.5;
+
 const wedgeCircumference = 2 * Math.PI * wedgeRadius;
 
 interface StatusPieProps {

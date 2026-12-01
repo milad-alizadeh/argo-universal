@@ -11,7 +11,7 @@ import {
   todosLeftSession,
 } from './session-row-todos-fixtures';
 
-// A Regular row's Todo pie, in its status dot's place, on a phone and a wide window.
+// A Regular row's progress pie, in its status dot's place, on a phone and a wide window.
 const meta = {
   ...sessionRowTestMeta,
   title: 'Tests/Sessions/SessionRow/Todos',
@@ -21,16 +21,16 @@ export default meta;
 
 const widths = [390, 1440];
 
-// The row's status mark carries the Todo count, and no bar runs under the row.
+const status = 'session-status';
+
+// The row's status mark carries the plan step count, and no bar runs under the row.
 function todoPie(session: SessionInfo, label: string): Story {
   return {
     args: { session },
     play: async ({ canvas }) => {
       for (const width of widths) {
         await settleLayout(width);
-        await expect(canvas.getByTestId('session-status')).toHaveAccessibleName(
-          label,
-        );
+        await expect(canvas.getByTestId(status)).toHaveAccessibleName(label);
         await expect(canvas.queryByRole('progressbar')).not.toBeInTheDocument();
       }
     },
@@ -59,7 +59,7 @@ function backgroundWork(session: SessionInfo, runningDot: string): Story {
     play: async ({ canvas }) => {
       for (const width of widths) {
         await settleLayout(width);
-        await expect(canvas.getByTestId('session-status')).toHaveAccessibleName(
+        await expect(canvas.getByTestId(status)).toHaveAccessibleName(
           'Todos: 3 of 5 complete',
         );
         await expect(canvas.getByTestId(runningDot)).toBeVisible();
@@ -78,13 +78,13 @@ export const Agent: Story = backgroundWork(
   'subagents-status',
 );
 
-// Once every Todo is done, the status dot comes back.
+// Once every plan step is done, the status dot comes back.
 export const TodosDone: Story = {
   args: {
     session: { ...sessionRows.running, plan: { done: 4, total: 4 } },
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByTestId('session-status')).toBeVisible();
+    await expect(canvas.getByTestId(status)).toBeVisible();
     await expect(canvas.queryByLabelText(/Todos/)).not.toBeInTheDocument();
   },
 };

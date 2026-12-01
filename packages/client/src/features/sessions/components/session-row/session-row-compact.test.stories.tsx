@@ -30,7 +30,7 @@ const pullRequestArgs: Story['args'] = {
 
 const rowName = { name: `${session.title}, Running, Open Change` };
 
-// The PR's state, without its number; no metadata or time, and the Todo pie in the status dot's place.
+// The PR's state, without its number; no metadata or time, and the progress pie in the status dot's place.
 export const CompactPullRequest: Story = {
   args: pullRequestArgs,
   play: async ({ canvas }) =>
