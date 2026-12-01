@@ -35,12 +35,8 @@ export const archivedIsReadOnly: Story = {
       await expect(canvas.queryByRole('button', { name: 'Send' })).toBeNull();
       await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull();
 
-      if (wide) {
-        await expect(canvas.queryByRole('button', { name: 'More' })).toBeNull();
-      } else {
-        await expect(
-          canvas.getByRole('button', { name: 'More' }),
-        ).toBeVisible();
-      }
+      await expect(
+        canvas.queryAllByRole('button', { name: 'More' }),
+      ).toHaveLength(wide ? 0 : 1);
     }),
 };
