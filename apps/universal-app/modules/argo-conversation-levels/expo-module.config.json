@@ -1,6 +1,9 @@
 {
-  "platforms": ["apple"],
+  "platforms": ["apple", "android"],
   "apple": {
     "modules": ["ArgoConversationLevelsModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.argoconversationlevels.ArgoConversationLevelsModule"]
   }
 }

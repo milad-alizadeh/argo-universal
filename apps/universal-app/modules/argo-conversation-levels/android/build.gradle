@@ -1,0 +1,29 @@
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'expo.modules.argoconversationlevels'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.argoconversationlevels"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+  sourceSets {
+    // The stats reports and the levels each holds, shared with the iOS tests.
+    test.resources.srcDirs += ['../fixtures']
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  // The peer connection is react-native-webrtc's; `withPeerConnection` is the accessor `patches/react-native-webrtc@155.0.1.patch` adds.
+  implementation project(':react-native-webrtc')
+
+  // Runs on the JVM: `./gradlew :argo-conversation-levels:testDebugUnitTest` in a prebuilt `android/` project (see docs/agents/native-channel-tests.md).
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.json:json:20240303'
+}
