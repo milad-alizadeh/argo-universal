@@ -59,6 +59,26 @@ xcrun simctl install <udid> <own dd>/Build/Products/Release-iphonesimulator/Argo
 - **Keep one server up at a time.** A SIGTERM did not stop the seeded Server driver reliably and it kept the control port; use `kill -9` before starting the next build's Server.
 - **Flinging a list like a finger.** Legend List's own `scrollToOffset` renders its destination before it scrolls, so a pass scripted with it hides most blank frames. Scroll the native scroll view instead, `list.getNativeScrollRef().scrollTo({ y, animated: true })`, so the list only hears scroll events. To measure blank time while JavaScript stalls, read on each `requestAnimationFrame` the span the mounted rows cover (`getState().elementAtIndex(i)` and `measure`) and the scroll offset, and count the time the viewport lay outside the span held at the previous frame: nothing is committed between two JavaScript frames. Stills from `xcrun devicectl device capture screenshot` (about 1.5 s each) agreed with it (`docs/research/feed-list-architecture.md`).
 
+**Build a Release App for a phone**, beside the development build:
+
+```sh
+cd apps/universal-app
+APP_VARIANT=release CI=1 pnpm exec expo prebuild --platform ios --no-install --clean
+(cd ios && pod install)
+cd ios && CI=1 TMPDIR=<own dir>/ xcodebuild -workspace Argo.xcworkspace -scheme Argo -configuration Release \
+  -sdk iphoneos -destination generic/platform=iOS -derivedDataPath <own dd> \
+  -allowProvisioningUpdates DEVELOPMENT_TEAM=<team id> CODE_SIGN_STYLE=Automatic build
+xcrun devicectl device install app --device <udid> <own dd>/Build/Products/Release-iphoneos/Argo.app
+```
+
+- To use one or the other, tap its icon: "Argo" loads from Metro on the computer, "Argo Release" carries its own JavaScript and runs with Metro stopped. From the computer, `xcrun devicectl device process launch --device <udid> dev.argo.app.release` (or `dev.argo.app`).
+- `APP_VARIANT=release` (`app.config.ts`) makes it `dev.argo.app.release`, named "Argo Release", with the link scheme `argo-release`, so it installs beside `dev.argo.app`. The Xcode project is still `Argo`. Without the variable the build replaces the development build.
+- `generic/platform=iOS` builds without touching the phone. The team's wildcard profile signs it, so no new App ID is needed.
+- An install over the same bundle id keeps the App's data, pairing included.
+- Unset `NODE_PATH` first in a Session's shell. The Server's own start script leaves one that points at the main checkout, so `node` resolves packages the App does not depend on directly, `expo-modules-core` among them, from the main checkout and not from yours.
+- **A Release App that dies at launch with `dyld: Symbol not found`** links a precompiled Expo module against an `ExpoModulesCore` it was not built for. `pod install` lists the precompiled ones (`📦`). Find the pair with `nm -gu <App>/Frameworks/<Module>.framework/<Module>` against `nm -gU` of `ExpoModulesCore`, then name the package in `expo.autolinking.ios.buildFromSource` in `apps/universal-app/package.json` until Expo's versions agree. `expo-camera` is there for this reason (`docs/research/release-build.md`).
+- Nothing attaches to a Release App: no Hermes debugger, no dev menu, no `console.log`. `docs/research/release-build.md` says how its numbers were taken.
+
 ## Stop a fix regressing
 
 Add a test with `renderCounter` from `packages/kit/mocks/render-counts.ts` in the component's `.test.stories.tsx`, and see it fail on a deliberate regression. It says which components rendered, and which props changed. `feed-streaming-renders.test.stories.tsx` and `list-grouping.test.stories.tsx` are the examples.
