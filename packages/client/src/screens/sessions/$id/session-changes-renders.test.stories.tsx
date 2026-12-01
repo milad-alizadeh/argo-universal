@@ -11,6 +11,8 @@ import {
   hundredsFirstFile,
   hundredsOfChanges,
   largeFile,
+  longPatchChanges,
+  longPatchPath,
   MemoryChangesInspector,
   scrollUntil,
   shortFile,
@@ -161,5 +163,26 @@ export const FoldingOneOfManyFilesDrawsOnlyItsHeader: Story = {
     );
     // The list draws only the rows near the reader, not every page of 120 files.
     await expect(screen.queryAllByTestId('diff-line').length).toBeLessThan(120);
+  },
+};
+
+// Opening a long patch only mounts the code lines near the reader.
+export const ReopeningALongPatchBoundsLineMounts: Story = {
+  args: { catalog: longPatchChanges },
+  beforeEach: () => settleLayout('phone'),
+  play: async ({ canvasElement }) => {
+    const header = await findFileHeader(longPatchPath);
+    await userEvent.click(header);
+    await waitFor(() => expect(diffLines()).toHaveLength(0));
+
+    const counts = await renders.during(canvasElement, async () => {
+      await userEvent.click(fileHeader(longPatchPath));
+      await waitFor(() => expect(diffLines().length).toBeGreaterThan(0));
+    });
+
+    const mounts = counts.CodeLine?.mounts ?? 0;
+
+    await expect(mounts).toBeGreaterThan(0);
+    await expect(mounts).toBeLessThanOrEqual(160);
   },
 };

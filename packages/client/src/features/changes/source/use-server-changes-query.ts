@@ -3,7 +3,6 @@ import {
   type SessionChangesOutput,
   type SessionDiffInput,
   type SessionDiffOutput,
-  sessionDiffPageLines,
 } from '@repo/contracts';
 import {
   useInfiniteQuery,
@@ -14,14 +13,15 @@ import {
 import { useEffect, useMemo } from 'react';
 import { type ClientError, useTRPC } from '#features/connection';
 import { toFileDiffs } from '#features/feed';
-import type {
-  ChangesQuery,
-  ChangesScope,
-  ChangesSource,
-  DiffPage,
-  DiffPageKey,
-  FilesPages,
-  Loaded,
+import {
+  type ChangesQuery,
+  type ChangesScope,
+  type ChangesSource,
+  type DiffPage,
+  type DiffPageKey,
+  diffLinesPerPage,
+  type FilesPages,
+  type Loaded,
 } from './changes-source';
 import { ReloadPacer } from './reload-pacer';
 
@@ -102,8 +102,8 @@ const pageInput = (
   sessionId: query.sessionId,
   comparison: query.comparison,
   path,
-  cursor: index * sessionDiffPageLines,
-  limit: sessionDiffPageLines,
+  cursor: index * diffLinesPerPage,
+  limit: diffLinesPerPage,
 });
 
 function useServerDiffPages(

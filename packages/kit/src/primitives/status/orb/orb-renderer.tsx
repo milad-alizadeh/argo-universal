@@ -16,7 +16,7 @@ import { orbMotions } from './orb-motions';
 import type { OrbProps, OrbSize, OrbState } from './orb-props';
 import { OrbSeatHost, SeatedOrb } from './orb-seat';
 import { type OrbAsks, type OrbShare, OrbShareContext } from './orb-share';
-import { orbPixels } from './orb-size';
+import { useOrbPixels } from './orb-size';
 
 // The frame a reduced-motion viewer sees: a still with the shape readable.
 const stillSeconds = 0.6;
@@ -75,10 +75,11 @@ function useOrbFrame(drawing: OrbDrawing, pixels: number): OrbFrame {
 // The orb's image, drawn into `slot` when something outside the orb shows it.
 function useOrbImage(
   look: Look,
+  pixels: number,
   slot?: SharedValue<SkImage | null>,
 ): SharedValue<SkImage | null> {
   const drawing = useDrawing(look);
-  const frame = useOrbFrame(drawing, orbPixels[look.size]);
+  const frame = useOrbFrame(drawing, pixels);
 
   return useOrbFrames(frame, drawing.moving, slot);
 }
@@ -86,11 +87,12 @@ function useOrbImage(
 function OwnOrb(props: OrbProps): React.JSX.Element {
   const { state = 'working', size = 'md' } = props;
   const paused = Boolean(props.paused);
+  const pixels = useOrbPixels(size);
 
   return (
     <OrbCanvas
-      image={useOrbImage({ state, size, paused, fadesIn: false })}
-      pixels={orbPixels[size]}
+      image={useOrbImage({ state, size, paused, fadesIn: false }, pixels)}
+      pixels={pixels}
     />
   );
 }
@@ -121,7 +123,7 @@ function SharedOrbCanvas({
   share: OrbShare;
   size: OrbSize;
 }): React.JSX.Element {
-  const pixels = orbPixels[size];
+  const pixels = useOrbPixels(size);
 
   return (
     <OrbSeatHost seat={share.seat} pixels={pixels}>
@@ -159,11 +161,13 @@ function OrbRenderer(props: OrbProps): React.JSX.Element {
 export function OrbDriver(props: OrbDriverProps): React.JSX.Element {
   const { image, state, size } = props;
 
-  useOrbImage({ state, size, paused: false, fadesIn: true }, image);
+  const pixels = useOrbPixels(size);
+
+  useOrbImage({ state, size, paused: false, fadesIn: true }, pixels, image);
 
   return (
     <SeatedOrb seat={props.seat}>
-      <OrbCanvas image={image} pixels={orbPixels[size]} />
+      <OrbCanvas image={image} pixels={pixels} />
     </SeatedOrb>
   );
 }

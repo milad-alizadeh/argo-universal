@@ -7,6 +7,7 @@ import {
   useIconPixels,
 } from '../../../symbols/icon-size';
 import type { IconSlotProps, IconSpinnerProps } from './icon-props';
+import { useIconSize } from './icon-size-context';
 import { IconSizeProvider } from './icon-size-provider';
 
 export function IconSpinner({
@@ -17,10 +18,12 @@ export function IconSpinner({
 }
 
 export function IconSlot({
-  size = 'sm',
+  size: requestedSize,
   children,
   ...props
 }: IconSlotProps): React.JSX.Element {
+  const size = useIconSize(requestedSize);
+
   return (
     <SlotBox {...props} size={size}>
       <IconSizeProvider size={size}>{children}</IconSizeProvider>
