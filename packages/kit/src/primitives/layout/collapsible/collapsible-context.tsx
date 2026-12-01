@@ -1,10 +1,8 @@
 import { createContext } from 'react';
-import { Easing } from 'react-native-reanimated';
 
+// A virtualized list measures a row again when its Collapsible asks, so the rows below move in the frame the content does.
 export interface CollapsibleLayoutSync {
   syncLayout: () => void;
-  onMotionChange: (moving: boolean) => void;
-  grow: (height: number) => void;
 }
 
 export const OpenContext = createContext(false);
@@ -13,29 +11,6 @@ export const CollapsibleLayoutSyncContext =
   createContext<CollapsibleLayoutSync | null>(null);
 
 export const duration = 200;
-
-const durationPerPoint = 0.6;
-
-const longestDuration = 400;
-
-export function durationFor(height: number): number {
-  return Math.min(
-    longestDuration,
-    Math.max(duration, height * durationPerPoint),
-  );
-}
-
-export const easeInOut = Easing.inOut(Easing.quad);
-
-// A frame that began before the motion started reads as its start, since the eased curve rises on both sides of zero and would move the content backwards.
-export function elapsedFraction(elapsed: number, duration: number): number {
-  return Math.min(Math.max(elapsed / duration, 0), 1);
-}
-
-// While it moves, the content's height steps in whole points, as the scroll offset does, so a Feed held at its end keeps the rows below still instead of shaking them by a fraction of a point.
-export function drawnHeight(height: number, progress: number): number {
-  return progress === 1 ? height : Math.round(height * progress);
-}
 
 export const movingContentStyle = {
   position: 'absolute',

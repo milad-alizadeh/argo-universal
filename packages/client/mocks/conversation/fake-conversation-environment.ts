@@ -93,6 +93,15 @@ class FakePeer implements VoicePeer {
   // How often the sound sent up was replaced without a new offer.
   public replaced = 0;
   private listener: ((stream: MediaStream) => void) | undefined;
+  private failed: (() => void) | undefined;
+
+  public onFailure(listener: () => void): void {
+    this.failed = listener;
+  }
+
+  public fail(): void {
+    this.failed?.();
+  }
 
   public offer(microphone: Microphone): Promise<string> {
     this.sending = microphone;

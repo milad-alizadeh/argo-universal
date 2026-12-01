@@ -93,7 +93,7 @@ Run `pnpm new:story <component-path>`, then edit what it wrote to match [storybo
 
 ## Screenshots for a PR
 
-A PR that changes how the UI looks carries a before and an after screenshot of each changed state (`AGENTS.md`). Capture the before first, while the tree still draws the old look; when the change is already made, capture it from a worktree at the merge base.
+Capture the before first, while the tree still draws the old look. If the change is already made, capture the before from a worktree at the merge base.
 
 Other checkouts serve Storybooks on this Mac, so pick a port nothing listens on (`lsof -nP -iTCP:<port> -sTCP:LISTEN` prints nothing) and shoot the story's iframe, which draws the story without Storybook's chrome:
 
@@ -110,5 +110,13 @@ pnpm --filter @repo/storybook exec playwright screenshot --viewport-size "1280,8
 - The two waits hold the shot until the story has drawn; without them it is Storybook's loading spinner. Open each image and check it shows the story.
 - `<story-id>` is the `id` in `http://localhost:<port>/index.json`.
 - Shoot the story that shows the changed state at the width where it changes: 390 wide for a phone, 1280 for a wide window. When no story shows the state, write one first.
-- Write the images outside the checkout, then upload them with `gh pr create --attach` or `gh pr edit --attach`, with the before above the after.
+- Save images outside the checkout. Place the before above the after in the PR body.
 - Stop your Storybook by the PID listening on your port (`lsof -nP -t -iTCP:<port> -sTCP:LISTEN`), since a `pkill` by name can end another checkout's.
+
+## Screen recordings for a PR
+
+Start recording before the first action and stop after the final visible result. Use the running App when the flow depends on App wiring. Play back each recording to check that it shows the full interaction.
+
+- **iOS Simulator**. Run `xcrun simctl io "$OWNED_UDID" recordVideo /tmp/argo-ios.mp4` for your Simulator. Press Ctrl-C to finish.
+- **Android Emulator**. Run `adb -s "$OWNED_SERIAL" shell screenrecord /sdcard/argo-pr.mp4` for your Emulator. Press Ctrl-C, then run `adb -s "$OWNED_SERIAL" pull /sdcard/argo-pr.mp4 /tmp/argo-android.mp4`.
+- **Desktop**. On macOS, press Shift-Command-5 and select Record Selected Portion. Frame the App, click Record, then use the menu bar Stop button when the flow ends. Save the recording outside the checkout.

@@ -1,8 +1,10 @@
-import type { ConversationStatus } from '@repo/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
 import { createWebRtcConversationConnection } from '../stores/webrtc-conversation-connection';
-import type { ConversationConnection } from '../types/conversation-connection';
+import type {
+  ConversationConnection,
+  ConversationMutes,
+} from '../types/conversation-connection';
 import { followConversation } from './follow-conversation';
 import { callIn, statusOf } from './session-conversation.test.mocks';
 
@@ -10,15 +12,17 @@ interface App {
   environment: FakeEnvironment;
   connection: ConversationConnection;
   // Where the statuses the App hears from the Server go.
-  hear: (status: ConversationStatus) => void;
+  hear: ReturnType<typeof followConversation>['hear'];
 }
 
 function app(): App {
   const environment = new FakeEnvironment();
   const connection = createWebRtcConversationConnection(environment);
 
-  return { environment, connection, hear: followConversation(connection) };
+  return { environment, connection, hear: followConversation(connection).hear };
 }
+
+const serverRestart = 'server-restart';
 
 describe("the App's voice connection follows the Server's call", () => {
   it('releases the microphone when the call ends, whatever screen is shown', async () => {
@@ -32,7 +36,191 @@ describe("the App's voice connection follows the Server's call", () => {
     expect(environment.microphone.stopped).toBe(true);
     expect(environment.peer.closed).toBe(true);
   });
+});
 
+describe('recovering this App’s Conversation', () => {
+  it.each([
+    'app-disconnected',
+    'provider-closed',
+    serverRestart,
+    'person',
+  ] as const)(
+    'only reopens this App’s lost Conversation after %s',
+    async (reason) => {
+      const { connection } = app();
+
+      const reopen =
+        vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
+
+      const { hear } = followConversation(connection);
+      const call = callIn('s1');
+      await connection.createOffer();
+      await connection.accept('answer', call.conversationId);
+      hear(statusOf(call));
+
+      const ended =
+        reason === serverRestart
+          ? null
+          : {
+              conversationId: call.conversationId,
+              sessionId: call.sessionId,
+              reason,
+            };
+
+      if (reason === serverRestart || reason === 'provider-closed')
+        hear(statusOf(call), reopen, { online: false });
+
+      hear(statusOf(null, { ended }), reopen);
+      hear(statusOf(null, { ended }), reopen);
+
+      expect(reopen.mock.calls).toEqual(
+        reason === 'person'
+          ? []
+          : [['s1', { microphone: false, speaker: false }, undefined]],
+      );
+    },
+  );
+
+  it('waits for the replacement Engine and keeps the previous mutes', async () => {
+    const { environment, connection, hear } = app();
+
+    const reopen =
+      vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
+
+    const call = callIn('s1');
+    await connection.createOffer();
+    await connection.accept('answer', call.conversationId);
+    hear(statusOf(call));
+
+    connection.setMicrophoneMuted(true);
+
+    const ended = {
+      conversationId: call.conversationId,
+      sessionId: call.sessionId,
+      reason: 'engine-stopped' as const,
+    };
+
+    hear(statusOf(null, { ended }), reopen);
+    expect(environment.microphone.stopped).toBe(true);
+
+    hear(statusOf(null), reopen, { online: false });
+
+    expect(reopen).not.toHaveBeenCalled();
+
+    hear(statusOf(null), reopen);
+
+    expect(reopen.mock.calls.map((args) => args.slice(0, 2))).toEqual([
+      ['s1', { microphone: true, speaker: false }],
+    ]);
+  });
+
+  it('keeps the same peer when the Server keeps the Conversation across a brief outage', async () => {
+    const { environment, connection, hear } = app();
+
+    const reopen =
+      vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
+
+    const call = callIn('s1');
+    await connection.createOffer();
+    await connection.accept('answer', call.conversationId);
+    hear(statusOf(call));
+
+    hear(statusOf(call), reopen, { online: false });
+    hear(statusOf(call), reopen);
+
+    expect(reopen).not.toHaveBeenCalled();
+    expect(environment.peer.closed).toBe(false);
+  });
+
+  it('does not recover a Conversation the person ends during a Connection outage', async () => {
+    const { environment, connection } = app();
+    const follower = followConversation(connection);
+    const reopen = vi.fn<() => void>();
+    const call = callIn('s1');
+    await connection.createOffer();
+    await connection.accept('answer', call.conversationId);
+    follower.hear(statusOf(call), reopen);
+    follower.hear(statusOf(null), reopen, { online: false });
+
+    follower.hangUp();
+    follower.hear(statusOf(null), reopen);
+
+    expect(environment.microphone.stopped).toBe(true);
+    expect(reopen).not.toHaveBeenCalled();
+  });
+
+  it('cannot reopen a Conversation carried by another App', () => {
+    const { hear } = app();
+
+    const reopen =
+      vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
+
+    hear(statusOf(callIn('s1')), reopen);
+    hear(statusOf(null), reopen, { online: false });
+    hear(statusOf(null), reopen);
+
+    expect(reopen).not.toHaveBeenCalled();
+  });
+
+  it('retries if the Connection drops again while reopening', async () => {
+    const { connection, hear } = app();
+    const attempt = Promise.withResolvers<boolean>();
+
+    const reopen = vi
+      .fn<() => Promise<boolean>>()
+      .mockReturnValueOnce(attempt.promise)
+      .mockResolvedValue(true);
+
+    const call = callIn('s1');
+    await connection.createOffer();
+    await connection.accept('answer', call.conversationId);
+
+    hear(statusOf(call), reopen, { online: false });
+    hear(statusOf(null), reopen);
+    hear(statusOf(null), reopen, { online: false });
+    hear(statusOf(null), reopen);
+    expect(reopen).toHaveBeenCalledTimes(1);
+
+    attempt.resolve(true);
+    await attempt.promise;
+
+    expect(reopen).toHaveBeenCalledTimes(2);
+  });
+
+  it('replaces the App’s failed media peer even while the Server still reports its Conversation', async () => {
+    const { connection, hear, environment } = app();
+
+    const reopen =
+      vi.fn<
+        (
+          sessionId: string,
+          mutes: ConversationMutes,
+          replaceId?: string,
+        ) => void
+      >();
+
+    const call = callIn('s1');
+    await connection.createOffer();
+    await connection.accept('answer', call.conversationId);
+    hear(statusOf(call), reopen);
+
+    environment.peer.fail();
+    const failed = connection.failedConversationId();
+    expect(failed).toBe(call.conversationId);
+    hear(statusOf(call), reopen, { failed: call.conversationId });
+
+    expect(reopen).toHaveBeenCalledExactlyOnceWith(
+      's1',
+      {
+        microphone: false,
+        speaker: false,
+      },
+      call.conversationId,
+    );
+  });
+});
+
+describe('following the Server’s standing', () => {
   it('keeps the microphone while the call runs', async () => {
     const { environment, connection, hear } = app();
     await connection.createOffer();

@@ -5,16 +5,11 @@ import type * as React from 'react';
 import { createContext, memo, useContext, useMemo } from 'react';
 import { View } from 'react-native';
 import { feedTrayInsetClass, SessionColumn } from '#lib/product/session-column';
-import type { ImageUrl } from '../feed-image';
+import type { ImageUrl } from '../../hooks/use-blob-uri';
 import { FeedItem } from '../feed-item';
 import { FeedRowVisibility } from '../feed-row-visibility';
 import { type FeedEntry, entryKey } from './feed-entry';
 import { LiveHeaderRow } from './live-header-row';
-
-export interface RowMotion {
-  onMotionChange: (itemKey: string, moving: boolean) => void;
-  onGrow: (itemKey: string, height: number) => void;
-}
 
 export interface EntryDrawing {
   imageUrl: ImageUrl;
@@ -23,7 +18,7 @@ export interface EntryDrawing {
   onOpenSubagent?: (subagentSessionId: string) => void;
 }
 
-interface FeedRowProps extends RowMotion, EntryDrawing {
+interface FeedRowProps extends EntryDrawing {
   entry: FeedEntry;
   // The gap travels with the row data so the virtualized cell observes changes.
   spaceBelow: string;
@@ -38,20 +33,11 @@ type LayoutSync = NonNullable<
 
 export const FeedTrayInset = createContext(false);
 
-function useLayoutSync(
-  itemKey: string,
-  { onMotionChange, onGrow }: RowMotion,
-): LayoutSync {
+// Legend List's own hook: the row asks the list to measure it in the commit a Collapsible changes its height.
+function useLayoutSync(): LayoutSync {
   const syncLayout = useSyncLayout();
 
-  return useMemo(
-    (): LayoutSync => ({
-      syncLayout,
-      onMotionChange: (moving: boolean) => onMotionChange(itemKey, moving),
-      grow: (height: number) => onGrow(itemKey, height),
-    }),
-    [syncLayout, onMotionChange, onGrow, itemKey],
-  );
+  return useMemo((): LayoutSync => ({ syncLayout }), [syncLayout]);
 }
 
 function EntryContent(props: FeedRowProps): React.JSX.Element {
@@ -81,13 +67,13 @@ function groupGap({
 }
 
 /*
- * A row's collapsibles resize it in the list each frame they move, so the rows below move in the
- * same frame. The list data keeps unchanged entries, their gap and streaming state, so a row draws
+ * A row's Collapsibles ask the list to measure the row each frame they move, so the rows below move in
+ * the same frame. The list data keeps unchanged entries, their gap and streaming state, so a row draws
  * again only when one of those changes.
  */
 export const FeedRow = memo(function FeedRow(props: FeedRowProps) {
   const { entry, spaceBelow } = props;
-  const layoutSync = useLayoutSync(entryKey(entry), props);
+  const layoutSync = useLayoutSync();
   const inset = useContext(FeedTrayInset) && feedTrayInsetClass;
 
   return (

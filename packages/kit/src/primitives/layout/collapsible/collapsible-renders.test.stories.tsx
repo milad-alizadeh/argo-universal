@@ -28,11 +28,7 @@ const detailLabel = 'Open tool call detail';
 
 const contentLaidOut = fn<(height: number) => void>();
 
-const layoutSync = {
-  syncLayout: fn(),
-  onMotionChange: fn(),
-  grow: fn<(height: number) => void>(),
-};
+const layoutSync = { syncLayout: fn() };
 
 // Starts empty, so counting covers the collapsible's first draw, as a Feed row mounting does.
 function OpenInAList(): ReactElement {
@@ -82,8 +78,8 @@ export const OpenAtRestDrawsOnceOnMount: Story = {
       await frame();
     });
 
-    await expect(counts.LayoutSyncedContent?.mounts).toBe(1);
-    await expect(counts.LayoutSyncedContent?.updates).toEqual([]);
+    await expect(counts.SnappedContent?.mounts).toBe(1);
+    await expect(counts.SnappedContent?.updates).toEqual([]);
   },
 };
 
@@ -112,7 +108,6 @@ export const OpenOnMountClosesFromItsFullHeight: Story = {
     await settleLayout('phone');
 
     contentLaidOut.mockClear();
-    layoutSync.grow.mockClear();
     canvas.getByRole('button', { name: idleLabel }).click();
     const trigger = await canvas.findByRole('button', { name: 'Read files' });
 
@@ -127,17 +122,14 @@ export const OpenOnMountClosesFromItsFullHeight: Story = {
 
     if (!content) throw new Error('The trigger must control a content region.');
 
+    layoutSync.syncLayout.mockClear();
+
     // Observe the same region before React commits the deferred close and adds clipping.
     const heights = await observeClose(trigger, content);
 
-    // The list hears the entire height change even when Chromium skips frames.
-    const heightChange = layoutSync.grow.mock.calls.reduce(
-      (total, [delta]) => total + delta,
-      0,
-    );
-
     await expect(heights[0]).toBeGreaterThan(0);
-    await expect(heightChange).toBe(-heights[0]);
     await expect(heights).toEqual([...heights].sort((a, b) => b - a));
+    // The list is asked to measure the row in the commit that closes the content.
+    await expect(layoutSync.syncLayout).toHaveBeenCalled();
   },
 };

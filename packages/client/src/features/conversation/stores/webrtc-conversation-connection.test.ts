@@ -64,6 +64,17 @@ describe('WebRTC voice connection', () => {
     await expect(started(true)).rejects.toBeInstanceOf(MicrophoneUnavailable);
   });
 
+  it('notifies listeners when this App answers and releases a Conversation', async () => {
+    const { connection } = await started();
+    const conversations: (string | undefined)[] = [];
+    connection.subscribe(() => conversations.push(connection.conversationId()));
+
+    await connection.accept('v=0 own answer', 'conversation-1');
+    connection.close();
+
+    expect(conversations).toEqual(['conversation-1', undefined]);
+  });
+
   it('mutes the microphone without ending the call', async () => {
     const { environment, connection } = await started();
 

@@ -92,14 +92,10 @@ const loaded = (source: Source): source is LoadedSource =>
 
 function childPaging(
   source: Source,
-): Pick<
-  ChildFeed,
-  'loadingOlder' | 'hasOlder' | 'historyCursor' | 'onStartReached'
-> {
+): Pick<ChildFeed, 'loadingOlder' | 'hasOlder' | 'onStartReached'> {
   return {
     loadingOlder: source.loadingOlder,
     hasOlder: source.hasOlder,
-    historyCursor: source.historyCursor,
     onStartReached: () => void source.loadOlder(),
   };
 }

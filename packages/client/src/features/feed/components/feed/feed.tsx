@@ -9,10 +9,10 @@ import { memo, useMemo } from 'react';
 import { ComposerCover } from '#lib/product/composer-cover';
 import { NewSessionQuestion } from '#lib/product/new-session-question';
 import { useFeedTrayInset } from '#lib/product/session-column';
+import type { ImageUrl } from '../../hooks/use-blob-uri';
 import type { FeedViewItem } from '../../view/feed-view';
 import { usePartialTranscripts } from '../../view/use-partial-transcripts';
 import { drawnFeedItems } from '../drawn-feed-item';
-import type { ImageUrl } from '../feed-image';
 import { FeedImages } from '../feed-images';
 import { withoutDisclosedTurnEnds } from '../turn-end/turn-end';
 import { newestKeyOf, withLiveHeader } from './feed-entry';
@@ -25,15 +25,12 @@ export interface FeedProps {
   sessionId?: string;
   items: readonly FeedViewItem[];
   partials?: readonly ConversationPartial[];
-  // The Conversation is on this Session, including the interval between utterances.
-  conversationActive?: boolean;
   // The Turn's live line, drawn last while a Turn runs and no open group already draws the work.
   liveHeader: LiveHeaderValue | null;
   // The Feed row a `tool_call` live header names, for its icon.
   liveToolCall?: ToolCallUpdate;
   loadingOlder: boolean;
   hasOlder?: boolean;
-  historyCursor?: number | null;
   // Asks for older rows when the reader nears the top.
   onStartReached: () => void;
   imageUrl: ImageUrl;
@@ -71,7 +68,7 @@ function useDrawnItems(items: FeedProps['items']): FeedViewItem[] {
 
 function useFeedEntries(
   props: FeedProps,
-): Pick<FeedListProps, 'entries' | 'newestKey' | 'turnRunning'> {
+): Pick<FeedListProps, 'entries' | 'newestKey'> {
   const { liveHeader, liveToolCall, sessionId } = props;
   const drawnItems = useDrawnItems(props.items);
 
@@ -83,7 +80,7 @@ function useFeedEntries(
   const turnRunning = liveHeader !== null;
   const visible = useExitingLiveHeader(entries, sessionId, turnRunning);
 
-  return { entries: visible, newestKey: newestKeyOf(drawnItems), turnRunning };
+  return { entries: visible, newestKey: newestKeyOf(drawnItems) };
 }
 
 // What a Feed read without a Composer leaves for one at its end.

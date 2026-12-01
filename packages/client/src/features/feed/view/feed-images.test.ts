@@ -4,7 +4,13 @@ import {
   recordedAgentMessage,
   recordedUserMessage,
 } from '../../../lib/product/feed-message.mocks';
-import { feedImages, type ImageStep, imageBeside } from './feed-images';
+import {
+  feedImages,
+  type ImagePages,
+  type ImageStep,
+  imageBeside,
+  imagePages,
+} from './feed-images';
 import type { FeedViewItem } from './feed-view';
 import { image, read } from './image-read.mocks';
 
@@ -111,4 +117,27 @@ it('stops at the last image', () => {
 it('stays on an image the Feed no longer holds', () => {
   expect(keyBeside('gone:0', 1)).toBe('gone:0');
   expect(keyBeside('gone:0', -1)).toBe('gone:0');
+});
+
+const pagesAt = (key: string): ImagePages =>
+  imagePages(items, { key, image: image('open') });
+
+it('pages through every image the Feed holds, starting at the open one', () => {
+  const pages = pagesAt('one:0');
+
+  expect(pages.images.map(({ key }) => key)).toEqual(
+    feedImages(items).map(({ key }) => key),
+  );
+  expect(pages.images[pages.index]?.key).toBe('one:0');
+});
+
+it('starts at either end of the Feed', () => {
+  expect(pagesAt('prompt:1').index).toBe(0);
+  expect(pagesAt('result:1').index).toBe(feedImages(items).length - 1);
+});
+
+it('pages through the open image alone once the Feed no longer holds it', () => {
+  const open = { key: 'gone:0', image: image('gone') };
+
+  expect(imagePages(items, open)).toEqual({ images: [open], index: 0 });
 });
