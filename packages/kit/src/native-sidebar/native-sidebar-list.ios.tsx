@@ -1,3 +1,4 @@
+import { RNHostView } from '@expo/ui';
 import {
   Button,
   ContextMenu,
@@ -5,15 +6,14 @@ import {
   Host,
   Label,
   List,
-  ProgressView,
   Section,
   Spacer,
   Text,
   VStack,
 } from '@expo/ui/swift-ui';
 import {
+  accessibilityElement,
   accessibilityLabel,
-  accessibilityHidden,
   disabled,
   font,
   foregroundStyle,
@@ -27,6 +27,8 @@ import {
   tint,
 } from '@expo/ui/swift-ui/modifiers';
 import type { ReactElement, ReactNode } from 'react';
+import { View } from 'react-native';
+import { StatusDot } from '#primitives/status/status-dot';
 import { useNativeTheme } from '../native-theme';
 import { NativeSymbol } from '../symbols/native-symbol';
 import type {
@@ -85,6 +87,28 @@ function RowStatus({
 }): ReactElement {
   const { colors } = useNativeTheme();
 
+  if (status.pie) {
+    return (
+      <HStack
+        modifiers={[
+          accessibilityElement(),
+          accessibilityLabel(status.pie.label),
+        ]}
+      >
+        <RNHostView matchContents>
+          <View pointerEvents="none">
+            <StatusDot
+              tone={status.tone}
+              progress={status.pie.progress}
+              pulse={status.pie.pulse}
+              className="size-3.5"
+            />
+          </View>
+        </RNHostView>
+      </HStack>
+    );
+  }
+
   return (
     <HStack modifiers={[accessibilityLabel(status.label)]}>
       <NativeSymbol
@@ -103,6 +127,9 @@ function RowText({ row }: { row: SidebarRow }): ReactElement {
         modifiers={[
           lineLimit(1),
           font({ weight: row.emphasized ? 'semibold' : 'regular' }),
+          ...(row.status?.pie
+            ? [accessibilityLabel(`${row.title}, ${row.status.label}`)]
+            : []),
         ]}
       >
         {row.title}
@@ -114,45 +141,24 @@ function RowText({ row }: { row: SidebarRow }): ReactElement {
   );
 }
 
-function RowProgress({
-  progress,
-}: {
-  progress: NonNullable<SidebarRow['progress']>;
-}): ReactElement {
-  return (
-    <ProgressView
-      value={progress.value}
-      modifiers={
-        progress.label
-          ? [accessibilityLabel(progress.label)]
-          : [accessibilityHidden(true)]
-      }
-    />
-  );
-}
-
 const childIndent = 16;
 
 function RowLabel({ row }: { row: SidebarRow }): ReactElement {
   const icon = row.icon;
 
   return (
-    <VStack
-      alignment="leading"
-      spacing={3}
+    <HStack
+      spacing={8}
       modifiers={[padding({ leading: (row.depth ?? 0) * childIndent })]}
     >
-      <HStack spacing={8}>
-        {icon && (typeof icon === 'string' || 'sf' in icon) && (
-          <NativeSymbol name={icon} size="md" lane="row" />
-        )}
-        <RowText row={row} />
-        <Spacer minLength={0} />
-        {row.value && <Text modifiers={[...secondaryText]}>{row.value}</Text>}
-        {row.status && <RowStatus status={row.status} />}
-      </HStack>
-      {row.progress && <RowProgress progress={row.progress} />}
-    </VStack>
+      {icon && (typeof icon === 'string' || 'sf' in icon) && (
+        <NativeSymbol name={icon} size="md" lane="row" />
+      )}
+      <RowText row={row} />
+      <Spacer minLength={0} />
+      {row.value && <Text modifiers={[...secondaryText]}>{row.value}</Text>}
+      {row.status && <RowStatus status={row.status} />}
+    </HStack>
   );
 }
 
