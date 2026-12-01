@@ -5,6 +5,8 @@ export interface MediaFile {
   exists: boolean;
   info: () => { size?: number; modificationTime?: number };
   write: (bytes: Uint8Array) => Promise<void>;
+  // Writes each part after the last as it arrives.
+  writeParts: (parts: AsyncIterable<Uint8Array>) => Promise<void>;
   // Replaces `name` in the same folder with this file.
   moveOver: (name: string) => Promise<void>;
   delete: () => void;
@@ -135,8 +137,20 @@ export function createFileMediaStore(
 
       return kept;
     },
+    keepParts: async (path, parts) => {
+      const kept = await keepFile({ disk, serverId }, path, parts);
+
+      if (!forgottenOn(disk).has(serverId)) trim(folder, kept);
+
+      return kept;
+    },
   };
 }
+
+type Copy = Uint8Array | AsyncIterable<Uint8Array>;
+
+const write = (file: MediaFile, copy: Copy): Promise<void> =>
+  copy instanceof Uint8Array ? file.write(copy) : file.writeParts(copy);
 
 const gone = (): Error => new ForgottenError();
 
@@ -149,7 +163,7 @@ interface Where {
 async function writeAside(
   { disk, serverId }: Where,
   name: string,
-  bytes: Uint8Array,
+  copy: Copy,
 ): Promise<MediaFile> {
   writes += 1;
 
@@ -158,7 +172,13 @@ async function writeAside(
     `${name}.${writes.toString(base36)}${partial}`,
   );
 
-  await writing.write(bytes);
+  try {
+    await write(writing, copy);
+  } catch (cause) {
+    // A read stopped part way leaves no copy behind for the next run to sweep.
+    if (writing.exists) writing.delete();
+    throw cause;
+  }
 
   return writing;
 }
@@ -166,7 +186,7 @@ async function writeAside(
 async function keepFile(
   where: Where,
   path: string,
-  bytes: Uint8Array,
+  copy: Copy,
 ): Promise<string> {
   const { disk, serverId } = where;
 
@@ -176,7 +196,7 @@ async function keepFile(
 
   const name = safeName(path);
 
-  return moveIn(where, await writeAside(where, name, bytes), name);
+  return moveIn(where, await writeAside(where, name, copy), name);
 }
 
 async function moveIn(

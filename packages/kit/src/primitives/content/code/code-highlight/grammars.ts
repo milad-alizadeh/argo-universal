@@ -19,6 +19,8 @@ import 'prismjs/components/prism-rust.js';
 import 'prismjs/components/prism-yaml.js';
 import 'prismjs/components/prism-markdown.js';
 import 'prismjs/components/prism-sql.js';
+import 'prismjs/components/prism-swift.js';
+import 'prismjs/components/prism-kotlin.js';
 
 /*
  * On web the core finds a document and schedules `highlightAll()` on the next frame, which would
@@ -26,6 +28,16 @@ import 'prismjs/components/prism-sql.js';
  * so setting it here, before the frame, is enough. Native never reaches that branch.
  */
 Prism.manual = true;
+
+/*
+ * Prism's Kotlin grammar names no types, so `String` and `Levels` would draw as plain text while
+ * Swift colours them. Kotlin writes types and constants in capitals, which is how Swift's grammar
+ * finds them too: a name all in capitals is a constant, any other capitalised name a type.
+ */
+Prism.languages.insertBefore('kotlin', 'function', {
+  constant: /\b[A-Z][A-Z\d_]+\b/,
+  'class-name': /\b[A-Z]\w*\b/,
+});
 
 // Tags and file extensions Agents write that Prism has no alias of its own for.
 const extraAliases = new Map([

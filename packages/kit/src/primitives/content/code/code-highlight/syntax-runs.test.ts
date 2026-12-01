@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { SyntaxType } from '../../../../code-text/syntax-run';
 import { syntaxRuns } from './syntax-runs';
 
 const source = [
@@ -29,6 +30,58 @@ describe('syntaxRuns', () => {
     'draws %s plain',
     (language) => {
       expect(syntaxRuns(source, language)).toBeUndefined();
+    },
+  );
+
+  // Swift and Kotlin files and fence tags reach a grammar too.
+  const comment = '// Keeps a few items';
+
+  it.each([
+    [
+      'Example.swift',
+      [
+        comment,
+        '@objc final class Example: NSObject {',
+        '  let name: String = "items"',
+        '  var item: Int? = nil',
+        '  let MAX_ITEMS = 4',
+        '}',
+      ],
+    ],
+    [
+      'Example.kt',
+      [
+        comment,
+        '@Suppress("unused")',
+        'class Example(val item: Int) {',
+        '  fun name(): String = "items"',
+        '  val MAX_ITEMS = 4',
+        '}',
+      ],
+    ],
+  ])(
+    'colours the keywords, strings, types, constants and comments of %s',
+    (file, lines) => {
+      const code = lines.join('\n');
+      const runs = syntaxRuns(code, file);
+
+      const typesOf = (text: string): (SyntaxType | undefined)[] | undefined =>
+        runs?.filter((run) => run.text.includes(text)).map((run) => run.type);
+
+      expect(joined(runs)).toBe(code);
+      expect(typesOf(comment)).toEqual(['comment']);
+      expect(typesOf('class')).toContain('keyword');
+      expect(typesOf('"items"')).toContain('string');
+      expect(typesOf('String')).toContain('type');
+      expect(typesOf('Example')).toEqual(['type']);
+      expect(typesOf('MAX_ITEMS')).toEqual(['constant']);
+    },
+  );
+
+  it.each(['swift', 'kotlin', 'kt', 'kts', 'build.gradle.kts'])(
+    'reaches a grammar for %s',
+    (language) => {
+      expect(syntaxRuns('val x = 1', language)?.length).toBeGreaterThan(1);
     },
   );
 

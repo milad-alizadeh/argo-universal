@@ -1,3 +1,9 @@
+/*
+ * One frame of the Conversation band: from the state, the voices' bands and the time a frame lasted, the height and
+ * colour of every bar. Worklets over plain objects, so the UI thread runs the same code on every platform and a test
+ * runs it without a screen. A step returns the sim to carry into the next frame, and leaves the old one alone.
+ */
+import type { VoiceBands } from '../../types/conversation-connection';
 import {
   fillOf,
   nearPulse,
@@ -5,11 +11,6 @@ import {
   strengthOf,
   type Palette,
 } from './band-bars';
-/*
- * One frame of the Conversation band: from the state, the voices' bands and the time a frame lasted, the height and
- * colour of every bar. Worklets over plain objects, so the UI thread runs the same code on every platform and a test
- * runs it without a screen. A step returns the sim to carry into the next frame, and leaves the old one alone.
- */
 import { cssColourOf } from './band-colour';
 import { barReach, barWidth } from './band-layout';
 import {
@@ -21,12 +22,12 @@ import {
   type Tick,
 } from './band-motion';
 import { easePose } from './band-pose';
-import { reachAt, smoothBands, type Voices } from './band-voices';
+import { reachAt, smoothBands } from './band-voices';
 
 export type { Palette } from './band-bars';
 
 // What carries over from one frame to the next.
-export interface BandSim extends Voices {
+export interface BandSim extends VoiceBands {
   pose: Pose;
   time: number;
   springs: Spring[];
@@ -76,7 +77,7 @@ const positionOf = (index: number, count: number): number => {
 interface Field {
   pose: Pose;
   time: number;
-  voices: Voices;
+  voices: VoiceBands;
   count: number;
   palette: Palette;
   tick: Tick;

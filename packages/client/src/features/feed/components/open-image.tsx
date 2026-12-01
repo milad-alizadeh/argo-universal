@@ -11,11 +11,11 @@ import {
 } from 'react-native';
 import { type ImageUrl, useBlobUri } from '../hooks/use-blob-uri';
 import { useOpenImageStyle } from '../hooks/use-open-image-style';
-import { imageLabel } from '../view/image-label';
+import { imageLabel, type LabelledImage } from '../view/image-label';
 import type { KeyedImage } from '../view/keyed-image';
 import type { OpenImagePages, OpenImageProps } from './open-image-props';
 
-const labelOf = (image: ImageContent): string => imageLabel(image) ?? 'Image';
+const labelOf = (image: LabelledImage): string => imageLabel(image) ?? 'Image';
 
 // The open image at its full size, centred over the page; its label names the dialog. The phone's lightbox is in the `.native` file.
 export function OpenImage({

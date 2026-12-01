@@ -1,4 +1,6 @@
 import type { VoicePreviewClip } from '@repo/contracts';
+import type { SharedValue } from 'react-native-reanimated';
+import type { VoiceBands } from './conversation-connection';
 
 // The microphone as the connection uses it: something to let go of. The browser's own carries the sound.
 export interface Microphone {
@@ -40,6 +42,8 @@ export interface VoicePeer<Stream = MediaStream> {
   accept: (answer: string) => Promise<void>;
   // Calls the listener with the voice's sound when it arrives.
   onVoice: (listener: (stream: Stream) => void) => void;
+  // Reports terminal loss of media. A transient disconnection can recover on the existing peer.
+  onFailure?: (listener: () => void) => void;
   close: () => void;
 }
 
@@ -55,6 +59,8 @@ export interface ConversationEnvironment<Stream = MediaStream> {
   recordVoice: (stream: Stream) => VoiceRecording | null;
   // Plays a stored greeting on this speaker, or the system's for null.
   playClip: (clip: VoicePreviewClip, speaker: string | null) => VoicePlayback;
+  // Where native code writes both voices' bands on the UI thread; only a phone has it.
+  bands?: SharedValue<VoiceBands>;
 }
 
 // The microphone was refused or is missing; the call cannot start.

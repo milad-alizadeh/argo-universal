@@ -4,6 +4,7 @@ import type {
   ServerResponse,
 } from 'node:http';
 import { attachmentLimitBytes, maxBlobUploadBytes } from '@repo/contracts';
+import type { Database } from '@repo/db';
 import type { CreateHTTPContextOptions } from '@trpc/server/adapters/standalone';
 import { createHTTPHandler } from '@trpc/server/adapters/standalone';
 import { createRpcContext, type RpcContext } from '../rpc/connection';
@@ -18,6 +19,8 @@ import type { AppRouter } from './router';
 export interface RequestListenerOptions {
   guard: RequestGuard;
   blobsFolder: string;
+  // Where a Blob's stored type is read, to serve it as that type.
+  database: Database;
   router: AppRouter;
   readAsset: AssetReader;
 }
@@ -140,13 +143,13 @@ function handleBlob(
   request: IncomingMessage,
   response: ServerResponse,
 ): void {
-  if (request.method !== 'GET')
+  if (request.method !== 'GET' && request.method !== 'HEAD')
     return answerError(response, httpStatus.methodNotAllowed, {
       message: 'Method not allowed',
-      headers: { allow: 'GET' },
+      headers: { allow: 'GET, HEAD' },
     });
-  streamBlob(options, options.id, response).catch((cause: unknown): void =>
-    reportHttpFailure(response, cause),
+  streamBlob(options, options.id, { request, response }).catch(
+    (cause: unknown): void => reportHttpFailure(response, cause),
   );
 }
 

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { FakeConversationConnection } from '../../../../mocks/conversation/fake-conversation-connection';
 import { startConversation } from './start-conversation';
 
-const answered = (): Promise<{ answer: string }> =>
-  Promise.resolve({ answer: 'v=0 answer' });
+const answered = (): Promise<{ answer: string; conversationId: string }> =>
+  Promise.resolve({ answer: 'v=0 answer', conversationId: 'call-1' });
 
-const refused = (): Promise<{ answer: string }> =>
+const refused = (): Promise<never> =>
   Promise.reject(new Error('Conversations are off'));
 
 describe('starting a call from a Session page', () => {

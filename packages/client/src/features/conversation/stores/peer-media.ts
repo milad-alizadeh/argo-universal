@@ -61,3 +61,19 @@ export function firstVoiceStream<Stream>(
     if (voice) listener(voice);
   };
 }
+
+// Only a failed peer needs a new offer. An ICE disconnection may recover on its own.
+export function watchPeerFailure(
+  peer: {
+    connectionState: string;
+    addEventListener: (
+      type: 'connectionstatechange',
+      listener: () => void,
+    ) => void;
+  },
+  failed: () => void,
+): void {
+  peer.addEventListener('connectionstatechange', () => {
+    if (peer.connectionState === 'failed') failed();
+  });
+}

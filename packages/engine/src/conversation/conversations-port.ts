@@ -20,7 +20,7 @@ export interface ConversationsPort {
     input: ConversationStartInput,
     connection?: AbortSignal,
   ) => Promise<ConversationStartOutput>;
-  end: (sessionId?: string) => ConversationEndOutput;
+  end: (sessionId?: string, conversationId?: string) => ConversationEndOutput;
   // An Agent ends its Session's call; refused when the Session has no call.
   hangUp: (sessionId?: string) => ConversationEndOutput;
   watch: (

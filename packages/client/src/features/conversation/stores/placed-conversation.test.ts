@@ -53,4 +53,15 @@ describe('a call placed before the Server has it', () => {
     placedConversation.release('session-1');
     expect(placedConversation.read()).toBeNull();
   });
+  it('keeps a newer placement when a canceled offer in the same Session finishes', () => {
+    const older = placedConversation.place('session-1');
+    placedConversation.release('session-1');
+    const newer = placedConversation.place('session-1');
+
+    placedConversation.finish(older);
+
+    expect(older.signal.aborted).toBe(true);
+    expect(newer.signal.aborted).toBe(false);
+    expect(placedConversation.holds(newer.sessionId)).toBe(true);
+  });
 });

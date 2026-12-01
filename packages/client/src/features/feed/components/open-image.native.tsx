@@ -1,5 +1,4 @@
 import type { ImageContent } from '@repo/contracts';
-import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import type * as React from 'react';
 import { useRef, useState } from 'react';
 import {
@@ -14,17 +13,14 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type ImageUrl, useBlobUri } from '../hooks/use-blob-uri';
-import { imageLabel } from '../view/image-label';
+import { imageLabel, type LabelledImage } from '../view/image-label';
 import type { KeyedImage } from '../view/keyed-image';
+import { FullScreenClose } from './full-screen-close';
 import type { OpenImagePages, OpenImageProps } from './open-image-props';
 
 // iOS zooms a ScrollView's content by pinching; Android ignores the zoom props.
 const maximumZoomScale = 4;
-
-// The close button sits this far below the safe area's top edge.
-const closeButtonGap = 8;
 
 /*
  * The phone's lightbox: the image fills the whole screen on black, as wide or as tall as its shape lets it be.
@@ -60,13 +56,13 @@ export function OpenImage({
         ) : (
           <ZoomableImage uri={uri} label={labelOf(image)} onPress={close} />
         )}
-        <CloseButton onPress={close} />
+        <FullScreenClose onPress={close} />
       </View>
     </Modal>
   );
 }
 
-const labelOf = (image: ImageContent): string => imageLabel(image) ?? 'Image';
+const labelOf = (image: LabelledImage): string => imageLabel(image) ?? 'Image';
 
 interface ImagePagerProps extends OpenImagePages {
   onPress: () => void;
@@ -188,24 +184,5 @@ function ZoomableImage(props: ZoomableImageProps): React.JSX.Element {
         />
       </Pressable>
     </ScrollView>
-  );
-}
-
-function CloseButton(props: { onPress: () => void }): React.JSX.Element {
-  const insets = useSafeAreaInsets();
-
-  return (
-    <View
-      className="absolute right-4"
-      style={{ top: insets.top + closeButtonGap }}
-    >
-      <IconButton
-        icon="close"
-        variant="secondary"
-        size="lg"
-        accessibilityLabel="Close"
-        onPress={props.onPress}
-      />
-    </View>
   );
 }

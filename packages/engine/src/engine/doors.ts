@@ -59,6 +59,7 @@ const listening = (
 ): Parameters<typeof createRequestListener>[0] => ({
   guard,
   blobsFolder: setup.blobsFolder,
+  database: setup.database,
   router: setup.appRouter,
   readAsset: setup.plugins.openAsset,
 });

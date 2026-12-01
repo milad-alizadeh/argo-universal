@@ -1,4 +1,4 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import {
   createFileMediaStore,
   forgetServerFiles,
@@ -27,10 +27,26 @@ function mediaFile(file: File): MediaFile {
     },
     info: () => file.info(),
     write: (bytes) => file.write(bytes),
+    writeParts: (parts) => writeParts(file, parts),
     moveOver: (name) =>
       file.move(new File(file.parentDirectory, name), { overwrite: true }),
     delete: () => file.delete(),
   };
+}
+
+// One part at a time through a handle, so a video is never whole in memory.
+async function writeParts(
+  file: File,
+  parts: AsyncIterable<Uint8Array>,
+): Promise<void> {
+  file.create({ overwrite: true });
+  const handle = file.open(FileMode.ReadWrite);
+
+  try {
+    for await (const part of parts) await handle.writeBytes(part);
+  } finally {
+    handle.close();
+  }
 }
 
 const appCache: MediaDisk = {

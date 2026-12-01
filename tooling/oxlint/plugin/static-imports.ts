@@ -2,8 +2,11 @@ import { defineRule } from '@oxlint/plugins';
 import type { ESTree, Visitor } from '@oxlint/plugins';
 import { stringValue } from './syntax.ts';
 
-// Each kit loader may import only its own renderer, after `WithSkiaWeb` initializes CanvasKit.
-const skiaLoaders = new Map([
+/*
+ * Each kit loader may import only its own renderer, after `WithSkiaWeb` initializes CanvasKit. The phone's video player
+ * loads the hosted player alone, so a build without react-native-webview still plays the Server's videos (#2794).
+ */
+const deferredLoaders = new Map([
   [
     '/packages/kit/src/primitives/visual/canvas/canvas-loader.web.tsx',
     './canvas-renderer',
@@ -16,19 +19,23 @@ const skiaLoaders = new Map([
     '/packages/kit/src/primitives/status/orb/orb-loader.web.tsx',
     './orb-renderer',
   ],
+  [
+    '/packages/client/src/features/feed/components/feed-media/open-video.native.tsx',
+    './hosted-player',
+  ],
 ]);
 
-function isSkiaLoaderImport(
+function isDeferredLoaderImport(
   filename: string,
   node: ESTree.ImportExpression,
 ): boolean {
   const path = filename.replaceAll('\\', '/');
-  const loader = [...skiaLoaders.keys()].find((key) => path.endsWith(key));
+  const loader = [...deferredLoaders.keys()].find((key) => path.endsWith(key));
 
   return (
     loader !== undefined &&
     node.source.type === 'Literal' &&
-    stringValue(node.source) === skiaLoaders.get(loader)
+    stringValue(node.source) === deferredLoaders.get(loader)
   );
 }
 
@@ -42,8 +49,8 @@ export const staticImports = defineRule({
   },
   create: (context): Visitor => ({
     ImportExpression: (node): void => {
-      // ADR-0017 permits only each Skia loader's own deferred renderer.
-      if (isSkiaLoaderImport(context.filename, node)) return;
+      // ADR-0017 permits only each named loader's own deferred module.
+      if (isDeferredLoaderImport(context.filename, node)) return;
       context.report({ node, messageId: 'staticImports' });
     },
     TSImportType: (node): void =>

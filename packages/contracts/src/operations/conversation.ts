@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  ConversationAppEndInput,
   ConversationEndInput,
   ConversationEndOutput,
   ConversationStartInput,
@@ -49,7 +50,7 @@ export const conversationOperations = {
     label: 'End Conversation',
     icon: 'voice-off',
     description: "End the Session's Conversation from the App's End button.",
-    params: ConversationEndInput,
+    params: ConversationAppEndInput,
     result: ConversationEndOutput,
     tier: 'act',
     policy: personOnly,
