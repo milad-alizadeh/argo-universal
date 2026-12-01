@@ -84,4 +84,34 @@ B is the least work in theory and needs native code per platform (Swift now, Kot
 
 ## Measurements
 
-To follow: a prototype of the top two candidates per platform, with Skia as the third.
+Every candidate draws the same two lights and follows the same made-up voice: a new level ten times a second, the person for four seconds, then the Agent for four.
+
+### Desktop
+
+Electron 44.5.1 on the built-in 120 Hz display of an M5 Pro MacBook, a 1280 by 800 window, ten seconds each, read from a `contentTracing` trace. CPU is thread time in milliseconds per second of wall time, so 10 is one percent of a core. The Mac's load was 27 to 48 during the runs, so read the frame counts as a floor.
+
+| Candidate | Frames a second | Dropped | Page main thread | Page compositor | Display compositor | GPU process |
+| --- | --- | --- | --- | --- | --- | --- |
+| No light | 0 | 0 | 0 | 0 | 0 | 0 |
+| CSS, under the frosted card | 120.1 | 0 | 9.1 | 12.1 | 33.4 | 53.9 |
+| CSS, card not frosted | 120.3 | 0 | 10.2 | 12.3 | 17.6 | 10.3 |
+| CanvasKit, under the frosted card | 120.2 | 0 | 49.1 | 18.5 | 40.0 | 96.2 |
+| CanvasKit, card not frosted | 119.4 | 6 | 51.6 | 17.2 | 18.9 | 47.4 |
+| CSS with a blur filter and width that change | 73.1 | 7, and one stall of 3.9 s | 24.8 | 14.9 | 26.0 | 52.5 |
+
+With the page's main thread blocked for 150 ms of every 400:
+
+| Candidate | Frames presented | Dropped | Longest gap |
+| --- | --- | --- | --- |
+| CSS | 876 | 0 | 111 ms |
+| CanvasKit | 801 | 401 | 147 ms |
+
+What the numbers say:
+
+- CSS holds 120 frames a second with none dropped, for about one percent of a core on the page's main thread. That one percent is the ten style writes a second.
+- CanvasKit costs five times the main thread and four to five times the GPU process of CSS without frost, and drops frames whenever the page is busy, because every frame is drawn from the main thread.
+- A busy page cannot make the CSS light drop a frame. A late sample only holds the light at its last level until the next one arrives.
+- The frost is the larger cost, not the light. Blurring the card's backdrop again each frame takes the GPU process from 10 to 54 ms a second. The light can avoid it by being drawn over the frost instead of under it.
+- Animating a blur filter is as bad as Chrome says.
+
+The prototype and its harness are not in the repository; the budget check that ships with the feature repeats the CSS measurement.
