@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cssColourOf, mixRgb, rgbOf } from './band-colour';
+import { cssColourOf, mixRgb, rgbOf } from './css-rgb';
 
 // Colour strings are built here, not written out, as the theme hands them over.
 const fn = (name: string, ...channels: (number | string)[]): string =>

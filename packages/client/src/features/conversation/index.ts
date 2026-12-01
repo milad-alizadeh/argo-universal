@@ -21,6 +21,8 @@ export { usePageConversationConnection } from './stores/conversation-connection-
 
 export type { AudioDevice, AudioDevices } from './utils/audio-devices';
 
+export type { VoiceBands } from './types/conversation-connection';
+
 export type { ConversationDeviceChoice } from './stores/conversation-device-choice';
 
 export {
@@ -28,6 +30,16 @@ export {
   MiniConversationBand,
   type ConversationBandProps,
 } from './components/conversation-band/conversation-band';
+
+export {
+  ConversationRim,
+  type ConversationRimProps,
+} from './components/conversation-rim/conversation-rim';
+
+export {
+  ConversationClock,
+  type ConversationClockProps,
+} from './components/conversation-rim/conversation-clock';
 
 export {
   useDeviceMeters,

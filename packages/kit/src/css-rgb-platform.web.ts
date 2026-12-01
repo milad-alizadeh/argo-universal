@@ -1,4 +1,4 @@
-import type { Rgb } from './band-colour';
+import type { Rgb } from './css-rgb';
 
 const channelCount = 3;
 

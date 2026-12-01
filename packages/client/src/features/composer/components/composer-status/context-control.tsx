@@ -15,7 +15,7 @@ export interface ContextControlProps {
   // The Session's context window, and Compact when there is one to offer.
   context: ComposerContext;
   disabled: boolean;
-  // The desktop trigger, which names the control and its token counts; a phone draws the ring alone.
+  // The desktop trigger, which names the control and its token counts; a phone's button is the ring alone, as its own edge.
   wide: boolean;
 }
 
@@ -23,7 +23,9 @@ function createContextTrigger(props: ContextControlProps): JSX.Element {
   return createStatusControlTrigger({
     ...props,
     label: 'Context',
-    leading: <ContextRing percent={contextPercent(props.context)} />,
+    leading: (
+      <ContextRing percent={contextPercent(props.context)} edge={!props.wide} />
+    ),
     detail: props.wide
       ? `${contextUsedLabel(props.context)} / ${compactNumber(props.context.size)}`
       : undefined,

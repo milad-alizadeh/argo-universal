@@ -18,6 +18,12 @@ import {
   conversationReadyComposer,
   conversationSpeakerMutedComposer,
 } from './composer-conversation-fixtures';
+import {
+  rimListeningComposer,
+  rimQuietComposer,
+  rimReconnectingComposer,
+  rimTalkingComposer,
+} from './composer-conversation-rim-fixtures';
 
 const meta = {
   title: 'Composer/Composer/Conversation',
@@ -84,3 +90,17 @@ export const ConversationInAnotherSession: Story = {
 export const BandConnecting: Story = { args: bandConnectingComposer };
 
 export const BandMuted: Story = { args: bandMutedComposer };
+
+/*
+ * A phone draws the call as a light round the card's edge, with the timer beside the microphone and no band. The
+ * person's voice is warm and goes clockwise; the Agent's is cool and goes the other way.
+ */
+export const RimListening: Story = { args: rimListeningComposer };
+
+export const RimTalking: Story = { args: rimTalkingComposer };
+
+// Nobody speaks: a hairline, with nothing animating.
+export const RimQuiet: Story = { args: rimQuietComposer };
+
+// Trouble holds the rim in one colour and writes the state beside the timer.
+export const RimReconnecting: Story = { args: rimReconnectingComposer };

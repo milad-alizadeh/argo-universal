@@ -2,7 +2,7 @@
  * What a bar looks like: the soft pulse thinking and connecting send across, its colour and its strength. Worklets over
  * plain numbers.
  */
-import { mixRgb, type Rgb } from './band-colour';
+import { mixRgb, type Rgb } from '@repo/kit/css-rgb';
 import { pulseCentre, turnBlend, type Pose } from './band-motion';
 
 export interface Palette {

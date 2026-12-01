@@ -30,6 +30,16 @@ export interface ComposerConversationMutes {
   onSpeaker: () => void;
 }
 
+// How a call here is drawn on the Composer. A wide window has the band; a phone has the light and the timer.
+export interface ComposerCallDrawings {
+  // A drawing of the call along the card's top edge, above the text box.
+  edge?: ReactNode;
+  // A drawing of the call round the card's whole edge, laid over the card and taking no touches.
+  rim?: ReactNode;
+  // The call's timer, beside the microphone's button.
+  clock?: ReactNode;
+}
+
 // The call runs in another Session: the pointer that names it and takes the person there.
 export interface ComposerConversationElsewhere {
   kind: 'elsewhere';
@@ -45,14 +55,12 @@ export interface ComposerConversationElsewhere {
  */
 export type ComposerConversation =
   | { kind: 'start'; onStart: () => void }
-  | { kind: 'connecting'; onEnd: () => void; edge?: ReactNode }
-  | {
+  | ({ kind: 'connecting'; onEnd: () => void } & ComposerCallDrawings)
+  | ({
       kind: 'connected';
       onEnd: () => void;
       mutes: ComposerConversationMutes;
-      // A drawing of the call along the card's top edge, above the text box.
-      edge?: ReactNode;
-    }
+    } & ComposerCallDrawings)
   | ComposerConversationElsewhere;
 
 export type SendState =

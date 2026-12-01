@@ -4,7 +4,6 @@ import { useMutation } from '@tanstack/react-query';
 import { useTRPC } from '#features/connection';
 import { sessionHref } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
-import { withEdge } from '../components/conversation-band/conversation-band-slot';
 import { useConversationConnection } from '../stores/conversation-connection-context';
 import { placedConversation } from '../stores/placed-conversation';
 import type { ConversationConnection } from '../types/conversation-connection';
@@ -19,6 +18,7 @@ import {
 } from '../utils/session-conversation-page';
 import { useSessionTitle, useStartCall } from './use-conversation-reads';
 import { useConversationStatus } from './use-conversation-status';
+import { useDrawEdge } from './use-draw-edge';
 import { useHeldPartials } from './use-held-partials';
 import { type SessionMutes, useSessionMutes } from './use-session-mutes';
 import { useSpectrum } from './use-spectrum';
@@ -127,5 +127,9 @@ export function useSessionConversation(
   const view = sessionConversation(useInput(page, connection, status));
   const partials = useHeldPartials(view.partials);
 
-  return sessionPageConversation(connection, { ...view, partials }, withEdge);
+  return sessionPageConversation(
+    connection,
+    { ...view, partials },
+    useDrawEdge(),
+  );
 }

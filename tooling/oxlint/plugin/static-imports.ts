@@ -16,6 +16,10 @@ const skiaLoaders = new Map([
     '/packages/kit/src/primitives/status/orb/orb-loader.web.tsx',
     './orb-renderer',
   ],
+  [
+    '/packages/kit/src/primitives/status/rim-light/rim-light-loader.web.tsx',
+    './rim-light-renderer',
+  ],
 ]);
 
 function isSkiaLoaderImport(

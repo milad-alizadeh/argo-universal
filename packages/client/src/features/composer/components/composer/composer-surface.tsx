@@ -7,7 +7,7 @@ import Animated from 'react-native-reanimated';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
 import { ComposerDraftScroll } from './composer-draft-scroll';
-import { edgeOf } from './composer-edge';
+import { edgeOf, rimOf } from './composer-edge';
 import { useComposerEdgeMotion } from './composer-edge-motion';
 import { EdgeTypography } from './composer-edge-typography';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
@@ -131,6 +131,7 @@ export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
       <ComposerTypography compact={props.phone}>
         <ComposerToolbar {...props.layout} />
       </ComposerTypography>
+      {rimOf(props.layout.props)}
     </LiquidGlass>
   );
 }

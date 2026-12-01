@@ -14,7 +14,7 @@ type CallSlot = Extract<
   { kind: 'connecting' | 'connected' }
 >;
 
-const runsHere = (
+export const runsHere = (
   conversation: ComposerConversation | undefined,
 ): conversation is CallSlot =>
   conversation !== undefined && callHere.has(conversation.kind);

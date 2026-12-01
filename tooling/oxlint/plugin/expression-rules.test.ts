@@ -14,6 +14,9 @@ const canvasImport = "await import('./canvas-renderer');";
 const orbLoader =
   '/repo/packages/kit/src/primitives/status/orb/orb-loader.web.tsx';
 
+const rimLightLoader =
+  '/repo/packages/kit/src/primitives/status/rim-light/rim-light-loader.web.tsx';
+
 ruleTester.run('vendor-name', vendorName, {
   valid: ["const agent = 'anthropic';", "const name = 'claudette';"],
   invalid: [
@@ -95,8 +98,17 @@ ruleTester.run('static-imports', staticImports, {
       code: "await import('./orb-renderer');",
       filename: orbLoader,
     },
+    {
+      code: "await import('./rim-light-renderer');",
+      filename: rimLightLoader,
+    },
   ],
   invalid: [
+    {
+      code: canvasImport,
+      filename: rimLightLoader,
+      errors: [{ messageId: 'staticImports' }],
+    },
     {
       code: canvasImport,
       filename: orbLoader,

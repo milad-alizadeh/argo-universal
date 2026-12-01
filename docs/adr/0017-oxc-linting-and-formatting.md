@@ -50,3 +50,9 @@ The lint rule checks both literal paths. It still refuses other runtime imports 
 The owner approved both on 2026-10-22.
 `packages/kit/src/primitives/status/orb/orb-loader.web.tsx` may import only `./orb-renderer` at runtime, after `WithSkiaWeb` initializes CanvasKit, under the same check as Canvas.
 `packages/kit/src/primitives/status/orb/engine/` is ported line for line from [RareFormLabs/thinking-orbs](https://github.com/RareFormLabs/thinking-orbs) (MIT, licence beside it), so `.oxlintrc.json` and `.jscpd.json` ignore it to keep it diffable against the original. `orb-engine.test.ts`, which is linted, pins its output to the original's frames instead. The rest of the orb folder takes the full rules.
+
+## Rim light deferred renderer
+
+Added with the rim light (#2796); the owner's approval was asked for when the PR was opened.
+`packages/kit/src/primitives/status/rim-light/rim-light-loader.web.tsx` may import only `./rim-light-renderer` at runtime, after `LoadSkiaWeb` initializes CanvasKit, under the same check as Canvas and the Orb.
+The App draws the rim light on phones only, so no window loads CanvasKit for it; the web loader exists so Storybook and CI, which run in a browser, draw the same light the phones do.
