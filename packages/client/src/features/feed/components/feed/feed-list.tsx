@@ -1,4 +1,5 @@
 import type { LegendListRef } from '@legendapp/list/react-native';
+import { IconSizeProvider } from '@repo/kit/primitives/content/icon';
 import { OrbContinuity } from '@repo/kit/primitives/status/orb';
 import type * as React from 'react';
 import { useRef } from 'react';
@@ -40,11 +41,13 @@ function FeedBody(scroll: FeedScrollProps): React.JSX.Element {
 
   return (
     <FeedGrowthContext.Provider value={feedGrowth}>
-      <OrbContinuity>
-        <LiveHeaderMeasurement>
-          <FeedScroll {...scroll} />
-        </LiveHeaderMeasurement>
-      </OrbContinuity>
+      <IconSizeProvider phoneSize="md">
+        <OrbContinuity>
+          <LiveHeaderMeasurement>
+            <FeedScroll {...scroll} />
+          </LiveHeaderMeasurement>
+        </OrbContinuity>
+      </IconSizeProvider>
     </FeedGrowthContext.Provider>
   );
 }

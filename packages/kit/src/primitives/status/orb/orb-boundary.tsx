@@ -1,7 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { OrbSize } from './orb-props';
-import { orbPixels } from './orb-size';
+import { useOrbPixels } from './orb-size';
 
 // The Orb's footprint with nothing drawn: while CanvasKit loads, and for good where it cannot draw.
 export function OrbPlaceholder({
@@ -9,7 +9,7 @@ export function OrbPlaceholder({
 }: {
   size?: OrbSize;
 }): React.JSX.Element {
-  const pixels = orbPixels[size];
+  const pixels = useOrbPixels(size);
 
   return <View style={{ width: pixels, height: pixels }} />;
 }
