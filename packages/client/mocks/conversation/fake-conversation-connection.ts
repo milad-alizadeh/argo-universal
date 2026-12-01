@@ -38,6 +38,14 @@ export class FakeConversationConnection implements ConversationConnection {
     return Promise.resolve();
   }
 
+  public conversationId(): undefined {
+    return undefined;
+  }
+
+  public failedConversationId(): undefined {
+    return undefined;
+  }
+
   public setMicrophoneMuted(muted: boolean): void {
     this.asked.push(`microphone:${muted}`);
     this.store.change({ microphone: muted });

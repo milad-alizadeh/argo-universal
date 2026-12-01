@@ -23,6 +23,8 @@ Per Agent and task, over the runs that reached the expected Operation:
 - **Agent calls**: the Agent's own Tool calls up to and including the one that ran it.
 - **Searches**: `operation_list` calls before it.
 - **Tool loads**: tool searches to load deferred tools, such as Claude Code's `ToolSearch`.
+- **Runs**: the Agent's `operation_run` calls up to and including the one that ran it.
+- **Failed runs**: those `operation_run` calls Argo refused, such as for an unknown id or invalid params.
 - **Turn**: the whole Turn's median length.
 
 `runs.jsonl` keeps every run with its Session id, so a run can be opened in the App and read.

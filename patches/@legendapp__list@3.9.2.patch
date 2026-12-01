@@ -1,0 +1,28 @@
+diff --git a/react-native.js b/react-native.js
+index 87720dec2938cdaee85c06d300f4bebe11ae083e..6f0e69b1c54187d76531eff2b2b0388572b9160b 100644
+--- a/react-native.js
++++ b/react-native.js
+@@ -3419,7 +3419,8 @@ function handleBootstrapInitialScrollDataChange(ctx, options) {
+       resetDidFinish: shouldResetDidFinish
+     });
+     rearmBootstrapInitialScroll(ctx, {
+-      scroll: resolveInitialScrollOffset(ctx, target),
++      // An appended row has no position before its first layout pass (upstream issue #547, PR #549).
++      scroll: Platform.OS === "ios" && initialScrollAtEnd && !state.didFinishInitialScroll && target.index !== void 0 && state.positions[target.index] === void 0 ? getObservedBootstrapInitialScrollOffset(state) : resolveInitialScrollOffset(ctx, target),
+       seedContentOffset: shouldResetDidFinish && !bootstrapInitialScroll ? getObservedBootstrapInitialScrollOffset(state) : void 0,
+       targetIndexSeed: target.index
+     });
+diff --git a/react-native.mjs b/react-native.mjs
+index 90faccd0815584dd6e3ea8422eeeb88415f98c0a..7d88be9de7f213aa56fcb6abad61d2bc6eb245e4 100644
+--- a/react-native.mjs
++++ b/react-native.mjs
+@@ -3398,7 +3398,8 @@ function handleBootstrapInitialScrollDataChange(ctx, options) {
+       resetDidFinish: shouldResetDidFinish
+     });
+     rearmBootstrapInitialScroll(ctx, {
+-      scroll: resolveInitialScrollOffset(ctx, target),
++      // An appended row has no position before its first layout pass (upstream issue #547, PR #549).
++      scroll: Platform.OS === "ios" && initialScrollAtEnd && !state.didFinishInitialScroll && target.index !== void 0 && state.positions[target.index] === void 0 ? getObservedBootstrapInitialScrollOffset(state) : resolveInitialScrollOffset(ctx, target),
+       seedContentOffset: shouldResetDidFinish && !bootstrapInitialScroll ? getObservedBootstrapInitialScrollOffset(state) : void 0,
+       targetIndexSeed: target.index
+     });

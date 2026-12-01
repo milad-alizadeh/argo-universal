@@ -79,10 +79,9 @@ const openFeed = (feed: SessionFeed): OpenFeed | undefined =>
 
 const pagingProps = (
   feed: SessionFeed,
-): Pick<FeedProps, 'loadingOlder' | 'hasOlder' | 'historyCursor'> => ({
+): Pick<FeedProps, 'loadingOlder' | 'hasOlder'> => ({
   loadingOlder: feed.loadingOlder,
   hasOlder: feed.hasOlder,
-  historyCursor: feed.historyCursor,
 });
 
 const sessionFeedProps = (
@@ -92,8 +91,6 @@ const sessionFeedProps = (
   sessionId: open.sessionId,
   items: feedItems(open, stoppedEnding),
   partials: open.partials,
-  conversationActive:
-    open.conversation?.kind === 'connected' || !!open.partials?.length,
   liveHeader: open.snapshot.liveHeader,
   liveToolCall: open.feed.liveToolCall,
   ...pagingProps(open.feed),

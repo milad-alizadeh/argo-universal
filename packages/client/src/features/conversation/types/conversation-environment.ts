@@ -40,6 +40,8 @@ export interface VoicePeer<Stream = MediaStream> {
   accept: (answer: string) => Promise<void>;
   // Calls the listener with the voice's sound when it arrives.
   onVoice: (listener: (stream: Stream) => void) => void;
+  // Reports terminal loss of media. A transient disconnection can recover on the existing peer.
+  onFailure?: (listener: () => void) => void;
   close: () => void;
 }
 

@@ -281,6 +281,13 @@
       "rules": { "argo/icon-size": "off" }
     },
     {
+      // Expo Widgets renders in a separate iOS extension. The widget renderer supports SwiftUI Image and sizes symbols for the system presentation.
+      "files": [
+        "packages/client/src/features/conversation/stores/conversation-live-activity.ios.tsx"
+      ],
+      "rules": { "argo/icon-size": "off" }
+    },
+    {
       // A screen leaves its spacing to Screen, List and FieldGroup, as a Plugin's page must; a missing gap becomes a scaffold prop in @repo/kit.
       // Onboarding is the one page not drawn on a Screen: a desktop window centred on its own.
       "files": [

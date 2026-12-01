@@ -31,6 +31,28 @@ it('names each param, marking the ones an Agent may leave out', () => {
   expect(lineOf('run.start')).toContain('(name, sessionId?, timeoutMs?)');
 });
 
+it('shows the values a param takes where its name alone does not say', () => {
+  expect(lineOf('session.setTodoStep')).toContain(
+    '(step, status: pending|in_progress|completed, sessionId?)',
+  );
+  expect(lineOf('session.manageSchedule')).toContain(
+    'action: pause|resume|delete|setEnd',
+  );
+  expect(lineOf('session.setConfigOption')).toContain('type: id|boolean');
+});
+
+it('shows a union param by its type tags', () => {
+  expect(lineOf('project.scheduleCreate')).toContain(
+    'cadence: {type: interval|daily|weekdays|weekly|custom}',
+  );
+});
+
+it('shows an array of small objects by its keys', () => {
+  expect(lineOf('session.setTodos')).toContain(
+    '(todos: [{content, status?}], sessionId?)',
+  );
+});
+
 it('gives each Operation the first sentence of its description', () => {
   expect(lineOf('session.cancel')).toContain('Cancel the selected Session’s');
 });
@@ -57,7 +79,7 @@ it('shows a configuration override accepted by the Session creation schema', () 
   });
 });
 
-// About 2,500 tokens, including examples for common nested params.
-it('stays under 10,000 characters', () => {
-  expect(operationCatalog().length).toBeLessThan(10_000);
+// About 2,700 tokens, including param values and examples for common nested params.
+it('stays under 11,000 characters', () => {
+  expect(operationCatalog().length).toBeLessThan(11_000);
 });

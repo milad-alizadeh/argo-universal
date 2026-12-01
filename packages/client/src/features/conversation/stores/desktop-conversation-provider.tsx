@@ -1,7 +1,18 @@
-import type { ConversationStatus } from '@repo/contracts';
-import { useEffect, useMemo, type JSX, type ReactNode } from 'react';
+import type { Conversation, ConversationStatus } from '@repo/contracts';
+import { useMutation } from '@tanstack/react-query';
+import { useKeepAwake } from 'expo-keep-awake';
+import {
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+  type JSX,
+  type ReactNode,
+} from 'react';
+import { AppState, Platform } from 'react-native';
+import { useConnectionState, useTRPC } from '#features/connection';
 import { useShowsServer } from '#features/servers';
-import { useConversationStatus } from '../hooks/use-conversation-status';
+import { useStartCall } from '../hooks/use-conversation-reads';
+import { useServerConversationStatus } from '../hooks/use-conversation-status';
 import { useReportedConversationDevices } from '../hooks/use-reported-conversation-devices';
 import type { ConversationConnection } from '../types/conversation-connection';
 import { followConversation } from '../utils/follow-conversation';
@@ -11,7 +22,9 @@ import {
 } from './browser-conversation-environment';
 import { ConversationConnectionProvider } from './conversation-connection-context';
 import { useConversationDeviceChoice } from './conversation-device-choice';
+import { ConversationLiveActivity } from './conversation-live-activity';
 import { phoneConversationEnvironment } from './phone-conversation-environment';
+import { placedConversation } from './placed-conversation';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
 // Desktop and supported native Apps carry Conversation audio through their respective environments.
@@ -24,10 +37,27 @@ function connectionFor(desktop: boolean): ConversationConnection | null {
     : null;
 }
 
+const appIsActive = (): boolean => AppState.currentState === 'active';
+
+function KeepConversationScreenAwake(): null {
+  useKeepAwake();
+
+  return null;
+}
+
+function observeAppState(notify: () => void): () => void {
+  const subscription = AppState.addEventListener('change', notify);
+
+  return () => subscription.remove();
+}
+
 interface HostProps {
   connection: ConversationConnection;
   // The Server's standing for the call, as `conversation.watch` gives it.
   status: ConversationStatus;
+  reopen?: ReturnType<typeof useStartCall>;
+  online?: boolean;
+  onHangUp?: (conversation: Conversation) => void;
   children: ReactNode;
 }
 
@@ -38,23 +68,120 @@ interface HostProps {
 export function ConversationConnectionHost({
   connection,
   status,
+  reopen,
+  online = true,
+  onHangUp,
   children,
 }: HostProps): JSX.Element {
-  const hear = useMemo(() => followConversation(connection), [connection]);
+  const active = useSyncExternalStore(
+    observeAppState,
+    appIsActive,
+    appIsActive,
+  );
 
-  useEffect(() => hear(status), [hear, status]);
+  const follower = useMemo(() => followConversation(connection), [connection]);
+
+  const failed = useSyncExternalStore(
+    connection.subscribe,
+    connection.failedConversationId,
+    connection.failedConversationId,
+  );
+
+  useEffect(
+    () =>
+      follower.hear(status, reopen, {
+        online,
+        active,
+        ...(failed && { failed }),
+      }),
+    [follower, status, reopen, online, active, failed],
+  );
 
   return (
     <ConversationConnectionProvider value={connection}>
+      <ConversationSystemControls
+        connection={connection}
+        conversation={status.conversation}
+        active={active}
+        failed={failed}
+        hangUp={() => follower.hangUp()}
+        onHangUp={onHangUp}
+      />
       {children}
     </ConversationConnectionProvider>
   );
 }
 
-// The host, following the Server's call from the root of the App.
-function ServerConversationHost(props: Omit<HostProps, 'status'>): JSX.Element {
+function ConversationSystemControls({
+  connection,
+  conversation,
+  active,
+  failed,
+  hangUp,
+  onHangUp,
+}: {
+  connection: ConversationConnection;
+  conversation: Conversation | null;
+  active: boolean;
+  failed: string | undefined;
+  hangUp: () => void;
+  onHangUp?: HostProps['onHangUp'];
+}): JSX.Element {
+  const answered = useSyncExternalStore(
+    connection.subscribe,
+    connection.conversationId,
+    connection.conversationId,
+  );
+
+  const owned =
+    conversation && conversation.conversationId === answered && !failed
+      ? conversation
+      : null;
+
+  const keepScreenAwake = Platform.OS === 'ios' && active && owned;
+
+  const end = (): void => {
+    if (!owned || connection.conversationId() !== owned.conversationId) return;
+
+    placedConversation.release(owned.sessionId);
+    hangUp();
+    onHangUp?.(owned);
+  };
+
   return (
-    <ConversationConnectionHost {...props} status={useConversationStatus()} />
+    <>
+      {keepScreenAwake ? <KeepConversationScreenAwake /> : null}
+      {onHangUp && (
+        <ConversationLiveActivity
+          active={active}
+          conversationId={owned?.conversationId}
+          end={end}
+        />
+      )}
+    </>
+  );
+}
+
+// The host, following the Server's call from the root of the App.
+function ServerConversationHost({
+  connection,
+  children,
+}: Pick<HostProps, 'connection' | 'children'>): JSX.Element {
+  const reopen = useStartCall(connection);
+  const hangUp = useMutation(useTRPC().conversation.end.mutationOptions());
+
+  return (
+    <ConversationConnectionHost
+      connection={connection}
+      status={useServerConversationStatus()}
+      online={useConnectionState() === 'open'}
+      reopen={reopen}
+      onHangUp={({ sessionId, conversationId }) =>
+        hangUp.mutate({ sessionId, conversationId })
+      }
+    >
+      {children}
+    </ConversationConnectionHost>
   );
 }
 

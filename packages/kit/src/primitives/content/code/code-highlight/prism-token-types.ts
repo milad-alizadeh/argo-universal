@@ -32,7 +32,10 @@ const byPrismType = new Map<string, SyntaxType>([
   ['rule', 'keyword'],
   ['selector', 'keyword'],
   ['shebang', 'comment'],
+  // Swift's `$0`, the closure's first argument.
+  ['short-argument', 'constant'],
   ['string', 'string'],
+  ['string-literal', 'string'],
   ['string-property', 'constant'],
   ['symbol', 'constant'],
   ['tag', 'keyword'],

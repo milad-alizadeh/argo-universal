@@ -24,7 +24,7 @@ catalog:
   # Each OS's own secret store, for Plugin Secrets (ADR-0051).
   "@napi-rs/keyring": 2.1.2
   "@agentclientprotocol/sdk": 1.7.0
-  "@legendapp/list": 3.7.3
+  "@legendapp/list": 3.9.2
   # Web primitives draw on Radix directly (ADR-0020).
   "@radix-ui/react-collapsible": 1.1.20
   "@radix-ui/react-context-menu": 2.3.7
@@ -135,8 +135,9 @@ catalog:
   expo-symbols: ~58.0.4
   expo-asset: ~58.0.18
   expo-audio: ~58.0.10
-  expo-video: ~58.0.12
   expo-keep-awake: ~58.0.3
+  expo-widgets: 58.0.22
+  expo-video: ~58.0.12
   react-native-webview: 14.0.1
   expo-system-ui: ~58.0.6
   jscpd: 5.4.0
@@ -275,6 +276,6 @@ hoistPattern:
   - "*"
 
 patchedDependencies:
-  "@legendapp/list@3.7.3": patches/@legendapp__list@3.7.3.patch
+  "@legendapp/list@3.9.2": patches/@legendapp__list@3.9.2.patch
   "@shopify/react-native-skia@2.14.0": patches/@shopify__react-native-skia@2.14.0.patch
   expo-router@58.0.25: patches/expo-router@58.0.25.patch

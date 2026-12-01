@@ -1,28 +1,43 @@
-import type { LegendListRef } from '@legendapp/list/react-native';
-import { type ListProps } from '@repo/kit/primitives/lists/list';
+import {
+  LegendList,
+  type LegendListProps,
+  type LegendListRef,
+  type LegendListRenderItemProps,
+} from '@legendapp/list/react-native';
+import { listTestIdProps } from '@repo/kit/list-test-id';
+import {
+  ScrollFadeFrame,
+  useScrollFadeList,
+} from '@repo/kit/scroll-fade/scroll-fade-list';
+import { useScrollEndGap } from '@repo/kit/scroll-surface';
 import type * as React from 'react';
 import { type RefObject, useCallback } from 'react';
-import { Platform } from 'react-native';
-import { useContentWide } from '#lib/product/content-layout';
+import { Platform, View } from 'react-native';
+import { useFeedEndClearance } from '#lib/product/composer-cover';
 import { useFeedFade } from '#lib/product/feed-fade';
 import { feedRowViewability } from '../feed-row-visibility';
 import type { FeedEntry } from './feed-entry';
-import { type EntryDrawing, FeedRow, type RowMotion } from './feed-row';
+import type { FeedOpening } from './feed-opening';
+import { type EntryDrawing, FeedRow } from './feed-row';
 import {
   androidRowType,
   type FeedRowData,
   rowKey,
   rowType,
 } from './feed-row-data';
-import { DrawFeedScroll, useFeedOnScroll } from './feed-scroll-drawing';
 import { LoadingEarlier } from './loading-earlier';
-import { useCollapsibleMotion } from './use-collapsible-motion';
-import { useFeedAnchors } from './use-feed-anchors';
+import { useFeedOnScroll } from './use-feed-position-save';
 import { useFeedRowData } from './use-feed-row-data';
 import { useFeedRowSize } from './use-feed-row-size';
 
 // In screens from the end: only a reader at the very end is at the end, and follows the Composer.
 const endThreshold = 0.02;
+
+/*
+ * A Feed read without a Composer, as a Subagent's is, can sit in a sheet sized by its content, so its list is in
+ * the flow of its frame and takes its rows' height. Any other Feed fills its Screen, as the fade's list does.
+ */
+const inFlow = { style: { flex: 1, minWidth: '100%' } } as const;
 
 // In screens from the top: older rows load this far ahead of the reader.
 const startThreshold = 2;
@@ -31,103 +46,115 @@ const startThreshold = 2;
  * What a row that has not been measured is worth. The recorded Feeds average 138px a row on a phone and
  * 91px in the 800px column of a wide window. The native App is drawn on phones, so it takes the phone's
  * average (a tablet's wider column measures shorter rows and corrects as they measure); web keeps a
- * number between the two. The kit takes only one number, and a feature does not read the size class. It
- * only places rows above the opening view; each kind takes its own measured average after that.
+ * number between the two. Each kind takes its own measured average after that.
  */
 const nativeEstimatedRowHeight = 138;
 
 const webEstimatedRowHeight = 112;
 
-const estimatedRowHeight =
-  Platform.OS === 'web' ? webEstimatedRowHeight : nativeEstimatedRowHeight;
-
 // Keep rows ready for a reversal while limiting how many mount in a fling frame.
 const nativeDrawDistance = 1600;
 
-// Until the list has settled it draws about a screen and a half; the rest of the distance is added after.
-const openingDrawDistance = 600;
+const webDrawDistance = 800;
 
-const webOpeningDrawDistance = 400;
+// Under iOS 26's transparent header, the Feed starts below it and scrolls on under the glass.
+const nativeProps = {
+  estimatedItemSize: nativeEstimatedRowHeight,
+  drawDistance: nativeDrawDistance,
+  contentInsetAdjustmentBehavior: 'automatic',
+} as const;
 
 // Dragging the Feed takes the keyboard down: with the finger on iOS, at once on Android. Web's list is a plain element, which takes neither.
-const keyboardProps = Platform.select({
+const platformProps = Platform.select({
   ios: {
-    // Under iOS 26's transparent header, the Feed starts below it and scrolls on under the glass.
-    contentInsetAdjustmentBehavior: 'automatic',
+    ...nativeProps,
+    getItemType: rowType,
+    viewabilityConfig: feedRowViewability,
     keyboardDismissMode: 'interactive',
-    keyboardShouldPersistTaps: 'handled',
   },
   android: {
+    ...nativeProps,
+    getItemType: androidRowType,
+    decelerationRate: 'fast',
     keyboardDismissMode: 'on-drag',
-    keyboardShouldPersistTaps: 'handled',
   },
-  default: {},
+  default: {
+    estimatedItemSize: webEstimatedRowHeight,
+    drawDistance: webDrawDistance,
+    getItemType: rowType,
+  },
 } as const);
 
-// What the Feed's list takes whatever the Session draws.
-export const feedListProps = {
-  testID: 'feed-scroll',
-  // SessionColumn owns each row's side gutter; the generic List adds none.
-  padding: 0,
-  paddingBottom: 0,
-  paddingTop: { compact: 4, wide: 6 },
+/*
+ * Every prop here is Legend List's own. The list holds the Feed's position itself, the same way whatever the reader
+ * or the Turn is doing: it follows its end at once while the reader is there (`maintainScrollAtEnd`), and keeps the
+ * reader's place as rows above them page in or measure (`maintainVisibleContentPosition`). The Feed corrects
+ * nothing, and scrolls only when the reader presses Jump to latest.
+ */
+const feedListProps = {
+  ...listTestIdProps('feed-scroll'),
   keyExtractor: rowKey,
-  estimatedItemSize: estimatedRowHeight,
-  // Each kind keeps its own average size, so a row not yet measured lands near its real place.
-  getItemType: rowType,
   recycleItems: true,
   maintainScrollAtEndThreshold: endThreshold,
+  // Legend List's `isNearEnd` is within this of the end, which is what Jump to latest reads.
+  onEndReachedThreshold: endThreshold,
+  maintainVisibleContentPosition: true,
+  // A short Feed starts at the top of the view.
+  alignItemsAtEnd: false,
   // Page in older rows before the reader reaches the start.
   onStartReachedThreshold: startThreshold,
-  ...Platform.select({
-    android: {
-      drawDistance: nativeDrawDistance,
-      decelerationRate: 'fast' as const,
-      getItemType: androidRowType,
-    },
-    ios: {
-      drawDistance: nativeDrawDistance,
-      viewabilityConfig: feedRowViewability,
-    },
-    default: { drawDistance: 800 },
-  }),
-  ...keyboardProps,
-} satisfies Partial<ListProps<FeedRowData>>;
+  ...platformProps,
+} satisfies Partial<LegendListProps<FeedRowData>>;
 
-type RenderEntry = (row: FeedRowData) => React.JSX.Element;
+// SessionColumn owns each row's side gutter, and the footer clears the Composer, so the content adds neither.
+const contentStyle = { paddingBottom: 0 } as const;
 
-// What a row needs to draw itself: its content and the motion it reports.
-type RowDrawing = EntryDrawing & RowMotion;
-
-const drawRow = (row: FeedRowData, drawing: RowDrawing): React.JSX.Element => (
-  <FeedRow {...row} {...drawing} />
-);
-
-function useRenderEntry({
-  imageUrl,
-  now,
-  onOpenSubagent,
-  onMotionChange,
-  onGrow,
-}: RowDrawing): RenderEntry {
-  return useCallback(
-    (row: FeedRowData) =>
-      drawRow(row, { imageUrl, now, onOpenSubagent, onMotionChange, onGrow }),
-    [imageUrl, now, onOpenSubagent, onMotionChange, onGrow],
+// The Feed's rows start a little below the header. The line saying older rows are loading takes no height, so showing it never moves them.
+function FeedStart({ loading }: { loading: boolean }): React.JSX.Element {
+  return (
+    <View className="pt-4 wide:pt-6">
+      <LoadingEarlier loading={loading} />
+    </View>
   );
 }
 
-type ListRef = RefObject<LegendListRef | null>;
+// Clears whatever of the Composer covers the Feed's end, and the pill above it, then the clear space a sheet around the Feed asks for.
+function FeedEnd(): React.JSX.Element {
+  const { endSpace } = useFeedEndClearance();
+  const sheetGap = useScrollEndGap();
+
+  return <View style={{ height: endSpace + Math.max(0, sheetGap) }} />;
+}
+
+const feedEnd = <FeedEnd />;
+
+type RenderRow = (
+  row: LegendListRenderItemProps<FeedRowData>,
+) => React.JSX.Element;
+
+function useRenderRow({
+  imageUrl,
+  now,
+  onOpenSubagent,
+}: EntryDrawing): RenderRow {
+  return useCallback(
+    ({ item }) => (
+      <FeedRow
+        {...item}
+        imageUrl={imageUrl}
+        now={now}
+        onOpenSubagent={onOpenSubagent}
+      />
+    ),
+    [imageUrl, now, onOpenSubagent],
+  );
+}
 
 export interface FeedScrollProps extends EntryDrawing {
-  list: ListRef;
+  list: RefObject<LegendListRef | null>;
   entries: FeedEntry[];
-  initialIndex: number;
-  // The list has placed its opening rows: older history may be asked for and the full draw distance applies.
-  settled: boolean;
-  onReady: () => void;
-  turnRunning: boolean;
-  conversationActive?: boolean;
+  // Where the list opens, as Legend List's own opening props.
+  opening: FeedOpening;
   onStartReached: () => void;
   // Older rows are paging in above.
   loadingOlder: boolean;
@@ -138,82 +165,36 @@ export interface FeedScrollProps extends EntryDrawing {
   sessionId?: string;
 }
 
-export type FeedListProps = Pick<
-  Extract<ListProps<FeedRowData>, { items: readonly FeedRowData[] }>,
-  | 'items'
-  | 'renderItem'
-  | 'getFixedItemSize'
-  | 'initialScrollIndex'
-  | 'initialScrollAtEnd'
-  | 'renderScrollComponent'
-  | 'maintainScrollAtEnd'
-  | 'maintainVisibleContentPosition'
-  | 'alignItemsAtEnd'
-  | 'onStartReached'
-  | 'onReady'
-  | 'drawDistance'
-  | 'endContent'
-  | 'header'
->;
-
-function useFeedListProps(input: FeedScrollProps): FeedListProps {
-  const { list, entries, ...props } = input;
-  const motion = useCollapsibleMotion(list);
-  const items = useFeedRowData(entries);
-  const anchors = useFeedAnchors(input);
-  const wide = useContentWide();
-
+function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
   return {
-    items,
+    ...feedListProps,
+    ...props.opening,
+    ...(props.opensAtStart ? inFlow : null),
+    data: useFeedRowData(props.entries),
+    renderItem: useRenderRow(props),
     getFixedItemSize: useFeedRowSize(),
-    renderItem: useRenderEntry({ ...props, ...motion }),
-    ...getInitialScrollProps(props),
-    ...anchors,
-    // Older rows are not asked for while the list is still placing the rows it opened on.
-    onStartReached: props.settled ? props.onStartReached : undefined,
-    onReady: props.onReady,
-    ...settledDrawDistance(props.settled, wide),
-    header: <LoadingEarlier loading={props.loadingOlder} />,
+    maintainScrollAtEnd: !props.opensAtStart,
+    onStartReached: props.onStartReached,
+    onScroll: useFeedOnScroll(props.sessionId, props.list),
+    contentContainerStyle: contentStyle,
+    ListHeaderComponent: <FeedStart loading={props.loadingOlder} />,
+    ListFooterComponent: feedEnd,
   };
 }
 
-// Fewer rows draw while the list opens; the rest are added once it has settled.
-const settledDrawDistance = (
-  settled: boolean,
-  wide: boolean,
-): Pick<FeedListProps, 'drawDistance'> =>
-  settled || (Platform.OS === 'web' && !wide)
-    ? {}
-    : {
-        drawDistance:
-          Platform.OS === 'web' ? webOpeningDrawDistance : openingDrawDistance,
-      };
-
-// On iOS, opening at the end lays out the last row and the Composer clearance together.
-function getInitialScrollProps({
-  initialIndex,
-  opensAtStart,
-}: Pick<FeedScrollProps, 'initialIndex' | 'opensAtStart'>): Pick<
-  FeedListProps,
-  'initialScrollIndex' | 'initialScrollAtEnd'
-> {
-  return Platform.OS === 'ios' && !opensAtStart
-    ? { initialScrollAtEnd: true }
-    : { initialScrollIndex: initialIndex };
-}
-
+// The Feed draws Legend List itself, inside the frame that fades its edges.
 export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
-  const { list, atEnd, sessionId } = props;
-  const listProps = useFeedListProps(props);
-  const onScroll = useFeedOnScroll(sessionId, list);
+  const { list } = props;
+  const listProps = useFeedList(props);
+  const fadeOptions = useFeedFade(props.atEnd);
+  const fade = useScrollFadeList(list, { ...listProps, ...fadeOptions });
 
-  const drawing = {
-    base: feedListProps,
-    list,
-    listProps,
-    fade: useFeedFade(atEnd),
-    onScroll,
-  };
-
-  return <DrawFeedScroll {...drawing} />;
+  // On a wide window `feed-scrollbar` keeps the web scrollbar drawn while the Feed can scroll, rather than only while it moves.
+  return (
+    <View className="feed-scrollbar min-h-0 flex-1">
+      <ScrollFadeFrame {...fade.frame}>
+        <LegendList ref={list} {...fade.list} />
+      </ScrollFadeFrame>
+    </View>
+  );
 }

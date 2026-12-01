@@ -160,20 +160,40 @@ function keepInViewport(
     : { maxHeight: viewport };
 }
 
-// A Legend List whose content fades under each edge that hides more of it.
-export function ScrollFadeList<T>({
-  ref,
-  maxHeight,
-  fitHeight,
-  ...props
-}: ScrollFadeListProps<T>): React.JSX.Element {
-  const list = useRef<LegendListRef>(null);
+export interface ScrollFadeListParts<T> {
+  // For the ScrollFadeFrame around the Legend List.
+  frame: Omit<ScrollFadeFrameProps, 'children'>;
+  // For the Legend List itself.
+  list: LegendListProps<T>;
+}
+
+// The frame's props and the Legend List's, for a caller that draws the two itself, as the Feed does.
+export function useScrollFadeList<T>(
+  list: RefObject<LegendListRef | null>,
+  { maxHeight, fitHeight, ...props }: Omit<ScrollFadeListProps<T>, 'ref'>,
+): ScrollFadeListParts<T> {
   const fading = useFadingList(props);
   const frame = useFrame(list, { maxHeight, fitHeight }, props.horizontal);
 
+  return {
+    frame: { ...fading.frame, ...frame, virtualized: true },
+    list: fading.list,
+  };
+}
+
+// A Legend List whose content fades under each edge that hides more of it.
+export function ScrollFadeList<T>({
+  ref,
+  ...props
+}: ScrollFadeListProps<T>): React.JSX.Element {
+  const list = useRef<LegendListRef>(null);
+  const fade = useScrollFadeList(list, props);
+
   return (
-    <ScrollFadeFrame {...fading.frame} {...frame} virtualized>
-      <MeasuredLegendList {...fading.list} ref={useBothRefs(list, ref)} />
+    <ScrollFadeFrame {...fade.frame}>
+      <MeasuredLegendList {...fade.list} ref={useBothRefs(list, ref)} />
     </ScrollFadeFrame>
   );
 }
+
+export { ScrollFadeFrame };

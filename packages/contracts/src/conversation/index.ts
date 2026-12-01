@@ -135,6 +135,13 @@ export type ConversationStatus = z.infer<typeof ConversationStatus>;
 export const ConversationStartInput = z.strictObject({
   sessionId: conversationSessionId,
   offer: z.string().min(1).describe("The App's connection offer."),
+  replaceConversationId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'A Conversation whose media failed, still owned by the App making this offer.',
+    ),
 });
 
 export type ConversationStartInput = z.infer<typeof ConversationStartInput>;
@@ -157,6 +164,11 @@ export const ConversationEndInput = z.strictObject({
 });
 
 export type ConversationEndInput = z.infer<typeof ConversationEndInput>;
+
+// If the App is discarding a late answer, only the Conversation that sent it should end.
+export const ConversationAppEndInput = ConversationEndInput.extend({
+  conversationId: z.string().min(1).optional(),
+});
 
 export const ConversationEndOutput = z.strictObject({ ended: z.boolean() });
 
