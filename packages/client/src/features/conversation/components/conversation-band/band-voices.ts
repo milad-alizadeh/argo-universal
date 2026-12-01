@@ -9,9 +9,6 @@ import {
   type Tick,
 } from './band-motion';
 
-// Both voices' bands, low to high.
-export type Voices = VoiceBands;
-
 // A band's own strength and the voice's overall level share a bar's height.
 const bandShare = 0.6;
 
@@ -76,7 +73,7 @@ function texturedBy(time: number, position: number): number {
 }
 
 export function reachAt(
-  voices: Voices,
+  voices: VoiceBands,
   pose: Pose,
   place: { position: number; time: number },
 ): number {

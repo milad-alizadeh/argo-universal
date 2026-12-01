@@ -19,7 +19,8 @@
   dispatch_async(module.workerQueue, ^{
     RTCPeerConnection *peerConnection = module.peerConnections[peerConnectionId];
 
-    if (peerConnection == nil) {
+    // A closed connection stays in `peerConnections` until JavaScript lets go of it.
+    if (peerConnection == nil || peerConnection.signalingState == RTCSignalingStateClosed) {
       completion(nil);
       return;
     }

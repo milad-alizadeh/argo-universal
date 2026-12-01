@@ -33,37 +33,10 @@ export type OnLevels = SerializableRef<(input: number, output: number) => void>;
 export interface LevelsNative {
   /*
    * Reads the levels of the peer connection react-native-webrtc keeps under this id, about ten times a second on a
-   * native timer, and calls the worklet with the microphone's and the voice's on the UI runtime.
+   * native timer, and calls the worklet with them on the UI runtime. It ends with silence when the connection closes,
+   * and starting another connection's reading ends this one.
    */
   start: (peerConnectionId: number, onLevels: OnLevels) => void;
-  // Stops reading and calls the worklet once more with silence.
-  stop: () => void;
-}
-
-// One peer's native levels, from its offer until it closes. A build without the native module stays silent.
-export class PhoneLevels {
-  private closed = false;
-  private running = false;
-
-  public constructor(
-    private readonly native: LevelsNative | null,
-    private readonly onLevels: OnLevels,
-  ) {}
-
-  public start(peerConnectionId: number): void {
-    if (this.closed || this.running || !this.native) return;
-
-    this.native.start(peerConnectionId, this.onLevels);
-    this.running = true;
-  }
-
-  // Only a peer that started the levels stops them, so a peer closing late leaves the next one's running.
-  public stop(): void {
-    this.closed = true;
-
-    if (!this.running) return;
-
-    this.running = false;
-    this.native?.stop();
-  }
+  // Ends this connection's reading with silence; another connection's reading is left alone.
+  stop: (peerConnectionId: number) => void;
 }

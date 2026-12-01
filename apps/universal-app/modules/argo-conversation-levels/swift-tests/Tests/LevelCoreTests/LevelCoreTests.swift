@@ -33,12 +33,14 @@ private func audio(_ type: String, _ level: Double) -> LevelStat {
 
 /// Stands in for the peer: holds each read until the test answers it.
 private final class Reads {
-  var pending: [([LevelStat]) -> Void] = []
+  var pending: [([LevelStat]?) -> Void] = []
   var emitted: [ConversationLevels] = []
+  var ended = 0
 
   lazy var poll = LevelPoll(
     read: { [unowned self] answer in pending.append(answer) },
-    emit: { [unowned self] levels in emitted.append(levels) })
+    emit: { [unowned self] levels in emitted.append(levels) },
+    ended: { [unowned self] in ended += 1 })
 }
 
 final class LevelCoreTests: XCTestCase {
@@ -88,5 +90,19 @@ final class LevelCoreTests: XCTestCase {
 
     XCTAssertEqual(reads.emitted, [.silent])
     XCTAssertTrue(reads.pending.isEmpty)
+    XCTAssertEqual(reads.ended, 1)
+  }
+
+  func testAConnectionThatIsGoneEndsThePoll() {
+    let reads = Reads()
+
+    reads.poll.tick()
+    reads.pending.removeFirst()(nil)
+    reads.poll.tick()
+    reads.poll.stop()
+
+    XCTAssertEqual(reads.emitted, [.silent])
+    XCTAssertTrue(reads.pending.isEmpty)
+    XCTAssertEqual(reads.ended, 1)
   }
 }

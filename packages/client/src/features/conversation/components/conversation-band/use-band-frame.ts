@@ -7,7 +7,10 @@ import {
   useSharedValue,
 } from 'react-native-reanimated';
 import { useCSSVariable } from 'uniwind';
-import type { SpectrumSource } from '../../types/conversation-connection';
+import type {
+  SpectrumSource,
+  VoiceBands,
+} from '../../types/conversation-connection';
 import { rgbOf, type Rgb } from './band-colour';
 import {
   newSim,
@@ -17,7 +20,6 @@ import {
   type Palette,
 } from './band-frame';
 import type { BandState } from './band-motion';
-import type { Voices } from './band-voices';
 
 interface BandSettings {
   state: BandState;
@@ -26,7 +28,7 @@ interface BandSettings {
   reduced: boolean;
 }
 
-const noVoices: Voices = { user: [], agent: [] };
+const noVoices: VoiceBands = { user: [], agent: [] };
 
 const emptyFrame: BandFrame = { heights: [], fills: [] };
 
@@ -69,7 +71,7 @@ function usePalette(): Palette {
  * the UI thread reads it without React rendering. A phone's levels are written on the UI thread already, so its shared
  * value is read as it is and nothing runs here. Without a source the bands stay silent.
  */
-function useVoices(source?: SpectrumSource): SharedValue<Voices> {
+function useVoices(source?: SpectrumSource): SharedValue<VoiceBands> {
   const copied = useSharedValue(noVoices);
   const read = typeof source === 'function' ? source : undefined;
 
@@ -100,7 +102,7 @@ const longestFrame = 0.1;
 
 interface Running {
   settings: SharedValue<BandSettings>;
-  voices: SharedValue<Voices>;
+  voices: SharedValue<VoiceBands>;
   sim: SharedValue<BandSim>;
   frame: SharedValue<BandFrame>;
 }

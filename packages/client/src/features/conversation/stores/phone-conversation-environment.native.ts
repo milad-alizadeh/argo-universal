@@ -21,7 +21,7 @@ import {
   microphoneReplacer,
   offerWithCandidates,
 } from './peer-media';
-import { phoneBandsOf, PhoneLevels, type LevelsNative } from './phone-levels';
+import { phoneBandsOf, type LevelsNative } from './phone-levels';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
 
 function configureConversationAudio(): void {
@@ -102,7 +102,6 @@ const streamOf = (microphone: Microphone): PhoneStream => {
 
 class PhonePeer implements VoicePeer<PhoneStream> {
   private readonly connection = new RTCPeerConnection();
-  private readonly levels = new PhoneLevels(native, onLevels);
 
   public async offer(microphone: Microphone): Promise<string> {
     const stream = streamOf(microphone);
@@ -112,8 +111,8 @@ class PhonePeer implements VoicePeer<PhoneStream> {
 
     const offer = await offerWithCandidates(this.connection);
 
-    // The id react-native-webrtc keeps this connection under, which the native module finds it by.
-    this.levels.start(this.connection._pcId);
+    // `_pcId` is the id react-native-webrtc keeps this connection under. If it closed during the offer, the reading ends at once.
+    native?.start(this.connection._pcId, onLevels);
 
     return offer;
   }
@@ -131,7 +130,7 @@ class PhonePeer implements VoicePeer<PhoneStream> {
   }
 
   public close(): void {
-    this.levels.stop();
+    native?.stop(this.connection._pcId);
     this.connection.close();
   }
 }

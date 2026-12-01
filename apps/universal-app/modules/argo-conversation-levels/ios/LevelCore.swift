@@ -37,16 +37,23 @@ enum LevelCore {
   }
 }
 
-/// One poll of a peer's levels: a read at a time, and nothing after the stop but silence. Not thread-safe; its owner keeps every call on one queue.
+/// One poll of a peer's levels: a read at a time, and nothing after it ends but silence. It ends when it is stopped or when a read finds the connection gone. Not thread-safe; its owner keeps every call on one queue.
 final class LevelPoll {
-  private let read: (@escaping ([LevelStat]) -> Void) -> Void
+  private let read: (@escaping ([LevelStat]?) -> Void) -> Void
   private let emit: (ConversationLevels) -> Void
+  private let ended: () -> Void
   private var reading = false
   private var stopped = false
 
-  init(read: @escaping (@escaping ([LevelStat]) -> Void) -> Void, emit: @escaping (ConversationLevels) -> Void) {
+  /// `read` answers nil when the connection is gone; `ended` is called once, when the poll stops for either reason.
+  init(
+    read: @escaping (@escaping ([LevelStat]?) -> Void) -> Void,
+    emit: @escaping (ConversationLevels) -> Void,
+    ended: @escaping () -> Void
+  ) {
     self.read = read
     self.emit = emit
+    self.ended = ended
   }
 
   /// Reads the levels unless the read before it is still out.
@@ -56,6 +63,7 @@ final class LevelPoll {
     read { [self] stats in
       reading = false
       if stopped { return }
+      guard let stats else { return stop() }
       emit(LevelCore.levels(of: stats))
     }
   }
@@ -65,5 +73,6 @@ final class LevelPoll {
     if stopped { return }
     stopped = true
     emit(.silent)
+    ended()
   }
 }
