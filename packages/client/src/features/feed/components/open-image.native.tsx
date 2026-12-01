@@ -1,8 +1,11 @@
+import type { ImageContent } from '@repo/contracts';
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import type * as React from 'react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
+  FlatList,
   Image,
+  type ListRenderItem,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Modal,
@@ -12,8 +15,10 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { type ImageUrl, useBlobUri } from '../hooks/use-blob-uri';
 import { imageLabel } from '../view/image-label';
-import type { OpenImageProps } from './open-image-props';
+import type { KeyedImage } from '../view/keyed-image';
+import type { OpenImagePages, OpenImageProps } from './open-image-props';
 
 // iOS zooms a ScrollView's content by pinching; Android ignores the zoom props.
 const maximumZoomScale = 4;
@@ -23,6 +28,7 @@ const closeButtonGap = 8;
 
 /*
  * The phone's lightbox: the image fills the whole screen on black, as wide or as tall as its shape lets it be.
+ * Opened among other images, it swipes left and right between them a page at a time, as Photos does.
  * A tap on the unzoomed image or the black around it, the close button, Back and the system's escape gesture all close it.
  */
 export function OpenImage({
@@ -30,6 +36,7 @@ export function OpenImage({
   uri,
   open,
   onOpenChange,
+  pages,
 }: OpenImageProps): React.JSX.Element {
   const close = (): void => onOpenChange(false);
 
@@ -48,15 +55,86 @@ export function OpenImage({
         className="flex-1 bg-scrim"
         onAccessibilityEscape={close}
       >
-        <ZoomableImage
-          uri={uri}
-          label={imageLabel(image) ?? 'Image'}
-          onPress={close}
-        />
+        {pages ? (
+          <ImagePager {...pages} onPress={close} />
+        ) : (
+          <ZoomableImage uri={uri} label={labelOf(image)} onPress={close} />
+        )}
         <CloseButton onPress={close} />
       </View>
     </Modal>
   );
+}
+
+const labelOf = (image: ImageContent): string => imageLabel(image) ?? 'Image';
+
+interface ImagePagerProps extends OpenImagePages {
+  onPress: () => void;
+}
+
+const keyOf = (page: KeyedImage): string => page.key;
+
+// Only the pages beside the one shown are drawn. Keyed on the window's width, so a turned phone redraws at the page it showed.
+function ImagePager({
+  images,
+  index,
+  imageUrl,
+  onSwipe,
+  onPress,
+}: ImagePagerProps): React.JSX.Element {
+  const { width } = useWindowDimensions();
+  const [at, setAt] = useState(index);
+
+  const renderItem: ListRenderItem<KeyedImage> = ({ item }) => (
+    <ImagePage image={item.image} imageUrl={imageUrl} onPress={onPress} />
+  );
+
+  const settle = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
+    const page = Math.round(event.nativeEvent.contentOffset.x / width);
+    const shown = images[page];
+
+    if (!shown) return;
+    setAt(page);
+    onSwipe(shown);
+  };
+
+  return (
+    <FlatList
+      key={width}
+      data={images}
+      keyExtractor={keyOf}
+      renderItem={renderItem}
+      horizontal
+      pagingEnabled
+      initialScrollIndex={at}
+      getItemLayout={(_, page) => ({
+        length: width,
+        offset: width * page,
+        index: page,
+      })}
+      initialNumToRender={1}
+      maxToRenderPerBatch={2}
+      windowSize={3}
+      showsHorizontalScrollIndicator={false}
+      onMomentumScrollEnd={settle}
+    />
+  );
+}
+
+interface ImagePageProps {
+  image: ImageContent;
+  imageUrl: ImageUrl;
+  onPress: () => void;
+}
+
+function ImagePage({
+  image,
+  imageUrl,
+  onPress,
+}: ImagePageProps): React.JSX.Element {
+  const uri = useBlobUri(imageUrl, image);
+
+  return <ZoomableImage uri={uri} label={labelOf(image)} onPress={onPress} />;
 }
 
 interface ZoomableImageProps {
@@ -123,7 +201,8 @@ function CloseButton(props: { onPress: () => void }): React.JSX.Element {
     >
       <IconButton
         icon="close"
-        glassTint="dark"
+        variant="secondary"
+        size="lg"
         accessibilityLabel="Close"
         onPress={props.onPress}
       />
