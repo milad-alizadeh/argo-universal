@@ -49,13 +49,18 @@ const toolLoad = /toolsearch|tool_search|all_tools/i;
 
 const operationRun = /operation_run/i;
 
+// The Operation a task asks for, or each of the ones that answer it equally well.
+export type ExpectedOperation = string | readonly string[];
+
 const expectedCall = (
   calls: readonly FeedCall[],
-  expected: string,
+  expected: ExpectedOperation,
 ): FeedCall | undefined =>
   calls.find(
     (call) =>
-      call.argo && call.name === expected && call.status === 'completed',
+      call.argo &&
+      [expected].flat().includes(call.name) &&
+      call.status === 'completed',
   );
 
 const outcomeOf = (
@@ -102,7 +107,7 @@ function counted(
 export function measureRun(
   turn: FirstTurn,
   calls: readonly FeedCall[],
-  expected: string,
+  expected: ExpectedOperation,
 ): RunMeasure {
   const found = expectedCall(calls, expected);
 

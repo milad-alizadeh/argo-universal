@@ -101,3 +101,11 @@ it('counts the operation_run attempts before the expected Operation, and the one
     searchesBefore: 1,
   });
 });
+
+it('accepts any of the Operations that answer a task equally well', () => {
+  const calls = [agent(2000, run), argo(2100, 'session.setTodos')];
+
+  expect(
+    measureRun(turn, calls, ['session.setTodoStep', 'session.setTodos']),
+  ).toMatchObject({ outcome: 'found', msToOperation: 1100 });
+});

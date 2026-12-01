@@ -1,4 +1,5 @@
 import { withVoiceInstruction } from '@repo/engine/voice-prompt';
+import type { ExpectedOperation } from './operation-eval-measure.mts';
 
 /*
  * What the eval asks an Agent, in a person's words, and the Argo Operation that answers it. None names an
@@ -7,7 +8,7 @@ import { withVoiceInstruction } from '@repo/engine/voice-prompt';
 export type EvalTask = {
   id: string;
   prompt: string;
-  expected: string;
+  expected: ExpectedOperation;
 };
 
 export const evalTasks: readonly EvalTask[] = [
@@ -44,7 +45,8 @@ export const evalTasks: readonly EvalTask[] = [
     id: 'todo-step',
     prompt:
       'Make a todo list with three steps, "read", "write" and "check". Then mark only the second step as in progress, and stop there.',
-    expected: 'session.setTodoStep',
+    // Setting each step's status in the list itself answers it in one call.
+    expected: ['session.setTodoStep', 'session.setTodos'],
   },
   {
     id: 'pause-schedule',
@@ -55,7 +57,7 @@ export const evalTasks: readonly EvalTask[] = [
   {
     id: 'project-schedule',
     prompt:
-      'Schedule an Argo task in this Project, with your own Agent, that runs every weekday at 9:00 with the instructions "Summarize open pull requests".',
+      'Add a new Argo scheduled task in this Project, with your own Agent, that runs every weekday at 9:00 with the instructions "Summarize open pull requests". Add it even if one like it already exists.',
     expected: 'project.scheduleCreate',
   },
   {
