@@ -5,11 +5,14 @@ import { recordedImageUrl } from '../../../../lib/product/feed-message.mocks';
 import { storyClip } from '../../../../lib/product/story-clip.mocks';
 import type { FeedMedia } from '../../hooks/feed-media-context';
 
-// Metro gives a bundled file as a number, which a player or an image reads by the URL it resolves to.
-const bundledUri = (asset: number | string): string =>
-  typeof asset === 'number'
-    ? (Image.resolveAssetSource(asset)?.uri ?? '')
-    : asset;
+// Metro gives a bundled file as a number on native and as { uri } on the web; a player or an image reads the URL.
+const bundledUri = (asset: number | string | { uri: string }): string => {
+  if (typeof asset === 'number') {
+    return Image.resolveAssetSource(asset)?.uri ?? '';
+  }
+
+  return typeof asset === 'string' ? asset : asset.uri;
+};
 
 export const storyClipUri = bundledUri(storyClip);
 
