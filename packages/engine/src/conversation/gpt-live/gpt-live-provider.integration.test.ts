@@ -39,7 +39,6 @@ describe('GPT-Live provider starting a call', () => {
       session: {
         model: 'gpt-live-1.1-codex',
         instructions: expect.stringMatching(/^Your name is Argo\./),
-        audio: { output: { voice: 'cove' } },
         delegation: { type: 'client' },
       },
     });
@@ -97,47 +96,112 @@ describe('GPT-Live provider starting a call', () => {
   });
 });
 
-describe('GPT-Live provider voices', () => {
-  // Marin, Porto and Selva are listed by Codex, but GPT-Live creates their call and then answers its link 404 (#2405 probe, 2026-11-19).
-  it('offers the service’s voices it can hold a call in, Cove first as the default', async () => {
-    const { provider } = await setup([signedIn('t1')], ['t1']);
+// A ChatGPT token whose claims name the account, as the real ones do; never checked by the provider.
+const tokenOfAccount = (accountId: string): string =>
+  [
+    'header',
+    Buffer.from(
+      JSON.stringify({
+        'https://api.openai.com/auth': { chatgpt_account_id: accountId },
+      }),
+    ).toString('base64url'),
+    'signature',
+  ].join('.');
 
-    const voices = await provider.voices();
-
-    expect(voices.map(({ id }) => id)).toEqual([
-      'cove',
-      'juniper',
-      'maple',
-      'spruce',
-      'ember',
-      'vale',
-      'breeze',
-      'arbor',
-      'sol',
-      'aube',
-      'bubbie',
-      'haetsal',
-      'hanul',
-      'himari',
-      'leher',
-      'miko',
-      'neer',
-      'rindo',
-      'rio',
-      'rivage',
-      'sonna',
-      'tinta',
-      'viola',
+describe('GPT-Live voices, kept on the ChatGPT account as Codex desktop keeps them', () => {
+  it("lists the account's voices for the App's language while the account's is auto, with each one's accent", async () => {
+    const { provider, endpoint } = await setup([signedIn('t1')], ['t1']);
+    endpoint.account.voices.set('en-GB', [
+      {
+        voice: 'vale',
+        name: 'Vale',
+        description: 'Bright and inquisitive',
+        accent: 'British',
+        preview_url: 'https://cdn.example.com/vale.wav',
+      },
     ]);
-    expect(voices.find(({ id }) => id === 'haetsal')?.label).toBe('Haetsal');
+
+    const listed = await provider.voices('en-GB');
+
+    expect(listed).toEqual({
+      voice: 'vale',
+      language: 'auto',
+      voices: [
+        {
+          id: 'vale',
+          label: 'Vale',
+          description: 'Bright and inquisitive',
+          accent: 'British',
+          previewUrl: 'https://cdn.example.com/vale.wav',
+        },
+      ],
+    });
+    expect(endpoint.account.requests.at(-1)?.query).toEqual({
+      spoken_language: 'en-GB',
+      voice_mode: 'wingman',
+    });
   });
 
-  it('creates the call with the chosen voice', async () => {
+  it("lists the voices for the account's own language once one is chosen", async () => {
+    const { provider, endpoint } = await setup([signedIn('t1')], ['t1']);
+    endpoint.account.settings.voice_main_language = 'fr';
+
+    expect((await provider.voices('en-GB')).language).toBe('fr');
+    expect(endpoint.account.requests.at(-1)?.query.spoken_language).toBe('fr');
+  });
+
+  it('reads a language Codex desktop does not list as Auto-detect, listing voices for the App', async () => {
+    const { provider, endpoint } = await setup([signedIn('t1')], ['t1']);
+    endpoint.account.settings.voice_main_language = 'tlh';
+
+    expect((await provider.voices('en-GB')).language).toBe('auto');
+    expect(endpoint.account.requests.at(-1)?.query.spoken_language).toBe(
+      'en-GB',
+    );
+  });
+
+  it("shows the account's chosen voice under its realtime name, and keeps a choice under the account's name", async () => {
+    const { provider, endpoint } = await setup([signedIn('t1')], ['t1']);
+    endpoint.account.settings.voice_name = 'glimmer';
+
+    const listed = await provider.voices('en-US');
+
+    expect(listed.voice).toBe('sol');
+    expect(listed.voices.map(({ id }) => id)).toEqual(['cove', 'sol']);
+
+    await provider.chooseVoice('sol');
+
+    expect(endpoint.account.settings.voice_name).toBe('glimmer');
+    expect(endpoint.account.requests.at(-1)).toMatchObject({
+      method: 'PATCH',
+      path: '/backend-api/settings/account_user_setting',
+      query: { feature: 'voice_name', value: 'glimmer' },
+    });
+  });
+
+  it('keeps the language spoken on the account', async () => {
+    const { provider, endpoint } = await setup([signedIn('t1')], ['t1']);
+
+    await provider.chooseLanguage('en');
+
+    expect(endpoint.account.settings.voice_main_language).toBe('en');
+  });
+
+  it("names the token's account, as Codex desktop does", async () => {
+    const token = tokenOfAccount('acct_1');
+    const { provider, endpoint } = await setup([signedIn(token)], [token]);
+
+    await provider.voices('en-GB');
+
+    expect(endpoint.account.requests.at(-1)?.accountId).toBe('acct_1');
+  });
+
+  it("creates the call with no voice, so the service speaks with the account's", async () => {
     const { endpoint, start } = await setup([signedIn('t1')], ['t1']);
 
-    await start({ ...request, voice: 'sol' });
+    await start(request);
 
-    expect(endpoint.created.at(0)?.session.audio.output.voice).toBe('sol');
+    expect(endpoint.created.at(0)?.session).not.toHaveProperty('audio');
   });
 });
 

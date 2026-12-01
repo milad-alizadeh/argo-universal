@@ -183,13 +183,9 @@ const environment: ConversationEnvironment<PhoneStream> = {
 
     return new PhoneMicrophone(stream);
   },
-  openSilence: () => {
-    throw new Error('A phone plays no voice preview yet.');
-  },
   createPeer: () => new PhonePeer(),
   playVoice: (stream) => new PhonePlayback(stream),
-  recordVoice: () => null,
-  playClip: () => noPlayback,
+  playSample: () => noPlayback,
   bands,
 };
 

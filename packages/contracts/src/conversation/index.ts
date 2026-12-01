@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { sessionColumns } from '../columns';
-import { CustomVoice, VoiceOption } from '../voice/voices';
+import { VoiceLanguage, VoiceLocale, VoiceOption } from '../voice/voices';
 import { ConversationOptions } from './options';
 
 export * from './options';
@@ -188,15 +188,16 @@ export type ConversationProviderOption = z.infer<
 
 /*
  * Settings › Conversation: what the person chose, and what they can choose from. `provider` and `voice` are null while the
- * Server has no provider; `voice` is a built-in voice's id or a custom voice's.
+ * Server has no provider; the voice and the language are the ChatGPT account's (ADR-0064), and `voice` is null when the
+ * account lists none or cannot be read.
  */
 export const ConversationSettings = z.strictObject({
   enabled: z.boolean(),
   provider: z.string().min(1).nullable(),
   voice: z.string().min(1).nullable(),
+  language: VoiceLanguage,
   providers: z.array(ConversationProviderOption),
   voices: z.array(VoiceOption),
-  customVoices: z.array(CustomVoice),
   instructions: z.string(),
   options: ConversationOptions,
 });
@@ -208,6 +209,9 @@ export const ConversationSettingsChange = z.strictObject({
   enabled: z.boolean().optional(),
   provider: z.string().min(1).optional(),
   voice: z.string().min(1).optional(),
+  language: VoiceLanguage.optional(),
+  // The App's language, so a voice is checked against the list it was chosen from.
+  locale: VoiceLocale.optional(),
 });
 
 export type ConversationSettingsChange = z.infer<

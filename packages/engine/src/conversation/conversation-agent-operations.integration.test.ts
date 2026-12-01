@@ -13,7 +13,6 @@ const appOnly = [
   'conversation.status',
   'conversation.end',
   'conversation.setSettings',
-  'voice.preview',
 ];
 
 describe('the App-only Operations an Agent is refused', () => {
@@ -38,9 +37,8 @@ describe('the App-only Operations an Agent is refused', () => {
       'conversation.listDevices',
       'conversation.setInstructions',
       'conversation.setOptions',
-      'voice.deleteCustomVoice',
       'voice.listVoices',
-      'voice.saveCustomVoice',
+      'voice.setLanguage',
       'voice.setVoice',
     ]);
   });
@@ -63,26 +61,20 @@ describe('the App-only Operations an Agent is refused', () => {
     });
 
     expect(voices).toEqual({
-      voices: [{ kind: 'builtIn', id: 'fake', label: 'Fake voice' }],
+      voices: [{ id: 'fake', label: 'Fake voice' }],
     });
     expect(settings).toMatchObject({ voice: 'fake', instructions: '' });
   });
 
-  it('requires approval to change the voice and instructions and allows the App action', async () => {
-    const { host } = await startConversationEngine();
+  it('requires approval to change the voice, language and instructions and allows the App action', async () => {
+    const { host, provider } = await startConversationEngine();
     const cli = await operationCaller(host);
     const instructions = 'Call me Sam.';
 
-    const voice = {
-      label: 'Calm',
-      baseVoice: 'fake',
-      description: 'Slow, low.',
-    };
-
     await expect(
       runOperation(cli.operations, {
-        id: 'voice.saveCustomVoice',
-        params: voice,
+        id: 'voice.setLanguage',
+        params: { language: 'en' },
       }),
     ).rejects.toThrow('active Turn');
     await expect(
@@ -91,11 +83,12 @@ describe('the App-only Operations an Agent is refused', () => {
         params: { instructions },
       }),
     ).rejects.toThrow('active Turn');
-    await host.caller.voice.saveCustomVoice(voice);
+    await host.caller.voice.setLanguage({ language: 'en' });
     await host.caller.conversation.setInstructions({ instructions });
 
+    expect(provider.account.language).toBe('en');
     expect(await host.caller.conversation.getSettings()).toMatchObject({
-      customVoices: [{ label: 'Calm' }],
+      language: 'en',
       instructions: 'Call me Sam.',
     });
   });

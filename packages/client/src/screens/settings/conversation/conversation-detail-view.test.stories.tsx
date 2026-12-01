@@ -3,9 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { ConversationDetailView } from './conversation-detail-view';
 import {
-  adding,
-  customVoices,
-  editing,
+  accountVoices,
   stableVoice,
   unusableVoice,
   usableVoice,
@@ -35,8 +33,8 @@ type Context = Parameters<NonNullable<Story['play']>>[0];
 
 const conversations = { name: 'Conversations' };
 
-const withCustomVoices = {
-  voice: { status: 'loaded', settings: customVoices },
+const withAccountVoices = {
+  voice: { status: 'loaded', settings: accountVoices },
 } as const;
 
 // The choices a picker opened, which draw outside the canvas.
@@ -128,115 +126,62 @@ export const ChoosesAVoiceFromThePopover: Story = {
   },
 };
 
-export const ListsTheCustomVoicesFirst: Story = {
-  args: withCustomVoices,
+export const ListsTheAccountsVoicesWithTheirAccents: Story = {
+  args: withAccountVoices,
   play: async (context) => {
     const page = await openVoices(context);
-    await expect(page.getByText('Your voices')).toBeVisible();
     await expect(page.getByText('GPT-Live voices')).toBeVisible();
-    await expect(page.getByText('New custom voice…')).toBeVisible();
-    await expect(page.getByText(/Speaks like a cheerful pirate/)).toBeVisible();
+    await expect(page.getByText('Bright and quick · British')).toBeVisible();
+    await expect(page.queryByText('New custom voice…')).toBeNull();
   },
 };
 
-export const SearchesNamesAndDescriptions: Story = {
-  args: withCustomVoices,
+export const SearchesNamesDescriptionsAndAccents: Story = {
+  args: withAccountVoices,
   play: async (context) => {
     const page = await openVoices(context);
     await context.userEvent.type(
       page.getByRole('searchbox', { name: 'Search voices' }),
-      'calm',
+      'irish',
     );
-    await expect(page.getByText('Cove')).toBeVisible();
-    await expect(page.getByText('Narrator')).toBeVisible();
+    await expect(page.getByText('Maple')).toBeVisible();
     await expect(page.queryByText('Juniper')).toBeNull();
-    await expect(page.queryByRole('button', { name: 'Pirate' })).toBeNull();
   },
 };
 
-export const PlaysAVoiceWithoutChoosingIt: Story = {
-  args: withCustomVoices,
+// Play only where the account has a sample of the voice.
+export const PlaysAVoicesSampleWithoutChoosingIt: Story = {
+  args: withAccountVoices,
   play: async (context) => {
     const page = await openVoices(context);
+    await expect(page.queryByRole('button', { name: 'Play Maple' })).toBeNull();
     await context.userEvent.click(
       page.getByRole('button', { name: 'Play Juniper' }),
     );
-    await expect(context.args.onPreviewVoice).toHaveBeenCalledWith('juniper');
+    await expect(context.args.onPreviewVoice).toHaveBeenCalledWith(
+      'https://cdn.example.com/voices/juniper.wav',
+    );
     await expect(context.args.onVoiceChange).not.toHaveBeenCalled();
   },
 };
 
-export const OpensTheFormOnACustomVoice: Story = {
-  args: withCustomVoices,
-  play: async (context) => {
-    const page = await openVoices(context);
-    await expect(page.queryByRole('button', { name: 'Edit Cove' })).toBeNull();
-    await context.userEvent.click(
-      page.getByRole('button', { name: 'Edit Pirate' }),
-    );
-    await expect(context.args.onEditorChange).toHaveBeenCalledWith(editing);
+export const OffersAutoDetectFirstAmongTheLanguages: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /^Language/ }));
+
+    const options = await opened(canvasElement).findAllByRole('option');
+    await expect(options[0]).toHaveTextContent('Auto-detect');
+    await expect(options.length).toBeGreaterThan(70);
   },
 };
 
-export const OpensTheEmptyForm: Story = {
-  args: withCustomVoices,
-  play: async (context) => {
-    const page = await openVoices(context);
-    await context.userEvent.click(
-      page.getByRole('button', { name: 'New custom voice…' }),
-    );
-    await expect(context.args.onEditorChange).toHaveBeenCalledWith({
-      voice: undefined,
-    });
-  },
-};
-
-// Paper "3 · Form", option A: Save is the form's one action, and its X closes it.
-export const AddingWaitsForANameAndADescription: Story = {
-  args: { ...withCustomVoices, editor: adding },
-  play: async ({ canvasElement }) => {
-    const page = opened(canvasElement);
-    await waitFor(() =>
-      expect(page.getByText('New custom voice')).toBeVisible(),
-    );
-    await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Preview' })).toBeDisabled();
-    await expect(page.queryByRole('button', { name: 'Cancel' })).toBeNull();
-    await expect(page.queryByText('Delete custom voice')).toBeNull();
-  },
-};
-
-export const ClosesTheFormFromItsX: Story = {
-  args: { ...withCustomVoices, editor: editing },
-  play: async ({ canvasElement, args, userEvent }) => {
-    const page = opened(canvasElement);
-    await userEvent.click(await page.findByRole('button', { name: 'Close' }));
-    await expect(args.onEditorChange).toHaveBeenCalledWith();
-    await expect(args.onSaveCustomVoice).not.toHaveBeenCalled();
-  },
-};
-
-export const EditingPreviewsAndSaves: Story = {
-  args: { ...withCustomVoices, editor: editing },
-  play: async ({ canvasElement, args, userEvent }) => {
-    const page = opened(canvasElement);
-    await userEvent.click(await page.findByRole('button', { name: 'Preview' }));
-    await expect(args.onPreviewCustomVoice).toHaveBeenCalledWith(editing.voice);
-    await userEvent.click(page.getByRole('button', { name: 'Save' }));
-    await expect(args.onSaveCustomVoice).toHaveBeenCalledWith(editing.voice);
-  },
-};
-
-// Deleting is a row of its own under the description, only while editing.
-export const EditingDeletesFromItsOwnRow: Story = {
-  args: { ...withCustomVoices, editor: editing },
-  play: async ({ canvasElement, args, userEvent }) => {
-    const page = opened(canvasElement);
-    await expect(page.queryByRole('button', { name: 'Delete' })).toBeNull();
-    await userEvent.click(
-      await page.findByRole('button', { name: 'Delete custom voice' }),
-    );
-    await expect(args.onDeleteCustomVoice).toHaveBeenCalledWith('pirate');
+export const ChoosesTheLanguageSpoken: Story = {
+  play: async ({ canvas, canvasElement, args, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /^Language/ }));
+    await opened(canvasElement).findAllByRole('option');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect(args.onLanguageChange).toHaveBeenCalledTimes(1);
+    await expect(args.onLanguageChange).not.toHaveBeenCalledWith('auto');
   },
 };
 
@@ -280,9 +225,10 @@ export const GroupsTheRowsByWhatTheyChange: Story = {
         'Conversations',
         'Voice and instructions',
         'Conversation provider',
+        'Language',
         'Instructions for every Conversation',
         'Opening note',
-        'The next Conversation uses this voice and these instructions.',
+        'The voice and the language are kept on your ChatGPT account. The next Conversation uses them and these instructions.',
         'During a Conversation',
         'Say a short line when handing work over',
         'End a silent Conversation after',

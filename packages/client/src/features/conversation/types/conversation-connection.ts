@@ -1,4 +1,4 @@
-import type { VoicePreviewClip, ConversationStatus } from '@repo/contracts';
+import type { ConversationStatus } from '@repo/contracts';
 import type { SharedValue } from 'react-native-reanimated';
 import type { ConversationDeviceChoice } from '../stores/conversation-device-choice';
 
@@ -34,18 +34,9 @@ export interface ConversationConnection {
   bands?: SharedValue<VoiceBands>;
   // Hangs up and releases the microphone. A preview plays on.
   close: () => void;
-  /*
-   * Opens a connection that only listens, sending silence and never the microphone, and completes it with the answer
-   * `answerFor` gets for its offer. It replaces an earlier preview, a call's offer ends it, and it lets go of itself after a while.
-   */
-  preview: (
-    answerFor: (offer: string) => Promise<string>,
-    // Called with the greeting once the voice has said it whole, for the Server to keep; never for a preview let go of early.
-    onRecorded?: (clip: VoicePreviewClip) => void,
-  ) => Promise<void>;
-  // Plays a stored greeting with no peer connection, in place of any preview, until it ends or the preview is let go of.
-  playClip: (clip: VoicePreviewClip) => void;
-  // Lets go of the preview's connection.
+  // Plays a voice's sample from its address, in place of any preview, until it ends or the preview is let go of.
+  playSample: (url: string) => void;
+  // Stops the preview.
   endPreview: () => void;
 }
 

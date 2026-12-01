@@ -22,13 +22,16 @@ const withTwoVoices = (): ReturnType<typeof startConversationEngine> =>
   );
 
 describe('Conversation settings', () => {
-  it('start on, with the provider and its first voice chosen', async () => {
-    const { host } = await withTwoVoices();
+  it("start on, with the provider and the account's voices for the App's language", async () => {
+    const { host, provider } = await withTwoVoices();
 
-    expect(await host.caller.conversation.getSettings()).toEqual({
+    expect(
+      await host.caller.conversation.getSettings({ locale: 'en-GB' }),
+    ).toEqual({
       enabled: true,
       provider: 'fake',
       voice: 'first',
+      language: 'auto',
       providers: [
         {
           id: 'fake',
@@ -38,34 +41,53 @@ describe('Conversation settings', () => {
         },
       ],
       voices: twoVoices,
-      customVoices: [],
       instructions: '',
       options: expect.any(Object),
     });
+    expect(provider.account.locales).toContain('en-GB');
     expect((await host.caller.conversation.status()).enabled).toBe(true);
+  });
+
+  it('keeps the voice and the language on the account, not on the Server', async () => {
+    const { host, provider } = await withTwoVoices();
+
+    await host.caller.conversation.setSettings({
+      voice: 'second',
+      language: 'en',
+    });
+
+    expect(provider.account).toMatchObject({ voice: 'second', language: 'en' });
+    expect(await host.caller.conversation.getSettings()).toMatchObject({
+      voice: 'second',
+      language: 'en',
+    });
+  });
+
+  it('offers no voices, and still opens, while the account cannot be read', async () => {
+    const { host, provider } = await withTwoVoices();
+    provider.configure({ failVoices: true });
+
+    expect(await host.caller.conversation.getSettings()).toMatchObject({
+      provider: 'fake',
+      voice: null,
+      voices: [],
+    });
   });
 
   it('keeps what the person chose', async () => {
     const { host } = await withTwoVoices();
 
-    await host.caller.conversation.setSettings({
-      enabled: false,
-      voice: 'second',
-    });
+    await host.caller.conversation.setSettings({ enabled: false });
 
     expect(await host.caller.conversation.getSettings()).toMatchObject({
       enabled: false,
-      voice: 'second',
     });
     expect((await host.caller.conversation.status()).enabled).toBe(false);
   });
 
   it('survives an Engine restart', async () => {
     const { host } = await withTwoVoices();
-    await host.caller.conversation.setSettings({
-      enabled: false,
-      voice: 'second',
-    });
+    await host.caller.conversation.setSettings({ enabled: false });
     await host.stop();
 
     const restarted = await startAcpEngine({
@@ -76,7 +98,6 @@ describe('Conversation settings', () => {
 
     expect(await restarted.caller.conversation.getSettings()).toMatchObject({
       enabled: false,
-      voice: 'second',
     });
   });
 
@@ -93,7 +114,7 @@ describe('Conversation settings', () => {
     await finishSubscription(watching);
   });
 
-  it('refuses a voice or provider the Server does not list', async () => {
+  it('refuses a voice the account does not list, or a provider the Server does not', async () => {
     const { host } = await withTwoVoices();
 
     await expect(
@@ -102,33 +123,6 @@ describe('Conversation settings', () => {
     await expect(
       host.caller.conversation.setSettings({ provider: 'nobody' }),
     ).rejects.toThrow('nobody');
-  });
-
-  it('gives the chosen voice to the next call', async () => {
-    const voice = await withTwoVoices();
-    const { host, provider } = voice;
-    const { sessionId } = await openConversationSession(voice);
-
-    await host.caller.conversation.setSettings({ voice: 'second' });
-    await host.caller.conversation.start({ sessionId, offer });
-
-    expect(provider.call.request.voice).toBe('second');
-  });
-
-  it('starts the next call in the first voice once the chosen one is no longer listed', async () => {
-    const { host } = await withTwoVoices();
-    await host.caller.conversation.setSettings({ voice: 'second' });
-    await host.stop();
-
-    const provider = new FakeConversationProvider({
-      voices: twoVoices.slice(0, 1),
-    });
-
-    const restarted = await startConversationEngine(provider, host.home);
-    const { sessionId } = await openConversationSession(restarted);
-    await restarted.host.caller.conversation.start({ sessionId, offer });
-
-    expect(provider.call.request.voice).toBe('first');
   });
 
   it('starts no call while Conversations are off', async () => {
@@ -163,9 +157,9 @@ describe('Conversation settings', () => {
       enabled: true,
       provider: null,
       voice: null,
+      language: 'auto',
       providers: [],
       voices: [],
-      customVoices: [],
       instructions: '',
       options: expect.any(Object),
     });

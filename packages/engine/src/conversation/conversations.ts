@@ -2,8 +2,6 @@ import { randomUUID } from 'node:crypto';
 import type {
   ConversationAvailability,
   ConversationEndOutput,
-  VoicePreviewInput,
-  VoicePreviewOutput,
   ConversationStartInput,
   ConversationStartOutput,
   ConversationStatus,
@@ -22,7 +20,6 @@ import {
 import { conductOf } from './conversation-conduct';
 import { ConversationDevices } from './conversation-devices';
 import { conversationOf } from './conversation-look';
-import { callRunning } from './conversation-room';
 import type { ConversationSettingsStore } from './conversation-settings';
 import type { ConversationEvent } from './conversation-types';
 import type { ConversationActorRef } from './conversation.machine';
@@ -31,8 +28,6 @@ import type { ConversationProvider } from './provider';
 import type { ConversationSessions } from './session-link';
 import { noProviderReason, noConversation, unavailable } from './unavailable';
 import { VoiceChoices } from './voice-choices';
-import { VoiceClipDesk } from './voice-clip-desk';
-import { VoicePreviews } from './voice-previews';
 
 export type { ConversationsPort } from './conversations-port';
 
@@ -44,20 +39,12 @@ export class Conversations implements ConversationsPort {
   public readonly devices = new ConversationDevices(
     () => this.snapshot().context.call?.connection ?? null,
   );
-  private readonly previews = new VoicePreviews();
-  public readonly previewClips: VoiceClipDesk;
 
   public constructor(
     private readonly actor: ConversationActorRef,
     store: ConversationSettingsStore,
-    previewClipsDirectory: string,
   ) {
     this.choices = new VoiceChoices(store, () => this.provider());
-    this.previewClips = new VoiceClipDesk(
-      previewClipsDirectory,
-      this.choices,
-      () => this.provider(),
-    );
   }
 
   public async status(): Promise<ConversationStatus> {
@@ -79,21 +66,11 @@ export class Conversations implements ConversationsPort {
     };
   }
 
-  public async preview(input: VoicePreviewInput): Promise<VoicePreviewOutput> {
-    await this.requireUsable();
-
-    if (!this.snapshot().matches('idle')) throw callRunning();
-    const previewed = await this.choices.previewed(input);
-
-    return this.previews.play(this.provider(), input.offer, previewed);
-  }
-
   public async start(
     input: ConversationStartInput,
     connection?: AbortSignal,
   ): Promise<ConversationStartOutput> {
     await this.requireStartable();
-    this.previews.end();
     const event = await this.callStart(input, connection);
     const { conversationId } = event;
 
@@ -213,7 +190,7 @@ export class Conversations implements ConversationsPort {
     input: ConversationStartInput,
     connection?: AbortSignal,
   ): Promise<CallStart> {
-    const setup = await this.choices.setup();
+    const setup = this.choices.setup();
 
     return {
       type: 'call.start',

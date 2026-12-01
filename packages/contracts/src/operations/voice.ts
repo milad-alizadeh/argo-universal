@@ -1,106 +1,48 @@
-import { z } from 'zod';
 import { ConversationSettings } from '../conversation';
 import {
-  CustomVoice,
-  CustomVoiceId,
-  CustomVoiceInput,
   VoiceChoice,
+  VoiceLanguageChoice,
   VoiceList,
-  VoicePreviewClipInput,
-  VoicePreviewClipOutput,
-  VoicePreviewInput,
-  VoicePreviewOutput,
-  VoiceStorePreviewClipInput,
-  VoiceStorePreviewClipOutput,
+  VoiceListInput,
 } from '../voice';
 import type { OperationDefinition } from './index';
 
-const personOnly = 'person-only';
-
-// The Operations of one voice (ADR-0064): listing, choosing and keeping voices, and previewing them.
+// The Operations of one voice (ADR-0064): the account's voices, and choosing the voice and the language spoken.
 export const voiceOperations = {
   'voice.listVoices': {
     id: 'voice.listVoices',
     icon: 'voice',
     label: 'List voices',
     description:
-      'List the built-in and custom Conversation voices. Built-in voices come from the selected provider.',
-    params: z.strictObject({}).default({}),
+      "List the voices the person's ChatGPT account offers for the language they speak, with each one's accent.",
+    params: VoiceListInput,
     result: VoiceList,
     tier: 'read',
     policy: 'allow',
-    keywords: ['voice', 'voices', 'custom', 'list', 'speak'],
+    keywords: ['voice', 'voices', 'accent', 'list', 'speak'],
   },
   'voice.setVoice': {
     id: 'voice.setVoice',
     icon: 'voice',
     label: 'Choose voice',
     description:
-      'Choose the voice the next Conversation speaks with: a built-in or custom voice from voice.listVoices. A running Conversation keeps its voice.',
+      "Choose the voice the next Conversation speaks with, from voice.listVoices. It is kept on the person's ChatGPT account, so ChatGPT and Codex use it too. A running Conversation keeps its voice.",
     params: VoiceChoice,
     result: ConversationSettings,
     tier: 'confirm',
     policy: 'ask',
-    keywords: ['voice', 'choose', 'pick', 'speak', 'sound'],
+    keywords: ['voice', 'choose', 'pick', 'speak', 'sound', 'accent'],
   },
-  'voice.saveCustomVoice': {
-    id: 'voice.saveCustomVoice',
+  'voice.setLanguage': {
+    id: 'voice.setLanguage',
     icon: 'voice',
-    label: 'Save custom voice',
+    label: 'Choose spoken language',
     description:
-      'Add a custom voice, or change the one `id` names: a name, a built-in voice to speak with, and a description of how it speaks. A running Conversation keeps its voice; the next Conversation uses the change.',
-    params: CustomVoiceInput,
-    result: CustomVoice,
+      "Choose the language the person speaks, or auto to let it be detected. It is kept on the person's ChatGPT account and decides which voices are listed.",
+    params: VoiceLanguageChoice,
+    result: ConversationSettings,
     tier: 'confirm',
     policy: 'ask',
-    keywords: ['voice', 'custom', 'add', 'edit', 'describe', 'style'],
-  },
-  'voice.deleteCustomVoice': {
-    id: 'voice.deleteCustomVoice',
-    icon: 'voice',
-    label: 'Delete custom voice',
-    description:
-      "Delete a custom voice. When it was the chosen voice, the next Conversation speaks with the Conversation provider's first voice.",
-    params: CustomVoiceId,
-    result: VoiceList,
-    tier: 'confirm',
-    policy: 'ask',
-    keywords: ['voice', 'custom', 'delete', 'remove'],
-  },
-  'voice.preview': {
-    id: 'voice.preview',
-    icon: 'voice',
-    label: 'Preview voice',
-    description:
-      "Play a short greeting in a voice from the App's listening-only connection, then hang up. It ends an earlier preview and is refused while a Conversation runs.",
-    params: VoicePreviewInput,
-    result: VoicePreviewOutput,
-    tier: 'act',
-    policy: personOnly,
-    keywords: ['voice', 'preview', 'listen', 'greeting', 'sample'],
-  },
-  'voice.getPreviewClip': {
-    id: 'voice.getPreviewClip',
-    icon: 'voice',
-    label: 'Read stored voice greeting',
-    description:
-      "Read the greeting the Server stored for a voice, to play it with no provider call. Null until the App's first preview of that voice has been stored.",
-    params: VoicePreviewClipInput,
-    result: VoicePreviewClipOutput,
-    tier: 'read',
-    policy: personOnly,
-    keywords: ['voice', 'preview', 'greeting', 'sample', 'clip', 'cache'],
-  },
-  'voice.storePreviewClip': {
-    id: 'voice.storePreviewClip',
-    icon: 'voice',
-    label: 'Store voice greeting',
-    description:
-      "Store the greeting the App recorded from a voice's first preview, so later previews replay it. It replaces a clip stored for the same voice and settings.",
-    params: VoiceStorePreviewClipInput,
-    result: VoiceStorePreviewClipOutput,
-    tier: 'act',
-    policy: personOnly,
-    keywords: ['voice', 'preview', 'greeting', 'sample', 'clip', 'store'],
+    keywords: ['voice', 'language', 'speak', 'accent', 'locale'],
   },
 } as const satisfies Record<string, OperationDefinition>;

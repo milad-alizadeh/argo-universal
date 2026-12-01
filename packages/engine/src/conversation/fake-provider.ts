@@ -1,12 +1,15 @@
-import type { ConversationAvailability } from '@repo/contracts';
+import type {
+  ConversationAvailability,
+  VoiceLanguage,
+  VoiceOption,
+} from '@repo/contracts';
 import type { ScreenImage } from '@repo/contracts/operations';
 import type {
   ConversationClosedReason,
   VoiceDelivery,
-  VoiceOption,
+  AccountVoices,
   ConversationProvider,
   ConversationProviderCall,
-  VoicePreviewRequest,
   ConversationProviderEvent,
   ConversationStartRequest,
 } from './provider';
@@ -19,8 +22,10 @@ export interface FakeVoiceOptions {
   connect?: number | 'manual';
   // Makes starting a call fail with this message.
   failStart?: string;
-  // The voices it lists; one by default.
+  // The voices the fake account lists; one by default.
   voices?: VoiceOption[];
+  // Makes reading the fake account's voices fail.
+  failVoices?: boolean;
   // Whether its calls take images, as a provider with the capability does; off by default.
   images?: boolean;
 }
@@ -36,12 +41,23 @@ const defaultConnectDelay = 400;
  * A Conversation provider that carries no audio, for Engine tests and for development (`ARGO_CONVERSATION_PROVIDER=fake`).
  * It implements the real interface; a test drives what the person says through the call it returns.
  */
+// What the fake account keeps, as the person's ChatGPT account would; `locales` are the languages asked for.
+type FakeAccount = {
+  voice: string | null;
+  language: VoiceLanguage;
+  locales: string[];
+};
+
 export class FakeConversationProvider implements ConversationProvider {
   public readonly id = 'fake';
   public readonly label = 'Fake Conversation provider';
   public readonly experimental = true;
   public readonly calls: FakeConversation[] = [];
-  public readonly previews: FakeConversation<VoicePreviewRequest>[] = [];
+  public readonly account: FakeAccount = {
+    voice: null,
+    language: 'auto',
+    locales: [],
+  };
   private options: FakeVoiceOptions;
 
   public constructor(options: FakeVoiceOptions = {}) {
@@ -60,10 +76,32 @@ export class FakeConversationProvider implements ConversationProvider {
     );
   }
 
-  public voices(): Promise<VoiceOption[]> {
-    return Promise.resolve(
-      this.options.voices ?? [{ id: 'fake', label: 'Fake voice' }],
-    );
+  public voices(locale: string): Promise<AccountVoices> {
+    if (this.options.failVoices === true)
+      return Promise.reject(new Error('The account cannot be read'));
+
+    this.account.locales.push(locale);
+
+    const voices = this.options.voices ?? [{ id: 'fake', label: 'Fake voice' }];
+
+    const voice =
+      voices.find(({ id }) => id === this.account.voice)?.id ??
+      voices[0]?.id ??
+      null;
+
+    return Promise.resolve({ voice, language: this.account.language, voices });
+  }
+
+  public chooseVoice(voice: string): Promise<void> {
+    this.account.voice = voice;
+
+    return Promise.resolve();
+  }
+
+  public chooseLanguage(language: VoiceLanguage): Promise<void> {
+    this.account.language = language;
+
+    return Promise.resolve();
   }
 
   public start(request: ConversationStartRequest): Promise<FakeConversation> {
@@ -79,15 +117,6 @@ export class FakeConversationProvider implements ConversationProvider {
     return Promise.resolve(call);
   }
 
-  public preview(
-    request: VoicePreviewRequest,
-  ): Promise<FakeConversation<VoicePreviewRequest>> {
-    const preview = new FakeConversation(request);
-    this.previews.push(preview);
-
-    return Promise.resolve(preview);
-  }
-
   private scheduleConnect(call: FakeConversation): void {
     const { connect = defaultConnectDelay } = this.options;
 
@@ -101,15 +130,6 @@ export class FakeConversationProvider implements ConversationProvider {
     if (!call) throw new Error('No Conversation was started');
 
     return call;
-  }
-
-  // The preview most recently started.
-  public get previewing(): FakeConversation<VoicePreviewRequest> {
-    const preview = this.previews.at(-1);
-
-    if (!preview) throw new Error('No voice preview was started');
-
-    return preview;
   }
 }
 

@@ -4,9 +4,8 @@ import type {
   VoicePeer,
   VoicePlayback,
 } from '../types/conversation-environment';
-import { BrowserClipPlayback, BrowserRecording } from './browser-clips';
 import { BrowserMicrophone } from './browser-microphone';
-import { BrowserSilence } from './browser-silence';
+import { BrowserSamplePlayback } from './browser-sample';
 import { LevelMeter } from './level-meter';
 import {
   firstVoiceStream,
@@ -17,8 +16,6 @@ import {
 import { AudioElementPlayback } from './speaker-sink';
 
 function streamOf(microphone: Microphone): MediaStream {
-  if (microphone instanceof BrowserSilence) return microphone.stream;
-
   if (!(microphone instanceof BrowserMicrophone))
     throw new Error('Not a browser microphone.');
 
@@ -104,12 +101,9 @@ const playVoice = (
 // The page's own pieces: the system microphone, a peer connection, and an audio element for the voice.
 export const browserConversationEnvironment: ConversationEnvironment = {
   openMicrophone,
-  openSilence: () => new BrowserSilence(),
   createPeer: () => new BrowserPeer(),
   playVoice,
-  recordVoice: (stream) =>
-    typeof MediaRecorder === 'undefined' ? null : new BrowserRecording(stream),
-  playClip: (clip, speaker) => new BrowserClipPlayback(clip, speaker),
+  playSample: (url, speaker) => new BrowserSamplePlayback(url, speaker),
 };
 
 // Whether this page can carry a call: it has a microphone to ask for and a peer connection to make.

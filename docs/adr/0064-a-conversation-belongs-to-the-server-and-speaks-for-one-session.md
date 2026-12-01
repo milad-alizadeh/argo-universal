@@ -50,17 +50,19 @@ Owner amendment, 2026-11-19. On live Conversations the Agent's answer showed twi
 
 ## Custom voices and instructions, open to Agents and the CLI
 
-Owner amendment, 2026-11-19 (#2469). The Conversation's Operations stay App-only, with these exceptions beside `conversation.hangUp`: `conversation.getSettings`, `voice.listVoices`, `voice.setVoice`, `voice.saveCustomVoice`, `voice.deleteCustomVoice`, `conversation.setInstructions`, `conversation.setOptions`, `conversation.listDevices` and `conversation.chooseDevices`. Agents and the CLI run them like any other settings change: reading is `read`, changing is `confirm`. They grant nothing, and change only what the next Conversation speaks with and is told, except volume and microphone gain (below). Starting, ending and previewing a Conversation, reading its status, turning Conversations on or off and choosing the Conversation provider stay the App's.
+Owner amendment, 2026-11-19 (#2469). The Conversation's Operations stay App-only, with these exceptions beside `conversation.hangUp`: `conversation.getSettings`, `voice.listVoices`, `voice.setVoice`, `voice.setLanguage`, `conversation.setInstructions`, `conversation.setOptions`, `conversation.listDevices` and `conversation.chooseDevices`. Agents and the CLI run them like any other settings change: reading is `read`, changing is `confirm`. They grant nothing, and change only what the next Conversation speaks with and is told, except volume and microphone gain (below). Starting, ending and previewing a Conversation, reading its status, turning Conversations on or off and choosing the Conversation provider stay the App's.
 
-- **A custom voice is a built-in voice plus a description.** GPT-Live cannot make a voice from a description; it has a fixed set of voices. A custom voice is therefore a name, one of the provider's built-in voices, and a description of how it speaks, which is sent with the Conversation's instructions.
-- **Argo's own instructions always come first.** A Conversation is told Argo's fixed instructions, then the custom voice's description, then the person's custom instructions, then the Session's briefing. Nothing the person writes comes before Argo's words.
-- **Settings are kept on the Server.** Custom voices, custom instructions and the chosen voice live in the Server's settings, so every Device reads the same values.
-- **A change applies from the next Conversation.** GPT-Live refuses new instructions on a running Conversation: a `session.update` sent on the control link is answered with `immutable_field_update`, "Instructions cannot be updated after initialization" (live probe, 2026-11-19, #2469). Codex never sends one on a WebRTC Conversation either. So the voice, a custom voice and the instructions are read when a Conversation is created.
+- **~~A custom voice is a built-in voice plus a description.~~** Superseded on 2026-12-01 by "The voice and its language belong to the ChatGPT account" below.
+- **Argo's own instructions always come first.** A Conversation is told Argo's fixed instructions, then the person's custom instructions, then the Session's briefing. Nothing the person writes comes before Argo's words.
+- **Settings are kept on the Server.** Custom instructions and the Conversation options live in the Server's settings, so every Device reads the same values. The voice and its language do not; see below.
+- **A change applies from the next Conversation.** GPT-Live refuses new instructions on a running Conversation: a `session.update` sent on the control link is answered with `immutable_field_update`, "Instructions cannot be updated after initialization" (live probe, 2026-11-19, #2469). Codex never sends one on a WebRTC Conversation either. So the voice and the instructions are read when a Conversation is created.
 - **Conversation options are Argo's, unless the service honours them.** `conversation.setOptions` keeps the filler words, an opening note, the idle timeout, the volume and the microphone gain. Only two go to GPT-Live: the filler words (`delegation.ack_filler`) and the opening note (a developer item in `initial_items`), both proven on the live service. Other session fields we probed, such as noise reduction, turn detection and text output, break the Conversation, so Argo does not offer them.
 - **Volume and microphone gain reach a running Conversation at once.** The App applies them to its own sound, so they travel in the Conversation status every App already watches, and a change from an Agent or the CLI is heard without a new Conversation. Everything else in the Conversation options applies from the next Conversation.
 - **Microphone and speaker stay each Device's own.** A Device keeps its own choice, since another Device has other microphones and speakers. Each App that can carry a Conversation reports its microphones, speakers and choice to the Server over its own Connection (the `conversation.devices` stream, App plumbing like `navigation.requests`), and subscribes again when they change. `conversation.listDevices` and `conversation.chooseDevices` act on one App: the one carrying the running Conversation, else the one that started the last Conversation, else the one that connected last. The Server pushes the choice to that App, which keeps it as if chosen in Settings › Conversation; a running Conversation moves to it at once.
 
 ## A voice's greeting is recorded once and replayed
+
+Superseded on 2026-12-01 by "The voice and its language belong to the ChatGPT account": a preview plays the provider's own sample, and no clip is recorded or stored.
 
 Owner amendment, 2026-11-19. A preview opens a provider call, so each tap in Settings › Conversation took several seconds, and a second tap while one loaded missed. The provider seam is unchanged: the Engine still relays only the offer and the answer, and still never hears a Conversation.
 
@@ -70,6 +72,17 @@ Owner amendment, 2026-11-19. A preview opens a provider call, so each tap in Set
 - **A clip is whole or not kept.** A preview let go of early, a recording that fails and an upload that fails keep nothing, so the next tap records again.
 - **Stored in the Server's home.** One file per clip under `voice-previews`, written whole or not at all. The Operations are App-only.
 - **Phones.** Only a browser or Electron page carries Conversation audio today, so only it records. A native App has no Conversation connection, and so no preview.
+
+## The voice and its language belong to the ChatGPT account
+
+Owner amendment, 2026-12-01 (#2813). Every voice Argo offered sounded alike and American, while Codex desktop and ChatGPT gave the owner a British voice. Codex desktop, read from ChatGPT.app 26.1120.50957 ([`docs/research/gpt-live-voice-accent.md`](../research/gpt-live-voice-accent.md) section 0), names no voice when it creates a call. It keeps the voice and the spoken language on the ChatGPT account, and lists voices from the account with an accent for each. Argo copies it rather than keeping its own.
+
+- **The account holds the voice and the language.** Choosing a voice writes the account's `voice_name`, and choosing a language writes `voice_main_language`, as Codex desktop does. ChatGPT and Codex use the same choice. The Server stores neither.
+- **The account lists the voices.** The voices offered are the ones the account lists for the spoken language, with each one's name, description, accent and sample. With the language on Auto-detect, the App's own language is asked for, as Codex desktop asks for its own.
+- **The languages are Codex desktop's.** Auto-detect, then the same language codes.
+- **A call names no voice.** The call is created with the fields Codex desktop sends, so the service speaks with the account's voice.
+- **A preview plays the provider's sample.** It makes no call, records nothing and stores nothing, so `voice.preview`, `voice.getPreviewClip` and `voice.storePreviewClip` are gone.
+- **No custom voices.** `voice.saveCustomVoice` and `voice.deleteCustomVoice` are gone. How the voice should speak goes in the person's instructions.
 
 ## Argo reads a Spoken answer; the voice sends no reply form
 

@@ -12,11 +12,8 @@ export const serverSettings = snakeCase.table(
     todoList: integer({ mode: 'boolean' }).notNull().default(true),
     // Whether Conversations are offered in the Composer (ADR-0064).
     conversations: integer({ mode: 'boolean' }).notNull().default(true),
-    // The Conversation provider and voice the next call uses; null until chosen, when the Server's own default applies.
+    // The Conversation provider the next call uses; null until chosen. Its voice is the ChatGPT account's (ADR-0064).
     conversationProvider: text(),
-    voiceName: text(),
-    // The person's custom voices, as JSON: each a name, a built-in voice and a description of how it speaks.
-    voiceCustomVoices: text({ mode: 'json' }).notNull().default('[]'),
     // What every Conversation is told after Argo's own instructions; empty when the person wrote none.
     conversationInstructions: text().notNull().default(''),
     // How every Conversation behaves, as JSON: filler, opening, idle timeout, volume and gain; `{}` for the defaults.

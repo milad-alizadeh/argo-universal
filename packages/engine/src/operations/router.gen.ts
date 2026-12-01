@@ -680,57 +680,13 @@ export function generatedOperations(runner: OperationRunner) {
             connectionSignal: ctx.connection.signal,
           }),
         ),
-      saveCustomVoice: authenticatedAppProcedure
-        .input(operations['voice.saveCustomVoice'].params)
-        .output(operations['voice.saveCustomVoice'].result)
+      setLanguage: authenticatedAppProcedure
+        .input(operations['voice.setLanguage'].params)
+        .output(operations['voice.setLanguage'].result)
         .mutation(({ input, ctx }) =>
           runner.run({
             kind: 'app',
-            id: 'voice.saveCustomVoice',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-          }),
-        ),
-      deleteCustomVoice: authenticatedAppProcedure
-        .input(operations['voice.deleteCustomVoice'].params)
-        .output(operations['voice.deleteCustomVoice'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'voice.deleteCustomVoice',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-          }),
-        ),
-      preview: authenticatedAppProcedure
-        .input(operations['voice.preview'].params)
-        .output(operations['voice.preview'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'voice.preview',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-          }),
-        ),
-      getPreviewClip: authenticatedAppProcedure
-        .input(operations['voice.getPreviewClip'].params)
-        .output(operations['voice.getPreviewClip'].result)
-        .query(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'voice.getPreviewClip',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-          }),
-        ),
-      storePreviewClip: authenticatedAppProcedure
-        .input(operations['voice.storePreviewClip'].params)
-        .output(operations['voice.storePreviewClip'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'voice.storePreviewClip',
+            id: 'voice.setLanguage',
             params: input,
             connectionSignal: ctx.connection.signal,
           }),

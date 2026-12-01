@@ -1,4 +1,3 @@
-import type { VoicePreviewClip } from '@repo/contracts';
 import type { ConversationDeviceChoice } from '../../src/features/conversation/stores/conversation-device-choice';
 import { ConversationMuteStore } from '../../src/features/conversation/stores/conversation-mute-store';
 import {
@@ -84,17 +83,11 @@ export class FakeConversationConnection implements ConversationConnection {
     return spectrum;
   }
 
-  public async preview(
-    answerFor: (offer: string) => Promise<string>,
-  ): Promise<void> {
-    await answerFor('v=0 listening offer');
-  }
+  // Every sample played, oldest first.
+  public readonly samples: string[] = [];
 
-  // Every stored greeting played, oldest first.
-  public readonly clips: VoicePreviewClip[] = [];
-
-  public playClip(clip: VoicePreviewClip): void {
-    this.clips.push(clip);
+  public playSample(url: string): void {
+    this.samples.push(url);
   }
 
   public endPreview(): void {}

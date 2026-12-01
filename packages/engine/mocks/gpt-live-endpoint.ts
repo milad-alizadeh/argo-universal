@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { FakeChatGptAccount } from './gpt-live-account';
 import {
   answer,
   bearerOf,
@@ -27,7 +28,8 @@ export type FakeEndpointOptions = {
 };
 
 /*
- * A local stand-in for the GPT-Live service: the call-creation POST and the control-link WebSocket.
+ * A local stand-in for the GPT-Live service: the call-creation POST, the control-link WebSocket, and the ChatGPT
+ * account that keeps the voice and the language.
  * Tests reply with recorded events (`gpt-live-frames.ts`) through `send`; nothing here reaches the live service.
  */
 export class FakeGptLiveEndpoint {
@@ -41,6 +43,7 @@ export class FakeGptLiveEndpoint {
   public callGone = false;
   // While true the service answers no ping, as a link gone quiet without closing.
   public silent = false;
+  public readonly account: FakeChatGptAccount;
   private readonly http: Server;
   private readonly sockets = new WebSocketServer({
     noServer: true,
@@ -49,9 +52,11 @@ export class FakeGptLiveEndpoint {
   private port = 0;
 
   public constructor(private readonly options: FakeEndpointOptions) {
-    this.http = createServer(
-      (request, response) =>
-        void this.create(request).then((reply) => answer(response, reply)),
+    this.account = new FakeChatGptAccount(options.accepts);
+    this.http = createServer((request, response) =>
+      this.account.handles(request)
+        ? answer(response, this.account.reply(request))
+        : void this.create(request).then((reply) => answer(response, reply)),
     );
     this.http.on('upgrade', (request, socket, head) =>
       this.upgrade(request, socket, head),

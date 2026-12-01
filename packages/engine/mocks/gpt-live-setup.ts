@@ -53,6 +53,7 @@ const providerFor = (
   createGptLiveProvider({
     auth,
     callsUrl: `${endpoint.httpBase}/backend-api/codex/realtime/calls`,
+    accountUrl: `${endpoint.httpBase}/backend-api`,
     linkUrl: `${endpoint.linkBase}/v1/live`,
     ...timing,
   });

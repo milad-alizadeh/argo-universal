@@ -54,9 +54,9 @@ const searchOf = (typed: Typed): DrillProps['search'] => ({
 });
 
 /*
- * The Conversation row and the voices it opens (Paper "2 · Picker", option A): a search over names and descriptions, the
- * person's voices with play and edit, a row to add one, then the provider's voices with play. A desktop window opens
- * them in a popover under the row; a phone pushes them as a page with the search in its header.
+ * The Conversation row and the voices it opens (Paper "2 · Picker", option A): a search over names, descriptions and
+ * accents, then the voices the person's account lists, each with play where the account has a sample. A desktop window
+ * opens them in a popover under the row; a phone pushes them as a page with the search in its header.
  */
 export function VoicePicker(props: VoicePickerProps): ReactElement {
   const [query, setQuery] = useState('');
