@@ -1,5 +1,4 @@
 import {
-  CustomVoice,
   defaultConversationOptions,
   ConversationOptionsChange,
   type ConversationOptions,
@@ -19,9 +18,6 @@ import {
 export interface StoredConversationSettings {
   enabled: boolean;
   provider: string | null;
-  // A built-in voice's id or a custom voice's.
-  voice: string | null;
-  customVoices: CustomVoice[];
   // What every call is told after Argo's own instructions; empty for none.
   instructions: string;
   options: ConversationOptions;
@@ -31,8 +27,6 @@ export interface StoredConversationSettings {
 export const defaultConversationSettings: StoredConversationSettings = {
   enabled: true,
   provider: null,
-  voice: null,
-  customVoices: [],
   instructions: '',
   options: defaultConversationOptions,
 };
@@ -63,16 +57,12 @@ const storedOf = (
 ): StoredConversationSettings => ({
   enabled: row.conversations,
   provider: row.conversationProvider,
-  voice: row.voiceName,
-  customVoices: storedCustomVoices.parse(row.voiceCustomVoices),
   instructions: row.conversationInstructions,
   options: {
     ...defaultConversationOptions,
     ...storedOptions.parse(row.conversationOptions),
   },
 });
-
-const storedCustomVoices = z.array(CustomVoice);
 
 const optionRejections = createRejectionCounter('Stored Conversation options');
 
@@ -97,8 +87,6 @@ const rowOf = (
   singleton: 1,
   conversations: settings.enabled,
   conversationProvider: settings.provider,
-  voiceName: settings.voice,
-  voiceCustomVoices: settings.customVoices,
   conversationInstructions: settings.instructions,
   conversationOptions: settings.options,
 });

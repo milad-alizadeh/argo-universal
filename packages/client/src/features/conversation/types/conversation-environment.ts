@@ -1,4 +1,3 @@
-import type { VoicePreviewClip } from '@repo/contracts';
 import type { SharedValue } from 'react-native-reanimated';
 import type { VoiceBands } from './conversation-connection';
 
@@ -25,14 +24,6 @@ export interface VoicePlayback {
   spectrum: (into: Float32Array) => void;
 }
 
-// The voice being recorded, to keep as a preview's greeting (ADR-0064).
-export interface VoiceRecording {
-  // Stops recording and returns what was heard as a clip; null when nothing could be recorded.
-  finish: () => Promise<VoicePreviewClip | null>;
-  // Stops recording and throws what was heard away.
-  cancel: () => void;
-}
-
 // A peer connection reduced to what a call needs.
 export interface VoicePeer<Stream = MediaStream> {
   // Sends the microphone up and opens the channel the provider expects; returns the complete offer.
@@ -51,14 +42,10 @@ export interface VoicePeer<Stream = MediaStream> {
 export interface ConversationEnvironment<Stream = MediaStream> {
   // Opens this microphone, or the system's for null; fails when it is refused or gone.
   openMicrophone: (device: string | null) => Promise<Microphone>;
-  // Silence to send in place of the microphone, for a connection that only listens.
-  openSilence: () => Microphone;
   createPeer: () => VoicePeer<Stream>;
   playVoice: (stream: Stream, speaker: string | null) => VoicePlayback;
-  // Records the voice as it arrives; null where the page cannot record.
-  recordVoice: (stream: Stream) => VoiceRecording | null;
-  // Plays a stored greeting on this speaker, or the system's for null.
-  playClip: (clip: VoicePreviewClip, speaker: string | null) => VoicePlayback;
+  // Plays a voice's sample from its address on this speaker, or the system's for null.
+  playSample: (url: string, speaker: string | null) => VoicePlayback;
   // Where native code writes both voices' bands on the UI thread; only a phone has it.
   bands?: SharedValue<VoiceBands>;
 }

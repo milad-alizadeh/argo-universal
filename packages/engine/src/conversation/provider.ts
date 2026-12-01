@@ -2,6 +2,8 @@ import type {
   ConversationAvailability,
   ConversationLimit,
   ConversationTrouble,
+  VoiceLanguage,
+  VoiceOption,
 } from '@repo/contracts';
 import type { ScreenImage } from '@repo/contracts/operations';
 
@@ -59,13 +61,9 @@ export type VoiceDelivery = 'speak' | 'background';
 // Time-sensitive instructions such as permission questions only go over a live link.
 export type VoiceReplay = 'rejoin' | 'live';
 
-// What the person chose for every call: the voice, how it speaks, and what it is told.
+// What the person chose for every call: what it is told and how it hands work over. The voice is the account's (ADR-0064).
 export interface ConversationSetup {
-  // A voice the provider lists; the provider's own default when left out.
-  voice?: string;
-  // How a custom voice speaks; told to the voice after the provider's own instructions.
-  style?: string;
-  // The person's custom instructions; told after the style.
+  // The person's custom instructions; told after Argo's own.
   instructions?: string;
   // Whether the voice says a short line when it hands a request over; the provider's own default when left out.
   filler?: boolean;
@@ -78,16 +76,6 @@ export interface ConversationStartRequest extends ConversationSetup {
   offer: string;
   // What the voice is told about the Session before it speaks; it comes last.
   briefing: string;
-}
-
-// A call that only lets the person hear a voice: it opens no microphone and its voice says `words` once.
-export interface VoicePreviewRequest {
-  // The App's connection offer; it carries no microphone.
-  offer: string;
-  voice: string;
-  // How a custom voice speaks, so the person hears it before saving it.
-  style?: string;
-  words: string;
 }
 
 export interface ConversationProviderCall {
@@ -105,11 +93,12 @@ export interface ConversationProviderCall {
   end: () => void;
 }
 
-export interface VoiceOption {
-  id: string;
-  label: string;
-  // Only what the provider itself publishes about the voice.
-  description?: string;
+// The voice and the language the person's account keeps, and the voices it lists for that language (ADR-0064).
+export interface AccountVoices {
+  // The voice a call speaks with; null when the account lists none.
+  voice: string | null;
+  language: VoiceLanguage;
+  voices: VoiceOption[];
 }
 
 export interface ConversationProvider {
@@ -119,10 +108,12 @@ export interface ConversationProvider {
   readonly experimental: boolean;
   // Whether a call can start now, and if not, why.
   availability: () => Promise<ConversationAvailability>;
-  voices: () => Promise<VoiceOption[]>;
+  // The account's voices for the language it keeps; `locale` is the App's language, asked for while that is auto.
+  voices: (locale: string) => Promise<AccountVoices>;
+  // Keep a voice from `voices`, or the language spoken, on the account, for the next call.
+  chooseVoice: (voice: string) => Promise<void>;
+  chooseLanguage: (language: VoiceLanguage) => Promise<void>;
   start: (
     request: ConversationStartRequest,
   ) => Promise<ConversationProviderCall>;
-  // A call whose voice speaks the request's words first; the caller ends it.
-  preview: (request: VoicePreviewRequest) => Promise<ConversationProviderCall>;
 }

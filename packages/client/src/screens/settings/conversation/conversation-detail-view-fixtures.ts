@@ -36,6 +36,7 @@ export const usableVoice: ConversationSettings = {
   enabled: true,
   provider: 'gpt-live',
   voice: 'cove',
+  language: 'auto',
   providers: [
     {
       id: 'gpt-live',
@@ -48,7 +49,6 @@ export const usableVoice: ConversationSettings = {
     { id: 'cove', label: 'Cove' },
     { id: 'marin', label: 'Marin' },
   ],
-  customVoices: [],
   instructions: '',
   options: defaultConversationOptions,
 };
@@ -76,43 +76,45 @@ export const stableVoice: ConversationSettings = {
   })),
 };
 
-// The provider's voices, each described; sample words, not any provider's.
+// The account's voices, each described with its accent and a sample; sample words, not any provider's.
 const describedVoices: ConversationSettings['voices'] = [
-  { id: 'cove', label: 'Cove', description: 'Calm and even, for long answers' },
-  { id: 'juniper', label: 'Juniper', description: 'Bright and quick' },
-  { id: 'maple', label: 'Maple', description: 'Warm and low' },
-  { id: 'sol', label: 'Sol', description: 'Clear and steady' },
+  {
+    id: 'cove',
+    label: 'Cove',
+    description: 'Calm and even, for long answers',
+    accent: 'American',
+    previewUrl: 'https://cdn.example.com/voices/cove.wav',
+  },
+  {
+    id: 'juniper',
+    label: 'Juniper',
+    description: 'Bright and quick',
+    accent: 'British',
+    previewUrl: 'https://cdn.example.com/voices/juniper.wav',
+  },
+  {
+    id: 'maple',
+    label: 'Maple',
+    description: 'Warm and low',
+    accent: 'Irish',
+  },
+  {
+    id: 'sol',
+    label: 'Sol',
+    description: 'Clear and steady',
+    accent: 'British',
+    previewUrl: 'https://cdn.example.com/voices/sol.wav',
+  },
 ];
 
-const pirate = {
-  id: 'pirate',
-  label: 'Pirate',
-  baseVoice: 'sol',
-  description: 'Speaks like a cheerful pirate, slowly.',
-};
-
-// The person's own voices, one of them chosen, and instructions for every call.
-export const customVoices: ConversationSettings = {
+// The account's voices for English, a British one chosen, and instructions for every call.
+export const accountVoices: ConversationSettings = {
   ...usableVoice,
-  voice: 'pirate',
+  voice: 'sol',
+  language: 'en',
   voices: describedVoices,
-  customVoices: [
-    pirate,
-    {
-      id: 'narrator',
-      label: 'Narrator',
-      baseVoice: 'cove',
-      description: 'A calm documentary narrator, unhurried and warm.',
-    },
-  ],
   instructions: 'Call me Sam. Keep answers under two sentences.',
 };
-
-// The form open on a custom voice to edit it.
-export const editing = { voice: pirate };
-
-// The form open empty to add a custom voice.
-export const adding = {};
 
 // A level that holds still, so a story draws the same glyph every time.
 const heldAt = (level: number): DeviceMetersState['microphone'] => ({

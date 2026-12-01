@@ -1,41 +1,34 @@
 import type {
-  CustomVoice,
-  CustomVoiceInput,
   ConversationOptions,
   ConversationOptionsChange,
-  VoiceList,
-  VoicePreviewClipInput,
   ConversationSettings,
   ConversationSettingsChange,
+  VoiceLanguage,
+  VoiceList,
 } from '@repo/contracts';
 import type {
   StoredConversationSettings,
   ConversationSettingsStore,
 } from './conversation-settings';
-import {
-  deletedCustomVoice,
-  listedVoices,
-  previewedConversation,
-  savedCustomVoices,
-  type PreviewedVoice,
-} from './custom-voices';
 import type { ConversationSetup, ConversationProvider } from './provider';
+import { unavailable, noProviderReason } from './unavailable';
 import {
-  changedSettings,
+  accountVoicesOf,
+  kept,
+  requireProvider,
+  requireVoice,
+  serverLocale,
   settingsOf,
   setupOf,
-  voicesOf,
 } from './voice-choice-rules';
 
 export { settingsOf } from './voice-choice-rules';
 
-// What Operations read and change about the next call: its voice, the person's custom voices, and its instructions.
+// What Operations read and change about the next call: the account's voice and language, and what the Server keeps.
 export interface VoiceChoicesPort {
-  settings: () => Promise<ConversationSettings>;
+  settings: (locale?: string) => Promise<ConversationSettings>;
   change: (change: ConversationSettingsChange) => Promise<ConversationSettings>;
-  voices: () => Promise<VoiceList>;
-  saveCustomVoice: (input: CustomVoiceInput) => Promise<CustomVoice>;
-  deleteCustomVoice: (id: string) => Promise<VoiceList>;
+  voices: (locale?: string) => Promise<VoiceList>;
   setInstructions: (instructions: string) => Promise<ConversationSettings>;
   setConversationOptions: (
     change: ConversationOptionsChange,
@@ -61,48 +54,31 @@ export class VoiceChoices implements VoiceChoicesPort {
     return this.store.read().enabled;
   }
 
-  public settings(): Promise<ConversationSettings> {
-    return settingsOf(this.store.read(), this.provider());
+  public settings(locale?: string): Promise<ConversationSettings> {
+    return settingsOf(this.store.read(), this.provider(), locale);
   }
 
+  // The voice and the language go to the account, as Codex desktop keeps them; the rest is the Server's.
   public async change(
     change: ConversationSettingsChange,
   ): Promise<ConversationSettings> {
-    const stored = this.store.read();
-    await this.keep(await changedSettings(stored, change, this.provider()));
+    const provider = this.provider();
+    requireProvider(change.provider, provider);
 
-    return this.settings();
+    if (change.language !== undefined)
+      await this.chooseLanguage(change.language);
+
+    if (change.voice !== undefined)
+      await this.chooseVoice(change.voice, change.locale);
+    await this.keep(kept(this.store.read(), change, provider));
+
+    return this.settings(change.locale);
   }
 
-  public async voices(): Promise<VoiceList> {
-    const builtIn = await voicesOf(this.provider());
+  public async voices(locale = serverLocale()): Promise<VoiceList> {
+    const { voices } = await accountVoicesOf(this.provider(), locale);
 
-    return { voices: listedVoices(builtIn, this.store.read().customVoices) };
-  }
-
-  public async saveCustomVoice(input: CustomVoiceInput): Promise<CustomVoice> {
-    const builtIn = await voicesOf(this.provider());
-    const stored = this.store.read();
-
-    const { saved, custom } = savedCustomVoices(
-      stored.customVoices,
-      input,
-      builtIn,
-    );
-
-    await this.keep({ ...stored, customVoices: custom });
-
-    return saved;
-  }
-
-  // A deleted voice that was chosen is chosen no longer.
-  public async deleteCustomVoice(id: string): Promise<VoiceList> {
-    const stored = this.store.read();
-    const customVoices = deletedCustomVoice(stored.customVoices, id);
-    const voice = stored.voice === id ? null : stored.voice;
-    await this.keep({ ...stored, customVoices, voice });
-
-    return this.voices();
+    return { voices };
   }
 
   public async setInstructions(
@@ -126,24 +102,31 @@ export class VoiceChoices implements VoiceChoicesPort {
     return this.store.read().options;
   }
 
-  // The voice a preview plays, refused when it is not there.
-  public async previewed(
-    input: VoicePreviewClipInput,
-  ): Promise<PreviewedVoice> {
-    const builtIn = await voicesOf(this.provider());
-
-    return previewedConversation(
-      input,
-      this.store.read().customVoices,
-      builtIn,
-    );
+  // What the next call is told; it speaks with the account's voice.
+  public setup(): ConversationSetup {
+    return setupOf(this.store.read());
   }
 
-  // What the next call speaks with and is told.
-  public async setup(): Promise<ConversationSetup> {
-    const builtIn = await voicesOf(this.provider());
+  private requiredProvider(): ConversationProvider {
+    const provider = this.provider();
 
-    return setupOf(this.store.read(), builtIn);
+    if (!provider) throw unavailable(noProviderReason);
+
+    return provider;
+  }
+
+  private async chooseVoice(
+    voice: string,
+    locale = serverLocale(),
+  ): Promise<void> {
+    const provider = this.requiredProvider();
+    const { voices } = await provider.voices(locale);
+    requireVoice(voice, voices);
+    await provider.chooseVoice(voice);
+  }
+
+  private chooseLanguage(language: VoiceLanguage): Promise<void> {
+    return this.requiredProvider().chooseLanguage(language);
   }
 
   private async keep(stored: StoredConversationSettings): Promise<void> {

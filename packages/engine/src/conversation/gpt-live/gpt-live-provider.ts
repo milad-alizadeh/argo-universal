@@ -1,29 +1,27 @@
-import type { ConversationAvailability } from '@repo/contracts';
+import type { ConversationAvailability, VoiceLanguage } from '@repo/contracts';
 import type { WebSocket } from 'ws';
 import type {
-  VoiceOption,
-  VoicePreviewRequest,
+  AccountVoices,
   ConversationProvider,
   ConversationStartRequest,
 } from '../provider';
 import { codexAppServerAuth, type CodexAuth } from './codex-auth';
+import { ChatGptAccount } from './gpt-live-account';
 import { GptLiveCall } from './gpt-live-call';
-import {
-  callInstructions,
-  previewInstructionsOf,
-} from './gpt-live-instructions';
+import { callInstructions } from './gpt-live-instructions';
 import {
   createCall,
   joinLink,
   TokenRejected,
   type CallOpening,
 } from './gpt-live-requests';
-import { gptLiveConversations } from './gpt-live-voices';
 
 export type GptLiveOptions = {
   auth?: CodexAuth;
   // Where a call is created, and where its control link joins (the call id is appended).
   callsUrl?: string;
+  // Where the ChatGPT account keeps the voice and the language spoken.
+  accountUrl?: string;
   linkUrl?: string;
   // How long a lost control link may stay down before the call ends.
   lostLinkMs?: number;
@@ -39,15 +37,13 @@ const pingEveryMs = 15_000;
 const settingsOf = (options: GptLiveOptions): Required<GptLiveOptions> => ({
   auth: codexAppServerAuth(),
   callsUrl: 'https://chatgpt.com/backend-api/codex/realtime/calls',
+  accountUrl: 'https://chatgpt.com/backend-api',
   linkUrl: 'wss://api.openai.com/v1/live',
   lostLinkMs: lostLinkLimitMs,
   pingMs: pingEveryMs,
   missedPong: (): void => {},
   ...options,
 });
-
-// The service speaks first only when asked on the control link; its instructions alone leave it silent (live probe, 2026-11-19).
-const sayExactly = (words: string): string => `Say exactly: "${words}"`;
 
 /*
  * The GPT-Live Conversation provider: a call on the person's ChatGPT subscription, with the token asked from the installed Codex each time.
@@ -58,9 +54,13 @@ export class GptLiveProvider implements ConversationProvider {
   public readonly label = 'GPT-Live';
   public readonly experimental = true;
   private readonly settings: Required<GptLiveOptions>;
+  private readonly account: ChatGptAccount;
 
   public constructor(options: GptLiveOptions = {}) {
     this.settings = settingsOf(options);
+    this.account = new ChatGptAccount(this.settings.accountUrl, () =>
+      this.token(),
+    );
   }
 
   public async availability(): Promise<ConversationAvailability> {
@@ -71,8 +71,16 @@ export class GptLiveProvider implements ConversationProvider {
       : { usable: false, reason: reading.reason };
   }
 
-  public voices(): Promise<VoiceOption[]> {
-    return Promise.resolve(gptLiveConversations);
+  public voices(locale: string): Promise<AccountVoices> {
+    return this.account.voices(locale);
+  }
+
+  public chooseVoice(voice: string): Promise<void> {
+    return this.account.chooseVoice(voice);
+  }
+
+  public chooseLanguage(language: VoiceLanguage): Promise<void> {
+    return this.account.chooseLanguage(language);
   }
 
   public start(request: ConversationStartRequest): Promise<GptLiveCall> {
@@ -80,22 +88,9 @@ export class GptLiveProvider implements ConversationProvider {
       offer: request.offer,
       instructions: callInstructions(request),
       briefing: request.briefing,
-      voice: request.voice,
       filler: request.filler,
       opening: request.opening,
     });
-  }
-
-  public async preview(request: VoicePreviewRequest): Promise<GptLiveCall> {
-    const call = await this.open({
-      offer: request.offer,
-      instructions: previewInstructionsOf(request.style),
-      voice: request.voice,
-    });
-
-    call.tell(sayExactly(request.words), 'speak');
-
-    return call;
   }
 
   private async open(opening: CallOpening): Promise<GptLiveCall> {

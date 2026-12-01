@@ -9,8 +9,6 @@ export class TokenRejected extends Error {
 
 const model = 'gpt-live-1.1-codex';
 
-export const defaultVoice = 'cove';
-
 // Both the call's creation and its control link carry this, or the service refuses them.
 const alpha = 'quicksilver=v2';
 
@@ -22,11 +20,10 @@ const forbidden = 403;
 
 const rejectedStatuses = new Set([unauthorized, forbidden]);
 
-// What a call is created from: the App's offer, what the voice is told, and the voice.
+// What a call is created from: the App's offer and what the voice is told. It speaks with the account's voice.
 export type CallOpening = {
   offer: string;
   instructions: string;
-  voice?: string;
   briefing?: string;
   // Whether the voice says a short line when it hands work over; the service's own default when left out.
   filler?: boolean;
@@ -43,12 +40,12 @@ type SeededItem = {
 /*
  * The session a call starts with, as the ChatGPT route reads it: the service sets its type itself and refuses one sent.
  * `ack_filler` and `initial_items` are the only options it was seen to honour; noise reduction, turn detection and
- * text output make it drop the call (live probe, 2026-11-19, #2469).
+ * text output make it drop the call (live probe, 2026-11-19, #2469). It names no voice, as Codex desktop names none,
+ * so the service speaks with the ChatGPT account's voice (ADR-0064).
  */
 type CallSession = {
   model: string;
   instructions: string;
-  audio: { output: { voice: string } };
   delegation: { type: 'client'; ack_filler?: boolean };
   initial_items?: SeededItem[];
 };
@@ -63,7 +60,6 @@ function sessionOf(opening: CallOpening): CallSession {
   const session: CallSession = {
     model,
     instructions: opening.instructions,
-    audio: { output: { voice: opening.voice ?? defaultVoice } },
     delegation: { type: 'client', ack_filler: opening.filler },
   };
 

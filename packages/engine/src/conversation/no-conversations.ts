@@ -36,17 +36,10 @@ export const noConversations: ConversationsPort = {
     settings: () => settingsOf(defaultConversationSettings, null),
     change: refused,
     voices: () => Promise.resolve({ voices: [] }),
-    saveCustomVoice: refused,
-    deleteCustomVoice: refused,
     setInstructions: refused,
     setConversationOptions: refused,
   },
   devices: new ConversationDevices(() => null),
-  preview: () => Promise.reject(unavailable(notAvailable)),
-  previewClips: {
-    get: () => Promise.resolve({ clip: null }),
-    store: refused,
-  },
   watch: async function* () {
     await Promise.resolve();
     yield noStatus;

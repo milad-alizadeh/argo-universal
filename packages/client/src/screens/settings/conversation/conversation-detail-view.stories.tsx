@@ -3,9 +3,7 @@ import { action } from 'storybook/actions';
 import { within } from 'storybook/test';
 import { ConversationDetailView } from './conversation-detail-view';
 import {
-  adding,
-  customVoices,
-  editing,
+  accountVoices,
   idleMeters,
   namedDevices,
   speakingMeters,
@@ -22,7 +20,6 @@ const meta = {
     voice: { control: false },
     devices: { control: false },
     meters: { control: false },
-    editor: { control: false },
     adjustsGain: { control: 'boolean' },
     saving: { control: 'boolean' },
     error: { control: 'text' },
@@ -36,13 +33,10 @@ const meta = {
     onEnabledChange: action('turn Conversations on or off'),
     onProviderChange: action('choose the Conversation provider'),
     onVoiceChange: action('choose the voice'),
+    onLanguageChange: action('choose the language spoken'),
     onPreviewVoice: action('play a voice'),
     onInstructionsChange: action('keep the instructions'),
     onConversationOptionsChange: action('change the call options'),
-    onEditorChange: action('open or close the custom voice form'),
-    onSaveCustomVoice: action('save a custom voice'),
-    onDeleteCustomVoice: action('delete a custom voice'),
-    onPreviewCustomVoice: action('play a custom voice'),
     onDevicesChange: action('choose the microphone or speaker'),
     onRetry: action('retry loading Conversation settings'),
   },
@@ -70,39 +64,28 @@ async function openVoices({
 // Paper "Option D", where the App holds the call: each device's level after its name, and the Speaker's test sound at the row's end.
 export const UsableProvider: Story = {};
 
-// The person's own voices, one of them chosen, and instructions for every call.
-export const CustomVoices: Story = {
-  args: { voice: { status: 'loaded', settings: customVoices } },
+// The account's voices for English, a British one chosen, and instructions for every call.
+export const AccountVoices: Story = {
+  args: { voice: { status: 'loaded', settings: accountVoices } },
 };
 
-// The Conversation row's popover: the person's voices with play and edit, a row to add one, then the provider's.
+// The Conversation row's popover: the account's voices with their accents, and play where the account has a sample.
 export const VoicePopover: Story = {
-  args: { voice: { status: 'loaded', settings: customVoices } },
+  args: { voice: { status: 'loaded', settings: accountVoices } },
   play: async (context) => {
     await openVoices(context);
   },
 };
 
-// A search narrows the popover by name and description.
+// A search narrows the popover by name, description and accent.
 export const Searching: Story = {
-  args: { voice: { status: 'loaded', settings: customVoices } },
+  args: { voice: { status: 'loaded', settings: accountVoices } },
   play: async (context) => {
     const page = await openVoices(context);
     await context.userEvent.type(
       page.getByRole('searchbox', { name: 'Search voices' }),
-      'calm',
+      'british',
     );
-  },
-};
-
-export const Adding: Story = {
-  args: { voice: { status: 'loaded', settings: customVoices }, editor: adding },
-};
-
-export const Editing: Story = {
-  args: {
-    voice: { status: 'loaded', settings: customVoices },
-    editor: editing,
   },
 };
 

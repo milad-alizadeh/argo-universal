@@ -15,34 +15,24 @@ function recorded(): Recorded {
     setInstructions: (text) => asked.push(`instructions:${text}`),
     setConversationOptions: (change) =>
       asked.push(`options:${JSON.stringify(change)}`),
-    saveCustomVoice: (voice) => asked.push(`save:${JSON.stringify(voice)}`),
-    deleteCustomVoice: (id) => asked.push(`delete:${id}`),
-    preview: (voice, custom) =>
-      asked.push(
-        custom
-          ? `preview:${voice}:${JSON.stringify(custom)}`
-          : `preview:${voice}`,
-      ),
+    preview: (url) => asked.push(`preview:${url}`),
     retry: () => asked.push('retry'),
   });
 
   return { asked, controls };
 }
 
-const pirate = {
-  id: 'pirate',
-  label: ' Pirate ',
-  baseVoice: 'sol',
-  description: 'Speaks like a pirate.',
-};
-
 describe('Conversation settings controls', () => {
-  it('keeps a picked voice for the next call and plays its greeting', () => {
+  it('keeps a picked voice and language for the next call', () => {
     const { asked, controls } = recorded();
 
     controls.onVoiceChange('sol');
+    controls.onLanguageChange('en');
 
-    expect(asked).toEqual(['change:{"voice":"sol"}', 'preview:sol']);
+    expect(asked).toEqual([
+      'change:{"voice":"sol"}',
+      'change:{"language":"en"}',
+    ]);
   });
 
   it('plays nothing when Conversations or the provider change', () => {
@@ -57,12 +47,12 @@ describe('Conversation settings controls', () => {
     ]);
   });
 
-  it('plays a voice without choosing it', () => {
+  it("plays a voice's sample without choosing it", () => {
     const { asked, controls } = recorded();
 
-    controls.onPreviewVoice('maple');
+    controls.onPreviewVoice('https://cdn.example.com/maple.wav');
 
-    expect(asked).toEqual(['preview:maple']);
+    expect(asked).toEqual(['preview:https://cdn.example.com/maple.wav']);
   });
 
   it('keeps the instructions and the call options', () => {
@@ -74,20 +64,6 @@ describe('Conversation settings controls', () => {
     expect(asked).toEqual([
       'instructions:Call me Sam.',
       'options:{"volume":80}',
-    ]);
-  });
-
-  it('saves a custom voice trimmed, hears it before it is saved, and deletes it', () => {
-    const { asked, controls } = recorded();
-
-    controls.onPreviewCustomVoice(pirate);
-    controls.onSaveCustomVoice(pirate);
-    controls.onDeleteCustomVoice('pirate');
-
-    expect(asked).toEqual([
-      'preview:sol:{"label":"Pirate","description":"Speaks like a pirate."}',
-      'save:{"id":"pirate","label":"Pirate","baseVoice":"sol","description":"Speaks like a pirate."}',
-      'delete:pirate',
     ]);
   });
 });

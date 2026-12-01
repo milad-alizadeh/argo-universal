@@ -12,10 +12,7 @@ import type {
   ConversationSettingsLoad,
 } from './conversation-detail-view-props';
 import { controlsOf } from './conversation-settings-controls';
-import {
-  useCustomVoiceChanges,
-  type CustomVoiceChanges,
-} from './use-custom-voice-changes';
+import { appLocale } from './voice-languages';
 
 type Controls = Omit<
   ConversationDetailViewProps,
@@ -48,7 +45,10 @@ function useKeepAnswer(): SettingsAnswer {
 
   return {
     onSuccess: (settings) =>
-      cache.setQueryData(trpc.conversation.getSettings.queryKey(), settings),
+      cache.setQueryData(
+        trpc.conversation.getSettings.queryKey({ locale: appLocale() }),
+        settings,
+      ),
   };
 }
 
@@ -80,51 +80,38 @@ const errorOf = (changes: SettingsChanges): string | undefined =>
 
 type Asked = Omit<Parameters<typeof controlsOf>[0], 'preview' | 'retry'>;
 
-// What the page's controls ask of the Server.
-const askedOf = (
-  settings: SettingsChanges,
-  custom: CustomVoiceChanges,
-): Asked => ({
-  change: (changed) => settings.change.mutate(changed),
+// What the page's controls ask of the Server; a voice is checked against the list for the App's language, the one the page shows.
+const askedOf = (settings: SettingsChanges): Asked => ({
+  change: (changed) =>
+    settings.change.mutate({ ...changed, locale: appLocale() }),
   setInstructions: (text) =>
     settings.instructions.mutate({ instructions: text }),
   setConversationOptions: (changed) => settings.options.mutate(changed),
-  saveCustomVoice: custom.save,
-  deleteCustomVoice: custom.remove,
 });
 
-// The custom voice form as the page shows it; saving and deleting reach the page through its controls.
-const editorOf = (
-  custom: CustomVoiceChanges,
-): Pick<CustomVoiceChanges, 'editor' | 'editorError' | 'onEditorChange'> => ({
-  editor: custom.editor,
-  editorError: custom.editorError,
-  onEditorChange: custom.onEditorChange,
-});
-
-// What the page shows besides its controls: the settings, a change in flight or failed, and the custom voice form.
+// What the page shows besides its controls: the settings, and a change in flight or failed.
 const shownOf = (
   load: ReturnType<typeof loadState>,
   settings: SettingsChanges,
-  custom: CustomVoiceChanges,
 ): Omit<Controls, keyof ReturnType<typeof controlsOf>> => ({
   voice: load,
   saving: settings.change.isPending,
   error: errorOf(settings),
-  ...editorOf(custom),
 });
 
+// The voices are the ones the account lists for the App's language while the account's language is Auto-detect.
 export function useConversationSettings(): Controls {
-  const query = useQuery(useTRPC().conversation.getSettings.queryOptions());
+  const query = useQuery(
+    useTRPC().conversation.getSettings.queryOptions({ locale: appLocale() }),
+  );
+
   const settings = useSettingsChanges();
-  const pick = (voice: string): void => settings.change.mutate({ voice });
-  const custom = useCustomVoiceChanges(pick);
   const preview = useVoicePreview();
   const load = loadState(useConnectionState() === 'open', query);
   const retry = (): void => void query.refetch();
 
   return {
-    ...shownOf(load, settings, custom),
-    ...controlsOf({ ...askedOf(settings, custom), preview, retry }),
+    ...shownOf(load, settings),
+    ...controlsOf({ ...askedOf(settings), preview, retry }),
   };
 }

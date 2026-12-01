@@ -15,21 +15,12 @@ const argoInstructions = [
   'Never say a request was allowed or rejected until Argo replies; then say what Argo replied.',
 ].join(' ');
 
-const previewInstructions =
-  'This call only lets the person hear your voice. Say what you are asked to say, exactly, and nothing more.';
-
-// What the person chose, each part labelled and left out when they gave none.
-const chosen = ({ style, instructions }: ConversationSetup): string[] => [
-  ...(style ? [`How you speak: ${style}`] : []),
-  ...(instructions
+// The person's own instructions, labelled, and left out when they gave none.
+const chosen = ({ instructions }: ConversationSetup): string[] =>
+  instructions
     ? [`The person's own instructions for every call: ${instructions}`]
-    : []),
-];
+    : [];
 
-// Argo's instructions, then the voice's style and the person's instructions.
+// Argo's instructions, then the person's.
 export const callInstructions = (setup: ConversationSetup): string =>
   [argoInstructions, ...chosen(setup)].join('\n');
-
-// A preview speaks in the style the person is trying out.
-export const previewInstructionsOf = (style: string | undefined): string =>
-  [previewInstructions, ...chosen({ style })].join('\n');

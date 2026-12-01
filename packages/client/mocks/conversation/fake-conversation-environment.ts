@@ -1,10 +1,8 @@
-import type { VoicePreviewClip } from '@repo/contracts';
 import type {
   Microphone,
   ConversationEnvironment,
   VoicePeer,
   VoicePlayback,
-  VoiceRecording,
 } from '../../src/features/conversation/types/conversation-environment';
 
 // The connection hands the stream straight to the environment, so a test never reads from it.
@@ -70,21 +68,6 @@ class FakePlayback implements VoicePlayback {
   }
 }
 
-// A recording that keeps what was asked of it, and answers `finish` with the clip a test chose.
-export class FakeRecording implements VoiceRecording {
-  public cancelled = false;
-
-  public constructor(private readonly clip: VoicePreviewClip | null) {}
-
-  public finish(): Promise<VoicePreviewClip | null> {
-    return Promise.resolve(this.clip);
-  }
-
-  public cancel(): void {
-    this.cancelled = true;
-  }
-}
-
 class FakePeer implements VoicePeer {
   public answered: string | undefined;
   public closed = false;
@@ -142,8 +125,6 @@ export class FakeEnvironment implements ConversationEnvironment {
   public microphone = new FakeMicrophone(null);
   // How often the microphone was opened.
   public microphonesOpened = 0;
-  // The silence a listening-only connection sends, the latest one made.
-  public silence = new FakeMicrophone(null);
   public readonly playback = new FakePlayback();
   // Microphones that were taken out: opening one fails, as the browser's exact constraint does.
   public readonly missing = new Set<string>();
@@ -157,12 +138,6 @@ export class FakeEnvironment implements ConversationEnvironment {
     this.microphonesOpened += 1;
 
     return Promise.resolve(this.microphone);
-  }
-
-  public openSilence(): Microphone {
-    this.silence = new FakeMicrophone(null);
-
-    return this.silence;
   }
 
   private refuses(device: string | null): boolean {
@@ -190,32 +165,15 @@ export class FakeEnvironment implements ConversationEnvironment {
     return this.playback;
   }
 
-  public recorded: VoicePreviewClip | null = {
-    mimeType: 'audio/webm',
-    data: 'AAEC',
-  };
-  public canRecord = true;
-  public readonly recordings: FakeRecording[] = [];
-  // Every stored greeting played, oldest first, and the playback of the latest.
-  public readonly clipsPlayed: VoicePreviewClip[] = [];
-  public clipPlayback = new FakePlayback();
+  // Every sample played, oldest first, and the playback of the latest.
+  public readonly samplesPlayed: string[] = [];
+  public samplePlayback = new FakePlayback();
 
-  public recordVoice(): VoiceRecording | null {
-    if (!this.canRecord) return null;
-    const recording = new FakeRecording(this.recorded);
-    this.recordings.push(recording);
+  public playSample(url: string, speaker: string | null): VoicePlayback {
+    this.samplesPlayed.push(url);
+    this.samplePlayback = new FakePlayback();
+    this.samplePlayback.speaker = speaker;
 
-    return recording;
-  }
-
-  public playClip(
-    clip: VoicePreviewClip,
-    speaker: string | null,
-  ): VoicePlayback {
-    this.clipsPlayed.push(clip);
-    this.clipPlayback = new FakePlayback();
-    this.clipPlayback.speaker = speaker;
-
-    return this.clipPlayback;
+    return this.samplePlayback;
   }
 }

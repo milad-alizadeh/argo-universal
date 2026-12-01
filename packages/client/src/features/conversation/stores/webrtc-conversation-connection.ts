@@ -1,4 +1,3 @@
-import type { VoicePreviewClip } from '@repo/contracts';
 import { listenerSet } from '@repo/kit/listener-set';
 import {
   silentSpectrum,
@@ -35,7 +34,7 @@ const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
 
 /*
  * The App's side of a call on a browser or Electron page: the microphone goes up and the voice comes down.
- * A call is never recorded or stored; only a preview's greeting may be, for the Server to keep (ADR-0064).
+ * A call is never recorded or stored (ADR-0064).
  */
 class WebRtcConversationConnection<Stream> implements ConversationConnection {
   private offerSequence = 0;
@@ -43,7 +42,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   private failed = false;
   private readonly mediaChanges = listenerSet();
   private held: HeldConversation<Stream> | undefined;
-  private readonly previews = new ConnectionPreview<Stream>();
+  private readonly previews = new ConnectionPreview();
   // The microphone and speaker this Device chose; every call starts on them.
   private devices = systemDevices;
   // The volume and gain the person chose; every call starts with them.
@@ -93,25 +92,9 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     });
   }
 
-  public async preview(
-    answerFor: (offer: string) => Promise<string>,
-    onRecorded?: (clip: VoicePreviewClip) => void,
-  ): Promise<void> {
-    const silence = this.environment.openSilence();
-    const held = this.hold(silence, this.recorder(onRecorded));
-    this.previews.adopt(held);
-
-    try {
-      await held.peer.accept(await answerFor(await held.peer.offer(silence)));
-    } catch (error) {
-      if (this.previews.isLive(held)) this.endPreview();
-      throw error;
-    }
-  }
-
-  // A stored greeting in place of any preview, on the chosen speaker at the chosen volume.
-  public playClip(clip: VoicePreviewClip): void {
-    const playback = this.environment.playClip(clip, this.devices.speaker);
+  // A voice's sample in place of any preview, on the chosen speaker at the chosen volume.
+  public playSample(url: string): void {
+    const playback = this.environment.playSample(url, this.devices.speaker);
     playback.setVolume(this.sound.volume);
     this.previews.play(playback);
   }
@@ -120,25 +103,8 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     this.previews.end();
   }
 
-  // Records a preview's voice as it arrives, where the page can record.
-  private recorder(
-    onRecorded?: (clip: VoicePreviewClip) => void,
-  ): ((voice: Stream, held: HeldConversation<Stream>) => void) | undefined {
-    if (!onRecorded) return undefined;
-
-    return (voice, held) =>
-      this.previews.record(
-        held,
-        this.environment.recordVoice(voice),
-        onRecorded,
-      );
-  }
-
   // A connection holding what it sends up, playing the voice on the chosen speaker when it arrives.
-  private hold(
-    microphone: Microphone,
-    heard?: (voice: Stream, held: HeldConversation<Stream>) => void,
-  ): HeldConversation<Stream> {
+  private hold(microphone: Microphone): HeldConversation<Stream> {
     const held = new HeldConversation(
       microphone,
       this.environment.createPeer(),
@@ -147,7 +113,6 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
 
     held.peer.onVoice((voice) => {
       held.play(this.environment.playVoice(voice, this.devices.speaker));
-      heard?.(voice, held);
     });
 
     return held;

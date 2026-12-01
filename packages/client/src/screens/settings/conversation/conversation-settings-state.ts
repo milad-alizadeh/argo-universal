@@ -8,9 +8,9 @@ const nothing: ConversationSettings = {
   enabled: false,
   provider: null,
   voice: null,
+  language: 'auto',
   providers: [],
   voices: [],
-  customVoices: [],
   instructions: '',
   options: defaultConversationOptions,
 };

@@ -1,55 +1,56 @@
 import type {
-  VoiceOption,
   ConversationProviderOption,
   ConversationSettings,
   ConversationSettingsChange,
+  VoiceOption,
 } from '@repo/contracts';
 import { TRPCError } from '@trpc/server';
 import type { StoredConversationSettings } from './conversation-settings';
-import type { ConversationSetup, ConversationProvider } from './provider';
+import type {
+  AccountVoices,
+  ConversationSetup,
+  ConversationProvider,
+} from './provider';
+
+export const refuse = (message: string): TRPCError =>
+  new TRPCError({ code: 'BAD_REQUEST', message });
+
+// The refusal of a voice the account does not list.
+const noSuchVoice = (id: string): TRPCError =>
+  refuse(`There is no voice ${id}`);
+
+// The language Codex desktop asks for when none is given: the one this Server's Mac is set to.
+export const serverLocale = (): string =>
+  Intl.DateTimeFormat().resolvedOptions().locale;
+
+const noVoices: AccountVoices = { voice: null, language: 'auto', voices: [] };
+
+// The account's voices; a provider that cannot read them now offers none, and the call still speaks with the account's voice.
+export async function accountVoicesOf(
+  provider: ConversationProvider | null,
+  locale: string,
+): Promise<AccountVoices> {
+  if (!provider) return noVoices;
+
+  try {
+    return await provider.voices(locale);
+  } catch {
+    return noVoices;
+  }
+}
 
 type Offered = Pick<
   ConversationSettings,
-  'provider' | 'voice' | 'providers' | 'voices'
+  'provider' | 'voice' | 'language' | 'providers' | 'voices'
 >;
 
 const noChoices: Offered = {
   provider: null,
   voice: null,
+  language: 'auto',
   providers: [],
   voices: [],
 };
-
-export const refuse = (message: string): TRPCError =>
-  new TRPCError({ code: 'BAD_REQUEST', message });
-
-// The refusal of a voice that neither the Conversation provider nor the person's custom voices hold.
-export const noSuchVoice = (id: string): TRPCError =>
-  refuse(`There is no voice ${id}`);
-
-export const voicesOf = async (
-  provider: ConversationProvider | null,
-): Promise<VoiceOption[]> => (await provider?.voices()) ?? [];
-
-// Every voice the person can choose: the provider's, then their own.
-const choosable = (
-  stored: StoredConversationSettings,
-  builtIn: VoiceOption[],
-): string[] => [
-  ...builtIn.map(({ id }) => id),
-  ...stored.customVoices.map(({ id }) => id),
-];
-
-const firstVoice = (voices: VoiceOption[]): string | null =>
-  voices[0]?.id ?? null;
-
-// A stored voice that is still there, else the provider's first.
-const conversationChosen = (
-  stored: StoredConversationSettings,
-  builtIn: VoiceOption[],
-): string | null =>
-  choosable(stored, builtIn).find((id) => id === stored.voice) ??
-  firstVoice(builtIn);
 
 const optionOf = async (
   provider: ConversationProvider,
@@ -61,61 +62,36 @@ const optionOf = async (
 });
 
 async function offered(
-  stored: StoredConversationSettings,
   provider: ConversationProvider,
+  locale: string,
 ): Promise<Offered> {
-  const voices = await provider.voices();
+  const option = await optionOf(provider);
 
-  return {
-    provider: provider.id,
-    voice: conversationChosen(stored, voices),
-    providers: [await optionOf(provider)],
-    voices,
-  };
+  const account = option.availability.usable
+    ? await accountVoicesOf(provider, locale)
+    : noVoices;
+
+  return { provider: provider.id, providers: [option], ...account };
 }
 
-// The settings as the person sees them: what is stored, narrowed to what the Server's provider offers.
+// The settings as the person sees them: what the Server keeps, with the account's voice and language.
 export async function settingsOf(
   stored: StoredConversationSettings,
   provider: ConversationProvider | null,
+  locale = serverLocale(),
 ): Promise<ConversationSettings> {
-  const choices = provider ? await offered(stored, provider) : noChoices;
-  const { enabled, customVoices, instructions, options } = stored;
+  const choices = provider ? await offered(provider, locale) : noChoices;
+  const { enabled, instructions, options } = stored;
 
-  return { enabled, ...choices, customVoices, instructions, options };
+  return { enabled, ...choices, instructions, options };
 }
 
 const unless = (text: string): string | undefined => text || undefined;
 
-// The voice itself: a built-in voice, and, for a custom voice, how it speaks. Left out, the provider's default applies.
-function spokenWith(
-  stored: StoredConversationSettings,
-  builtIn: VoiceOption[],
-): Pick<ConversationSetup, 'voice' | 'style'> {
-  const chosen = conversationChosen(stored, builtIn);
-  const custom = stored.customVoices.find(({ id }) => id === chosen);
-
-  return custom
-    ? { voice: baseOf(custom.baseVoice, builtIn), style: custom.description }
-    : { voice: chosen ?? undefined };
-}
-
-// A base voice the provider no longer lists falls back to its first, as a chosen one does.
-export const baseOf = (baseVoice: string, builtIn: VoiceOption[]): string =>
-  listedOr(builtIn, baseVoice)?.id ?? baseVoice;
-
-const listedOr = (
-  builtIn: VoiceOption[],
-  id: string,
-): VoiceOption | undefined =>
-  builtIn.find((voice) => voice.id === id) ?? builtIn[0];
-
-// What the next call is set up with: its voice, what it is told, and how it hands work over.
+// What the next call is told and how it hands work over; it speaks with the account's voice.
 export const setupOf = (
   stored: StoredConversationSettings,
-  builtIn: VoiceOption[],
 ): ConversationSetup => ({
-  ...spokenWith(stored, builtIn),
   instructions: unless(stored.instructions),
   filler: stored.options.filler,
   opening: unless(stored.options.opening),
@@ -124,7 +100,7 @@ export const setupOf = (
 const listed = (id: string, provider: ConversationProvider | null): boolean =>
   id === provider?.id;
 
-function requireProvider(
+export function requireProvider(
   id: string | undefined,
   provider: ConversationProvider | null,
 ): void {
@@ -132,32 +108,18 @@ function requireProvider(
     throw refuse(`There is no Conversation provider ${id}`);
 }
 
-function requireVoice(
-  id: string | undefined,
-  stored: StoredConversationSettings,
-  builtIn: VoiceOption[],
-): void {
-  if (id !== undefined && !choosable(stored, builtIn).includes(id))
-    throw noSuchVoice(id);
+// A voice the account lists for the language it keeps.
+export function requireVoice(id: string, voices: VoiceOption[]): void {
+  if (!voices.some((voice) => voice.id === id)) throw noSuchVoice(id);
 }
 
-// What is stored once the change is applied; a choice the Server does not list is refused.
-export async function changedSettings(
+// What the Server keeps once the change is applied; the voice and the language go to the account instead.
+export const kept = (
   stored: StoredConversationSettings,
   change: ConversationSettingsChange,
   provider: ConversationProvider | null,
-): Promise<StoredConversationSettings> {
-  requireProvider(change.provider, provider);
-  requireVoice(change.voice, stored, await voicesOf(provider));
-
-  return { ...kept(stored, change), provider: provider?.id ?? null };
-}
-
-const kept = (
-  stored: StoredConversationSettings,
-  change: ConversationSettingsChange,
 ): StoredConversationSettings => ({
   ...stored,
   enabled: change.enabled ?? stored.enabled,
-  voice: change.voice ?? stored.voice,
+  provider: provider?.id ?? null,
 });

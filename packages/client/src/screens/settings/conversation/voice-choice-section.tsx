@@ -1,22 +1,19 @@
+import { VoiceLanguage } from '@repo/contracts';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import type * as React from 'react';
 import type { ConversationDetailViewProps } from './conversation-detail-view-props';
 import { providerReason, providerRow } from './conversation-provider-row';
-import {
-  chosenProvider,
-  settingsOf,
-  waiting,
-} from './conversation-settings-state';
-import { CustomVoiceDialog } from './custom-voice-dialog';
+import { settingsOf, waiting } from './conversation-settings-state';
 import { HeldTextRow } from './voice-held-rows';
+import { appLocale, languageChoices } from './voice-languages';
 import { VoicePicker } from './voice-picker';
 
 // While the chosen provider cannot be used, its reason takes the footnote: no call starts until it is fixed.
 const conversationFooter = (props: ConversationDetailViewProps): string =>
   providerReason(props) ??
-  'The next Conversation uses this voice and these instructions.';
+  'The voice and the language are kept on your ChatGPT account. The next Conversation uses them and these instructions.';
 
-// Who speaks on the next call, and what it is told: the provider, the voice, the instructions and the opening note.
+// Who speaks on the next call, and what it is told: the provider, the voice, the language, the instructions and the opening note.
 export const conversationSection = (
   props: ConversationDetailViewProps,
 ): React.JSX.Element => (
@@ -27,6 +24,7 @@ export const conversationSection = (
   >
     {providerRow(props)}
     {pickerRow(props)}
+    {languageRow(props)}
     {instructionsRow(props)}
     {openingRow(props)}
   </FieldGroup.Section>
@@ -50,7 +48,21 @@ const pickerRow = (props: ConversationDetailViewProps): React.JSX.Element => (
     disabled={waiting(props)}
     onVoiceChange={props.onVoiceChange}
     onPreviewVoice={props.onPreviewVoice}
-    onEditVoice={(voice) => props.onEditorChange({ voice })}
+  />
+);
+
+// The language the person speaks, as Codex desktop offers it; it decides which voices are listed.
+const languageRow = (props: ConversationDetailViewProps): React.JSX.Element => (
+  <FieldGroup.Picker
+    key="language"
+    title="Language"
+    presentation="menu"
+    value={settingsOf(props).language}
+    options={languageChoices(appLocale())}
+    disabled={waiting(props)}
+    onValueChange={(language) =>
+      props.onLanguageChange(VoiceLanguage.parse(language))
+    }
   />
 );
 
@@ -66,26 +78,3 @@ const instructionsRow = (
     onCommit={props.onInstructionsChange}
   />
 );
-
-// The custom voice form, over the page while it is open.
-export function EditorDialog(
-  props: ConversationDetailViewProps,
-): React.JSX.Element {
-  const settings = settingsOf(props);
-
-  return <CustomVoiceDialog {...dialogProps(props, settings)} />;
-}
-
-const dialogProps = (
-  props: ConversationDetailViewProps,
-  settings: ReturnType<typeof settingsOf>,
-): React.ComponentProps<typeof CustomVoiceDialog> => ({
-  editor: props.editor,
-  voices: settings.voices,
-  providerLabel: chosenProvider(settings)?.label ?? 'The provider',
-  error: props.editorError,
-  onClose: () => props.onEditorChange(),
-  onSave: props.onSaveCustomVoice,
-  onDelete: props.onDeleteCustomVoice,
-  onPreview: props.onPreviewCustomVoice,
-});

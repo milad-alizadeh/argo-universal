@@ -1,4 +1,3 @@
-import { join } from 'node:path';
 import type { AnyActorRef } from 'xstate';
 import {
   conversationMachine,
@@ -12,7 +11,6 @@ import { findMachineActor } from '../lib/machine-actor';
 export function requireConversations(
   system: AnyActorRef['system'],
   settings: ConversationSettingsStore,
-  home: string,
 ): Conversations {
   const actor = findMachineActor(
     system,
@@ -22,5 +20,5 @@ export function requireConversations(
 
   if (!actor) throw new Error('The Conversation machine is not running');
 
-  return new Conversations(actor, settings, join(home, 'voice-previews'));
+  return new Conversations(actor, settings);
 }

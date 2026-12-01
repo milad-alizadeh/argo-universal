@@ -452,7 +452,7 @@ A live spoken exchange between the person and a voice model, attached to one Ses
 _Avoid_: Voice call, call, voice mode, live, chat
 
 **Voice**:
-One of a Conversation provider's voices, or a custom voice built on one, that a Conversation speaks with.
+One of the voices the person's ChatGPT account lists for a Conversation provider, each with a name, a description, an accent and a sample. The account keeps the chosen one, with the language the person speaks.
 _Avoid_: Persona, speaker
 
 **Read-out**:
@@ -466,10 +466,6 @@ _Avoid_: Voice consent, reply form, voice approval
 **Conversation provider**:
 A service or local model that runs a Conversation.
 _Avoid_: Voice provider, realtime provider, voice backend
-
-**Preview clip**:
-A voice's one-line greeting as the App recorded it from the voice's first preview, kept on the Server and replayed by the App with no Conversation provider call. It is kept by the provider, the voice, its description and the name it greets with. It is the only audio the App hands to the Server.
-_Avoid_: Sample, voice recording, cached preview
 
 **Screen sight**:
 Letting an Agent or the voice of a Voice call see the person's whole screen as one still picture, taken by the desktop App when asked. Nothing asks the person before a capture. Off until the person turns it on for the Device, shown to the person as one Notice, and never stored. The person reads it as "Screen sharing", the label of its switch on the Agent access page; "Screen sight" is the term in code and docs.
