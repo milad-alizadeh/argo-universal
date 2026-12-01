@@ -5,7 +5,7 @@ import type * as React from 'react';
 import { createContext, memo, useContext, useMemo } from 'react';
 import { View } from 'react-native';
 import { feedTrayInsetClass, SessionColumn } from '#lib/product/session-column';
-import type { ImageUrl } from '../feed-image';
+import type { ImageUrl } from '../../hooks/use-blob-uri';
 import { FeedItem } from '../feed-item';
 import { FeedRowVisibility } from '../feed-row-visibility';
 import { type FeedEntry, entryKey } from './feed-entry';

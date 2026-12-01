@@ -8,8 +8,8 @@ import {
   toolCallSlotId,
 } from '@repo/contracts/plugins/replaceable';
 import { ReplaceableSlot } from '#lib/product/plugin-registry/replaceable-slot';
+import type { ImageUrl } from '../hooks/use-blob-uri';
 import { AgentMessage } from './agent-message/agent-message';
-import type { ImageUrl } from './feed-image';
 import { UserMessage } from './user-message/user-message';
 
 export function renderToolCallSlot(

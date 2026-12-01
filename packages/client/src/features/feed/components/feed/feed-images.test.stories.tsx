@@ -147,6 +147,63 @@ export const StepsThroughImagesPhone = stepsThroughImages(layoutWidths.phone);
 
 export const StepsThroughImagesWide = stepsThroughImages(layoutWidths.wide);
 
+// The open image's sideways strip: the one element in the dialog that snaps as it scrolls across.
+function strip(): HTMLElement {
+  const found = [...body.getByRole('dialog').querySelectorAll('*')].find(
+    (node): node is HTMLElement =>
+      node instanceof HTMLElement &&
+      getComputedStyle(node).scrollSnapType.startsWith('x'),
+  );
+
+  if (!found) throw new Error('Expected the open image to scroll sideways');
+
+  return found;
+}
+
+// The strip has come to rest with the shown image filling its frame.
+function atRest(scroller: HTMLElement, name: string): Promise<void> {
+  return waitFor(async () => {
+    const shown = within(scroller).getByRole('img', { name });
+    const left = shown.getBoundingClientRect().left;
+
+    await expect(
+      Math.abs(left - scroller.getBoundingClientRect().left),
+    ).toBeLessThan(1);
+  });
+}
+
+// Scrolls the strip a page to one side, as a trackpad or a swipe does, and expects the image it settles on.
+async function swipes(from: string, by: -1 | 1, to: string): Promise<void> {
+  const scroller = strip();
+
+  await atRest(scroller, from);
+  scroller.scrollBy({ left: by * scroller.clientWidth });
+  await shows(to);
+  await atRest(strip(), to);
+}
+
+// A sideways scroll in the open image moves through the Feed's images, a page at a time, as the arrow keys do.
+function swipesThroughImages(width: number): Story {
+  return {
+    play: async (context) => {
+      const { canvas, userEvent } = context;
+      await settleLayout(width);
+      await openGroup(context);
+
+      await userEvent.click(canvas.getByRole('button', thumbnail(promptImage)));
+      await shows(promptImage);
+      await swipes(promptImage, 1, answerImage);
+      await swipes(answerImage, 1, beforeImage);
+      await swipes(beforeImage, -1, answerImage);
+      // The keys scroll the strip, so a swipe after a key goes on from the key's image.
+      await steps(context, 'ArrowRight', [beforeImage]);
+      await swipes(beforeImage, 1, afterImage);
+    },
+  };
+}
+
+export const SwipesThroughImagesWide = swipesThroughImages(layoutWidths.wide);
+
 // A read's own row opens the same stop its header thumbnail does.
 function stepsFromReadRow(width: number): Story {
   return {

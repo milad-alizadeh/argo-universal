@@ -45,3 +45,20 @@ export function imageBeside(
 
   return (index === -1 ? undefined : images[index + by]) ?? open;
 }
+
+// The images an open image swipes between, and the place of the shown one among them.
+export interface ImagePages {
+  images: readonly KeyedImage[];
+  index: number;
+}
+
+// The loaded Feed's images, opened at `open`; `open` alone once the Feed no longer holds it.
+export function imagePages(
+  items: readonly FeedViewItem[],
+  open: KeyedImage,
+): ImagePages {
+  const images = feedImages(items);
+  const index = images.findIndex((image) => image.key === open.key);
+
+  return index === -1 ? { images: [open], index: 0 } : { images, index };
+}

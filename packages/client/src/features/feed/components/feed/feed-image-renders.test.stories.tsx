@@ -10,8 +10,8 @@ import {
   recordedUserMessage,
   redSquareDataUrl,
 } from '../../../../lib/product/feed-message.mocks';
+import type { ImageUrl } from '../../hooks/use-blob-uri';
 import { toFeedView } from '../../view/to-feed-view';
-import type { ImageUrl } from '../feed-image';
 import { Feed } from './feed';
 import { feedScrollId, scrolledToEnd, settleWait } from './feed-reader.mocks';
 import { feedArgs } from './paged-feed.mocks';
