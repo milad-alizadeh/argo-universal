@@ -1,5 +1,6 @@
 package expo.modules.argoconversationlevels
 
+import com.facebook.react.bridge.ReactContext
 import com.oney.WebRTCModule.WebRTCModule
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.jni.worklets.Worklet
@@ -35,7 +36,8 @@ class ArgoConversationLevelsModule : Module() {
 
     // `peerConnectionId` is the id react-native-webrtc keeps the connection under; `onLevels(input, output)` runs on the UI runtime.
     Function("start") { peerConnectionId: Int, onLevels: Worklet ->
-      val webRTC = appContext.reactContext?.getNativeModule(WebRTCModule::class.java) ?: throw WebRTCModuleMissingException()
+      val react = appContext.reactContext as? ReactContext
+      val webRTC = react?.getNativeModule(WebRTCModule::class.java) ?: throw WebRTCModuleMissingException()
       val runtime = appContext.uiRuntime
 
       thread.execute {
