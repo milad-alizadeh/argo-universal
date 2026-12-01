@@ -4,6 +4,7 @@ import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import { recordedDeepFeed } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState } from 'react';
+import { View } from 'react-native';
 import { expect, waitFor, within } from 'storybook/test';
 import { Feed } from './feed';
 import {
@@ -225,7 +226,12 @@ function RetainedFeed(): React.JSX.Element {
         onPress={() => setVisible((current) => !current)}
       />
       <RetainedPageVisibility value={visible}>
-        <PagedFeed {...feedArgs} rows={longRows} />
+        <View
+          aria-hidden={!visible}
+          className={visible ? 'flex-1' : 'flex-1 web:invisible'}
+        >
+          <PagedFeed {...feedArgs} rows={longRows} />
+        </View>
       </RetainedPageVisibility>
     </>
   );
@@ -236,41 +242,46 @@ function returningToRetainedFeed(readingHistory: boolean): Story {
     render: () => <RetainedFeed />,
     play: async ({ canvas, userEvent }) => {
       await settleLayout('wide');
+
       const scroll = await canvas.findByTestId(feedScrollId);
+      const feed = within(scroll);
+
       await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true));
 
       if (readingHistory) await scrollAwayFromEnd(canvas, scroll);
 
-      const readingPlace = readingHistory
+      const reading = readingHistory
         ? await markSettledMiddleOfView(scroll)
-        : null;
+        : undefined;
 
-      const switchSession = canvas.getByRole('button', {
-        name: switchSessionLabel,
-      });
+      const text = reading?.element.textContent;
 
-      const feed = within(scroll);
-
-      await userEvent.click(switchSession);
+      await userEvent.click(
+        canvas.getByRole('button', { name: switchSessionLabel }),
+      );
 
       const returnToSession = await canvas.findByRole('button', {
         name: returnToSessionLabel,
       });
 
+      await expect(scroll).not.toBeVisible();
       sendRow(arrivingRow);
 
-      // Legend List can revise estimates for other rows as this one arrives, so the Feed's height is no signal.
-      await (readingPlace
-        ? canvas.findByRole('button', { name: 'Jump to latest, new rows' })
+      // Measuring rows after scrolling up can shrink the list by more than a new row adds.
+      await (reading
+        ? canvas.findByLabelText('Jump to latest, new rows')
         : feed.findByText(arrivingMessage));
 
       await userEvent.click(returnToSession);
-      await canvas.findByRole('button', { name: switchSessionLabel });
+      await waitFor(() => expect(scroll).toBeVisible());
 
-      if (readingPlace) {
-        const restored = await markSettledMiddleOfView(scroll);
-        await expect(restored.element).toBe(readingPlace.element);
-        await expect(Math.abs(restored.top - readingPlace.top)).toBeLessThan(2);
+      if (reading) {
+        await waitFor(async () => {
+          const returned = await markSettledMiddleOfView(scroll);
+          await expect(returned.element.textContent).toBe(text);
+          await expect(Math.abs(returned.top - reading.top)).toBeLessThan(2);
+          await expect(scrolledToEnd(scroll)).toBe(false);
+        }, scrollAwayWait);
       } else {
         await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true));
         await expect(feed.getByText(arrivingMessage)).toBeVisible();
