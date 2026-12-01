@@ -16,18 +16,15 @@ export const SidebarRowsProvider = SidebarRowsContext.Provider;
 
 export const useSidebarRows = (): boolean => use(SidebarRowsContext);
 
-type SidebarDrawing = Pick<
-  ListItemProps,
-  'sidebar' | 'emphasized' | 'leadingSize'
->;
+type SidebarDrawing = Pick<ListItemProps, 'sidebar' | 'emphasized'>;
 
 // A sidebar row's title is semibold while unread.
 export function sidebarDrawing(
   status: SessionInfo['status'],
   sidebar: boolean,
 ): SidebarDrawing {
-  // A phone's row leads with the avatar lane; a sidebar row keeps its compact one.
-  if (!sidebar) return { leadingSize: 'avatar' };
+  // A phone's row keeps the row's own lane and type; only the sidebar's chrome is the sidebar's.
+  if (!sidebar) return {};
 
   return { sidebar: true, emphasized: status === 'unread' };
 }

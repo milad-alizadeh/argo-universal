@@ -279,10 +279,6 @@ export const PlanAndSubagents: Story = {
   play: async ({ canvas }) => {
     await settleLayout('phone');
     await expect(canvas.getByLabelText('Todos: 2 of 5 complete')).toBeVisible();
-    // A running Plan with no step underway is a still bar, with no step count.
-    await expect(
-      canvas.queryByTestId('session-todos-sweep'),
-    ).not.toBeInTheDocument();
     await expect(canvas.queryByText('2/5')).not.toBeInTheDocument();
     await expect(canvas.getByLabelText('Agents: 2 running')).toHaveTextContent(
       '2',

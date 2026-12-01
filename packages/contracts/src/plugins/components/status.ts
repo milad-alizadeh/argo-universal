@@ -84,6 +84,14 @@ export const statusComponents = {
         .optional()
         .meta({ default: statusDotDefaults.pulse })
         .describe('Whether to animate the status pulse.'),
+      progress: z
+        .number()
+        .min(0)
+        .max(1)
+        .optional()
+        .describe(
+          'A share of work done, from 0 to 1: the mark draws as a ring that fills like a pie instead of a dot.',
+        ),
       accessibilityLabel: optionalLabel,
     }),
     {

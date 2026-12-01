@@ -4,6 +4,7 @@ import { cn } from '#kit/utils';
 import type { Tone } from '#primitives/content/text';
 import { BlinkingDot } from './blinking-dot';
 import type { StatusDotProps } from './status-dot-props';
+import { StatusPie } from './status-pie';
 
 const toneFill: Record<Tone, string> = {
   neutral: 'bg-foreground',
@@ -16,7 +17,20 @@ const toneFill: Record<Tone, string> = {
   done: 'bg-done',
 };
 
+// With `progress`, the dot grows into a pie that fills with the work done.
 export function StatusDot(props: StatusDotProps): ReactElement {
+  if (props.progress !== undefined)
+    return (
+      <StatusPie
+        tone={props.tone}
+        progress={props.progress}
+        pulse={props.pulse ?? statusDotDefaults.pulse}
+        testID={props.testID}
+        accessibilityLabel={props.accessibilityLabel}
+        className={props.className}
+      />
+    );
+
   return <BlinkingDot {...blinkingDotProps(props)} />;
 }
 

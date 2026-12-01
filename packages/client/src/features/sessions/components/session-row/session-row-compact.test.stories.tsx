@@ -30,16 +30,17 @@ const pullRequestArgs: Story['args'] = {
 
 const rowName = { name: `${session.title}, Running, Open Change` };
 
-// The PR's state, without its number; no Plan, metadata or time.
+// The PR's state, without its number; no metadata or time, and the progress pie in the status dot's place.
 export const CompactPullRequest: Story = {
   args: pullRequestArgs,
   play: async ({ canvas }) =>
     eachLayout(async () => {
       await expect(canvas.getByRole('button', rowName)).toBeVisible();
       await expect(canvas.queryByText('#45')).not.toBeInTheDocument();
-      await expect(canvas.getByTestId('session-status')).toBeVisible();
+      await expect(canvas.getByTestId('session-status')).toHaveAccessibleName(
+        'Todos: 2 of 5 complete',
+      );
       await expect(canvas.queryByText('12m')).not.toBeInTheDocument();
-      await expect(canvas.queryByLabelText(/^Todos:/)).not.toBeInTheDocument();
       await expect(canvas.queryByLabelText(/^Agents:/)).not.toBeInTheDocument();
     }),
 };
