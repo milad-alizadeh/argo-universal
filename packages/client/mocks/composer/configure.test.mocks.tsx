@@ -71,10 +71,10 @@ export function configure(
       });
 
       await clickSettled(userEvent, choice);
-      // A phone's next pick waits until the old choice has gone, or its click lands mid-slide.
+      // On a phone, Configure is reachable again while the Model page slides out.
       await (wide
         ? expect(choice).toHaveAttribute('aria-checked', 'true')
-        : waitFor(() => expect(choice).not.toBeInTheDocument()));
+        : overlay.findByRole('button', { name: chooseModelLabel }));
     },
     async chooseEffort(levels, name) {
       const input = await slider();
