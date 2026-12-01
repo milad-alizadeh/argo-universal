@@ -25,7 +25,7 @@ Compare paired Skia-minus-native deltas within each block, by platform and state
 
 ## Results
 
-Skia built successfully in Release from `ee82ca575`. The iOS target was an iPhone 17 Pro Simulator on iOS 27.2 (24B8117). Android used the Pixel 10 Pro profile with the API 37 Google Play ARM64 image, revision 7, at 60 Hz. The emulator selected software GLES (ANGLE) and Vulkan (Lavapipe). Both fixtures used dark appearance. Neither physical phone was reachable for capture.
+Skia built successfully in Release from `ee82ca575` on an 18-core Apple M5 Pro with 48 GiB of memory, running macOS 27.2.1 (26B131). The iOS target was an iPhone 17 Pro Simulator on iOS 27.2 (24B8117). Android used the Pixel 10 Pro profile with the API 37 Google Play ARM64 image, revision 7, at 60 Hz. The emulator selected software GLES (ANGLE) and Vulkan (Lavapipe). Both fixtures used dark appearance. Neither physical phone was reachable for capture.
 
 Android Compose at the relayed `241e9c3d8` uses Expo 58.0 and React Native 0.88.0. The Skia build uses Expo 58.1 and React Native 0.88.1 from #2828. These results compare the two pinned Release builds on the same Emulator. A follow-up on matching framework versions and physical hardware is outstanding.
 
@@ -101,13 +101,29 @@ On the Android Skia Speaking trace, the first app frame event ended 63.3 ms afte
 
 ### iOS Simulator
 
-Instruments 27.2 rejected both PID attach attempts for Animation Hitches. A Simulator-wide capture returned “Hitches is not supported on this platform.” Simulator-wide Time Profiler captured the app at 1 ms sampling. Use `ARGO_VOICE_GLOW_IOS_ALL_PROCESSES=1` and select the PID from `launch.txt` when exporting. Frame duration and hitch counts are unavailable from Animation Hitches on this Simulator.
+Instruments 27.2 rejected both PID attach attempts for Animation Hitches. A Simulator-wide attempt returned “Hitches is not supported on this platform.” Core Animation FPS also returned “The graphics instruments do not support the current device.” Frame percentiles, hitch counts, UI CPU per frame and device GPU time are unavailable.
 
-| Renderer and state | Trace duration (s) | App CPU (% of one core) | Main thread CPU (ms) | Ending RSS (KiB) | Capture load, before → after |
-| --- | ---: | ---: | ---: | ---: | --- |
-| Skia Resting 1 | 30.792 | 0.084 | 24.0 | 222048 | 16.22/31.50/36.62 → 25.71/30.49/35.65 |
+PID-targeted Time Profiler worked at 1 ms sampling for the table below. These are CPU and RSS measurements of the Skia candidate. Median (min–max) is computed from three fresh processes per state. The preliminary Simulator-wide Resting trace is excluded from this table so all nine runs use the same capture method.
 
-The iOS sample recorded 26 ms of app CPU. No named RN JS thread CPU samples appeared in the Resting trace. The relayed iOS VoiceGlowKit revision is pending.
+| Skia state | App CPU (%) | Main thread CPU (ms) | RSS (MiB) | Paired RSS delta (MiB) |
+| --- | --- | --- | --- | --- |
+| Resting | 1.28 (0.23–3.34) | 391.00 (70.00–1021.00) | 334.03 (298.16–348.62) | — |
+| Silent | 32.30 (32.12–32.78) | 7720.00 (7681.00–7731.00) | 344.42 (343.80–352.73) | 18.70 (-4.83–46.27) |
+| Speaking | 63.25 (63.13–63.88) | 15986.00 (15928.00–16127.00) | 367.55 (353.92–367.61) | 19.89 (18.92–69.45) |
+
+| Skia state / run | Trace duration (s) | App CPU (%) | Main CPU (ms) | Named RN JS CPU sampled (ms) | RSS (KiB) | Load before → after |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| resting/1 | 30.585 | 3.338 | 1021.0 | 0.0 | 356992 | 5.53 11.44 13.37 → 5.23 10.32 12.83 |
+| resting/2 | 30.577 | 0.229 | 70.0 | 0.0 | 305312 | 6.21 9.06 12.00 → 5.88 8.52 11.63 |
+| resting/3 | 30.583 | 1.282 | 391.0 | 0.0 | 342048 | 5.74 7.16 10.47 → 5.33 6.82 10.14 |
+| silent/1 | 30.574 | 32.299 | 7681.0 | 0.0 | 352048 | 5.37 10.26 12.80 → 5.59 9.59 12.41 |
+| silent/2 | 30.578 | 32.775 | 7720.0 | 0.0 | 352688 | 5.65 8.42 11.58 → 5.33 7.86 11.17 |
+| silent/3 | 30.572 | 32.121 | 7731.0 | 0.0 | 361200 | 5.33 7.86 11.17 → 5.36 7.43 10.80 |
+| speaking/1 | 30.602 | 63.133 | 15928.0 | 0.0 | 376368 | 11.97 14.93 14.75 → 8.98 13.57 14.25 |
+| speaking/2 | 30.578 | 63.879 | 16127.0 | 0.0 | 376432 | 6.10 9.63 12.40 → 5.97 9.06 12.02 |
+| speaking/3 | 30.576 | 63.248 | 15986.0 | 0.0 | 362416 | 5.41 7.40 10.77 → 5.63 7.16 10.49 |
+
+No named RN JS thread CPU samples appeared in the measured steady-state windows. The two separate Skia cold traces contained the request marker, but the unsupported graphics instruments prevented identifying the first presented glow frame. The VoiceGlowKit revision for the comparison is pending.
 
 ### Verdict
 

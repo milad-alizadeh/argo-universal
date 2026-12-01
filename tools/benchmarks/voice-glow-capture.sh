@@ -63,7 +63,7 @@ case "$platform" in
       target=(--all-processes)
     fi
     template='Animation Hitches'
-    if [[ $trace == threads ]]; then template='Time Profiler'; fi
+    if [[ $trace == threads || $trace == cold ]]; then template='Time Profiler'; fi
     sample_simulator_process "$pid" before
     xcrun xctrace record --device "$device" --template "$template" \
       ${instrument[@]+"${instrument[@]}"} "${target[@]}" --time-limit 30s --output "$out/$trace.trace"
