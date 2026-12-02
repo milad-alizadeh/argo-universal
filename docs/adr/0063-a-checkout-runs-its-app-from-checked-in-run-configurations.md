@@ -14,7 +14,7 @@ Run Configurations live in `.argo/run.json` (JSONC) in the Session's Checkout. T
 
 A drafting Operation writes a first `.argo/run.json` from `package.json` scripts, `Procfile`, `.vscode/launch.json` and `.claude/launch.json`. Argo reads those files only to draft; it never runs them directly.
 
-A Run Configuration has `name`, `command`, `cwd`, `env`, and optionally `port`, `url` and `ready`. `ready` is an output pattern or "the port is listening". A group has `members` and a `stopAll` setting. Install and setup steps are not part of a Run Configuration.
+A Run Configuration has `name`, `command`, `cwd`, `env`, and optionally `port`, `url`, `ready` and `app`. `ready` is an output pattern or "the port is listening". A group has `members` and a `stopAll` setting. Install and setup steps are not part of a Run Configuration.
 
 ## Ownership
 
@@ -52,3 +52,26 @@ Every Run is a real terminal (PTY), not a log view: a person types into it as in
 ## Consequences
 
 - On the phone, the URL is `localhost` on the Server Device, so v1 shows it but opens it only on that Device's Apps. Proxying it to Paired Devices and an in-app preview pane are later work.
+
+## Amendment, 2026-12-02: a Run can say it serves a mobile app
+
+Owner-approved for #2625 (Play an Expo app from its Checkout). A Run Configuration may carry an optional `app` block. Every field is optional except `kind`, so every existing file stays valid:
+
+```jsonc
+{
+  "name": "expo",
+  "command": "expo start --dev-client --port $PORT",
+  "cwd": "apps/mobile",
+  "app": {
+    "kind": "expo", // the toolchain; "expo" only for now
+    "platform": "ios", // the Simulator platform; "ios" only for now, and the default
+    "root": "apps/mobile", // the app's folder, relative to the Checkout; by default the Run's cwd
+    "build": "pnpm ios:build" // builds and installs the native app on $ARGO_DEVICE_UDID; by default `expo run:ios`, which runs prebuild
+  }
+}
+```
+
+- The block marks the Run as the one whose Play opens the app in the Simulator ([ADR-0070](0070-the-simulator-streams-through-idb-companion.md)). It starts nothing by itself and never changes how the Run starts, stops or recovers; the Run fingerprint ignores it.
+- Play prefers sources in this order: a Run Configuration with an `app` block (or one whose command starts Metro from an Expo app's folder), then a `package.json` script that starts Expo, then read-only discovery of an Expo app with a development client. Only the best source that has any is used. More than one in it makes Argo ask which to run. Package or folder presence alone never picks a workflow.
+- A script or discovered command is not a Run Configuration yet. Choosing it saves it to `.argo/run.json` with an `app` block, in the Checkout's own file, keeping the file's comments, so it is explicit from then on. Nothing is written until a person or an Agent plays it.
+- The Run's `$PORT` is the Metro port. The development client is opened on that port only, and Play checks, through Metro's own inspector list, that the app connected to it. Another Checkout's Metro is never asked and its app on a shared device is never overwritten.
