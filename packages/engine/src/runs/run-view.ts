@@ -14,6 +14,7 @@ import { readRunFile, requireRunConfiguration } from './run-file';
 import { distinctMembers } from './run-groups';
 import { readRunOutputTail, runOutputFor } from './run-output';
 import { watchRunOutput, type RunRecording } from './run-replay';
+import { configurationFingerprint } from './run-settings';
 import type { RunRecord } from './run-store';
 import { RunUpdates } from './run-updates';
 import type { RunCheckout } from './runs';
@@ -100,6 +101,23 @@ export class RunView {
   private readonly updates = new RunUpdates();
 
   public constructor(private readonly runs: ReadRuns) {}
+
+  // Whether the Run that lives was started from the Run Configuration as the file has it now. No live Run is current by default.
+  public async isCurrent(
+    checkout: RunCheckout,
+    name: string,
+  ): Promise<boolean> {
+    const live = this.runs.live(checkout, name);
+
+    if (!live) return true;
+
+    const configuration = await requireRunConfiguration(
+      checkout.checkoutPath,
+      name,
+    );
+
+    return live.fingerprint === configurationFingerprint(configuration);
+  }
 
   public async status(
     checkout: RunCheckout,

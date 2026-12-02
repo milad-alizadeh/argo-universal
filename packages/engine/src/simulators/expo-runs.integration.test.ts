@@ -145,19 +145,23 @@ it('keeps nothing it cannot find, and remembers what each device holds', async (
   await expect(store.installed({ ...device, udid: 'u2' })).resolves.toBe('k2');
 });
 
-const listing = (...targets: { description: string; deviceName?: string }[]) =>
-  listsApp(targets, { bundleId: fixtureBundle, deviceName: 'iPhone 17 Pro' });
+const proName = 'iPhone 17 Pro';
+
+const listing = (
+  ...targets: { description: string; deviceName?: string }[]
+): boolean =>
+  listsApp(targets, { bundleId: fixtureBundle, deviceName: proName });
 
 it('takes the app listed for this device, and falls back to the bundle id when Metro omits or mismatches the name', () => {
-  expect(
-    listing({ description: fixtureBundle, deviceName: 'iPhone 17 Pro' }),
-  ).toBe(true);
+  expect(listing({ description: fixtureBundle, deviceName: proName })).toBe(
+    true,
+  );
   expect(listing({ description: fixtureBundle })).toBe(true);
   expect(
     listing({ description: fixtureBundle, deviceName: 'Other name' }),
   ).toBe(true);
   expect(
-    listing({ description: 'dev.someone.else', deviceName: 'iPhone 17 Pro' }),
+    listing({ description: 'dev.someone.else', deviceName: proName }),
   ).toBe(false);
   expect(listing()).toBe(false);
 });
@@ -166,7 +170,7 @@ it('prefers the target named for the device when the app is listed on two', () =
   expect(
     listing(
       { description: fixtureBundle, deviceName: 'iPhone 17' },
-      { description: fixtureBundle, deviceName: 'iPhone 17 Pro' },
+      { description: fixtureBundle, deviceName: proName },
     ),
   ).toBe(true);
 });
@@ -178,7 +182,7 @@ it('asks the Metro it was given and finds the app whether or not the target name
     inspectorMetroLink.connected({
       port: bare,
       bundleId: fixtureBundle,
-      deviceName: 'iPhone 17 Pro',
+      deviceName: proName,
       timeoutMs: 0,
     }),
   ).resolves.toBe(true);
