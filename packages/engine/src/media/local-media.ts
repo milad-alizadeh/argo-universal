@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { type FileHandle, open, stat } from 'node:fs/promises';
 import { attachmentLimitBytes, type BlobRef } from '@repo/contracts';
@@ -5,7 +6,7 @@ import type { Database } from '@repo/db';
 import { session } from '@repo/db/schema';
 import { eq } from 'drizzle-orm';
 import { type BlobUploadDeps, saveMetadata, sniffImageMime } from '../blob';
-import { BlobTooLarge, writeBlobStream } from '../feed';
+import { BlobTooLarge, type OutputBlob, writeBlobStream } from '../feed';
 import {
   allowedRoots,
   isInside,
@@ -24,6 +25,12 @@ export type LocalMediaDeps = BlobUploadDeps & {
   // What a file may weigh, by its type; the Blob upload limits unless a test says otherwise.
   limitBytes?: (mime: string) => number;
 };
+
+// What reading a file the Agent named needs: the Session's Checkout from the database, and the same folders and limits as a copy.
+export type LocalImageDeps = Pick<
+  LocalMediaDeps,
+  'database' | 'temporaryFolders' | 'limitBytes'
+>;
 
 const sniffedBytes = 12;
 
@@ -61,8 +68,45 @@ export async function copyLocalMedia(
   return real ? storeMedia(deps, real, kind) : null;
 }
 
+/*
+ * Reads an image file an Agent named, under the rules `copyLocalMedia` follows, so a Feed row can store it as a Blob with itself.
+ * A file that is not an image by its name and its bytes, or weighs more than an image may, reads as nothing.
+ */
+export async function readLocalImage(
+  deps: LocalImageDeps,
+  input: { sessionId: string; path: string },
+): Promise<OutputBlob | null> {
+  const requested = requestedPath(input.path);
+
+  if (!requested || mediaKindOf(requested)?.type !== 'image') return null;
+
+  const real = await readablePath(deps, input.sessionId, requested);
+
+  return real ? withCheckedFile(real, (file) => readImage(deps, file)) : null;
+}
+
+async function readImage(
+  deps: LocalImageDeps,
+  file: FileHandle,
+): Promise<OutputBlob | null> {
+  const mime = await confirmedMime(file, { type: 'image' });
+
+  if (!mime) return null;
+  const limit = (deps.limitBytes ?? attachmentLimitBytes)(mime);
+  const opened = await file.stat();
+
+  if (!opened.isFile() || opened.size > limit) return null;
+  const data = await file.readFile();
+
+  if (data.length > limit) return null;
+
+  const blobId = createHash('sha256').update(data).digest('hex');
+
+  return { blob: { blobId, mime, bytes: data.length }, data };
+}
+
 async function readablePath(
-  deps: LocalMediaDeps,
+  deps: LocalImageDeps,
   sessionId: string,
   requested: string,
 ): Promise<string | undefined> {
@@ -84,17 +128,24 @@ async function readablePath(
   return roots.some((root) => isInside(root, real)) ? real : undefined;
 }
 
-async function storeMedia(
+const storeMedia = (
   deps: LocalMediaDeps,
   path: string,
   kind: KnownKind,
-): Promise<BlobRef | null> {
+): Promise<BlobRef | null> =>
+  withCheckedFile(path, (file) => storeOpened(deps, file, kind));
+
+// A file swapped after the check is not read.
+async function withCheckedFile<Result>(
+  path: string,
+  onFile: (file: FileHandle) => Promise<Result | null>,
+): Promise<Result | null> {
   const file = await open(path, openFlags);
 
   try {
     if (!(await stillThere(file, path))) return null;
 
-    return await storeOpened(deps, file, kind);
+    return await onFile(file);
   } finally {
     await file.close();
   }

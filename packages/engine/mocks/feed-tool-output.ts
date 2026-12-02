@@ -56,6 +56,18 @@ export const readToolRow = async (
   return requireToolRow(page.rows);
 };
 
+export const readToolRowAgain = async (
+  host: Awaited<ReturnType<typeof startAcpEngine>>,
+  row: ToolCallUpdate,
+): Promise<ToolCallUpdate> => {
+  const tail = await host.caller.feed.page({
+    sessionId: row.sessionId,
+    direction: 'tail',
+  });
+
+  return requireToolRow(tail.rows);
+};
+
 const requireToolRow = (rows: readonly FeedRow[]): ToolCallUpdate => {
   expect(rows[0]).toMatchObject({
     sessionUpdate: 'user_message',

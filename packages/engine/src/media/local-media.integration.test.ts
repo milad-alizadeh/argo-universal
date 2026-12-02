@@ -6,7 +6,11 @@ import { project, session } from '@repo/db/schema';
 import { makeResolvedTempFolder } from '@repo/mocks/fs/resolved-temp-folder';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { startEngineTestHost } from '#mocks/engine';
-import { copyLocalMedia, type LocalMediaDeps } from './local-media';
+import {
+  copyLocalMedia,
+  type LocalMediaDeps,
+  readLocalImage,
+} from './local-media';
 
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -234,4 +238,36 @@ it('answers through media.local with a Blob for the Session', async (): Promise<
       path: '/etc/hosts',
     }),
   ).toBeNull();
+});
+
+const read = (path: string): ReturnType<typeof readLocalImage> =>
+  readLocalImage(deps, { sessionId, path });
+
+describe('an image a read links to', (): void => {
+  it('is read whole, named by its bytes', async (): Promise<void> => {
+    const stored = await read(await write(temporary, 'frame.png', png));
+
+    expect(stored?.blob).toMatchObject({
+      mime: 'image/png',
+      bytes: png.length,
+    });
+    expect(stored?.data).toEqual(png);
+  });
+
+  it('is nothing when it is not an image, missing, too large or outside', async (): Promise<void> => {
+    const small = { ...deps, limitBytes: (): number => png.length - 1 };
+
+    expect(
+      await read(await write(checkout, 'fake.png', Buffer.from('text'))),
+    ).toBeNull();
+    expect(await read(join(checkout, 'gone.png'))).toBeNull();
+    expect(await read(await write(checkout, 'clip.mp4', png))).toBeNull();
+    expect(await read(await write(outside, secretName, png))).toBeNull();
+    expect(
+      await readLocalImage(small, {
+        sessionId,
+        path: await write(checkout, 'big.png', png),
+      }),
+    ).toBeNull();
+  });
 });

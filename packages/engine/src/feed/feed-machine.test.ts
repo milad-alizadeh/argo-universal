@@ -39,10 +39,12 @@ const excludedOrderingEvents = new Set<string>([
   sessionRestartedEvent,
 ]);
 
-// The machine sends the first two itself; the structural model has never sent the rest.
+// The machine sends the first four itself; the structural model has never sent the rest.
 const omitted = [
   'feed.refreshChanges',
   'feed.changesRefreshed',
+  'feed.readLinkedImages',
+  'feed.linkedImageRead',
   'feed.nativePermissionOutcome',
   'feed.changeRejected',
   'feed.publish',
