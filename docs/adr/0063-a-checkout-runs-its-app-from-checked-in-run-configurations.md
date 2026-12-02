@@ -28,7 +28,7 @@ Each Checkout gets a block of ports and receives `$PORT` and `$ARGO_PORT_0..n`, 
 
 ## Terminals
 
-Every Run is a real terminal (PTY), not a log view: a person types into it as into any terminal, for example `r` to reload Expo. A person can also open plain shell Terminals in the Checkout. Each Run and each Terminal is its own Inspector tab, using the Inspector's existing tabs; there is no nested tab strip. The phone gets the same interactive terminal with a key row (Esc, Ctrl, Tab, arrows). All output is also recorded, so Agents can read it and Apps can replay it after reconnecting.
+Every Run is a real terminal (PTY), not a log view: a person types into it as into any terminal, for example `r` to reload Expo. A person can also open plain shell Terminals in the Checkout. Each Run and each Terminal is its own Inspector tab, using the Inspector's existing tabs; there is no nested tab strip. The phone gets the same interactive terminal with a key row (Esc, Tab, Ctrl, arrows, Enter) and scrolls its scrollback with a swipe, which goes to a program tracking the mouse as wheel input (#2708). All output is also recorded, so Agents can read it and Apps can replay it after reconnecting.
 
 ## Lifecycle and trust
 

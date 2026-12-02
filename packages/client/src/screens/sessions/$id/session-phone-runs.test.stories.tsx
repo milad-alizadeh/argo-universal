@@ -225,11 +225,19 @@ async function sendTerminalKeys(sheet: Inside, userEvent: User): Promise<void> {
     await userEvent.keyboard('c');
     await userEvent.click(keys.getByRole('button', { name: 'Tab' }));
     await userEvent.click(keys.getByRole('button', { name: '↑' }));
+    // A TUI's choice is confirmed without the soft keyboard; Ctrl leaves Enter as it is.
+    await userEvent.click(keys.getByRole('button', { name: 'Enter' }));
+    await userEvent.click(keys.getByRole('button', { name: 'Ctrl' }));
+    await userEvent.click(keys.getByRole('button', { name: 'Enter' }));
   } finally {
     firstSend.resolve();
   }
 
   await waitFor(() =>
-    expect(pressed.mock.calls).toEqual([['\u001b'], ['a\u0003\t\u001b[A']]),
+    expect(pressed.mock.calls).toEqual([['\u001b'], ['a\u0003\t\u001b[A\r\r']]),
+  );
+  await expect(keys.getByRole('button', { name: 'Ctrl' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
   );
 }
