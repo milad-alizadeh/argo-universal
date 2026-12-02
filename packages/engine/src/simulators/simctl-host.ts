@@ -18,6 +18,7 @@ const DeviceList = z.object({
         name: z.string(),
         state: z.string(),
         isAvailable: z.boolean().optional(),
+        deviceTypeIdentifier: z.string().optional(),
       }),
     ),
   ),
@@ -25,10 +26,16 @@ const DeviceList = z.object({
 
 export type DeviceListing = z.output<typeof DeviceList>;
 
-const familyOf = (name: string): SimulatorFamily | undefined => {
-  if (name.startsWith('iPhone')) return 'iphone';
+// A device is an iPhone or iPad by its type, as a person may have renamed it; the name is the fallback.
+const familyOf = (
+  type: string | undefined,
+  name: string,
+): SimulatorFamily | undefined => {
+  const label = type?.split('.').at(-1) ?? name;
 
-  return name.startsWith('iPad') ? 'ipad' : undefined;
+  if (label.startsWith('iPhone')) return 'iphone';
+
+  return label.startsWith('iPad') ? 'ipad' : undefined;
 };
 
 // The iPhones and iPads of every iOS runtime. Another person's booted device is listed like any other.
@@ -36,8 +43,8 @@ export function devicesOf(listing: DeviceListing): SimulatorDevice[] {
   return Object.entries(listing.devices)
     .filter(([runtime]) => runtime.includes('iOS'))
     .flatMap(([, devices]) => devices)
-    .flatMap(({ udid, name, state, isAvailable }) => {
-      const family = familyOf(name);
+    .flatMap(({ udid, name, state, isAvailable, deviceTypeIdentifier }) => {
+      const family = familyOf(deviceTypeIdentifier, name);
 
       return family && isAvailable !== false
         ? [{ udid, name, family, booted: state === 'Booted' }]

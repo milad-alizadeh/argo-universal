@@ -1,16 +1,20 @@
+import { fileURLToPath } from 'node:url';
 import * as grpc from '@grpc/grpc-js';
 import { loadSync } from '@grpc/proto-loader';
 import { isKeyframe } from './h264';
 import type { DeviceFrame, DevicePoint } from './simulator-ports';
 
 // The proto is idb's own at the v1.7.8 tag, the companion Homebrew ships (ADR-0070); main's has fields that binary rejects.
-const definition = loadSync(new URL('./idb.proto', import.meta.url).pathname, {
-  keepCase: true,
-  longs: Number,
-  enums: String,
-  defaults: false,
-  oneofs: true,
-});
+const definition = loadSync(
+  fileURLToPath(new URL('./idb.proto', import.meta.url)),
+  {
+    keepCase: true,
+    longs: Number,
+    enums: String,
+    defaults: false,
+    oneofs: true,
+  },
+);
 
 // A frame can hold a whole screen; the default limit is 4 MB.
 const maxMessageBytes = 67_108_864;
