@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { pullOf } from './github-fixture';
 import { attach, attributedRowItemsOf } from './journey-calls-fixture';
 import { journey, restart, type Journey } from './journey-fixture';
+import { openChanges } from './journey-watch-fixture';
 
 const slow = 30_000;
 
@@ -36,7 +37,7 @@ const openRow = (title: string): SessionRowItem => ({
 });
 
 it(
-  'draws the row as it was last read straight after a restart while GitHub is slow, then what GitHub answers',
+  'draws the row as it was last read straight after a restart while GitHub is slow, then what the open Session reads',
   async () => {
     const run = await journey();
 
@@ -52,6 +53,10 @@ it(
     expect(await rowOf(run)).toEqual([openRow('Slow one')]);
 
     answer();
+    // A row never asks GitHub (ADR-0052); opening the Session's Changes reads it, and the row follows the record.
+    openChanges(run)
+      .next()
+      .catch(() => {});
 
     await expect
       .poll(() => rowOf(run), { timeout: wait })

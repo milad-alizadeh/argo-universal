@@ -10,6 +10,9 @@ type OpenReadKey = keyof OpenReads;
 
 const openReadKeys = ['autoMerge', 'settings', 'comments', 'viewer'] as const;
 
+// Auto-merge comes with the pull request's own record; the rest are reads of their own.
+const askedKeys = ['settings', 'comments', 'viewer'] as const;
+
 const link: PullKey = { projectId: 'project', repository: 'o/r', number: 1 };
 
 const pullOf = (stage: PullInfo['stage']): PullInfo => ({
@@ -48,7 +51,6 @@ const sourceOf = (asked: string[], failing: string[] = []): Source => {
 
   return {
     reads: {
-      autoMerge: () => named('autoMerge'),
       mergeSettings: () => named('settings'),
       comments: () => named('comments'),
       viewer: () => named('viewer'),
@@ -69,7 +71,7 @@ const askedOf = async (stage: PullInfo['stage']): Promise<string[]> => {
 
 it('runs every Open-only read for an Open pull request', async () => {
   expectTypeOf<(typeof openReadKeys)[number]>().toEqualTypeOf<OpenReadKey>();
-  expect(await askedOf('open')).toEqual(sorted([...openReadKeys]));
+  expect(await askedOf('open')).toEqual(sorted([...askedKeys]));
 });
 
 it('reads none of them for a Merged or Closed one', async () => {
@@ -86,7 +88,7 @@ const failureOf = async (key: OpenReadKey): Promise<LinkRead<PullKey>> => ({
 const neighboursOf = (key: OpenReadKey): OpenReadKey[] =>
   openReadKeys.filter((one) => one !== key);
 
-it.each(openReadKeys)(
+it.each(askedKeys)(
   'leaves its neighbours intact when the %s read fails',
   async (key) => {
     const read = await failureOf(key);
