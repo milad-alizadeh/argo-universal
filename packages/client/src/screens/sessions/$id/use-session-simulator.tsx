@@ -24,7 +24,10 @@ const unavailable: SimulatorStatus = {
   control: 'agent',
 };
 
-function useSimulatorStatus(sessionId: string, active: boolean): SimulatorStatus {
+function useSimulatorStatus(
+  sessionId: string,
+  active: boolean,
+): SimulatorStatus {
   const trpc = useTRPC();
 
   const [snapshot, setSnapshot] = useState<{
@@ -48,8 +51,8 @@ function useSimulatorStatus(sessionId: string, active: boolean): SimulatorStatus
 function useScreen(sessionId: string): SessionSimulator['renderScreen'] {
   const client = useTRPCClient();
 
-  const listen = useCallback(
-    (receive: SimulatorScreenProps['listen'] extends (r: infer R) => unknown ? R : never) => {
+  const listen = useCallback<SimulatorScreenProps['listen']>(
+    (receive) => {
       const subscription = client.simulator.frames.subscribe(
         { sessionId },
         { onData: receive },
@@ -63,9 +66,11 @@ function useScreen(sessionId: string): SessionSimulator['renderScreen'] {
   return () => (
     <SimulatorScreen
       listen={listen}
-      onTap={({ x, y }) => void client.simulator.touch.mutate({ sessionId, x, y })}
+      onTap={({ x, y }) =>
+        void client.simulator.tap.mutate({ sessionId, x, y })
+      }
       onSwipe={(from, to, durationMs) =>
-        void client.simulator.flick.mutate({ sessionId, from, to, durationMs })
+        void client.simulator.swipe.mutate({ sessionId, from, to, durationMs })
       }
     />
   );
@@ -99,7 +104,8 @@ export function useSessionSimulator(
     onShutdown: (udid) => shutdown.mutate({ sessionId, udid }),
     onTakeControl: () => takeControl.mutate({ sessionId }),
     onHandBack: () => handBack.mutate({ sessionId }),
-    onReconnect: () => status.selected && select.mutate({ sessionId, udid: status.selected }),
+    onReconnect: () =>
+      status.selected && select.mutate({ sessionId, udid: status.selected }),
     onOpenTerminal: () => {},
     renderScreen: useScreen(sessionId),
   };

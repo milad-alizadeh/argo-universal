@@ -1,22 +1,29 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { SimulatorDevice, SimulatorFamily } from '@repo/contracts';
+import { z } from 'zod';
 import type { SimulatorHost } from './simulator-ports';
 
 const run = promisify(execFile);
 
 const maxListBytes = 16_777_216;
 
-interface ListedDevice {
-  udid: string;
-  name: string;
-  state: string;
-  isAvailable?: boolean;
-}
+// `simctl list devices -j`: devices by runtime.
+const DeviceList = z.object({
+  devices: z.record(
+    z.string(),
+    z.array(
+      z.object({
+        udid: z.string(),
+        name: z.string(),
+        state: z.string(),
+        isAvailable: z.boolean().optional(),
+      }),
+    ),
+  ),
+});
 
-interface DeviceList {
-  devices: Record<string, ListedDevice[]>;
-}
+export type DeviceListing = z.output<typeof DeviceList>;
 
 const familyOf = (name: string): SimulatorFamily | undefined => {
   if (name.startsWith('iPhone')) return 'iphone';
@@ -24,13 +31,8 @@ const familyOf = (name: string): SimulatorFamily | undefined => {
   return name.startsWith('iPad') ? 'ipad' : undefined;
 };
 
-const isDeviceList = (value: unknown): value is DeviceList =>
-  typeof value === 'object' && value !== null && 'devices' in value;
-
 // The iPhones and iPads of every iOS runtime. Another person's booted device is listed like any other.
-export function devicesOf(listing: unknown): SimulatorDevice[] {
-  if (!isDeviceList(listing)) return [];
-
+export function devicesOf(listing: DeviceListing): SimulatorDevice[] {
   return Object.entries(listing.devices)
     .filter(([runtime]) => runtime.includes('iOS'))
     .flatMap(([, devices]) => devices)
@@ -43,9 +45,9 @@ export function devicesOf(listing: unknown): SimulatorDevice[] {
     });
 }
 
-// `simctl` says a device that is already booted is "in current state: Booted"; that is the state asked for.
-const alreadyBooted = (error: unknown): boolean =>
-  error instanceof Error && /current state: Booted/u.test(error.message);
+// `simctl` says a device already in the state asked for is "in current state: Booted" or "Shutdown"; that is the state wanted.
+const alreadyIn = (state: 'Booted' | 'Shutdown', error: Error): boolean =>
+  error.message.includes(`current state: ${state}`);
 
 const simctl = (...args: string[]): Promise<{ stdout: string }> =>
   run('xcrun', ['simctl', ...args], { maxBuffer: maxListBytes });
@@ -53,15 +55,21 @@ const simctl = (...args: string[]): Promise<{ stdout: string }> =>
 // The Server Device's Xcode `simctl`, touching only the device it is told to.
 export const simctlHost: SimulatorHost = {
   list: async () =>
-    devicesOf(JSON.parse((await simctl('list', 'devices', '-j')).stdout)),
+    devicesOf(
+      DeviceList.parse(
+        JSON.parse((await simctl('list', 'devices', '-j')).stdout),
+      ),
+    ),
   boot: async (udid) => {
-    await simctl('boot', udid).catch((error: unknown) => {
-      if (!alreadyBooted(error)) throw error;
+    await simctl('boot', udid).catch((error: Error) => {
+      if (!alreadyIn('Booted', error)) throw error;
     });
     await simctl('bootstatus', udid);
   },
   shutdown: async (udid) => {
-    await simctl('shutdown', udid);
+    await simctl('shutdown', udid).catch((error: Error) => {
+      if (!alreadyIn('Shutdown', error)) throw error;
+    });
   },
   launchApp: async (udid, bundleId) => {
     await simctl('launch', udid, bundleId);

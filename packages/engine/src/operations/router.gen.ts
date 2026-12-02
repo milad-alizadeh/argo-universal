@@ -1097,6 +1097,50 @@ export function generatedOperations(runner: OperationRunner) {
         ),
     }),
     simulator: router({
+      select: authenticatedAppProcedure
+        .input(operations['simulator.select'].params)
+        .output(operations['simulator.select'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.select',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      shutdown: authenticatedAppProcedure
+        .input(operations['simulator.shutdown'].params)
+        .output(operations['simulator.shutdown'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.shutdown',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      takeControl: authenticatedAppProcedure
+        .input(operations['simulator.takeControl'].params)
+        .output(operations['simulator.takeControl'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.takeControl',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      handBack: authenticatedAppProcedure
+        .input(operations['simulator.handBack'].params)
+        .output(operations['simulator.handBack'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.handBack',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
       status: publicProcedure
         .input(operations['simulator.status'].params)
         .output(operations['simulator.status'].result)

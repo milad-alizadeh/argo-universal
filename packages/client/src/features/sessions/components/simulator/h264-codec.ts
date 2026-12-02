@@ -1,6 +1,7 @@
 const nalSps = 7;
 
-const nalTypeMask = 0x1f;
+// A NAL header's type is its low five bits.
+const nalTypes = 32;
 
 const hexRadix = 16;
 
@@ -11,25 +12,29 @@ const profileBytes = 3;
 
 const startCodeLength = 3;
 
+// The bytes 0, 0, 1 that open a NAL unit, joined as `join()` writes them.
+const startCode = '0,0,1';
+
 const hex = (byte: number): string =>
   byte.toString(hexRadix).padStart(byteWidth, '0');
 
+// Where an SPS NAL unit's header sits: after a three-byte start code, with type 7.
+const isSpsHeader = (data: Uint8Array, at: number): boolean =>
+  [data[at], data[at + 1], data[at + 2]].join() === startCode &&
+  (data[at + startCodeLength] ?? 0) % nalTypes === nalSps;
+
 // The WebCodecs codec string ("avc1.640028") for an Annex-B access unit that carries an SPS, or undefined without one.
 export function avcCodecOf(data: Uint8Array): string | undefined {
-  for (let at = 0; at + startCodeLength + profileBytes < data.length; at += 1) {
-    const startCode =
-      data[at] === 0 && data[at + 1] === 0 && data[at + 2] === 1;
+  const at = data.findIndex((_, index) => isSpsHeader(data, index));
 
-    if (startCode && ((data[at + startCodeLength] ?? 0) & nalTypeMask) === nalSps) {
-      const first = at + startCodeLength + 1;
-      const [profile = 0, constraints = 0, level = 0] = data.subarray(
-        first,
-        first + profileBytes,
-      );
+  if (at < 0) return undefined;
 
-      return `avc1.${hex(profile)}${hex(constraints)}${hex(level)}`;
-    }
-  }
+  const first = at + startCodeLength + 1;
 
-  return undefined;
+  const [profile = 0, constraints = 0, level = 0] = data.subarray(
+    first,
+    first + profileBytes,
+  );
+
+  return `avc1.${hex(profile)}${hex(constraints)}${hex(level)}`;
 }

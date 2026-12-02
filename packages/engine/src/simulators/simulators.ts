@@ -55,9 +55,7 @@ const bootedFirst = (devices: SimulatorDevice[]): SimulatorDevice[] => [
 ];
 
 const toBase64 = (data: Uint8Array): string =>
-  Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString(
-    'base64',
-  );
+  Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64');
 
 const refusal = (message: string): TRPCError =>
   new TRPCError({ code: 'CONFLICT', message });
@@ -67,18 +65,12 @@ const startingAt = (step: StartStep): SimulatorPhase => ({
   steps: stepsAt(step, Date.now()),
 });
 
-const failureOf = (
-  error: unknown,
-  app: CheckoutApp,
-): Extract<SimulatorPhase, { kind: 'failed' }> | undefined =>
-  error instanceof StartFailure
-    ? {
-        kind: 'failed',
-        step: error.step,
-        reason: error.message,
-        runName: blamedRun(error.step, app),
-      }
-    : undefined;
+const failureOf = (error: StartFailure, app: CheckoutApp): SimulatorPhase => ({
+  kind: 'failed',
+  step: error.step,
+  reason: error.message,
+  runName: blamedRun(error.step, app),
+});
 
 /*
  * Each Checkout's Simulator on this Server Device (ADR-0070): one device shown at a time, started from an installed build or a
@@ -304,7 +296,9 @@ export class Simulators {
     const link = state.connection;
 
     if (!link) throw refusal('The Simulator is not open.');
+
     if (actor === 'person') this.setControl(checkout, 'person');
+
     await send(link);
 
     return { accepted: true, control: state.control };
@@ -328,10 +322,9 @@ export class Simulators {
       this.show(checkout, state, { kind: 'live' });
       void this.keepLinked({ checkout, state, ...request }, link);
     } catch (error) {
-      const failed = failureOf(error, request.app);
+      if (!(error instanceof StartFailure)) throw error;
 
-      if (!failed) throw error;
-      if (current()) this.show(checkout, state, failed);
+      if (current()) this.show(checkout, state, failureOf(error, request.app));
     }
   }
 

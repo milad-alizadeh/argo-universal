@@ -9,8 +9,7 @@ export function simulatorSection(
   simulator: SessionSimulator | undefined,
   key: string,
 ): SessionSection | undefined {
-  if (key !== simulatorTabKey || !simulator?.status.available)
-    return undefined;
+  if (key !== simulatorTabKey || !simulator?.status.available) return undefined;
 
   return {
     key,

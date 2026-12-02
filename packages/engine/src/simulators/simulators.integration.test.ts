@@ -2,15 +2,24 @@ import type { SimulatorStatus } from '@repo/contracts';
 import { expect, it, onTestFinished } from 'vitest';
 import {
   createFakeSimulators,
+  type FakeSimulators,
   ipad,
   iphone,
   secondIphone,
 } from '#mocks/fake-simulators';
 import { Simulators } from './simulators';
 
+const fixtureBundle = 'dev.argo.fixture';
+
 const checkout = { projectId: 'project', checkoutPath: '/checkout' };
 
-const setup = (app?: Parameters<typeof createFakeSimulators>[1]) => {
+type Setup = {
+  fake: FakeSimulators;
+  simulators: Simulators;
+  abort: AbortController;
+};
+
+const setup = (app?: Parameters<typeof createFakeSimulators>[1]): Setup => {
   const fake = createFakeSimulators([iphone, secondIphone, ipad], app);
   const simulators = new Simulators(fake.input);
 
@@ -29,6 +38,7 @@ async function until(
     const next = await statuses.next();
 
     if (next.done) throw new Error('The status stream ended');
+
     if (matches(next.value)) return next.value;
   }
 }
@@ -80,7 +90,7 @@ it('opens an installed build without Metro: boots the device, links its companio
   expect(fake.calls).toEqual([
     `boot ${secondIphone.udid}`,
     `connect ${secondIphone.udid}`,
-    `launch ${secondIphone.udid} dev.argo.fixture`,
+    `launch ${secondIphone.udid} ${fixtureBundle}`,
   ]);
 });
 
@@ -95,7 +105,9 @@ it('names the startup steps as it goes, skipping the native build for an install
     statuses,
     ({ phase }) =>
       phase?.kind === 'starting' &&
-      phase.steps.some(({ step, state }) => step === 'javascript' && state === 'current'),
+      phase.steps.some(
+        ({ step, state }) => step === 'javascript' && state === 'current',
+      ),
   );
 
   expect(
@@ -214,9 +226,10 @@ it('streams a keyframe first to each viewer that joins', async () => {
   const viewers = [new AbortController(), new AbortController()];
 
   for (const viewer of viewers) {
-    const frames = simulators.frames(checkout, viewer.signal)[
-      Symbol.asyncIterator
-    ]();
+    const frames = simulators
+      .frames(checkout, viewer.signal)
+      [Symbol.asyncIterator]();
+
     const first = await frames.next();
 
     expect(first.value).toMatchObject({ keyframe: true, width: 1206 });
@@ -244,13 +257,16 @@ it('keeps the device and Run alive when the link drops, and reconnects to the sa
   await until(statuses, ({ phase }) => phase?.kind === 'live');
 
   expect(fake.calls.some((call) => call.startsWith('shutdown'))).toBe(false);
-  expect(fake.links.map(({ udid }) => udid)).toEqual([iphone.udid, iphone.udid]);
+  expect(fake.links.map(({ udid }) => udid)).toEqual([
+    iphone.udid,
+    iphone.udid,
+  ]);
   expect(fake.links[1]?.isClosed()).toBe(false);
 });
 
 it('leads a development build with no ready Metro to its Run instead of starting', async () => {
   const { fake, simulators } = setup({
-    bundleId: 'dev.argo.fixture',
+    bundleId: fixtureBundle,
     build: 'metro',
     metro: { runName: 'expo', ready: false },
   });
@@ -266,7 +282,7 @@ it('leads a development build with no ready Metro to its Run instead of starting
 
 it('opens a development build once its Metro is ready', async () => {
   const { fake, simulators } = setup({
-    bundleId: 'dev.argo.fixture',
+    bundleId: fixtureBundle,
     build: 'metro',
     metro: { runName: 'expo', ready: true },
   });
@@ -277,12 +293,12 @@ it('opens a development build once its Metro is ready', async () => {
     build: 'metro',
     phase: { kind: 'live' },
   });
-  expect(fake.calls).toContain(`launch ${iphone.udid} dev.argo.fixture`);
+  expect(fake.calls).toContain(`launch ${iphone.udid} ${fixtureBundle}`);
 });
 
 it('names the failed step and the Run to blame, and opens again on retry', async () => {
   const { fake, simulators } = setup({
-    bundleId: 'dev.argo.fixture',
+    bundleId: fixtureBundle,
     build: 'metro',
     metro: { runName: 'expo', ready: true },
   });

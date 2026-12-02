@@ -36,44 +36,67 @@ export interface IdbClient {
   screen: () => Promise<ScreenDimensions>;
   // Points on the screen, not fractions.
   tap: (point: DevicePoint) => Promise<void>;
-  swipe: (
-    from: DevicePoint,
-    to: DevicePoint,
-    seconds: number,
-  ) => Promise<void>;
+  swipe: (from: DevicePoint, to: DevicePoint, seconds: number) => Promise<void>;
   video: (signal: AbortSignal) => AsyncGenerator<DeviceFrame>;
   close: () => void;
 }
 
-interface Writable {
-  write: (event: object) => void;
+type Touch = { touch: { point: DevicePoint } };
+
+// One HID event: a press of a touch, or a whole swipe.
+type HidEvent =
+  | { press: { action: Touch; direction: 'DOWN' | 'UP' } }
+  | {
+      swipe: {
+        start: DevicePoint;
+        end: DevicePoint;
+        delta: number;
+        duration: number;
+      };
+    };
+
+interface VideoRequest {
+  start: {
+    fps: number;
+    format: 'H264';
+    avg_bitrate: number;
+    key_frame_rate: number;
+  };
+}
+
+interface Writing<Message> {
+  write: (message: Message) => void;
   end: () => void;
 }
 
-interface VideoCall extends Writable {
+interface VideoCall extends Writing<VideoRequest> {
   cancel: () => void;
   [Symbol.asyncIterator]: () => AsyncIterator<{ payload?: { data?: Buffer } }>;
-}
-
-// idb's generated client carries no types; this is the corner of it Argo uses.
-interface Service {
-  describe: (
-    request: object,
-    done: (error: Error | null, response: Description) => void,
-  ) => void;
-  hid: (done: (error: Error | null) => void) => Writable;
-  video_stream: () => VideoCall;
-  close: () => void;
 }
 
 interface Description {
   target_description: { screen_dimensions: ScreenDimensions };
 }
 
+// idb's generated client carries no types; this is the corner of it Argo uses.
+interface Service {
+  describe: (
+    request: Record<string, never>,
+    done: (error: Error | null, response: Description) => void,
+  ) => void;
+  hid: (done: (error: Error | null) => void) => Writing<HidEvent>;
+  video_stream: () => VideoCall;
+  close: () => void;
+}
+
+interface ServiceOptions {
+  'grpc.max_receive_message_length': number;
+}
+
 type ServiceConstructor = new (
   address: string,
   credentials: grpc.ChannelCredentials,
-  options: object,
+  options: ServiceOptions,
 ) => Service;
 
 const isServiceConstructor = (value: unknown): value is ServiceConstructor =>
@@ -81,6 +104,7 @@ const isServiceConstructor = (value: unknown): value is ServiceConstructor =>
 
 function serviceConstructor(): ServiceConstructor {
   const idb = grpc.loadPackageDefinition(definition)['idb'];
+
   const service =
     idb && 'CompanionService' in idb ? idb['CompanionService'] : undefined;
 
@@ -90,19 +114,16 @@ function serviceConstructor(): ServiceConstructor {
   return service;
 }
 
-const touch = ({ x, y }: DevicePoint): object => ({
-  touch: { point: { x, y } },
+const press = (point: DevicePoint, direction: 'DOWN' | 'UP'): HidEvent => ({
+  press: { action: { touch: { point } }, direction },
 });
 
-const press = (action: object, direction: 'DOWN' | 'UP'): object => ({
-  press: { action, direction },
-});
-
-function sendEvents(service: Service, events: object[]): Promise<void> {
+function sendEvents(service: Service, events: HidEvent[]): Promise<void> {
   return new Promise((resolve, reject) => {
     const stream = service.hid((error) => (error ? reject(error) : resolve()));
 
     for (const event of events) stream.write(event);
+
     stream.end();
   });
 }
@@ -154,10 +175,7 @@ export function connectIdb(port: number): IdbClient {
   return {
     screen: () => describeScreen(service),
     tap: (point) =>
-      sendEvents(service, [
-        press(touch(point), 'DOWN'),
-        press(touch(point), 'UP'),
-      ]),
+      sendEvents(service, [press(point, 'DOWN'), press(point, 'UP')]),
     swipe: (start, end, duration) =>
       sendEvents(service, [
         { swipe: { start, end, delta: swipeDelta, duration } },

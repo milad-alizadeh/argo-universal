@@ -105,10 +105,7 @@ class ScriptedDevices implements FakeSimulators {
   private readonly failing = new Map<Failure, string>();
   private launchHeld: Promise<void> | undefined;
 
-  public constructor(
-    devices: SimulatorDevice[],
-    app: CheckoutApp | undefined,
-  ) {
+  public constructor(devices: SimulatorDevice[], app: CheckoutApp | undefined) {
     this.state = devices.map((device) => ({ ...device }));
     this.app = { current: app };
   }
@@ -179,4 +176,3 @@ export const createFakeSimulators = (
     build: 'installed',
   },
 ): FakeSimulators => new ScriptedDevices(devices, app);
-

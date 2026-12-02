@@ -45,7 +45,9 @@ export function AppScreen(): ReactElement {
   return (
     <View className="flex-1 justify-end gap-2 bg-card p-5">
       <Text role="title">Find quiet trails near you</Text>
-      <Text tone="muted">Save routes offline and see who else is out today.</Text>
+      <Text tone="muted">
+        Save routes offline and see who else is out today.
+      </Text>
     </View>
   );
 }

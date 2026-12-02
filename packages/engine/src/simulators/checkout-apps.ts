@@ -1,35 +1,48 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { RunStatusResult } from '@repo/contracts';
+import { z } from 'zod';
 import type { RunCheckout } from '../runs';
 import type { CheckoutApp, CheckoutApps } from './simulator-ports';
 
 // A Run whose command starts Metro, for Expo or React Native.
 const metroCommand = /\b(?:expo|react-native|rnx-cli)\b.*\bstart\b|\bmetro\b/u;
 
-const jsonIn = async (path: string): Promise<unknown> =>
-  JSON.parse(await readFile(path, 'utf8').catch(() => 'null'));
-
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null ? { ...value } : {};
-
-const text = (value: unknown): string | undefined =>
-  typeof value === 'string' && value ? value : undefined;
-
 // An Expo app's iOS bundle id, from its app.json.
-const bundleIdIn = async (folder: string): Promise<string | undefined> => {
-  const expo = record(record(await jsonIn(join(folder, 'app.json')))['expo']);
+const AppJson = z.object({
+  expo: z.object({
+    ios: z.object({ bundleIdentifier: z.string().min(1) }),
+  }),
+});
 
-  return text(record(expo['ios'])['bundleIdentifier']);
-};
+const Manifest = z.object({
+  dependencies: z.record(z.string(), z.string()).optional(),
+  devDependencies: z.record(z.string(), z.string()).optional(),
+});
 
-const hasDevClient = async (folder: string): Promise<boolean> => {
-  const manifest = record(await jsonIn(join(folder, 'package.json')));
+async function readJson<Schema extends z.ZodType>(
+  path: string,
+  schema: Schema,
+): Promise<z.output<Schema> | undefined> {
+  const text = await readFile(path, 'utf8').catch(() => '');
+  const parsed = schema.safeParse(JSON.parse(text || 'null'));
 
-  return ['dependencies', 'devDependencies'].some(
-    (key) => 'expo-dev-client' in record(manifest[key]),
+  return parsed.success ? parsed.data : undefined;
+}
+
+async function bundleIdIn(folder: string): Promise<string | undefined> {
+  const app = await readJson(join(folder, 'app.json'), AppJson);
+
+  return app?.expo.ios.bundleIdentifier;
+}
+
+async function hasDevClient(folder: string): Promise<boolean> {
+  const manifest = await readJson(join(folder, 'package.json'), Manifest);
+
+  return [manifest?.dependencies, manifest?.devDependencies].some(
+    (group) => group !== undefined && 'expo-dev-client' in group,
   );
-};
+}
 
 // The Checkout's root, then each app one folder below `apps`, as a monorepo keeps them.
 async function appFolders(checkoutPath: string): Promise<string[]> {
@@ -51,9 +64,7 @@ async function firstApp(
   return undefined;
 }
 
-const metroOf = (
-  { configurations }: RunStatusResult,
-): CheckoutApp['metro'] => {
+const metroOf = ({ configurations }: RunStatusResult): CheckoutApp['metro'] => {
   const row = configurations.find(({ command }) => metroCommand.test(command));
 
   return row ? { runName: row.name, ready: row.status === 'ready' } : undefined;

@@ -1,3 +1,4 @@
+import type { SimulatorControl } from '@repo/contracts';
 import type { simulatorOperations } from '@repo/contracts/operations';
 import type { Runs } from '../runs';
 import type { Simulators } from '../simulators';
@@ -8,20 +9,49 @@ type SimulatorImplementations = Pick<
   keyof typeof simulatorOperations
 >;
 
-// An Agent drives the device by these; a person's touch from the App goes through the App's own procedures and takes input first.
-export function createSimulatorOperations({
-  runs,
-  simulators,
-}: {
-  runs: Runs;
-  simulators: Simulators;
-}): SimulatorImplementations {
+type SimulatorSources = { runs: Runs; simulators: Simulators };
+
+// Taps and swipes as one actor makes them. An Agent's are refused while a person holds input; a person's take it.
+export function createSimulatorInput(
+  { runs, simulators }: SimulatorSources,
+  actor: SimulatorControl,
+): Pick<SimulatorImplementations, 'simulator.tap' | 'simulator.swipe'> {
   return {
+    'simulator.tap': ({ sessionId, x, y }) =>
+      simulators.tap(runs.sessions.checkout(sessionId), { x, y }, actor),
+    'simulator.swipe': ({ sessionId, ...swipe }) =>
+      simulators.swipe(runs.sessions.checkout(sessionId), swipe, actor),
+  };
+}
+
+export function createSimulatorOperations(
+  sources: SimulatorSources,
+): SimulatorImplementations {
+  const { runs, simulators } = sources;
+
+  return {
+    ...createSimulatorInput(sources, 'agent'),
     'simulator.status': ({ sessionId }) =>
       simulators.status(runs.sessions.checkout(sessionId)),
-    'simulator.tap': ({ sessionId, x, y }) =>
-      simulators.tap(runs.sessions.checkout(sessionId), { x, y }, 'agent'),
-    'simulator.swipe': ({ sessionId, ...swipe }) =>
-      simulators.swipe(runs.sessions.checkout(sessionId), swipe, 'agent'),
+    'simulator.select': async ({ sessionId, udid }) => {
+      await simulators.select(runs.sessions.checkout(sessionId), { udid });
+
+      return {};
+    },
+    'simulator.shutdown': async ({ sessionId, udid }) => {
+      await simulators.shutdown(runs.sessions.checkout(sessionId), udid);
+
+      return {};
+    },
+    'simulator.takeControl': async ({ sessionId }) => {
+      simulators.takeControl(runs.sessions.checkout(sessionId));
+
+      return {};
+    },
+    'simulator.handBack': async ({ sessionId }) => {
+      simulators.handBack(runs.sessions.checkout(sessionId));
+
+      return {};
+    },
   };
 }

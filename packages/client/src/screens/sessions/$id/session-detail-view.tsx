@@ -25,12 +25,12 @@ import { useContentWide } from '#lib/product/content-layout';
 import type { DroppedFiles } from '#lib/product/file-drop/file-drop-pane';
 import { SessionLayout } from '#lib/product/session-layout';
 import { BlankSession } from './blank-session';
+import { simulatorTabKey } from './sections/simulator-section';
 import {
   SessionInspector,
   type SessionInspectorContent,
 } from './session-inspector';
 import { sessionParts } from './session-layout-parts';
-import { simulatorTabKey } from './sections/simulator-section';
 import { PhoneTerminal } from './session-phone-terminal';
 import { runTabKey, terminalTabOf } from './session-terminal-tabs';
 import { useWorkPanels } from './session-work-panels';

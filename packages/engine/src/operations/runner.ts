@@ -40,6 +40,7 @@ import type { createRunStarts } from './runs';
 import { sessionOnly } from './session-only';
 import type { SessionScope } from './session-scope';
 import type { SessionCaller } from './session-tokens';
+import type { createSimulatorInput } from './simulators';
 import { sessionStarts } from './start-from-session';
 
 export type { AppRun, UserRun, SessionRun } from './implementations';
@@ -49,6 +50,8 @@ type SessionContext = { caller: SessionCaller; call: SessionOperationCall };
 type RunnerPorts = {
   archive: OperationArchive;
   appRunStarts: ReturnType<typeof createRunStarts>;
+  // The App's taps are a person's.
+  appSimulatorInput: ReturnType<typeof createSimulatorInput>;
   requireClearTarget: (sessionId: string) => void;
   scope: SessionScope;
   directory: SessionDirectory;
@@ -68,6 +71,7 @@ export class OperationRunner {
     this.app = {
       ...implementations,
       ...this.ports.appRunStarts,
+      ...this.ports.appSimulatorInput,
       'session.archive': this.ports.archive.app,
       ...eachNativeStart((id, params) =>
         acceptedResult(this.native[id](params, userOrigin)),

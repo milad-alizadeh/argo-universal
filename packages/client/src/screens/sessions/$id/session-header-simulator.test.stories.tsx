@@ -4,11 +4,17 @@ import { withStack } from '@repo/kit/story-stack';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { ReactElement } from 'react';
 import { expect, fn, screen } from 'storybook/test';
-import { workbenchRuns } from '../../../../mocks/run-configurations';
 import type { SessionSimulator } from '#features/sessions';
-import { agentDriving } from './session-simulator-fixtures';
+import { workbenchRuns } from '../../../../mocks/run-configurations';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { idleSession } from './session-detail-view.mocks';
+import { agentDriving } from './session-simulator-fixtures';
+
+const terminalIcon = 'Terminal';
+
+const showSimulator = 'Show Simulator';
+
+const hideSimulator = 'Hide Simulator';
 
 const simulator = {
   status: agentDriving,
@@ -19,7 +25,7 @@ const simulator = {
   onHandBack: fn(),
   onOpenTerminal: fn(),
   onReconnect: fn(),
-  renderScreen: () => null,
+  renderScreen: (): null => null,
 } satisfies SessionSimulator;
 
 const runs = {
@@ -54,36 +60,34 @@ type Story = StoryObj<typeof meta>;
 
 export const ShowsAndHidesTheSimulatorBesideTheTerminal: Story = {
   play: async ({ canvas, userEvent }) => {
-    const show = await canvas.findByRole('button', { name: 'Show Simulator' });
+    const show = await canvas.findByRole('button', { name: showSimulator });
     await userEvent.click(show);
 
     await expect(
       await canvas.findByRole('button', { name: 'Device' }),
     ).toBeVisible();
     await expect(
-      canvas.getByRole('button', { name: 'Hide Simulator' }),
+      canvas.getByRole('button', { name: hideSimulator }),
     ).toBeVisible();
 
     // Only one of the two is lit: showing the Terminal replaces the Simulator.
-    await userEvent.click(canvas.getByRole('button', { name: 'Terminal' }));
+    await userEvent.click(canvas.getByRole('button', { name: terminalIcon }));
     const web = await screen.findByRole('menuitem', { name: 'web' });
 
     await settleOverlays(web);
     await userEvent.click(web);
     await expect(
-      await canvas.findByRole('button', { name: 'Show Simulator' }),
+      await canvas.findByRole('button', { name: showSimulator }),
     ).toBeVisible();
     await expect(
       canvas.getByRole('button', { name: 'Hide Terminal' }),
     ).toBeVisible();
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Show Simulator' }));
+    await userEvent.click(canvas.getByRole('button', { name: showSimulator }));
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Hide Simulator' }),
+      await canvas.findByRole('button', { name: hideSimulator }),
     );
-    await expect(
-      canvas.queryByRole('button', { name: 'Device' }),
-    ).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Device' })).toBeNull();
   },
 };
 
@@ -95,7 +99,9 @@ export const OmitsTheToggleWhenNoRunCanUseASimulator: Story = {
     },
   },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole('button', { name: 'Terminal' })).toBeVisible();
+    await expect(
+      await canvas.findByRole('button', { name: terminalIcon }),
+    ).toBeVisible();
     await expect(
       canvas.queryByRole('button', { name: /Simulator$/ }),
     ).toBeNull();

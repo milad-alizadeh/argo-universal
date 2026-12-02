@@ -17,13 +17,14 @@ export interface LinkWatch {
 
 // Tries the same device again, after a wait each time, until it answers or the viewer moves on.
 async function relink(watch: LinkWatch): Promise<DeviceConnection | null> {
-  for (let attempts = 1; watch.current(); attempts += 1) {
+  let attempts = 0;
+
+  while (watch.current()) {
+    attempts += 1;
     watch.lost(attempts);
     await delay(watch.retryMs ?? defaultRetryMs);
 
-    const next = await watch.companions
-      .connect(watch.device)
-      .catch(() => null);
+    const next = await watch.companions.connect(watch.device).catch(() => null);
 
     if (next && watch.current()) return next;
     next?.close();

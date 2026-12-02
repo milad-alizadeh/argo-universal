@@ -83,7 +83,7 @@ export async function startApp(
 
   await atStep('javascript', began, () =>
     host.launchApp(device, app.bundleId),
-  ).catch((error: unknown) => {
+  ).catch((error: Error) => {
     link.close();
     throw error;
   });

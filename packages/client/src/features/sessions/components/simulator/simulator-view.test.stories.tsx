@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
+import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import type { ReactElement } from 'react';
 import { expect, fn, screen } from 'storybook/test';
 import type { SessionSimulator } from './simulator-types';
 import { SimulatorView } from './simulator-view';
@@ -21,7 +22,7 @@ const simulator = {
   onOpenTerminal: fn(),
   onReconnect: fn(),
   onRebuildNative: fn(),
-  renderScreen: () => <AppScreen />,
+  renderScreen: (): ReactElement => <AppScreen />,
 } satisfies SessionSimulator;
 
 const meta = {
@@ -58,7 +59,9 @@ export const HandsBackToTheAgent: Story = {
 export const FailureOffersTheRunsTerminalOnceAndATry: Story = {
   args: { simulator: { ...simulator, status: metroFailed } },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Open Terminal' }));
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open Terminal' }),
+    );
     await expect(args.simulator.onOpenTerminal).toHaveBeenCalledWith('expo');
 
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
@@ -83,6 +86,7 @@ export const ShutsTheDeviceDownFromItsOwnMenu: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Device actions' }),
     );
+
     const shutdown = await screen.findByRole('menuitem', {
       name: 'Shut down device',
     });

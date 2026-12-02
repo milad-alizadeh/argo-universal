@@ -3,7 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RunStatusResult } from '@repo/contracts';
 import { expect, it, onTestFinished } from 'vitest';
+import type { RunCheckout } from '../runs';
 import { CheckoutAppFinder } from './checkout-apps';
+
+// The two files the finder reads.
+type Document = {
+  expo?: { ios: { bundleIdentifier: string } };
+  dependencies?: Record<string, string>;
+};
+
+type Row = RunStatusResult['configurations'][number];
 
 const folder = async (): Promise<string> => {
   const path = await mkdtemp(join(tmpdir(), 'argo-apps-'));
@@ -12,16 +21,12 @@ const folder = async (): Promise<string> => {
   return path;
 };
 
-const write = async (path: string, value: unknown): Promise<void> => {
+const write = async (path: string, value: Document): Promise<void> => {
   await mkdir(join(path, '..'), { recursive: true });
   await writeFile(path, JSON.stringify(value));
 };
 
-const row = (
-  name: string,
-  command: string,
-  status: 'ready' | 'stopped',
-): RunStatusResult['configurations'][number] => ({
+const row = (name: string, command: string, status: Row['status']): Row => ({
   name,
   command,
   status,
@@ -31,12 +36,12 @@ const row = (
   startedAt: null,
 });
 
-const finder = (configurations: RunStatusResult['configurations'] = []) =>
+const finder = (configurations: Row[] = []): CheckoutAppFinder =>
   new CheckoutAppFinder({
     view: { status: async () => ({ configurations }) },
   });
 
-const checkout = (checkoutPath: string) => ({
+const checkout = (checkoutPath: string): RunCheckout => ({
   projectId: 'project',
   checkoutPath,
 });

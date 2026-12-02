@@ -8,10 +8,22 @@ import {
 } from './simulator-stage-states';
 import type { SessionSimulator } from './simulator-types';
 
-// The device's bezel: an iPhone is tall, an iPad a thin-bezel tablet.
+// An iPhone is tall, an iPad a thin-bezel tablet. The aspect is the device's own screen ratio.
+const iphoneWidth = 1206;
+
+const iphoneHeight = 2622;
+
+const ipadWidth = 3;
+
+const ipadHeight = 4;
+
+const iphoneRatio = { aspectRatio: iphoneWidth / iphoneHeight };
+
+const ipadRatio = { aspectRatio: ipadWidth / ipadHeight };
+
 const bezel = {
-  iphone: 'aspect-[1206/2622] rounded-[44px] border-[6px]',
-  ipad: 'aspect-[3/4] rounded-[24px] border-[10px]',
+  iphone: { className: 'rounded-sheet border-4', style: iphoneRatio },
+  ipad: { className: 'rounded-3xl border-8', style: ipadRatio },
 } as const;
 
 // The card on the dark screen while the app has no picture to show.
@@ -55,12 +67,11 @@ function Screen({
 }): ReactNode {
   const { phase } = simulator.status;
 
-  if (hasPicture(phase))
-    return simulator.renderScreen();
+  if (hasPicture(phase)) return simulator.renderScreen();
 
   return (
     <View
-      className={`flex-1 items-center justify-center bg-neutral-900 ${compact ? '' : 'rounded-[38px]'}`}
+      className={`flex-1 items-center justify-center bg-scrim/90 ${compact ? '' : 'rounded-2xl'}`}
     >
       {phase && <Message simulator={simulator} phase={phase} />}
     </View>
@@ -78,6 +89,7 @@ export function SimulatorStage({
   const { status } = simulator;
   const open = status.devices.find(({ udid }) => udid === status.selected);
   const fullBleed = compact && !hasPicture(status.phase);
+  const frame = bezel[open?.family ?? 'iphone'];
 
   if (fullBleed)
     return (
@@ -89,7 +101,8 @@ export function SimulatorStage({
   return (
     <View className="min-h-0 flex-1 items-center px-4 pb-4">
       <View
-        className={`max-h-full w-full max-w-[300px] overflow-hidden border-foreground bg-neutral-900 ${bezel[open?.family ?? 'iphone']}`}
+        className={`max-h-full w-full max-w-xs overflow-hidden border-scrim bg-scrim/90 ${frame.className}`}
+        style={frame.style}
         accessibilityLabel={open ? `${open.name} screen` : 'Simulator screen'}
       >
         <Screen simulator={simulator} />

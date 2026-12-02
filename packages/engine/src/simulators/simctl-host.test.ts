@@ -20,7 +20,3 @@ it('lists the iPhones and iPads of iOS runtimes, booted or not, and nothing else
     { udid: 'B', name: 'iPad Pro 13-inch', family: 'ipad', booted: false },
   ]);
 });
-
-it('lists nothing from output it cannot read', () => {
-  expect(devicesOf(null)).toEqual([]);
-});

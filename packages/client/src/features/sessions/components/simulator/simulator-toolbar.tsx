@@ -12,9 +12,10 @@ import type { SessionSimulator } from './simulator-types';
 const familyTitle = { iphone: 'iPhone', ipad: 'iPad' } as const;
 
 // Booted devices first, as the Server lists them; each family is a headed section.
-function deviceActions(
-  { status, onSelect }: Pick<SessionSimulator, 'status' | 'onSelect'>,
-): MenuAction[] {
+function deviceActions({
+  status,
+  onSelect,
+}: Pick<SessionSimulator, 'status' | 'onSelect'>): MenuAction[] {
   return status.devices.map((device) => ({
     label: device.name,
     icon: device.family === 'ipad' ? 'ipad' : 'phone',
@@ -25,7 +26,10 @@ function deviceActions(
   }));
 }
 
-const deviceState = (device: SimulatorDevice, selected: string | null): string => {
+const deviceState = (
+  device: SimulatorDevice,
+  selected: string | null,
+): string => {
   if (device.udid === selected) return 'Selected';
 
   return device.booted ? 'Running' : 'Off';
@@ -66,7 +70,13 @@ function moreActions({
 
   return [
     ...(onRebuildNative
-      ? [{ label: 'Rebuild native', icon: 'retry' as const, onPress: onRebuildNative }]
+      ? [
+          {
+            label: 'Rebuild native',
+            icon: 'retry' as const,
+            onPress: onRebuildNative,
+          },
+        ]
       : []),
     ...(udid
       ? [

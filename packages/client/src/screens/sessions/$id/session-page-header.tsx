@@ -13,12 +13,12 @@ import {
   useFeedTrayInset,
 } from '#lib/product/session-column';
 import { openNewShell } from './sections/runs-section';
+import { simulatorTabKey } from './sections/simulator-section';
 import type { SessionDetailViewProps } from './session-detail-view';
 import {
   sessionHeaderActions,
   sessionTitleBarActions,
 } from './session-header-actions';
-import { simulatorTabKey } from './sections/simulator-section';
 import { terminalEntry } from './session-terminal-entry';
 import { runTabKey, shellTabKey } from './session-terminal-keys';
 import {
@@ -164,10 +164,14 @@ function simulatorActions(
   compact: boolean,
 ): React.JSX.Element[] {
   if (props.state !== 'open' || !props.inspectorPanels) return [];
+
   if (!props.simulator?.status.available) return [];
 
   const panels = props.inspectorPanels;
-  const live = compact && props.phoneVisible === false ? undefined : panels.state.shown;
+
+  const live =
+    compact && props.phoneVisible === false ? undefined : panels.state.shown;
+
   const shown = live === simulatorTabKey;
 
   return [

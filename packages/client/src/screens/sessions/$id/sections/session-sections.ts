@@ -15,7 +15,6 @@ import {
   type SessionPluginCard,
 } from './plugin-card-section';
 import { runsCard, terminalSection } from './runs-section';
-import { simulatorSection, simulatorTabKey } from './simulator-section';
 import { schedulesSection } from './schedules-section';
 import {
   drawsCard,
@@ -26,6 +25,7 @@ import {
   type SessionSection,
 } from './session-section';
 import { shellsSection } from './shells-section';
+import { simulatorSection, simulatorTabKey } from './simulator-section';
 
 // Argo's own Sections, in the order the Workbench stacks them by default.
 const builtInSections: readonly SessionSection[] = [

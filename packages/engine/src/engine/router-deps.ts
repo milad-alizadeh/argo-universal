@@ -18,7 +18,6 @@ import type { OperationWaitClock, SessionTokens } from '../operations';
 import type { PairingDeps } from '../pairing/router';
 import type { PluginsRouterDeps } from '../plugins';
 import type { Runs } from '../runs';
-import type { Simulators } from '../simulators';
 import { ScreenSight, type ScreenSightDeps } from '../screen-sight';
 import {
   createSessionConnections,
@@ -27,6 +26,7 @@ import {
   readSessionChanges,
   type SessionSources,
 } from '../sessions';
+import type { Simulators } from '../simulators';
 import type { SystemDeps } from '../system';
 import {
   createFeedSources,

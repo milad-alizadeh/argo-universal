@@ -48,7 +48,9 @@ export function SimulatorView({
   compact?: boolean;
 }): ReactElement {
   const { onOpen, status } = simulator;
-  const empty = status.available && status.phase === null && status.selected === null;
+
+  const empty =
+    status.available && status.phase === null && status.selected === null;
 
   // Showing the Simulator with nothing open opens the device the Server picks.
   useEffect(() => {

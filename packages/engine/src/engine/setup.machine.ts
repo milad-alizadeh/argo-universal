@@ -23,13 +23,13 @@ import {
   type PluginClock,
 } from '../plugins';
 import type { TerminalSpawner } from '../runs';
-import type { SimulatorPorts } from '../simulators';
 import {
   type OpenSessionsInput,
   openSessionsMachine,
   openSessionsId,
   type OpenSessionsActorRef,
 } from '../sessions';
+import type { SimulatorPorts } from '../simulators';
 import {
   databaseWriterId,
   type WriterActorRef,

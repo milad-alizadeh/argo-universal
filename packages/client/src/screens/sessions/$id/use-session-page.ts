@@ -148,6 +148,27 @@ const withAgentFeed = (
 const hasFollowUps = (schedules: ConnectedFeed['schedules']): boolean =>
   schedules.canCreate || schedules.items.length > 0;
 
+interface CheckoutWork {
+  runs: ReturnType<typeof useSessionRuns>;
+  simulator: ReturnType<typeof useSessionSimulator>;
+}
+
+// What the Checkout runs, and its Simulator, both watched only while the Session is shown, open and unarchived.
+function useCheckoutWork(
+  sessionId: string,
+  shown: false | ConnectedFeed,
+): CheckoutWork {
+  const active =
+    shown !== false &&
+    shown.feed.ready &&
+    shown.feed.snapshot?.archivedAt === null;
+
+  return {
+    runs: useSessionRuns(sessionId, active),
+    simulator: useSessionSimulator(sessionId, active),
+  };
+}
+
 function usePageProps(
   page: SessionPage,
   cards: readonly SessionPluginCard[],
@@ -156,14 +177,11 @@ function usePageProps(
   const { sessionId, preview } = page;
   const shown = use(RetainedPageVisibility);
 
-  const active =
-    shown &&
-    !preview &&
-    sources.feed.ready &&
-    sources.feed.snapshot?.archivedAt === null;
+  const { runs, simulator } = useCheckoutWork(
+    sessionId,
+    shown && !preview && sources,
+  );
 
-  const runs = useSessionRuns(sessionId, active);
-  const simulator = useSessionSimulator(sessionId, active);
   const runNames = runs.runs.map(({ name }) => name);
   const terminalIds = runs.shells?.map(({ id }) => id);
 

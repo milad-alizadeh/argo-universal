@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import { fn } from 'storybook/test';
-import { SimulatorView } from './simulator-view';
 import type { SessionSimulator } from './simulator-types';
+import { SimulatorView } from './simulator-view';
 import {
   AppScreen,
   agentDriving,
@@ -23,7 +23,7 @@ type Props = { simulator: SessionSimulator; compact?: boolean };
 function Frame({ simulator, compact }: Props): ReactElement {
   return (
     <View
-      className={`h-[640px] bg-card ${compact ? 'w-[390px]' : 'w-frame-inspector'}`}
+      className={`h-160 bg-card ${compact ? 'w-97.5' : 'w-frame-inspector'}`}
     >
       <SimulatorView simulator={simulator} compact={compact} />
     </View>
@@ -41,7 +41,7 @@ const simulator = {
   onOpenTerminal: fn(),
   onReconnect: fn(),
   onRebuildNative: fn(),
-  renderScreen: () => <AppScreen />,
+  renderScreen: (): ReactElement => <AppScreen />,
 } satisfies SessionSimulator;
 
 const meta = {

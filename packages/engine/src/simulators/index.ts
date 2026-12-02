@@ -1,8 +1,8 @@
 import type { Runs } from '../runs';
 import { CheckoutAppFinder } from './checkout-apps';
 import { IdbCompanions } from './idb-companion';
-import type { SimulatorsInput } from './simulator-ports';
 import { simctlHost } from './simctl-host';
+import type { SimulatorsInput } from './simulator-ports';
 import { Simulators } from './simulators';
 
 export { createSimulatorRouter } from './router';

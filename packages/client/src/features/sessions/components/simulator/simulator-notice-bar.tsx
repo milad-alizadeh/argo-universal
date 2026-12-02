@@ -78,7 +78,13 @@ export function ReconnectingStrip({
         </Text>
       </View>
       {longWait && (
-        <Button label="Retry" icon="retry" variant="text" size="xs" onPress={onRetry} />
+        <Button
+          label="Retry"
+          icon="retry"
+          variant="text"
+          size="xs"
+          onPress={onRetry}
+        />
       )}
     </View>
   );

@@ -1,12 +1,11 @@
 import type { SimulatorStep, SimulatorStepName } from '@repo/contracts';
+import { formatElapsed } from '@repo/kit/format-elapsed';
 import { Button } from '@repo/kit/primitives/actions/button';
-import { Text } from '@repo/kit/primitives/content/text';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
-import { formatElapsed } from '@repo/kit/format-elapsed';
 import { useClock } from '@repo/kit/use-clock';
-import type { ReactElement } from 'react';
-import { View } from 'react-native';
+import type { ReactElement, ReactNode } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
 export const stepLabels: Record<SimulatorStepName, string> = {
   boot: 'Booting device',
@@ -22,6 +21,36 @@ const failedWhile: Record<SimulatorStepName, string> = {
   metro: 'starting Metro',
   javascript: 'loading JavaScript',
 };
+
+// The device's screen is dark in both appearances, so its text is light in both.
+const inks = {
+  strong: 'text-ink-on-dark',
+  quiet: 'text-ink-on-dark/70',
+  faint: 'text-ink-on-dark/50',
+} as const;
+
+// Below the Inspector's own heading.
+const headingLevel = 3;
+
+function OnDark({
+  ink = 'strong',
+  heading,
+  children,
+}: {
+  ink?: keyof typeof inks;
+  heading?: boolean;
+  children: ReactNode;
+}): ReactElement {
+  return (
+    <Text
+      accessibilityRole={heading ? 'header' : undefined}
+      aria-level={heading ? headingLevel : undefined}
+      className={`text-center text-secondary ${heading ? 'font-semibold' : ''} ${inks[ink]}`}
+    >
+      {children}
+    </Text>
+  );
+}
 
 // The steps in order: done, current with its elapsed time, waiting. A cached build leaves the native build out.
 export function StartupSteps({
@@ -40,19 +69,16 @@ export function StartupSteps({
           {state === 'current' ? (
             <Spinner accessibilityLabel={stepLabels[step]} />
           ) : (
-            <StatusDot tone={state === 'done' ? 'success' : 'muted'} size="sm" />
+            <StatusDot
+              tone={state === 'done' ? 'success' : 'muted'}
+              size="sm"
+            />
           )}
-          <Text
-            role="secondary"
-            tone={state === 'waiting' ? 'muted' : 'neutral'}
-            numberOfLines={1}
-          >
+          <OnDark ink={state === 'waiting' ? 'faint' : 'strong'}>
             {stepLabels[step]}
-          </Text>
+          </OnDark>
           {state === 'current' && startedAt !== null && (
-            <Text role="secondary" tone="muted">
-              {formatElapsed(now - startedAt)}
-            </Text>
+            <OnDark ink="quiet">{formatElapsed(now - startedAt)}</OnDark>
           )}
         </View>
       ))}
@@ -77,22 +103,28 @@ export function StartupFailure({
   return (
     <View className="items-center gap-2 px-4">
       <StatusDot tone="danger" size="sm" />
-      <Text role="heading" accessibilityRole="heading" aria-level={3} numberOfLines={2}>
+      <OnDark heading>
         {runName === null ? 'Could not start' : `${runName} stopped`}
-      </Text>
-      <Text role="secondary" tone="muted" numberOfLines={3}>
-        {`Failed while ${failedWhile[step]}. ${reason}`}
-      </Text>
+      </OnDark>
+      <OnDark ink="quiet">{`Failed while ${failedWhile[step]}. ${reason}`}</OnDark>
       {runName !== null && (
-        <Button
-          label="Open Terminal"
-          icon="terminal"
-          variant="secondary"
-          size="sm"
-          onPress={() => onOpenTerminal(runName)}
-        />
+        <View className="my-1 flex-row">
+          <Button
+            label="Open Terminal"
+            icon="terminal"
+            variant="secondary"
+            size="sm"
+            onPress={() => onOpenTerminal(runName)}
+          />
+        </View>
       )}
-      <Button label="Try again" variant="text" size="sm" onPress={onTryAgain} />
+      <Pressable
+        accessibilityRole="button"
+        onPress={onTryAgain}
+        className="px-3 py-2"
+      >
+        <OnDark ink="quiet">Try again</OnDark>
+      </Pressable>
     </View>
   );
 }
@@ -100,8 +132,8 @@ export function StartupFailure({
 // A development build with no Metro: the Run to Play is named, and the Workbench leads to it.
 export function MetroStopped({ runName }: { runName: string }): ReactElement {
   return (
-    <Text role="heading" accessibilityRole="heading" aria-level={3} tone="muted" numberOfLines={2}>
+    <OnDark ink="quiet" heading>
       {`${runName} is stopped`}
-    </Text>
+    </OnDark>
   );
 }

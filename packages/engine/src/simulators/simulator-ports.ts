@@ -24,7 +24,11 @@ export interface DeviceConnection {
   frames: (signal: AbortSignal) => AsyncIterable<DeviceFrame>;
   // Points are fractions of the screen, 0 to 1.
   tap: (point: DevicePoint) => Promise<void>;
-  swipe: (from: DevicePoint, to: DevicePoint, durationMs: number) => Promise<void>;
+  swipe: (
+    from: DevicePoint,
+    to: DevicePoint,
+    durationMs: number,
+  ) => Promise<void>;
   // Settles when the link is lost; the device itself keeps running.
   closed: Promise<void>;
   // Ends the link. It never shuts the device down.
