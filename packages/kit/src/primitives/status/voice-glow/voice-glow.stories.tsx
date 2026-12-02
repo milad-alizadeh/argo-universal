@@ -4,7 +4,7 @@ import { VoiceGlow } from './voice-glow';
 import { resting, silent, speaking } from './voice-glow-fixtures';
 import { VoiceGlowHosts } from './voice-glow-hosts.mocks';
 
-// Each state uses the frosted Composer. Native drawings need a Conversation to show live speech.
+// The Speaking fixture drives the web getter. Native previews need a live Conversation to show speech.
 const meta = {
   title: 'Design System/Primitives/Status/VoiceGlow',
   component: VoiceGlow,
@@ -25,7 +25,7 @@ type Story = StoryObj<typeof meta>;
 // No Conversation: the Composer as it ships, with no glow.
 export const Resting: Story = { args: resting };
 
-// A held level shows the web glow at one height. On phones the active Conversation supplies the level.
+// A voice is heard: the glow rises behind the Composer and fades out above it.
 export const Speaking: Story = { args: speaking };
 
 // A Conversation with no voice: voice-glow's soft breathing along the bottom edge.

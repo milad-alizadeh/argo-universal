@@ -61,7 +61,7 @@ export function VoiceGlowBenchmark({
     if (!active || !levels) return;
     installOnUIRuntime(getUIRuntimeHolder());
 
-    // VoiceGlowKit reads the native snapshot. The worklet callback keeps the shared start API.
+    // Each renderer reads its native snapshot. The worklet callback keeps the shared start API.
     levels.start(
       benchmarkPeer,
       createSerializable((): void => {

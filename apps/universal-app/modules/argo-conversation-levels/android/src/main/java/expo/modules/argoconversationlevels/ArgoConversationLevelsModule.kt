@@ -32,6 +32,12 @@ class ArgoConversationLevelsModule : Module() {
   // Every call on the poll happens on this one thread.
   private val thread = Executors.newSingleThreadScheduledExecutor()
 
+  // The Compose glow reads the same samples as the Band, on the main thread.
+  @Volatile
+  private var latestLevels = ConversationLevels.silent
+
+  fun readLevels(): ConversationLevels = latestLevels
+
   // One Conversation's levels at a time.
   private var reading: Reading? = null
 
@@ -67,6 +73,7 @@ class ArgoConversationLevelsModule : Module() {
     Function("start") { peerConnectionId: Int, onLevels: Worklet ->
       val runtime = appContext.uiRuntime
       val emit: (ConversationLevels) -> Unit = { levels ->
+        latestLevels = levels
         main.post { onLevels.execute(runtime, levels.input, levels.output) }
       }
       if (peerConnectionId == BENCHMARK_PEER) {
