@@ -3,7 +3,10 @@ import { recordedAcpContent } from '../../../../lib/product/acp-feed-content.moc
 import { toFeedView } from '../../view/to-feed-view';
 import { compactingNotice } from '../feed-notice/feed-notice-fixtures';
 import { Feed } from '../feed/feed';
-import { workingLiveHeader } from '../live-header/live-header-fixtures';
+import {
+  thinkingHeader,
+  workingLiveHeader,
+} from '../live-header/live-header-fixtures';
 import { completedCommand } from '../tool-call.mocks';
 import { conversationPromptDuringToolCall } from './feed-content-fixtures';
 
@@ -47,6 +50,15 @@ export const WorkingAfterToolCall: Story = {
   args: {
     items: toFeedView([completedCommand], snapshot).items,
     ...workingLiveHeader,
+  },
+};
+
+// The Agent thinks after a lone Tool call settles: the thought titles that call's group, so the Turn's work is one line.
+export const ThoughtAfterToolCall: Story = {
+  name: 'Thought after a Tool call',
+  args: {
+    items: toFeedView([completedCommand], snapshot).items,
+    ...thinkingHeader,
   },
 };
 
