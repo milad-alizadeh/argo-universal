@@ -12,12 +12,23 @@ import { bodyOf, call, type PullTarget } from './pull-reads';
 type Fetch = Argo['fetch'];
 
 // The pull request's REST record says both: `node_id` names it for the GraphQL mutations, `auto_merge` whether it is on.
+// GitHub always sends `auto_merge`, null when off; a record without it is refused rather than read as off.
 function parseAutoMerge(body: string): AutoMergeInfo {
-  const pull: Json = JSON.parse(body);
+  let pull: Json;
+
+  try {
+    pull = JSON.parse(body);
+  } catch {
+    throw new Error(invalidAutoMerge);
+  }
+
+  const autoMerge = valueAt(pull, ['auto_merge']);
+
+  if (autoMerge === undefined) throw new Error(invalidAutoMerge);
 
   return {
     nodeId: text(pull, invalidAutoMerge, 'node_id'),
-    on: (valueAt(pull, ['auto_merge']) ?? null) !== null,
+    on: autoMerge !== null,
   };
 }
 

@@ -23,8 +23,9 @@ export async function freshOf(
 }
 
 /*
- * The Session's pull requests with the one named and every other that can still change read fresh first. A Merged or
- * Closed one with no Check running is not asked again, so a Session with many old pull requests costs one read.
+ * The Session's pull requests with the one named and every other that can still be Open read fresh first. A Merged one
+ * with no Check running is not asked again, so a Session with many old pull requests costs one read; a Closed one is,
+ * since GitHub can reopen it and an archive must never leave an Open pull request behind.
  */
 export async function freshUnsettled(
   { pulls }: Pick<Fresh, 'pulls'>,
@@ -32,7 +33,9 @@ export async function freshUnsettled(
 ): Promise<LinkRead[]> {
   const kept = await pulls.known([link.sessionId]);
   const due = kept.filter(
-    (read) => sameLink(read.link, link) || !settled(read),
+    (read) =>
+      sameLink(read.link, link) ||
+      !(settled(read) && read.pull.data?.stage === 'merged'),
   );
 
   await pulls.read(due.map((read) => read.link));

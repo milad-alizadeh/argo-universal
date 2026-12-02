@@ -109,11 +109,11 @@ function reasonOf(reply: Reply): string {
   return parts.length > 0 ? ` ${parts.join('. ')}` : '';
 }
 
-// Why the GitHub CLI could not read in the Account's place, when it was tried after the Account was refused.
-function cliReasonOf(reply: Reply): string {
+// Why the GitHub CLI could not read in the Account's place, when the Account was refused; empty when it was not asked.
+export function cliReasonOf(reply: Reply): string {
   const reason = headerOf(reply)(cliReasonHeader);
 
-  return reason ? ` Argo tried the GitHub CLI instead, but ${reason}.` : '';
+  return reason ? ` The GitHub CLI could not read it either: ${reason}.` : '';
 }
 
 // A 401 and a 404 already say what to do; any other refusal also says why GitHub gave it.

@@ -1,11 +1,14 @@
 import { expect, it } from 'vitest';
+import { end, tapArchive } from './auto-archive-fixture';
 import { watch } from './auto-fix-fixture';
 import { set } from './auto-merge-fixture';
+import { archivedSessions } from './journey-archive-fixture';
 import { caller, rowSlot, type Journey } from './journey-fixture';
 import {
   attached,
   changePull,
   openChanges,
+  refreshed,
   tick,
 } from './journey-watch-fixture';
 
@@ -83,6 +86,26 @@ it(
 
     expect(pullCalls(run, 12).length).toBeGreaterThan(before12);
     expect(pullCalls(run, 13).length).toBe(before13);
+  },
+  slow,
+);
+
+// A Closed pull request can be reopened, so Auto-archive reads it again rather than trusting what it last kept.
+it(
+  'leaves a Session unarchived when another pull request it kept as Closed was reopened on GitHub',
+  async () => {
+    const run = await attached(12, 13);
+
+    end(run, 13, 'closed');
+    await refreshed(run);
+    await tapArchive(run, true);
+
+    changePull(run, 13, {});
+    end(run, 12, 'merged');
+    await watch(run);
+    await watch(run);
+
+    expect(archivedSessions(run)).toEqual([]);
   },
   slow,
 );

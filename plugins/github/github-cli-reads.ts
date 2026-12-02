@@ -122,19 +122,16 @@ function refusedBecause(stdout: string, stderr: string): string {
   if (!head) {
     const said = stderr.trim().split(/\r?\n/)[0]?.trim();
 
-    return said
-      ? `the GitHub CLI failed: ${said}`
-      : 'the GitHub CLI failed without saying why';
+    return said ? `it failed: ${said}` : 'it failed without saying why';
   }
 
   const message = messageOf(stdout.replace(anyHeaders, ''));
   const answer = message ? `${head.status}: ${message}` : String(head.status);
 
-  return `the GitHub CLI's login was refused too (${answer})`;
+  return `its login was refused (${answer})`;
 }
 
-const restingReason =
-  'the GitHub CLI was not tried because GitHub says its rate limit is spent';
+const restingReason = 'GitHub says its rate limit is spent';
 
 async function read(
   { process }: Pick<Source, 'process'>,
@@ -161,15 +158,15 @@ async function read(
     .catch(String);
 
   if (typeof result === 'string')
-    return { reason: `the GitHub CLI could not run: ${result}` };
+    return { reason: `it could not run: ${result}` };
 
   if (result.timedOut)
     return {
-      reason: `the GitHub CLI did not answer within ${timeoutMs / secondMs} seconds`,
+      reason: `it did not answer within ${timeoutMs / secondMs} seconds`,
     };
 
   if (result.truncated)
-    return { reason: "the GitHub CLI's answer was too long to read" };
+    return { reason: 'its answer was too long to read' };
 
   const head = responseHeadOf(result.stdout);
 
@@ -182,7 +179,7 @@ async function read(
 
   return reply
     ? { reply }
-    : { reason: "the GitHub CLI's answer could not be read" };
+    : { reason: 'its answer could not be read' };
 }
 
 const replyOrNothing = (read: CliRead): Reply | undefined =>

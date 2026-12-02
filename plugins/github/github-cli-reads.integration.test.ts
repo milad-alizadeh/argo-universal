@@ -195,7 +195,7 @@ it(
     run.github.failWith.message = oauthRefusal;
 
     await expect(set(run, { kind: 'fix', on: true })).rejects.toThrow(
-      `GitHub answered 403. ${oauthRefusal} Argo tried the GitHub CLI instead, but the GitHub CLI's login was refused too (403).`,
+      `GitHub answered 403. ${oauthRefusal} The GitHub CLI could not read it either: its login was refused (403).`,
     );
   },
   slow,
