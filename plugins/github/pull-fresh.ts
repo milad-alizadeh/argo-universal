@@ -1,24 +1,41 @@
 import type { Fresh } from './pull-automations';
 import type { LinkRead } from './pull-changes';
 import { sameLink } from './pull-kept';
+import { settled } from './pull-settled';
 import type { PullLink } from './pull-store';
 
-// The Session's pull requests with GitHub asked first, so a turn acts on what it says now and never on a guess.
-export async function freshReads(
-  { pulls }: Pick<Fresh, 'pulls'>,
-  sessionId: string,
-): Promise<LinkRead[]> {
-  await pulls.sync([sessionId]);
-
-  return pulls.known([sessionId]);
-}
-
-// The pull request one record is about, read fresh; one that is no longer attached has none.
+// The pull request one record is about, read fresh alone; one that is no longer attached has none and is not read.
 export async function freshOf(
-  fresh: Pick<Fresh, 'pulls'>,
+  { pulls }: Pick<Fresh, 'pulls'>,
   link: PullLink,
 ): Promise<LinkRead | undefined> {
-  const reads = await freshReads(fresh, link.sessionId);
+  const attached = async (): Promise<LinkRead | undefined> =>
+    (await pulls.known([link.sessionId])).find((read) =>
+      sameLink(read.link, link),
+    );
+  const before = await attached();
 
-  return reads.find((read) => sameLink(read.link, link));
+  if (!before) return undefined;
+
+  await pulls.read([before.link]);
+
+  return attached();
+}
+
+/*
+ * The Session's pull requests with the one named and every other that can still change read fresh first. A Merged or
+ * Closed one with no Check running is not asked again, so a Session with many old pull requests costs one read.
+ */
+export async function freshUnsettled(
+  { pulls }: Pick<Fresh, 'pulls'>,
+  link: PullLink,
+): Promise<LinkRead[]> {
+  const kept = await pulls.known([link.sessionId]);
+  const due = kept.filter(
+    (read) => sameLink(read.link, link) || !settled(read),
+  );
+
+  await pulls.read(due.map((read) => read.link));
+
+  return pulls.known([link.sessionId]);
 }

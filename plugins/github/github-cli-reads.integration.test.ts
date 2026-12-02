@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { set } from './auto-merge-fixture';
 import {
   cliCalls,
+  cliEndpoints,
   cliCheck,
   cliDirectory,
   cliPath,
@@ -9,6 +10,7 @@ import {
   repository,
   resetSeconds,
 } from './github-cli-fixture';
+import { sha } from './github-fixture';
 import { attach, changesOf, discover } from './journey-calls-fixture';
 import { journey, signedOutJourney } from './journey-fixture';
 import { refreshed } from './journey-watch-fixture';
@@ -135,6 +137,66 @@ it(
       set(run, { kind: 'fix', on: true, firstEnable: true }),
     ).resolves.toMatchObject({ on: true });
     expect(await cliCalls(directory)).toBeGreaterThan(before);
+  },
+  slow,
+);
+
+const oauthRefusal =
+  'The organization has enabled OAuth App access restrictions.';
+
+// The Auto-fix toggle reads the pull request, its Checks, its review comments and the signed-in login: each one, not some.
+it(
+  'turns Auto-fix on through the CLI for every read when the organization refuses the Project Account',
+  async () => {
+    const directory = await cliDirectory('success');
+    const run = await journey({ path: [directory] });
+
+    await attach(run, reference);
+    run.github.failWith.status = 403;
+    run.github.failWith.message = oauthRefusal;
+
+    await expect(set(run, { kind: 'fix', on: true })).resolves.toMatchObject({
+      on: true,
+    });
+    expect(await cliEndpoints(directory)).toEqual(
+      expect.arrayContaining([
+        `repos/${repository}/pulls/12`,
+        `repos/${repository}/commits/${sha}/check-runs?per_page=100`,
+        `repos/${repository}/pulls/12/comments?per_page=100&page=1`,
+      ]),
+    );
+  },
+  slow,
+);
+
+it(
+  'reads the signed-in login through the CLI when the CLI is preferred',
+  async () => {
+    const directory = await cliDirectory('success');
+    const run = await journey({ path: [directory], settings });
+
+    await attach(run, reference);
+
+    await expect(
+      set(run, { kind: 'fix', on: true, firstEnable: true }),
+    ).resolves.toMatchObject({ on: true });
+    expect(await cliEndpoints(directory)).toContain('user');
+  },
+  slow,
+);
+
+it(
+  'says why the CLI could not read when the organization refuses the Project Account',
+  async () => {
+    const run = await journey({ path: await cliPath('denied') });
+
+    await attach(run, reference);
+    run.github.failWith.status = 403;
+    run.github.failWith.message = oauthRefusal;
+
+    await expect(set(run, { kind: 'fix', on: true })).rejects.toThrow(
+      `GitHub answered 403. ${oauthRefusal} Argo tried the GitHub CLI instead, but the GitHub CLI's login was refused too (403).`,
+    );
   },
   slow,
 );

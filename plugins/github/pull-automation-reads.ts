@@ -6,21 +6,18 @@ import {
   type MergeMethod,
   type MergeSettings,
 } from './pull-automation';
-import { dataOf, graphql, invalidAutoMerge } from './pull-graphql';
+import { invalidAutoMerge } from './pull-graphql';
 import { bodyOf, call, type PullTarget } from './pull-reads';
 
 type Fetch = Argo['fetch'];
 
-const autoMergeQuery =
-  'query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { id autoMergeRequest { mergeMethod } } } }';
-
+// The pull request's REST record says both: `node_id` names it for the GraphQL mutations, `auto_merge` whether it is on.
 function parseAutoMerge(body: string): AutoMergeInfo {
-  const data = dataOf(body, invalidAutoMerge);
-  const pull = ['repository', 'pullRequest'];
+  const pull: Json = JSON.parse(body);
 
   return {
-    nodeId: text(data, invalidAutoMerge, ...pull, 'id'),
-    on: valueAt(data, [...pull, 'autoMergeRequest']) !== null,
+    nodeId: text(pull, invalidAutoMerge, 'node_id'),
+    on: (valueAt(pull, ['auto_merge']) ?? null) !== null,
   };
 }
 
@@ -48,27 +45,19 @@ export type AutomationTarget = PullTarget;
 
 export type SettingsTarget = { repository: string; projectId: string };
 
-function autoMergeRequest({
-  repository,
-  number,
-  projectId,
-}: AutomationTarget): Parameters<Fetch> {
-  const [owner, name] = repository.split('/');
-
-  return graphql(
-    autoMergeQuery,
-    { owner: owner ?? '', name: name ?? '', number },
-    projectId,
-  );
-}
-
 export async function fetchAutoMerge(
   fetch: Fetch,
   target: AutomationTarget,
 ): Promise<AutoMergeInfo> {
   const subject = `${target.repository}#${target.number}`;
 
-  return parseAutoMerge(await bodyOf(fetch, autoMergeRequest(target), subject));
+  return parseAutoMerge(
+    await bodyOf(
+      fetch,
+      call(`/repos/${target.repository}/pulls/${target.number}`, target.projectId),
+      subject,
+    ),
+  );
 }
 
 export async function fetchMergeSettings(
@@ -81,7 +70,10 @@ export async function fetchMergeSettings(
 }
 
 export type AutomationReads = {
-  // The pull request's auto-merge, read through GraphQL, which also names the pull request for the mutations.
+  /*
+   * The pull request's auto-merge, from the same REST record as the pull request: a GET GitHub answers 304 while nothing
+   * changed, so it costs no rate limit, where a GraphQL read cost one on every refresh.
+   */
   autoMerge: (target: AutomationTarget) => NamedQuery<AutoMergeInfo>;
   // The repository's merge settings, shared by every pull request of the repository.
   mergeSettings: (target: SettingsTarget) => NamedQuery<MergeSettings>;

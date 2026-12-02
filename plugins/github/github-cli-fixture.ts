@@ -35,7 +35,9 @@ export async function cliDirectory(
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
   const responses = {
+    user: { login: 'octocat' },
     [`repos/${repository}`]: {},
+    [`repos/${repository}/pulls/${number}/comments?per_page=100&page=1`]: [],
     [`repos/${repository}/pulls?head=owner%3Afeature-${number}&state=all&per_page=100`]:
       [pull],
     [`repos/${repository}/pulls/${number}`]: pull,
@@ -75,8 +77,12 @@ export async function cliPath(
   return [await cliDirectory(answer, changes)];
 }
 
-// How many times the Plugin ran the fixture's `gh`.
-export const cliCalls = async (directory: string): Promise<number> =>
+// Each endpoint the Plugin asked the fixture's `gh` for, in order.
+export const cliEndpoints = async (directory: string): Promise<string[]> =>
   (await readFile(join(directory, 'calls'), 'utf8').catch(() => ''))
     .split('\n')
-    .filter(Boolean).length;
+    .filter(Boolean);
+
+// How many times the Plugin ran the fixture's `gh`.
+export const cliCalls = async (directory: string): Promise<number> =>
+  (await cliEndpoints(directory)).length;

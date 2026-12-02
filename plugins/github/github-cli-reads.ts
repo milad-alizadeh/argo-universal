@@ -1,6 +1,11 @@
 import type { Argo } from '@argo/plugin-kit';
-import type { Json } from './json';
-import { githubHost, isRateLimit, limitSpent } from './pull-reads';
+import { valueAt, type Json } from './json';
+import {
+  cliReasonHeader,
+  githubHost,
+  isRateLimit,
+  limitSpent,
+} from './pull-reads';
 
 type Fetch = Argo['fetch'];
 
@@ -97,12 +102,46 @@ function replyOf(stdout: string): Reply | undefined {
 // Until when the CLI rests because GitHub said the rate limit is spent; every read before then skips it.
 type Rest = { until: number };
 
+// What the CLI answered: GitHub's reply, or why it gave none, said to the person when the Account was refused too.
+type CliRead = { reply: Reply } | { reason: string };
+
+function messageOf(body: string): string | undefined {
+  try {
+    const message = valueAt(JSON.parse(body), ['message']);
+
+    return typeof message === 'string' ? message : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// GitHub's own words in a refusal the CLI printed, or the first line `gh` wrote of its own.
+function refusedBecause(stdout: string, stderr: string): string {
+  const head = responseHeadOf(stdout);
+
+  if (!head) {
+    const said = stderr.trim().split(/\r?\n/)[0]?.trim();
+
+    return said
+      ? `the GitHub CLI failed: ${said}`
+      : 'the GitHub CLI failed without saying why';
+  }
+
+  const message = messageOf(stdout.replace(anyHeaders, ''));
+  const answer = message ? `${head.status}: ${message}` : String(head.status);
+
+  return `the GitHub CLI's login was refused too (${answer})`;
+}
+
+const restingReason =
+  'the GitHub CLI was not tried because GitHub says its rate limit is spent';
+
 async function read(
   { process }: Pick<Source, 'process'>,
   rest: Rest,
   endpoint: string,
-): Promise<Reply | undefined> {
-  if (Date.now() < rest.until) return undefined;
+): Promise<CliRead> {
+  if (Date.now() < rest.until) return { reason: restingReason };
 
   const result = await process
     .run(
@@ -119,18 +158,44 @@ async function read(
       ],
       { env: { GH_PROMPT_DISABLED: '1' }, timeoutMs },
     )
-    .catch(() => null);
+    .catch(String);
 
-  if (!result || result.truncated || result.timedOut) return undefined;
+  if (typeof result === 'string')
+    return { reason: `the GitHub CLI could not run: ${result}` };
+
+  if (result.timedOut)
+    return {
+      reason: `the GitHub CLI did not answer within ${timeoutMs / secondMs} seconds`,
+    };
+
+  if (result.truncated)
+    return { reason: "the GitHub CLI's answer was too long to read" };
 
   const head = responseHeadOf(result.stdout);
 
   if (head && spentIn(head)) rest.until = reopensAt(head, Date.now());
 
-  if (result.exitCode !== 0) return undefined;
+  if (result.exitCode !== 0)
+    return { reason: refusedBecause(result.stdout, result.stderr) };
 
-  return replyOf(result.stdout);
+  const reply = replyOf(result.stdout);
+
+  return reply
+    ? { reply }
+    : { reason: "the GitHub CLI's answer could not be read" };
 }
+
+const replyOrNothing = (read: CliRead): Reply | undefined =>
+  'reply' in read ? read.reply : undefined;
+
+// The Account's refusal, told why the CLI could not read either.
+const withReason = (reply: Reply, read: CliRead): Reply =>
+  'reply' in read
+    ? read.reply
+    : {
+        ...reply,
+        headers: { ...reply.headers, [cliReasonHeader]: read.reason },
+      };
 
 const forbiddenStatus = 403;
 
@@ -146,10 +211,11 @@ const refusedToAccount = (reply: Reply): boolean =>
   !isRateLimit(reply);
 
 /*
- * This transport is used only by the GitHub Plugin's Project-scoped PR reads. "Prefer GitHub CLI for reads" makes the
- * CLI's login the first to try; the CLI is also tried, whatever the setting, once the Account's login was refused. While
- * GitHub says the CLI's limit is spent, reads skip `gh` and go straight to the Project Account, whose fetch keeps its own
- * rest.
+ * Every GitHub REST read of the Plugin goes through this one transport: each `GET` of api.github.com, a repository's or
+ * the signed-in login's alike, so no read is left on an Account the CLI could stand in for. "Prefer GitHub CLI for
+ * reads" makes the CLI's login the first to try; the CLI is also tried, whatever the setting, once the Account's login
+ * was refused, and a refusal both gave says why the CLI failed. While GitHub says the CLI's limit is spent, reads skip
+ * `gh` and go straight to the Project Account, whose fetch keeps its own rest. GraphQL and writes stay on the Account.
  */
 export function githubReadFetch(argo: Source): Fetch {
   const rest: Rest = { until: 0 };
@@ -157,19 +223,20 @@ export function githubReadFetch(argo: Source): Fetch {
   return async (url, init) => {
     const root = `https://${githubHost}/`;
 
-    if (init?.method !== 'GET' || !url.startsWith(`${root}repos/`))
+    if (init?.method !== 'GET' || !url.startsWith(root))
       return argo.fetch(url, init);
 
     const endpoint = url.slice(root.length);
     const preferred = (await argo.settings.get('prefer-github-cli')) === true;
     const first = preferred ? await read(argo, rest, endpoint) : undefined;
+    const firstReply = first && replyOrNothing(first);
 
-    if (first) return first;
+    if (firstReply) return firstReply;
 
     const reply = await argo.fetch(url, init);
 
-    if (preferred || !reply || !refusedToAccount(reply)) return reply;
+    if (!reply || !refusedToAccount(reply)) return reply;
 
-    return (await read(argo, rest, endpoint)) ?? reply;
+    return withReason(reply, first ?? (await read(argo, rest, endpoint)));
   };
 }
