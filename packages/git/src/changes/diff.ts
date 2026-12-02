@@ -1,9 +1,6 @@
+import { readChangedFile } from './changed-file-read';
 import type { ChangesSelection } from './comparison';
-import {
-  readTrackedComparison,
-  readUntrackedPaths,
-  type TrackedChanges,
-} from './comparison-reads';
+import { type TrackedChanges } from './comparison-reads';
 import { defaultPatchLimit, pageWindow, type ChangesPage } from './paging';
 import type { CheckoutFile } from './parse';
 import { pagePatch } from './patch-page';
@@ -14,10 +11,6 @@ type WholeDiff = { file: CheckoutFile; patch: string };
 
 // One page of a changed file's unified diff, counted in diff lines; each page repeats the file's header lines.
 export type FileDiff = WholeDiff & { nextCursor: number | null };
-
-// A path that leaves the Checkout names no changed file.
-const leavesCheckout = (path: string): boolean =>
-  path.startsWith('/') || path.split('/').includes('..');
 
 async function readTrackedDiff(
   selection: ChangesSelection,
@@ -33,22 +26,13 @@ async function readTrackedDiff(
   return { file, patch: await readPatch(selection.checkout, base, paths) };
 }
 
-// The untracked files and the tracked comparison are read side by side; an untracked path ignores the comparison, even one that failed.
-async function readWholeDiff(
+const readWholeDiff = (
   selection: ChangesSelection & { path: string },
-): Promise<WholeDiff | null> {
-  const { checkout, path } = selection;
-
-  if (leavesCheckout(path)) return null;
-  const tracked = readTrackedComparison(selection);
-
-  tracked.catch(() => {});
-
-  if ((await readUntrackedPaths(checkout)).has(path))
-    return untrackedDiff(checkout, path);
-
-  return readTrackedDiff(selection, path, tracked);
-}
+): Promise<WholeDiff | null> =>
+  readChangedFile(selection, {
+    untracked: untrackedDiff,
+    tracked: (tracked) => readTrackedDiff(selection, selection.path, tracked),
+  });
 
 // One file's patch, or null when the path is not a changed file. The comparison is read beside the untracked files, so a tracked path waits on the slower of the two, not both; a tracked one shares the comparison's names and counts with the files asked for alongside it, and reads only its patch alone.
 export async function readFileDiff(

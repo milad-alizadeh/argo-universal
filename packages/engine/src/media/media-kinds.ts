@@ -1,12 +1,18 @@
 import { extname } from 'node:path';
 
-// The files an Agent's message may show: the four image formats the Blob store knows, and the video containers a phone and a browser play.
+// The files an Agent's message or a Change may show: the image formats the Blob store recognises by their bytes, and the video containers a phone and a browser play.
 const imageExtensions: ReadonlySet<string> = new Set([
   '.png',
   '.jpg',
   '.jpeg',
   '.gif',
   '.webp',
+  '.avif',
+  '.heic',
+  '.heif',
+  '.ico',
+  '.bmp',
+  '.svg',
 ]);
 
 const videoMimeByExtension: ReadonlyMap<string, string> = new Map([

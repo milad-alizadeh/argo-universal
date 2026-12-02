@@ -17,16 +17,22 @@ const unreadable = (thrown: string): GitFailure =>
   GitFailure.parse({ name: 'Error', message: thrown });
 
 const read = async (
-  { directory, args, env }: Run,
+  { directory, args, env, output }: Run,
   signal: AbortSignal,
-): Promise<string> => {
-  const { stdout } = await execute('git', ['-C', directory, ...args], {
-    maxBuffer: outputLimit,
-    signal,
-    env,
-  });
+): Promise<string | Uint8Array<ArrayBuffer>> => {
+  const options = { maxBuffer: outputLimit, signal, env };
+  const command = ['-C', directory, ...args];
 
-  return stdout;
+  if (output === 'bytes') {
+    const { stdout } = await execute('git', command, {
+      ...options,
+      encoding: 'buffer',
+    });
+
+    return new Uint8Array(stdout);
+  }
+
+  return (await execute('git', command, options)).stdout;
 };
 
 const run = async (request: Run): Promise<void> => {

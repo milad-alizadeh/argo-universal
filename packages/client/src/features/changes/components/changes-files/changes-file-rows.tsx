@@ -4,19 +4,32 @@ import type * as React from 'react';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { DiffFileHeader, isDeletedFile } from '#features/feed';
+import { isSvgPath } from '../../view/changes-images';
 import type { ChangesItem } from '../../view/changes-items';
 import type {
   ChangedFile,
   ChangesViewProps,
   FileDiffPages,
 } from '../../view/changes-view-props';
+import { ImageRow } from './changes-image-row';
+import { SvgViewSwitch } from './svg-view-switch';
 import type { OpenFiles } from './use-open-files';
+
+// Which SVGs show their lines rather than their drawing; the list keeps this for itself.
+export interface ShownLines {
+  lines: ReadonlySet<string>;
+  setLines: (path: string, lines: boolean) => void;
+}
 
 export type RowContext = Pick<
   ChangesViewProps,
   'viewed' | 'onViewedChange' | 'onLoadDiff'
 > &
-  OpenFiles;
+  OpenFiles &
+  ShownLines & {
+    // The name over a changed image's old side.
+    oldLabel: string;
+  };
 
 type ItemOf<Kind extends ChangesItem['kind']> = Extract<
   ChangesItem,
@@ -49,8 +62,18 @@ export function ChangesRow({
           item={item}
           open={!context.folded.has(item.file.path)}
           viewed={context.viewed.includes(item.file.path)}
+          lines={context.lines.has(item.file.path)}
           setOpen={context.setOpen}
+          setLines={context.setLines}
           onViewedChange={context.onViewedChange}
+        />
+      );
+    case 'image':
+      return (
+        <ImageRow
+          file={item.file}
+          oldLabel={context.oldLabel}
+          fallback={<ImageFallback item={item} />}
         />
       );
     case 'page':
@@ -77,7 +100,9 @@ function SeparatorRow(): React.JSX.Element {
 interface HeaderState {
   open: boolean;
   viewed: boolean;
+  lines: boolean;
   setOpen: RowContext['setOpen'];
+  setLines: RowContext['setLines'];
   onViewedChange: RowContext['onViewedChange'];
 }
 
@@ -86,7 +111,9 @@ function HeaderRow({
   item,
   open,
   viewed,
+  lines,
   setOpen,
+  setLines,
   onViewedChange,
 }: HeaderState & { item: ItemOf<'header'> }): React.JSX.Element {
   const { path } = item.file;
@@ -101,6 +128,14 @@ function HeaderRow({
         setOpen(path, !next);
         onViewedChange(path, next);
       }}
+      accessory={
+        isSvgPath(path) && (
+          <SvgViewSwitch
+            lines={lines}
+            onLinesChange={(next) => setLines(path, next)}
+          />
+        )
+      }
     />
   );
 }
@@ -158,7 +193,10 @@ function StatusRow({
   item,
 }: Pick<RowProps<'status'>, 'item'>): React.JSX.Element {
   return (
-    <View className="items-center bg-card px-4 py-3 medium:bg-content">
+    <View
+      testID="changes-status-row"
+      className="items-center bg-card px-4 py-3 medium:bg-content"
+    >
       <StatusContent file={item.file} diff={item.diff} />
     </View>
   );
@@ -172,4 +210,20 @@ function StatusContent(props: {
     return statusText(props.diff.loadError, 'danger');
 
   return statusText(emptyDiffText(props.file), 'muted');
+}
+
+/*
+ * A changed image the Device cannot draw: an SVG falls back to its lines, any other image to today's status row.
+ */
+function ImageFallback({
+  item,
+}: Pick<RowProps<'image'>, 'item'>): React.JSX.Element {
+  if (isSvgPath(item.file.path) && item.diff.pages.length > 0)
+    return (
+      <PageRow
+        item={{ ...item, kind: 'page', hunks: item.diff.pages.flat() }}
+      />
+    );
+
+  return <StatusRow item={{ ...item, kind: 'status' }} />;
 }

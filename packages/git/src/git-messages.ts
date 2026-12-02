@@ -8,6 +8,8 @@ export const GitRequest = z.discriminatedUnion('type', [
     directory: z.string(),
     args: z.array(z.string()),
     env: z.record(z.string(), z.string().optional()),
+    // Bytes for a file's content, which text decoding would corrupt; text otherwise.
+    output: z.enum(['text', 'bytes']).default('text'),
   }),
   z.object({ type: z.literal('abort'), id: z.number() }),
 ]);
@@ -29,7 +31,10 @@ export const GitFailure = z.object({
 export type GitFailure = z.infer<typeof GitFailure>;
 
 export const GitReply = z.union([
-  z.object({ id: z.number(), stdout: z.string() }),
+  z.object({
+    id: z.number(),
+    stdout: z.union([z.string(), z.instanceof(Uint8Array)]),
+  }),
   z.object({ id: z.number(), failure: GitFailure }),
 ]);
 

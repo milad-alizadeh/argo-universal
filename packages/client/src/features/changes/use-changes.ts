@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import type {
+  ChangesQuery,
   ChangesScope,
   ChangesSource,
   FilesPages,
@@ -22,6 +23,7 @@ import {
 } from './state/changes-state';
 import { diffsByFile, diffsKeeper, wantedPageKeys } from './state/diff-pages';
 import { branchesOf, changesQuery, filesFromPages } from './state/files-pages';
+import type { ChangesImages } from './view/changes-images';
 import type { ChangedFile, ChangesViewProps } from './view/changes-view-props';
 
 type Actions = Pick<
@@ -78,7 +80,21 @@ function useFilesOf(files: FilesPages): FilesProps {
   };
 }
 
-type LoadedProps = FilesProps & Pick<ChangesViewProps, 'branches' | 'diffs'>;
+type LoadedProps = FilesProps &
+  Pick<ChangesViewProps, 'branches' | 'diffs' | 'images'>;
+
+// The rows read a changed image through the source, against the comparison in force.
+function useImages(source: ChangesSource, query: ChangesQuery): ChangesImages {
+  const { sessionId, open, comparison } = query;
+
+  return useMemo(
+    () => ({
+      useFileImages: (path: string) =>
+        source.useFileImages({ sessionId, open, comparison }, path),
+    }),
+    [source, sessionId, open, comparison],
+  );
+}
 
 // What the source has sent for the comparison in force: its branches, its files, and the diff pages wanted.
 function useLoaded(
@@ -95,7 +111,9 @@ function useLoaded(
 
   source.useRefresh(scope);
 
-  return { ...files, branches: branchesOf(branches), diffs };
+  const images = useImages(source, query);
+
+  return { ...files, branches: branchesOf(branches), diffs, images };
 }
 
 // The list is the same array until a mark changes, so rows that read it draw only when it does.

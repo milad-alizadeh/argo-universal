@@ -5,6 +5,7 @@ import type {
 } from '@repo/contracts';
 import type { FileDiff } from '#features/feed';
 import { uniqueChangedFiles } from '../view/changes-files';
+import type { FileImages } from '../view/changes-images';
 import type { DiffPage } from './changes-source';
 
 // A file the in-memory Server holds; a binary one has no counts, as Git reports it.
@@ -21,6 +22,8 @@ export interface MemoryCatalog {
   // Smaller than the Server's pages, so a story reaches the end of each in a few scrolls.
   filesPerPage?: number;
   linesPerPage?: number;
+  // A changed image's sides by path; an image without an entry shows the binary file's row.
+  images?: Readonly<Record<string, FileImages>>;
 }
 
 type Hunks = FileDiff['hunks'];
