@@ -41,8 +41,7 @@ export function listsApp(
 
   const named = ofApp.filter((target) => target.deviceName !== undefined);
 
-  // Targets that name their device decide by name; the bundle id alone decides only when none of them does.
-  // No device asked for, so the bundle id decides.
+  // Targets that name their device decide by name; the bundle id alone decides only when none does, or no device was asked for.
   return deviceName !== undefined && named.length > 0
     ? named.some((target) => target.deviceName === deviceName)
     : ofApp.length > 0;
