@@ -185,12 +185,14 @@ function useServerFileImages(
   path: string,
 ): FileImages | null | undefined {
   const trpc = useTRPC();
+
   const read = useQuery(
     trpc.media.diffImages.queryOptions(
       { sessionId: query.sessionId, comparison: query.comparison, path },
       { enabled: query.open },
     ),
   );
+
   const old = useImageSide(read.data?.old);
   const current = useImageSide(read.data?.new);
 

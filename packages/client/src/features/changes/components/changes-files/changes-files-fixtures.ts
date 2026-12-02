@@ -222,7 +222,14 @@ const svgHunks: FileDiff['hunks'] = [
 export const svgImage = {
   ...base,
   comparison: { kind: 'uncommitted' } as const,
-  files: [{ path: 'assets/icons/send.svg', operation: 'modify', added: 2, removed: 1 }],
+  files: [
+    {
+      path: 'assets/icons/send.svg',
+      operation: 'modify',
+      added: 2,
+      removed: 1,
+    },
+  ],
   diffs: { 'assets/icons/send.svg': { pages: [svgHunks] } },
   images: imagesOf({ 'assets/icons/send.svg': { old: oldIcon, new: newIcon } }),
 } satisfies ChangesViewProps;

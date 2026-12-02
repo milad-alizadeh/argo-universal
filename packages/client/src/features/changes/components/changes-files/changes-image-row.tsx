@@ -88,7 +88,7 @@ function ImageSideView(props: SideProps): React.JSX.Element {
 
   return (
     <View className="min-w-0 flex-1 items-center gap-1.5">
-      <Text role="secondary" tone={sideTone[props.side]} className="font-semibold">
+      <Text role="control" tone={sideTone[props.side]}>
         {props.label}
       </Text>
       <View

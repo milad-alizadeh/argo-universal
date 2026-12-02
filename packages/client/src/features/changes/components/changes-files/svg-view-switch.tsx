@@ -1,8 +1,7 @@
-import { Pressable } from '@repo/kit/primitives/actions/pressable';
 import { Icon } from '@repo/kit/primitives/content/icon';
 import type { IconName } from '@repo/kit/symbols/icon-names';
 import type * as React from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 interface SwitchOption {
   lines: boolean;
@@ -39,7 +38,11 @@ export function SvgViewSwitch(props: SvgViewSwitchProps): React.JSX.Element {
               selected ? 'border border-border bg-card' : ''
             }`}
           >
-            <Icon name={option.icon} size="sm" tone={selected ? undefined : 'muted'} />
+            <Icon
+              name={option.icon}
+              size="sm"
+              tone={selected ? undefined : 'muted'}
+            />
           </Pressable>
         );
       })}

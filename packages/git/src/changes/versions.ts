@@ -1,6 +1,6 @@
 import { git, gitBytes } from '../git';
+import { readChangedFile } from './changed-file-read';
 import type { ChangesSelection } from './comparison';
-import { readTrackedComparison, readUntrackedPaths } from './comparison-reads';
 import type { CheckoutFile } from './parse';
 import { untrackedChanges } from './untracked';
 
@@ -16,9 +16,6 @@ export type FileVersions = {
   old: CommittedFile | null;
   current: string | null;
 };
-
-const leavesCheckout = (path: string): boolean =>
-  path.startsWith('/') || path.split('/').includes('..');
 
 const newFile = (file: CheckoutFile): FileVersions => ({
   file,
@@ -36,31 +33,26 @@ async function untrackedVersions(
 }
 
 // A changed file's sides, or null when the path names no changed file. An untracked path ignores the comparison, as its diff does.
-export async function readFileVersions(
+export function readFileVersions(
   selection: ChangesSelection & { path: string },
 ): Promise<FileVersions | null> {
-  const { checkout, path } = selection;
+  return readChangedFile(selection, {
+    untracked: untrackedVersions,
+    tracked: async (tracked) => {
+      const { base, files } = await tracked;
+      const file = files.get(selection.path);
 
-  if (leavesCheckout(path)) return null;
-  const tracked = readTrackedComparison(selection);
+      if (!file) return null;
 
-  tracked.catch(() => {});
+      if (file.operation === 'add') return newFile(file);
 
-  if ((await readUntrackedPaths(checkout)).has(path))
-    return untrackedVersions(checkout, path);
-
-  const { base, files } = await tracked;
-  const file = files.get(path);
-
-  if (!file) return null;
-
-  if (file.operation === 'add') return newFile(file);
-
-  return {
-    file,
-    old: { commit: base, path: file.oldPath ?? file.path },
-    current: file.operation === 'delete' ? null : file.path,
-  };
+      return {
+        file,
+        old: { commit: base, path: file.oldPath ?? file.path },
+        current: file.operation === 'delete' ? null : file.path,
+      };
+    },
+  });
 }
 
 // A committed file's bytes, or null when it weighs more than `limitBytes`; its size is asked first, so a large one is never read.
@@ -72,7 +64,7 @@ export async function readCommittedFile(
   const object = `${committed.commit}:${committed.path}`;
   const size = Number(await git(checkout, ['cat-file', '-s', object]));
 
-  if (!(size <= limitBytes)) return null;
+  if (Number.isNaN(size) || size > limitBytes) return null;
 
   return gitBytes(checkout, ['cat-file', 'blob', object]);
 }

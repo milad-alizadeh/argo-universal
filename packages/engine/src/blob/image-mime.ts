@@ -46,15 +46,37 @@ const isBmp = (bytes: Buffer): boolean =>
   bytes.length >= bmpInfoOffset + bmpInfoSizeBytes &&
   bmpInfoSizes.has(bytes.readUInt32LE(bmpInfoOffset));
 
-// What may come before an SVG's root: a byte order mark, an XML declaration, comments, a doctype and white space.
-const svgPrologue =
-  /^\uFEFF?\s*(?:<\?xml[^>]*\?>\s*)?(?:(?:<!--[\s\S]*?-->|<!DOCTYPE\s+svg[^>]*>)\s*)*<svg[\s/>]/i;
+// What may come before an SVG's root, after a byte order mark: white space, an XML declaration, comments and a doctype.
+const svgPrologue: readonly RegExp[] = [
+  /^\s+/,
+  /^<\?xml[^>]*\?>/,
+  /^<!--[\s\S]*?-->/,
+  /^<!DOCTYPE\s+svg[^>]*>/i,
+];
 
-const isSvg = (bytes: Buffer): boolean =>
-  svgPrologue.test(bytes.subarray(0, imageSniffBytes).toString('utf8'));
+const svgRoot = /^<svg[\s/>]/i;
+
+function isSvg(bytes: Buffer): boolean {
+  let rest = bytes
+    .subarray(0, imageSniffBytes)
+    .toString('utf8')
+    .replace(/^\uFEFF/, '');
+
+  let part = svgPrologue.find((pattern) => pattern.test(rest));
+
+  while (part) {
+    rest = rest.replace(part, '');
+    part = svgPrologue.find((pattern) => pattern.test(rest));
+  }
+
+  return svgRoot.test(rest);
+}
 
 const imageSignatures: [mime: string, matches: (bytes: Buffer) => boolean][] = [
-  ['image/png', (bytes) => hasBytesAt(bytes, 0, Buffer.from('89504e47', 'hex'))],
+  [
+    'image/png',
+    (bytes) => hasBytesAt(bytes, 0, Buffer.from('89504e47', 'hex')),
+  ],
   ['image/jpeg', (bytes) => hasBytesAt(bytes, 0, Buffer.from('ffd8ff', 'hex'))],
   ['image/gif', (bytes) => hasBytesAt(bytes, 0, latin1('GIF8'))],
   [

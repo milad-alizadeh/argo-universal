@@ -19,7 +19,7 @@ const meta = {
   globals: { mode: 'light' },
   decorators: [
     (Story): React.JSX.Element => (
-      <View className="h-[40rem] w-full">
+      <View className="h-160 w-full">
         <Story />
       </View>
     ),
@@ -116,10 +116,9 @@ export const SvgSwitchesToLines: Story = {
       expect(screen.queryAllByTestId('diff-line').length).toBeGreaterThan(0),
     );
     await expect(imageRow()).toBeNull();
-    await expect(screen.getByRole('radio', { name: 'Show lines' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    await expect(
+      screen.getByRole('radio', { name: 'Show lines' }),
+    ).toHaveAttribute('aria-checked', 'true');
 
     await userEvent.click(screen.getByRole('radio', { name: 'Show image' }));
 

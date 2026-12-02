@@ -22,7 +22,7 @@ const meta = {
   component: ChangesFiles,
   decorators: [
     (Story): React.JSX.Element => (
-      <View className="h-[32rem] w-full">
+      <View className="h-128 w-full">
         <Story />
       </View>
     ),

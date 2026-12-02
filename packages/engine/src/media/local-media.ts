@@ -91,8 +91,7 @@ export async function readLocalImage(
 const imageLimit = (
   deps: Pick<LocalImageDeps, 'limitBytes'>,
   mime: string,
-): number =>
-  (deps.limitBytes ?? attachmentLimitBytes)(mime);
+): number => (deps.limitBytes ?? attachmentLimitBytes)(mime);
 
 async function readImage(
   deps: LocalImageDeps,

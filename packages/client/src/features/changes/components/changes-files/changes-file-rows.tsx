@@ -219,7 +219,11 @@ function ImageFallback({
   item,
 }: Pick<RowProps<'image'>, 'item'>): React.JSX.Element {
   if (isSvgPath(item.file.path) && item.diff.pages.length > 0)
-    return <PageRow item={{ ...item, kind: 'page', hunks: item.diff.pages.flat() }} />;
+    return (
+      <PageRow
+        item={{ ...item, kind: 'page', hunks: item.diff.pages.flat() }}
+      />
+    );
 
   return <StatusRow item={{ ...item, kind: 'status' }} />;
 }

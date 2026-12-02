@@ -3,6 +3,7 @@ import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { oldSideLabel } from '../../view/changes-images';
 import {
   type ChangesItem,
   type ChangesItems,
@@ -12,7 +13,6 @@ import {
   itemKeeper,
   noLines,
 } from '../../view/changes-items';
-import { oldSideLabel } from '../../view/changes-images';
 import type {
   ChangedFile,
   ChangesViewProps,
@@ -124,7 +124,16 @@ const useRowContext = ({
       setLines,
       oldLabel,
     }),
-    [viewed, onViewedChange, onLoadDiff, folded, setOpen, lines, setLines, oldLabel],
+    [
+      viewed,
+      onViewedChange,
+      onLoadDiff,
+      folded,
+      setOpen,
+      lines,
+      setLines,
+      oldLabel,
+    ],
   );
 
 // SVGs start drawn; the choice of lines lasts while the list does.
@@ -155,7 +164,9 @@ function useRows(props: FileListProps): Rows {
   const open = useOpenFiles(props);
   const shown = useShownLines();
   const { ref, setOpen } = useFoldScroll(open.setOpen);
+
   const lists = useListItems(props, open.folded, shown.lines);
+
   const context = useRowContext({
     ...props,
     ...shown,

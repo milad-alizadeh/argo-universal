@@ -1,4 +1,3 @@
-import type { FileImages } from '../view/changes-images';
 import type {
   ChangesSummary,
   SessionChangesOutput,
@@ -6,6 +5,7 @@ import type {
 } from '@repo/contracts';
 import type { FileDiff } from '#features/feed';
 import { uniqueChangedFiles } from '../view/changes-files';
+import type { FileImages } from '../view/changes-images';
 import type { DiffPage } from './changes-source';
 
 // A file the in-memory Server holds; a binary one has no counts, as Git reports it.

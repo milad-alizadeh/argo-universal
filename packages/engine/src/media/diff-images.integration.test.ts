@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { project, session } from '@repo/db/schema';
+import { resolveExecutable } from '@repo/executables';
 import { makeResolvedTempFolder } from '@repo/mocks/fs/resolved-temp-folder';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { startEngineTestHost } from '#mocks/engine';
@@ -18,7 +19,9 @@ const oldPng = onePixel('01f15c489');
 const newPng = onePixel('02a7d3c11');
 
 const svg = (fill: string): Buffer =>
-  Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"><rect fill="${fill}"/></svg>`);
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg"><rect fill="${fill}"/></svg>`,
+  );
 
 const sessionId = 'diff-images-session';
 
@@ -29,7 +32,9 @@ let deps: DiffImagesDeps;
 let blobsFolder: string;
 
 const git = (...args: string[]): void => {
-  execFileSync('git', ['-C', checkout, ...args], { stdio: 'ignore' });
+  execFileSync(resolveExecutable('git'), ['-C', checkout, ...args], {
+    stdio: 'ignore',
+  });
 };
 
 const commitFile = async (name: string, bytes: Buffer): Promise<void> => {
@@ -90,8 +95,14 @@ describe('the images of a changed file', (): void => {
 
     const images = await read('logo.png');
 
-    expect(images.old).toMatchObject({ mime: 'image/png', bytes: oldPng.length });
-    expect(images.new).toMatchObject({ mime: 'image/png', bytes: newPng.length });
+    expect(images.old).toMatchObject({
+      mime: 'image/png',
+      bytes: oldPng.length,
+    });
+    expect(images.new).toMatchObject({
+      mime: 'image/png',
+      bytes: newPng.length,
+    });
     expect(await stored(images.old?.blobId)).toEqual(oldPng);
     expect(await stored(images.new?.blobId)).toEqual(newPng);
   });

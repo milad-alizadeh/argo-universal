@@ -8,7 +8,10 @@ import type * as React from 'react';
 import { View } from 'react-native';
 import { comparisonKey } from '../../state/changes-state';
 import { noChangesDescription } from '../../view/changes-comparison';
-import { ChangesImagesContext, noChangesImages } from '../../view/changes-images';
+import {
+  ChangesImagesContext,
+  noChangesImages,
+} from '../../view/changes-images';
 import type {
   ChangedFile,
   ChangesViewProps,

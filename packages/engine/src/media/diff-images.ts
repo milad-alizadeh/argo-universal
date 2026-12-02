@@ -6,21 +6,17 @@ import {
   type DiffImagesInput,
 } from '@repo/contracts';
 import { session } from '@repo/db/schema';
-import { eq } from 'drizzle-orm';
 import {
   type ChangesSelection,
   type CommittedFile,
   readCommittedFile,
   readFileVersions,
 } from '@repo/git';
+import { eq } from 'drizzle-orm';
 import { type BlobUploadDeps, saveMetadata } from '../blob';
 import { type OutputBlob, writeBlobFile } from '../feed';
-import {
-  imageBlob,
-  type LocalImageDeps,
-  readLocalImage,
-} from './local-media';
 import { readProjectPath } from '../projects';
+import { imageBlob, type LocalImageDeps, readLocalImage } from './local-media';
 import { mediaKindOf } from './media-kinds';
 
 export type DiffImagesDeps = BlobUploadDeps & LocalImageDeps;

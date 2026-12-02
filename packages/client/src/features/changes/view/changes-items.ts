@@ -1,6 +1,6 @@
 import type { FileDiff } from '#features/feed';
-import type { ChangedFile, FileDiffPages } from './changes-view-props';
 import { isImagePath, isSvgPath } from './changes-images';
+import type { ChangedFile, FileDiffPages } from './changes-view-props';
 import { idle, settled } from './diff-pages-state';
 
 /*
@@ -100,10 +100,8 @@ const headerItem = (file: ChangedFile): ChangesItem => ({
 });
 
 // An image is drawn in place of its diff, unless it is an SVG asked to show its lines.
-export const drawsImage = (
-  path: string,
-  lines: ReadonlySet<string>,
-): boolean => isImagePath(path) && !(isSvgPath(path) && lines.has(path));
+export const drawsImage = (path: string, lines: ReadonlySet<string>): boolean =>
+  isImagePath(path) && !(isSvgPath(path) && lines.has(path));
 
 // The image row carries its file's diff, so a failed image falls back to the row the diff would have drawn.
 const imageItems = (file: ChangedFile, diff?: FileDiffPages): ChangesItem[] =>
