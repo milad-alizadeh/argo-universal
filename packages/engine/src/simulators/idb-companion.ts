@@ -1,8 +1,14 @@
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import {
+  escapeRegex,
+  ownerOf,
+  socketBase,
+  socketFolderFor,
+  socketIn,
+} from './companion-socket';
 import { type IdbClient, connectIdb } from './idb-client';
 import type {
   DeviceCompanions,
@@ -28,18 +34,8 @@ const companionPath = (): string =>
     .find((path) => existsSync(path)) ??
   'idb_companion';
 
-/*
- * Where one device's companion listens: a socket in a folder only this user can open. idb_companion's TCP port binds every
- * interface, so Argo never uses it (ADR-0070).
- */
-const socketFolderOf = (udid: string): string =>
-  join(tmpdir(), `argo-idb-${udid}`);
-
-const socketOf = (udid: string): string =>
-  join(socketFolderOf(udid), 'companion.sock');
-
-const removeSocketFolder = (udid: string): Promise<void> =>
-  rm(socketFolderOf(udid), { recursive: true, force: true });
+const removeFolder = (folder: string): Promise<void> =>
+  rm(folder, { recursive: true, force: true });
 
 // SIGTERM, then SIGKILL if the companion is still there after a grace, so none outlives the Server.
 function endCompanion(child: ChildProcess): void {
@@ -49,20 +45,44 @@ function endCompanion(child: ChildProcess): void {
   setTimeout(() => child.kill('SIGKILL'), killGraceMs).unref();
 }
 
-/*
- * A companion an earlier Server left for this device is recognised by its own socket folder, never by the udid alone, so
- * another person's companion for the same device is left running.
- */
-const reapStale = (udid: string): Promise<void> =>
-  new Promise((resolve) => {
-    const folder = socketFolderOf(udid).replaceAll('.', String.raw`\.`);
+const isAlive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
 
+    return true;
+  } catch (error) {
+    // EPERM means the process exists but is not ours to signal.
+    return error instanceof Error && 'code' in error && error.code === 'EPERM';
+  }
+};
+
+const endByFolder = (folder: string): Promise<void> =>
+  new Promise((resolve) => {
     execFile(
       '/usr/bin/pkill',
-      ['-f', `idb_companion .*--grpc-domain-sock ${folder}/`],
+      ['-f', `idb_companion .*--grpc-domain-sock ${escapeRegex(folder)}/`],
       () => resolve(),
     );
   });
+
+/*
+ * A companion a Server that has since died left behind is recognised by its own socket folder, whose name carries that
+ * Server's pid. A live Server's companions, this one's included, are never touched.
+ */
+async function reapOrphans(): Promise<void> {
+  const names = await readdir(socketBase()).catch(() => []);
+
+  for (const name of names) {
+    const owner = ownerOf(name);
+
+    if (owner === undefined || isAlive(owner)) continue;
+
+    const folder = join(socketBase(), name);
+
+    await endByFolder(folder);
+    await removeFolder(folder);
+  }
+}
 
 const wait = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -128,11 +148,15 @@ function linkOf(
  * One idb_companion per Simulator, on a socket of its own (ADR-0070). It is started for a viewer and ended with it; the device
  * and every other person's device are left as they were.
  */
-// A fresh socket folder, with any companion an earlier Server left for the device ended first.
-async function prepareSocket(udid: string): Promise<void> {
-  await reapStale(udid);
-  await removeSocketFolder(udid);
-  await mkdir(socketFolderOf(udid), { recursive: true, mode: 0o700 });
+// A folder of this start's own, after any orphan of a dead Server is ended.
+async function prepareSocket(udid: string): Promise<string> {
+  await reapOrphans();
+
+  const folder = socketFolderFor(udid);
+
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+
+  return folder;
 }
 
 // The companion and a promise that rejects if it never starts, as a missing binary does.
@@ -141,14 +165,15 @@ interface Launched {
   notStarted: Promise<never>;
 }
 
-function launch(udid: string): Launched {
+function launch(udid: string, folder: string): Launched {
   const child = spawn(
     companionPath(),
-    ['--udid', udid, '--grpc-domain-sock', socketOf(udid)],
+    ['--udid', udid, '--grpc-domain-sock', socketIn(folder)],
     { stdio: 'ignore' },
   );
 
-  child.once('exit', () => void removeSocketFolder(udid));
+  // Each companion cleans only its own folder, so an old one's exit never reaches a newer start's socket.
+  child.once('exit', () => void removeFolder(folder));
 
   const notStarted = new Promise<never>((_, reject) =>
     child.once('error', reject),
@@ -161,11 +186,11 @@ function launch(udid: string): Launched {
 
 export class IdbCompanions implements DeviceCompanions {
   public async connect(udid: string): Promise<DeviceConnection> {
-    await prepareSocket(udid);
+    const folder = await prepareSocket(udid);
 
     // A binary that is missing or will not start fails the start, and never crashes the Engine.
-    const { child, notStarted } = launch(udid);
-    const client = connectIdb(`unix:${socketOf(udid)}`);
+    const { child, notStarted } = launch(udid, folder);
+    const client = connectIdb(`unix:${socketIn(folder)}`);
 
     try {
       const size = await Promise.race([
