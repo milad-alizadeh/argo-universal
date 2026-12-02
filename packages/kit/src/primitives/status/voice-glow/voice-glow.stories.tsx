@@ -4,7 +4,7 @@ import { VoiceGlow } from './voice-glow';
 import { resting, silent, speaking } from './voice-glow-fixtures';
 import { VoiceGlowHosts } from './voice-glow-hosts.mocks';
 
-// Each state behind the frosted Composer on a phone and on desktop. The iOS and Android previews draw no glow yet.
+// The Speaking fixture drives the web getter. Native previews need a live Conversation to show speech.
 const meta = {
   title: 'Design System/Primitives/Status/VoiceGlow',
   component: VoiceGlow,
