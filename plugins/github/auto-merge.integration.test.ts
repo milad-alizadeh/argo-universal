@@ -147,6 +147,7 @@ it(
       const calls = run.github.requests.map(({ path, body }) =>
         path === '/graphql' && body.includes('mutation') ? 'write' : path,
       );
+
       const written = calls.lastIndexOf('write');
 
       expect(written).toBeGreaterThanOrEqual(0);

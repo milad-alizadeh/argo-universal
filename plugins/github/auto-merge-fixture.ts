@@ -79,4 +79,3 @@ export function pullOf12(run: Journey): FixturePull {
 
   return pull;
 }
-

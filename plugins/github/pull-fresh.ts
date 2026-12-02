@@ -13,6 +13,7 @@ export async function freshOf(
     (await pulls.known([link.sessionId])).find((read) =>
       sameLink(read.link, link),
     );
+
   const before = await attached();
 
   if (!before) return undefined;
@@ -32,6 +33,7 @@ export async function freshUnsettled(
   link: PullLink,
 ): Promise<LinkRead[]> {
   const kept = await pulls.known([link.sessionId]);
+
   const due = kept.filter(
     (read) =>
       sameLink(read.link, link) ||

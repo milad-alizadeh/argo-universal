@@ -165,8 +165,7 @@ async function read(
       reason: `it did not answer within ${timeoutMs / secondMs} seconds`,
     };
 
-  if (result.truncated)
-    return { reason: 'its answer was too long to read' };
+  if (result.truncated) return { reason: 'its answer was too long to read' };
 
   const head = responseHeadOf(result.stdout);
 
@@ -177,9 +176,7 @@ async function read(
 
   const reply = replyOf(result.stdout);
 
-  return reply
-    ? { reply }
-    : { reason: 'its answer could not be read' };
+  return reply ? { reply } : { reason: 'its answer could not be read' };
 }
 
 const replyOrNothing = (read: CliRead): Reply | undefined =>
