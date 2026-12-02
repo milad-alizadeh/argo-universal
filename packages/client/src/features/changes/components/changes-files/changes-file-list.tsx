@@ -10,6 +10,7 @@ import {
   diffsLoading,
   isDiffItem,
   itemKeeper,
+  noLines,
 } from '../../view/changes-items';
 import { oldSideLabel } from '../../view/changes-images';
 import type {
@@ -126,8 +127,6 @@ const useRowContext = ({
     [viewed, onViewedChange, onLoadDiff, folded, setOpen, lines, setLines, oldLabel],
   );
 
-const noLines: ReadonlySet<string> = new Set();
-
 // SVGs start drawn; the choice of lines lasts while the list does.
 function useShownLines(): ShownLines {
   const [lines, update] = useState(noLines);
@@ -184,7 +183,11 @@ function useListItems(
   const [keep] = useState(itemKeeper);
 
   return useMemo(() => {
-    const lists = changesItems(props.files, folded, props.diffs, lines);
+    const lists = changesItems(props.files, {
+      folded,
+      diffs: props.diffs,
+      lines,
+    });
 
     return { ...lists, items: keep(lists.items) };
   }, [keep, props.files, folded, props.diffs, lines]);

@@ -101,11 +101,11 @@ const abortError = (signal: AbortSignal): Error =>
     { name: 'AbortError', code: 'ABORT_ERR' },
   );
 
+type Command = { directory: string; args: string[]; output?: Output };
+
 const run = (
   id: number,
-  directory: string,
-  args: string[],
-  output: Output = 'text',
+  { directory, args, output = 'text' }: Command,
 ): Promise<string | Uint8Array> =>
   new Promise<string | Uint8Array>((resolve, reject): void => {
     waiting.set(id, { resolve, reject });
@@ -115,7 +115,7 @@ const run = (
     holdWhileWaiting(send({ type: 'run', id, directory, args, env, output }));
   });
 
-const text = (stdout: string | Uint8Array): string =>
+const decoded = (stdout: string | Uint8Array): string =>
   typeof stdout === 'string' ? stdout : Buffer.from(stdout).toString('utf8');
 
 const nextId = (): number => {
@@ -137,7 +137,7 @@ const runUntilAborted = async (
   signal.addEventListener('abort', abort, { once: true });
 
   try {
-    return text(await run(id, directory, args));
+    return decoded(await run(id, { directory, args }));
   } finally {
     signal.removeEventListener('abort', abort);
   }
@@ -154,7 +154,7 @@ export function git(
 ): Promise<string> {
   return signal
     ? runUntilAborted(directory, args, signal)
-    : run(nextId(), directory, args).then(text);
+    : run(nextId(), { directory, args }).then(decoded);
 }
 
 // A command whose output is a file's bytes, such as `cat-file blob`, read without decoding it as text.
@@ -162,7 +162,7 @@ export async function gitBytes(
   directory: string,
   args: string[],
 ): Promise<Buffer> {
-  const stdout = await run(nextId(), directory, args, 'bytes');
+  const stdout = await run(nextId(), { directory, args, output: 'bytes' });
 
-  return typeof stdout === 'string' ? Buffer.from(stdout) : Buffer.from(stdout);
+  return Buffer.from(stdout);
 }

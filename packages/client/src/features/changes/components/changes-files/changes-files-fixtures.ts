@@ -247,3 +247,11 @@ export const undecodableImage = {
     },
   }),
 } satisfies ChangesViewProps;
+
+// A modified image whose old side the Server would not read: drawing only the new side would read as an added file.
+export const halfReadImage = {
+  ...base,
+  files: [binary('assets/banner.png', 'modify')],
+  diffs: { 'assets/banner.png': noLines },
+  images: imagesOf({ 'assets/banner.png': { old: null, new: newLogo } }),
+} satisfies ChangesViewProps;

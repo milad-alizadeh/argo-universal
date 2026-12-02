@@ -92,6 +92,7 @@ function ImageSideView(props: SideProps): React.JSX.Element {
         {props.label}
       </Text>
       <View
+        testID="changes-image-side"
         role="img"
         aria-label={`${props.label} image`}
         className={`h-44 w-full overflow-hidden border bg-card p-4 medium:h-72 medium:p-8 ${sideBorder[props.side]}`}
@@ -125,12 +126,28 @@ interface ImageRowProps {
   fallback: React.ReactNode;
 }
 
-const sides = (images: FileImages): { side: Side; image: ImageSide }[] =>
-  (['old', 'new'] as const).flatMap((side) => {
+// The sides a file has: none before it was added, none after it was deleted.
+function expectedSides(file: ChangedFile): readonly Side[] {
+  if (file.operation === 'add') return ['new'];
+
+  return file.operation === 'delete' ? ['old'] : ['old', 'new'];
+}
+
+type Drawn = { side: Side; image: ImageSide }[];
+
+// Every side the file has, or none when the Server left one out: a half-drawn change would read as an added or removed file.
+function drawnSides(file: ChangedFile, images: FileImages): Drawn | null {
+  const drawn: Drawn = [];
+
+  for (const side of expectedSides(file)) {
     const image = images[side];
 
-    return image ? [{ side, image }] : [];
-  });
+    if (!image) return null;
+    drawn.push({ side, image });
+  }
+
+  return drawn;
+}
 
 /*
  * A changed image drawn instead of its diff: an added file's new side, a removed file's old side, a modified file's
@@ -143,9 +160,9 @@ export function ImageRow(props: ImageRowProps): React.ReactNode {
 
   if (images === undefined) return null;
 
-  const shown = images ? sides(images) : [];
+  const shown = images && drawnSides(props.file, images);
 
-  if (failed || !images || shown.length === 0) return props.fallback;
+  if (failed || !shown) return props.fallback;
 
   const labels = { old: props.oldLabel, new: newSideLabel };
 

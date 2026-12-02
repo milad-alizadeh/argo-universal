@@ -17,21 +17,18 @@ export type ChangesItem =
   | { kind: 'status'; key: string; file: ChangedFile; diff: FileDiffPages }
   | { kind: 'image'; key: string; file: ChangedFile; diff: FileDiffPages };
 
+// The items under a file's header; the rest are the list's own parts.
+const diffKinds = ['page', 'more', 'status', 'image'] as const;
+
 export type DiffItem = Extract<
   ChangesItem,
-  { kind: 'page' | 'more' | 'status' | 'image' }
+  { kind: (typeof diffKinds)[number] }
 >;
 
-const diffKinds: ReadonlySet<ChangesItem['kind']> = new Set([
-  'page',
-  'more',
-  'status',
-  'image',
-]);
+const diffKindSet: ReadonlySet<ChangesItem['kind']> = new Set(diffKinds);
 
-// The items under a file's header; the rest are the list's own parts.
 export const isDiffItem = (item: ChangesItem): item is DiffItem =>
-  diffKinds.has(item.kind);
+  diffKindSet.has(item.kind);
 
 export interface ChangesItems {
   items: ChangesItem[];
@@ -43,7 +40,7 @@ export interface ChangesItems {
 
 type Diffs = Readonly<Record<string, FileDiffPages>>;
 
-type Lists = {
+export type Lists = {
   folded: ReadonlySet<string>;
   diffs: Diffs;
   // The SVGs shown as their lines rather than drawn.
@@ -144,15 +141,13 @@ const allItems = (files: readonly ChangedFile[], lists: Lists): ChangesItem[] =>
     ...openedItems(file, lists),
   ]);
 
-const noLines: ReadonlySet<string> = new Set();
+// No SVG shows its lines: every one is drawn.
+export const noLines: ReadonlySet<string> = new Set();
 
 export function changesItems(
   files: readonly ChangedFile[],
-  folded: ReadonlySet<string>,
-  diffs: Diffs,
-  lines = noLines,
+  lists: Lists,
 ): ChangesItems {
-  const lists = { folded, diffs, lines };
   const ready = files.filter((file) => readyFile(file, lists));
   const items = allItems(ready, lists);
 

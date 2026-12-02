@@ -193,7 +193,10 @@ function StatusRow({
   item,
 }: Pick<RowProps<'status'>, 'item'>): React.JSX.Element {
   return (
-    <View className="items-center bg-card px-4 py-3 medium:bg-content">
+    <View
+      testID="changes-status-row"
+      className="items-center bg-card px-4 py-3 medium:bg-content"
+    >
       <StatusContent file={item.file} diff={item.diff} />
     </View>
   );

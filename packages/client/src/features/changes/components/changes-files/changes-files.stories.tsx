@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { ChangesFiles } from './changes-files';
 import {
   addedImage,
+  halfReadImage,
   binaryFile,
   deletedFiles,
   loadingDiffs,
@@ -76,3 +77,6 @@ export const UnreadableImage: Story = { args: unreadableImage };
 
 // An image the Device cannot decode keeps the binary file's row.
 export const UndecodableImage: Story = { args: undecodableImage };
+
+// A modified image missing one side keeps the binary file's row, rather than read as added or removed.
+export const HalfReadImage: Story = { args: halfReadImage };

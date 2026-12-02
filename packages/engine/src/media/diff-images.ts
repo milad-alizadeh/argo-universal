@@ -45,7 +45,7 @@ async function readOldImage(
   return data && imageBlob(deps, data);
 }
 
-async function store(
+async function storeBlob(
   deps: DiffImagesDeps,
   image: OutputBlob | null,
 ): Promise<BlobRef | null> {
@@ -86,8 +86,8 @@ export async function readDiffImages(
   ]);
 
   const [oldBlob, newBlob] = await Promise.all([
-    store(deps, oldImage),
-    store(deps, newImage),
+    storeBlob(deps, oldImage),
+    storeBlob(deps, newImage),
   ]);
 
   return { old: oldBlob, new: newBlob };

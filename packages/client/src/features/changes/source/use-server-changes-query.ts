@@ -168,11 +168,15 @@ function useServerRefresh({ sessionId, open, revision }: ChangesScope): void {
   }, [pacer, open, revision]);
 }
 
-// A side's address on this Device; empty until a paired Server's copy arrives, when nothing is drawn yet.
-function useImageSide(blob: BlobRef | null | undefined): ImageSide | null {
+// A side's address on this Device: undefined until a paired Server's copy arrives, null for a side the file lacks.
+function useImageSide(
+  blob: BlobRef | null | undefined,
+): ImageSide | null | undefined {
   const uri = useBlobRefUri(useBlobUrl(), blob ?? undefined);
 
-  return blob && uri !== '' ? { uri, bytes: blob.bytes } : null;
+  if (!blob) return null;
+
+  return uri === '' ? undefined : { uri, bytes: blob.bytes };
 }
 
 // The Server stores each side as a Blob named by its bytes; the Changes reload asks again when the Checkout changes.
@@ -184,7 +188,7 @@ function useServerFileImages(
   const read = useQuery(
     trpc.media.diffImages.queryOptions(
       { sessionId: query.sessionId, comparison: query.comparison, path },
-      { enabled: query.open, retry: false },
+      { enabled: query.open },
     ),
   );
   const old = useImageSide(read.data?.old);
@@ -192,7 +196,10 @@ function useServerFileImages(
 
   if (read.isError) return null;
 
-  return read.data && { old, new: current };
+  if (!read.data || old === undefined || current === undefined)
+    return undefined;
+
+  return { old, new: current };
 }
 
 // The Server's Changes over tRPC: the files a page at a time, each opened file's diff a page of lines at a time.
