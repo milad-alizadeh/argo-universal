@@ -15,6 +15,8 @@ packages:
 
 # Every shared dependency is pinned here; packages refer to it as "catalog:".
 catalog:
+  # Decides whether an installed or cached development build still fits the app's native inputs (#2625).
+  "@expo/fingerprint": 0.22.0
   "@expo/metro-runtime": ~58.0.17
   "@jridgewell/trace-mapping": 0.3.31
   # The Server's client of idb_companion's gRPC video and touch service (ADR-0070).

@@ -1,0 +1,79 @@
+import type { AppCandidate, RunStartResult } from '@repo/contracts';
+import type { RunCheckout } from '../runs';
+
+// The Run that serves the app's JavaScript, as the Checkout already has it or as Play would save it.
+export interface MetroRun {
+  name: string;
+  // False for a script or a discovered command that is not yet in `.argo/run.json`; Play saves it first.
+  saved: boolean;
+  draft: { command: string; cwd: string };
+}
+
+// One way to open an Expo development build on a Simulator, with everything Play needs to do it.
+export interface PlayTarget extends AppCandidate {
+  // Absolute folder of the app.
+  root: string;
+  bundleId: string;
+  // The development client's URL scheme.
+  scheme: string;
+  run: MetroRun;
+  // The Run Configuration's own build command, when it has one.
+  buildCommand?: string;
+}
+
+// The native build's toolchain, behind a port so a test never runs Xcode.
+export interface NativeToolchain {
+  // The hash of the app's native inputs, or undefined when they cannot be read: then nothing is known to fit.
+  fingerprint: (root: string) => Promise<string | undefined>;
+  // Builds the app, running prebuild when the project has no native folder, and installs it on the device.
+  build: (request: {
+    root: string;
+    udid: string;
+    command?: string;
+  }) => Promise<void>;
+}
+
+export interface BuildOnDevice {
+  udid: string;
+  bundleId: string;
+}
+
+// Where a development build is kept and what each device holds, keyed by fingerprint, target and profile.
+export interface BuildStore {
+  cached: (key: string) => Promise<string | undefined>;
+  // Keeps a copy of the app installed on the device under the key.
+  keep: (key: string, installed: BuildOnDevice) => Promise<void>;
+  installed: (device: BuildOnDevice) => Promise<string | undefined>;
+  markInstalled: (device: BuildOnDevice, key: string) => Promise<void>;
+}
+
+// What `simctl` does for a build beyond launching it.
+export interface BuildHost {
+  hasApp: (udid: string, bundleId: string) => Promise<boolean>;
+  installApp: (udid: string, appPath: string) => Promise<void>;
+  // Hands a URL to the device; a development client opens it and loads from that Metro.
+  openUrl: (udid: string, url: string) => Promise<void>;
+}
+
+// Whether the app on the device is connected to a Metro, which is the proof it loaded this Metro's JavaScript.
+export interface MetroLink {
+  connected: (request: { port: number; bundleId: string }) => Promise<boolean>;
+}
+
+export interface MetroRuns {
+  start: (checkout: RunCheckout, name: string) => Promise<RunStartResult>;
+}
+
+// Writes a discovered command into `.argo/run.json` so it is a Run Configuration like any other.
+export interface RunSaver {
+  save: (checkout: RunCheckout, run: MetroRun) => Promise<void>;
+}
+
+export interface PlayPorts {
+  toolchain: NativeToolchain;
+  store: BuildStore;
+  metro: MetroLink;
+  runs: MetroRuns;
+  saver: RunSaver;
+  host: BuildHost;
+}

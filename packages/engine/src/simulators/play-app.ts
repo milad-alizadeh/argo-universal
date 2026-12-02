@@ -1,0 +1,226 @@
+import type { SimulatorStepName } from '@repo/contracts';
+import type { PlayPorts, PlayTarget } from './play-ports';
+import type { DeviceConnection, SimulatorsInput } from './simulator-ports';
+import { StartFailure } from './simulator-start';
+
+// Which platform and profile this build is for, so a cached build never fits another.
+const platform = 'ios';
+
+const profile = 'debug';
+
+type Devices = Pick<SimulatorsInput, 'host' | 'companions'>;
+
+// What Play uses: the build toolchain and the device's host and companions.
+export interface Toolbox {
+  ports: PlayPorts;
+  devices: Devices;
+}
+
+export interface PlayStart {
+  device: string;
+  target: PlayTarget;
+  checkout: { projectId: string; checkoutPath: string };
+  // Builds even when the installed or cached build fits.
+  rebuild: boolean;
+}
+
+export type PlayPlan = SimulatorStepName[];
+
+export type PlayBegan = (step: SimulatorStepName, plan: PlayPlan) => void;
+
+const withBuild: PlayPlan = ['boot', 'build', 'metro', 'javascript'];
+
+const withoutBuild: PlayPlan = ['boot', 'metro', 'javascript'];
+
+// A build is reusable only under the hash of the native inputs, for this platform and profile.
+const keyOf = (hash: string | undefined): string | undefined =>
+  hash === undefined ? undefined : `${hash}|${platform}|${profile}`;
+
+// The last lines of a Run's output say why it stopped; the Terminal has the rest.
+const reasonFrom = (name: string, tail: string): string => {
+  const last = tail
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(-2)
+    .join(' ');
+
+  return last === '' ? `${name} did not become ready.` : last;
+};
+
+// The URL a development client opens to load JavaScript from this Metro, and only this one.
+export const developmentClientUrl = (
+  { scheme }: PlayTarget,
+  port: number,
+): string =>
+  `${scheme}://expo-development-client/?url=${encodeURIComponent(`http://localhost:${port}`)}`;
+
+interface Fit {
+  // The build key; undefined when the native inputs cannot be hashed.
+  key: string | undefined;
+  action: 'reuse' | 'install' | 'build';
+  cachedPath?: string;
+}
+
+/*
+ * One Play of one app on one device: boots it, makes sure it holds a development build that fits the app's native inputs,
+ * starts or reuses this Checkout's Metro and opens the app on that Metro's own port, proving the app connected to it. A build
+ * that fits is reused, so a JavaScript-only edit never builds; a native change, an unknown fingerprint or a rebuild builds.
+ */
+class AppPlay {
+  private readonly ports: PlayPorts;
+  private readonly devices: Devices;
+
+  public constructor(
+    { ports, devices }: Toolbox,
+    private readonly start: PlayStart,
+    private readonly began: PlayBegan,
+  ) {
+    this.ports = ports;
+    this.devices = devices;
+  }
+
+  public async run(): Promise<DeviceConnection> {
+    const hashing = this.ports.toolchain
+      .fingerprint(this.start.target.root)
+      .catch(() => void 0);
+
+    const link = await this.boot();
+
+    try {
+      await this.open(await hashing);
+    } catch (error) {
+      link.close();
+      throw error;
+    }
+
+    return link;
+  }
+
+  private get on(): { udid: string; bundleId: string } {
+    return {
+      udid: this.start.device,
+      bundleId: this.start.target.bundleId,
+    };
+  }
+
+  private async step<Done>(
+    step: SimulatorStepName,
+    plan: PlayPlan,
+    work: () => Promise<Done>,
+  ): Promise<Done> {
+    this.began(step, plan);
+
+    try {
+      return await work();
+    } catch (error) {
+      throw new StartFailure(step, error);
+    }
+  }
+
+  private boot(): Promise<DeviceConnection> {
+    return this.step('boot', withBuild, async () => {
+      await this.devices.host.boot(this.start.device);
+
+      return this.devices.companions.connect(this.start.device);
+    });
+  }
+
+  private async open(hash: string | undefined): Promise<void> {
+    const fit = await this.fit(hash);
+
+    if (fit.action === 'install') await this.install(fit);
+
+    if (fit.action === 'build')
+      await this.step('build', withBuild, () => this.build(fit.key));
+
+    const plan = fit.action === 'build' ? withBuild : withoutBuild;
+    const port = await this.step('metro', plan, () => this.metro());
+
+    await this.step('javascript', plan, () => this.openOnMetro(port));
+  }
+
+  // Whether the device's build, or a kept one, fits the native inputs. Unknown compatibility means build.
+  private async fit(hash: string | undefined): Promise<Fit> {
+    const key = keyOf(hash);
+
+    if (key === undefined || this.start.rebuild)
+      return { key, action: 'build' };
+
+    const { udid, bundleId } = this.on;
+    const { store, host } = this.ports;
+
+    if (
+      (await store.installed(this.on)) === key &&
+      (await host.hasApp(udid, bundleId))
+    )
+      return { key, action: 'reuse' };
+
+    const cachedPath = await store.cached(key);
+
+    return cachedPath === undefined
+      ? { key, action: 'build' }
+      : { key, action: 'install', cachedPath };
+  }
+
+  private async install({ key, cachedPath }: Fit): Promise<void> {
+    if (cachedPath === undefined || key === undefined) return;
+
+    await this.ports.host.installApp(this.start.device, cachedPath);
+    await this.ports.store.markInstalled(this.on, key);
+  }
+
+  private async build(key: string | undefined): Promise<void> {
+    const { root, buildCommand } = this.start.target;
+
+    await this.ports.toolchain.build({
+      root,
+      udid: this.start.device,
+      command: buildCommand,
+    });
+
+    if (key !== undefined) await this.ports.store.keep(key, this.on);
+
+    // A build that cannot be keyed fits nothing later, so the device is marked as holding an unknown one.
+    await this.ports.store.markInstalled(this.on, key ?? 'unknown');
+  }
+
+  // Starts the Checkout's Metro Run, or finds it running, and gives the port it listens on.
+  private async metro(): Promise<number> {
+    const { checkout, target } = this.start;
+
+    if (!target.run.saved) await this.ports.saver.save(checkout, target.run);
+
+    const result = await this.ports.runs.start(checkout, target.run.name);
+
+    if (!result.ready)
+      throw new Error(reasonFrom(target.run.name, result.tail));
+
+    return result.port;
+  }
+
+  private async openOnMetro(port: number): Promise<void> {
+    const { target } = this.start;
+
+    await this.ports.host.openUrl(
+      this.start.device,
+      developmentClientUrl(target, port),
+    );
+
+    const connected = await this.ports.metro.connected({
+      port,
+      bundleId: target.bundleId,
+    });
+
+    if (!connected)
+      throw new Error(
+        `${target.label} did not connect to Metro on port ${port}. Open the Run's Terminal to see why.`,
+      );
+  }
+}
+
+export const playApp = (
+  toolbox: Toolbox,
+  start: PlayStart,
+  began: PlayBegan,
+): Promise<DeviceConnection> => new AppPlay(toolbox, start, began).run();

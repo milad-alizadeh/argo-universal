@@ -1108,6 +1108,28 @@ export function generatedOperations(runner: OperationRunner) {
             connectionSignal: ctx.connection.signal,
           }),
         ),
+      play: authenticatedAppProcedure
+        .input(operations['simulator.play'].params)
+        .output(operations['simulator.play'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.play',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      rebuildNative: authenticatedAppProcedure
+        .input(operations['simulator.rebuildNative'].params)
+        .output(operations['simulator.rebuildNative'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.rebuildNative',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
       shutdown: authenticatedAppProcedure
         .input(operations['simulator.shutdown'].params)
         .output(operations['simulator.shutdown'].result)

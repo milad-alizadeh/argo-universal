@@ -1,0 +1,247 @@
+import type { SimulatorStatus } from '@repo/contracts';
+import { expect, it, onTestFinished } from 'vitest';
+import { expoTarget, metroPort } from '#mocks/fake-play';
+import {
+  createFakeSimulators,
+  expoApp,
+  type FakeSimulators,
+  iphone,
+  secondIphone,
+} from '#mocks/fake-simulators';
+import { Simulators } from './simulators';
+
+const checkout = { projectId: 'project', checkoutPath: '/checkout' };
+
+const otherCheckout = { projectId: 'project', checkoutPath: '/other' };
+
+type Setup = {
+  fake: FakeSimulators;
+  simulators: Simulators;
+  abort: AbortController;
+};
+
+const setup = (ready = true, targets = [expoTarget]): Setup => {
+  const fake = createFakeSimulators(
+    [iphone, secondIphone],
+    expoApp(ready, targets),
+  );
+  const simulators = new Simulators(fake.input);
+  const abort = new AbortController();
+  onTestFinished(() => abort.abort());
+
+  return { fake, simulators, abort };
+};
+
+const phaseOf = async (
+  simulators: Simulators,
+): Promise<SimulatorStatus['phase']> =>
+  (await simulators.status(checkout)).phase;
+
+const builds = (calls: string[]): string[] =>
+  calls.filter((call) => call.startsWith('build '));
+
+const url = `exp+fixture://expo-development-client/?url=${encodeURIComponent(`http://localhost:${metroPort}`)}`;
+
+it('builds the first time, keeps the build by its fingerprint, and opens the app on this Checkout’s Metro', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+  expect(fake.calls).toEqual([
+    `boot ${iphone.udid}`,
+    `connect ${iphone.udid}`,
+    `build ${iphone.udid} ${expoTarget.root}`,
+    'keep hash-1|ios|debug',
+    'run.start expo',
+    `open ${iphone.udid} ${url}`,
+    `connected ${metroPort} ${expoTarget.bundleId}`,
+  ]);
+});
+
+it('reuses the development build after a JavaScript-only edit, which leaves the fingerprint alone', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.play(checkout, { udid: iphone.udid });
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  expect(builds(fake.calls)).toHaveLength(1);
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});
+
+it('builds again when a native input changed the fingerprint', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.play(checkout, { udid: iphone.udid });
+  fake.play.fingerprint = 'hash-2';
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  expect(builds(fake.calls)).toHaveLength(2);
+  expect(fake.calls).toContain('keep hash-2|ios|debug');
+});
+
+it('builds when compatibility cannot be verified', async () => {
+  const { fake, simulators } = setup();
+  fake.play.fingerprint = undefined;
+
+  await simulators.play(checkout, { udid: iphone.udid });
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  expect(builds(fake.calls)).toHaveLength(2);
+  expect(fake.calls.some((call) => call.startsWith('keep'))).toBe(false);
+});
+
+it('installs the cached build on a device that has none instead of building', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.play(checkout, { udid: iphone.udid });
+  await simulators.play(checkout, { udid: secondIphone.udid });
+
+  expect(builds(fake.calls)).toHaveLength(1);
+  expect(fake.calls).toContain(
+    `install ${secondIphone.udid} /cache/${expoTarget.bundleId}.app`,
+  );
+});
+
+it('rebuilds on request even when the cached build fits', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.play(checkout, { udid: iphone.udid });
+  await simulators.rebuildNative(checkout);
+
+  expect(builds(fake.calls)).toHaveLength(2);
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});
+
+it('names the steps it goes through, leaving the native build out when the build fits', async () => {
+  const { fake, simulators, abort } = setup();
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  const seen: string[][] = [];
+  const watching = (async (): Promise<void> => {
+    for await (const { phase } of simulators.watch(checkout, abort.signal))
+      if (phase?.kind === 'starting')
+        seen.push(phase.steps.map(({ step }) => step));
+  })();
+
+  await simulators.play(checkout, { udid: iphone.udid });
+  abort.abort();
+  await watching;
+
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.at(-1)).toEqual(['boot', 'metro', 'javascript']);
+  expect(fake.calls).toContain('run.start expo');
+});
+
+it('starts a stopped Metro Run on Play, though the toggle alone only leads to it', async () => {
+  const { fake, simulators } = setup(false);
+
+  await simulators.select(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toEqual({
+    kind: 'metro-stopped',
+    runName: 'expo',
+  });
+  expect(fake.calls).toEqual([]);
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  expect(fake.calls).toContain('run.start expo');
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});
+
+it('fails at the Metro step with the Run to read when Metro will not start', async () => {
+  const { fake, simulators } = setup(false);
+  fake.play.metroResult = {
+    ready: false,
+    name: 'expo',
+    status: 'crashed',
+    exitCode: 1,
+    tail: 'Port 8081 is in use',
+  };
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toMatchObject({
+    kind: 'failed',
+    step: 'metro',
+    runName: 'expo',
+    reason: expect.stringContaining('Port 8081 is in use'),
+  });
+});
+
+it('fails at the JavaScript step when the app never connects to this Metro', async () => {
+  const { fake, simulators } = setup();
+  fake.play.connects = false;
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toMatchObject({
+    kind: 'failed',
+    step: 'javascript',
+    runName: 'expo',
+  });
+});
+
+it('fails at the build step with the reason, and builds again on retry', async () => {
+  const { fake, simulators } = setup();
+  fake.play.failBuild = 'xcodebuild failed';
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toMatchObject({
+    kind: 'failed',
+    step: 'build',
+    reason: 'xcodebuild failed',
+    runName: null,
+  });
+
+  fake.play.failBuild = undefined;
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});
+
+it('does not take a device whose app another Checkout is running', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.play(otherCheckout, { udid: iphone.udid });
+  fake.calls.length = 0;
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toMatchObject({
+    kind: 'failed',
+    reason: expect.stringContaining('Another Checkout'),
+  });
+  expect(fake.calls).toEqual([]);
+
+  await simulators.play(checkout, { udid: secondIphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});
+
+it('asks which app when discovery finds more than one, and runs the one chosen', async () => {
+  const second = {
+    ...expoTarget,
+    id: 'shop',
+    label: 'shop · Expo',
+    source: 'script' as const,
+    run: { ...expoTarget.run, name: 'shop', saved: false },
+  };
+
+  const { fake, simulators } = setup(false, [expoTarget, second]);
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toMatchObject({
+    kind: 'choose',
+    candidates: [{ id: 'expo' }, { id: 'shop' }],
+  });
+  expect(fake.calls).toEqual([]);
+
+  await simulators.play(checkout, { udid: iphone.udid, candidateId: 'shop' });
+
+  expect(fake.calls).toContain('save shop');
+  expect(fake.calls).toContain('run.start shop');
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});

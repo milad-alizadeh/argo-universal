@@ -6,6 +6,7 @@ import type {
   DevicePoint,
   SimulatorsInput,
 } from '../src/simulators/simulator-ports';
+import { expoTarget, FakePlay } from './fake-play';
 
 export const iphone: SimulatorDevice = {
   udid: 'iphone-17-pro',
@@ -45,6 +46,8 @@ export interface FakeSimulators {
   calls: string[];
   links: FakeLink[];
   app: { current: CheckoutApp | undefined };
+  // The native toolchain, Metro and build cache behind Play.
+  play: FakePlay;
   // Makes the next connect, boot or launch fail with this reason.
   failNext: (what: Failure, reason: string) => void;
   // Holds the next launch until the returned function is called.
@@ -99,6 +102,7 @@ function createLink(udid: string): FakeLink {
 
 class ScriptedDevices implements FakeSimulators {
   public readonly calls: string[] = [];
+  public readonly play = new FakePlay(this.calls);
   public readonly links: FakeLink[] = [];
   public readonly app: { current: CheckoutApp | undefined };
   private readonly state: SimulatorDevice[];
@@ -151,6 +155,7 @@ class ScriptedDevices implements FakeSimulators {
       },
     },
     apps: { find: async () => this.app.current },
+    play: this.play.ports,
   };
 
   private fail(what: Failure): void {
@@ -176,3 +181,14 @@ export const createFakeSimulators = (
     build: 'installed',
   },
 ): FakeSimulators => new ScriptedDevices(devices, app);
+
+// A development build the Checkout can open: its Run is ready or stopped, and each target is one way to run it.
+export const expoApp = (
+  ready: boolean,
+  targets = [expoTarget],
+): CheckoutApp => ({
+  bundleId: expoTarget.bundleId,
+  build: 'metro',
+  metro: { runName: expoTarget.run.name, ready },
+  targets: targets.map((target) => ({ target, ready })),
+});

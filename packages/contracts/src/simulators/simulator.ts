@@ -34,6 +34,18 @@ export const SimulatorStepName = z.enum([
 
 export type SimulatorStepName = z.infer<typeof SimulatorStepName>;
 
+// One way Play could open an app, with where it came from: an explicit Run Configuration, then a project script, then a read-only look.
+export const AppCandidate = z.strictObject({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  kind: z.literal('expo'),
+  source: z.enum(['run-configuration', 'script', 'discovered']),
+  // Where the app lives, relative to the Checkout, with a word on how it was found.
+  detail: z.string(),
+});
+
+export type AppCandidate = z.infer<typeof AppCandidate>;
+
 export const SimulatorStep = z.strictObject({
   step: SimulatorStepName,
   state: z.enum(['done', 'current', 'waiting']),
@@ -59,6 +71,11 @@ export const SimulatorPhase = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('reconnecting'), attempts: z.int() }),
   z.strictObject({ kind: z.literal('metro-stopped'), runName: z.string() }),
+  // Discovery found more than one way to run the app, so Argo asks instead of guessing.
+  z.strictObject({
+    kind: z.literal('choose'),
+    candidates: z.array(AppCandidate).min(1),
+  }),
 ]);
 
 export type SimulatorPhase = z.infer<typeof SimulatorPhase>;
@@ -71,6 +88,8 @@ export const SimulatorStatus = z.strictObject({
   selected: z.string().nullable(),
   // Whether the app on the device is an installed standalone build or a Metro-backed development build.
   build: z.enum(['installed', 'metro']).nullable(),
+  // The Run whose Play opens the app: the Run that starts Metro. Null when the app needs none.
+  appRun: z.string().nullable(),
   phase: SimulatorPhase.nullable(),
   control: SimulatorControl,
 });
@@ -87,6 +106,18 @@ export const SimulatorSelectParams = z.strictObject({
 });
 
 export type SimulatorSelectParams = z.infer<typeof SimulatorSelectParams>;
+
+export const SimulatorPlayParams = z.strictObject({
+  sessionId,
+  udid: z.string().min(1).optional().describe('The device to open the app on.'),
+  candidateId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('The app to run when more than one way was found.'),
+});
+
+export type SimulatorPlayParams = z.infer<typeof SimulatorPlayParams>;
 
 export const SimulatorShutdownParams = z.strictObject({
   sessionId,

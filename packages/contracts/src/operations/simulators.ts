@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   SimulatorInputResult,
+  SimulatorPlayParams,
   SimulatorSelectParams,
   SimulatorSessionParams,
   SimulatorShutdownParams,
@@ -28,6 +29,30 @@ export const simulatorOperations = {
     tier: 'act',
     policy: personOnly,
     keywords: [...deviceWords, 'boot', 'switch'],
+  },
+  'simulator.play': {
+    id: 'simulator.play',
+    label: 'Play app in Simulator',
+    icon: 'play',
+    description:
+      'Start or reuse the Checkout’s Metro Run and open the app on a device. A development build that still fits the app’s native inputs is reused; a native change builds again. The device and a Run of another Checkout are never touched.',
+    params: SimulatorPlayParams,
+    result: done,
+    tier: 'act',
+    policy: 'allow',
+    keywords: [...deviceWords, 'run', 'start', 'metro', 'expo', 'launch'],
+  },
+  'simulator.rebuildNative': {
+    id: 'simulator.rebuildNative',
+    label: 'Rebuild native app',
+    icon: 'retry',
+    description:
+      'Build the app’s native development build again on the open device, even when the cached one fits, then open it on this Checkout’s Metro.',
+    params: SimulatorSessionParams,
+    result: done,
+    tier: 'act',
+    policy: 'allow',
+    keywords: [...deviceWords, 'build', 'native', 'xcode', 'prebuild'],
   },
   'simulator.shutdown': {
     id: 'simulator.shutdown',

@@ -5,29 +5,29 @@ import type {
   SimulatorsInput,
 } from './simulator-ports';
 
-// What starting an app on a device goes through. The native build and Metro steps belong to Play.
-export const startSteps = [
-  'boot',
-  'javascript',
-] as const satisfies SimulatorStepName[];
+// What opening an installed build goes through. Play's own plan adds the native build and Metro.
+export const startSteps: SimulatorStepName[] = ['boot', 'javascript'];
 
-export type StartStep = (typeof startSteps)[number];
+export type StartStep = SimulatorStepName;
 
 const stepState = (
-  step: StartStep,
-  current: StartStep,
+  plan: readonly StartStep[],
+  { step, current }: { step: StartStep; current: StartStep },
 ): SimulatorStep['state'] => {
   if (step === current) return 'current';
 
-  return startSteps.indexOf(step) < startSteps.indexOf(current)
-    ? 'done'
-    : 'waiting';
+  return plan.indexOf(step) < plan.indexOf(current) ? 'done' : 'waiting';
 };
 
-export const stepsAt = (current: StartStep, now: number): SimulatorStep[] =>
-  startSteps.map((step) => ({
+// The plan's steps with the current one running since `now`. A cached or installed build leaves the native build out.
+export const stepsAt = (
+  current: StartStep,
+  now: number,
+  plan: readonly StartStep[] = startSteps,
+): SimulatorStep[] =>
+  plan.map((step) => ({
     step,
-    state: stepState(step, current),
+    state: stepState(plan, { step, current }),
     startedAt: step === current ? now : null,
   }));
 
@@ -41,8 +41,12 @@ export class StartFailure extends Error {
   }
 }
 
-export const blamedRun = (step: StartStep, app: CheckoutApp): string | null =>
-  step === 'javascript' ? (app.metro?.runName ?? null) : null;
+// A failure while Metro starts or the app loads from it is the Run's to explain.
+export const blamedRun = (
+  step: StartStep,
+  runName: string | null,
+): string | null =>
+  step === 'javascript' || step === 'metro' ? runName : null;
 
 export interface DeviceStart {
   device: string;

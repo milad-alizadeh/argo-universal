@@ -10,6 +10,8 @@ import type {
 } from '@repo/contracts';
 import { TRPCError } from '@trpc/server';
 import type { RunCheckout } from '../runs';
+import { playApp, type PlayStart } from './play-app';
+import type { PlayTarget } from './play-ports';
 import { keepLinked } from './simulator-link';
 import type {
   CheckoutApp,
@@ -19,12 +21,16 @@ import type {
 } from './simulator-ports';
 import {
   blamedRun,
-  type DeviceStart,
   startApp,
   StartFailure,
   type StartStep,
   stepsAt,
 } from './simulator-start';
+
+interface PlayRequest {
+  udid?: string;
+  candidateId?: string;
+}
 
 const defaultSwipeMs = 300;
 
@@ -38,6 +44,8 @@ interface CheckoutSimulator {
   phase: SimulatorPhase | null;
   control: SimulatorControl;
   connection: DeviceConnection | undefined;
+  // The app the person chose when discovery found more than one way to run it.
+  candidateId: string | null;
   // Bumped whenever the viewer moves on, so a start or a reconnect that is still running stops.
   generation: number;
 }
@@ -48,6 +56,9 @@ interface Swipe {
   to: DevicePoint;
   durationMs?: number;
 }
+
+const ownerKey = (device: string, bundleId: string): string =>
+  JSON.stringify([device, bundleId]);
 
 const bootedFirst = (devices: SimulatorDevice[]): SimulatorDevice[] => [
   ...devices.filter(({ booted }) => booted),
@@ -60,17 +71,33 @@ const toBase64 = (data: Uint8Array): string =>
 const refusal = (message: string): TRPCError =>
   new TRPCError({ code: 'CONFLICT', message });
 
-const startingAt = (step: StartStep): SimulatorPhase => ({
+const startingAt = (
+  step: StartStep,
+  plan?: readonly StartStep[],
+): SimulatorPhase => ({
   kind: 'starting',
-  steps: stepsAt(step, Date.now()),
+  steps: stepsAt(step, Date.now(), plan),
 });
 
-const failureOf = (error: StartFailure, app: CheckoutApp): SimulatorPhase => ({
+const failureOf = (
+  error: StartFailure,
+  runName: string | null,
+): SimulatorPhase => ({
   kind: 'failed',
   step: error.step,
   reason: error.message,
-  runName: blamedRun(error.step, app),
+  runName: blamedRun(error.step, runName),
 });
+
+// What opens the app on a device: how, which Run to blame when it fails, and the device it is for.
+interface Opening {
+  device: string;
+  runName: string | null;
+  generation: number;
+  open: (
+    began: (step: StartStep, plan?: readonly StartStep[]) => void,
+  ) => Promise<DeviceConnection>;
+}
 
 /*
  * Each Checkout's Simulator on this Server Device (ADR-0070): one device shown at a time, started from an installed build or a
@@ -79,6 +106,8 @@ const failureOf = (error: StartFailure, app: CheckoutApp): SimulatorPhase => ({
 export class Simulators {
   private readonly events = new EventEmitter().setMaxListeners(0);
   private readonly checkouts = new Map<string, CheckoutSimulator>();
+  // Which Checkout last opened an app on a device, so another never takes or overwrites it while it shows.
+  private readonly owners = new Map<string, string>();
 
   public constructor(private readonly input: SimulatorsInput) {}
 
@@ -91,6 +120,7 @@ export class Simulators {
       devices: bootedFirst(await this.input.host.list()),
       selected: state.selected,
       build: state.build,
+      appRun: app?.metro?.runName ?? null,
       phase: state.phase,
       control: state.control,
     };
@@ -113,26 +143,25 @@ export class Simulators {
   }
 
   // Opens a device for the Checkout: the one named, else the last one shown, else the first booted iPhone.
-  public async select(
+  public select(
     checkout: RunCheckout,
     { udid }: { udid?: string },
   ): Promise<void> {
-    const state = this.stateOf(checkout);
-    const app = await this.input.apps.find(checkout);
+    return this.open(checkout, { udid, play: false, rebuild: false });
+  }
 
-    if (!app) throw refusal('No app in this Checkout can open in a Simulator.');
-    const device = await this.deviceToOpen(state, udid);
-    const generation = this.moveOn(checkout, state);
+  // Starts or reuses the Checkout's Metro Run and opens the app on a device, building the native app only when it must.
+  public play(checkout: RunCheckout, request: PlayRequest): Promise<void> {
+    return this.open(checkout, { ...request, play: true, rebuild: false });
+  }
 
-    Object.assign(state, { selected: device, build: app.build });
+  // Builds the native app again on the open device, then opens it on this Checkout's Metro.
+  public rebuildNative(checkout: RunCheckout): Promise<void> {
+    const { selected } = this.stateOf(checkout);
 
-    if (app.metro && !app.metro.ready)
-      return this.show(checkout, state, {
-        kind: 'metro-stopped',
-        runName: app.metro.runName,
-      });
+    if (!selected) throw refusal('Open a device before rebuilding the app.');
 
-    await this.start(checkout, state, { device, app, generation });
+    return this.open(checkout, { udid: selected, play: true, rebuild: true });
   }
 
   // Shuts the device down. The Checkout's Runs are not its business.
@@ -232,6 +261,7 @@ export class Simulators {
       phase: null,
       control: 'agent',
       connection: undefined,
+      candidateId: null,
       generation: 0,
     };
 
@@ -311,17 +341,174 @@ export class Simulators {
     return { accepted: true, control: state.control };
   }
 
+  private async open(
+    checkout: RunCheckout,
+    request: PlayRequest & { play: boolean; rebuild: boolean },
+  ): Promise<void> {
+    const state = this.stateOf(checkout);
+    const app = await this.input.apps.find(checkout);
+
+    if (!app) throw refusal('No app in this Checkout can open in a Simulator.');
+    const device = await this.deviceToOpen(state, request.udid);
+    const generation = this.moveOn(checkout, state);
+
+    Object.assign(state, { selected: device, build: app.build });
+
+    const play = this.input.play;
+
+    if (play && app.targets)
+      return this.openDevelopmentBuild(
+        { checkout, state, app: { ...app, targets: app.targets } },
+        { ...request, device, generation },
+      );
+
+    if (app.metro && !app.metro.ready)
+      return this.show(checkout, state, {
+        kind: 'metro-stopped',
+        runName: app.metro.runName,
+      });
+
+    await this.start(checkout, state, {
+      device,
+      generation,
+      runName: app.metro?.runName ?? null,
+      open: (began) => startApp(this.input, { device, app }, began),
+    });
+  }
+
+  private async openDevelopmentBuild(
+    context: {
+      checkout: RunCheckout;
+      state: CheckoutSimulator;
+      app: CheckoutApp & { targets: NonNullable<CheckoutApp['targets']> };
+    },
+    request: PlayRequest & {
+      play: boolean;
+      rebuild: boolean;
+      device: string;
+      generation: number;
+    },
+  ): Promise<void> {
+    const { checkout, state, app } = context;
+    const picked = this.pick(state, app.targets, request);
+
+    if (!picked)
+      return this.show(checkout, state, {
+        kind: 'choose',
+        candidates: app.targets.map(
+          ({ target: { id, label, kind, source, detail } }) => ({
+            id,
+            label,
+            kind,
+            source,
+            detail,
+          }),
+        ),
+      });
+
+    state.candidateId = picked.target.id;
+
+    if (!picked.ready && !request.play)
+      return this.show(checkout, state, {
+        kind: 'metro-stopped',
+        runName: picked.target.run.name,
+      });
+
+    await this.startPlay(context, picked.target, request);
+  }
+
+  // The app to open: the one chosen, else the only one found. A lone command not yet saved is asked about, unless Play was pressed.
+  private pick(
+    state: CheckoutSimulator,
+    targets: NonNullable<CheckoutApp['targets']>,
+    { candidateId, play }: PlayRequest & { play: boolean },
+  ): { target: PlayTarget; ready: boolean } | undefined {
+    const chosen = candidateId ?? state.candidateId;
+    const named = targets.find(({ target }) => target.id === chosen);
+
+    if (named) return named;
+
+    const [only] = targets;
+
+    return targets.length === 1 && only && (only.target.run.saved || play)
+      ? only
+      : undefined;
+  }
+
+  private async startPlay(
+    { checkout, state }: { checkout: RunCheckout; state: CheckoutSimulator },
+    target: PlayTarget,
+    request: { device: string; generation: number; rebuild: boolean },
+  ): Promise<void> {
+    const { play } = this.input;
+    const { device, generation } = request;
+
+    if (!play) return;
+
+    const holder = this.holder(checkout, { device, bundleId: target.bundleId });
+
+    if (holder)
+      return this.show(
+        checkout,
+        state,
+        failureOf(
+          new StartFailure(
+            'boot',
+            new Error(
+              'Another Checkout is running this app on that device. Pick another device, so its app and Metro stay as they are.',
+            ),
+          ),
+          null,
+        ),
+      );
+
+    this.owners.set(ownerKey(device, target.bundleId), checkoutKey(checkout));
+
+    const start: PlayStart = {
+      device,
+      target,
+      checkout,
+      rebuild: request.rebuild,
+    };
+
+    await this.start(checkout, state, {
+      device,
+      generation,
+      runName: target.run.name,
+      open: (began) =>
+        playApp({ ports: play, devices: this.input }, start, began),
+    });
+  }
+
+  // The other Checkout that still shows this app on this device, which nothing here may take or overwrite.
+  private holder(
+    checkout: RunCheckout,
+    { device, bundleId }: { device: string; bundleId: string },
+  ): string | undefined {
+    const owner = this.owners.get(ownerKey(device, bundleId));
+    const state = owner === undefined ? undefined : this.checkouts.get(owner);
+
+    const holding =
+      owner !== undefined &&
+      owner !== checkoutKey(checkout) &&
+      state?.selected === device &&
+      state.phase !== null &&
+      state.phase.kind !== 'failed';
+
+    return holding ? owner : undefined;
+  }
+
   // Each step shows while it runs; a failure names the step and, for a development build, the Run to read.
   private async start(
     checkout: RunCheckout,
     state: CheckoutSimulator,
-    request: DeviceStart & { generation: number },
+    request: Opening,
   ): Promise<void> {
     const current = (): boolean => state.generation === request.generation;
 
     try {
-      const link = await startApp(this.input, request, (step) => {
-        if (current()) this.show(checkout, state, startingAt(step));
+      const link = await request.open((step, plan) => {
+        if (current()) this.show(checkout, state, startingAt(step, plan));
       });
 
       if (!current()) return link.close();
@@ -331,7 +518,8 @@ export class Simulators {
     } catch (error) {
       if (!(error instanceof StartFailure)) throw error;
 
-      if (current()) this.show(checkout, state, failureOf(error, request.app));
+      if (current())
+        this.show(checkout, state, failureOf(error, request.runName));
     }
   }
 
@@ -341,10 +529,9 @@ export class Simulators {
       state,
       device,
       generation,
-    }: DeviceStart & {
+    }: Opening & {
       checkout: RunCheckout;
       state: CheckoutSimulator;
-      generation: number;
     },
     link: DeviceConnection,
   ): Promise<void> {

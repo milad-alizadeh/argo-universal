@@ -40,6 +40,32 @@ const row = (name: string, command: string, status: Row['status']): Row => ({
   startedAt: null,
 });
 
+// An Expo development app in `apps/<name>`, with the scripts its package.json has.
+const mobileApp = async (
+  path: string,
+  scripts?: Record<string, string>,
+  name = 'mobile',
+): Promise<void> => {
+  await write(join(path, 'apps', name, appFile), {
+    expo: { ios: { bundleIdentifier: `dev.example.${name}` } },
+  });
+  await writeFile(
+    join(path, 'apps', name, manifestFile),
+    JSON.stringify({ dependencies: { 'expo-dev-client': '*' }, scripts }),
+  );
+};
+
+const runFile = async (
+  path: string,
+  configurations: Record<string, unknown>[],
+): Promise<void> => {
+  await mkdir(join(path, '.argo'), { recursive: true });
+  await writeFile(
+    join(path, '.argo', 'run.json'),
+    JSON.stringify({ configurations }),
+  );
+};
+
 const finder = (configurations: Row[] = []): CheckoutAppFinder =>
   new CheckoutAppFinder({
     view: { status: async () => ({ configurations }) },
@@ -73,23 +99,110 @@ it('finds an installed build in an Expo app without a development client', async
 it('finds an app in a monorepo and leads its development build to the Run that starts Metro', async () => {
   const path = await folder();
 
-  await write(join(path, 'apps', 'mobile', appFile), {
-    expo: { ios: { bundleIdentifier: 'dev.example.mobile' } },
-  });
-  await write(join(path, 'apps', 'mobile', manifestFile), {
-    dependencies: { 'expo-dev-client': '*' },
-  });
+  await mobileApp(path);
+  await runFile(path, [
+    { name: 'web', command: 'pnpm dev' },
+    {
+      name: 'expo',
+      command: 'pnpm expo start --dev-client',
+      cwd: 'apps/mobile',
+    },
+  ]);
 
   await expect(
     finder([
       row('web', 'pnpm dev', 'ready'),
       row('expo', 'pnpm expo start --dev-client', 'stopped'),
     ]).find(checkout(path)),
-  ).resolves.toEqual({
+  ).resolves.toMatchObject({
     bundleId: 'dev.example.mobile',
     build: 'metro',
     metro: { runName: 'expo', ready: false },
+    targets: [
+      {
+        ready: false,
+        target: {
+          source: 'run-configuration',
+          label: 'mobile · Expo',
+          detail: 'apps/mobile · Run Configuration',
+          scheme: 'exp+mobile',
+          run: { name: 'expo', saved: true },
+        },
+      },
+    ],
   });
+});
+
+it('prefers an explicit Run Configuration with an app block over a script and discovery', async () => {
+  const path = await folder();
+
+  await mobileApp(path, { ios: 'expo start --dev-client' });
+  await runFile(path, [
+    {
+      name: 'metro',
+      command: 'node serve.js',
+      cwd: 'apps/mobile',
+      app: { kind: 'expo', build: 'pnpm build:ios' },
+    },
+  ]);
+
+  const app = await finder([row('metro', 'node serve.js', 'ready')]).find(
+    checkout(path),
+  );
+
+  expect(app?.targets?.map(({ target }) => target.id)).toEqual(['run:metro']);
+  expect(app?.targets?.[0]).toMatchObject({
+    ready: true,
+    target: { buildCommand: 'pnpm build:ios' },
+  });
+});
+
+it('offers a project script before looking, and a looked-for command last, each unsaved', async () => {
+  const withScript = await folder();
+  await mobileApp(withScript, { ios: 'expo start --dev-client' });
+
+  const bare = await folder();
+  await mobileApp(bare);
+
+  const scripted = await finder().find(checkout(withScript));
+  const found = await finder().find(checkout(bare));
+
+  expect(scripted?.targets).toMatchObject([
+    {
+      target: {
+        source: 'script',
+        detail: 'apps/mobile · package.json script',
+        run: { saved: false, draft: { cwd: 'apps/mobile' } },
+      },
+    },
+  ]);
+  expect(found?.targets).toMatchObject([
+    {
+      target: {
+        source: 'discovered',
+        run: {
+          saved: false,
+          draft: { command: 'npx expo start --dev-client --port $PORT' },
+        },
+      },
+    },
+  ]);
+  // Nothing saved means no Run leads the toggle.
+  expect(found?.metro).toBeUndefined();
+});
+
+it('lists every app found in the same source, so Argo asks rather than guesses', async () => {
+  const path = await folder();
+
+  await mobileApp(path);
+  await mobileApp(path, undefined, 'shop');
+
+  const app = await finder().find(checkout(path));
+
+  expect(app?.targets?.map(({ target }) => target.label)).toEqual([
+    'mobile · Expo',
+    'shop · Expo',
+  ]);
 });
 
 it('finds no app, and does not throw, for files that are not JSON', async () => {

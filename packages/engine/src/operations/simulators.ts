@@ -38,6 +38,19 @@ export function createSimulatorOperations(
 
       return {};
     },
+    'simulator.play': async ({ sessionId, udid, candidateId }) => {
+      await simulators.play(runs.sessions.checkout(sessionId), {
+        udid,
+        candidateId,
+      });
+
+      return {};
+    },
+    'simulator.rebuildNative': async ({ sessionId }) => {
+      await simulators.rebuildNative(runs.sessions.checkout(sessionId));
+
+      return {};
+    },
     'simulator.shutdown': async ({ sessionId, udid }) => {
       await simulators.shutdown(runs.sessions.checkout(sessionId), udid);
 

@@ -30,6 +30,31 @@ const Ready = z.union([
   z.strictObject({ port: z.literal(true) }),
 ]);
 
+// What a Run that serves a mobile app says about the app it opens in a Simulator.
+const RunApp = z.strictObject({
+  kind: z.literal('expo').describe('The toolchain that builds the app.'),
+  platform: z
+    .literal('ios')
+    .default('ios')
+    .describe('The Simulator platform the app opens on.'),
+  root: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'The app’s folder, relative to the Checkout. By default the Run’s cwd.',
+    ),
+  build: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'Builds and installs the native app on $ARGO_DEVICE_UDID. By default `expo run:ios`, which also runs prebuild.',
+    ),
+});
+
+export type RunApp = z.infer<typeof RunApp>;
+
 const RunConfiguration = z.strictObject({
   name: z.string().min(1).describe('A unique Run Configuration name.'),
   command: z.string().min(1).describe('The shell command that starts the Run.'),
@@ -57,6 +82,9 @@ const RunConfiguration = z.strictObject({
     .describe('The app URL, which can include $PORT.'),
   ready: Ready.optional().describe(
     'Wait for an output regular expression or for the port to listen. By default, wait for the port.',
+  ),
+  app: RunApp.optional().describe(
+    'Marks a Metro Run whose Play opens an app in a Simulator.',
   ),
 });
 

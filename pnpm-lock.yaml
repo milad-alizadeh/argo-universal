@@ -194,6 +194,9 @@ catalogs:
     '@electron/fuses':
       specifier: 2.1.3
       version: 2.1.3
+    '@expo/fingerprint':
+      specifier: 0.22.0
+      version: 0.22.0
     '@expo/material-symbols':
       specifier: 0.1.1
       version: 0.1.1
@@ -1606,6 +1609,9 @@ importers:
       '@agentclientprotocol/sdk':
         specifier: 'catalog:'
         version: 1.7.0(zod@4.6.5)
+      '@expo/fingerprint':
+        specifier: 'catalog:'
+        version: 0.22.0(supports-color@8.1.1)
       '@grpc/grpc-js':
         specifier: 'catalog:'
         version: 1.14.7

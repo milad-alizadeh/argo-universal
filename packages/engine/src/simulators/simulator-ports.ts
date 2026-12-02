@@ -1,5 +1,6 @@
 import type { SimulatorDevice } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
+import type { PlayPorts, PlayTarget } from './play-ports';
 
 // The Server Device's own `simctl`: what Argo asks of devices, never of a device it was not asked about.
 export interface SimulatorHost {
@@ -52,6 +53,8 @@ export interface CheckoutApp {
   build: 'installed' | 'metro';
   // For a development build: the Metro Run and whether it is ready.
   metro?: { runName: string; ready: boolean };
+  // The ways Play can open a development build, best source first. Present only for an Expo development build.
+  targets?: { target: PlayTarget; ready: boolean }[];
 }
 
 export interface CheckoutApps {
@@ -64,4 +67,6 @@ export interface SimulatorsInput {
   apps: CheckoutApps;
   // How long to wait before a lost link tries again.
   retryMs?: number;
+  // The toolchain Play builds and opens a development build with; without it a development build only opens.
+  play?: PlayPorts;
 }
