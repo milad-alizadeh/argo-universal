@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { feedScenario } from '@repo/mocks/agent/feed-scenarios';
-import { assert, expect, it } from 'vitest';
+import { makeResolvedTempFolder } from '@repo/mocks/fs/resolved-temp-folder';
+import { assert, expect, it, vi } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';
 import {
   previewBytes,
@@ -11,6 +12,7 @@ import {
   input,
   startToolHost,
   readToolRow,
+  readToolRowAgain,
   readPreview,
   readBlobText,
 } from '#mocks/feed-tool-output';
@@ -152,4 +154,47 @@ it('an image a tool returns is stored as a Blob the row shows as an image', asyn
     },
   ]);
   expect(await readFile(join(host.blobsFolder, blobId))).toEqual(png);
+});
+
+const tinyPng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+const linkedRead = (path: string): Parameters<typeof startToolHost>[0] => ({
+  kind: 'read',
+  title: `View Image ${path}`,
+  rawInput: { path },
+  locations: [{ path }],
+  content: [
+    {
+      type: 'content',
+      content: { type: 'resource_link', name: path, uri: path },
+    },
+  ],
+});
+
+it('an image a read only links to is copied into a Blob the row shows as an image', async () => {
+  const folder = await makeResolvedTempFolder('linked-image-');
+  const path = join(folder, 'frame.png');
+  await writeFile(path, tinyPng);
+  const blobId = createHash('sha256').update(tinyPng).digest('hex');
+
+  const host = await startToolHost(linkedRead(path));
+
+  const row = await readToolRow(host);
+  await vi.waitFor(async () => {
+    const shown = await readToolRowAgain(host, row);
+    expect(shown.content).toEqual([
+      {
+        type: 'content',
+        content: {
+          type: 'image',
+          mimeType: 'image/png',
+          blob: { blobId, mime: 'image/png', bytes: tinyPng.length },
+        },
+      },
+    ]);
+  });
+  expect(await readFile(join(host.blobsFolder, blobId))).toEqual(tinyPng);
 });

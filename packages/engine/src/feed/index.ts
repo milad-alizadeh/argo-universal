@@ -51,6 +51,8 @@ export { outputBlobStored } from './stored-output';
 
 export { BlobTooLarge, writeBlobFile, writeBlobStream } from './blob-files';
 
+export type { OutputBlob } from './acp/tool-output';
+
 export { publishTurnContent } from './publication';
 
 export {

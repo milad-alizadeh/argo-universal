@@ -4,6 +4,7 @@ import {
   readWrittenRow,
   type FeedInput,
 } from '../feed';
+import { readLocalImage } from '../media';
 import { readSessionChanges } from './session-changes';
 import type { SessionContext } from './session-context';
 
@@ -63,6 +64,11 @@ export const sessionFeedInput = (
   now: context.input.now,
   createId: context.input.createId,
   refreshChanges: () => refreshChanges(context),
+  readLinkedImage: (path) =>
+    readLocalImage(
+      { database: context.input.database },
+      { sessionId: context.sessionId, path },
+    ),
   findWrittenRow: (id) => findWrittenRow(context, id),
   findUnaddressedPlan: (acpSessionId) =>
     findUnaddressedPlan(context, acpSessionId),

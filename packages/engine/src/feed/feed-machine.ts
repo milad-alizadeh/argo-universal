@@ -26,6 +26,7 @@ import {
   rejectUnavailableWriter,
   type WriterJobParameters,
 } from './feed-write-request';
+import { linkedImageChange, settledReadLinks } from './linked-images';
 import {
   sessionRowChanges,
   sessionRowEvents,
@@ -61,6 +62,9 @@ const enqueueWriteRows = (
 ): void => {
   for (const action of writeRows) enqueue(action);
 };
+
+// A file that cannot be read leaves its row a link, as a refused one does.
+const ignoreFailedRead = (): void => {};
 
 export const streamBatchDelay = 60;
 
@@ -98,6 +102,35 @@ export const feedMachine = setup({
       raiseFeedEvents(settledEditRefresh(event, result.state.rows), (raised) =>
         enqueue.raise(raised),
       );
+
+      const links = settledReadLinks(event, result.state.rows);
+
+      if (links) enqueue.raise({ type: 'feed.readLinkedImages', ...links });
+    }),
+    // Reads each file a settled read linked to off the Feed's path, so later updates keep their order; an image comes back as `feed.linkedImageRead`.
+    readLinkedImages: ({ context, event, self }): void => {
+      assertEvent(event, 'feed.readLinkedImages');
+      const read = context.readLinkedImage;
+
+      if (!read) return;
+
+      for (const uri of event.uris)
+        void read(uri).then((image): void => {
+          if (!image || self.getSnapshot().status !== 'active') return;
+
+          self.send({
+            type: 'feed.linkedImageRead',
+            rowId: event.rowId,
+            uri,
+            image,
+          });
+        }, ignoreFailedRead);
+    },
+    applyLinkedImage: enqueueActions(({ context, event, enqueue }): void => {
+      assertEvent(event, 'feed.linkedImageRead');
+      const change = linkedImageChange(context, event);
+
+      if (change) enqueue.raise(change);
     }),
     settleTurnRows: enqueueActions(({ context, event, enqueue }): void => {
       assertEvent(event, 'feed.completeTurn');
@@ -202,6 +235,8 @@ export const feedMachine = setup({
         'feed.acpUpdate': { actions: 'applyAcpUpdate' },
         'feed.completeTurn': { actions: 'settleTurnRows' },
         'feed.refreshChanges': { actions: 'refreshChanges' },
+        'feed.readLinkedImages': { actions: 'readLinkedImages' },
+        'feed.linkedImageRead': { actions: 'applyLinkedImage' },
         'feed.changesRefreshed': {
           guard: ({ context, event }): boolean =>
             event.request === context.changesRequest,
