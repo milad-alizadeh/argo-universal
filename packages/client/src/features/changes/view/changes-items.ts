@@ -100,7 +100,7 @@ const headerItem = (file: ChangedFile): ChangesItem => ({
 });
 
 // An image is drawn in place of its diff, unless it is an SVG asked to show its lines.
-export const drawsImage = (path: string, lines: ReadonlySet<string>): boolean =>
+const drawsImage = (path: string, lines: ReadonlySet<string>): boolean =>
   isImagePath(path) && !(isSvgPath(path) && lines.has(path));
 
 // The image row carries its file's diff, so a failed image falls back to the row the diff would have drawn.

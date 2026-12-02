@@ -74,7 +74,7 @@ const bytesPerKilobyte = 1000;
 const units = ['B', 'KB', 'MB'] as const;
 
 // A file's size as Finder writes it: whole bytes, then kilobytes and megabytes to one place.
-export function fileSizeLabel(bytes: number): string {
+function fileSizeLabel(bytes: number): string {
   let size = bytes;
   let unit = 0;
 
