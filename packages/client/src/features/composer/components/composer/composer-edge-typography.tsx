@@ -27,7 +27,7 @@ export function EdgeTypographySource({
   );
 }
 
-// The card's top edge sets its type at the kit's Secondary size, as Paper's edge band does, not at the prompt's Body.
+// The card's top edge sets its type at the kit's Secondary size, as the Conversation status edge does, not at the prompt's Body.
 export function EdgeTypography({
   children,
 }: {

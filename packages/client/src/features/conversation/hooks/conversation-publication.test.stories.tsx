@@ -22,7 +22,7 @@ export const ShowsConversationWhileStatusReadIsPending: StoryObj<typeof meta> =
 
       await publication.reading;
       await expect(
-        canvas.queryByTestId('conversation-band'),
+        canvas.queryByTestId('conversation-edge'),
       ).not.toBeInTheDocument();
       await expect(
         canvas.queryByTestId('listed-conversation'),

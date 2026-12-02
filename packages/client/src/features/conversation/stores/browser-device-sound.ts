@@ -3,7 +3,7 @@ import type {
   ListeningMicrophone,
   PlayingChime,
 } from '../types/device-sound';
-import { peakOf } from '../utils/analyser-bands';
+import { peakOf } from '../utils/analyser-peak';
 import { AudioElementPlayback } from './speaker-sink';
 
 const fftSize = 256;

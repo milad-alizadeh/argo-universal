@@ -77,13 +77,9 @@ class BrowserPlayback extends AudioElementPlayback implements VoicePlayback {
     void this.audio.play();
   }
 
-  // The meter reads the stream before the volume, so a silenced voice still moves the band.
+  // The meter reads the stream before the volume, so a silenced voice still moves the glow.
   public level(): number {
     return this.meter.level();
-  }
-
-  public spectrum(into: Float32Array): void {
-    this.meter.spectrum(into);
   }
 
   public stop(): void {

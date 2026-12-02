@@ -2,7 +2,11 @@ import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import { useUniwind } from 'uniwind';
 import { VoiceBeam } from 'voice-glow';
-import type { VoiceGlowProps } from './voice-glow-props';
+import {
+  type VoiceGlowProps,
+  voiceGlowFadeHeight,
+  voiceGlowPlacement,
+} from './voice-glow-props';
 
 const silent = (): number => 0;
 
@@ -15,7 +19,7 @@ export function VoiceGlow(props: VoiceGlowProps): ReactElement {
   const { theme } = useUniwind();
 
   return (
-    <View className="relative">
+    <View className="relative" style={voiceGlowPlacement(props.bottomCover)}>
       <VoiceBeam
         type="mobile"
         active={props.active === true}
@@ -31,15 +35,12 @@ export function VoiceGlow(props: VoiceGlowProps): ReactElement {
   );
 }
 
-// How far above the children the glow reaches, fading in from nothing over that height.
-const fade = 96;
-
-const fadeMask = `linear-gradient(to bottom, transparent, black ${fade}px)`;
+const fadeMask = `linear-gradient(to bottom, transparent, black ${voiceGlowFadeHeight}px)`;
 
 const background = {
   position: 'absolute',
   // Taller than the children, and faded over the extra height, so the glow dies out above the card instead of being cut.
-  top: -fade,
+  top: -voiceGlowFadeHeight,
   right: 0,
   bottom: 0,
   left: 0,

@@ -1,5 +1,4 @@
 import type { ConversationStatus } from '@repo/contracts';
-import type { SharedValue } from 'react-native-reanimated';
 import type { ConversationDeviceChoice } from '../stores/conversation-device-choice';
 
 /*
@@ -28,10 +27,6 @@ export interface ConversationConnection {
   setSound: (sound: VoiceSound) => void;
   // How loud the microphone and the voice are right now, from 0 to 1. Levels stay in the App and never reach the Server.
   levels: () => VoiceLevels;
-  // How loud each band of speech is right now, for the microphone and the voice; the same buffers each read, refilled.
-  spectrum: () => VoiceSpectrum;
-  // On a phone, both voices' bands as native code writes them on the UI thread. The Band reads this in place of `spectrum`.
-  bands?: SharedValue<VoiceBands>;
   // Hangs up and releases the microphone. A preview plays on.
   close: () => void;
   // Plays a voice's sample from its address, in place of any preview, until it ends or the preview is let go of.
@@ -52,29 +47,3 @@ export interface VoiceLevels {
   input: number;
   output: number;
 }
-
-// How many bands of speech a spectrum holds, low to high.
-export const spectrumBands = 16;
-
-// Each band from 0 to 1, low to high. Read each frame by the band; never stored, never sent.
-export interface VoiceSpectrum {
-  input: Float32Array;
-  output: Float32Array;
-}
-
-export const silentSpectrum = (): VoiceSpectrum => ({
-  input: new Float32Array(spectrumBands),
-  output: new Float32Array(spectrumBands),
-});
-
-// Each voice's bands from 0 to 1, low to high, as the Band's step reads them on the UI thread.
-export interface VoiceBands {
-  user: readonly number[];
-  agent: readonly number[];
-}
-
-/*
- * What moves the Band. A page's analysers live on the JS thread, so it gives a function the Band calls each frame. A
- * phone's levels are made natively and written on the UI thread, so it gives the shared value they land in.
- */
-export type SpectrumSource = (() => VoiceSpectrum) | SharedValue<VoiceBands>;

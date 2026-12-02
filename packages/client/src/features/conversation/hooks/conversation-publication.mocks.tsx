@@ -9,10 +9,7 @@ import {
   TRPCProvider,
   type Connection,
 } from '#features/connection';
-import {
-  ConversationBand,
-  MiniConversationBand,
-} from '../components/conversation-band/conversation-band';
+import { ConversationEdge } from '../components/conversation-edge/conversation-edge';
 import { sessionConversation } from '../utils/session-conversation';
 import {
   callIn,
@@ -87,17 +84,13 @@ export function conversationPublication(): ConversationPublication {
 
 function ConversationIndicators(): JSX.Element {
   const status = useConversationStatus();
-  const { band } = sessionConversation(inputOf(status, sessionId));
+  const { edge } = sessionConversation(inputOf(status, sessionId));
   const listed = useListedConversation();
 
   return (
     <>
-      {band && <ConversationBand {...band} />}
-      {listed && (
-        <View testID="listed-conversation">
-          <MiniConversationBand {...listed.band} />
-        </View>
-      )}
+      {edge && <ConversationEdge {...edge} />}
+      {listed && <View testID="listed-conversation" />}
     </>
   );
 }

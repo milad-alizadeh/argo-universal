@@ -1,16 +1,11 @@
-import type { SharedValue } from 'react-native-reanimated';
-import type { VoiceBands } from './conversation-connection';
-
 // The microphone as the connection uses it: something to let go of. The browser's own carries the sound.
 export interface Microphone {
   stop: () => void;
   setMuted: (muted: boolean) => void;
   // Raises or lowers the sound before it is sent; 1 sends it exactly as the microphone gives it.
   setGain: (gain: number) => void;
-  // How loud it is now, from 0 to 1.
-  level: () => number;
-  // Writes how loud each band of speech is now into `into`, low to high, each from 0 to 1.
-  spectrum: (into: Float32Array) => void;
+  // Web's analyser level, from 0 to 1. A phone reads the peer's native stats instead.
+  level?: () => number;
 }
 
 // The voice as it plays: something to silence, to move to another speaker, and to let go of.
@@ -20,8 +15,7 @@ export interface VoicePlayback {
   setVolume: (volume: number) => void;
   // null is the system's speaker.
   setSpeaker: (speaker: string | null) => void;
-  level: () => number;
-  spectrum: (into: Float32Array) => void;
+  level?: () => number;
 }
 
 // A peer connection reduced to what a call needs.
@@ -30,6 +24,8 @@ export interface VoicePeer<Stream = MediaStream> {
   offer: (microphone: Microphone) => Promise<string>;
   // Sends another microphone's sound up in place of the one sending now, without a new offer.
   replaceMicrophone: (microphone: Microphone) => Promise<void>;
+  // A muted track can still report input in native peer stats. Keep those levels silent until it is unmuted.
+  setMicrophoneMuted?: (muted: boolean) => void;
   accept: (answer: string) => Promise<void>;
   // Calls the listener with the voice's sound when it arrives.
   onVoice: (listener: (stream: Stream) => void) => void;
@@ -46,8 +42,6 @@ export interface ConversationEnvironment<Stream = MediaStream> {
   playVoice: (stream: Stream, speaker: string | null) => VoicePlayback;
   // Plays a voice's sample from its address on this speaker, or the system's for null.
   playSample: (url: string, speaker: string | null) => VoicePlayback;
-  // Where native code writes both voices' bands on the UI thread; only a phone has it.
-  bands?: SharedValue<VoiceBands>;
 }
 
 // The microphone was refused or is missing; the call cannot start.

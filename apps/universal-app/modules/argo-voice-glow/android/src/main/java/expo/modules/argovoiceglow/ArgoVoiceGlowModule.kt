@@ -51,14 +51,7 @@ class ArgoVoiceGlowView(context: Context, appContext: AppContext) :
   @Composable
   override fun ComposableScope.Content() {
     VoiceGlow(
-      level = {
-        if (active) {
-          val reading = levels.readLevels()
-          maxOf(reading.input, reading.output).toFloat()
-        } else {
-          0f
-        }
-      },
+      level = { if (active) levels.readGlowLevel() else 0f },
       modifier = Modifier
         .fillMaxSize()
         // Match the web's 96 px fade, keeping the mask inside this decorative layer.

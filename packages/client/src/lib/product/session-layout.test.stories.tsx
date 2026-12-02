@@ -2,7 +2,7 @@ import { Text } from '@repo/kit/primitives/content/text';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState } from 'react';
-import { Pressable, TextInput } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { SessionLayout } from './session-layout';
 
@@ -174,5 +174,45 @@ export const NoDraftNoZone: Story = {
     drag(feed, 'dragenter');
     await expect(drag(feed, 'dragover').defaultPrevented).toBe(false);
     await expect(canvas.queryByText(dropLabel)).toBeNull();
+  },
+};
+
+export const ConversationGlowSitsAtTheBottomOfTheSessionPane: Story = {
+  args: {
+    conversation: { level: () => 0.5 },
+    feed: (
+      <View className="flex-1 items-center justify-end pb-16">
+        <Text>{feedText}</Text>
+      </View>
+    ),
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const feed = await canvas.findByText(feedText);
+    const pane = canvas.getByTestId('session-layout');
+    const composer = canvas.getByTestId('composer-column');
+    const beam = canvasElement.querySelector<HTMLElement>('[data-voice-beam]');
+
+    if (!beam) throw new Error('The Session needs its Conversation glow.');
+    await expect(composer).not.toContainElement(beam);
+    await waitFor(async () => {
+      const glow = beam.getBoundingClientRect();
+      const bounds = pane.getBoundingClientRect();
+
+      await expect(glow.left).toBeCloseTo(bounds.left);
+      await expect(glow.right).toBeCloseTo(bounds.right);
+      await expect(glow.bottom).toBeCloseTo(bounds.bottom);
+    });
+    const { x, y, width, height } = feed.getBoundingClientRect();
+    const pointerEvents = beam.style.pointerEvents;
+
+    // Include the decorative layer in the hit test long enough to read paint order.
+    beam.style.pointerEvents = 'auto';
+    const layers = document.elementsFromPoint(x + width / 2, y + height / 2);
+
+    beam.style.pointerEvents = pointerEvents;
+
+    await expect(layers).toContain(beam);
+    await expect(layers).toContain(feed);
+    await expect(layers.indexOf(feed)).toBeLessThan(layers.indexOf(beam));
   },
 };

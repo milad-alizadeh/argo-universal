@@ -71,10 +71,12 @@ export function KeyboardAvoidingContent(
 export interface ScreenProps extends ViewProps {
   safeArea?: boolean;
   edges?: readonly Edge[];
+  // Draws behind the safe-area content, reaching the Screen's edges.
+  background?: ReactNode;
 }
 
 export function Screen(screenProps: ScreenProps): React.JSX.Element {
-  const { safeArea, edges, style, ...props } = screenProps;
+  const { safeArea, edges, style, background, ...props } = screenProps;
   const padding = useSafeAreaPadding({ safeArea, edges });
 
   return (
@@ -83,6 +85,7 @@ export function Screen(screenProps: ScreenProps): React.JSX.Element {
       className={cn('flex-1 bg-content', props.className)}
       style={[{ minHeight: 0 }, padding, style]}
     >
+      {background}
       <View className="relative flex-1" style={{ minHeight: 0 }}>
         {props.children}
       </View>

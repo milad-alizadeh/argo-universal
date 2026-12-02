@@ -23,7 +23,7 @@ describe("a Session's view of the Conversation", () => {
     const view = sessionConversation(inputOf(statusOf(null), 's1'));
 
     expect(view.composer?.kind).toBe('start');
-    expect(view.band).toBeUndefined();
+    expect(view.edge).toBeUndefined();
   });
 
   it('offers the voice button only while Conversations are on and the provider is usable', () => {
@@ -52,7 +52,7 @@ describe("a Session's view of the Conversation", () => {
     },
   );
 
-  it('shows a call that is connecting here as connecting, with no mutes and a band that says so', () => {
+  it('shows a call that is connecting here as connecting, with no mutes and status that says so', () => {
     const connecting = callIn('s1', {
       status: 'connecting',
       state: 'none',
@@ -65,39 +65,39 @@ describe("a Session's view of the Conversation", () => {
       kind: 'connecting',
       onEnd: expect.any(Function),
     });
-    expect(view.band).toMatchObject({
+    expect(view.edge).toMatchObject({
       call: { state: 'none', trouble: null },
       elapsed: '0:00',
     });
   });
 
-  it('shows a connected call here with mutes and a band that has its timer', () => {
+  it('shows a connected call here with mutes and status that has its timer', () => {
     const view = sessionConversation(inputOf(statusOf(callIn('s1')), 's1'));
 
     expect(view.composer).toMatchObject({
       kind: 'connected',
       mutes: { microphone: false, speaker: false },
     });
-    expect(view.band).toMatchObject({
+    expect(view.edge).toMatchObject({
       call: { state: 'listening' },
       elapsed: '4:12',
     });
   });
 
-  it('gives the edge band the call, its timer and whether the microphone is muted, only here', () => {
+  it('gives the edge the call, its timer and whether the microphone is muted, only here', () => {
     const input = inputOf(statusOf(callIn('s1', { state: 'talking' })), 's1');
     const muted = { ...input, mutes: { microphone: true, speaker: false } };
 
-    expect(sessionConversation(muted).band).toMatchObject({
+    expect(sessionConversation(muted).edge).toMatchObject({
       call: { state: 'talking', trouble: null, microphoneMuted: true },
       elapsed: '4:12',
     });
     expect(
-      sessionConversation(inputOf(statusOf(callIn('s-call')), 's1')).band,
+      sessionConversation(inputOf(statusOf(callIn('s-call')), 's1')).edge,
     ).toBeUndefined();
   });
 
-  it('points a Session at the call in another Session, with that Session’s title, and draws no band', () => {
+  it('points a Session at the call in another Session, with that Session’s title, and draws no status edge', () => {
     const asked: Asked = [];
 
     const view = sessionConversation(

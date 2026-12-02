@@ -10,14 +10,13 @@ The sockets (`ChannelSocket.swift`, `ArgoChannelModule.*`) are not covered; they
 
 ## Conversation levels
 
-On a phone the Conversation Band's levels are native code in `apps/universal-app/modules/argo-conversation-levels`: a native timer reads the peer connection's stats and calls a worklet on the UI runtime, so the JavaScript thread takes no part.
+On a phone, a native timer in `apps/universal-app/modules/argo-conversation-levels` reads the peer connection's stats. VoiceGlow reads the latest sample in the native renderer.
 
 - **The vectors** are `fixtures/level-vectors.json`: stats reports and the levels each holds, written by hand and read by both cores.
 - **iOS** (`ios/LevelCore.swift`): `swift test` in `modules/argo-conversation-levels/swift-tests`.
 - **Android** (`android/.../LevelCore.kt`): `LevelCoreTest.kt` runs on the JVM. From a prebuilt Android project, `./gradlew :argo-conversation-levels:testDebugUnitTest`.
 - **The modules** (`ArgoConversationLevelsModule.swift`, `PeerStats.m`, `ArgoConversationLevelsModule.kt`) are not covered; they need a build.
 - **The peer connection is react-native-webrtc's.** iOS reads it through `WebRTCModule.h`. Android has no public way in, so `patches/react-native-webrtc@155.0.1.patch` adds `withPeerConnection`; redo the patch when the version changes.
-- **Android runs the worklet with `execute` on the main thread.** `Worklet.schedule` with arguments crashes in expo-modules-core 58.0.24: `scheduleWithArgs` in its `Worklet.cpp` keeps a reference to a stack variable. Check that file before switching back.
 
 ### A call on a simulator or emulator
 
