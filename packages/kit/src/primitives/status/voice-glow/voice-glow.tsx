@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { View, type LayoutChangeEvent } from 'react-native';
 import { useUniwind } from 'uniwind';
 import { VoiceBeam } from 'voice-glow';
 import {
@@ -10,18 +11,33 @@ import {
 
 const silent = (): number => 0;
 
+const maxDistortionArea = 60_000;
+
 /*
  * Web and desktop: voice-glow's stock VoiceBeam, in its `mobile` type for the bottom of a screen, drawn on an empty
  * box behind the children. The Composer above keeps its own surface and the glow is the background behind it. Every
- * look option keeps the library's default; only the level, the theme and whether a Conversation is open come from Argo.
+ * look option keeps the library's default except for distortion on large hosts.
  */
 export function VoiceGlow(props: VoiceGlowProps): ReactElement {
   const { theme } = useUniwind();
+  const [largeHost, setLargeHost] = useState(false);
+
+  function measureHost({ nativeEvent: { layout } }: LayoutChangeEvent): void {
+    // voice-glow's README, “WebKit / Safari notes”, explains the cost of the SVG warp on large hosts.
+    setLargeHost(
+      layout.width * (layout.height + voiceGlowFadeHeight) > maxDistortionArea,
+    );
+  }
 
   return (
-    <View className="relative" style={voiceGlowPlacement(props.bottomCover)}>
+    <View
+      className="relative"
+      style={voiceGlowPlacement(props.bottomCover)}
+      onLayout={measureHost}
+    >
       <VoiceBeam
         type="mobile"
+        {...(largeHost ? { distortion: 0 } : {})}
         active={props.active === true}
         level={props.level ?? silent}
         theme={theme === 'dark' ? 'dark' : 'light'}
