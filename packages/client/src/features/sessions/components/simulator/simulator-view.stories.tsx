@@ -14,6 +14,7 @@ import {
   personInControl,
   reconnecting,
   reconnectingLong,
+  startingCached,
   startingNative,
   tablet,
 } from './simulator-view-fixtures';
@@ -79,6 +80,8 @@ export const InstalledBuild: Story = {
 export const Tablet: Story = { args: withStatus(tablet) };
 
 export const Starting: Story = { args: withStatus(startingNative) };
+
+export const StartingCached: Story = { args: withStatus(startingCached) };
 
 export const Failed: Story = { args: withStatus(metroFailed) };
 

@@ -59,7 +59,10 @@ export function SimulatorView({
 
   return (
     <View className="min-h-0 flex-1 gap-1">
-      <SimulatorToolbar simulator={simulator} />
+      {/* The board's phone list has no device chip above it. */}
+      {!(compact && status.phase?.kind === 'choose') && (
+        <SimulatorToolbar simulator={simulator} />
+      )}
       <Notice simulator={simulator} compact={compact} />
       <SimulatorStage simulator={simulator} compact={compact} />
     </View>

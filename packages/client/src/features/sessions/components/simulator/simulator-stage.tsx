@@ -76,7 +76,11 @@ function Screen({
 
   if (phase?.kind === 'choose')
     return (
-      <AppChooser candidates={phase.candidates} onChoose={simulator.onChoose} />
+      <AppChooser
+        candidates={phase.candidates}
+        compact={compact}
+        onChoose={simulator.onChoose}
+      />
     );
 
   return (

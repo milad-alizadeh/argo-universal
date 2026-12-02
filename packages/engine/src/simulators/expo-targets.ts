@@ -82,7 +82,7 @@ export async function expoApps(checkoutPath: string): Promise<ExpoApp[]> {
 
   const contained = await Promise.all(
     found.map(async (app) => {
-      if (!app) return undefined;
+      if (!app) return void 0;
       const path = await realpath(app.folder).catch(() => '');
 
       // An app folder that links out of the Checkout is not the Checkout's app.

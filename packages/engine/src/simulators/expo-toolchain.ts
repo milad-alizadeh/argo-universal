@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createProjectHashAsync } from '@expo/fingerprint';
@@ -43,6 +43,30 @@ interface Build {
   settled?: (finish: () => void) => void;
 }
 
+// Ends the child and every tool it started, which share its process group.
+const groupEnder = (child: ChildProcess) => (): void => {
+  // The group may be gone already.
+  if (child.pid === undefined) return;
+
+  try {
+    process.kill(-child.pid, 'SIGTERM');
+  } catch {
+    child.kill('SIGTERM');
+  }
+};
+
+// The end of what the child printed, which says why a build failed.
+function lastOutput(child: ChildProcess): () => string {
+  let output = '';
+
+  for (const stream of [child.stdout, child.stderr])
+    stream?.on('data', (chunk: Buffer) => {
+      output = (output + chunk.toString()).slice(-maxOutputCharacters);
+    });
+
+  return () => output;
+}
+
 function runBuild({
   command,
   args,
@@ -52,9 +76,6 @@ function runBuild({
   settled,
 }: Build): Promise<void> {
   return new Promise((done, fail) => {
-    let ended = false;
-    let output = '';
-
     const child = spawn(command, args, {
       cwd,
       // Its own process group, so ending the build ends the tools it started.
@@ -63,44 +84,34 @@ function runBuild({
       env: { ...process.env, CI: '1', ARGO_DEVICE_UDID: udid },
     });
 
-    const endGroup = (): void => {
-      // The group may be gone already.
-      if (child.pid !== undefined)
-        try {
-          process.kill(-child.pid, 'SIGTERM');
-        } catch {
-          child.kill('SIGTERM');
-        }
-    };
+    const end = groupEnder(child);
+    const output = lastOutput(child);
+    const timer = setTimeout(end, buildTimeoutMs);
+    let finished = false;
 
-    const timer = setTimeout(endGroup, buildTimeoutMs);
+    signal.addEventListener('abort', end, { once: true });
 
-    signal.addEventListener('abort', endGroup, { once: true });
-    if (signal.aborted) endGroup();
-
-    for (const stream of [child.stdout, child.stderr])
-      stream.on('data', (chunk: Buffer) => {
-        output = (output + chunk.toString()).slice(-maxOutputCharacters);
-      });
+    if (signal.aborted) end();
 
     child.on('error', (error) => {
       clearTimeout(timer);
       fail(error);
     });
+
     child.on('close', (code) => {
       clearTimeout(timer);
-      signal.removeEventListener('abort', endGroup);
+      signal.removeEventListener('abort', end);
 
       if (signal.aborted)
         return fail(new Error('The native build was stopped.'));
 
-      if (code === 0 || ended) return done();
-      fail(failureOf(output, code));
+      if (code === 0 || finished) return done();
+      fail(failureOf(output(), code));
     });
 
     settled?.(() => {
-      ended = true;
-      endGroup();
+      finished = true;
+      end();
     });
   });
 }

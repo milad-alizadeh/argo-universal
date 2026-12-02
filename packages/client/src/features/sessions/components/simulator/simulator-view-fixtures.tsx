@@ -88,6 +88,19 @@ export const startingNative: SimulatorStatus = {
   },
 };
 
+// A cached or installed build leaves the native build out.
+export const startingCached: SimulatorStatus = {
+  ...live,
+  phase: {
+    kind: 'starting',
+    steps: [
+      { step: 'boot', state: 'done', startedAt: null },
+      { step: 'metro', state: 'current', startedAt: 0 },
+      { step: 'javascript', state: 'waiting', startedAt: null },
+    ],
+  },
+};
+
 export const metroFailed: SimulatorStatus = {
   ...live,
   phase: {

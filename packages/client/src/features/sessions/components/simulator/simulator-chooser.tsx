@@ -48,9 +48,11 @@ function Candidate({
 // Discovery found more than one way to run the app. Argo asks, with where each came from, instead of guessing.
 export function AppChooser({
   candidates,
+  compact,
   onChoose,
 }: {
   candidates: readonly AppCandidate[];
+  compact?: boolean;
   onChoose: (candidateId: string) => void;
 }): ReactElement {
   const [first] = candidates;
@@ -77,9 +79,10 @@ export function AppChooser({
         ))}
       </View>
       <View className="flex-1" />
-      <View className="flex-row justify-end">
+      <View className={compact ? '' : 'flex-row justify-end'}>
         <Button
           label="Run"
+          fullWidth={compact}
           disabled={chosen === undefined}
           onPress={() => chosen !== undefined && onChoose(chosen)}
         />
