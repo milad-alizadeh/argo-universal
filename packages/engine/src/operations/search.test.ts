@@ -20,6 +20,11 @@ const appOnly = new Set([
   'run.updateSettings',
   'agent.listGrants',
   'agent.revokeGrant',
+  'simulator.select',
+  'simulator.shutdown',
+  'simulator.takeControl',
+  'simulator.handBack',
+  'simulator.rebuildNative',
 ]);
 
 it('lists every Operation but the App-only ones with its description, enabled', () => {
