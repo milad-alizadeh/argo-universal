@@ -23,6 +23,13 @@ public final class ArgoConversationLevelsModule: Module {
   // The peer connection being read and its poll: one Conversation's levels at a time.
   private var reading: (peer: Int, stop: () -> Void)?
 
+  private let latest = OSAllocatedUnfairLock(initialState: ConversationLevels.silent)
+
+  /// The most recent native reading, or silence while the source is stopped.
+  public var latestLevels: (input: Double, output: Double) {
+    latest.withLock { ($0.input, $0.output) }
+  }
+
   public func definition() -> ModuleDefinition {
     Name("ArgoConversationLevels")
 
@@ -57,7 +64,8 @@ public final class ArgoConversationLevelsModule: Module {
     guard let runtime = appContext?._uiRuntime as? WorkletRuntime else {
       throw UIRuntimeMissingException()
     }
-    let emit: (ConversationLevels) -> Void = { levels in
+    let emit: (ConversationLevels) -> Void = { [latest] levels in
+      latest.withLock { $0 = levels }
       onLevels.schedule(on: runtime, arguments: [levels.input, levels.output])
     }
     if peer == benchmarkPeer {

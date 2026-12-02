@@ -1,6 +1,9 @@
 {
-  "platforms": ["android"],
+  "platforms": ["apple", "android"],
   "coreFeatures": ["compose"],
+  "apple": {
+    "modules": ["ArgoVoiceGlowModule"]
+  },
   "android": {
     "modules": ["expo.modules.argovoiceglow.ArgoVoiceGlowModule"]
   }

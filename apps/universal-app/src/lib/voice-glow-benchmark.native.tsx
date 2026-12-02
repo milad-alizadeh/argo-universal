@@ -60,13 +60,12 @@ export function VoiceGlowBenchmark({
   useEffect(() => {
     if (!active || !levels) return;
     installOnUIRuntime(getUIRuntimeHolder());
+
+    // Each renderer reads its native snapshot. The worklet callback keeps the shared start API.
     levels.start(
       benchmarkPeer,
       createSerializable((): void => {
         'worklet';
-
-        // Compose reads the native sample from ArgoConversationLevels.
-
       }),
     );
 
