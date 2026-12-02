@@ -1,0 +1,168 @@
+import * as grpc from '@grpc/grpc-js';
+import { loadSync } from '@grpc/proto-loader';
+import { isKeyframe } from './h264';
+import type { DeviceFrame, DevicePoint } from './simulator-ports';
+
+// The proto is idb's own at the v1.7.8 tag, the companion Homebrew ships (ADR-0070); main's has fields that binary rejects.
+const definition = loadSync(new URL('./idb.proto', import.meta.url).pathname, {
+  keepCase: true,
+  longs: Number,
+  enums: String,
+  defaults: false,
+  oneofs: true,
+});
+
+// A frame can hold a whole screen; the default limit is 4 MB.
+const maxMessageBytes = 67_108_864;
+
+const videoFps = 30;
+
+const videoBitrate = 2_000_000;
+
+const keyFrameSeconds = 1;
+
+// A swipe moves in steps of this many points.
+const swipeDelta = 10;
+
+export interface ScreenDimensions {
+  width_points: number;
+  height_points: number;
+  width: number;
+  height: number;
+}
+
+// The few calls Argo makes of idb_companion, over loopback to the one companion for one device.
+export interface IdbClient {
+  screen: () => Promise<ScreenDimensions>;
+  // Points on the screen, not fractions.
+  tap: (point: DevicePoint) => Promise<void>;
+  swipe: (
+    from: DevicePoint,
+    to: DevicePoint,
+    seconds: number,
+  ) => Promise<void>;
+  video: (signal: AbortSignal) => AsyncGenerator<DeviceFrame>;
+  close: () => void;
+}
+
+interface Writable {
+  write: (event: object) => void;
+  end: () => void;
+}
+
+interface VideoCall extends Writable {
+  cancel: () => void;
+  [Symbol.asyncIterator]: () => AsyncIterator<{ payload?: { data?: Buffer } }>;
+}
+
+// idb's generated client carries no types; this is the corner of it Argo uses.
+interface Service {
+  describe: (
+    request: object,
+    done: (error: Error | null, response: Description) => void,
+  ) => void;
+  hid: (done: (error: Error | null) => void) => Writable;
+  video_stream: () => VideoCall;
+  close: () => void;
+}
+
+interface Description {
+  target_description: { screen_dimensions: ScreenDimensions };
+}
+
+type ServiceConstructor = new (
+  address: string,
+  credentials: grpc.ChannelCredentials,
+  options: object,
+) => Service;
+
+const isServiceConstructor = (value: unknown): value is ServiceConstructor =>
+  typeof value === 'function';
+
+function serviceConstructor(): ServiceConstructor {
+  const idb = grpc.loadPackageDefinition(definition)['idb'];
+  const service =
+    idb && 'CompanionService' in idb ? idb['CompanionService'] : undefined;
+
+  if (!isServiceConstructor(service))
+    throw new Error('idb.proto has no CompanionService');
+
+  return service;
+}
+
+const touch = ({ x, y }: DevicePoint): object => ({
+  touch: { point: { x, y } },
+});
+
+const press = (action: object, direction: 'DOWN' | 'UP'): object => ({
+  press: { action, direction },
+});
+
+function sendEvents(service: Service, events: object[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const stream = service.hid((error) => (error ? reject(error) : resolve()));
+
+    for (const event of events) stream.write(event);
+    stream.end();
+  });
+}
+
+const describeScreen = (service: Service): Promise<ScreenDimensions> =>
+  new Promise((resolve, reject) =>
+    service.describe({}, (error, response) =>
+      error
+        ? reject(error)
+        : resolve(response.target_description.screen_dimensions),
+    ),
+  );
+
+async function* videoOf(
+  service: Service,
+  signal: AbortSignal,
+): AsyncGenerator<DeviceFrame> {
+  const call = service.video_stream();
+  signal.addEventListener('abort', () => call.cancel(), { once: true });
+
+  call.write({
+    start: {
+      fps: videoFps,
+      format: 'H264',
+      avg_bitrate: videoBitrate,
+      key_frame_rate: keyFrameSeconds,
+    },
+  });
+
+  try {
+    for await (const { payload } of call) {
+      if (payload?.data)
+        yield { keyframe: isKeyframe(payload.data), data: payload.data };
+    }
+  } catch (error) {
+    if (!signal.aborted) throw error;
+  }
+}
+
+export function connectIdb(port: number): IdbClient {
+  const Companion = serviceConstructor();
+
+  const service = new Companion(
+    `127.0.0.1:${port}`,
+    grpc.credentials.createInsecure(),
+    { 'grpc.max_receive_message_length': maxMessageBytes },
+  );
+
+  return {
+    screen: () => describeScreen(service),
+    tap: (point) =>
+      sendEvents(service, [
+        press(touch(point), 'DOWN'),
+        press(touch(point), 'UP'),
+      ]),
+    swipe: (start, end, duration) =>
+      sendEvents(service, [
+        { swipe: { start, end, delta: swipeDelta, duration } },
+      ]),
+    video: (signal) => videoOf(service, signal),
+    close: () => service.close(),
+  };
+}

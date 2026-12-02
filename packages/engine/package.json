@@ -16,6 +16,8 @@
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "catalog:",
+    "@grpc/grpc-js": "catalog:",
+    "@grpc/proto-loader": "catalog:",
     "@jridgewell/trace-mapping": "catalog:",
     "@napi-rs/keyring": "catalog:",
     "@repo/contracts": "workspace:*",

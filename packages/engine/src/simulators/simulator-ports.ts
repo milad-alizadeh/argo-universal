@@ -1,0 +1,63 @@
+import type { SimulatorDevice } from '@repo/contracts';
+import type { RunCheckout } from '../runs';
+
+// The Server Device's own `simctl`: what Argo asks of devices, never of a device it was not asked about.
+export interface SimulatorHost {
+  list: () => Promise<SimulatorDevice[]>;
+  // Boots the device, or does nothing when it is already booted.
+  boot: (udid: string) => Promise<void>;
+  shutdown: (udid: string) => Promise<void>;
+  // Opens the installed app; rejects with the reason when the device has no such app.
+  launchApp: (udid: string, bundleId: string) => Promise<void>;
+}
+
+// One chunk of H264 video from a device.
+export interface DeviceFrame {
+  keyframe: boolean;
+  data: Uint8Array;
+}
+
+// A live link to one booted device through its companion.
+export interface DeviceConnection {
+  size: { width: number; height: number };
+  // Video for one viewer: its first frame is a keyframe that carries the parameter sets.
+  frames: (signal: AbortSignal) => AsyncIterable<DeviceFrame>;
+  // Points are fractions of the screen, 0 to 1.
+  tap: (point: DevicePoint) => Promise<void>;
+  swipe: (from: DevicePoint, to: DevicePoint, durationMs: number) => Promise<void>;
+  // Settles when the link is lost; the device itself keeps running.
+  closed: Promise<void>;
+  // Ends the link. It never shuts the device down.
+  close: () => void;
+}
+
+export interface DevicePoint {
+  x: number;
+  y: number;
+}
+
+// Starts one idb companion for a device, on a port of its own.
+export interface DeviceCompanions {
+  connect: (udid: string) => Promise<DeviceConnection>;
+}
+
+// The app a Checkout can run on a device, and the Run that serves it.
+export interface CheckoutApp {
+  bundleId: string;
+  // An installed standalone build needs no Metro; a development build loads its JavaScript from the Run.
+  build: 'installed' | 'metro';
+  // For a development build: the Metro Run and whether it is ready.
+  metro?: { runName: string; ready: boolean };
+}
+
+export interface CheckoutApps {
+  find: (checkout: RunCheckout) => Promise<CheckoutApp | undefined>;
+}
+
+export interface SimulatorsInput {
+  host: SimulatorHost;
+  companions: DeviceCompanions;
+  apps: CheckoutApps;
+  // How long to wait before a lost link tries again.
+  retryMs?: number;
+}

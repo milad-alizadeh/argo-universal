@@ -1,0 +1,141 @@
+import { z } from 'zod';
+
+const sessionId = z
+  .string()
+  .min(1)
+  .describe('The Session whose Checkout the Simulator shows.');
+
+export const SimulatorFamily = z.enum(['iphone', 'ipad']);
+
+export type SimulatorFamily = z.infer<typeof SimulatorFamily>;
+
+// A device the Server Device can run. Booted ones are running now, with or without a viewer.
+export const SimulatorDevice = z.strictObject({
+  udid: z.string().min(1),
+  name: z.string().min(1),
+  family: SimulatorFamily,
+  booted: z.boolean(),
+});
+
+export type SimulatorDevice = z.infer<typeof SimulatorDevice>;
+
+// Who holds input: the Agent drives until a person touches, then they hold it until they hand back.
+export const SimulatorControl = z.enum(['agent', 'person']);
+
+export type SimulatorControl = z.infer<typeof SimulatorControl>;
+
+// The steps the preview names while a Simulator starts, in order. A cached or installed build skips the ones it does not need.
+export const SimulatorStepName = z.enum([
+  'boot',
+  'build',
+  'metro',
+  'javascript',
+]);
+
+export type SimulatorStepName = z.infer<typeof SimulatorStepName>;
+
+export const SimulatorStep = z.strictObject({
+  step: SimulatorStepName,
+  state: z.enum(['done', 'current', 'waiting']),
+  // Epoch milliseconds the step began, while it is the current one.
+  startedAt: z.int().nullable(),
+});
+
+export type SimulatorStep = z.infer<typeof SimulatorStep>;
+
+// What the preview draws now. A Metro-backed app whose Run is not ready leads to that Run's Play instead of starting.
+export const SimulatorPhase = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('starting'),
+    steps: z.array(SimulatorStep),
+  }),
+  z.strictObject({ kind: z.literal('live') }),
+  z.strictObject({
+    kind: z.literal('failed'),
+    step: SimulatorStepName,
+    reason: z.string(),
+    // The Run whose Terminal shows why, when a Run is to blame.
+    runName: z.string().nullable(),
+  }),
+  z.strictObject({ kind: z.literal('reconnecting'), attempts: z.int() }),
+  z.strictObject({ kind: z.literal('metro-stopped'), runName: z.string() }),
+]);
+
+export type SimulatorPhase = z.infer<typeof SimulatorPhase>;
+
+export const SimulatorStatus = z.strictObject({
+  // False when no Run in the Checkout can use a Simulator: the App hides its toggle.
+  available: z.boolean(),
+  devices: z.array(SimulatorDevice),
+  // The device the viewer shows; null before the first one opens.
+  selected: z.string().nullable(),
+  // Whether the app on the device is an installed standalone build or a Metro-backed development build.
+  build: z.enum(['installed', 'metro']).nullable(),
+  phase: SimulatorPhase.nullable(),
+  control: SimulatorControl,
+});
+
+export type SimulatorStatus = z.infer<typeof SimulatorStatus>;
+
+export const SimulatorSessionParams = z.strictObject({ sessionId });
+
+export type SimulatorSessionParams = z.infer<typeof SimulatorSessionParams>;
+
+export const SimulatorSelectParams = z.strictObject({
+  sessionId,
+  udid: z.string().min(1).optional().describe('The device to open.'),
+});
+
+export type SimulatorSelectParams = z.infer<typeof SimulatorSelectParams>;
+
+export const SimulatorShutdownParams = z.strictObject({
+  sessionId,
+  udid: z.string().min(1).describe('The device to shut down.'),
+});
+
+export type SimulatorShutdownParams = z.infer<typeof SimulatorShutdownParams>;
+
+const unit = z.number().min(0).max(1);
+
+const point = z.strictObject({
+  x: unit.describe('Across, 0 at the left edge and 1 at the right.'),
+  y: unit.describe('Down, 0 at the top edge and 1 at the bottom.'),
+});
+
+export const SimulatorTapParams = z.strictObject({
+  sessionId,
+  ...point.shape,
+});
+
+export type SimulatorTapParams = z.infer<typeof SimulatorTapParams>;
+
+const shortestSwipeMs = 50;
+
+const longestSwipeMs = 2_000;
+
+export const SimulatorSwipeParams = z.strictObject({
+  sessionId,
+  from: point,
+  to: point,
+  durationMs: z.int().min(shortestSwipeMs).max(longestSwipeMs).optional(),
+});
+
+export type SimulatorSwipeParams = z.infer<typeof SimulatorSwipeParams>;
+
+export const SimulatorInputResult = z.strictObject({
+  // False when a person holds input and the Agent's was refused.
+  accepted: z.boolean(),
+  control: SimulatorControl,
+});
+
+export type SimulatorInputResult = z.infer<typeof SimulatorInputResult>;
+
+// One chunk of the device's H264 video. The first frame a viewer gets is a keyframe with the parameter sets.
+export const SimulatorFrame = z.strictObject({
+  width: z.int().positive(),
+  height: z.int().positive(),
+  keyframe: z.boolean(),
+  data: z.string().describe('Base64 H264 Annex-B bytes.'),
+});
+
+export type SimulatorFrame = z.infer<typeof SimulatorFrame>;

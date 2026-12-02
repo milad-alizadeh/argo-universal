@@ -15,6 +15,7 @@ import { PairingRegistrations } from '../src/pairing/registrations';
 import { PairingTickets } from '../src/pairing/tickets';
 import { Plugins } from '../src/plugins';
 import { createRuns, launchTerminal } from '../src/runs';
+import { createSimulators } from '../src/simulators';
 import { coreOnlyHooks } from './core-hooks';
 import { startEngineTestHost } from './engine';
 import { openFeedForModule } from './feed-module-actor';
@@ -116,15 +117,24 @@ const feedModuleRouterInput = (
   sessions: host.openSessions,
   databaseWriter: host.databaseWriter,
   notifications: host.notifications,
-  runs: createRuns({
+  ...feedModuleRuns(host),
+  ...routerRuntime(host, signal),
+});
+
+// The Feed module runs no Simulator, but every router shares one dependency bag.
+const feedModuleRuns = (
+  host: Awaited<ReturnType<typeof startEngineTestHost>>,
+): Pick<AppRouterInput, 'runs' | 'simulators'> => {
+  const runs = createRuns({
     database: host.database,
     writer: host.databaseWriter,
     home: host.home,
     spawn: launchTerminal,
     now: Date.now,
-  }),
-  ...routerRuntime(host, signal),
-});
+  });
+
+  return { runs, simulators: createSimulators(runs) };
+};
 
 const feedPlugins = (
   host: Awaited<ReturnType<typeof startEngineTestHost>>,

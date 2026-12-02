@@ -1,0 +1,119 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { type IdbClient, connectIdb } from './idb-client';
+import type {
+  DeviceCompanions,
+  DeviceConnection,
+  DevicePoint,
+} from './simulator-ports';
+
+const homebrewFolders = ['/opt/homebrew/bin', '/usr/local/bin'];
+
+const startTimeoutMs = 10_000;
+
+const probeEveryMs = 150;
+
+const secondMs = 1_000;
+
+// Homebrew's idb_companion; the Server may start without Homebrew on its PATH, so its two folders are tried first.
+const companionPath = (): string =>
+  process.env['ARGO_IDB_COMPANION'] ??
+  homebrewFolders
+    .map((folder) => `${folder}/idb_companion`)
+    .find((path) => existsSync(path)) ??
+  'idb_companion';
+
+// A free port on loopback: each companion listens on its own.
+const freePort = (): Promise<number> =>
+  new Promise((resolve, reject) => {
+    const probe = createServer().once('error', reject);
+
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      probe.close(() => resolve(port));
+    });
+  });
+
+const wait = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
+// Asks until the companion answers, or it exits, or the time is up.
+async function untilAnswering(
+  client: IdbClient,
+  child: ChildProcess,
+): Promise<{ width: number; height: number }> {
+  const deadline = Date.now() + startTimeoutMs;
+
+  for (;;) {
+    if (child.exitCode !== null)
+      throw new Error('idb_companion exited before it answered');
+
+    try {
+      const { width_points, height_points } = await client.screen();
+
+      return { width: width_points, height: height_points };
+    } catch (error) {
+      if (Date.now() > deadline) throw error;
+      await wait(probeEveryMs);
+    }
+  }
+}
+
+const inPoints = (
+  { x, y }: DevicePoint,
+  size: { width: number; height: number },
+): DevicePoint => ({ x: x * size.width, y: y * size.height });
+
+function linkOf(
+  client: IdbClient,
+  child: ChildProcess,
+  size: { width: number; height: number },
+): DeviceConnection {
+  const closed = new Promise<void>((resolve) => child.once('exit', resolve));
+
+  return {
+    size,
+    closed,
+    frames: (signal) => client.video(signal),
+    tap: (point) => client.tap(inPoints(point, size)),
+    swipe: (from, to, durationMs) =>
+      client.swipe(
+        inPoints(from, size),
+        inPoints(to, size),
+        durationMs / secondMs,
+      ),
+    // Ends the companion, never the device: it runs without --headless, so the device's life is not tied to it.
+    close: () => {
+      client.close();
+      child.kill('SIGTERM');
+    },
+  };
+}
+
+/*
+ * One idb_companion per Simulator, on a port of its own (ADR-0070). It is started for a viewer and ended with it; the device
+ * and every other person's device are left as they were.
+ */
+export class IdbCompanions implements DeviceCompanions {
+  public async connect(udid: string): Promise<DeviceConnection> {
+    const port = await freePort();
+
+    const child = spawn(
+      companionPath(),
+      ['--udid', udid, '--grpc-port', String(port)],
+      { stdio: 'ignore' },
+    );
+
+    const client = connectIdb(port);
+
+    try {
+      return linkOf(client, child, await untilAnswering(client, child));
+    } catch (error) {
+      client.close();
+      child.kill('SIGTERM');
+      throw error;
+    }
+  }
+}

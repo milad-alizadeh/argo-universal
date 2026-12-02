@@ -17,6 +17,9 @@ packages:
 catalog:
   "@expo/metro-runtime": ~58.0.17
   "@jridgewell/trace-mapping": 0.3.31
+  # The Server's client of idb_companion's gRPC video and touch service (ADR-0070).
+  "@grpc/grpc-js": 1.14.7
+  "@grpc/proto-loader": 0.8.1
   "@xterm/xterm": 6.0.0
   "@xterm/addon-fit": 0.11.0
   "@xterm/headless": 6.0.0
@@ -239,6 +242,8 @@ minimumReleaseAgeExclude:
 allowBuilds:
   node-pty: true
   esbuild: false
+  # Its install script only rewrites a CLI dependency's version scheme; the gRPC client loads without it.
+  protobufjs: false
   "@shopify/react-native-skia@2.14.0": true
 
 # pnpm's default, written out: Electron Forge refuses to start unless node-linker is hoisted or a hoist pattern is set.

@@ -132,6 +132,7 @@ import material_stacks from '../assets/material-light/stacks.xml';
 import material_stop from '../assets/material-light/stop.xml';
 import material_subdirectory_arrow_right from '../assets/material-light/subdirectory_arrow_right.xml';
 import material_table from '../assets/material-light/table.xml';
+import material_tablet from '../assets/material-light/tablet.xml';
 import material_target from '../assets/material-light/target.xml';
 import material_terminal from '../assets/material-light/terminal.xml';
 import material_timer from '../assets/material-light/timer.xml';
@@ -439,6 +440,7 @@ export const materialImages = {
   stop: material_stop,
   subdirectory_arrow_right: material_subdirectory_arrow_right,
   table: material_table,
+  tablet: material_tablet,
   target: material_target,
   terminal: material_terminal,
   timer: material_timer,

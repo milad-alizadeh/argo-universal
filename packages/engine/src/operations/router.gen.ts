@@ -1096,6 +1096,41 @@ export function generatedOperations(runner: OperationRunner) {
           }),
         ),
     }),
+    simulator: router({
+      status: publicProcedure
+        .input(operations['simulator.status'].params)
+        .output(operations['simulator.status'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.status',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      tap: authenticatedAppProcedure
+        .input(operations['simulator.tap'].params)
+        .output(operations['simulator.tap'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.tap',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      swipe: authenticatedAppProcedure
+        .input(operations['simulator.swipe'].params)
+        .output(operations['simulator.swipe'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.swipe',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+    }),
     terminal: router({
       close: authenticatedAppProcedure
         .input(operations['terminal.close'].params)

@@ -1,0 +1,26 @@
+# The Simulator streams through idb_companion, one per device
+
+Owner-approved decision, 2026-12-02, for the Simulator preview of #2609 and #2623. It builds on [ADR-0063](0063-a-checkout-runs-its-app-from-checked-in-run-configurations-in-terminals-the-server-owns.md), whose Consequences left an in-app preview as later work. The spike behind it ran on Xcode 27.2 with idb_companion 1.7.8, on an iPhone and an iPad Simulator.
+
+## Decision
+
+- **Transport.** The Server Device runs one `idb_companion` per Simulator, on its own port, with `--udid` and without `--headless`. The Engine speaks idb's gRPC protocol to it from a small Node client that loads `idb.proto` pinned at the `v1.7.8` tag, not main (main's `HIDText` is unknown to the 1.7.8 binary). There is no Python `idb` client and no per-Checkout setup.
+- **Video.** H264 at 30 fps, about 2 Mbps with motion. A viewer that connects gets a keyframe first, because the companion sends the parameter sets in its first frame. The frames travel to Apps over the Server's existing authenticated channel (an Operation's async stream), never a second port.
+- **Input.** Taps and canned swipes only. The protocol has one touch point and no move events, so a live drag is sent as one `HIDSwipe` and there is no true multi-touch. A canned pinch exists in the protocol and is not offered.
+- **Ownership.** The Server owns the Simulator's lifecycle: it boots, lists and shuts down devices through `simctl`, and it never touches a device it did not open for the Checkout. Killing a companion never shuts a device down, which is why `--headless` is off.
+- **Shutdown is not Stop.** Shutting down a Simulator and stopping a Run are separate actions on separate surfaces. Closing the viewer, losing the connection or switching devices leaves the Run and the previous Simulator running.
+- **One device at a time.** The App shows one Simulator. Switching leaves the previous one booted.
+- **Control.** Input has one holder, the Agent or the person. A touch or click from a person takes it at once and the Agent's input is refused until the person hands back explicitly. Nothing hands back by timeout.
+- **No Metro needed for an installed build.** An installed standalone build opens straight from its bundle id. A Metro-backed app with no Metro Run leads the person to the Run's Play action (Play itself belongs to #2625).
+
+## Considered options
+
+- **XCUITest and `simctl`.** `simctl` has no tap, swipe or stream, and `recordVideo` writes a file. A polling XCUITest bundle can tap, but it has no live frames and a slow setup. It stays the documented fallback if idb_companion breaks on an Xcode update.
+- **MJPEG.** Works, but 35 to 60 Mbps at 30 fps. Rejected for the channel.
+- **`--headless` companions.** Rejected: the device's life would follow the companion, and a viewer closing would shut a device other people use.
+
+## Consequences
+
+- The Server Device needs Homebrew's `idb_companion`. It loads Apple's private frameworks, so each Xcode update can break it. The fallback above is the way out.
+- A phone cannot send a live finger path or pinch. Direct touch on the phone means taps and swipes the App turns into one request each.
+- Android joins the same selector later through its own transport.

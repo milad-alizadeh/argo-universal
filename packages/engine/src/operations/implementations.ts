@@ -15,6 +15,7 @@ import { createRegistryOperations } from './registry';
 import { createRunOperations } from './runs';
 import type { AppCaller, SessionCaller, UserCaller } from './session-tokens';
 import { sessionImplementations } from './sessions';
+import { createSimulatorOperations } from './simulators';
 import { createTerminalOperations } from './terminals';
 import type { WorkExecution, UserAdmission } from './work';
 
@@ -86,6 +87,7 @@ export function createImplementations(
     ...createRegistryOperations(deps),
     ...createProjectOperations(deps),
     ...createRunOperations(deps),
+    ...createSimulatorOperations(deps),
     ...createTerminalOperations(deps),
     ...createConversationOperations(deps.conversation, deps.sessions),
   };
