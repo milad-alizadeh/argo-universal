@@ -28,8 +28,8 @@ const sleep = (ms: number): Promise<void> =>
 type InspectorTarget = z.output<typeof Targets>[number];
 
 /*
- * Whether Metro lists the app. A target named for the device wins; when no target carries that name, which is also the case when
- * Metro leaves the name out, the app listed under its bundle id is the one.
+ * Whether Metro lists the app. Targets that name their device are matched by name, so the same app on another device is not this
+ * one; when none names its device, the app listed under its bundle id is the one.
  */
 export function listsApp(
   targets: InspectorTarget[],
@@ -39,11 +39,13 @@ export function listsApp(
     (target) => target.description === bundleId || target.appId === bundleId,
   );
 
-  return (
-    ofApp.some(
-      (target) => deviceName !== undefined && target.deviceName === deviceName,
-    ) || ofApp.length > 0
-  );
+  const named = ofApp.filter((target) => target.deviceName !== undefined);
+
+  // Targets that name their device decide by name; the bundle id alone decides only when none of them does.
+  // No device asked for, so the bundle id decides.
+  return deviceName !== undefined && named.length > 0
+    ? named.some((target) => target.deviceName === deviceName)
+    : ofApp.length > 0;
 }
 
 interface Looking {

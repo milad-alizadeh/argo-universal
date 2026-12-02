@@ -152,18 +152,21 @@ const listing = (
 ): boolean =>
   listsApp(targets, { bundleId: fixtureBundle, deviceName: proName });
 
-it('takes the app listed for this device, and falls back to the bundle id when Metro omits or mismatches the name', () => {
+it('takes the app listed for this device, and falls back to the bundle id when no target names a device', () => {
   expect(listing({ description: fixtureBundle, deviceName: proName })).toBe(
     true,
   );
   expect(listing({ description: fixtureBundle })).toBe(true);
   expect(
-    listing({ description: fixtureBundle, deviceName: 'Other name' }),
-  ).toBe(true);
-  expect(
     listing({ description: 'dev.someone.else', deviceName: proName }),
   ).toBe(false);
   expect(listing()).toBe(false);
+});
+
+it('does not take the same app on another device for the one Play opened', () => {
+  expect(listing({ description: fixtureBundle, deviceName: 'iPhone 17' })).toBe(
+    false,
+  );
 });
 
 it('prefers the target named for the device when the app is listed on two', () => {
@@ -286,7 +289,13 @@ it('finds the app in the shape Metro really lists it: the bundle id in appId, th
     },
   ]);
 
-  for (const deviceName of ['Argo 2625 QA', 'Renamed device', undefined])
+  const expected = new Map([
+    ['Argo 2625 QA', true],
+    ['Renamed device', false],
+    [undefined, true],
+  ]);
+
+  for (const [deviceName, connected] of expected)
     await expect(
       inspectorMetroLink.connected({
         port,
@@ -294,5 +303,5 @@ it('finds the app in the shape Metro really lists it: the bundle id in appId, th
         deviceName,
         timeoutMs: 0,
       }),
-    ).resolves.toBe(true);
+    ).resolves.toBe(connected);
 });
