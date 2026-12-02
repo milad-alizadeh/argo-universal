@@ -51,7 +51,7 @@ export const settledReadLinks = (
 };
 
 // The row with its links to the file turned into the image read from it; none when no block links to it any more.
-export const withLinkedImage = (
+const withLinkedImage = (
   row: SessionUpdate | undefined,
   read: Pick<ImageRead, 'uri' | 'image'>,
 ): ToolCallUpdate | undefined => {

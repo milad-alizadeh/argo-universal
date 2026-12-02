@@ -1,3 +1,3 @@
-export { readLocalImage, type LocalImageDeps } from './local-media';
+export { readLocalImage } from './local-media';
 
 export { createMediaRouter } from './router';
