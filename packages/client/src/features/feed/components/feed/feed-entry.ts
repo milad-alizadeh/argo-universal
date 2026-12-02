@@ -69,16 +69,15 @@ type SourceType = LiveHeaderValue['source']['type'];
 
 const joinsWork = (source: SourceType): boolean => source !== 'retry';
 
-const wrappedWork = (item: FeedViewItem): FeedGroup | undefined =>
-  isToolWork(item) ? workGroup(item) : undefined;
-
 function newestGroup(
   newest: FeedViewItem | undefined,
   source: SourceType,
 ): FeedGroup | undefined {
   if (!newest || !joinsWork(source)) return undefined;
 
-  return isGroup(newest) ? newest : wrappedWork(newest);
+  if (isGroup(newest)) return newest;
+
+  return isToolWork(newest) ? workGroup(newest) : undefined;
 }
 
 /*
