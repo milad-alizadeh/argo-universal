@@ -64,7 +64,7 @@ const { running } = toolCallGroupMock;
 if (running.items.filter((item) => item.type !== 'thought').length < 2)
   throw new Error('Recorded catalog needs a running call behind other rows');
 
-it('keeps a running call behind other rows as a row of its own (#2837)', () => {
+it('keeps a running call behind other rows as a row of its own', () => {
   expect(headerLiveCall(running)).toBeDefined();
   expect(bodyLiveCall(running)).toBeUndefined();
   expect(visibleActivities(running)).toEqual(

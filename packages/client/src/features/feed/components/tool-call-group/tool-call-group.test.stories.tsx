@@ -85,7 +85,7 @@ export const Running: Story = {
       canvas.getByRole('button', { name: readFileTitle }),
     ).toBeVisible();
 
-    // Behind the read, the running command is a row of its own: its output stays closed under its own header (#2044, #2837).
+    // Behind the read, the running command is a row of its own: its output stays closed under its own header.
     const command = canvas.getByRole('button', { name: commandLine });
 
     await expect(command).toBeVisible();

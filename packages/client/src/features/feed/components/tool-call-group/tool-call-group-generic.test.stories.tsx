@@ -107,11 +107,13 @@ const verifyTitle = /^Verify the build/;
 // A group's child is titled with its command line; the group's own title keeps the Agent's description.
 const verifyCommand = /^pnpm verify/;
 
-// With other calls before it, the live call still titles the group, and keeps its own row: its detail stays closed under its own header (#2044, #2837).
-async function expectOwnRow(
-  canvas: Parameters<NonNullable<Story['play']>>[0]['canvas'],
-  userEvent: Parameters<NonNullable<Story['play']>>[0]['userEvent'],
-): Promise<void> {
+// With other calls before it, the live call still titles the group, and keeps its own row: its detail stays closed under its own header.
+type PlayContext = Parameters<NonNullable<Story['play']>>[0];
+
+async function expectOwnRow({
+  canvas,
+  userEvent,
+}: Pick<PlayContext, 'canvas' | 'userEvent'>): Promise<void> {
   const command = canvas.getByRole('button', { name: verifyCommand });
 
   await expect(command).toBeVisible();
@@ -133,7 +135,7 @@ export const LiveCallAfterOthers: Story = {
     await expect(
       canvas.getByRole('button', { name: /^Read the issue/ }),
     ).toBeVisible();
-    await expectOwnRow(canvas, userEvent);
+    await expectOwnRow({ canvas, userEvent });
   },
 };
 
@@ -153,7 +155,7 @@ function headerOwnership(width: number, followsOthers: boolean): Story {
       ).toHaveLength(1);
 
       if (followsOthers) {
-        await expectOwnRow(canvas, userEvent);
+        await expectOwnRow({ canvas, userEvent });
 
         return;
       }
