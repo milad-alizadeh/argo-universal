@@ -55,9 +55,18 @@ const mobileApp = async (
   );
 };
 
+type RunEntry = {
+  name: string;
+  command: string;
+  cwd?: string;
+  app?: { kind: 'expo'; build?: string };
+};
+
+const mobileFolder = 'apps/mobile';
+
 const runFile = async (
   path: string,
-  configurations: Record<string, unknown>[],
+  configurations: RunEntry[],
 ): Promise<void> => {
   await mkdir(join(path, '.argo'), { recursive: true });
   await writeFile(
@@ -105,7 +114,7 @@ it('finds an app in a monorepo and leads its development build to the Run that s
     {
       name: 'expo',
       command: 'pnpm expo start --dev-client',
-      cwd: 'apps/mobile',
+      cwd: mobileFolder,
     },
   ]);
 
@@ -141,7 +150,7 @@ it('prefers an explicit Run Configuration with an app block over a script and di
     {
       name: 'metro',
       command: 'node serve.js',
-      cwd: 'apps/mobile',
+      cwd: mobileFolder,
       app: { kind: 'expo', build: 'pnpm build:ios' },
     },
   ]);

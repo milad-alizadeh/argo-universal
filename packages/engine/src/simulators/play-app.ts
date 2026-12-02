@@ -1,5 +1,5 @@
 import type { SimulatorStepName } from '@repo/contracts';
-import type { PlayPorts, PlayTarget } from './play-ports';
+import type { BuildOnDevice, PlayPorts, PlayTarget } from './play-ports';
 import type { DeviceConnection, SimulatorsInput } from './simulator-ports';
 import { StartFailure } from './simulator-start';
 
@@ -52,8 +52,11 @@ const reasonFrom = (name: string, tail: string): string => {
 export const developmentClientUrl = (
   { scheme }: PlayTarget,
   port: number,
-): string =>
-  `${scheme}://expo-development-client/?url=${encodeURIComponent(`http://localhost:${port}`)}`;
+): string => {
+  const metro = encodeURIComponent(`http://localhost:${port}`);
+
+  return `${scheme}://expo-development-client/?url=${metro}`;
+};
 
 interface Fit {
   // The build key; undefined when the native inputs cannot be hashed.
@@ -97,7 +100,7 @@ class AppPlay {
     return link;
   }
 
-  private get on(): { udid: string; bundleId: string } {
+  private get on(): BuildOnDevice {
     return {
       udid: this.start.device,
       bundleId: this.start.target.bundleId,

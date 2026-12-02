@@ -77,6 +77,15 @@ function useScreen(sessionId: string): SessionSimulator['renderScreen'] {
   );
 }
 
+// The first failure of any Operation the Simulator view calls shows as a toast.
+function useSimulatorErrorToast(
+  mutations: readonly { error: { message: string } | null }[],
+): void {
+  const message = mutations.find((mutation) => mutation.error)?.error?.message;
+
+  useErrorToast(message ? { title: 'Simulator', message } : undefined);
+}
+
 /*
  * The Checkout's Simulator. It watches the Server while the Session is shown. The page supplies `onOpenTerminal`, since it
  * holds the panels a Run's Terminal opens in.
@@ -85,42 +94,48 @@ export function useSessionSimulator(
   sessionId: string,
   active: boolean,
 ): SessionSimulator {
-  const trpc = useTRPC();
   const status = useSimulatorStatus(sessionId, active);
-  const select = useMutation(trpc.simulator.select.mutationOptions());
-  const play = useMutation(trpc.simulator.play.mutationOptions());
-  const rebuild = useMutation(trpc.simulator.rebuildNative.mutationOptions());
-  const shutdown = useMutation(trpc.simulator.shutdown.mutationOptions());
-  const takeControl = useMutation(trpc.simulator.takeControl.mutationOptions());
-  const handBack = useMutation(trpc.simulator.handBack.mutationOptions());
+  const select = useMutation(useTRPC().simulator.select.mutationOptions());
 
-  const message = [select, play, rebuild, shutdown, takeControl, handBack].find(
-    (mutation) => mutation.error,
-  )?.error?.message;
+  const play = useMutation(useTRPC().simulator.play.mutationOptions());
 
-  useErrorToast(message ? { title: 'Simulator', message } : undefined);
+  const rebuild = useMutation(
+    useTRPC().simulator.rebuildNative.mutationOptions(),
+  );
+
+  const shutdown = useMutation(useTRPC().simulator.shutdown.mutationOptions());
+
+  const takeControl = useMutation(
+    useTRPC().simulator.takeControl.mutationOptions(),
+  );
+
+  const handBack = useMutation(useTRPC().simulator.handBack.mutationOptions());
+
+  useSimulatorErrorToast([
+    select,
+    play,
+    rebuild,
+    shutdown,
+    takeControl,
+    handBack,
+  ]);
+
+  const udid = status.selected ?? undefined;
 
   return {
     status,
-    onSelect: (udid) => select.mutate({ sessionId, udid }),
+    onSelect: (device) => select.mutate({ sessionId, udid: device }),
     onOpen: () => select.mutate({ sessionId }),
-    onPlay: () =>
-      play.mutate({ sessionId, udid: status.selected ?? undefined }),
-    onChoose: (candidateId) =>
-      play.mutate({
-        sessionId,
-        udid: status.selected ?? undefined,
-        candidateId,
-      }),
+    onPlay: () => play.mutate({ sessionId, udid }),
+    onChoose: (candidateId) => play.mutate({ sessionId, udid, candidateId }),
     onRebuildNative:
       status.build === 'metro'
         ? () => rebuild.mutate({ sessionId })
         : undefined,
-    onShutdown: (udid) => shutdown.mutate({ sessionId, udid }),
+    onShutdown: (device) => shutdown.mutate({ sessionId, udid: device }),
     onTakeControl: () => takeControl.mutate({ sessionId }),
     onHandBack: () => handBack.mutate({ sessionId }),
-    onReconnect: () =>
-      status.selected && select.mutate({ sessionId, udid: status.selected }),
+    onReconnect: () => udid && select.mutate({ sessionId, udid }),
     onOpenTerminal: () => {},
     renderScreen: useScreen(sessionId),
   };

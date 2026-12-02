@@ -169,9 +169,13 @@ function explicit({ checkoutPath, apps, file, rows }: TargetSources): Found[] {
 
 // The `.argo/run.json` names a command takes: unique among the Checkout's Run Configurations.
 const freeName = (taken: Set<string>, wanted: string): string => {
-  let name = wanted;
+  const names = [
+    wanted,
+    ...Array.from({ length: taken.size + 1 }, (_, i) => `${wanted}-${i + 2}`),
+  ];
 
-  for (let next = 2; taken.has(name); next += 1) name = `${wanted}-${next}`;
+  const name = names.find((candidate) => !taken.has(candidate)) ?? wanted;
+
   taken.add(name);
 
   return name;

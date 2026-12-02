@@ -65,6 +65,7 @@ const formatting = { insertSpaces: true, tabSize: 2 };
 
 const withRun = (source: string, run: MetroRun): string => {
   const parsed: unknown = parse(source, [], { allowTrailingComma: true });
+
   const existing = z
     .object({ configurations: z.array(z.unknown()) })
     .safeParse(parsed);

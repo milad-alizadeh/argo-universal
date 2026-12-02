@@ -57,9 +57,9 @@ export class FakePlay {
     toolchain: {
       fingerprint: async () => this.fingerprint,
       build: async ({ root, udid, command }) => {
-        this.calls.push(
-          `build ${udid} ${root}${command ? ` via ${command}` : ''}`,
-        );
+        const via = command ? ` via ${command}` : '';
+
+        this.calls.push(`build ${udid} ${root}${via}`);
 
         if (this.failBuild) throw new Error(this.failBuild);
       },

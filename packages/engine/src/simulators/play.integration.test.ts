@@ -25,8 +25,11 @@ const setup = (ready = true, targets = [expoTarget]): Setup => {
     [iphone, secondIphone],
     expoApp(ready, targets),
   );
+
   const simulators = new Simulators(fake.input);
+
   const abort = new AbortController();
+
   onTestFinished(() => abort.abort());
 
   return { fake, simulators, abort };
@@ -40,7 +43,13 @@ const phaseOf = async (
 const builds = (calls: string[]): string[] =>
   calls.filter((call) => call.startsWith('build '));
 
-const url = `exp+fixture://expo-development-client/?url=${encodeURIComponent(`http://localhost:${metroPort}`)}`;
+const metroUrl = encodeURIComponent(`http://localhost:${metroPort}`);
+
+const url = `exp+fixture://expo-development-client/?url=${metroUrl}`;
+
+const runStart = 'run.start expo';
+
+const firstKey = 'hash-1|ios|debug';
 
 it('builds the first time, keeps the build by its fingerprint, and opens the app on this Checkout’s Metro', async () => {
   const { fake, simulators } = setup();
@@ -52,8 +61,8 @@ it('builds the first time, keeps the build by its fingerprint, and opens the app
     `boot ${iphone.udid}`,
     `connect ${iphone.udid}`,
     `build ${iphone.udid} ${expoTarget.root}`,
-    'keep hash-1|ios|debug',
-    'run.start expo',
+    `keep ${firstKey}`,
+    runStart,
     `open ${iphone.udid} ${url}`,
     `connected ${metroPort} ${expoTarget.bundleId}`,
   ]);
@@ -118,6 +127,7 @@ it('names the steps it goes through, leaving the native build out when the build
   await simulators.play(checkout, { udid: iphone.udid });
 
   const seen: string[][] = [];
+
   const watching = (async (): Promise<void> => {
     for await (const { phase } of simulators.watch(checkout, abort.signal))
       if (phase?.kind === 'starting')
@@ -130,7 +140,7 @@ it('names the steps it goes through, leaving the native build out when the build
 
   expect(seen.length).toBeGreaterThan(0);
   expect(seen.at(-1)).toEqual(['boot', 'metro', 'javascript']);
-  expect(fake.calls).toContain('run.start expo');
+  expect(fake.calls).toContain(runStart);
 });
 
 it('starts a stopped Metro Run on Play, though the toggle alone only leads to it', async () => {
@@ -146,7 +156,7 @@ it('starts a stopped Metro Run on Play, though the toggle alone only leads to it
 
   await simulators.play(checkout, { udid: iphone.udid });
 
-  expect(fake.calls).toContain('run.start expo');
+  expect(fake.calls).toContain(runStart);
   await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
 });
 

@@ -21,12 +21,18 @@ const folder = async (): Promise<string> => {
   return path;
 };
 
+const mobileFolder = 'apps/mobile';
+
+const fixtureBundle = 'dev.argo.fixture';
+
+const savedName = 'mobile-expo';
+
 const run = {
-  name: 'mobile-expo',
+  name: savedName,
   saved: false,
   draft: {
     command: 'npx expo start --dev-client --port $PORT',
-    cwd: 'apps/mobile',
+    cwd: mobileFolder,
   },
 };
 
@@ -43,8 +49,8 @@ it('saves a discovered command as an explicit Run Configuration in a new file', 
     ok: true,
     configurations: [
       {
-        name: 'mobile-expo',
-        cwd: 'apps/mobile',
+        name: savedName,
+        cwd: mobileFolder,
         app: { kind: 'expo', platform: 'ios' },
       },
     ],
@@ -66,11 +72,13 @@ it('adds to an existing file and keeps its comments and other Runs', async () =>
   expect(text).toContain('// the web app');
   expect(readRunConfigurations(text)).toMatchObject({
     ok: true,
-    configurations: [{ name: 'web' }, { name: 'mobile-expo' }],
+    configurations: [{ name: 'web' }, { name: savedName }],
   });
 });
 
-const metroAnswering = async (targets: unknown): Promise<number> => {
+type InspectorTarget = { description: string; title?: string };
+
+const metroAnswering = async (targets: InspectorTarget[]): Promise<number> => {
   const server = createServer((_request, response) => {
     response.end(JSON.stringify(targets));
   });
@@ -86,11 +94,11 @@ const metroAnswering = async (targets: unknown): Promise<number> => {
 
 it('sees the app connected once Metro lists it, on the port it was given', async () => {
   const port = await metroAnswering([
-    { description: 'dev.argo.fixture', title: 'Hermes' },
+    { description: fixtureBundle, title: 'Hermes' },
   ]);
 
   await expect(
-    inspectorMetroLink.connected({ port, bundleId: 'dev.argo.fixture' }),
+    inspectorMetroLink.connected({ port, bundleId: fixtureBundle }),
   ).resolves.toBe(true);
 });
 
@@ -99,7 +107,7 @@ it('does not take another app on this Metro for the one Play opened', async () =
 
   const connected = inspectorMetroLink.connected({
     port,
-    bundleId: 'dev.argo.fixture',
+    bundleId: fixtureBundle,
     timeoutMs: 600,
   });
 
@@ -109,7 +117,7 @@ it('does not take another app on this Metro for the one Play opened', async () =
 it('keeps nothing it cannot find, and remembers what each device holds', async () => {
   const home = await folder();
   const store = new FolderBuildStore(home);
-  const device = { udid: 'u1', bundleId: 'dev.argo.fixture' };
+  const device = { udid: 'udid-one', bundleId: fixtureBundle };
 
   await expect(store.cached('k1')).resolves.toBeUndefined();
   await expect(store.installed(device)).resolves.toBeUndefined();
