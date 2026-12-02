@@ -154,6 +154,9 @@ class AppPlay {
     if (fit.action === 'install')
       await this.checked('build', () => this.install(fit));
 
+    // Before any build command runs, the Run it comes from is the one the person started from the current file.
+    await this.checked('metro', () => this.refreshRun());
+
     if (fit.action === 'build')
       await this.step('build', withBuild, () => this.build());
 
@@ -215,6 +218,13 @@ class AppPlay {
 
     // A build that cannot be keyed fits nothing later, so the device is marked as holding an unknown one.
     await this.ports.store.markInstalled(this.on, key ?? 'unknown');
+  }
+
+  private async refreshRun(): Promise<void> {
+    const { checkout, target } = this.start;
+
+    if (target.run.saved)
+      await this.ports.runs.refresh(checkout, target.run.name);
   }
 
   // Starts the Checkout's Metro Run, or finds it running, and gives the port it listens on.

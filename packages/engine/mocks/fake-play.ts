@@ -68,6 +68,8 @@ export class FakePlay {
   // Whether another Checkout's Metro still lists the app on the device.
   public holderActive = false;
   public installFails: string | undefined;
+  // Whether the Run that lives was started from an older Run Configuration.
+  public runStale = false;
   public storeFails: string | undefined;
   // The Metro Run's start result: ready on `metroPort`, unless a test makes it fail.
   public metroResult: RunStartResult = {
@@ -125,6 +127,11 @@ export class FakePlay {
       },
     },
     runs: {
+      refresh: async (_checkout, name) => {
+        this.calls.push(`refresh ${name}`);
+
+        if (this.runStale) this.calls.push(`restart ${name}`);
+      },
       start: async (_checkout, name) => {
         this.calls.push(`run.start ${name}`);
 

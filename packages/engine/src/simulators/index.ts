@@ -32,6 +32,19 @@ export const createSimulators = (
       runs: {
         start: (checkout, name) =>
           runs.start({ ...checkout, manual: true }, name),
+        refresh: async (checkout, name) => {
+          if (await runs.isCurrent(checkout, name)) return;
+
+          const result = await runs.restart(
+            { ...checkout, manual: true },
+            name,
+          );
+
+          if (!result.ready)
+            throw new Error(
+              `${name} did not restart: ${result.tail.trim().split('\n').at(-1) ?? ''}`,
+            );
+        },
       },
       saver: runFileSaver,
       host: simctlBuildHost,

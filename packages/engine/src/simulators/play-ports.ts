@@ -82,6 +82,9 @@ export interface MetroLink {
 }
 
 export interface MetroRuns {
+  // Starts the Run again when the one that lives was started from a Run Configuration that has since changed, so the person's
+  // first start of the current one is on record before its build command runs. Nothing happens for a current or stopped Run.
+  refresh: (checkout: RunCheckout, name: string) => Promise<void>;
   start: (checkout: RunCheckout, name: string) => Promise<RunStartResult>;
 }
 

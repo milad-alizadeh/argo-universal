@@ -113,6 +113,23 @@ export class Runs {
     return this.startConfiguration(checkout, configuration, timeoutMs);
   }
 
+  // Whether the Run that lives was started from the Run Configuration as the file has it now. No live Run is current by default.
+  public async isCurrent(
+    checkout: RunCheckout,
+    name: string,
+  ): Promise<boolean> {
+    const live = this.live.get(keyOf(checkout, name));
+
+    if (!live) return true;
+
+    const configuration = await requireRunConfiguration(
+      checkout.checkoutPath,
+      name,
+    );
+
+    return live.fingerprint === configurationFingerprint(configuration);
+  }
+
   public stop(checkout: RunCheckout, name: string): Promise<RunStopResult> {
     const active = this.live.has(keyOf(checkout, name));
 

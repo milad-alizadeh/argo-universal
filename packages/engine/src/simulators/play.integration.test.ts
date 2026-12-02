@@ -61,6 +61,7 @@ it('builds the first time, keeps the build by its fingerprint, and opens the app
     `claim ${iphone.udid} /checkout`,
     `boot ${iphone.udid}`,
     `connect ${iphone.udid}`,
+    'refresh expo',
     `build ${iphone.udid} ${expoTarget.root}`,
     `keep ${firstKey}`,
     runStart,
@@ -383,4 +384,18 @@ it('builds again on Try again after a build failure, even when a cached build fi
   await simulators.rebuildNative(checkout);
 
   expect(builds(fake.calls)).toHaveLength(2);
+});
+
+it('re-trusts the Metro Run from the current file before the build command runs', async () => {
+  const { fake, simulators } = setup();
+  fake.play.runStale = true;
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  const order = fake.calls.filter((call) => /^(restart|build) /u.test(call));
+
+  expect(order).toEqual([
+    'restart expo',
+    `build ${iphone.udid} ${expoTarget.root}`,
+  ]);
 });
