@@ -218,20 +218,98 @@ FrameTimeline's unspecified presentations are recorded separately. UI CPU per co
 | Compose Silent | 18 (15–18) | 21 (19–22) | 23 (21–23) |
 | Compose Speaking | 18 (18–18) | 22 (21–22) | 23 (23–23) |
 
-### Rebased iOS Skia recording data
+### Host-accelerated Android cold recordings
 
-| State and run | Video samples/s | Lower-band changes/s | Recorded gap p50 / p95 / p99 / max (ms) | Gaps >33.4 ms |
-| --- | ---: | ---: | --- | ---: |
-| Resting 1 | 0.00 | 0.00 | — | 0 |
-| Resting 2 | 0.00 | 0.00 | — | 0 |
-| Resting 3 | 0.00 | 0.00 | — | 0 |
-| Silent 1 | 59.97 | 0.00 | 16.67 / 18.33 / 20.00 / 20.00 | 0 |
-| Silent 2 | 60.00 | 0.00 | 16.67 / 18.33 / 20.00 / 20.00 | 0 |
-| Silent 3 | 60.00 | 0.00 | 16.67 / 18.33 / 20.00 / 21.67 | 0 |
-| Speaking 1 | 55.83 | 55.83 | 16.67 / 26.67 / 36.67 / 48.33 | 27 |
-| Speaking 2 | 59.30 | 59.30 | 16.67 / 18.33 / 25.00 / 68.33 | 5 |
-| Speaking 3 | 59.77 | 59.77 | 16.67 / 18.33 / 20.00 / 81.67 | 3 |
+Perfetto captured the request marker in all four cold traces. The separate videos show these first detectable glow frames, after the splash screen and a static card. Frame numbers are zero-based. The detector uses the sustained lower-band rise above mean chroma 0.04, compared with the pre-glow card near 0.003.
 
-The recorder delivered one initial still for each Resting clip. Silent delivered about 60 video samples per second even though the lower-band change threshold recorded zero changes. This demonstrates why the recorded sample count cannot independently describe renderer frame cadence.
+| Renderer | State | Recorded frame | Video PTS (s) |
+| --- | --- | ---: | ---: |
+| Skia | Silent | 54 | 14.443 |
+| Skia | Speaking | 55 | 14.505 |
+| Compose | Silent | 59 | 14.510 |
+| Compose | Speaking | 56 | 14.420 |
 
-The first recorded Skia frames with detectable lower-band glow were at video PTS 15.817 s (Silent) and 15.787 s (Speaking). The previous samples had mean chroma near 0.48. The candidates rose to 0.63 and 0.78 respectively and were followed by sustained increases in the glow area. These are offsets from the first recorded frame. The mount signpost and recorder timebases were not aligned to frame precision, so mount-request-to-visible latency remains unverified.
+These timestamps are relative to the first video sample. The recordings and trace markers were collected in separate runs, so mount-request-to-first-glow latency remains unverified for both variants.
+
+### Matched iOS Simulator CPU, RSS and video cadence
+
+The CPU traces alternated renderer order in each block, using PID-targeted Time Profiler at 1 ms sampling. A failed PID attach was discarded and retried on a fresh launch. RSS comes from the ending process snapshot and uses the same renderer and block's Resting reference. Cells show median (min–max) across three runs. Main CPU is the sampled total for the trace.
+
+The video captures ran separately with the same Simulator settings and the same AVAssetReader analysis. Each Resting clip has one initial still. Silent shows why neither recorded samples nor a fixed pixel threshold directly measure renderer submissions. The recorder produced about 60 Skia or 121 VoiceGlowKit samples per second while the lower-band change threshold counted zero. Speaking recorded more VoiceGlowKit samples and fewer long gaps. The method cannot separate rendered frames from recording behavior, and both graphics instruments rejected this Simulator. Renderer frame percentiles and hitch counts remain unavailable.
+
+| Renderer and state | App CPU (%) | Main CPU (ms) | RSS delta (MiB) | Video samples/s | Recorded gap p95 (ms) | Recorded gap p99 (ms) | Gaps >33.4 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Skia Resting | 0.73 (0.08–2.03) | 224.00 (25.00–620.00) | — | 0.00 (0.00–0.00) | — | — | — |
+| VoiceGlowKit Resting | 0.15 (0.08–1.99) | 45.00 (25.00–607.00) | — | 0.00 (0.00–0.00) | — | — | — |
+| Skia Silent | 32.94 (32.22–33.12) | 7969.00 (7709.00–8010.00) | 53.62 (46.70–58.50) | 60.00 (59.97–60.00) | 18.33 (18.33–18.33) | 20.00 (20.00–20.00) | 0.00 (0.00–0.00) |
+| VoiceGlowKit Silent | 14.75 (14.75–15.08) | 3401.00 (3335.00–3420.00) | 27.02 (-35.47–66.09) | 120.83 (120.37–121.07) | 16.67 (16.67–16.67) | 16.67 (16.67–16.67) | 0.00 (0.00–0.00) |
+| Skia Speaking | 64.54 (63.54–64.71) | 16247.00 (15991.00–16332.00) | 66.44 (64.50–77.92) | 59.30 (55.83–59.77) | 18.33 (18.33–26.67) | 25.00 (20.00–36.67) | 5.00 (3.00–27.00) |
+| VoiceGlowKit Speaking | 14.80 (14.04–15.66) | 3371.00 (3126.00–3552.00) | 27.05 (12.14–40.17) | 120.90 (120.37–121.43) | 16.67 (16.67–16.67) | 16.67 (16.67–16.67) | 0.00 (0.00–2.00) |
+
+| Renderer / state / run | App CPU (%) | Main CPU (ms) | RN JS sampled (ms) | RSS (MiB) | Samples/s | Lower-band changes/s | Gap p50 / p95 / p99 / max (ms) | Gaps >33.4 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| skia/resting/1 | 0.73 | 224.00 | 0.00 | 283.02 | 0.00 | 0.00 | — / — / — / — | — |
+| skia/resting/2 | 0.08 | 25.00 | 0.00 | 348.86 | 0.00 | 0.00 | — / — / — / — | — |
+| skia/resting/3 | 2.03 | 620.00 | 0.00 | 348.67 | 0.00 | 0.00 | — / — / — / — | — |
+| skia/silent/1 | 32.22 | 7709.00 | 0.00 | 341.52 | 59.97 | 0.00 | 16.67 / 18.33 / 20.00 / 20.00 | 0.00 |
+| skia/silent/2 | 32.94 | 8010.00 | 0.00 | 402.48 | 60.00 | 0.00 | 16.67 / 18.33 / 20.00 / 20.00 | 0.00 |
+| skia/silent/3 | 33.12 | 7969.00 | 0.00 | 395.38 | 60.00 | 0.00 | 16.67 / 18.33 / 20.00 / 21.67 | 0.00 |
+| skia/speaking/1 | 64.54 | 16247.00 | 0.00 | 360.94 | 55.83 | 55.83 | 16.67 / 26.67 / 36.67 / 48.33 | 27.00 |
+| skia/speaking/2 | 64.71 | 16332.00 | 0.00 | 413.36 | 59.30 | 59.30 | 16.67 / 18.33 / 25.00 / 68.33 | 5.00 |
+| skia/speaking/3 | 63.54 | 15991.00 | 0.00 | 415.11 | 59.77 | 59.77 | 16.67 / 18.33 / 20.00 / 81.67 | 3.00 |
+| voiceglowkit/resting/1 | 1.99 | 607.00 | 0.00 | 281.47 | 0.00 | 0.00 | — / — / — / — | — |
+| voiceglowkit/resting/2 | 0.15 | 45.00 | 0.00 | 301.02 | 0.00 | 0.00 | — / — / — / — | — |
+| voiceglowkit/resting/3 | 0.08 | 25.00 | 0.00 | 343.30 | 0.00 | 0.00 | — / — / — / — | — |
+| voiceglowkit/silent/1 | 15.08 | 3420.00 | 0.00 | 347.56 | 121.07 | 0.00 | 6.67 / 16.67 / 16.67 / 20.00 | 0.00 |
+| voiceglowkit/silent/2 | 14.75 | 3335.00 | 0.00 | 265.55 | 120.83 | 0.00 | 6.67 / 16.67 / 16.67 / 18.33 | 0.00 |
+| voiceglowkit/silent/3 | 14.75 | 3401.00 | 0.00 | 370.31 | 120.37 | 0.00 | 6.67 / 16.67 / 16.67 / 18.33 | 0.00 |
+| voiceglowkit/speaking/1 | 14.80 | 3371.00 | 0.00 | 321.64 | 120.37 | 62.63 | 6.67 / 16.67 / 16.67 / 51.67 | 2.00 |
+| voiceglowkit/speaking/2 | 14.04 | 3126.00 | 0.00 | 313.16 | 120.90 | 62.57 | 6.67 / 16.67 / 16.67 / 23.33 | 0.00 |
+| voiceglowkit/speaking/3 | 15.66 | 3552.00 | 0.00 | 370.34 | 121.43 | 62.60 | 5.00 / 16.67 / 16.67 / 18.33 | 0.00 |
+
+| Renderer / state / run | CPU trace load before → after | Video load before → after |
+| --- | --- | --- |
+| skia/resting/1 | 6.57 7.96 7.76 → 6.85 7.80 7.71 | 39.21 29.03 19.05 → 33.25 28.75 19.46 |
+| skia/resting/2 | 7.51 6.40 6.68 → 5.15 5.93 6.49 | 18.04 24.51 19.17 → 15.34 22.90 18.85 |
+| skia/resting/3 | 6.08 5.95 6.39 → 4.43 5.53 6.21 | 9.88 17.79 17.40 → 8.65 16.37 16.89 |
+| skia/silent/1 | 6.54 7.72 7.68 → 5.54 7.29 7.53 | 33.25 28.75 19.46 → 22.81 26.83 19.24 |
+| skia/silent/2 | 5.15 5.93 6.49 → 5.69 6.00 6.48 | 15.34 22.90 18.85 → 12.56 21.08 18.39 |
+| skia/silent/3 | 6.73 6.23 6.56 → 5.18 5.88 6.41 | 12.19 20.86 18.33 → 10.31 19.17 17.83 |
+| skia/speaking/1 | 5.54 7.29 7.53 → 7.47 7.51 7.59 | 22.75 26.75 19.26 → 21.72 26.20 19.45 |
+| skia/speaking/2 | 5.85 6.02 6.58 → 7.51 6.40 6.68 | 21.72 26.20 19.45 → 18.04 24.51 19.17 |
+| skia/speaking/3 | 5.17 5.87 6.40 → 6.35 6.00 6.41 | 10.31 19.17 17.83 → 9.88 17.79 17.40 |
+| voiceglowkit/resting/1 | 6.81 7.36 7.54 → 5.78 7.03 7.40 | 5.78 7.03 7.40 → 6.40 7.06 7.39 |
+| voiceglowkit/resting/2 | 5.37 5.90 6.72 → 5.42 5.82 6.64 | 5.94 5.92 6.67 → 5.57 5.85 6.61 |
+| voiceglowkit/resting/3 | 5.92 5.64 6.09 → 4.92 5.39 5.97 | 4.85 5.37 5.96 → 3.99 5.05 5.81 |
+| voiceglowkit/silent/1 | 6.40 7.06 7.39 → 5.81 6.74 7.25 | 5.82 6.72 7.24 → 6.00 6.66 7.19 |
+| voiceglowkit/silent/2 | 5.57 5.85 6.61 → 6.42 6.04 6.63 | 6.55 6.07 6.64 → 6.48 6.14 6.64 |
+| voiceglowkit/silent/3 | 4.78 5.56 6.21 → 5.31 5.61 6.19 | 5.21 5.59 6.18 → 4.76 5.43 6.09 |
+| voiceglowkit/speaking/1 | 5.84 6.62 7.18 → 5.02 6.25 7.00 | 4.94 6.21 6.98 → 4.95 6.07 6.90 |
+| voiceglowkit/speaking/2 | 4.94 6.02 6.86 → 5.73 6.03 6.81 | 5.67 6.02 6.80 → 5.37 5.90 6.72 |
+| voiceglowkit/speaking/3 | 5.02 5.48 6.10 → 5.96 5.62 6.12 | 6.20 5.68 6.14 → 5.65 5.59 6.08 |
+
+No named RN JS thread CPU samples appeared in the steady-state traces. Speaking median app CPU was 64.54% of one core for Skia and 14.80% for VoiceGlowKit. The respective main thread totals were 16,247 and 3,371 ms. The CPU difference is larger than the spread across these iOS runs. RSS deltas vary substantially across Resting runs, especially for VoiceGlowKit Silent.
+
+### Matched iOS cold recordings
+
+A sustained mean chroma rise above 0.55 in the lower band identifies the first detectable glow after the splash screen. This cutoff is above the static card's range near 0.48.
+
+| Renderer | State | Recorded frame | Video PTS (s) |
+| --- | --- | ---: | ---: |
+| Skia | Silent | 78 | 15.817 |
+| Skia | Speaking | 75 | 15.787 |
+| VoiceGlowKit | Silent | 82 | 15.838 |
+| VoiceGlowKit | Speaking | 81 | 15.773 |
+
+These are offsets from the first recorded sample. The iOS recordings and mount signposts were not aligned to frame precision. Mount-request-to-first-glow latency remains unverified.
+
+### Physical phones
+
+| Target | Status |
+| --- | --- |
+| iPhone | Instruments listed the paired device as offline. No capture. |
+| Android phone | ADB could not reach the device. No capture. |
+
+### Matched benchmark outcome
+
+On the host-accelerated Android Emulator, Compose delivered more frames with lower jank and much lower CPU in both active states. On the iOS Simulator, VoiceGlowKit used less CPU in both active states. The matched virtual-device evidence does not support Skia performing within run-to-run noise of the native variants. Physical-phone performance and energy remain unmeasured.
