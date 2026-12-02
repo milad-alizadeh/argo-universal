@@ -31,6 +31,7 @@ export function voiceGlowBenchmarkMode(): VoiceGlowBenchmarkMode | undefined {
 }
 
 const benchmarkPeer = -1;
+
 const coldMountDelayMs = 12_000;
 
 export function VoiceGlowBenchmark({
@@ -67,6 +68,7 @@ export function VoiceGlowBenchmark({
         'worklet';
       }),
     );
+
     return (): void => levels.stop(benchmarkPeer);
   }, [active]);
 
