@@ -20,6 +20,7 @@ import { useChangedSession } from './use-session-changes';
 import { useSessionLink } from './use-session-link';
 import { useSessionReadOptions } from './use-session-read-options';
 import { useSessionRuns } from './use-session-runs';
+import { useSessionSimulator } from './use-session-simulator';
 import { useWithSessionBar } from './use-with-session-bar';
 import { useWithSessionPullRequests } from './use-with-session-pull-requests';
 import {
@@ -155,14 +156,14 @@ function usePageProps(
   const { sessionId, preview } = page;
   const shown = use(RetainedPageVisibility);
 
-  const runs = useSessionRuns(
-    sessionId,
+  const active =
     shown &&
-      !preview &&
-      sources.feed.ready &&
-      sources.feed.snapshot?.archivedAt === null,
-  );
+    !preview &&
+    sources.feed.ready &&
+    sources.feed.snapshot?.archivedAt === null;
 
+  const runs = useSessionRuns(sessionId, active);
+  const simulator = useSessionSimulator(sessionId, active);
   const runNames = runs.runs.map(({ name }) => name);
   const terminalIds = runs.shells?.map(({ id }) => id);
 
@@ -171,6 +172,7 @@ function usePageProps(
     offeredWith(cards, hasFollowUps(sources.schedules), {
       runNames,
       terminalIds,
+      simulator: simulator.status.available,
     }),
     sources,
   );
@@ -179,5 +181,5 @@ function usePageProps(
 
   const props = pageProps(sessionId, sources, { ...surroundings, ...reads });
 
-  return props.state === 'open' ? { ...props, runs } : props;
+  return props.state === 'open' ? { ...props, runs, simulator } : props;
 }

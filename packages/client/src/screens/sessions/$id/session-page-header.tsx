@@ -18,6 +18,7 @@ import {
   sessionHeaderActions,
   sessionTitleBarActions,
 } from './session-header-actions';
+import { simulatorTabKey } from './sections/simulator-section';
 import { terminalEntry } from './session-terminal-entry';
 import { runTabKey, shellTabKey } from './session-terminal-keys';
 import {
@@ -157,6 +158,29 @@ function terminalActions(
   ];
 }
 
+// The Simulator icon shows or hides the device preview. With no app a Simulator can open, there is nothing to toggle.
+function simulatorActions(
+  props: SessionDetailViewProps,
+  compact: boolean,
+): React.JSX.Element[] {
+  if (props.state !== 'open' || !props.inspectorPanels) return [];
+  if (!props.simulator?.status.available) return [];
+
+  const panels = props.inspectorPanels;
+  const live = compact && props.phoneVisible === false ? undefined : panels.state.shown;
+  const shown = live === simulatorTabKey;
+
+  return [
+    <Action
+      key="simulator"
+      label={shown ? 'Hide Simulator' : 'Show Simulator'}
+      icon="phone"
+      selected={shown}
+      onPress={shown ? panels.hide : () => panels.select(simulatorTabKey)}
+    />,
+  ];
+}
+
 const menuOf = (
   props: SessionDetailViewProps,
 ):
@@ -173,7 +197,10 @@ function compactHeader(props: SessionDetailViewProps): React.JSX.Element {
       title={titleOf(props)}
       actions={sessionHeaderActions(menuOf(props), pluginActionsOf(props), {
         workbench: props.state === 'open' ? props.onOpenWorkbench : undefined,
-        terminal: terminalActions(props, true),
+        terminal: [
+          ...simulatorActions(props, true),
+          ...terminalActions(props, true),
+        ],
       })}
     />
   );
@@ -192,7 +219,7 @@ function wideHeader(
   const { titleMenu, actions } = sessionTitleBarActions(
     menuOf(props),
     pluginActionsOf(props),
-    terminalActions(props, false),
+    [...simulatorActions(props, false), ...terminalActions(props, false)],
   );
 
   return (

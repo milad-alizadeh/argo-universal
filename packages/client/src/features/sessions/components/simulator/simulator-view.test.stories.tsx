@@ -1,0 +1,97 @@
+import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
+import { expect, fn, screen } from 'storybook/test';
+import type { SessionSimulator } from './simulator-types';
+import { SimulatorView } from './simulator-view';
+import {
+  AppScreen,
+  agentDriving,
+  metroFailed,
+  personInControl,
+  reconnectingLong,
+} from './simulator-view-fixtures';
+
+const simulator = {
+  status: agentDriving,
+  onOpen: fn(),
+  onSelect: fn(),
+  onShutdown: fn(),
+  onTakeControl: fn(),
+  onHandBack: fn(),
+  onOpenTerminal: fn(),
+  onReconnect: fn(),
+  onRebuildNative: fn(),
+  renderScreen: () => <AppScreen />,
+} satisfies SessionSimulator;
+
+const meta = {
+  title: 'Tests/Sessions/SimulatorView',
+  component: SimulatorView,
+  args: { simulator },
+} satisfies Meta<typeof SimulatorView>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const TakesControlThenHandsBack: Story = {
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Take control' }));
+    await expect(args.simulator.onTakeControl).toHaveBeenCalledTimes(1);
+    await expect(args.simulator.onHandBack).not.toHaveBeenCalled();
+  },
+};
+
+export const HandsBackToTheAgent: Story = {
+  args: { simulator: { ...simulator, status: personInControl } },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(
+      canvas.queryByRole('button', { name: 'Take control' }),
+    ).toBeNull();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Hand back to Agent' }),
+    );
+    await expect(args.simulator.onHandBack).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const FailureOffersTheRunsTerminalOnceAndATry: Story = {
+  args: { simulator: { ...simulator, status: metroFailed } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Open Terminal' }));
+    await expect(args.simulator.onOpenTerminal).toHaveBeenCalledWith('expo');
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(args.simulator.onSelect).toHaveBeenCalledWith(
+      agentDriving.selected,
+    );
+  },
+};
+
+export const RetriesOnlyAfterAWhile: Story = {
+  args: { simulator: { ...simulator, status: reconnectingLong } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+    await expect(args.simulator.onSelect).toHaveBeenCalledWith(
+      agentDriving.selected,
+    );
+  },
+};
+
+export const ShutsTheDeviceDownFromItsOwnMenu: Story = {
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Device actions' }),
+    );
+    const shutdown = await screen.findByRole('menuitem', {
+      name: 'Shut down device',
+    });
+
+    await settleOverlays(shutdown);
+    await userEvent.click(shutdown);
+    await expect(args.simulator.onShutdown).toHaveBeenCalledWith(
+      agentDriving.selected,
+    );
+    await expect(args.simulator.onSelect).not.toHaveBeenCalled();
+  },
+};

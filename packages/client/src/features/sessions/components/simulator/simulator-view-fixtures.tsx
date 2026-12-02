@@ -1,0 +1,111 @@
+import type { SimulatorDevice, SimulatorStatus } from '@repo/contracts';
+import { Text } from '@repo/kit/primitives/content/text';
+import type { ReactElement } from 'react';
+import { View } from 'react-native';
+
+export const iphone17Pro: SimulatorDevice = {
+  udid: 'iphone-17-pro',
+  name: 'iPhone 17 Pro',
+  family: 'iphone',
+  booted: true,
+};
+
+export const iphone17: SimulatorDevice = {
+  udid: 'iphone-17',
+  name: 'iPhone 17',
+  family: 'iphone',
+  booted: true,
+};
+
+export const iphone17ProMax: SimulatorDevice = {
+  udid: 'iphone-17-pro-max',
+  name: 'iPhone 17 Pro Max',
+  family: 'iphone',
+  booted: false,
+};
+
+export const ipadPro13: SimulatorDevice = {
+  udid: 'ipad-pro-13',
+  name: 'iPad Pro 13-inch',
+  family: 'ipad',
+  booted: false,
+};
+
+export const ipadMini: SimulatorDevice = {
+  udid: 'ipad-mini',
+  name: 'iPad mini',
+  family: 'ipad',
+  booted: false,
+};
+
+const devices = [iphone17Pro, iphone17, iphone17ProMax, ipadPro13, ipadMini];
+
+// The app on the device, drawn as a still: the preview's live picture is a slot.
+export function AppScreen(): ReactElement {
+  return (
+    <View className="flex-1 justify-end gap-2 bg-card p-5">
+      <Text role="title">Find quiet trails near you</Text>
+      <Text tone="muted">Save routes offline and see who else is out today.</Text>
+    </View>
+  );
+}
+
+const live: SimulatorStatus = {
+  available: true,
+  devices,
+  selected: iphone17Pro.udid,
+  build: 'metro',
+  phase: { kind: 'live' },
+  control: 'agent',
+};
+
+export const agentDriving: SimulatorStatus = live;
+
+export const personInControl: SimulatorStatus = { ...live, control: 'person' };
+
+export const installedBuild: SimulatorStatus = { ...live, build: 'installed' };
+
+export const tablet: SimulatorStatus = {
+  ...live,
+  selected: ipadPro13.udid,
+  build: 'installed',
+};
+
+// Mid-build, shown with the clock fixed by the story.
+export const startingNative: SimulatorStatus = {
+  ...live,
+  phase: {
+    kind: 'starting',
+    steps: [
+      { step: 'boot', state: 'done', startedAt: null },
+      { step: 'build', state: 'current', startedAt: 0 },
+      { step: 'metro', state: 'waiting', startedAt: null },
+      { step: 'javascript', state: 'waiting', startedAt: null },
+    ],
+  },
+};
+
+export const metroFailed: SimulatorStatus = {
+  ...live,
+  phase: {
+    kind: 'failed',
+    step: 'metro',
+    reason: 'Port 8081 is in use.',
+    runName: 'expo',
+  },
+};
+
+export const reconnecting: SimulatorStatus = {
+  ...live,
+  phase: { kind: 'reconnecting', attempts: 1 },
+};
+
+export const reconnectingLong: SimulatorStatus = {
+  ...live,
+  phase: { kind: 'reconnecting', attempts: 4 },
+};
+
+export const metroStopped: SimulatorStatus = {
+  ...live,
+  phase: { kind: 'metro-stopped', runName: 'expo' },
+};

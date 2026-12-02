@@ -330,6 +330,13 @@ export {
   type SessionRuns,
 } from './components/session-workbench-runs';
 
+export {
+  SimulatorScreen,
+  type SimulatorScreenProps,
+  SimulatorView,
+  type SessionSimulator,
+} from './components/simulator';
+
 export { ShellTerminalInspector } from './components/shell-terminal-inspector';
 
 export { SessionListRow } from './components/sessions-list/sessions-list-rows';

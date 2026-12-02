@@ -15,6 +15,7 @@ import {
   type SessionPluginCard,
 } from './plugin-card-section';
 import { runsCard, terminalSection } from './runs-section';
+import { simulatorSection, simulatorTabKey } from './simulator-section';
 import { schedulesSection } from './schedules-section';
 import {
   drawsCard,
@@ -57,16 +58,18 @@ export const offeredSections = (
   cards: readonly SessionPluginCard[] = [],
 ): string[] => [
   ...offeredKeys(builtInSections, items),
+  ...(items.simulator ? [simulatorTabKey] : []),
   ...(items.runNames ?? []).map(runTabKey),
   ...(items.terminalIds ?? []).map(shellTabKey),
   ...cards.map((card) => pluginCardKey(card.pluginId, card.card.id)),
 ];
 
 export const sectionOf = (
-  content: Pick<SessionInspectorContent, 'pluginCards' | 'runs'>,
+  content: Pick<SessionInspectorContent, 'pluginCards' | 'runs' | 'simulator'>,
   key: string,
 ): SessionSection | undefined =>
   sessionSections(content).find((section) => section.key === key) ??
+  simulatorSection(content.simulator, key) ??
   terminalSection(content.runs, key);
 
 export const sectionTab = (

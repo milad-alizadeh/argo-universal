@@ -1,0 +1,25 @@
+import type { SimulatorStatus } from '@repo/contracts';
+import type { ReactNode } from 'react';
+
+// What a Session's Simulator view draws and does. The live video surface is a slot, so a story draws a still screen in its place.
+export interface SessionSimulator {
+  status: SimulatorStatus;
+  // Opens the device the Server picks. Called when the view shows with none open.
+  onOpen: () => void;
+  // Opens a device. The same call is Try again after a failure.
+  onSelect: (udid: string) => void;
+  // Shuts a device down. It is never a Run's Stop.
+  onShutdown: (udid: string) => void;
+  onTakeControl: () => void;
+  onHandBack: () => void;
+  // Focuses the failed Run's existing Terminal.
+  onOpenTerminal: (runName: string) => void;
+  // Asks the same device again while the link is down.
+  onReconnect: () => void;
+  // Builds the native app again. Play owns the build, so it is absent until Play offers one.
+  onRebuildNative?: () => void;
+  // The live video of the open device, which takes the person's touches.
+  renderScreen: () => ReactNode;
+  // Fixes the clock the startup steps count from; stories and tests set it.
+  now?: number;
+}
