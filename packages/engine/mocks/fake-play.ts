@@ -40,6 +40,24 @@ export class FakePlay {
   // Whether the app is running and connected to Metro now; opening the URL connects it and ending the app drops it.
   public appConnected = false;
   public failBuild: string | undefined;
+  // The signal of the latest build, and a promise that settles once a held build has begun.
+  public buildSignal: AbortSignal | undefined;
+  public readonly buildSignals: AbortSignal[] = [];
+  public buildStarted: Promise<void> = Promise.resolve();
+  private buildHeld: Promise<void> | undefined;
+  private onBuildStart: () => void = () => void 0;
+
+  // Holds the next build until the returned function is called.
+  public holdBuild(): () => void {
+    const held = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+
+    this.buildHeld = held.promise;
+    this.buildStarted = started.promise;
+    this.onBuildStart = started.resolve;
+
+    return held.resolve;
+  }
   public readonly saved: string[] = [];
   // What each device holds: `udid|bundleId` to the key of its build.
   public readonly devices = new Map<string, string>();
@@ -58,7 +76,11 @@ export class FakePlay {
   public readonly ports: PlayPorts = {
     toolchain: {
       fingerprint: async () => this.fingerprint,
-      build: async ({ root, udid, command }) => {
+      build: async ({ root, udid, command, signal }) => {
+        this.buildSignal = signal;
+        this.buildSignals.push(signal);
+        this.onBuildStart();
+        await this.buildHeld;
         const via = command ? ` via ${command}` : '';
 
         this.calls.push(`build ${udid} ${root}${via}`);

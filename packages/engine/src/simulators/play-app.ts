@@ -22,6 +22,8 @@ export interface PlayStart {
   checkout: { projectId: string; checkoutPath: string };
   // Builds even when the installed or cached build fits.
   rebuild: boolean;
+  // Ends the native build when the viewer moves on or the Server closes.
+  signal: AbortSignal;
 }
 
 export type PlayPlan = SimulatorStepName[];
@@ -181,6 +183,7 @@ class AppPlay {
       udid: this.start.device,
       bundleId,
       command: buildCommand,
+      signal: this.start.signal,
     });
 
     // Prebuild and the pod install change the native project, so the build is keyed by the inputs it ended with.

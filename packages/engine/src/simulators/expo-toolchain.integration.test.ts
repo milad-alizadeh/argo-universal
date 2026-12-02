@@ -1,0 +1,91 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, it, onTestFinished } from 'vitest';
+import { expoToolchain } from './expo-toolchain';
+
+const udid = 'ABCD-1234';
+
+const bundleId = 'dev.argo.fixture';
+
+const folder = async (): Promise<string> => {
+  const path = await mkdtemp(join(tmpdir(), 'argo-toolchain-'));
+  onTestFinished(() => rm(path, { recursive: true, force: true }));
+
+  return path;
+};
+
+const build = async (
+  command: string,
+  signal = new AbortController().signal,
+  root?: string,
+): Promise<void> =>
+  expoToolchain.build({
+    root: root ?? (await folder()),
+    udid,
+    bundleId,
+    command,
+    signal,
+  });
+
+it('runs a build command from the Checkout with the device id in its environment', async () => {
+  await expect(
+    build('test "$ARGO_DEVICE_UDID" = ABCD-1234'),
+  ).resolves.toBeUndefined();
+});
+
+it('fails with the end of the output when the command fails', async () => {
+  await expect(build('echo boom-reason; exit 3')).rejects.toThrow(
+    /build failed\. boom-reason/u,
+  );
+});
+
+it('ends the command and its children when the viewer moves on or the Server closes', async () => {
+  const stop = new AbortController();
+  const started = Date.now();
+  const running = build('sleep 30 & wait', stop.signal);
+
+  setTimeout(() => stop.abort(), 200);
+
+  await expect(running).rejects.toThrow(/stopped/u);
+  expect(Date.now() - started).toBeLessThan(5_000);
+});
+
+it('does not run when it is already stopped', async () => {
+  const stop = new AbortController();
+  stop.abort();
+
+  await expect(build('sleep 30', stop.signal)).rejects.toThrow(/stopped/u);
+});
+
+it('rejects instead of throwing when the folder is missing', async () => {
+  await expect(
+    build('true', undefined, '/nonexistent/argo-2625'),
+  ).rejects.toThrow(/ENOENT/u);
+});
+
+it('refuses a device or app id that could read as an option', async () => {
+  const signal = new AbortController().signal;
+  const root = await folder();
+
+  for (const bad of ['--help', '-x', 'a b', 'a;rm', ''])
+    await expect(
+      expoToolchain.build({
+        root,
+        udid: bad,
+        bundleId,
+        command: 'true',
+        signal,
+      }),
+    ).rejects.toThrow(/not valid/u);
+
+  await expect(
+    expoToolchain.build({
+      root,
+      udid,
+      bundleId: '--erase',
+      command: 'true',
+      signal,
+    }),
+  ).rejects.toThrow(/not valid/u);
+});

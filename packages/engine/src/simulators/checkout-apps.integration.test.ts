@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RunStatusResult } from '@repo/contracts';
@@ -229,6 +229,31 @@ it('finds no app for a bundle id that could read as an option', async () => {
   await write(join(path, appFile), {
     expo: { ios: { bundleIdentifier: '--erase-all.x' } },
   });
+
+  await expect(finder().find(checkout(path))).resolves.toBeUndefined();
+});
+
+it('finds no Run Configuration, and does not throw, for a run.json that is not JSON', async () => {
+  const path = await folder();
+
+  await mobileApp(path);
+  await mkdir(join(path, '.argo'), { recursive: true });
+  await writeFile(join(path, '.argo', 'run.json'), '{ "configurations": [');
+
+  const app = await finder().find(checkout(path));
+
+  expect(app?.targets?.map(({ target }) => target.source)).toEqual([
+    'discovered',
+  ]);
+});
+
+it('leaves out an app folder that links out of the Checkout', async () => {
+  const path = await folder();
+  const outside = await folder();
+
+  await mobileApp(outside);
+  await mkdir(join(path, 'apps'), { recursive: true });
+  await symlink(join(outside, 'apps', 'mobile'), join(path, 'apps', 'mobile'));
 
   await expect(finder().find(checkout(path))).resolves.toBeUndefined();
 });

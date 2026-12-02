@@ -31,6 +31,8 @@ export interface NativeToolchain {
     udid: string;
     bundleId: string;
     command?: string;
+    // Ends the build and every tool it started.
+    signal: AbortSignal;
   }) => Promise<void>;
 }
 

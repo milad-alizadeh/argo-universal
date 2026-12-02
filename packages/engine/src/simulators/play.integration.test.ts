@@ -1,5 +1,5 @@
 import type { SimulatorStatus } from '@repo/contracts';
-import { expect, it, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { expoTarget, metroPort } from '#mocks/fake-play';
 import {
   createFakeSimulators,
@@ -268,4 +268,46 @@ it('only brings an app to the front when it is already connected to this Metro',
   expect(fake.calls.some((call) => call.startsWith('terminate'))).toBe(false);
   expect(fake.calls.some((call) => call.startsWith('open '))).toBe(false);
   await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});
+
+it('ends a native build still running when the Server closes', async () => {
+  const { fake, simulators } = setup();
+  const release = fake.play.holdBuild();
+
+  const playing = simulators.play(checkout, { udid: iphone.udid });
+
+  await fake.play.buildStarted;
+  simulators.close();
+
+  expect(fake.play.buildSignal?.aborted).toBe(true);
+  release();
+  await playing;
+});
+
+it('ends a native build still running when the viewer opens another device', async () => {
+  const { fake, simulators } = setup();
+  const release = fake.play.holdBuild();
+
+  const playing = simulators.play(checkout, { udid: iphone.udid });
+
+  await fake.play.buildStarted;
+  const moving = simulators.select(checkout, { udid: secondIphone.udid });
+
+  const [first] = fake.play.buildSignals;
+
+  await vi.waitFor(() => expect(first?.aborted).toBe(true));
+  release();
+  await Promise.all([playing, moving]);
+});
+
+it('ends and opens nothing on a device another Checkout holds, so its app is never ended', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.play(otherCheckout, { udid: iphone.udid });
+  fake.calls.length = 0;
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  expect(fake.calls.some((call) => /terminate|open |build /u.test(call))).toBe(
+    false,
+  );
 });

@@ -133,6 +133,7 @@ export class Simulators {
   public close(): void {
     for (const state of this.checkouts.values()) {
       state.generation += 1;
+      state.cancel.abort();
       state.connection?.close();
       state.connection = undefined;
     }
@@ -231,6 +232,8 @@ export class Simulators {
   // Ends the link and whatever start or reconnect is under way. The device keeps running.
   private moveOn(checkout: RunCheckout, state: CheckoutSimulator): number {
     state.generation += 1;
+    state.cancel.abort();
+    state.cancel = new AbortController();
     state.connection?.close();
     state.connection = undefined;
     this.changed(checkout);

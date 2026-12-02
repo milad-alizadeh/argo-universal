@@ -38,11 +38,19 @@ interface Build {
   args: string[];
   cwd: string;
   udid: string;
+  signal: AbortSignal;
   // Called when the command has done its work without exiting, such as `expo run:ios` streaming the app's log.
   settled?: (finish: () => void) => void;
 }
 
-function runBuild({ command, args, cwd, udid, settled }: Build): Promise<void> {
+function runBuild({
+  command,
+  args,
+  cwd,
+  udid,
+  signal,
+  settled,
+}: Build): Promise<void> {
   return new Promise((done, fail) => {
     let ended = false;
     let output = '';
@@ -55,18 +63,36 @@ function runBuild({ command, args, cwd, udid, settled }: Build): Promise<void> {
       env: { ...process.env, CI: '1', ARGO_DEVICE_UDID: udid },
     });
 
-    const timer = setTimeout(() => {
-      if (child.pid !== undefined) process.kill(-child.pid, 'SIGTERM');
-    }, buildTimeoutMs);
+    const endGroup = (): void => {
+      // The group may be gone already.
+      if (child.pid !== undefined)
+        try {
+          process.kill(-child.pid, 'SIGTERM');
+        } catch {
+          child.kill('SIGTERM');
+        }
+    };
+
+    const timer = setTimeout(endGroup, buildTimeoutMs);
+
+    signal.addEventListener('abort', endGroup, { once: true });
+    if (signal.aborted) endGroup();
 
     for (const stream of [child.stdout, child.stderr])
       stream.on('data', (chunk: Buffer) => {
         output = (output + chunk.toString()).slice(-maxOutputCharacters);
       });
 
-    child.on('error', fail);
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
     child.on('close', (code) => {
       clearTimeout(timer);
+      signal.removeEventListener('abort', endGroup);
+
+      if (signal.aborted)
+        return fail(new Error('The native build was stopped.'));
 
       if (code === 0 || ended) return done();
       fail(failureOf(output, code));
@@ -74,8 +100,7 @@ function runBuild({ command, args, cwd, udid, settled }: Build): Promise<void> {
 
     settled?.(() => {
       ended = true;
-
-      if (child.pid !== undefined) process.kill(-child.pid, 'SIGTERM');
+      endGroup();
     });
   });
 }
@@ -100,10 +125,11 @@ async function installedSince(
 function endWhenInstalled(
   { udid, bundleId }: { udid: string; bundleId: string },
   since: number,
+  signal: AbortSignal,
 ): (finish: () => void) => void {
   return (finish) => {
     void (async (): Promise<void> => {
-      while (Date.now() - since < buildTimeoutMs) {
+      while (!signal.aborted && Date.now() - since < buildTimeoutMs) {
         if (await installedSince(udid, bundleId, since)) {
           await sleep(launchGraceMs);
 
@@ -125,15 +151,17 @@ async function generatesIos(root: string): Promise<boolean> {
   return ignore.split('\n').some((line) => /^\/?ios\/?$/u.test(line.trim()));
 }
 
+type Request = Parameters<NativeToolchain['build']>[0];
+
+// A device id and a bundle id reach a command line, so neither may read as an option or carry a shell word.
+const safeWord = /^[A-Za-z0-9][A-Za-z0-9.-]*$/u;
+
 async function buildWithExpo({
   root,
   udid,
   bundleId,
-}: {
-  root: string;
-  udid: string;
-  bundleId: string;
-}): Promise<void> {
+  signal,
+}: Request): Promise<void> {
   // Prebuild again so a change to app.json or a config plugin reaches the native project before it is built.
   if (await generatesIos(root))
     await runBuild({
@@ -141,6 +169,7 @@ async function buildWithExpo({
       args: ['expo', 'prebuild', '--platform', 'ios'],
       cwd: root,
       udid,
+      signal,
     });
 
   await runBuild({
@@ -156,7 +185,8 @@ async function buildWithExpo({
     ],
     cwd: root,
     udid,
-    settled: endWhenInstalled({ udid, bundleId }, Date.now()),
+    signal,
+    settled: endWhenInstalled({ udid, bundleId }, Date.now(), signal),
   });
 }
 
@@ -168,13 +198,20 @@ async function buildWithExpo({
 export const expoToolchain: NativeToolchain = {
   fingerprint: (root) =>
     createProjectHashAsync(root, { platforms: ['ios'], silent: true }),
-  build: ({ root, udid, bundleId, command }) =>
-    command === undefined
-      ? buildWithExpo({ root, udid, bundleId })
+  build: (request) => {
+    const { root, udid, bundleId, command, signal } = request;
+
+    if (!safeWord.test(udid) || !safeWord.test(bundleId))
+      return Promise.reject(new Error('That device or app id is not valid.'));
+
+    return command === undefined
+      ? buildWithExpo(request)
       : runBuild({
           command: '/bin/sh',
           args: ['-c', command],
           cwd: root,
           udid,
-        }),
+          signal,
+        });
+  },
 };

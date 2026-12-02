@@ -1,5 +1,5 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { basename, join, relative, resolve } from 'node:path';
+import { readdir, readFile, realpath } from 'node:fs/promises';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import type { RunStatusResult } from '@repo/contracts';
 import { z } from 'zod';
 import type { RunConfigurations } from '../runs/run-configurations';
@@ -78,8 +78,21 @@ export async function expoApps(checkoutPath: string): Promise<ExpoApp[]> {
   const inside = await readdir(apps).catch(() => []);
   const folders = [checkoutPath, ...inside.map((name) => join(apps, name))];
   const found = await Promise.all(folders.map(appIn));
+  const real = await realpath(checkoutPath).catch(() => checkoutPath);
 
-  return found.filter((app): app is ExpoApp => app !== undefined);
+  const contained = await Promise.all(
+    found.map(async (app) => {
+      if (!app) return undefined;
+      const path = await realpath(app.folder).catch(() => '');
+
+      // An app folder that links out of the Checkout is not the Checkout's app.
+      return path === real || path.startsWith(`${real}${sep}`)
+        ? app
+        : undefined;
+    }),
+  );
+
+  return contained.filter((app): app is ExpoApp => app !== undefined);
 }
 
 type Row = RunStatusResult['configurations'][number];

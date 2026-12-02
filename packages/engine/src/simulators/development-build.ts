@@ -72,6 +72,7 @@ async function startPlay(
     target,
     checkout,
     rebuild: request.rebuild,
+    signal: state.cancel.signal,
   };
 
   await surface.start(checkout, state, {
