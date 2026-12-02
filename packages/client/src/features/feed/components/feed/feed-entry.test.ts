@@ -48,6 +48,25 @@ describe('withLiveHeader', () => {
     ]);
   });
 
+  it('keeps a retry its own line below a group', () => {
+    const retry: LiveHeader = {
+      text: 'Retrying in 5s',
+      source: { type: 'retry' },
+      startedAt: 1_000,
+    };
+
+    const settled: FeedViewItem = { ...openGroup, state: 'settled' };
+
+    expect(withLiveHeader([settled], retry)).toEqual([
+      settled,
+      { type: 'live_header', liveHeader: retry, toolCall: undefined },
+    ]);
+    expect(withLiveHeader([openGroup], retry)).toEqual([
+      openGroup,
+      { type: 'live_header', liveHeader: retry, toolCall: undefined },
+    ]);
+  });
+
   it('titles a settled group with the same line the Session row shows', () => {
     const settled: FeedViewItem = { ...openGroup, state: 'settled' };
 

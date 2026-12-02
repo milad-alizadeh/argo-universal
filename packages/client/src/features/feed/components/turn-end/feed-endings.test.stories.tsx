@@ -90,10 +90,11 @@ async function expectThought(
   ).not.toBeInTheDocument();
 
   if (state === 'open') {
-    // With no redundant group, thinking remains an independent live status.
+    // The thought titles the command before it, so the Turn's work reads as one line.
     await expect(
-      canvas.getByRole('status', { name: `${thoughtTitle} 18s` }),
+      canvas.getByRole('button', { name: `${thoughtTitle} 18s` }),
     ).toBeVisible();
+    await expect(canvas.queryByRole('status')).not.toBeInTheDocument();
     await expect(canvas.queryByText(summaryTitle)).not.toBeInTheDocument();
     await expect(canvas.getByRole('img', { name: 'Solving' })).toBeVisible();
   } else {

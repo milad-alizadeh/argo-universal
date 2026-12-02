@@ -64,32 +64,27 @@ const workGroup = (item: ToolWork): FeedGroup => ({
   items: [item],
 });
 
-// A request, a retry and a thought stand on their own; only the Turn's work joins the Tool call before it.
+// Tool calls with no Agent text between them read as one line; a retry is about reaching the model, so it stands alone.
 type SourceType = LiveHeaderValue['source']['type'];
 
-const joinsWork = (source: SourceType): boolean =>
-  ['working', 'tool_call'].includes(source);
+const joinsWork = (source: SourceType): boolean => source !== 'retry';
 
-function wrappedWork(
-  item: FeedViewItem,
-  source: SourceType,
-): FeedGroup | undefined {
-  return isToolWork(item) && joinsWork(source) ? workGroup(item) : undefined;
-}
+const wrappedWork = (item: FeedViewItem): FeedGroup | undefined =>
+  isToolWork(item) ? workGroup(item) : undefined;
 
 function newestGroup(
   newest: FeedViewItem | undefined,
   source: SourceType,
 ): FeedGroup | undefined {
-  if (!newest) return undefined;
+  if (!newest || !joinsWork(source)) return undefined;
 
-  return isGroup(newest) ? newest : wrappedWork(newest, source);
+  return isGroup(newest) ? newest : wrappedWork(newest);
 }
 
 /*
  * The drawn items, then the live header while it shows. A group last takes it as its title, and so
- * does a lone Tool call while the Agent works, wrapped in a group of its own: the Turn's work reads
- * as one row, and the Feed and the Session row say one line.
+ * does a lone Tool call, wrapped in a group of its own: the Turn's work reads as one row, and the
+ * Feed and the Session row say one line. A retry keeps a line of its own.
  */
 export function withLiveHeader(
   drawnItems: FeedViewItem[],

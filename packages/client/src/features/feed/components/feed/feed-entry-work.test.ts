@@ -16,6 +16,18 @@ const thought: LiveHeader = {
   startedAt: 1_000,
 };
 
+const request: LiveHeader = {
+  text: 'Thinking',
+  source: { type: 'request' },
+  startedAt: 1_000,
+};
+
+const retry: LiveHeader = {
+  text: 'Retrying in 5s',
+  source: { type: 'retry' },
+  startedAt: 1_000,
+};
+
 const settledCall: FeedViewItem = { type: 'tool_call', row: completedCommand };
 
 describe('withLiveHeader beside a lone Tool call', () => {
@@ -37,10 +49,28 @@ describe('withLiveHeader beside a lone Tool call', () => {
     expect(withLiveHeader([settledCall], null)).toEqual([settledCall]);
   });
 
-  it('keeps a thought its own line', () => {
-    expect(withLiveHeader([settledCall], thought)).toEqual([
+  // Tool calls with no Agent text between them read as one line, whatever the Agent does next.
+  it.each([thought, request])(
+    'wraps the Tool call in a group a $source.type header titles',
+    (header) => {
+      expect(withLiveHeader([settledCall], header)).toEqual([
+        {
+          type: 'group',
+          id: completedCommand.id,
+          title: expect.any(String),
+          state: 'settled',
+          items: [settledCall],
+          liveHeader: header,
+        },
+      ]);
+    },
+  );
+
+  // A retry is about reaching the model, not the Turn's work, so it stands on its own.
+  it('keeps a retry its own line', () => {
+    expect(withLiveHeader([settledCall], retry)).toEqual([
       settledCall,
-      { type: 'live_header', liveHeader: thought, toolCall: undefined },
+      { type: 'live_header', liveHeader: retry, toolCall: undefined },
     ]);
   });
 
