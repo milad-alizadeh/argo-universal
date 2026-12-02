@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
 import { readRunConfigurations } from '../runs/run-configurations';
 import { FolderBuildStore } from './build-store';
-import { inspectorMetroLink, runFileSaver } from './expo-runs';
+import { inspectorMetroLink, listsApp, runFileSaver } from './expo-runs';
 
 const writeIndex = async (
   root: string,
@@ -89,6 +89,7 @@ it('adds to an existing file and keeps its comments and other Runs', async () =>
 
 type InspectorTarget = {
   description: string;
+  appId?: string;
   title?: string;
   deviceName?: string;
 };
@@ -144,25 +145,40 @@ it('keeps nothing it cannot find, and remembers what each device holds', async (
   await expect(store.installed({ ...device, udid: 'u2' })).resolves.toBe('k2');
 });
 
-it('does not take the same app on another device for the one Play opened', async () => {
-  const port = await metroAnswering([
-    { description: fixtureBundle, deviceName: 'iPhone 17' },
-  ]);
+const listing = (...targets: { description: string; deviceName?: string }[]) =>
+  listsApp(targets, { bundleId: fixtureBundle, deviceName: 'iPhone 17 Pro' });
+
+it('takes the app listed for this device, and falls back to the bundle id when Metro omits or mismatches the name', () => {
+  expect(
+    listing({ description: fixtureBundle, deviceName: 'iPhone 17 Pro' }),
+  ).toBe(true);
+  expect(listing({ description: fixtureBundle })).toBe(true);
+  expect(
+    listing({ description: fixtureBundle, deviceName: 'Other name' }),
+  ).toBe(true);
+  expect(
+    listing({ description: 'dev.someone.else', deviceName: 'iPhone 17 Pro' }),
+  ).toBe(false);
+  expect(listing()).toBe(false);
+});
+
+it('prefers the target named for the device when the app is listed on two', () => {
+  expect(
+    listing(
+      { description: fixtureBundle, deviceName: 'iPhone 17' },
+      { description: fixtureBundle, deviceName: 'iPhone 17 Pro' },
+    ),
+  ).toBe(true);
+});
+
+it('asks the Metro it was given and finds the app whether or not the target names a device', async () => {
+  const bare = await metroAnswering([{ description: fixtureBundle }]);
 
   await expect(
     inspectorMetroLink.connected({
-      port,
+      port: bare,
       bundleId: fixtureBundle,
       deviceName: 'iPhone 17 Pro',
-      timeoutMs: 0,
-    }),
-  ).resolves.toBe(false);
-
-  await expect(
-    inspectorMetroLink.connected({
-      port,
-      bundleId: fixtureBundle,
-      deviceName: 'iPhone 17',
       timeoutMs: 0,
     }),
   ).resolves.toBe(true);
@@ -254,4 +270,25 @@ it('keeps builds private, drops the least recently used past the cap, and reads 
   expect((await readdir(root)).filter((name) => name.endsWith('.tmp'))).toEqual(
     [],
   );
+});
+
+it('finds the app in the shape Metro really lists it: the bundle id in appId, the device by name, a generic description', async () => {
+  const port = await metroAnswering([
+    {
+      description: 'React Native Bridgeless [C++ connection]',
+      title: `${fixtureBundle} (Argo 2625 QA)`,
+      appId: fixtureBundle,
+      deviceName: 'Argo 2625 QA',
+    },
+  ]);
+
+  for (const deviceName of ['Argo 2625 QA', 'Renamed device', undefined])
+    await expect(
+      inspectorMetroLink.connected({
+        port,
+        bundleId: fixtureBundle,
+        deviceName,
+        timeoutMs: 0,
+      }),
+    ).resolves.toBe(true);
 });

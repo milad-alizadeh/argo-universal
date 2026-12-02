@@ -25,6 +25,27 @@ const sleep = (ms: number): Promise<void> =>
     setTimeout(done, ms);
   });
 
+type InspectorTarget = z.output<typeof Targets>[number];
+
+/*
+ * Whether Metro lists the app. A target named for the device wins; when no target carries that name, which is also the case when
+ * Metro leaves the name out, the app listed under its bundle id is the one.
+ */
+export function listsApp(
+  targets: InspectorTarget[],
+  { bundleId, deviceName }: { bundleId: string; deviceName?: string },
+): boolean {
+  const ofApp = targets.filter(
+    (target) => target.description === bundleId || target.appId === bundleId,
+  );
+
+  return (
+    ofApp.some(
+      (target) => deviceName !== undefined && target.deviceName === deviceName,
+    ) || ofApp.length > 0
+  );
+}
+
 interface Looking {
   port: number;
   bundleId: string;
@@ -50,14 +71,7 @@ const connectedNow = async ({
 
     const targets = Targets.safeParse(await response.json());
 
-    return (
-      targets.success &&
-      targets.data.some(
-        (target) =>
-          (target.description === bundleId || target.appId === bundleId) &&
-          (deviceName === undefined || target.deviceName === deviceName),
-      )
-    );
+    return targets.success && listsApp(targets.data, { bundleId, deviceName });
   } catch {
     // Metro that does not answer in time, or a look that was ended, has no app connected.
     return false;
