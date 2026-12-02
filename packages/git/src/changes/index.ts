@@ -19,3 +19,10 @@ export type { CheckoutFile } from './parse';
 export { hasUncommittedFiles } from './uncommitted';
 
 export { readWorktree } from './status';
+
+export {
+  readCommittedFile,
+  readFileVersions,
+  type CommittedFile,
+  type FileVersions,
+} from './versions';
