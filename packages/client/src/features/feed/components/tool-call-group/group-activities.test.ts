@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import type { FeedGroup } from '../../view/feed-view';
-import { runningRead } from '../tool-call.mocks';
+import { runningRead, toolCallGroupMock } from '../tool-call.mocks';
 import {
+  bodyLiveCall,
+  headerLiveCall,
   liveHeaderOf,
   liveToolCall,
   titledLiveCall,
@@ -55,4 +57,17 @@ const describedRead: FeedGroup = {
 it('keeps a read disclosure when the live header adds a different description', () => {
   expect(titledLiveCall(describedRead)).toBeUndefined();
   expect(visibleActivities(describedRead)).toEqual(describedRead.items);
+});
+
+const { running } = toolCallGroupMock;
+
+if (running.items.filter((item) => item.type !== 'thought').length < 2)
+  throw new Error('Recorded catalog needs a running call behind other rows');
+
+it('keeps a running call behind other rows as a row of its own (#2837)', () => {
+  expect(headerLiveCall(running)).toBeDefined();
+  expect(bodyLiveCall(running)).toBeUndefined();
+  expect(visibleActivities(running)).toEqual(
+    running.items.filter((item) => item.type !== 'thought'),
+  );
 });

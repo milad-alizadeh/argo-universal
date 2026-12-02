@@ -8,10 +8,10 @@ import { useLiveHeaderTitle } from '../live-header/live-header';
 import { ToolCallDisclosure } from '../tool-call-disclosure';
 import {
   activityKey,
+  bodyLiveCall,
   liveHeaderOf,
   liveToolCall,
   showsDuration,
-  headerLiveCall,
   headerToolCall,
   visibleActivities,
 } from './group-activities';
@@ -59,7 +59,7 @@ function GroupActivities({
 
 // One component whether or not a live header titles the group, so the header coming and going keeps the open state.
 function GroupBody(props: ToolCallGroupProps): React.JSX.Element {
-  const live = headerLiveCall(props.group);
+  const live = bodyLiveCall(props.group);
 
   return (
     <GroupLiveId value={live?.toolCall.id}>

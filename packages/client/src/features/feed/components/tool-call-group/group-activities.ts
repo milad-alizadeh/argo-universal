@@ -194,9 +194,19 @@ export function headerLiveCall(group: FeedGroup): LiveToolCall {
   return titled ?? openLive(group);
 }
 
-// The call the group's title names says its title once: its row leaves the list but for any detail, which draws without a title.
-export function visibleActivities(group: FeedGroup): FeedActivity[] {
+/*
+ * The call whose body the group's disclosure owns: the one its title names, only while that call leads the group, so the
+ * body sits right under the title. Behind other rows the call keeps its own row and header (#2044, #2837).
+ */
+export function bodyLiveCall(group: FeedGroup): LiveToolCall {
   const live = headerLiveCall(group);
+
+  return live && leadsGroup(group, live.toolCall.id) ? live : undefined;
+}
+
+// The call whose body the group's title owns says its title once: its row leaves the list but for any detail, which draws without a title.
+export function visibleActivities(group: FeedGroup): FeedActivity[] {
+  const live = bodyLiveCall(group);
   const drawn = drawnActivities(group);
 
   if (!live) return drawn;
