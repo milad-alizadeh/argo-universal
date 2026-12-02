@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { SimulatorDevice, SimulatorFamily } from '@repo/contracts';
 import { z } from 'zod';
+import type { BuildHost } from './play-ports';
 import type { SimulatorHost } from './simulator-ports';
 
 const run = promisify(execFile);
@@ -56,7 +57,7 @@ export function devicesOf(listing: DeviceListing): SimulatorDevice[] {
 const alreadyIn = (state: 'Booted' | 'Shutdown', error: Error): boolean =>
   error.message.includes(`current state: ${state}`);
 
-const simctl = (...args: string[]): Promise<{ stdout: string }> =>
+export const simctl = (...args: string[]): Promise<{ stdout: string }> =>
   run('xcrun', ['simctl', ...args], { maxBuffer: maxListBytes });
 
 // The Server Device's Xcode `simctl`, touching only the device it is told to.
@@ -80,5 +81,27 @@ export const simctlHost: SimulatorHost = {
   },
   launchApp: async (udid, bundleId) => {
     await simctl('launch', udid, bundleId);
+  },
+};
+
+// Where an app lives on a device, which `simctl` only knows once the app is installed.
+export const appContainer = async (
+  udid: string,
+  bundleId: string,
+): Promise<string> =>
+  (await simctl('get_app_container', udid, bundleId, 'app')).stdout.trim();
+
+// Installing, finding and opening apps on the one device named, as `simctl` does it.
+export const simctlBuildHost: BuildHost = {
+  hasApp: (udid, bundleId) =>
+    appContainer(udid, bundleId).then(
+      () => true,
+      () => false,
+    ),
+  installApp: async (udid, appPath) => {
+    await simctl('install', udid, appPath);
+  },
+  openUrl: async (udid, url) => {
+    await simctl('openurl', udid, url);
   },
 };

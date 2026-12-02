@@ -57,7 +57,12 @@ export interface BuildHost {
 
 // Whether the app on the device is connected to a Metro, which is the proof it loaded this Metro's JavaScript.
 export interface MetroLink {
-  connected: (request: { port: number; bundleId: string }) => Promise<boolean>;
+  connected: (request: {
+    port: number;
+    bundleId: string;
+    // How long to wait for the app to appear; a minute and a half by default.
+    timeoutMs?: number;
+  }) => Promise<boolean>;
 }
 
 export interface MetroRuns {

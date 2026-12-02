@@ -133,7 +133,7 @@ const feedModuleRuns = (
     now: Date.now,
   });
 
-  return { runs, simulators: createSimulators(runs) };
+  return { runs, simulators: createSimulators(runs, host.home) };
 };
 
 const feedPlugins = (

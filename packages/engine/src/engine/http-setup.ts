@@ -147,7 +147,7 @@ async function prepareHttpSetup(
     appNavigation: new AppNavigation({ serverId }),
     localNetworkAccess: networkAccessOf(options),
     runs,
-    simulators: createSimulators(runs, options.simulatorPorts),
+    simulators: createSimulators(runs, options.home, options.simulatorPorts),
   };
 }
 

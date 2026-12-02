@@ -1,7 +1,10 @@
 import type { Runs } from '../runs';
+import { FolderBuildStore } from './build-store';
 import { CheckoutAppFinder } from './checkout-apps';
+import { inspectorMetroLink, runFileSaver } from './expo-runs';
+import { expoToolchain } from './expo-toolchain';
 import { IdbCompanions } from './idb-companion';
-import { simctlHost } from './simctl-host';
+import { simctlBuildHost, simctlHost } from './simctl-host';
 import type { SimulatorsInput } from './simulator-ports';
 import { Simulators } from './simulators';
 
@@ -15,11 +18,23 @@ export type SimulatorPorts = Partial<SimulatorsInput>;
 // The Simulators of this Server Device, over its own Xcode and Homebrew's idb_companion unless told otherwise.
 export const createSimulators = (
   runs: Runs,
+  home: string,
   ports: SimulatorPorts = {},
 ): Simulators =>
   new Simulators({
     host: simctlHost,
     companions: new IdbCompanions(),
     apps: new CheckoutAppFinder(runs),
+    play: {
+      toolchain: expoToolchain,
+      store: new FolderBuildStore(home),
+      metro: inspectorMetroLink,
+      runs: {
+        start: (checkout, name) =>
+          runs.start({ ...checkout, manual: true }, name),
+      },
+      saver: runFileSaver,
+      host: simctlBuildHost,
+    },
     ...ports,
   });
