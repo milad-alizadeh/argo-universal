@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   escapeRegex,
   ownerOf,
+  ensureSocketBase,
   socketBase,
   socketFolderFor,
   socketIn,
@@ -150,6 +151,7 @@ function linkOf(
  */
 // A folder of this start's own, after any orphan of a dead Server is ended.
 async function prepareSocket(udid: string): Promise<string> {
+  await ensureSocketBase();
   await reapOrphans();
 
   const folder = socketFolderFor(udid);
@@ -202,6 +204,7 @@ export class IdbCompanions implements DeviceCompanions {
     } catch (error) {
       client.close();
       endCompanion(child);
+      await removeFolder(folder);
 
       throw error;
     }

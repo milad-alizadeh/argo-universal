@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { lstat, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /*
@@ -15,14 +16,13 @@ const hashLength = 8;
 
 const nonceBytes = 3;
 
+export const udidHash = (udid: string): string =>
+  createHash('sha256').update(udid).digest('hex').slice(0, hashLength);
+
 export const socketFolderFor = (udid: string, pid = process.pid): string =>
   join(
     socketBase(),
-    [
-      pid,
-      createHash('sha256').update(udid).digest('hex').slice(0, hashLength),
-      randomBytes(nonceBytes).toString('hex'),
-    ].join('-'),
+    [pid, udidHash(udid), randomBytes(nonceBytes).toString('hex')].join('-'),
   );
 
 export const socketIn = (folder: string): string => join(folder, 'c.sock');
@@ -36,3 +36,34 @@ export function ownerOf(folderName: string): number | undefined {
 
 export const escapeRegex = (text: string): string =>
   text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+
+// The group and other permission bits are the mode's low six; any set means someone else can open the folder.
+const groupAndOtherSpan = 0o100;
+
+const ownerOnly = 0o700;
+
+/*
+ * Makes the base if it is missing, then requires a real directory this user owns that nobody else can open. Someone else's
+ * folder, a symlink or a loose mode is refused, never changed or adopted, since a socket in it could be read or replaced.
+ */
+export async function ensureSocketBase(
+  base = socketBase(),
+  uid = process.getuid?.() ?? 0,
+): Promise<void> {
+  await mkdir(base, { recursive: true, mode: ownerOnly });
+
+  const info = await lstat(base);
+
+  if (!info.isDirectory())
+    throw new Error(`${base} is not a plain folder, so Argo will not use it.`);
+
+  if (info.uid !== uid)
+    throw new Error(
+      `${base} belongs to another user, so Argo will not use it.`,
+    );
+
+  if (info.mode % groupAndOtherSpan !== 0)
+    throw new Error(
+      `${base} can be opened by others, so Argo will not use it.`,
+    );
+}
