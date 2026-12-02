@@ -19,6 +19,7 @@ export const agentDriving: SimulatorStatus = {
   ],
   selected: 'iphone-17-pro',
   build: 'installed',
+  appRun: null,
   phase: { kind: 'live' },
   control: 'agent',
 };

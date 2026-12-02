@@ -132,16 +132,28 @@ function OpenSessionView(session: HeadedSession): React.JSX.Element {
 const withTerminalLink = (
   props: OpenSessionViewProps,
   panels: SessionPanels,
-): OpenSessionViewProps =>
-  props.simulator
-    ? {
-        ...props,
-        simulator: {
-          ...props.simulator,
-          onOpenTerminal: (name) => panels.select(runTabKey(name)),
-        },
-      }
-    : props;
+): OpenSessionViewProps => {
+  const { simulator, runs } = props;
+
+  if (!simulator) return props;
+
+  return {
+    ...props,
+    simulator: {
+      ...simulator,
+      onOpenTerminal: (name) => panels.select(runTabKey(name)),
+    },
+    // Play on the Run that starts the app's Metro opens the app in the Simulator, which starts that Run itself.
+    runs: runs && {
+      ...runs,
+      onStart: (name) => {
+        if (name !== simulator.status.appRun) return runs.onStart(name);
+        simulator.onPlay();
+        panels.select(simulatorTabKey);
+      },
+    },
+  };
+};
 
 const openHeader = (
   props: OpenSessionViewProps,

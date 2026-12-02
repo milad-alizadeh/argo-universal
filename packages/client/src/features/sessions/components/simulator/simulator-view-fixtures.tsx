@@ -57,6 +57,7 @@ const live: SimulatorStatus = {
   devices,
   selected: iphone17Pro.udid,
   build: 'metro',
+  appRun: 'expo',
   phase: { kind: 'live' },
   control: 'agent',
 };
@@ -110,4 +111,34 @@ export const reconnectingLong: SimulatorStatus = {
 export const metroStopped: SimulatorStatus = {
   ...live,
   phase: { kind: 'metro-stopped', runName: 'expo' },
+};
+
+export const chooseApp: SimulatorStatus = {
+  ...live,
+  phase: {
+    kind: 'choose',
+    candidates: [
+      {
+        id: 'run:mobile',
+        label: 'mobile · Expo',
+        kind: 'expo',
+        source: 'run-configuration',
+        detail: 'apps/mobile · Run Configuration',
+      },
+      {
+        id: 'script:ios',
+        label: 'ios script',
+        kind: 'expo',
+        source: 'script',
+        detail: 'apps/mobile · package.json script',
+      },
+      {
+        id: 'found:shop',
+        label: 'shop · Expo',
+        kind: 'expo',
+        source: 'discovered',
+        detail: 'apps/shop · found by looking, not run before',
+      },
+    ],
+  },
 };

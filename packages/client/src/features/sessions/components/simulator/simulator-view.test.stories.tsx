@@ -7,6 +7,7 @@ import { SimulatorView } from './simulator-view';
 import {
   AppScreen,
   agentDriving,
+  chooseApp,
   metroFailed,
   personInControl,
   reconnectingLong,
@@ -16,6 +17,8 @@ const simulator = {
   status: agentDriving,
   onOpen: fn(),
   onSelect: fn(),
+  onPlay: fn(),
+  onChoose: fn(),
   onShutdown: fn(),
   onTakeControl: fn(),
   onHandBack: fn(),
@@ -65,9 +68,7 @@ export const FailureOffersTheRunsTerminalOnceAndATry: Story = {
     await expect(args.simulator.onOpenTerminal).toHaveBeenCalledWith('expo');
 
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
-    await expect(args.simulator.onSelect).toHaveBeenCalledWith(
-      agentDriving.selected,
-    );
+    await expect(args.simulator.onPlay).toHaveBeenCalledTimes(1);
   },
 };
 
@@ -97,5 +98,38 @@ export const ShutsTheDeviceDownFromItsOwnMenu: Story = {
       agentDriving.selected,
     );
     await expect(args.simulator.onSelect).not.toHaveBeenCalled();
+  },
+};
+
+export const RunsTheAppThatWasPicked: Story = {
+  args: { simulator: { ...simulator, status: chooseApp } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('radio', { name: 'ios script' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Run' }));
+    await expect(args.simulator.onChoose).toHaveBeenCalledWith('script:ios');
+  },
+};
+
+export const RunsTheFirstAppWhenNothingIsPicked: Story = {
+  args: { simulator: { ...simulator, status: chooseApp } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Run' }));
+    await expect(args.simulator.onChoose).toHaveBeenCalledWith('run:mobile');
+  },
+};
+
+export const RebuildsNativeFromTheDeviceMenu: Story = {
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Device actions' }),
+    );
+
+    const rebuild = await screen.findByRole('menuitem', {
+      name: 'Rebuild native',
+    });
+
+    await settleOverlays(rebuild);
+    await userEvent.click(rebuild);
+    await expect(args.simulator.onRebuildNative).toHaveBeenCalledTimes(1);
   },
 };

@@ -20,6 +20,7 @@ const unavailable: SimulatorStatus = {
   devices: [],
   selected: null,
   build: null,
+  appRun: null,
   phase: null,
   control: 'agent',
 };
@@ -87,11 +88,13 @@ export function useSessionSimulator(
   const trpc = useTRPC();
   const status = useSimulatorStatus(sessionId, active);
   const select = useMutation(trpc.simulator.select.mutationOptions());
+  const play = useMutation(trpc.simulator.play.mutationOptions());
+  const rebuild = useMutation(trpc.simulator.rebuildNative.mutationOptions());
   const shutdown = useMutation(trpc.simulator.shutdown.mutationOptions());
   const takeControl = useMutation(trpc.simulator.takeControl.mutationOptions());
   const handBack = useMutation(trpc.simulator.handBack.mutationOptions());
 
-  const message = [select, shutdown, takeControl, handBack].find(
+  const message = [select, play, rebuild, shutdown, takeControl, handBack].find(
     (mutation) => mutation.error,
   )?.error?.message;
 
@@ -101,6 +104,18 @@ export function useSessionSimulator(
     status,
     onSelect: (udid) => select.mutate({ sessionId, udid }),
     onOpen: () => select.mutate({ sessionId }),
+    onPlay: () =>
+      play.mutate({ sessionId, udid: status.selected ?? undefined }),
+    onChoose: (candidateId) =>
+      play.mutate({
+        sessionId,
+        udid: status.selected ?? undefined,
+        candidateId,
+      }),
+    onRebuildNative:
+      status.build === 'metro'
+        ? () => rebuild.mutate({ sessionId })
+        : undefined,
     onShutdown: (udid) => shutdown.mutate({ sessionId, udid }),
     onTakeControl: () => takeControl.mutate({ sessionId }),
     onHandBack: () => handBack.mutate({ sessionId }),

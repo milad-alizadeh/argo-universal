@@ -7,6 +7,7 @@ import { SimulatorView } from './simulator-view';
 import {
   AppScreen,
   agentDriving,
+  chooseApp,
   installedBuild,
   metroFailed,
   metroStopped,
@@ -35,6 +36,8 @@ const simulator = {
   now: 72_000,
   onOpen: fn(),
   onSelect: fn(),
+  onPlay: fn(),
+  onChoose: fn(),
   onShutdown: fn(),
   onTakeControl: fn(),
   onHandBack: fn(),
@@ -85,6 +88,8 @@ export const ReconnectingLong: Story = {
   args: withStatus(reconnectingLong),
 };
 
+export const ChooseApp: Story = { args: withStatus(chooseApp) };
+
 export const MetroStopped: Story = { args: withStatus(metroStopped) };
 
 export const PhoneAgentDriving: Story = { args: { compact: true } };
@@ -103,4 +108,8 @@ export const PhoneFailed: Story = {
 
 export const PhoneReconnecting: Story = {
   args: { compact: true, ...withStatus(reconnecting) },
+};
+
+export const PhoneChooseApp: Story = {
+  args: { compact: true, ...withStatus(chooseApp) },
 };
