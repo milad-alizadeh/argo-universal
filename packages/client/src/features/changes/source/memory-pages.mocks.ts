@@ -1,3 +1,4 @@
+import type { FileImages } from '../view/changes-images';
 import type {
   ChangesSummary,
   SessionChangesOutput,
@@ -21,6 +22,8 @@ export interface MemoryCatalog {
   // Smaller than the Server's pages, so a story reaches the end of each in a few scrolls.
   filesPerPage?: number;
   linesPerPage?: number;
+  // A changed image's sides by path; an image without an entry shows the binary file's row.
+  images?: Readonly<Record<string, FileImages>>;
 }
 
 type Hunks = FileDiff['hunks'];

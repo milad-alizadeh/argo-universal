@@ -3,11 +3,17 @@ import type * as React from 'react';
 import { View } from 'react-native';
 import { ChangesFiles } from './changes-files';
 import {
+  addedImage,
   binaryFile,
   deletedFiles,
   loadingDiffs,
   manyFiles,
+  modifiedImage,
+  removedImage,
   renamedFile,
+  svgImage,
+  undecodableImage,
+  unreadableImage,
 } from './changes-files-fixtures';
 
 const meta = {
@@ -15,7 +21,7 @@ const meta = {
   component: ChangesFiles,
   decorators: [
     (Story): React.JSX.Element => (
-      <View className="h-80 w-full">
+      <View className="h-[32rem] w-full">
         <Story />
       </View>
     ),
@@ -29,6 +35,7 @@ const meta = {
     onComparisonChange: { control: false },
     onLoadDiff: { control: false },
     onViewedChange: { control: false },
+    images: { control: false },
   },
   args: renamedFile,
 } satisfies Meta<typeof ChangesFiles>;
@@ -51,3 +58,21 @@ export const LoadingDiffs: Story = { args: loadingDiffs };
 
 // Each file's header sticks to the top while its diff scrolls under it, then the next header pushes it off.
 export const ManyFiles: Story = { args: manyFiles };
+
+// A modified image: the old side under the Comparison's name, the new under the Checkout, each with its sizes.
+export const ModifiedImage: Story = { args: modifiedImage };
+
+// An added image shows only its new side.
+export const AddedImage: Story = { args: addedImage };
+
+// A removed image shows only its old side.
+export const RemovedImage: Story = { args: removedImage };
+
+// An SVG is drawn, with a switch to its lines in its header; against uncommitted work its old side is the last commit.
+export const SvgImage: Story = { args: svgImage };
+
+// An image the Server would not read keeps the binary file's row.
+export const UnreadableImage: Story = { args: unreadableImage };
+
+// An image the Device cannot decode keeps the binary file's row.
+export const UndecodableImage: Story = { args: undecodableImage };

@@ -1,4 +1,9 @@
-import type { ChangesViewProps } from '../../view/changes-view-props';
+import type { FileDiff } from '#features/feed';
+import type { ChangesImages, FileImages } from '../../view/changes-images';
+import type {
+  ChangedFile,
+  ChangesViewProps,
+} from '../../view/changes-view-props';
 
 const noop = (): void => {};
 
@@ -111,4 +116,134 @@ export const manyFiles = {
       { pages: [[{ header: '@@ -0,0 +1,8 @@', lines: changedLines }]] },
     ]),
   ),
+} satisfies ChangesViewProps;
+
+const svgUri = (size: number, body: string): string =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 200 200">${body}</svg>`,
+  )}`;
+
+// A logo on a clear ground, before and after a redraw, so the checkerboard shows round each.
+const oldLogo = {
+  uri: svgUri(
+    512,
+    '<circle cx="100" cy="100" r="92" fill="#2F55D4"/><path d="M100 46L150 140H50Z" fill="#fff"/>',
+  ),
+  bytes: 18_412,
+};
+
+const newLogo = {
+  uri: svgUri(
+    1024,
+    '<circle cx="100" cy="100" r="92" fill="#F0A73A"/><path d="M100 40L156 146H44Z" fill="#1F1A10"/>',
+  ),
+  bytes: 41_204,
+};
+
+const oldIcon = {
+  uri: svgUri(
+    24,
+    '<path d="M25 96L170 33L117 175L96 112Z" fill="none" stroke="#0A0A0A" stroke-width="13" stroke-linejoin="round"/>',
+  ),
+  bytes: 812,
+};
+
+const newIcon = {
+  uri: svgUri(
+    24,
+    '<path d="M25 96L170 33L117 175L96 112Z" fill="#0A0A0A" stroke="#0A0A0A" stroke-width="13" stroke-linejoin="round"/>',
+  ),
+  bytes: 1_104,
+};
+
+type Images = Readonly<Record<string, FileImages | null>>;
+
+const imagesOf = (images: Images): ChangesImages => ({
+  useFileImages: (path) => images[path],
+});
+
+const binary = (
+  path: string,
+  operation: 'add' | 'delete' | 'modify',
+): ChangedFile => ({ path, operation, added: 0, removed: 0, binary: true });
+
+const noLines = { pages: [[]] };
+
+// A modified image: the branch's version and the Checkout's, side by side, or stacked on a phone.
+export const modifiedImage = {
+  ...base,
+  files: [binary('assets/logo.png', 'modify')],
+  diffs: { 'assets/logo.png': noLines },
+  images: imagesOf({ 'assets/logo.png': { old: oldLogo, new: newLogo } }),
+} satisfies ChangesViewProps;
+
+// A new image has only the Checkout's side.
+export const addedImage = {
+  ...base,
+  files: [binary('assets/hero.png', 'add')],
+  diffs: { 'assets/hero.png': noLines },
+  images: imagesOf({ 'assets/hero.png': { old: null, new: newLogo } }),
+} satisfies ChangesViewProps;
+
+// A deleted image has only the branch's side.
+export const removedImage = {
+  ...base,
+  files: [binary('assets/splash.png', 'delete')],
+  diffs: { 'assets/splash.png': noLines },
+  images: imagesOf({ 'assets/splash.png': { old: oldLogo, new: null } }),
+} satisfies ChangesViewProps;
+
+const svgHunks: FileDiff['hunks'] = [
+  {
+    header: '@@ -1,3 +1,4 @@',
+    lines: [
+      { kind: 'context', number: 1, text: '<svg viewBox="0 0 24 24">' },
+      {
+        kind: 'removed',
+        number: 2,
+        text: '  <path d="M3 11.5L20.5 4L14 21Z" fill="none"/>',
+      },
+      {
+        kind: 'added',
+        number: 2,
+        text: '  <path d="M3 11.5L20.5 4L14 21Z" fill="currentColor"/>',
+      },
+      {
+        kind: 'added',
+        number: 3,
+        text: '  <path d="M11.5 13.5L20.5 4" stroke="white"/>',
+      },
+      { kind: 'context', number: 4, text: '</svg>' },
+    ],
+  },
+];
+
+// An SVG is drawn by default; its header switches to its lines.
+export const svgImage = {
+  ...base,
+  comparison: { kind: 'uncommitted' } as const,
+  files: [{ path: 'assets/icons/send.svg', operation: 'modify', added: 2, removed: 1 }],
+  diffs: { 'assets/icons/send.svg': { pages: [svgHunks] } },
+  images: imagesOf({ 'assets/icons/send.svg': { old: oldIcon, new: newIcon } }),
+} satisfies ChangesViewProps;
+
+// The Server would not read it, too large or not an image after all: today's binary row stays.
+export const unreadableImage = {
+  ...base,
+  files: [binary('assets/hero@3x.png', 'modify')],
+  diffs: { 'assets/hero@3x.png': noLines },
+  images: imagesOf({ 'assets/hero@3x.png': null }),
+} satisfies ChangesViewProps;
+
+// The Device cannot decode either side, as a HEIC on the web: today's binary row stays.
+export const undecodableImage = {
+  ...base,
+  files: [binary('assets/photo.heic', 'modify')],
+  diffs: { 'assets/photo.heic': noLines },
+  images: imagesOf({
+    'assets/photo.heic': {
+      old: { uri: 'data:image/heic;base64,AAAA', bytes: 2_048_000 },
+      new: { uri: 'data:image/heic;base64,AAAB', bytes: 2_101_000 },
+    },
+  }),
 } satisfies ChangesViewProps;

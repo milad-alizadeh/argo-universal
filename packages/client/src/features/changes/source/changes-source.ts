@@ -4,6 +4,7 @@ import type {
   SessionComparison,
 } from '@repo/contracts';
 import type { FileDiff } from '#features/feed';
+import type { FileImages } from '../view/changes-images';
 
 // A token that is a new object whenever the Checkout may have changed; only its identity is read.
 export type ChangesRevision = object;
@@ -64,4 +65,9 @@ export interface ChangesSource {
   ) => Loaded<DiffPage>[];
   // Reloads what is open whenever the scope's revision changes.
   useRefresh: (scope: ChangesScope) => void;
+  // A changed image's two sides: undefined while they load, null when they cannot.
+  useFileImages: (
+    query: ChangesQuery,
+    path: string,
+  ) => FileImages | null | undefined;
 }

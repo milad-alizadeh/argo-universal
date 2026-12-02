@@ -1,4 +1,5 @@
 import {
+  type BlobRef,
   type SessionBranchesOutput,
   type SessionChangesOutput,
   type SessionDiffInput,
@@ -11,8 +12,9 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
-import { type ClientError, useTRPC } from '#features/connection';
-import { toFileDiffs } from '#features/feed';
+import { type ClientError, useBlobUrl, useTRPC } from '#features/connection';
+import { toFileDiffs, useBlobRefUri } from '#features/feed';
+import type { FileImages, ImageSide } from '../view/changes-images';
 import {
   type ChangesQuery,
   type ChangesScope,
@@ -134,10 +136,12 @@ const changesReload =
     const whole = { cancelRefetch: false };
     const files = trpc.session.changes.infiniteQueryFilter({ sessionId });
     const diffs = trpc.session.diff.queryFilter({ sessionId });
+    const images = trpc.media.diffImages.queryFilter({ sessionId });
 
     await Promise.all([
       queryClient.invalidateQueries(files, whole),
       queryClient.invalidateQueries(diffs, whole),
+      queryClient.invalidateQueries(images, whole),
     ]);
   };
 
@@ -164,10 +168,38 @@ function useServerRefresh({ sessionId, open, revision }: ChangesScope): void {
   }, [pacer, open, revision]);
 }
 
+// A side's address on this Device; empty until a paired Server's copy arrives, when nothing is drawn yet.
+function useImageSide(blob: BlobRef | null | undefined): ImageSide | null {
+  const uri = useBlobRefUri(useBlobUrl(), blob ?? undefined);
+
+  return blob && uri !== '' ? { uri, bytes: blob.bytes } : null;
+}
+
+// The Server stores each side as a Blob named by its bytes; the Changes reload asks again when the Checkout changes.
+function useServerFileImages(
+  query: ChangesQuery,
+  path: string,
+): FileImages | null | undefined {
+  const trpc = useTRPC();
+  const read = useQuery(
+    trpc.media.diffImages.queryOptions(
+      { sessionId: query.sessionId, comparison: query.comparison, path },
+      { enabled: query.open, retry: false },
+    ),
+  );
+  const old = useImageSide(read.data?.old);
+  const current = useImageSide(read.data?.new);
+
+  if (read.isError) return null;
+
+  return read.data && { old, new: current };
+}
+
 // The Server's Changes over tRPC: the files a page at a time, each opened file's diff a page of lines at a time.
 export const serverChanges: ChangesSource = {
   useBranches: useServerBranches,
   useFiles: useServerFiles,
   useDiffPages: useServerDiffPages,
   useRefresh: useServerRefresh,
+  useFileImages: useServerFileImages,
 };

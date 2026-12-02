@@ -1,5 +1,6 @@
 import type { FileDiff } from '#features/feed';
 import type { ChangedFile, FileDiffPages } from './changes-view-props';
+import { isImagePath, isSvgPath } from './changes-images';
 import { idle, settled } from './diff-pages-state';
 
 /*
@@ -13,16 +14,24 @@ export type ChangesItem =
   | { kind: 'header'; key: string; file: ChangedFile }
   | { kind: 'page'; key: string; file: ChangedFile; hunks: FileDiff['hunks'] }
   | { kind: 'more'; key: string; file: ChangedFile; nextPages: number }
-  | { kind: 'status'; key: string; file: ChangedFile; diff: FileDiffPages };
+  | { kind: 'status'; key: string; file: ChangedFile; diff: FileDiffPages }
+  | { kind: 'image'; key: string; file: ChangedFile; diff: FileDiffPages };
 
 export type DiffItem = Extract<
   ChangesItem,
-  { kind: 'page' | 'more' | 'status' }
+  { kind: 'page' | 'more' | 'status' | 'image' }
 >;
+
+const diffKinds: ReadonlySet<ChangesItem['kind']> = new Set([
+  'page',
+  'more',
+  'status',
+  'image',
+]);
 
 // The items under a file's header; the rest are the list's own parts.
 export const isDiffItem = (item: ChangesItem): item is DiffItem =>
-  item.kind === 'page' || item.kind === 'more' || item.kind === 'status';
+  diffKinds.has(item.kind);
 
 export interface ChangesItems {
   items: ChangesItem[];
@@ -34,7 +43,12 @@ export interface ChangesItems {
 
 type Diffs = Readonly<Record<string, FileDiffPages>>;
 
-type Lists = { folded: ReadonlySet<string>; diffs: Diffs };
+type Lists = {
+  folded: ReadonlySet<string>;
+  diffs: Diffs;
+  // The SVGs shown as their lines rather than drawn.
+  lines: ReadonlySet<string>;
+};
 
 const hasLines = (diff: FileDiffPages): boolean =>
   diff.pages.some((hunks) => hunks.length > 0);
@@ -88,11 +102,30 @@ const headerItem = (file: ChangedFile): ChangesItem => ({
   file,
 });
 
-const openedItems = (file: ChangedFile, lists: Lists): ChangesItem[] =>
-  lists.folded.has(file.path) ? [] : diffItems(file, lists.diffs[file.path]);
+// An image is drawn in place of its diff, unless it is an SVG asked to show its lines.
+export const drawsImage = (
+  path: string,
+  lines: ReadonlySet<string>,
+): boolean => isImagePath(path) && !(isSvgPath(path) && lines.has(path));
+
+// The image row carries its file's diff, so a failed image falls back to the row the diff would have drawn.
+const imageItems = (file: ChangedFile, diff?: FileDiffPages): ChangesItem[] =>
+  diff ? [{ kind: 'image', key: `image:${file.path}`, file, diff }] : [];
+
+function openedItems(file: ChangedFile, lists: Lists): ChangesItem[] {
+  if (lists.folded.has(file.path)) return [];
+  const diff = lists.diffs[file.path];
+
+  return drawsImage(file.path, lists.lines)
+    ? imageItems(file, diff)
+    : diffItems(file, diff);
+}
 
 // Open files enter the list with their first diff page or its error.
-function readyFile({ path }: ChangedFile, { folded, diffs }: Lists): boolean {
+function readyFile(
+  { path }: ChangedFile,
+  { folded, diffs }: Pick<Lists, 'folded' | 'diffs'>,
+): boolean {
   if (folded.has(path)) return true;
 
   return Object.hasOwn(diffs, path) && firstPageReady(diffs[path]);
@@ -111,12 +144,15 @@ const allItems = (files: readonly ChangedFile[], lists: Lists): ChangesItem[] =>
     ...openedItems(file, lists),
   ]);
 
+const noLines: ReadonlySet<string> = new Set();
+
 export function changesItems(
   files: readonly ChangedFile[],
   folded: ReadonlySet<string>,
   diffs: Diffs,
+  lines = noLines,
 ): ChangesItems {
-  const lists = { folded, diffs };
+  const lists = { folded, diffs, lines };
   const ready = files.filter((file) => readyFile(file, lists));
   const items = allItems(ready, lists);
 

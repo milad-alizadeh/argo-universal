@@ -19,6 +19,8 @@ export interface FileHeaderProps {
   onOpenChange: (open: boolean) => void;
   viewed?: boolean;
   onViewedChange?: (viewed: boolean) => void;
+  // A control for how the file's body draws, after its counts, such as an SVG's choice of image or lines.
+  accessory?: React.ReactNode;
 }
 
 const toggleClassName = contentActionClass({
@@ -154,7 +156,7 @@ function WidePathToggle(props: FileHeaderProps): React.JSX.Element {
 type RowProps = FileHeaderProps & { compact?: boolean };
 
 /*
- * One row at every width: the path (scrolling sideways on a phone), a Deleted Pill, the counts and the Viewed mark, 16 in from each
+ * One row at every width: the path (scrolling sideways on a phone), a Deleted Pill, the counts, any accessory and the Viewed mark, 16 in from each
  * side. A phone draws the mark as a bare circle; a wider window adds its "Viewed" label and a tooltip.
  */
 function FileHeaderRow(props: RowProps): React.JSX.Element {
@@ -163,6 +165,7 @@ function FileHeaderRow(props: RowProps): React.JSX.Element {
       <PathToggle {...props} scroll={props.compact} />
       <DeletedPill file={props.file} />
       <ChangeCounts file={props.file} />
+      {props.accessory}
       <ViewedMark {...props} compact={props.compact} />
     </View>
   );
