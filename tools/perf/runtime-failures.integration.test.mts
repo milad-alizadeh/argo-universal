@@ -77,7 +77,8 @@ it('retains a timeout with missing phases and cancels only its own still-active 
   const trial = await observeRuntimeTurn(host.target, {
     id: randomUUID(),
     prompt: 'Wait without producing a response',
-    timeoutMs: 200,
+    // The held Agent never answers, so the deadline only has to outlast dispatch on a slow runner; at 200 ms CI timed out before the Turn existed and skipped cleanup.
+    timeoutMs: 2_000,
   });
 
   expect(trial).toMatchObject({
