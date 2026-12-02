@@ -170,7 +170,11 @@ function explicit({ checkoutPath, apps, file, rows }: TargetSources): Found[] {
             run: {
               name: configuration.name,
               saved: true,
-              draft: { command: configuration.command, cwd: configuration.cwd },
+              draft: {
+                command: configuration.command,
+                cwd: configuration.cwd,
+                env: configuration.env,
+              },
             },
             buildCommand: configuration.app?.build,
           },
@@ -219,6 +223,7 @@ function scripts({ checkoutPath, apps, file }: TargetSources): Found[] {
                   draft: {
                     command: `npm run ${script} -- --port $PORT`,
                     cwd: where(checkoutPath, app.folder),
+                    env: {},
                   },
                 },
               },
@@ -249,6 +254,7 @@ function discovered({ checkoutPath, apps, file }: TargetSources): Found[] {
             draft: {
               command: 'npx expo start --dev-client --port $PORT',
               cwd: where(checkoutPath, app.folder),
+              env: {},
             },
           },
         },

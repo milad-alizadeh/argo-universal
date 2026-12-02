@@ -35,6 +35,27 @@ export const createSimulators = (
       },
       saver: runFileSaver,
       host: simctlBuildHost,
+      // Another Checkout holds the app while its Metro is ready and lists it on that device.
+      holds: async (holder, { bundleId, deviceName }) => {
+        const { configurations } = await runs.view
+          .status(holder)
+          .catch(() => ({ configurations: [] }));
+
+        const looks = configurations.flatMap(({ status, port }) =>
+          status === 'ready' && port !== null
+            ? [
+                inspectorMetroLink.connected({
+                  port,
+                  bundleId,
+                  deviceName,
+                  timeoutMs: 0,
+                }),
+              ]
+            : [],
+        );
+
+        return (await Promise.all(looks)).some(Boolean);
+      },
     },
     ...ports,
   });

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { applyEdits, modify, parse } from 'jsonc-parser';
+import { TRPCError } from '@trpc/server';
+import { applyEdits, modify, parse, type ParseError } from 'jsonc-parser';
 import { z } from 'zod';
 import { runConfigurationsFile } from '../runs/run-configurations';
 import { writeRunDraft } from '../runs/write-run-draft';
@@ -15,6 +16,7 @@ const Targets = z.array(
   z.object({
     description: z.string().optional(),
     appId: z.string().optional(),
+    deviceName: z.string().optional(),
   }),
 );
 
@@ -23,42 +25,61 @@ const sleep = (ms: number): Promise<void> =>
     setTimeout(done, ms);
   });
 
-const connectedNow = async (
-  port: number,
-  bundleId: string,
-): Promise<boolean> => {
+interface Looking {
+  port: number;
+  bundleId: string;
+  deviceName?: string;
+  signal?: AbortSignal;
+}
+
+const lookMs = 2_000;
+
+const connectedNow = async ({
+  port,
+  bundleId,
+  deviceName,
+  signal,
+}: Looking): Promise<boolean> => {
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/json/list`);
+    const response = await fetch(`http://127.0.0.1:${port}/json/list`, {
+      signal: AbortSignal.any([
+        AbortSignal.timeout(lookMs),
+        ...(signal ? [signal] : []),
+      ]),
+    });
+
     const targets = Targets.safeParse(await response.json());
 
     return (
       targets.success &&
       targets.data.some(
-        ({ description, appId }) =>
-          description === bundleId || appId === bundleId,
+        (target) =>
+          (target.description === bundleId || target.appId === bundleId) &&
+          (deviceName === undefined || target.deviceName === deviceName),
       )
     );
   } catch {
-    // Metro that does not answer yet has no app connected.
+    // Metro that does not answer in time, or a look that was ended, has no app connected.
     return false;
   }
 };
 
 /*
  * The proof that the development client loaded from this Metro: Metro's own inspector lists the app once it has loaded the
- * bundle and connected. Only the port Play was given is asked, so another Checkout's Metro is never consulted.
+ * bundle and connected, on the device named. Only the port Play was given is asked, so another Checkout's Metro is never
+ * consulted for this one's app.
  */
 export const inspectorMetroLink: MetroLink = {
-  connected: async ({ port, bundleId, timeoutMs = connectTimeoutMs }) => {
+  connected: async ({ timeoutMs = connectTimeoutMs, ...looking }) => {
     const deadline = Date.now() + timeoutMs;
 
     // Asked at least once, so a zero wait is a single look.
-    if (await connectedNow(port, bundleId)) return true;
+    if (await connectedNow(looking)) return true;
 
-    while (Date.now() < deadline) {
+    while (Date.now() < deadline && !looking.signal?.aborted) {
       await sleep(pollEveryMs);
 
-      if (await connectedNow(port, bundleId)) return true;
+      if (await connectedNow(looking)) return true;
     }
 
     return false;
@@ -67,12 +88,35 @@ export const inspectorMetroLink: MetroLink = {
 
 const formatting = { insertSpaces: true, tabSize: 2 };
 
+const refusal = (message: string): TRPCError =>
+  new TRPCError({ code: 'BAD_REQUEST', message });
+
+// The file with the Run added. A file that does not parse or is not a list of configurations is never rewritten.
 const withRun = (source: string, run: MetroRun): string => {
-  const parsed: unknown = parse(source, [], { allowTrailingComma: true });
+  const errors: ParseError[] = [];
+
+  // A file that is not there yet is read as empty.
+  const parsed: unknown =
+    source.trim() === ''
+      ? {}
+      : parse(source, errors, { allowTrailingComma: true });
+
+  if (errors.length > 0)
+    throw refusal(
+      `${runConfigurationsFile} is not valid, so the Run was not saved. Fix the file and play again.`,
+    );
 
   const existing = z
     .object({ configurations: z.array(z.unknown()) })
     .safeParse(parsed);
+
+  const empty =
+    source.trim() === '' || z.strictObject({}).safeParse(parsed).success;
+
+  if (!existing.success && !empty)
+    throw refusal(
+      `${runConfigurationsFile} has no "configurations" list, so the Run was not saved. Add the Run to it by hand.`,
+    );
 
   const configuration = {
     name: run.name,
@@ -90,25 +134,29 @@ const withRun = (source: string, run: MetroRun): string => {
       source,
       ['configurations', existing.data.configurations.length],
       configuration,
-      {
-        formattingOptions: formatting,
-        isArrayInsertion: true,
-      },
+      { formattingOptions: formatting, isArrayInsertion: true },
     ),
   );
 };
 
+const missing = (error: NodeJS.ErrnoException): boolean =>
+  error.code === 'ENOENT';
+
 /*
  * Saves a script or a discovered command as a Run Configuration in the Checkout's `.argo/run.json`, keeping the rest of the
- * file as it was, comments included. The new Run says it serves an Expo app, so it is explicit from then on.
+ * file as it was, comments included. The new Run says it serves an Expo app, so it is explicit from then on. A file that is
+ * not valid is left exactly as it is.
  */
 export const runFileSaver: RunSaver = {
   save: async ({ checkoutPath }, run) => {
     const source = await readFile(
       join(checkoutPath, runConfigurationsFile),
       'utf8',
-    ).catch(() => '{}');
+    ).catch((error: NodeJS.ErrnoException) => {
+      if (missing(error)) return '';
+      throw error;
+    });
 
-    await writeRunDraft(checkoutPath, withRun(source, run), true);
+    await writeRunDraft(checkoutPath, withRun(source, run), source !== '');
   },
 };

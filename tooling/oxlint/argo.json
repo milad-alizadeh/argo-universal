@@ -2526,7 +2526,6 @@
         "packages/engine/src/sessions/shells/shell-group-members.ts",
         "packages/engine/src/sessions/shells/shell-launch.ts",
         "packages/engine/src/simulators/expo-toolchain.ts",
-        "packages/engine/src/simulators/expo-toolchain.ts",
         "packages/engine/src/simulators/idb-companion.ts",
         "packages/engine/src/simulators/simctl-host.ts",
         "apps/desktop/scripts/storybook-mac.mts"

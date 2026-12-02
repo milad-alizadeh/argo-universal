@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
+import { shellEnvironment } from '../agents';
 import { expoToolchain } from './expo-toolchain';
 
 const udid = 'ABCD-1234';
@@ -25,6 +26,7 @@ const build = async (
     udid,
     bundleId,
     command,
+    env: {},
     signal,
   });
 
@@ -75,6 +77,7 @@ it('refuses a device or app id that could read as an option', async () => {
         udid: bad,
         bundleId,
         command: 'true',
+        env: {},
         signal,
       }),
     ).rejects.toThrow(/not valid/u);
@@ -85,7 +88,24 @@ it('refuses a device or app id that could read as an option', async () => {
       udid,
       bundleId: '--erase',
       command: 'true',
+      env: {},
       signal,
     }),
   ).rejects.toThrow(/not valid/u);
+});
+
+it('runs a build command in the login shell’s environment with the Run’s own values on top', async () => {
+  const root = await folder();
+  const login = await shellEnvironment(root);
+
+  await expect(
+    expoToolchain.build({
+      root,
+      udid,
+      bundleId,
+      command: `test "$PATH" = '${login['PATH']}' && test "$FROM_RUN" = one`,
+      env: { FROM_RUN: 'one' },
+      signal: new AbortController().signal,
+    }),
+  ).resolves.toBeUndefined();
 });

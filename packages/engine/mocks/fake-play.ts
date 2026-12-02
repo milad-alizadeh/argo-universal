@@ -1,4 +1,5 @@
 import type { RunStartResult } from '@repo/contracts';
+import type { RunCheckout } from '../src/runs';
 import type {
   BuildOnDevice,
   PlayPorts,
@@ -22,6 +23,7 @@ export const expoTarget: PlayTarget = {
     draft: {
       command: 'expo start --dev-client --port $PORT',
       cwd: 'apps/mobile',
+      env: {},
     },
   },
 };
@@ -61,6 +63,12 @@ export class FakePlay {
   public readonly saved: string[] = [];
   // What each device holds: `udid|bundleId` to the key of its build.
   public readonly devices = new Map<string, string>();
+  // Who opened each app on each device, kept the way the store keeps it across a Server restart.
+  public readonly holders = new Map<string, RunCheckout>();
+  // Whether another Checkout's Metro still lists the app on the device.
+  public holderActive = false;
+  public installFails: string | undefined;
+  public storeFails: string | undefined;
   // The Metro Run's start result: ready on `metroPort`, unless a test makes it fail.
   public metroResult: RunStartResult = {
     ready: true,
@@ -76,6 +84,7 @@ export class FakePlay {
   public readonly ports: PlayPorts = {
     toolchain: {
       fingerprint: async () => this.fingerprint,
+      environment: async () => 'xcode-1|arm64',
       build: async ({ root, udid, command, signal }) => {
         this.buildSignal = signal;
         this.buildSignals.push(signal);
@@ -94,7 +103,16 @@ export class FakePlay {
         this.calls.push(`keep ${key}`);
         this.cache.set(key, `/cache/${installed.bundleId}.app`);
       },
-      installed: async (device) => this.devices.get(deviceKey(device)),
+      installed: async (device) => {
+        if (this.storeFails) throw new Error(this.storeFails);
+
+        return this.devices.get(deviceKey(device));
+      },
+      holder: async (device) => this.holders.get(deviceKey(device)),
+      claim: async (device, checkout) => {
+        this.calls.push(`claim ${device.udid} ${checkout.checkoutPath}`);
+        this.holders.set(deviceKey(device), checkout);
+      },
       markInstalled: async (device, key) => {
         this.devices.set(deviceKey(device), key);
       },
@@ -119,11 +137,18 @@ export class FakePlay {
         this.saved.push(run.name);
       },
     },
+    holds: async (holder, { bundleId, deviceName }) => {
+      this.calls.push(`holds ${holder.checkoutPath} ${bundleId} ${deviceName}`);
+
+      return this.holderActive;
+    },
     host: {
       hasApp: async (udid, bundleId) =>
         this.devices.has(deviceKey({ udid, bundleId })),
       installApp: async (udid, appPath) => {
         this.calls.push(`install ${udid} ${appPath}`);
+
+        if (this.installFails) throw new Error(this.installFails);
       },
       terminateApp: async (udid, bundleId) => {
         this.calls.push(`terminate ${udid} ${bundleId}`);

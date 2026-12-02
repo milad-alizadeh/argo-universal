@@ -45,11 +45,15 @@ function Message({
         <StartupFailure
           {...phase}
           onOpenTerminal={onOpenTerminal}
-          onTryAgain={() =>
-            status.build === 'metro'
-              ? onPlay()
-              : status.selected && onSelect(status.selected)
-          }
+          onTryAgain={() => {
+            if (status.build !== 'metro')
+              return status.selected && onSelect(status.selected);
+
+            // A build that failed is built again, not skipped for a cached one.
+            return phase.step === 'build' && simulator.onRebuildNative
+              ? simulator.onRebuildNative()
+              : onPlay();
+          }}
         />
       );
     case 'metro-stopped':

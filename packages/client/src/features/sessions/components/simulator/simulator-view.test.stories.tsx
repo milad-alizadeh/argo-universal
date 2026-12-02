@@ -7,6 +7,7 @@ import { SimulatorView } from './simulator-view';
 import {
   AppScreen,
   agentDriving,
+  buildFailed,
   chooseApp,
   metroFailed,
   personInControl,
@@ -131,5 +132,14 @@ export const RebuildsNativeFromTheDeviceMenu: Story = {
     await settleOverlays(rebuild);
     await userEvent.click(rebuild);
     await expect(args.simulator.onRebuildNative).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const TryAgainAfterABuildFailureBuildsAgain: Story = {
+  args: { simulator: { ...simulator, status: buildFailed } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(args.simulator.onRebuildNative).toHaveBeenCalledTimes(1);
+    await expect(args.simulator.onPlay).not.toHaveBeenCalled();
   },
 };

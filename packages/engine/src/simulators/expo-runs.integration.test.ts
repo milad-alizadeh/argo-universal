@@ -1,9 +1,11 @@
 import {
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
+  stat,
   writeFile,
 } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -13,6 +15,14 @@ import { expect, it, onTestFinished } from 'vitest';
 import { readRunConfigurations } from '../runs/run-configurations';
 import { FolderBuildStore } from './build-store';
 import { inspectorMetroLink, runFileSaver } from './expo-runs';
+
+const writeIndex = async (
+  root: string,
+  index: Record<string, string>,
+): Promise<void> => {
+  await mkdir(root, { recursive: true });
+  await writeFile(join(root, 'installed.json'), JSON.stringify(index));
+};
 
 const folder = async (): Promise<string> => {
   const path = await realpath(await mkdtemp(join(tmpdir(), 'argo-expo-runs-')));
@@ -33,6 +43,7 @@ const run = {
   draft: {
     command: 'npx expo start --dev-client --port $PORT',
     cwd: mobileFolder,
+    env: {},
   },
 };
 
@@ -76,7 +87,11 @@ it('adds to an existing file and keeps its comments and other Runs', async () =>
   });
 });
 
-type InspectorTarget = { description: string; title?: string };
+type InspectorTarget = {
+  description: string;
+  title?: string;
+  deviceName?: string;
+};
 
 const metroAnswering = async (targets: InspectorTarget[]): Promise<number> => {
   const server = createServer((_request, response) => {
@@ -127,4 +142,116 @@ it('keeps nothing it cannot find, and remembers what each device holds', async (
 
   await expect(store.installed(device)).resolves.toBe('k1');
   await expect(store.installed({ ...device, udid: 'u2' })).resolves.toBe('k2');
+});
+
+it('does not take the same app on another device for the one Play opened', async () => {
+  const port = await metroAnswering([
+    { description: fixtureBundle, deviceName: 'iPhone 17' },
+  ]);
+
+  await expect(
+    inspectorMetroLink.connected({
+      port,
+      bundleId: fixtureBundle,
+      deviceName: 'iPhone 17 Pro',
+      timeoutMs: 0,
+    }),
+  ).resolves.toBe(false);
+
+  await expect(
+    inspectorMetroLink.connected({
+      port,
+      bundleId: fixtureBundle,
+      deviceName: 'iPhone 17',
+      timeoutMs: 0,
+    }),
+  ).resolves.toBe(true);
+});
+
+it('stops waiting when the viewer moves on', async () => {
+  const stop = new AbortController();
+  const port = await metroAnswering([]);
+
+  const waiting = inspectorMetroLink.connected({
+    port,
+    bundleId: fixtureBundle,
+    signal: stop.signal,
+  });
+
+  setTimeout(() => stop.abort(), 200);
+
+  await expect(waiting).resolves.toBe(false);
+});
+
+it('gives up on a Metro that never answers instead of waiting on it', async () => {
+  const server = createServer(() => void 0);
+
+  await new Promise<void>((listening) => {
+    server.listen(0, '127.0.0.1', listening);
+  });
+  onTestFinished(() => {
+    server.closeAllConnections();
+  });
+  onTestFinished(() => void server.close());
+
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : 0;
+  const started = Date.now();
+
+  await expect(
+    inspectorMetroLink.connected({
+      port,
+      bundleId: fixtureBundle,
+      timeoutMs: 0,
+    }),
+  ).resolves.toBe(false);
+  expect(Date.now() - started).toBeLessThan(5_000);
+});
+
+it('never rewrites a run.json that does not parse', async () => {
+  const path = await folder();
+  const broken = '{ "configurations": [ { "name": "web" ';
+  await mkdir(join(path, '.argo'));
+  await writeFile(runFile(path), broken);
+
+  await expect(
+    runFileSaver.save({ projectId: 'p', checkoutPath: path }, run),
+  ).rejects.toThrow(/not valid/u);
+  await expect(readFile(runFile(path), 'utf8')).resolves.toBe(broken);
+});
+
+it('never rewrites a run.json that has groups and no configurations list', async () => {
+  const path = await folder();
+  const groupsOnly = '{ "groups": { "all": { "members": [] } } }';
+  await mkdir(join(path, '.argo'));
+  await writeFile(runFile(path), groupsOnly);
+
+  await expect(
+    runFileSaver.save({ projectId: 'p', checkoutPath: path }, run),
+  ).rejects.toThrow(/no "configurations" list/u);
+  await expect(readFile(runFile(path), 'utf8')).resolves.toBe(groupsOnly);
+});
+
+it('keeps builds private, drops the least recently used past the cap, and reads an older index', async () => {
+  const home = await folder();
+  const store = new FolderBuildStore(home);
+  const device = { udid: 'udid-one', bundleId: fixtureBundle };
+  const root = join(home, 'simulator-builds');
+
+  await writeIndex(root, { 'udid-one|dev.argo.fixture': 'old-key' });
+  await expect(store.installed(device)).resolves.toBe('old-key');
+  await expect(store.holder(device)).resolves.toBeUndefined();
+
+  await store.claim(device, { projectId: 'p', checkoutPath: '/c' });
+  await expect(store.holder(device)).resolves.toEqual({
+    projectId: 'p',
+    checkoutPath: '/c',
+  });
+  await expect(store.installed(device)).resolves.toBe('old-key');
+
+  expect((await stat(root)).mode & 0o777).toBe(0o700);
+  expect((await stat(join(root, 'installed.json'))).mode & 0o777).toBe(0o600);
+  expect((await readdir(root)).filter((name) => name.endsWith('.tmp'))).toEqual(
+    [],
+  );
 });

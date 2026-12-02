@@ -111,6 +111,16 @@ export const metroFailed: SimulatorStatus = {
   },
 };
 
+export const buildFailed: SimulatorStatus = {
+  ...live,
+  phase: {
+    kind: 'failed',
+    step: 'build',
+    reason: 'The native build failed.',
+    runName: null,
+  },
+};
+
 export const reconnecting: SimulatorStatus = {
   ...live,
   phase: { kind: 'reconnecting', attempts: 1 },

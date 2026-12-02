@@ -49,7 +49,7 @@ const url = `exp+fixture://expo-development-client/?url=${metroUrl}&disableOnboa
 
 const runStart = 'run.start expo';
 
-const firstKey = 'hash-1|ios|debug';
+const firstKey = 'hash-1|ios|debug|xcode-1|arm64';
 
 it('builds the first time, keeps the build by its fingerprint, and opens the app on this Checkout’s Metro', async () => {
   const { fake, simulators } = setup();
@@ -58,6 +58,7 @@ it('builds the first time, keeps the build by its fingerprint, and opens the app
 
   await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
   expect(fake.calls).toEqual([
+    `claim ${iphone.udid} /checkout`,
     `boot ${iphone.udid}`,
     `connect ${iphone.udid}`,
     `build ${iphone.udid} ${expoTarget.root}`,
@@ -88,7 +89,7 @@ it('builds again when a native input changed the fingerprint', async () => {
   await simulators.play(checkout, { udid: iphone.udid });
 
   expect(builds(fake.calls)).toHaveLength(2);
-  expect(fake.calls).toContain('keep hash-2|ios|debug');
+  expect(fake.calls).toContain('keep hash-2|ios|debug|xcode-1|arm64');
 });
 
 it('builds when compatibility cannot be verified', async () => {
@@ -310,4 +311,76 @@ it('ends and opens nothing on a device another Checkout holds, so its app is nev
   expect(fake.calls.some((call) => /terminate|open |build /u.test(call))).toBe(
     false,
   );
+});
+
+it('ends a failing install as a failed start at the build step, not left starting', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.play(checkout, { udid: iphone.udid });
+  await simulators.play(checkout, { udid: secondIphone.udid });
+  fake.play.devices.clear();
+  fake.play.installFails = 'install refused';
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toMatchObject({
+    kind: 'failed',
+    step: 'build',
+    reason: 'install refused',
+  });
+});
+
+it('ends a throwing store as a failed start, not left starting', async () => {
+  const { fake, simulators } = setup();
+  fake.play.storeFails = 'disk is full';
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toMatchObject({
+    kind: 'failed',
+    reason: 'disk is full',
+  });
+});
+
+it('refuses a device another Checkout held before a Server restart while its Metro still lists the app', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.play(otherCheckout, { udid: iphone.udid });
+
+  // The Server restarts: nothing is remembered in memory, only what the store kept.
+  const restarted = new Simulators(fake.input);
+  fake.calls.length = 0;
+  fake.play.holderActive = true;
+  await restarted.play(checkout, { udid: iphone.udid });
+
+  await expect(restarted.status(checkout)).resolves.toMatchObject({
+    phase: {
+      kind: 'failed',
+      reason: expect.stringContaining('Another Checkout'),
+    },
+  });
+  expect(fake.calls).toEqual(['holds /other dev.argo.fixture iPhone 17 Pro']);
+});
+
+it('takes a device another Checkout held before a restart once its Metro no longer lists the app', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.play(otherCheckout, { udid: iphone.udid });
+
+  const restarted = new Simulators(fake.input);
+  fake.play.holderActive = false;
+  await restarted.play(checkout, { udid: iphone.udid });
+
+  await expect(restarted.status(checkout)).resolves.toMatchObject({
+    phase: { kind: 'live' },
+  });
+  expect(fake.calls).toContain(`claim ${iphone.udid} /checkout`);
+});
+
+it('builds again on Try again after a build failure, even when a cached build fits', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.play(checkout, { udid: iphone.udid });
+  await simulators.rebuildNative(checkout);
+
+  expect(builds(fake.calls)).toHaveLength(2);
 });

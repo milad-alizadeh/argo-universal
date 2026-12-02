@@ -2,7 +2,7 @@ import type { SimulatorPhase } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { playApp, type PlayStart } from './play-app';
 import { decideTarget, type DeviceOwners, type Targets } from './play-choice';
-import type { PlayTarget } from './play-ports';
+import type { BuildOnDevice, PlayPorts, PlayTarget } from './play-ports';
 import type { SimulatorsInput } from './simulator-ports';
 import {
   checkoutKey,
@@ -52,6 +52,28 @@ function heldElsewhere(
   return holder !== undefined;
 }
 
+/*
+ * The Server forgot who opened an app on a device when it restarted, so the store remembers: another Checkout's entry holds the
+ * device while that Checkout's Metro still lists the app on it.
+ */
+async function heldAcrossRestart(
+  { input }: BuildSurface,
+  play: PlayPorts,
+  { checkout, on }: { checkout: RunCheckout; on: BuildOnDevice },
+): Promise<boolean> {
+  const holder = await play.store.holder(on);
+
+  if (!holder || checkoutKey(holder) === checkoutKey(checkout)) return false;
+
+  const deviceName = (await input.host.list()).find(
+    ({ udid }) => udid === on.udid,
+  )?.name;
+
+  return deviceName === undefined
+    ? false
+    : play.holds(holder, { bundleId: on.bundleId, deviceName });
+}
+
 async function startPlay(
   surface: BuildSurface,
   { checkout, state, request }: Omit<BuildOpening, 'targets'>,
@@ -65,7 +87,13 @@ async function startPlay(
   if (heldElsewhere(surface, checkout, { device, bundleId: target.bundleId }))
     return surface.show(checkout, state, takenDevice);
 
+  const on = { udid: device, bundleId: target.bundleId };
+
+  if (await heldAcrossRestart(surface, play, { checkout, on }))
+    return surface.show(checkout, state, takenDevice);
+
   surface.owners.claim(device, target.bundleId, checkoutKey(checkout));
+  await play.store.claim(on, checkout);
 
   const start: PlayStart = {
     device,

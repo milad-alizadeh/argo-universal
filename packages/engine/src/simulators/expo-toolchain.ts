@@ -1,7 +1,10 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
+import { arch } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { createProjectHashAsync } from '@expo/fingerprint';
+import { shellEnvironment } from '../agents';
 import type { NativeToolchain } from './play-ports';
 import { appContainer } from './simctl-host';
 
@@ -38,9 +41,13 @@ interface Build {
   args: string[];
   cwd: string;
   udid: string;
+  env: Record<string, string>;
   signal: AbortSignal;
-  // Called when the command has done its work without exiting, such as `expo run:ios` streaming the app's log.
-  settled?: (finish: () => void) => void;
+  /*
+   * Called when the command has done its work without exiting, such as `expo run:ios` streaming the app's log. `stop` ends
+   * when the build is stopped or the command exits.
+   */
+  settled?: (finish: () => void, stop: AbortSignal) => void;
 }
 
 // Ends the child and every tool it started, which share its process group.
@@ -55,6 +62,15 @@ const groupEnder = (child: ChildProcess) => (): void => {
   }
 };
 
+// Runs `end` when the signal ends, or now when it already has. Returns what stops following it.
+function followSignal(signal: AbortSignal, end: () => void): () => void {
+  signal.addEventListener('abort', end, { once: true });
+
+  if (signal.aborted) end();
+
+  return () => signal.removeEventListener('abort', end);
+}
+
 // The end of what the child printed, which says why a build failed.
 function lastOutput(child: ChildProcess): () => string {
   let output = '';
@@ -67,21 +83,26 @@ function lastOutput(child: ChildProcess): () => string {
   return () => output;
 }
 
-function runBuild({
+async function runBuild({
   command,
   args,
   cwd,
   udid,
+  env,
   signal,
   settled,
 }: Build): Promise<void> {
+  const login = await shellEnvironment(cwd);
+
   return new Promise((done, fail) => {
+    const exited = new AbortController();
+
     const child = spawn(command, args, {
       cwd,
       // Its own process group, so ending the build ends the tools it started.
       detached: true,
       // No prompts: a build that waits for a key press never ends.
-      env: { ...process.env, CI: '1', ARGO_DEVICE_UDID: udid },
+      env: { ...login, ...env, CI: '1', ARGO_DEVICE_UDID: udid },
     });
 
     const end = groupEnder(child);
@@ -89,18 +110,18 @@ function runBuild({
     const timer = setTimeout(end, buildTimeoutMs);
     let finished = false;
 
-    signal.addEventListener('abort', end, { once: true });
-
-    if (signal.aborted) end();
+    const unfollow = followSignal(signal, end);
 
     child.on('error', (error) => {
       clearTimeout(timer);
+      exited.abort();
       fail(error);
     });
 
     child.on('close', (code) => {
       clearTimeout(timer);
-      signal.removeEventListener('abort', end);
+      exited.abort();
+      unfollow();
 
       if (signal.aborted)
         return fail(new Error('The native build was stopped.'));
@@ -109,10 +130,13 @@ function runBuild({
       fail(failureOf(output(), code));
     });
 
-    settled?.(() => {
-      finished = true;
-      end();
-    });
+    settled?.(
+      () => {
+        finished = true;
+        end();
+      },
+      AbortSignal.any([signal, exited.signal]),
+    );
   });
 }
 
@@ -136,9 +160,8 @@ async function installedSince(
 function endWhenInstalled(
   { udid, bundleId }: { udid: string; bundleId: string },
   since: number,
-  signal: AbortSignal,
-): (finish: () => void) => void {
-  return (finish) => {
+): (finish: () => void, stop: AbortSignal) => void {
+  return (finish, signal) => {
     void (async (): Promise<void> => {
       while (!signal.aborted && Date.now() - since < buildTimeoutMs) {
         if (await installedSince(udid, bundleId, since)) {
@@ -171,6 +194,7 @@ async function buildWithExpo({
   root,
   udid,
   bundleId,
+  env,
   signal,
 }: Request): Promise<void> {
   // Prebuild again so a change to app.json or a config plugin reaches the native project before it is built.
@@ -180,6 +204,7 @@ async function buildWithExpo({
       args: ['expo', 'prebuild', '--platform', 'ios'],
       cwd: root,
       udid,
+      env,
       signal,
     });
 
@@ -196,9 +221,24 @@ async function buildWithExpo({
     ],
     cwd: root,
     udid,
+    env,
     signal,
-    settled: endWhenInstalled({ udid, bundleId }, Date.now(), signal),
+    settled: endWhenInstalled({ udid, bundleId }, Date.now()),
   });
+}
+
+const execute = promisify(execFile);
+
+let tag: Promise<string> | undefined;
+
+// The Xcode build and the CPU, read once: a build made by another Xcode or for another CPU does not fit.
+function toolchainTag(): Promise<string> {
+  tag ??= execute('xcrun', ['xcodebuild', '-version']).then(
+    ({ stdout }) => `${stdout.trim().replaceAll(/\s+/gu, '-')}|${arch()}`,
+    () => `unknown-xcode|${arch()}`,
+  );
+
+  return tag;
 }
 
 /*
@@ -210,7 +250,7 @@ export const expoToolchain: NativeToolchain = {
   fingerprint: (root) =>
     createProjectHashAsync(root, { platforms: ['ios'], silent: true }),
   build: (request) => {
-    const { root, udid, bundleId, command, signal } = request;
+    const { root, udid, bundleId, command, env, signal } = request;
 
     if (!safeWord.test(udid) || !safeWord.test(bundleId))
       return Promise.reject(new Error('That device or app id is not valid.'));
@@ -222,7 +262,9 @@ export const expoToolchain: NativeToolchain = {
           args: ['-c', command],
           cwd: root,
           udid,
+          env,
           signal,
         });
   },
+  environment: toolchainTag,
 };

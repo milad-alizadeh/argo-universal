@@ -35,8 +35,13 @@ const withBuild: PlayPlan = ['boot', 'build', 'metro', 'javascript'];
 const withoutBuild: PlayPlan = ['boot', 'metro', 'javascript'];
 
 // A build is reusable only under the hash of the native inputs, for this platform and profile.
-const keyOf = (hash: string | undefined): string | undefined =>
-  hash === undefined ? undefined : `${hash}|${platform}|${profile}`;
+const keyOf = (
+  hash: string | undefined,
+  toolchain: string,
+): string | undefined =>
+  hash === undefined
+    ? undefined
+    : `${hash}|${platform}|${profile}|${toolchain}`;
 
 // The last lines of a Run's output say why it stopped; the Terminal has the rest.
 const reasonFrom = (name: string, tail: string): string => {
@@ -123,6 +128,18 @@ class AppPlay {
     }
   }
 
+  // Work outside a named step still ends the start as a failure at the step it belongs to, never leaving it "starting".
+  private async checked<Done>(
+    step: SimulatorStepName,
+    work: () => Promise<Done>,
+  ): Promise<Done> {
+    try {
+      return await work();
+    } catch (error) {
+      throw new StartFailure(step, error);
+    }
+  }
+
   private boot(): Promise<DeviceConnection> {
     return this.step('boot', withBuild, async () => {
       await this.devices.host.boot(this.start.device);
@@ -132,9 +149,10 @@ class AppPlay {
   }
 
   private async open(hash: string | undefined): Promise<void> {
-    const fit = await this.fit(hash);
+    const fit = await this.checked('boot', () => this.fit(hash));
 
-    if (fit.action === 'install') await this.install(fit);
+    if (fit.action === 'install')
+      await this.checked('build', () => this.install(fit));
 
     if (fit.action === 'build')
       await this.step('build', withBuild, () => this.build());
@@ -147,7 +165,7 @@ class AppPlay {
 
   // Whether the device's build, or a kept one, fits the native inputs. Unknown compatibility means build.
   private async fit(hash: string | undefined): Promise<Fit> {
-    const key = keyOf(hash);
+    const key = keyOf(hash, await this.ports.toolchain.environment());
 
     if (key === undefined || this.start.rebuild)
       return { key, action: 'build' };
@@ -183,12 +201,14 @@ class AppPlay {
       udid: this.start.device,
       bundleId,
       command: buildCommand,
+      env: this.start.target.run.draft.env,
       signal: this.start.signal,
     });
 
     // Prebuild and the pod install change the native project, so the build is keyed by the inputs it ended with.
     const key = keyOf(
       await this.ports.toolchain.fingerprint(root).catch(() => void 0),
+      await this.ports.toolchain.environment(),
     );
 
     if (key !== undefined) await this.ports.store.keep(key, this.on);
@@ -215,7 +235,17 @@ class AppPlay {
     const { target } = this.start;
     const { device } = this.start;
     const { host, metro } = this.ports;
-    const app = { port, bundleId: target.bundleId };
+
+    const deviceName = (await this.devices.host.list()).find(
+      ({ udid }) => udid === device,
+    )?.name;
+
+    const app = {
+      port,
+      bundleId: target.bundleId,
+      deviceName,
+      signal: this.start.signal,
+    };
 
     // An app already connected to this Metro follows its edits by Fast Refresh, so it only comes to the front.
     if (await metro.connected({ ...app, timeoutMs: 0 }))
