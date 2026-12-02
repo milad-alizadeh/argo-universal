@@ -43,7 +43,9 @@ function endCompanion(child: ChildProcess): void {
   if (child.exitCode !== null || child.signalCode !== null) return;
 
   child.kill('SIGTERM');
-  setTimeout(() => child.kill('SIGKILL'), killGraceMs).unref();
+  const escalation = setTimeout(() => child.kill('SIGKILL'), killGraceMs);
+
+  child.once('exit', () => clearTimeout(escalation));
 }
 
 const isAlive = (pid: number): boolean => {
