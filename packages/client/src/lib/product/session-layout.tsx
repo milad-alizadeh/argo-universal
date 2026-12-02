@@ -1,12 +1,21 @@
 import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
+import { Portal } from '@repo/kit/primitives/overlays/portal';
 import {
   VoiceGlow,
   type VoiceGlowProps,
   voiceGlowFadeHeight,
 } from '@repo/kit/primitives/status/voice-glow';
+import { useDrawnPage } from '@repo/kit/use-shown-page';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import {
+  type ReactNode,
+  use,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from 'react';
 import { type LayoutChangeEvent, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -19,6 +28,7 @@ import {
   useGlassCover,
 } from './composer-cover';
 import { type DroppedFiles, FileDropPane } from './file-drop/file-drop-pane';
+import { FrameBackgroundPlace } from './frame-background';
 import { GlassComposer } from './glass-composer';
 import { KeyboardAvoidingContent, Screen } from './screen/screen';
 import { ComposerColumn, sessionSurface } from './session-column';
@@ -76,12 +86,14 @@ function useGlowVisible(active: boolean): boolean {
   return active || held;
 }
 
+type SessionGlowProps = Pick<SessionLayoutProps, 'conversation'> & {
+  cover: number;
+};
+
 function SessionGlow({
   conversation,
   cover,
-}: Pick<SessionLayoutProps, 'conversation'> & {
-  cover: number;
-}): React.JSX.Element {
+}: SessionGlowProps): React.JSX.Element {
   return (
     <VoiceGlow
       active={conversation !== undefined}
@@ -89,6 +101,20 @@ function SessionGlow({
       bottomCover={cover}
     />
   );
+}
+
+function FrameGlow({
+  host,
+  ...props
+}: SessionGlowProps & { host: string }): React.JSX.Element | null {
+  const drawn = useDrawnPage();
+  const name = useId();
+
+  return drawn ? (
+    <Portal hostName={host} name={name}>
+      <SessionGlow {...props} />
+    </Portal>
+  ) : null;
 }
 
 const overlapComposerStyle = { marginTop: -composerOverlap };
@@ -102,6 +128,14 @@ const bottomEdge = ['bottom'] as const;
 function OverlapComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
   const { bottom } = useSafeAreaInsets();
   const [composerHeight, setComposerHeight] = useState(composerOverlap);
+  const host = use(FrameBackgroundPlace);
+
+  const glow = {
+    conversation: props.conversation,
+    cover: composerHeight + bottom,
+  };
+
+  const visible = props.glowClearance > 0;
 
   const measure = (event: LayoutChangeEvent): void =>
     setComposerHeight(event.nativeEvent.layout.height);
@@ -110,16 +144,10 @@ function OverlapComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
     <Screen
       testID="session-layout"
       edges={bottomEdge}
-      className={overlapSurface}
-      background={
-        props.glowClearance > 0 && (
-          <SessionGlow
-            conversation={props.conversation}
-            cover={composerHeight + bottom}
-          />
-        )
-      }
+      className={cn(overlapSurface, host && visible && 'bg-transparent')}
+      background={visible && !host && <SessionGlow {...glow} />}
     >
+      {visible && host && <FrameGlow host={host} {...glow} />}
       {props.header}
       <OverlapContent {...props} bottom={bottom} onComposerLayout={measure} />
     </Screen>

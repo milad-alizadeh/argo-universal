@@ -1,9 +1,11 @@
 import { Text } from '@repo/kit/primitives/content/text';
+import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { expect, fn, waitFor, within } from 'storybook/test';
+import { FrameBackground } from './frame-background';
 import { SessionLayout } from './session-layout';
 
 const feedText = 'Read 2 files, edited 1 file';
@@ -214,5 +216,58 @@ export const ConversationGlowSitsAtTheBottomOfTheSessionPane: Story = {
     await expect(layers).toContain(beam);
     await expect(layers).toContain(feed);
     await expect(layers.indexOf(feed)).toBeLessThan(layers.indexOf(beam));
+  },
+};
+
+function FramedConversation(
+  props: React.ComponentProps<typeof SessionLayout>,
+): React.JSX.Element {
+  const [shown, setShown] = useState(true);
+
+  return (
+    <View testID="frame" className="relative min-h-0 flex-1 flex-row">
+      <FrameBackground>
+        <Pressable accessibilityRole="button" onPress={() => setShown(false)}>
+          <Text>Show another page</Text>
+        </Pressable>
+        <RetainedPageVisibility value={shown}>
+          <SessionLayout {...props} />
+        </RetainedPageVisibility>
+      </FrameBackground>
+    </View>
+  );
+}
+
+export const OnlyTheDrawnSessionLightsTheFrame: Story = {
+  args: { conversation: { level: () => 0.5 } },
+  render: (args) => <FramedConversation {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    const frame = canvas.getByTestId('frame');
+    const pane = canvas.getByTestId('session-layout');
+
+    const findBeam = (): HTMLElement | null =>
+      frame.querySelector('[data-voice-beam]');
+
+    await waitFor(async () => {
+      const beam = findBeam();
+
+      if (!beam) throw new Error('The Frame needs its Conversation glow.');
+
+      await expect(pane).not.toContainElement(beam);
+      await expect(beam.getBoundingClientRect().left).toBeCloseTo(
+        frame.getBoundingClientRect().left,
+      );
+      await expect(beam.getBoundingClientRect().right).toBeCloseTo(
+        frame.getBoundingClientRect().right,
+      );
+      await expect(beam.getBoundingClientRect().bottom).toBeCloseTo(
+        frame.getBoundingClientRect().bottom,
+      );
+    });
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Show another page' }),
+    );
+    await waitFor(() => expect(findBeam()).toBeNull());
   },
 };
