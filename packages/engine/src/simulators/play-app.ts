@@ -55,7 +55,7 @@ export const developmentClientUrl = (
 ): string => {
   const metro = encodeURIComponent(`http://localhost:${port}`);
 
-  return `${scheme}://expo-development-client/?url=${metro}`;
+  return `${scheme}://expo-development-client/?url=${metro}&disableOnboarding=1`;
 };
 
 interface Fit {
@@ -135,7 +135,7 @@ class AppPlay {
     if (fit.action === 'install') await this.install(fit);
 
     if (fit.action === 'build')
-      await this.step('build', withBuild, () => this.build(fit.key));
+      await this.step('build', withBuild, () => this.build());
 
     const plan = fit.action === 'build' ? withBuild : withoutBuild;
     const port = await this.step('metro', plan, () => this.metro());
@@ -173,14 +173,20 @@ class AppPlay {
     await this.ports.store.markInstalled(this.on, key);
   }
 
-  private async build(key: string | undefined): Promise<void> {
-    const { root, buildCommand } = this.start.target;
+  private async build(): Promise<void> {
+    const { root, buildCommand, bundleId } = this.start.target;
 
     await this.ports.toolchain.build({
       root,
       udid: this.start.device,
+      bundleId,
       command: buildCommand,
     });
+
+    // Prebuild and the pod install change the native project, so the build is keyed by the inputs it ended with.
+    const key = keyOf(
+      await this.ports.toolchain.fingerprint(root).catch(() => void 0),
+    );
 
     if (key !== undefined) await this.ports.store.keep(key, this.on);
 
@@ -204,18 +210,19 @@ class AppPlay {
 
   private async openOnMetro(port: number): Promise<void> {
     const { target } = this.start;
+    const { device } = this.start;
+    const { host, metro } = this.ports;
+    const app = { port, bundleId: target.bundleId };
 
-    await this.ports.host.openUrl(
-      this.start.device,
-      developmentClientUrl(target, port),
-    );
+    // An app already connected to this Metro follows its edits by Fast Refresh, so it only comes to the front.
+    if (await metro.connected({ ...app, timeoutMs: 0 }))
+      return this.devices.host.launchApp(device, target.bundleId);
 
-    const connected = await this.ports.metro.connected({
-      port,
-      bundleId: target.bundleId,
-    });
+    // An app left running on another Metro keeps the JavaScript it loaded, so it starts again to load this one's.
+    await host.terminateApp(device, target.bundleId);
+    await host.openUrl(device, developmentClientUrl(target, port));
 
-    if (!connected)
+    if (!(await metro.connected(app)))
       throw new Error(
         `${target.label} did not connect to Metro on port ${port}. Open the Run's Terminal to see why.`,
       );

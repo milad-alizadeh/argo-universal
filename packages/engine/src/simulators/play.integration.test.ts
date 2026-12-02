@@ -45,7 +45,7 @@ const builds = (calls: string[]): string[] =>
 
 const metroUrl = encodeURIComponent(`http://localhost:${metroPort}`);
 
-const url = `exp+fixture://expo-development-client/?url=${metroUrl}`;
+const url = `exp+fixture://expo-development-client/?url=${metroUrl}&disableOnboarding=1`;
 
 const runStart = 'run.start expo';
 
@@ -63,6 +63,8 @@ it('builds the first time, keeps the build by its fingerprint, and opens the app
     `build ${iphone.udid} ${expoTarget.root}`,
     `keep ${firstKey}`,
     runStart,
+    `connected ${metroPort} ${expoTarget.bundleId}`,
+    `terminate ${iphone.udid} ${expoTarget.bundleId}`,
     `open ${iphone.udid} ${url}`,
     `connected ${metroPort} ${expoTarget.bundleId}`,
   ]);
@@ -253,5 +255,17 @@ it('asks which app when discovery finds more than one, and runs the one chosen',
 
   expect(fake.calls).toContain('save shop');
   expect(fake.calls).toContain('run.start shop');
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});
+
+it('only brings an app to the front when it is already connected to this Metro', async () => {
+  const { fake, simulators } = setup();
+  fake.play.appConnected = true;
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  expect(fake.calls).toContain(`launch ${iphone.udid} ${expoTarget.bundleId}`);
+  expect(fake.calls.some((call) => call.startsWith('terminate'))).toBe(false);
+  expect(fake.calls.some((call) => call.startsWith('open '))).toBe(false);
   await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
 });

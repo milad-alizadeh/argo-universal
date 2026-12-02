@@ -52,9 +52,13 @@ export const inspectorMetroLink: MetroLink = {
   connected: async ({ port, bundleId, timeoutMs = connectTimeoutMs }) => {
     const deadline = Date.now() + timeoutMs;
 
+    // Asked at least once, so a zero wait is a single look.
+    if (await connectedNow(port, bundleId)) return true;
+
     while (Date.now() < deadline) {
-      if (await connectedNow(port, bundleId)) return true;
       await sleep(pollEveryMs);
+
+      if (await connectedNow(port, bundleId)) return true;
     }
 
     return false;

@@ -29,6 +29,7 @@ export interface NativeToolchain {
   build: (request: {
     root: string;
     udid: string;
+    bundleId: string;
     command?: string;
   }) => Promise<void>;
 }
@@ -51,6 +52,8 @@ export interface BuildStore {
 export interface BuildHost {
   hasApp: (udid: string, bundleId: string) => Promise<boolean>;
   installApp: (udid: string, appPath: string) => Promise<void>;
+  // Ends the app if it is running, so the next open starts it fresh; nothing happens when it is not running.
+  terminateApp: (udid: string, bundleId: string) => Promise<void>;
   // Hands a URL to the device; a development client opens it and loads from that Metro.
   openUrl: (udid: string, url: string) => Promise<void>;
 }

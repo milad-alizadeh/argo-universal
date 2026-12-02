@@ -101,6 +101,10 @@ export const simctlBuildHost: BuildHost = {
   installApp: async (udid, appPath) => {
     await simctl('install', udid, appPath);
   },
+  terminateApp: async (udid, bundleId) => {
+    // An app that is not running is already as wanted.
+    await simctl('terminate', udid, bundleId).catch(() => void 0);
+  },
   openUrl: async (udid, url) => {
     await simctl('openurl', udid, url);
   },

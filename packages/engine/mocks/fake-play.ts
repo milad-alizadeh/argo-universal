@@ -37,6 +37,8 @@ export class FakePlay {
   // The native inputs' hash now; undefined when they cannot be read.
   public fingerprint: string | undefined = 'hash-1';
   public connects = true;
+  // Whether the app is running and connected to Metro now; opening the URL connects it and ending the app drops it.
+  public appConnected = false;
   public failBuild: string | undefined;
   public readonly saved: string[] = [];
   // What each device holds: `udid|bundleId` to the key of its build.
@@ -79,7 +81,7 @@ export class FakePlay {
       connected: async ({ port, bundleId }) => {
         this.calls.push(`connected ${port} ${bundleId}`);
 
-        return this.connects;
+        return this.appConnected;
       },
     },
     runs: {
@@ -101,8 +103,13 @@ export class FakePlay {
       installApp: async (udid, appPath) => {
         this.calls.push(`install ${udid} ${appPath}`);
       },
+      terminateApp: async (udid, bundleId) => {
+        this.calls.push(`terminate ${udid} ${bundleId}`);
+        this.appConnected = false;
+      },
       openUrl: async (udid, url) => {
         this.calls.push(`open ${udid} ${url}`);
+        this.appConnected = this.connects;
       },
     },
   };
