@@ -5,7 +5,7 @@ import { applyEdits, modify, parse, type ParseError } from 'jsonc-parser';
 import { z } from 'zod';
 import { runConfigurationsFile } from '../runs/run-configurations';
 import { writeRunDraft } from '../runs/write-run-draft';
-import type { MetroLink, MetroRun, RunSaver } from './play-ports';
+import type { MetroLink, MetroRun, PlayTarget, RunSaver } from './play-ports';
 
 const pollEveryMs = 500;
 
@@ -107,7 +107,11 @@ const refusal = (message: string): TRPCError =>
   new TRPCError({ code: 'BAD_REQUEST', message });
 
 // The file with the Run added. A file that does not parse or is not a list of configurations is never rewritten.
-const withRun = (source: string, run: MetroRun): string => {
+const withRun = (
+  source: string,
+  run: MetroRun,
+  kind: PlayTarget['kind'],
+): string => {
   const errors: ParseError[] = [];
 
   // A file that is not there yet is read as empty.
@@ -137,7 +141,7 @@ const withRun = (source: string, run: MetroRun): string => {
     name: run.name,
     command: run.draft.command,
     cwd: run.draft.cwd,
-    app: { kind: 'expo' },
+    app: { kind },
   };
 
   if (!existing.success)
@@ -159,11 +163,11 @@ const missing = (error: NodeJS.ErrnoException): boolean =>
 
 /*
  * Saves a script or a discovered command as a Run Configuration in the Checkout's `.argo/run.json`, keeping the rest of the
- * file as it was, comments included. The new Run says it serves an Expo app, so it is explicit from then on. A file that is
+ * file as it was, comments included. The new Run says which toolchain serves the app, Expo or bare React Native, so it is explicit from then on. A file that is
  * not valid is left exactly as it is.
  */
 export const runFileSaver: RunSaver = {
-  save: async ({ checkoutPath }, run) => {
+  save: async ({ checkoutPath }, run, kind) => {
     const source = await readFile(
       join(checkoutPath, runConfigurationsFile),
       'utf8',
@@ -172,6 +176,10 @@ export const runFileSaver: RunSaver = {
       throw error;
     });
 
-    await writeRunDraft(checkoutPath, withRun(source, run), source !== '');
+    await writeRunDraft(
+      checkoutPath,
+      withRun(source, run, kind),
+      source !== '',
+    );
   },
 };

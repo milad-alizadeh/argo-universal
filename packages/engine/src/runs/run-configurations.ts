@@ -32,7 +32,9 @@ const Ready = z.union([
 
 // What a Run that serves a mobile app says about the app it opens in a Simulator.
 const RunApp = z.strictObject({
-  kind: z.literal('expo').describe('The toolchain that builds the app.'),
+  kind: z
+    .enum(['expo', 'react-native'])
+    .describe('The toolchain that builds the app: Expo or bare React Native.'),
   platform: z
     .literal('ios')
     .default('ios')
@@ -49,7 +51,7 @@ const RunApp = z.strictObject({
     .min(1)
     .optional()
     .describe(
-      'Builds and installs the native app on $ARGO_DEVICE_UDID. By default `expo run:ios`, which also runs prebuild.',
+      'Builds and installs the native app on $ARGO_DEVICE_UDID. By default `expo run:ios` (which also runs prebuild) for Expo, and `react-native run-ios` for bare React Native.',
     ),
 });
 

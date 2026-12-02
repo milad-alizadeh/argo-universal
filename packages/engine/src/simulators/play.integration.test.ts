@@ -1,6 +1,6 @@
 import type { SimulatorStatus } from '@repo/contracts';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { expoTarget, metroPort } from '#mocks/fake-play';
+import { bareTarget, expoTarget, metroPort } from '#mocks/fake-play';
 import {
   createFakeSimulators,
   expoApp,
@@ -46,6 +46,8 @@ const builds = (calls: string[]): string[] =>
 const metroUrl = encodeURIComponent(`http://localhost:${metroPort}`);
 
 const url = `exp+fixture://expo-development-client/?url=${metroUrl}&disableOnboarding=1`;
+
+const taken = 'Another Checkout';
 
 const runStart = 'run.start expo';
 
@@ -225,7 +227,7 @@ it('does not take a device whose app another Checkout is running', async () => {
 
   await expect(phaseOf(simulators)).resolves.toMatchObject({
     kind: 'failed',
-    reason: expect.stringContaining('Another Checkout'),
+    reason: expect.stringContaining(taken),
   });
   expect(fake.calls).toEqual([]);
 
@@ -356,7 +358,7 @@ it('refuses a device another Checkout held before a Server restart while its Met
   await expect(restarted.status(checkout)).resolves.toMatchObject({
     phase: {
       kind: 'failed',
-      reason: expect.stringContaining('Another Checkout'),
+      reason: expect.stringContaining(taken),
     },
   });
   expect(fake.calls).toEqual(['holds /other dev.argo.fixture iPhone 17 Pro']);
@@ -398,4 +400,101 @@ it('re-trusts the Metro Run from the current file before the build command runs'
     'restart expo',
     `build ${iphone.udid} ${expoTarget.root}`,
   ]);
+});
+
+it('opens a bare React Native app by launching it with this Checkout’s Metro address, not from a URL', async () => {
+  const { fake, simulators } = setup(true, [bareTarget]);
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+  expect(fake.play.builtKinds).toEqual(['react-native']);
+  expect(fake.calls).toEqual([
+    `claim ${iphone.udid} /checkout`,
+    `boot ${iphone.udid}`,
+    `connect ${iphone.udid}`,
+    'refresh metro',
+    `build ${iphone.udid} ${bareTarget.root}`,
+    `keep ${firstKey}`,
+    'run.start metro',
+    `connected ${metroPort} ${bareTarget.bundleId}`,
+    `terminate ${iphone.udid} ${bareTarget.bundleId}`,
+    `launch-on ${iphone.udid} ${bareTarget.bundleId} ${metroPort}`,
+    `connected ${metroPort} ${bareTarget.bundleId}`,
+  ]);
+});
+
+it('skips the native build for a JavaScript-only edit and rebuilds a native change, as for Expo', async () => {
+  const { fake, simulators } = setup(true, [bareTarget]);
+
+  await simulators.play(checkout, { udid: iphone.udid });
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  expect(builds(fake.calls)).toHaveLength(1);
+
+  fake.play.fingerprint = 'hash-2';
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  expect(builds(fake.calls)).toHaveLength(2);
+
+  fake.play.fingerprint = undefined;
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  expect(builds(fake.calls)).toHaveLength(3);
+});
+
+it('reuses one bare build for Checkouts whose Metros run on different ports, since the port is given at launch', async () => {
+  const { fake, simulators } = setup(true, [bareTarget]);
+  const other = new Simulators(fake.input);
+
+  await simulators.play(checkout, { udid: iphone.udid });
+  fake.play.metroResult = {
+    ready: true,
+    name: 'metro',
+    url: 'http://localhost:9202',
+    port: 9202,
+  };
+  // The app on the first device is not the one on the second.
+  fake.play.appConnected = false;
+  await other.play(otherCheckout, { udid: secondIphone.udid });
+
+  expect(builds(fake.calls)).toHaveLength(1);
+  expect(fake.calls).toContain(
+    `install ${secondIphone.udid} /cache/${bareTarget.bundleId}.app`,
+  );
+  expect(fake.calls).toContain(
+    `launch-on ${iphone.udid} ${bareTarget.bundleId} ${metroPort}`,
+  );
+  expect(fake.calls).toContain(
+    `launch-on ${secondIphone.udid} ${bareTarget.bundleId} 9202`,
+  );
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});
+
+it('never overwrites a bare app another Checkout shows on the device', async () => {
+  const { fake, simulators } = setup(true, [bareTarget]);
+
+  await simulators.play(otherCheckout, { udid: iphone.udid });
+  fake.calls.length = 0;
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toMatchObject({
+    kind: 'failed',
+    reason: expect.stringContaining(taken),
+  });
+  expect(fake.calls).toEqual([]);
+});
+
+it('saves a chosen bare app’s command as a Run Configuration of its own toolchain', async () => {
+  const unsaved = {
+    ...bareTarget,
+    source: 'script' as const,
+    run: { ...bareTarget.run, saved: false },
+  };
+
+  const { fake, simulators } = setup(true, [unsaved]);
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  expect(fake.play.savedKinds).toEqual(['react-native']);
 });

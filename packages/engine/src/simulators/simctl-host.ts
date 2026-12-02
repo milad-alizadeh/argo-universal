@@ -91,6 +91,16 @@ export const appContainer = async (
 ): Promise<string> =>
   (await simctl('get_app_container', udid, bundleId, 'app')).stdout.trim();
 
+const highestPort = 65_535;
+
+// Where a bare React Native app loads its JavaScript from: a Metro on the Server Device, on a port that is a port.
+export const metroLocation = (port: number): string => {
+  if (!Number.isInteger(port) || port < 1 || port > highestPort)
+    throw new Error(`${port} is not a Metro port.`);
+
+  return `localhost:${port}`;
+};
+
 // Installing, finding and opening apps on the one device named, as `simctl` does it.
 export const simctlBuildHost: BuildHost = {
   hasApp: (udid, bundleId) =>
@@ -107,5 +117,15 @@ export const simctlBuildHost: BuildHost = {
   },
   openUrl: async (udid, url) => {
     await simctl('openurl', udid, url);
+  },
+  launchOnMetro: async (udid, bundleId, port) => {
+    // The launch argument is read as a user default for this launch only: React Native's bundle URL provider loads from it.
+    await simctl(
+      'launch',
+      udid,
+      bundleId,
+      '-RCT_jsLocation',
+      metroLocation(port),
+    );
   },
 };

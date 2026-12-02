@@ -2,11 +2,11 @@ import type { RunStatusResult } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { readRunFile } from '../runs/run-file';
 import {
-  expoApps,
-  expoTargets,
-  type ExpoApp,
+  mobileApps,
+  mobileTargets,
+  type MobileApp,
   type Found,
-} from './expo-targets';
+} from './mobile-targets';
 import type { CheckoutApp, CheckoutApps } from './simulator-ports';
 
 interface RunsView {
@@ -26,15 +26,15 @@ const leadingRun = ([first]: Found[]): CheckoutApp['metro'] =>
     : undefined;
 
 /*
- * The app a Checkout can open in a Simulator, found read-only: an Expo app's bundle id in its app.json. A development build
- * leads to the Run that starts Metro and lists the ways Play can open it, explicit Run Configurations first; any other is an
- * installed standalone build. Bare React Native is Play's to discover.
+ * The app a Checkout can open in a Simulator, found read-only: an Expo app's bundle id in its app.json, or a bare React
+ * Native app's in its Xcode project. A development build leads to the Run that starts Metro and lists the ways Play can open
+ * it, explicit Run Configurations first; any other is an installed standalone build.
  */
 export class CheckoutAppFinder implements CheckoutApps {
   public constructor(private readonly runs: RunsView) {}
 
   public async find(checkout: RunCheckout): Promise<CheckoutApp | undefined> {
-    const apps = await expoApps(checkout.checkoutPath);
+    const apps = await mobileApps(checkout.checkoutPath);
     const [app] = apps;
 
     if (!app) return undefined;
@@ -49,10 +49,10 @@ export class CheckoutAppFinder implements CheckoutApps {
 
   private async developmentBuild(
     { checkoutPath }: RunCheckout,
-    apps: ExpoApp[],
+    apps: MobileApp[],
     status: RunStatusResult,
   ): Promise<CheckoutApp | undefined> {
-    const targets = expoTargets({
+    const targets = mobileTargets({
       checkoutPath,
       apps,
       file: await fileOf(checkoutPath),

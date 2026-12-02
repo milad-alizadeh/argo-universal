@@ -38,7 +38,7 @@ export type SimulatorStepName = z.infer<typeof SimulatorStepName>;
 export const AppCandidate = z.strictObject({
   id: z.string().min(1),
   label: z.string().min(1),
-  kind: z.literal('expo'),
+  kind: z.enum(['expo', 'react-native']),
   source: z.enum(['run-configuration', 'script', 'discovered']),
   // Where the app lives, relative to the Checkout, with a word on how it was found.
   detail: z.string(),

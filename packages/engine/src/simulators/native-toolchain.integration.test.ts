@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
 import { shellEnvironment } from '../agents';
-import { expoToolchain } from './expo-toolchain';
+import { nativeToolchain, reactNativeBuildArgs } from './native-toolchain';
 
 const udid = 'ABCD-1234';
+
+const reactNative = 'react-native';
 
 const bundleId = 'dev.argo.fixture';
 
@@ -21,7 +23,8 @@ const build = async (
   signal = new AbortController().signal,
   root?: string,
 ): Promise<void> =>
-  expoToolchain.build({
+  nativeToolchain.build({
+    kind: 'expo',
     root: root ?? (await folder()),
     udid,
     bundleId,
@@ -72,7 +75,8 @@ it('refuses a device or app id that could read as an option', async () => {
 
   for (const bad of ['--help', '-x', 'a b', 'a;rm', ''])
     await expect(
-      expoToolchain.build({
+      nativeToolchain.build({
+        kind: reactNative,
         root,
         udid: bad,
         bundleId,
@@ -83,7 +87,8 @@ it('refuses a device or app id that could read as an option', async () => {
     ).rejects.toThrow(/not valid/u);
 
   await expect(
-    expoToolchain.build({
+    nativeToolchain.build({
+      kind: reactNative,
       root,
       udid,
       bundleId: '--erase',
@@ -99,12 +104,42 @@ it('runs a build command in the login shell’s environment with the Run’s own
   const login = await shellEnvironment(root);
 
   await expect(
-    expoToolchain.build({
+    nativeToolchain.build({
+      kind: reactNative,
       root,
       udid,
       bundleId,
       command: `test "$PATH" = '${login['PATH']}' && test "$FROM_RUN" = one`,
       env: { FROM_RUN: 'one' },
+      signal: new AbortController().signal,
+    }),
+  ).resolves.toBeUndefined();
+});
+
+it('builds a bare React Native app with the community CLI for the one device, never fetching a package or starting Metro', () => {
+  expect(reactNativeBuildArgs(udid)).toEqual([
+    '--no-install',
+    'react-native',
+    'run-ios',
+    '--no-packager',
+    '--udid',
+    'ABCD-1234',
+    '--mode',
+    'Debug',
+  ]);
+});
+
+it('runs a project’s own build command for a bare React Native app too', async () => {
+  const root = await folder();
+
+  await expect(
+    nativeToolchain.build({
+      kind: reactNative,
+      root,
+      udid,
+      bundleId,
+      command: 'test "$ARGO_DEVICE_UDID" = ABCD-1234',
+      env: {},
       signal: new AbortController().signal,
     }),
   ).resolves.toBeUndefined();

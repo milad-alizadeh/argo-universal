@@ -9,13 +9,13 @@ export interface MetroRun {
   draft: { command: string; cwd: string; env: Record<string, string> };
 }
 
-// One way to open an Expo development build on a Simulator, with everything Play needs to do it.
+// One way to open a development build, Expo or bare React Native, on a Simulator, with everything Play needs to do it.
 export interface PlayTarget extends AppCandidate {
   // Absolute folder of the app.
   root: string;
   bundleId: string;
-  // The development client's URL scheme.
-  scheme: string;
+  // The Expo development client's URL scheme. A bare React Native app has none.
+  scheme?: string;
   run: MetroRun;
   // The Run Configuration's own build command, when it has one.
   buildCommand?: string;
@@ -27,8 +27,10 @@ export interface NativeToolchain {
   fingerprint: (root: string) => Promise<string | undefined>;
   // What else a build depends on: the Xcode build and the CPU, so a build never fits another toolchain.
   environment: () => Promise<string>;
-  // Builds the app, running prebuild when the project has no native folder, and installs it on the device.
+  // Builds the app and installs it on the device: Expo runs prebuild first when the project has no native folder.
   build: (request: {
+    // The toolchain that builds the app.
+    kind: PlayTarget['kind'];
     root: string;
     udid: string;
     bundleId: string;
@@ -65,6 +67,12 @@ export interface BuildHost {
   terminateApp: (udid: string, bundleId: string) => Promise<void>;
   // Hands a URL to the device; a development client opens it and loads from that Metro.
   openUrl: (udid: string, url: string) => Promise<void>;
+  // Launches a bare React Native app told to load its JavaScript from the Metro on this port of the Server Device.
+  launchOnMetro: (
+    udid: string,
+    bundleId: string,
+    port: number,
+  ) => Promise<void>;
 }
 
 // Whether the app on the device is connected to a Metro, which is the proof it loaded this Metro's JavaScript.
@@ -92,7 +100,11 @@ export interface MetroRuns {
 
 // Writes a discovered command into `.argo/run.json` so it is a Run Configuration like any other.
 export interface RunSaver {
-  save: (checkout: RunCheckout, run: MetroRun) => Promise<void>;
+  save: (
+    checkout: RunCheckout,
+    run: MetroRun,
+    kind: PlayTarget['kind'],
+  ) => Promise<void>;
 }
 
 // Whether another Checkout's Metro still lists the app on the device, which means that Checkout is using it.

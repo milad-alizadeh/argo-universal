@@ -28,6 +28,26 @@ export const expoTarget: PlayTarget = {
   },
 };
 
+// A bare React Native app: it opens on a Metro by being launched with its address, not from a URL.
+export const bareTarget: PlayTarget = {
+  id: 'bare',
+  label: 'mobile · React Native',
+  kind: 'react-native',
+  source: 'run-configuration',
+  detail: 'apps/mobile · Run Configuration',
+  root: '/checkout/apps/mobile',
+  bundleId: 'dev.argo.bare',
+  run: {
+    name: 'metro',
+    saved: true,
+    draft: {
+      command: 'npx --no-install react-native start --port $PORT',
+      cwd: 'apps/mobile',
+      env: {},
+    },
+  },
+};
+
 const deviceKey = ({ udid, bundleId }: BuildOnDevice): string =>
   `${udid}|${bundleId}`;
 
@@ -61,6 +81,9 @@ export class FakePlay {
     return held.resolve;
   }
   public readonly saved: string[] = [];
+  // The toolchain each build was for, in order.
+  public readonly builtKinds: string[] = [];
+  public readonly savedKinds: string[] = [];
   // What each device holds: `udid|bundleId` to the key of its build.
   public readonly devices = new Map<string, string>();
   // Who opened each app on each device, kept the way the store keeps it across a Server restart.
@@ -87,7 +110,8 @@ export class FakePlay {
     toolchain: {
       fingerprint: async () => this.fingerprint,
       environment: async () => 'xcode-1|arm64',
-      build: async ({ root, udid, command, signal }) => {
+      build: async ({ root, udid, command, signal, kind }) => {
+        this.builtKinds.push(kind);
         this.buildSignal = signal;
         this.buildSignals.push(signal);
         this.onBuildStart();
@@ -139,7 +163,8 @@ export class FakePlay {
       },
     },
     saver: {
-      save: async (_checkout, run) => {
+      save: async (_checkout, run, kind) => {
+        this.savedKinds.push(kind);
         this.calls.push(`save ${run.name}`);
         this.saved.push(run.name);
       },
@@ -160,6 +185,10 @@ export class FakePlay {
       terminateApp: async (udid, bundleId) => {
         this.calls.push(`terminate ${udid} ${bundleId}`);
         this.appConnected = false;
+      },
+      launchOnMetro: async (udid, bundleId, port) => {
+        this.calls.push(`launch-on ${udid} ${bundleId} ${port}`);
+        this.appConnected = this.connects;
       },
       openUrl: async (udid, url) => {
         this.calls.push(`open ${udid} ${url}`);

@@ -3,16 +3,17 @@ import { basename, join, relative, resolve, sep } from 'node:path';
 import type { RunStatusResult } from '@repo/contracts';
 import { z } from 'zod';
 import type { RunConfigurations } from '../runs/run-configurations';
+import { bundleIdFromProject, bundleIdPattern } from './ios-bundle-id';
 import type { PlayTarget } from './play-ports';
+import { appFolders } from './workspace-folders';
 
 // A Run whose command starts Metro, for Expo or React Native.
 export const metroCommand =
   /\b(?:expo|react-native|rnx-cli)\b.*\bstart\b|\bmetro\b/u;
 
-// Reverse-DNS characters only, so a bundle id can never read as an option to `simctl launch`.
-const bundleId = z
-  .string()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+$/u);
+const reactNative = 'react-native';
+
+const bundleId = z.string().regex(bundleIdPattern);
 
 // An Expo app's iOS bundle id and slug, from its app.json.
 const AppJson = z.object({
@@ -31,7 +32,8 @@ const Manifest = z.object({
   scripts: z.record(z.string(), z.string()).optional(),
 });
 
-export interface ExpoApp {
+export interface MobileApp {
+  kind: 'expo' | typeof reactNative;
   folder: string;
   bundleId: string;
   slug: string;
@@ -55,13 +57,14 @@ async function readJson<Schema extends z.ZodType>(
   }
 }
 
-async function appIn(folder: string): Promise<ExpoApp | undefined> {
+async function expoAppIn(folder: string): Promise<MobileApp | undefined> {
   const app = await readJson(join(folder, 'app.json'), AppJson);
 
   if (!app) return undefined;
   const manifest = await readJson(join(folder, 'package.json'), Manifest);
 
   return {
+    kind: 'expo',
     folder,
     bundleId: app.expo.ios.bundleIdentifier,
     slug: app.expo.slug ?? basename(folder),
@@ -72,11 +75,53 @@ async function appIn(folder: string): Promise<ExpoApp | undefined> {
   };
 }
 
-// The Checkout's root, then each app one folder below `apps`, as a monorepo keeps them.
-export async function expoApps(checkoutPath: string): Promise<ExpoApp[]> {
-  const apps = join(checkoutPath, 'apps');
-  const inside = await readdir(apps).catch(() => []);
-  const folders = [checkoutPath, ...inside.map((name) => join(apps, name))];
+// A bare React Native app: react-native in its package.json and an Xcode project that names a bundle id.
+async function reactNativeAppIn(
+  folder: string,
+): Promise<MobileApp | undefined> {
+  const manifest = await readJson(join(folder, 'package.json'), Manifest);
+
+  if (
+    !manifest ||
+    ![manifest.dependencies, manifest.devDependencies].some(
+      (group) => group !== undefined && reactNative in group,
+    )
+  )
+    return undefined;
+
+  const inside = await readdir(join(folder, 'ios')).catch(() => []);
+
+  for (const entry of inside
+    .filter((name) => name.endsWith('.xcodeproj') && name !== 'Pods.xcodeproj')
+    .sort()) {
+    const text = await readFile(
+      join(folder, 'ios', entry, 'project.pbxproj'),
+      'utf8',
+    ).catch(() => '');
+
+    const id = bundleIdFromProject(text, entry.replace(/\.xcodeproj$/u, ''));
+
+    if (id !== undefined)
+      return {
+        kind: reactNative,
+        folder,
+        bundleId: id,
+        slug: basename(folder),
+        devClient: true,
+        scripts: manifest.scripts ?? {},
+      };
+  }
+
+  return undefined;
+}
+
+// An Expo app first, since an Expo app that has made its ios folder is still run through Expo.
+const appIn = async (folder: string): Promise<MobileApp | undefined> =>
+  (await expoAppIn(folder)) ?? reactNativeAppIn(folder);
+
+// The apps in the folders a Checkout keeps them: its root, `apps`, and its workspaces.
+export async function mobileApps(checkoutPath: string): Promise<MobileApp[]> {
+  const folders = await appFolders(checkoutPath);
   const found = await Promise.all(folders.map(appIn));
   const real = await realpath(checkoutPath).catch(() => checkoutPath);
 
@@ -92,14 +137,14 @@ export async function expoApps(checkoutPath: string): Promise<ExpoApp[]> {
     }),
   );
 
-  return contained.filter((app): app is ExpoApp => app !== undefined);
+  return contained.filter((app): app is MobileApp => app !== undefined);
 }
 
 type Row = RunStatusResult['configurations'][number];
 
 export interface TargetSources {
   checkoutPath: string;
-  apps: ExpoApp[];
+  apps: MobileApp[];
   file: RunConfigurations;
   rows: Row[];
 }
@@ -110,7 +155,7 @@ const where = (checkoutPath: string, folder: string): string =>
   relative(checkoutPath, folder) || '.';
 
 const targetOf = (
-  app: ExpoApp,
+  app: MobileApp,
   { checkoutPath }: Pick<TargetSources, 'checkoutPath'>,
   rest: Omit<
     PlayTarget,
@@ -120,21 +165,34 @@ const targetOf = (
   const { how, ...target } = rest;
   const folder = where(checkoutPath, app.folder);
 
-  return {
+  const built: PlayTarget = {
     ...target,
-    kind: 'expo',
-    label: `${basename(app.folder)} · Expo`,
+    kind: app.kind,
+    label: `${basename(app.folder)} · ${app.kind === 'expo' ? 'Expo' : 'React Native'}`,
     detail: `${folder} · ${how}`,
     root: app.folder,
     bundleId: app.bundleId,
-    scheme: `exp+${app.slug}`,
   };
+
+  // Only an Expo development client opens from a URL; a bare app is told its Metro when it launches.
+  if (app.kind === 'expo') built.scheme = `exp+${app.slug}`;
+
+  return built;
 };
 
 const readyOf = (rows: Row[], name: string): boolean =>
   rows.some((row) => row.name === name && row.status === 'ready');
 
-// A Run Configuration that serves an Expo development build: it says so in `app`, or it starts Metro from an app's folder.
+// The toolchain a Metro command names, when it names one.
+const commandKind = (command: string): MobileApp['kind'] | undefined => {
+  if (/\bexpo\b/u.test(command)) return 'expo';
+
+  return /\b(?:react-native|rnx-cli)\b/u.test(command)
+    ? reactNative
+    : undefined;
+};
+
+// A Run Configuration that serves a development build: it says so in `app`, or it starts Metro from an app's folder.
 function explicit({ checkoutPath, apps, file, rows }: TargetSources): Found[] {
   return file.configurations.flatMap((configuration) => {
     const root = resolve(
@@ -142,13 +200,20 @@ function explicit({ checkoutPath, apps, file, rows }: TargetSources): Found[] {
       configuration.app?.root ?? configuration.cwd,
     );
 
-    const app = apps.find(
+    // The block says which toolchain builds the app; without one, the command may.
+    const kind = configuration.app?.kind ?? commandKind(configuration.command);
+
+    const ofKind = apps.filter(
       (candidate) =>
-        candidate.devClient &&
-        (candidate.folder === root ||
-          (configuration.app === undefined &&
-            metroCommand.test(configuration.command) &&
-            apps.filter(({ devClient }) => devClient).length === 1)),
+        candidate.devClient && (kind === undefined || candidate.kind === kind),
+    );
+
+    const app = ofKind.find(
+      (candidate) =>
+        candidate.folder === root ||
+        (configuration.app === undefined &&
+          metroCommand.test(configuration.command) &&
+          ofKind.length === 1),
     );
 
     if (
@@ -198,16 +263,19 @@ const freeName = (taken: Set<string>, wanted: string): string => {
   return name;
 };
 
-const devScript = /\bexpo\b.*\bstart\b/u;
+const devScripts: Record<MobileApp['kind'], RegExp> = {
+  expo: /\bexpo\b.*\bstart\b/u,
+  [reactNative]: /\b(?:react-native|rnx-cli)\b.*\bstart\b/u,
+};
 
-// A project script that starts Expo, which Play runs as a Run once it is saved.
+// A project script that starts Metro for its app, which Play runs as a Run once it is saved.
 function scripts({ checkoutPath, apps, file }: TargetSources): Found[] {
   const taken = new Set(file.configurations.map(({ name }) => name));
 
   return apps.flatMap((app) =>
     app.devClient
       ? Object.entries(app.scripts)
-          .filter(([, command]) => devScript.test(command))
+          .filter(([, command]) => devScripts[app.kind].test(command))
           .map(([script]) => ({
             ready: false,
             target: targetOf(
@@ -233,7 +301,13 @@ function scripts({ checkoutPath, apps, file }: TargetSources): Found[] {
   );
 }
 
-// An Expo app with a development client and nothing that says how to start it, found by looking only.
+const discoveredCommands: Record<MobileApp['kind'], string> = {
+  expo: 'npx expo start --dev-client --port $PORT',
+  // Never fetches a package: a project without react-native installed has nothing to start.
+  [reactNative]: 'npx --no-install react-native start --port $PORT',
+};
+
+// An app with a development client and nothing that says how to start it, found by looking only.
 function discovered({ checkoutPath, apps, file }: TargetSources): Found[] {
   const taken = new Set(file.configurations.map(({ name }) => name));
 
@@ -249,10 +323,13 @@ function discovered({ checkoutPath, apps, file }: TargetSources): Found[] {
           source: 'discovered',
           how: 'found by looking, not run before',
           run: {
-            name: freeName(taken, `${basename(app.folder)}-expo`),
+            name: freeName(
+              taken,
+              `${basename(app.folder)}-${app.kind === 'expo' ? 'expo' : 'metro'}`,
+            ),
             saved: false,
             draft: {
-              command: 'npx expo start --dev-client --port $PORT',
+              command: discoveredCommands[app.kind],
               cwd: where(checkoutPath, app.folder),
               env: {},
             },
@@ -263,10 +340,10 @@ function discovered({ checkoutPath, apps, file }: TargetSources): Found[] {
 }
 
 /*
- * The ways Play can open the Checkout's Expo development builds, from the best source that has any: an explicit Run
+ * The ways Play can open the Checkout's development builds, Expo or bare React Native,, from the best source that has any: an explicit Run
  * Configuration, then a project script, then read-only discovery. More than one in that source means Argo asks.
  */
-export function expoTargets(sources: TargetSources): Found[] {
+export function mobileTargets(sources: TargetSources): Found[] {
   for (const source of [explicit, scripts, discovered]) {
     const found = source(sources);
 

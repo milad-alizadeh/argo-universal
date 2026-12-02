@@ -2,8 +2,8 @@ import type { RunCheckout, Runs } from '../runs';
 import { FolderBuildStore } from './build-store';
 import { CheckoutAppFinder } from './checkout-apps';
 import { inspectorMetroLink, runFileSaver } from './expo-runs';
-import { expoToolchain } from './expo-toolchain';
 import { IdbCompanions } from './idb-companion';
+import { nativeToolchain } from './native-toolchain';
 import { simctlBuildHost, simctlHost } from './simctl-host';
 import type { SimulatorsInput } from './simulator-ports';
 import { Simulators } from './simulators';
@@ -66,7 +66,7 @@ export const createSimulators = (
     companions: new IdbCompanions(),
     apps: new CheckoutAppFinder(runs),
     play: {
-      toolchain: expoToolchain,
+      toolchain: nativeToolchain,
       store: new FolderBuildStore(home),
       metro: inspectorMetroLink,
       runs: {

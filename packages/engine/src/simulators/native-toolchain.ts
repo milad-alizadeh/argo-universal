@@ -227,6 +227,37 @@ async function buildWithExpo({
   });
 }
 
+/*
+ * The community CLI builds the Debug configuration, installs it on the device and leaves Metro to Play's Run, whose port the
+ * app is told at launch: nothing about the Metro port is built in. It never fetches a package that the project lacks.
+ */
+export const reactNativeBuildArgs = (udid: string): string[] => [
+  '--no-install',
+  'react-native',
+  'run-ios',
+  '--no-packager',
+  '--udid',
+  udid,
+  '--mode',
+  'Debug',
+];
+
+async function buildWithReactNative({
+  root,
+  udid,
+  env,
+  signal,
+}: Request): Promise<void> {
+  await runBuild({
+    command: 'npx',
+    args: reactNativeBuildArgs(udid),
+    cwd: root,
+    udid,
+    env,
+    signal,
+  });
+}
+
 const execute = promisify(execFile);
 
 let tag: Promise<string> | undefined;
@@ -242,11 +273,12 @@ function toolchainTag(): Promise<string> {
 }
 
 /*
- * Expo's own tools: the fingerprint hashes the native inputs for iOS. A build runs prebuild for a project that generates its
- * ios folder, then `expo run:ios`, which builds the development client with Xcode and installs it on the device without
- * starting a Metro of its own.
+ * The native build's tools. The fingerprint hashes the native inputs for iOS, for Expo and bare React Native alike. An Expo
+ * build runs prebuild for a project that generates its ios folder, then `expo run:ios`, which builds the development client
+ * with Xcode and installs it on the device without starting a Metro of its own; a bare React Native build is `react-native
+ * run-ios`. A project's own build command replaces either.
  */
-export const expoToolchain: NativeToolchain = {
+export const nativeToolchain: NativeToolchain = {
   fingerprint: (root) =>
     createProjectHashAsync(root, { platforms: ['ios'], silent: true }),
   build: (request) => {
@@ -255,16 +287,19 @@ export const expoToolchain: NativeToolchain = {
     if (!safeWord.test(udid) || !safeWord.test(bundleId))
       return Promise.reject(new Error('That device or app id is not valid.'));
 
-    return command === undefined
-      ? buildWithExpo(request)
-      : runBuild({
-          command: '/bin/sh',
-          args: ['-c', command],
-          cwd: root,
-          udid,
-          env,
-          signal,
-        });
+    if (command === undefined)
+      return request.kind === 'expo'
+        ? buildWithExpo(request)
+        : buildWithReactNative(request);
+
+    return runBuild({
+      command: '/bin/sh',
+      args: ['-c', command],
+      cwd: root,
+      udid,
+      env,
+      signal,
+    });
   },
   environment: toolchainTag,
 };

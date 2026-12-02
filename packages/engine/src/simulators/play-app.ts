@@ -56,10 +56,7 @@ const reasonFrom = (name: string, tail: string): string => {
 };
 
 // The URL a development client opens to load JavaScript from this Metro, and only this one.
-export const developmentClientUrl = (
-  { scheme }: PlayTarget,
-  port: number,
-): string => {
+export const developmentClientUrl = (scheme: string, port: number): string => {
   const metro = encodeURIComponent(`http://localhost:${port}`);
 
   return `${scheme}://expo-development-client/?url=${metro}&disableOnboarding=1`;
@@ -197,9 +194,10 @@ class AppPlay {
   }
 
   private async build(): Promise<void> {
-    const { root, buildCommand, bundleId } = this.start.target;
+    const { root, buildCommand, bundleId, kind } = this.start.target;
 
     await this.ports.toolchain.build({
+      kind,
       root,
       udid: this.start.device,
       bundleId,
@@ -231,7 +229,8 @@ class AppPlay {
   private async metro(): Promise<number> {
     const { checkout, target } = this.start;
 
-    if (!target.run.saved) await this.ports.saver.save(checkout, target.run);
+    if (!target.run.saved)
+      await this.ports.saver.save(checkout, target.run, target.kind);
 
     const result = await this.ports.runs.start(checkout, target.run.name);
 
@@ -239,6 +238,17 @@ class AppPlay {
       throw new Error(reasonFrom(target.run.name, result.tail));
 
     return result.port;
+  }
+
+  // Starts the app so it loads from this Metro: an Expo client from its URL, a bare app by being told the address at launch.
+  private async openFresh(port: number): Promise<void> {
+    const { target, device } = this.start;
+    const { host } = this.ports;
+
+    if (target.scheme === undefined)
+      return host.launchOnMetro(device, target.bundleId, port);
+
+    await host.openUrl(device, developmentClientUrl(target.scheme, port));
   }
 
   private async openOnMetro(port: number): Promise<void> {
@@ -263,7 +273,7 @@ class AppPlay {
 
     // An app left running on another Metro keeps the JavaScript it loaded, so it starts again to load this one's.
     await host.terminateApp(device, target.bundleId);
-    await host.openUrl(device, developmentClientUrl(target, port));
+    await this.openFresh(port);
 
     if (!(await metro.connected(app)))
       throw new Error(

@@ -52,7 +52,7 @@ const runFile = (path: string): string => join(path, '.argo', 'run.json');
 it('saves a discovered command as an explicit Run Configuration in a new file', async () => {
   const path = await folder();
 
-  await runFileSaver.save({ projectId: 'p', checkoutPath: path }, run);
+  await runFileSaver.save({ projectId: 'p', checkoutPath: path }, run, 'expo');
 
   const read = readRunConfigurations(await readFile(runFile(path), 'utf8'));
 
@@ -76,7 +76,7 @@ it('adds to an existing file and keeps its comments and other Runs', async () =>
     '{\n  // the web app\n  "configurations": [{ "name": "web", "command": "pnpm dev" }]\n}\n',
   );
 
-  await runFileSaver.save({ projectId: 'p', checkoutPath: path }, run);
+  await runFileSaver.save({ projectId: 'p', checkoutPath: path }, run, 'expo');
 
   const text = await readFile(runFile(path), 'utf8');
 
@@ -238,7 +238,7 @@ it('never rewrites a run.json that does not parse', async () => {
   await writeFile(runFile(path), broken);
 
   await expect(
-    runFileSaver.save({ projectId: 'p', checkoutPath: path }, run),
+    runFileSaver.save({ projectId: 'p', checkoutPath: path }, run, 'expo'),
   ).rejects.toThrow(/not valid/u);
   await expect(readFile(runFile(path), 'utf8')).resolves.toBe(broken);
 });
@@ -250,7 +250,7 @@ it('never rewrites a run.json that has groups and no configurations list', async
   await writeFile(runFile(path), groupsOnly);
 
   await expect(
-    runFileSaver.save({ projectId: 'p', checkoutPath: path }, run),
+    runFileSaver.save({ projectId: 'p', checkoutPath: path }, run, 'expo'),
   ).rejects.toThrow(/no "configurations" list/u);
   await expect(readFile(runFile(path), 'utf8')).resolves.toBe(groupsOnly);
 });
@@ -304,4 +304,21 @@ it('finds the app in the shape Metro really lists it: the bundle id in appId, th
         timeoutMs: 0,
       }),
     ).resolves.toBe(connected);
+});
+
+it('saves a bare React Native command with the toolchain that builds it', async () => {
+  const path = await folder();
+
+  await runFileSaver.save(
+    { projectId: 'p', checkoutPath: path },
+    run,
+    'react-native',
+  );
+
+  expect(
+    readRunConfigurations(await readFile(runFile(path), 'utf8')),
+  ).toMatchObject({
+    ok: true,
+    configurations: [{ app: { kind: 'react-native', platform: 'ios' } }],
+  });
 });
