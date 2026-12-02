@@ -102,3 +102,47 @@ it('names no app for a bundle id that could read as an option', () => {
 
   expect(bundleIdFromProject(text, 'Shop')).toBeUndefined();
 });
+
+const releaseOf = (settings: string[]): string =>
+  configuration('Release', settings);
+
+const testSettings = [
+  'BUNDLE_LOADER = "$(TEST_HOST)";',
+  'PRODUCT_BUNDLE_IDENTIFIER = com.example.shopTests;',
+  'TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Shop.app/Shop";',
+];
+
+const releaseOnly = ['PRODUCT_BUNDLE_IDENTIFIER = com.example.release;'];
+
+it.each([
+  {
+    order: 'test Release, then the app Debug',
+    blocks: [
+      releaseOf(testSettings),
+      configuration('Debug', [shopId, shopName]),
+    ],
+  },
+  {
+    order: 'app Release, test Debug, test Release, app Debug',
+    blocks: [
+      releaseOf(releaseOnly),
+      configuration('Debug', testSettings),
+      releaseOf(testSettings),
+      configuration('Debug', [shopId, shopName]),
+    ],
+  },
+  {
+    order: 'test Debug, test Release, app Release, app Debug',
+    blocks: [
+      configuration('Debug', testSettings),
+      releaseOf(testSettings),
+      releaseOf(releaseOnly),
+      configuration('Debug', [shopId, shopName]),
+    ],
+  },
+])(
+  'finds the app when Xcode interleaves configurations: $order',
+  ({ blocks }) => {
+    expect(bundleIdFromProject(project(...blocks), 'Shop')).toBe(shopBundle);
+  },
+);

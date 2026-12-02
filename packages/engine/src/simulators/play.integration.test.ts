@@ -51,7 +51,11 @@ const taken = 'Another Checkout';
 
 const runStart = 'run.start expo';
 
-const firstKey = 'hash-1|ios|debug|xcode-1|arm64';
+const firstKey =
+  'hash-1|ios|debug|xcode-1|arm64|dev.argo.fixture|expo|e3b0c44298fc';
+
+const bareKey =
+  'hash-1|ios|debug|xcode-1|arm64|dev.argo.bare|react-native|e3b0c44298fc';
 
 it('builds the first time, keeps the build by its fingerprint, and opens the app on this Checkout’s Metro', async () => {
   const { fake, simulators } = setup();
@@ -92,7 +96,9 @@ it('builds again when a native input changed the fingerprint', async () => {
   await simulators.play(checkout, { udid: iphone.udid });
 
   expect(builds(fake.calls)).toHaveLength(2);
-  expect(fake.calls).toContain('keep hash-2|ios|debug|xcode-1|arm64');
+  expect(fake.calls).toContain(
+    'keep hash-2|ios|debug|xcode-1|arm64|dev.argo.fixture|expo|e3b0c44298fc',
+  );
 });
 
 it('builds when compatibility cannot be verified', async () => {
@@ -415,7 +421,9 @@ it('opens a bare React Native app by launching it with this Checkout’s Metro a
     `connect ${iphone.udid}`,
     'refresh metro',
     `build ${iphone.udid} ${bareTarget.root}`,
-    `keep ${firstKey}`,
+    // The build launched the app on the default Metro; it ends before it can stay attached there.
+    `terminate ${iphone.udid} ${bareTarget.bundleId}`,
+    `keep ${bareKey}`,
     'run.start metro',
     `connected ${metroPort} ${bareTarget.bundleId}`,
     `terminate ${iphone.udid} ${bareTarget.bundleId}`,
@@ -497,4 +505,22 @@ it('saves a chosen bare app’s command as a Run Configuration of its own toolch
   await simulators.play(checkout, { udid: iphone.udid });
 
   expect(fake.play.savedKinds).toEqual(['react-native']);
+});
+
+it('does not reuse a build of another app or build command that has the same native fingerprint', async () => {
+  const { fake, simulators } = setup(true, [bareTarget]);
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  fake.app.current = expoApp(true, [
+    { ...bareTarget, bundleId: 'dev.argo.other' },
+  ]);
+  await simulators.play(checkout, { udid: secondIphone.udid });
+
+  fake.app.current = expoApp(true, [
+    { ...bareTarget, buildCommand: 'pnpm ios:build' },
+  ]);
+  await simulators.play(checkout, { udid: secondIphone.udid });
+
+  expect(builds(fake.calls)).toHaveLength(3);
 });

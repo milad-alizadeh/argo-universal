@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { SimulatorStepName } from '@repo/contracts';
 import type { BuildOnDevice, PlayPorts, PlayTarget } from './play-ports';
 import type { DeviceConnection, SimulatorsInput } from './simulator-ports';
@@ -34,14 +35,24 @@ const withBuild: PlayPlan = ['boot', 'build', 'metro', 'javascript'];
 
 const withoutBuild: PlayPlan = ['boot', 'metro', 'javascript'];
 
-// A build is reusable only under the hash of the native inputs, for this platform and profile.
+const commandHashLength = 12;
+
+// The build command is part of what made the build, so a different one never reuses it.
+const commandHash = (command: string | undefined): string =>
+  createHash('sha256')
+    .update(command ?? '')
+    .digest('hex')
+    .slice(0, commandHashLength);
+
+// A build is reusable only under the hash of the native inputs, for this platform and profile, app, toolchain and build command.
 const keyOf = (
   hash: string | undefined,
   toolchain: string,
+  { bundleId, kind, buildCommand }: PlayTarget,
 ): string | undefined =>
   hash === undefined
     ? undefined
-    : `${hash}|${platform}|${profile}|${toolchain}`;
+    : `${hash}|${platform}|${profile}|${toolchain}|${bundleId}|${kind}|${commandHash(buildCommand)}`;
 
 // The last lines of a Run's output say why it stopped; the Terminal has the rest.
 const reasonFrom = (name: string, tail: string): string => {
@@ -165,7 +176,11 @@ class AppPlay {
 
   // Whether the device's build, or a kept one, fits the native inputs. Unknown compatibility means build.
   private async fit(hash: string | undefined): Promise<Fit> {
-    const key = keyOf(hash, await this.ports.toolchain.environment());
+    const key = keyOf(
+      hash,
+      await this.ports.toolchain.environment(),
+      this.start.target,
+    );
 
     if (key === undefined || this.start.rebuild)
       return { key, action: 'build' };
@@ -206,10 +221,18 @@ class AppPlay {
       signal: this.start.signal,
     });
 
+    /*
+     * `react-native run-ios` launches the app on the default Metro port while it installs, which may be another Checkout's Metro.
+     * Ending it now keeps it from staying attached there; it is started again on this Checkout's Metro.
+     */
+    if (kind === 'react-native')
+      await this.ports.host.terminateApp(this.start.device, bundleId);
+
     // Prebuild and the pod install change the native project, so the build is keyed by the inputs it ended with.
     const key = keyOf(
       await this.ports.toolchain.fingerprint(root).catch(() => void 0),
       await this.ports.toolchain.environment(),
+      this.start.target,
     );
 
     if (key !== undefined) await this.ports.store.keep(key, this.on);

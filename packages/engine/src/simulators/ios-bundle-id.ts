@@ -2,9 +2,13 @@
 export const bundleIdPattern =
   /^[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+$/u;
 
-// The settings of each Debug configuration, as Xcode lays out a project file with tabs.
-const debugSettings =
-  /buildSettings = \{\n([\s\S]*?)\n\t\t\t\};\n\t\t\tname = Debug;/gu;
+// Each build configuration as a whole, as Xcode lays out a project file with tabs; Xcode sorts them by id, so they interleave.
+const configurations =
+  /^\t\t[A-Za-z0-9]+ (?:\/\*[^\n]*?\*\/ )?= \{\n\t\t\tisa = XCBuildConfiguration;\n([\s\S]*?)\n\t\t\};$/gmu;
+
+const debugBuildSettings = /^\t{3}name = Debug;$/mu;
+
+const settingsBlock = /buildSettings = \{\n([\s\S]*?)\n\t{3}\};/u;
 
 type Settings = Map<string, string>;
 
@@ -46,8 +50,12 @@ const isTest = (settings: Settings): boolean =>
   settings.has('TEST_HOST') || settings.has('BUNDLE_LOADER');
 
 function targetsOf(text: string): Target[] {
-  return [...text.matchAll(debugSettings)].flatMap(([, block]) => {
-    const settings = settingsOf(block ?? '');
+  return [...text.matchAll(configurations)].flatMap(([, block]) => {
+    const whole = block ?? '';
+
+    if (!debugBuildSettings.test(whole)) return [];
+
+    const settings = settingsOf(settingsBlock.exec(whole)?.[1] ?? '');
     const id = settings.get('PRODUCT_BUNDLE_IDENTIFIER');
 
     if (id === undefined || isTest(settings)) return [];

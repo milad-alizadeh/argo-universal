@@ -340,7 +340,7 @@ function discovered({ checkoutPath, apps, file }: TargetSources): Found[] {
 }
 
 /*
- * The ways Play can open the Checkout's development builds, Expo or bare React Native,, from the best source that has any: an explicit Run
+ * The ways Play can open the Checkout's development builds (Expo or bare React Native) from the best source that has any: an explicit Run
  * Configuration, then a project script, then read-only discovery. More than one in that source means Argo asks.
  */
 export function mobileTargets(sources: TargetSources): Found[] {
