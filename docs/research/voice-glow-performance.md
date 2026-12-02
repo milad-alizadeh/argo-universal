@@ -141,6 +141,83 @@ For iOS cadence, record the warm fixture with `simctl io recordVideo` and read s
 
 Run `swiftc -O tools/benchmarks/voice-glow-cadence.swift -o cadence` on the Mac, then `./cadence VIDEO_PATH` to export the sample timestamps and lower-band RGB statistics. For the steady clips, use PTS in [1 s, 31 s) and calculate gaps between consecutive samples. The lower-band change counts use a mean RGB-difference threshold of 0.3 on a 0–255 scale. That threshold can miss visibly subtle changes. These are video sample timings, with no count of renderer submissions or compositor drops.
 
+
+Both Speaking fixtures drew correctly with `-gpu host`. App gfxinfo reported an OpenGL pipeline for both. The Vulkan device was available to the guest, while the measured app windows used OpenGL. All three blocks alternated renderer order and rotated state order.
+
+### Host-accelerated Android steady state
+
+Cells show median (min–max) over three 30 s runs. Frame time is HWUI completion latency. Presented-frame counts used for UI CPU per frame come from the separate Perfetto trace.
+
+| Renderer and state | p50 (ms) | p95 (ms) | p99 (ms) | HWUI frames | Jank (%) | App CPU (%) | UI ms/confirmed present | RSS delta (MiB) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Skia Resting | — | — | — | 0.00 (0.00–0.00) | — | 1.60 (1.49–1.68) | — | — |
+| Compose Resting | — | — | — | 0.00 (0.00–0.00) | — | 1.62 (1.57–1.66) | — | — |
+| Skia Silent | 17.34 (17.28–17.39) | 21.64 (21.22–21.91) | 35.19 (34.71–35.36) | 896.00 (892.00–900.00) | 88.45 (87.39–92.11) | 55.03 (54.41–55.29) | 17.23 (16.85–17.37) | 43.99 (42.31–45.48) |
+| Compose Silent | 20.03 (18.13–20.89) | 23.73 (21.42–24.16) | 25.15 (22.92–25.33) | 1803.00 (1802.00–1803.00) | 0.00 (0.00–0.00) | 15.30 (14.78–16.62) | 0.75 (0.69–0.80) | 11.90 (11.43–12.29) |
+| Skia Speaking | 35.10 (34.60–38.02) | 52.72 (52.59–53.15) | 54.33 (54.16–55.95) | 509.00 (490.00–522.00) | 99.80 (96.55–100.00) | 101.00 (100.94–101.08) | 109.34 (103.40–116.93) | 41.09 (40.33–41.62) |
+| Compose Speaking | 20.55 (20.27–20.85) | 24.09 (23.96–24.22) | 25.41 (25.39–25.68) | 1803.00 (1801.00–1803.00) | 0.00 (0.00–0.00) | 14.83 (14.28–15.09) | 0.72 (0.67–0.72) | 15.89 (15.33–16.11) |
+
+| State | Paired Skia−Compose p50 delta (ms) | Paired p95 delta (ms) | Paired p99 delta (ms) | Paired jank delta (percentage points) |
+| --- | --- | --- | --- | --- |
+| Silent | -2.70 (-3.61–-0.75) | -2.51 (-2.52–0.49) | 10.03 (9.57–12.28) | 88.45 (87.39–92.11) |
+| Speaking | 14.34 (14.25–17.46) | 28.76 (28.37–29.06) | 28.74 (28.65–30.55) | 99.80 (96.55–100.00) |
+
+### Host-accelerated Android raw runs
+
+| Renderer / state / run | Frame samples / HWUI rendered | Janky frames | p50 / p95 / p99 (ms) | SF confirmed / late / unspecified | App CPU (%) | Main CPU (ms) | RN JS CPU (ms) | RSS (KiB) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| skia/resting/1 | 0 / 0 | 0 | — / — / — | 0 / 0 / 0 | 1.49 | 436.57 | 0.00 | 302720 |
+| skia/resting/2 | 0 / 0 | 0 | — / — / — | 0 / 0 / 0 | 1.68 | 494.63 | 0.00 | 302608 |
+| skia/resting/3 | 0 / 0 | 0 | — / — / — | 0 / 0 / 0 | 1.60 | 474.17 | 0.00 | 302236 |
+| skia/silent/1 | 892 / 892 | 789 | 17.34 / 21.22 / 35.36 | 876 / 1 / 26 | 54.41 | 14759.79 | 0.00 | 346044 |
+| skia/silent/2 | 899 / 900 | 829 | 17.39 / 21.91 / 35.19 | 863 / 1 / 33 | 55.03 | 14990.60 | 0.00 | 347652 |
+| skia/silent/3 | 896 / 896 | 783 | 17.28 / 21.64 / 34.71 | 871 / 1 / 22 | 55.29 | 15008.09 | 0.00 | 348804 |
+| skia/speaking/1 | 508 / 509 | 508 | 34.60 / 52.72 / 54.16 | 286 / 126 / 220 | 101.08 | 29571.36 | 0.00 | 344800 |
+| skia/speaking/2 | 489 / 490 | 490 | 38.02 / 53.15 / 55.95 | 253 / 139 / 238 | 101.00 | 29582.26 | 0.00 | 343908 |
+| skia/speaking/3 | 521 / 522 | 504 | 35.10 / 52.59 / 54.33 | 270 / 134 / 224 | 100.94 | 29522.28 | 0.00 | 344852 |
+| compose/resting/1 | 0 / 0 | 0 | — / — / — | 0 / 0 / 0 | 1.57 | 467.63 | 0.00 | 304488 |
+| compose/resting/2 | 0 / 0 | 0 | — / — / — | 0 / 0 / 0 | 1.62 | 481.96 | 0.00 | 304744 |
+| compose/resting/3 | 0 / 0 | 0 | — / — / — | 0 / 0 / 0 | 1.66 | 492.18 | 0.00 | 304820 |
+| compose/silent/1 | 1802 / 1803 | 0 | 20.03 / 23.73 / 25.33 | 1781 / 26 / 16 | 14.78 | 1236.59 | 0.00 | 317072 |
+| compose/silent/2 | 1801 / 1802 | 0 | 18.13 / 21.42 / 22.92 | 1792 / 36 / 6 | 16.62 | 1440.09 | 0.00 | 316928 |
+| compose/silent/3 | 1802 / 1803 | 0 | 20.89 / 24.16 / 25.15 | 1773 / 28 / 24 | 15.30 | 1326.99 | 0.00 | 316520 |
+| compose/speaking/1 | 1801 / 1801 | 0 | 20.27 / 23.96 / 25.41 | 1778 / 17 / 20 | 14.28 | 1195.91 | 0.00 | 320756 |
+| compose/speaking/2 | 1802 / 1803 | 0 | 20.55 / 24.09 / 25.39 | 1778 / 25 / 19 | 14.83 | 1284.24 | 0.00 | 320444 |
+| compose/speaking/3 | 1802 / 1803 | 0 | 20.85 / 24.22 / 25.68 | 1777 / 28 / 21 | 15.09 | 1288.18 | 0.00 | 321316 |
+
+| Renderer / state / run | Frame capture load, before → after | Scheduler capture load, before → after |
+| --- | --- | --- |
+| skia/resting/1 | 8.87 20.40 20.38 → 6.70 18.25 19.59 | 6.70 18.25 19.59 → 5.01 16.19 18.76 |
+| skia/resting/2 | 6.93 6.54 10.67 → 5.58 6.26 10.37 | 5.58 6.26 10.37 → 5.33 6.06 10.08 |
+| skia/resting/3 | 5.78 5.68 8.82 → 3.90 5.19 8.48 | 3.90 5.19 8.48 → 3.28 4.90 8.21 |
+| skia/silent/1 | 5.01 16.19 18.76 → 5.30 14.73 18.09 | 5.30 14.73 18.09 → 6.00 13.72 17.56 |
+| skia/silent/2 | 5.33 6.06 10.08 → 5.68 6.05 9.87 | 5.68 6.05 9.87 → 5.82 6.03 9.67 |
+| skia/silent/3 | 5.82 6.03 9.67 → 4.88 5.75 9.37 | 4.88 5.75 9.37 → 4.91 5.62 9.14 |
+| skia/speaking/1 | 6.00 13.72 17.56 → 5.47 12.52 16.92 | 5.47 12.52 16.92 → 5.13 11.48 16.31 |
+| skia/speaking/2 | 6.15 6.13 11.01 → 6.64 6.33 10.81 | 6.64 6.33 10.81 → 6.93 6.54 10.67 |
+| skia/speaking/3 | 4.91 5.62 9.14 → 4.82 5.54 8.95 | 4.82 5.54 8.95 → 5.78 5.68 8.82 |
+| compose/resting/1 | 5.13 11.48 16.31 → 4.37 10.39 15.66 | 4.37 10.39 15.66 → 5.02 9.75 15.15 |
+| compose/resting/2 | 4.52 6.65 12.32 → 4.02 6.20 11.86 | 4.02 6.20 11.86 → 4.16 5.94 11.47 |
+| compose/resting/3 | 4.53 4.87 7.59 → 3.71 4.63 7.36 | 3.71 4.63 7.36 → 4.27 4.65 7.24 |
+| compose/silent/1 | 5.02 9.75 15.15 → 4.60 9.06 14.65 | 4.60 9.06 14.65 → 4.49 8.37 14.11 |
+| compose/silent/2 | 4.16 5.94 11.47 → 5.36 6.01 11.21 | 5.36 6.01 11.21 → 6.15 6.13 11.01 |
+| compose/silent/3 | 3.28 4.90 8.21 → 4.94 5.15 8.13 | 4.94 5.15 8.13 → 4.69 5.07 7.96 |
+| compose/speaking/1 | 4.49 8.37 14.11 → 5.19 8.03 13.69 | 5.19 8.03 13.69 → 4.34 7.39 13.16 |
+| compose/speaking/2 | 4.34 7.39 13.16 → 4.29 6.98 12.74 | 4.29 6.98 12.74 → 4.52 6.65 12.32 |
+| compose/speaking/3 | 4.69 5.07 7.96 → 4.37 4.92 7.75 | 4.37 4.92 7.75 → 4.53 4.87 7.59 |
+
+On this matched-base, host-accelerated Emulator, Skia Speaking delivered a median 509 HWUI frames in 30 seconds, compared with 1,803 for Compose. Skia's Speaking p50 completion latency was 14.34 ms higher in the median paired comparison (14.25–17.46 ms). Median app CPU was 101.00% of one core for Skia and 14.83% for Compose. Silent illustrates why completion latency alone is insufficient. Skia had a lower p50 than Compose while producing about half as many frames and registering 88.45% median jank.
+
+FrameTimeline's unspecified presentations are recorded separately. UI CPU per confirmed present excludes them from the divisor and can therefore overstate CPU per actual presentation. The raw main-thread CPU totals and HWUI frame counts provide independent comparisons. HWUI's GPU histogram covers the virtual OpenGL app-window path and does not account for the entire separate Skia texture producer. These results describe the Emulator and leave GPU time and energy on phones unverified.
+
+
+| Renderer and state | Virtual HWUI GPU p50 (ms) | p95 (ms) | p99 (ms) |
+| --- | ---: | ---: | ---: |
+| Skia Silent | 7 (7–8) | 14 (14–14) | 19 (19–19) |
+| Skia Speaking | 10 (10–11) | 18 (18–19) | 20 (20–21) |
+| Compose Silent | 18 (15–18) | 21 (19–22) | 23 (21–23) |
+| Compose Speaking | 18 (18–18) | 22 (21–22) | 23 (23–23) |
+
 ### Rebased iOS Skia recording data
 
 | State and run | Video samples/s | Lower-band changes/s | Recorded gap p50 / p95 / p99 / max (ms) | Gaps >33.4 ms |
