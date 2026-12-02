@@ -8,10 +8,15 @@ import type { CheckoutApp, CheckoutApps } from './simulator-ports';
 // A Run whose command starts Metro, for Expo or React Native.
 const metroCommand = /\b(?:expo|react-native|rnx-cli)\b.*\bstart\b|\bmetro\b/u;
 
+// Reverse-DNS characters only, so a bundle id can never read as an option to `simctl launch`.
+const bundleId = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+$/u);
+
 // An Expo app's iOS bundle id, from its app.json.
 const AppJson = z.object({
   expo: z.object({
-    ios: z.object({ bundleIdentifier: z.string().min(1) }),
+    ios: z.object({ bundleIdentifier: bundleId }),
   }),
 });
 
@@ -25,9 +30,15 @@ async function readJson<Schema extends z.ZodType>(
   schema: Schema,
 ): Promise<z.output<Schema> | undefined> {
   const text = await readFile(path, 'utf8').catch(() => '');
-  const parsed = schema.safeParse(JSON.parse(text || 'null'));
 
-  return parsed.success ? parsed.data : undefined;
+  try {
+    const parsed = schema.safeParse(JSON.parse(text));
+
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    // A file that is missing or is not JSON names no app.
+    return undefined;
+  }
 }
 
 async function bundleIdIn(folder: string): Promise<string | undefined> {

@@ -137,6 +137,13 @@ export class Simulators {
 
   // Shuts the device down. The Checkout's Runs are not its business.
   public async shutdown(checkout: RunCheckout, udid: string): Promise<void> {
+    const known = (await this.input.host.list()).some(
+      (device) => device.udid === udid,
+    );
+
+    // Only a device `simctl` listed: `all` or an option-like value never reaches it.
+    if (!known) throw refusal('That device is not an iOS Simulator here.');
+
     const state = this.stateOf(checkout);
 
     if (state.selected === udid) {

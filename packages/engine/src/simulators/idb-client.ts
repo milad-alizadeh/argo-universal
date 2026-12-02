@@ -167,14 +167,13 @@ async function* videoOf(
   }
 }
 
-export function connectIdb(port: number): IdbClient {
+// `address` is a gRPC target: `unix:/path` for the companion's domain socket.
+export function connectIdb(address: string): IdbClient {
   const Companion = serviceConstructor();
 
-  const service = new Companion(
-    `127.0.0.1:${port}`,
-    grpc.credentials.createInsecure(),
-    { 'grpc.max_receive_message_length': maxMessageBytes },
-  );
+  const service = new Companion(address, grpc.credentials.createInsecure(), {
+    'grpc.max_receive_message_length': maxMessageBytes,
+  });
 
   return {
     screen: () => describeScreen(service),

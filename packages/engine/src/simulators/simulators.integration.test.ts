@@ -332,3 +332,14 @@ it('fails at the boot step when the device will not boot', async () => {
     phase: { kind: 'failed', step: 'boot', runName: null },
   });
 });
+
+it('refuses to shut down anything simctl did not list', async () => {
+  const { fake, simulators } = setup();
+
+  for (const udid of ['all', '--help', 'not-a-device'])
+    await expect(simulators.shutdown(checkout, udid)).rejects.toThrow(
+      /not an iOS Simulator/u,
+    );
+
+  expect(fake.calls).toEqual([]);
+});

@@ -12,6 +12,10 @@ type Document = {
   dependencies?: Record<string, string>;
 };
 
+const appFile = 'app.json';
+
+const manifestFile = 'package.json';
+
 type Row = RunStatusResult['configurations'][number];
 
 const folder = async (): Promise<string> => {
@@ -48,7 +52,7 @@ const checkout = (checkoutPath: string): RunCheckout => ({
 
 it('finds no app where nothing names an iOS bundle id', async () => {
   const path = await folder();
-  await write(join(path, 'package.json'), {});
+  await write(join(path, manifestFile), {});
 
   await expect(finder().find(checkout(path))).resolves.toBeUndefined();
 });
@@ -56,7 +60,7 @@ it('finds no app where nothing names an iOS bundle id', async () => {
 it('finds an installed build in an Expo app without a development client', async () => {
   const path = await folder();
 
-  await write(join(path, 'app.json'), {
+  await write(join(path, appFile), {
     expo: { ios: { bundleIdentifier: 'dev.example.app' } },
   });
 
@@ -69,10 +73,10 @@ it('finds an installed build in an Expo app without a development client', async
 it('finds an app in a monorepo and leads its development build to the Run that starts Metro', async () => {
   const path = await folder();
 
-  await write(join(path, 'apps', 'mobile', 'app.json'), {
+  await write(join(path, 'apps', 'mobile', appFile), {
     expo: { ios: { bundleIdentifier: 'dev.example.mobile' } },
   });
-  await write(join(path, 'apps', 'mobile', 'package.json'), {
+  await write(join(path, 'apps', 'mobile', manifestFile), {
     dependencies: { 'expo-dev-client': '*' },
   });
 
@@ -86,4 +90,23 @@ it('finds an app in a monorepo and leads its development build to the Run that s
     build: 'metro',
     metro: { runName: 'expo', ready: false },
   });
+});
+
+it('finds no app, and does not throw, for files that are not JSON', async () => {
+  const path = await folder();
+
+  await writeFile(join(path, appFile), '{ "expo": ');
+  await writeFile(join(path, manifestFile), 'not json');
+
+  await expect(finder().find(checkout(path))).resolves.toBeUndefined();
+});
+
+it('finds no app for a bundle id that could read as an option', async () => {
+  const path = await folder();
+
+  await write(join(path, appFile), {
+    expo: { ios: { bundleIdentifier: '--erase-all.x' } },
+  });
+
+  await expect(finder().find(checkout(path))).resolves.toBeUndefined();
 });
