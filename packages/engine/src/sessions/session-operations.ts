@@ -171,10 +171,15 @@ async function configureSession(
 
 function queueImplementations(
   sources: SessionHandlerSources,
-): Pick<SessionOperationImplementations, 'session.queue' | 'session.submit'> {
+): Pick<
+  SessionOperationImplementations,
+  'session.queue' | 'session.submit' | 'session.resumeQueue'
+> {
   return {
     'session.queue': (input, connectionSignal) =>
       managePromptQueue(sources, input, connectionSignal),
+    'session.resumeQueue': ({ sessionId }) =>
+      managePromptQueue(sources, { sessionId, command: { action: 'resume' } }),
     'session.submit': (input) => submitAppPrompt(sources, input),
   };
 }

@@ -89,7 +89,7 @@ it('offers Always allow on a Schedule, and says what it covers', async () => {
 
 it('never offers Always allow on an Operation that does not opt in, and asks every time', async () => {
   const grants = memoryGrants();
-  const scope = newScope(undefined, grants);
+  const scope = newScope(grants);
   const remove = operation('agent.remove', { id: 'mock' });
 
   const first = await asking({ scope, consent: 'always', call: remove });
@@ -110,7 +110,7 @@ it('asks every time after Allow once', async () => {
 
 it('runs without asking after Always allow, keyed by the caller and target Projects', async () => {
   const grants = memoryGrants();
-  const scope = newScope(undefined, grants);
+  const scope = newScope(grants);
 
   expect(await asking({ scope, consent: 'always' })).toMatchObject({
     outcome: runs,
@@ -157,7 +157,7 @@ it('runs the call as Allow once when the grant cannot be written', async () => {
     },
   };
 
-  const scope = newScope(undefined, failing);
+  const scope = newScope(failing);
 
   expect(await asking({ scope, consent: 'always' })).toMatchObject({
     outcome: runs,

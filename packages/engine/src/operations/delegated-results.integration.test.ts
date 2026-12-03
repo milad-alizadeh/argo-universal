@@ -1,4 +1,7 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type {
+  PromptRequest,
+  TerminalOutputResponse,
+} from '@agentclientprotocol/sdk';
 import { SessionNewOutput } from '@repo/contracts';
 import { OperationExecution } from '@repo/contracts/operations';
 import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';
@@ -9,6 +12,7 @@ import { closeTestSession } from '#mocks/close-session';
 import { permissionSteps, steeringScenario } from '#mocks/conversation-agent';
 import { questionSteps } from '#mocks/elicitation-steps';
 import { runOperation } from '#mocks/operations';
+import { openAccessSession, sessionIdentityStep } from '#mocks/session-access';
 import { delegationJourney } from '#mocks/session-delegation';
 import { FeedRowsJob } from '../feed';
 import { closeFollowThrough } from '../sessions/orchestration/result-store';
@@ -311,11 +315,21 @@ it('delivers the source result after the starter answers a delegated Elicitation
   }
 }, 30_000);
 
-it('keeps a closed starter’s result queued and paused through a Server restart', async () => {
-  const { journey, starterGate, sourceGate } = gatedDelegation();
+type PausedStarter = {
+  recovered: Awaited<ReturnType<typeof startAcpEngine>>;
+  starter: { sessionId: string };
+  outputs: TerminalOutputResponse[];
+};
+
+// A starter closed with a delegated result queued, so the Server it restarts with holds that result paused.
+async function pausedThroughRestart(
+  { journey, starterGate, sourceGate }: GatedDelegation,
+  use: (paused: PausedStarter) => Promise<void>,
+): Promise<void> {
   const opened = await journey;
   const { host, caller } = opened;
   const starter = { sessionId: caller.sessionId };
+  const outputs: TerminalOutputResponse[] = [];
 
   try {
     await delegate(opened, true);
@@ -337,31 +351,70 @@ it('keeps a closed starter’s result queued and paused through a Server restart
     await host.stop();
 
     const recovered = await startAcpEngine({
-      steps: [],
+      steps: [sessionIdentityStep(outputs)],
       restartOver: host.home,
     });
 
     expect(
       (await recovered.caller.session.get(starter)).promptQueue,
     ).toMatchObject({ pauseReason: expect.any(String), items: [queued] });
-    await recovered.caller.session.queue({
-      ...starter,
-      command: { action: 'resume' },
-    });
-    await waitForAcpSessionIdle(recovered, starter.sessionId);
-
-    const page = await recovered.caller.feed.page({
-      ...starter,
-      direction: 'tail',
-    });
-
-    expect(
-      page.rows.filter((row) => row.sessionUpdate === 'prompt_message'),
-    ).toHaveLength(1);
+    await use({ recovered, starter, outputs });
   } finally {
     starterGate.resolve();
     sourceGate.resolve();
   }
+}
+
+async function deliveredOnce(
+  recovered: PausedStarter['recovered'],
+  starter: PausedStarter['starter'],
+): Promise<void> {
+  await waitForAcpSessionIdle(recovered, starter.sessionId);
+
+  const page = await recovered.caller.feed.page({
+    ...starter,
+    direction: 'tail',
+  });
+
+  expect(
+    page.rows.filter((row) => row.sessionUpdate === 'prompt_message'),
+  ).toHaveLength(1);
+  expect(
+    (await recovered.caller.session.get(starter)).promptQueue,
+  ).toMatchObject({ pauseReason: null, items: [] });
+}
+
+it('keeps a closed starter’s result queued and paused through a Server restart', async () => {
+  await pausedThroughRestart(
+    gatedDelegation(),
+    async ({ recovered, starter }) => {
+      await recovered.caller.session.queue({
+        ...starter,
+        command: { action: 'resume' },
+      });
+      await deliveredOnce(recovered, starter);
+    },
+  );
+}, 30_000);
+
+it('lets an Agent resume the paused queue, as the person’s Resume button does', async () => {
+  await pausedThroughRestart(
+    gatedDelegation(),
+    async ({ recovered, starter, outputs }) => {
+      const agent = await openAccessSession(
+        { host: recovered, outputs },
+        'Resume the starter',
+      );
+
+      await expect(
+        runOperation(agent.caller.operations, {
+          id: 'session.resumeQueue',
+          params: starter,
+        }),
+      ).resolves.toEqual({});
+      await deliveredOnce(recovered, starter);
+    },
+  );
 }, 30_000);
 
 it('steers a source Elicitation once into the starter’s running Turn', async () => {

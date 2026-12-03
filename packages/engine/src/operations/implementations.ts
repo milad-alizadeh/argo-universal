@@ -91,14 +91,11 @@ export function createImplementations(
   };
 }
 
-// A new Session's id, allocated before its start so its delegation reservation can name it.
-export type NewSessionId = { sessionId?: string };
-
 // A Session caller's Operation, with the params its scope parsed, after its scope allows it.
-export type SessionInvoke = <Id extends OperationId>(
-  operation: { id: Id; params: ParamsById[Id] },
-  start?: NewSessionId,
-) => Promise<OperationResult<Id>>;
+export type SessionInvoke = <Id extends OperationId>(operation: {
+  id: Id;
+  params: ParamsById[Id];
+}) => Promise<OperationResult<Id>>;
 
 type Operation = { id: OperationId; params: Json };
 

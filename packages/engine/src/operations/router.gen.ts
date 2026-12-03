@@ -366,6 +366,17 @@ export function generatedOperations(runner: OperationRunner) {
             connectionSignal: ctx.connection.signal,
           }),
         ),
+      resumeQueue: authenticatedAppProcedure
+        .input(operations['session.resumeQueue'].params)
+        .output(operations['session.resumeQueue'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'session.resumeQueue',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
       new: authenticatedAppProcedure
         .input(operations['session.new'].params)
         .output(operations['session.new'].result)
