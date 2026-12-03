@@ -15,6 +15,7 @@ import {
   RenameSessionDialog,
   useSessionListUpdates,
 } from '#features/sessions';
+import { useServerScope } from '#lib/product/server-scope';
 import type { ServerSessions, SessionsSearch } from './server-sessions';
 import type { SessionListViewProps } from './session-list-view';
 import { type ArchiveSession, useArchiveSession } from './use-archive-session';
@@ -135,6 +136,8 @@ function useServerRows({
 function useServerSessions(input: ServerSessionsInput): ServerSessions {
   const { serverId, pages, rename, archive } = input;
   const rows = useServerRows(input);
+  const { name, serverDevice } = useServerScope();
+  const remoteServerName = serverDevice ? undefined : name;
   const onOpen = useOpenOnServer();
   const { failed, pending } = pages.progress;
 
@@ -142,6 +145,7 @@ function useServerSessions(input: ServerSessionsInput): ServerSessions {
     () => ({
       ...rows,
       serverId,
+      remoteServerName,
       sessions: pages.sessions,
       hasMore: pages.hasMore,
       progress: { failed, pending },
@@ -156,6 +160,7 @@ function useServerSessions(input: ServerSessionsInput): ServerSessions {
     [
       rows,
       serverId,
+      remoteServerName,
       pages.sessions,
       pages.hasMore,
       failed,

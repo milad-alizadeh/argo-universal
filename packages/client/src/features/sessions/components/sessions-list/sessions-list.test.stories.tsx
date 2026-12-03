@@ -59,7 +59,10 @@ export const ProjectActions: Story = {
     await expect(settings).toBeVisible();
     await expect(newSession).toBeVisible();
     await userEvent.click(settings);
-    await expect(onProjectSettings).toHaveBeenCalledWith(exampleProjectName);
+    await expect(onProjectSettings).toHaveBeenCalledWith(
+      exampleProjectName,
+      sessionsListProps.projects[0]?.id,
+    );
     await userEvent.click(newSession);
     await expect(onNewSession).toHaveBeenCalledWith(
       sessionsListProps.projects[0]?.id,

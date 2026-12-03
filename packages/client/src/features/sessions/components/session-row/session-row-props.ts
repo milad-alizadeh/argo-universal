@@ -3,8 +3,14 @@ import type { SessionRowItem } from '@repo/contracts/plugins/wire';
 import { sessionStatusLabels } from '../../session-status-dot';
 import type { ChangeStageProps } from '../change-stage/change-stage';
 
+export type ListedSessionInfo = SessionInfo & {
+  originalSessionId?: string;
+  listedServerId?: string;
+  remoteServerName?: string;
+};
+
 export interface SessionRowProps {
-  session: SessionInfo;
+  session: ListedSessionInfo;
   logo: string;
   selected?: boolean;
   pullRequest?: ChangeStageProps;
@@ -47,9 +53,10 @@ export const quietAge = ({
  * What a screen reader says for the row: its press target is named by this label and reads no text from its lanes, so
  * the Archived pill that the meta line draws is said here too.
  */
-export const sessionRowLabel = (session: SessionInfo): string =>
+export const sessionRowLabel = (session: ListedSessionInfo): string =>
   [
     session.title,
+    session.remoteServerName,
     sessionStatusLabels[session.status],
     session.archivedAt === null ? undefined : 'Archived',
   ]

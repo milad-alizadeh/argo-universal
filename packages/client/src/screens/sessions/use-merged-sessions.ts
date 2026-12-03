@@ -7,6 +7,7 @@ import {
 } from 'react';
 import {
   mergeServerSessions,
+  serverListKey,
   serversLoadState,
   sessionsLoadState,
 } from '#features/sessions';
@@ -25,6 +26,8 @@ export type MergedSessions = Pick<
 > & {
   // The Server a listed Session runs on, as its own queries read it.
   serverOf: (sessionId: string) => ServerSessions | undefined;
+  originalIdOf: (rowId: string) => string | undefined;
+  projectOf: (key: string) => SessionProject | undefined;
 };
 
 type ServerActions = Pick<
@@ -32,7 +35,12 @@ type ServerActions = Pick<
   'onLoadMore' | 'onRefresh' | 'onRename' | 'onArchive' | 'onArchiveMany'
 > & { onRowsDrawn: (sessionIds: readonly string[]) => void };
 
-type MergedList = Omit<MergedSessions, 'projects' | 'agents'>;
+interface SessionProject {
+  serverId: string;
+  projectId: string;
+}
+
+type MergedList = Omit<MergedSessions, 'projects' | 'agents' | 'projectOf'>;
 
 // Agents are named the same on every Server, so a row finds its Agent's logo whichever Server listed it first.
 const uniqueAgents = (
@@ -42,17 +50,44 @@ const uniqueAgents = (
 ];
 
 const projectsOf = (
-  lists: readonly (SessionListViewProps['projects'] | undefined)[],
-): SessionListViewProps['projects'] =>
-  lists.flatMap((projects) => projects ?? []);
+  servers: readonly ServerSessions[],
+): Pick<MergedSessions, 'projects' | 'projectOf'> => {
+  const owners = new Map<string, SessionProject>();
+
+  const projects = servers.flatMap(({ serverId, projects }) =>
+    (projects ?? []).map((project) => {
+      const id = serverListKey(serverId, project.id);
+      owners.set(id, { serverId, projectId: project.id });
+
+      return { ...project, id };
+    }),
+  );
+
+  return { projects, projectOf: (id) => owners.get(id) };
+};
 
 const pluginRowsOf = (
-  lists: readonly ServerSessions['plugins']['rows'][],
+  servers: readonly ServerSessions[],
 ): ServerSessions['plugins']['rows'] =>
-  new Map(lists.flatMap((rows) => [...rows]));
+  new Map(
+    servers.flatMap(({ serverId, plugins }) =>
+      [...plugins.rows].map(
+        ([id, items]) => [serverListKey(serverId, id), items] as const,
+      ),
+    ),
+  );
 
-const sameParts = <Part>(a: readonly Part[], b: readonly Part[]): boolean =>
-  a.length === b.length && a.every((part, index) => part === b[index]);
+const sameParts = <Part>(
+  a: readonly Part[],
+  b: readonly Part[],
+  equal: (before: Part, after: Part) => boolean,
+): boolean =>
+  a.length === b.length &&
+  a.every((part, index) => {
+    const next = b[index];
+
+    return next !== undefined && equal(part, next);
+  });
 
 /*
  * A value built from one part per Server, built again only when a part changes: a Session changing on one Server
@@ -62,10 +97,11 @@ const sameParts = <Part>(a: readonly Part[], b: readonly Part[]): boolean =>
 function usePartsMemo<Part, Value>(
   parts: readonly Part[],
   build: (parts: readonly Part[]) => Value,
+  equal: (before: Part, after: Part) => boolean = Object.is,
 ): Value {
   const [held, setHeld] = useState(() => ({ parts, value: build(parts) }));
 
-  if (sameParts(held.parts, parts)) return held.value;
+  if (sameParts(held.parts, parts, equal)) return held.value;
 
   const next = { parts, value: build(parts) };
 
@@ -77,6 +113,10 @@ function usePartsMemo<Part, Value>(
 function merged(servers: readonly ServerSessions[]): MergedList {
   const { sessions, serverIdOf } = mergeServerSessions(servers);
   const byId = new Map(servers.map((server) => [server.serverId, server]));
+
+  const originalIds = new Map(
+    sessions.map((session) => [session.sessionId, session.originalSessionId]),
+  );
 
   const serverOf = (sessionId: string): ServerSessions | undefined => {
     const serverId = serverIdOf.get(sessionId);
@@ -95,20 +135,24 @@ function merged(servers: readonly ServerSessions[]): MergedList {
     loadMoreFailed: servers.some((server) => server.loadMoreFailed),
     isFetchingNextPage: servers.some((server) => server.isFetchingNextPage),
     serverOf,
+    originalIdOf: (id) => originalIds.get(id),
   };
 }
 
 // Each Server's Sessions grouped from a list of ids, so one archive reaches each Server once.
 function idsByServer(
   sessionIds: readonly string[],
-  serverOf: MergedSessions['serverOf'],
+  { serverOf, originalIdOf }: MergedList,
 ): Map<ServerSessions, string[]> {
   const grouped = new Map<ServerSessions, string[]>();
 
   for (const id of sessionIds) {
     const server = serverOf(id);
 
-    if (server) grouped.set(server, [...(grouped.get(server) ?? []), id]);
+    const original = originalIdOf(id);
+
+    if (server && original)
+      grouped.set(server, [...(grouped.get(server) ?? []), original]);
   }
 
   return grouped;
@@ -118,7 +162,7 @@ type Latest = MergedList & { servers: readonly ServerSessions[] };
 
 // Archives each Server's share of the ids on that Server.
 function archiveOnServers(ids: readonly string[], latest: Latest): void {
-  for (const [server, own] of idsByServer(ids, latest.serverOf))
+  for (const [server, own] of idsByServer(ids, latest))
     server.onArchiveMany(own);
 }
 
@@ -126,8 +170,12 @@ function loadMoreOnServers({ servers }: Latest): void {
   for (const server of servers) server.onLoadMore();
 }
 
-function rowsDrawnOnServers(ids: readonly string[], { servers }: Latest): void {
-  for (const server of servers) server.plugins.onRowsDrawn?.(ids);
+function rowsDrawnOnServers(ids: readonly string[], latest: Latest): void {
+  const { servers } = latest;
+  const grouped = idsByServer(ids, latest);
+
+  for (const server of servers)
+    server.plugins.onRowsDrawn?.(grouped.get(server) ?? []);
 }
 
 /*
@@ -153,7 +201,11 @@ function useServerActions(latest: RefObject<Latest>): ServerActions {
     () => ({
       onLoadMore: () => loadMoreOnServers(latest.current),
       onRefresh: () => refreshServers(latest.current),
-      onRename: (id) => latest.current.serverOf(id)?.onRename(id),
+      onRename: (id) => {
+        const original = latest.current.originalIdOf(id);
+
+        if (original) latest.current.serverOf(id)?.onRename(original);
+      },
       onArchive: (id) => archiveOnServers([id], latest.current),
       onArchiveMany: (ids) => archiveOnServers(ids, latest.current),
       onRowsDrawn: (ids) => rowsDrawnOnServers(ids, latest.current),
@@ -181,8 +233,10 @@ export function useMergedSessions(
   const actions = useServerActions(latest);
 
   const projects = usePartsMemo(
-    servers.map((server) => server.projects),
+    servers,
     projectsOf,
+    (before, after) =>
+      before.serverId === after.serverId && before.projects === after.projects,
   );
 
   const agents = usePartsMemo(
@@ -191,8 +245,11 @@ export function useMergedSessions(
   );
 
   const rows = usePartsMemo(
-    servers.map((server) => server.plugins.rows),
+    servers,
     pluginRowsOf,
+    (before, after) =>
+      before.serverId === after.serverId &&
+      before.plugins.rows === after.plugins.rows,
   );
 
   const plugins = useMemo(
@@ -200,5 +257,5 @@ export function useMergedSessions(
     [rows, actions.onRowsDrawn],
   );
 
-  return { ...list, projects, agents, ...actions, plugins };
+  return { ...list, ...projects, agents, ...actions, plugins };
 }

@@ -190,3 +190,32 @@ export const ListsEveryServersSessionsTogether: Story = {
     await expect(fixture.macMini.listReads()).toBe(1);
   },
 };
+
+export const SameProjectOnTwoPairedServers: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const fixture = twoServerFixture(true);
+
+    await mount(<TwoServerSessionListPreview fixture={fixture} pairedPhone />);
+    const canvas = within(canvasElement);
+
+    await waitFor(async () => {
+      const list = within(canvas.getByTestId('sessions-scroll'));
+
+      await expect(
+        list.getByRole('button', {
+          name: (name) => name.startsWith(`${firstTitle}, MacBook Pro,`),
+        }),
+      ).toBeVisible();
+      await expect(
+        list.getByRole('button', {
+          name: /Research · GPT-Live voice accent, Mac mini/,
+        }),
+      ).toBeVisible();
+      await expect(
+        list.getAllByRole('button', { name: projectsList[0]?.name }),
+      ).toHaveLength(2);
+    });
+    await expect(fixture.macBookPro.listReads()).toBe(1);
+    await expect(fixture.macMini.listReads()).toBe(1);
+  },
+};

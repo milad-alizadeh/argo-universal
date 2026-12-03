@@ -102,7 +102,7 @@ export interface ProjectListHeadingProps {
   collapsed: boolean;
   onToggle: (id: string) => void;
   onNewSession?: (projectId: string) => void;
-  onProjectSettings?: (projectName: string) => void;
+  onProjectSettings?: (projectName: string, projectId: string) => void;
 }
 
 function useProjectAction(
@@ -123,10 +123,17 @@ function useHeadingActions(props: ProjectListHeadingProps): HeadingActions {
   const { id, onToggle } = props;
   const toggle = useCallback(() => onToggle(id), [id, onToggle]);
 
+  const { name, projectId, onProjectSettings } = props;
+
+  const settings = useCallback(
+    () => onProjectSettings?.(name, projectId),
+    [name, projectId, onProjectSettings],
+  );
+
   return {
     onToggle: toggle,
     onAdd: useProjectAction(props.onNewSession, props.projectId),
-    onProjectSettings: useProjectAction(props.onProjectSettings, props.name),
+    onProjectSettings: onProjectSettings ? settings : undefined,
   };
 }
 

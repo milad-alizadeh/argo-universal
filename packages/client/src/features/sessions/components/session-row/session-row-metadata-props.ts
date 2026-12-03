@@ -1,8 +1,8 @@
-import type { SessionInfo } from '@repo/contracts';
 import type { ChangeStageProps } from '../change-stage/change-stage';
+import type { ListedSessionInfo } from './session-row-props';
 
 export interface SessionRowMetadataProps {
-  session: SessionInfo;
+  session: ListedSessionInfo;
   selected: boolean;
   pullRequest?: ChangeStageProps;
 }

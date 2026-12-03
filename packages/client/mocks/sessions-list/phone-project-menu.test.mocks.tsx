@@ -49,6 +49,9 @@ export const phoneProjectMenu: Story = {
         name: projectSettingsLabel,
       }),
     );
-    await expect(onProjectSettings).toHaveBeenCalledWith(exampleProjectName);
+    await expect(onProjectSettings).toHaveBeenCalledWith(
+      exampleProjectName,
+      sessionsListProps.projects[0]?.id,
+    );
   },
 };
