@@ -17,5 +17,6 @@ export const sessionOnly = (
   { sessionId }: SessionCaller,
 ): SessionOnly => ({
   ...withoutConnection,
-  'app.screenshot': () => screenSight.capture({ kind: 'agent', sessionId }),
+  'app.screenshot': ({ deviceId }) =>
+    screenSight.capture({ kind: 'agent', sessionId }, deviceId),
 });

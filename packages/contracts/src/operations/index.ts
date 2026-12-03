@@ -28,6 +28,7 @@ export { appOperations, AppOpenResult } from './app';
 export {
   AppScreenshotResult,
   ScreenCaptureAnswer,
+  maxMobileScreenImageLength,
   ScreenImage,
   ScreenRequester,
   ScreenSightReply,

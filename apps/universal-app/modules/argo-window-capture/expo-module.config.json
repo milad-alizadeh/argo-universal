@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["ArgoWindowCaptureModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.argowindowcapture.ArgoWindowCaptureModule"]
+  }
+}

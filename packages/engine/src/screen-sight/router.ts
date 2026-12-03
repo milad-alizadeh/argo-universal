@@ -10,7 +10,7 @@ export interface ScreenSightDeps {
   screenSight: ScreenSight;
 }
 
-// App plumbing (ADR-0044): a desktop App listens for capture requests and answers each one it hears.
+// App plumbing (ADR-0044): an App listens for capture requests and answers each one it hears.
 export const createScreenSightRouter = routerFactory(
   ({ screenSight }: ScreenSightDeps) =>
     router({

@@ -62,6 +62,7 @@
     "./compose": "./src/engine/compose.ts",
     "./router": "./src/engine/router.ts",
     "./mocks": "./mocks/engine.ts",
+    "./mocks/session-access": "./mocks/session-access.ts",
     "./mocks/operation-waits": "./mocks/operation-waits.ts",
     "./mocks/chart-preview-app": "./mocks/chart-preview-app.ts",
     "./mocks/screen-sight-app": "./mocks/screen-sight-app.ts",
