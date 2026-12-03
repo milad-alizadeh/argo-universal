@@ -6,7 +6,7 @@ import type {
 } from './simulator-ports';
 
 // What opening an installed build goes through. Play's own plan adds the native build and Metro.
-export const startSteps: SimulatorStepName[] = ['boot', 'javascript'];
+const startSteps: SimulatorStepName[] = ['boot', 'javascript'];
 
 export type StartStep = SimulatorStepName;
 

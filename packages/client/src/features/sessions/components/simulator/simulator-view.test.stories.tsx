@@ -54,7 +54,10 @@ export const ShowsOnlyTheCurrentStartupStage: Story = {
 export const NamesTheDeviceAndItsIOSVersionInThePicker: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: /^Device$/u }));
-    await expect(screen.getByText('iPhone 17 · iOS 27.1')).toBeVisible();
+    const device = await screen.findByText('iPhone 17 iOS 27.1');
+
+    await settleOverlays(device);
+    await expect(device).toBeVisible();
   },
 };
 

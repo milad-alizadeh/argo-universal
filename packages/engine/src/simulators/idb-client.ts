@@ -28,7 +28,7 @@ const keyFrameSeconds = 1;
 // A swipe moves in steps of this many points.
 const swipeDelta = 10;
 
-export interface ScreenDimensions {
+interface ScreenDimensions {
   width_points: number;
   height_points: number;
   width: number;

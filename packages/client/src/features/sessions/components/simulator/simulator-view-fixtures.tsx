@@ -7,7 +7,7 @@ import { Text } from '@repo/kit/primitives/content/text';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
 
-export const iphone17Pro: SimulatorDevice = {
+const iphone17Pro: SimulatorDevice = {
   udid: 'iphone-17-pro',
   name: 'iPhone 17 Pro',
   family: 'iphone',
@@ -15,7 +15,7 @@ export const iphone17Pro: SimulatorDevice = {
   iosVersion: '27.2',
 };
 
-export const iphone17: SimulatorDevice = {
+const iphone17: SimulatorDevice = {
   udid: 'iphone-17',
   name: 'iPhone 17',
   family: 'iphone',
@@ -23,7 +23,7 @@ export const iphone17: SimulatorDevice = {
   iosVersion: '27.1',
 };
 
-export const iphone17ProMax: SimulatorDevice = {
+const iphone17ProMax: SimulatorDevice = {
   udid: 'iphone-17-pro-max',
   name: 'iPhone 17 Pro Max',
   family: 'iphone',
@@ -31,7 +31,7 @@ export const iphone17ProMax: SimulatorDevice = {
   iosVersion: '27.2',
 };
 
-export const ipadPro13: SimulatorDevice = {
+const ipadPro13: SimulatorDevice = {
   udid: 'ipad-pro-13',
   name: 'iPad Pro 13-inch',
   family: 'ipad',
@@ -39,7 +39,7 @@ export const ipadPro13: SimulatorDevice = {
   iosVersion: '27.2',
 };
 
-export const ipadMini: SimulatorDevice = {
+const ipadMini: SimulatorDevice = {
   udid: 'ipad-mini',
   name: 'iPad mini',
   family: 'ipad',

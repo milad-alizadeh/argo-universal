@@ -27,7 +27,7 @@ export interface PlayStart {
   signal: AbortSignal;
 }
 
-export type PlayPlan = SimulatorStepName[];
+type PlayPlan = SimulatorStepName[];
 
 export type PlayBegan = (step: SimulatorStepName, plan: PlayPlan) => void;
 
@@ -67,7 +67,7 @@ const reasonFrom = (name: string, tail: string): string => {
 };
 
 // The URL a development client opens to load JavaScript from this Metro, and only this one.
-export const developmentClientUrl = (scheme: string, port: number): string => {
+const developmentClientUrl = (scheme: string, port: number): string => {
   const metro = encodeURIComponent(`http://localhost:${port}`);
 
   return `${scheme}://expo-development-client/?url=${metro}&disableOnboarding=1`;

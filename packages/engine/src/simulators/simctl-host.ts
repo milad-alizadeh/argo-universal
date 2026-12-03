@@ -71,7 +71,7 @@ function devicesOfRuntime(
 const alreadyIn = (state: 'Booted' | 'Shutdown', error: Error): boolean =>
   error.message.includes(`current state: ${state}`);
 
-export const simctl = (...args: string[]): Promise<{ stdout: string }> =>
+const simctl = (...args: string[]): Promise<{ stdout: string }> =>
   run('xcrun', ['simctl', ...args], { maxBuffer: maxListBytes });
 
 // The Server Device's Xcode `simctl`, touching only the device it is told to.

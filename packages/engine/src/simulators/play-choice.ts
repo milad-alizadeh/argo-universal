@@ -4,7 +4,7 @@ import type { CheckoutApp } from './simulator-ports';
 
 export type Targets = NonNullable<CheckoutApp['targets']>;
 
-export interface Picked {
+interface Picked {
   target: PlayTarget;
   ready: boolean;
 }
@@ -13,7 +13,7 @@ export interface Picked {
  * The app to open: the one chosen, else the only one found. A lone command not yet saved is asked about, unless Play was
  * pressed, since pressing Play is the person's say.
  */
-export function pickTarget(
+function pickTarget(
   targets: Targets,
   { chosen, play }: { chosen: string | null | undefined; play: boolean },
 ): Picked | undefined {
@@ -29,7 +29,7 @@ export function pickTarget(
 }
 
 // What the chooser lists: where each came from, never the command or paths of the Server Device.
-export const candidatesOf = (targets: Targets): AppCandidate[] =>
+const candidatesOf = (targets: Targets): AppCandidate[] =>
   targets.map(({ target: { id, label, kind, source, detail } }) => ({
     id,
     label,

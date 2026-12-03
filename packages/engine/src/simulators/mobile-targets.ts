@@ -8,8 +8,7 @@ import type { PlayTarget } from './play-ports';
 import { appFolders } from './workspace-folders';
 
 // A Run whose command starts Metro, for Expo or React Native.
-export const metroCommand =
-  /\b(?:expo|react-native|rnx-cli)\b.*\bstart\b|\bmetro\b/u;
+const metroCommand = /\b(?:expo|react-native|rnx-cli)\b.*\bstart\b|\bmetro\b/u;
 
 const reactNative = 'react-native';
 

@@ -10,7 +10,7 @@ import { View } from 'react-native';
 import type { SessionSimulator } from './simulator-types';
 
 const deviceTitle = ({ name, iosVersion }: SimulatorDevice): string =>
-  iosVersion ? `${name} · iOS ${iosVersion}` : name;
+  iosVersion ? `${name} iOS ${iosVersion}` : name;
 
 // Booted devices come first, in the order the Server lists them.
 function deviceActions({
@@ -26,7 +26,7 @@ function deviceActions({
 }
 
 // The chip above the preview: iPhone and iPad together, booted first.
-export function DeviceChip({
+function DeviceChip({
   simulator,
 }: {
   simulator: SessionSimulator;

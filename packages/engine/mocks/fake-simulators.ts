@@ -29,7 +29,7 @@ export const ipad: SimulatorDevice = {
   booted: false,
 };
 
-export interface FakeLink extends DeviceConnection {
+interface FakeLink extends DeviceConnection {
   udid: string;
   taps: DevicePoint[];
   swipes: { from: DevicePoint; to: DevicePoint; durationMs: number }[];

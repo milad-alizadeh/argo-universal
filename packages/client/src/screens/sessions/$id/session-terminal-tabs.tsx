@@ -25,7 +25,7 @@ type TerminalTab =
   | { key: string; title: string; kind: 'run'; run: RunConfigurationRow }
   | { key: string; title: string; kind: 'shell'; shell: ShellTerminal };
 
-export const runTerminalTab = (run: RunConfigurationRow): TerminalTab => ({
+const runTerminalTab = (run: RunConfigurationRow): TerminalTab => ({
   key: runTabKey(run.name),
   title: run.name,
   kind: 'run',

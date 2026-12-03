@@ -89,7 +89,7 @@ export interface MetroLink {
   }) => Promise<boolean>;
 }
 
-export interface MetroRuns {
+interface MetroRuns {
   /*
    * Starts the Run again when the one that lives was started from a Run Configuration that has since changed, so the person's
    * first start of the current one is on record before its build command runs. Nothing happens for a current or stopped Run.
@@ -108,7 +108,7 @@ export interface RunSaver {
 }
 
 // Whether another Checkout's Metro still lists the app on the device, which means that Checkout is using it.
-export interface HolderProbe {
+interface HolderProbe {
   holds: (
     holder: RunCheckout,
     request: { bundleId: string; deviceName: string },

@@ -55,7 +55,7 @@ const RunApp = z.strictObject({
     ),
 });
 
-export type RunApp = z.infer<typeof RunApp>;
+type RunApp = z.infer<typeof RunApp>;
 
 const RunConfiguration = z.strictObject({
   name: z.string().min(1).describe('A unique Run Configuration name.'),
