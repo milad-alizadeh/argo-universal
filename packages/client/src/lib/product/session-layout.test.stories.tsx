@@ -5,6 +5,7 @@ import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { expect, fn, waitFor, within } from 'storybook/test';
+import { useFeedEndClearance } from './composer-cover';
 import { ConversationBackground } from './conversation-background';
 import { Screen } from './screen/screen';
 import { SessionLayout } from './session-layout';
@@ -285,5 +286,53 @@ export const ConversationGlowStaysMountedAcrossScreens: Story = {
     await expect(canvas.getByText('Settings')).toBeVisible();
     await expect(findBeam()).toBe(beam);
     await expect(frame.querySelectorAll(beamSelector)).toHaveLength(1);
+  },
+};
+
+function FeedClearance(): React.JSX.Element {
+  const { endSpace, floatingBottom } = useFeedEndClearance();
+
+  return (
+    <>
+      <Text testID="feed-end-space">{endSpace}</Text>
+      <Text testID="jump-offset">{floatingBottom}</Text>
+    </>
+  );
+}
+
+function SwitchableConversation(): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <SessionLayout
+      header={
+        <Pressable accessibilityRole="button" onPress={() => setOpen(true)}>
+          <Text>Start Conversation</Text>
+        </Pressable>
+      }
+      conversation={open ? { level: () => 0.5 } : undefined}
+      feed={<FeedClearance />}
+      composer={<TextInput accessibilityLabel="Message" />}
+    />
+  );
+}
+
+export const ConversationKeepsTheNormalJumpGap: Story = {
+  render: () => <SwitchableConversation />,
+  play: async ({ canvas, userEvent }) => {
+    const clearance = (): number =>
+      Number(canvas.getByTestId('feed-end-space').textContent);
+
+    const jump = (): number =>
+      Number(canvas.getByTestId('jump-offset').textContent);
+
+    const idleEndSpace = clearance();
+    const idleJump = jump();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Start Conversation' }),
+    );
+    await expect(jump()).toBe(idleJump);
+    await expect(clearance()).toBeLessThanOrEqual(idleEndSpace);
   },
 };

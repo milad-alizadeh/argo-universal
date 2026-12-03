@@ -38,9 +38,6 @@ export const ComposerPillLift = createContext(0);
 // How far the Composer covers the Feed's end: its overlap, or under iOS 26's glass Composer, the whole Composer area.
 export const ComposerCover = createContext(composerOverlap);
 
-// Light above the Composer changes the Feed fade without lifting its floating controls.
-export const ComposerGlowFade = createContext(0);
-
 // Drawn in the glass card so trays and the Conversation caption do not affect its bounds.
 export const ComposerFeedBlur = createContext<ReactNode>(null);
 
@@ -69,11 +66,11 @@ export interface FeedEndClearance {
 export function useFeedEndClearance(): FeedEndClearance {
   const cover = useContext(ComposerCover);
   const lift = useContext(ComposerPillLift);
-  const glow = useContext(ComposerGlowFade);
   const gap = useSpacing(feedEndGap);
+  const fade = useContext(ComposerFeedFade);
 
   return {
-    endSpace: cover + Math.max(gap, glow) + lift,
+    endSpace: (fade?.gradual ? fade.inset + fade.depth : cover + gap) + lift,
     composerTop: cover,
     floatingBottom: cover + lift + overlayGap,
     pillBottom: cover + overlayGap,
@@ -123,22 +120,21 @@ export interface ComposerFade {
   // How far above the Feed's bottom edge the fade ends.
   inset: number;
   depth: number;
+  gradual?: boolean;
 }
 
 // The fade ends at the Composer's card. On glass it covers the pills, and during a Conversation it reaches above them into the glow.
 export function useComposerFade(atEnd: boolean): ComposerFade {
   const composerTop = useContext(ComposerCover);
-  const glow = useContext(ComposerGlowFade);
   const pills = useContext(ComposerPills);
   const depth = useComposerFadeDepth(atEnd);
   const shortDepth = useComposerFadeDepth(true);
 
-  if (pills === undefined)
-    return { inset: composerTop, depth: Math.max(depth, glow) };
+  if (pills === undefined) return { inset: composerTop, depth: depth };
 
   return {
     inset: composerTop - pills,
-    depth: Math.max(pills || shortDepth, glow + pills),
+    depth: pills || shortDepth,
   };
 }
 

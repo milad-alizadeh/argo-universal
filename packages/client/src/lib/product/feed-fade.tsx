@@ -19,7 +19,7 @@ const topFade = (wide: boolean): ScrollFadeEdge =>
 export function useFeedFade(atEnd: boolean): ScrollFadeOptions {
   const wide = useWide();
   const defaultFade = useComposerFade(atEnd);
-  const { inset, depth } = useContext(ComposerFeedFade) ?? defaultFade;
+  const { inset, depth, gradual } = useContext(ComposerFeedFade) ?? defaultFade;
 
   return {
     edges: {
@@ -28,6 +28,7 @@ export function useFeedFade(atEnd: boolean): ScrollFadeOptions {
     },
     depth: { top: wide ? headerFadeDepth : undefined, bottom: depth },
     inset: { bottom: inset },
+    gradual: gradual ? { bottom: true } : undefined,
     surfaceClassName: sessionSurface,
   };
 }

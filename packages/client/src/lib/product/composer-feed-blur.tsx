@@ -13,6 +13,7 @@ import { NativeComposerBlurView } from './composer-native-blur';
 interface ComposerCardBounds {
   height: number;
   below: number;
+  stageBottom: number;
 }
 
 interface ComposerCardMeasurement {
@@ -32,7 +33,13 @@ function readCardBounds(
     if (height <= 0) return;
 
     stage.measureInWindow((...[, top, , stageHeight]) => {
-      publish({ height, below: Math.max(0, top + stageHeight - y - height) });
+      const stageBottom = top + stageHeight;
+
+      publish({
+        height,
+        below: Math.max(0, stageBottom - y - height),
+        stageBottom,
+      });
     });
   });
 }
@@ -54,7 +61,9 @@ export function useComposerCardBounds(
       if (view !== card.current) return;
 
       setBounds((previous) =>
-        previous?.height === next.height && previous.below === next.below
+        previous?.height === next.height &&
+        previous.below === next.below &&
+        previous.stageBottom === next.stageBottom
           ? previous
           : next,
       );
