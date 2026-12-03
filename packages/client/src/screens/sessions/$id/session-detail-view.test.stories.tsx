@@ -193,6 +193,7 @@ export const LastRowRestsAboveTheComposer = lastRowRestsAboveTheComposer;
 export const AuthenticationRequired = authenticationRequired;
 
 export const PreviewShowsTheFeedAlone = previewShowsTheFeedAlone;
+
 export const PreviewOpensAtLatest = previewOpensAtLatest;
 
 export const ArchivedIsReadOnly = archivedIsReadOnly;

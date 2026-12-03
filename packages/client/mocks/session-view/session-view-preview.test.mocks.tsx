@@ -2,7 +2,10 @@ import { expect, waitFor, within } from 'storybook/test';
 import { drawnFeedItems } from '../../src/features/feed/components/drawn-feed-item';
 import { entryKey } from '../../src/features/feed/components/feed/feed-entry';
 import { scrolledToEnd } from '../../src/features/feed/components/feed/feed-reader.mocks';
-import { scrollMemory } from '../../src/features/feed/components/feed/feed-scroll-memory';
+import {
+  type FeedAnchor,
+  scrollMemory,
+} from '../../src/features/feed/components/feed/feed-scroll-memory';
 import {
   longSession,
   runningSession,
@@ -21,8 +24,9 @@ export const previewShowsTheFeedAlone: Story = {
 
 const sessionId = 'session-preview-with-saved-position';
 
-function olderAnchor(): { key: string; offset: number } {
+function olderAnchor(): FeedAnchor {
   const first = drawnFeedItems(longSession.feed.items)[0];
+
   if (!first) throw new Error('The long Feed needs a first visible row.');
 
   return { key: entryKey(first), offset: 0 };
@@ -44,10 +48,11 @@ export const previewOpensAtLatest: Story = {
   },
   play: async ({ canvas }) => {
     const feed = await canvas.findByTestId(feedScrollTestId);
-    await waitFor(() => {
-      expect(feed.scrollHeight).toBeGreaterThan(feed.clientHeight);
-      expect(scrolledToEnd(feed)).toBe(true);
+    await waitFor(async () => {
+      await expect(feed.scrollHeight).toBeGreaterThan(feed.clientHeight);
+      await expect(scrolledToEnd(feed)).toBe(true);
     });
-    expect(scrollMemory.read(sessionId)).toEqual(olderAnchor());
+
+    await expect(scrollMemory.read(sessionId)).toEqual(olderAnchor());
   },
 };
