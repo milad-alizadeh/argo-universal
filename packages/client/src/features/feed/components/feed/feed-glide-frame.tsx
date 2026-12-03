@@ -39,20 +39,27 @@ function glide(offset: SharedValue<number>, moved: number): void {
   offset.set(withTiming(0, timing));
 }
 
+// The row being written, as the UI thread reads it: its view, its height when last read, and whether one is written.
+interface WrittenRow {
+  view: AnimatedRef<ViewInstance>;
+  height: SharedValue<number>;
+  writing: SharedValue<boolean>;
+}
+
 // The height of the row being written, or none while it has no box.
-function heightOf(row: AnimatedRef<ViewInstance>): number {
+function heightOf({ view }: WrittenRow): number {
   'worklet';
 
-  return measure(row)?.height ?? 0;
+  return measure(view)?.height ?? 0;
 }
 
 // How much taller the row being written is than when it was last read; none the first time it is read.
-function growthOf(row: AnimatedRef<ViewInstance>, height: SharedValue<number>): number {
+function growthOf(row: WrittenRow): number {
   'worklet';
   const now = heightOf(row);
-  const before = height.get();
+  const before = row.height.get();
 
-  if (now > 0) height.set(now);
+  if (now > 0) row.height.set(now);
 
   return before > 0 && now > 0 ? now - before : 0;
 }
@@ -62,15 +69,10 @@ function growthOf(row: AnimatedRef<ViewInstance>, height: SharedValue<number>): 
  * glides. This runs when the row's word reaches the UI thread, which may be before the row has a box (the list's
  * follow of its arrival then reads it) or after that follow: either way the row is first read at its arriving height.
  */
-function noteRow(
-  row: AnimatedRef<ViewInstance>,
-  height: SharedValue<number>,
-  writing: SharedValue<boolean>,
-  isWriting: boolean,
-): void {
+function startReading(row: WrittenRow, writing: boolean): void {
   'worklet';
-  writing.set(isWriting);
-  height.set(isWriting ? heightOf(row) : 0);
+  row.writing.set(writing);
+  row.height.set(writing ? heightOf(row) : 0);
 }
 
 /*
@@ -110,10 +112,10 @@ function useGlide({
   follows,
   scroll,
 }: Pick<FeedGlideFrameProps, 'follows' | 'scroll'>): Glide {
-  const row = useAnimatedRef<ViewInstance>();
-  const offset = useSharedValue(0);
+  const view = useAnimatedRef<ViewInstance>();
   const height = useSharedValue(0);
   const writing = useSharedValue(false);
+  const offset = useSharedValue(0);
   const may = useMayGlideValue(follows, height);
 
   useAnimatedReaction(
@@ -121,23 +123,23 @@ function useGlide({
     (now, before) => {
       if (!may.get() || !writing.get()) return;
 
-      const grown = growthOf(row, height);
+      const grown = growthOf({ view, height, writing });
 
       if (before !== null && now > before && grown > 0)
         glide(offset, Math.min(grown, now - before));
     },
-    [height, may, offset, row, scroll, writing],
+    [height, may, offset, view, scroll, writing],
   );
 
   const onWriting = useCallback(
     (isWriting: boolean) =>
-      scheduleOnUI(noteRow, row, height, writing, isWriting),
-    [height, row, writing],
+      scheduleOnUI(startReading, { view, height, writing }, isWriting),
+    [height, view, writing],
   );
 
   return {
     offset,
-    row: useMemo(() => ({ row, onWriting }), [onWriting, row]),
+    row: useMemo(() => ({ row: view, onWriting }), [onWriting, view]),
   };
 }
 
@@ -160,7 +162,7 @@ export function FeedGlideFrame({
 
   return (
     <FeedGlideContext value={row}>
-      <Animated.View className="feed-scrollbar min-h-0 flex-1" style={style}>
+      <Animated.View className="min-h-0 flex-1" style={style}>
         {children}
       </Animated.View>
     </FeedGlideContext>

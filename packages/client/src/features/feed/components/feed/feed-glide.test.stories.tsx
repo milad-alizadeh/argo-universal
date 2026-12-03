@@ -8,7 +8,13 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { Profiler, useEffect, useState } from 'react';
-import { expect, spyOn, waitFor, type within } from 'storybook/test';
+import {
+  expect,
+  type MockInstance,
+  spyOn,
+  waitFor,
+  type within,
+} from 'storybook/test';
 import { recordedAgentMessage } from '../../../../lib/product/feed-message.mocks';
 import type { FeedView } from '../../view/feed-view';
 import { keepUnchangedItems } from '../../view/keep-unchanged-items';
@@ -26,11 +32,25 @@ import {
 import { longSnapshot, longTail } from './feed.mocks';
 import { feedArgs } from './paged-feed.mocks';
 
+// Every glide is one browser animation of the frame's transform. Restored after each story, even one that fails.
+let animate: MockInstance<Element['animate']> | null = null;
+
+function watchAnimations(): () => void {
+  const spy = spyOn(Element.prototype, 'animate');
+  animate = spy;
+
+  return (): void => {
+    spy.mockRestore();
+    animate = null;
+  };
+}
+
 const meta = {
   title: 'Tests/Feed/Glide',
   component: Feed,
   parameters: { screenPreview: true },
   args: feedArgs,
+  beforeEach: watchAnimations,
 } satisfies Meta<typeof Feed>;
 
 export default meta;
@@ -103,9 +123,8 @@ type Canvas = ReturnType<typeof within>;
 
 interface Reader {
   scroll: HTMLElement;
-  // The glides the Feed's frame has played: each is one browser animation of its transform.
+  // The glides the Feed's frame has played since the reader opened the Feed.
   glides: () => number;
-  restore: () => void;
 }
 
 // The Feed open at its end with the answer's first paragraph drawn, and a count of the glides from here on.
@@ -116,13 +135,12 @@ async function openAtEnd(canvas: Canvas, root: HTMLElement): Promise<Reader> {
   await waitFor(() => expect(stream.send).not.toBeNull(), settleWait);
   await canvas.findByText(paragraph(0));
   const frame = root.querySelector('.feed-scrollbar');
-  const animate = spyOn(Element.prototype, 'animate');
+  animate?.mockClear();
 
   return {
     scroll,
     glides: () =>
-      animate.mock.contexts.filter((element) => element === frame).length,
-    restore: () => animate.mockRestore(),
+      animate?.mock.contexts.filter((element) => element === frame).length ?? 0,
   };
 }
 
@@ -187,7 +205,6 @@ export const AGrowingAnswerGlidesOncePerChunkAndStaysAtTheEnd: Story = {
     await waitFor(() => expect(scrolledToEnd(reader.scroll)).toBe(true));
     // A glide is the browser's: each chunk drew the answer's row and the live header's, and nothing else.
     await expect(feedRowUpdates(counts)).toBe(4);
-    reader.restore();
   },
 };
 
@@ -206,7 +223,6 @@ export const TheTextAboveAGrowingAnswerOnlyMovesUpAndInSteps: Story = {
     await expect(moves.down).toBeLessThan(1);
     // It glided there: no one frame carried most of the way.
     await expect(moves.biggestUp).toBeLessThan(moves.up / 2);
-    reader.restore();
   },
 };
 
@@ -222,7 +238,6 @@ export const AReaderAwayFromTheEndSeesNoGlide: Story = {
     await afterTwoFrames();
 
     await expect(reader.glides()).toBe(0);
-    reader.restore();
   },
 };
 
@@ -238,6 +253,5 @@ export const ReducedMotionNeverGlides: Story = {
     await waitFor(() => expect(scrolledToEnd(reader.scroll)).toBe(true));
     await afterTwoFrames();
     await expect(reader.glides()).toBe(0);
-    reader.restore();
   },
 };

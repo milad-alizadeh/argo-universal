@@ -194,7 +194,6 @@ export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
   const fadeOptions = useFeedFade(props.atEnd);
   const fade = useScrollFadeList(list, { ...listProps, ...fadeOptions });
 
-  // On a wide window `feed-scrollbar` keeps the web scrollbar drawn while the Feed can scroll, rather than only while it moves.
   return (
     <FeedGlideFrame
       list={list}
