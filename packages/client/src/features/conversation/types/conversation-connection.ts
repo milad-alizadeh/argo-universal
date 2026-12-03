@@ -62,6 +62,11 @@ export const conversationLevel = (
   return levels ? Math.max(levels.input, levels.output) : 0;
 };
 
+// Flips the microphone's mute from what the connection holds, for a press made outside the App's pages.
+export const toggleMicrophone = (
+  connection: Pick<ConversationConnection, 'mutes' | 'setMicrophoneMuted'>,
+): void => connection.setMicrophoneMuted(!connection.mutes().microphone);
+
 // How many bands of speech a spectrum holds, low to high.
 export const spectrumBands = 16;
 

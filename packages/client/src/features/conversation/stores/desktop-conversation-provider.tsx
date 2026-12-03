@@ -18,6 +18,7 @@ import { useServerConversationStatus } from '../hooks/use-conversation-status';
 import { useReportedConversationDevices } from '../hooks/use-reported-conversation-devices';
 import {
   conversationLevel,
+  toggleMicrophone,
   type ConversationConnection,
 } from '../types/conversation-connection';
 import { followConversation } from '../utils/follow-conversation';
@@ -27,7 +28,10 @@ import {
 } from './browser-conversation-environment';
 import { ConversationConnectionProvider } from './conversation-connection-context';
 import { useConversationDeviceChoice } from './conversation-device-choice';
-import { ConversationLiveActivity } from './conversation-live-activity';
+import {
+  ConversationLiveActivity,
+  type ConversationLiveActivityProps,
+} from './conversation-live-activity';
 import { phoneConversationEnvironment } from './phone-conversation-environment';
 import {
   placedConversation,
@@ -120,6 +124,31 @@ export function ConversationConnectionHost({
   );
 }
 
+type CallLiveActivityProps = Pick<
+  ConversationLiveActivityProps,
+  'active' | 'conversationId' | 'end'
+> & { connection: ConversationConnection };
+
+// The call's Live Activity, drawing the mute the connection holds and flipping it when its mic button is pressed.
+function CallLiveActivity({
+  connection,
+  ...call
+}: CallLiveActivityProps): JSX.Element {
+  const mutes = useSyncExternalStore(
+    connection.subscribe,
+    connection.mutes,
+    connection.mutes,
+  );
+
+  return (
+    <ConversationLiveActivity
+      {...call}
+      microphoneMuted={mutes.microphone}
+      toggleMicrophone={() => toggleMicrophone(connection)}
+    />
+  );
+}
+
 function ConversationSystemControls({
   connection,
   conversation,
@@ -160,7 +189,8 @@ function ConversationSystemControls({
     <>
       {keepScreenAwake ? <KeepConversationScreenAwake /> : null}
       {onHangUp && (
-        <ConversationLiveActivity
+        <CallLiveActivity
+          connection={connection}
           active={active}
           conversationId={owned?.conversationId}
           end={end}

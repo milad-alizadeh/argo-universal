@@ -1,90 +1,154 @@
-import { Button, HStack, Image, Spacer, Text } from '@expo/ui/swift-ui';
-import { padding } from '@expo/ui/swift-ui/modifiers';
 import {
   addUserInteractionListener,
   createLiveActivity,
   type LiveActivity,
-  type LiveActivityLayout,
 } from 'expo-widgets';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import type * as React from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
+import { ScopedTheme, useCSSVariable } from 'uniwind';
+import {
+  liveActivityColors,
+  liveActivityContent,
+  liveActivityPress,
+  liveActivityTokens,
+  type LiveActivityColors,
+  type LiveActivityContent,
+} from '../utils/conversation-live-activity-content';
 import type { ConversationLiveActivityProps } from './conversation-live-activity';
+import { conversationLiveActivityLayout } from './conversation-live-activity-layout';
 
-interface ActivityProps {
-  endTarget: string;
+const activity = createLiveActivity(
+  'ArgoConversation',
+  conversationLiveActivityLayout,
+);
+
+// The Live Activity on screen and what it was last given, so it is updated only when that changes.
+interface Shown {
+  instance: LiveActivity<LiveActivityContent>;
+  content: LiveActivityContent;
 }
 
-function layout({ endTarget }: ActivityProps): LiveActivityLayout {
-  'widget';
-
-  return {
-    banner: (
-      <HStack spacing={8} modifiers={[padding({ all: 12 })]}>
-        <Image systemName="waveform" />
-        <Text>Conversation</Text>
-        <Spacer />
-        <Button label="End" role="destructive" target={endTarget} />
-      </HStack>
-    ),
-    compactLeading: <Image systemName="waveform" />,
-    compactTrailing: <Image systemName="mic.fill" />,
-    minimal: <Image systemName="waveform" />,
-    expandedLeading: <Image systemName="waveform" />,
-    expandedCenter: <Text>Conversation</Text>,
-    expandedBottom: (
-      <Button label="End" role="destructive" target={endTarget} />
-    ),
-  };
-}
-
-const name = 'ArgoConversation';
-
-const activity = createLiveActivity(name, layout);
-
-function dismiss(instance: LiveActivity<ActivityProps>): void {
+function dismiss(instance: Shown['instance']): void {
   void instance.end('immediate').catch((error: Error): void => {
     console.error('Could not dismiss the Conversation Live Activity', error);
   });
 }
 
-export function ConversationLiveActivity({
+function update(shown: Shown, content: LiveActivityContent): void {
+  shown.content = content;
+
+  void shown.instance.update(content).catch((error: Error): void => {
+    console.error('Could not update the Conversation Live Activity', error);
+  });
+}
+
+// The colours of the theme this is mounted in, which a `ScopedTheme` names.
+function useThemeColors(): LiveActivityColors | undefined {
+  const values = useCSSVariable(liveActivityTokens);
+
+  return useMemo(() => liveActivityColors(values), [values]);
+}
+
+// iOS starts a Live Activity only from the foreground; once shown, it follows the mute from the background too.
+function useShown(
+  active: boolean,
+  content: LiveActivityContent | undefined,
+): React.RefObject<Shown | null> {
+  const current = useRef<Shown | null>(null);
+
+  useEffect(() => {
+    const shown = current.current;
+
+    if (!content || shown?.content === content) return;
+
+    if (shown) {
+      update(shown, content);
+
+      return;
+    }
+
+    if (!active) return;
+
+    try {
+      current.current = { instance: activity.start(content), content };
+    } catch (error) {
+      console.error('Could not start the Conversation Live Activity', error);
+    }
+  }, [active, content]);
+
+  return current;
+}
+
+type ShownProps = ConversationLiveActivityProps & {
+  light: LiveActivityColors | undefined;
+};
+
+function ShownLiveActivity({
   active,
   conversationId,
+  microphoneMuted,
   end,
-}: ConversationLiveActivityProps): null {
-  const current = useRef<LiveActivity<ActivityProps> | null>(null);
-  const endTarget = conversationId && `end:${conversationId}`;
-  const endConversation = useEffectEvent(end);
+  toggleMicrophone,
+  light,
+}: ShownProps): null {
+  const dark = useThemeColors();
+
+  const content = useMemo(
+    () => liveActivityContent(conversationId, microphoneMuted, { light, dark }),
+    [conversationId, microphoneMuted, light, dark],
+  );
+
+  const current = useShown(active, content);
+
+  // The buttons run expo-widgets' `LiveActivityIntent` in the App, which hands the press on here.
+  const press = useEffectEvent((target: string): void => {
+    const pressed = conversationId && liveActivityPress(target, conversationId);
+
+    if (pressed === 'end') end();
+
+    if (pressed === 'microphone') toggleMicrophone();
+  });
 
   useEffect(() => {
     for (const instance of activity.getInstances()) dismiss(instance);
   }, []);
 
   useEffect(() => {
-    if (!endTarget) return;
+    if (!conversationId) return;
 
-    const subscription = addUserInteractionListener((event) => {
-      if (event.source === name && event.target === endTarget)
-        endConversation();
-    });
+    const subscription = addUserInteractionListener((event) =>
+      press(event.target),
+    );
 
     return (): void => {
       subscription.remove();
 
-      if (current.current) dismiss(current.current);
+      if (current.current) dismiss(current.current.instance);
 
       current.current = null;
     };
-  }, [endTarget]);
-
-  useEffect(() => {
-    if (!active || !endTarget || current.current) return;
-
-    try {
-      current.current = activity.start({ endTarget });
-    } catch (error) {
-      console.error('Could not start the Conversation Live Activity', error);
-    }
-  }, [active, endTarget]);
+  }, [conversationId, current]);
 
   return null;
+}
+
+function LightColors(props: ConversationLiveActivityProps): React.JSX.Element {
+  const light = useThemeColors();
+
+  return (
+    <ScopedTheme theme="dark">
+      <ShownLiveActivity {...props} light={light} />
+    </ScopedTheme>
+  );
+}
+
+// Reads both themes' colours for the Live Activity, whatever theme the App is in.
+export function ConversationLiveActivity(
+  props: ConversationLiveActivityProps,
+): React.JSX.Element {
+  return (
+    <ScopedTheme theme="light">
+      <LightColors {...props} />
+    </ScopedTheme>
+  );
 }
