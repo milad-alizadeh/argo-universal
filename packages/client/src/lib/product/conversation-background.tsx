@@ -8,7 +8,7 @@ export const ConversationBackgroundCover = createContext<
   ((height: number) => void) | undefined
 >(undefined);
 
-export const ConversationBackgroundVisible = createContext(false);
+const ConversationBackgroundVisible = createContext(false);
 
 const glowExitMs = 500;
 
