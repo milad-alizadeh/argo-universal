@@ -43,6 +43,9 @@ export const ComposerGlowFade = createContext(0);
 
 // Drawn in the glass card so trays and the Conversation caption do not affect its bounds.
 export const ComposerFeedBlur = createContext<ReactNode>(null);
+export const ComposerFeedFade = createContext<ComposerFade | undefined>(
+  undefined,
+);
 
 // Where the system draws Liquid Glass, the phone Composer is glass, laid over the Feed's end.
 export function useGlassComposer(): boolean {

@@ -7,26 +7,40 @@ public final class ArgoVoiceGlowModule: Module {
   public func definition() -> ModuleDefinition {
     Name("ArgoVoiceGlow")
     View(ArgoVoiceGlowView.self)
-    View(ArgoComposerBlurView.self) {}
+    View(ArgoComposerBlurView.self) {
+      Prop("radius") { (view: ArgoComposerBlurView, radius: Double) in
+        view.setRadius(CGFloat(radius))
+      }
+    }
   }
 }
 
 final class ArgoComposerBlurView: ExpoView {
   private let effect = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
   private let gradient = ComposerBlurMask()
+  private var radius: CGFloat = 0
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     isUserInteractionEnabled = false
     gradient.fade.colors = [UIColor.clear.cgColor, UIColor.black.cgColor]
+    gradient.fade.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
     addSubview(effect)
+  }
+
+  func setRadius(_ radius: CGFloat) {
+    self.radius = radius
+    setNeedsLayout()
   }
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    guard effect.frame != bounds || effect.mask == nil else { return }
+    let corners = min(radius, bounds.height)
+    guard effect.frame != bounds || effect.mask == nil ||
+          gradient.fade.cornerRadius != corners else { return }
     effect.frame = bounds
     gradient.frame = effect.bounds
+    gradient.fade.cornerRadius = corners
     effect.mask = gradient
   }
 }
@@ -64,7 +78,7 @@ struct ArgoVoiceGlowView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     ) {
       Color.clear
     }
-    // Fade over the same space above the Composer as the Feed does.
+    // Fade the light into the Feed above the Composer.
     .mask {
       VStack(spacing: 0) {
         LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)

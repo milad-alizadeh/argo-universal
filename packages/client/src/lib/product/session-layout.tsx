@@ -7,22 +7,24 @@ import {
 } from '@repo/kit/primitives/status/voice-glow';
 import { useDrawnPage } from '@repo/kit/use-shown-page';
 import { cn } from '@repo/kit/utils';
-import { requireNativeView } from 'expo';
 import type * as React from 'react';
 import { type ReactNode, use, useEffect, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  type ComposerFade,
   type GlassCover,
   ComposerCover,
   ComposerGlowFade,
   ComposerFeedBlur,
+  ComposerFeedFade,
   GlassCoverProvider,
   composerOverlap,
   useGlassBarSpace,
   useGlassComposer,
   useGlassCover,
 } from './composer-cover';
+import { ComposerCardBlur, useComposerCardBounds } from './composer-feed-blur';
 import {
   ConversationBackgroundCover,
   useConversationGlowVisible,
@@ -242,14 +244,6 @@ function GlassComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
   );
 }
 
-const ComposerBlurView =
-  Platform.OS === 'ios'
-    ? requireNativeView<React.ComponentProps<typeof View>>(
-        'ArgoVoiceGlow',
-        'ArgoComposerBlurView',
-      )
-    : null;
-
 const composerBlurStyle = {
   position: 'absolute',
   top: '50%',
@@ -262,21 +256,39 @@ const composerBlurStyle = {
 function GlassComposerStage(
   props: ComposerLayoutProps & { glass: GlassCover; top: number },
 ): React.JSX.Element {
-  const blur =
-    ComposerBlurView && props.composer != null ? (
-      <ComposerBlurView
-        pointerEvents="none"
-        accessibilityElementsHidden
-        style={composerBlurStyle}
-      />
-    ) : null;
+  const card = useComposerCardBounds();
+  const fade = card.bounds && {
+    depth: card.bounds.height / 2,
+    inset: card.bounds.below,
+  };
+  const reportComposer = (event: LayoutChangeEvent): void => {
+    props.glass.onComposerLayout(event);
+    card.measure();
+  };
+
   return (
-    <View className="relative min-h-0 flex-1">
+    <View
+      ref={card.stage}
+      onLayout={card.measure}
+      className="relative min-h-0 flex-1"
+    >
       <GlassCoverProvider
         cover={props.glass.cover + backgroundGlowClearance(props.showGlow)}
       >
-        <ComposerFeedBlur.Provider value={blur}>
-          <SessionFeed showGlow={false}>{props.feed}</SessionFeed>
+        <ComposerFeedBlur.Provider
+          value={
+            drawsGlowOverFeed && props.composer != null ? (
+              <ComposerCardBlur
+                attach={card.attach}
+                measure={card.measure}
+                style={composerBlurStyle}
+              />
+            ) : null
+          }
+        >
+          <SessionFeed showGlow={false} fade={fade}>
+            {props.feed}
+          </SessionFeed>
           {drawsGlowOverFeed && props.showGlow && (
             <SessionGlow
               conversation={props.conversation}
@@ -286,7 +298,7 @@ function GlassComposerStage(
           <GlassComposer
             top={props.top}
             measure={props.glass.measureComposer}
-            onLayout={props.glass.onComposerLayout}
+            onLayout={reportComposer}
           >
             {props.composer}
           </GlassComposer>
@@ -302,6 +314,7 @@ function backgroundGlowClearance(showGlow: boolean): number {
 
 function SessionFeed(props: {
   showGlow: boolean;
+  fade?: ComposerFade;
   children: ReactNode;
 }): React.JSX.Element {
   if (!drawsGlowOverFeed) return <>{props.children}</>;
@@ -310,9 +323,11 @@ function SessionFeed(props: {
   return (
     <ComposerGlowFade.Provider value={depth}>
       {/* Keep the surface-coloured fade below the sibling glow in Fabric. */}
-      <View collapsable={false} className="min-h-0 flex-1">
-        {props.children}
-      </View>
+      <ComposerFeedFade.Provider value={props.fade}>
+        <View collapsable={false} className="min-h-0 flex-1">
+          {props.children}
+        </View>
+      </ComposerFeedFade.Provider>
     </ComposerGlowFade.Provider>
   );
 }

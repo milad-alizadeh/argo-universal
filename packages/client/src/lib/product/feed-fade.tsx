@@ -1,7 +1,7 @@
 import { hasLiquidGlass } from '@repo/kit/native-header';
 import { useWide } from '@repo/kit/use-wide/use-wide';
 import { useContext } from 'react';
-import { ComposerFeedBlur, useComposerFade } from './composer-cover';
+import { ComposerFeedFade, useComposerFade } from './composer-cover';
 import {
   type ScrollFadeEdge,
   type ScrollFadeOptions,
@@ -18,13 +18,13 @@ const topFade = (wide: boolean): ScrollFadeEdge =>
 // Glass uses its card's blur. Other Composers use a surface-coloured fade.
 export function useFeedFade(atEnd: boolean): ScrollFadeOptions {
   const wide = useWide();
-  const { inset, depth } = useComposerFade(atEnd);
-  const systemBottomFade = useContext(ComposerFeedBlur) !== null;
+  const defaultFade = useComposerFade(atEnd);
+  const { inset, depth } = useContext(ComposerFeedFade) ?? defaultFade;
 
   return {
     edges: {
       top: topFade(wide),
-      bottom: systemBottomFade ? 'never' : 'always',
+      bottom: 'always',
     },
     depth: { top: wide ? headerFadeDepth : undefined, bottom: depth },
     inset: { bottom: inset },
