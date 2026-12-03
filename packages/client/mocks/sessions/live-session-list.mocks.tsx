@@ -162,8 +162,21 @@ function serverChanges(
   };
 }
 
+// What a Server lists; another Server's fixture lists Sessions and Projects of its own.
+export interface ServerListing {
+  sessions: SessionListOutput;
+  projects: ProjectsListOutput;
+}
+
+const exampleListing: ServerListing = {
+  sessions: activeSessions,
+  projects: projectsList,
+};
+
 // A Server whose answers a fake link gives, counting the reads that reach it.
-export function liveSessionListFixture(): LiveSessionListFixture {
+export function liveSessionListFixture(
+  listing: ServerListing = exampleListing,
+): LiveSessionListFixture {
   const link: Link = { state: 'open', listeners: new Set() };
 
   const state: ServerState = {
@@ -172,8 +185,7 @@ export function liveSessionListFixture(): LiveSessionListFixture {
     updatesWire: undefined,
     agentsHeld: false,
     waitingForAgents: [],
-    projects: projectsList,
-    sessions: activeSessions,
+    ...listing,
   };
 
   const queryClient = createQueryClient();

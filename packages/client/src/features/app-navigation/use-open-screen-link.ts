@@ -3,6 +3,7 @@ import { showToast } from '@repo/kit/primitives/overlays/toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { useTRPC } from '#features/connection';
+import { useLookAt, useOtherServersByLinkId } from '#features/servers';
 import { useNavigate } from '#lib/product/navigation/navigation';
 import { type OpenLinkOutcome, openLinkOutcome } from './open-link-outcome';
 
@@ -11,7 +12,10 @@ type Navigate = ReturnType<typeof useNavigate>;
 type Queries = {
   client: ReturnType<typeof useQueryClient>;
   trpc: ReturnType<typeof useTRPC>;
+  otherServers: ReadonlyMap<string, string>;
 };
+
+type Moves = { navigate: Navigate; lookAt: (serverId: string) => void };
 
 const notOpened = `${productName} could not open that link.`;
 
@@ -29,7 +33,7 @@ function useStableNavigate(): Navigate {
 
 async function settled(
   link: string,
-  { client, trpc }: Queries,
+  { client, trpc, otherServers }: Queries,
 ): Promise<OpenLinkOutcome> {
   const [server, projects] = await Promise.all([
     client.fetchQuery(trpc.navigation.server.queryOptions()),
@@ -41,6 +45,7 @@ async function settled(
     stray: false,
     serverId: server.serverId,
     projects,
+    otherServers,
   });
 }
 
@@ -55,8 +60,15 @@ async function resolved(
   }
 }
 
-function present(outcome: OpenLinkOutcome, navigate: Navigate): void {
+function present(outcome: OpenLinkOutcome, { navigate, lookAt }: Moves): void {
   if (outcome.status === 'open') return navigate(outcome.href);
+
+  // A link for another Server the App holds opens through the `/open` route once the App looks at that Server.
+  if (outcome.status === 'look') {
+    navigate(outcome.href);
+
+    return lookAt(outcome.serverId);
+  }
 
   showToast({
     tone: 'danger',
@@ -67,15 +79,22 @@ function present(outcome: OpenLinkOutcome, navigate: Navigate): void {
 
 /*
  * Opens a Screen link in the running App through the one resolver the `/open` route uses, with the Server's id and
- * Projects read first. A refusal is a toast and navigates nowhere.
+ * Projects read first. A link for another Server the App holds moves the App there; a refusal is a toast and
+ * navigates nowhere.
  */
 export function useOpenScreenLink(): (link: string) => Promise<void> {
   const client = useQueryClient();
   const trpc = useTRPC();
   const navigate = useStableNavigate();
+  const lookAt = useLookAt();
+  const otherServers = useOtherServersByLinkId();
 
   return useCallback(
-    async (link) => present(await resolved(link, { client, trpc }), navigate),
-    [client, trpc, navigate],
+    async (link) =>
+      present(await resolved(link, { client, trpc, otherServers }), {
+        navigate,
+        lookAt,
+      }),
+    [client, trpc, otherServers, navigate, lookAt],
   );
 }

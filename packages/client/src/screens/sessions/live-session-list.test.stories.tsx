@@ -9,6 +9,11 @@ import {
   liveSessionListFixture,
   restoreWindowFocus,
 } from '../../../mocks/sessions/live-session-list.mocks';
+import {
+  miniSession,
+  TwoServerSessionListPreview,
+  twoServerFixture,
+} from '../../../mocks/sessions/two-server-session-list.mocks';
 
 const meta = {
   title: 'Tests/Screens/Sessions/LiveSessionList',
@@ -167,5 +172,21 @@ export const ShowsAProjectAddedElsewhereWithItsSession: Story = {
     await expect(
       await canvas.findByText('Work in the added Project'),
     ).toBeVisible();
+  },
+};
+
+// The App holds a Connection to two Macs, so the list draws both Macs' Sessions together, newest first (ADR-0022).
+export const ListsEveryServersSessionsTogether: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const fixture = twoServerFixture();
+
+    await mount(<TwoServerSessionListPreview fixture={fixture} />);
+    const canvas = within(canvasElement);
+
+    await expect(
+      await canvas.findAllByText(miniSession.title),
+    ).not.toHaveLength(0);
+    await expect(await canvas.findAllByText(firstTitle)).not.toHaveLength(0);
+    await expect(fixture.macMini.listReads()).toBe(1);
   },
 };

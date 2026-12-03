@@ -14,18 +14,21 @@ import {
   sessionsListInput,
   useSessionsViewKept,
 } from '#features/sessions';
+import type { SessionsSearch } from './server-sessions';
 import type { SessionListViewProps } from './session-list-view';
 
-type SessionsSearch = Pick<SessionListViewProps, 'view' | 'query'>;
-
-type SessionPages = Pick<
+export type SessionPages = Pick<
   SessionListViewProps,
   | 'sessions'
   | 'loadMoreFailed'
   | 'isFetchingNextPage'
   | 'onLoadMore'
   | 'onRefresh'
-> & { progress: QueryProgress };
+> & {
+  // The Server has older pages the App has not read yet.
+  hasMore: boolean;
+  progress: QueryProgress;
+};
 
 type SessionListQuery = UseInfiniteQueryResult<
   InfiniteData<
@@ -89,6 +92,7 @@ export function useSessionPages(search: SessionsSearch): SessionPages {
     sessions: useUniqueSessions(sessions.data),
     loadMoreFailed: sessions.isFetchNextPageError,
     isFetchingNextPage: sessions.isFetchingNextPage,
+    hasMore: sessions.hasNextPage,
     onLoadMore: useLoadMore(sessions),
     onRefresh: useRefreshPages(sessions),
     progress: {
