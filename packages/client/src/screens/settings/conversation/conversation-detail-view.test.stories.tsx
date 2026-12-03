@@ -1,9 +1,14 @@
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
+import { SectionModalPage } from '@repo/kit/primitives/scaffolds/section-modal';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { expect, waitFor, within } from 'storybook/test';
+import { View } from 'react-native';
+import { expect, fn, waitFor, within } from 'storybook/test';
+import { userEvent as browserUser } from 'vitest/browser';
 import { ConversationDetailView } from './conversation-detail-view';
 import {
   accountVoices,
+  longVoiceCatalog,
   stableVoice,
   unusableVoice,
   usableVoice,
@@ -11,6 +16,7 @@ import {
 import {
   inReadingOrder,
   conversationDetailSpies,
+  openModalVoicePicker,
 } from './conversation-detail-view.mocks';
 
 const meta = {
@@ -123,6 +129,56 @@ export const ChoosesAVoiceFromThePopover: Story = {
     await context.userEvent.click(page.getByRole('button', { name: 'Marin' }));
     await expect(context.args.onVoiceChange).toHaveBeenCalledWith('marin');
     await expect(context.args.onProviderChange).not.toHaveBeenCalled();
+  },
+};
+
+if (longVoiceCatalog.voices.at(-1)?.id !== 'selva') {
+  throw new Error('Recorded catalog needs Selva as the last voice');
+}
+
+function rowFitsInPopover(
+  row: HTMLElement | null,
+  popover: HTMLElement,
+): boolean {
+  if (!row) return false;
+
+  const rowBounds = row.getBoundingClientRect();
+  const popoverBounds = popover.getBoundingClientRect();
+
+  return (
+    rowBounds.top >= popoverBounds.top &&
+    rowBounds.bottom <= popoverBounds.bottom
+  );
+}
+
+export const ScrollsToTheLastVoice: Story = {
+  args: { voice: { status: 'loaded', settings: longVoiceCatalog } },
+  render: (args) => (
+    <SectionModalPage
+      modal={{ label: 'Settings', list: null, onClose: fn() }}
+      renderPage={(page) => <View className="flex-1">{page}</View>}
+    >
+      <ConversationDetailView {...args} />
+    </SectionModalPage>
+  ),
+  play: async ({ args, canvasElement, userEvent }) => {
+    const page = opened(canvasElement);
+    const popover = await openModalVoicePicker(page, userEvent);
+    const voices = within(popover);
+    const lastVoice = { name: 'Selva' };
+    await settleOverlays();
+
+    await expect(
+      rowFitsInPopover(voices.queryByRole('button', lastVoice), popover),
+    ).toBe(false);
+    await browserUser.wheel(popover, { direction: 'down', times: 40 });
+    await waitFor(() =>
+      expect(
+        rowFitsInPopover(voices.queryByRole('button', lastVoice), popover),
+      ).toBe(true),
+    );
+    await userEvent.click(voices.getByRole('button', lastVoice));
+    await expect(args.onVoiceChange).toHaveBeenCalledWith('selva');
   },
 };
 

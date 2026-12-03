@@ -1,7 +1,19 @@
-import { fn, type within } from 'storybook/test';
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
+import { fn, type userEvent, type within } from 'storybook/test';
 import type { ConversationDetailViewActions } from './conversation-detail-view-props';
 
 type Canvas = ReturnType<typeof within>;
+
+export async function openModalVoicePicker(
+  page: Canvas,
+  pointer: Pick<typeof userEvent, 'click'>,
+): Promise<HTMLElement> {
+  const trigger = await page.findByRole('link', { name: /^Voice/ });
+  await settleOverlays(trigger);
+  await pointer.click(trigger);
+
+  return page.findByRole('dialog', { name: 'Voice' });
+}
 
 const follows = (
   earlier: HTMLElement | undefined,
