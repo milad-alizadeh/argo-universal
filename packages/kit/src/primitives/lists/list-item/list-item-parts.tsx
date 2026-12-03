@@ -56,6 +56,7 @@ function useLeadingLane(sidebar: boolean | undefined): LeadingLane {
   const { compact, menu, place } = useListLook();
 
   if (menu) return 'menu';
+
   if (sidebar || compact) return 'sidebar';
 
   return place === 'workbench' ? 'workbench' : 'row';

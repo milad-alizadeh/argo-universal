@@ -56,14 +56,15 @@ export const OpensSiblingTerminalsAndClosesWithoutStopping: Story = {
 
 export const HighlightsTheSelectedRun: Story = {
   play: async ({ canvas, userEvent }) => {
+    const selectionAttribute = 'aria-pressed';
     const web = await canvas.findByRole('button', webTerminalRow);
     const docs = canvas.getByRole('button', { name: /^Open docs Terminal,/ });
 
     await userEvent.click(web);
-    await expect(web).toHaveAttribute('aria-pressed', 'true');
+    await expect(web).toHaveAttribute(selectionAttribute, 'true');
 
     await userEvent.click(docs);
-    await expect(docs).toHaveAttribute('aria-pressed', 'true');
-    await expect(web).toHaveAttribute('aria-pressed', 'false');
+    await expect(docs).toHaveAttribute(selectionAttribute, 'true');
+    await expect(web).toHaveAttribute(selectionAttribute, 'false');
   },
 };
