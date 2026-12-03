@@ -256,16 +256,11 @@ const composerBlurStyle = {
 function GlassComposerStage(
   props: ComposerLayoutProps & { glass: GlassCover; top: number },
 ): React.JSX.Element {
-  const card = useComposerCardBounds();
+  const card = useComposerCardBounds(props.glass.onComposerLayout);
   const fade = card.bounds && {
     depth: card.bounds.height / 2,
     inset: card.bounds.below,
   };
-  const reportComposer = (event: LayoutChangeEvent): void => {
-    props.glass.onComposerLayout(event);
-    card.measure();
-  };
-
   return (
     <View
       ref={card.stage}
@@ -298,7 +293,7 @@ function GlassComposerStage(
           <GlassComposer
             top={props.top}
             measure={props.glass.measureComposer}
-            onLayout={reportComposer}
+            onLayout={card.reportComposer}
           >
             {props.composer}
           </GlassComposer>

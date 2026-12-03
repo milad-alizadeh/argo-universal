@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { useCallback, useRef, useState } from 'react';
 import {
+  type LayoutChangeEvent,
   StyleSheet,
   View,
   type ViewInstance,
@@ -9,16 +10,19 @@ import {
 import { useResolveClassNames } from 'uniwind';
 import { NativeComposerBlurView } from './composer-native-blur';
 
-export interface ComposerCardBounds {
+interface ComposerCardBounds {
   height: number;
   below: number;
 }
 
-export function useComposerCardBounds(): {
+export function useComposerCardBounds(
+  onComposerLayout: (event: LayoutChangeEvent) => void,
+): {
   bounds: ComposerCardBounds | undefined;
   stage: React.RefObject<ViewInstance | null>;
   measure: () => void;
   attach: (view: ViewInstance | null) => void;
+  reportComposer: (event: LayoutChangeEvent) => void;
 } {
   const stage = useRef<ViewInstance | null>(null);
   const card = useRef<ViewInstance | null>(null);
@@ -48,7 +52,12 @@ export function useComposerCardBounds(): {
     [measure],
   );
 
-  return { bounds, stage, measure, attach };
+  const reportComposer = (event: LayoutChangeEvent): void => {
+    onComposerLayout(event);
+    measure();
+  };
+
+  return { bounds, stage, measure, attach, reportComposer };
 }
 
 export function ComposerCardBlur(props: {
