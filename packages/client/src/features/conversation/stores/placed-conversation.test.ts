@@ -41,7 +41,7 @@ describe('a call placed before the Server has it', () => {
       inputOf(withPlacedConversation(idle, 'session-1'), 'session-1'),
     );
 
-    expect(view.edge?.call.state).toBe('none');
+    expect(view.edge?.call.status).toBe('connecting');
     expect(view.composer?.kind).toBe('connecting');
   });
 
