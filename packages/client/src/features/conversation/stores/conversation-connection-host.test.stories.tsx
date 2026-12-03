@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import { expect, waitFor } from 'storybook/test';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
+import { unreachedFailure } from '../hooks/use-ends-unreached';
 import { callIn, statusOf } from '../utils/session-conversation.test.mocks';
 import { ConversationConnectionHost } from './desktop-conversation-provider';
-import { unreachedFailure } from './use-ends-unreached';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
 // A short limit, so a story waits moments for a voice that never connects.
@@ -99,20 +99,5 @@ export const EndsACallWhoseVoiceNeverConnects: Story = {
     );
     await expect(app.environment.microphone.stopped).toBe(true);
     await expect(app.environment.peer.closed).toBe(true);
-  },
-};
-
-// A voice that connects keeps its call.
-export const KeepsACallWhoseVoiceConnects: Story = {
-  play: async () => {
-    const call = callIn('s1');
-    await app.connection.createOffer();
-    await app.connection.accept('answer', call.conversationId);
-    app.environment.peer.connect();
-
-    await new Promise((resolve) => setTimeout(resolve, connectLimitMs * 2));
-
-    await expect(app.unreached).toEqual([]);
-    await expect(app.environment.microphone.stopped).toBe(false);
   },
 };

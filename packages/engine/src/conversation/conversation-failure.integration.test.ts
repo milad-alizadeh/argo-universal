@@ -109,6 +109,21 @@ describe('a Conversation that ends by failure', () => {
     });
   });
 
+  it('keeps the call when a media failure does not identify it', async () => {
+    const work = await startConversationWork([]);
+    await work.start();
+
+    expect(
+      await work.host.caller.conversation.end({
+        sessionId: work.sessionId,
+        failure: 'Never connected.',
+      }),
+    ).toEqual({ ended: false });
+    expect(await work.host.caller.conversation.status()).toMatchObject({
+      conversation: { sessionId: work.sessionId },
+    });
+  });
+
   it('adds none when the person or the Session ends the call', async () => {
     const work = await startConversationWork([]);
     await work.start();

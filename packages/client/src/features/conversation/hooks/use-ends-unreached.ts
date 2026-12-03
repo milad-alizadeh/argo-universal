@@ -1,8 +1,8 @@
 import type { Conversation } from '@repo/contracts';
 import { useEffect, useSyncExternalStore } from 'react';
+import { placedConversation } from '../stores/placed-conversation';
 import type { ConversationConnection } from '../types/conversation-connection';
 import type { followConversation } from '../utils/follow-conversation';
-import { placedConversation } from './placed-conversation';
 
 export const unreachedFailure =
   'The voice could not connect from this network, which may block calls. Try another Wi-Fi network or mobile data.';
@@ -14,8 +14,11 @@ export function useEndsUnreached({
   call,
   onUnreached,
 }: {
-  connection: ConversationConnection;
-  follower: ReturnType<typeof followConversation>;
+  connection: Pick<
+    ConversationConnection,
+    'subscribe' | 'unreachedConversationId'
+  >;
+  follower: Pick<ReturnType<typeof followConversation>, 'hangUp'>;
   call: Conversation | null;
   onUnreached:
     | ((conversation: Conversation, failure: string) => void)

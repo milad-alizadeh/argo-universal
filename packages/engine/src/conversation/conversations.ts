@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  ConversationAppEndInput,
   ConversationAvailability,
   ConversationDiagnostics,
   ConversationEndOutput,
@@ -151,11 +152,11 @@ export class Conversations implements ConversationsPort {
     });
   }
 
-  public end(
-    sessionId?: string,
-    conversationId?: string,
-    failure?: string,
-  ): ConversationEndOutput {
+  public end({
+    sessionId,
+    conversationId,
+    failure,
+  }: ConversationAppEndInput): ConversationEndOutput {
     const { call } = this.snapshot().context;
 
     if (conversationId && call?.conversationId !== conversationId)
@@ -166,7 +167,7 @@ export class Conversations implements ConversationsPort {
         ended: this.ends({ type: 'call.end', reason: 'person', sessionId }),
       };
 
-    if (!call || (sessionId && call.sessionId !== sessionId))
+    if (!conversationId || !call || (sessionId && call.sessionId !== sessionId))
       return { ended: false };
 
     return { ended: this.ends({ type: 'call.failed', message: failure }) };

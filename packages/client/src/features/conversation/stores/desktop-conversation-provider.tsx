@@ -14,6 +14,7 @@ import { useShowsServer } from '#features/servers';
 import { useConversationDiagnostics } from '../hooks/use-conversation-diagnostics';
 import { useStartCall } from '../hooks/use-conversation-reads';
 import { useServerConversationStatus } from '../hooks/use-conversation-status';
+import { useEndsUnreached } from '../hooks/use-ends-unreached';
 import { useReportedConversationDevices } from '../hooks/use-reported-conversation-devices';
 import {
   toggleMicrophone,
@@ -32,7 +33,6 @@ import {
 } from './conversation-live-activity';
 import { phoneConversationEnvironment } from './phone-conversation-environment';
 import { placedConversation } from './placed-conversation';
-import { useEndsUnreached } from './use-ends-unreached';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
 // Desktop and supported native Apps carry Conversation audio through their respective environments.

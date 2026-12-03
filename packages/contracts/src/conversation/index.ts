@@ -183,6 +183,8 @@ export const ConversationAppEndInput = ConversationEndInput.extend({
     ),
 });
 
+export type ConversationAppEndInput = z.infer<typeof ConversationAppEndInput>;
+
 export const ConversationEndOutput = z.strictObject({ ended: z.boolean() });
 
 export type ConversationEndOutput = z.infer<typeof ConversationEndOutput>;
