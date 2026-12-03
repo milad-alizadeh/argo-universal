@@ -1,6 +1,7 @@
 import { hasLiquidGlass } from '@repo/kit/native-header';
 import { useWide } from '@repo/kit/use-wide/use-wide';
-import { useComposerFade } from './composer-cover';
+import { useContext } from 'react';
+import { ComposerScrollEdge, useComposerFade } from './composer-cover';
 import {
   type PerEdge,
   type ScrollFadeEdge,
@@ -25,9 +26,13 @@ const feedFadeEdges = (wide: boolean): PerEdge<ScrollFadeEdge> => ({
 export function useFeedFade(atEnd: boolean): ScrollFadeOptions {
   const wide = useWide();
   const { inset, depth } = useComposerFade(atEnd);
+  const systemBottomFade = useContext(ComposerScrollEdge) !== undefined;
 
   return {
-    edges: feedFadeEdges(wide),
+    edges: {
+      ...feedFadeEdges(wide),
+      bottom: systemBottomFade ? 'never' : 'always',
+    },
     depth: { top: wide ? headerFadeDepth : undefined, bottom: depth },
     inset: { bottom: inset },
     surfaceClassName: sessionSurface,

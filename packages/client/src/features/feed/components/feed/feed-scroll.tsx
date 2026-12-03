@@ -11,9 +11,12 @@ import {
 } from '@repo/kit/scroll-fade/scroll-fade-list';
 import { useScrollEndGap } from '@repo/kit/scroll-surface';
 import type * as React from 'react';
-import { type RefObject, useCallback } from 'react';
+import { type RefObject, useCallback, useContext } from 'react';
 import { Platform, View } from 'react-native';
-import { useFeedEndClearance } from '#lib/product/composer-cover';
+import {
+  ComposerScrollEdge,
+  useFeedEndClearance,
+} from '#lib/product/composer-cover';
 import { useFeedFade } from '#lib/product/feed-fade';
 import { feedRowViewability } from '../feed-row-visibility';
 import type { FeedEntry } from './feed-entry';
@@ -190,7 +193,12 @@ export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
   const { list } = props;
   const listProps = useFeedList(props);
   const fadeOptions = useFeedFade(props.atEnd);
-  const fade = useScrollFadeList(list, { ...listProps, ...fadeOptions });
+  const refScrollView = useContext(ComposerScrollEdge);
+  const fade = useScrollFadeList(list, {
+    ...listProps,
+    ...fadeOptions,
+    refScrollView,
+  });
 
   // On a wide window `feed-scrollbar` keeps the web scrollbar drawn while the Feed can scroll, rather than only while it moves.
   return (

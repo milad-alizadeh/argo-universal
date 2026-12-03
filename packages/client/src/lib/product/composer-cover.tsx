@@ -1,3 +1,4 @@
+import type { LegendListProps } from '@legendapp/list/react-native';
 import { liquidGlassAvailable } from '@repo/kit/primitives/content/liquid-glass';
 import { scrollFadeLayer } from '@repo/kit/scroll-fade/scroll-fade-options';
 import { type SpacingToken, useSpacing } from '@repo/kit/use-spacing';
@@ -40,6 +41,15 @@ export const ComposerCover = createContext(composerOverlap);
 
 // Light above the Composer changes the Feed fade without lifting its floating controls.
 export const ComposerGlowFade = createContext(0);
+
+export type ComposerScrollRef = Extract<
+  LegendListProps<unknown>['refScrollView'],
+  (view: never) => void
+>;
+
+export const ComposerScrollEdge = createContext<ComposerScrollRef | undefined>(
+  undefined,
+);
 
 // Where the system draws Liquid Glass, the phone Composer is glass, laid over the Feed's end.
 export function useGlassComposer(): boolean {

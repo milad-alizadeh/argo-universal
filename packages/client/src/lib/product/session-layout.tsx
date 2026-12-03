@@ -15,12 +15,17 @@ import {
   type GlassCover,
   ComposerCover,
   ComposerGlowFade,
+  ComposerScrollEdge,
   GlassCoverProvider,
   composerOverlap,
   useGlassBarSpace,
   useGlassComposer,
   useGlassCover,
 } from './composer-cover';
+import {
+  ComposerFadeLeadIn,
+  useComposerScrollEdge,
+} from './composer-scroll-edge';
 import {
   ConversationBackgroundCover,
   useConversationGlowVisible,
@@ -240,47 +245,39 @@ function GlassComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
   );
 }
 
-type SessionStageProps = Pick<
-  SessionLayoutProps,
-  'feed' | 'composer' | 'conversation'
-> & {
-  // How far down the stage a floating header still reaches.
-  top: number;
-};
-
-function StageComposer(
-  props: SessionStageProps & { glass: GlassCover },
-): React.JSX.Element {
-  return (
-    <GlassComposer
-      top={props.top}
-      measure={props.glass.measureComposer}
-      onLayout={props.glass.onComposerLayout}
-    >
-      {props.composer}
-    </GlassComposer>
-  );
-}
-
 // Its own box, so the Composer laid over its end stays above the keyboard's padding.
 function GlassComposerStage(
-  props: SessionStageProps & { glass: GlassCover; showGlow: boolean },
+  props: ComposerLayoutProps & { glass: GlassCover; top: number },
 ): React.JSX.Element {
+  const scrollEdge = useComposerScrollEdge(
+    props.glass.measureComposer,
+    props.composer != null,
+  );
   return (
     <View className="relative min-h-0 flex-1">
       <GlassCoverProvider
         cover={props.glass.cover + backgroundGlowClearance(props.showGlow)}
       >
-        <SessionFeed showGlow={props.showGlow}>{props.feed}</SessionFeed>
-        {/* The native Feed fade paints the surface colour. Draw the light
-            over that paint and below the Composer. */}
+        <ComposerScrollEdge.Provider value={scrollEdge.reportScrollView}>
+          <SessionFeed showGlow={false}>{props.feed}</SessionFeed>
+        </ComposerScrollEdge.Provider>
+        {scrollEdge.reportScrollView && (
+          <ComposerFadeLeadIn cover={props.glass.cover} lead={12} />
+        )}
         {drawsGlowOverFeed && props.showGlow && (
           <SessionGlow
             conversation={props.conversation}
             cover={props.glass.cover}
           />
         )}
-        <StageComposer {...props} />
+        <GlassComposer
+          top={props.top}
+          measure={scrollEdge.measure}
+          onLayout={props.glass.onComposerLayout}
+        >
+          {props.composer}
+        </GlassComposer>
+        {scrollEdge.anchor}
       </GlassCoverProvider>
     </View>
   );
