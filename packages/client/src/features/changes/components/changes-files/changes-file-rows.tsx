@@ -11,6 +11,7 @@ import type {
   ChangesViewProps,
   FileDiffPages,
 } from '../../view/changes-view-props';
+import { fileHunks } from '../../view/file-hunks';
 import { ImageRow } from './changes-image-row';
 import { SvgViewSwitch } from './svg-view-switch';
 import type { OpenFiles } from './use-open-files';
@@ -76,8 +77,8 @@ export function ChangesRow({
           fallback={<ImageFallback item={item} />}
         />
       );
-    case 'page':
-      return <PageRow item={item} />;
+    case 'lines':
+      return <LinesRow item={item} />;
     case 'more':
       return (
         <MoreRow
@@ -140,10 +141,17 @@ function HeaderRow({
   );
 }
 
-function PageRow({ item }: Pick<RowProps<'page'>, 'item'>): React.JSX.Element {
+// Every loaded page of a file's diff in one sideways scroll, so the whole file moves as one.
+function LinesRow({
+  item,
+}: Pick<RowProps<'lines'>, 'item'>): React.JSX.Element {
   return (
     <View className="bg-card medium:bg-content">
-      <DiffScroll hunks={item.hunks} inline={false} path={item.file.path} />
+      <DiffScroll
+        hunks={fileHunks(item.pages)}
+        inline={false}
+        path={item.file.path}
+      />
     </View>
   );
 }
@@ -220,9 +228,7 @@ function ImageFallback({
 }: Pick<RowProps<'image'>, 'item'>): React.JSX.Element {
   if (isSvgPath(item.file.path) && item.diff.pages.length > 0)
     return (
-      <PageRow
-        item={{ ...item, kind: 'page', hunks: item.diff.pages.flat() }}
-      />
+      <LinesRow item={{ ...item, kind: 'lines', pages: item.diff.pages }} />
     );
 
   return <StatusRow item={{ ...item, kind: 'status' }} />;

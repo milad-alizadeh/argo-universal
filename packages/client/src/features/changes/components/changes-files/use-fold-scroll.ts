@@ -9,39 +9,47 @@ export interface FoldScroll {
   setOpen: OpenFiles['setOpen'];
 }
 
-// Where a file's header sits, when its top has scrolled out of view above the list.
-function scrolledAwayTop(
-  list: LegendListRef,
+// The header stuck to the list's top, scrolled past its own place in the list.
+function isStuck(list: LegendListRef, path: string): boolean {
+  const { activeStickyIndex, indexByKey, positionByKey, scroll } =
+    list.getState();
+
+  const key = headerKey(path);
+  const top = positionByKey(key);
+
+  return (
+    indexByKey(key) === activeStickyIndex && top !== undefined && top < scroll
+  );
+}
+
+const listWithStuckHeader = (
+  list: ListRef | null,
   path: string,
-): number | undefined {
-  const { positionByKey, scroll } = list.getState();
-  const top = positionByKey(headerKey(path));
-
-  return top !== undefined && top < scroll ? top : undefined;
-}
-
-function scrollToHeader(list: LegendListRef, path: string): void {
-  const offset = scrolledAwayTop(list, path);
-
-  if (offset !== undefined)
-    void list.scrollToOffset({ offset, animated: false });
-}
-
-const scrollToFoldingHeader = (list: ListRef | null, path: string): void => {
-  if (list && isLegendList(list)) scrollToHeader(list, path);
-};
+): LegendListRef | undefined =>
+  list && isLegendList(list) && isStuck(list, path) ? list : undefined;
 
 /*
- * A file that folds while scrolled part way would drop the reader somewhere in the files below, so its header comes to
- * the top of the list first. Everything above that header stays put, so its place is the same before and after the fold.
+ * A file that folds while its header is stuck would drop the reader somewhere in the files below, so the list first
+ * scrolls back to that header, where the reader can watch it go, and the file folds once the header is in its own
+ * place. Everything above that header stays put, so its place is the same before and after the fold.
  */
 export function useFoldScroll(setOpen: OpenFiles['setOpen']): FoldScroll {
   const ref = useRef<ListRef>(null);
 
   const setFoldOpen = useCallback<OpenFiles['setOpen']>(
     (path, open) => {
-      if (!open) scrollToFoldingHeader(ref.current, path);
-      setOpen(path, open);
+      const stuck = open ? undefined : listWithStuckHeader(ref.current, path);
+
+      if (!stuck) {
+        setOpen(path, open);
+
+        return;
+      }
+
+      // At the list's own pace, so the reader sees where it goes; the file folds once the scroll settles, however it ends.
+      void stuck
+        .scrollToKey({ key: headerKey(path), animated: true })
+        .finally(() => setOpen(path, open));
     },
     [setOpen],
   );

@@ -13,6 +13,8 @@ export interface PathTextProps {
   quiet?: boolean;
   // Compact: the whole path stays on its line and scrolls sideways.
   scroll?: boolean;
+  // The surface a scrolling path sits on, which its edges fade into.
+  surfaceClassName?: string;
   testID?: string;
   // A parent trigger may own the tooltip while this component still measures truncation.
   showTooltip?: boolean;
@@ -101,13 +103,17 @@ function cutContent(
 }
 
 // One accessible element named by the whole path, as the wide line is: the drawn folder and name are not read apart.
-function ScrollingLine({ path }: PathTextProps): React.JSX.Element {
+function ScrollingLine({
+  path,
+  surfaceClassName,
+}: PathTextProps): React.JSX.Element {
   return (
     <ScrollFadeView
       horizontal
       accessible
       accessibilityLabel={path}
       showsHorizontalScrollIndicator={false}
+      surfaceClassName={surfaceClassName}
       className="flex-1"
     >
       <WholePath {...splitPath(path)} />

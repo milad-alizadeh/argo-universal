@@ -5,6 +5,7 @@ import { Text, TextClassContext } from '@repo/kit/primitives/content/text';
 import { Tooltip } from '@repo/kit/primitives/overlays/tooltip';
 import { Chevron } from '@repo/kit/primitives/status/chevron';
 import { SizeClass } from '@repo/kit/size-class/size-class';
+import { cn } from '@repo/kit/utils';
 import * as React from 'react';
 import { View } from 'react-native';
 import type { FileDiff } from '../../view/file-diff';
@@ -91,13 +92,22 @@ const movedFrom = (file: FileHeaderProps['file']): string | undefined =>
 // The toggle owns the tooltip; one around the path would nest a button in it.
 const noTip = { showTooltip: false } as const;
 
+// The header's own surface, which a scrolling path fades into at its edges.
+const headerSurface = 'bg-muted';
+
 function OldPathParts(props: {
   path: string;
   scroll?: boolean;
 }): React.JSX.Element {
   return (
     <>
-      <PathText path={props.path} quiet scroll={props.scroll} {...noTip} />
+      <PathText
+        path={props.path}
+        quiet
+        scroll={props.scroll}
+        surfaceClassName={headerSurface}
+        {...noTip}
+      />
       <Text selectable={false} aria-hidden>
         →
       </Text>
@@ -128,7 +138,11 @@ function PathToggle(
   return props.scroll ? (
     <FileHeaderToggle {...toggle}>
       {oldPath !== undefined && <OldPathArrow path={oldPath} scroll />}
-      <PathText path={props.file.path} scroll />
+      <PathText
+        path={props.file.path}
+        scroll
+        surfaceClassName={headerSurface}
+      />
     </FileHeaderToggle>
   ) : (
     <WidePathToggle {...props} />
@@ -161,7 +175,9 @@ type RowProps = FileHeaderProps & { compact?: boolean };
  */
 function FileHeaderRow(props: RowProps): React.JSX.Element {
   return (
-    <View className="flex-row items-center gap-2 bg-muted px-4 py-2">
+    <View
+      className={cn('flex-row items-center gap-2 px-4 py-2', headerSurface)}
+    >
       <PathToggle {...props} scroll={props.compact} />
       <DeletedPill file={props.file} />
       <ChangeCounts file={props.file} />
