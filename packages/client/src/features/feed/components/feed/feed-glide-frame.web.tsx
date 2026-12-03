@@ -1,9 +1,9 @@
 import { cssTransition, easingCurve } from '@repo/kit/motion';
 import type * as React from 'react';
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { View, type ViewInstance } from 'react-native';
 import {
-  FeedGrowth,
+  FeedGlideContext,
   type FeedGlideFrameProps,
   glideMilliseconds,
   hasScrolled,
@@ -26,7 +26,8 @@ const glideFrames = (grown: number): Keyframe[] => [
  * The frame around the Feed's list, which glides while the Feed follows text being written (ADR-0069). The list
  * follows its end at once, as ever: when the row being written grows, the frame is drawn lower by the growth and
  * eases back, so the text above moves up a line smoothly. The browser plays it as one transform: no render, no
- * scroll position written and no layout, and the list never hears of it.
+ * scroll position written and no layout, and the list never hears of it. The row reads its growth before the
+ * screen draws, so the glide starts in the frame the list's follow lands in.
  */
 export function FeedGlideFrame({
   list,
@@ -48,10 +49,10 @@ export function FeedGlideFrame({
 
   // On a wide window `feed-scrollbar` keeps the web scrollbar drawn while the Feed can scroll, rather than only while it moves.
   return (
-    <FeedGrowth value={onGrowth}>
+    <FeedGlideContext value={useMemo(() => ({ onGrowth }), [onGrowth])}>
       <View ref={frame} className="feed-scrollbar min-h-0 flex-1">
-        {children}
+        {children(undefined)}
       </View>
-    </FeedGrowth>
+    </FeedGlideContext>
   );
 }

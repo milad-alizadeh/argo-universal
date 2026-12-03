@@ -1,6 +1,12 @@
-import { type RefObject, useContext, useLayoutEffect, useRef } from 'react';
+import {
+  type Ref,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import type { ViewInstance } from 'react-native';
-import { FeedGrowth } from './feed-glide';
+import { FeedGlideContext } from './feed-glide';
 
 interface Measured {
   key: string;
@@ -8,15 +14,12 @@ interface Measured {
 }
 
 /*
- * Tells the Feed's frame how far the row being written grew, read from the row's own box in the commit that grew
- * it, before the screen draws. A row at rest measures nothing, and a recycled row starts over with its new entry.
+ * The web: tells the Feed's frame how far the row being written grew, read from the row's own box in the commit
+ * that grew it, before the screen draws. A row at rest measures nothing, and a recycled row starts over.
  */
-export function useGrowthGlide(
-  key: string,
-  streaming: boolean,
-): RefObject<ViewInstance | null> {
+function useGrowthReport(key: string, streaming: boolean): Ref<ViewInstance> {
   const row = useRef<ViewInstance>(null);
-  const onGrowth = useContext(FeedGrowth);
+  const { onGrowth } = useContext(FeedGlideContext);
   const last = useRef<Measured | null>(null);
 
   useLayoutEffect(() => {
@@ -33,4 +36,22 @@ export function useGrowthGlide(
   });
 
   return row;
+}
+
+/*
+ * The ref a Feed row takes so the Feed's frame can glide as the row is written (feed-glide-frame.tsx). On iOS and
+ * Android the row being written takes the frame's own ref, which the UI thread reads its height through.
+ */
+export function useGrowthGlide(
+  key: string,
+  streaming: boolean,
+): Ref<ViewInstance> {
+  const own = useGrowthReport(key, streaming);
+  const { row, onRowChange } = useContext(FeedGlideContext);
+
+  useEffect(() => {
+    if (streaming) onRowChange?.();
+  }, [key, onRowChange, streaming]);
+
+  return streaming && row ? row : own;
 }
