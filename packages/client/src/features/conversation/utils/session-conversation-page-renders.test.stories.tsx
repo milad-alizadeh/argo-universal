@@ -39,6 +39,7 @@ function TickingSession(
   const [seconds, setSeconds] = useState(0);
 
   const input = inputOf(statusOf(callIn('s1')), 's1');
+
   const page = useSessionPageConversation(
     connection,
     sessionConversation({ ...input, now: input.now + seconds * 1000 }),
