@@ -1,7 +1,32 @@
+import type { SharedValue } from 'react-native-reanimated';
 import { describe, expect, it } from 'vitest';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
+import {
+  spectrumBands,
+  type VoiceBands,
+} from '../types/conversation-connection';
 import { MicrophoneUnavailable } from '../types/conversation-environment';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
+
+// Float32 bands, rounded so a test reads them as the decimals the fakes set.
+const bandsOf = (bands: Float32Array): number[] =>
+  [...bands].map((band) => Math.round(band * 10) / 10);
+
+const allAt = (level: number): number[] => Array(spectrumBands).fill(level);
+
+// Stands in for the shared value a phone's levels land in.
+function sharedBands(): SharedValue<VoiceBands> {
+  const value: VoiceBands = { user: [0], agent: [0] };
+
+  return {
+    value,
+    get: () => value,
+    set: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    modify: () => {},
+  };
+}
 
 async function started(refuse = false): Promise<{
   environment: FakeEnvironment;
@@ -15,6 +40,15 @@ async function started(refuse = false): Promise<{
 }
 
 describe('WebRTC voice connection', () => {
+  it('hands the Band the bands a phone writes on the UI thread, and none on a page', () => {
+    const bands = sharedBands();
+    const phone = Object.assign(new FakeEnvironment(), { bands });
+
+    expect(createWebRtcConversationConnection(phone).bands).toBe(bands);
+    expect(
+      createWebRtcConversationConnection(new FakeEnvironment()).bands,
+    ).toBeUndefined();
+  });
   it('offers the microphone, completes with the answer, and releases everything on close', async () => {
     const { environment, connection } = await started();
 
@@ -81,6 +115,18 @@ describe('WebRTC voice connection', () => {
     expect(connection.levels()).toEqual({ input: 0, output: 0.7 });
     connection.close();
     expect(connection.levels()).toEqual({ input: 0, output: 0 });
+  });
+
+  it('reads the microphone and voice bands, silent while the microphone is muted and once closed', async () => {
+    const { environment, connection } = await started();
+    expect(bandsOf(connection.spectrum().input)).toEqual(allAt(0.4));
+    expect(bandsOf(connection.spectrum().output)).toEqual(allAt(0));
+    environment.peer.voiceArrives();
+    expect(bandsOf(connection.spectrum().output)).toEqual(allAt(0.7));
+    connection.setMicrophoneMuted(true);
+    expect(bandsOf(connection.spectrum().input)).toEqual(allAt(0));
+    connection.close();
+    expect(bandsOf(connection.spectrum().output)).toEqual(allAt(0));
   });
 
   it('holds the mutes itself, and tells whoever listens when they change', async () => {

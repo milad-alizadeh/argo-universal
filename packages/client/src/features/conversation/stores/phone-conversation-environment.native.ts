@@ -1,12 +1,15 @@
-import { requireOptionalNativeModule } from 'expo';
+import { installOnUIRuntime, requireOptionalNativeModule } from 'expo';
 import { setAudioModeAsync } from 'expo-audio';
 import { Platform } from 'react-native';
+import { makeMutable } from 'react-native-reanimated';
 import {
   mediaDevices,
   RTCPeerConnection,
   RTCSessionDescription,
   type MediaStream as PhoneStream,
 } from 'react-native-webrtc';
+import { createSerializable, getUIRuntimeHolder } from 'react-native-worklets';
+import type { VoiceBands } from '../types/conversation-connection';
 import type {
   ConversationEnvironment,
   Microphone,
@@ -27,6 +30,11 @@ import { requestPhoneSpeakerRoute } from './phone-speaker-route';
 
 interface LevelsNative {
   start: (peerConnectionId: number, microphoneMuted: boolean) => void;
+  startWithBands?: (
+    peerConnectionId: number,
+    microphoneMuted: boolean,
+    onLevels: typeof onLevels,
+  ) => void;
   setMicrophoneMuted: (peerConnectionId: number, muted: boolean) => void;
   stop: (peerConnectionId: number) => void;
 }
@@ -34,6 +42,17 @@ interface LevelsNative {
 const levels = requireOptionalNativeModule<LevelsNative>(
   'ArgoConversationLevels',
 );
+
+const silentBands: VoiceBands = { user: [0], agent: [0] };
+const bands = makeMutable(silentBands);
+
+if (levels?.startWithBands) installOnUIRuntime(getUIRuntimeHolder());
+
+const onLevels = createSerializable((input: number, output: number): void => {
+  'worklet';
+
+  bands.set({ user: [input], agent: [output] });
+});
 
 class PhoneMicrophone implements Microphone {
   public constructor(public readonly stream: PhoneStream) {}
@@ -72,8 +91,18 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     const offer = await offerWithCandidates(this.connection);
 
     // `_pcId` is the id react-native-webrtc keeps this connection under. A closed peer must not start a reading.
-    if (!this.closed)
-      levels?.start(this.connection._pcId, this.microphoneMuted);
+    if (!this.closed) {
+      bands.set(silentBands);
+      if (levels?.startWithBands) {
+        levels.startWithBands(
+          this.connection._pcId,
+          this.microphoneMuted,
+          onLevels,
+        );
+      } else {
+        levels?.start(this.connection._pcId, this.microphoneMuted);
+      }
+    }
 
     return offer;
   }
@@ -153,6 +182,7 @@ const environment: ConversationEnvironment<PhoneStream> = {
   createPeer: () => new PhonePeer(),
   playVoice: (stream) => new PhonePlayback(stream),
   playSample: () => noPlayback,
+  bands,
 };
 
 export const phoneConversationEnvironment: ConversationEnvironment<PhoneStream> | null =

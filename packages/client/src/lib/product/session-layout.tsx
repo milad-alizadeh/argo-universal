@@ -1,5 +1,4 @@
 import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
-import { Portal } from '@repo/kit/primitives/overlays/portal';
 import {
   VoiceGlow,
   type VoiceGlowProps,
@@ -8,14 +7,7 @@ import {
 import { useDrawnPage } from '@repo/kit/use-shown-page';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import {
-  type ReactNode,
-  use,
-  useEffect,
-  useId,
-  useMemo,
-  useState,
-} from 'react';
+import { type ReactNode, use, useEffect, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -27,8 +19,11 @@ import {
   useGlassComposer,
   useGlassCover,
 } from './composer-cover';
+import {
+  ConversationBackgroundCover,
+  useConversationGlowVisible,
+} from './conversation-background';
 import { type DroppedFiles, FileDropPane } from './file-drop/file-drop-pane';
-import { FrameBackgroundPlace } from './frame-background';
 import { GlassComposer } from './glass-composer';
 import { KeyboardAvoidingContent, Screen } from './screen/screen';
 import { ComposerColumn, sessionSurface } from './session-column';
@@ -54,7 +49,9 @@ export interface SessionLayoutProps {
 
 // One Session in one container on one surface: the header at the top, the Composer pinned to the bottom, and the Feed filling and scrolling between them.
 export function SessionLayout(props: SessionLayoutProps): React.JSX.Element {
-  const glowClearance = useGlowVisible(props.conversation !== undefined)
+  const glowClearance = useConversationGlowVisible(
+    props.conversation !== undefined,
+  )
     ? voiceGlowFadeHeight
     : 0;
 
@@ -66,25 +63,6 @@ export function SessionLayout(props: SessionLayoutProps): React.JSX.Element {
 }
 
 type ComposerLayoutProps = SessionLayoutProps & { glowClearance: number };
-
-// Keep the background mounted and Feed rows clear through the stock exit.
-const glowExitMs = 500;
-
-function useGlowVisible(active: boolean): boolean {
-  const [held, setHeld] = useState(active);
-
-  if (active && !held) setHeld(true);
-
-  useEffect(() => {
-    if (active || !held) return;
-
-    const release = setTimeout(() => setHeld(false), glowExitMs);
-
-    return (): void => clearTimeout(release);
-  }, [active, held]);
-
-  return active || held;
-}
 
 type SessionGlowProps = Pick<SessionLayoutProps, 'conversation'> & {
   cover: number;
@@ -103,20 +81,6 @@ function SessionGlow({
   );
 }
 
-function FrameGlow({
-  host,
-  ...props
-}: SessionGlowProps & { host: string }): React.JSX.Element | null {
-  const drawn = useDrawnPage();
-  const name = useId();
-
-  return drawn ? (
-    <Portal hostName={host} name={name}>
-      <SessionGlow {...props} />
-    </Portal>
-  ) : null;
-}
-
 const overlapComposerStyle = { marginTop: -composerOverlap };
 
 // Wide, the Frame already paints this surface, so the container lets it show.
@@ -128,11 +92,21 @@ const bottomEdge = ['bottom'] as const;
 function OverlapComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
   const { bottom } = useSafeAreaInsets();
   const [composerHeight, setComposerHeight] = useState(composerOverlap);
-  const host = use(FrameBackgroundPlace);
+  const setBackgroundCover = use(ConversationBackgroundCover);
+  const drawn = useDrawnPage();
+  const cover = composerHeight + bottom;
+
+  useEffect(() => {
+    if (!drawn || !setBackgroundCover) return;
+
+    setBackgroundCover(cover);
+
+    return (): void => setBackgroundCover(composerOverlap);
+  }, [cover, drawn, setBackgroundCover]);
 
   const glow = {
     conversation: props.conversation,
-    cover: composerHeight + bottom,
+    cover,
   };
 
   const visible = props.glowClearance > 0;
@@ -144,10 +118,9 @@ function OverlapComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
     <Screen
       testID="session-layout"
       edges={bottomEdge}
-      className={cn(overlapSurface, host && visible && 'bg-transparent')}
-      background={visible && !host && <SessionGlow {...glow} />}
+      className={overlapSurface}
+      background={visible && !setBackgroundCover && <SessionGlow {...glow} />}
     >
-      {visible && host && <FrameGlow host={host} {...glow} />}
       {props.header}
       <OverlapContent {...props} bottom={bottom} onComposerLayout={measure} />
     </Screen>

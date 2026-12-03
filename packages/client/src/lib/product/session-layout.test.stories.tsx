@@ -5,7 +5,8 @@ import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { FrameBackground } from './frame-background';
+import { ConversationBackground } from './conversation-background';
+import { Screen } from './screen/screen';
 import { SessionLayout } from './session-layout';
 
 const feedText = 'Read 2 files, edited 1 file';
@@ -226,19 +227,26 @@ function FramedConversation(
 
   return (
     <View testID="frame" className="relative min-h-0 flex-1 flex-row">
-      <FrameBackground>
+      <ConversationBackground active level={props.conversation?.level}>
         <Pressable accessibilityRole="button" onPress={() => setShown(false)}>
           <Text>Show another page</Text>
         </Pressable>
-        <RetainedPageVisibility value={shown}>
-          <SessionLayout {...props} />
-        </RetainedPageVisibility>
-      </FrameBackground>
+        <View className={shown ? 'flex-1' : 'hidden'}>
+          <RetainedPageVisibility value={shown}>
+            <SessionLayout {...props} />
+          </RetainedPageVisibility>
+        </View>
+        {!shown && (
+          <Screen>
+            <Text>Settings</Text>
+          </Screen>
+        )}
+      </ConversationBackground>
     </View>
   );
 }
 
-export const OnlyTheDrawnSessionLightsTheFrame: Story = {
+export const ConversationGlowStaysMountedAcrossScreens: Story = {
   args: { conversation: { level: () => 0.5 } },
   render: (args) => <FramedConversation {...args} />,
   play: async ({ canvas, userEvent }) => {
@@ -265,9 +273,13 @@ export const OnlyTheDrawnSessionLightsTheFrame: Story = {
       );
     });
 
+    const beam = findBeam();
+
     await userEvent.click(
       canvas.getByRole('button', { name: 'Show another page' }),
     );
-    await waitFor(() => expect(findBeam()).toBeNull());
+    await expect(canvas.getByText('Settings')).toBeVisible();
+    await expect(findBeam()).toBe(beam);
+    await expect(frame.querySelectorAll('[data-voice-beam]')).toHaveLength(1);
   },
 };

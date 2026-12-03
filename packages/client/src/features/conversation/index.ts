@@ -1,3 +1,4 @@
+export { MiniConversationBand } from './components/conversation-band/conversation-band';
 export {
   useSessionConversation,
   type ConversationPage,
