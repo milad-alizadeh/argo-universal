@@ -100,6 +100,31 @@ export const SimulatorSessionParams = z.strictObject({ sessionId });
 
 export type SimulatorSessionParams = z.infer<typeof SimulatorSessionParams>;
 
+// The device's own chrome, drawn by the Server from the local Xcode and never stored: one picture the live screen sits in.
+export const SimulatorSkin = z.strictObject({
+  // A PNG data URL of the whole chrome, buttons included, at three pixels to a point.
+  image: z.string().min(1),
+  // The picture's size in points.
+  width: z.number().positive(),
+  height: z.number().positive(),
+  // Where the live screen goes in the picture, in points, with its corner radius.
+  screen: z.strictObject({
+    x: z.number().min(0),
+    y: z.number().min(0),
+    width: z.number().positive(),
+    height: z.number().positive(),
+    cornerRadius: z.number().min(0),
+  }),
+});
+
+export type SimulatorSkin = z.infer<typeof SimulatorSkin>;
+
+export const SimulatorSkinParams = z.strictObject({
+  udid: z.string().min(1).describe('The device whose chrome to draw.'),
+});
+
+export type SimulatorSkinParams = z.infer<typeof SimulatorSkinParams>;
+
 export const SimulatorSelectParams = z.strictObject({
   sessionId,
   udid: z.string().min(1).optional().describe('The device to open.'),

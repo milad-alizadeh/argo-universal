@@ -25,3 +25,14 @@ Owner-approved decision, 2026-12-02, for the Simulator preview of #2609 and #262
 - The Server Device needs Homebrew's `idb_companion`. It loads Apple's private frameworks, so each Xcode update can break it. The fallback above is the way out.
 - A phone cannot send a live finger path or pinch. Direct touch on the phone means taps and swipes the App turns into one request each.
 - Android joins the same selector later through its own transport.
+
+## Device skin (2026-12-03, proposed, pending the owner's approval)
+
+The preview draws the device's own chrome, the skin Simulator.app draws, round the live screen. Apple's skin artwork is licensed for use with Xcode, so, as with SF Symbols ([ADR-0019](0019-icons-are-native-symbols.md)), none of it is committed, bundled or stored: not in the repo, the App, the Storybook build or any fixture.
+
+- **Read at runtime.** The Server finds the device's type with `simctl`, reads its `profile.plist` for a chrome identifier (the `chrome_map.plist` by model identifier when the profile names none), then `chrome.json` and the PDFs in `/Library/Developer/DeviceKit/Chrome/<name>.devicechrome`. The screen size comes from the device type's `capabilities.plist`.
+- **Drawn on the Server.** The PDFs are drawn into one transparent PNG, three pixels to a point, by AppKit through `osascript -l JavaScript`, which every Mac has. The App gets the PNG, its size and the screen rectangle with its corner radius from `simulator.skin`, and holds it for the session (it never changes for a device). Nothing is written to disk but one temporary file, removed at once.
+- **Untrusted input.** The device type's folder must sit inside the CoreSimulator profile folders (the system's or the selected Xcode's), a chrome identifier must match Apple's `com.apple.dt.devicekit.chrome.<name>` and artwork names are plain file names, so nothing resolves outside Apple's folders. A malformed file is no skin.
+- **Fallback.** With no skin (no Xcode chrome, an unknown device, any failure) the preview draws the plain frame it had before. The stream never waits on the skin.
+- **Storybook** draws the plain frame, or a neutral placeholder chrome Argo drew itself.
+- **Not yet.** The side buttons are part of the picture; they are not pressable.

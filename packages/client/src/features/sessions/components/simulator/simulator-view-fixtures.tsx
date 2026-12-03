@@ -1,4 +1,8 @@
-import type { SimulatorDevice, SimulatorStatus } from '@repo/contracts';
+import type {
+  SimulatorDevice,
+  SimulatorSkin,
+  SimulatorStatus,
+} from '@repo/contracts';
 import { Text } from '@repo/kit/primitives/content/text';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
@@ -164,4 +168,15 @@ export const chooseApp: SimulatorStatus = {
       },
     ],
   },
+};
+
+// A stand-in for the device chrome the Server draws from Xcode, whose artwork is never committed: a plain grey phone body.
+const placeholderBody =
+  "<svg xmlns='http://www.w3.org/2000/svg' width='454' height='908'><rect x='9' y='0' width='436' height='908' rx='80' fill='#555'/></svg>";
+
+export const placeholderSkin: SimulatorSkin = {
+  image: `data:image/svg+xml;utf8,${encodeURIComponent(placeholderBody)}`,
+  width: 454,
+  height: 908,
+  screen: { x: 26, y: 17, width: 402, height: 874, cornerRadius: 63 },
 };

@@ -11,6 +11,7 @@ import {
   chooseApp,
   metroFailed,
   personInControl,
+  placeholderSkin,
   reconnectingLong,
 } from './simulator-view-fixtures';
 
@@ -141,5 +142,30 @@ export const TryAgainAfterABuildFailureBuildsAgain: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
     await expect(args.simulator.onRebuildNative).toHaveBeenCalledTimes(1);
     await expect(args.simulator.onPlay).not.toHaveBeenCalled();
+  },
+};
+
+export const DrawsTheLiveScreenInsideTheSkinsScreen: Story = {
+  args: { simulator: { ...simulator, skin: placeholderSkin } },
+  play: async ({ canvas }) => {
+    const frame = canvas.getByLabelText('iPhone 17 Pro screen');
+    const content = canvas.getByText('Find quiet trails near you');
+    const box = frame.getBoundingClientRect();
+    const inner = content.getBoundingClientRect();
+    const scale = box.width / placeholderSkin.width;
+    const { screen: hole } = placeholderSkin;
+
+    await expect(inner.left).toBeGreaterThanOrEqual(
+      box.left + hole.x * scale - 1,
+    );
+    await expect(inner.right).toBeLessThanOrEqual(
+      box.left + (hole.x + hole.width) * scale + 1,
+    );
+    await expect(inner.top).toBeGreaterThanOrEqual(
+      box.top + hole.y * scale - 1,
+    );
+    await expect(inner.bottom).toBeLessThanOrEqual(
+      box.top + (hole.y + hole.height) * scale + 1,
+    );
   },
 };

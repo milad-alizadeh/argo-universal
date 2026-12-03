@@ -1,6 +1,6 @@
-import type { SimulatorStatus } from '@repo/contracts';
+import type { SimulatorSkin, SimulatorStatus } from '@repo/contracts';
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
-import { skipToken, useMutation } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
 import { useCallback, useState } from 'react';
 import {
@@ -77,6 +77,18 @@ function useScreen(sessionId: string): SessionSimulator['renderScreen'] {
   );
 }
 
+// The chrome never changes for a device, so it is read once. A failed read draws the plain frame.
+function useSimulatorSkin(
+  udid: string | undefined,
+): SimulatorSkin | null | undefined {
+  return useQuery(
+    useTRPC().simulator.skin.queryOptions(udid ? { udid } : skipToken, {
+      staleTime: Infinity,
+      retry: false,
+    }),
+  ).data;
+}
+
 // The first failure of any Operation the Simulator view calls shows as a toast.
 function useSimulatorErrorToast(
   mutations: readonly { error: { message: string } | null }[],
@@ -124,6 +136,7 @@ export function useSessionSimulator(
 
   return {
     status,
+    skin: useSimulatorSkin(udid),
     onSelect: (device) => select.mutate({ sessionId, udid: device }),
     onOpen: () => select.mutate({ sessionId }),
     onPlay: () => play.mutate({ sessionId, udid }),

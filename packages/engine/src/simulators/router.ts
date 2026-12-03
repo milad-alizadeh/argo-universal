@@ -1,6 +1,8 @@
 import {
   SimulatorFrame,
   SimulatorSessionParams,
+  SimulatorSkin,
+  SimulatorSkinParams,
   SimulatorStatus,
 } from '@repo/contracts';
 import {
@@ -11,6 +13,8 @@ import {
 } from '../rpc';
 import type { Runs } from '../runs';
 import type { Simulators } from './simulators';
+import { resolveSkin } from './skin';
+import { skinHost } from './skin-host';
 
 type SimulatorTransport = { runs: Runs; simulators: Simulators };
 
@@ -44,6 +48,13 @@ export const createSimulatorRouter = routerFactory(
             runs.sessions.checkout(input.sessionId),
             streamSignal(ctx.connection.signal, signal),
           ),
+        ),
+      // The device's chrome from the local Xcode. A device without one, or any failure, draws the plain frame.
+      skin: authenticatedAppProcedure
+        .input(SimulatorSkinParams)
+        .output(SimulatorSkin.nullable())
+        .query(({ input }) =>
+          resolveSkin(skinHost, input.udid).catch(() => null),
         ),
     }),
 );

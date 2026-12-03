@@ -1,4 +1,4 @@
-import type { SimulatorStatus } from '@repo/contracts';
+import type { SimulatorSkin, SimulatorStatus } from '@repo/contracts';
 import type { ReactNode } from 'react';
 
 // What a Session's Simulator view draws and does. The live video surface is a slot, so a story draws a still screen in its place.
@@ -22,6 +22,8 @@ export interface SessionSimulator {
   onReconnect: () => void;
   // Builds the native app again, even when the cached build fits. Only a development build has one.
   onRebuildNative?: () => void;
+  // The open device's own chrome, from the Server's Xcode. Null or missing draws the plain frame.
+  skin?: SimulatorSkin | null;
   // The live video of the open device, which takes the person's touches.
   renderScreen: () => ReactNode;
   // Fixes the clock the startup steps count from; stories and tests set it.

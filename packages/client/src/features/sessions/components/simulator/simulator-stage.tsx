@@ -2,6 +2,7 @@ import type { SimulatorPhase } from '@repo/contracts';
 import type { ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
 import { AppChooser } from './simulator-chooser';
+import { SimulatorSkinFrame } from './simulator-skin-frame';
 import {
   MetroStopped,
   StartupFailure,
@@ -125,12 +126,24 @@ export function SimulatorStage({
       </View>
     );
 
+  const label = open ? `${open.name} screen` : 'Simulator screen';
+
+  // The device's own chrome when the Server has it, else the plain frame.
+  if (simulator.skin)
+    return (
+      <View className="min-h-0 flex-1 items-center px-4 pb-4">
+        <SimulatorSkinFrame skin={simulator.skin} label={label}>
+          <Screen simulator={simulator} />
+        </SimulatorSkinFrame>
+      </View>
+    );
+
   return (
     <View className="min-h-0 flex-1 items-center px-4 pb-4">
       <View
         className={`max-h-full w-full max-w-xs overflow-hidden border-scrim bg-scrim/90 ${frame.className}`}
         style={frame.style}
-        accessibilityLabel={open ? `${open.name} screen` : 'Simulator screen'}
+        accessibilityLabel={label}
       >
         <Screen simulator={simulator} />
       </View>
