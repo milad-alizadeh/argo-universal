@@ -10,8 +10,8 @@ import {
 } from 'react';
 import type { ScrollViewInstance, ViewInstance } from 'react-native';
 
-// Well under a fifth of a second, on the VoiceGlow's curve (`easingCurve.glow`): most of the move is over in the first third.
-export const glideMilliseconds = 160;
+// As long as streamed text takes to fade in (kit `arriving-run`), on the same curve (`easingCurve.glow`), so the Feed and its text move as one.
+export const glideMilliseconds = 325;
 
 // The most the Feed glides, about a line and a half. Text that arrives taller than this moves the rest at once.
 export const maxGlide = 32;
