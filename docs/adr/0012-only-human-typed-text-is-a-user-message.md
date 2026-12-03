@@ -29,7 +29,7 @@ Owner amendment, 2026-11-18: [ADR-0064](0064-a-conversation-belongs-to-the-serve
 
 Argo records a delegated result as a Prompt from its source Started Session. It adds the delivery receipt to the sender metadata so the Server can check revocation before dispatch. The source output remains data in that Prompt.
 
-A skill offer gives the person an explicit action in the destination Session. The confirmed native command has a skill sender with the offer ID, starter Session and originating Turn. This provenance comes from the App's authenticated action and the Server's stored offer.
+Superseded on 2026-12-03 by [Agents run Slash commands as typed](#agents-run-slash-commands-as-typed): a skill offer gave the person an explicit action in the destination Session. The confirmed native command has a skill sender with the offer ID, starter Session and originating Turn. This provenance comes from the App's authenticated action and the Server's stored offer.
 
 ## Agents run Slash commands as typed
 

@@ -47,11 +47,16 @@ export function requireNativeCommandAuthority(
     );
 }
 
+// The Agent runs a command its Prompt begins with, as the person's Composer sends it.
+const beginsWithNativeCommand = ([first]: readonly ContentBlock[]): boolean =>
+  first?.type === 'text' &&
+  nativeLine([first]) === first.text.split(/\r?\n/u)[0];
+
 // An Agent's native command runs as a Prompt of its own, as typed; steered into a running Turn it would be plain text.
 export const startsOwnTurn = ({ prompt, sender }: Prompt): boolean =>
   sender !== undefined &&
   sender.type !== 'user' &&
-  nativeLine(prompt) !== undefined;
+  beginsWithNativeCommand(prompt);
 
 // Runs the shared Hook without letting a rewrite grant native command authority.
 export async function runPromptSubmitHook(
@@ -83,7 +88,8 @@ const delegatedResultOf = (
 ): string[] | undefined =>
   sender?.type === 'session' ? sender.delegatedResult : undefined;
 
-function allowsPromptDelivery(
+// Queue preparation silently discards a revoked result after validating its content.
+export function allowsPromptDelivery(
   { sessionId, database }: Destination,
   sender: PromptSender | undefined,
 ): boolean {
@@ -106,14 +112,6 @@ export function requireQueueSteeringAuthority(prompt: Prompt): void {
       code: 'CONFLICT',
       message: 'This Prompt must start its own Turn.',
     });
-}
-
-// Queue preparation silently discards a revoked result after validating its content.
-export function canDispatchQueuedPrompt(
-  destination: Destination,
-  sender: PromptSender | undefined,
-): boolean {
-  return allowsPromptDelivery(destination, sender);
 }
 
 // The Feed commit can yield to a workflow close. Check again before ACP dispatch.

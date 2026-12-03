@@ -65,6 +65,12 @@ it('starts an Agent’s native command in a Turn of its own', () => {
   expect(
     startsOwnTurn({ prompt: text('Please continue'), sender: starter }),
   ).toBe(false);
+  expect(
+    startsOwnTurn({
+      prompt: text(`Please continue\n${sampleCommand}`),
+      sender: starter,
+    }),
+  ).toBe(false);
   expect(startsOwnTurn({ prompt: text(sampleCommand) })).toBe(false);
 });
 

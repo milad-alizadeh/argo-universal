@@ -3,6 +3,7 @@ import type {
   SessionAgentOptionsInput,
   SessionSlashCommandsInput,
   SessionSlashCommandsOutput,
+  SlashCommand,
 } from '@repo/contracts';
 import { namedParam } from '../named-param';
 import type { OpenSessions } from '../open-sessions';
@@ -10,6 +11,25 @@ import type { SessionSources } from '../session-sources';
 import { agentOptionsUpdates } from './agent-options';
 import { savedAgentOptions } from './agent-options-input';
 import type { AgentOptionsSources } from './agent-options-shared';
+
+const ownerRefusal = 'Pass sessionId, or projectId and agent.';
+
+type ReportedSources = Pick<SessionSources, 'database' | 'findWriter'> & {
+  open: Pick<OpenSessions, 'context'>;
+};
+
+// The Slash commands a Session's reader is shown: its live Agent's, or until it reports, those saved for its Agent and Project.
+export function reportedSlashCommands(
+  sources: ReportedSources,
+  owner: SessionAgentOptionsInput,
+): SlashCommand[] | null {
+  const live =
+    owner.sessionId === undefined
+      ? undefined
+      : sources.open.context(owner.sessionId)?.slashCommands;
+
+  return live ?? savedAgentOptions(sources, owner).commands;
+}
 
 type ListSources = AgentOptionsSources &
   Pick<SessionSources, 'readSession'> & {
@@ -28,8 +48,8 @@ function ownerOf(
   }
 
   return {
-    projectId: namedParam(projectId, 'Pass sessionId, or projectId and agent.'),
-    agent: namedParam(agent, 'Pass sessionId, or projectId and agent.'),
+    projectId: namedParam(projectId, ownerRefusal),
+    agent: namedParam(agent, ownerRefusal),
   };
 }
 
@@ -58,14 +78,8 @@ export async function listSlashCommands(
 ): Promise<SessionSlashCommandsOutput> {
   const owner = ownerOf(sources, input);
 
-  const live =
-    input.sessionId === undefined
-      ? undefined
-      : sources.open.context(input.sessionId)?.slashCommands;
-
   const commands =
-    live ??
-    savedAgentOptions(sources, owner).commands ??
+    reportedSlashCommands(sources, { ...owner, sessionId: input.sessionId }) ??
     (await discoveredCommands(sources, owner, signal));
 
   return { ...owner, commands: commands ?? [] };

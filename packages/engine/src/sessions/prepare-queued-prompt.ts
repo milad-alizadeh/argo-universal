@@ -3,7 +3,7 @@ import { blobsFolderIn, attachmentsFolderIn } from '../blob';
 import { readAcpPromptContent } from './acp/prompts/prompt-content';
 import type { LocalSubmission } from './acp/prompts/submission';
 import {
-  canDispatchQueuedPrompt,
+  allowsPromptDelivery,
   requireNativeCommandAuthority,
   runPromptSubmitHook,
 } from './prompt-authorization';
@@ -36,7 +36,7 @@ export async function prepareQueuedPrompt(
 
   const prepared = { ...submission, content: answer.prompt };
 
-  return canDispatchQueuedPrompt(
+  return allowsPromptDelivery(
     { sessionId: context.sessionId, database: context.input.database },
     prepared.sender,
   )
