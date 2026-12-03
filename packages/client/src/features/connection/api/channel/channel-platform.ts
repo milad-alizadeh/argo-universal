@@ -4,16 +4,13 @@ import { hexBytes } from './bytes';
 import type { ChannelPlatform } from './channel-transport';
 import { keypairFromPrivateKey } from './x25519';
 
-declare global {
-  interface Window {
-    argo?: DesktopBridge;
-  }
-}
+type DesktopWindow = Window & { argo?: Pick<DesktopBridge, 'pairing'> };
 
 type DesktopPairing = NonNullable<DesktopBridge['pairing']>;
 
 function desktopPairing(): DesktopPairing {
-  const pairing = globalThis.window?.argo?.pairing;
+  const pairing = (globalThis.window as DesktopWindow | undefined)?.argo
+    ?.pairing;
 
   if (!pairing) throw new Error('Pairing needs the desktop or mobile App');
 
