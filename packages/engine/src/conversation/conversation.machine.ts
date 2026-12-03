@@ -26,7 +26,11 @@ import {
   type ConversationEvent,
   type ConversationInput,
 } from './conversation-types';
-import { watchConnection, watchSession } from './conversation-watchers';
+import {
+  watchConnection,
+  watchSession,
+  type ConnectionWatch,
+} from './conversation-watchers';
 import type {
   ConversationConnectionStatus,
   ConversationProviderEvent,
@@ -399,8 +403,6 @@ const conversationSetup = setup({
 
 type SessionWatchInput = { sessionId: string };
 
-type ConnectionWatchInput = { signal: AbortSignal | undefined };
-
 const idleTarget = '#conversation.idle';
 
 type EndingParams =
@@ -521,7 +523,7 @@ export const conversationMachine = conversationSetup.createMachine({
         {
           id: 'appConnection',
           src: 'watchConnection',
-          input: ({ context }): ConnectionWatchInput => ({
+          input: ({ context }): ConnectionWatch => ({
             signal: runningCall(context).connection,
             log: (line) => logConversation(context, line),
           }),
