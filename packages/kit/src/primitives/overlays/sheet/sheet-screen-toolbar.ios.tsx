@@ -9,16 +9,14 @@ import type { SheetScreenEntry } from './sheet-screens';
 type ToolbarProps = {
   page: SheetScreenEntry;
   /*
-   * The sheet's own way out, which only the root page carries: there is nothing below it for the system's
-   * Back to return to, and the leading end of the bar would otherwise stand empty (owner, 2026-10-21).
+   * The root page dismisses the sheet. Pushed pages use the system Back button.
    */
   onClose?: () => void;
   children: ReactElement;
 };
 
 /*
- * A page's close and action in SwiftUI's own toolbar (Toolbar/index.d.ts, `toolbar(content:)`), beside the
- * inline navigation title: the close leading, the action trailing.
+ * SwiftUI draws the inline title and Back, with Close and the page action in the trailing toolbar.
  */
 export function SheetScreenToolbar(props: ToolbarProps): ReactElement {
   const items = toolbarItems(props);
@@ -37,6 +35,7 @@ function toolbarItems(props: ToolbarProps): ReactElement[] {
   const { action } = props.page;
 
   return [
+    ...(action ? [<ScreenAction key="action" action={action} />] : []),
     ...(props.onClose
       ? [
           <CloseItem
@@ -62,7 +61,7 @@ function CloseItem({
   onClose: () => void;
 }): ReactElement {
   return (
-    <ToolbarItem placement={label ? 'topBarTrailing' : 'topBarLeading'}>
+    <ToolbarItem placement="topBarTrailing">
       <Button
         role={label ? undefined : 'close'}
         label={label}
