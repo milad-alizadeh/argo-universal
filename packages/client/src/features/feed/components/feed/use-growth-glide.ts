@@ -1,7 +1,6 @@
 import {
   type Ref,
   useContext,
-  useEffect,
   useLayoutEffect,
   useRef,
 } from 'react';
@@ -49,7 +48,8 @@ export function useGrowthGlide(
   const own = useGrowthReport(key, streaming);
   const { row, onWriting } = useContext(FeedGlideContext);
 
-  useEffect(() => {
+  // In the commit, so the frame knows of the row before the list follows its arrival.
+  useLayoutEffect(() => {
     if (!streaming || !onWriting) return;
 
     onWriting(true);
