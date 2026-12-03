@@ -9,7 +9,8 @@ import { View } from 'react-native';
 
 const iphone17Pro: SimulatorDevice = {
   udid: 'iphone-17-pro',
-  name: 'iPhone 17 Pro',
+  name: 'Checkout QA',
+  modelName: 'iPhone 17 Pro',
   family: 'iphone',
   booted: true,
   iosVersion: '27.2',
@@ -18,6 +19,7 @@ const iphone17Pro: SimulatorDevice = {
 const iphone17: SimulatorDevice = {
   udid: 'iphone-17',
   name: 'iPhone 17',
+  modelName: 'iPhone 17',
   family: 'iphone',
   booted: true,
   iosVersion: '27.1',

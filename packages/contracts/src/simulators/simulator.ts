@@ -13,6 +13,7 @@ export type SimulatorFamily = z.infer<typeof SimulatorFamily>;
 export const SimulatorDevice = z.strictObject({
   udid: z.string().min(1),
   name: z.string().min(1),
+  modelName: z.string().min(1).optional(),
   family: SimulatorFamily,
   booted: z.boolean(),
   iosVersion: z.string().optional(),

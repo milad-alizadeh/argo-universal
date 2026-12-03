@@ -1,43 +1,9 @@
 import { useEffect, type ReactElement } from 'react';
 import { View } from 'react-native';
-import { ReconnectingStrip, TakeoverBar } from './simulator-notice-bar';
+import { ReconnectingStrip } from './simulator-notice-bar';
 import { SimulatorStage } from './simulator-stage';
 import { SimulatorToolbar } from './simulator-toolbar';
 import type { SessionSimulator } from './simulator-types';
-
-// The notice under the toolbar: who holds input while the device is live, or that the link is down.
-function Notice({
-  simulator,
-  compact,
-}: {
-  simulator: SessionSimulator;
-  compact?: boolean;
-}): ReactElement | null {
-  const { status, onSelect } = simulator;
-  const { phase } = status;
-  const open = status.devices.find(({ udid }) => udid === status.selected);
-
-  if (phase?.kind === 'live')
-    return (
-      <TakeoverBar
-        control={status.control}
-        compact={compact}
-        onTakeControl={simulator.onTakeControl}
-        onHandBack={simulator.onHandBack}
-      />
-    );
-
-  if (phase?.kind === 'reconnecting')
-    return (
-      <ReconnectingStrip
-        deviceName={open?.name ?? 'the device'}
-        attempts={phase.attempts}
-        onRetry={() => status.selected && onSelect(status.selected)}
-      />
-    );
-
-  return null;
-}
 
 // The Session's Simulator: the device chip and actions above one device, with who holds input.
 export function SimulatorView({
@@ -47,7 +13,9 @@ export function SimulatorView({
   simulator: SessionSimulator;
   compact?: boolean;
 }): ReactElement {
-  const { onOpen, status } = simulator;
+  const { onOpen, onSelect, status } = simulator;
+  const { phase, selected } = status;
+  const open = status.devices.find(({ udid }) => udid === selected);
 
   const empty =
     status.available && status.phase === null && status.selected === null;
@@ -63,14 +31,17 @@ export function SimulatorView({
       {!(compact && status.phase?.kind === 'choose') && (
         <SimulatorToolbar simulator={simulator} compact={compact} />
       )}
-      {(status.phase?.kind === 'live' ||
-        status.phase?.kind === 'reconnecting') && (
+      {phase?.kind === 'reconnecting' && (
         <View
           className={
             compact ? undefined : 'mx-3 overflow-hidden rounded-control'
           }
         >
-          <Notice simulator={simulator} compact={compact} />
+          <ReconnectingStrip
+            deviceName={open?.name ?? 'the device'}
+            attempts={phase.attempts}
+            onRetry={() => selected && onSelect(selected)}
+          />
         </View>
       )}
       <SimulatorStage simulator={simulator} compact={compact} />

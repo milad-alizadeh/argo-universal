@@ -3,6 +3,12 @@ import { devicesOf, metroLocation } from './simctl-host';
 
 it('lists the iPhones and iPads of iOS runtimes, booted or not, and nothing else', () => {
   const listing = {
+    devicetypes: [
+      {
+        identifier: 'com.apple.CoreSimulator.SimDeviceType.iPad-mini',
+        name: 'iPad mini',
+      },
+    ],
     devices: {
       'com.apple.CoreSimulator.SimRuntime.iOS-27-2': [
         { udid: 'A', name: 'iPhone 17 Pro', state: 'Booted' },
@@ -43,6 +49,7 @@ it('lists the iPhones and iPads of iOS runtimes, booted or not, and nothing else
     {
       udid: 'E',
       name: 'My test device',
+      modelName: 'iPad mini',
       family: 'ipad',
       booted: false,
       iosVersion: '27.2',

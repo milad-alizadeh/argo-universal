@@ -51,17 +51,26 @@ export const ShowsOnlyTheCurrentStartupStage: Story = {
   },
 };
 
-export const NamesTheDeviceAndItsIOSVersionInThePicker: Story = {
+export const NamesTheSimulatorModelAndIOSVersionInThePicker: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /^Device$/u }));
-    const device = await screen.findByText('iPhone 17 iOS 27.1');
+    const picker = canvas.getByRole('button', { name: 'Device', exact: true });
+    const customTitle = 'Checkout QA · iPhone 17 Pro · iOS 27.2';
+
+    await expect(picker).toHaveTextContent(customTitle);
+    await userEvent.click(picker);
+    const device = await screen.findByRole('menuitemradio', {
+      name: 'iPhone 17 · iOS 27.1',
+    });
 
     await settleOverlays(device);
     await expect(device).toBeVisible();
+    await expect(
+      screen.getByRole('menuitemradio', { name: customTitle, checked: true }),
+    ).toBeVisible();
   },
 };
 
-export const TakesControlThenHandsBack: Story = {
+export const TakesControlFromTheHeader: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Take control' }));
     await expect(args.simulator.onTakeControl).toHaveBeenCalledTimes(1);
@@ -76,8 +85,14 @@ export const HandsBackToTheAgent: Story = {
       canvas.queryByRole('button', { name: 'Take control' }),
     ).toBeNull();
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Hand back to Agent' }),
+      canvas.getByRole('button', { name: 'Device actions' }),
     );
+    const handBack = await screen.findByRole('menuitem', {
+      name: 'Hand back to Agent',
+    });
+
+    await settleOverlays(handBack);
+    await userEvent.click(handBack);
     await expect(args.simulator.onHandBack).toHaveBeenCalledTimes(1);
   },
 };
@@ -169,7 +184,7 @@ export const TryAgainAfterABuildFailureBuildsAgain: Story = {
 export const DrawsTheLiveScreenInsideTheSkinsScreen: Story = {
   args: { simulator: { ...simulator, skin: placeholderSkin } },
   play: async ({ canvas }) => {
-    const frame = canvas.getByLabelText('iPhone 17 Pro screen');
+    const frame = canvas.getByLabelText('Checkout QA screen');
     const content = canvas.getByText('Find quiet trails near you');
     const box = frame.getBoundingClientRect();
     const inner = content.getBoundingClientRect();

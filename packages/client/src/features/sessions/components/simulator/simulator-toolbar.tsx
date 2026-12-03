@@ -1,4 +1,5 @@
 import type { SimulatorDevice } from '@repo/contracts';
+import { Button } from '@repo/kit/primitives/actions/button';
 import { Text } from '@repo/kit/primitives/content/text';
 import {
   Menu,
@@ -9,8 +10,12 @@ import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import type { SessionSimulator } from './simulator-types';
 
-const deviceTitle = ({ name, iosVersion }: SimulatorDevice): string =>
-  iosVersion ? `${name} iOS ${iosVersion}` : name;
+function deviceTitle({ name, modelName, iosVersion }: SimulatorDevice): string {
+  const title =
+    modelName && modelName !== name ? `${name} · ${modelName}` : name;
+
+  return iosVersion ? `${title} · iOS ${iosVersion}` : title;
+}
 
 // Booted devices come first, in the order the Server lists them.
 function deviceActions({
@@ -58,16 +63,25 @@ function DeviceChip({
   );
 }
 
-// Rebuild native, then Shut down device. Shutting down is named for the device and never says Stop.
 function moreActions({
   status,
   onShutdown,
   onRebuildNative,
+  onHandBack,
 }: SessionSimulator): MenuAction[] {
   const udid = status.selected;
   const open = status.devices.find((device) => device.udid === udid);
 
   return [
+    ...(status.phase?.kind === 'live' && status.control === 'person'
+      ? [
+          {
+            label: 'Hand back to Agent',
+            icon: 'hand' as const,
+            onPress: onHandBack,
+          },
+        ]
+      : []),
     ...(onRebuildNative
       ? [
           {
@@ -113,6 +127,16 @@ export function SimulatorToolbar({
           </Text>
         )}
       </View>
+      {simulator.status.phase?.kind === 'live' &&
+        simulator.status.control === 'agent' && (
+          <Button
+            label="Take control"
+            icon="hand"
+            variant="text"
+            size="xs"
+            onPress={simulator.onTakeControl}
+          />
+        )}
       {actions.length > 0 && (
         <Menu
           accessibilityLabel="Device actions"

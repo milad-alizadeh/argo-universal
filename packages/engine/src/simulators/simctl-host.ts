@@ -9,8 +9,11 @@ const run = promisify(execFile);
 
 const maxListBytes = 16_777_216;
 
-// `simctl list devices -j`: devices by runtime.
+// `simctl list devicetypes devices -j`: model names and devices by runtime.
 const DeviceList = z.object({
+  devicetypes: z
+    .array(z.object({ identifier: z.string(), name: z.string().min(1) }))
+    .optional(),
   devices: z.record(
     z.string(),
     z.array(
@@ -43,11 +46,15 @@ const iosRelease = /\.iOS-(\d+(?:-\d+){0,2})(?:-|$)/u;
 
 // The iPhones and iPads of every iOS runtime. Another person's booted device is listed like any other.
 export function devicesOf(listing: DeviceListing): SimulatorDevice[] {
+  const modelNames = new Map(
+    listing.devicetypes?.map(({ identifier, name }) => [identifier, name]),
+  );
+
   return Object.entries(listing.devices).flatMap(([runtime, devices]) => {
     const version = iosRelease.exec(runtime)?.[1];
 
     return version
-      ? devicesOfRuntime(devices, version.replaceAll('-', '.'))
+      ? devicesOfRuntime(devices, version.replaceAll('-', '.'), modelNames)
       : [];
   });
 }
@@ -55,13 +62,27 @@ export function devicesOf(listing: DeviceListing): SimulatorDevice[] {
 function devicesOfRuntime(
   devices: DeviceListing['devices'][string],
   iosVersion: string,
+  modelNames: ReadonlyMap<string, string>,
 ): SimulatorDevice[] {
   return devices.flatMap(
     ({ udid, name, state, isAvailable, deviceTypeIdentifier }) => {
       const family = familyOf(deviceTypeIdentifier, name);
 
+      const modelName = deviceTypeIdentifier
+        ? modelNames.get(deviceTypeIdentifier)
+        : undefined;
+
       return family && isAvailable !== false
-        ? [{ udid, name, family, booted: state === 'Booted', iosVersion }]
+        ? [
+            {
+              udid,
+              name,
+              ...(modelName ? { modelName } : {}),
+              family,
+              booted: state === 'Booted',
+              iosVersion,
+            },
+          ]
         : [];
     },
   );
@@ -79,7 +100,9 @@ export const simctlHost: SimulatorHost = {
   list: async () =>
     devicesOf(
       DeviceList.parse(
-        JSON.parse((await simctl('list', 'devices', '-j')).stdout),
+        JSON.parse(
+          (await simctl('list', 'devicetypes', 'devices', '-j')).stdout,
+        ),
       ),
     ),
   boot: async (udid) => {
