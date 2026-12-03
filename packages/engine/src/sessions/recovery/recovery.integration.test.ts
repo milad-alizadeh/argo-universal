@@ -15,7 +15,6 @@ import {
   cancelledToolId,
   settledCompletedToolId,
   settledRunningToolId,
-  messageRow,
   toolRow,
 } from './recovery-rows.test.mocks';
 import { seedInterruptedTurn } from './recovery-seed.test.mocks';
@@ -76,7 +75,8 @@ describe('Engine restart recovery', (): void => {
         state: 'settled',
         revision: 21,
         payload: {
-          ...messageRow('message', 0, 2).payload,
+          messageId: 'message',
+          content: [{ type: 'text', text: partialReply }],
           _meta: { argo: { settlement: { revision: 21, contentRevision: 2 } } },
         },
       }),
