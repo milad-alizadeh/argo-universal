@@ -47,11 +47,15 @@ export function useGrowthGlide(
   streaming: boolean,
 ): Ref<ViewInstance> {
   const own = useGrowthReport(key, streaming);
-  const { row, onRowChange } = useContext(FeedGlideContext);
+  const { row, onWriting } = useContext(FeedGlideContext);
 
   useEffect(() => {
-    if (streaming) onRowChange?.();
-  }, [key, onRowChange, streaming]);
+    if (!streaming || !onWriting) return;
+
+    onWriting(true);
+
+    return (): void => onWriting(false);
+  }, [key, onWriting, streaming]);
 
   return streaming && row ? row : own;
 }

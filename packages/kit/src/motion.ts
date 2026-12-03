@@ -5,6 +5,8 @@ export const motionDuration = {
   tooltipEnter: 150,
   enterDelay: 50,
   frame: 280,
+  // The VoiceGlow's attack. Text fading in as it streams and the Feed's glide take this long, on `easingCurve.glow`.
+  glow: 325,
 };
 
 // Cubic Bézier control points, as CSS `cubic-bezier(x1, y1, x2, y2)` takes them.
