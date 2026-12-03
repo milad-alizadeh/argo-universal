@@ -1,6 +1,7 @@
 import { type JSX, useState } from 'react';
 import { View } from 'react-native';
 import { type ChangesViewProps, useChanges } from '#features/changes';
+import type { FileDiff } from '#features/feed';
 import { type SessionHeaderProps, useSessionPanels } from '#features/sessions';
 import { recordedFile } from '../../../../mocks/feed-edit-mock';
 import {
@@ -23,6 +24,38 @@ export const changedFiles: MemoryCatalog = {
   files: () => files,
   mainBranch: 'main',
   branches: ['main'],
+};
+
+const longLines = 160;
+
+// A line of code far wider than a phone, as a long call or string literal is.
+const wideLine = (index: number): string =>
+  `export const setting${index} = readSetting('workspace.inspector.changes.setting${index}', { fallback: ${index}, watch: true });`;
+
+// One long modified file, with lines far wider than a phone.
+const longFile = (index: number): FileDiff => ({
+  ...recordedFile('agent-1'),
+  path: `/repo/packages/client/src/features/inspector/settings/section-${index}/inspector-settings-section-${index}.ts`,
+  added: longLines,
+  removed: 0,
+  hunks: [
+    {
+      header: `@@ -1,0 +1,${longLines} @@`,
+      lines: Array.from({ length: longLines }, (_, line) => ({
+        kind: 'added',
+        number: line + 1,
+        text: wideLine(line),
+      })),
+    },
+  ],
+});
+
+// Many long, wide files, each arriving in several pages: the list scrolls far, under its stuck headers and sideways.
+export const longChangedFiles: MemoryCatalog = {
+  files: () => Array.from({ length: 12 }, (_, index) => longFile(index + 1)),
+  mainBranch: 'main',
+  branches: ['main'],
+  linesPerPage: 40,
 };
 
 interface Props {
