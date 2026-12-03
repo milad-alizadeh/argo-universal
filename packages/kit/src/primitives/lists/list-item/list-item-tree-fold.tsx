@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { DisclosureChevron } from '#primitives/status/disclosure-chevron';
 import type { TreeRow } from '../../../list-tree';
 import { cn } from '../../../utils';
-import type { InLanes, TreeLanes } from './list-item-tree-lanes';
+import type { InLanes } from './list-item-tree-lanes';
 
 type FoldProps = {
   parent: NonNullable<TreeRow['parent']>;

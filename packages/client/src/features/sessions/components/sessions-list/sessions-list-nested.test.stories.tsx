@@ -23,7 +23,8 @@ export const WideDelegatedWork: Story = {
       'Investigate the regression',
       childTitle,
       'Check the edge cases',
-    ];
+    ] as const;
+
     await Promise.all(
       titles.map(async (title) => {
         await expect(
@@ -36,12 +37,11 @@ export const WideDelegatedWork: Story = {
     );
 
     // The title is drawn beside the web press target.
-    const [parent, child, grandchild] = titles.map(
-      (title) => canvas.getByText(title).getBoundingClientRect().left,
-    );
+    const leftOf = (title: string): number =>
+      canvas.getByText(title).getBoundingClientRect().left;
 
-    await expect(child).toBeGreaterThan(parent);
-    await expect(grandchild).toBeGreaterThan(child);
+    await expect(leftOf(titles[1])).toBeGreaterThan(leftOf(titles[0]));
+    await expect(leftOf(titles[2])).toBeGreaterThan(leftOf(titles[1]));
   },
 };
 
