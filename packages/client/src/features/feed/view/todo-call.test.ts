@@ -54,3 +54,9 @@ it('still draws the Tool call of any other Operation', () => {
 
   expect(toFeedView([row], snapshot).items).not.toEqual([]);
 });
+
+it('draws a catalog lookup for a Todo list Operation', () => {
+  const row = call('operation_list', { id: 'session.setTodoStep' });
+
+  expect(toFeedView([row], snapshot).items).not.toEqual([]);
+});

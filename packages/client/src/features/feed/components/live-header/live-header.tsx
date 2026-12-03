@@ -22,6 +22,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { toolCallFacts } from '../../view/feed-row-facts';
+import { namedToolCallTitle } from '../../view/tool-call-title';
 import { FeedOrb } from '../feed-orb';
 import { ShimmerText } from '../shimmer-text';
 import { toolCallOrb } from '../tool-call-orb';
@@ -104,16 +105,12 @@ export function SourceIcon({
   return sourceIcons[source.type](toolCall);
 }
 
-function operationTitle(toolCall?: ToolCallUpdate): string | undefined {
-  return toolCall ? toolCallFacts(toolCall).operation?.label : undefined;
-}
-
 export function useLiveHeaderTitle(
   { text, startedAt }: LiveHeaderValue,
   now: number | undefined,
   toolCall?: ToolCallUpdate,
 ): string {
-  const title = operationTitle(toolCall) ?? text;
+  const title = (toolCall && namedToolCallTitle(toolCall)) ?? text;
 
   const clock = useClock(startedAt !== null, now);
 

@@ -4,6 +4,7 @@ import {
   type ToolCallUpdate,
 } from '@repo/contracts';
 import { toolCallFacts } from './feed-row-facts';
+import { mcpToolTitle } from './mcp-tool-call';
 
 function readPath(row: ToolCallUpdate): string | undefined {
   if (row.kind !== 'read') return undefined;
@@ -70,14 +71,17 @@ function impliedToolTitle(row: ToolCallUpdate): string {
 const approvalTitle = (row: ToolCallUpdate): string =>
   toolCallFacts(row).agentTitle ?? row.title;
 
+export function namedToolCallTitle(row: ToolCallUpdate): string | undefined {
+  return toolCallFacts(row).operation?.label ?? mcpToolTitle(row);
+}
+
 export function toolCallTitle(
   row: ToolCallUpdate,
   awaitingApproval?: boolean,
   showCommand?: boolean,
 ): string {
   return (
-    toolCallFacts(row).operation?.label ??
-    fallbackTitle(row, awaitingApproval, showCommand)
+    namedToolCallTitle(row) ?? fallbackTitle(row, awaitingApproval, showCommand)
   );
 }
 

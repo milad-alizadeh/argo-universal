@@ -3,6 +3,7 @@ import { recordedAcpContent } from '../../../../lib/product/acp-feed-content.moc
 import type { FeedGroup } from '../../view/feed-view';
 import type { OperationParams } from '../../view/operation-call';
 import { toFeedView } from '../../view/to-feed-view';
+import { mcpDetails } from '../tool-call-row/tool-call-row-fixtures';
 import { recordedToolCall } from '../tool-call.mocks';
 import type { ToolCallGroupProps } from './tool-call-group';
 import { renderOperationActivity } from './tool-call-group-preview.mocks';
@@ -46,6 +47,15 @@ const untargeted: ToolCallUpdate = {
   ...agentCall('untargeted-call', 3),
   status: 'failed',
   rawInput: { server, tool: 'operation_run', arguments: {} },
+};
+
+const unknown = agentCall('unknown.operation', 4);
+
+const screenshot: ToolCallUpdate = {
+  ...mcpDetails.row,
+  id: 'figma-screenshot',
+  toolCallId: 'figma-screenshot',
+  position: 5,
 };
 
 const feedOperation = 'session.feed';
@@ -106,6 +116,8 @@ export const settledOperations = {
     plugin,
     recorded,
     untargeted,
+    unknown,
+    screenshot,
   ]),
   initialOpen: true,
   renderActivity: renderOperationActivity,

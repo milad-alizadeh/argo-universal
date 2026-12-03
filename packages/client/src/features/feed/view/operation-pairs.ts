@@ -3,6 +3,7 @@ import type {
   SessionUpdate,
   ToolCallUpdate,
 } from '@repo/contracts';
+import { withMcpToolIdentity } from './mcp-tool-call';
 import {
   agentOperationCall,
   isEngineRow,
@@ -25,8 +26,10 @@ const callKey = (
 ): string =>
   JSON.stringify([row.sessionId, row.turnId, id, sortedEntries(params)]);
 
-function engineRowsByCall(rows: readonly SessionUpdate[]): Map<string, number> {
-  const counts = new Map<string, number>();
+function engineRowsByCall(
+  rows: readonly SessionUpdate[],
+): Map<string, ToolCallUpdate[]> {
+  const counts = new Map<string, ToolCallUpdate[]>();
 
   for (const row of rows) {
     if (!isToolCall(row) || !isEngineRow(row) || !row.name) continue;
@@ -37,7 +40,10 @@ function engineRowsByCall(rows: readonly SessionUpdate[]): Map<string, number> {
       OperationParams.safeParse(row.rawInput).data ?? {},
     );
 
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    const calls = counts.get(key);
+
+    if (calls) calls.push(row);
+    else counts.set(key, [row]);
   }
 
   return counts;
@@ -68,15 +74,20 @@ export function withoutRecordedAgentCalls(
 
   if (!unmatched.size) return rows;
 
-  const takesEngineRow = (row: SessionUpdate): boolean => {
-    const key = isToolCall(row) ? agentCallKey(row, snapshot) : undefined;
-    const open = key ? (unmatched.get(key) ?? 0) : 0;
+  const paired = new Map<SessionUpdate, SessionUpdate>();
 
-    if (!key || !open) return false;
-    unmatched.set(key, open - 1);
+  const takesEngineRow = (row: SessionUpdate): boolean => {
+    if (!isToolCall(row)) return false;
+    const key = agentCallKey(row, snapshot);
+    const engine = key ? unmatched.get(key)?.pop() : undefined;
+
+    if (!engine) return false;
+    paired.set(engine, withMcpToolIdentity(engine, row));
 
     return true;
   };
 
-  return rows.filter((row) => !takesEngineRow(row));
+  return rows
+    .filter((row) => !takesEngineRow(row))
+    .map((row) => paired.get(row) ?? row);
 }
