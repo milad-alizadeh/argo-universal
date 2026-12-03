@@ -11,6 +11,8 @@ const text = (text: string): ContentBlock[] => [{ type: 'text', text }];
 
 const sampleCommand = '/implement issue-123';
 
+const plainText = 'Please continue';
+
 const starter = {
   type: 'session' as const,
   sessionId: 'starter',
@@ -45,7 +47,7 @@ it('keeps native commands out of Prompts that carry another sender’s text', ()
   for (const sender of carriers)
     expect(() =>
       requireNativeCommandAuthority(
-        [...text('Please continue'), ...text(sampleCommand)],
+        [...text(plainText), ...text(sampleCommand)],
         sender,
       ),
     ).toThrow('A native command');
@@ -62,12 +64,12 @@ it('starts an Agent’s native command in a Turn of its own', () => {
   expect(startsOwnTurn({ prompt: text(sampleCommand), sender: starter })).toBe(
     true,
   );
-  expect(
-    startsOwnTurn({ prompt: text('Please continue'), sender: starter }),
-  ).toBe(false);
+  expect(startsOwnTurn({ prompt: text(plainText), sender: starter })).toBe(
+    false,
+  );
   expect(
     startsOwnTurn({
-      prompt: text(`Please continue\n${sampleCommand}`),
+      prompt: text(`${plainText}\n${sampleCommand}`),
       sender: starter,
     }),
   ).toBe(false);
@@ -89,7 +91,7 @@ it('checks the original Prompt when a Hook adds or alters a native command', asy
   await expect(
     runPromptSubmitHook(rewrite(sampleCommand), {
       ...promptInput,
-      prompt: text('Please continue'),
+      prompt: text(plainText),
     }),
   ).rejects.toThrow('Hook changed a native command');
   await expect(

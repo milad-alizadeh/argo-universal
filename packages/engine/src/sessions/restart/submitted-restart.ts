@@ -22,6 +22,7 @@ export function submittedRestart(
   if (!restart) return undefined;
 
   const { agent, projectId } = sources.open.queued(sessionId);
+
   const commands = reportedSlashCommands(sources, {
     sessionId,
     agent,

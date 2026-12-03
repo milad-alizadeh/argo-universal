@@ -56,6 +56,7 @@ it('lists the Slash commands of the caller’s Agent in its Project, or of the S
   const listed = 'session.listSlashCommands';
 
   const { invoked } = await scoped(operation(listed, {}));
+
   const { invoked: named } = await scoped(
     operation(listed, { sessionId: 'other' }),
   );

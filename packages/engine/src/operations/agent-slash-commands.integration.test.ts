@@ -34,6 +34,12 @@ const advertise: ScriptedStep = {
   },
 };
 
+const first = '/implement #12345';
+
+const second = '/implement #54321';
+
+const busyCommand = '/implement #7';
+
 const typed = (text: string): { type: 'text'; text: string }[] => [
   { type: 'text', text },
 ];
@@ -43,8 +49,8 @@ it('runs a user-invoked skill as the person would type it when an Agent starts a
 
   const { host, caller } = await delegationJourney({
     replies: [
-      { prompt: '/implement #12345', steps: [advertise], requests: invoked },
-      { prompt: '/implement #54321', requests: invoked },
+      { prompt: first, steps: [advertise], requests: invoked },
+      { prompt: second, requests: invoked },
     ],
   });
 
@@ -52,16 +58,14 @@ it('runs a user-invoked skill as the person would type it when an Agent starts a
     OperationExecution.parse(
       await runOperation(caller.caller.operations, {
         id: 'session.new',
-        params: { ...emptySessionInput, prompt: typed('/implement #12345') },
+        params: { ...emptySessionInput, prompt: typed(first) },
         wait: true,
       }),
     ).result,
   );
 
   await waitForAcpSessionIdle(host, destination.sessionId);
-  expect(invoked.map(({ prompt }) => prompt)).toEqual([
-    typed('/implement #12345'),
-  ]);
+  expect(invoked.map(({ prompt }) => prompt)).toEqual([typed(first)]);
 
   const page = await host.caller.feed.page({
     ...destination,
@@ -71,7 +75,7 @@ it('runs a user-invoked skill as the person would type it when an Agent starts a
   expect(page.rows).toContainEqual(
     expect.objectContaining({
       sessionUpdate: 'prompt_message',
-      content: typed('/implement #12345'),
+      content: typed(first),
       _meta: {
         argo: {
           sender: expect.objectContaining({
@@ -103,13 +107,13 @@ it('runs a user-invoked skill as the person would type it when an Agent starts a
 
   await runOperation(caller.caller.operations, {
     id: 'session.prompt',
-    params: { ...destination, prompt: typed('/implement #54321') },
+    params: { ...destination, prompt: typed(second) },
     wait: true,
   });
   await waitForAcpSessionIdle(host, destination.sessionId);
   expect(invoked.map(({ prompt }) => prompt)).toEqual([
-    typed('/implement #12345'),
-    typed('/implement #54321'),
+    typed(first),
+    typed(second),
   ]);
 }, 30_000);
 
@@ -122,7 +126,7 @@ it('waits for its own Turn rather than steering when an Agent sends a Slash comm
   const journey = await delegationJourney({
     replies: [
       { prompt: held, steps: [{ type: 'gate', waitFor: release.promise }] },
-      { prompt: '/implement #7', requests: invoked },
+      { prompt: busyCommand, requests: invoked },
     ],
     agent: steeringScenario(steered, true),
   });
@@ -134,7 +138,7 @@ it('waits for its own Turn rather than steering when an Agent sends a Slash comm
   const queued = OperationExecution.parse(
     await runOperation(journey.caller.caller.operations, {
       id: 'session.prompt',
-      params: { sessionId, prompt: typed('/implement #7') },
+      params: { sessionId, prompt: typed(busyCommand) },
     }),
   );
 
@@ -148,5 +152,5 @@ it('waits for its own Turn rather than steering when an Agent sends a Slash comm
 
   release.resolve();
   expect(await waited).toMatchObject({ status: 'settled' });
-  expect(invoked.map(({ prompt }) => prompt)).toEqual([typed('/implement #7')]);
+  expect(invoked.map(({ prompt }) => prompt)).toEqual([typed(busyCommand)]);
 }, 30_000);

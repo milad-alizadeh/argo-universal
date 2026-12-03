@@ -69,8 +69,7 @@ const defaults: Defaults = {
 export function scopedParams<Id extends OperationId>(
   id: Id,
   params: OperationParams<Id>,
-  caller: SessionCaller,
-  directory: TargetDirectory,
+  { caller, directory }: { caller: SessionCaller; directory: TargetDirectory },
 ): OperationParams<Id> {
   return defaults[id]?.(params, caller, directory) ?? params;
 }
