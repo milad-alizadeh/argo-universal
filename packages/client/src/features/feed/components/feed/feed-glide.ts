@@ -1,3 +1,4 @@
+import type { LegendListRef } from '@legendapp/list/react-native';
 import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
 import {
   createContext,
@@ -19,6 +20,7 @@ export type OnGrowth = (grown: number) => void;
 export const FeedGrowth = createContext<OnGrowth | undefined>(undefined);
 
 export interface FeedGlideFrameProps {
+  list: RefObject<LegendListRef | null>;
   // Whether the Feed is following its end, the only place it glides.
   follows: boolean;
   children: ReactNode;
@@ -34,3 +36,7 @@ export function useMayGlide(follows: boolean): RefObject<boolean> {
 
   return may;
 }
+
+// A Feed shorter than its view grows downwards and moves nothing, so there is no jump to smooth.
+export const hasScrolled = (list: RefObject<LegendListRef | null>): boolean =>
+  (list.current?.getState().scroll ?? 0) > 0;
