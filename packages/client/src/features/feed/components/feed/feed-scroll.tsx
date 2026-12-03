@@ -5,6 +5,7 @@ import {
   type LegendListRenderItemProps,
 } from '@legendapp/list/react-native';
 import { listTestIdProps } from '@repo/kit/list-test-id';
+import { useLegendScrollRef } from '@repo/kit/scroll-fade/legend-scroll-ref';
 import {
   ScrollFadeFrame,
   useScrollFadeList,
@@ -17,6 +18,7 @@ import { useFeedEndClearance } from '#lib/product/composer-cover';
 import { useFeedFade } from '#lib/product/feed-fade';
 import { feedRowViewability } from '../feed-row-visibility';
 import type { FeedEntry } from './feed-entry';
+import type { AttachScrollView } from './feed-glide';
 import { FeedGlideFrame } from './feed-glide-frame';
 import type { FeedOpening } from './feed-opening';
 import { type EntryDrawing, FeedRow } from './feed-row';
@@ -184,18 +186,40 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
   };
 }
 
-// The Feed draws Legend List itself, inside the frame that fades its edges.
-export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
+interface FadedListProps extends FeedScrollProps {
+  attachScrollView: AttachScrollView | undefined;
+}
+
+// Legend List inside the frame that fades its edges.
+function FadedList(props: FadedListProps): React.JSX.Element {
   const { list } = props;
   const listProps = useFeedList(props);
   const fadeOptions = useFeedFade(props.atEnd);
-  const fade = useScrollFadeList(list, { ...listProps, ...fadeOptions });
+  const refScrollView = useLegendScrollRef(props.attachScrollView, undefined);
+
+  const fade = useScrollFadeList(list, {
+    ...listProps,
+    ...fadeOptions,
+    refScrollView,
+  });
 
   return (
-    <FeedGlideFrame list={list} follows={props.atEnd && !props.opensAtStart}>
-      <ScrollFadeFrame {...fade.frame}>
-        <LegendList ref={list} {...fade.list} />
-      </ScrollFadeFrame>
+    <ScrollFadeFrame {...fade.frame}>
+      <LegendList ref={list} {...fade.list} />
+    </ScrollFadeFrame>
+  );
+}
+
+// The Feed draws Legend List itself, inside the frame that glides as text is written.
+export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
+  return (
+    <FeedGlideFrame
+      list={props.list}
+      follows={props.atEnd && !props.opensAtStart}
+    >
+      {(attachScrollView) => (
+        <FadedList {...props} attachScrollView={attachScrollView} />
+      )}
     </FeedGlideFrame>
   );
 }
