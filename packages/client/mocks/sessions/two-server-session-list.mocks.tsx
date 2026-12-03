@@ -32,15 +32,38 @@ const macMini: AppServer = {
   serverDevice: false,
 };
 
-// The Mac mini's own Project and Session, active a minute after every Session on the MacBook Pro.
+const miniProjectId = 'mini-project';
+
+const newestOnMacBookPro = Math.max(
+  ...activeSessions.sessions.map((s) => s.activityAt),
+);
+
+// The Mac mini's own Sessions in its own Project; the newest is active a minute after every Session on the MacBook Pro.
 export const miniSession: SessionInfo = {
   ...sessionRows.needsInput,
   sessionId: 'mini:voice-accent',
-  projectId: 'mini-project',
+  projectId: miniProjectId,
   title: 'Research · GPT-Live voice accent',
-  activityAt:
-    Math.max(...activeSessions.sessions.map((s) => s.activityAt)) + 60_000,
+  activityAt: newestOnMacBookPro + 60_000,
 };
+
+const miniSessions: SessionInfo[] = [
+  miniSession,
+  {
+    ...sessionRows.running,
+    sessionId: 'mini:undertone-glow',
+    projectId: miniProjectId,
+    title: 'Feature · Voice Undertone glow',
+    activityAt: newestOnMacBookPro - 30_000,
+  },
+  {
+    ...sessionRows.failed,
+    sessionId: 'mini:flaky-storybook',
+    projectId: miniProjectId,
+    title: 'Fix flaky Storybook reading-place test',
+    activityAt: newestOnMacBookPro - 600_000,
+  },
+];
 
 export interface TwoServerFixture {
   macBookPro: LiveSessionListFixture;
@@ -55,8 +78,8 @@ export function twoServerFixture(): TwoServerFixture {
   return {
     macBookPro: liveSessionListFixture(),
     macMini: liveSessionListFixture({
-      sessions: { sessions: [miniSession], nextCursor: null },
-      projects: [{ ...project, id: 'mini-project', name: 'argo-universal' }],
+      sessions: { sessions: miniSessions, nextCursor: null },
+      projects: [{ ...project, id: miniProjectId, name: 'argo-universal' }],
     }),
   };
 }
