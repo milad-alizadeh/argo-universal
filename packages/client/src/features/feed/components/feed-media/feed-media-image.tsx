@@ -107,7 +107,7 @@ function LocalImage({
   );
 }
 
-function PostedImage({
+function MessageImage({
   rowId,
   href,
   name,
@@ -151,9 +151,9 @@ export function FeedMediaImage({
   rowId?: string;
   inGrid?: boolean;
 }): React.JSX.Element {
-  if (rowId && (source.kind === 'web-image' || source.posted))
+  if (rowId)
     return (
-      <PostedImage
+      <MessageImage
         rowId={rowId}
         href={source.kind === 'web-image' ? source.href : source.path}
         name={source.name}

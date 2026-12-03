@@ -51,43 +51,56 @@ async function imageFixture(
   };
 }
 
-it('stores an extensionless image posted from outside the Checkout', async () => {
-  const { path, remove } = await imageFixture(png, 'A · Screenshot');
-
-  try {
-    const { host, input } = await post(`![Screenshot](<${path}>)`);
-
-    const result = await host.caller.media.messageImage({
-      ...input,
-      href: path,
-    });
-
-    assert(result);
-    expect(result.blob).toMatchObject({ mime: 'image/png', bytes: png.length });
-    expect(await readFile(join(host.blobsFolder, result.blob.blobId))).toEqual(
-      png,
-    );
-  } finally {
-    await remove();
-  }
-});
-
-it.each([
+const imageNames = [
   {
-    bytes: png,
-    markup: '[Ordinary link]',
-    name: 'an image in an ordinary local link',
+    name: 'an extensionless Markdown image',
+    file: 'A · Screenshot',
+    text: (path: string): string => `![Screenshot](<${path}>)`,
   },
   {
-    bytes: 'Plain text',
-    markup: '![Screenshot]',
-    name: 'text with an image extension',
+    name: 'an ordinary link',
+    file: 'Other · 2.png',
+    text: (path: string): string => `[The shot](<${path}>)`,
   },
-])('refuses $name', async ({ bytes, markup }) => {
-  const { path, remove } = await imageFixture(bytes, 'Screenshot.png');
+  {
+    name: 'an inline code path',
+    file: 'inline.png',
+    text: (path: string): string => `File: \`${path}\``,
+  },
+];
+
+it.each(imageNames)(
+  'stores $name from outside the Checkout',
+  async ({ file, text }) => {
+    const { path, remove } = await imageFixture(png, file);
+
+    try {
+      const { host, input } = await post(text(path));
+
+      const result = await host.caller.media.messageImage({
+        ...input,
+        href: path,
+      });
+
+      assert(result);
+      expect(result.blob).toMatchObject({
+        mime: 'image/png',
+        bytes: png.length,
+      });
+      expect(
+        await readFile(join(host.blobsFolder, result.blob.blobId)),
+      ).toEqual(png);
+    } finally {
+      await remove();
+    }
+  },
+);
+
+it('refuses a readable image the Agent did not name', async () => {
+  const { path, remove } = await imageFixture(png, 'Unposted.png');
 
   try {
-    const { host, input } = await post(`${markup}(<${path}>)`);
+    const { host, input } = await post('No image was named.');
 
     expect(
       await host.caller.media.messageImage({ ...input, href: path }),
@@ -96,6 +109,23 @@ it.each([
     await remove();
   }
 });
+
+it.each(imageNames)(
+  'refuses non-image bytes named as $name',
+  async ({ file, text }) => {
+    const { path, remove } = await imageFixture('Plain text', file);
+
+    try {
+      const { host, input } = await post(text(path));
+
+      expect(
+        await host.caller.media.messageImage({ ...input, href: path }),
+      ).toBeNull();
+    } finally {
+      await remove();
+    }
+  },
+);
 
 it('stores an online image through the public image reader, using its bytes for the MIME type', async () => {
   const href = 'https://images.example.com/chart.png';

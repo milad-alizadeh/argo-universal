@@ -1,9 +1,10 @@
 import {
+  type AgentMessage,
   maxBlobUploadBytes,
   type BlobRef,
   type MessageImageInput,
 } from '@repo/contracts';
-import { lexer, walkTokens } from 'marked';
+import { lexer, type Token, walkTokens } from 'marked';
 import { type FeedDeps, readFeedRow } from '../feed';
 import { PreviewUnavailable, readPublicImageUrl } from '../link-preview';
 import { requestedPath } from './allowed-roots';
@@ -31,21 +32,33 @@ function imageDestination(href: string): string | undefined {
     : undefined;
 }
 
+function namedDestination(token: Token): string | undefined {
+  if ((token.type === 'image' || token.type === 'link') && 'href' in token)
+    return imageDestination(String(token.href));
+
+  if (token.type === 'codespan' && 'text' in token)
+    return imageDestination(String(token.text));
+
+  return undefined;
+}
+
 function postsImage(text: string, destination: string): boolean {
   let found = false;
   void walkTokens(lexer(text), (token): void => {
-    const onlineLink = !destination.startsWith('/') && token.type === 'link';
-
-    if (
-      (token.type === 'image' || onlineLink) &&
-      'href' in token &&
-      imageDestination(String(token.href)) === destination
-    )
-      found = true;
+    if (namedDestination(token) === destination) found = true;
   });
 
   return found;
 }
+
+function namesImage(block: AgentMessageBlock, destination: string): boolean {
+  if (block.type === 'resource_link')
+    return imageDestination(block.uri) === destination;
+
+  return block.type === 'text' && postsImage(block.text, destination);
+}
+
+type AgentMessageBlock = AgentMessage['content'][number];
 
 export async function copyMessageImage(
   deps: LocalMediaDeps & MessageImageDeps,
@@ -61,12 +74,7 @@ export async function copyMessageImage(
   )
     return null;
 
-  if (
-    !row.content.some(
-      (block) => block.type === 'text' && postsImage(block.text, destination),
-    )
-  )
-    return null;
+  if (!row.content.some((block) => namesImage(block, destination))) return null;
 
   return destination.startsWith('/')
     ? copyPostedImage(deps, destination)

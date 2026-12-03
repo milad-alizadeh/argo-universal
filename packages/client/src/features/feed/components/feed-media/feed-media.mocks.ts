@@ -50,9 +50,13 @@ export const storyPaths = {
 const localBlobs = new Map<string, BlobRef>([
   [storyPaths.recording, storyVideoBlob],
   [storyPaths.screenshot, storyImageBlob],
+]);
+
+const messageBlobs = new Map<string, BlobRef>([
+  [storyPaths.screenshot, storyImageBlob],
   ['/Users/me/argo/A · Checkout.png', storyImageBlob],
-  ['/Users/me/argo/B · Settings.png', storyImageBlob],
-  ['/Users/me/argo/C · Changes.png', storyImageBlob],
+  ['/Users/me/Desktop/Other · 2.png', storyImageBlob],
+  ['/Users/me/Desktop/inline.png', storyImageBlob],
   [storyServerImageUrl, storyImageBlob],
 ]);
 
@@ -76,7 +80,7 @@ export const storyFeedMedia: FeedMedia = {
   },
   useMessageImage: (id, href) => {
     if (!id) return;
-    const blob = localBlobs.get(href);
+    const blob = messageBlobs.get(href);
 
     return blob ? { blob } : null;
   },

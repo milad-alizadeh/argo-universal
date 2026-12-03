@@ -66,13 +66,15 @@ function ResourceReference({
 // A video or an image draws as itself; any other file as a reference to open.
 function ResourceLinkContent({
   block,
+  rowId,
 }: {
   block: ResourceLinkBlock;
+  rowId?: string;
 }): React.JSX.Element {
   const media = mediaOfLink(block);
 
   return media ? (
-    <FeedMediaList sources={[media]} />
+    <FeedMediaList sources={[media]} rowId={rowId} />
   ) : (
     <ResourceReference
       name={block.title ?? block.name}
@@ -191,7 +193,7 @@ function FeedContentBlock({
   }
 
   return block.type === 'resource_link' ? (
-    <ResourceLinkContent block={block} />
+    <ResourceLinkContent block={block} rowId={drawing.messageImageRowId} />
   ) : (
     <FeedNonTextContent block={block} imageKey={imageKey} />
   );

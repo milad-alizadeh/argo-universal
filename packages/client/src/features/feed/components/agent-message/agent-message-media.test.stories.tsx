@@ -117,7 +117,7 @@ export const LocalImagesOnPhone: Story = {
     await expect(unavailable).toBeDisabled();
 
     const [first, second, third, fourth] = [
-      ...['Checkout', 'Settings', 'Changes'].map((name) =>
+      ...['Checkout', 'Other · 2.png', 'inline.png'].map((name) =>
         canvas.getByRole('button', { name: `Open image, ${name}` }),
       ),
       unavailable,
