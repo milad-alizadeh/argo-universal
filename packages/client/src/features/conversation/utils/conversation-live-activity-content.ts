@@ -198,3 +198,19 @@ export function liveActivityPress(
 
   return presses.find((press) => target === targetOf(press, conversationId));
 }
+
+/*
+ * What the Live Activity needs when its content changes: iOS starts one only while the App is in the foreground, and
+ * once it is shown it follows every change, a mute made from the Live Activity itself included.
+ */
+export function liveActivityStep<Content>(
+  shown: Content | undefined,
+  next: Content | undefined,
+  active: boolean,
+): 'start' | 'update' | undefined {
+  if (!next || shown === next) return undefined;
+
+  if (shown) return 'update';
+
+  return active ? 'start' : undefined;
+}

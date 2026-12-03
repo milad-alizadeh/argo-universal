@@ -11,6 +11,7 @@ import {
   liveActivityColors,
   liveActivityContent,
   liveActivityPress,
+  liveActivityStep,
   liveActivityTokens,
   type LiveActivityColors,
   type Adapt,
@@ -57,7 +58,6 @@ function useThemeColors(): LiveActivityColors | undefined {
   return useMemo(() => liveActivityColors(values), [values]);
 }
 
-// iOS starts a Live Activity only from the foreground; once shown, it follows the mute from the background too.
 function useShown(
   active: boolean,
   content: Content | undefined,
@@ -65,17 +65,12 @@ function useShown(
   const current = useRef<Shown | null>(null);
 
   useEffect(() => {
-    const shown = current.current;
+    const step = liveActivityStep(current.current?.content, content, active);
 
-    if (!content || shown?.content === content) return;
+    if (step === 'update' && current.current && content)
+      update(current.current, content);
 
-    if (shown) {
-      update(shown, content);
-
-      return;
-    }
-
-    if (!active) return;
+    if (step !== 'start' || !content) return;
 
     try {
       current.current = { instance: activity.start(content), content };
@@ -145,7 +140,10 @@ function ShownLiveActivity({
   return null;
 }
 
-function LightColors(props: ConversationLiveActivityProps): React.JSX.Element {
+// Reads the light theme's colours, then the dark theme's inside, for the Live Activity drawn outside the App.
+function WithLightColors(
+  props: ConversationLiveActivityProps,
+): React.JSX.Element {
   const light = useThemeColors();
 
   return (
@@ -161,7 +159,7 @@ export function ConversationLiveActivity(
 ): React.JSX.Element {
   return (
     <ScopedTheme theme="light">
-      <LightColors {...props} />
+      <WithLightColors {...props} />
     </ScopedTheme>
   );
 }

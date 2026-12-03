@@ -6,6 +6,7 @@ import {
   liveActivityColors,
   liveActivityContent,
   liveActivityPress,
+  liveActivityStep,
   liveActivityTokens,
   type LiveActivityContent,
 } from './conversation-live-activity-content';
@@ -209,5 +210,29 @@ describe('a press on the Conversation Live Activity', () => {
     toggleMicrophone(connection);
 
     expect(connection.mutes()).toEqual({ microphone: true, speaker: true });
+  });
+});
+
+describe('showing the Conversation Live Activity', () => {
+  it('starts one only while the App is in the foreground', () => {
+    const content = contentOf('c1', false);
+
+    expect(liveActivityStep(undefined, content, true)).toBe('start');
+    expect(liveActivityStep(undefined, content, false)).toBeUndefined();
+  });
+
+  it('updates the shown one when the mute changes, from the App or from the Live Activity, even in the background', () => {
+    const live = contentOf('c1', false);
+    const muted = contentOf('c1', true);
+
+    expect(liveActivityStep(live, muted, false)).toBe('update');
+    expect(liveActivityStep(muted, live, true)).toBe('update');
+  });
+
+  it('leaves it alone when nothing changed, or when there is nothing to draw', () => {
+    const live = contentOf('c1', false);
+
+    expect(liveActivityStep(live, live, true)).toBeUndefined();
+    expect(liveActivityStep(live, undefined, true)).toBeUndefined();
   });
 });
