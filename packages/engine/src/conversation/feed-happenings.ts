@@ -24,18 +24,20 @@ const happeningOf = (
   id: string,
   { kind, text, turnId }: Tracked,
   voiceTurnId: string | null,
-): SessionHappening =>
-  kind === 'agent'
-    ? {
-        type: 'agent.message',
-        id,
-        text,
-        turnless: turnId === null,
-        ...(turnId !== null && turnId === voiceTurnId
-          ? { voicePrompted: true }
-          : {}),
-      }
-    : { type: 'person.typed', text };
+): SessionHappening => {
+  if (kind === 'person') return { type: 'person.typed', text };
+
+  const message: SessionHappening = {
+    type: 'agent.message',
+    id,
+    text,
+    turnless: turnId === null,
+  };
+
+  if (turnId !== null && turnId === voiceTurnId) message.voicePrompted = true;
+
+  return message;
+};
 
 // An Agent message with no Turn is written settled at once and keeps growing while the Agent streams into it (ADR-0024).
 const growsUnsettled = (seen: Tracked): boolean =>

@@ -55,6 +55,7 @@ export class SpokenTurns {
     const voiceWasSpeaking = this.voiceTurnId !== null;
 
     this.voiceTurnId = speaker === 'voice' ? turn.id : null;
+
     if (speaker === 'voice') events.push({ type: 'speaking', speaking: true });
     else if (voiceWasSpeaking)
       events.push({ type: 'speaking', speaking: false, interrupted: true });

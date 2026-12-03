@@ -51,6 +51,7 @@ describe('what the Agent says goes back to the voice', () => {
       const work = await startConversationWork([
         { prompt: job, messages: [message] },
       ]);
+
       await work.start();
       work.provider.call.emit({ type: 'speaking', speaking: true });
       work.provider.call.requestWork('r1', job);

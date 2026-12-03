@@ -104,6 +104,8 @@ const builtWords = relayWords.startedFinished(
   'Dashboard built',
 );
 
+const agentMessage = 'agent.message';
+
 const checkInWords = 'Check-in: CI is green.';
 
 const notificationWords = 'The background task finished.';
@@ -111,7 +113,7 @@ const notificationWords = 'The background task finished.';
 // A Schedule's Prompt started a Turn, and its Agent answered.
 function checkIn(call: Call): void {
   call.happen({
-    type: 'agent.message',
+    type: agentMessage,
     id: 'm1',
     text: `[COMPLETE] ${checkInWords}`,
     turnless: false,
@@ -125,7 +127,7 @@ const opening = 'So what I want next is';
 const finished = 'So what I want next is a chart.';
 
 const notification: SessionHappening = {
-  type: 'agent.message',
+  type: agentMessage,
   id: 'm2',
   text: `[COMPLETE] ${notificationWords}`,
   turnless: true,
@@ -161,7 +163,7 @@ it('holds a scheduled update through the voice filler and releases it before lat
   expect(call.spoken()).toEqual([]);
 
   call.happen({
-    type: 'agent.message',
+    type: agentMessage,
     id: 'm3',
     text: '[COMPLETE] The next update is at 12:19.',
     turnless: false,
@@ -179,7 +181,7 @@ it('holds a scheduled update through the voice filler and releases it before lat
 });
 
 it('accepts a short answer to a held question only after handing it over', async () => {
-  const prompt = vi.fn(detachedSessions.prompt);
+  const prompt = vi.fn<ConversationSessions['prompt']>(detachedSessions.prompt);
   const call = await connected(prompt);
   const provider = call.provider.call;
   vi.useFakeTimers();

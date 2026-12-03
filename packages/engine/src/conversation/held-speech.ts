@@ -46,16 +46,22 @@ export class HeldSpeech {
 
   // The person's words keep speech held: an open turn up to the stall cap, a finished one for the silence after it.
   public heard(event: ConversationProviderEvent): void {
-    if (event.type === 'person.transcript')
-      this.holdFor(
-        event.final ? heldSpeechTiming.silenceMs : heldSpeechTiming.stallMs,
-      );
-    else if (event.type === 'person.turn.completed')
-      this.holdFor(heldSpeechTiming.silenceMs);
-    else if (event.type === 'speaking') {
-      if (event.interrupted) this.holdFor(heldSpeechTiming.stallMs);
-      this.voiceSpeaking = event.speaking;
-      this.release();
+    switch (event.type) {
+      case 'person.transcript':
+        this.holdFor(
+          event.final ? heldSpeechTiming.silenceMs : heldSpeechTiming.stallMs,
+        );
+        break;
+      case 'person.turn.completed':
+        this.holdFor(heldSpeechTiming.silenceMs);
+        break;
+      case 'speaking':
+        if (event.interrupted) this.holdFor(heldSpeechTiming.stallMs);
+        this.voiceSpeaking = event.speaking;
+        this.release();
+        break;
+      default:
+        break;
     }
   }
 
@@ -80,6 +86,7 @@ export class HeldSpeech {
 
   private release(): void {
     if (this.isHolding()) return;
+
     for (const deliver of this.held.splice(0)) deliver();
   }
 }

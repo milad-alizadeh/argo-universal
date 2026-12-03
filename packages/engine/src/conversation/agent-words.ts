@@ -89,22 +89,21 @@ export class AgentWords {
   ): void {
     const pieces = inPieces(text);
 
-    for (const [index, piece] of pieces.entries())
-      this.speak(
-        {
-          kind: 'result',
-          text: piece,
-          delivery: 'speak',
-          ...(voicePrompted ? { urgent: true } : {}),
-        },
-        index === 0
-          ? () => {
-              this.awaitingAnswer =
-                questionMark.test(text) ||
-                (followsResult && this.awaitingAnswer);
-            }
-          : undefined,
-      );
+    const markQuestion = (): void => {
+      this.awaitingAnswer =
+        questionMark.test(text) || (followsResult && this.awaitingAnswer);
+    };
+
+    for (const [index, piece] of pieces.entries()) {
+      const result: VoiceSay = {
+        kind: 'result',
+        text: piece,
+        delivery: 'speak',
+      };
+
+      if (voicePrompted) result.urgent = true;
+      this.speak(result, index === 0 ? markQuestion : undefined);
+    }
   }
 
   /*
@@ -114,17 +113,18 @@ export class AgentWords {
   private agentSaid({
     text,
     turnless,
-    voicePrompted = false,
+    voicePrompted,
   }: Extract<Said, { type: 'agent.message' }>): void {
+    const direct = voicePrompted === true;
     let followsResult = !turnless && this.turn.resultSent;
 
     for (const section of sayable(text)) {
       if (section.kind === 'result') {
-        this.handOver(section.body, voicePrompted, followsResult);
+        this.handOver(section.body, direct, followsResult);
         followsResult = true;
       } else this.tell(section.body, 'background');
 
-      if (!turnless) this.remember(section, voicePrompted);
+      if (!turnless) this.remember(section, direct);
     }
   }
 
