@@ -6,12 +6,11 @@ import { When, Then } from './fixtures';
 When(
   'I adjust effort without the configuration disappearing',
   async ({ page }) => {
-    const slider = await openEffort(page);
-    const original = await slider.elementHandle();
-    await adjustToLow(page, slider);
-    // A second keyboard adjustment must still reach the same focused slider.
-    await page.keyboard.press('End');
-    await expect(trigger(page)).toContainText('High');
+    const segments = await openEffort(page);
+    const original = await segments.elementHandle();
+
+    await adjustEffort({ page, segments }, 'Home', 'Low');
+    await adjustEffort({ page, segments }, 'End', 'High');
     expect(await original?.evaluate((element) => element.isConnected)).toBe(
       true,
     );
@@ -27,17 +26,20 @@ const trigger = (page: Page): Locator =>
 
 async function openEffort(page: Page): Promise<Locator> {
   await trigger(page).click();
-  const slider = page.getByRole('slider', { name: 'Effort' });
-  await expect(slider).toBeVisible();
-  await slider.focus();
+  const segments = page.getByRole('group', { name: 'Effort' });
+  await segments.getByRole('button', { pressed: true }).focus();
 
-  return slider;
+  return segments;
 }
 
-async function adjustToLow(page: Page, slider: Locator): Promise<void> {
-  await page.keyboard.press('Home');
-  // The slider reads Low, and the trigger shows the applied effort, so a Session's Server round trip has ended before the next adjustment.
-  await expect(slider).toHaveAttribute('aria-valuetext', 'Low');
-  await expect(trigger(page)).toContainText('Low');
-  await expect(slider).toBeFocused();
+async function adjustEffort(
+  { page, segments }: { page: Page; segments: Locator },
+  key: 'Home' | 'End',
+  effort: 'Low' | 'High',
+): Promise<void> {
+  await page.keyboard.press(key);
+  await expect(trigger(page)).toContainText(effort);
+  await expect(
+    segments.getByRole('button', { name: effort, pressed: true }),
+  ).toBeFocused();
 }
