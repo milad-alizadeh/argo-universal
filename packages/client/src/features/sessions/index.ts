@@ -321,6 +321,7 @@ export { RunTerminal } from './components/run-terminal';
 export type { RunOutputSource } from './components/run-terminal-props';
 
 export {
+  runsIcon,
   WorkbenchRuns,
   type SessionRuns,
 } from './components/session-workbench-runs';
