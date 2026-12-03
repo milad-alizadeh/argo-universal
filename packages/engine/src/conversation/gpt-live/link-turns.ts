@@ -39,6 +39,7 @@ function partialOf(turn: OpenTurn): ConversationProviderEvent[] {
  */
 export class SpokenTurns {
   private readonly open = new Map<Speaker, OpenTurn>();
+  private voiceTurnId: string | null = null;
 
   // A new turn; it supersedes the speaker's open turn, and cuts the other speaker's short.
   public opened(
@@ -50,7 +51,15 @@ export class SpokenTurns {
 
     this.open.set(speaker, opened);
 
-    return [...said, ...partialOf(opened)];
+    const events = [...said, ...partialOf(opened)];
+    const voiceWasSpeaking = this.voiceTurnId !== null;
+
+    this.voiceTurnId = speaker === 'voice' ? turn.id : null;
+    if (speaker === 'voice') events.push({ type: 'speaking', speaking: true });
+    else if (voiceWasSpeaking)
+      events.push({ type: 'speaking', speaking: false, interrupted: true });
+
+    return events;
   }
 
   public grew(turnId: string, delta: string): ConversationProviderEvent[] {
@@ -69,10 +78,17 @@ export class SpokenTurns {
 
     if (this.open.get(speaker)?.id === turn.id) this.open.delete(speaker);
 
-    return this.settle({
+    const events = this.settle({
       ...open,
       text: turn.text.trim() ? turn.text : open.text,
     });
+
+    if (speaker === 'voice' && this.voiceTurnId === turn.id) {
+      this.voiceTurnId = null;
+      events.push({ type: 'speaking', speaking: false });
+    }
+
+    return events;
   }
 
   // The call closing: every open turn keeps what it said so far.

@@ -16,6 +16,7 @@ const isUrgent = (say: VoiceSay): boolean => {
     case 'image':
       return true;
     case 'tell':
+    case 'result':
       return say.urgent === true;
     default:
       return false;
@@ -23,19 +24,24 @@ const isUrgent = (say: VoiceSay): boolean => {
 };
 
 /*
- * Holds what the voice is told while the person is speaking (#2811). GPT-Live takes turns itself and speaks what it is
- * given at once, so news sent mid-sentence is said over the person. From the person's first words until their turn ends
- * and a short silence follows, news waits; it is then said in the order it came. Urgent words never wait.
+ * Holds news until the voice finishes its turn and the person is quiet (ADR-0064).
+ * GPT-Live can fold news into a turn already under way. Urgent words never wait.
  */
 export class HeldSpeech {
-  private readonly held: VoiceSay[] = [];
+  private readonly held: (() => void)[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private voiceSpeaking = false;
 
   public constructor(private readonly speak: (say: VoiceSay) => void) {}
 
-  public say(say: VoiceSay): void {
-    if (this.timer === undefined || isUrgent(say)) this.speak(say);
-    else this.held.push(say);
+  public say(say: VoiceSay, handedOver?: () => void): void {
+    const deliver = (): void => {
+      handedOver?.();
+      this.speak(say);
+    };
+
+    if (!this.isHolding() || isUrgent(say)) deliver();
+    else this.held.push(deliver);
   }
 
   // The person's words keep speech held: an open turn up to the stall cap, a finished one for the silence after it.
@@ -46,6 +52,11 @@ export class HeldSpeech {
       );
     else if (event.type === 'person.turn.completed')
       this.holdFor(heldSpeechTiming.silenceMs);
+    else if (event.type === 'speaking') {
+      if (event.interrupted) this.holdFor(heldSpeechTiming.stallMs);
+      this.voiceSpeaking = event.speaking;
+      this.release();
+    }
   }
 
   // The Conversation ended: nothing held is said. The Agent's words are in the Feed.
@@ -57,12 +68,18 @@ export class HeldSpeech {
 
   private holdFor(ms: number): void {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.release(), ms);
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.release();
+    }, ms);
+  }
+
+  private isHolding(): boolean {
+    return this.voiceSpeaking || this.timer !== undefined;
   }
 
   private release(): void {
-    this.timer = undefined;
-
-    for (const say of this.held.splice(0)) this.speak(say);
+    if (this.isHolding()) return;
+    for (const deliver of this.held.splice(0)) deliver();
   }
 }

@@ -143,6 +143,14 @@ Owner amendment, 2026-12-01 (#2811). The voice spoke a Started Session's hand-ba
 
 - **News waits while the person speaks.** From the person's first words until their turn ends and about a second of silence follows, what the voice would be told waits. It is then told in the order it came, spoken and background alike. A turn that never ends releases it after three seconds with no word from the person.
 - **Urgent words never wait.** The answer to the person's own request, a Permission request, a picture of the screen, a failed Turn, a failed Started Session, and a Session or Agent waiting on the person are told at once.
-- **Only the person's speech holds it.** The voice's own speech does not.
+- **Only the person's speech holds it.** The voice's own speech does not. (amended below)
 - **A Conversation that ends drops what waits.** The Agent's messages are in the Feed.
 - **A held result is still a Read-out.** The Read-out starts when the voice is handed the result, so a result that waited is not stored when the voice says it.
+
+## Unsolicited results wait for the voice to finish speaking
+
+Owner amendment, 2026-12-03. GPT-Live folded a Schedule's update into a voice turn that was already under way. It spoke only part of the update.
+
+- An active voice turn also holds news. Once that turn ends and the person is quiet under the rule above, the Engine hands over each held result in full and in arrival order.
+- This includes results from Schedules, delegated results, and other Turns the person did not prompt by voice.
+- Answers to the person's voice Prompts still go straight to the voice, including a final answer picked up at Turn end. The other urgent words above also go straight to the voice.
