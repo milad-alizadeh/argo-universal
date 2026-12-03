@@ -39,8 +39,11 @@ const endThreshold = 0.02;
  */
 const inFlow = { style: { flex: 1, minWidth: '100%' } } as const;
 
-// In screens from the top: older rows load this far ahead of the reader.
-const startThreshold = 2;
+/*
+ * In screens from the top: older rows load this far ahead of the reader. Reading back at two screens a second on a
+ * phone, a page that takes 400 ms lands with about 2.3 screens still above the reader; at 2 it landed with 1.3.
+ */
+const startThreshold = 3;
 
 /*
  * What a row that has not been measured is worth. The recorded Feeds average 138px a row on a phone and
