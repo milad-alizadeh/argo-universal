@@ -1,7 +1,7 @@
 import { use } from 'react';
 import { ListTileContext } from '../../../list-context';
 import type { ListLook } from '../../../list-look';
-import { useCompactRows, useListLook } from '../../../list-look-context';
+import { useListLook } from '../../../list-look-context';
 import { cn } from '../../../utils';
 import type { DrawingProps } from './list-item-press-props';
 import { itemPress, pressLayout } from './list-item-press-styles';
@@ -32,9 +32,11 @@ const rowPress = (
 });
 
 function usePlace(props: DrawingProps): Parameters<typeof itemPress>[0] {
+  const look = useListLook();
+
   return {
-    look: useListLook(),
-    compact: useCompactRows(props.sidebar),
+    look,
+    compact: look.compact,
     ...rowPress(props),
   };
 }

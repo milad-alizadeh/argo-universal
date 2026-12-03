@@ -1,7 +1,6 @@
 import type { SessionInfo } from '@repo/contracts';
 import type { SessionRowItem } from '@repo/contracts/plugins/wire';
 import { sessionStatusLabels } from '../../session-status-dot';
-import type { SessionsLayout } from '../../stores/sessions-view';
 import type { ChangeStageProps } from '../change-stage/change-stage';
 
 export interface SessionRowProps {
@@ -9,14 +8,12 @@ export interface SessionRowProps {
   logo: string;
   selected?: boolean;
   pullRequest?: ChangeStageProps;
-  // How long ago the Session was last active: it ends a quiet Session's title line, or a Compact row that has no PR.
+  // How long ago the Session was last active: it ends a quiet Session's title line.
   age?: string;
   // What the Plugins add to the row: meta-line items after Argo's own, the rest behind "+N".
   plugins?: SessionRowPlugins;
   // Opens a Plugin's page, when one of its items is pressed.
   onOpenPluginPage?: OpenPluginItemPage;
-  // Regular: the title, metadata, and a progress pie for its status while plan steps are left. Compact: one line.
-  layout?: SessionsLayout;
   onSelect: (sessionId: string) => void;
   onRename?: (sessionId: string) => void;
   onArchive?: (sessionId: string) => void;

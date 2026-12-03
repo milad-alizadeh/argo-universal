@@ -157,15 +157,3 @@ export const ArchivedHasNoMenu: Story = {
     await expect(onRename).not.toHaveBeenCalled();
   },
 };
-
-// A Compact row opens the same menu.
-export const CompactRowRightClick: Story = {
-  args: { layout: 'compact' },
-  beforeEach: atWidth('wide'),
-  play: async ({ canvas, userEvent }) => {
-    await rightClick(userEvent, canvas.getByText(rowTitle));
-    await expect(
-      within(await body.findByRole('menu')).getAllByRole('menuitem'),
-    ).toHaveLength(2);
-  },
-};

@@ -66,12 +66,5 @@ describe('compact rows', () => {
 
   it('never draw a popover compact', () => {
     expect(look({ ...compact, place: 'popover' }).compact).toBe(false);
-    expect(look({ ...compact, place: 'popover' }).compactSidebarRows).toBe(
-      false,
-    );
-  });
-
-  it('lets a row ask for the sidebar drawing at any width', () => {
-    expect(look({ ...compact, wide: false }).compactSidebarRows).toBe(true);
   });
 });

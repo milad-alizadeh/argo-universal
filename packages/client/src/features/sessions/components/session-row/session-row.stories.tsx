@@ -4,7 +4,6 @@ import type * as React from 'react';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { action } from 'storybook/actions';
-import { sessionsLayoutChoices } from '../../stores/sessions-view';
 import { SessionRow, type SessionRowProps } from './session-row';
 import {
   type SessionRowCall,
@@ -19,12 +18,9 @@ import {
   archivedSession,
   checkoutChangesSession,
   checkoutChangesShellSession,
-  compactSession,
   failedSession,
   idleSession,
-  longPluginItemsCompactSession,
   needsInputSession,
-  pluginItemsCompactSession,
   pluginItemsSession,
   runningSession,
   selectedSession,
@@ -49,12 +45,6 @@ const meta = {
    * (docs/agents/storybook.md, "Docgen"), so the descriptions live here with the prop domain.
    */
   argTypes: {
-    layout: {
-      control: 'select',
-      options: sessionsLayoutChoices.map(({ value }) => value),
-      description:
-        'Regular: the title, metadata, and a Todo pie for its status while Todos are left. Compact: one line.',
-    },
     selected: {
       control: 'boolean',
       description:
@@ -63,7 +53,7 @@ const meta = {
     age: {
       control: 'text',
       description:
-        'How long ago the Session was last active: it ends a quiet Session\u2019s title line, and a Compact row that has no PR.',
+        'How long ago the Session was last active: it ends a quiet Session\u2019s title line.',
     },
     session: { control: false, description: 'The Session the row draws.' },
     pullRequest: {
@@ -165,7 +155,7 @@ const onCall =
     </SessionRowCallProvider>
   );
 
-// A Conversation is attached: the bars and the call's time take the status's place at the end of the title line.
+// A Conversation is attached: the waveform takes the status slot and the timer appears below the title.
 export const InAConversation: Story = {
   args: idleSession,
   decorators: [onCall(liveConversation)],
@@ -177,29 +167,10 @@ export const ConversationConnecting: Story = {
   decorators: [onCall(connectingConversation)],
 };
 
-// The call's microphone is muted: mic.slash and "Muted" in red in the same place.
+// The call's microphone is muted: mic.slash in the status slot and "Muted" in the metadata.
 export const ConversationMuted: Story = {
   args: idleSession,
   decorators: [onCall(mutedConversation)],
-};
-
-/*
- * One line per Session: its PR's glyph in the PR's state colour, or with no PR how long ago it was active, then its
- * status dot unless idle. The line is the compact List's (its `density`), so the row sits in one, as the Sessions list
- * draws it, at the Sessions list's width.
- */
-export const Compact: Story = {
-  args: compactSession,
-  parameters: { screenPreview: true },
-  decorators: [
-    (Row) => (
-      <View className="flex-1 wide:w-frame-list">
-        <List appearance="plain" density="compact">
-          <Row />
-        </List>
-      </View>
-    ),
-  ],
 };
 
 const openPluginPage = action('open Plugin page');
@@ -224,18 +195,6 @@ export const CrowdedMeta: Story = {
       </View>
     ),
   ],
-};
-
-// A Compact row draws one Plugin item after its own detail, the rest behind "+N", then the status dot.
-export const PluginItemsCompact: Story = {
-  ...Compact,
-  args: { ...pluginItemsCompactSession, onOpenPluginPage: openPluginPage },
-};
-
-// Long items never squeeze a Compact row's title: the one item truncates.
-export const LongPluginItemsCompact: Story = {
-  ...Compact,
-  args: { ...longPluginItemsCompactSession, onOpenPluginPage: openPluginPage },
 };
 
 // A checkpoint every 1.5 seconds: the fill springs from 1 to 2 to 3 of 4 done, then starts over.

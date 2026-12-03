@@ -64,12 +64,21 @@ export const LiveVoice: Story = {
   },
 };
 
-// A live call ends the row on its running time, and the row's name ends on the call.
+// A live call shows its timer beneath the title and its waveform in the status slot.
 export const LiveCall: Story = {
   decorators: [onCall(liveConversation)],
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
-    await expect(canvas.getByText('2:43')).toBeVisible();
+    const timer = canvas.getByText('2:43');
+    const title = canvas.getByText(idleSession.session.title);
+    const mark = canvas.getByTestId('session-call');
+
+    await expect(timer).toBeVisible();
+    await expect(mark).toBeVisible();
+    await expect(mark).not.toContainElement(timer);
+    await expect(timer.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      title.getBoundingClientRect().bottom,
+    );
     await expect(
       canvas.getByRole('button', { name: /, in a Conversation$/ }),
     ).toBeVisible();

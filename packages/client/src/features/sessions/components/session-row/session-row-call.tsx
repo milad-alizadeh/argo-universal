@@ -43,35 +43,6 @@ export const withCallLabel = (
   call: SessionRowCall | undefined,
 ): string => (call ? `${label}, ${callWords(call)}` : label);
 
-// The call's running time; none while it connects, so the row never shows a clock stuck at 0:00.
-function CallTime({ startedAt, now }: SessionRowCall): React.ReactNode {
-  const clock = useClock(startedAt !== null, now);
-
-  return (
-    startedAt !== null && (
-      <Text role="row-detail" tone="muted">
-        {formatCallTime(startedAt, clock)}
-      </Text>
-    )
-  );
-}
-
-const LiveCall = (call: SessionRowCall): React.JSX.Element => (
-  <>
-    {call.indicator}
-    <CallTime {...call} />
-  </>
-);
-
-const MutedCall = (): React.JSX.Element => (
-  <>
-    <Icon name="voice-off" size="sm" tone="danger" />
-    <Text role="row-detail" tone="danger">
-      Muted
-    </Text>
-  </>
-);
-
 // Only the call mark animates and ticks, so the list does not redraw on each frame or second.
 export function SessionRowCallMark({
   call,
@@ -79,14 +50,35 @@ export function SessionRowCallMark({
   call: SessionRowCall;
 }): React.JSX.Element {
   return (
-    <View testID="session-call" className="flex-row items-center gap-1">
-      {call.muted ? <MutedCall /> : <LiveCall {...call} />}
+    <View testID="session-call" className="flex-row items-center">
+      {call.muted ? (
+        <Icon name="voice-off" size="sm" tone="danger" />
+      ) : (
+        call.indicator
+      )}
     </View>
   );
 }
 
-// The row's status, or the call's mark in its place while a call is attached.
-export const statusUnlessCalled = (
-  status: React.ReactNode,
-  call: SessionRowCall | undefined,
-): React.ReactNode => (call ? <SessionRowCallMark call={call} /> : status);
+// The clock stays in the metadata and updates independently of the list.
+export function SessionRowCallDetail({
+  startedAt,
+  now,
+  muted,
+}: SessionRowCall): React.ReactNode {
+  const clock = useClock(startedAt !== null && !muted, now);
+
+  if (muted) {
+    return (
+      <Text role="row-detail" tone="danger">
+        Muted
+      </Text>
+    );
+  }
+
+  return startedAt === null ? null : (
+    <Text role="row-detail" tone="muted">
+      {formatCallTime(startedAt, clock)}
+    </Text>
+  );
+}

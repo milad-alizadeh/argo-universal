@@ -10,10 +10,8 @@ export const listViewSymbols = {
   'flat-view': { sf: 'list.bullet', material: 'view_list' },
   'structure-view': { sf: 'square.grid.2x2', material: 'grid_view' },
   'tree-view': { sf: 'list.bullet.indent', material: 'account_tree' },
-  // The Sessions list's View options: One list, the Regular and Compact layouts, and the Archived and All statuses.
+  // The Sessions list's View options: One list, Archived, and All.
   'one-list': { sf: 'list.bullet', material: 'list' },
-  'regular-layout': { sf: 'rectangle.grid.1x2', material: 'view_agenda' },
-  'compact-layout': { sf: 'line.3.horizontal', material: 'view_headline' },
   archived: { sf: 'archivebox', material: 'archive' },
   'all-sessions': { sf: 'tray.2', material: 'all_inbox' },
 } as const;

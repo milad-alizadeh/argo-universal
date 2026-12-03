@@ -174,7 +174,7 @@ export const PhonePageFiltersTheView: Story = {
       canvas.getByRole('button', { name: /^Filter Sessions/ }),
     );
     await userEvent.click(
-      await screen.findByRole('menuitemradio', { name: 'Compact' }),
+      await screen.findByRole('menuitemradio', { name: 'One list' }),
     );
     await expect(
       await canvas.findByRole('button', { name: 'Filter Sessions, Changed' }),
@@ -183,7 +183,7 @@ export const PhonePageFiltersTheView: Story = {
       canvas.getByRole('button', { name: 'Filter Sessions, Changed' }),
     );
     await expect(
-      await screen.findByRole('menuitemradio', { name: 'Compact' }),
+      await screen.findByRole('menuitemradio', { name: 'One list' }),
     ).toHaveAttribute('aria-checked', 'true');
   },
 };

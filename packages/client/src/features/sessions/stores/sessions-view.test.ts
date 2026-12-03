@@ -28,17 +28,15 @@ const loadView = (
 const defaults: SessionsView = {
   group: 'project',
   status: 'active',
-  layout: 'regular',
 };
 
 const chosen: SessionsView = {
   group: 'none',
   status: 'all',
-  layout: 'compact',
 };
 
 describe('the Sessions view on this Device', () => {
-  it('is By project, Active and Regular when this Device kept none', async () => {
+  it('is By project and Active when this Device kept none', async () => {
     useMemoryStorage();
     await expect(loadView()).resolves.toEqual(defaults);
   });
@@ -46,6 +44,14 @@ describe('the Sessions view on this Device', () => {
   it('keeps a choice for the next App start', async () => {
     useMemoryStorage();
     chooseSessionsView(new QueryClient(), serverId, chosen);
+    await expect(loadView()).resolves.toEqual(chosen);
+  });
+
+  it('keeps filters from a view saved with a row layout', async () => {
+    useMemoryStorage().setItem(
+      viewKey,
+      JSON.stringify({ ...chosen, layout: 'compact' }),
+    );
     await expect(loadView()).resolves.toEqual(chosen);
   });
 
@@ -61,7 +67,7 @@ describe('the Sessions view on this Device', () => {
   });
 
   it('falls back to the default view when the kept view is not JSON', async () => {
-    useMemoryStorage().setItem(viewKey, 'compact');
+    useMemoryStorage().setItem(viewKey, '{');
     await expect(loadView()).resolves.toEqual(defaults);
   });
 

@@ -54,7 +54,7 @@ export function SessionsRootScreen({
                 viewState.view,
                 viewState.onViewChange,
               ).map((group) => ({
-                title: group.label ?? 'Layout',
+                title: group.label,
                 children: group.options.map((option) => ({
                   title: option.label,
                   icon: option.icon,

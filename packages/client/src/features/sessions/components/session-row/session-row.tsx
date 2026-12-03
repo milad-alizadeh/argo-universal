@@ -3,14 +3,12 @@ import {
   type ListItemProps,
 } from '@repo/kit/primitives/lists/list-item';
 import { memo } from 'react';
-import type * as React from 'react';
 import {
   type CalledRowProps,
   useSessionRowCall,
   withCallLabel,
 } from './session-row-call';
-import { CompactSessionRow } from './session-row-compact';
-import { regularEnds } from './session-row-ends';
+import { rowEnds } from './session-row-ends';
 import { SessionMark } from './session-row-mark';
 import { sessionRowMenu } from './session-row-menu';
 import { sessionMetaLine } from './session-row-meta-line';
@@ -39,8 +37,9 @@ function rowIdentity(props: CalledRow): RowIdentity {
   };
 }
 
-// Regular: the title line with the Session's time and status (its progress pie while it has plan steps left), then a meta line while it has anything to show.
-function RegularRow(props: CalledRow): React.JSX.Element {
+export const SessionRow = memo(function SessionRow(row: SessionRowProps) {
+  const call = useSessionRowCall(row.session.sessionId);
+  const props = { ...row, call };
   const sidebar = useSidebarRows();
 
   return (
@@ -49,23 +48,8 @@ function RegularRow(props: CalledRow): React.JSX.Element {
       {...sessionRowMenu(props)}
       {...sidebarDrawing(props.session.status, sidebar)}
       leading={<SessionMark {...props} />}
-      {...regularEnds(props, sidebar)}
+      {...rowEnds(props, sidebar)}
       metaAccessories={sessionMetaLine(props, sidebar)}
     />
   );
-}
-
-// A Conversation attached to the Session takes the status's place in either layout and joins the row's label.
-function SessionRowLayout(props: SessionRowProps): React.JSX.Element {
-  const call = useSessionRowCall(props.session.sessionId);
-
-  return props.layout === 'compact' ? (
-    <CompactSessionRow {...props} call={call} />
-  ) : (
-    <RegularRow {...props} call={call} />
-  );
-}
-
-export const SessionRow = memo(function SessionRow(props: SessionRowProps) {
-  return <SessionRowLayout {...props} />;
 });

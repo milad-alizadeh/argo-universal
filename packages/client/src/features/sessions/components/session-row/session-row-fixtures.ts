@@ -90,11 +90,6 @@ export const selectedSession = {
   selected: true,
 } satisfies SessionRowFixture;
 
-export const compactSession = {
-  ...runningSession,
-  layout: 'compact',
-} satisfies SessionRowFixture;
-
 const issueTracker = { pluginId: 'issue-tracker', pluginName: 'Issue tracker' };
 
 // The Issue tracker's glyph, which leads its items.
@@ -156,24 +151,6 @@ export const pluginItemsSession = {
   plugins: {
     items: [issueItem, previewItem, coverageItem],
     more: [lintItem, moreIssueItem],
-  },
-} satisfies SessionRowFixture;
-
-export const pluginItemsCompactSession = {
-  ...pluginItemsSession,
-  layout: 'compact',
-} satisfies SessionRowFixture;
-
-// Every item at its longest: the title keeps its room, the one item that fits truncates, and the rest join "+N".
-export const longPluginItemsCompactSession = {
-  ...pluginItemsCompactSession,
-  session: { ...pluginItemsCompactSession.session, title: 'Sync the Feed' },
-  plugins: {
-    items: pluginItemsSession.plugins.items.map((plugin) => ({
-      ...plugin,
-      item: { ...plugin.item, text: plugin.item.text.padEnd(40, ' long') },
-    })),
-    more: pluginItemsSession.plugins.more,
   },
 } satisfies SessionRowFixture;
 

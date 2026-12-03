@@ -73,8 +73,6 @@ export interface RowsLook {
   density: ListDensity;
   // This List's rows draw as one line: compact density, on a wide window or in a sidebar, and never as a popover's menu rows.
   compact: boolean;
-  // A row that asks for the sidebar's drawing is compact at every width.
-  compactSidebarRows: boolean;
 }
 
 export interface InsetLook {
@@ -109,7 +107,6 @@ export function rowsLook(
   return {
     density,
     compact: oneLine && roomyOf(input, place),
-    compactSidebarRows: oneLine,
   };
 }
 

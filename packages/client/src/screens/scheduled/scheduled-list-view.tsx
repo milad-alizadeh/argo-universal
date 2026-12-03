@@ -229,7 +229,7 @@ function ScheduleRows(props: ScheduledListViewProps): ReactElement {
   return (
     <List
       fit={false}
-      {...sessionsListLook('regular', gutterHeld ? 'inset' : 'padded')}
+      {...sessionsListLook(gutterHeld ? 'inset' : 'padded')}
       paddingTop={sessionsListTopPadding}
       items={items}
       getSectionKey={entrySections(items)}
