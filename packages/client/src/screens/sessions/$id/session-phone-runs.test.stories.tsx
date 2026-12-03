@@ -72,7 +72,7 @@ export const ControlsRunsAndOpensTheTerminalInTheSheet: Story = {
     await expect(stop).toHaveBeenCalledWith('web');
 
     await context.userEvent.click(
-      sheet.getByRole('button', { name: 'Open web Terminal' }),
+      sheet.getByRole('button', { name: /^Open web Terminal,/ }),
     );
 
     await expect(

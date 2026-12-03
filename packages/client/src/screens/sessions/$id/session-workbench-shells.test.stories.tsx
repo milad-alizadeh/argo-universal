@@ -89,7 +89,7 @@ const newTerminal = 'New Terminal';
 
 const firstShell = 'Shell 1';
 
-const reopenFirstShell = 'Open Shell 1 shell';
+const reopenFirstShell = 'Open Shell 1';
 
 export const OpensFromHeaderAndInspectorAndClosesEachShellIndependently: Story =
   {
@@ -182,6 +182,7 @@ export const OpensInThePhoneRunsSheet: Story = {
 
     await settleOverlays(row);
     await context.userEvent.click(row);
+    await expect(await sheet.findByText(newTerminal)).toBeVisible();
     await context.userEvent.click(
       await sheet.findByRole('button', { name: newTerminal }),
     );
