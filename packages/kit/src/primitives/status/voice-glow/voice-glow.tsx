@@ -52,6 +52,7 @@ export function VoiceGlow(props: VoiceGlowProps): ReactElement {
 }
 
 const glowLift = 16;
+
 // Feather the lower edge now that it sits inside the window.
 const fadeMask = `linear-gradient(to bottom, transparent, black ${voiceGlowFadeHeight}px, black calc(100% - ${glowLift}px), transparent)`;
 
