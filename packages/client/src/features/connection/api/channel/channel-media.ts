@@ -77,6 +77,7 @@ export class ChannelMedia {
 
   private abandon(path: string): void {
     this.failed.delete(path);
+
     if (this.preloaded.has(path)) return;
     this.reading.get(path)?.abort();
     this.reading.delete(path);
@@ -96,15 +97,23 @@ export class ChannelMedia {
       this.failed.delete(path);
       this.heard(path);
     } catch (cause) {
-      // Forgotten, so the next watcher reads again. A read stopped on purpose is not an error.
-      if (this.reading.get(path) === reading) this.reading.delete(path);
-
-      if (!reading.signal.aborted) {
-        if (this.listeners.get(path)?.size) this.failed.add(path);
-        this.heard(path);
-        console.error(`Could not read ${path} from the Server`, cause);
-      }
+      this.reportReadFailure(path, reading, cause);
     }
+  }
+
+  private reportReadFailure(
+    path: string,
+    reading: AbortController,
+    cause: unknown,
+  ): void {
+    // Forgotten, so the next watcher reads again. A read stopped on purpose is not an error.
+    if (this.reading.get(path) === reading) this.reading.delete(path);
+
+    if (reading.signal.aborted) return;
+
+    if (this.listeners.get(path)?.size) this.failed.add(path);
+    this.heard(path);
+    console.error(`Could not read ${path} from the Server`, cause);
   }
 
   private heard(path: string): void {

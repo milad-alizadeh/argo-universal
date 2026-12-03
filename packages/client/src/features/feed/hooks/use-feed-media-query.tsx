@@ -46,6 +46,7 @@ function useMessageImage(
 ): { blob: BlobRef } | null | undefined {
   const trpc = useTRPC();
   const sessionId = use(MediaSessionContext);
+
   const query = useQuery({
     ...trpc.media.messageImage.queryOptions(
       id ? { sessionId, id, href } : skipToken,

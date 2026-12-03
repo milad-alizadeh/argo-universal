@@ -58,12 +58,14 @@ it('answers an empty URL and starts nothing when it is only asked', () => {
 
 it('reports a failed Blob read to watchers and clears the failure on a successful retry', async () => {
   const path = '/blobs/a';
+
   const read = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(new Response(null, { status: 404 }))
     .mockResolvedValueOnce(
       new Response('png', { headers: { 'content-type': 'image/png' } }),
     );
+
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   const media = new ChannelMedia(read);
   const changed = vi.fn<() => void>();

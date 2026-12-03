@@ -1,4 +1,4 @@
-import type { ContentBlock, ImageContent } from '@repo/contracts';
+import type { ContentBlock } from '@repo/contracts';
 import { withOccurrenceKeys } from '@repo/kit/occurrence-keys';
 import { ResourceCode as FeedCodeBlock } from '@repo/kit/primitives/content/code';
 import { resourceIcon, resourceName } from '@repo/kit/primitives/content/code';
@@ -6,25 +6,21 @@ import {
   Markdown,
   type MarkdownProps,
 } from '@repo/kit/primitives/content/markdown';
-import { Grid } from '@repo/kit/primitives/layout/grid';
-import { useWide } from '@repo/kit/use-wide/use-wide';
+import { SizeClass } from '@repo/kit/size-class/size-class';
 import type * as React from 'react';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import {
-  type FeedImageSource,
-  type FeedMediaSource,
-  feedMediaKey,
+  isFeedImage,
   mediaInText,
   mediaOfLink,
-  uniqueMedia,
 } from '../../view/feed-media-links';
 import { imageKeyAt } from '../../view/keyed-image';
 import { FeedDisclosure } from '../feed-disclosure';
 import { FeedImage } from '../feed-image';
-import { FeedMediaImage } from '../feed-media/feed-media-image';
 import { FeedMediaList } from '../feed-media/feed-media-list';
 import { UnsupportedFeedContent } from '../feed-notice/feed-notice';
+import { MessageImageGrid } from './message-image-grid';
 
 type ResourceLinkBlock = Extract<ContentBlock, { type: 'resource_link' }>;
 
@@ -106,7 +102,9 @@ function TextMedia({
   return (
     <FeedMediaList
       sources={
-        gatherImages ? sources.filter((source) => !isImage(source)) : sources
+        gatherImages
+          ? sources.filter((source) => !isFeedImage(source))
+          : sources
       }
       rowId={rowId}
     />
@@ -148,9 +146,6 @@ interface FeedContentBlockProps extends TextDrawing {
   imageKey?: string;
 }
 
-const isImage = (source: FeedMediaSource): source is FeedImageSource =>
-  source.kind === 'local-image' || source.kind === 'web-image';
-
 const markdown = (
   text: string,
   {
@@ -184,14 +179,15 @@ function FeedContentBlock({
   block,
   imageKey,
   ...drawing
-}: FeedContentBlockProps): React.JSX.Element {
+}: FeedContentBlockProps): React.JSX.Element | null {
   if (block.type === 'text') return markdown(block.text, drawing);
 
   if (drawing.gatherImages && block.type === 'image') return null;
 
   if (drawing.gatherImages && block.type === 'resource_link') {
     const media = mediaOfLink(block);
-    if (media && isImage(media)) return null;
+
+    if (media && isFeedImage(media)) return null;
   }
 
   return block.type === 'resource_link' ? (
@@ -236,7 +232,14 @@ interface FeedContentProps {
   rowId?: string;
 }
 
-export function FeedContent({
+export function FeedContent(props: FeedContentProps): React.JSX.Element {
+  const compact = <FeedContentDrawing {...props} grid />;
+  const wide = <FeedContentDrawing {...props} />;
+
+  return <SizeClass compact={compact} medium={compact} wide={wide} />;
+}
+
+function FeedContentDrawing({
   content,
   streaming = false,
   renderFence,
@@ -244,9 +247,9 @@ export function FeedContent({
   tone,
   rowId,
   messageImageRowId,
-}: FeedContentProps): React.JSX.Element {
-  const wide = useWide();
-  const compactMessage = wide ? undefined : messageImageRowId;
+  grid,
+}: FeedContentProps & { grid?: boolean }): React.JSX.Element {
+  const compactMessage = grid ? messageImageRowId : undefined;
 
   return (
     <View className="gap-2.5">
@@ -265,83 +268,5 @@ export function FeedContent({
         <MessageImageGrid content={content} rowId={compactMessage} />
       )}
     </View>
-  );
-}
-
-interface MessageImageGridProps {
-  content: readonly ContentBlock[];
-  rowId: string;
-}
-
-function messageImageSources(block: ContentBlock): FeedImageSource[] {
-  if (block.type === 'text') return mediaInText(block.text).filter(isImage);
-  if (block.type !== 'resource_link') return [];
-  const source = mediaOfLink(block);
-
-  return source && isImage(source) ? [source] : [];
-}
-
-type GridImage = { key: string } & (
-  | { image: ImageContent }
-  | { source: FeedImageSource }
-);
-
-function gridImages(
-  content: readonly ContentBlock[],
-  rowId: string,
-): GridImage[] {
-  const sources = content.map(messageImageSources);
-  const named = new Map(
-    uniqueMedia(sources.flat())
-      .filter(isImage)
-      .map((source) => [feedMediaKey(source), source]),
-  );
-
-  return content.flatMap((block, index): GridImage[] => {
-    if (block.type === 'image')
-      return [{ key: imageKeyAt(rowId, index), image: block }];
-
-    return (sources[index] ?? []).flatMap((image): GridImage[] => {
-      const key = feedMediaKey(image);
-      const source = named.get(key);
-      named.delete(key);
-
-      return source ? [{ key, source }] : [];
-    });
-  });
-}
-
-// Named images and attached images share one two-column Grid under the message.
-function MessageImageGrid({
-  content,
-  rowId,
-}: MessageImageGridProps): React.JSX.Element | null {
-  const images = useMemo(() => gridImages(content, rowId), [content, rowId]);
-  if (!images.length) return null;
-  const inGrid = images.length > 1;
-  const items = images.map((item) =>
-    'image' in item ? (
-      <FeedImage
-        key={item.key}
-        image={item.image}
-        imageKey={item.key}
-        size={inGrid ? 'grid' : 'feed'}
-      />
-    ) : (
-      <FeedMediaImage
-        key={item.key}
-        source={item.source}
-        rowId={rowId}
-        inGrid={inGrid}
-      />
-    ),
-  );
-
-  return inGrid ? (
-    <Grid columns={2} gap={2}>
-      {items}
-    </Grid>
-  ) : (
-    <>{items}</>
   );
 }

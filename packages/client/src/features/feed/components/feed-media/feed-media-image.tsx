@@ -27,17 +27,11 @@ interface ImageCardProps {
  * An image by its address, kept in the Device's image cache. Until it loads, and for good when it cannot, its name
  * stands in and it does not open. A press opens it in the lightbox.
  */
-function ImageCard({
-  name,
-  uri,
-  unavailable,
-  inGrid,
-  onError,
-}: ImageCardProps): React.JSX.Element {
+function ImageCard(props: ImageCardProps): React.JSX.Element {
+  const { name, uri, unavailable, inGrid, onError } = props;
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
-  const [size, setSize] = useState<ImageSize>({});
-  const [loaded, setLoaded] = useState(false);
+  const [size, setSize] = useState<ImageSize>();
   const broken = Boolean(unavailable) || failed;
   const drawn = uri !== '' && !broken;
 
@@ -48,7 +42,7 @@ function ImageCard({
         aria-label={
           broken ? `${name}, image unavailable` : `Open image, ${name}`
         }
-        disabled={!drawn || !loaded}
+        disabled={!drawn || !size}
         onPress={() => setOpen(true)}
         className={`${thumbnailClassName} ${inGrid ? 'w-full' : 'w-30'}`}
       >
@@ -59,24 +53,20 @@ function ImageCard({
             accessible={false}
             recyclingKey={uri}
             style={fill}
-            onError={() => {
-              if (onError) onError();
-              else setFailed(true);
-            }}
+            onError={onError ?? (() => setFailed(true))}
             onLoad={({ source }) => {
               setSize({ width: source.width, height: source.height });
-              setLoaded(true);
             }}
           />
         ) : null}
         {broken && <ImageUnavailable />}
-        {!loaded && <NameCard name={name} />}
+        {!size && <NameCard name={name} />}
         <View
           aria-hidden
           className="pointer-events-none absolute inset-0 rounded-lg border border-border"
         />
       </Pressable>
-      {open && (
+      {open && size && (
         <OpenImage
           open
           onOpenChange={setOpen}

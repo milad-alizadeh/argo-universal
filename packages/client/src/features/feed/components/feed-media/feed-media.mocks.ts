@@ -25,6 +25,7 @@ export const storyWebImageUrl = storyPosterUri.startsWith('/')
 
 // An address that never answers, so its image cannot load.
 export const storyMissingImageUrl = 'https://images.invalid/chart.png';
+
 export const storyServerImageUrl = 'https://images.invalid/server-image.png';
 
 const blobOf = (blobId: string, mime: string): BlobRef => ({
@@ -49,9 +50,9 @@ export const storyPaths = {
 const localBlobs = new Map<string, BlobRef>([
   [storyPaths.recording, storyVideoBlob],
   [storyPaths.screenshot, storyImageBlob],
-  ['/tmp/A · Checkout.png', storyImageBlob],
-  ['/tmp/B · Settings.png', storyImageBlob],
-  ['/tmp/C · Changes.png', storyImageBlob],
+  ['/Users/me/argo/A · Checkout.png', storyImageBlob],
+  ['/Users/me/argo/B · Settings.png', storyImageBlob],
+  ['/Users/me/argo/C · Changes.png', storyImageBlob],
   [storyServerImageUrl, storyImageBlob],
 ]);
 
@@ -74,7 +75,7 @@ export const storyFeedMedia: FeedMedia = {
     return blob ? { blob } : null;
   },
   useMessageImage: (id, href) => {
-    if (!id) return undefined;
+    if (!id) return;
     const blob = localBlobs.get(href);
 
     return blob ? { blob } : null;

@@ -83,15 +83,22 @@ export const UnloadableImage: Story = {
 export const OpensOnlineImageThroughServer = {
   play: async ({ canvas, canvasElement }: PlayContext): Promise<void> => {
     await settleLayout(layoutWidths.phone);
-    const image = canvas.getByRole('button', {
-      name: 'Open image, Server fallback',
-    });
-    await waitFor(() => expect(image).toBeEnabled(), { timeout: 10_000 });
-    await userEvent.click(image);
+
+    const image = { name: 'Open image, Server fallback' };
+
+    await waitFor(
+      () => expect(canvas.getByRole('button', image)).toBeEnabled(),
+      {
+        timeout: 10_000,
+      },
+    );
+    await userEvent.click(canvas.getByRole('button', image));
+
     const dialog = await within(canvasElement.ownerDocument.body).findByRole(
       'dialog',
       { name: 'Server fallback' },
     );
+
     await expect(
       within(dialog).getByRole('img', { name: 'Server fallback' }),
     ).toHaveAttribute('src', storyPosterUri);
@@ -102,9 +109,11 @@ export const LocalImagesOnPhone: Story = {
   args: imageAnswer,
   play: async ({ canvas, canvasElement }: PlayContext): Promise<void> => {
     await settleLayout(layoutWidths.phone);
+
     const unavailable = await canvas.findByRole('button', {
       name: 'Outside the Checkout, image unavailable',
     });
+
     await expect(unavailable).toBeDisabled();
 
     const [first, second, third, fourth] = [
@@ -113,6 +122,7 @@ export const LocalImagesOnPhone: Story = {
       ),
       unavailable,
     ].map((tile) => tile.getBoundingClientRect());
+
     await expect(first?.right).toBeLessThan(second?.left ?? 0);
     await expect(third?.right).toBeLessThan(fourth?.left ?? 0);
     await expect(second?.bottom).toBeLessThan(third?.top ?? 0);

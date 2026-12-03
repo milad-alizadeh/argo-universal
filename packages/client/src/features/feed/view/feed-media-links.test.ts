@@ -114,8 +114,8 @@ it('keeps the posted image when its path is linked first or its image is wrapped
       posted: true,
     },
   ]);
-  expect(mediaInText('![Recording](/tmp/run.mov)')).toEqual([
-    { kind: 'local', path: '/tmp/run.mov', name: 'Recording' },
+  expect(mediaInText('![Recording](/Users/me/run.mov)')).toEqual([
+    { kind: 'local', path: '/Users/me/run.mov', name: 'Recording' },
   ]);
 });
 

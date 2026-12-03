@@ -123,9 +123,9 @@ export const imageAnswer = {
         type: 'text',
         text: [
           'Here are the screenshots.',
-          '![Checkout](</tmp/A · Checkout.png>)',
-          '![Settings](</tmp/B · Settings.png>)',
-          '![Changes](</tmp/C · Changes.png>)',
+          '![Checkout](</Users/me/argo/A · Checkout.png>)',
+          '![Settings](</Users/me/argo/B · Settings.png>)',
+          '![Changes](</Users/me/argo/C · Changes.png>)',
           `![Outside the Checkout](${storyPaths.refused})`,
         ].join('\n\n'),
       },

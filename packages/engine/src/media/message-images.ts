@@ -33,8 +33,9 @@ function imageDestination(href: string): string | undefined {
 
 function postsImage(text: string, destination: string): boolean {
   let found = false;
-  walkTokens(lexer(text), (token): void => {
+  void walkTokens(lexer(text), (token): void => {
     const onlineLink = !destination.startsWith('/') && token.type === 'link';
+
     if (
       (token.type === 'image' || onlineLink) &&
       'href' in token &&

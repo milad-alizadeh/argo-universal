@@ -124,6 +124,7 @@ async function readImage(
   if (!opened.isFile() || opened.size > imageLimit(deps, mime)) return null;
 
   const chunks: Buffer[] = [];
+
   for await (const bytes of file.createReadStream({
     start: 0,
     end: opened.size,
