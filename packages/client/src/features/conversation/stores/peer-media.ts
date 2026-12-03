@@ -71,7 +71,7 @@ interface PeerStateConnection {
 }
 
 // Calls the listener once, when media first reaches the provider.
-export function watchPeerConnected(
+function watchPeerConnected(
   peer: PeerStateConnection,
   connected: () => void,
 ): void {
@@ -99,10 +99,7 @@ export const peerStateWatchers = (
 });
 
 // Only a failed peer needs a new offer. An ICE disconnection may recover on its own.
-export function watchPeerFailure(
-  peer: PeerStateConnection,
-  failed: () => void,
-): void {
+function watchPeerFailure(peer: PeerStateConnection, failed: () => void): void {
   peer.addEventListener('connectionstatechange', () => {
     if (peer.connectionState === 'failed') failed();
   });

@@ -5,10 +5,8 @@ import { Pressable, Text } from 'react-native';
 import { expect, waitFor } from 'storybook/test';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
 import { callIn, statusOf } from '../utils/session-conversation.test.mocks';
-import {
-  ConversationConnectionHost,
-  unreachedFailure,
-} from './desktop-conversation-provider';
+import { ConversationConnectionHost } from './desktop-conversation-provider';
+import { unreachedFailure } from './use-ends-unreached';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
 // A short limit, so a story waits moments for a voice that never connects.

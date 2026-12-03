@@ -28,7 +28,7 @@ const noLevels: VoiceLevels = { input: 0, output: 0 };
 const percent = 100;
 
 // Media normally reaches the provider within two seconds of the answer. Past this, the network is blocking it.
-export const voiceConnectLimitMs = 10_000;
+const voiceConnectLimitMs = 10_000;
 
 const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
   volume: volume / percent,
