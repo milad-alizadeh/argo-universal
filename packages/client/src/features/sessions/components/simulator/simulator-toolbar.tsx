@@ -17,12 +17,21 @@ function deviceActions({
   status,
   onSelect,
 }: Pick<SessionSimulator, 'status' | 'onSelect'>): MenuAction[] {
-  return status.devices.map((device) => ({
-    label: deviceTitle(device),
-    icon: device.family === 'ipad' ? 'ipad' : 'phone',
-    selected: device.udid === status.selected,
-    onPress: () => onSelect(device.udid),
-  }));
+  return status.devices.map((device) => {
+    const label = deviceTitle(device);
+
+    return {
+      label,
+      icon: device.family === 'ipad' ? 'ipad' : 'phone',
+      selected: device.udid === status.selected,
+      content: (
+        <Text className="flex-1" numberOfLines={1}>
+          {label}
+        </Text>
+      ),
+      onPress: () => onSelect(device.udid),
+    };
+  });
 }
 
 // The chip above the preview: iPhone and iPad together, booted first.
