@@ -27,7 +27,9 @@ export function SectionModalPage({
   const [host] = useState(() =>
     typeof document === 'undefined' ? null : pageHost(),
   );
+
   const [container, setContainer] = useState<HTMLElement | null>(null);
+
   const placeHost = useCallback(
     (slot: HTMLDivElement | null): void => {
       if (!slot || !host) return;
