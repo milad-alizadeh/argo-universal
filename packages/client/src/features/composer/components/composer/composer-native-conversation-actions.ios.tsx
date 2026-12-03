@@ -27,6 +27,7 @@ import {
 import { useNativeTheme } from '@repo/kit/native-theme';
 import { Icon } from '@repo/kit/primitives/content/icon';
 import { liquidGlassAvailable } from '@repo/kit/primitives/content/liquid-glass';
+import { TextClassContext } from '@repo/kit/primitives/content/text';
 import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
 import { useId, type JSX } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -269,15 +270,16 @@ function GlassAction({
         ]}
       >
         <RNHostView matchContents>
-          <View
-            pointerEvents="none"
-            className={solid ? 'text-primary-foreground' : 'text-foreground'}
-          >
-            <Icon
-              name={action.icon}
-              size="sm"
-              tone={action.icon === 'voice-off' ? 'danger' : undefined}
-            />
+          <View pointerEvents="none">
+            <TextClassContext
+              value={solid ? 'text-primary-foreground' : 'text-foreground'}
+            >
+              <Icon
+                name={action.icon}
+                size="sm"
+                tone={action.icon === 'voice-off' ? 'danger' : undefined}
+              />
+            </TextClassContext>
           </View>
         </RNHostView>
       </ZStack>
