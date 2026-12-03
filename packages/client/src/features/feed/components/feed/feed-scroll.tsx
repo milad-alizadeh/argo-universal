@@ -170,6 +170,7 @@ export interface FeedScrollProps extends EntryDrawing {
 
 function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
   const headerHeight = useFloatingHeaderHeight();
+
   const topInset =
     props.opensAtStart || props.alignItemsAtEnd ? 0 : headerHeight;
 
