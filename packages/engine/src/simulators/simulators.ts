@@ -24,6 +24,7 @@ import {
   defaultSwipeMs,
   deviceToOpen,
   failureOf,
+  isUsingDevice,
   newCheckoutSimulator,
   type Opening,
   type PlayRequest,
@@ -88,7 +89,6 @@ export class Simulators {
     }
   }
 
-  // Opens a device for the Checkout: the one named, else the last one shown, else the first booted iPhone.
   public select(
     checkout: RunCheckout,
     { udid }: { udid?: string },
@@ -96,12 +96,10 @@ export class Simulators {
     return this.open(checkout, { udid, play: false, rebuild: false });
   }
 
-  // Starts or reuses the Checkout's Metro Run and opens the app on a device, building the native app only when it must.
   public play(checkout: RunCheckout, request: PlayRequest): Promise<void> {
     return this.open(checkout, { ...request, play: true, rebuild: false });
   }
 
-  // Builds the native app again on the open device, then opens it on this Checkout's Metro.
   public rebuildNative(checkout: RunCheckout): Promise<void> {
     const { selected } = this.stateOf(checkout);
 
@@ -110,7 +108,6 @@ export class Simulators {
     return this.open(checkout, { udid: selected, play: true, rebuild: true });
   }
 
-  // Shuts the device down. The Checkout's Runs are not its business.
   public async shutdown(checkout: RunCheckout, udid: string): Promise<void> {
     const known = (await this.input.host.list()).some(
       (device) => device.udid === udid,
@@ -317,7 +314,11 @@ export class Simulators {
   ): Promise<void> {
     const current = (): boolean => state.generation === request.generation;
 
-    if (this.deviceInUse(state, request.device))
+    if (
+      [...this.checkouts.values()].some(
+        (other) => other !== state && isUsingDevice(other, request.device),
+      )
+    )
       return this.show(checkout, state, takenDevice);
 
     try {
@@ -335,17 +336,6 @@ export class Simulators {
       if (current())
         this.show(checkout, state, failureOf(error, request.runName));
     }
-  }
-
-  private deviceInUse(state: CheckoutSimulator, device: string): boolean {
-    return [...this.checkouts.values()].some(
-      (other) =>
-        other !== state &&
-        other.selected === device &&
-        (other.phase?.kind === 'starting' ||
-          other.phase?.kind === 'live' ||
-          other.phase?.kind === 'reconnecting'),
-    );
   }
 
   private keepLinked(

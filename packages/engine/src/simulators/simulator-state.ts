@@ -101,6 +101,15 @@ export const isShowing = (
   state.phase !== null &&
   state.phase.kind !== 'failed';
 
+export const isUsingDevice = (
+  state: CheckoutSimulator,
+  device: string,
+): boolean =>
+  state.selected === device &&
+  (state.phase?.kind === 'starting' ||
+    state.phase?.kind === 'live' ||
+    state.phase?.kind === 'reconnecting');
+
 // Shown when another Checkout's app holds the device; nothing was started, so no Run is to blame.
 export const takenDevice: SimulatorPhase = failureOf(
   new StartFailure(

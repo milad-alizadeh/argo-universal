@@ -9,31 +9,21 @@ import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import type { SessionSimulator } from './simulator-types';
 
-const familyTitle = { iphone: 'iPhone', ipad: 'iPad' } as const;
+const deviceTitle = ({ name, iosVersion }: SimulatorDevice): string =>
+  iosVersion ? `${name} · iOS ${iosVersion}` : name;
 
-// Booted devices first, as the Server lists them; each family is a headed section.
+// Booted devices come first, in the order the Server lists them.
 function deviceActions({
   status,
   onSelect,
 }: Pick<SessionSimulator, 'status' | 'onSelect'>): MenuAction[] {
   return status.devices.map((device) => ({
-    label: device.name,
+    label: deviceTitle(device),
     icon: device.family === 'ipad' ? 'ipad' : 'phone',
     selected: device.udid === status.selected,
-    count: deviceState(device, status.selected),
-    section: { title: familyTitle[device.family] },
     onPress: () => onSelect(device.udid),
   }));
 }
-
-const deviceState = (
-  device: SimulatorDevice,
-  selected: string | null,
-): string => {
-  if (device.udid === selected) return 'Selected';
-
-  return device.booted ? 'Running' : 'Off';
-};
 
 // The chip above the preview: iPhone and iPad together, booted first.
 export function DeviceChip({
@@ -50,7 +40,7 @@ export function DeviceChip({
       align="start"
       trigger={
         <MenuTrigger
-          label={open?.name ?? 'Choose a device'}
+          label={open ? deviceTitle(open) : 'Choose a device'}
           icon={open?.family === 'ipad' ? 'ipad' : 'phone'}
         />
       }

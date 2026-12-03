@@ -26,6 +26,4 @@ export interface SessionSimulator {
   skin?: SimulatorSkin | null;
   // The live video of the open device, which takes the person's touches.
   renderScreen: () => ReactNode;
-  // Fixes the clock the startup steps count from; stories and tests set it.
-  now?: number;
 }

@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { arch } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import type { createProjectHashAsync } from '@expo/fingerprint';
 import { shellEnvironment } from '../agents';
 import type { NativeToolchain } from './play-ports';
 import { appContainer } from './simctl-host';
@@ -276,7 +277,7 @@ function toolchainTag(): Promise<string> {
 const requireFromToolchain = createRequire(import.meta.url);
 
 function fingerprint(root: string): Promise<string> {
-  const expo: typeof import('@expo/fingerprint') =
+  const expo: { createProjectHashAsync: typeof createProjectHashAsync } =
     requireFromToolchain('@expo/fingerprint');
 
   return expo.createProjectHashAsync(root, {

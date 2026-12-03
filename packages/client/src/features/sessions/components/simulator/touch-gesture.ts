@@ -25,6 +25,9 @@ export function gestureOf(
     kind: 'swipe',
     from,
     to,
-    durationMs: Math.min(longestSwipeMs, Math.max(shortestSwipeMs, elapsedMs)),
+    durationMs: Math.min(
+      longestSwipeMs,
+      Math.max(shortestSwipeMs, Math.round(elapsedMs)),
+    ),
   };
 }

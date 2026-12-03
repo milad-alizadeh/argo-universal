@@ -39,18 +39,32 @@ const familyOf = (
   return label.startsWith('iPad') ? 'ipad' : undefined;
 };
 
+const iosRelease = /\.iOS-(\d+(?:-\d+){0,2})(?:-|$)/u;
+
 // The iPhones and iPads of every iOS runtime. Another person's booted device is listed like any other.
 export function devicesOf(listing: DeviceListing): SimulatorDevice[] {
-  return Object.entries(listing.devices)
-    .filter(([runtime]) => runtime.includes('iOS'))
-    .flatMap(([, devices]) => devices)
-    .flatMap(({ udid, name, state, isAvailable, deviceTypeIdentifier }) => {
+  return Object.entries(listing.devices).flatMap(([runtime, devices]) => {
+    const version = iosRelease.exec(runtime)?.[1];
+
+    return version
+      ? devicesOfRuntime(devices, version.replaceAll('-', '.'))
+      : [];
+  });
+}
+
+function devicesOfRuntime(
+  devices: DeviceListing['devices'][string],
+  iosVersion: string,
+): SimulatorDevice[] {
+  return devices.flatMap(
+    ({ udid, name, state, isAvailable, deviceTypeIdentifier }) => {
       const family = familyOf(deviceTypeIdentifier, name);
 
       return family && isAvailable !== false
-        ? [{ udid, name, family, booted: state === 'Booted' }]
+        ? [{ udid, name, family, booted: state === 'Booted', iosVersion }]
         : [];
-    });
+    },
+  );
 }
 
 // `simctl` says a device already in the state asked for is "in current state: Booted" or "Shutdown"; that is the state wanted.
@@ -80,7 +94,16 @@ export const simctlHost: SimulatorHost = {
     });
   },
   launchApp: async (udid, bundleId) => {
-    await simctl('launch', udid, bundleId);
+    await simctl('launch', udid, bundleId).catch(async (cause: Error) => {
+      const installed = await appContainer(udid, bundleId).catch(() => null);
+
+      throw new Error(
+        installed
+          ? 'The app could not open on this device.'
+          : 'The app is not installed on this device. Choose another device or install the app.',
+        { cause },
+      );
+    });
   },
 };
 

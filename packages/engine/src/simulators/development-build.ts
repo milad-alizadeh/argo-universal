@@ -90,6 +90,7 @@ async function startPlay(
 
   const { signal } = state.cancel;
   const on = { udid: device, bundleId: target.bundleId };
+
   const held =
     heldElsewhere(surface, checkout, on) ||
     (await heldAcrossRestart(surface, play, { checkout, on }));

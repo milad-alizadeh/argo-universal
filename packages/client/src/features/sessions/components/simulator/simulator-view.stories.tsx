@@ -34,7 +34,6 @@ function Frame({ simulator, compact }: Props): ReactElement {
 
 const simulator = {
   status: agentDriving,
-  now: 72_000,
   onOpen: fn(),
   onSelect: fn(),
   onPlay: fn(),

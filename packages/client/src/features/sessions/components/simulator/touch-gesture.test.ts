@@ -19,3 +19,12 @@ it('reads a drag as one swipe whose time is kept within what the device accepts'
     },
   );
 });
+
+it('rounds fractional pointer event times to milliseconds accepted by the Server', () => {
+  expect(
+    gestureOf({ x: 0.5, y: 0.8 }, { x: 0.5, y: 0.2 }, 220.75),
+  ).toMatchObject({
+    kind: 'swipe',
+    durationMs: 221,
+  });
+});

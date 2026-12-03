@@ -6,7 +6,7 @@ import { SimulatorSkinFrame } from './simulator-skin-frame';
 import {
   MetroStopped,
   StartupFailure,
-  StartupSteps,
+  StartupStatus,
 } from './simulator-stage-states';
 import type { SessionSimulator } from './simulator-types';
 
@@ -40,7 +40,7 @@ function Message({
 
   switch (phase.kind) {
     case 'starting':
-      return <StartupSteps steps={phase.steps} now={simulator.now} />;
+      return <StartupStatus steps={phase.steps} />;
     case 'failed':
       return (
         <StartupFailure

@@ -12,6 +12,7 @@ export const iphone17Pro: SimulatorDevice = {
   name: 'iPhone 17 Pro',
   family: 'iphone',
   booted: true,
+  iosVersion: '27.2',
 };
 
 export const iphone17: SimulatorDevice = {
@@ -19,6 +20,7 @@ export const iphone17: SimulatorDevice = {
   name: 'iPhone 17',
   family: 'iphone',
   booted: true,
+  iosVersion: '27.1',
 };
 
 export const iphone17ProMax: SimulatorDevice = {
@@ -26,6 +28,7 @@ export const iphone17ProMax: SimulatorDevice = {
   name: 'iPhone 17 Pro Max',
   family: 'iphone',
   booted: false,
+  iosVersion: '27.2',
 };
 
 export const ipadPro13: SimulatorDevice = {
@@ -33,6 +36,7 @@ export const ipadPro13: SimulatorDevice = {
   name: 'iPad Pro 13-inch',
   family: 'ipad',
   booted: false,
+  iosVersion: '27.2',
 };
 
 export const ipadMini: SimulatorDevice = {
@@ -40,6 +44,7 @@ export const ipadMini: SimulatorDevice = {
   name: 'iPad mini',
   family: 'ipad',
   booted: false,
+  iosVersion: '27.2',
 };
 
 const devices = [iphone17Pro, iphone17, iphone17ProMax, ipadPro13, ipadMini];

@@ -16,6 +16,9 @@ it('lists the iPhones and iPads of iOS runtimes, booted or not, and nothing else
             'com.apple.CoreSimulator.SimDeviceType.iPad-mini',
         },
       ],
+      'com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4': [
+        { udid: 'F', name: 'iPhone Duo', state: 'Shutdown' },
+      ],
       'com.apple.CoreSimulator.SimRuntime.tvOS-27-2': [
         { udid: 'D', name: 'Apple TV', state: 'Shutdown' },
       ],
@@ -23,9 +26,34 @@ it('lists the iPhones and iPads of iOS runtimes, booted or not, and nothing else
   };
 
   expect(devicesOf(listing)).toEqual([
-    { udid: 'A', name: 'iPhone 17 Pro', family: 'iphone', booted: true },
-    { udid: 'B', name: 'iPad Pro 13-inch', family: 'ipad', booted: false },
-    { udid: 'E', name: 'My test device', family: 'ipad', booted: false },
+    {
+      udid: 'A',
+      name: 'iPhone 17 Pro',
+      family: 'iphone',
+      booted: true,
+      iosVersion: '27.2',
+    },
+    {
+      udid: 'B',
+      name: 'iPad Pro 13-inch',
+      family: 'ipad',
+      booted: false,
+      iosVersion: '27.2',
+    },
+    {
+      udid: 'E',
+      name: 'My test device',
+      family: 'ipad',
+      booted: false,
+      iosVersion: '27.2',
+    },
+    {
+      udid: 'F',
+      name: 'iPhone Duo',
+      family: 'iphone',
+      booted: false,
+      iosVersion: '27.2',
+    },
   ]);
 });
 

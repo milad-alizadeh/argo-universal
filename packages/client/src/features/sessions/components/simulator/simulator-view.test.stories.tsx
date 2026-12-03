@@ -13,6 +13,7 @@ import {
   personInControl,
   placeholderSkin,
   reconnectingLong,
+  startingNative,
 } from './simulator-view-fixtures';
 
 const simulator = {
@@ -39,6 +40,23 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+export const ShowsOnlyTheCurrentStartupStage: Story = {
+  args: { simulator: { ...simulator, status: startingNative } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Building native')).toBeVisible();
+    await expect(canvas.queryByText('Booting device')).toBeNull();
+    await expect(canvas.queryByText('Starting Metro')).toBeNull();
+    await expect(canvas.queryByText('Loading JavaScript')).toBeNull();
+  },
+};
+
+export const NamesTheDeviceAndItsIOSVersionInThePicker: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /^Device$/u }));
+    await expect(screen.getByText('iPhone 17 · iOS 27.1')).toBeVisible();
+  },
+};
 
 export const TakesControlThenHandsBack: Story = {
   play: async ({ args, canvas, userEvent }) => {

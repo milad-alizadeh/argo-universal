@@ -54,6 +54,11 @@ function useScreen(
   liveDevice: string | null,
 ): SessionSimulator['renderScreen'] {
   const client = useTRPCClient();
+  const trpc = useTRPC();
+  const tap = useMutation(trpc.simulator.tap.mutationOptions());
+  const swipe = useMutation(trpc.simulator.swipe.mutationOptions());
+
+  useSimulatorErrorToast([tap, swipe]);
 
   const listen = useCallback<SimulatorScreenProps['listen']>(
     (receive) => {
@@ -72,11 +77,9 @@ function useScreen(
   return () => (
     <SimulatorScreen
       listen={listen}
-      onTap={({ x, y }) =>
-        void client.simulator.tap.mutate({ sessionId, x, y })
-      }
+      onTap={({ x, y }) => tap.mutate({ sessionId, x, y })}
       onSwipe={(from, to, durationMs) =>
-        void client.simulator.swipe.mutate({ sessionId, from, to, durationMs })
+        swipe.mutate({ sessionId, from, to, durationMs })
       }
     />
   );
