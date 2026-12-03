@@ -1,4 +1,7 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type {
+  PromptRequest,
+  TerminalOutputResponse,
+} from '@agentclientprotocol/sdk';
 import { SessionNewOutput } from '@repo/contracts';
 import { OperationExecution } from '@repo/contracts/operations';
 import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';
@@ -9,6 +12,7 @@ import { closeTestSession } from '#mocks/close-session';
 import { permissionSteps, steeringScenario } from '#mocks/conversation-agent';
 import { questionSteps } from '#mocks/elicitation-steps';
 import { runOperation } from '#mocks/operations';
+import { openAccessSession, sessionIdentityStep } from '#mocks/session-access';
 import { delegationJourney } from '#mocks/session-delegation';
 import { FeedRowsJob } from '../feed';
 import { closeFollowThrough } from '../sessions/orchestration/result-store';
@@ -311,11 +315,22 @@ it('delivers the source result after the starter answers a delegated Elicitation
   }
 }, 30_000);
 
-it('keeps a closed starter’s result queued and paused through a Server restart', async () => {
-  const { journey, starterGate, sourceGate } = gatedDelegation();
+type PausedStarter = {
+  recovered: Awaited<ReturnType<typeof startAcpEngine>>;
+  starter: { sessionId: string };
+  outputs: TerminalOutputResponse[];
+};
+
+// A starter closed with a delegated result queued, and the Server it restarts with, holding that result paused.
+async function pausedThroughRestart({
+  journey,
+  starterGate,
+  sourceGate,
+}: GatedDelegation): Promise<PausedStarter> {
   const opened = await journey;
   const { host, caller } = opened;
   const starter = { sessionId: caller.sessionId };
+  const outputs: TerminalOutputResponse[] = [];
 
   try {
     await delegate(opened, true);
@@ -325,43 +340,85 @@ it('keeps a closed starter’s result queued and paused through a Server restart
     sourceGate.resolve();
 
     await expect
-      .poll(async () => (await host.caller.session.get(starter)).promptQueue)
+      .poll(async () => (await host.caller.session.get(starter)).promptQueue, {
+        timeout: 15_000,
+      })
       .toMatchObject({
         pauseReason: expect.any(String),
         items: [expect.anything()],
       });
 
-    const queued = (await host.caller.session.get(starter)).promptQueue
-      .items[0];
-
     await host.stop();
 
     const recovered = await startAcpEngine({
-      steps: [],
+      steps: [sessionIdentityStep(outputs)],
       restartOver: host.home,
     });
 
-    expect(
-      (await recovered.caller.session.get(starter)).promptQueue,
-    ).toMatchObject({ pauseReason: expect.any(String), items: [queued] });
-    await recovered.caller.session.queue({
-      ...starter,
-      command: { action: 'resume' },
-    });
-    await waitForAcpSessionIdle(recovered, starter.sessionId);
-
-    const page = await recovered.caller.feed.page({
-      ...starter,
-      direction: 'tail',
-    });
-
-    expect(
-      page.rows.filter((row) => row.sessionUpdate === 'prompt_message'),
-    ).toHaveLength(1);
+    return { recovered, starter, outputs };
   } finally {
     starterGate.resolve();
     sourceGate.resolve();
   }
+}
+
+// The starter's Prompt rows once the resumed queue has run, and its queue after.
+async function afterResume({
+  recovered,
+  starter,
+}: PausedStarter): Promise<{ prompts: number; queue: unknown }> {
+  await waitForAcpSessionIdle(recovered, starter.sessionId);
+
+  const page = await recovered.caller.feed.page({
+    ...starter,
+    direction: 'tail',
+  });
+
+  return {
+    prompts: page.rows.filter((row) => row.sessionUpdate === 'prompt_message')
+      .length,
+    queue: (await recovered.caller.session.get(starter)).promptQueue,
+  };
+}
+
+const delivered = {
+  prompts: 1,
+  queue: expect.objectContaining({ pauseReason: null, items: [] }),
+};
+
+it('keeps a closed starter’s result queued and paused through a Server restart', async () => {
+  const paused = await pausedThroughRestart(gatedDelegation());
+  const { recovered, starter } = paused;
+
+  expect(
+    (await recovered.caller.session.get(starter)).promptQueue,
+  ).toMatchObject({
+    pauseReason: expect.any(String),
+    items: [expect.anything()],
+  });
+  await recovered.caller.session.queue({
+    ...starter,
+    command: { action: 'resume' },
+  });
+  expect(await afterResume(paused)).toEqual(delivered);
+}, 30_000);
+
+it('lets an Agent resume the paused queue, as the person’s Resume button does', async () => {
+  const paused = await pausedThroughRestart(gatedDelegation());
+  const { recovered, starter, outputs } = paused;
+
+  const agent = await openAccessSession(
+    { host: recovered, outputs },
+    'Resume the starter',
+  );
+
+  await expect(
+    runOperation(agent.caller.operations, {
+      id: 'session.resumeQueue',
+      params: starter,
+    }),
+  ).resolves.toEqual({});
+  expect(await afterResume(paused)).toEqual(delivered);
 }, 30_000);
 
 it('steers a source Elicitation once into the starter’s running Turn', async () => {

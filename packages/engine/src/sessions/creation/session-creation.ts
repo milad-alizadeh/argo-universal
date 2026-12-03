@@ -28,7 +28,6 @@ type SessionCreation = NativeStart<AcceptedSessionStart>;
 
 type PreparedCreation = {
   newSession: SessionNewInput;
-  // A Session's own id may be allocated first, so a delegation limit can hold its place before it opens.
   origin: NativeStartRequest;
   projectPath: string;
 };
@@ -76,7 +75,7 @@ function openCreation(
   prepared: PreparedCreation,
 ): SessionCreation {
   const ids = {
-    sessionId: prepared.origin.sessionId ?? sources.createId(),
+    sessionId: sources.createId(),
     turnId: sources.createId(),
   };
 

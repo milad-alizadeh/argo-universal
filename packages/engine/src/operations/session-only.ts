@@ -1,10 +1,10 @@
 import type { ScreenSight } from '../screen-sight';
-import type { CallerImplementations, NewSessionId } from './implementations';
+import type { CallerImplementations } from './implementations';
 import type { SessionCaller } from './session-tokens';
 import { withoutConnection } from './without-connection';
 
 type SessionOnly = Pick<
-  CallerImplementations<[NewSessionId]>,
+  CallerImplementations,
   'session.queue' | 'conversation.start' | 'app.screenshot'
 >;
 

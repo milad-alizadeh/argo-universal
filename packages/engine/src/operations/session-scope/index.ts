@@ -11,8 +11,6 @@ import type { ScopedRun } from './confirmation';
 import { Delegation, type ScopePorts } from './delegation';
 import { scopedParams } from './targets';
 
-export { PromptChains } from './prompt-chain';
-
 export type { ScopedRun } from './confirmation';
 
 type TargetedId = Exclude<OperationId, NativeStartId>;
@@ -48,7 +46,7 @@ type Admission = {
 export class SessionScope {
   private readonly delegation: Delegation;
   public constructor(private readonly ports: ScopePorts) {
-    this.delegation = new Delegation(ports);
+    this.delegation = new Delegation(ports.directory);
   }
   // Params are parsed once here, and the Operation runs with exactly these; every failure rejects.
   public async run(
