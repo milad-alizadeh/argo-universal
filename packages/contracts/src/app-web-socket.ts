@@ -63,22 +63,29 @@ type AppSocket = Pick<
   'addEventListener' | 'close' | 'readyState' | 'send'
 >;
 
+export interface AppSocketClose {
+  side: 'App' | 'Server' | 'unknown';
+  code: number;
+  reason: string;
+  pongTimedOut: boolean;
+}
+
 function reportClose(
   byApp: boolean,
   pongTimedOut: boolean,
   { code, reason }: CloseEvent,
-): void {
+): AppSocketClose {
   const fromServer =
     code === serverStopping.code || code === serverPongTimeout.code;
 
   const peer = code === abnormalSocketClosure ? 'unknown' : 'Server';
 
-  console.info('App connection closed', {
+  return {
     side: byApp && !fromServer ? 'App' : peer,
     code,
     reason,
     pongTimedOut: pongTimedOut || code === serverPongTimeout.code,
-  });
+  };
 }
 
 // tRPC still answers incoming text pings. Owning our timer lets us report why we close.
@@ -90,7 +97,10 @@ export class AppSocketDiagnostics {
   private closedByApp = false;
   private pongTimedOut = false;
 
-  public constructor(private readonly socket: AppSocket) {}
+  public constructor(
+    private readonly socket: AppSocket,
+    private readonly onClose?: (report: AppSocketClose) => void,
+  ) {}
 
   public start(): void {
     const { socket } = this;
@@ -117,7 +127,9 @@ export class AppSocketDiagnostics {
 
     socket.addEventListener('close', (event) => {
       this.keepalive.stop();
-      reportClose(this.closedByApp, this.pongTimedOut, event);
+      const report = reportClose(this.closedByApp, this.pongTimedOut, event);
+      console.info('App connection closed', report);
+      this.onClose?.(report);
     });
   }
 
@@ -135,14 +147,17 @@ export class AppSocketDiagnostics {
   }
 }
 
-export const observedAppSocket = (Socket: typeof WebSocket): typeof WebSocket =>
+export const observedAppSocket = (
+  Socket: typeof WebSocket,
+  onClose?: (report: AppSocketClose) => void,
+): typeof WebSocket =>
   new Proxy(Socket, {
     construct: (
       target,
       [url, protocols]: ConstructorParameters<typeof WebSocket>,
     ) => {
       const socket = new target(url, protocols);
-      new AppSocketDiagnostics(socket).start();
+      new AppSocketDiagnostics(socket, onClose).start();
 
       return socket;
     },

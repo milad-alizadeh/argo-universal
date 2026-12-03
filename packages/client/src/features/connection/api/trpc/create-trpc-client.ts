@@ -1,4 +1,7 @@
-import { observedAppSocket } from '@repo/contracts/app-web-socket';
+import {
+  observedAppSocket,
+  type AppSocketClose,
+} from '@repo/contracts/app-web-socket';
 import {
   currentPluginSurface,
   type PluginSurface,
@@ -39,6 +42,7 @@ const appSurface = (): PluginSurface => currentPluginSurface(pluginPlatform());
 const appInstanceBytes = 16;
 
 interface ClientOptions {
+  onClose?: (report: AppSocketClose) => void;
   surface?: () => PluginSurface;
   channel?: ChannelTransport;
   keepAlive?: { intervalMs: number; pongTimeoutMs: number };
@@ -63,6 +67,7 @@ function createWebSocketClient(
     surface = appSurface,
     channel,
     keepAlive = defaultKeepAlive,
+    onClose,
   }: ClientOptions,
 ): ServerClient['webSocketClient'] {
   const appInstance = bytesHex(
@@ -70,7 +75,7 @@ function createWebSocketClient(
   );
 
   return trpc.createWSClient({
-    WebSocket: observedAppSocket(channel?.WebSocket ?? WebSocket),
+    WebSocket: observedAppSocket(channel?.WebSocket ?? WebSocket, onClose),
     url: urlAfter(serverUrl, beforeConnect),
     connectionParams: () => ({
       appInstance,

@@ -9,6 +9,8 @@ export {
 
 export { ConnectionContext, useConnection } from './stores/connection-context';
 
+export { observeConnectionClose } from './stores/connection-close-events';
+
 export { type OpenConnection, openConnection } from './api/open-connection';
 
 export {

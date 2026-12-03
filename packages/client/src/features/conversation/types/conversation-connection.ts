@@ -1,4 +1,4 @@
-import type { ConversationStatus } from '@repo/contracts';
+import type { AppDiagnostic, ConversationStatus } from '@repo/contracts';
 import type { SharedValue } from 'react-native-reanimated';
 import type { ConversationDeviceChoice } from '../stores/conversation-device-choice';
 
@@ -7,6 +7,12 @@ import type { ConversationDeviceChoice } from '../stores/conversation-device-cho
  * The Server only relays the offer and the answer, so this is all the audio the App needs.
  */
 export interface ConversationConnection {
+  observeDiagnostics?: (
+    record: (event: AppDiagnostic, at?: number) => void,
+  ) => (() => void) | undefined;
+  packetCounts?: () => Promise<
+    Extract<AppDiagnostic, { kind: 'rtp' }> | undefined
+  >;
   // Opens the connection and returns the offer the Conversation provider answers.
   createOffer: () => Promise<string>;
   // Completes the connection with the provider's answer.

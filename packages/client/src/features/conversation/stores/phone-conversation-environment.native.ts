@@ -1,3 +1,7 @@
+import {
+  NativeConversationDiagnostic,
+  type AppDiagnostic,
+} from '@repo/contracts';
 import { installOnUIRuntime, requireOptionalNativeModule } from 'expo';
 import { setAudioModeAsync } from 'expo-audio';
 import { Platform } from 'react-native';
@@ -9,6 +13,7 @@ import {
   type MediaStream as PhoneStream,
 } from 'react-native-webrtc';
 import { createSerializable, getUIRuntimeHolder } from 'react-native-worklets';
+import { z } from 'zod';
 import type { VoiceBands } from '../types/conversation-connection';
 import type {
   ConversationEnvironment,
@@ -29,6 +34,10 @@ import {
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
 
 interface LevelsNative {
+  addListener: (
+    event: 'conversationDiagnostic',
+    listener: (event: z.input<typeof NativeConversationDiagnostic>) => void,
+  ) => { remove: () => void };
   start: (peerConnectionId: number, microphoneMuted: boolean) => void;
   startWithBands?: (
     peerConnectionId: number,
@@ -37,11 +46,36 @@ interface LevelsNative {
   ) => void;
   setMicrophoneMuted: (peerConnectionId: number, muted: boolean) => void;
   stop: (peerConnectionId: number) => void;
+  supportsDiagnostics?: () => boolean;
 }
 
 const levels = requireOptionalNativeModule<LevelsNative>(
   'ArgoConversationLevels',
 );
+
+const RtpReport = z.object({
+  type: z.enum(['outbound-rtp', 'inbound-rtp']),
+  kind: z.string().optional(),
+  mediaType: z.string().optional(),
+  packetsSent: z.number().int().nonnegative().optional(),
+  packetsReceived: z.number().int().nonnegative().optional(),
+});
+
+function recordNativeDiagnostic(
+  event: z.input<typeof NativeConversationDiagnostic>,
+  record: (event: AppDiagnostic, at: number) => void,
+): void {
+  const parsed = NativeConversationDiagnostic.safeParse(event);
+
+  if (!parsed.success) {
+    console.error('Ignored an invalid native Conversation diagnostic');
+
+    return;
+  }
+
+  const { kind, state, at } = parsed.data;
+  record({ kind, state }, at);
+}
 
 const silentBands: VoiceBands = { user: [0], agent: [0] };
 
@@ -82,6 +116,41 @@ class PhonePeer implements VoicePeer<PhoneStream> {
   private readonly connection = new RTCPeerConnection();
   private closed = false;
   private microphoneMuted = false;
+
+  public observeDiagnostics(
+    record: (event: AppDiagnostic, at?: number) => void,
+  ): () => void {
+    const { connection } = this;
+
+    const peer = (): void =>
+      record({ kind: 'peer', state: connection.connectionState });
+
+    const ice = (): void =>
+      record({ kind: 'ice', state: connection.iceConnectionState });
+
+    connection.addEventListener('connectionstatechange', peer);
+    connection.addEventListener('iceconnectionstatechange', ice);
+    peer();
+    ice();
+
+    const native = levels?.supportsDiagnostics?.()
+      ? levels.addListener('conversationDiagnostic', (event) =>
+          recordNativeDiagnostic(event, record),
+        )
+      : undefined;
+
+    return () => {
+      connection.removeEventListener('connectionstatechange', peer);
+      connection.removeEventListener('iceconnectionstatechange', ice);
+      native?.remove();
+    };
+  }
+
+  public async packetCounts(): Promise<
+    Extract<AppDiagnostic, { kind: 'rtp' }> | undefined
+  > {
+    return countAudioPackets((await this.connection.getStats()).values());
+  }
 
   public async offer(microphone: Microphone): Promise<string> {
     const stream = streamOf(microphone);
@@ -135,6 +204,29 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     levels?.stop(this.connection._pcId);
     this.connection.close();
   }
+}
+
+function countAudioPackets(
+  reports: Iterable<z.input<typeof RtpReport>>,
+): Extract<AppDiagnostic, { kind: 'rtp' }> | undefined {
+  const counts = { kind: 'rtp' as const, sent: 0, received: 0 };
+  let found = false;
+
+  for (const value of reports) {
+    const parsed = RtpReport.safeParse(value);
+
+    if (!parsed.success || !isAudioRtp(parsed.data)) continue;
+    const { type, packetsSent, packetsReceived } = parsed.data;
+    counts.sent += type === 'outbound-rtp' ? (packetsSent ?? 0) : 0;
+    counts.received += type === 'inbound-rtp' ? (packetsReceived ?? 0) : 0;
+    found ||= packetsSent !== undefined || packetsReceived !== undefined;
+  }
+
+  return found ? counts : undefined;
+}
+
+function isAudioRtp({ kind, mediaType }: z.infer<typeof RtpReport>): boolean {
+  return kind === 'audio' || mediaType === 'audio';
 }
 
 /*

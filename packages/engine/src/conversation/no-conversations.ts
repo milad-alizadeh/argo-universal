@@ -25,6 +25,7 @@ const refused = (): Promise<never> => Promise.reject(unavailable(notAvailable));
 
 // What the Server runs with when it was given no Conversation machine: a Conversation can never start.
 export const noConversations: ConversationsPort = {
+  diagnostics: () => {},
   status: () => Promise.resolve(noStatus),
   start: () => Promise.reject(unavailable(notAvailable)),
   end: () => ({ ended: false }),

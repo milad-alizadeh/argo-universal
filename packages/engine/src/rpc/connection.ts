@@ -55,6 +55,19 @@ function parseAppInstance(value: string | undefined): string | undefined {
 
 const appConnections = new WeakMap<AbortSignal, string>();
 
+const closeReports = new WeakMap<AbortSignal, Promise<string>>();
+
+export function reportConnectionClose(
+  signal: AbortSignal,
+  report: Promise<string>,
+): void {
+  closeReports.set(signal, report);
+}
+
+export const connectionCloseReport = (
+  signal: AbortSignal,
+): Promise<string> | undefined => closeReports.get(signal);
+
 // The running App instance, scoped to the Device the socket proved.
 export const appOfConnection = (signal: AbortSignal): string | undefined =>
   appConnections.get(signal);

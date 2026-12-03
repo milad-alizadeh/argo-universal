@@ -7,6 +7,8 @@ export * from './options';
 
 export * from './devices';
 
+export * from './diagnostics';
+
 // How far a running Conversation has come: the Conversation provider has the App's offer and answered, then reports the Conversation joined.
 export const ConversationPhase = z.enum(['connecting', 'connected']);
 

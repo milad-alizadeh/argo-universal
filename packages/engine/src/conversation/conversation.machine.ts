@@ -26,7 +26,11 @@ import {
   type ConversationEvent,
   type ConversationInput,
 } from './conversation-types';
-import { watchConnection, watchSession } from './conversation-watchers';
+import {
+  watchConnection,
+  watchSession,
+  type ConnectionWatch,
+} from './conversation-watchers';
 import type {
   ConversationConnectionStatus,
   ConversationProviderEvent,
@@ -337,6 +341,12 @@ const conversationSetup = setup({
       return { call: { ...runningCall(context), connection: event.signal } };
     }),
     recordProviderFailure: assign({ failure: providerFailure }),
+    logProviderClosure: ({ context, event }): void => {
+      const report = providerEventOf(event);
+
+      if (report.type === 'trail' && report.closure)
+        logConversation(context, `Provider closure: ${report.note}`);
+    },
     foldProvider: assign(
       ({ context, event }): Partial<ConversationContext> => ({
         call: reported(runningCall(context), providerEventOf(event)),
@@ -394,8 +404,6 @@ const conversationSetup = setup({
 });
 
 type SessionWatchInput = { sessionId: string };
-
-type ConnectionWatchInput = { signal: AbortSignal | undefined };
 
 const idleTarget = '#conversation.idle';
 
@@ -517,8 +525,9 @@ export const conversationMachine = conversationSetup.createMachine({
         {
           id: 'appConnection',
           src: 'watchConnection',
-          input: ({ context }): ConnectionWatchInput => ({
+          input: ({ context }): ConnectionWatch => ({
             signal: runningCall(context).connection,
+            log: (line) => logConversation(context, line),
           }),
         },
       ],
@@ -587,7 +596,7 @@ export const conversationMachine = conversationSetup.createMachine({
               sendTo('agentRelay', ({ event }) => event),
             ],
           },
-          { actions: 'foldProvider' },
+          { actions: ['foldProvider', 'logProviderClosure'] },
         ],
         'session.turn': { guard: 'turnChanged', actions: 'foldTurn' },
         'voice.say': {

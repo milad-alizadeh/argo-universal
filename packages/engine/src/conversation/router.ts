@@ -1,20 +1,35 @@
 import {
+  ConversationDiagnostics,
   ConversationDeviceReport,
   ConversationDeviceRequest,
   ConversationStatus,
   ConversationUpdate,
 } from '@repo/contracts';
-import { publicProcedure, router, routerFactory, zAsyncIterable } from '../rpc';
+import {
+  authenticatedAppProcedure,
+  publicProcedure,
+  router,
+  routerFactory,
+  zAsyncIterable,
+} from '../rpc';
 import type { ConversationsPort } from './conversations';
 
 export interface ConversationRouterDeps {
-  conversation: Pick<ConversationsPort, 'watch' | 'updates' | 'devices'>;
+  conversation: Pick<
+    ConversationsPort,
+    'watch' | 'updates' | 'devices' | 'diagnostics'
+  >;
 }
 
 // The App's stream of the Conversation's standing, which its Composer draws; the Operations start and end the call.
 export const createConversationRouter = routerFactory(
   (deps: ConversationRouterDeps) =>
     router({
+      diagnostics: authenticatedAppProcedure
+        .input(ConversationDiagnostics)
+        .mutation(({ ctx, input }) =>
+          deps.conversation.diagnostics(input, ctx.connection.signal),
+        ),
       watch: publicProcedure
         .output(zAsyncIterable({ yield: ConversationStatus }))
         .subscription(({ ctx, signal }) =>
