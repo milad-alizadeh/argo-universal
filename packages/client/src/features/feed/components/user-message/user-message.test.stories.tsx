@@ -1,4 +1,5 @@
 import { renderCounter } from '@repo/kit/mocks/render-counts';
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import { MarkdownClampLineHeight } from '@repo/kit/primitives/content/markdown';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
@@ -143,11 +144,14 @@ export const NamedImageOpensWithItsName: Story = {
     },
   },
   play: async ({ canvas, userEvent }) => {
+    await settleLayout(layoutWidths.wide);
+
     const thumbnail = canvas.getByRole('button', {
       name: `Open image, ${namedImage}`,
     });
 
     await waitFor(() => expect(thumbnail).toBeEnabled());
+    await settleOverlays(thumbnail);
     await userEvent.click(thumbnail);
 
     const dialog = await within(document.body).findByRole('dialog', {
@@ -159,6 +163,8 @@ export const NamedImageOpensWithItsName: Story = {
     await expect(
       within(dialog).getByRole('img', { name: namedImage }),
     ).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   },
 };
 
