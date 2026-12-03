@@ -6,8 +6,7 @@ export interface SessionStatusInput {
   failure: string | null;
   latestTurnFailed: boolean;
   latestTurnInterrupted: boolean;
-  maxRevision: number;
-  seenRevision: number;
+  hasUnreadAgentMessage: boolean;
 }
 
 export function deriveSessionStatus(input: SessionStatusInput): SessionStatus {
@@ -21,7 +20,7 @@ export function deriveSessionStatus(input: SessionStatusInput): SessionStatus {
 function settledStatus(input: SessionStatusInput): SessionStatus {
   if (hasFailure(input)) return 'failed';
 
-  return input.maxRevision > input.seenRevision ? 'unread' : 'idle';
+  return input.hasUnreadAgentMessage ? 'unread' : 'idle';
 }
 
 function hasFailure(input: SessionStatusInput): boolean {

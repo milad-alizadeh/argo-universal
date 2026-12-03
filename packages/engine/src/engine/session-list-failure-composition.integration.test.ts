@@ -76,8 +76,8 @@ it('uses the newest Turn for failures and excludes interrupted Turns from Failed
     ),
   ).toEqual({
     'session-1': 'failed',
-    interrupted: 'unread',
-    recovered: 'unread',
+    interrupted: 'idle',
+    recovered: 'idle',
     'gave-up': 'failed',
   });
 });

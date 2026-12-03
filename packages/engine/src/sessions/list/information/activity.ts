@@ -16,7 +16,7 @@ export class SessionInfoActivity {
   }
 
   public running(): boolean {
-    return this.input.activeTurnId !== null;
+    return this.input.liveRunning || this.input.activeTurnId !== null;
   }
 
   public status(): SessionStatus {
@@ -26,8 +26,7 @@ export class SessionInfoActivity {
       failure: this.failure(),
       latestTurnFailed: this.latest?.stopReason === 'error',
       latestTurnInterrupted: interrupted(this.latest),
-      maxRevision: Math.max(this.input.row.maxRevision, this.feedRevision()),
-      seenRevision: this.input.row.seenRevision,
+      hasUnreadAgentMessage: this.input.hasUnreadAgentMessage,
     });
   }
 
@@ -51,9 +50,6 @@ export class SessionInfoActivity {
 
   private failure(): string | null {
     return this.input.live?.failure ?? this.input.row.failure;
-  }
-  private feedRevision(): number {
-    return this.input.feed?.maxRevision ?? 0;
   }
   private runningText(): string {
     return this.input.liveHeader?.text ?? 'Working';

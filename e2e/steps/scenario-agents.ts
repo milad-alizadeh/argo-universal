@@ -147,14 +147,14 @@ function desktopConfiguration(steps: string[]): AppFixtureAgents {
     : {};
 }
 
-// A Turn left running for the Engine restart to end: Agent 1 holds an unfinished command.
+// The Agent waits for the reader to leave the Session before sending a reply.
 function unreadConfiguration(steps: string[]): AppFixtureAgents {
   return steps.some((step) =>
     /^(?:Given|When|And) (?:a Turn ends while I am away from the Session |an unread Session in a phone Frame$)/.test(
       step,
     ),
   )
-    ? { [agentId(1)]: { scenario: 'feed-interrupted' } }
+    ? { [agentId(1)]: { scenario: 'reply-after-release' } }
     : {};
 }
 
