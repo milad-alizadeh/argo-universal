@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { type ReactElement, useState } from 'react';
+import type { SessionsView } from '#features/sessions';
 import {
   TwoServerSessionListPreview,
   twoServerFixture,
@@ -15,11 +16,16 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function TwoServers(): ReactElement {
+function TwoServers({ view }: { view?: SessionsView }): ReactElement {
   const [fixture] = useState(twoServerFixture);
 
-  return <TwoServerSessionListPreview fixture={fixture} />;
+  return <TwoServerSessionListPreview fixture={fixture} view={view} />;
 }
 
-// The App holds a Connection to a MacBook Pro and a Mac mini: both Macs' Sessions in one list, newest first.
+// The App holds a Connection to a MacBook Pro and a Mac mini: both Macs' Sessions, each Mac's under its Projects.
 export const BothMacs: Story = { render: () => <TwoServers /> };
+
+// Both Macs' Sessions as one list, the newest first whichever Mac it runs on.
+export const BothMacsInOneList: Story = {
+  render: () => <TwoServers view={{ group: 'none', status: 'active' }} />,
+};

@@ -10,7 +10,7 @@ import {
   ServerConnectionsContext,
   ServersContext,
 } from '#features/servers';
-import { defaultSessionsView } from '#features/sessions';
+import { defaultSessionsView, type SessionsView } from '#features/sessions';
 import { ServerScopeProvider } from '#lib/product/server-scope';
 import { LiveSessionList } from '../../src/screens/sessions/live-session-list';
 import {
@@ -35,7 +35,7 @@ const macMini: AppServer = {
 const miniProjectId = 'mini-project';
 
 const newestOnMacBookPro = Math.max(
-  ...activeSessions.sessions.map((s) => s.activityAt),
+  ...activeSessions.sessions.flatMap((s) => [s.activityAt, s.createdAt]),
 );
 
 // The Mac mini's own Sessions in its own Project; the newest is active a minute after every Session on the MacBook Pro.
@@ -44,6 +44,7 @@ export const miniSession: SessionInfo = {
   sessionId: 'mini:voice-accent',
   projectId: miniProjectId,
   title: 'Research · GPT-Live voice accent',
+  createdAt: newestOnMacBookPro + 60_000,
   activityAt: newestOnMacBookPro + 60_000,
 };
 
@@ -54,6 +55,7 @@ const miniSessions: SessionInfo[] = [
     sessionId: 'mini:undertone-glow',
     projectId: miniProjectId,
     title: 'Feature · Voice Undertone glow',
+    createdAt: newestOnMacBookPro + 30_000,
     activityAt: newestOnMacBookPro - 30_000,
   },
   {
@@ -147,8 +149,10 @@ function useHeldServers(fixture: TwoServerFixture): {
 // The Sessions list on the MacBook Pro's desktop App, holding a Connection to the Mac mini too (ADR-0022).
 export function TwoServerSessionListPreview({
   fixture,
+  view = defaultSessionsView,
 }: {
   fixture: TwoServerFixture;
+  view?: SessionsView;
 }): JSX.Element {
   const held = useHeldServers(fixture);
 
@@ -157,11 +161,7 @@ export function TwoServerSessionListPreview({
       <ServerConnectionsContext.Provider value={held.connections}>
         <AnotherServerContext.Provider value={held.anotherServer}>
           <ServerProviders server={macBookPro} fixture={fixture.macBookPro}>
-            <LiveSessionList
-              query=""
-              onQueryChange={noop}
-              view={defaultSessionsView}
-            />
+            <LiveSessionList query="" onQueryChange={noop} view={view} />
           </ServerProviders>
         </AnotherServerContext.Provider>
       </ServerConnectionsContext.Provider>
