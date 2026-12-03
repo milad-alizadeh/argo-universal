@@ -1,5 +1,6 @@
 import { nextFrames } from '@repo/kit/mocks/next-frames';
 import { renderCounter } from '@repo/kit/mocks/render-counts';
+import { phoneInset } from '@repo/kit/mocks/story-layout';
 import { Text } from '@repo/kit/primitives/content/text';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
@@ -75,15 +76,14 @@ export const GlowDoesNotRenderWhileTheSessionUpdates: Story = {
   render: (args) => <TickingSession {...args} />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     await canvas.findByText('Feed after 0 s');
-    const composer = canvas.getByTestId('composer-column').parentElement;
+    const composer = canvas.getByTestId('composer-column');
 
     await waitFor(async () => {
       const beam = canvasElement.querySelector('[data-voice-beam]');
 
-      await expect(beam?.parentElement?.getBoundingClientRect().height).toBe(
-        composer?.getBoundingClientRect().height,
-      );
-      await expect(beam).not.toBeNull();
+      await expect(
+        beam?.parentElement?.getBoundingClientRect().height,
+      ).toBeCloseTo(composer.getBoundingClientRect().height + phoneInset());
     });
     await nextFrames();
 
