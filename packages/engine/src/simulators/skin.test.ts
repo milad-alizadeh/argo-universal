@@ -198,6 +198,10 @@ interface Disk {
   texts?: Record<string, string>;
   plists?: [string, object][];
   bundlePath?: string;
+  // Where a link points, by the path that is a link.
+  links?: [string, string][];
+  // Reading the chrome file fails this many times before it works.
+  failures?: number;
 }
 
 // A fake disk of one iPhone: texts and property lists, keyed by path.
@@ -229,6 +233,8 @@ function fakeHost(disk: Disk = {}): SkinHost & { drawn: object[] } {
   ]);
 
   const drawn: object[] = [];
+  const links = new Map(disk.links);
+  let failures = disk.failures ?? 0;
 
   return {
     drawn,
@@ -243,10 +249,17 @@ function fakeHost(disk: Disk = {}): SkinHost & { drawn: object[] } {
     readText: (path) => {
       const text = texts.get(path);
 
+      if (failures > 0) {
+        failures -= 1;
+
+        return Promise.reject(new Error('disk is busy'));
+      }
+
       return text === undefined
         ? Promise.reject(new Error(`no file ${path}`))
         : Promise.resolve(text);
     },
+    realPath: (path) => Promise.resolve(links.get(path) ?? path),
     readPlist: (path, schema) =>
       Promise.resolve(schema.safeParse(plists.get(path)).data),
     pdfSize: (path) =>
@@ -325,5 +338,45 @@ describe('resolving a device skin', () => {
     });
 
     expect(await resolveSkin(host, 'A')).toBeNull();
+  });
+
+  it('refuses a link that leads out of the profile or chrome folders', async () => {
+    const bundleLink = fakeHost({
+      links: [[phoneBundle, '/opt/evil.simdevicetype']],
+    });
+
+    const chromeLink = fakeHost({
+      links: [
+        [
+          '/Library/Developer/DeviceKit/Chrome/phone99.devicechrome/Contents/Resources',
+          '/opt/chrome',
+        ],
+      ],
+    });
+
+    expect(await resolveSkin(bundleLink, 'A')).toBeNull();
+    expect(await resolveSkin(chromeLink, 'A')).toBeNull();
+  });
+
+  it('never reads artwork a chrome file names with a path', async () => {
+    const traversal = compositeChrome.replace('"Body"', '"../../x"');
+    const host = fakeHost({ texts: { [chromeFile]: traversal } });
+
+    expect(await resolveSkin(host, 'A')).toBeNull();
+    expect(host.drawn).toHaveLength(0);
+  });
+
+  it('draws a device type once, and forgets a failure', async () => {
+    const host = fakeHost();
+
+    await resolveSkin(host, 'A');
+    await resolveSkin(host, 'A');
+    expect(host.drawn).toHaveLength(1);
+
+    const flaky = fakeHost({ failures: 1 });
+
+    await expect(resolveSkin(flaky, 'A')).rejects.toThrow('disk is busy');
+    expect(await resolveSkin(flaky, 'A')).not.toBeNull();
+    expect(flaky.drawn).toHaveLength(1);
   });
 });

@@ -170,7 +170,7 @@ export const chooseApp: SimulatorStatus = {
   },
 };
 
-// A stand-in for the device chrome the Server draws from Xcode, whose artwork is never committed: a plain grey phone body.
+// A stand-in for the device chrome the Server draws from Xcode, whose artwork is never committed: a plain grey phone body. Its screen numbers are the public iPhone 17 Pro point sizes, not artwork.
 const placeholderBody =
   "<svg xmlns='http://www.w3.org/2000/svg' width='454' height='908'><rect x='9' y='0' width='436' height='908' rx='80' fill='#555'/></svg>";
 

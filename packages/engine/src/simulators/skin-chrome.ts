@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { z } from 'zod';
 
-const chromeRoot = '/Library/Developer/DeviceKit/Chrome';
+export const chromeRoot = '/Library/Developer/DeviceKit/Chrome';
 
 export const deviceKitRoot = '/Library/Developer/DeviceKit';
 

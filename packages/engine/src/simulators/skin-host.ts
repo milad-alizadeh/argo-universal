@@ -1,12 +1,27 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { z } from 'zod';
 import type { SkinHost } from './skin';
 
-const run = promisify(execFile);
+const execute = promisify(execFile);
+
+const commandTimeoutMs = 15_000;
+
+// Every command is ended after a while, so a stuck one leaves the plain frame, never a hung preview.
+const run = (
+  file: string,
+  args: string[],
+  options: { maxBuffer?: number } = {},
+): Promise<{ stdout: string }> =>
+  execute(file, args, {
+    ...options,
+    encoding: 'utf8',
+    timeout: commandTimeoutMs,
+    killSignal: 'SIGKILL',
+  });
 
 const maxBytes = 16_777_216;
 
@@ -78,6 +93,7 @@ export const skinHost: SkinHost = {
   },
   developerDir: async () => (await run('xcode-select', ['-p'])).stdout.trim(),
   readText: (path) => readFile(path, 'utf8'),
+  realPath: (path) => realpath(path),
   readPlist: async (path, schema) => {
     const { stdout } = await run('plutil', [
       '-convert',

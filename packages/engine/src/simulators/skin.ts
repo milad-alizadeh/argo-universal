@@ -3,6 +3,7 @@ import type { SimulatorSkin } from '@repo/contracts';
 import { z } from 'zod';
 import {
   chromeFolder,
+  chromeRoot,
   deviceKitRoot,
   isInside,
   parseChrome,
@@ -39,6 +40,8 @@ export interface SkinHost {
   // The folder holding Xcode's developer tools, to find the profile folders.
   developerDir: () => Promise<string>;
   readText: (path: string) => Promise<string>;
+  // The path with every link followed; rejects when there is none.
+  realPath: (path: string) => Promise<string>;
   // A property list read as the shape asked for, or nothing when it is not that shape.
   readPlist: <T>(path: string, schema: z.ZodType<T>) => Promise<T | undefined>;
   // A PDF's size in points.
@@ -117,6 +120,21 @@ async function artworkSizes(
   return sizes;
 }
 
+// The path with its links followed, when that lands inside one of the roots, which links are followed too.
+async function insideRoots(
+  host: SkinHost,
+  roots: string[],
+  path: string,
+): Promise<string | null> {
+  const real = await host.realPath(path).catch(() => null);
+
+  const realRoots = await Promise.all(
+    roots.map((root) => host.realPath(root).catch(() => root)),
+  );
+
+  return real && realRoots.some((root) => isInside(root, real)) ? real : null;
+}
+
 // The device's screen in points: its pixels over its scale.
 async function screenOf(
   host: SkinHost,
@@ -142,17 +160,24 @@ async function chromeOf(
   host: SkinHost,
   type: DeviceType,
 ): Promise<{ chrome: Chrome; screen: Size; files: string } | undefined> {
-  const roots = profileRoots(await host.developerDir());
+  const bundle = await insideRoots(
+    host,
+    profileRoots(await host.developerDir()),
+    type.bundlePath,
+  );
 
-  if (!roots.some((root) => isInside(root, type.bundlePath))) return undefined;
+  if (!bundle) return undefined;
 
-  const resources = join(type.bundlePath, 'Contents/Resources');
+  const resources = join(bundle, 'Contents/Resources');
   const identifier = await chromeIdentifierOf(host, resources, type);
   const folder = identifier ? chromeFolder(identifier) : undefined;
 
-  if (!folder) return undefined;
+  const files = folder
+    ? await insideRoots(host, [chromeRoot], join(folder, 'Contents/Resources'))
+    : null;
 
-  const files = join(folder, 'Contents/Resources');
+  if (!files) return undefined;
+
   const chrome = parseChrome(await host.readText(join(files, 'chrome.json')));
 
   const screen = await screenOf(host, resources);
@@ -173,12 +198,11 @@ const inFolder = (files: string, placements: Placement[]): Placement[] =>
  * artwork, and every path is checked to stay inside Apple's own folders. Null for anything missing or malformed; the
  * plain frame is drawn then.
  */
-export async function resolveSkin(
+async function drawSkin(
   host: SkinHost,
-  udid: string,
+  type: DeviceType,
 ): Promise<SimulatorSkin | null> {
-  const type = await host.deviceType(udid);
-  const found = type ? await chromeOf(host, type) : undefined;
+  const found = await chromeOf(host, type);
 
   if (!found) return null;
 
@@ -201,4 +225,34 @@ export async function resolveSkin(
     height: layout.height,
     screen: layout.screen,
   };
+}
+
+// One drawing per device type for as long as the Server runs; a failure or no skin is forgotten so the next ask tries again.
+const drawings = new WeakMap<
+  SkinHost,
+  Map<string, Promise<SimulatorSkin | null>>
+>();
+
+export async function resolveSkin(
+  host: SkinHost,
+  udid: string,
+): Promise<SimulatorSkin | null> {
+  const type = await host.deviceType(udid);
+
+  if (!type) return null;
+
+  const known = drawings.get(host) ?? new Map();
+  const drawing = known.get(type.bundlePath) ?? drawSkin(host, type);
+
+  drawings.set(host, known.set(type.bundlePath, drawing));
+
+  const skin = await drawing.catch((error: Error) => {
+    known.delete(type.bundlePath);
+
+    throw error;
+  });
+
+  if (!skin) known.delete(type.bundlePath);
+
+  return skin;
 }

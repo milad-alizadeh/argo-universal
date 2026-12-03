@@ -83,7 +83,8 @@ function useSimulatorSkin(
 ): SimulatorSkin | null | undefined {
   return useQuery(
     useTRPC().simulator.skin.queryOptions(udid ? { udid } : skipToken, {
-      staleTime: Infinity,
+      // A skin never changes; no skin is asked for again when the view next shows.
+      staleTime: (query) => (query.state.data ? Infinity : 0),
       retry: false,
     }),
   ).data;
