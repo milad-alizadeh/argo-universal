@@ -4,7 +4,7 @@ import type { ConversationProviderEvent } from './provider';
 export const heldSpeechTiming = {
   // How long the person must stay quiet after their turn before held speech is said.
   silenceMs: 1000,
-  // How long an open turn may go with no word from the person before held speech is said anyway, so a lost turn end holds nothing for ever.
+  // How long an open turn may go with no word, from the person or the voice, before held speech is said anyway, so a lost turn end holds nothing for ever.
   stallMs: 3000,
 };
 
@@ -30,7 +30,8 @@ const isUrgent = (say: VoiceSay): boolean => {
 export class HeldSpeech {
   private readonly held: (() => void)[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private voiceSpeaking = false;
+  // Set while a voice turn is open; it ends the turn when the voice goes the stall cap without a word.
+  private voiceStall: ReturnType<typeof setTimeout> | undefined;
 
   public constructor(private readonly speak: (say: VoiceSay) => void) {}
 
@@ -44,7 +45,10 @@ export class HeldSpeech {
     else this.held.push(deliver);
   }
 
-  // The person's words keep speech held: an open turn up to the stall cap, a finished one for the silence after it.
+  /*
+   * The person's words keep speech held: an open turn up to the stall cap, a finished one for the silence after it.
+   * The voice's turn keeps it held until the turn ends, or until the voice goes the stall cap without a word.
+   */
   public heard(event: ConversationProviderEvent): void {
     switch (event.type) {
       case 'person.transcript':
@@ -55,10 +59,14 @@ export class HeldSpeech {
       case 'person.turn.completed':
         this.holdFor(heldSpeechTiming.silenceMs);
         break;
+      case 'voice.transcript':
+        if (this.voiceStall !== undefined) this.watchVoiceStall();
+        break;
       case 'speaking':
         if (event.interrupted) this.holdFor(heldSpeechTiming.stallMs);
-        this.voiceSpeaking = event.speaking;
-        this.release();
+
+        if (event.speaking) this.watchVoiceStall();
+        else this.endVoiceTurn();
         break;
       default:
         break;
@@ -68,8 +76,24 @@ export class HeldSpeech {
   // The Conversation ended: nothing held is said. The Agent's words are in the Feed.
   public close(): void {
     clearTimeout(this.timer);
+    clearTimeout(this.voiceStall);
     this.timer = undefined;
+    this.voiceStall = undefined;
     this.held.length = 0;
+  }
+
+  private watchVoiceStall(): void {
+    clearTimeout(this.voiceStall);
+    this.voiceStall = setTimeout(
+      () => this.endVoiceTurn(),
+      heldSpeechTiming.stallMs,
+    );
+  }
+
+  private endVoiceTurn(): void {
+    clearTimeout(this.voiceStall);
+    this.voiceStall = undefined;
+    this.release();
   }
 
   private holdFor(ms: number): void {
@@ -81,7 +105,7 @@ export class HeldSpeech {
   }
 
   private isHolding(): boolean {
-    return this.voiceSpeaking || this.timer !== undefined;
+    return this.voiceStall !== undefined || this.timer !== undefined;
   }
 
   private release(): void {
