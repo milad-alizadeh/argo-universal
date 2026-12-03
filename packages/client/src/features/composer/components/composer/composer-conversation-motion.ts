@@ -22,7 +22,7 @@ export const controlIn = (): number =>
   withTiming(1, { duration: motionDuration.enter, reduceMotion: always });
 
 // How far in a control is, as its opacity, clamped where the spring passes 1.
-export const shownOpacity = (value: number): number => {
+const shownOpacity = (value: number): number => {
   'worklet';
 
   return interpolate(value, [0, 1], [0, 1], Extrapolation.CLAMP);

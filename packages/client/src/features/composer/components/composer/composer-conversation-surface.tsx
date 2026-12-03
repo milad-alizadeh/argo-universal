@@ -1,4 +1,5 @@
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
+import { Icon } from '@repo/kit/primitives/content/icon';
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { RichTextarea } from '@repo/kit/primitives/controls/rich-textarea';
 import { cn } from '@repo/kit/utils';
@@ -7,11 +8,15 @@ import { View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { ComposerFeedBlur } from '#lib/product/composer-cover';
 import { ComposerAgentModelControl } from '../composer-configuration/agent-model-control';
+import { ComposerStatusControls } from '../composer-status/composer-status';
 import { ComposerActionsSheet } from './composer-actions-sheet';
+import { ComposerAndroidCallSlot } from './composer-android-call-slot';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
 import { conversationHasDraft } from './composer-conditions';
+import { ComposerCallPointer } from './composer-conversation-pointer';
 import { ComposerDraftScroll } from './composer-draft-scroll';
+import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
 import { microphoneOf } from './composer-mute-buttons';
 import { sendButtonAction } from './composer-primary-action';
@@ -22,10 +27,7 @@ interface ConversationSurfaceProps {
   ownsPrimary: boolean;
   layout: CardLayout;
   field: ComponentProps<typeof RichTextarea>;
-  conversation: Extract<
-    ComposerConversation,
-    { kind: 'start' | 'connecting' | 'connected' }
-  >;
+  conversation: ComposerConversation | undefined;
 }
 
 const fadeDuration = 150;
@@ -59,23 +61,39 @@ export function ConversationComposerSurface(
 
   const composing =
     conversationHasDraft(layout.props.draft) ||
-    (conversation.kind === 'start' && layout.sendState !== 'conversation');
+    (!conversationIsOpenHere(conversation) &&
+      layout.sendState !== 'conversation' &&
+      !layout.callPointer);
 
   const trailingWidth =
     size.call +
-    (conversation.kind === 'connected' ? size.call + size.gapWidth : 0);
+    (conversation?.kind === 'connected' ? size.call + size.gapWidth : 0);
 
   return (
     <View
       pointerEvents="box-none"
-      className={cn('w-full min-h-0 shrink flex-row items-end', size.gap)}
+      className={cn(
+        'w-full min-h-0 shrink flex-row items-end',
+        platform === 'ios' && size.gap,
+      )}
     >
       <ConversationField {...props} composing={composing} />
-      {props.ownsPrimary
-        ? !composing && (
-            <View pointerEvents="none" style={{ width: trailingWidth }} />
-          )
-        : !composing && <CallButtons {...props} />}
+      {platform === 'android' ? (
+        <ComposerAndroidCallSlot
+          composing={composing}
+          width={trailingWidth + size.gapWidth}
+          duration={fadeDuration}
+        >
+          <CallButtons {...props} />
+        </ComposerAndroidCallSlot>
+      ) : (
+        !composing &&
+        (props.ownsPrimary ? (
+          <View pointerEvents="none" style={{ width: trailingWidth }} />
+        ) : (
+          <CallButtons {...props} />
+        ))
+      )}
     </View>
   );
 }
@@ -118,7 +136,7 @@ function ConversationDraft({
   field,
   composing,
 }: DraftProps): JSX.Element {
-  const { configuration, status, draft } = layout.props;
+  const { draft } = layout.props;
   const size = geometry[platform];
   const hasAttachments = draft.attachments.length > 0;
 
@@ -143,32 +161,62 @@ function ConversationDraft({
           phone
           onAccept={layout.field.insertWord}
         />
-        {configuration && (
-          <ComposerAgentModelControl
-            configuration={configuration}
-            context={status?.context}
-            disabled={layout.configurationInactive}
-            iconOnly
+        <ConversationAgentControl {...layout} />
+        {(platform === 'android' || composing) && (
+          <ConversationSend
+            platform={platform}
+            layout={layout}
+            visible={composing}
           />
         )}
-        {composing && <ConversationSend platform={platform} layout={layout} />}
       </View>
     </ComposerDraftScroll>
   );
 }
 
+function ConversationAgentControl(layout: CardLayout): JSX.Element | null {
+  const { configuration, status } = layout.props;
+
+  if (configuration) {
+    return (
+      <ComposerAgentModelControl
+        configuration={configuration}
+        context={status?.context}
+        disabled={layout.configurationInactive}
+        iconOnly
+      />
+    );
+  }
+
+  return status ? (
+    <ComposerStatusControls status={status} disabled={layout.inactive} />
+  ) : null;
+}
+
 function ConversationSend({
   platform,
   layout,
-}: Pick<ConversationSurfaceProps, 'platform' | 'layout'>): JSX.Element {
-  const sendState = ['end', 'connecting'].includes(layout.sendState)
-    ? 'blocked'
-    : layout.sendState;
+  visible,
+}: Pick<ConversationSurfaceProps, 'platform' | 'layout'> & {
+  visible: boolean;
+}): JSX.Element {
+  const sendState =
+    !visible || ['end', 'connecting'].includes(layout.sendState)
+      ? 'blocked'
+      : layout.sendState;
 
   const action = sendButtonAction({ ...layout, sendState }, false);
 
   return (
-    <Animated.View entering={enter}>
+    <Animated.View
+      entering={platform === 'ios' ? enter : undefined}
+      // Keep the Android native glyph drawn before revealing its button.
+      className={visible ? undefined : 'absolute right-0 opacity-0'}
+      pointerEvents={visible ? 'auto' : 'none'}
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
+      aria-hidden={!visible}
+    >
       <IconButton
         {...action}
         insetCircle={{
@@ -188,7 +236,7 @@ function CallButtons({
 }: ConversationSurfaceProps): JSX.Element {
   const size = geometry[platform];
   const action = sendButtonAction(layout, false);
-  const diameter = conversation.kind === 'start' ? startDiameter : size.call;
+  const diameter = conversation?.kind === 'start' ? startDiameter : size.call;
 
   return (
     <Animated.View
@@ -196,13 +244,15 @@ function CallButtons({
       pointerEvents="box-none"
       className={cn('shrink-0 flex-row items-center', size.gap)}
     >
-      {conversation.kind === 'connected' && (
+      {conversation?.kind === 'connected' && (
         <ConversationMicrophone
           platform={platform}
           conversation={conversation}
         />
       )}
-      <View>
+      {layout.callPointer ? (
+        <ComposerCallPointer elsewhere={layout.callPointer} inset />
+      ) : (
         <IconButton
           {...action}
           size={platform === 'ios' ? 'sm' : 'md'}
@@ -212,7 +262,7 @@ function CallButtons({
             material: platform === 'ios' ? 'dark-glass' : 'solid',
           }}
         />
-      </View>
+      )}
     </Animated.View>
   );
 }
@@ -234,7 +284,12 @@ function ConversationMicrophone({
       testID={mic.id}
       icon={mic.icon}
       size={glass ? 'sm' : 'md'}
-      danger={mic.muted}
+      danger={glass && mic.muted}
+      insetGlyph={
+        !glass && mic.muted ? (
+          <Icon name={mic.icon} size="md" tone="danger" />
+        ) : undefined
+      }
       onPress={mic.onPress}
       insetCircle={{
         diameter: geometry[platform].call,

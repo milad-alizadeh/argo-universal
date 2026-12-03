@@ -1,12 +1,9 @@
 import { requireNativeView } from 'expo';
 import type { ReactElement } from 'react';
-import { StyleSheet, View, type ViewProps } from 'react-native';
+import { StyleSheet, type ViewProps } from 'react-native';
 import { useUniwind } from 'uniwind';
-import {
-  type VoiceGlowProps,
-  voiceGlowFadeHeight,
-  voiceGlowPlacement,
-} from './voice-glow-props';
+import { VoiceGlowFrame } from './voice-glow-frame';
+import { type VoiceGlowProps, voiceGlowFadeHeight } from './voice-glow-props';
 
 const NativeVoiceGlow = requireNativeView<
   ViewProps & { active: boolean; dark: boolean }
@@ -29,24 +26,23 @@ export function VoiceGlow({
   const { theme } = useUniwind();
 
   const anchored = bottomCover !== undefined && children == null;
+
   const cover = anchored
     ? bottomCover + voiceGlowFadeHeight + bottomExtension
     : bottomCover;
-  const placement = voiceGlowPlacement(cover);
+
+  const glow = (
+    <NativeVoiceGlow
+      active={active === true}
+      dark={theme === 'dark'}
+      pointerEvents="none"
+      style={anchored ? StyleSheet.absoluteFill : styles.background}
+    />
+  );
 
   return (
-    <View
-      className="relative"
-      pointerEvents={children == null ? 'none' : undefined}
-      style={placement && [placement, { bottom: -bottomExtension }]}
-    >
-      <NativeVoiceGlow
-        active={active === true}
-        dark={theme === 'dark'}
-        pointerEvents="none"
-        style={anchored ? StyleSheet.absoluteFill : styles.background}
-      />
+    <VoiceGlowFrame cover={cover} bottomExtension={bottomExtension} glow={glow}>
       {children}
-    </View>
+    </VoiceGlowFrame>
   );
 }

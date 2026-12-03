@@ -15,6 +15,7 @@ import {
   buttonStyle,
   contentTransition,
   contentShape,
+  fixedSize,
   foregroundStyle,
   frame,
   glassEffect,
@@ -47,7 +48,8 @@ const callDiameter = 46;
 
 const callGap = 6;
 
-const glassSpacing = 8;
+// The smaller Start circle is inset in the stable primary slot.
+const glassSpacing = callGap + (callDiameter - startDiameter) / 2;
 
 const morph = Animation.spring({ duration: 0.32 });
 
@@ -139,16 +141,12 @@ export function NativeConversationActions(
         pointerEvents="box-none"
       >
         <Namespace id={namespace}>
-          <GlassEffectContainer
-            spacing={glassSpacing}
-            modifiers={[animation(morph, phase)]}
-          >
-            <ConversationGlassRow
-              namespace={namespace}
-              primary={primary}
-              mic={microphoneAction(props, primary)}
-            />
-          </GlassEffectContainer>
+          <ConversationGlassRow
+            namespace={namespace}
+            phase={phase}
+            primary={primary}
+            mic={microphoneAction(props, primary)}
+          />
         </Namespace>
       </Host>
     </View>
@@ -157,16 +155,18 @@ export function NativeConversationActions(
 
 function ConversationGlassRow({
   namespace,
+  phase,
   primary,
   mic,
 }: {
   namespace: string;
+  phase: number;
   primary?: Action;
   mic?: Action;
 }): JSX.Element {
   return (
     <HStack
-      spacing={callGap}
+      spacing={primary ? callGap : 0}
       alignment="bottom"
       modifiers={[
         frame({
@@ -174,27 +174,35 @@ function ConversationGlassRow({
           maxHeight: Infinity,
           alignment: 'bottomTrailing',
         }),
+        animation(morph, phase),
       ]}
     >
-      <GlassField namespace={namespace} />
-      {mic && (
-        <GlassAction key="microphone" namespace={namespace} action={mic} />
-      )}
-      {primary && (
-        <GlassAction key="primary" namespace={namespace} action={primary} />
-      )}
+      <GlassField />
+      {/* The primary button is the only candidate for the microphone's glass transition. */}
+      <GlassEffectContainer
+        spacing={glassSpacing}
+        modifiers={[fixedSize({ horizontal: true }), animation(morph, phase)]}
+      >
+        <HStack spacing={callGap}>
+          {mic && (
+            <GlassAction key="microphone" namespace={namespace} action={mic} />
+          )}
+          {primary && (
+            <GlassAction key="primary" namespace={namespace} action={primary} />
+          )}
+        </HStack>
+      </GlassEffectContainer>
     </HStack>
   );
 }
 
-function GlassField({ namespace }: { namespace: string }): JSX.Element {
+function GlassField(): JSX.Element {
   return (
     <Rectangle
       modifiers={[
         foregroundStyle('transparent'),
         accessibilityHidden(),
         glassEffect({ ['shape']: 'capsule', glass: { variant: 'regular' } }),
-        glassEffectId('field', namespace),
       ]}
     />
   );

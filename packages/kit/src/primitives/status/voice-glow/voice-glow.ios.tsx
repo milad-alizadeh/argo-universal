@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useUniwind } from 'uniwind';
+import { VoiceGlowFrame } from './voice-glow-frame';
 import {
   type VoiceGlowProps,
   iosVoiceGlowFadeHeight,
   voiceGlowFadeHeight,
-  voiceGlowPlacement,
 } from './voice-glow-props';
 import { VoiceGlowView } from './voice-glow-view';
 
@@ -20,24 +20,21 @@ export function VoiceGlow(props: VoiceGlowProps): ReactElement {
     ? bottomCover + fadeHeight + bottomExtension
     : bottomCover;
 
-  const placement = voiceGlowPlacement(cover);
+  const glow = (
+    <VoiceGlowView
+      active={props.active === true}
+      dark={theme === 'dark'}
+      fadeHeight={fadeHeight}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      style={anchored ? StyleSheet.absoluteFill : background}
+    />
+  );
 
   return (
-    <View
-      className="relative"
-      pointerEvents={children == null ? 'none' : undefined}
-      style={placement && [placement, { bottom: -bottomExtension }]}
-    >
-      <VoiceGlowView
-        active={props.active === true}
-        dark={theme === 'dark'}
-        fadeHeight={fadeHeight}
-        pointerEvents="none"
-        accessibilityElementsHidden
-        style={anchored ? StyleSheet.absoluteFill : background}
-      />
+    <VoiceGlowFrame cover={cover} bottomExtension={bottomExtension} glow={glow}>
       {children}
-    </View>
+    </VoiceGlowFrame>
   );
 }
 

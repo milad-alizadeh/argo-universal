@@ -65,6 +65,7 @@ export function SessionLayout(props: SessionLayoutProps): React.JSX.Element {
 }
 
 const drawsGlowOverFeed = Platform.OS === 'ios';
+
 const anchorsGlowToComposer = drawsGlowOverFeed || Platform.OS === 'android';
 
 type ComposerLayoutProps = SessionLayoutProps & { showGlow: boolean };
@@ -308,7 +309,7 @@ function GlassComposerStage(
 }
 
 function backgroundGlowClearance(showGlow: boolean): number {
-  return !drawsGlowOverFeed && showGlow ? voiceGlowFadeHeight : 0;
+  return !anchorsGlowToComposer && showGlow ? voiceGlowFadeHeight : 0;
 }
 
 function SessionFeed(props: {

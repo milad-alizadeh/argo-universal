@@ -84,8 +84,9 @@ export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
 
   const compactVoice =
     nativePhone &&
-    (conversationIsOpenHere(conversation) ||
-      (platform === 'ios' && conversation?.kind === 'start'));
+    (platform === 'android' ||
+      conversationIsOpenHere(conversation) ||
+      conversation?.kind === 'start');
 
   const nativeGlass = useNativeConversationActionsAvailable();
 
