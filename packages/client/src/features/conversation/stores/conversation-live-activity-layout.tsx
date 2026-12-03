@@ -10,7 +10,7 @@ import {
 } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
-  activityBackgroundTint,
+  background,
   buttonStyle,
   fixedSize,
   font,
@@ -129,7 +129,7 @@ export function conversationLiveActivityLayout(
       <HStack
         modifiers={[
           padding({ all: sizes.inset }),
-          activityBackgroundTint(content.lockScreen.card),
+          background(content.lockScreen.card),
         ]}
       >
         {words(content.lockScreen)}
