@@ -1,5 +1,7 @@
 @theme static {
   --ease-streaming-text: cubic-bezier(0.19, 0.6, 0.36, 0.9);
+  /* Text that holds its place unseen while a copy of it fades in. One part in 255: Android draws a wholly transparent text colour as none. */
+  --color-unseen: #00000001;
 
   /* Canvas intensity: 0 is the quietest shade, 1 the strongest. */
   --color-tone-neutral-100: var(--color-neutral-100);

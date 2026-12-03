@@ -3,13 +3,11 @@ import { Text as Span } from 'react-native';
 import type { ArrivingRunProps } from './arriving-run-props';
 
 /*
- * As good as unseen, at one part in 255. Android's text draws a wholly transparent colour as no colour at all, in the
- * colour of the text around it, so the run would show at once under its fading copy.
+ * As good as unseen (`--color-unseen`, one part in 255). Android's text draws a wholly transparent colour as no
+ * colour at all, in the colour of the text around it, so the run would show at once under its fading copy. A link's
+ * underline has a colour of its own, so it is hidden with the words.
  */
-const unseenColor = '#00000001';
-
-// A link's underline has a colour of its own, so it is hidden with the words.
-const unseen = { color: unseenColor, textDecorationColor: unseenColor };
+const unseen = 'text-unseen decoration-unseen';
 
 /*
  * On iOS and Android a run that is fading in holds its place unseen, and a copy of its block fades it in over
@@ -17,5 +15,5 @@ const unseen = { color: unseenColor, textDecorationColor: unseenColor };
  * again on every frame (docs/research/phone-performance.md). The web fades it in CSS (arriving-run.web.tsx).
  */
 export function ArrivingRun({ children }: ArrivingRunProps): React.JSX.Element {
-  return <Span style={unseen}>{children}</Span>;
+  return <Span className={unseen}>{children}</Span>;
 }
