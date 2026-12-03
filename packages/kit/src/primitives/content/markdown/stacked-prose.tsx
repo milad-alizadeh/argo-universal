@@ -1,8 +1,7 @@
 import type * as React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
-  Easing,
-  FadeIn,
+  cubicBezier,
   useReducedMotion,
 } from 'react-native-reanimated';
 import { markdownMarkClassNames } from '#kit/markdown-marks';
@@ -14,10 +13,16 @@ import { ProseLine, type ProseLineProps } from './prose-line';
 
 const { x1, y1, x2, y2 } = easingCurve.glow;
 
-// Played once by Reanimated on the UI thread as a copy mounts. Under Reduce Motion no copy is drawn at all.
-const entering = FadeIn.duration(fadeMilliseconds).easing(
-  Easing.bezier(x1, y1, x2, y2),
-);
+/*
+ * Reanimated's CSS animation: it starts on the UI thread as the copy mounts and plays once. Under Reduce Motion no
+ * copy is drawn at all. An `entering` animation did not play here on Android, where the copy showed at once.
+ */
+const fadeIn = {
+  ...StyleSheet.absoluteFill,
+  animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
+  animationDuration: fadeMilliseconds,
+  animationTimingFunction: cubicBezier(x1, y1, x2, y2),
+} as const;
 
 // The text under a copy already draws the box behind inline code.
 const copyCodeClassName = cn(markdownMarkClassNames.code, 'bg-transparent');
@@ -37,8 +42,7 @@ function Copy({ run, arriving, ...line }: CopyProps): React.JSX.Element {
   return (
     <Animated.View
       testID="arriving-copy"
-      entering={entering}
-      style={StyleSheet.absoluteFill}
+      style={fadeIn}
       pointerEvents="none"
       aria-hidden
     >
