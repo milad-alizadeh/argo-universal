@@ -35,7 +35,7 @@ export const ControlsRunWithoutOpeningIt: Story = {
     await expect(args.onOpen).not.toHaveBeenCalled();
 
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Open web Terminal' }),
+      canvas.getByRole('button', { name: /^Open web Terminal,/ }),
     );
 
     await expect(args.onOpen).toHaveBeenCalledTimes(1);

@@ -32,13 +32,13 @@ type Story = StoryObj<typeof meta>;
 export const OpensSiblingTerminalsAndClosesWithoutStopping: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Open web Terminal' }),
+      await canvas.findByRole('button', { name: /^Open web Terminal,/ }),
     );
     await expect(
       await canvas.findByRole('tabpanel', { name: 'web' }),
     ).toBeVisible();
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Open docs Terminal' }),
+      canvas.getByRole('button', { name: /^Open docs Terminal,/ }),
     );
     await expect(canvas.getByRole('tab', { name: 'web' })).toBeVisible();
     await expect(canvas.getByRole('tab', { name: 'docs' })).toBeVisible();
