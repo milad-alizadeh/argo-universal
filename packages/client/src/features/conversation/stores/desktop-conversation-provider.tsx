@@ -2,7 +2,6 @@ import type { Conversation, ConversationStatus } from '@repo/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { useKeepAwake } from 'expo-keep-awake';
 import {
-  useCallback,
   useEffect,
   useMemo,
   useSyncExternalStore,
@@ -12,13 +11,11 @@ import {
 import { AppState, Platform } from 'react-native';
 import { useConnectionState, useTRPC } from '#features/connection';
 import { useShowsServer } from '#features/servers';
-import { ConversationBackground } from '#lib/product/conversation-background';
 import { useConversationDiagnostics } from '../hooks/use-conversation-diagnostics';
 import { useStartCall } from '../hooks/use-conversation-reads';
 import { useServerConversationStatus } from '../hooks/use-conversation-status';
 import { useReportedConversationDevices } from '../hooks/use-reported-conversation-devices';
 import {
-  conversationLevel,
   toggleMicrophone,
   type ConversationConnection,
 } from '../types/conversation-connection';
@@ -34,10 +31,7 @@ import {
   type ConversationLiveActivityProps,
 } from './conversation-live-activity';
 import { phoneConversationEnvironment } from './phone-conversation-environment';
-import {
-  placedConversation,
-  usePlacedConversation,
-} from './placed-conversation';
+import { placedConversation } from './placed-conversation';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
 // Desktop and supported native Apps carry Conversation audio through their respective environments.
@@ -242,53 +236,19 @@ function FollowsDeviceChoice({
 
 type Props = { desktop: boolean; children: ReactNode };
 
-function DesktopBackground({
-  connection,
-  status,
-  children,
-}: Pick<HostProps, 'status' | 'children'> & {
-  connection: ConversationConnection | null;
-}): JSX.Element {
-  const placing = usePlacedConversation();
-  const level = useCallback(() => conversationLevel(connection), [connection]);
-
-  return (
-    <ConversationBackground
-      active={status.conversation !== null || placing !== null}
-      level={level}
-    >
-      {children}
-    </ConversationBackground>
-  );
-}
-
 function Hosted({
   connection,
   desktop,
   children,
-}: Props & {
-  connection: ConversationConnection | null;
-}): JSX.Element {
-  const status = useServerConversationStatus();
-
-  const content =
-    Platform.OS === 'web' ? (
-      <DesktopBackground connection={connection} status={status}>
-        {children}
-      </DesktopBackground>
-    ) : (
-      children
-    );
-
-  return connection ? (
-    <ServerConversationHost connection={connection} status={status}>
+}: Props & { connection: ConversationConnection }): JSX.Element {
+  return (
+    <ServerConversationHost
+      connection={connection}
+      status={useServerConversationStatus()}
+    >
       {desktop && <FollowsDeviceChoice connection={connection} />}
-      {content}
+      {children}
     </ServerConversationHost>
-  ) : (
-    <ConversationConnectionProvider value={null}>
-      {content}
-    </ConversationConnectionProvider>
   );
 }
 
@@ -300,7 +260,7 @@ export function DesktopConversationProvider({
   // The Server's call is read over a Server's Connection; a Device holding none, as a clean install is, has no call to follow.
   const showsServer = useShowsServer();
 
-  return showsServer && (connection || Platform.OS === 'web') ? (
+  return connection && showsServer ? (
     <Hosted connection={connection} desktop={desktop}>
       {children}
     </Hosted>

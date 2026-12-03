@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { useFeedEndClearance } from './composer-cover';
-import { ConversationBackground } from './conversation-background';
 import { Screen } from './screen/screen';
 import { SessionLayout } from './session-layout';
 
@@ -232,26 +231,25 @@ function FramedConversation(
 
   return (
     <View testID="frame" className="relative min-h-0 flex-1 flex-row">
-      <ConversationBackground active level={props.conversation?.level}>
-        <Pressable accessibilityRole="button" onPress={() => setShown(false)}>
-          <Text>Show another page</Text>
-        </Pressable>
-        <View className={shown ? 'flex-1' : 'hidden'}>
-          <RetainedPageVisibility value={shown}>
-            <SessionLayout {...props} />
-          </RetainedPageVisibility>
-        </View>
-        {!shown && (
-          <Screen>
-            <Text>Settings</Text>
-          </Screen>
-        )}
-      </ConversationBackground>
+      <Pressable accessibilityRole="button" onPress={() => setShown(false)}>
+        <Text>Show another page</Text>
+      </Pressable>
+      <View className={shown ? 'flex-1' : 'hidden'}>
+        <RetainedPageVisibility value={shown}>
+          <SessionLayout {...props} />
+        </RetainedPageVisibility>
+      </View>
+      {!shown && (
+        <Screen>
+          <Text>Settings</Text>
+        </Screen>
+      )}
     </View>
   );
 }
 
-export const ConversationGlowStaysMountedAcrossScreens: Story = {
+// The glow belongs to the Session the Conversation runs in: it is drawn inside that Session's pane, and another page shows none.
+export const ConversationGlowStaysOnItsSession: Story = {
   args: { conversation: { level: () => 0.5 } },
   render: (args) => <FramedConversation {...args} />,
   play: async ({ canvas, userEvent }) => {
@@ -264,28 +262,16 @@ export const ConversationGlowStaysMountedAcrossScreens: Story = {
     await waitFor(async () => {
       const beam = findBeam();
 
-      if (!beam) throw new Error('The Frame needs its Conversation glow.');
+      if (!beam) throw new Error('The Session needs its Conversation glow.');
 
-      await expect(pane).not.toContainElement(beam);
-      await expect(beam.getBoundingClientRect().left).toBeCloseTo(
-        frame.getBoundingClientRect().left,
-      );
-      await expect(beam.getBoundingClientRect().right).toBeCloseTo(
-        frame.getBoundingClientRect().right,
-      );
-      await expect(
-        beam.parentElement?.getBoundingClientRect().bottom,
-      ).toBeCloseTo(frame.getBoundingClientRect().bottom);
+      await expect(pane).toContainElement(beam);
     });
-
-    const beam = findBeam();
 
     await userEvent.click(
       canvas.getByRole('button', { name: 'Show another page' }),
     );
     await expect(canvas.getByText('Settings')).toBeVisible();
-    await expect(findBeam()).toBe(beam);
-    await expect(frame.querySelectorAll(beamSelector)).toHaveLength(1);
+    await expect(findBeam()).not.toBeVisible();
   },
 };
 

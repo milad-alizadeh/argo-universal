@@ -9,7 +9,6 @@ import {
   SymbolImagesProvider,
   Toaster,
   useConnection,
-  useConversationBackgroundVisible,
   useRestoredThemeChoice,
   useShowsServer,
 } from '@repo/client';
@@ -117,12 +116,8 @@ function ThemedApp(): React.JSX.Element {
   const { theme } = useUniwind();
   useWindowBackground();
 
-  const navigationTheme = useNavigationTheme({
-    transparent: useConversationBackgroundVisible(),
-  });
-
   return (
-    <ThemeProvider value={navigationTheme}>
+    <ThemeProvider value={useNavigationTheme()}>
       <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
       <PortalProvider>
         <RootNavigator />

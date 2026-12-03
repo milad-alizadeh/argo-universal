@@ -1,6 +1,7 @@
 import type { ConversationStatus } from '@repo/contracts';
 import { useClock } from '@repo/kit/use-clock';
 import { useMutation } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { Platform } from 'react-native';
 import { useTRPC } from '#features/connection';
 import { sessionHref } from '#lib/product/navigation/navigation';
@@ -8,7 +9,10 @@ import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-
 import { withEdge } from '../components/conversation-edge/conversation-edge-slot';
 import { useConversationConnection } from '../stores/conversation-connection-context';
 import { placedConversation } from '../stores/placed-conversation';
-import type { ConversationConnection } from '../types/conversation-connection';
+import {
+  conversationLevel,
+  type ConversationConnection,
+} from '../types/conversation-connection';
 import {
   sessionConversation,
   type SessionConversationActions,
@@ -117,10 +121,11 @@ export function useSessionConversation(
   const status = useConversationStatus();
   const view = sessionConversation(useInput(page, connection, status));
   const partials = useHeldPartials(view.partials);
+  const level = useCallback(() => conversationLevel(connection), [connection]);
 
   return sessionPageConversation(
     connection,
     { ...view, partials },
-    { drawEdge: withEdge, readsLevels: Platform.OS === 'web' },
+    { drawEdge: withEdge, ...(Platform.OS === 'web' && { level }) },
   );
 }

@@ -3,7 +3,6 @@ import {
   type CoreSection,
   EmptyState,
   type SectionList,
-  useConversationBackgroundVisible,
   useNeedsAttention,
   useSectionList,
 } from '@repo/client';
@@ -78,9 +77,7 @@ function useOpenOverIndex(first: FirstPage | undefined): void {
 function OpenFirstPage({ useFirstPage }: OpenFirstPageProps): React.ReactNode {
   useOpenOverIndex(useFirstPage());
 
-  const showBackground = useConversationBackgroundVisible();
-
-  return <View className={showBackground ? 'flex-1' : 'flex-1 bg-content'} />;
+  return <View className="flex-1 bg-content" />;
 }
 
 interface SectionRootProps {
@@ -108,14 +105,9 @@ interface RootListProps extends SectionRootProps {
 // The section's list, which on a narrow window is its root page: the list's Screen declares the header above it.
 function RootList({ section, narrow }: RootListProps): React.JSX.Element {
   const { list } = useSectionList(section);
-  const showBackground = useConversationBackgroundVisible();
 
   return (
-    <View
-      className={
-        showBackground ? 'flex-1' : 'flex-1 bg-content ios:bg-transparent'
-      }
-    >
+    <View className="flex-1 bg-content ios:bg-transparent">
       {narrow ? <NarrowRoot>{list}</NarrowRoot> : list}
     </View>
   );
