@@ -43,7 +43,7 @@ export const withCallLabel = (
   call: SessionRowCall | undefined,
 ): string => (call ? `${label}, ${callWords(call)}` : label);
 
-// Only the call mark animates and ticks, so the list does not redraw on each frame or second.
+// The call mark takes the status slot during a Conversation.
 export function SessionRowCallMark({
   call,
 }: {
@@ -60,13 +60,13 @@ export function SessionRowCallMark({
   );
 }
 
-// The clock stays in the metadata and updates independently of the list.
-export function SessionRowCallDetail({
-  startedAt,
-  now,
-  muted,
-}: SessionRowCall): React.ReactNode {
-  const clock = useClock(startedAt !== null && !muted, now);
+// While the Conversation connects, the status slot marks it without metadata.
+export function sessionRowCallDetail(
+  call: Pick<SessionRowCall, 'startedAt' | 'muted' | 'now'> | undefined,
+): React.ReactElement | null {
+  if (!call) return null;
+
+  const { startedAt, muted, now } = call;
 
   if (muted) {
     return (
@@ -76,7 +76,20 @@ export function SessionRowCallDetail({
     );
   }
 
-  return startedAt === null ? null : (
+  return startedAt === null ? null : <CallTime {...{ startedAt, now }} />;
+}
+
+// The timer ticks independently of the list.
+function CallTime({
+  startedAt,
+  now,
+}: {
+  startedAt: string;
+  now?: number;
+}): React.JSX.Element {
+  const clock = useClock(true, now);
+
+  return (
     <Text role="row-detail" tone="muted">
       {formatCallTime(startedAt, clock)}
     </Text>

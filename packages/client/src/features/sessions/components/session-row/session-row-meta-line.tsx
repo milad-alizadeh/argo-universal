@@ -3,7 +3,7 @@ import { ListItemInert } from '@repo/kit/primitives/lists/list-item';
 import { useSpacing } from '@repo/kit/use-spacing';
 import type * as React from 'react';
 import { View } from 'react-native';
-import { type CalledRowProps, SessionRowCallDetail } from './session-row-call';
+import { type CalledRowProps, sessionRowCallDetail } from './session-row-call';
 import { SessionRowItem } from './session-row-item';
 import { argoMetaParts, type MetaPart } from './session-row-metadata';
 import {
@@ -70,13 +70,7 @@ export function sessionMetaLine(
   const line = metaLine(props);
 
   const hasItems = line.parts.length > 0 || line.held.length > 0;
-  const { call } = props;
-
-  const callDetail = call && (call.muted || call.startedAt !== null) && (
-    <ListItemInert>
-      <SessionRowCallDetail {...call} />
-    </ListItemInert>
-  );
+  const callDetail = sessionRowCallDetail(props.call);
 
   // Keep the web press layer in place when Plugin items arrive during a press.
   if (!callDetail && !hasItems) return sidebar ? null : undefined;
@@ -86,7 +80,7 @@ export function sessionMetaLine(
       pointerEvents="box-none"
       className="min-w-0 shrink flex-row items-center gap-3"
     >
-      {callDetail}
+      {callDetail && <ListItemInert>{callDetail}</ListItemInert>}
       {hasItems && <FittedMetaLine {...line} />}
     </View>
   );
