@@ -33,7 +33,7 @@ function navigationColors(
   };
 }
 
-export function useNavigationTheme({ transparent = false } = {}): Theme {
+export function useNavigationTheme(): Theme {
   const { theme } = useUniwind();
   const baseline = theme === 'dark' ? DarkTheme : DefaultTheme;
 
@@ -47,10 +47,5 @@ export function useNavigationTheme({ transparent = false } = {}): Theme {
     '--color-foreground',
   ]);
 
-  const colors = navigationColors(values, baseline.colors);
-
-  return {
-    ...baseline,
-    colors: transparent ? { ...colors, background: 'transparent' } : colors,
-  };
+  return { ...baseline, colors: navigationColors(values, baseline.colors) };
 }

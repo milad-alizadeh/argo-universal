@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ComposerConversation } from '#features/composer';
 import { FakeConversationConnection } from '../../../../mocks/conversation/fake-conversation-connection';
 import type { ConversationEdgeProps } from '../components/conversation-edge/conversation-edge';
+import { conversationLevel } from '../types/conversation-connection';
 import { sessionConversation } from './session-conversation';
 import {
   sessionPageConversation,
@@ -30,7 +31,10 @@ const pageOf = (
   sessionPageConversation(
     connection,
     sessionConversation(inputOf(statusOf(call), 's1')),
-    { drawEdge: drawn, readsLevels },
+    {
+      drawEdge: drawn,
+      ...(readsLevels && { level: () => conversationLevel(connection) }),
+    },
   );
 
 describe("the Session page's Conversation slot", () => {
@@ -65,6 +69,27 @@ describe("the Session page's Conversation slot", () => {
     connection.input = 0.1;
     connection.output = 0.8;
     expect(read?.()).toBeCloseTo(0.8);
+  });
+
+  it('hands the slot the one getter it is given, however often the page draws', () => {
+    const connection = new FakeConversationConnection();
+    const level = (): number => conversationLevel(connection);
+
+    const draw = (): ComposerConversation | undefined =>
+      sessionPageConversation(
+        connection,
+        sessionConversation(inputOf(statusOf(callIn('s1')), 's1')),
+        { drawEdge: drawn, level },
+      ).conversation;
+
+    const first = draw();
+    const second = draw();
+
+    if (first?.kind !== 'connected' || second?.kind !== 'connected')
+      throw new Error('Missing call');
+
+    expect(first.level).toBe(level);
+    expect(second.level).toBe(level);
   });
 
   it('keeps the status edge on a phone without providing a JavaScript level getter', () => {

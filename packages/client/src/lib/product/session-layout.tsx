@@ -3,10 +3,9 @@ import {
   VoiceGlow,
   type VoiceGlowProps,
 } from '@repo/kit/primitives/status/voice-glow';
-import { useDrawnPage } from '@repo/kit/use-shown-page';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import { type ReactNode, use, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Platform, View } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,10 +20,6 @@ import {
   useGlassCover,
 } from './composer-cover';
 import { ComposerCardBlur, useComposerCardBounds } from './composer-feed-blur';
-import {
-  ConversationBackgroundCover,
-  useConversationGlowVisible,
-} from './conversation-background';
 import { type DroppedFiles, FileDropPane } from './file-drop/file-drop-pane';
 import { GlassComposer } from './glass-composer';
 import { KeyboardAvoidingContent, Screen } from './screen/screen';
@@ -56,7 +51,7 @@ export interface SessionLayoutProps {
 
 // One Session in one container on one surface: the header at the top, the Composer pinned to the bottom, and the Feed filling and scrolling between them.
 export function SessionLayout(props: SessionLayoutProps): React.JSX.Element {
-  const showGlow = useConversationGlowVisible(props.conversation !== undefined);
+  const showGlow = useGlowVisible(props.conversation !== undefined);
 
   return useGlassComposer() ? (
     <GlassComposerLayout {...props} showGlow={showGlow} />
@@ -72,6 +67,25 @@ const android = Platform.OS === 'android';
 const anchorsGlowToComposer = drawsGlowOverFeed || android;
 
 type ComposerLayoutProps = SessionLayoutProps & { showGlow: boolean };
+
+// Keep the glow mounted through its exit animation.
+const glowExitMs = 500;
+
+function useGlowVisible(active: boolean): boolean {
+  const [held, setHeld] = useState(active);
+
+  if (active && !held) setHeld(true);
+
+  useEffect(() => {
+    if (active || !held) return;
+
+    const release = setTimeout(() => setHeld(false), glowExitMs);
+
+    return (): void => clearTimeout(release);
+  }, [active, held]);
+
+  return active || held;
+}
 
 type SessionGlowProps = Pick<SessionLayoutProps, 'conversation'> & {
   cover: number;
@@ -104,24 +118,6 @@ const bottomEdge = ['bottom'] as const;
 function OverlapComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
   const { bottom } = useSafeAreaInsets();
   const [composerHeight, setComposerHeight] = useState(composerOverlap);
-  const setBackgroundCover = use(ConversationBackgroundCover);
-  const drawn = useDrawnPage();
-  const cover = composerHeight + bottom;
-
-  useEffect(() => {
-    if (!drawn || !setBackgroundCover) return;
-
-    setBackgroundCover(cover);
-
-    return (): void => setBackgroundCover(composerOverlap);
-  }, [cover, drawn, setBackgroundCover]);
-
-  const glow = {
-    conversation: props.conversation,
-    cover,
-  };
-
-  const backgroundVisible = props.showGlow && !anchorsGlowToComposer;
 
   const measure = (event: LayoutChangeEvent): void =>
     setComposerHeight(event.nativeEvent.layout.height);
@@ -132,7 +128,13 @@ function OverlapComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
       edges={android ? [] : bottomEdge}
       className={overlapSurface}
       background={
-        backgroundVisible && !setBackgroundCover && <SessionGlow {...glow} />
+        props.showGlow &&
+        !anchorsGlowToComposer && (
+          <SessionGlow
+            conversation={props.conversation}
+            cover={composerHeight + bottom}
+          />
+        )
       }
     >
       {props.header}
