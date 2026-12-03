@@ -26,7 +26,6 @@ export function WorkbenchRunList({
   return (
     <WorkbenchRuns
       {...runs}
-      compact
       onOpen={(name) => onOpenTerminal(runTabKey(name))}
       shells={{
         rows: runs.shells ?? [],

@@ -106,7 +106,7 @@ export const takenDevice: SimulatorPhase = failureOf(
   new StartFailure(
     'boot',
     new Error(
-      'Another Checkout is running this app on that device. Pick another device, so its app and Metro stay as they are.',
+      'Another Checkout is using that device. Pick another device, so its app and Metro stay as they are.',
     ),
   ),
   null,

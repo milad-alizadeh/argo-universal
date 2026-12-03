@@ -227,32 +227,11 @@ async function drawSkin(
   };
 }
 
-// One drawing per device type for as long as the Server runs; a failure or no skin is forgotten so the next ask tries again.
-const drawings = new WeakMap<
-  SkinHost,
-  Map<string, Promise<SimulatorSkin | null>>
->();
-
 export async function resolveSkin(
   host: SkinHost,
   udid: string,
 ): Promise<SimulatorSkin | null> {
   const type = await host.deviceType(udid);
 
-  if (!type) return null;
-
-  const known = drawings.get(host) ?? new Map();
-  const drawing = known.get(type.bundlePath) ?? drawSkin(host, type);
-
-  drawings.set(host, known.set(type.bundlePath, drawing));
-
-  const skin = await drawing.catch((error: Error) => {
-    known.delete(type.bundlePath);
-
-    throw error;
-  });
-
-  if (!skin) known.delete(type.bundlePath);
-
-  return skin;
+  return type ? drawSkin(host, type) : null;
 }

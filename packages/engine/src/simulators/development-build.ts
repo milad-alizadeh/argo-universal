@@ -4,6 +4,7 @@ import { playApp, type PlayStart } from './play-app';
 import { decideTarget, type DeviceOwners, type Targets } from './play-choice';
 import type { BuildOnDevice, PlayPorts, PlayTarget } from './play-ports';
 import type { SimulatorsInput } from './simulator-ports';
+import { StartFailure } from './simulator-start';
 import {
   checkoutKey,
   type CheckoutSimulator,
@@ -84,31 +85,45 @@ async function startPlay(
 
   if (!play) return;
 
-  if (heldElsewhere(surface, checkout, { device, bundleId: target.bundleId }))
+  const { signal } = state.cancel;
+  const on = { udid: device, bundleId: target.bundleId };
+  const ownership = { device, bundleId: target.bundleId };
+
+  if (heldElsewhere(surface, checkout, ownership))
     return surface.show(checkout, state, takenDevice);
 
-  const on = { udid: device, bundleId: target.bundleId };
+  const held = await heldAcrossRestart(surface, play, { checkout, on });
 
-  if (await heldAcrossRestart(surface, play, { checkout, on }))
+  if (signal.aborted) return;
+
+  if (held || heldElsewhere(surface, checkout, ownership))
     return surface.show(checkout, state, takenDevice);
 
   surface.owners.claim(device, target.bundleId, checkoutKey(checkout));
-  await play.store.claim(on, checkout);
 
   const start: PlayStart = {
     device,
     target,
     checkout,
     rebuild: request.rebuild,
-    signal: state.cancel.signal,
+    signal,
   };
 
   await surface.start(checkout, state, {
     device,
     generation,
     runName: target.run.name,
-    open: (began) =>
-      playApp({ ports: play, devices: surface.input }, start, began),
+    open: async (began) => {
+      began('boot');
+      try {
+        await play.store.claim(on, checkout);
+        signal.throwIfAborted();
+      } catch (error) {
+        throw new StartFailure('boot', error);
+      }
+
+      return playApp({ ports: play, devices: surface.input }, start, began);
+    },
   });
 }
 

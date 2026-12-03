@@ -49,11 +49,16 @@ function useSimulatorStatus(
 }
 
 // The picture of the open device: its frames from the Server's stream, and the person's touches back.
-function useScreen(sessionId: string): SessionSimulator['renderScreen'] {
+function useScreen(
+  sessionId: string,
+  liveDevice: string | null,
+): SessionSimulator['renderScreen'] {
   const client = useTRPCClient();
 
   const listen = useCallback<SimulatorScreenProps['listen']>(
     (receive) => {
+      if (!liveDevice) return (): void => {};
+
       const subscription = client.simulator.frames.subscribe(
         { sessionId },
         { onData: receive },
@@ -61,7 +66,7 @@ function useScreen(sessionId: string): SessionSimulator['renderScreen'] {
 
       return (): void => subscription.unsubscribe();
     },
-    [client, sessionId],
+    [client, sessionId, liveDevice],
   );
 
   return () => (
@@ -151,6 +156,9 @@ export function useSessionSimulator(
     onHandBack: () => handBack.mutate({ sessionId }),
     onReconnect: () => udid && select.mutate({ sessionId, udid }),
     onOpenTerminal: () => {},
-    renderScreen: useScreen(sessionId),
+    renderScreen: useScreen(
+      sessionId,
+      status.phase?.kind === 'live' ? status.selected : null,
+    ),
   };
 }

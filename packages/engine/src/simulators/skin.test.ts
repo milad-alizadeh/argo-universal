@@ -366,13 +366,7 @@ describe('resolving a device skin', () => {
     expect(host.drawn).toHaveLength(0);
   });
 
-  it('draws a device type once, and forgets a failure', async () => {
-    const host = fakeHost();
-
-    await resolveSkin(host, 'A');
-    await resolveSkin(host, 'A');
-    expect(host.drawn).toHaveLength(1);
-
+  it('can draw the skin again after a failure', async () => {
     const flaky = fakeHost({ failures: 1 });
 
     await expect(resolveSkin(flaky, 'A')).rejects.toThrow('disk is busy');

@@ -29,6 +29,7 @@ import {
   type PlayRequest,
   refusal,
   startingAt,
+  takenDevice,
   type Swipe,
   toBase64,
 } from './simulator-state';
@@ -120,10 +121,14 @@ export class Simulators {
 
     const state = this.stateOf(checkout);
 
-    if (state.selected === udid) {
-      this.moveOn(checkout, state);
-      state.phase = null;
-    }
+    if (
+      state.selected !== udid ||
+      (state.phase?.kind !== 'live' && state.phase?.kind !== 'reconnecting')
+    )
+      throw refusal('This Checkout has not opened that Simulator.');
+
+    this.moveOn(checkout, state);
+    state.phase = null;
 
     await this.input.host.shutdown(udid);
     this.changed(checkout);
@@ -311,6 +316,17 @@ export class Simulators {
     request: Opening,
   ): Promise<void> {
     const current = (): boolean => state.generation === request.generation;
+
+    const inUse = [...this.checkouts.values()].some(
+      (other) =>
+        other !== state &&
+        other.selected === request.device &&
+        (other.phase?.kind === 'starting' ||
+          other.phase?.kind === 'live' ||
+          other.phase?.kind === 'reconnecting'),
+    );
+
+    if (inUse) return this.show(checkout, state, takenDevice);
 
     try {
       const link = await request.open((step, plan) => {

@@ -137,6 +137,33 @@ it('switching devices leaves the previous one running and ends only its link', a
   expect(devices.find(({ udid }) => udid === iphone.udid)?.booted).toBe(true);
 });
 
+it('keeps a second Checkout from opening the same device', async () => {
+  const { fake, simulators } = setup();
+  const other = { ...checkout, checkoutPath: '/other' };
+
+  await simulators.select(checkout, { udid: iphone.udid });
+  await simulators.select(other, { udid: iphone.udid });
+
+  expect((await simulators.status(other)).phase).toMatchObject({
+    kind: 'failed',
+    reason: expect.stringContaining('Another Checkout'),
+  });
+  expect(fake.links).toHaveLength(1);
+  expect(fake.links[0]?.isClosed()).toBe(false);
+});
+
+it('cannot shut down a Simulator opened by another Checkout', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.select(checkout, { udid: iphone.udid });
+  await expect(
+    simulators.shutdown({ ...checkout, checkoutPath: '/other' }, iphone.udid),
+  ).rejects.toThrow('This Checkout has not opened that Simulator.');
+
+  expect(fake.calls).not.toContain(`shutdown ${iphone.udid}`);
+  expect(fake.links[0]?.isClosed()).toBe(false);
+});
+
 it('shuts the selected device down on its own, leaving the Checkout and its choice', async () => {
   const { fake, simulators } = setup();
 
