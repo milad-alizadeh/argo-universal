@@ -94,7 +94,16 @@ export const LongFeedInFrame: Story = {
 };
 
 export const ConfigurationOverFeed: Story = {
-  args: configurationOverFeed,
+  args: {
+    ...configurationOverFeed,
+    composer: {
+      ...configurationOverFeed.composer,
+      configuration: {
+        ...configurationOverFeed.composer.configuration,
+        onConfigChange: fn(),
+      },
+    },
+  },
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(

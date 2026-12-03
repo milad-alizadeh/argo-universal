@@ -83,6 +83,7 @@ interface LoadingProps {
 // Configure's sections while an Agent's settings are on their way, as many rows as the last one had.
 export function loadingSections(props: LoadingProps): ReactElement[] {
   const tuning = skeletonRows(tuningTitles, props.rows.tuning);
+
   const sections = [
     <FieldGroup.Section key="choices">
       {props.agent}
