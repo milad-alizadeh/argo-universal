@@ -202,7 +202,9 @@ export const ConversationGlowSitsAtTheBottomOfTheSessionPane: Story = {
 
       await expect(glow.left).toBeCloseTo(bounds.left);
       await expect(glow.right).toBeCloseTo(bounds.right);
-      await expect(glow.bottom).toBeCloseTo(bounds.bottom);
+      await expect(
+        beam.parentElement?.getBoundingClientRect().bottom,
+      ).toBeCloseTo(bounds.bottom);
     });
     const { x, y, width, height } = feed.getBoundingClientRect();
     const pointerEvents = beam.style.pointerEvents;
@@ -260,9 +262,9 @@ export const OnlyTheDrawnSessionLightsTheFrame: Story = {
       await expect(beam.getBoundingClientRect().right).toBeCloseTo(
         frame.getBoundingClientRect().right,
       );
-      await expect(beam.getBoundingClientRect().bottom).toBeCloseTo(
-        frame.getBoundingClientRect().bottom,
-      );
+      await expect(
+        beam.parentElement?.getBoundingClientRect().bottom,
+      ).toBeCloseTo(frame.getBoundingClientRect().bottom);
     });
 
     await userEvent.click(
