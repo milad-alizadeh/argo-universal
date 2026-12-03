@@ -11,8 +11,10 @@ const padded = { web: { compact: 2, wide: 1 }, phone: cardSides } as const;
 
 const inset = { web: 0, phone: 0 } as const;
 
-// Web draws flat sidebar rows. Phones draw a grouped list per Project.
-// An inset list sits inside a list that already provides the side padding.
+/*
+ * Web draws flat sidebar rows. Phones draw a grouped list per Project.
+ * An inset list sits inside a list that already provides the side padding.
+ */
 export function sessionsListLook(
   placement: 'padded' | 'inset',
 ): SessionsListLook {

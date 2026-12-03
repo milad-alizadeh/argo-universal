@@ -34,6 +34,8 @@ const onCall =
     </SessionRowCallProvider>
   );
 
+const liveTime = '2:43';
+
 const speech = silentSpeech();
 
 const speechCall = {
@@ -69,7 +71,7 @@ export const LiveCall: Story = {
   decorators: [onCall(liveConversation)],
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
-    const timer = canvas.getByText('2:43');
+    const timer = canvas.getByText(liveTime);
     const title = canvas.getByText(idleSession.session.title);
     const mark = canvas.getByTestId('session-call');
 
@@ -91,7 +93,7 @@ export const MutedCall: Story = {
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
     await expect(canvas.getByText('Muted')).toBeVisible();
-    await expect(canvas.queryByText('2:43')).toBeNull();
+    await expect(canvas.queryByText(liveTime)).toBeNull();
     await expect(
       canvas.getByRole('button', { name: /, in a Conversation, mic muted$/ }),
     ).toBeVisible();

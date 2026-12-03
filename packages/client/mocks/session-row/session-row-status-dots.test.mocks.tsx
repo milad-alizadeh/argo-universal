@@ -23,9 +23,9 @@ async function expectRowEnd(
 
   // A working Session shows no time; its dot already says it is live.
   await (quiet ? time.toBeVisible() : time.not.toBeInTheDocument());
-  await (name !== 'idle'
-    ? expect(dot).toBeVisible()
-    : expect(dot).not.toBeInTheDocument());
+  await (name === 'idle'
+    ? expect(dot).not.toBeInTheDocument()
+    : expect(dot).toBeVisible());
 }
 
 export function statusDots(): Story {

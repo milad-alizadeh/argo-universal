@@ -71,6 +71,7 @@ export function sessionMetaLine(
 
   const hasItems = line.parts.length > 0 || line.held.length > 0;
   const { call } = props;
+
   const callDetail = call && (call.muted || call.startedAt !== null) && (
     <ListItemInert>
       <SessionRowCallDetail {...call} />

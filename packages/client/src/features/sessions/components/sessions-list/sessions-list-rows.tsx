@@ -35,7 +35,6 @@ export type SessionListRowProps = Pick<
   | 'logo'
   | 'selected'
   | 'age'
-  | 'layout'
   | 'plugins'
   | 'onOpenPluginPage'
   | 'onSelect'
