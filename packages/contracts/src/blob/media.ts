@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { BlobRef } from '../feed/content-block';
+import { FeedRowInput } from '../feed/row';
 import { SessionComparison } from '../sessions/changes';
 
 // The type a file is served as when nothing names its own.
@@ -22,6 +23,12 @@ export type LocalMediaInput = z.infer<typeof LocalMediaInput>;
 export const LocalMedia = z.strictObject({ blob: BlobRef }).nullable();
 
 export type LocalMedia = z.infer<typeof LocalMedia>;
+
+export const MessageImageInput = FeedRowInput.extend({
+  href: z.string().min(1),
+});
+
+export type MessageImageInput = z.infer<typeof MessageImageInput>;
 
 export const VideoPosterInput = z.strictObject({
   blobId: BlobRef.shape.blobId,

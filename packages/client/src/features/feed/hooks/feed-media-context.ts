@@ -16,9 +16,14 @@ export interface FeedMedia {
   // A stored video's poster frame; null when the Server could not make one.
   useVideoPoster: (blob: BlobRef | undefined) => BlobRef | null | undefined;
   useLocalMedia: (path: string) => { blob: BlobRef } | null | undefined;
+  useMessageImage: (
+    id: string | undefined,
+    href: string,
+  ) => { blob: BlobRef } | null | undefined;
   useHostedPreview: (href: string | undefined) => HostedPreview | undefined;
   // Where an image Blob, such as a poster, draws from.
   useImageUri: (blob: BlobRef | undefined) => string;
+  useImageSource: (blob: BlobRef | undefined) => string | null;
   // Where a video Blob plays from; only an opened player asks, so only it starts a paired Server's read.
   useVideoUri: (blob: BlobRef | undefined) => string;
 }
@@ -31,8 +36,10 @@ const noUri = (): string => '';
 const nothingKnown: FeedMedia = {
   useVideoPoster: notKnown,
   useLocalMedia: () => null,
+  useMessageImage: () => null,
   useHostedPreview: notKnown,
   useImageUri: noUri,
+  useImageSource: noUri,
   useVideoUri: noUri,
 };
 

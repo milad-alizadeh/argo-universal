@@ -8,7 +8,7 @@ import {
   FeedMediaContext,
   type HostedPreview,
 } from './feed-media-context';
-import { useBlobRefUri } from './use-blob-uri';
+import { useBlobRefSource, useBlobRefUri } from './use-blob-uri';
 
 // The Session whose Checkout a named file is read from.
 const MediaSessionContext = createContext('');
@@ -40,6 +40,24 @@ function useLocalMedia(path: string): { blob: BlobRef } | null | undefined {
   return query.isError ? null : query.data;
 }
 
+function useMessageImage(
+  id: string | undefined,
+  href: string,
+): { blob: BlobRef } | null | undefined {
+  const trpc = useTRPC();
+  const sessionId = use(MediaSessionContext);
+
+  const query = useQuery({
+    ...trpc.media.messageImage.queryOptions(
+      id ? { sessionId, id, href } : skipToken,
+    ),
+    staleTime: ({ state }) => (state.data ? Number.POSITIVE_INFINITY : 0),
+    retry: false,
+  });
+
+  return query.isError ? null : query.data;
+}
+
 // How long a video site's title and poster stand before the Server is asked again.
 const previewStaleMs = 300_000;
 
@@ -61,14 +79,19 @@ function useHostedPreview(href: string | undefined): HostedPreview | undefined {
 const useImageUri = (blob: BlobRef | undefined): string =>
   useBlobRefUri(useBlobUrl(), blob);
 
+const useImageSource = (blob: BlobRef | undefined): string | null =>
+  useBlobRefSource(useBlobUrl(), blob);
+
 const useVideoUri = (blob: BlobRef | undefined): string =>
   useBlobRefUri(useVideoUrl(), blob);
 
 const feedMedia: FeedMedia = {
   useVideoPoster,
   useLocalMedia,
+  useMessageImage,
   useHostedPreview,
   useImageUri,
+  useImageSource,
   useVideoUri,
 };
 

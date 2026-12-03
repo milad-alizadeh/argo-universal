@@ -9,11 +9,13 @@ import { FeedVideo } from './feed-video';
 
 function FeedMediaItem({
   source,
+  rowId,
 }: {
   source: FeedMediaSource;
+  rowId?: string;
 }): React.JSX.Element | null {
   return source.kind === 'local-image' || source.kind === 'web-image' ? (
-    <FeedMediaImage source={source} />
+    <FeedMediaImage source={source} rowId={rowId} />
   ) : (
     <FeedVideo source={source} />
   );
@@ -23,12 +25,14 @@ interface FeedMediaListProps {
   sources: readonly FeedMediaSource[];
   // A person's message lines up at its end, beside its bubble.
   align?: 'start' | 'end';
+  rowId?: string;
 }
 
 // The videos and images a message names, under its words, each once.
 export function FeedMediaList({
   sources,
   align = 'start',
+  rowId,
 }: FeedMediaListProps): React.JSX.Element | null {
   if (sources.length === 0) return null;
 
@@ -37,7 +41,11 @@ export function FeedMediaList({
       className={`max-w-full flex-row flex-wrap items-start gap-1.5 ${align === 'end' ? 'justify-end' : ''}`}
     >
       {sources.map((source) => (
-        <FeedMediaItem key={feedMediaKey(source)} source={source} />
+        <FeedMediaItem
+          key={feedMediaKey(source)}
+          source={source}
+          rowId={rowId}
+        />
       ))}
     </View>
   );

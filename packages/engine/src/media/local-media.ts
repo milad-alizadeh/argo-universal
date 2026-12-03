@@ -11,7 +11,12 @@ import {
   saveMetadata,
   sniffImageMime,
 } from '../blob';
-import { BlobTooLarge, type OutputBlob, writeBlobStream } from '../feed';
+import {
+  BlobTooLarge,
+  type OutputBlob,
+  writeBlobFile,
+  writeBlobStream,
+} from '../feed';
 import {
   allowedRoots,
   isInside,
@@ -71,6 +76,20 @@ export async function copyLocalMedia(
   return real ? storeMedia(deps, real, kind) : null;
 }
 
+// The caller has already checked that a settled Agent message posts this exact image.
+export async function copyPostedImage(
+  deps: LocalMediaDeps,
+  path: string,
+): Promise<BlobRef | null> {
+  const real = await realPathOf(path);
+
+  if (!real || !(await stat(real)).isFile()) return null;
+
+  const image = await withCheckedFile(real, (file) => readImage(deps, file));
+
+  return image ? storeImageBlob(deps, image) : null;
+}
+
 /*
  * Reads an image file an Agent named, under the rules `copyLocalMedia` follows, so a Feed row can store it as a Blob with itself.
  * A file that is not an image by its name and its bytes, or weighs more than an image may, reads as nothing.
@@ -104,7 +123,19 @@ async function readImage(
 
   if (!opened.isFile() || opened.size > imageLimit(deps, mime)) return null;
 
-  return imageBlob(deps, await file.readFile());
+  const chunks: Buffer[] = [];
+
+  for await (const bytes of file.createReadStream({
+    start: 0,
+    end: opened.size,
+    autoClose: false,
+  }))
+    chunks.push(bytes);
+
+  const bytes = Buffer.concat(chunks);
+
+  // A file that changed size while being read is not a stable image.
+  return bytes.length === opened.size ? imageBlob(deps, bytes) : null;
 }
 
 /*
@@ -122,6 +153,19 @@ export function imageBlob(
   const blobId = createHash('sha256').update(data).digest('hex');
 
   return { blob: { blobId, mime, bytes: data.length }, data };
+}
+
+export async function storeImageBlob(
+  deps: BlobUploadDeps,
+  { blob, data }: OutputBlob,
+): Promise<BlobRef> {
+  await writeBlobFile(deps.blobsFolder, blob.blobId, data);
+
+  return saveMetadata(deps.databaseWriter, {
+    id: blob.blobId,
+    mime: blob.mime,
+    bytes: blob.bytes,
+  });
 }
 
 async function readablePath(

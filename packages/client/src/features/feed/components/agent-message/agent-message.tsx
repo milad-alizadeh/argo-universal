@@ -19,6 +19,7 @@ export const AgentMessage = memo(function AgentMessage({
       content={row.content}
       streaming={streaming}
       rowId={row.id}
+      messageImageRowId={row.state === 'settled' ? row.id : undefined}
       renderFence={renderChartFence}
       pairsFence={pairsChartFence}
     />

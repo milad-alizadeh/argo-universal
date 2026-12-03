@@ -1,3 +1,4 @@
+import { ImageUnavailable } from '@repo/kit/primitives/content/image';
 import { Image } from 'expo-image';
 import type * as React from 'react';
 import { useState } from 'react';
@@ -9,8 +10,7 @@ import { OpenImage } from '../open-image';
 import { NameCard } from './name-card';
 
 // The Feed's image thumbnail, as an attached image draws.
-const thumbnailClassName =
-  'h-21 w-30 shrink-0 overflow-hidden rounded-lg bg-muted';
+const thumbnailClassName = 'h-21 shrink-0 overflow-hidden rounded-lg bg-muted';
 
 const fill = { width: '100%', height: '100%' } as const;
 
@@ -18,26 +18,33 @@ interface ImageCardProps {
   name: string;
   // Empty until the image's address is known.
   uri: string;
+  unavailable?: boolean;
+  inGrid?: boolean;
+  onError?: () => void;
 }
 
 /*
  * An image by its address, kept in the Device's image cache. Until it loads, and for good when it cannot, its name
  * stands in and it does not open. A press opens it in the lightbox.
  */
-function ImageCard({ name, uri }: ImageCardProps): React.JSX.Element {
+function ImageCard(props: ImageCardProps): React.JSX.Element {
+  const { name, uri, unavailable, inGrid, onError } = props;
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
-  const [size, setSize] = useState<ImageSize>({});
-  const drawn = uri !== '' && !failed;
+  const [size, setSize] = useState<ImageSize>();
+  const broken = Boolean(unavailable) || failed;
+  const drawn = uri !== '' && !broken;
 
   return (
     <>
       <Pressable
         role="button"
-        aria-label={`Open image, ${name}`}
-        disabled={!drawn}
+        aria-label={
+          broken ? `${name}, image unavailable` : `Open image, ${name}`
+        }
+        disabled={!drawn || !size}
         onPress={() => setOpen(true)}
-        className={thumbnailClassName}
+        className={`${thumbnailClassName} ${inGrid ? 'w-full' : 'w-30'}`}
       >
         {drawn ? (
           <Image
@@ -46,20 +53,20 @@ function ImageCard({ name, uri }: ImageCardProps): React.JSX.Element {
             accessible={false}
             recyclingKey={uri}
             style={fill}
-            onError={() => setFailed(true)}
-            onLoad={({ source }) =>
-              setSize({ width: source.width, height: source.height })
-            }
+            onError={onError ?? (() => setFailed(true))}
+            onLoad={({ source }) => {
+              setSize({ width: source.width, height: source.height });
+            }}
           />
-        ) : (
-          <NameCard name={name} />
-        )}
+        ) : null}
+        {broken && <ImageUnavailable />}
+        {!size && <NameCard name={name} />}
         <View
           aria-hidden
           className="pointer-events-none absolute inset-0 rounded-lg border border-border"
         />
       </Pressable>
-      {open && (
+      {open && size && (
         <OpenImage
           open
           onOpenChange={setOpen}
@@ -78,14 +85,57 @@ function ImageCard({ name, uri }: ImageCardProps): React.JSX.Element {
 function LocalImage({
   path,
   name,
+  inGrid,
 }: {
   path: string;
   name: string;
+  inGrid?: boolean;
 }): React.JSX.Element {
   const media = useFeedMedia();
   const local = media.useLocalMedia(path);
 
-  return <ImageCard name={name} uri={media.useImageUri(local?.blob)} />;
+  const uri = media.useImageSource(local?.blob);
+
+  return (
+    <ImageCard
+      key={uri}
+      name={name}
+      uri={uri ?? ''}
+      unavailable={local === null || uri === null}
+      inGrid={inGrid}
+    />
+  );
+}
+
+function MessageImage({
+  rowId,
+  href,
+  name,
+  inGrid,
+  online,
+}: {
+  rowId: string;
+  href: string;
+  name: string;
+  inGrid?: boolean;
+  online: boolean;
+}): React.JSX.Element {
+  const [useServer, setUseServer] = useState(!online);
+  const media = useFeedMedia();
+  const stored = media.useMessageImage(useServer ? rowId : undefined, href);
+  const storedUri = media.useImageSource(stored?.blob);
+  const uri = useServer ? storedUri : href;
+
+  return (
+    <ImageCard
+      key={uri}
+      name={name}
+      uri={uri ?? ''}
+      unavailable={useServer && (stored === null || uri === null)}
+      inGrid={inGrid}
+      onError={useServer ? undefined : () => setUseServer(true)}
+    />
+  );
 }
 
 /*
@@ -94,12 +144,27 @@ function LocalImage({
  */
 export function FeedMediaImage({
   source,
+  rowId,
+  inGrid,
 }: {
   source: FeedImageSource;
+  rowId?: string;
+  inGrid?: boolean;
 }): React.JSX.Element {
+  if (rowId)
+    return (
+      <MessageImage
+        rowId={rowId}
+        href={source.kind === 'web-image' ? source.href : source.path}
+        name={source.name}
+        online={source.kind === 'web-image'}
+        inGrid={inGrid}
+      />
+    );
+
   return source.kind === 'web-image' ? (
-    <ImageCard name={source.name} uri={source.href} />
+    <ImageCard name={source.name} uri={source.href} inGrid={inGrid} />
   ) : (
-    <LocalImage path={source.path} name={source.name} />
+    <LocalImage path={source.path} name={source.name} inGrid={inGrid} />
   );
 }

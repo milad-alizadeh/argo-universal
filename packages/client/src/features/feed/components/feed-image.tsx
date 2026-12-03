@@ -1,8 +1,10 @@
 import type { ImageContent } from '@repo/contracts';
+import { ImageUnavailable } from '@repo/kit/primitives/content/image';
+import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
 import { createContext, useContext, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
-import { type ImageUrl, useBlobUri } from '../hooks/use-blob-uri';
+import { type ImageUrl, useBlobRefSource } from '../hooks/use-blob-uri';
 import { imageLabel } from '../view/image-label';
 import type { KeyedImage } from '../view/keyed-image';
 import { OpenImage } from './open-image';
@@ -27,10 +29,11 @@ function useImageUrl(imageUrl: ImageUrl | undefined): ImageUrl {
 interface ImageSourceProps {
   image: ImageContent;
   uri: string;
+  unavailable?: boolean;
 }
 
 // `feed` sits in a message; `row` ends a Tool call row; `stack` overlaps in a group header.
-export type FeedImageSize = 'feed' | 'row' | 'stack';
+export type FeedImageSize = 'feed' | 'grid' | 'row' | 'stack';
 
 interface ThumbnailProps extends ImageSourceProps {
   size: FeedImageSize;
@@ -40,6 +43,7 @@ interface ThumbnailProps extends ImageSourceProps {
 // A stack's card ring keeps overlapping thumbnails apart; the hairline edge sits inside it.
 const thumbnailClassNames: Record<FeedImageSize, string> = {
   feed: 'h-21 w-30 rounded-lg',
+  grid: 'h-21 w-full rounded-lg',
   row: 'size-6 rounded-sm',
   stack: 'size-5.5 rounded-sm border-2 border-card',
 };
@@ -47,6 +51,7 @@ const thumbnailClassNames: Record<FeedImageSize, string> = {
 // Every image thumbnail draws a hairline over its edge, so a white image still shows where it ends.
 const edgeClassNames: Record<FeedImageSize, string> = {
   feed: 'rounded-lg',
+  grid: 'rounded-lg',
   row: 'rounded-sm',
   stack: 'rounded-xs',
 };
@@ -64,16 +69,38 @@ function thumbnailLabel(image: ImageContent): string {
 }
 
 function ImageThumbnail(props: ThumbnailProps): React.JSX.Element {
+  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const unavailable = failed || props.unavailable;
   const source = { uri: props.uri };
 
   return (
     <Pressable
       role="button"
-      aria-label={thumbnailLabel(props.image)}
+      aria-label={
+        unavailable
+          ? `${imageLabel(props.image) ?? 'Image'}, image unavailable`
+          : thumbnailLabel(props.image)
+      }
+      disabled={unavailable || !loaded}
       onPress={props.onPress}
       className={thumbnailClassName(props.size)}
     >
-      <Image source={source} resizeMode="cover" className="size-full" />
+      {!unavailable && props.uri ? (
+        <Image
+          source={source}
+          resizeMode="cover"
+          className="size-full"
+          onError={() => setFailed(true)}
+          onLoad={() => setLoaded(true)}
+        />
+      ) : null}
+      {unavailable && <ImageUnavailable />}
+      {!unavailable && !loaded && (
+        <View className="absolute inset-0 items-center justify-center">
+          <Spinner accessibilityLabel="Loading image" />
+        </View>
+      )}
       <View aria-hidden className={edgeClassName(props.size)} />
     </Pressable>
   );
@@ -95,7 +122,11 @@ function LoneImage(props: ThumbnailSource): React.JSX.Element {
 
   return (
     <>
-      <ImageThumbnail {...props} onPress={() => setOpen(true)} />
+      <ImageThumbnail
+        key={props.uri}
+        {...props}
+        onPress={() => setOpen(true)}
+      />
       <OpenImage
         open={open}
         onOpenChange={setOpen}
@@ -125,10 +156,11 @@ export function FeedImage({
   size = 'feed',
 }: FeedImageProps): React.JSX.Element {
   const openInFeed = useOpenInFeed(image, imageKey);
-  const source = { image, uri: useBlobUri(useImageUrl(imageUrl), image), size };
+  const uri = useBlobRefSource(useImageUrl(imageUrl), image.blob);
+  const source = { image, uri: uri ?? '', unavailable: uri === null, size };
 
   return openInFeed ? (
-    <ImageThumbnail {...source} onPress={openInFeed} />
+    <ImageThumbnail key={source.uri} {...source} onPress={openInFeed} />
   ) : (
     <LoneImage {...source} />
   );

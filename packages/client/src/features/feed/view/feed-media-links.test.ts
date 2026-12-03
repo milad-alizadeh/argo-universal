@@ -98,6 +98,27 @@ it('takes nothing from a fenced code block, and nothing from a text that names n
   expect(mediaInText('See `src/app.tsx` and `/tmp/notes.txt`')).toEqual([]);
 });
 
+it('keeps the posted image when its path is linked first or its image is wrapped in a link', () => {
+  expect(
+    mediaInText(
+      [
+        '[File](</Users/me/A · screenshot>)',
+        '[![Screenshot](</Users/me/A · screenshot>)](https://example.com)',
+      ].join('\n\n'),
+    ),
+  ).toEqual([
+    {
+      kind: localImage,
+      path: '/Users/me/A · screenshot',
+      name: 'Screenshot',
+      posted: true,
+    },
+  ]);
+  expect(mediaInText('![Recording](/Users/me/run.mov)')).toEqual([
+    { kind: 'local', path: '/Users/me/run.mov', name: 'Recording' },
+  ]);
+});
+
 const link = {
   type: 'resource_link',
   name: 'clip.mp4',
