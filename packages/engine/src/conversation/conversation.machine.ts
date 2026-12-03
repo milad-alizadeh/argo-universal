@@ -388,6 +388,8 @@ const conversationSetup = setup({
       return runningCall(context).agentWorking !== event.running;
     },
     asksRelay: ({ event }): boolean => asksTheRelay(providerEventOf(event)),
+    voiceSpeaking: ({ event }): boolean =>
+      providerEventOf(event).type === 'speaking',
   },
 });
 
@@ -577,6 +579,13 @@ export const conversationMachine = conversationSetup.createMachine({
           {
             guard: 'asksRelay',
             actions: sendTo('agentRelay', ({ event }) => event),
+          },
+          {
+            guard: 'voiceSpeaking',
+            actions: [
+              'foldProvider',
+              sendTo('agentRelay', ({ event }) => event),
+            ],
           },
           { actions: 'foldProvider' },
         ],

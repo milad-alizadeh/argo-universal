@@ -5,7 +5,6 @@ import type {
   ConversationEvent,
   VoiceSay,
 } from './conversation-types';
-import { HeldSpeech } from './held-speech';
 import type { ConversationProviderEvent } from './provider';
 import { ScreenLook } from './screen-look';
 import type { ConversationSessions } from './session-link';
@@ -21,13 +20,13 @@ export const asksTheRelay = (heard: ConversationProviderEvent): boolean =>
   heard.type === 'person.turn.completed' ||
   heard.type === 'frame.requested';
 
-type Hearers = { relay: AgentRelay; look: ScreenLook; held: HeldSpeech };
+type Hearers = { relay: AgentRelay; look: ScreenLook };
 
 function hear(
-  { relay, look, held }: Hearers,
+  { relay, look }: Hearers,
   heard: ConversationProviderEvent,
 ): void {
-  held.heard(heard);
+  relay.hearSpeech(heard);
 
   switch (heard.type) {
     case 'work.requested':
@@ -51,8 +50,8 @@ function route(hearers: Hearers, event: ConversationEvent): void {
   if (event.type === 'provider.event') hear(hearers, event.event);
 }
 
-const reportsTo = (sendBack: SendBack, held: HeldSpeech): RelayReports => ({
-  speak: (say: VoiceSay): void => held.say(say),
+const reportsTo = (sendBack: SendBack): RelayReports => ({
+  speak: (say: VoiceSay): void => sendBack({ type: 'voice.say', say }),
   turnsRunning: (running: boolean): void =>
     sendBack({ type: 'call.turns', running }),
   hangUp: (): void => sendBack({ type: 'call.end', reason: 'person' }),
@@ -66,13 +65,11 @@ export const agentRelay = fromCallback<ConversationEvent, RelayInput>(
   ({ input, sendBack, receive }) => {
     const { sessions } = input;
 
-    // What the voice is told waits while the person speaks.
-    const held = new HeldSpeech((say) => sendBack({ type: 'voice.say', say }));
-    const reports = reportsTo(sendBack, held);
+    const reports = reportsTo(sendBack);
     const relay = new AgentRelay(sessions, input, reports);
-    const look = new ScreenLook(sessions, input, reports.speak);
+    const look = new ScreenLook(sessions, input, (say) => relay.say(say));
 
-    receive((event) => route({ relay, look, held }, event));
+    receive((event) => route({ relay, look }, event));
 
     const unwatch = sessions.watch(input.sessionId, (happening) =>
       relay.happened(happening),
@@ -80,7 +77,6 @@ export const agentRelay = fromCallback<ConversationEvent, RelayInput>(
 
     return (): void => {
       relay.close();
-      held.close();
       unwatch();
     };
   },
