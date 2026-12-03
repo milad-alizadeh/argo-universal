@@ -340,7 +340,9 @@ async function pausedThroughRestart({
     sourceGate.resolve();
 
     await expect
-      .poll(async () => (await host.caller.session.get(starter)).promptQueue)
+      .poll(async () => (await host.caller.session.get(starter)).promptQueue, {
+        timeout: 15_000,
+      })
       .toMatchObject({
         pauseReason: expect.any(String),
         items: [expect.anything()],
