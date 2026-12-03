@@ -6,21 +6,19 @@ import { easingCurve } from '@repo/kit/motion';
 import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
 import type * as React from 'react';
 import { useCallback, useEffect, useMemo } from 'react';
-import type { ScrollViewInstance, ViewInstance } from 'react-native';
+import type { ViewInstance } from 'react-native';
 import Animated, {
   type AnimatedRef,
   Easing,
   measure,
   type SharedValue,
   useAnimatedRef,
-  useScrollOffset,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
 import {
   FeedGlideContext,
-  type AttachScrollView,
   type FeedGlideFrameProps,
   glideMilliseconds,
   maxGlide,
@@ -97,28 +95,29 @@ function useMayGlideValue(
 
 interface Glide {
   offset: SharedValue<number>;
-  attachScrollView: AttachScrollView;
   row: RowGlide;
 }
 
 /*
  * The list's follow reaches the screen as a jump of its scroll position. The UI thread sees that jump as it
- * happens, reads how much the row being written grew, and draws the frame lower by the lesser of the two in the same
- * turn, so the jump and the glide's start reach the screen as one frame. That needs Reanimated to write a transform
- * to the view at once (`IOS_` and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`, apps/universal-app/package.json). Without
- * them the transform waits for a commit, and the text jumped up, back, then glided.
+ * happens, through the offset the Feed's edge fade already follows, reads how much the row being written grew, and
+ * draws the frame lower by the lesser of the two in the same turn, so the jump and the glide's start reach the
+ * screen as one frame. That needs Reanimated to write a transform to the view at once (`IOS_` and
+ * `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`, apps/universal-app/package.json). Without them the transform waits for a
+ * commit, and the text jumped up, back, then glided.
  */
-function useGlide(follows: boolean): Glide {
-  const scrollView = useAnimatedRef<ScrollViewInstance>();
+function useGlide({
+  follows,
+  scroll,
+}: Pick<FeedGlideFrameProps, 'follows' | 'scroll'>): Glide {
   const row = useAnimatedRef<ViewInstance>();
-  const scroll = useScrollOffset(scrollView);
   const offset = useSharedValue(0);
   const height = useSharedValue(0);
   const writing = useSharedValue(false);
   const may = useMayGlideValue(follows, height);
 
   useAnimatedReaction(
-    () => scroll.get(),
+    () => scroll?.get() ?? 0,
     (now, before) => {
       if (!may.get() || !writing.get()) return;
 
@@ -136,14 +135,8 @@ function useGlide(follows: boolean): Glide {
     [height, row, writing],
   );
 
-  const attachScrollView = useCallback(
-    (view: ScrollViewInstance | null) => void scrollView(view ?? undefined),
-    [scrollView],
-  );
-
   return {
     offset,
-    attachScrollView,
     row: useMemo(() => ({ row, onWriting }), [onWriting, row]),
   };
 }
@@ -155,10 +148,10 @@ function useGlide(follows: boolean): Glide {
  * position and changes no layout, and the list never hears of it.
  */
 export function FeedGlideFrame({
-  follows,
   children,
+  ...props
 }: FeedGlideFrameProps): React.JSX.Element {
-  const { offset, attachScrollView, row } = useGlide(follows);
+  const { offset, row } = useGlide(props);
 
   const style = useAnimatedStyle(
     () => ({ transform: [{ translateY: offset.get() }] }),
@@ -167,8 +160,8 @@ export function FeedGlideFrame({
 
   return (
     <FeedGlideContext value={row}>
-      <Animated.View className="min-h-0 flex-1" style={style}>
-        {children(attachScrollView)}
+      <Animated.View className="feed-scrollbar min-h-0 flex-1" style={style}>
+        {children}
       </Animated.View>
     </FeedGlideContext>
   );

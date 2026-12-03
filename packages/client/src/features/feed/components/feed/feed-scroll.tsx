@@ -5,7 +5,6 @@ import {
   type LegendListRenderItemProps,
 } from '@legendapp/list/react-native';
 import { listTestIdProps } from '@repo/kit/list-test-id';
-import { useLegendScrollRef } from '@repo/kit/scroll-fade/legend-scroll-ref';
 import {
   ScrollFadeFrame,
   useScrollFadeList,
@@ -18,7 +17,6 @@ import { useFeedEndClearance } from '#lib/product/composer-cover';
 import { useFeedFade } from '#lib/product/feed-fade';
 import { feedRowViewability } from '../feed-row-visibility';
 import type { FeedEntry } from './feed-entry';
-import type { AttachScrollView } from './feed-glide';
 import { FeedGlideFrame } from './feed-glide-frame';
 import type { FeedOpening } from './feed-opening';
 import { type EntryDrawing, FeedRow } from './feed-row';
@@ -189,40 +187,23 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
   };
 }
 
-interface FadedListProps extends FeedScrollProps {
-  attachScrollView: AttachScrollView | undefined;
-}
-
-// Legend List inside the frame that fades its edges.
-function FadedList(props: FadedListProps): React.JSX.Element {
+// The Feed draws Legend List itself, inside the frame that fades its edges and the frame that glides as text is written.
+export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
   const { list } = props;
   const listProps = useFeedList(props);
   const fadeOptions = useFeedFade(props.atEnd);
-  const refScrollView = useLegendScrollRef(props.attachScrollView, undefined);
+  const fade = useScrollFadeList(list, { ...listProps, ...fadeOptions });
 
-  const fade = useScrollFadeList(list, {
-    ...listProps,
-    ...fadeOptions,
-    refScrollView,
-  });
-
-  return (
-    <ScrollFadeFrame {...fade.frame}>
-      <LegendList ref={list} {...fade.list} />
-    </ScrollFadeFrame>
-  );
-}
-
-// The Feed draws Legend List itself, inside the frame that glides as text is written.
-export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
+  // On a wide window `feed-scrollbar` keeps the web scrollbar drawn while the Feed can scroll, rather than only while it moves.
   return (
     <FeedGlideFrame
-      list={props.list}
+      list={list}
       follows={props.atEnd && !props.opensAtStart}
+      scroll={fade.frame.tracking.metrics?.offset}
     >
-      {(attachScrollView) => (
-        <FadedList {...props} attachScrollView={attachScrollView} />
-      )}
+      <ScrollFadeFrame {...fade.frame}>
+        <LegendList ref={list} {...fade.list} />
+      </ScrollFadeFrame>
     </FeedGlideFrame>
   );
 }

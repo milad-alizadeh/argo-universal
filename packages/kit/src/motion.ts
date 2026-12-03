@@ -5,8 +5,6 @@ export const motionDuration = {
   tooltipEnter: 150,
   enterDelay: 50,
   frame: 280,
-  // The VoiceGlow's attack. Text fading in as it streams and the Feed's glide take this long, on `easingCurve.glow`.
-  glow: 325,
 };
 
 // Cubic Bézier control points, as CSS `cubic-bezier(x1, y1, x2, y2)` takes them.
@@ -17,8 +15,8 @@ export const easingCurve = {
   standard: { x1: 0.25, y1: 0.1, x2: 0.25, y2: 1 },
   /*
    * The VoiceGlow's rise, `(1 - e^-3t) / (1 - e^-3)` (VoiceGlowEngine `shape`), as a Bézier: quick to show and long
-   * to settle. Text fading in as it streams and the Feed's glide ease on it, so they move as the glow behind the
-   * Composer does. The web's `ease-streaming-text` is the same curve (tooling/uniwind/theme.css).
+   * to settle. Text fading in as it streams eases on it, so it arrives as the glow behind the Composer rises. The
+   * web's `ease-streaming-text` is the same curve (tooling/uniwind/theme.css).
    */
   glow: { x1: 0.19, y1: 0.6, x2: 0.36, y2: 0.9 },
 };

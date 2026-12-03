@@ -1,14 +1,19 @@
 import { cssTransition, easingCurve } from '@repo/kit/motion';
+import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
 import type * as React from 'react';
-import { useCallback, useMemo, useRef } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { View, type ViewInstance } from 'react-native';
 import {
   FeedGlideContext,
   type FeedGlideFrameProps,
   glideMilliseconds,
-  hasScrolled,
   maxGlide,
-  useMayGlide,
 } from './feed-glide';
 
 const timing = {
@@ -21,6 +26,21 @@ const glideFrames = (grown: number): Keyframe[] => [
   { transform: `translateY(${Math.min(maxGlide, grown)}px)` },
   { transform: 'translateY(0)' },
 ];
+
+// Whether a growth may glide now: the Feed follows its end, and motion is not reduced.
+function useMayGlide(follows: boolean): RefObject<boolean> {
+  const reduced = useReducedMotionNow();
+  const may = useRef(false);
+  useLayoutEffect(() => {
+    may.current = follows && !reduced;
+  }, [follows, reduced]);
+
+  return may;
+}
+
+// A Feed shorter than its view grows downwards and moves nothing, so there is no jump to smooth.
+const hasScrolled = (list: FeedGlideFrameProps['list']): boolean =>
+  (list.current?.getState().scroll ?? 0) > 0;
 
 /*
  * The frame around the Feed's list, which glides while the Feed follows text being written (ADR-0069). The list
@@ -51,7 +71,7 @@ export function FeedGlideFrame({
   return (
     <FeedGlideContext value={useMemo(() => ({ onGrowth }), [onGrowth])}>
       <View ref={frame} className="feed-scrollbar min-h-0 flex-1">
-        {children(undefined)}
+        {children}
       </View>
     </FeedGlideContext>
   );

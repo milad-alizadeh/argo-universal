@@ -1,5 +1,3 @@
-import { motionDuration } from '#kit/motion';
-
 /*
  * What a block that is still being written remembers of its text between renders: the text it drew
  * last, and where each run of newly arrived text begins, oldest first. A run fades in; text before
@@ -11,7 +9,7 @@ export interface Trail {
 }
 
 // How long a run of arrived text takes to fade in: the VoiceGlow's attack, so text arrives as the glow rises.
-export const fadeMilliseconds = motionDuration.glow;
+export const fadeMilliseconds = 325;
 
 /*
  * The most runs kept. A block draws at most once a frame, and at 120 frames a second this many
