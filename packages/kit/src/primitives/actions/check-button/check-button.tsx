@@ -78,4 +78,5 @@ const labelledClass = contentActionClass({
   className: 'h-7 gap-1.5 px-2 web:sm:px-0',
 });
 
-const markClass = 'shrink-0 items-center justify-center';
+// A 22-point box around the icon, which the slop widens to a 44-point touch target.
+const markClass = 'size-5.5 shrink-0 items-center justify-center';

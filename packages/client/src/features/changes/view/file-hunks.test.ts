@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FileDiff } from '#features/feed';
-import { fileHunks } from './file-hunks';
-
-type Hunk = FileDiff['hunks'][number];
+import { fileHunks, type Hunk } from './file-hunks';
 
 const line = (text: string): Hunk['lines'][number] => ({
   kind: 'added',

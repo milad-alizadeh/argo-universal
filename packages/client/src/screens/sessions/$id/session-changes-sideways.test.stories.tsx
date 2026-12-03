@@ -4,8 +4,8 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
 import { expect, fireEvent, screen } from 'storybook/test';
 import type { FileDiff } from '#features/feed';
-import { recordedFile } from '../../../../mocks/feed-edit-mock';
 import { settleChanges } from './session-changes-settle.test.mocks';
+import { wideFile, wideLine } from './session-changes-sheet.mocks';
 import {
   drawnRows,
   fewChanges,
@@ -21,31 +21,9 @@ const wideLines = 60;
 // Small pages, so the file's diff arrives as several and a page boundary sits on screen.
 const linesPerPage = 20;
 
-const lineText = (index: number): string =>
-  `export const wide${index} = '${'x'.repeat(160)}';`;
-
-// One added file whose every line is far wider than a phone.
-const wideFile: FileDiff = {
-  ...recordedFile('agent-1'),
-  path: widePath,
-  operation: 'add',
-  added: wideLines,
-  removed: 0,
-  hunks: [
-    {
-      header: `@@ -0,0 +1,${wideLines} @@`,
-      lines: Array.from({ length: wideLines }, (_, index) => ({
-        kind: 'added',
-        number: index + 1,
-        text: lineText(index),
-      })),
-    },
-  ],
-};
-
 const widePages = {
   ...fewChanges,
-  files: (): FileDiff[] => [wideFile],
+  files: (): FileDiff[] => [wideFile(widePath, wideLines)],
   linesPerPage,
 };
 
@@ -63,7 +41,7 @@ type Story = StoryObj<typeof meta>;
 const lineOf = (index: number): HTMLElement | undefined =>
   screen
     .queryAllByTestId('diff-line')
-    .find((line) => line.textContent === lineText(index));
+    .find((line) => line.textContent === wideLine(index));
 
 function drawnLine(index: number): HTMLElement {
   const line = lineOf(index);

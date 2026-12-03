@@ -22,7 +22,7 @@ function isStuck(list: LegendListRef, path: string): boolean {
   );
 }
 
-const stuckList = (
+const listWithStuckHeader = (
   list: ListRef | null,
   path: string,
 ): LegendListRef | undefined =>
@@ -38,7 +38,7 @@ export function useFoldScroll(setOpen: OpenFiles['setOpen']): FoldScroll {
 
   const setFoldOpen = useCallback<OpenFiles['setOpen']>(
     (path, open) => {
-      const stuck = open ? undefined : stuckList(ref.current, path);
+      const stuck = open ? undefined : listWithStuckHeader(ref.current, path);
 
       if (!stuck) {
         setOpen(path, open);
@@ -46,10 +46,10 @@ export function useFoldScroll(setOpen: OpenFiles['setOpen']): FoldScroll {
         return;
       }
 
-      // At the list's own pace, so the reader sees where it goes; the file folds once its header is in place.
+      // At the list's own pace, so the reader sees where it goes; the file folds once the scroll settles, however it ends.
       void stuck
         .scrollToKey({ key: headerKey(path), animated: true })
-        .then(() => setOpen(path, open));
+        .finally(() => setOpen(path, open));
     },
     [setOpen],
   );

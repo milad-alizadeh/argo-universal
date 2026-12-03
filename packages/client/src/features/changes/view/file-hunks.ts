@@ -3,7 +3,7 @@ import type { FileDiffPages } from './changes-view-props';
 
 type Hunks = FileDiff['hunks'];
 
-type Hunk = Hunks[number];
+export type Hunk = Hunks[number];
 
 // A page that ends inside a hunk hands the rest of it to the next page under the same header.
 function joinPage(joined: Hunk[], page: Hunks): Hunk[] {
