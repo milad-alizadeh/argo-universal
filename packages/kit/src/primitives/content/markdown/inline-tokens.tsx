@@ -14,6 +14,8 @@ import { byType } from './markdown-tokens';
 export interface Arriving {
   marks: readonly number[];
   start: number;
+  // Set in a copy of the block laid over it: the one run the copy draws, by where it begins.
+  only?: number;
 }
 
 interface Drawing {
@@ -34,9 +36,17 @@ const markClassNames: Record<MarkToken['type'], string> = {
   del: markdownMarkClassNames.strikethrough,
 };
 
-// A piece is held by where it starts, so text on screen keeps its element and never fades twice.
-function pieceNode({ text, start, arriving }: Piece): ReactNode {
-  return arriving ? <ArrivingRun key={start}>{text}</ArrivingRun> : text;
+/*
+ * The block's own text draws its settled pieces plain and each arrived piece as an ArrivingRun. A copy draws its one
+ * run plain, and every other piece as the run the block holds a place for. A piece is held by where it starts, so
+ * text on screen keeps its element and never fades twice.
+ */
+function pieceNode(only: number | undefined) {
+  return ({ text, start, arriving, run }: Piece): ReactNode => {
+    const plain = only === undefined ? !arriving : run === only;
+
+    return plain ? text : <ArrivingRun key={start}>{text}</ArrivingRun>;
+  };
 }
 
 // A token's own text: whole at rest, and cut into the runs it arrived in while its block is written.
@@ -44,7 +54,7 @@ function runsOf(text: string, arriving: Arriving | undefined): ReactNode {
   if (!arriving) return text;
 
   return piecesOf({ text, start: arriving.start }, arriving.marks).map(
-    pieceNode,
+    pieceNode(arriving.only),
   );
 }
 
@@ -148,7 +158,7 @@ function arrivingTokens(
     inlineToken(item, {
       key,
       codeClassName,
-      arriving: { marks: arriving.marks, start },
+      arriving: { ...arriving, start },
     }),
   );
 }

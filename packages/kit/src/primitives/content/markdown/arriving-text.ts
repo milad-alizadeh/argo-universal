@@ -17,6 +17,17 @@ export const fadeMilliseconds = 300;
  */
 export const maxRuns = 40;
 
+/*
+ * The most runs iOS and Android fade at once. Each is a copy of the block laid over it, so they are
+ * few: chunks come no closer than the Server's 60 ms batch, and by the time a fifth run begins the
+ * first is all but opaque and joins the settled text.
+ */
+export const maxCopies = 4;
+
+// The runs still fading where each is a copy of its block.
+export const copiedMarks = (marks: readonly number[]): readonly number[] =>
+  marks.slice(-maxCopies);
+
 export const settledTrail = (text: string): Trail => ({ text, marks: [] });
 
 // A block that starts while its message streams is new from its first letter.
@@ -107,23 +118,29 @@ export interface Run {
 // A piece of a run, drawn whole: settled text, or text that arrived together and fades in together.
 export interface Piece extends Run {
   arriving: boolean;
+  // Where the run it arrived in begins; none for settled text.
+  run: number | undefined;
 }
 
 const cutsWithin = ({ text, start }: Run, marks: readonly number[]): number[] =>
   marks.filter((mark) => mark > start && mark < start + text.length);
 
+function pieceAt(start: number, marks: readonly number[]): Omit<Piece, 'text'> {
+  const run = marks.findLast((mark) => mark <= start);
+
+  return { start, arriving: run !== undefined, run };
+}
+
 // A run cut at each mark inside it. A piece at or past the first mark arrived, and fades.
 export function piecesOf(run: Run, marks: readonly number[]): Piece[] {
   const end = run.start + run.text.length;
   const edges = [run.start, ...cutsWithin(run, marks), end];
-  const [first = end] = marks;
 
   return edges.slice(0, -1).map((start, index) => ({
     text: run.text.slice(
       start - run.start,
       (edges[index + 1] ?? end) - run.start,
     ),
-    start,
-    arriving: start >= first,
+    ...pieceAt(start, marks),
   }));
 }

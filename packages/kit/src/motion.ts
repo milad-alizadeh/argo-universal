@@ -13,6 +13,8 @@ export const easingCurve = {
   decelerate: { x1: 0.22, y1: 1, x2: 0.36, y2: 1 },
   // The ease iOS uses when a transparent header gains its scroll edge.
   standard: { x1: 0.25, y1: 0.1, x2: 0.25, y2: 1 },
+  // Near even, for text fading in as it streams. The web's `ease-streaming-text` is the same curve (tooling/uniwind/theme.css).
+  streamingText: { x1: 0.3, y1: 0.12, x2: 0.7, y2: 0.88 },
 };
 
 export type CubicBezier = (typeof easingCurve)[keyof typeof easingCurve];
