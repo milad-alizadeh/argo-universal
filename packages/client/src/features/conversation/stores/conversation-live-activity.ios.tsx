@@ -5,7 +5,6 @@ import {
 } from 'expo-widgets';
 import type * as React from 'react';
 import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
-import { DynamicColorIOS, type ColorValue } from 'react-native';
 import { ScopedTheme, useCSSVariable } from 'uniwind';
 import {
   liveActivityColors,
@@ -14,17 +13,12 @@ import {
   liveActivityStep,
   liveActivityTokens,
   type LiveActivityColors,
-  type Adapt,
   type LiveActivityContent,
 } from '../utils/conversation-live-activity-content';
 import type { ConversationLiveActivityProps } from './conversation-live-activity';
 import { conversationLiveActivityLayout } from './conversation-live-activity-layout';
 
-type Content = LiveActivityContent<ColorValue>;
-
-// The Lock Screen's colours follow the system's appearance by themselves, as the Live Activity is drawn outside the App.
-const adapt: Adapt<ColorValue> = (light, dark) =>
-  DynamicColorIOS({ light, dark });
+type Content = LiveActivityContent;
 
 const activity = createLiveActivity(
   'ArgoConversation',
@@ -98,11 +92,7 @@ function ShownLiveActivity({
 
   const content = useMemo(
     () =>
-      liveActivityContent(
-        { conversationId, microphoneMuted },
-        { light, dark },
-        adapt,
-      ),
+      liveActivityContent({ conversationId, microphoneMuted }, { light, dark }),
     [conversationId, microphoneMuted, light, dark],
   );
 
