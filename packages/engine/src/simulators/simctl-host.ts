@@ -73,6 +73,7 @@ function devicesOfRuntime(
       const modelName = deviceTypeIdentifier
         ? modelNames.get(deviceTypeIdentifier)
         : undefined;
+
       const device: SimulatorDevice = {
         udid,
         name,
