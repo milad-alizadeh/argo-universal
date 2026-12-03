@@ -56,7 +56,7 @@ function ComposerBody(input: ComposerProps): React.JSX.Element {
       <ComposerControls key={props.queueEdit?.id ?? 'draft'} {...layout} />
       {Platform.OS !== 'web' && edgeOf(props)}
       {Platform.OS === 'web' ? (
-        <View role="status" aria-live="polite" aria-atomic className="sr-only">
+        <View aria-live="polite" aria-atomic className="sr-only">
           {announcement}
         </View>
       ) : (
