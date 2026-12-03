@@ -3,6 +3,7 @@ import * as WebPopover from '@radix-ui/react-popover';
 import * as React from 'react';
 import { View } from 'react-native';
 import { windowEdgeInset } from '#kit/menu-surface';
+import { CentredModalPortalContainer } from '#primitives/overlays/centred-overlay';
 import { OneOverlay, useOpenState } from '#primitives/overlays/open-state';
 import { PopoverContext, usePopoverState } from './popover-context';
 import { HoverProvider, PopoverHover } from './popover-hover';
@@ -133,8 +134,10 @@ function webContentProps(
 
 // The Portal's direct child stays the content: its Presence needs that child's ref to wait out the close animation.
 export function PopoverContent(props: ContentProps): React.JSX.Element {
+  const container = React.use(CentredModalPortalContainer);
+
   return (
-    <WebPopover.Portal>
+    <WebPopover.Portal container={container}>
       <PopoverBody {...props} />
     </WebPopover.Portal>
   );
