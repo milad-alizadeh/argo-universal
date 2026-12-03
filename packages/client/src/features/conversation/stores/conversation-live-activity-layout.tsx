@@ -46,11 +46,11 @@ export function conversationLiveActivityLayout(
     inset: 20,
     caption: 12,
     title: 16,
-    waveform: 18,
-    microphone: 17,
-    end: 16,
-    compactWaveform: 16,
-    compactMicrophone: 15,
+    waveform: 22,
+    microphone: 22,
+    end: 20,
+    compactWaveform: 19,
+    compactMicrophone: 18,
   };
 
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- expo-widgets runs this function's source on its own, so its helpers can't move out of it.
