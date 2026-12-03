@@ -156,11 +156,14 @@ it('keeps the Agent’s MCP identity on the displayed Engine row', () => {
     [agentCall(1, first, 1), engineCall(1, first, 2)],
     snapshot,
   );
+
   const item = items[0];
   const tool = item?.type === 'group' ? item.items[0] : item;
 
   expect(tool?.type).toBe('tool_call');
+
   if (tool?.type !== 'tool_call') return;
+
   expect(tool.row.id).toBe(engineIds[0]);
   expect(mcpToolIdentity(tool.row)).toBe(`${server}: operation_run`);
 });

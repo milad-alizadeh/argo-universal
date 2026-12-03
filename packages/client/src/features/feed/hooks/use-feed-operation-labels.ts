@@ -12,7 +12,7 @@ import {
 
 function catalogEntries(
   results: readonly UseQueryResult<OperationInputRow[]>[],
-) {
+): (readonly [string, OperationPresentation])[] {
   return results.flatMap(
     ({ data }) =>
       data?.map(
@@ -27,7 +27,9 @@ export function useFeedOperationLabels(
   rows: readonly SessionUpdate[],
 ): readonly SessionUpdate[] {
   const trpc = useTRPC();
+
   const ids = useMemo(() => unrecordedPluginOperations(rows), [rows]);
+
   const entries = useQueries({
     queries: ids.map((id) => ({
       ...trpc.operations.inputSchema.queryOptions({ id }),

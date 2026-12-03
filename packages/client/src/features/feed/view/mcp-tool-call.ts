@@ -2,11 +2,16 @@ import type { ToolCallUpdate } from '@repo/contracts';
 import { isArgoMcpServer } from '@repo/contracts/product-identity';
 import { z } from 'zod';
 
+const ServerDisplayName = z.string().trim().min(1);
+
 const WrappedCall = z.object({
   server: z.string().min(1),
   tool: z.string().min(1),
   arguments: z.unknown(),
-  serverDisplayName: z.string().trim().min(1).optional().catch(undefined),
+  serverDisplayName: z
+    .unknown()
+    .optional()
+    .transform((value) => ServerDisplayName.safeParse(value).data),
 });
 
 type McpCall = z.infer<typeof WrappedCall>;
@@ -56,26 +61,27 @@ export function mcpToolCall(row: ToolCallUpdate): McpCall | undefined {
 }
 
 const serverSuffix =
-  /[-_](?:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|[a-f0-9]{8,}|\d+)$/i;
+  /[-_](?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|[a-f0-9]{8,}|\d+)$/i;
 
 function readableName(name: string): string {
   const words = name
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[-_]+/g, ' ');
+    .replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replaceAll(/[-_]+/g, ' ');
+
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
-
-const ServerDisplayName = z.string().trim().min(1);
 
 export function mcpToolTitle(row: ToolCallUpdate): string | undefined {
   const call = mcpToolCall(row);
 
   if (!call) return undefined;
+
   if (isArgoMcpServer(call.server)) return 'Argo Operation';
 
   const displayName =
     call.serverDisplayName ??
     ServerDisplayName.safeParse(row._meta?.acp?.serverDisplayName).data;
+
   const server =
     displayName ?? readableName(call.server.replace(serverSuffix, ''));
 
@@ -86,6 +92,7 @@ const paired = new WeakMap<
   ToolCallUpdate,
   { identity: string; row: ToolCallUpdate }
 >();
+
 const pairedIdentities = new WeakMap<ToolCallUpdate, string>();
 
 export function withMcpToolIdentity(

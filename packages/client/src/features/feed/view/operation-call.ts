@@ -29,6 +29,7 @@ const presentations = new Map<string, OperationPresentation>([
 ]);
 
 const ExactTarget = z.object({ id: z.string() });
+
 const McpTool = z.enum(['operation_run', 'operation_list']);
 
 function mcpCall(
@@ -150,6 +151,7 @@ function discoveredOperation(
   const id = discoveryTarget(row);
 
   if (id === undefined) return undefined;
+
   const result = DiscoveryResult.safeParse(row.rawOutput).data?.find(
     (item) => item.id === id,
   );

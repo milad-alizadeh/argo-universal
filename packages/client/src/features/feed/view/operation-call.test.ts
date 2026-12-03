@@ -14,12 +14,22 @@ const server = 'argo-688241988e5d4453b682b7a37ad4ac62';
 
 const feedLabel = 'Read Session messages';
 
-const input = { id: 'session.feed', params: { limit: 2 } };
+const feedOperation = 'session.feed';
+
+const genericLabel = 'Argo Operation';
+
+const plainTitle = 'Find the icon';
+
+const pluginOperation = 'home.switchLight';
+
+const pluginLabel = 'Switch a light or room';
+
+const input = { id: feedOperation, params: { limit: 2 } };
 
 const wrapped = { server, tool: 'operation_run', arguments: input };
 
 it.each([
-  { name: 'session.feed', rawInput: input.params },
+  { name: feedOperation, rawInput: input.params },
   { name: 'operation_run', rawInput: input },
   { name: `${server}: operation_run`, rawInput: wrapped },
 ])('names and illustrates Session messages for $name', (fields) => {
@@ -37,15 +47,15 @@ it('uses a generic label for an unknown Argo Operation', () => {
     rawInput: { id: 'unknown.operation' },
   });
 
-  expect(toolCallTitle(row)).toBe('Argo Operation');
-  expect(toolCallTitle(row, true)).toBe('Argo Operation');
+  expect(toolCallTitle(row)).toBe(genericLabel);
+  expect(toolCallTitle(row, true)).toBe(genericLabel);
 });
 
 it('uses the catalog label on an exact discovery call', () => {
   const row = call({
     name: 'operation_list',
     title: `${server}: operation_list`,
-    rawInput: { id: 'session.feed' },
+    rawInput: { id: feedOperation },
   });
 
   expect(toolCallTitle(row)).toBe(feedLabel);
@@ -74,8 +84,8 @@ it.each([
 });
 
 it('keeps the Agent title for a plain Tool call', () => {
-  expect(toolCallTitle(call({ name: 'Search', title: 'Find the icon' }))).toBe(
-    'Find the icon',
+  expect(toolCallTitle(call({ name: 'Search', title: plainTitle }))).toBe(
+    plainTitle,
   );
 });
 
@@ -90,9 +100,9 @@ it('uses the generic label for discovery and waiting without an id', () => {
     rawInput: { ...wrapped, arguments: { waitId: 'work' } },
   });
 
-  expect(toolCallTitle(discovery)).toBe('Argo Operation');
+  expect(toolCallTitle(discovery)).toBe(genericLabel);
   expect(toolCallFacts(discovery).operation?.icon).toBe('tool');
-  expect(toolCallTitle(waiting)).toBe('Argo Operation');
+  expect(toolCallTitle(waiting)).toBe(genericLabel);
   expect(toolCallFacts(waiting).operation?.icon).toBe('tool');
 });
 
@@ -106,7 +116,7 @@ it.each([
     kind: 'execute',
   });
 
-  expect(toolCallTitle(row)).toBe('Argo Operation');
+  expect(toolCallTitle(row)).toBe(genericLabel);
   expect(toolCallFacts(row).operation?.icon).toBe('tool');
 });
 
@@ -153,35 +163,37 @@ it('uses the server in a Claude MCP title before applying Argo presentation', ()
 });
 
 it('uses the Plugin catalog result for exact discovery', () => {
-  const rawInput = { id: 'home.switchLight' };
+  const rawInput = { id: pluginOperation };
+
   const agent = call({
     name: 'operation_list',
     title: `${server}: operation_list`,
     rawInput,
   });
+
   const engine = call({
     id: 'argo:discovery',
     toolCallId: 'discovery',
     name: 'operations.list',
     title: 'Discover Operations',
     rawInput,
-    rawOutput: [{ id: rawInput.id, label: 'Switch a light or room' }],
+    rawOutput: [{ id: rawInput.id, label: pluginLabel }],
   });
 
-  expect(toolCallTitle(engine)).toBe('Switch a light or room');
+  expect(toolCallTitle(engine)).toBe(pluginLabel);
   expect(
     toolCallTitle(presentOperation(agent, operationRecords([engine]))),
-  ).toBe('Switch a light or room');
+  ).toBe(pluginLabel);
 });
 
 it('keeps a plain Tool call with server and tool arguments', () => {
   const row = call({
     name: 'Search',
-    title: 'Find the icon',
+    title: plainTitle,
     rawInput: { server: 'figma', tool: 'get_screenshot' },
   });
 
-  expect(toolCallTitle(row)).toBe('Find the icon');
+  expect(toolCallTitle(row)).toBe(plainTitle);
 });
 
 it('uses a generic label for an unresolved unwrapped Argo call', () => {
@@ -191,24 +203,22 @@ it('uses a generic label for an unresolved unwrapped Argo call', () => {
     rawInput: { id: 'unknown.operation' },
   });
 
-  expect(toolCallTitle(row)).toBe('Argo Operation');
+  expect(toolCallTitle(row)).toBe(genericLabel);
 });
 
 it('can name a Plugin call from the catalog without a matching Engine row', () => {
   const row = call({
     name: 'operation_list',
     title: `${server}: operation_list`,
-    rawInput: { id: 'home.switchLight' },
+    rawInput: { id: pluginOperation },
   });
+
   const catalog = new Map([
-    [
-      'home.switchLight',
-      { label: 'Switch a light or room', icon: 'tool' as const },
-    ],
+    [pluginOperation, { label: pluginLabel, icon: 'tool' as const }],
   ]);
 
-  expect(unrecordedPluginOperations([row])).toEqual(['home.switchLight']);
+  expect(unrecordedPluginOperations([row])).toEqual([pluginOperation]);
   expect(toolCallTitle(presentCatalogOperation(row, catalog))).toBe(
-    'Switch a light or room',
+    pluginLabel,
   );
 });

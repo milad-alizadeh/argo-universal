@@ -23,6 +23,8 @@ const call = (
   _meta: undefined,
 });
 
+const stepOperation = 'session.setTodoStep';
+
 const step = { step: 1, status: 'completed' };
 
 it.each([
@@ -32,14 +34,14 @@ it.each([
   },
   {
     caller: 'Claude Code',
-    row: call('operation_run', { id: 'session.setTodoStep', params: step }),
+    row: call('operation_run', { id: stepOperation, params: step }),
   },
   {
     caller: 'Codex',
     row: call('operation_run', {
       server: 'argo',
       tool: 'operation_run',
-      arguments: { id: 'session.setTodoStep', params: step },
+      arguments: { id: stepOperation, params: step },
     }),
   },
 ])('draws no Tool call for the Todo list call of $caller', ({ row }) => {
@@ -56,7 +58,7 @@ it('still draws the Tool call of any other Operation', () => {
 });
 
 it('draws a catalog lookup for a Todo list Operation', () => {
-  const row = call('operation_list', { id: 'session.setTodoStep' });
+  const row = call('operation_list', { id: stepOperation });
 
   expect(toFeedView([row], snapshot).items).not.toEqual([]);
 });

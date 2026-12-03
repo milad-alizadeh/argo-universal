@@ -82,7 +82,9 @@ it('keeps expandable details for a leading MCP call with only its identity', () 
     rawInput: undefined,
     rawOutput: undefined,
   };
+
   const item = { type: 'tool_call' as const, row };
+
   const group: FeedGroup = {
     type: 'group',
     id: row.id,

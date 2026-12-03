@@ -87,7 +87,7 @@ export function withoutRecordedAgentCalls(
     return true;
   };
 
-  return rows
-    .filter((row) => !takesEngineRow(row))
-    .map((row) => paired.get(row) ?? row);
+  const shown = rows.filter((row) => !takesEngineRow(row));
+
+  return shown.map((row) => paired.get(row) ?? row);
 }
