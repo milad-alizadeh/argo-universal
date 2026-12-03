@@ -1,6 +1,7 @@
 import {
   commandOfProcessGroupLeader,
   hasLiveProcessGroup,
+  isLedByAnotherCommand,
   releaseProcessGroup,
 } from '@repo/process/group';
 import {
@@ -21,8 +22,10 @@ async function releaseRecordedAgentGroup(
 ): Promise<void> {
   if (!hasLiveProcessGroup(pid)) return;
 
-  /* Another leader means the pid was reused after the Agent's group ended. Signal nothing; the caller forgets the record. */
-  if (!commandOfProcessGroupLeader(pid)?.endsWith(token)) return;
+  if (isLedByAnotherCommand(pid, token)) return;
+
+  if (!commandOfProcessGroupLeader(pid)?.endsWith(token))
+    throw new Error('Agent process group identity changed');
 
   if ((await releaseProcessGroup(pid)) !== 'released')
     throw new Error('Agent process group did not stop');
