@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import type { Pressable } from 'react-native';
 import type { IconSymbol } from '../../../symbols/icon-symbol';
 import type { KitProps } from '../../kit-props';
@@ -23,7 +23,7 @@ export type IconButtonProps = IconButtonDataProps & {
   // iOS Composer: a 32-point control in a 48-point touch target.
   inset?: boolean;
   // A custom drawing inside the native inset circle, such as an Agent logo with a Context gauge.
-  glyph?: ReactNode;
+  insetGlyph?: ReactElement;
   glassTint?: 'dark';
 } & Omit<
     ComponentProps<typeof Pressable>,

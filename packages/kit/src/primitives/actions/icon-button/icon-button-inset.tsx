@@ -68,7 +68,7 @@ function InsetSurface(props: SurfaceProps): ReactElement {
   const ink = glyphInk(props, primary);
 
   const glyph =
-    props.glyph ??
+    props.insetGlyph ??
     (props.alternateIcon ? (
       <InsetGlyphCrossfade
         {...props}

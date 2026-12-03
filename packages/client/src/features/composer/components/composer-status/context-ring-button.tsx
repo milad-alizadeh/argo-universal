@@ -23,9 +23,13 @@ export function ContextRingButton({
   children?: ReactNode;
   ref?: ComponentProps<typeof Pressable>['ref'];
 }): JSX.Element {
-  const value = context
-    ? { text: `${contextPercent(context)}% used` }
-    : undefined;
+  const accessibility = {
+    accessibilityLabel: 'Context window',
+    accessibilityHint: 'Opens Agent and model',
+    accessibilityValue: context
+      ? { text: `${contextPercent(context)}% used` }
+      : undefined,
+  };
   const glyph = (
     <View
       pointerEvents="none"
@@ -44,13 +48,11 @@ export function ContextRingButton({
     return (
       <IconButton
         icon="agent"
-        glyph={glyph}
+        insetGlyph={glyph}
         size="sm"
         variant="secondary"
         inset
-        accessibilityLabel="Context window"
-        accessibilityHint="Opens Agent and model"
-        accessibilityValue={value}
+        {...accessibility}
         disabled={disabled}
         onPress={onPress}
       />
@@ -61,9 +63,7 @@ export function ContextRingButton({
     <Pressable
       ref={ref}
       {...buttonInteractionProps({ disabled })}
-      accessibilityLabel="Context window"
-      accessibilityHint="Opens Agent and model"
-      accessibilityValue={value}
+      {...accessibility}
       onPress={onPress}
       className={cn(
         'size-11 shrink-0 items-center justify-center rounded-full active:bg-pressed',

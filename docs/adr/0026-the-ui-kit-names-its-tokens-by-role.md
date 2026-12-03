@@ -59,6 +59,8 @@ Owner amendment, 2026-10-15: interaction fills have separate `hover`, `selected`
 - **Surfaces:** `card` (the Composer and request cards too), `tray` (the Composer envelope), `glass` and `overlay` (popovers and menus). `card`, `tray` and `glass` each pair a fill with the shadow of the same name; `overlay` uses the `card` fill with `shadow-card` on desktop and `shadow-raised` on phones. iOS 26 draws `glass` with system Liquid Glass, Android uses tonal surfaces, and shadows draw on web and desktop only.
 - **Density:** `default` and `compact`.
 
+Owner amendment, 2026-12-03: The Android Composer may use frosted glass during a Conversation if Release measurements show smooth frame times with VoiceGlow active. Keep the tonal surface when the platform lacks hardware blur or the measurements fail. Across two Android emulator runs per surface, tonal p95 ranged from 263 to 316 ms. The Expo RenderNode trial ranged from 321 to 349 ms and logged 99.2% janky frames. Android keeps the tonal surface.
+
 ## Size classes
 
 | Size class | Window width | Layout |
