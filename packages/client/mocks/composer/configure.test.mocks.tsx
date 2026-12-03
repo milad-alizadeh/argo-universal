@@ -89,7 +89,6 @@ export function configure(
     async effort() {
       const control = await findEffortControl();
 
-      if (control instanceof HTMLInputElement) return Number(control.value);
       const all = within(control).queryAllByRole('button');
 
       if (all.length > 0)
@@ -122,7 +121,6 @@ export function queryEffortControl(): HTMLElement | null {
   const page = within(document.body);
 
   return (
-    page.queryByRole('slider', { name: 'Effort' }) ??
     page.queryByRole('group', { name: 'Effort' }) ??
     page.queryByRole('button', { name: 'Effort' })
   );
@@ -139,8 +137,6 @@ export function findEffortControl(): Promise<HTMLElement> {
 }
 
 function effortIndex(control: HTMLElement, levels: string[]): number {
-  if (control instanceof HTMLInputElement) return Number(control.value);
-
   if (control.getAttribute('role') === 'group') {
     const selected = within(control).getByRole('button', { pressed: true });
 
@@ -157,8 +153,6 @@ async function pickEffort(
   levels: string[],
   index: number,
 ): Promise<void> {
-  if (control instanceof HTMLInputElement) return setSlider(control, index);
-
   const name = levels[index] ?? '';
 
   if (control.getAttribute('role') === 'group') {
@@ -175,16 +169,4 @@ async function pickEffort(
   const choice = await within(document.body).findByRole('option', { name });
   await fireEvent.click(choice);
   await waitFor(() => expect(control).toHaveTextContent(name));
-}
-
-async function setSlider(
-  input: HTMLInputElement,
-  index: number,
-): Promise<void> {
-  Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
-    'value',
-  )?.set?.call(input, String(index));
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  await waitFor(() => expect(input).toHaveValue(String(index)));
 }

@@ -1,4 +1,5 @@
 import { expect, waitFor, within } from 'storybook/test';
+import { findEffortControl } from '../composer/configure.test.mocks';
 import type { PlayContext } from './common';
 import { lastLongModel } from './long-list-cases';
 import { lastVisible, expectRowInsideScroll } from './scroll-reachability';
@@ -45,9 +46,7 @@ async function assertModelMenuInsideWindow(): Promise<void> {
     overlay.getByRole('dialog', { name: 'Model' }).getBoundingClientRect()
       .bottom,
   ).toBeLessThanOrEqual(window.innerHeight);
-  await waitFor(() =>
-    expect(overlay.getByRole('slider', { name: 'Effort' })).toBeVisible(),
-  );
+  await expect(await findEffortControl()).toBeVisible();
 }
 
 async function selectLongModel(

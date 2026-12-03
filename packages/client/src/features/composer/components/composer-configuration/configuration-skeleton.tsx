@@ -75,24 +75,25 @@ function skeletonRows(titles: string[], count: number): ReactElement[] {
 
 interface LoadingProps {
   rows: ConfigurationRows;
+  wide: boolean;
   // The Agent row keeps its place and its press: it is Argo's own, and it is how the reader got here.
   agent: ReactNode;
 }
 
 // Configure's sections while an Agent's settings are on their way, as many rows as the last one had.
 export function loadingSections(props: LoadingProps): ReactElement[] {
+  const tuning = skeletonRows(tuningTitles, props.rows.tuning);
   const sections = [
     <FieldGroup.Section key="choices">
       {props.agent}
       {skeletonRows(choiceTitles, props.rows.choices)}
+      {props.wide && tuning}
     </FieldGroup.Section>,
   ];
 
-  if (props.rows.tuning > 0)
+  if (!props.wide && tuning.length > 0)
     sections.push(
-      <FieldGroup.Section key="tuning">
-        {skeletonRows(tuningTitles, props.rows.tuning)}
-      </FieldGroup.Section>,
+      <FieldGroup.Section key="tuning">{tuning}</FieldGroup.Section>,
     );
 
   return sections;

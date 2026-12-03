@@ -25,12 +25,6 @@ export async function expectHighEffort({
   const control = await findEffortControl();
   await picker.chooseEffort(catalog.highEffortLevels, catalog.highEffort);
 
-  if (control instanceof HTMLInputElement) {
-    await expectSliderKeyboard(control, picker, catalog);
-
-    return;
-  }
-
   if (control.getAttribute('role') !== 'group') {
     await expect(control).toHaveTextContent(catalog.highEffort);
     await picker.expectChip(expectedModelLabel(model.name), catalog.highEffort);
@@ -49,21 +43,6 @@ export async function expectHighEffort({
     catalog.highEffortLevels[await picker.effort()],
   );
   await expect(high).toHaveAttribute('aria-pressed', 'false');
-}
-
-async function expectSliderKeyboard(
-  control: HTMLInputElement,
-  picker: ReturnType<typeof configure>,
-  catalog: PickerCatalog,
-): Promise<void> {
-  const index = catalog.highEffortLevels.indexOf(catalog.highEffort);
-  await expect(control).toHaveValue(String(index));
-  await browserUserEvent.keyboard('{ArrowRight}');
-  await picker.expectChip(
-    expectedModelLabel(catalog.highEffortModel.name),
-    catalog.highEffortLevels[await picker.effort()],
-  );
-  await expect(control).not.toHaveValue(String(index));
 }
 
 export async function expectEffortFollowsModel({
