@@ -69,6 +69,20 @@ export type PairingInvite = z.infer<typeof PairingInvite>;
  */
 export const channelPath = '/channel';
 
+export const channelConnectTimeoutMs = 4000;
+
+export function channelUrl({
+  host,
+  port,
+}: {
+  host: string;
+  port: number;
+}): string {
+  const hostname = host.includes(':') ? `[${host}]` : host;
+
+  return `ws://${hostname}:${port}${channelPath}`;
+}
+
 /*
  * The header an App puts on the channel's WebSocket upgrade to offer compression (ADR-0045, amended 2026-11-24). It rides outside the handshake, where a Server built before it never reads it, so such a Server answers as it always did and the welcome, which only a Server that agreed adds `compression` to, tells the App whether records are compressed.
  */

@@ -1,50 +1,59 @@
 import type { ServerAddress } from '#features/connection';
-import { pairWithInvite } from './pair-with-invite';
+import { refusalOutcome } from './pair-with-invite';
 import type { TypedDeps } from './pair-with-typed-code';
 import {
-  type Asked,
+  connectionFailure,
   Refused,
   type TypedOutcome,
   verdict,
 } from './typed-verdict';
 
-type Answered = Exclude<Asked, { kind: 'key' }> | { kind: 'key'; key: string };
-
-// The key the Server at this address gives for the code, or why it did not: a refusal is its answer, and silence is only an address nobody answers on.
-async function keyAt(
-  at: ServerAddress,
+// A typed address is the only Server to ask. The key exchange proves it knows the code before the handshake spends it.
+export async function pairAtAddress(
   ticket: string,
+  address: ServerAddress,
   deps: TypedDeps,
-): Promise<Answered> {
+): Promise<TypedOutcome> {
   try {
-    return { kind: 'key', key: await deps.requestKey(at, ticket) };
+    const key = await deps.requestKey(address, ticket, { signal: deps.signal });
+
+    return spendTicket({ address, ticket, key }, deps);
   } catch (cause) {
     const refused = Refused.safeParse(cause);
 
     return refused.success
-      ? { kind: 'refused', refusal: refused.data.refusal }
-      : { kind: 'silent' };
+      ? verdict([{ kind: 'refused', refusal: refused.data.refusal }])
+      : connectionFailure(cause);
   }
 }
 
-/*
- * Pairs with the Server at an address the owner typed, with no discovery (#1490 card 1b): the Server there is asked for its key with the code, and what follows is the scanned flow from the key onward, knocking at that address alone.
- * The Server's name is not known without a way to ask for it, so the address stands in for it until the Server is reached.
- */
-export async function pairAtAddress(
-  ticket: string,
-  at: ServerAddress,
+interface DirectTicket {
+  address: ServerAddress;
+  ticket: string;
+  key: string;
+}
+
+async function spendTicket(
+  { address, ticket, key }: DirectTicket,
   deps: TypedDeps,
 ): Promise<TypedOutcome> {
-  const answered = await keyAt(at, ticket, deps);
+  const name = address.host;
 
-  if (answered.kind !== 'key') return verdict([answered]);
-  const name = `${at.host}:${at.port}`;
-
+  if (deps.signal?.aborted) return { kind: 'not-found' };
   deps.onFound?.(name);
 
-  return pairWithInvite(
-    { key: answered.key, server: name, ticket },
-    { ...deps, browse: null, address: at },
-  );
+  try {
+    await deps.pair({ ...address, serverPublicKey: key }, ticket, {
+      signal: deps.signal,
+      onReached: deps.onReached,
+    });
+
+    return { kind: 'paired', server: { name, key, address } };
+  } catch (cause) {
+    const refusal = refusalOutcome(cause);
+
+    return refusal && refusal.kind !== 'failed'
+      ? refusal
+      : connectionFailure(cause);
+  }
 }

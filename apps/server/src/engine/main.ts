@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { defaultServerPort } from '@repo/contracts';
 import { composeEngine } from '@repo/engine/compose';
 import { resolveRuntimeDirectory } from '@repo/engine/server-runtime';
 import { z } from 'zod';
@@ -9,14 +10,12 @@ import { reportEngineLoad } from './load-reporter';
 
 const highestPort = 65_535;
 
-const defaultPort = 7337;
-
 const port = z.coerce
   .number()
   .int()
   .min(1)
   .max(highestPort)
-  .parse(process.env.ARGO_SERVER_PORT ?? defaultPort);
+  .parse(process.env.ARGO_SERVER_PORT ?? defaultServerPort);
 
 const home = resolveRuntimeDirectory();
 

@@ -5,7 +5,8 @@ export type PairPageKind =
   | 'expired'
   | 'declined'
   | 'unanswered'
-  | 'not-found';
+  | 'not-found'
+  | 'connection-failed';
 
 // Every page but the wait is a page of its own; the wait is a card over the scanner.
 export type EndedKind = Exclude<PairPageKind, 'waiting'>;
@@ -55,6 +56,12 @@ const typedCopies: Record<
 };
 
 const copies: Record<EndedKind, (serverName: string) => PairCopy> = {
+  'connection-failed': () => ({
+    icon: 'failed',
+    title: 'Could not connect',
+    description: 'Check the Server address and try again.',
+    action: 'Retry',
+  }),
   expired: () => ({
     icon: 'clock',
     title: 'This code has expired',

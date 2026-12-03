@@ -1,6 +1,8 @@
 import { requestServerKey } from '#features/connection';
+import { PairDeadline } from './pair-deadline';
 import { depsOf, type Hook, settle, type Typed } from './pair-hook';
-import { pairWithTypedCode, type TypedDeps } from './pair-with-typed-code';
+import { pairWithTypedCode } from './pair-with-typed-code';
+import { connectionFailure, type TypedOutcome } from './typed-verdict';
 
 /*
  * Pairs with the Server a typed code belongs to (#1502). The page is the entry while the Servers on the network are asked, then the wait on the owner once one has said the code is its own.
@@ -16,36 +18,46 @@ export function typeCode(typed: Typed, hook: Hook): void {
   void run(typed, controller, hook);
 }
 
-// What asks the Servers, and reports the one that knew the code as soon as it does so the page can name it.
-const typedDepsOf = (
-  controller: AbortController,
-  hook: Hook,
-  found: { name: string; host?: string },
-): TypedDeps => ({
-  ...depsOf(controller.signal, hook.held),
-  requestKey: requestServerKey,
-  host: found.host,
-  onFound: (name) => {
-    found.name = name;
-
-    if (!controller.signal.aborted)
-      hook.setState({ phase: 'waiting', serverName: name });
-  },
-});
-
 async function run(
   typed: Typed,
   controller: AbortController,
   hook: Hook,
 ): Promise<void> {
-  const found = { name: '', host: typed.host };
+  const { signal } = controller;
+  let serverName = typed.host?.trim() ?? '';
 
-  const outcome = await pairWithTypedCode(
-    typed.code,
-    typedDepsOf(controller, hook, found),
+  const finish = (outcome: TypedOutcome): void => {
+    if (signal.aborted) return;
+
+    controller.abort();
+    hook.held.running = null;
+    settle(outcome, hook, { serverName, typed: true });
+  };
+
+  const deadline = new PairDeadline(signal, (message) =>
+    finish({ kind: 'connection-failed', message }),
   );
 
-  if (controller.signal.aborted) return;
-  hook.held.running = null;
-  settle(outcome, hook, { serverName: found.name, typed: true });
+  try {
+    const outcome = await pairWithTypedCode(typed.code, {
+      ...depsOf(signal, hook.held),
+      requestKey: requestServerKey,
+      host: typed.host,
+      onFound: (name) => {
+        serverName = name;
+      },
+      onReached: () => {
+        if (signal.aborted) return;
+        deadline.waitForOwner();
+        hook.setState({ phase: 'waiting', serverName });
+      },
+    });
+
+    finish(outcome);
+  } catch (cause) {
+    finish(connectionFailure(cause));
+  } finally {
+    deadline.stop();
+    signal.removeEventListener('abort', deadline.stop);
+  }
 }

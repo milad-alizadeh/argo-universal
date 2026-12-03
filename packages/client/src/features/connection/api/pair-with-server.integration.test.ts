@@ -128,3 +128,23 @@ it('reads the Device Key once when two channels open together', async () => {
 
   expect(reads).toBe(1);
 });
+
+it('does not open the channel when Connect is aborted while reading the Device Key', async () => {
+  const host = await startEngineTestHost();
+  const endpoint = await endpointOf(host);
+  const reading = Promise.withResolvers<Keypair>();
+  const controller = new AbortController();
+  const platform = nodeChannelPlatform();
+  const openSocket = vi.fn<typeof platform.openSocket>();
+
+  const pairing = pairWithServer(endpoint, '482915', {
+    platform: { ...platform, deviceKey: () => reading.promise, openSocket },
+    signal: controller.signal,
+  });
+
+  controller.abort();
+  reading.resolve(newDeviceKey());
+
+  await expect(pairing).rejects.toMatchObject({ name: 'AbortError' });
+  expect(openSocket).not.toHaveBeenCalled();
+});
