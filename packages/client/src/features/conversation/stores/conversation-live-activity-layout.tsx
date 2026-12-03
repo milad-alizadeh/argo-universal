@@ -35,7 +35,6 @@ type Look = LiveActivityLook<ColorValue>;
  * the Lock Screen. Expo Widgets hands this function's source to the widget's own runtime, so every helper and size it
  * draws with sits inside it, and what changes with the call comes in `content`.
  */
-// oxlint-disable-next-line max-lines-per-function -- expo-widgets copies only this function's source into the widget extension, so the whole layout and its helpers have to live in this one function; it can't be split.
 export function conversationLiveActivityLayout(
   content: LiveActivityContent<ColorValue>,
 ): LiveActivityLayout {

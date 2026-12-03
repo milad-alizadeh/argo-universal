@@ -282,10 +282,11 @@
     },
     {
       // Expo Widgets renders in a separate iOS extension. The widget renderer supports SwiftUI Image and sizes symbols for the system presentation.
+      // The file holds only the Live Activity's layout function: expo-widgets copies that one function's source into the extension, so the whole layout has to live in it and can't be split (owner, 2026-12-03).
       "files": [
         "packages/client/src/features/conversation/stores/conversation-live-activity-layout.tsx"
       ],
-      "rules": { "argo/icon-size": "off" }
+      "rules": { "argo/icon-size": "off", "max-lines-per-function": "off" }
     },
     {
       // A screen leaves its spacing to Screen, List and FieldGroup, as a Plugin's page must; a missing gap becomes a scaffold prop in @repo/kit.
