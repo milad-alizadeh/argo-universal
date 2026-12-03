@@ -85,7 +85,12 @@ export class SessionScope {
     { id, params }: ParsedOperation<Id>,
     invoke: (params: OperationParams<Id>) => Promise<Result>,
   ): Promise<Result> {
-    const scoped = scopedParams(id, params, context.caller);
+    const scoped = scopedParams(
+      id,
+      params,
+      context.caller,
+      this.ports.directory,
+    );
     this.admitTerminal(context.caller.sessionId, id, scoped);
     const admission = this.admission(context, id, scoped);
 

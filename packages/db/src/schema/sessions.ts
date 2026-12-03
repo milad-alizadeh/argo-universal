@@ -151,28 +151,3 @@ export const closedFollowThrough = snakeCase.table('closed_follow_through', {
     .primaryKey()
     .references(() => turn.id, { onDelete: 'cascade' }),
 });
-
-// A proposed native command waits for an explicit action in its destination Session.
-export const delegatedSkill = snakeCase.table(
-  'delegated_skill',
-  {
-    id: text().primaryKey(),
-    starterId: text()
-      .notNull()
-      .references(() => session.id, { onDelete: 'cascade' }),
-    originTurnId: text()
-      .notNull()
-      .references(() => turn.id, { onDelete: 'cascade' }),
-    destinationId: text()
-      .notNull()
-      .references(() => session.id, { onDelete: 'cascade' }),
-    name: text().notNull(),
-    arguments: text().notNull(),
-    commandDigest: text().notNull(),
-    dispatched: integer({ mode: 'boolean' }).notNull().default(false),
-    skipped: integer({ mode: 'boolean' }).notNull().default(false),
-  },
-  (table) => [
-    index('delegated_skill_destination_index').on(table.destinationId),
-  ],
-);

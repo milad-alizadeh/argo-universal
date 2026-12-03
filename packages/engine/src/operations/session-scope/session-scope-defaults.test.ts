@@ -51,3 +51,17 @@ it('renames the calling Session when session.rename names no Session', async () 
     { id: 'session.rename', params: { sessionId: 'caller', title: 'Renamed' } },
   ]);
 });
+
+it('lists the Slash commands of the caller’s Agent in its Project, or of the Session the params name', async () => {
+  const listed = 'session.listSlashCommands';
+
+  const { invoked } = await scoped(operation(listed, {}));
+  const { invoked: named } = await scoped(
+    operation(listed, { sessionId: 'other' }),
+  );
+
+  expect(invoked).toEqual([
+    { id: listed, params: { projectId: 'p1', agent: 'caller-agent' } },
+  ]);
+  expect(named).toEqual([{ id: listed, params: { sessionId: 'other' } }]);
+});

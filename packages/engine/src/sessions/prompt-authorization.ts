@@ -3,15 +3,12 @@ import type { CoreHooks } from '@repo/contracts/plugins';
 import type { Database } from '@repo/db';
 import { TRPCError } from '@trpc/server';
 import { allowsDelegation } from './orchestration/result-store';
-import { requireConfirmedSkill } from './orchestration/skill';
 
 type SubmitHook = CoreHooks['prompt.submit'];
 
-type Prompt = { content: ContentBlock[]; sender?: PromptSender };
+type Prompt = { prompt: readonly ContentBlock[]; sender?: PromptSender };
 
 type Destination = { sessionId: string; database: Database };
-
-type QueuedDestination = Parameters<typeof requireConfirmedSkill>[0];
 
 function nativeLine(content: readonly ContentBlock[]): string | undefined {
   return content.flatMap((block) =>
@@ -25,17 +22,36 @@ function nativeLine(content: readonly ContentBlock[]): string | undefined {
   )[0];
 }
 
+/*
+ * Who may send a native command, `/name` or `$name`: the person, and an Agent writing its own Prompt to a Session it
+ * starts or prompts, which runs it as the person would type it (ADR-0012, 2026-12-03). A Prompt that carries text from
+ * elsewhere (a delegated result or input, a Plugin, a Schedule or the Conversation's spoken request) never does.
+ */
+const sendsNativeCommands = (sender: PromptSender | undefined): boolean =>
+  !sender ||
+  sender.type === 'user' ||
+  sender.type === 'skill' ||
+  (sender.type === 'session' &&
+    !sender.delegatedResult &&
+    !sender.delegatedInput);
+
 export function requireNativeCommandAuthority(
   content: readonly ContentBlock[],
   sender: PromptSender | undefined,
 ): void {
-  if (!sender || sender.type === 'user' || sender.type === 'skill') return;
+  if (sendsNativeCommands(sender)) return;
 
   if (nativeLine(content) !== undefined)
     throw new Error(
-      'A native command requires a person’s Prompt or confirmation.',
+      'A native command runs only from a person’s Prompt or an Agent’s own Prompt to a Session.',
     );
 }
+
+// An Agent's native command runs as a Prompt of its own, as typed; steered into a running Turn it would be plain text.
+export const startsOwnTurn = ({ prompt, sender }: Prompt): boolean =>
+  sender !== undefined &&
+  sender.type !== 'user' &&
+  nativeLine(prompt) !== undefined;
 
 // Runs the shared Hook without letting a rewrite grant native command authority.
 export async function runPromptSubmitHook(
@@ -79,37 +95,25 @@ function allowsPromptDelivery(
   return !ids || allowsDelegation(database, sessionId, ids);
 }
 
-// Skill invocations and delegated results must run in their own Turn.
-export function requireQueueSteeringAuthority(
-  sender: PromptSender | undefined,
-): void {
-  if (sender?.type === 'skill' || delegatedResultOf(sender))
+// Skill invocations, delegated results and an Agent's native commands must run in their own Turn.
+export function requireQueueSteeringAuthority(prompt: Prompt): void {
+  if (
+    prompt.sender?.type === 'skill' ||
+    delegatedResultOf(prompt.sender) ||
+    startsOwnTurn(prompt)
+  )
     throw new TRPCError({
       code: 'CONFLICT',
       message: 'This Prompt must start its own Turn.',
     });
 }
 
-function skillCommand(content: ContentBlock[]): string | undefined {
-  const [command] = content;
-
-  return content.length === 1 && command?.type === 'text' && !command._meta
-    ? command.text
-    : undefined;
-}
-
 // Queue preparation silently discards a revoked result after validating its content.
 export function canDispatchQueuedPrompt(
-  context: QueuedDestination,
-  { content, sender }: Prompt,
+  destination: Destination,
+  sender: PromptSender | undefined,
 ): boolean {
-  if (sender?.type === 'skill')
-    requireConfirmedSkill(context, sender.offerId, skillCommand(content));
-
-  return allowsPromptDelivery(
-    { sessionId: context.sessionId, database: context.input.database },
-    sender,
-  );
+  return allowsPromptDelivery(destination, sender);
 }
 
 // The Feed commit can yield to a workflow close. Check again before ACP dispatch.

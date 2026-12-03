@@ -43,6 +43,7 @@ export const SentPromptSender = z.union([
     scheduleId: z.string(),
     title: z.literal('Schedule'),
   }),
+  // A confirmed skill offer's Prompt; offers ended on 2026-12-03 (ADR-0012), and stored Prompts keep this sender.
   z.strictObject({
     type: z.literal('skill'),
     title: z.literal('Confirmed skill'),

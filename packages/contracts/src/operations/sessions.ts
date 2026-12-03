@@ -17,7 +17,6 @@ import {
   SessionSetConfigOptionInput,
   SessionSetConfigOptionOutput,
 } from '../sessions/set-config-option';
-import { delegatedSkillOperations } from './delegated-skill';
 import type { OperationDefinition } from './index';
 import { scheduleOperations } from './schedules';
 import { sessionAgentOperations } from './session-agent-operations';
@@ -27,7 +26,6 @@ import { shellOperations } from './shells';
 
 export const sessionOperations = {
   ...scheduleOperations,
-  ...delegatedSkillOperations,
   ...queueOperations,
   'session.new': {
     id: 'session.new',

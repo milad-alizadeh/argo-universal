@@ -64,13 +64,7 @@ export interface FeedSubagent {
   type: 'subagent';
   id: string;
   subagentSessionId: string;
-  kind:
-    | 'started'
-    | 'messaged'
-    | 'replied'
-    | 'permission'
-    | 'elicitation'
-    | 'offered_skill';
+  kind: 'started' | 'messaged' | 'replied' | 'permission' | 'elicitation';
   // The Agent's name for the child.
   title: string;
   // Tints and names the row's avatar; Argo falls back to the General mark without one.
@@ -114,7 +108,7 @@ export interface FeedDelegated {
   sourceSessionId: string;
   title: string;
   onOpen: () => void;
-  kind: 'permission' | 'elicitation' | 'offered_skill';
+  kind: 'permission' | 'elicitation';
 }
 
 export type FeedViewItem =

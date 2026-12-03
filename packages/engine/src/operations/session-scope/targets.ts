@@ -4,10 +4,14 @@ import type { OperationParams } from '../implementations';
 import type { SessionCaller } from '../session-tokens';
 import { callerSessionParam, ownSessionOnly } from './caller-session-targets';
 
+// What a default reads beyond the caller: the Agent a Session runs.
+export type TargetDirectory = { agent: (sessionId: string) => string };
+
 type Defaults = {
   [Id in OperationId]?: (
     params: OperationParams<Id>,
     caller: SessionCaller,
+    directory: TargetDirectory,
   ) => OperationParams<Id>;
 };
 
@@ -33,11 +37,16 @@ const defaults: Defaults = {
     ...params,
     projectId: params.projectId ?? caller.projectId,
   }),
+  // The caller's own Project and Agent, as session.new starts with, unless the params name a Session.
+  'session.listSlashCommands': (params, caller, directory) =>
+    params.sessionId === undefined
+      ? {
+          ...params,
+          projectId: params.projectId ?? caller.projectId,
+          agent: params.agent ?? directory.agent(caller.sessionId),
+        }
+      : params,
   'session.closeFollowThrough': ownSessionTarget,
-  'session.offerSkill': (params, caller) => ({
-    ...params,
-    starterId: caller.sessionId,
-  }),
   'session.rename': callerSessionParam,
   'session.declareSubagentRole': callerSessionParam,
   'session.setTodos': callerSessionParam,
@@ -61,6 +70,7 @@ export function scopedParams<Id extends OperationId>(
   id: Id,
   params: OperationParams<Id>,
   caller: SessionCaller,
+  directory: TargetDirectory,
 ): OperationParams<Id> {
-  return defaults[id]?.(params, caller) ?? params;
+  return defaults[id]?.(params, caller, directory) ?? params;
 }

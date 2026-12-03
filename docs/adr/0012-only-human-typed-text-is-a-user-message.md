@@ -30,3 +30,13 @@ Owner amendment, 2026-11-18: [ADR-0064](0064-a-conversation-belongs-to-the-serve
 Argo records a delegated result as a Prompt from its source Started Session. It adds the delivery receipt to the sender metadata so the Server can check revocation before dispatch. The source output remains data in that Prompt.
 
 A skill offer gives the person an explicit action in the destination Session. The confirmed native command has a skill sender with the offer ID, starter Session and originating Turn. This provenance comes from the App's authenticated action and the Server's stored offer.
+
+## Agents run Slash commands as typed
+
+Owner amendment, 2026-12-03 (Milad's decision): an Agent that starts or prompts a Session may begin its Prompt with a native command, `/name args` or `$name`, and the destination Agent runs it as if the person had typed it, a skill only a person may invoke included. This replaces the skill offer above. A voice Conversation leaves no one at the keyboard to confirm an offer, so the repository's own workflow skills never ran in the Sessions an Agent started.
+
+- The Prompt keeps its Session sender and is drawn as "From ‹title›"; it is not a `user_message`. It reaches the Agent as written, as the person's Composer sends it.
+- Only the Agent's own Prompt carries the command. A delegated result or input, a Plugin, a Schedule and the Conversation's spoken request still cannot, because their text comes from elsewhere.
+- Such a Prompt starts a Turn of its own: steered into a running Turn, the Agent would read it as text.
+- `session.listSlashCommands` reads the commands, skills included, that the destination Agent reports through ACP `available_commands_update` for a Session, or last reported in a Project. Argo reads no skill folder itself; each Agent's harness decides what it loads.
+- `session.offerSkill`, `session.confirmSkill` and their stored offers are removed. Stored Prompts keep their skill sender.

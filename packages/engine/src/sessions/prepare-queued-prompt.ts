@@ -16,7 +16,6 @@ type Preparation = Pick<
   | 'sessionId'
   | 'projectId'
   | 'acpLease'
-  | 'slashCommands'
 > & {
   input: Pick<
     SessionContext['input'],
@@ -37,7 +36,12 @@ export async function prepareQueuedPrompt(
 
   const prepared = { ...submission, content: answer.prompt };
 
-  return canDispatchQueuedPrompt(context, prepared) ? prepared : null;
+  return canDispatchQueuedPrompt(
+    { sessionId: context.sessionId, database: context.input.database },
+    prepared.sender,
+  )
+    ? prepared
+    : null;
 }
 
 function requireSubmission(
