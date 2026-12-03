@@ -23,7 +23,7 @@ const idleComposer = idleSession.composer;
 const edgeFor = (call: Exclude<RehearsedCall, 'none'>): React.ReactNode =>
   createElement(ConversationEdge, {
     call: {
-      state: call === 'connecting' ? 'none' : 'listening',
+      status: call,
       trouble: null,
       microphoneMuted: false,
     },

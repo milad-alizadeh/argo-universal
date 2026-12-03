@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import ExpoModulesWorklets
 import Foundation
 import os
 import WebRTC
@@ -47,6 +48,15 @@ public final class ArgoConversationLevelsModule: Module {
       try self.start(peerConnectionId, microphoneMuted: microphoneMuted)
     }
 
+    Function("startWithBands") { (peerConnectionId: Int, microphoneMuted: Bool, onLevels: Worklet) in
+      guard let runtime = self.appContext?._uiRuntime as? WorkletRuntime else {
+        throw UIRuntimeMissingException()
+      }
+      try self.start(peerConnectionId, microphoneMuted: microphoneMuted) { input, output in
+        onLevels.schedule(on: runtime, arguments: [input, output])
+      }
+    }
+
     Function("setMicrophoneMuted") { (peerConnectionId: Int, muted: Bool) in
       self.queue.sync {
         if self.reading?.peer == peerConnectionId {
@@ -67,9 +77,17 @@ public final class ArgoConversationLevelsModule: Module {
     }
   }
 
-  private func start(_ peer: Int, microphoneMuted: Bool) throws {
+  private func start(
+    _ peer: Int,
+    microphoneMuted: Bool,
+    publish: ((Double, Double) -> Void)? = nil
+  ) throws {
     let emit: (ConversationLevels) -> Void = { [latest] levels in
-      latest.withLock { $0.levels = levels }
+      let input = latest.withLock { snapshot in
+        snapshot.levels = levels
+        return snapshot.muted ? 0 : levels.input
+      }
+      publish?(input, levels.output)
     }
     if peer == benchmarkPeer {
       if let mode = benchmarkMode, mode != "resting" {
@@ -140,5 +158,11 @@ public final class ArgoConversationLevelsModule: Module {
 internal final class WebRTCModuleMissingException: Exception, @unchecked Sendable {
   override var reason: String {
     "react-native-webrtc's module was not found, so there is no peer connection to read."
+  }
+}
+
+internal final class UIRuntimeMissingException: Exception, @unchecked Sendable {
+  override var reason: String {
+    "The UI worklet runtime is not installed; call `installOnUIRuntime` before starting the levels."
   }
 }

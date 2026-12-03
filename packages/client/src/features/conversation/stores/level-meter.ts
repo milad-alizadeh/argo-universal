@@ -1,3 +1,4 @@
+import { bandsOf } from '../utils/analyser-bands';
 import { peakOf } from '../utils/analyser-peak';
 
 const fftSize = 512;
@@ -20,6 +21,11 @@ export class LevelMeter {
     this.analyser.getByteFrequencyData(this.bins);
 
     return peakOf(this.bins);
+  }
+
+  public spectrum(into: Float32Array): void {
+    this.analyser.getByteFrequencyData(this.bins);
+    bandsOf(this.bins, into, this.context.sampleRate / fftSize);
   }
 
   public close(): void {

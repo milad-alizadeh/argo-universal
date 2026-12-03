@@ -2,7 +2,7 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect, waitFor } from 'storybook/test';
 import { Composer } from './composer';
-import { edgeListeningComposer } from './composer-conversation-edge-fixtures';
+import { edgeConnectedComposer } from './composer-conversation-edge-fixtures';
 import { conversationComposer } from './composer-conversation-fixtures';
 import presentation from './composer-conversation.stories';
 import { microphoneButtonId } from './composer-mute-buttons';
@@ -53,8 +53,23 @@ export const PhoneConversationKeepsOneLine: Story = {
   play: async ({ canvas }) => oneLine(canvas),
 };
 
-// The same with the status along the card's top edge.
-export const PhoneStatusKeepsOneLine: Story = {
-  args: edgeListeningComposer,
-  play: async ({ canvas }) => oneLine(canvas),
+// The right controls stay together on narrow browsers.
+export const CompactWebCaptionAndCallControlsStayTogether: Story = {
+  args: edgeConnectedComposer,
+  play: async ({ canvas }) => {
+    await settleLayout('phone');
+    await waitFor(async () => {
+      const caption = canvas.getByRole('group', { name: '2:43' });
+
+      const boxes = [
+        caption,
+        canvas.getByTestId(microphoneButtonId),
+        canvas.getByTestId(endButtonId),
+      ].map((element) => element.getBoundingClientRect());
+
+      await expect(Math.max(...boxes.map(({ top }) => top))).toBeLessThan(
+        Math.min(...boxes.map(({ bottom }) => bottom)),
+      );
+    });
+  },
 };

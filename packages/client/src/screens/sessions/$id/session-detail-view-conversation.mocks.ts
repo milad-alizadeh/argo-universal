@@ -11,7 +11,7 @@ import { idleSession } from './session-detail-view.mocks';
 
 // The call has run 4 minutes 12 seconds, as Paper's "Electron window" shows it.
 const edge = createElement(ConversationEdge, {
-  call: { state: 'listening', trouble: null, microphoneMuted: false },
+  call: { status: 'connected', trouble: null, microphoneMuted: false },
   elapsed: '4:12',
 });
 

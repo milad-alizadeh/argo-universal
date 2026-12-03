@@ -51,7 +51,10 @@ export function VoiceGlow(props: VoiceGlowProps): ReactElement {
   );
 }
 
-const fadeMask = `linear-gradient(to bottom, transparent, black ${voiceGlowFadeHeight}px)`;
+const glowLift = 16;
+
+// Feather the lower edge now that it sits inside the window.
+const fadeMask = `linear-gradient(to bottom, transparent, black ${voiceGlowFadeHeight}px, black calc(100% - ${glowLift}px), transparent)`;
 
 const background = {
   position: 'absolute',
@@ -62,6 +65,7 @@ const background = {
   left: 0,
   maskImage: fadeMask,
   WebkitMaskImage: fadeMask,
+  transform: `translateY(-${glowLift}px)`,
   // Its own stacking context, so voice-glow's layered z-indexes stay beneath the children that follow it.
   zIndex: 0,
   pointerEvents: 'none',

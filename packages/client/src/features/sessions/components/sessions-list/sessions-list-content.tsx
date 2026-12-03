@@ -6,6 +6,7 @@ import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import { useConversationBackgroundVisible } from '#lib/product/conversation-background';
 import { useSidebarRows } from '../session-row/session-row-sidebar';
 import type { SessionsListEntry } from '../sessions-list-entries';
 import { EmptySessionsList } from './empty-sessions-list';
@@ -54,10 +55,11 @@ const sessionsFade = {
   edges: { top: hasLiquidGlass ? 'never' : 'scrolled', bottom: 'always' },
 } as const;
 
-function surfaceClassName(glide: boolean): string {
+function surfaceClassName(glide: boolean, showBackground: boolean): string {
   return cn(
     // iOS keeps this view out of the native tree, so the large title finds the list; the stack paints the page behind it.
-    'relative flex-1 overflow-hidden bg-content wide:bg-transparent ios:overflow-visible ios:bg-transparent web:select-none web:**:select-none!',
+    'relative flex-1 overflow-hidden wide:bg-transparent ios:overflow-visible ios:bg-transparent web:select-none web:**:select-none!',
+    !showBackground && 'bg-content',
     // Rows glide to their new places only while the list reorders, never on first load, a tab switch or a scroll.
     glide &&
       'web:[&_[data-testid=sessions-scroll]>div>div>div]:transition-[top,transform] web:[&_[data-testid=sessions-scroll]>div>div>div]:duration-200',
@@ -72,9 +74,14 @@ interface SessionsListSurfaceProps {
 function SessionsListSurface(
   props: SessionsListSurfaceProps,
 ): React.JSX.Element {
+  const showBackground = useConversationBackgroundVisible();
+
   return (
     <ActionShortcutScope>
-      <View className={surfaceClassName(props.glide)} style={fillStyle}>
+      <View
+        className={surfaceClassName(props.glide, showBackground)}
+        style={fillStyle}
+      >
         {props.children}
       </View>
     </ActionShortcutScope>

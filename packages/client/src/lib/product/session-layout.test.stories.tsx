@@ -5,10 +5,13 @@ import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { FrameBackground } from './frame-background';
+import { ConversationBackground } from './conversation-background';
+import { Screen } from './screen/screen';
 import { SessionLayout } from './session-layout';
 
 const feedText = 'Read 2 files, edited 1 file';
+
+const beamSelector = '[data-voice-beam]';
 
 const meta = {
   title: 'Tests/Design System/Patterns/SessionLayout',
@@ -192,7 +195,7 @@ export const ConversationGlowSitsAtTheBottomOfTheSessionPane: Story = {
     const feed = await canvas.findByText(feedText);
     const pane = canvas.getByTestId('session-layout');
     const composer = canvas.getByTestId('composer-column');
-    const beam = canvasElement.querySelector<HTMLElement>('[data-voice-beam]');
+    const beam = canvasElement.querySelector<HTMLElement>(beamSelector);
 
     if (!beam) throw new Error('The Session needs its Conversation glow.');
     await expect(composer).not.toContainElement(beam);
@@ -202,7 +205,9 @@ export const ConversationGlowSitsAtTheBottomOfTheSessionPane: Story = {
 
       await expect(glow.left).toBeCloseTo(bounds.left);
       await expect(glow.right).toBeCloseTo(bounds.right);
-      await expect(glow.bottom).toBeCloseTo(bounds.bottom);
+      await expect(
+        beam.parentElement?.getBoundingClientRect().bottom,
+      ).toBeCloseTo(bounds.bottom);
     });
     const { x, y, width, height } = feed.getBoundingClientRect();
     const pointerEvents = beam.style.pointerEvents;
@@ -226,19 +231,26 @@ function FramedConversation(
 
   return (
     <View testID="frame" className="relative min-h-0 flex-1 flex-row">
-      <FrameBackground>
+      <ConversationBackground active level={props.conversation?.level}>
         <Pressable accessibilityRole="button" onPress={() => setShown(false)}>
           <Text>Show another page</Text>
         </Pressable>
-        <RetainedPageVisibility value={shown}>
-          <SessionLayout {...props} />
-        </RetainedPageVisibility>
-      </FrameBackground>
+        <View className={shown ? 'flex-1' : 'hidden'}>
+          <RetainedPageVisibility value={shown}>
+            <SessionLayout {...props} />
+          </RetainedPageVisibility>
+        </View>
+        {!shown && (
+          <Screen>
+            <Text>Settings</Text>
+          </Screen>
+        )}
+      </ConversationBackground>
     </View>
   );
 }
 
-export const OnlyTheDrawnSessionLightsTheFrame: Story = {
+export const ConversationGlowStaysMountedAcrossScreens: Story = {
   args: { conversation: { level: () => 0.5 } },
   render: (args) => <FramedConversation {...args} />,
   play: async ({ canvas, userEvent }) => {
@@ -246,7 +258,7 @@ export const OnlyTheDrawnSessionLightsTheFrame: Story = {
     const pane = canvas.getByTestId('session-layout');
 
     const findBeam = (): HTMLElement | null =>
-      frame.querySelector('[data-voice-beam]');
+      frame.querySelector(beamSelector);
 
     await waitFor(async () => {
       const beam = findBeam();
@@ -260,14 +272,18 @@ export const OnlyTheDrawnSessionLightsTheFrame: Story = {
       await expect(beam.getBoundingClientRect().right).toBeCloseTo(
         frame.getBoundingClientRect().right,
       );
-      await expect(beam.getBoundingClientRect().bottom).toBeCloseTo(
-        frame.getBoundingClientRect().bottom,
-      );
+      await expect(
+        beam.parentElement?.getBoundingClientRect().bottom,
+      ).toBeCloseTo(frame.getBoundingClientRect().bottom);
     });
+
+    const beam = findBeam();
 
     await userEvent.click(
       canvas.getByRole('button', { name: 'Show another page' }),
     );
-    await waitFor(() => expect(findBeam()).toBeNull());
+    await expect(canvas.getByText('Settings')).toBeVisible();
+    await expect(findBeam()).toBe(beam);
+    await expect(frame.querySelectorAll(beamSelector)).toHaveLength(1);
   },
 };

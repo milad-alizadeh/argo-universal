@@ -1,6 +1,9 @@
 import type { ComposerConversation } from '#features/composer';
 import type { ConversationEdgeProps } from '../components/conversation-edge/conversation-edge';
-import type { ConversationConnection } from '../types/conversation-connection';
+import {
+  conversationLevel,
+  type ConversationConnection,
+} from '../types/conversation-connection';
 import type { SessionConversation } from './session-conversation';
 
 // What a Session page takes of the Conversation, under the names its Composer props read.
@@ -24,11 +27,7 @@ export const sessionPageConversation = (
 ): SessionPageConversation => {
   if (!connection) return { partials: view.partials, conversation: undefined };
 
-  const level = (): number => {
-    const { input, output } = connection.levels();
-
-    return Math.max(input, output);
-  };
+  const level = (): number => conversationLevel(connection);
 
   return {
     partials: view.partials,

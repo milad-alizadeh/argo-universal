@@ -12,6 +12,7 @@ export interface SessionRowCall {
   // When the call connected; null while it connects.
   startedAt: string | null;
   muted: boolean;
+  indicator?: React.ReactNode;
   // Fixes the timer's clock, for stories and tests.
   now?: number;
 }
@@ -55,6 +56,13 @@ function CallTime({ startedAt, now }: SessionRowCall): React.ReactNode {
   );
 }
 
+const LiveCall = (call: SessionRowCall): React.JSX.Element => (
+  <>
+    {call.indicator}
+    <CallTime {...call} />
+  </>
+);
+
 const MutedCall = (): React.JSX.Element => (
   <>
     <Icon name="voice-off" size="sm" tone="danger" />
@@ -64,17 +72,15 @@ const MutedCall = (): React.JSX.Element => (
   </>
 );
 
-// Only the call mark ticks, so the list does not redraw on each frame or second.
+// Only the call mark animates and ticks, so the list does not redraw on each frame or second.
 export function SessionRowCallMark({
   call,
 }: {
   call: SessionRowCall;
-}): React.JSX.Element | null {
-  if (!call.muted && call.startedAt === null) return null;
-
+}): React.JSX.Element {
   return (
     <View testID="session-call" className="flex-row items-center gap-1">
-      {call.muted ? <MutedCall /> : <CallTime {...call} />}
+      {call.muted ? <MutedCall /> : <LiveCall {...call} />}
     </View>
   );
 }
