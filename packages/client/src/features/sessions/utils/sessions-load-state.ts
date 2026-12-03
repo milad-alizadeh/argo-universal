@@ -17,3 +17,17 @@ export function sessionsLoadState(
 
   return 'ready';
 }
+
+/*
+ * The list read from every Server the App holds (ADR-0022): it draws once any Server's Sessions are ready, so a Mac
+ * that is slow or away never hides the others' rows, and it fails only when every Server did.
+ */
+export function serversLoadState(
+  servers: readonly SessionsLoadState[],
+): SessionsLoadState {
+  if (servers.includes('ready')) return 'ready';
+
+  if (servers.length === 0 || servers.includes('loading')) return 'loading';
+
+  return 'error';
+}

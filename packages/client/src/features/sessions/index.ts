@@ -179,8 +179,11 @@ export { type SessionConfigChange } from './hooks/use-session-config-change';
 
 export { liveUpdatesStopped } from './utils/live-updates-stopped';
 
+export { mergeServerSessions } from './utils/merged-server-sessions';
+
 export {
   type QueryProgress,
+  serversLoadState,
   sessionsLoadState,
 } from './utils/sessions-load-state';
 
