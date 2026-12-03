@@ -129,7 +129,7 @@ function useRenderItem(
 type RowInputs = RenderInputs & { entries: SessionsListEntry[] };
 
 function useRowInputs(props: SessionsListProps): RowInputs {
-  const collapsedProjects = useCollapsedProjects();
+  const collapsedProjects = useCollapsedProjects(props);
   const entries = useListEntries(props, collapsedProjects.collapsed);
   const animating = useAnimateReorder(entries);
   const rows = useListRowData(props);
