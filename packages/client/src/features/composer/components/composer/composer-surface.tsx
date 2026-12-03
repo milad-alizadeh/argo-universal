@@ -1,7 +1,9 @@
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { RichTextarea } from '@repo/kit/primitives/controls/rich-textarea';
 import type * as React from 'react';
+import { useContext } from 'react';
 import { Platform, View } from 'react-native';
+import { ComposerFeedBlur } from '#lib/product/composer-cover';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
 import { ComposerDraftScroll } from './composer-draft-scroll';
@@ -66,6 +68,7 @@ export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
 
   return (
     <LiquidGlass {...cardGlass} clear={props.phone}>
+      {useContext(ComposerFeedBlur)}
       <ComposerDraftBody {...props} field={field} />
       <ComposerTypography compact={props.phone}>
         <ComposerToolbar {...props.layout} />

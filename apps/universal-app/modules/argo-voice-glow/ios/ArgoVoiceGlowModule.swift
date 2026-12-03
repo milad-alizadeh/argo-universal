@@ -7,56 +7,34 @@ public final class ArgoVoiceGlowModule: Module {
   public func definition() -> ModuleDefinition {
     Name("ArgoVoiceGlow")
     View(ArgoVoiceGlowView.self)
-    View(ArgoComposerScrollEdgeView.self) {
-      Prop("scrollViewTag") { (view: ArgoComposerScrollEdgeView, tag: Int?) in
-        view.scrollViewTag = tag
-      }
-      Prop("composerTag") { (view: ArgoComposerScrollEdgeView, tag: Int?) in
-        view.composerTag = tag
-      }
-      OnViewDidUpdateProps { (view: ArgoComposerScrollEdgeView) in
-        view.updateEdge()
-      }
-    }
+    View(ArgoComposerBlurView.self) {}
   }
 }
 
-final class ArgoComposerScrollEdgeView: ExpoView {
-  private var disconnect: (() -> Void)?
-  var scrollViewTag: Int?
-  var composerTag: Int?
+final class ArgoComposerBlurView: ExpoView {
+  private let effect = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+  private let gradient = ComposerBlurMask()
 
-  func updateEdge() {
-    disconnect?()
-    disconnect = nil
-
-    guard #available(iOS 26.0, *), window != nil, let scrollViewTag, let composerTag,
-          let composer = appContext?.findView(withTag: composerTag, ofType: UIView.self),
-          let component = appContext?.findView(withTag: scrollViewTag, ofType: UIView.self),
-          let scrollView = component.subviews.compactMap({ $0 as? UIScrollView }).first
-            ?? (component as? UIScrollView) else { return }
-
-    let effect = scrollView.bottomEdgeEffect
-    let previousStyle = effect.style
-    let wasHidden = effect.isHidden
-    effect.style = .soft
-    effect.isHidden = false
-
-    let edge = UIScrollEdgeElementContainerInteraction()
-    edge.edge = .bottom
-    edge.scrollView = scrollView
-    composer.addInteraction(edge)
-    disconnect = { [weak composer, weak scrollView] in
-      composer?.removeInteraction(edge)
-      scrollView?.bottomEdgeEffect.style = previousStyle
-      scrollView?.bottomEdgeEffect.isHidden = wasHidden
-    }
+  required init(appContext: AppContext? = nil) {
+    super.init(appContext: appContext)
+    isUserInteractionEnabled = false
+    gradient.fade.colors = [UIColor.clear.cgColor, UIColor.black.cgColor]
+    addSubview(effect)
   }
 
-  override func didMoveToWindow() {
-    super.didMoveToWindow()
-    updateEdge()
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    guard effect.frame != bounds || effect.mask == nil else { return }
+    effect.frame = bounds
+    gradient.frame = effect.bounds
+    effect.mask = gradient
   }
+}
+
+private final class ComposerBlurMask: UIView {
+  override class var layerClass: AnyClass { CAGradientLayer.self }
+
+  var fade: CAGradientLayer { layer as! CAGradientLayer }
 }
 
 final class ArgoVoiceGlowProps: ExpoSwiftUI.ViewProps, ExpoSwiftUI.SafeAreaControllable {

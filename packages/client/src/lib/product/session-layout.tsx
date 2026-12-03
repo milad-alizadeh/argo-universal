@@ -7,6 +7,7 @@ import {
 } from '@repo/kit/primitives/status/voice-glow';
 import { useDrawnPage } from '@repo/kit/use-shown-page';
 import { cn } from '@repo/kit/utils';
+import { requireNativeView } from 'expo';
 import type * as React from 'react';
 import { type ReactNode, use, useEffect, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Platform, View } from 'react-native';
@@ -15,17 +16,13 @@ import {
   type GlassCover,
   ComposerCover,
   ComposerGlowFade,
-  ComposerScrollEdge,
+  ComposerFeedBlur,
   GlassCoverProvider,
   composerOverlap,
   useGlassBarSpace,
   useGlassComposer,
   useGlassCover,
 } from './composer-cover';
-import {
-  ComposerFadeLeadIn,
-  useComposerScrollEdge,
-} from './composer-scroll-edge';
 import {
   ConversationBackgroundCover,
   useConversationGlowVisible,
@@ -245,39 +242,55 @@ function GlassComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
   );
 }
 
+const ComposerBlurView =
+  Platform.OS === 'ios'
+    ? requireNativeView<React.ComponentProps<typeof View>>(
+        'ArgoVoiceGlow',
+        'ArgoComposerBlurView',
+      )
+    : null;
+
+const composerBlurStyle = {
+  position: 'absolute',
+  top: '50%',
+  bottom: 0,
+  left: 0,
+  right: 0,
+} as const;
+
 // Its own box, so the Composer laid over its end stays above the keyboard's padding.
 function GlassComposerStage(
   props: ComposerLayoutProps & { glass: GlassCover; top: number },
 ): React.JSX.Element {
-  const scrollEdge = useComposerScrollEdge(
-    props.glass.measureComposer,
-    props.composer != null,
-  );
+  const blur =
+    ComposerBlurView && props.composer != null ? (
+      <ComposerBlurView
+        pointerEvents="none"
+        accessibilityElementsHidden
+        style={composerBlurStyle}
+      />
+    ) : null;
   return (
     <View className="relative min-h-0 flex-1">
       <GlassCoverProvider
         cover={props.glass.cover + backgroundGlowClearance(props.showGlow)}
       >
-        <ComposerScrollEdge.Provider value={scrollEdge.reportScrollView}>
+        <ComposerFeedBlur.Provider value={blur}>
           <SessionFeed showGlow={false}>{props.feed}</SessionFeed>
-        </ComposerScrollEdge.Provider>
-        {scrollEdge.reportScrollView && (
-          <ComposerFadeLeadIn cover={props.glass.cover} lead={12} />
-        )}
-        {drawsGlowOverFeed && props.showGlow && (
-          <SessionGlow
-            conversation={props.conversation}
-            cover={props.glass.cover}
-          />
-        )}
-        <GlassComposer
-          top={props.top}
-          measure={scrollEdge.measure}
-          onLayout={props.glass.onComposerLayout}
-        >
-          {props.composer}
-        </GlassComposer>
-        {scrollEdge.anchor}
+          {drawsGlowOverFeed && props.showGlow && (
+            <SessionGlow
+              conversation={props.conversation}
+              cover={props.glass.cover}
+            />
+          )}
+          <GlassComposer
+            top={props.top}
+            measure={props.glass.measureComposer}
+            onLayout={props.glass.onComposerLayout}
+          >
+            {props.composer}
+          </GlassComposer>
+        </ComposerFeedBlur.Provider>
       </GlassCoverProvider>
     </View>
   );
