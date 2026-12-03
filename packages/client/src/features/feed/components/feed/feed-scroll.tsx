@@ -4,6 +4,7 @@ import {
   type LegendListRef,
   type LegendListRenderItemProps,
 } from '@legendapp/list/react-native';
+import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
 import { listTestIdProps } from '@repo/kit/list-test-id';
 import {
   ScrollFadeFrame,
@@ -168,10 +169,16 @@ export interface FeedScrollProps extends EntryDrawing {
 }
 
 function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
+  const headerHeight = useFloatingHeaderHeight();
+
+  const topInset =
+    props.opensAtStart || props.alignItemsAtEnd ? 0 : headerHeight;
+
   return {
     ...feedListProps,
     ...props.opening,
     ...(props.opensAtStart ? inFlow : null),
+    ...(topInset > 0 ? { contentInsetAdjustmentBehavior: 'never' } : null),
     data: useFeedRowData(props.entries),
     renderItem: useRenderRow(props),
     getFixedItemSize: useFeedRowSize(),
@@ -179,7 +186,9 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
     alignItemsAtEnd: props.alignItemsAtEnd ?? false,
     onStartReached: props.onStartReached,
     onScroll: useFeedOnScroll(props.sessionId, props.list),
-    contentContainerStyle: contentStyle,
+    // Legend List includes content padding in both its opening offset and its saved reading place.
+    contentContainerStyle:
+      topInset > 0 ? { ...contentStyle, paddingTop: topInset } : contentStyle,
     ListHeaderComponent: <FeedStart loading={props.loadingOlder} />,
     ListFooterComponent: feedEnd,
   };
