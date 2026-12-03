@@ -286,7 +286,7 @@ export const OpensFullScreenFromThePhoneRunsSheet: Story = {
       await again.findByRole('button', { name: 'Stop dev group' }),
     ).toBeVisible();
     await expect(
-      again.getByRole('button', { name: 'Open web Terminal' }),
+      again.getByRole('button', { name: /^Open web Terminal,/ }),
     ).toBeVisible();
   },
 };

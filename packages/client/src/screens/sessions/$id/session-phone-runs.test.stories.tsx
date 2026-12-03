@@ -132,7 +132,7 @@ export const HidesARunTerminalWithoutStoppingIt: Story = {
     const sheet = await openPhoneRuns(context);
 
     await context.userEvent.click(
-      sheet.getByRole('button', { name: 'Open web Terminal' }),
+      sheet.getByRole('button', { name: /^Open web Terminal,/ }),
     );
     await expect(
       await context.canvas.findByRole('button', { name: webPicker }),
