@@ -174,6 +174,7 @@ export const PhonePageFiltersTheView: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: /^Filter Sessions/ }),
     );
+
     const oneList = await screen.findByRole('menuitemradio', {
       name: 'One list',
     });
