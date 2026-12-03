@@ -1,3 +1,4 @@
+import { nextFrames } from '@repo/kit/mocks/next-frames';
 import { renderCounter } from '@repo/kit/mocks/render-counts';
 import { Text } from '@repo/kit/primitives/content/text';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
@@ -74,9 +75,17 @@ export const GlowDoesNotRenderWhileTheSessionUpdates: Story = {
   render: (args) => <TickingSession {...args} />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     await canvas.findByText('Feed after 0 s');
-    await waitFor(() =>
-      expect(canvasElement.querySelector('[data-voice-beam]')).not.toBeNull(),
-    );
+    const composer = canvas.getByTestId('composer-column').parentElement;
+
+    await waitFor(async () => {
+      const beam = canvasElement.querySelector('[data-voice-beam]');
+
+      await expect(beam?.parentElement?.getBoundingClientRect().height).toBe(
+        composer?.getBoundingClientRect().height,
+      );
+      await expect(beam).not.toBeNull();
+    });
+    await nextFrames();
 
     const counts = await renders.during(canvasElement, async () => {
       for (let tick = 1; tick <= ticks; tick += 1) {
