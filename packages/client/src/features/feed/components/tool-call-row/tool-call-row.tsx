@@ -10,6 +10,7 @@ import { View } from 'react-native';
 import { useOpenedToolCall } from '../../hooks/full-tool-output-context';
 import { toolCallFacts } from '../../view/feed-row-facts';
 import { fileName } from '../../view/file-edit-label';
+import { mcpToolIdentity } from '../../view/mcp-tool-call';
 import { toolCallImages, withoutImages } from '../../view/tool-call-images';
 import { imageStackAside } from '../feed-image-stack';
 import { shellRuns } from '../shell-runs';
@@ -129,9 +130,13 @@ function ToolCallRowOutput({
 }): React.JSX.Element {
   // The previews stand in while the whole output comes.
   const opened = useOpenedToolCall(row);
+  const mcp = mcpToolIdentity(row);
 
   return (
     <>
+      {mcp ? (
+        <CodeSections sections={[{ title: 'MCP tool', code: mcp }]} />
+      ) : null}
       <ToolCallBody row={opened} />
       <SettledStatus status={row.status} />
     </>

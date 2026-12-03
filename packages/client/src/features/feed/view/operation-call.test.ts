@@ -1,7 +1,12 @@
 import { expect, it } from 'vitest';
 import { toolCallFacts } from './feed-row-facts';
 import { call } from './feed-row-facts.mocks';
-import { operationRecords, presentOperation } from './operation-records';
+import {
+  operationRecords,
+  presentCatalogOperation,
+  presentOperation,
+  unrecordedPluginOperations,
+} from './operation-records';
 import { isTodoCall } from './todo-call';
 import { toolCallTitle } from './tool-call-title';
 
@@ -9,12 +14,22 @@ const server = 'argo-688241988e5d4453b682b7a37ad4ac62';
 
 const feedLabel = 'Read Session messages';
 
-const input = { id: 'session.feed', params: { limit: 2 } };
+const feedOperation = 'session.feed';
+
+const genericLabel = 'Argo Operation';
+
+const plainTitle = 'Find the icon';
+
+const pluginOperation = 'home.switchLight';
+
+const pluginLabel = 'Switch a light or room';
+
+const input = { id: feedOperation, params: { limit: 2 } };
 
 const wrapped = { server, tool: 'operation_run', arguments: input };
 
 it.each([
-  { name: 'session.feed', rawInput: input.params },
+  { name: feedOperation, rawInput: input.params },
   { name: 'operation_run', rawInput: input },
   { name: `${server}: operation_run`, rawInput: wrapped },
 ])('names and illustrates Session messages for $name', (fields) => {
@@ -25,22 +40,56 @@ it.each([
   expect(toolCallFacts(row).operation?.icon).toBe('message');
 });
 
-it.each([
-  { ...wrapped, server: 'another-server' },
-  { ...wrapped, arguments: { id: 'unknown.operation' } },
-])('uses the generic Tool presentation for %j', (rawInput) => {
+it('uses a generic label for an unknown Argo Operation', () => {
   const row = call({
     name: 'operation_run',
-    title: 'MCP call',
-    kind: 'execute',
+    title: `${server}: operation_run`,
+    rawInput: { id: 'unknown.operation' },
+  });
+
+  expect(toolCallTitle(row)).toBe(genericLabel);
+  expect(toolCallTitle(row, true)).toBe(genericLabel);
+});
+
+it('uses the catalog label on an exact discovery call', () => {
+  const row = call({
+    name: 'operation_list',
+    title: `${server}: operation_list`,
+    rawInput: { id: feedOperation },
+  });
+
+  expect(toolCallTitle(row)).toBe(feedLabel);
+});
+
+it.each([
+  { rawInput: {}, expected: 'Figma · Get screenshot' },
+  {
+    rawInput: {
+      server: 'figma-688241988e5d4453b682b7a37ad4ac62',
+      serverDisplayName: 'Figma Design',
+      tool: 'get_screenshot',
+      arguments: {},
+    },
+    expected: 'Figma Design · Get screenshot',
+  },
+])('names a third-party MCP call $expected', ({ rawInput, expected }) => {
+  const row = call({
+    name: 'get_screenshot',
+    title: 'figma-688241988e5d4453b682b7a37ad4ac62: get_screenshot',
     rawInput,
   });
 
-  expect(toolCallTitle(row)).toBe('MCP call');
-  expect(toolCallFacts(row).operation?.icon).toBeUndefined();
+  expect(toolCallTitle(row)).toBe(expected);
+  expect(toolCallTitle(row, true)).toBe(expected);
 });
 
-it('names discovery and waiting calls', () => {
+it('keeps the Agent title for a plain Tool call', () => {
+  expect(toolCallTitle(call({ name: 'Search', title: plainTitle }))).toBe(
+    plainTitle,
+  );
+});
+
+it('uses the generic label for discovery and waiting without an id', () => {
   const discovery = call({
     name: 'operation_list',
     rawInput: { filter: 'session' },
@@ -51,10 +100,10 @@ it('names discovery and waiting calls', () => {
     rawInput: { ...wrapped, arguments: { waitId: 'work' } },
   });
 
-  expect(toolCallTitle(discovery)).toBe('Discover Operations');
-  expect(toolCallFacts(discovery).operation?.icon).toBe('search');
-  expect(toolCallTitle(waiting)).toBe('Wait for Operation');
-  expect(toolCallFacts(waiting).operation?.icon).toBe('clock');
+  expect(toolCallTitle(discovery)).toBe(genericLabel);
+  expect(toolCallFacts(discovery).operation?.icon).toBe('tool');
+  expect(toolCallTitle(waiting)).toBe(genericLabel);
+  expect(toolCallFacts(waiting).operation?.icon).toBe('tool');
 });
 
 it.each([
@@ -67,7 +116,7 @@ it.each([
     kind: 'execute',
   });
 
-  expect(toolCallTitle(row)).toBe('Run Operation');
+  expect(toolCallTitle(row)).toBe(genericLabel);
   expect(toolCallFacts(row).operation?.icon).toBe('tool');
 });
 
@@ -107,8 +156,69 @@ it('uses the server in a Claude MCP title before applying Argo presentation', ()
   const argo = call({ ...base, title: `${server}: operation_run` });
 
   expect(toolCallTitle(argo)).toBe(feedLabel);
-  expect(toolCallTitle(foreign)).toBe('other: operation_run');
+  expect(toolCallTitle(foreign)).toBe('Other · Operation run');
   expect(isTodoCall({ ...foreign, rawInput: { id: 'session.setTodos' } })).toBe(
     false,
+  );
+});
+
+it('uses the Plugin catalog result for exact discovery', () => {
+  const rawInput = { id: pluginOperation };
+
+  const agent = call({
+    name: 'operation_list',
+    title: `${server}: operation_list`,
+    rawInput,
+  });
+
+  const engine = call({
+    id: 'argo:discovery',
+    toolCallId: 'discovery',
+    name: 'operations.list',
+    title: 'Discover Operations',
+    rawInput,
+    rawOutput: [{ id: rawInput.id, label: pluginLabel }],
+  });
+
+  expect(toolCallTitle(engine)).toBe(pluginLabel);
+  expect(
+    toolCallTitle(presentOperation(agent, operationRecords([engine]))),
+  ).toBe(pluginLabel);
+});
+
+it('keeps a plain Tool call with server and tool arguments', () => {
+  const row = call({
+    name: 'Search',
+    title: plainTitle,
+    rawInput: { server: 'figma', tool: 'get_screenshot' },
+  });
+
+  expect(toolCallTitle(row)).toBe(plainTitle);
+});
+
+it('uses a generic label for an unresolved unwrapped Argo call', () => {
+  const row = call({
+    name: 'operation_run',
+    title: 'operation_run',
+    rawInput: { id: 'unknown.operation' },
+  });
+
+  expect(toolCallTitle(row)).toBe(genericLabel);
+});
+
+it('can name a Plugin call from the catalog without a matching Engine row', () => {
+  const row = call({
+    name: 'operation_list',
+    title: `${server}: operation_list`,
+    rawInput: { id: pluginOperation },
+  });
+
+  const catalog = new Map([
+    [pluginOperation, { label: pluginLabel, icon: 'tool' as const }],
+  ]);
+
+  expect(unrecordedPluginOperations([row])).toEqual([pluginOperation]);
+  expect(toolCallTitle(presentCatalogOperation(row, catalog))).toBe(
+    pluginLabel,
   );
 });

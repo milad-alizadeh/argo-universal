@@ -71,3 +71,34 @@ it('keeps a running call behind other rows as a row of its own', () => {
     running.items.filter((item) => item.type !== 'thought'),
   );
 });
+
+it('keeps expandable details for a leading MCP call with only its identity', () => {
+  const row = {
+    ...runningRead,
+    name: 'get_screenshot',
+    title: 'figma-a4f29d83: get_screenshot',
+    kind: 'other' as const,
+    content: [],
+    rawInput: undefined,
+    rawOutput: undefined,
+  };
+
+  const item = { type: 'tool_call' as const, row };
+
+  const group: FeedGroup = {
+    type: 'group',
+    id: row.id,
+    title: 'Called 1 tool',
+    state: 'open',
+    live: { toolCall: row, awaitingApproval: false },
+    liveHeader: {
+      text: row.title,
+      source: { type: 'tool_call', toolCallId: row.toolCallId },
+      startedAt: null,
+    },
+    items: [item],
+  };
+
+  expect(headerLiveCall(group)?.toolCall).toBe(row);
+  expect(visibleActivities(group)).toEqual([item]);
+});

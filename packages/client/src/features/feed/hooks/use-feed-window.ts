@@ -31,6 +31,7 @@ import type { FeedView } from '../view/feed-view';
 import { shownRows } from '../view/held-plan';
 import { keepUnchangedItems } from '../view/keep-unchanged-items';
 import type { TranslatedFeed, TranslatedTurn } from '../view/to-feed-view';
+import { useFeedOperationLabels } from './use-feed-operation-labels';
 
 // Translates Feed rows to the Feed view, such as the Session's own or a subagent's. The last draw's Turns come with the rows, so only the Turns that changed are translated again.
 export type FeedViewTranslator = (
@@ -103,7 +104,9 @@ export function useFeedWindow(
     queryFn: skipToken,
   });
 
-  const feed = query.data ?? emptyFeed;
+  const cached = query.data ?? emptyFeed;
+  const rows = useFeedOperationLabels(cached.rows);
+  const feed = rows === cached.rows ? cached : { ...cached, rows };
   const view = useFeedView({ feed, snapshot, translate });
 
   return { cacheId, feed, snapshot, view, query };

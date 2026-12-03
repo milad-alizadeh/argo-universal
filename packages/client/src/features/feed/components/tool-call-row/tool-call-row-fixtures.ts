@@ -21,3 +21,16 @@ export const rawToolCall = {
   row: recordedToolCall('mcp-raw'),
   initialOpen: true,
 } satisfies ToolCallRowProps;
+
+export const mcpDetails = {
+  row: {
+    ...recordedToolCall('mcp-raw'),
+    name: 'get_screenshot',
+    title: 'figma-688241988e5d4453b682b7a37ad4ac62: get_screenshot',
+    status: 'completed',
+    state: 'settled',
+    rawInput: { nodeId: '1:12' },
+    rawOutput: undefined,
+  },
+  initialOpen: true,
+} satisfies ToolCallRowProps;
