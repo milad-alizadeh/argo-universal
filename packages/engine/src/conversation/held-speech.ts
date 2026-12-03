@@ -4,7 +4,8 @@ import type { ConversationProviderEvent } from './provider';
 export const heldSpeechTiming = {
   // How long the person must stay quiet after their turn before held speech is said.
   silenceMs: 1000,
-  // How long an open turn, the person's or the voice's, may go with no word before held speech is said anyway, so a lost turn end holds nothing for ever.
+  // How long an open turn may go with no word, from the person or the voice, before held speech is said anyway.
+  // A lost turn end then holds nothing for ever.
   stallMs: 3000,
 };
 
@@ -30,6 +31,7 @@ const isUrgent = (say: VoiceSay): boolean => {
 export class HeldSpeech {
   private readonly held: (() => void)[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
+  // Set while a voice turn is open; it ends the turn when the voice goes the stall cap without a word.
   private voiceStall: ReturnType<typeof setTimeout> | undefined;
 
   public constructor(private readonly speak: (say: VoiceSay) => void) {}
@@ -57,12 +59,12 @@ export class HeldSpeech {
         this.holdFor(heldSpeechTiming.silenceMs);
         break;
       case 'voice.transcript':
-        if (this.voiceStall !== undefined) this.voiceHeard();
+        if (this.voiceStall !== undefined) this.watchVoiceStall();
         break;
       case 'speaking':
         if (event.interrupted) this.holdFor(heldSpeechTiming.stallMs);
-        if (event.speaking) this.voiceHeard();
-        else this.voiceEnded();
+        if (event.speaking) this.watchVoiceStall();
+        else this.endVoiceTurn();
         break;
       default:
         break;
@@ -78,15 +80,15 @@ export class HeldSpeech {
     this.held.length = 0;
   }
 
-  private voiceHeard(): void {
+  private watchVoiceStall(): void {
     clearTimeout(this.voiceStall);
     this.voiceStall = setTimeout(
-      () => this.voiceEnded(),
+      () => this.endVoiceTurn(),
       heldSpeechTiming.stallMs,
     );
   }
 
-  private voiceEnded(): void {
+  private endVoiceTurn(): void {
     clearTimeout(this.voiceStall);
     this.voiceStall = undefined;
     this.release();

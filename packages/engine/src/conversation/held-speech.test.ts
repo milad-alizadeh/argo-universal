@@ -238,3 +238,14 @@ it('waits for the person’s silence when the voice turn stalls during their tur
   vi.advanceTimersByTime(silenceMs);
   expect(said).toEqual([result('News')]);
 });
+
+it('drops held speech when the call ends during a voice turn', () => {
+  const { held, said } = holding();
+
+  held.heard({ type: 'speaking', speaking: true });
+  held.say(result('News'));
+  held.close();
+  vi.advanceTimersByTime(stallMs);
+
+  expect(said).toEqual([]);
+});

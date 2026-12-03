@@ -152,5 +152,6 @@ Owner amendment, 2026-12-01 (#2811). The voice spoke a Started Session's hand-ba
 Owner amendment, 2026-12-03. GPT-Live folded a Schedule's update into a voice turn that was already under way. It spoke only part of the update.
 
 - An active voice turn also holds news. Once that turn ends and the person is quiet under the rule above, the Engine hands over each held result in full and in arrival order.
+- Proposed, pending the owner's approval: a voice turn that never ends releases held news after three seconds with no word from the voice, as a person's turn does.
 - This includes results from Schedules, delegated results, and other Turns the person did not prompt by voice.
 - Answers to the person's voice Prompts still go straight to the voice, including a final answer picked up at Turn end. The other urgent words above also go straight to the voice.
