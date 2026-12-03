@@ -7,7 +7,10 @@ import { relayWords } from './relay-words';
 import type { SessionHappening } from './session-link';
 
 // What the Agent said during the running Turn that the voice may still need at its end.
-type TurnMemory = { resultSent: boolean; last: string | null };
+type TurnMemory = {
+  resultSent: boolean;
+  last: { text: string; voicePrompted: boolean } | null;
+};
 
 const freshTurn = (): TurnMemory => ({ resultSent: false, last: null });
 
@@ -31,11 +34,12 @@ export class AgentWords {
   private turn = freshTurn();
   private awaitingAnswer = false;
 
-  public constructor(private readonly speak: (say: VoiceSay) => void) {}
+  public constructor(
+    private readonly speak: (say: VoiceSay, handedOver?: () => void) => void,
+  ) {}
 
   public said(happening: Said): void {
-    if (happening.type === 'agent.message')
-      this.agentSaid(happening.text, happening.turnless);
+    if (happening.type === 'agent.message') this.agentSaid(happening);
     else {
       this.takeQuestion();
       this.tell(relayWords.typed(happening.text), 'background');
@@ -55,7 +59,7 @@ export class AgentWords {
   public tell(
     text: string,
     delivery: VoiceDelivery,
-    kind: 'tell' | 'urgent' | 'result' | 'permission' = 'tell',
+    kind: 'tell' | 'urgent' | 'permission' = 'tell',
   ): void {
     for (const piece of inPieces(text))
       this.speak(
@@ -69,40 +73,64 @@ export class AgentWords {
     const { resultSent, last } = this.turn;
     this.turn = freshTurn();
 
-    if (!resultSent && last) this.handOver(last);
+    if (!resultSent && last) this.handOver(last.text, last.voicePrompted);
     this.tell(
       endingText(ended),
-      endingDelivery(ended, told(resultSent, last)),
+      endingDelivery(ended, told(resultSent, last?.text ?? null)),
       ended.error === null ? 'tell' : 'urgent',
     );
   }
 
   // The Agent's answer, for the voice to read out.
-  private handOver(text: string, followsResult = false): void {
-    this.awaitingAnswer =
-      questionMark.test(text) || (followsResult && this.awaitingAnswer);
-    this.tell(text, 'speak', 'result');
+  private handOver(
+    text: string,
+    voicePrompted: boolean,
+    followsResult = false,
+  ): void {
+    const pieces = inPieces(text);
+
+    const markQuestion = (): void => {
+      this.awaitingAnswer =
+        questionMark.test(text) || (followsResult && this.awaitingAnswer);
+    };
+
+    for (const [index, piece] of pieces.entries()) {
+      const result: VoiceSay = {
+        kind: 'result',
+        text: piece,
+        delivery: 'speak',
+      };
+
+      if (voicePrompted) result.urgent = true;
+      this.speak(result, index === 0 ? markQuestion : undefined);
+    }
   }
 
   /*
    * Analysis stays silent, so the voice is never told it. A message outside any Turn has no Turn end to speak its
    * progress at, so only its result is spoken (#2506).
    */
-  private agentSaid(text: string, turnless: boolean): void {
+  private agentSaid({
+    text,
+    turnless,
+    voicePrompted,
+  }: Extract<Said, { type: 'agent.message' }>): void {
+    const direct = voicePrompted === true;
     let followsResult = !turnless && this.turn.resultSent;
 
     for (const section of sayable(text)) {
       if (section.kind === 'result') {
-        this.handOver(section.body, followsResult);
+        this.handOver(section.body, direct, followsResult);
         followsResult = true;
       } else this.tell(section.body, 'background');
 
-      if (!turnless) this.remember(section);
+      if (!turnless) this.remember(section, direct);
     }
   }
 
-  private remember({ kind, body }: VoiceMessage): void {
+  private remember({ kind, body }: VoiceMessage, voicePrompted: boolean): void {
     if (kind === 'result') this.turn = { resultSent: true, last: null };
-    else if (kind === 'progress') this.turn.last = body;
+    else if (kind === 'progress')
+      this.turn.last = { text: body, voicePrompted };
   }
 }

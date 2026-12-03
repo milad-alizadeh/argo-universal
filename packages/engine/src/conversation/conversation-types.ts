@@ -34,7 +34,13 @@ export type VoiceSay =
       urgent?: boolean;
     }
   | {
-      kind: 'result' | 'permission';
+      kind: 'result';
+      text: string;
+      delivery: VoiceDelivery;
+      urgent?: boolean;
+    }
+  | {
+      kind: 'permission';
       text: string;
       delivery: VoiceDelivery;
     }

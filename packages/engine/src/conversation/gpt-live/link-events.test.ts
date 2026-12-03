@@ -31,6 +31,17 @@ describe('the voice speaking, as the control link reports it', () => {
       expect.objectContaining({ type: 'speaking' }),
     );
   });
+
+  it('ends the voice turn when the person interrupts before turn.done', () => {
+    const reader = new LinkReader();
+    reader.read(voiceTurnOpens);
+
+    expect(reader.read(personTurnOpens)).toContainEqual({
+      type: 'speaking',
+      speaking: false,
+      interrupted: true,
+    });
+  });
 });
 
 it('keeps the newer turn open when an older turn finishes late', () => {
@@ -38,7 +49,10 @@ it('keeps the newer turn open when an older turn finishes late', () => {
   const newer = voiceTurnOpens.replace('turn_ElnYpcwGda0vchfrIUvO2', 'newer');
   reader.read(voiceTurnOpens);
   reader.read(newer);
-  reader.read(voiceTurnDone);
+  expect(reader.read(voiceTurnDone)).not.toContainEqual({
+    type: 'speaking',
+    speaking: false,
+  });
   reader.read(
     '{"type":"turn.delta","turn_id":"newer","delta":", still here."}',
   );

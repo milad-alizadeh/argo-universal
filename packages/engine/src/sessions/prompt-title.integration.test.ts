@@ -26,7 +26,7 @@ it.each(fixtureAgents.map(({ agent }) => agent))(
       .toMatchObject({
         title: 'Check the live list',
         titleSource: 'prompt',
-        status: 'unread',
+        status: 'idle',
       });
     await host.caller.session.prompt({
       ...created,

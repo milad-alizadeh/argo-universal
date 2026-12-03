@@ -3,30 +3,45 @@ import type { SessionHappening } from './session-link';
 
 type Row = Extract<FeedStreamEvent, { type: 'row.upsert' }>['row'];
 
-type Tracked = { kind: 'agent' | 'person'; text: string; turnless: boolean };
+type Tracked = {
+  kind: 'agent' | 'person';
+  text: string;
+  turnId: string | null;
+};
 
 const tracked = (row: Row): Tracked | undefined => {
-  const turnless = row.turnId === null;
+  const { turnId } = row;
 
   if (row.sessionUpdate === 'agent_message')
-    return { kind: 'agent', text: messageText(row.content), turnless };
+    return { kind: 'agent', text: messageText(row.content), turnId };
 
   return row.sessionUpdate === 'user_message'
-    ? { kind: 'person', text: messageText(row.content), turnless }
+    ? { kind: 'person', text: messageText(row.content), turnId }
     : undefined;
 };
 
 const happeningOf = (
   id: string,
-  { kind, text, turnless }: Tracked,
-): SessionHappening =>
-  kind === 'agent'
-    ? { type: 'agent.message', id, text, turnless }
-    : { type: 'person.typed', text };
+  { kind, text, turnId }: Tracked,
+  voiceTurnId: string | null,
+): SessionHappening => {
+  if (kind === 'person') return { type: 'person.typed', text };
+
+  const message: SessionHappening = {
+    type: 'agent.message',
+    id,
+    text,
+    turnless: turnId === null,
+  };
+
+  if (turnId !== null && turnId === voiceTurnId) message.voicePrompted = true;
+
+  return message;
+};
 
 // An Agent message with no Turn is written settled at once and keeps growing while the Agent streams into it (ADR-0024).
 const growsUnsettled = (seen: Tracked): boolean =>
-  seen.kind === 'agent' && seen.turnless;
+  seen.kind === 'agent' && seen.turnId === null;
 
 /*
  * Reads a Session's Feed changes as the words the voice cares about: a settled Agent message and a Prompt the person
@@ -38,6 +53,7 @@ export class FeedHappenings {
   private readonly rows = new Map<string, Tracked>();
   private readonly reported = new Set<string>();
   private readonly growing = new Set<string>();
+  private voiceTurnId: string | null = null;
 
   public read(events: readonly FeedStreamEvent[]): SessionHappening[] {
     return events.flatMap((event) => this.one(event));
@@ -70,6 +86,12 @@ export class FeedHappenings {
   private upsert(row: Row): SessionHappening[] {
     const seen = tracked(row);
     const earlier = this.othersThan(row.id);
+
+    if (
+      row.sessionUpdate === 'prompt_message' &&
+      row._meta.argo.sender.type === 'conversation'
+    )
+      this.voiceTurnId = row.turnId;
 
     if (!seen) return earlier;
     this.rows.set(row.id, seen);
@@ -115,7 +137,7 @@ export class FeedHappenings {
   private settle(id: string): SessionHappening[] {
     const row = this.rows.get(id);
 
-    return row ? this.once(id, happeningOf(id, row)) : [];
+    return row ? this.once(id, happeningOf(id, row, this.voiceTurnId)) : [];
   }
 
   private once(id: string, happening: SessionHappening): SessionHappening[] {

@@ -1,10 +1,19 @@
 import type { PromptRequest } from '@agentclientprotocol/sdk';
 import type { SessionCounts, SessionInfo } from '@repo/contracts';
+import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';
 import { expect, it, onTestFinished } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 
 type Host = Awaited<ReturnType<typeof startAcpEngine>>;
+
+const answer: ScriptedStep = {
+  type: 'update',
+  update: {
+    sessionUpdate: 'agent_message_chunk',
+    content: { type: 'text', text: 'The build passed.' },
+  },
+};
 
 // Every count the badges are drawn from, from before the Schedule exists.
 async function recordCounts(host: Host): Promise<SessionCounts[]> {
@@ -33,7 +42,9 @@ it('marks a task Schedule Session Unread when a run ends, never when the Schedul
   const host = await startAcpEngine({
     steps: [],
     responses: {
-      'session/prompt': [{ prompt: instructions, requests: received }],
+      'session/prompt': [
+        { prompt: instructions, requests: received, steps: [answer] },
+      ],
     },
   });
 
@@ -96,7 +107,7 @@ it('marks a Session Unread when its own Schedule runs after it was seen', async 
     responses: {
       'session/prompt': [
         { prompt: 'Start' },
-        { prompt: text, requests: received },
+        { prompt: text, requests: received, steps: [answer] },
       ],
     },
   });

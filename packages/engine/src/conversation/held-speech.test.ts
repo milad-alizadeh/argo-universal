@@ -153,17 +153,30 @@ it('releases after the stall cap when the person’s turn never completes', () =
   expect(said).toEqual([result('News')]);
 });
 
-it('ignores what the voice says', () => {
+it('keeps holding after the voice finishes if the person is still speaking', () => {
   const { held, said } = holding();
 
-  held.heard({
-    type: 'voice.transcript',
-    id: 'v1',
-    text: 'Sure',
-    final: false,
-  });
+  held.heard({ type: 'speaking', speaking: true });
   held.say(result('News'));
+  held.heard(partial('Hang on'));
+  held.heard({ type: 'speaking', speaking: false });
+  expect(said).toEqual([]);
 
+  held.heard(completed('Hang on.'));
+  vi.advanceTimersByTime(silenceMs);
+  expect(said).toEqual([result('News')]);
+});
+
+it('holds through an interruption before the first words arrive', () => {
+  const { held, said } = holding();
+
+  held.heard({ type: 'speaking', speaking: true });
+  held.say(result('News'));
+  held.heard({ type: 'speaking', speaking: false, interrupted: true });
+  expect(said).toEqual([]);
+
+  held.heard(completed('Wait a moment.'));
+  vi.advanceTimersByTime(silenceMs);
   expect(said).toEqual([result('News')]);
 });
 

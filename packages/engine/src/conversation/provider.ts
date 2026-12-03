@@ -35,7 +35,7 @@ export type ConversationProviderEvent =
   // The voice wants a still picture of the person's screen; answer it with `reply` under this id, and with `look` when the Engine takes one.
   | { type: 'frame.requested'; requestId: string }
   // The voice started or stopped speaking.
-  | { type: 'speaking'; speaking: boolean }
+  | { type: 'speaking'; speaking: boolean; interrupted?: true }
   // Trouble on the person's side of the call, such as a microphone the App may not use; null once it clears. Reconnecting is the Engine's to say.
   | {
       type: 'trouble';

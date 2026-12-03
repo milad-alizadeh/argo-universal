@@ -7,24 +7,35 @@ const idle: SessionStatusInput = {
   failure: null,
   latestTurnFailed: false,
   latestTurnInterrupted: false,
-  maxRevision: 0,
-  seenRevision: 0,
+  hasUnreadAgentMessage: false,
 };
 
 it.each([
   [
     'needs_input',
-    { needsInput: true, running: true, failure: 'failed', maxRevision: 1 },
+    {
+      needsInput: true,
+      running: true,
+      failure: 'failed',
+      hasUnreadAgentMessage: true,
+    },
   ],
-  ['running', { running: true, failure: 'failed', maxRevision: 1 }],
-  ['failed', { failure: 'failed', maxRevision: 1 }],
-  ['failed', { latestTurnFailed: true, maxRevision: 1 }],
+  [
+    'running',
+    { running: true, failure: 'failed', hasUnreadAgentMessage: true },
+  ],
+  ['failed', { failure: 'failed', hasUnreadAgentMessage: true }],
+  ['failed', { latestTurnFailed: true, hasUnreadAgentMessage: true }],
   [
     'unread',
-    { latestTurnFailed: true, latestTurnInterrupted: true, maxRevision: 1 },
+    {
+      latestTurnFailed: true,
+      latestTurnInterrupted: true,
+      hasUnreadAgentMessage: true,
+    },
   ],
-  ['unread', { maxRevision: 2, seenRevision: 1 }],
-  ['idle', { maxRevision: 2, seenRevision: 2 }],
+  ['unread', { hasUnreadAgentMessage: true }],
+  ['idle', {}],
   ['idle', { latestTurnFailed: true, latestTurnInterrupted: true }],
 ] as const)('derives %s with %j', (expected, input): void => {
   expect(deriveSessionStatus({ ...idle, ...input })).toBe(expected);
