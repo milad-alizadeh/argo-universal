@@ -62,17 +62,25 @@ Then('the delegated Session accepts a new prompt', async ({ page }) => {
 Then(
   'the delegated Session appears under its calling Session',
   async ({ page }) => {
+    await expect(sessionRow(page, parentTitle)).toBeVisible();
     await expect(sessionRow(page, childTitle)).toBeVisible();
 
-    const fold = page
-      .getByTestId('sessions-scroll')
-      .getByRole('button', { name: parentTitle, exact: true });
+    const list = page.getByTestId('sessions-scroll');
+    const parent = list.getByText(parentTitle, { exact: true });
+    const child = list.getByText(childTitle, { exact: true });
 
-    await expect(fold).toHaveAttribute('aria-expanded', 'true');
-    await fold.click();
-    await expect(sessionRow(page, childTitle)).toHaveCount(0);
-    await fold.click();
-    await expect(sessionRow(page, childTitle)).toBeVisible();
+    const parentLeft = await parent.evaluate(
+      (row) => row.getBoundingClientRect().left,
+    );
+
+    const childLeft = await child.evaluate(
+      (row) => row.getBoundingClientRect().left,
+    );
+
+    expect(childLeft).toBeGreaterThan(parentLeft);
+    await expect(
+      list.getByRole('button', { name: parentTitle, exact: true }),
+    ).toHaveCount(0);
   },
 );
 
