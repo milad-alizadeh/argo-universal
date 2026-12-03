@@ -21,10 +21,8 @@ async function releaseRecordedAgentGroup(
 ): Promise<void> {
   if (!hasLiveProcessGroup(pid)) return;
 
-  if (!commandOfProcessGroupLeader(pid)?.endsWith(token)) {
-    if (!hasLiveProcessGroup(pid)) return;
-    throw new Error('Agent process group identity changed');
-  }
+  /* Another leader means the pid was reused after the Agent's group ended. Signal nothing; the caller forgets the record. */
+  if (!commandOfProcessGroupLeader(pid)?.endsWith(token)) return;
 
   if ((await releaseProcessGroup(pid)) !== 'released')
     throw new Error('Agent process group did not stop');
