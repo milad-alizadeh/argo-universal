@@ -30,7 +30,13 @@ export type IconButtonProps = IconButtonDataProps & {
   insetCircle?: {
     diameter: number;
     hitSize?: number;
-    material: 'clear' | 'dark-glass' | 'tonal' | 'solid' | 'plain';
+    material:
+      | 'clear'
+      | 'dark-glass'
+      | 'tonal'
+      | 'solid'
+      | 'solid-danger'
+      | 'plain';
   };
 } & Omit<
     ComponentProps<typeof Pressable>,

@@ -139,6 +139,7 @@ function FixedCircle(
     'dark-glass': 'border border-inset-control-border',
     tonal: props.danger ? 'bg-danger/15' : 'border border-border bg-card',
     solid: 'bg-primary',
+    'solid-danger': 'bg-tone-danger-700 dark:bg-tone-danger-300',
     plain: '',
   }[material];
 
@@ -236,6 +237,8 @@ function InsetGlyphCrossfade({
 }
 
 function glyphInk(props: SurfaceProps, primary: boolean): string {
+  if (props.insetCircle?.material === 'solid-danger') return 'text-ink-on-dark';
+
   if (props.danger) return 'text-danger';
 
   if (props.insetCircle) {

@@ -22,7 +22,7 @@ interface ContextRingButtonProps {
 const compactRing = {
   diameter: 32,
   hitSize: 44,
-  material: Platform.OS === 'ios' ? 'clear' : 'plain',
+  material: 'plain',
 } as const;
 
 export function ContextRingButton({

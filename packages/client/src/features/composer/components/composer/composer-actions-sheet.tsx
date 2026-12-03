@@ -2,7 +2,6 @@ import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import { Sheet, useSheet } from '@repo/kit/primitives/overlays/sheet';
 import type { ReactElement } from 'react';
-import { Platform } from 'react-native';
 import { useAfterClose } from '../../hooks/use-after-close';
 import { useComposerOverlay } from '../../hooks/use-composer-overlay';
 import {
@@ -94,7 +93,7 @@ function ComposerActionsTrigger(props: {
         props.conversation
           ? {
               diameter: 44,
-              material: Platform.OS === 'ios' ? 'clear' : 'plain',
+              material: 'plain',
             }
           : undefined
       }

@@ -1,5 +1,4 @@
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
-import { Icon } from '@repo/kit/primitives/content/icon';
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { RichTextarea } from '@repo/kit/primitives/controls/rich-textarea';
 import { cn } from '@repo/kit/utils';
@@ -224,7 +223,7 @@ function ConversationSend({
         insetCircle={{
           diameter: geometry[platform].send,
           hitSize: 44,
-          material: platform === 'ios' ? 'dark-glass' : 'solid',
+          material: platform === 'ios' ? 'plain' : 'solid',
         }}
       />
     </Animated.View>
@@ -278,6 +277,7 @@ function ConversationMicrophone({
 }): JSX.Element {
   const mic = microphoneOf(conversation.mutes);
   const glass = platform === 'ios';
+  const androidMaterial = mic.muted ? 'solid-danger' : 'tonal';
 
   return (
     <IconButton
@@ -287,15 +287,10 @@ function ConversationMicrophone({
       icon={mic.icon}
       size={glass ? 'sm' : 'md'}
       danger={glass && mic.muted}
-      insetGlyph={
-        !glass && mic.muted ? (
-          <Icon name={mic.icon} size="md" tone="danger" />
-        ) : undefined
-      }
       onPress={mic.onPress}
       insetCircle={{
         diameter: geometry[platform].call,
-        material: glass ? 'clear' : 'tonal',
+        material: glass ? 'clear' : androidMaterial,
       }}
     />
   );
