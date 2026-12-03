@@ -24,7 +24,7 @@ function nativeLine(content: readonly ContentBlock[]): string | undefined {
 
 /*
  * Who may send a native command, `/name` or `$name`: the person, and an Agent writing its own Prompt to a Session it
- * starts or prompts, which runs it as the person would type it (ADR-0012, 2026-12-03). A Prompt that carries text from
+ * starts or prompts, which runs it as the person would type it (proposed in ADR-0012, 2026-12-03). A Prompt that carries text from
  * elsewhere (a delegated result or input, a Plugin, a Schedule or the Conversation's spoken request) never does.
  */
 const sendsNativeCommands = (sender: PromptSender | undefined): boolean =>
