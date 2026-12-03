@@ -25,9 +25,9 @@ function deviceActions({
       icon: device.family === 'ipad' ? 'ipad' : 'phone',
       selected: device.udid === status.selected,
       content: (
-        <Text className="flex-1" numberOfLines={1}>
-          {label}
-        </Text>
+        <View className="flex-1">
+          <Text numberOfLines={1}>{label}</Text>
+        </View>
       ),
       onPress: () => onSelect(device.udid),
     };
