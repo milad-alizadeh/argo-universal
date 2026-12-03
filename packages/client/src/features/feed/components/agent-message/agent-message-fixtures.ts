@@ -5,6 +5,7 @@ import {
 import {
   storyMissingImageUrl,
   storyPaths,
+  storyServerImageUrl,
   storyWebImageUrl,
 } from '../feed-media/feed-media.mocks';
 import type { AgentMessageProps } from './agent-message';
@@ -104,11 +105,30 @@ const mediaText = [
   `The settings screen after the fix: ![Settings after the fix](${storyPaths.screenshot})`,
   'The talk I mentioned: https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   `From the docs: ![Release poster](${storyWebImageUrl}) and ![Throughput chart](${storyMissingImageUrl})`,
+  `![Server fallback](${storyServerImageUrl})`,
 ].join('\n\n');
 
 export const mediaAnswer = {
   row: {
     ...answeredMessage.row,
     content: [{ type: 'text', text: mediaText }],
+  },
+} satisfies AgentMessageProps;
+
+export const imageAnswer = {
+  row: {
+    ...answeredMessage.row,
+    content: [
+      {
+        type: 'text',
+        text: [
+          'Here are the screenshots.',
+          '![Checkout](</tmp/A · Checkout.png>)',
+          '![Settings](</tmp/B · Settings.png>)',
+          '![Changes](</tmp/C · Changes.png>)',
+          `![Outside the Checkout](${storyPaths.refused})`,
+        ].join('\n\n'),
+      },
+    ],
   },
 } satisfies AgentMessageProps;

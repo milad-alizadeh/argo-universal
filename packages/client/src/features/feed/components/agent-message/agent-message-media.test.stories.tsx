@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { storyPosterUri } from '../feed-media/feed-media.mocks';
 import { AgentMessage } from './agent-message';
-import { mediaAnswer } from './agent-message-fixtures';
+import { imageAnswer, mediaAnswer } from './agent-message-fixtures';
 
 const meta = {
   title: 'Tests/Feed/AgentMessage/Media',
@@ -69,12 +69,58 @@ export const NothingPlaysAtRest: Story = {
 // An image on the web that cannot load keeps its name in its place and does not open.
 export const UnloadableImage: Story = {
   play: async ({ canvas }: PlayContext): Promise<void> => {
-    const missing = canvas.getByRole('button', {
-      name: 'Open image, Throughput chart',
-    });
+    const missing = await canvas.findByRole(
+      'button',
+      { name: 'Throughput chart, image unavailable' },
+      { timeout: 10_000 },
+    );
 
-    await waitFor(() => expect(missing).toBeDisabled(), { timeout: 10_000 });
+    await expect(missing).toBeDisabled();
     await expect(canvas.getByText('Throughput chart')).toBeVisible();
+  },
+};
+
+export const OpensOnlineImageThroughServer = {
+  play: async ({ canvas, canvasElement }: PlayContext): Promise<void> => {
+    await settleLayout(layoutWidths.phone);
+    const image = canvas.getByRole('button', {
+      name: 'Open image, Server fallback',
+    });
+    await waitFor(() => expect(image).toBeEnabled(), { timeout: 10_000 });
+    await userEvent.click(image);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole(
+      'dialog',
+      { name: 'Server fallback' },
+    );
+    await expect(
+      within(dialog).getByRole('img', { name: 'Server fallback' }),
+    ).toHaveAttribute('src', storyPosterUri);
+  },
+} satisfies Story;
+
+export const LocalImagesOnPhone: Story = {
+  args: imageAnswer,
+  play: async ({ canvas, canvasElement }: PlayContext): Promise<void> => {
+    await settleLayout(layoutWidths.phone);
+    const unavailable = await canvas.findByRole('button', {
+      name: 'Outside the Checkout, image unavailable',
+    });
+    await expect(unavailable).toBeDisabled();
+
+    const [first, second, third, fourth] = [
+      ...['Checkout', 'Settings', 'Changes'].map((name) =>
+        canvas.getByRole('button', { name: `Open image, ${name}` }),
+      ),
+      unavailable,
+    ].map((tile) => tile.getBoundingClientRect());
+    await expect(first?.right).toBeLessThan(second?.left ?? 0);
+    await expect(third?.right).toBeLessThan(fourth?.left ?? 0);
+    await expect(second?.bottom).toBeLessThan(third?.top ?? 0);
+    await expect(first?.top).toBe(second?.top);
+    await expect(third?.top).toBe(fourth?.top);
+    await expect(first?.width).toBeCloseTo(second?.width ?? 0);
+    await expect(third?.width).toBeCloseTo(fourth?.width ?? 0);
+    await thumbnailsInside(canvasElement);
   },
 };
 

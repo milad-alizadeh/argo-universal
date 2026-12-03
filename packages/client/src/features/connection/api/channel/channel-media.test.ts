@@ -56,6 +56,33 @@ it('answers an empty URL and starts nothing when it is only asked', () => {
   expect(server.pending).toHaveLength(0);
 });
 
+it('reports a failed Blob read to watchers and clears the failure on a successful retry', async () => {
+  const path = '/blobs/a';
+  const read = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(
+      new Response('png', { headers: { 'content-type': 'image/png' } }),
+    );
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const media = new ChannelMedia(read);
+  const changed = vi.fn<() => void>();
+
+  try {
+    const stop = media.watch(path, changed);
+    expect(media.failedFor(path)).toBe(false);
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
+    expect(media.failedFor(path)).toBe(true);
+    stop();
+
+    media.watch(path, changed);
+    await vi.waitFor(() => expect(media.urlFor(path)).toMatch(/^blob:/));
+    expect(media.failedFor(path)).toBe(false);
+  } finally {
+    log.mockRestore();
+  }
+});
+
 it('reads a path once for its watchers and tells only them when it arrives', async () => {
   const server = slowServer();
   const media = new ChannelMedia(server.read);

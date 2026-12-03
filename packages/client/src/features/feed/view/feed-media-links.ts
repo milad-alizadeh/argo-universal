@@ -28,6 +28,7 @@ interface LocalImageSource {
   kind: 'local-image';
   path: string;
   name: string;
+  posted?: true;
 }
 
 // An image on the web, which the Device loads itself, as a browser would.
@@ -35,6 +36,7 @@ interface WebImageSource {
   kind: 'web-image';
   href: string;
   name: string;
+  posted?: true;
 }
 
 export type FeedImageSource = LocalImageSource | WebImageSource;
@@ -227,20 +229,31 @@ export function mediaOfHref(href: string): FeedMediaSource | null {
 
 // Markdown's image syntax names an image whatever its address ends in; its alt text names it.
 function mediaOfImage(href: string, alt: string): FeedMediaSource | null {
-  const source = mediaOfHref(href);
-  const url = source ? null : parsedUrl(href);
+  const existing = mediaOfHref(href);
+  const path = localPath(href);
   const named = alt.trim();
 
-  if (url)
-    return {
-      kind: 'web-image',
-      href: url.href,
-      name: named || nameOf(url.pathname),
-    };
+  // A recording can also be posted with image syntax.
+  if (existing?.kind === 'local' || existing?.kind === 'direct')
+    return named ? { ...existing, name: named } : existing;
 
-  return source && 'name' in source && named !== ''
-    ? { ...source, name: named }
-    : source;
+  if (path)
+    return {
+      kind: 'local-image',
+      path,
+      name: named || nameOf(path),
+      posted: true,
+    };
+  const url = parsedUrl(href);
+
+  return url
+    ? {
+        kind: 'web-image',
+        href: url.href,
+        name: named || nameOf(url.pathname),
+        posted: true,
+      }
+    : null;
 }
 
 // A token's own children: inline tokens, and a list's items.
@@ -273,9 +286,13 @@ function namedBy(token: Token): FeedMediaSource[] | null {
 
 // The media a text's links, images and inline-code paths name, in reading order.
 const mediaOf = (tokens: readonly Token[]): FeedMediaSource[] =>
-  tokens.flatMap(
-    (token): FeedMediaSource[] => namedBy(token) ?? mediaOf(childTokens(token)),
-  );
+  tokens.flatMap((token): FeedMediaSource[] => {
+    const own = namedBy(token);
+
+    return token.type === 'link'
+      ? [...(own ?? []), ...mediaOf(childTokens(token))]
+      : (own ?? mediaOf(childTokens(token)));
+  });
 
 const sourceKey = (source: FeedMediaSource): string => {
   if (source.kind === 'blob') return `blob:${source.blob.blobId}`;
@@ -291,16 +308,17 @@ const sourceKey = (source: FeedMediaSource): string => {
 export function uniqueMedia(
   sources: readonly FeedMediaSource[],
 ): FeedMediaSource[] {
-  const seen = new Set<string>();
+  const ordered = new Map<string, FeedMediaSource>();
 
-  return sources.filter((source) => {
+  for (const source of sources) {
     const key = sourceKey(source);
+    const previous = ordered.get(key);
 
-    if (seen.has(key)) return false;
-    seen.add(key);
+    if (!previous || ('posted' in source && !('posted' in previous)))
+      ordered.set(key, source);
+  }
 
-    return true;
-  });
+  return [...ordered.values()];
 }
 
 // The videos and images a Markdown text names.

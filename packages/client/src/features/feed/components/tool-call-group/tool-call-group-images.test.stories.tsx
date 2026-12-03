@@ -74,3 +74,21 @@ function opensReadImages(width: number): Story {
 export const OpensReadImagesPhone = opensReadImages(layoutWidths.phone);
 
 export const OpensReadImagesWide = opensReadImages(layoutWidths.wide);
+
+const unavailableImageUrl = Object.assign(() => '', { failed: () => true });
+
+export const UnavailableToolImage: Story = {
+  render: (args) => (
+    <FeedImageUrlContext.Provider value={unavailableImageUrl}>
+      <ToolCallGroup {...args} />
+    </FeedImageUrlContext.Provider>
+  ),
+  play: async ({ canvas }) => {
+    await settleLayout(layoutWidths.phone);
+    await expect(
+      canvas.getByRole('button', {
+        name: 'feed-before.png, image unavailable',
+      }),
+    ).toBeDisabled();
+  },
+};

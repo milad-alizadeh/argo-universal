@@ -67,6 +67,11 @@ const charts: ArgoInstruction = {
     'Colour carries meaning: give a series a role such as subject, baseline or bad, or let the palette colour it, and never pick a tone for looks.',
 };
 
+const images: ArgoInstruction = {
+  name: 'Feed images',
+  text: 'To show a local image in the Feed, post it as a Markdown image with its absolute path on the Server Device.',
+};
+
 // Agents started dev servers as background commands, so the app showed up as a Background Task and not as the Checkout's Run (ADR-0063, #2708).
 const runs: ArgoInstruction = {
   name: 'Runs',
@@ -95,6 +100,7 @@ export const argoInstructions: readonly ArgoInstruction[] = [
   followThrough,
   diagrams,
   charts,
+  images,
   runs,
   pullRequests,
 ];

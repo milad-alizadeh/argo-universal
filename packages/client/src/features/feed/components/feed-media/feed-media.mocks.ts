@@ -25,6 +25,7 @@ export const storyWebImageUrl = storyPosterUri.startsWith('/')
 
 // An address that never answers, so its image cannot load.
 export const storyMissingImageUrl = 'https://images.invalid/chart.png';
+export const storyServerImageUrl = 'https://images.invalid/server-image.png';
 
 const blobOf = (blobId: string, mime: string): BlobRef => ({
   blobId,
@@ -48,6 +49,10 @@ export const storyPaths = {
 const localBlobs = new Map<string, BlobRef>([
   [storyPaths.recording, storyVideoBlob],
   [storyPaths.screenshot, storyImageBlob],
+  ['/tmp/A · Checkout.png', storyImageBlob],
+  ['/tmp/B · Settings.png', storyImageBlob],
+  ['/tmp/C · Changes.png', storyImageBlob],
+  [storyServerImageUrl, storyImageBlob],
 ]);
 
 const storyImages = new Set([storyPosterBlob.blobId, storyImageBlob.blobId]);
@@ -68,10 +73,17 @@ export const storyFeedMedia: FeedMedia = {
 
     return blob ? { blob } : null;
   },
+  useMessageImage: (id, href) => {
+    if (!id) return undefined;
+    const blob = localBlobs.get(href);
+
+    return blob ? { blob } : null;
+  },
   useHostedPreview: (href) =>
     href?.includes('youtu')
       ? { title: 'Designing for the Dynamic Island', image: storyPosterBlob }
       : {},
   useImageUri: storyImageUri,
+  useImageSource: storyImageUri,
   useVideoUri: (blob) => (blob ? storyClipUri : ''),
 };

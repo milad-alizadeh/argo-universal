@@ -32,6 +32,7 @@
     "esbuild": "catalog:",
     "fflate": "catalog:",
     "jsonc-parser": "catalog:",
+    "marked": "catalog:",
     "minisearch": "catalog:",
     "multicast-dns": "catalog:",
     "node-pty": "catalog:",

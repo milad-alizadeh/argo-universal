@@ -4,6 +4,9 @@ import { readGitHub } from './github-access';
 import { readPreviewUrl } from './read-url';
 import { createLinkPreviewRouter } from './router';
 
+export { PreviewUnavailable } from './preview-unavailable';
+export { readPublicImageUrl } from './read-url';
+
 export const createServerLinkPreviewRouter = routerFactory(
   (deps: BlobUploadDeps) =>
     createLinkPreviewRouter({
