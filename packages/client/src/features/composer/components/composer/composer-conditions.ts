@@ -1,6 +1,7 @@
 import { attachmentLimitBytes } from '@repo/contracts';
 import type {
   ComposerProps,
+  ComposerDraft,
   ComposerConversation,
   ComposerConversationElsewhere,
   SendState,
@@ -39,6 +40,10 @@ function canSubmit(props: ComposerProps): boolean {
 function editableForSend(props: ComposerProps): boolean {
   return !isInactive(props) && isConnectionSendable(props);
 }
+
+// Mirror what is visibly in the message field, even before whitespace is sendable.
+export const conversationHasDraft = (draft: ComposerDraft): boolean =>
+  draft.text.length > 0 || draft.attachments.length > 0;
 
 function hasDraftContent({ draft }: Pick<ComposerProps, 'draft'>): boolean {
   return draft.text.trim().length > 0 || draft.attachments.length > 0;

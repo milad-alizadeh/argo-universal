@@ -1,3 +1,4 @@
+import type { SFSymbol } from 'expo-symbols';
 import type { ColorValue } from 'react-native';
 import type { IconSize } from './icon-size';
 import type { IconSymbol } from './icon-symbol';
@@ -18,6 +19,8 @@ export interface NativeSymbolProps {
   // Unset, the symbol takes the colour its surroundings give it (iOS: the SwiftUI tint; Compose: the content colour).
   tone?: NativeSymbolTone;
   color?: ColorValue;
+  // A system glyph for SVG-only artwork hosted directly by SwiftUI.
+  swiftUIFallback?: SFSymbol;
   // Set on a row's leading glyph, which draws in a lane rather than at its own size (row-glyph.ts).
   lane?: GlyphLane;
 }

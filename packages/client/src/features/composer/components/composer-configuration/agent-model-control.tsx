@@ -30,6 +30,7 @@ interface ControlProps {
   configuration: ComposerConfigurationProps;
   disabled: boolean;
   context?: ComposerContext;
+  iconOnly?: boolean;
 }
 
 interface TriggerProps extends ControlProps {
@@ -66,12 +67,12 @@ function nothingToConfigure(
 
 // Desktop opens the menu as a popover; everything else opens the Sheet.
 function AgentModelOverlay(props: TriggerProps): React.JSX.Element {
-  if (Platform.OS !== 'web' || !props.wide)
+  if (props.iconOnly || Platform.OS !== 'web' || !props.wide)
     return (
       <AgentModelSheet
         {...props}
-        trigger={agentModelTrigger(props)}
-        showRing={!props.wide && showsRing(props)}
+        trigger={props.iconOnly ? undefined : agentModelTrigger(props)}
+        showRing={props.iconOnly || (!props.wide && showsRing(props))}
       />
     );
 

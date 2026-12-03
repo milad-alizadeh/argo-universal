@@ -339,7 +339,7 @@
       black calc(var(--scroll-fade-top-inset) + var(--scroll-fade-top)),
       black
         calc(100% - var(--scroll-fade-bottom-inset) - var(--scroll-fade-bottom)),
-      rgb(0 0 0 / 0.15)
+      rgb(0 0 0 / var(--scroll-fade-bottom-midpoint, 0.15))
         calc(
           100% - var(--scroll-fade-bottom-inset) - var(--scroll-fade-bottom) / 2
         ),
@@ -349,6 +349,10 @@
   transition:
     --scroll-fade-top-depth 200ms cubic-bezier(0.25, 0.1, 0.25, 1),
     --scroll-fade-bottom-depth 200ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.scroll-fade-gradual {
+  --scroll-fade-bottom-midpoint: 0.5;
 }
 @media (prefers-reduced-motion: reduce) {
   .scroll-fade > * {

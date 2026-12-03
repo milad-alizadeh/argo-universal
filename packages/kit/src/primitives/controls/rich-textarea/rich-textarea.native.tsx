@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { useImperativeHandle, useRef } from 'react';
 import {
+  Text,
   TextInput,
   useWindowDimensions,
   View,
@@ -49,6 +50,8 @@ const textFieldProps = ({
   disabled: _disabled,
   fieldClassName: _fieldClassName,
   autoFocus: _autoFocus,
+  strongPlaceholder: _strongPlaceholder,
+  hideNativeText: _hideNativeText,
   references: _references,
   suggestions: _suggestions,
   onResourcesChange: _onResourcesChange,
@@ -60,8 +63,9 @@ const textFieldProps = ({
 const plainFieldProps = (props: RichTextareaProps): TextInputProps => ({
   ...textFieldProps(props),
   editable: props.disabled !== true,
-  placeholderTextColorClassName:
-    'accent-muted-foreground/70 dark:accent-muted-foreground',
+  placeholderTextColorClassName: props.strongPlaceholder
+    ? 'accent-transparent'
+    : 'accent-muted-foreground/70 dark:accent-muted-foreground',
 });
 
 const fieldClassName = (props: RichTextareaProps): string =>
@@ -73,6 +77,7 @@ const fieldClassName = (props: RichTextareaProps): string =>
     'w-full min-h-0 shrink overflow-hidden text-foreground',
     plainFieldClassName,
     props.fieldClassName,
+    props.hideNativeText && 'text-transparent',
     props.disabled === true && 'opacity-50',
   );
 
@@ -98,8 +103,34 @@ function PlainField({
   inputRef,
   fieldProps,
 }: PlainFieldProps): React.JSX.Element {
-  return (
+  const input = (
     <TextInput ref={inputRef} {...usePlainFieldProps(props)} {...fieldProps} />
+  );
+
+  if (!props.strongPlaceholder) return input;
+
+  return (
+    <View className="relative min-h-0 shrink">
+      {input}
+      {!props.value && <CenteredPlaceholder {...props} />}
+    </View>
+  );
+}
+
+function CenteredPlaceholder({
+  inlineSuggestion,
+  placeholder,
+}: RichTextareaProps): React.JSX.Element {
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      className="absolute inset-0 justify-center"
+    >
+      <Text className="type-control text-foreground" numberOfLines={1}>
+        {inlineSuggestion?.text ?? placeholder}
+      </Text>
+    </View>
   );
 }
 

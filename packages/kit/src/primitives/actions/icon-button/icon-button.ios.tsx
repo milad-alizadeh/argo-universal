@@ -64,7 +64,7 @@ const styles = liquidGlassAvailable ? glassStyles : borderedStyles;
  * with no SF Symbol is the Button's own label view, and VoiceOver names the Button from the spoken name.
  */
 export function IconButton(props: IconButtonProps): ReactElement {
-  return props.inset ? (
+  return props.inset || props.insetCircle ? (
     <InsetIconButton {...props} />
   ) : (
     <SystemIconButton {...props} />

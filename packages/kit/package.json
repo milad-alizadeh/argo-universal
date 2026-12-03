@@ -20,6 +20,7 @@
       "default": "./src/symbols/assets/file-diff.xml"
     },
     "./symbols/assets/*": "./src/symbols/assets/*",
+    "./symbols/native-symbol": "./src/symbols/native-symbol-entry.ts",
     "./symbols/symbol-images": "./src/symbols/symbol-images.tsx",
     "./pushed-screen/routes": "./src/pushed-screen/routes.tsx",
     "./story-stack": "./src/story-stack/index.ts",

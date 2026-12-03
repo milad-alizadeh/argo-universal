@@ -98,7 +98,7 @@ function useInput(
   return {
     status,
     sessionId,
-    now: useClock(callSessionOf(status) === sessionId),
+    now: useClock(Platform.OS === 'web' && callSessionOf(status) === sessionId),
     mutes: mutes.mutes,
     titleOf: useTitleOf(status, sessionId),
     actions: useActions({ sessionId, resumeFeed }, connection, mutes),

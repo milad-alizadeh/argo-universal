@@ -35,7 +35,8 @@ const controls = {
 
 // Compose's own icon buttons: a circle of exactly the size modifier, which a Compose Button's padding and minimum width cannot give.
 export function IconButton(props: IconButtonProps): ReactElement {
-  if (props.inset && props.insetGlyph) return <InsetIconButton {...props} />;
+  if (props.insetCircle || (props.inset && props.insetGlyph))
+    return <InsetIconButton {...props} />;
 
   return (
     <Host seed="primary" matchContents>

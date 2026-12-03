@@ -8,8 +8,7 @@ import {
   ComposerModeControl,
 } from '../composer-configuration/composer-configuration';
 import { ComposerStatusControls } from '../composer-status/composer-status';
-import { ConnectingRing } from './composer-connecting-ring';
-import { useCallGlyphMorph } from './composer-conversation-glyph-motion';
+import { useCallGlyphFade } from './composer-conversation-glyph-motion';
 import { ComposerCallPointer } from './composer-conversation-pointer';
 import { edgeOf } from './composer-edge';
 import { ComposerMuteButtons } from './composer-mute-buttons';
@@ -148,18 +147,17 @@ function PrimaryButton(layout: SendLayout): React.JSX.Element {
       {phone ? (
         <IconButton {...sendButtonProps(layout, true)} />
       ) : (
-        <MorphingButton {...layout} />
+        <FadingButton {...layout} />
       )}
-      {layout.sendState === 'connecting' && <ConnectingRing centered={phone} />}
     </View>
   );
 }
 
-function MorphingButton(layout: SendLayout): React.JSX.Element {
-  const morph = useCallGlyphMorph(layout.sendState);
+function FadingButton(layout: SendLayout): React.JSX.Element {
+  const fade = useCallGlyphFade(layout.sendState);
 
   return (
-    <Animated.View style={morph}>
+    <Animated.View style={fade}>
       <IconButton {...sendButtonProps(layout, false)} />
     </Animated.View>
   );
