@@ -92,6 +92,7 @@ function opensImage(agent: MockAgent, width: number): Story {
         name: 'Open image, 32×32',
       });
 
+      await waitFor(() => expect(thumbnail).toBeEnabled());
       const thumbnailWidth = thumbnail.getBoundingClientRect().width;
       await userEvent.click(thumbnail);
       const dialog = await within(document.body).findByRole('dialog');
@@ -149,6 +150,7 @@ export const NamedImageOpensWithItsName: Story = {
       name: `Open image, ${namedImage}`,
     });
 
+    await waitFor(() => expect(thumbnail).toBeEnabled());
     await settleOverlays(thumbnail);
     await userEvent.click(thumbnail);
 
