@@ -1,8 +1,10 @@
 import { hasLiquidGlass, type CoreSection, sections } from '@repo/client';
 import { useWide } from '@repo/client/size-class';
 import { type NativeStackNavigationOptions, Stack } from 'expo-router';
+import { ThemeProvider, useTheme } from 'expo-router/react-navigation';
 import type * as React from 'react';
 import type { ComponentProps, PropsWithChildren } from 'react';
+import { Platform } from 'react-native';
 import { useCSSVariable } from 'uniwind';
 import { screenLayout } from './screen-layout';
 
@@ -44,6 +46,28 @@ export function SectionStack({
   children,
 }: SectionStackProps): React.JSX.Element {
   return <ScreenStack title={sections[section].title}>{children}</ScreenStack>;
+}
+
+export function SettingsStack(): React.JSX.Element {
+  const theme = useTheme();
+  const wide = useWide();
+  const stack = <SectionStack section="settings" />;
+
+  if (Platform.OS !== 'web') return stack;
+
+  // The modal paints one surface behind both the list and the route.
+  return (
+    <ThemeProvider
+      value={{
+        ...theme,
+        colors: wide
+          ? { ...theme.colors, background: 'transparent' }
+          : theme.colors,
+      }}
+    >
+      {stack}
+    </ThemeProvider>
+  );
 }
 
 interface ScreenStackProps extends PropsWithChildren {
