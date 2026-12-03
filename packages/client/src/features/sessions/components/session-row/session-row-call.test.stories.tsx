@@ -34,6 +34,8 @@ const onCall =
     </SessionRowCallProvider>
   );
 
+const callMarkId = 'session-call';
+
 const liveTime = '2:43';
 
 const speech = silentSpeech();
@@ -73,7 +75,7 @@ export const LiveCall: Story = {
     await settleLayout(layoutWidths.wide);
     const timer = canvas.getByText(liveTime);
     const title = canvas.getByText(idleSession.session.title);
-    const mark = canvas.getByTestId('session-call');
+    const mark = canvas.getByTestId(callMarkId);
 
     await expect(timer).toBeVisible();
     await expect(mark).toBeVisible();
@@ -105,7 +107,7 @@ export const ConnectingCall: Story = {
   decorators: [onCall(connectingConversation)],
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
-    await expect(canvas.getByTestId('session-call')).toBeVisible();
+    await expect(canvas.getByTestId(callMarkId)).toBeVisible();
     await expect(canvas.queryByText('0:00')).toBeNull();
   },
 };
@@ -115,7 +117,7 @@ export const CallElsewhere: Story = {
   decorators: [onCall({ ...liveConversation, sessionId: 'another-session' })],
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
-    await expect(canvas.queryByTestId('session-call')).toBeNull();
+    await expect(canvas.queryByTestId(callMarkId)).toBeNull();
     await expect(
       canvas.queryByRole('button', { name: /Conversation/ }),
     ).toBeNull();
