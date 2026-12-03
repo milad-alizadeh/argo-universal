@@ -4,7 +4,6 @@ import {
   type ConversationStatus,
 } from '@repo/contracts';
 import type { ComposerConversation } from '#features/composer';
-import { silentSpectrum } from '../types/conversation-connection';
 import type { SessionConversationInput } from './session-conversation';
 
 const startedAt = '2026-11-18T10:00:00.000Z';
@@ -51,7 +50,6 @@ export function inputOf(
     sessionId,
     now,
     mutes: { microphone: false, speaker: false },
-    spectrum: silentSpectrum,
     titleOf: (id) => (id === 's-call' ? 'Fix the build' : undefined),
     actions: {
       start: () => asked.push('start'),

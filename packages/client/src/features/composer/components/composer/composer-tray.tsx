@@ -115,7 +115,11 @@ function PhoneRequest(layout: ComposerLayout): React.JSX.Element | null {
 
   if (!content) return null;
 
-  return <View className={cn('w-full', filled && filledClass)}>{content}</View>;
+  return (
+    <View className={cn('w-full web:z-2', filled && filledClass)}>
+      {content}
+    </View>
+  );
 }
 
 function requestContent({ props }: ComposerLayout): React.ReactNode {

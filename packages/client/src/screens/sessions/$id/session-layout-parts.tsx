@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { conversationIsOpenHere } from '#features/composer';
 import {
   ArchivedBanner,
   SessionBandClaim,
@@ -17,13 +18,20 @@ export const sessionParts = (
   props: OpenSessionViewProps,
   panels: SessionPanels,
   wide: boolean,
-): React.ComponentProps<typeof SessionLayout> => ({
-  header: bandClaim(props, panels),
-  feed: sessionFeed(props, panels, wide),
-  composer: sessionBottom(props, phoneChangesPill(props, panels, wide)),
-  panel: props.signInTerminal && <TerminalSignIn {...props.signInTerminal} />,
-  onDropFiles: hasDraft(props) ? props.onDropFiles : undefined,
-});
+): React.ComponentProps<typeof SessionLayout> => {
+  const conversation = props.composer.conversation;
+  const draft = hasDraft(props);
+
+  return {
+    header: bandClaim(props, panels),
+    feed: sessionFeed(props, panels, wide),
+    composer: sessionBottom(props, phoneChangesPill(props, panels, wide)),
+    conversation:
+      draft && conversationIsOpenHere(conversation) ? conversation : undefined,
+    panel: props.signInTerminal && <TerminalSignIn {...props.signInTerminal} />,
+    onDropFiles: draft ? props.onDropFiles : undefined,
+  };
+};
 
 const bandClaim = (
   props: OpenSessionViewProps,

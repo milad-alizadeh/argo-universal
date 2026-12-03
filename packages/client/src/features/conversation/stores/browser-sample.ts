@@ -1,7 +1,7 @@
 import type { VoicePlayback } from '../types/conversation-environment';
 import { AudioElementPlayback } from './speaker-sink';
 
-// A voice's sample, as the account lists it, playing on an audio element; it has no level to show, as no band is drawn for a preview.
+// A voice's sample, as the account lists it, playing on an audio element; it has no level to show, as a preview has no Composer glow.
 export class BrowserSamplePlayback
   extends AudioElementPlayback
   implements VoicePlayback
@@ -14,10 +14,6 @@ export class BrowserSamplePlayback
 
   public level(): number {
     return 0;
-  }
-
-  public spectrum(into: Float32Array): void {
-    into.fill(0);
   }
 
   public stop(): void {

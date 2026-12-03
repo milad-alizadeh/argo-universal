@@ -8,11 +8,8 @@ import type {
   ComposerConversation,
   ComposerConversationMutes,
 } from '#features/composer';
-import type { ConversationBandProps } from '../components/conversation-band/conversation-band';
-import type {
-  ConversationMutes,
-  SpectrumSource,
-} from '../types/conversation-connection';
+import type { ConversationEdgeProps } from '../components/conversation-edge/conversation-edge';
+import type { ConversationMutes } from '../types/conversation-connection';
 
 // What the view asks of the App when the person presses something.
 export interface SessionConversationActions {
@@ -33,8 +30,6 @@ export interface SessionConversationInput {
   now: number;
   // What the connection holds muted; the connection is the only owner of it.
   mutes: ConversationMutes;
-  // The App's own bands of speech, read by the band each frame.
-  spectrum: SpectrumSource;
   // A Session's title as the Sessions list reads it, when it is known.
   titleOf: (sessionId: string) => string | undefined;
   actions: SessionConversationActions;
@@ -44,8 +39,8 @@ export interface SessionConversationInput {
 export interface SessionConversation {
   // The Composer's voice slot: the voice button, End with its mutes, or the pointer; absent with nothing to offer.
   composer: ComposerConversation | undefined;
-  // The band along the Composer's top edge, drawn while a call here connects or runs; only in the Session it runs in.
-  band: ConversationBandProps | undefined;
+  // The status along the Composer's top edge, drawn while a call here connects or runs; only in the Session it runs in.
+  edge: ConversationEdgeProps | undefined;
   // What is being said now, drawn at the tail of the Feed; only in the Session the call runs in.
   partials: ConversationPartial[];
 }
@@ -136,15 +131,14 @@ export function newSessionConversation(
   return call ? elsewhereOf(call, input) : idleSlotOf(input);
 }
 
-function bandOf(
+function edgeOf(
   here: Conversation | undefined,
   input: SessionConversationInput,
-): ConversationBandProps | undefined {
+): ConversationEdgeProps | undefined {
   return (
     here && {
       call: { ...here, microphoneMuted: input.mutes.microphone },
       elapsed: formatCallTime(here.startedAt, input.now),
-      spectrum: input.spectrum,
     }
   );
 }
@@ -152,7 +146,7 @@ function bandOf(
 /*
  * A Session's view of the Conversation: one answer, from the Server's status and the Session the page shows, to "is the
  * call here, elsewhere or none" and to everything drawn from it: the Composer's voice button, mutes and pointer, the
- * band along its edge, and the words being said. Mutes are read from the connection and never written by a page.
+ * status along its edge, and the words being said. Mutes are read from the connection and never written by a page.
  */
 export function sessionConversation(
   input: SessionConversationInput,
@@ -161,7 +155,7 @@ export function sessionConversation(
 
   return {
     composer: composerOf(input),
-    band: bandOf(here, input),
+    edge: edgeOf(here, input),
     partials: here ? input.status.partials : noPartials,
   };
 }

@@ -1,13 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { action } from 'storybook/actions';
-import { SessionColumn } from '#lib/product/session-column';
+import { SessionLayout } from '#lib/product/session-layout';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import { Composer } from './composer';
 import {
-  bandConnectingComposer,
-  bandMutedComposer,
-} from './composer-conversation-band-fixtures';
+  edgeConnectingComposer,
+  edgeListeningComposer,
+  edgeMutedComposer,
+} from './composer-conversation-edge-fixtures';
 import {
   callElsewhereComposer,
   conversationBothMutedComposer,
@@ -18,16 +19,28 @@ import {
   conversationReadyComposer,
   conversationSpeakerMutedComposer,
 } from './composer-conversation-fixtures';
+import { conversationIsOpenHere } from './composer-edge';
 
 const meta = {
   title: 'Composer/Composer/Conversation',
   component: Composer,
-  render: (args): React.JSX.Element => (
-    <SessionColumn>
-      <Composer {...composerProps(args)} />
-    </SessionColumn>
-  ),
-  parameters: { previewPadding: false },
+  render: (args): React.JSX.Element => {
+    const props = composerProps(args);
+
+    return (
+      <SessionLayout
+        header={null}
+        feed={null}
+        composer={<Composer {...props} />}
+        conversation={
+          conversationIsOpenHere(props.conversation)
+            ? props.conversation
+            : undefined
+        }
+      />
+    );
+  },
+  parameters: { screenPreview: true },
   args: {
     ...conversationReadyComposer,
     onDraftChange: action('edit draft'),
@@ -77,10 +90,9 @@ export const ConversationInAnotherSession: Story = {
   args: callElsewhereComposer,
 };
 
-/*
- * The Conversation band along the card's top edge, with the state and the timer at its right end. The band's own
- * states are in `Conversation/ConversationBand`.
- */
-export const BandConnecting: Story = { args: bandConnectingComposer };
+// The Conversation status sits at the card's top edge, with the timer once connected.
+export const StatusConnecting: Story = { args: edgeConnectingComposer };
 
-export const BandMuted: Story = { args: bandMutedComposer };
+export const StatusListening: Story = { args: edgeListeningComposer };
+
+export const StatusMuted: Story = { args: edgeMutedComposer };

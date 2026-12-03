@@ -5,10 +5,10 @@ import type {
   ComposerConversationMutes,
 } from '#features/composer';
 import {
-  ConversationBand,
+  ConversationEdge,
   conversationPlaceholder,
 } from '#features/conversation';
-import { syntheticVoiceAudio } from '../../../../mocks/conversation/synthetic-voice-audio';
+import { syntheticVoiceLevel } from '../../../../mocks/conversation/synthetic-voice-audio';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { idleSession } from './session-detail-view.mocks';
 
@@ -20,18 +20,14 @@ export const rehearsedConnectMilliseconds = 1800;
 
 const idleComposer = idleSession.composer;
 
-// Sound with no microphone and no voice, so the band moves as it would on a call.
-const { spectrum } = syntheticVoiceAudio();
-
-const bandFor = (call: Exclude<RehearsedCall, 'none'>): React.ReactNode =>
-  createElement(ConversationBand, {
+const edgeFor = (call: Exclude<RehearsedCall, 'none'>): React.ReactNode =>
+  createElement(ConversationEdge, {
     call: {
       state: call === 'connecting' ? 'none' : 'listening',
       trouble: null,
       microphoneMuted: false,
     },
     elapsed: '0:00',
-    spectrum,
   });
 
 type Mutes = { microphone: boolean; speaker: boolean };
@@ -61,12 +57,13 @@ function conversationOf(rehearsal: Rehearsal): ComposerConversation {
   }
 
   return call === 'connecting'
-    ? { kind: 'connecting', onEnd, edge: bandFor('connecting') }
+    ? { kind: 'connecting', onEnd, edge: edgeFor('connecting') }
     : {
         kind: 'connected',
         onEnd,
         mutes: mutesOf(rehearsal),
-        edge: bandFor('connected'),
+        edge: edgeFor('connected'),
+        level: syntheticVoiceLevel,
       };
 }
 
@@ -89,7 +86,7 @@ function useConnectAfterStart(
 
 /*
  * A Session page whose Conversation the person starts and ends with the Composer's own buttons: the voice button starts
- * it, it connects a moment later, and End takes it away, so the band's entrance and exit can be watched.
+ * it, it connects a moment later, and End takes it away, so the status edge and glow appear and disappear can be watched.
  */
 export function ConversationRehearsal(): React.JSX.Element {
   const [call, setCall] = useState<RehearsedCall>('none');

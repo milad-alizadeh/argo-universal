@@ -1,6 +1,6 @@
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type * as React from 'react';
-import { expect, waitFor } from 'storybook/test';
+import { expect } from 'storybook/test';
 import {
   meta as sessionRowTestMeta,
   type Story,
@@ -12,8 +12,6 @@ import {
 import {
   connectingConversation,
   mutedConversation,
-  silentSpeech,
-  talkingIndicator,
   liveConversation,
 } from './session-row-call-fixtures';
 import { idleSession } from './session-row-fixtures';
@@ -33,36 +31,6 @@ const onCall =
       <Row />
     </SessionRowCallProvider>
   );
-
-const speech = silentSpeech();
-
-const speechCall = {
-  ...liveConversation,
-  indicator: talkingIndicator(() => speech),
-};
-
-// Speech arriving from the Conversation grows the bars in the Session row.
-export const LiveVoice: Story = {
-  decorators: [onCall(speechCall)],
-  play: async ({ canvas }) => {
-    speech.output.fill(0);
-    await settleLayout(layoutWidths.wide);
-    const bars = canvas.getAllByTestId('conversation-band-bar');
-
-    const tallestBar = (): number =>
-      Math.max(...bars.map((bar) => bar.getBoundingClientRect().height));
-
-    await waitFor(() => expect(tallestBar()).toBeGreaterThan(0));
-    const restingHeight = tallestBar();
-
-    try {
-      speech.output.fill(1);
-      await waitFor(() => expect(tallestBar()).toBeGreaterThan(restingHeight));
-    } finally {
-      speech.output.fill(0);
-    }
-  },
-};
 
 // A live call ends the row on its running time, and the row's name ends on the call.
 export const LiveCall: Story = {
@@ -94,7 +62,10 @@ export const ConnectingCall: Story = {
   decorators: [onCall(connectingConversation)],
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
-    await expect(canvas.getByTestId('session-call')).toBeVisible();
+    await expect(canvas.queryByTestId('session-call')).toBeNull();
+    await expect(
+      canvas.getByRole('button', { name: /, in a Conversation$/ }),
+    ).toBeVisible();
     await expect(canvas.queryByText('0:00')).toBeNull();
   },
 };

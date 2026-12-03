@@ -52,7 +52,10 @@ function ComposerPhonePlan(layout: PlanLayout): React.JSX.Element | null {
 // The row reports its height for the Feed fade; its horizontal ScrollView must not grow vertically on native.
 function ComposerPhonePills(layout: PlanLayout): React.JSX.Element {
   return (
-    <View className="max-w-full pb-1" onLayout={useReportComposerPills()}>
+    <View
+      className="max-w-full pb-1 web:z-2"
+      onLayout={useReportComposerPills()}
+    >
       <ScrollView {...phoneScrollProps}>
         {layout.props.phonePill}
         <ComposerPlans {...layout} />

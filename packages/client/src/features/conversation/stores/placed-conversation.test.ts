@@ -36,12 +36,12 @@ describe('a call placed before the Server has it', () => {
     expect(status.conversation).toBe(serverCall);
   });
 
-  it('draws the band and End in its Session at once', () => {
+  it('shows the status edge and End in its Session at once', () => {
     const view = sessionConversation(
       inputOf(withPlacedConversation(idle, 'session-1'), 'session-1'),
     );
 
-    expect(view.band?.call.state).toBe('none');
+    expect(view.edge?.call.state).toBe('none');
     expect(view.composer?.kind).toBe('connecting');
   });
 

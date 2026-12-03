@@ -11,7 +11,6 @@ import {
   SessionRowCallProvider,
 } from './session-row-call';
 import {
-  connectingConversation,
   mutedConversation,
   liveConversation,
 } from './session-row-call-fixtures';
@@ -165,19 +164,13 @@ const onCall =
     </SessionRowCallProvider>
   );
 
-// A Conversation is attached: the bars and the call's time take the status's place at the end of the title line.
+// A Conversation is attached: the call's time take the status's place at the end of the title line.
 export const InAConversation: Story = {
   args: idleSession,
   decorators: [onCall(liveConversation)],
 };
 
 // The call is still connecting: the bars show without a time until it connects.
-export const ConversationConnecting: Story = {
-  args: idleSession,
-  decorators: [onCall(connectingConversation)],
-};
-
-// The call's microphone is muted: mic.slash and "Muted" in red in the same place.
 export const ConversationMuted: Story = {
   args: idleSession,
   decorators: [onCall(mutedConversation)],

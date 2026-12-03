@@ -2,7 +2,7 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect, waitFor } from 'storybook/test';
 import { Composer } from './composer';
-import { bandListeningComposer } from './composer-conversation-band-fixtures';
+import { edgeListeningComposer } from './composer-conversation-edge-fixtures';
 import { conversationComposer } from './composer-conversation-fixtures';
 import presentation from './composer-conversation.stories';
 import { microphoneButtonId } from './composer-mute-buttons';
@@ -53,8 +53,8 @@ export const PhoneConversationKeepsOneLine: Story = {
   play: async ({ canvas }) => oneLine(canvas),
 };
 
-// The same with the band along the card's top edge.
-export const PhoneBandConversationKeepsOneLine: Story = {
-  args: bandListeningComposer,
+// The same with the status along the card's top edge.
+export const PhoneStatusKeepsOneLine: Story = {
+  args: edgeListeningComposer,
   play: async ({ canvas }) => oneLine(canvas),
 };

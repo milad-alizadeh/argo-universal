@@ -30,18 +30,18 @@ type Story = StoryObj<typeof meta>;
 
 const composerColumnId = 'composer-column';
 
-const bandId = 'conversation-band';
+const edgeId = 'conversation-edge';
 
-// The band runs along the Composer's top edge for the length of the call, and the Feed scrolls above it.
-export const BandStaysInTheComposer: Story = {
+// The status runs along the Composer's top edge for the length of the call, and the Feed scrolls above it.
+export const StatusStaysInTheComposer: Story = {
   play: async ({ canvas }) => {
     await settleLayout(1440);
-    const band = await canvas.findByTestId(bandId);
+    const edge = await canvas.findByTestId(edgeId);
     const column = canvas.getByTestId(composerColumnId);
 
     await expect(canvas.getByText('Listening')).toBeInTheDocument();
     await expect(canvas.getByText('4:12')).toBeInTheDocument();
-    await expect(column).toContainElement(band);
+    await expect(column).toContainElement(edge);
   },
 };
 
@@ -59,17 +59,17 @@ type Canvas = Parameters<NonNullable<Story['play']>>[0]['canvas'];
 
 const settled = { timeout: rehearsedConnectMilliseconds + 2000 };
 
-// The voice button starts the call: the band opens while it connects, the call connects with its mutes, and End takes all of it away again.
+// The voice button starts the call: the status opens while it connects, the call connects with its mutes, and End takes all of it away again.
 async function startAndEnd(canvas: Canvas): Promise<void> {
   await settleLayout(1440);
-  await expect(canvas.queryByTestId(bandId)).not.toBeInTheDocument();
+  await expect(canvas.queryByTestId(edgeId)).not.toBeInTheDocument();
   await userEvent.click(
     await canvas.findByRole('button', { name: 'Start Conversation' }),
   );
-  const band = within(await canvas.findByTestId(bandId));
+  const edge = within(await canvas.findByTestId(edgeId));
 
-  await band.findByText('Connecting…');
-  await band.findByText('Listening', undefined, settled);
+  await edge.findByText('Connecting…');
+  await edge.findByText('Listening', undefined, settled);
 
   const microphone = await canvas.findByRole('button', {
     name: 'Mute microphone',
@@ -78,7 +78,7 @@ async function startAndEnd(canvas: Canvas): Promise<void> {
   await waitFor(() => expect(microphone).toBeVisible());
   await userEvent.click(canvas.getByRole('button', { name: 'End' }));
   await waitFor(() =>
-    expect(canvas.queryByTestId(bandId)).not.toBeInTheDocument(),
+    expect(canvas.queryByTestId(edgeId)).not.toBeInTheDocument(),
   );
   await waitFor(() =>
     expect(
@@ -90,13 +90,13 @@ async function startAndEnd(canvas: Canvas): Promise<void> {
   ).toBeInTheDocument();
 }
 
-export const BandComesAndGoesWithTheConversation: Story = {
+export const StatusComesAndGoesWithTheConversation: Story = {
   render: (): React.JSX.Element => <ConversationRehearsal />,
   play: ({ canvas }) => startAndEnd(canvas),
 };
 
-// Under reduced motion the band and the mutes only fade, and still arrive and leave.
-export const BandComesAndGoesWithReducedMotion: Story = {
+// Under reduced motion the status and the mutes only fade, and still arrive and leave.
+export const StatusComesAndGoesWithReducedMotion: Story = {
   render: (): React.JSX.Element => <ConversationRehearsal />,
   beforeEach: reduceMotion,
   play: ({ canvas }) => startAndEnd(canvas),

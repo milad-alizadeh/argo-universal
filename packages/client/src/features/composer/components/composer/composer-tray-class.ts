@@ -6,7 +6,7 @@
  * The card is the shared frosted glass; a tray takes no backdrop blur of its own.
  */
 export const composerTrayClass =
-  'self-stretch mx-7 web:mx-4.5 bg-content/80 dark:bg-tray shadow-tray';
+  'self-stretch mx-7 web:mx-4.5 web:z-2 bg-content/80 dark:bg-tray shadow-tray';
 
 /*
  * Each tray tucks 12px under the card, so its side and hairline never show in the card's rounded corner. The web's

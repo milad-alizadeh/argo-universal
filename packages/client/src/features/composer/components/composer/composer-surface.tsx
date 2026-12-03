@@ -75,7 +75,7 @@ function AnimatedComposerEdge({
   return (
     <Animated.View
       className="shrink-0 overflow-hidden"
-      style={motion.bandStyle}
+      style={motion.edgeStyle}
       aria-hidden={!open}
       accessibilityElementsHidden={!open}
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}

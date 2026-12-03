@@ -13,12 +13,12 @@ import {
 } from 'react-native-reanimated';
 import { type AnimatedStyle, decelerate } from './composer-conversation-motion';
 
-// The field has six points of padding of its own. Restore the other six as the band leaves.
+// The field has six points of padding of its own. Restore the other six as the status edge leaves.
 const additionalInset = 6;
 
 type ComposerEdgeMotion = {
   edge: ReactNode;
-  bandStyle: AnimatedStyle;
+  edgeStyle: AnimatedStyle;
   insetStyle: AnimatedStyle;
   measure: (event: LayoutChangeEvent) => void;
 };
@@ -74,7 +74,7 @@ export function useComposerEdgeMotion(
     };
   }, [enabled, height, open, progress, reducedMotion]);
 
-  const bandStyle = useAnimatedStyle(
+  const edgeStyle = useAnimatedStyle(
     () => ({ height: height * progress.get(), opacity: progress.get() }),
     [height, progress],
   );
@@ -86,7 +86,7 @@ export function useComposerEdgeMotion(
 
   return {
     edge: edge || keptEdge,
-    bandStyle,
+    edgeStyle,
     insetStyle,
     measure: ({ nativeEvent }): void => setHeight(nativeEvent.layout.height),
   };
