@@ -8,8 +8,7 @@ import {
   ComposerModeControl,
 } from '../composer-configuration/composer-configuration';
 import { ComposerStatusControls } from '../composer-status/composer-status';
-import { ConnectingRing } from './composer-connecting-ring';
-import { useCallGlyphMorph } from './composer-conversation-glyph-motion';
+import { useCallGlyphFade } from './composer-conversation-glyph-motion';
 import { ComposerCallPointer } from './composer-conversation-pointer';
 import { edgeOf } from './composer-edge';
 import { ComposerMuteButtons } from './composer-mute-buttons';
@@ -34,9 +33,7 @@ import { usesPhoneComposer } from './phone-composer';
 const toolbarClassName =
   'pointer-events-box-none shrink-0 flex-row flex-wrap items-center justify-end gap-x-2 gap-y-1.5 pl-2 pr-2.5 wide:px-4.75 pb-2.5';
 
-export function ComposerToolbar(
-  layout: ToolbarLayout & { ownsPrimary?: boolean },
-): React.JSX.Element {
+export function ComposerToolbar(layout: ToolbarLayout): React.JSX.Element {
   return (
     <View className={toolbarClassName}>
       <ComposerLeftControls {...layout} />
@@ -97,9 +94,7 @@ function ComposerPhoneStatus({
   return <ComposerStatusControls status={props.status} disabled={inactive} />;
 }
 
-function ComposerRightControls(
-  layout: RightControlsLayout & { ownsPrimary?: boolean },
-): React.JSX.Element {
+function ComposerRightControls(layout: RightControlsLayout): React.JSX.Element {
   return (
     <View className="pointer-events-box-none max-w-full shrink-0 flex-row items-center gap-2.5">
       <ComposerConfigurationActions {...layout} />
@@ -109,11 +104,7 @@ function ComposerRightControls(
         wide={layout.wide}
       />
       <View className="shrink-0">
-        {layout.ownsPrimary ? (
-          <View className="size-12" />
-        ) : (
-          <ComposerSendButton {...layout} />
-        )}
+        <ComposerSendButton {...layout} />
       </View>
     </View>
   );
@@ -156,18 +147,17 @@ function PrimaryButton(layout: SendLayout): React.JSX.Element {
       {phone ? (
         <IconButton {...sendButtonProps(layout, true)} />
       ) : (
-        <MorphingButton {...layout} />
+        <FadingButton {...layout} />
       )}
-      {layout.sendState === 'connecting' && <ConnectingRing centered={phone} />}
     </View>
   );
 }
 
-function MorphingButton(layout: SendLayout): React.JSX.Element {
-  const morph = useCallGlyphMorph(layout.sendState);
+function FadingButton(layout: SendLayout): React.JSX.Element {
+  const fade = useCallGlyphFade(layout.sendState);
 
   return (
-    <Animated.View style={morph}>
+    <Animated.View style={fade}>
       <IconButton {...sendButtonProps(layout, false)} />
     </Animated.View>
   );

@@ -19,6 +19,12 @@ interface ContextRingButtonProps {
   ref?: ComponentProps<typeof Pressable>['ref'];
 }
 
+const compactRing = {
+  diameter: 32,
+  hitSize: 44,
+  material: Platform.OS === 'ios' ? 'clear' : 'plain',
+} as const;
+
 export function ContextRingButton({
   context,
   compact,
@@ -44,9 +50,7 @@ export function ContextRingButton({
       <IconButton
         icon="agent"
         insetGlyph={glyph}
-        insetCircle={
-          compact ? { diameter: 32, hitSize: 44, material: 'plain' } : undefined
-        }
+        insetCircle={compact ? compactRing : undefined}
         size="sm"
         variant="secondary"
         inset

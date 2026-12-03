@@ -4,19 +4,13 @@ import { RichTextarea } from '@repo/kit/primitives/controls/rich-textarea';
 import { cn } from '@repo/kit/utils';
 import { useContext, type ComponentProps, type JSX } from 'react';
 import { View } from 'react-native';
-import Animated, {
-  FadeIn,
-  ReduceMotion,
-  useAnimatedStyle,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { ComposerFeedBlur } from '#lib/product/composer-cover';
 import { ComposerAgentModelControl } from '../composer-configuration/agent-model-control';
 import { ComposerActionsSheet } from './composer-actions-sheet';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
 import { conversationHasDraft } from './composer-conditions';
-import { ConnectingRing } from './composer-connecting-ring';
 import { ComposerDraftScroll } from './composer-draft-scroll';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
 import { microphoneOf } from './composer-mute-buttons';
@@ -30,11 +24,13 @@ interface ConversationSurfaceProps {
   field: ComponentProps<typeof RichTextarea>;
   conversation: Extract<
     ComposerConversation,
-    { kind: 'connecting' | 'connected' }
+    { kind: 'start' | 'connecting' | 'connected' }
   >;
 }
 
 const fadeDuration = 150;
+
+const startDiameter = 32;
 
 const enter = FadeIn.duration(fadeDuration).reduceMotion(ReduceMotion.Never);
 
@@ -60,7 +56,10 @@ export function ConversationComposerSurface(
 ): JSX.Element {
   const { platform, layout, conversation } = props;
   const size = geometry[platform];
-  const composing = conversationHasDraft(layout.props.draft);
+
+  const composing =
+    conversationHasDraft(layout.props.draft) ||
+    (conversation.kind === 'start' && layout.sendState !== 'conversation');
 
   const trailingWidth =
     size.call +
@@ -72,13 +71,11 @@ export function ConversationComposerSurface(
       className={cn('w-full min-h-0 shrink flex-row items-end', size.gap)}
     >
       <ConversationField {...props} composing={composing} />
-      {props.ownsPrimary ? (
-        !composing && (
-          <View pointerEvents="none" style={{ width: trailingWidth }} />
-        )
-      ) : (
-        <FadingCallButtons {...props} composing={composing} />
-      )}
+      {props.ownsPrimary
+        ? !composing && (
+            <View pointerEvents="none" style={{ width: trailingWidth }} />
+          )
+        : !composing && <CallButtons {...props} />}
     </View>
   );
 }
@@ -99,7 +96,9 @@ function ConversationField(props: DraftProps): JSX.Element {
     <View
       className={cn(
         'min-h-0 min-w-0 flex-1 shrink overflow-hidden rounded-full',
-        props.platform === 'android' && 'border border-border bg-card',
+        props.platform === 'android' && 'border border-border',
+        props.platform === 'android' &&
+          (props.composing ? 'bg-card/80' : 'bg-card'),
       )}
     >
       {props.platform === 'ios' && !props.ownsPrimary ? (
@@ -133,7 +132,11 @@ function ConversationDraft({
       >
         <ComposerActionsSheet {...layout} conversation />
         <View className="min-w-0 flex-1 py-2">
-          <RichTextarea {...field} scrollWithParent={hasAttachments} />
+          <RichTextarea
+            {...field}
+            strongPlaceholder={platform === 'ios'}
+            scrollWithParent={hasAttachments}
+          />
         </View>
         <FollowUpAcceptance
           suggestion={field.inlineSuggestion}
@@ -171,47 +174,27 @@ function ConversationSend({
         insetCircle={{
           diameter: geometry[platform].send,
           hitSize: 44,
-          material: 'solid',
+          material: platform === 'ios' ? 'dark-glass' : 'solid',
         }}
       />
     </Animated.View>
   );
 }
 
-function FadingCallButtons({
+function CallButtons({
   platform,
   conversation,
   layout,
-  composing,
-}: DraftProps): JSX.Element {
+}: ConversationSurfaceProps): JSX.Element {
   const size = geometry[platform];
-  const connecting = conversation.kind === 'connecting';
-
-  const fade = useAnimatedStyle(
-    () => ({
-      opacity: withTiming(composing ? 0 : 1, {
-        duration: fadeDuration,
-        reduceMotion: ReduceMotion.Never,
-      }),
-    }),
-    [composing],
-  );
-
-  const end = sendButtonAction(
-    { ...layout, sendState: connecting ? 'connecting' : 'end' },
-    false,
-  );
+  const action = sendButtonAction(layout, false);
+  const diameter = conversation.kind === 'start' ? startDiameter : size.call;
 
   return (
     <Animated.View
-      aria-hidden={composing}
-      pointerEvents={composing ? 'none' : 'box-none'}
-      style={fade}
-      className={cn(
-        'shrink-0 flex-row items-center',
-        size.gap,
-        composing && 'absolute right-0 bottom-0',
-      )}
+      entering={enter}
+      pointerEvents="box-none"
+      className={cn('shrink-0 flex-row items-center', size.gap)}
     >
       {conversation.kind === 'connected' && (
         <ConversationMicrophone
@@ -221,11 +204,14 @@ function FadingCallButtons({
       )}
       <View>
         <IconButton
-          {...end}
+          {...action}
           size={platform === 'ios' ? 'sm' : 'md'}
-          insetCircle={{ diameter: size.call, material: 'solid' }}
+          insetCircle={{
+            diameter,
+            hitSize: size.call,
+            material: platform === 'ios' ? 'dark-glass' : 'solid',
+          }}
         />
-        {connecting && <ConnectingRing centered />}
       </View>
     </Animated.View>
   );

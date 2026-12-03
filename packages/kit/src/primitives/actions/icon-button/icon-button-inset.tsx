@@ -136,19 +136,23 @@ function FixedCircle(
     clear: props.danger
       ? 'border border-danger/30 bg-danger/10'
       : 'border border-border/50',
+    'dark-glass': 'border border-inset-control-border',
     tonal: props.danger ? 'bg-danger/15' : 'border border-border bg-card',
     solid: 'bg-primary',
     plain: '',
   }[material];
 
+  const darkTint = material === 'dark-glass';
+
   return (
     <View style={{ width: diameter, height: diameter }}>
-      {material === 'clear' ? (
+      {material === 'clear' || darkTint ? (
         <LiquidGlass
           corners="pill"
           clear
+          darkTint={darkTint}
           className={cn(base, surface)}
-          fallbackClassName="bg-card"
+          fallbackClassName={darkTint ? 'bg-ink-on-light' : 'bg-card'}
         >
           {props.glyph}
         </LiquidGlass>
@@ -235,6 +239,9 @@ function glyphInk(props: SurfaceProps, primary: boolean): string {
   if (props.danger) return 'text-danger';
 
   if (props.insetCircle) {
+    if (props.insetCircle.material === 'dark-glass')
+      return 'text-inset-control-glass-foreground';
+
     return props.insetCircle.material === 'solid'
       ? 'text-primary-foreground'
       : 'text-foreground';

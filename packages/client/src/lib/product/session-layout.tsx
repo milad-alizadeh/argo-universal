@@ -65,6 +65,7 @@ export function SessionLayout(props: SessionLayoutProps): React.JSX.Element {
 }
 
 const drawsGlowOverFeed = Platform.OS === 'ios';
+const anchorsGlowToComposer = drawsGlowOverFeed || Platform.OS === 'android';
 
 type ComposerLayoutProps = SessionLayoutProps & { showGlow: boolean };
 
@@ -116,7 +117,7 @@ function OverlapComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
     cover,
   };
 
-  const backgroundVisible = props.showGlow && !drawsGlowOverFeed;
+  const backgroundVisible = props.showGlow && !anchorsGlowToComposer;
 
   const measure = (event: LayoutChangeEvent): void =>
     setComposerHeight(event.nativeEvent.layout.height);
@@ -177,7 +178,7 @@ function OverlapPane(props: OverlapPaneProps): React.JSX.Element {
       hideFeed={filled}
       onDropFiles={props.onDropFiles}
     >
-      {drawsGlowOverFeed && props.showGlow && (
+      {anchorsGlowToComposer && props.showGlow && (
         <SessionGlow
           conversation={props.conversation}
           cover={props.composerHeight}

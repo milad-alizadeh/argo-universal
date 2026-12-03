@@ -61,7 +61,7 @@ type Story = StoryObj<typeof meta>;
 // Nothing written and no call: the voice button is the primary button.
 export const ConversationReady: Story = { args: conversationReadyComposer };
 
-// The call is connecting: End is already there with a ring turning inside it.
+// The call is connecting: End is already there.
 export const ConversationConnecting: Story = {
   args: conversationConnectingComposer,
 };

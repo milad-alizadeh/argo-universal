@@ -24,16 +24,27 @@ export function VoiceGlow({
   active,
   children,
   bottomCover,
+  bottomExtension = 0,
 }: VoiceGlowProps): ReactElement {
   const { theme } = useUniwind();
 
+  const anchored = bottomCover !== undefined && children == null;
+  const cover = anchored
+    ? bottomCover + voiceGlowFadeHeight + bottomExtension
+    : bottomCover;
+  const placement = voiceGlowPlacement(cover);
+
   return (
-    <View className="relative" style={voiceGlowPlacement(bottomCover)}>
+    <View
+      className="relative"
+      pointerEvents={children == null ? 'none' : undefined}
+      style={placement && [placement, { bottom: -bottomExtension }]}
+    >
       <NativeVoiceGlow
         active={active === true}
         dark={theme === 'dark'}
         pointerEvents="none"
-        style={styles.background}
+        style={anchored ? StyleSheet.absoluteFill : styles.background}
       />
       {children}
     </View>

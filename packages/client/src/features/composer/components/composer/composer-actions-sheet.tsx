@@ -2,6 +2,7 @@ import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import { Sheet, useSheet } from '@repo/kit/primitives/overlays/sheet';
 import type { ReactElement } from 'react';
+import { Platform } from 'react-native';
 import { useAfterClose } from '../../hooks/use-after-close';
 import { useComposerOverlay } from '../../hooks/use-composer-overlay';
 import {
@@ -90,7 +91,12 @@ function ComposerActionsTrigger(props: {
         props.conversation ? 'Attach' : composerActionsButton.accessibilityLabel
       }
       insetCircle={
-        props.conversation ? { diameter: 44, material: 'plain' } : undefined
+        props.conversation
+          ? {
+              diameter: 44,
+              material: Platform.OS === 'ios' ? 'clear' : 'plain',
+            }
+          : undefined
       }
       disabled={props.inactive}
       onPress={props.onPress}

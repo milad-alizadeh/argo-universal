@@ -82,41 +82,32 @@ export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
         (preview || (Platform.OS === 'ios' && !Platform.isPad)))) &&
     !props.layout.props.queueEdit;
 
-  const onCall = nativePhone && conversationIsOpenHere(conversation);
+  const compactVoice =
+    nativePhone &&
+    (conversationIsOpenHere(conversation) ||
+      (platform === 'ios' && conversation?.kind === 'start'));
+
   const nativeGlass = useNativeConversationActionsAvailable();
 
   const nativeActions =
     nativePhone && platform === 'ios' && !preview && nativeGlass;
 
-  const ownsPrimary =
-    nativeActions && (onCall || props.layout.sendState === 'conversation');
+  if (!compactVoice) return <StandardComposerSurface {...props} />;
 
   return (
     <View className="relative w-full min-h-0 shrink">
-      {nativeActions && (
-        <NativeConversationActions
-          layout={props.layout}
-          onCall={onCall}
-          visible={ownsPrimary}
-        />
-      )}
-      {onCall ? (
-        <ConversationComposerSurface
-          {...props}
-          platform={platform}
-          conversation={conversation}
-          ownsPrimary={ownsPrimary}
-        />
-      ) : (
-        <StandardComposerSurface {...props} ownsPrimary={ownsPrimary} />
-      )}
+      {nativeActions && <NativeConversationActions layout={props.layout} />}
+      <ConversationComposerSurface
+        {...props}
+        platform={platform}
+        conversation={conversation}
+        ownsPrimary={nativeActions}
+      />
     </View>
   );
 }
 
-function StandardComposerSurface(
-  props: SurfaceProps & { ownsPrimary: boolean },
-): React.JSX.Element {
+function StandardComposerSurface(props: SurfaceProps): React.JSX.Element {
   const field = {
     ...props.field,
     fieldClassName: 'px-4 wide:px-4.75 pb-2 pt-3 type-body',
@@ -127,7 +118,7 @@ function StandardComposerSurface(
       {useContext(ComposerFeedBlur)}
       <ComposerDraftBody {...props} field={field} />
       <ComposerTypography compact={props.phone}>
-        <ComposerToolbar {...props.layout} ownsPrimary={props.ownsPrimary} />
+        <ComposerToolbar {...props.layout} />
       </ComposerTypography>
     </LiquidGlass>
   );

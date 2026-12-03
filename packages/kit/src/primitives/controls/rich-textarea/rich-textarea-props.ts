@@ -30,6 +30,8 @@ export interface RichTextareaProps {
   // Web: Cmd+Return (Ctrl+Return on other keyboards), separate from ordinary submission.
   onModifiedSubmit?: () => void;
   placeholder?: string;
+  // Native fields on translucent surfaces need fully opaque placeholder ink.
+  strongPlaceholder?: boolean;
   inlineSuggestion?: {
     text: string;
     onAccept: () => void;

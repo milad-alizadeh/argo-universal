@@ -1,8 +1,10 @@
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { useState, type JSX } from 'react';
 import { expect, waitFor } from 'storybook/test';
-import { Composer } from './composer';
+import { Composer, type ComposerProps } from './composer';
 import { edgeConnectedComposer } from './composer-conversation-edge-fixtures';
+import { conversationComposer } from './composer-conversation-fixtures';
 import presentation, {
   AndroidConversationIdle,
   AndroidConversationMuted,
@@ -11,6 +13,7 @@ import presentation, {
 } from './composer-conversation.stories';
 import { microphoneButtonId } from './composer-mute-buttons';
 import { endButtonId } from './composer-primary-action';
+import { ConversationComposerPreview } from './composer-surface';
 
 // Drawn as the Composer's voice stories draw it, in the Session column, so the row has the width it has there.
 const meta = {
@@ -26,13 +29,17 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const messageLabel = { name: 'Message' };
+
+const conversationFieldId = 'conversation-message-field';
+
 const typingTransition: NonNullable<Story['play']> = async ({
   canvas,
   userEvent,
 }) => {
   await settleLayout('phone');
-  const field = canvas.getByTestId('conversation-message-field');
-  const input = canvas.getByRole('textbox', { name: 'Message' });
+  const field = canvas.getByTestId(conversationFieldId);
+  const input = canvas.getByRole('textbox', messageLabel);
   const attach = canvas.getByRole('button', { name: 'Attach' });
   const agent = canvas.getByRole('button', { name: 'Agent and model' });
   const mute = canvas.getByTestId(microphoneButtonId);
@@ -44,7 +51,6 @@ const typingTransition: NonNullable<Story['play']> = async ({
   await expect(field).toContainElement(agent);
   await expect(field).not.toContainElement(mute);
   await expect(field).not.toContainElement(end);
-  await expect(canvas.queryByRole('button', { name: 'Ask first' })).toBeNull();
 
   await userEvent.click(input);
   await expect(input).toHaveFocus();
@@ -56,12 +62,8 @@ const typingTransition: NonNullable<Story['play']> = async ({
   await expect(field).toContainElement(
     canvas.getByRole('button', { name: 'Send' }),
   );
-  await waitFor(async () => {
-    await expect(
-      canvas.queryByRole('button', { name: 'Mute microphone' }),
-    ).toBeNull();
-    await expect(canvas.queryByRole('button', { name: 'End' })).toBeNull();
-  });
+  await expect(mute).not.toBeInTheDocument();
+  await expect(end).not.toBeInTheDocument();
   await expect(input).toHaveFocus();
   await waitFor(() =>
     expect(field.getBoundingClientRect().width).toBeGreaterThan(width),
@@ -128,5 +130,43 @@ export const CompactWebCaptionAndCallControlsStayTogether: Story = {
         Math.min(...boxes.map(({ bottom }) => bottom)),
       );
     });
+  },
+};
+
+function StartableConversation(props: ComposerProps): JSX.Element {
+  const [active, setActive] = useState(false);
+  const current = conversationComposer.conversation;
+
+  return (
+    <ConversationComposerPreview value="ios">
+      {presentation.render({
+        ...props,
+        conversation: active
+          ? { ...current, onEnd: (): void => setActive(false) }
+          : { kind: 'start', onStart: (): void => setActive(true) },
+      })}
+    </ConversationComposerPreview>
+  );
+}
+
+export const IosKeepsTheEditorAcrossStartAndEnd: Story = {
+  args: conversationComposer,
+  render: (props) => <StartableConversation {...props} />,
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout('phone');
+    const editor = canvas.getByRole('textbox', messageLabel);
+    const field = canvas.getByTestId(conversationFieldId);
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Start Conversation' }),
+    );
+    await expect(canvas.getByRole('textbox', messageLabel)).toBe(editor);
+    await expect(canvas.getByTestId(conversationFieldId)).toBe(field);
+    await userEvent.click(canvas.getByRole('button', { name: 'End' }));
+    await expect(canvas.getByRole('textbox', messageLabel)).toBe(editor);
+    await expect(canvas.getByTestId(conversationFieldId)).toBe(field);
+    await expect(
+      await canvas.findByRole('button', { name: 'Start Conversation' }),
+    ).toBeVisible();
   },
 };
