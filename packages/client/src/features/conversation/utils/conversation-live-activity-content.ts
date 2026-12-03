@@ -53,15 +53,15 @@ const targetOf = (press: LiveActivityPress, conversationId: string): string =>
   `${press}:${conversationId}`;
 
 // How one surface colours the row: its words, the waveform and the two circles.
-export interface LiveActivityLook {
-  card: string;
-  caption: string;
-  title: string;
-  waveform: string;
-  microphone: string;
-  microphoneCircle: string;
-  endCircle: string;
-  endGlyph: string;
+export interface LiveActivityLook<Color = string> {
+  card: Color;
+  caption: Color;
+  title: Color;
+  waveform: Color;
+  microphone: Color;
+  microphoneCircle: Color;
+  endCircle: Color;
+  endGlyph: Color;
 }
 
 // A muted mic sits on a wash of the danger colour, stronger on a dark ground.
@@ -77,21 +77,24 @@ function washOf(colour: string, theme: Theme): string {
 }
 
 // What differs from one surface to the next: the ink and fills the board gives it.
-interface Surface {
-  caption: string;
-  ink: string;
-  speech: string;
-  quiet: string;
-  danger: string;
-  wash: string;
-  card: string;
-  microphoneCircle: string;
-  endCircle: string;
-  endGlyph: string;
+interface Surface<Color> {
+  caption: Color;
+  ink: Color;
+  speech: Color;
+  quiet: Color;
+  danger: Color;
+  wash: Color;
+  card: Color;
+  microphoneCircle: Color;
+  endCircle: Color;
+  endGlyph: Color;
 }
 
 // The Composer's call controls, read for the Live Activity: a muted mic turns red and the waveform goes quiet.
-const lookOf = (muted: boolean, surface: Surface): LiveActivityLook => ({
+const lookOf = <Color>(
+  muted: boolean,
+  surface: Surface<Color>,
+): LiveActivityLook<Color> => ({
   card: surface.card,
   caption: surface.caption,
   title: muted ? surface.danger : surface.ink,
@@ -109,7 +112,7 @@ type Themes = Record<Theme, LiveActivityColors>;
  * circle takes on every surface. The Dynamic Island is black whatever the appearance, so it takes the dark colours,
  * with that white for its words and for End.
  */
-const islandOf = ({ light, dark }: Themes): Surface => ({
+const islandOf = ({ light, dark }: Themes): Surface<string> => ({
   caption: dark.mutedForeground,
   ink: light.card,
   speech: dark.speech,
@@ -122,28 +125,31 @@ const islandOf = ({ light, dark }: Themes): Surface => ({
   endGlyph: light.foreground,
 });
 
-// Takes one theme's colour of the two.
-type Pick = (light: string, dark: string) => string;
+// Makes one colour of a light and a dark one, as the system's appearance picks between them.
+export type Adapt<Color> = (light: string, dark: string) => Color;
 
 /*
- * The Lock Screen takes the theme of the system's appearance, which expo-widgets reports to the layout. The Muted fill
+ * The Lock Screen follows the system's appearance, so each of its colours is the two themes' as one. The Muted fill
  * is too faint on the light theme's white card, so light takes its stronger step.
  */
-const lockScreenOf = ({ light, dark }: Themes, pick: Pick): Surface => ({
-  caption: pick(light.mutedForeground, dark.mutedForeground),
-  ink: pick(light.foreground, dark.foreground),
-  speech: pick(light.speech, dark.speech),
-  quiet: pick(light.quiet, dark.quiet),
-  danger: pick(light.danger, dark.danger),
-  wash: pick(washOf(light.danger, 'light'), washOf(dark.danger, 'dark')),
-  card: pick(light.card, dark.card),
-  microphoneCircle: pick(light.mutedStrong, dark.muted),
-  endCircle: pick(light.primary, dark.primary),
-  endGlyph: pick(light.card, light.foreground),
+const lockScreenOf = <Color>(
+  { light, dark }: Themes,
+  adapt: Adapt<Color>,
+): Surface<Color> => ({
+  caption: adapt(light.mutedForeground, dark.mutedForeground),
+  ink: adapt(light.foreground, dark.foreground),
+  speech: adapt(light.speech, dark.speech),
+  quiet: adapt(light.quiet, dark.quiet),
+  danger: adapt(light.danger, dark.danger),
+  wash: adapt(washOf(light.danger, 'light'), washOf(dark.danger, 'dark')),
+  card: adapt(light.card, dark.card),
+  microphoneCircle: adapt(light.mutedStrong, dark.muted),
+  endCircle: adapt(light.primary, dark.primary),
+  endGlyph: adapt(light.card, light.foreground),
 });
 
 // Everything the Live Activity draws from: it runs outside the App, so it is handed each surface's look.
-export interface LiveActivityContent {
+export interface LiveActivityContent<Color> {
   endTarget: string;
   microphoneTarget: string;
   microphoneMuted: boolean;
@@ -152,7 +158,7 @@ export interface LiveActivityContent {
   microphoneLabel: string;
   title: string;
   island: LiveActivityLook;
-  lockScreen: Record<Theme, LiveActivityLook>;
+  lockScreen: LiveActivityLook<Color>;
 }
 
 // The call the Live Activity is for, and whether its microphone is muted.
@@ -162,10 +168,11 @@ export interface LiveActivityCall {
 }
 
 // What to draw for the call, or nothing without a call or before both themes have their colours.
-export function liveActivityContent(
+export function liveActivityContent<Color>(
   { conversationId, microphoneMuted }: LiveActivityCall,
   { light, dark }: Partial<Themes>,
-): LiveActivityContent | undefined {
+  adapt: Adapt<Color>,
+): LiveActivityContent<Color> | undefined {
   if (!conversationId || !light || !dark) return undefined;
 
   const themes = { light, dark };
@@ -178,16 +185,7 @@ export function liveActivityContent(
     microphoneLabel: microphoneMuted ? 'Unmute microphone' : 'Mute microphone',
     title: microphoneMuted ? 'Muted' : 'Conversation',
     island: lookOf(microphoneMuted, islandOf(themes)),
-    lockScreen: {
-      light: lookOf(
-        microphoneMuted,
-        lockScreenOf(themes, (one) => one),
-      ),
-      dark: lookOf(
-        microphoneMuted,
-        lockScreenOf(themes, (_, other) => other),
-      ),
-    },
+    lockScreen: lookOf(microphoneMuted, lockScreenOf(themes, adapt)),
   };
 }
 

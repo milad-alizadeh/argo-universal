@@ -19,12 +19,16 @@ import {
   lineLimit,
   padding,
 } from '@expo/ui/swift-ui/modifiers';
-import type { LiveActivityEnvironment, LiveActivityLayout } from 'expo-widgets';
+import type { LiveActivityLayout } from 'expo-widgets';
 import type * as React from 'react';
+import type { ColorValue } from 'react-native';
 import type {
   LiveActivityContent,
   LiveActivityLook,
 } from '../utils/conversation-live-activity-content';
+
+// The island's look is plain colours and the Lock Screen's adapts to the appearance; both draw the same way.
+type Look = LiveActivityLook<ColorValue>;
 
 /*
  * Paper "A · Composer controls": the Composer's two circles, the mic beside End, in one row on the Dynamic Island and
@@ -32,8 +36,7 @@ import type {
  * draws with sits inside it, and what changes with the call comes in `content`.
  */
 export function conversationLiveActivityLayout(
-  content: LiveActivityContent,
-  environment: LiveActivityEnvironment,
+  content: LiveActivityContent<ColorValue>,
 ): LiveActivityLayout {
   'widget';
 
@@ -50,24 +53,12 @@ export function conversationLiveActivityLayout(
     compactMicrophone: 15,
   };
 
-  // The Lock Screen takes the look of the system's appearance; the Dynamic Island is always dark.
-  const lockScreen =
-    environment.colorScheme === 'dark'
-      ? content.lockScreen.dark
-      : content.lockScreen.light;
-
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- expo-widgets runs this function's source on its own, so its helpers can't move out of it.
-  const waveform = (
-    look: LiveActivityLook,
-    size: number,
-  ): React.JSX.Element => (
+  const waveform = (look: Look, size: number): React.JSX.Element => (
     <Image systemName="waveform" size={size} color={look.waveform} />
   );
 
-  const microphone = (
-    look: LiveActivityLook,
-    size: number,
-  ): React.JSX.Element => (
+  const microphone = (look: Look, size: number): React.JSX.Element => (
     <Image
       systemName={content.microphoneSymbol}
       size={size}
@@ -77,7 +68,7 @@ export function conversationLiveActivityLayout(
 
   const circle = (
     button: { target: string; label: string },
-    fill: string,
+    fill: ColorValue,
     glyph: React.JSX.Element,
   ): React.JSX.Element => (
     <Button
@@ -93,7 +84,7 @@ export function conversationLiveActivityLayout(
     </Button>
   );
 
-  const words = (look: LiveActivityLook): React.JSX.Element => (
+  const words = (look: Look): React.JSX.Element => (
     <HStack spacing={sizes.gap}>
       {waveform(look, sizes.waveform)}
       <VStack alignment="leading" spacing={0}>
@@ -119,7 +110,7 @@ export function conversationLiveActivityLayout(
     </HStack>
   );
 
-  const controls = (look: LiveActivityLook): React.JSX.Element => (
+  const controls = (look: Look): React.JSX.Element => (
     <HStack spacing={sizes.gap}>
       {circle(
         { target: content.microphoneTarget, label: content.microphoneLabel },
@@ -137,11 +128,14 @@ export function conversationLiveActivityLayout(
   return {
     banner: (
       <HStack
-        modifiers={[padding({ all: sizes.inset }), background(lockScreen.card)]}
+        modifiers={[
+          padding({ all: sizes.inset }),
+          background(content.lockScreen.card),
+        ]}
       >
-        {words(lockScreen)}
+        {words(content.lockScreen)}
         <Spacer />
-        {controls(lockScreen)}
+        {controls(content.lockScreen)}
       </HStack>
     ),
     compactLeading: waveform(content.island, sizes.compactWaveform),

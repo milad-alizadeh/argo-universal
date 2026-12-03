@@ -34,22 +34,15 @@ interface Pair {
   dark: string;
 }
 
+// Stands in for the system's adaptive colour: both themes' colours, kept apart.
 const pair = (light: string, dark: string): Pair => ({ light, dark });
 
 const contentOf = (
   conversationId: string | undefined,
   microphoneMuted: boolean,
   themes: Parameters<typeof liveActivityContent>[1] = colors,
-): LiveActivityContent | undefined =>
-  liveActivityContent({ conversationId, microphoneMuted }, themes);
-
-// One Lock Screen colour as each appearance draws it.
-const lockScreen = (
-  content: LiveActivityContent | undefined,
-  part: keyof LiveActivityContent['island'],
-): Pair | undefined =>
-  content &&
-  pair(content.lockScreen.light[part], content.lockScreen.dark[part]);
+): LiveActivityContent<Pair> | undefined =>
+  liveActivityContent({ conversationId, microphoneMuted }, themes, pair);
 
 // Colour strings are built here, not written out, as the theme hands them over.
 const fn = (name: string, ...channels: (number | string)[]): string =>
@@ -90,16 +83,12 @@ describe("the Conversation Live Activity's content", () => {
       microphoneLabel: 'Mute microphone',
       title: 'Conversation',
     });
-    expect(lockScreen(live, 'waveform')).toEqual(
-      pair('light --color-speech', 'dark --color-speech'),
-    );
-    expect(lockScreen(live, 'microphone')).toEqual(
-      pair(ink, 'dark --color-foreground'),
-    );
-    expect(lockScreen(live, 'title')).toEqual(
-      pair(ink, 'dark --color-foreground'),
-    );
-    expect(lockScreen(live, 'card')).toEqual(pair(white, 'dark --color-card'));
+    expect(live?.lockScreen).toMatchObject({
+      waveform: pair('light --color-speech', 'dark --color-speech'),
+      microphone: pair(ink, 'dark --color-foreground'),
+      title: pair(ink, 'dark --color-foreground'),
+      card: pair(white, 'dark --color-card'),
+    });
   });
 
   it('draws a muted call in the danger colour, with a slashed mic that offers to unmute', () => {
@@ -111,13 +100,11 @@ describe("the Conversation Live Activity's content", () => {
       microphoneLabel: 'Unmute microphone',
       title: 'Muted',
     });
-    expect(lockScreen(muted, 'waveform')).toEqual(
-      pair('light --color-tertiary', 'dark --color-tertiary'),
-    );
-    expect(lockScreen(muted, 'microphone')).toEqual(
-      pair(lightDanger, darkDanger),
-    );
-    expect(lockScreen(muted, 'title')).toEqual(pair(lightDanger, darkDanger));
+    expect(muted?.lockScreen).toMatchObject({
+      waveform: pair('light --color-tertiary', 'dark --color-tertiary'),
+      microphone: pair(lightDanger, darkDanger),
+      title: pair(lightDanger, darkDanger),
+    });
   });
 
   it("sits a muted mic on a wash of the danger colour, stronger on the dark theme's ground", () => {
@@ -129,13 +116,13 @@ describe("the Conversation Live Activity's content", () => {
     const darkWash = fn('rgba', 250, 100, 100, '0.240');
     const muted = contentOf('c1', true, themes);
 
-    expect(lockScreen(muted, 'microphoneCircle')).toEqual(
+    expect(muted?.lockScreen.microphoneCircle).toEqual(
       pair(fn('rgba', 200, 0, 10, '0.120'), darkWash),
     );
     expect(muted?.island.microphoneCircle).toBe(darkWash);
-    expect(
-      lockScreen(contentOf('c1', false, themes), 'microphoneCircle'),
-    ).toEqual(pair('light --color-muted-hover', 'dark --color-muted'));
+    expect(contentOf('c1', false, themes)?.lockScreen.microphoneCircle).toEqual(
+      pair('light --color-muted-hover', 'dark --color-muted'),
+    );
   });
 
   it('draws the Dynamic Island white on black whatever the appearance, and red when muted', () => {
@@ -158,10 +145,10 @@ describe("the Conversation Live Activity's content", () => {
     const live = contentOf('c1', false);
     const muted = contentOf('c1', true);
 
-    expect(lockScreen(muted, 'endCircle')).toEqual(
+    expect(muted?.lockScreen.endCircle).toEqual(
       pair('light --color-primary', 'dark --color-primary'),
     );
-    expect(lockScreen(muted, 'endGlyph')).toEqual(pair(white, ink));
+    expect(muted?.lockScreen.endGlyph).toEqual(pair(white, ink));
     expect(muted?.island.endGlyph).toBe(live?.island.endGlyph);
     expect(muted?.endTarget).toBe(live?.endTarget);
   });
