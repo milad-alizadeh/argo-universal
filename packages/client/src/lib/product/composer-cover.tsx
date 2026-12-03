@@ -38,6 +38,9 @@ export const ComposerPillLift = createContext(0);
 // How far the Composer covers the Feed's end: its overlap, or under iOS 26's glass Composer, the whole Composer area.
 export const ComposerCover = createContext(composerOverlap);
 
+// Light above the Composer changes the Feed fade without lifting its floating controls.
+export const ComposerGlowFade = createContext(0);
+
 // Where the system draws Liquid Glass, the phone Composer is glass, laid over the Feed's end.
 export function useGlassComposer(): boolean {
   const contentWide = useContentWide();
@@ -59,9 +62,11 @@ export interface FeedEndClearance {
 export function useFeedEndClearance(): FeedEndClearance {
   const cover = useContext(ComposerCover);
   const lift = useContext(ComposerPillLift);
+  const glow = useContext(ComposerGlowFade);
+  const gap = useSpacing(feedEndGap);
 
   return {
-    endSpace: cover + useSpacing(feedEndGap) + lift,
+    endSpace: cover + Math.max(gap, glow) + lift,
     composerTop: cover,
     floatingBottom: cover + lift + overlayGap,
     pillBottom: cover + overlayGap,
@@ -113,16 +118,21 @@ export interface ComposerFade {
   depth: number;
 }
 
-// Where the Feed fades out above the Composer. Over a glass Composer it starts at the pills' top and ends at the card's top, so nothing above the pills fades; with no pills, only a short fade above the card, at the Feed's end and away from it alike.
+// The fade ends at the Composer's card. On glass it covers the pills, and during a Conversation it reaches above them into the glow.
 export function useComposerFade(atEnd: boolean): ComposerFade {
   const composerTop = useContext(ComposerCover);
+  const glow = useContext(ComposerGlowFade);
   const pills = useContext(ComposerPills);
   const depth = useComposerFadeDepth(atEnd);
   const shortDepth = useComposerFadeDepth(true);
 
-  if (pills === undefined) return { inset: composerTop, depth };
+  if (pills === undefined)
+    return { inset: composerTop, depth: Math.max(depth, glow) };
 
-  return { inset: composerTop - pills, depth: pills || shortDepth };
+  return {
+    inset: composerTop - pills,
+    depth: Math.max(pills || shortDepth, glow + pills),
+  };
 }
 
 /*

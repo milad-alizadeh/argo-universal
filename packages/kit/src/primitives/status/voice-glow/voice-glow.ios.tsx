@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useUniwind } from 'uniwind';
 import {
   type VoiceGlowProps,
+  iosVoiceGlowFadeHeight,
   voiceGlowFadeHeight,
   voiceGlowPlacement,
 } from './voice-glow-props';
@@ -11,17 +12,29 @@ import { VoiceGlowView } from './voice-glow-view';
 // iOS draws VoiceGlowKit in a separate native background behind the Composer.
 export function VoiceGlow(props: VoiceGlowProps): ReactElement {
   const { theme } = useUniwind();
+  const { bottomCover, bottomExtension = 0, children } = props;
+  const anchored = bottomCover !== undefined && children == null;
+  const fadeHeight = anchored ? iosVoiceGlowFadeHeight : voiceGlowFadeHeight;
+  const cover = anchored
+    ? bottomCover + fadeHeight + bottomExtension
+    : bottomCover;
+  const placement = voiceGlowPlacement(cover);
 
   return (
-    <View className="relative" style={voiceGlowPlacement(props.bottomCover)}>
+    <View
+      className="relative"
+      pointerEvents={children == null ? 'none' : undefined}
+      style={placement && [placement, { bottom: -bottomExtension }]}
+    >
       <VoiceGlowView
         active={props.active === true}
         dark={theme === 'dark'}
+        fadeHeight={fadeHeight}
         pointerEvents="none"
         accessibilityElementsHidden
-        style={background}
+        style={anchored ? StyleSheet.absoluteFill : background}
       />
-      {props.children}
+      {children}
     </View>
   );
 }

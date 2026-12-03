@@ -9,9 +9,11 @@ public final class ArgoVoiceGlowModule: Module {
   }
 }
 
-final class ArgoVoiceGlowProps: ExpoSwiftUI.ViewProps {
+final class ArgoVoiceGlowProps: ExpoSwiftUI.ViewProps, ExpoSwiftUI.SafeAreaControllable {
+  var ignoreSafeArea: ExpoSwiftUI.IgnoreSafeArea? = .container
   @Field var active: Bool = false
   @Field var dark: Bool = false
+  @Field var fadeHeight: Double = 96
 }
 
 struct ArgoVoiceGlowView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
@@ -34,11 +36,11 @@ struct ArgoVoiceGlowView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     ) {
       Color.clear
     }
-    // Fade over the 96 points that voice-glow.ios.tsx places above the Composer.
+    // Fade over the same space above the Composer as the Feed does.
     .mask {
       VStack(spacing: 0) {
         LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-          .frame(height: 96)
+          .frame(height: props.fadeHeight)
         Rectangle()
       }
     }
