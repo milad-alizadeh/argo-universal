@@ -55,7 +55,7 @@ export const ShowsOnlyTheCurrentStartupStage: Story = {
 
 export const NamesTheSimulatorModelAndIOSVersionInThePicker: Story = {
   play: async ({ canvas, userEvent }) => {
-    const picker = canvas.getByRole('button', { name: 'Device', exact: true });
+    const picker = canvas.getByRole('button', { name: /^Device$/u });
     const customTitle = 'Checkout QA · iPhone 17 Pro · iOS 27.2';
 
     await expect(picker).toHaveTextContent(customTitle);

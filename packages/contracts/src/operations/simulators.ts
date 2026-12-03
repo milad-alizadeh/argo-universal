@@ -35,7 +35,7 @@ export const simulatorOperations = {
     label: 'Play app in Simulator',
     icon: 'play',
     description:
-      'Start or reuse the Checkout’s Metro Run and open the app on a device. A fitting development build is reused; a native change builds again.',
+      'Open the app on the Checkout’s Metro Run. Reuse the native build if it still matches.',
     params: SimulatorPlayParams,
     result: done,
     tier: 'act',
@@ -94,7 +94,7 @@ export const simulatorOperations = {
     label: 'Read Simulator',
     icon: 'phone',
     description:
-      'Read the Simulator the Session’s Checkout shows: its devices, the one open, what it is doing, and who holds input.',
+      'List iOS devices and read the open device’s phase and input holder.',
     params: SimulatorSessionParams,
     result: SimulatorStatus,
     tier: 'read',
@@ -106,7 +106,7 @@ export const simulatorOperations = {
     label: 'Tap Simulator',
     icon: 'phone',
     description:
-      'Tap the Simulator’s screen at a point given as fractions of its width and height. Refused while a person holds input until they hand it back.',
+      'Tap at fractional screen coordinates. Requires Agent control.',
     params: SimulatorTapParams,
     result: SimulatorInputResult,
     tier: 'act',
@@ -118,7 +118,7 @@ export const simulatorOperations = {
     label: 'Swipe Simulator',
     icon: 'phone',
     description:
-      'Swipe the Simulator’s screen between two points given as fractions of its width and height. Refused while a person holds input until they hand it back.',
+      'Swipe between fractional screen coordinates. Requires Agent control.',
     params: SimulatorSwipeParams,
     result: SimulatorInputResult,
     tier: 'act',
