@@ -242,16 +242,21 @@ export const AReaderAwayFromTheEndSeesNoGlide: Story = {
 };
 
 export const ReducedMotionNeverGlides: Story = {
-  beforeEach: reduceMotion,
   render: () => <StreamingFeed />,
-  play: async ({ canvas, canvasElement }) => {
-    const reader = await openAtEnd(canvas, canvasElement);
+  play: async ({ mount, canvasElement }) => {
+    const restoreMotion = await reduceMotion();
 
-    await sendChunk(canvas, 1);
+    try {
+      const canvas = await mount();
+      const reader = await openAtEnd(canvas, canvasElement);
+      await sendChunk(canvas, 1);
 
-    // The list still follows at once, and the frames after its scroll bring no glide.
-    await waitFor(() => expect(scrolledToEnd(reader.scroll)).toBe(true));
-    await afterTwoFrames();
-    await expect(reader.glides()).toBe(0);
+      // The list still follows at once, and the frames after its scroll bring no glide.
+      await waitFor(() => expect(scrolledToEnd(reader.scroll)).toBe(true));
+      await afterTwoFrames();
+      await expect(reader.glides()).toBe(0);
+    } finally {
+      await restoreMotion();
+    }
   },
 };
