@@ -64,6 +64,8 @@ Where the canon cannot apply as written, these are the recorded applications (ow
 
 13. **Kit-styling allowlist.** The shrinking allowlist in `tooling/oxlint/kit-styling-allowlist.json` is an accepted exception to "debt lists go" (owner, 2026-10-14, Spec 0015 #724). It names the files that still pass `className`, `style` or a `*ClassName` slot to kit components, which [ADR-0020](0020-argo-owns-its-primitives.md) bans outside `@repo/kit`. `tools/check-rule-allowlists.mts` keeps it honest: once the list is on main it only shrinks, and a file with no findings must leave it.
 
+14. **Widget layout functions.** Expo Widgets copies the source text of a function marked `'widget'` into the widget extension and runs it there, so that function cannot call a helper defined outside it. The Conversation Live Activity's layout, `conversation-live-activity-layout.tsx`, therefore holds its own helpers: that one file has a 110-line function cap and no `unicorn/consistent-function-scoping` (owner, 2026-12-03). Everything the layout can compute outside the widget runtime, its colours and words, is computed in the App and handed over as content.
+
 Enforcement lands through a spec issue, folder by folder, so CI stays green.
 
 ## Considered Options
