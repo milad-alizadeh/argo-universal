@@ -2,18 +2,14 @@ import { renderCounter } from '@repo/kit/mocks/render-counts';
 import { Text } from '@repo/kit/primitives/content/text';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
-import { Profiler, useCallback, useEffect, useState } from 'react';
-import { TextInput } from 'react-native';
+import { Profiler, useState } from 'react';
+import { Pressable, TextInput } from 'react-native';
 import { expect, waitFor } from 'storybook/test';
 import { conversationIsOpenHere } from '#features/composer';
 import { SessionLayout } from '#lib/product/session-layout';
 import { FakeConversationConnection } from '../../../../mocks/conversation/fake-conversation-connection';
-import { conversationLevel } from '../types/conversation-connection';
+import { useSessionPageConversation } from '../hooks/use-session-page-conversation';
 import { sessionConversation } from './session-conversation';
-import {
-  type DrawEdge,
-  sessionPageConversation,
-} from './session-conversation-page';
 import { callIn, inputOf, statusOf } from './session-conversation.test.mocks';
 
 const meta = {
@@ -35,48 +31,31 @@ type Story = StoryObj<typeof meta>;
 
 const connection = new FakeConversationConnection();
 
-// Puts the level on a call's slot, as the Composer's edge does.
-const withLevel: DrawEdge = (slot, _status, level) =>
-  conversationIsOpenHere(slot) ? { ...slot, ...(level && { level }) } : slot;
-
-interface Ticker {
-  tick: (() => void) | null;
-}
-
-const ticker: Ticker = { tick: null };
-
 const renders = renderCounter('session-glow');
 
-/*
- * The Session page the Conversation belongs to, drawn again each second as its clock ticks and its Feed grows,
- * with the slot built the way `useSessionConversation` builds it: one level getter for the connection.
- */
 function TickingSession(
   props: React.ComponentProps<typeof SessionLayout>,
 ): React.JSX.Element {
   const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    ticker.tick = (): void => setSeconds((ticked) => ticked + 1);
-
-    return (): void => {
-      ticker.tick = null;
-    };
-  }, []);
 
   const input = inputOf(statusOf(callIn('s1')), 's1');
-  const level = useCallback(() => conversationLevel(connection), []);
-
-  const page = sessionPageConversation(
+  const page = useSessionPageConversation(
     connection,
     sessionConversation({ ...input, now: input.now + seconds * 1000 }),
-    { drawEdge: withLevel, level },
   );
 
   return (
     <Profiler id={renders.id} onRender={renders.onRender}>
       <SessionLayout
         {...props}
-        feed={<Text>{`Feed after ${seconds} s`}</Text>}
+        feed={
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setSeconds(seconds + 1)}
+          >
+            <Text>{`Feed after ${seconds} s`}</Text>
+          </Pressable>
+        }
         conversation={
           conversationIsOpenHere(page.conversation)
             ? page.conversation
@@ -92,7 +71,7 @@ const ticks = 3;
 // Staying on the Session the Conversation belongs to never draws its glow again: only the Conversation's levels move it.
 export const GlowDoesNotRenderWhileTheSessionUpdates: Story = {
   render: (args) => <TickingSession {...args} />,
-  play: async ({ canvas, canvasElement }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await canvas.findByText('Feed after 0 s');
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-voice-beam]')).not.toBeNull(),
@@ -100,7 +79,9 @@ export const GlowDoesNotRenderWhileTheSessionUpdates: Story = {
 
     const counts = await renders.during(canvasElement, async () => {
       for (let tick = 1; tick <= ticks; tick += 1) {
-        ticker.tick?.();
+        await userEvent.click(
+          canvas.getByRole('button', { name: `Feed after ${tick - 1} s` }),
+        );
         await canvas.findByText(`Feed after ${tick} s`);
       }
     });
