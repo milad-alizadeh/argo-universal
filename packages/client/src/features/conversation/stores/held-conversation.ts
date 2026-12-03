@@ -1,4 +1,7 @@
-import type { VoiceLevels } from '../types/conversation-connection';
+import type {
+  VoiceLevels,
+  VoiceSpectrum,
+} from '../types/conversation-connection';
 import {
   MicrophoneUnavailable,
   type Microphone,
@@ -120,6 +123,14 @@ export class HeldConversation<Stream = MediaStream> {
       input: this.microphone.level?.() ?? 0,
       output: this.playback?.level?.() ?? 0,
     };
+  }
+
+  public spectrum(into: VoiceSpectrum): void {
+    into.input.fill(0);
+    into.output.fill(0);
+    this.microphone.spectrum?.(into.input);
+
+    this.playback?.spectrum?.(into.output);
   }
 
   public release(): void {

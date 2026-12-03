@@ -1,3 +1,6 @@
+import type { SharedValue } from 'react-native-reanimated';
+import type { VoiceBands } from './conversation-connection';
+
 // The microphone as the connection uses it: something to let go of. The browser's own carries the sound.
 export interface Microphone {
   stop: () => void;
@@ -6,6 +9,7 @@ export interface Microphone {
   setGain: (gain: number) => void;
   // Web's analyser level, from 0 to 1. A phone reads the peer's native stats instead.
   level?: () => number;
+  spectrum?: (into: Float32Array) => void;
 }
 
 // The voice as it plays: something to silence, to move to another speaker, and to let go of.
@@ -16,6 +20,7 @@ export interface VoicePlayback {
   // null is the system's speaker.
   setSpeaker: (speaker: string | null) => void;
   level?: () => number;
+  spectrum?: (into: Float32Array) => void;
 }
 
 // A peer connection reduced to what a call needs.
@@ -42,6 +47,7 @@ export interface ConversationEnvironment<Stream = MediaStream> {
   playVoice: (stream: Stream, speaker: string | null) => VoicePlayback;
   // Plays a voice's sample from its address on this speaker, or the system's for null.
   playSample: (url: string, speaker: string | null) => VoicePlayback;
+  bands?: SharedValue<VoiceBands>;
 }
 
 // The microphone was refused or is missing; the call cannot start.

@@ -1,5 +1,7 @@
 import { listenerSet } from '@repo/kit/listener-set';
 import {
+  silentSpectrum,
+  type VoiceSpectrum,
   type ConversationConnection,
   type VoiceLevels,
   type ConversationMutes,
@@ -45,6 +47,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   private devices = systemDevices;
   // The volume and gain the person chose; every call starts with them.
   private sound: HeldSound = { volume: 1, gain: 1 };
+  private readonly buffers = silentSpectrum();
   private readonly store = new ConversationMuteStore();
 
   public constructor(
@@ -170,6 +173,20 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
 
   public levels(): VoiceLevels {
     return this.held?.levels() ?? noLevels;
+  }
+
+  public get bands(): ConversationConnection['bands'] {
+    return this.environment.bands;
+  }
+
+  public spectrum(): VoiceSpectrum {
+    if (this.held) this.held.spectrum(this.buffers);
+    else {
+      this.buffers.input.fill(0);
+      this.buffers.output.fill(0);
+    }
+
+    return this.buffers;
   }
 
   public close(): void {

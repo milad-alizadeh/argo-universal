@@ -1,8 +1,9 @@
 import { InspectorControlsContext } from '@repo/kit/primitives/scaffolds/inspector';
+import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, View, type ViewProps, type ViewStyle } from 'react-native';
-import { FrameBackground } from '#lib/product/frame-background';
+import { useConversationBackgroundVisible } from '#lib/product/conversation-background';
 import {
   FramePane,
   type FramePaneProps,
@@ -236,10 +237,16 @@ const frameEdges = (parts: ScaffoldParts): FrameEdges =>
 export type ScaffoldFrameProps = PropsWithChildren<{ parts: ScaffoldParts }>;
 
 // The sidebar's panel runs up beside the title bar, so the page and the sidebar each set their own top.
-const frameViewProps = (parts: ScaffoldParts): ViewProps => ({
+const frameViewProps = (
+  parts: ScaffoldParts,
+  showBackground: boolean,
+): ViewProps => ({
   // Named for the Size class it lays out, such as `wide-frame`.
   testID: `${parts.scaffold.sizeClass}-frame`,
-  className: 'flex-1 flex-row overflow-hidden bg-content',
+  className: cn(
+    'flex-1 flex-row overflow-hidden',
+    !showBackground && 'bg-content',
+  ),
   onLayout: parts.layout.onLayout,
 });
 
@@ -254,14 +261,13 @@ export function ScaffoldFrame({
   children,
 }: ScaffoldFrameProps): React.JSX.Element {
   const { before, after } = frameEdges(parts);
+  const showBackground = useConversationBackgroundVisible();
 
   return (
-    <View {...frameViewProps(parts)}>
-      <FrameBackground>
-        {before}
-        <View className="min-w-0 flex-1">{children}</View>
-        {after}
-      </FrameBackground>
+    <View {...frameViewProps(parts, showBackground)}>
+      {before}
+      <View className="min-w-0 flex-1">{children}</View>
+      {after}
     </View>
   );
 }

@@ -10,6 +10,7 @@ import {
   type EdgeInsets,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
+import { useConversationBackgroundVisible } from '../conversation-background';
 
 const allEdges: readonly Edge[] = ['top', 'right', 'bottom', 'left'];
 
@@ -78,11 +79,16 @@ export interface ScreenProps extends ViewProps {
 export function Screen(screenProps: ScreenProps): React.JSX.Element {
   const { safeArea, edges, style, background, ...props } = screenProps;
   const padding = useSafeAreaPadding({ safeArea, edges });
+  const showBackground = useConversationBackgroundVisible();
 
   return (
     <View
       {...props}
-      className={cn('flex-1 bg-content', props.className)}
+      className={cn(
+        'flex-1 bg-content',
+        props.className,
+        showBackground && 'bg-transparent',
+      )}
       style={[{ minHeight: 0 }, padding, style]}
     >
       {background}

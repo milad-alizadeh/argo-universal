@@ -32,6 +32,10 @@ class FakeMicrophone implements Microphone {
   public level(): number {
     return this.muted ? 0 : 0.4;
   }
+
+  public spectrum(into: Float32Array): void {
+    into.fill(this.level());
+  }
 }
 
 class FakePlayback implements VoicePlayback {
@@ -57,6 +61,10 @@ class FakePlayback implements VoicePlayback {
 
   public level(): number {
     return this.voiceLevel;
+  }
+
+  public spectrum(into: Float32Array): void {
+    into.fill(this.level());
   }
 }
 

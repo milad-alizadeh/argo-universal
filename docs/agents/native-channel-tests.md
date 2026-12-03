@@ -10,7 +10,7 @@ The sockets (`ChannelSocket.swift`, `ArgoChannelModule.*`) are not covered; they
 
 ## Conversation levels
 
-On a phone, a native timer in `apps/universal-app/modules/argo-conversation-levels` reads the peer connection's stats. VoiceGlow reads the latest sample in the native renderer.
+On a phone, a native timer in `apps/universal-app/modules/argo-conversation-levels` reads the peer connection's stats. VoiceGlow reads the latest sample in the native renderer. The Session row's waveform reads the same samples through a worklet on the UI runtime.
 
 - **The vectors** are `fixtures/level-vectors.json`: stats reports and the levels each holds, written by hand and read by both cores.
 - **iOS** (`ios/LevelCore.swift`): `swift test` in `modules/argo-conversation-levels/swift-tests`.
