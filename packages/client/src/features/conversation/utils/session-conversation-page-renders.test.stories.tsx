@@ -5,21 +5,22 @@ import type * as React from 'react';
 import { Profiler, useCallback, useEffect, useState } from 'react';
 import { TextInput } from 'react-native';
 import { expect, waitFor } from 'storybook/test';
-import {
-  type ComposerConversation,
-  conversationIsOpenHere,
-} from '#features/composer';
+import { conversationIsOpenHere } from '#features/composer';
 import { SessionLayout } from '#lib/product/session-layout';
 import { FakeConversationConnection } from '../../../../mocks/conversation/fake-conversation-connection';
 import { conversationLevel } from '../types/conversation-connection';
 import { sessionConversation } from './session-conversation';
-import { sessionPageConversation } from './session-conversation-page';
+import {
+  type DrawEdge,
+  sessionPageConversation,
+} from './session-conversation-page';
 import { callIn, inputOf, statusOf } from './session-conversation.test.mocks';
 
 const meta = {
-  title: 'Tests/Conversation/SessionGlowRenders',
+  title: 'Tests/Conversation/SessionConversationPageRenders',
   component: SessionLayout,
-  tags: ['!autodocs'], // A render-count test, not a state to document.
+  // A render-count test, not a state to document.
+  tags: ['!autodocs'],
   parameters: { screenPreview: true },
   args: {
     header: <Text>Session</Text>,
@@ -35,14 +36,14 @@ type Story = StoryObj<typeof meta>;
 const connection = new FakeConversationConnection();
 
 // Puts the level on a call's slot, as the Composer's edge does.
-const withLevel = (
-  slot: ComposerConversation | undefined,
-  _status: unknown,
-  level: (() => number) | undefined,
-): ComposerConversation | undefined =>
+const withLevel: DrawEdge = (slot, _status, level) =>
   conversationIsOpenHere(slot) ? { ...slot, ...(level && { level }) } : slot;
 
-const ticker: { tick: (() => void) | null } = { tick: null };
+interface Ticker {
+  tick: (() => void) | null;
+}
+
+const ticker: Ticker = { tick: null };
 
 const renders = renderCounter('session-glow');
 
@@ -64,6 +65,7 @@ function TickingSession(
 
   const input = inputOf(statusOf(callIn('s1')), 's1');
   const level = useCallback(() => conversationLevel(connection), []);
+
   const page = sessionPageConversation(
     connection,
     sessionConversation({ ...input, now: input.now + seconds * 1000 }),
