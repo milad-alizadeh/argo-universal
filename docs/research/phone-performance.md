@@ -232,7 +232,7 @@ Measured results are in "After the fixes on this branch"; the gains below for wo
 
 Follow-ups for the animations removed in 2 and 3, once the rest is smooth:
 
-- **Fade:** fade a newly arrived block as one view (opacity on the UI thread), not each run inside a paragraph.
+- **Fade:** done. Each arriving run fades as one view on the UI thread: the block holds the run's place unseen and a copy of the block, laid over it, fades the run in (`kit/.../markdown/stacked-prose.tsx`). No render, commit or layout while a fade plays; at most four copies of the block being written exist.
 - **Shimmer:** one masked gradient moved with a transform over the line, or a whole-line opacity pulse; either is one view and no layout.
 
 ## Open questions
