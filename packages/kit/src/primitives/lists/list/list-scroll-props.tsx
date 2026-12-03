@@ -15,6 +15,7 @@ function scrollEvents<Item>(
 ): Partial<ScrollFadeListProps<Item>> {
   return {
     onScroll: props.onScroll,
+    viewabilityConfig: props.viewabilityConfig,
     refreshControl: props.refreshControl,
     onEndReached: props.onEndReached,
     onEndReachedThreshold: props.onEndReachedThreshold,

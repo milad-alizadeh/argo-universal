@@ -21,6 +21,7 @@ export type ListProps<Item> = KitProps<'List', string, ReactNode, Item> &
     | 'onEndReached'
     | 'onEndReachedThreshold'
     | 'onScroll'
+    | 'viewabilityConfig'
     | 'estimatedItemSize'
     | 'contentInsetAdjustmentBehavior'
     | 'edges'

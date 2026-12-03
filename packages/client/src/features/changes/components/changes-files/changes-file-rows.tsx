@@ -1,7 +1,8 @@
+import { useViewability } from '@legendapp/list/react-native';
 import { DiffScroll } from '@repo/kit/primitives/content/code';
 import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { DiffFileHeader, isDeletedFile } from '#features/feed';
 import { isSvgPath } from '../../view/changes-images';
@@ -31,6 +32,12 @@ export type RowContext = Pick<
     // The name over a changed image's old side.
     oldLabel: string;
   };
+
+// Prefetched rows can mount above the reader when a fold scrolls back to its header.
+export const diffPageViewability = {
+  id: 'diff-page',
+  itemVisiblePercentThreshold: 100,
+};
 
 type ItemOf<Kind extends ChangesItem['kind']> = Extract<
   ChangesItem,
@@ -94,8 +101,10 @@ export function ChangesRow({
   }
 }
 
+export const pageBoundaryHeight = 1;
+
 function SeparatorRow(): React.JSX.Element {
-  return <View className="h-px bg-border" />;
+  return <View className="bg-border" style={{ height: pageBoundaryHeight }} />;
 }
 
 interface HeaderState {
@@ -162,17 +171,27 @@ interface MoreRowProps {
   onLoadDiff: RowContext['onLoadDiff'];
 }
 
-// Holds a place at the end of the pages so far, so the next is asked for only once the list draws it near the reader.
+// Holds a place at the end of the pages so far, so the next is asked for only once its boundary enters the viewport.
 function MoreRow({
   path,
   nextPages,
   onLoadDiff,
 }: MoreRowProps): React.JSX.Element {
+  const [visible, setVisible] = useState(false);
+  useViewability(
+    ({ isViewable }) => setVisible(isViewable),
+    diffPageViewability.id,
+  );
   useEffect(() => {
-    onLoadDiff(path, nextPages);
-  }, [path, onLoadDiff, nextPages]);
+    if (visible) onLoadDiff(path, nextPages);
+  }, [visible, path, onLoadDiff, nextPages]);
 
-  return <View className="h-px bg-card medium:bg-content" />;
+  return (
+    <View
+      className="bg-card medium:bg-content"
+      style={{ height: pageBoundaryHeight }}
+    />
+  );
 }
 
 function statusText(text: string, tone: 'danger' | 'muted'): React.JSX.Element {

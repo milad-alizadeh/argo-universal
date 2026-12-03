@@ -1,3 +1,4 @@
+import { useDiffContentHeight } from '@repo/kit/primitives/content/code';
 import { List, type ListProps } from '@repo/kit/primitives/lists/list';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
@@ -17,8 +18,11 @@ import type {
   ChangedFile,
   ChangesViewProps,
 } from '../../view/changes-view-props';
+import { fileHunks } from '../../view/file-hunks';
 import {
   ChangesRow,
+  diffPageViewability,
+  pageBoundaryHeight,
   type RowContext,
   type ShownLines,
 } from './changes-file-rows';
@@ -52,6 +56,7 @@ const identity = {
   accessibilityLabel: changedFilesLabel,
   keyExtractor: itemKey,
   getItemType: itemType,
+  viewabilityConfig: diffPageViewability,
   edges: { top: 'never' },
 } satisfies Partial<ListProps<ChangesItem>>;
 
@@ -62,6 +67,17 @@ const identity = {
  */
 export function FileList(props: FileListProps): React.JSX.Element {
   const { folded, ...rows } = useRows(props);
+  const diffHeight = useDiffContentHeight();
+
+  // A long scrolled file must never stand in for the height of the unmeasured diffs above it.
+  const getFixedItemSize = (item: ChangesItem): number | undefined => {
+    if (item.kind === 'separator' || item.kind === 'more')
+      return pageBoundaryHeight;
+
+    return item.kind === 'lines'
+      ? diffHeight(fileHunks(item.pages))
+      : undefined;
+  };
 
   useFirstDiffPages(props, folded);
 
@@ -71,6 +87,9 @@ export function FileList(props: FileListProps): React.JSX.Element {
       {...identity}
       {...listEnd(props, folded)}
       header={props.header}
+      getFixedItemSize={getFixedItemSize}
+      // Legend List invalidates fixed sizes from extraData when pages or spacing change.
+      extraData={{ context: rows.extraData, diffs: props.diffs, diffHeight }}
     />
   );
 }

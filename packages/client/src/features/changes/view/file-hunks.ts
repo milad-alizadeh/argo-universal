@@ -22,5 +22,15 @@ function joinPage(joined: Hunk[], page: Hunks): Hunk[] {
 }
 
 // A file's hunks from its loaded pages, each hunk whole again where a page cut it.
-export const fileHunks = (pages: FileDiffPages['pages']): Hunks =>
-  pages.reduce<Hunk[]>(joinPage, []);
+export function fileHunks(pages: FileDiffPages['pages']): Hunks {
+  const cached = hunksByPages.get(pages);
+
+  if (cached !== undefined) return cached;
+
+  const hunks = pages.reduce<Hunk[]>(joinPage, []);
+  hunksByPages.set(pages, hunks);
+
+  return hunks;
+}
+
+const hunksByPages = new WeakMap<FileDiffPages['pages'], Hunks>();
