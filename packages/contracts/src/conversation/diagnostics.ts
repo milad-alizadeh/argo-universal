@@ -2,11 +2,17 @@ import { z } from 'zod';
 
 const state = z.string().regex(/^[a-zA-Z0-9.,: -]{1,100}$/);
 
+const maxCloseCode = 4999;
+
+const maxCloseReasonLength = 123;
+
+const diagnosticsBatchSize = 32;
+
 const AppDiagnostic = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('socket-close'),
-    code: z.number().int().min(0).max(4999),
-    reason: z.string().max(123),
+    code: z.number().int().min(0).max(maxCloseCode),
+    reason: z.string().max(maxCloseReasonLength),
     side: z.enum(['App', 'Server', 'unknown']),
     pongTimedOut: z.boolean(),
   }),
@@ -30,6 +36,12 @@ const AppDiagnostic = z.discriminatedUnion('kind', [
 
 export type AppDiagnostic = z.infer<typeof AppDiagnostic>;
 
+export const NativeConversationDiagnostic = z.object({
+  kind: z.enum(['network-path', 'audio-interruption']),
+  state,
+  at: z.number().int().nonnegative(),
+});
+
 export const ConversationDiagnostics = z.object({
   conversationId: z.uuid(),
   events: z
@@ -40,7 +52,7 @@ export const ConversationDiagnostics = z.object({
       }),
     )
     .min(1)
-    .max(32),
+    .max(diagnosticsBatchSize),
 });
 
 export type ConversationDiagnostics = z.infer<typeof ConversationDiagnostics>;

@@ -15,6 +15,7 @@ export {
   connectionCloseReport,
   createRpcContext,
   liveConnection,
+  reportConnectionClose,
   type RpcConnection,
   type RpcContext,
 } from './connection';

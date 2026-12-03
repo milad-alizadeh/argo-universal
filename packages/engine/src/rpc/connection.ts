@@ -31,11 +31,9 @@ export function createRpcContext(
   socket: RpcSocket,
   params?: Record<string, string | undefined> | null,
   identity: RpcIdentity | undefined = identityOf(socket),
-  closeReport?: Promise<string>,
 ): RpcContext {
   const signal = abortOnClose(socket);
   const appInstance = parseAppInstance(params?.['appInstance']);
-  if (closeReport) closeReports.set(signal, closeReport);
 
   if (identity && appInstance)
     appConnections.set(signal, JSON.stringify([identity, appInstance]));
@@ -56,7 +54,15 @@ function parseAppInstance(value: string | undefined): string | undefined {
 }
 
 const appConnections = new WeakMap<AbortSignal, string>();
+
 const closeReports = new WeakMap<AbortSignal, Promise<string>>();
+
+export function reportConnectionClose(
+  signal: AbortSignal,
+  report: Promise<string>,
+): void {
+  closeReports.set(signal, report);
+}
 
 export const connectionCloseReport = (
   signal: AbortSignal,

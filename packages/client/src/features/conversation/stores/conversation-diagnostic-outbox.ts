@@ -3,8 +3,12 @@ import type { AppDiagnostic, ConversationDiagnostics } from '@repo/contracts';
 type Record = ConversationDiagnostics['events'][number] & {
   conversationId: string;
 };
+
 const batchSize = 32;
+
 const retained = 128;
+
+const batchDelayMs = 150;
 
 // Keep the timeline during a disconnect, including when the Server ends the call before the App gets back.
 export class ConversationDiagnosticOutbox {
@@ -15,7 +19,7 @@ export class ConversationDiagnosticOutbox {
 
   public constructor(
     private readonly online: () => boolean,
-    private readonly send: (input: ConversationDiagnostics) => Promise<unknown>,
+    private readonly send: (input: ConversationDiagnostics) => Promise<void>,
   ) {}
 
   public record(
@@ -24,6 +28,7 @@ export class ConversationDiagnosticOutbox {
     at: number,
   ): void {
     this.pending.push({ conversationId, at, event });
+
     if (this.pending.length > retained) this.pending.shift();
     this.ready();
   }
@@ -31,13 +36,15 @@ export class ConversationDiagnosticOutbox {
   public ready = (): void => {
     if (this.sending) {
       this.requestedWhileSending = true;
+
       return;
     }
+
     if (this.timer !== undefined || !this.pending.length) return;
     this.timer = setTimeout(() => {
       this.timer = undefined;
       void this.flush();
-    }, 150);
+    }, batchDelayMs);
   };
 
   public stop = (): void => {
@@ -49,13 +56,22 @@ export class ConversationDiagnosticOutbox {
 
   private async flush(): Promise<void> {
     const first = this.pending[0];
+
     if (!first || !this.online()) return;
-    const { conversationId } = first;
+    this.sending = true;
+    const delivered = await this.deliver(first.conversationId);
+    this.sending = false;
+    const flushAgain = delivered || this.requestedWhileSending;
+    this.requestedWhileSending = false;
+
+    if (flushAgain) this.ready();
+  }
+
+  private async deliver(conversationId: string): Promise<boolean> {
     const batch = this.pending
       .filter((row) => row.conversationId === conversationId)
       .slice(0, batchSize);
-    this.sending = true;
-    let delivered = false;
+
     try {
       await this.send({
         conversationId,
@@ -63,15 +79,11 @@ export class ConversationDiagnosticOutbox {
       });
       const sent = new Set(batch);
       this.pending = this.pending.filter((row) => !sent.has(row));
-      delivered = true;
+
+      return true;
     } catch {
       // The next event or Connection opening can send the backlog again.
-      return;
-    } finally {
-      this.sending = false;
-      const flushAgain = delivered || this.requestedWhileSending;
-      this.requestedWhileSending = false;
-      if (flushAgain) this.ready();
+      return false;
     }
   }
 }

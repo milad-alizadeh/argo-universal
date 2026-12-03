@@ -34,6 +34,8 @@ export type { ConversationsPort } from './conversations-port';
 
 type CallStart = Extract<ConversationEvent, { type: 'call.start' }>;
 
+const retainedDiagnosticOwners = 8;
+
 /* The Conversation machine behind its Operations: the machine alone decides whether a start or an end may act. */
 export class Conversations implements ConversationsPort {
   // Allow a brief backlog to arrive after the call ended, from the same App only.
@@ -59,8 +61,10 @@ export class Conversations implements ConversationsPort {
     connection: AbortSignal,
   ): void {
     const app = appOfConnection(connection);
+
     if (!app || this.diagnosticOwners.get(conversationId) !== app) return;
     const { log } = this.snapshot().context;
+
     for (const event of events)
       log(
         `Conversation ${conversationId}: App diagnostic ${JSON.stringify(event)}`,
@@ -88,28 +92,38 @@ export class Conversations implements ConversationsPort {
   ): Promise<ConversationStartOutput> {
     await this.requireStartable();
     const event = await this.callStart(input, connection);
-    const { conversationId } = event;
-
     connection?.throwIfAborted();
 
     if (input.replaceConversationId) this.replaceLostPeer(input, connection);
     this.actor.send(event);
-    requireBegun(this.snapshot(), conversationId);
+    requireBegun(this.snapshot(), event.conversationId);
     this.devices.used(connection);
 
     const answer = answerOf(
       await waitFor(this.actor, startSettled),
-      conversationId,
+      event.conversationId,
     );
-    const app = connection && appOfConnection(connection);
-    if (app) {
-      this.diagnosticOwners.set(conversationId, app);
-      if (this.diagnosticOwners.size > 8) {
-        const oldest = this.diagnosticOwners.keys().next().value;
-        if (oldest) this.diagnosticOwners.delete(oldest);
-      }
-    }
+
+    this.rememberDiagnosticOwner(event.conversationId, connection);
+
     return answer;
+  }
+
+  private rememberDiagnosticOwner(
+    conversationId: string,
+    connection: AbortSignal | undefined,
+  ): void {
+    const app = connection && appOfConnection(connection);
+
+    if (!app) return;
+
+    this.diagnosticOwners.set(conversationId, app);
+
+    if (this.diagnosticOwners.size <= retainedDiagnosticOwners) return;
+
+    const oldest = this.diagnosticOwners.keys().next().value;
+
+    if (oldest) this.diagnosticOwners.delete(oldest);
   }
 
   private replaceLostPeer(

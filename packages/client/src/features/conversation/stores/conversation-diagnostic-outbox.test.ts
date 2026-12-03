@@ -1,3 +1,4 @@
+import type { ConversationDiagnostics } from '@repo/contracts';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ConversationDiagnosticOutbox } from './conversation-diagnostic-outbox';
 
@@ -6,7 +7,11 @@ afterEach(() => vi.useRealTimers());
 it('sends the original timestamps and Conversation IDs after a Connection returns', async () => {
   vi.useFakeTimers();
   let online = false;
-  const send = vi.fn().mockResolvedValue(undefined);
+
+  const send = vi
+    .fn<(input: ConversationDiagnostics) => Promise<void>>()
+    .mockImplementation(async () => {});
+
   const outbox = new ConversationDiagnosticOutbox(() => online, send);
   const path = { kind: 'network-path', state: 'satisfied,cellular' } as const;
   const ice = { kind: 'ice', state: 'connected' } as const;
@@ -27,10 +32,12 @@ it('sends the original timestamps and Conversation IDs after a Connection return
 it('retries pending events when the Connection returns before the old send rejects', async () => {
   vi.useFakeTimers();
   const firstSend = Promise.withResolvers<void>();
+
   const send = vi
-    .fn()
+    .fn<(input: ConversationDiagnostics) => Promise<void>>()
     .mockReturnValueOnce(firstSend.promise)
-    .mockResolvedValueOnce(undefined);
+    .mockImplementationOnce(async () => {});
+
   const outbox = new ConversationDiagnosticOutbox(() => true, send);
   outbox.record('call', { kind: 'app-state', state: 'active' }, 1);
   await vi.runAllTimersAsync();

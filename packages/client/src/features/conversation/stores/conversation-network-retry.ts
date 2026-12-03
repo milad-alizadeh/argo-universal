@@ -1,5 +1,4 @@
-// A path that becomes usable can release a pending retry. An initial snapshot
-// or duplicate update says nothing changed.
+// A path that becomes usable can release a pending retry. Skip the initial snapshot and duplicate updates.
 export function retryOnConversationPathChange(
   retry: () => void,
 ): (path: string) => void {
@@ -8,6 +7,7 @@ export function retryOnConversationPathChange(
   return (path) => {
     const changed = previous !== undefined && previous !== path;
     previous = path;
+
     if (changed && (path === 'satisfied' || path.startsWith('satisfied,')))
       retry();
   };

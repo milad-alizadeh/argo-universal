@@ -24,7 +24,7 @@ describe('the Server’s log of a call’s end', () => {
   it('says how every call ended, how long it ran and what the provider noted', async () => {
     const work = await startConversationWork([]);
     await work.start();
-    work.provider.call.note('link closed 1006');
+    work.provider.call.note('link closed 1006', true);
     await expect
       .poll(() => conversationLog(work.host.home))
       .toMatch(/Conversation [\da-f-]+: Provider closure: link closed 1006/);
@@ -48,9 +48,11 @@ describe('the Server’s log of a call’s end', () => {
     const work = await startConversationWork([]);
     await work.start();
     const { conversation } = await work.host.caller.conversation.status();
+
     const note =
       'session.closed {"reason":"expired","usage":{"audio_duration_ms":0}}';
-    work.provider.call.note(note);
+
+    work.provider.call.note(note, true);
     work.provider.call.close('ended');
 
     await endedWith(work, 'provider-closed');

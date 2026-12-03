@@ -71,6 +71,7 @@ export const watchConnection = fromCallback<ConversationEvent, ConnectionWatch>(
     const app = signal && appOfConnection(signal);
     let deadline = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
+
     const expired = (): void => {
       if (deadline !== 0) input.log('App reconnect grace ended: expired');
       deadline = 0;
@@ -79,8 +80,10 @@ export const watchConnection = fromCallback<ConversationEvent, ConnectionWatch>(
 
     const gone = (): void => {
       const report = signal && connectionCloseReport(signal);
+
       if (report) void report.then(input.log);
       else input.log('App connection closed without a WebSocket close report');
+
       if (!app) return expired();
       deadline = performance.now() + appReconnectGraceMs;
       input.log(`App reconnect grace started (${appReconnectGraceMs} ms)`);
@@ -101,6 +104,7 @@ export const watchConnection = fromCallback<ConversationEvent, ConnectionWatch>(
         return;
 
       clearTimeout(timer);
+
       if (deadline !== 0) input.log('App reconnect grace ended: reattached');
       deadline = 0;
       signal?.removeEventListener('abort', gone);
@@ -114,6 +118,7 @@ export const watchConnection = fromCallback<ConversationEvent, ConnectionWatch>(
 
     return (): void => {
       clearTimeout(timer);
+
       if (deadline !== 0)
         input.log('App reconnect grace ended: Conversation stopped');
       signal?.removeEventListener('abort', gone);

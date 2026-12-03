@@ -227,7 +227,7 @@ export class FakeConversation<
   }
 
   // Something the provider notes for the Server's log.
-  public note(note: string): void {
-    this.emit({ type: 'trail', note });
+  public note(note: string, closure?: true): void {
+    this.emit({ type: 'trail', note, ...(closure && { closure }) });
   }
 }

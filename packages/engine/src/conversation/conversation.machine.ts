@@ -339,11 +339,8 @@ const conversationSetup = setup({
     recordProviderFailure: assign({ failure: providerFailure }),
     logProviderClosure: ({ context, event }): void => {
       const report = providerEventOf(event);
-      if (
-        report.type === 'trail' &&
-        (report.note.startsWith('link closed ') ||
-          report.note.startsWith('session.closed '))
-      )
+
+      if (report.type === 'trail' && report.closure)
         logConversation(context, `Provider closure: ${report.note}`);
     },
     foldProvider: assign(
