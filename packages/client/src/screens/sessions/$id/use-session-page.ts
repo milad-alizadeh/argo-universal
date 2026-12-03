@@ -20,6 +20,7 @@ import { useChangedSession } from './use-session-changes';
 import { useSessionLink } from './use-session-link';
 import { useSessionReadOptions } from './use-session-read-options';
 import { useSessionRuns } from './use-session-runs';
+import { useSessionSimulator } from './use-session-simulator';
 import { useWithSessionBar } from './use-with-session-bar';
 import { useWithSessionPullRequests } from './use-with-session-pull-requests';
 import {
@@ -147,6 +148,27 @@ const withAgentFeed = (
 const hasFollowUps = (schedules: ConnectedFeed['schedules']): boolean =>
   schedules.canCreate || schedules.items.length > 0;
 
+interface CheckoutWork {
+  runs: ReturnType<typeof useSessionRuns>;
+  simulator: ReturnType<typeof useSessionSimulator>;
+}
+
+// What the Checkout runs, and its Simulator, both watched only while the Session is shown, open and unarchived.
+function useCheckoutWork(
+  sessionId: string,
+  shown: false | ConnectedFeed,
+): CheckoutWork {
+  const active =
+    shown !== false &&
+    shown.feed.ready &&
+    shown.feed.snapshot?.archivedAt === null;
+
+  return {
+    runs: useSessionRuns(sessionId, active),
+    simulator: useSessionSimulator(sessionId, active),
+  };
+}
+
 function usePageProps(
   page: SessionPage,
   cards: readonly SessionPluginCard[],
@@ -155,12 +177,9 @@ function usePageProps(
   const { sessionId, preview } = page;
   const shown = use(RetainedPageVisibility);
 
-  const runs = useSessionRuns(
+  const { runs, simulator } = useCheckoutWork(
     sessionId,
-    shown &&
-      !preview &&
-      sources.feed.ready &&
-      sources.feed.snapshot?.archivedAt === null,
+    shown && !preview && sources,
   );
 
   const runNames = runs.runs.map(({ name }) => name);
@@ -171,6 +190,7 @@ function usePageProps(
     offeredWith(cards, hasFollowUps(sources.schedules), {
       runNames,
       terminalIds,
+      simulator: simulator.status.available,
     }),
     sources,
   );
@@ -179,5 +199,5 @@ function usePageProps(
 
   const props = pageProps(sessionId, sources, { ...surroundings, ...reads });
 
-  return props.state === 'open' ? { ...props, runs } : props;
+  return props.state === 'open' ? { ...props, runs, simulator } : props;
 }

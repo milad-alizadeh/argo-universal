@@ -5,6 +5,7 @@ import type { OperationsDeps } from './operations';
 import { OperationRunner } from './runner';
 import { createRunStarts } from './runs';
 import { SessionScope } from './session-scope';
+import { createSimulatorInput } from './simulators';
 
 // Every caller's one runner, reading Sessions through the Session directory.
 export function createRunner(deps: OperationsDeps): OperationRunner {
@@ -13,6 +14,7 @@ export function createRunner(deps: OperationsDeps): OperationRunner {
   return new OperationRunner(createImplementations(deps), {
     directory,
     appRunStarts: createRunStarts(deps, true),
+    appSimulatorInput: createSimulatorInput(deps, 'person'),
     screenSight: deps.screenSight,
     requireClearTarget: (sessionId) =>
       deps.sessions.requireClearTarget(sessionId),

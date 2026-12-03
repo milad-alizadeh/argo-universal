@@ -34,6 +34,7 @@ type AcpScenario = ScriptedScenario & { autoExit?: boolean } & Partial<
       | 'voiceIdleMs'
       | 'archiveUndoMs'
       | 'terminalSpawner'
+      | 'simulatorPorts'
     >
   > &
   Pick<
@@ -134,6 +135,7 @@ const scenarioOptions = (scenario: AcpScenario): EngineTestOptions => ({
   voiceIdleMs: scenario.voiceIdleMs,
   archiveUndoMs: scenario.archiveUndoMs,
   terminalSpawner: scenario.terminalSpawner,
+  simulatorPorts: scenario.simulatorPorts,
 });
 
 const fixtureAgents = (

@@ -3,6 +3,7 @@ import {
   useErrorToast,
 } from '@repo/kit/primitives/overlays/toast';
 import { NativeInspectorPlace } from '@repo/kit/primitives/scaffolds/inspector';
+import { SizeClass } from '@repo/kit/size-class/size-class';
 import type * as React from 'react';
 import { use } from 'react';
 import type { ComposerProps } from '#features/composer';
@@ -16,6 +17,7 @@ import {
   sessionOpenFailedTitle,
   type SessionHeaderProps,
   type SessionPanels,
+  SimulatorView,
   type TerminalSignInProps,
 } from '#features/sessions';
 import { ComposerCover } from '#lib/product/composer-cover';
@@ -23,11 +25,14 @@ import { useContentWide } from '#lib/product/content-layout';
 import type { DroppedFiles } from '#lib/product/file-drop/file-drop-pane';
 import { SessionLayout } from '#lib/product/session-layout';
 import { BlankSession } from './blank-session';
+import { simulatorTabKey } from './sections/simulator-section';
 import {
   SessionInspector,
   type SessionInspectorContent,
 } from './session-inspector';
 import { sessionParts } from './session-layout-parts';
+import { PhoneTerminal } from './session-phone-terminal';
+import { runTabKey, terminalTabOf } from './session-terminal-tabs';
 import { useWorkPanels } from './session-work-panels';
 import { useInspectorPanels } from './use-inspector-panels';
 import { usePhoneSheet } from './use-phone-sheet';
@@ -40,7 +45,8 @@ export interface OpenSessionViewProps extends SessionInspectorContent {
   composer: ComposerProps;
   inspectorPanels?: SessionPanels;
   onOpenWorkbench?: () => void;
-  onNewPhoneTerminal?: () => void;
+  // Whether a phone shows the Session's views now, which a blur dismisses.
+  phoneVisible?: boolean;
   // Files dropped on the Session's pane attach to the draft.
   onDropFiles: (dropped: DroppedFiles) => void;
   elicitation?: ElicitationFormProps;
@@ -107,32 +113,58 @@ type PhoneSheet = ReturnType<typeof usePhoneSheet>;
 
 // The header and the Session body share the phone sheet's presentation state.
 function OpenSessionView(session: HeadedSession): React.JSX.Element {
-  const { drawHeader, ...props } = session;
-  const phone = usePhoneSheet(useInspectorPanels(props));
+  const { drawHeader, ...opened } = session;
+  const phone = usePhoneSheet(useInspectorPanels(opened));
+  const props = withTerminalLink(opened, phone.panels);
 
-  const workbench = useSessionWorkbench(props, props.bar);
+  const workbench = useSessionWorkbench(props, phone.panels, props.bar);
 
   return (
     <>
-      {drawHeader(openHeader(props, phone.panels, workbench))}
+      {drawHeader(openHeader(props, phone, workbench))}
       <OpenSessionBody {...props} phone={phone} />
       {workbench.sheet}
     </>
   );
 }
 
+// A failed start offers the Run's own Terminal, which opens in the panels this view holds.
+const withTerminalLink = (
+  props: OpenSessionViewProps,
+  panels: SessionPanels,
+): OpenSessionViewProps => {
+  const { simulator, runs } = props;
+
+  if (!simulator) return props;
+
+  return {
+    ...props,
+    simulator: {
+      ...simulator,
+      onOpenTerminal: (name) => panels.select(runTabKey(name)),
+    },
+    // Play on the Run that starts the app's Metro opens the app in the Simulator, which starts that Run itself.
+    runs: runs && {
+      ...runs,
+      onStart: (name) => {
+        if (name !== simulator.status.appRun) return runs.onStart(name);
+        simulator.onPlay();
+        panels.select(simulatorTabKey);
+      },
+    },
+  };
+};
+
 const openHeader = (
   props: OpenSessionViewProps,
-  inspectorPanels: SessionPanels,
+  phone: PhoneSheet,
   workbench: ReturnType<typeof useSessionWorkbench>,
 ): SessionDetailViewProps => ({
   ...props,
   state: 'open',
-  inspectorPanels,
+  inspectorPanels: phone.panels,
+  phoneVisible: phone.visible,
   onOpenWorkbench: workbench.open,
-  onNewPhoneTerminal: props.runs?.openShell
-    ? (): void => props.runs?.openShell?.(workbench.openShell)
-    : undefined,
 });
 
 type SessionBodyProps = OpenSessionViewProps & { phone: PhoneSheet };
@@ -150,7 +182,11 @@ function OpenSessionBody({
     !nativeInspector && phone.visible,
   );
 
-  const layout = sessionParts(withWork(props, work), phone.panels, wide);
+  const layout = withPhoneTerminal(
+    sessionParts(withWork(props, work), phone.panels, wide),
+    props,
+    phone,
+  );
 
   return (
     <>
@@ -193,3 +229,36 @@ const withWork = (
   feed: work.feed,
   subagents: work.subagents,
 });
+
+// The view that takes the Feed's place on a phone: the Simulator, or the Terminal its panels hold.
+function phoneView(
+  { runs, simulator }: Pick<SessionInspectorContent, 'runs' | 'simulator'>,
+  { panels }: PhoneSheet,
+): React.ReactElement | undefined {
+  const { shown } = panels.state;
+
+  if (shown === simulatorTabKey && simulator?.status.available)
+    return <SimulatorView simulator={simulator} compact />;
+
+  if (runs && shown && terminalTabOf(runs, shown))
+    return <PhoneTerminal controls={runs} panels={panels} tabKey={shown} />;
+
+  return undefined;
+}
+
+// A phone shows the Simulator or the Terminal its panels hold in the Feed's place, with no Composer. Only one holds the slot.
+function withPhoneTerminal(
+  layout: React.ComponentProps<typeof SessionLayout>,
+  content: Pick<SessionInspectorContent, 'runs' | 'simulator'>,
+  phone: PhoneSheet,
+): React.ComponentProps<typeof SessionLayout> {
+  const view = phone.visible ? phoneView(content, phone) : undefined;
+
+  if (!view) return layout;
+
+  return {
+    ...layout,
+    feed: <SizeClass compact={view} wide={layout.feed} />,
+    composer: <SizeClass compact={null} wide={layout.composer} />,
+  };
+}

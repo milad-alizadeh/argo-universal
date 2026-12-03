@@ -19,6 +19,7 @@ import type { HookPort, PluginServerOptions, Plugins } from '../plugins';
 import type { Runs } from '../runs';
 import type { TerminalSpawner } from '../runs';
 import type { OpenSessionsActorRef } from '../sessions';
+import type { SimulatorPorts, Simulators } from '../simulators';
 import type { WriterActorRef } from '../storage';
 import { announceServer } from './announce-server';
 import { createDoors, type Doors } from './doors';
@@ -58,6 +59,8 @@ export interface HttpServerOptions extends PluginServerOptions {
   discoveryName?: string;
   // How a Run's terminal starts; tests substitute one that runs nothing.
   terminalSpawner?: TerminalSpawner;
+  // How the Simulator reaches devices, companions and the Checkout's app; tests substitute scripted ones.
+  simulatorPorts?: SimulatorPorts;
 }
 
 export interface HttpServer {
@@ -83,6 +86,7 @@ export type HttpSetup = {
   localNetworkAccess: LocalNetworkAccess;
   appNavigation: AppNavigation;
   runs: Runs;
+  simulators: Simulators;
 };
 
 export type RoutedSetup = HttpSetup & {

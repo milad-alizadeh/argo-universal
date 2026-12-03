@@ -1085,6 +1085,107 @@ export function generatedOperations(runner: OperationRunner) {
           }),
         ),
     }),
+    simulator: router({
+      select: authenticatedAppProcedure
+        .input(operations['simulator.select'].params)
+        .output(operations['simulator.select'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.select',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      play: authenticatedAppProcedure
+        .input(operations['simulator.play'].params)
+        .output(operations['simulator.play'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.play',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      rebuildNative: authenticatedAppProcedure
+        .input(operations['simulator.rebuildNative'].params)
+        .output(operations['simulator.rebuildNative'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.rebuildNative',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      shutdown: authenticatedAppProcedure
+        .input(operations['simulator.shutdown'].params)
+        .output(operations['simulator.shutdown'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.shutdown',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      takeControl: authenticatedAppProcedure
+        .input(operations['simulator.takeControl'].params)
+        .output(operations['simulator.takeControl'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.takeControl',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      handBack: authenticatedAppProcedure
+        .input(operations['simulator.handBack'].params)
+        .output(operations['simulator.handBack'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.handBack',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      status: publicProcedure
+        .input(operations['simulator.status'].params)
+        .output(operations['simulator.status'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.status',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      tap: authenticatedAppProcedure
+        .input(operations['simulator.tap'].params)
+        .output(operations['simulator.tap'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.tap',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+      swipe: authenticatedAppProcedure
+        .input(operations['simulator.swipe'].params)
+        .output(operations['simulator.swipe'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.swipe',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+    }),
     terminal: router({
       close: authenticatedAppProcedure
         .input(operations['terminal.close'].params)

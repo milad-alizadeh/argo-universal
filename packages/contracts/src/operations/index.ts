@@ -17,6 +17,7 @@ import { registryOperations } from './registry';
 import { runOperations } from './runs';
 import { operationJsonSchema } from './schema-json';
 import { sessionOperations } from './sessions';
+import { simulatorOperations } from './simulators';
 import { terminalOperations } from './terminals';
 import { todoListOperations } from './todo-list';
 import { voiceOperations } from './voice';
@@ -70,6 +71,8 @@ export { ProjectAdded, projectOperations } from './projects';
 
 export { runOperations } from './runs';
 
+export { simulatorOperations } from './simulators';
+
 export { terminalOperations } from './terminals';
 
 export interface OperationDefinition {
@@ -104,6 +107,7 @@ export const operations = {
   ...projectOperations,
   ...projectScheduleOperations,
   ...runOperations,
+  ...simulatorOperations,
   ...terminalOperations,
 } as const satisfies Record<string, OperationDefinition>;
 

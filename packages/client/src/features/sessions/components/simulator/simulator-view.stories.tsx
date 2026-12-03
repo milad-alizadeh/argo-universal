@@ -1,0 +1,117 @@
+import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import type { ReactElement } from 'react';
+import { View } from 'react-native';
+import { fn } from 'storybook/test';
+import type { SessionSimulator } from './simulator-types';
+import { SimulatorView } from './simulator-view';
+import {
+  AppScreen,
+  agentDriving,
+  chooseApp,
+  installedBuild,
+  metroFailed,
+  metroStopped,
+  personInControl,
+  reconnecting,
+  reconnectingLong,
+  startingCached,
+  startingNative,
+  tablet,
+} from './simulator-view-fixtures';
+
+type Props = { simulator: SessionSimulator; compact?: boolean };
+
+// The Inspector's width on a wide window, the full width on a phone.
+function Frame({ simulator, compact }: Props): ReactElement {
+  return (
+    <View
+      className={`h-160 bg-card ${compact ? 'w-97.5' : 'w-frame-inspector'}`}
+    >
+      <SimulatorView simulator={simulator} compact={compact} />
+    </View>
+  );
+}
+
+const simulator = {
+  status: agentDriving,
+  onOpen: fn(),
+  onSelect: fn(),
+  onPlay: fn(),
+  onChoose: fn(),
+  onShutdown: fn(),
+  onTakeControl: fn(),
+  onHandBack: fn(),
+  onOpenTerminal: fn(),
+  onReconnect: fn(),
+  onRebuildNative: fn(),
+  renderScreen: (): ReactElement => <AppScreen />,
+} satisfies SessionSimulator;
+
+const meta = {
+  title: 'Sessions/SimulatorView',
+  component: SimulatorView,
+  render: Frame,
+  args: { simulator },
+  argTypes: {
+    simulator: { control: false },
+    compact: { control: 'boolean' },
+  },
+} satisfies Meta<typeof SimulatorView>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const withStatus = (status: SessionSimulator['status']): Story['args'] => ({
+  simulator: { ...simulator, status },
+});
+
+export const AgentDriving: Story = {};
+
+export const PersonInControl: Story = {
+  args: withStatus(personInControl),
+};
+
+export const InstalledBuild: Story = {
+  args: withStatus(installedBuild),
+};
+
+export const Tablet: Story = { args: withStatus(tablet) };
+
+export const Starting: Story = { args: withStatus(startingNative) };
+
+export const StartingCached: Story = { args: withStatus(startingCached) };
+
+export const Failed: Story = { args: withStatus(metroFailed) };
+
+export const Reconnecting: Story = { args: withStatus(reconnecting) };
+
+export const ReconnectingLong: Story = {
+  args: withStatus(reconnectingLong),
+};
+
+export const ChooseApp: Story = { args: withStatus(chooseApp) };
+
+export const MetroStopped: Story = { args: withStatus(metroStopped) };
+
+export const PhoneAgentDriving: Story = { args: { compact: true } };
+
+export const PhonePersonInControl: Story = {
+  args: { compact: true, ...withStatus(personInControl) },
+};
+
+export const PhoneStarting: Story = {
+  args: { compact: true, ...withStatus(startingNative) },
+};
+
+export const PhoneFailed: Story = {
+  args: { compact: true, ...withStatus(metroFailed) },
+};
+
+export const PhoneReconnecting: Story = {
+  args: { compact: true, ...withStatus(reconnecting) },
+};
+
+export const PhoneChooseApp: Story = {
+  args: { compact: true, ...withStatus(chooseApp) },
+};

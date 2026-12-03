@@ -1,0 +1,29 @@
+import type { SimulatorSkin, SimulatorStatus } from '@repo/contracts';
+import type { ReactNode } from 'react';
+
+// What a Session's Simulator view draws and does. The live video surface is a slot, so a story draws a still screen in its place.
+export interface SessionSimulator {
+  status: SimulatorStatus;
+  // Opens the device the Server picks. Called when the view shows with none open.
+  onOpen: () => void;
+  // Opens a device. The same call is Try again after a failure.
+  onSelect: (udid: string) => void;
+  // Starts or reuses the Checkout's Metro Run and opens the app on the open device. The same call is Try again after a failure.
+  onPlay: () => void;
+  // Runs the app the person picked when discovery found more than one way to run it.
+  onChoose: (candidateId: string) => void;
+  // Shuts a device down. It is never a Run's Stop.
+  onShutdown: (udid: string) => void;
+  onTakeControl: () => void;
+  onHandBack: () => void;
+  // Focuses the failed Run's existing Terminal.
+  onOpenTerminal: (runName: string) => void;
+  // Asks the same device again while the link is down.
+  onReconnect: () => void;
+  // Builds the native app again, even when the cached build fits. Only a development build has one.
+  onRebuildNative?: () => void;
+  // The open device's own chrome, from the Server's Xcode. Null or missing draws the plain frame.
+  skin?: SimulatorSkin | null;
+  // The live video of the open device, which takes the person's touches.
+  renderScreen: () => ReactNode;
+}

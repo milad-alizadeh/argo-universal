@@ -16,6 +16,7 @@ import { mergeRouters, router, routerFactory } from '../rpc';
 import { createRunRouter } from '../runs/router';
 import { createScreenSightRouter } from '../screen-sight';
 import { createShellRouter, Sessions } from '../sessions';
+import { createSimulatorRouter } from '../simulators';
 import { createSystemRouter } from '../system';
 import { attachConversation } from './attach-conversation';
 import type { AppRouterDeps } from './router-deps';
@@ -95,6 +96,7 @@ const createOperationRouters = routerFactory((deps: AppRouterDeps) => {
     ...operations,
     session: mergeRouters(sessions.router, operations.session),
     run: mergeRouters(createRunRouter(deps), operations.run),
+    simulator: mergeRouters(createSimulatorRouter(deps), operations.simulator),
     shell: mergeRouters(createShellRouter(deps), operations.shell),
     conversation: mergeRouters(
       createConversationRouter(deps),

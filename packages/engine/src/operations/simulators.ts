@@ -1,0 +1,70 @@
+import type { SimulatorControl } from '@repo/contracts';
+import type { simulatorOperations } from '@repo/contracts/operations';
+import type { Runs } from '../runs';
+import type { Simulators } from '../simulators';
+import type { OperationImplementations } from './operations';
+
+type SimulatorImplementations = Pick<
+  OperationImplementations,
+  keyof typeof simulatorOperations
+>;
+
+type SimulatorSources = { runs: Runs; simulators: Simulators };
+
+// Taps and swipes as one actor makes them. An Agent's are refused while a person holds input; a person's take it.
+export function createSimulatorInput(
+  { runs, simulators }: SimulatorSources,
+  actor: SimulatorControl,
+): Pick<SimulatorImplementations, 'simulator.tap' | 'simulator.swipe'> {
+  return {
+    'simulator.tap': ({ sessionId, x, y }) =>
+      simulators.tap(runs.sessions.checkout(sessionId), { x, y }, actor),
+    'simulator.swipe': ({ sessionId, ...swipe }) =>
+      simulators.swipe(runs.sessions.checkout(sessionId), swipe, actor),
+  };
+}
+
+export function createSimulatorOperations(
+  sources: SimulatorSources,
+): SimulatorImplementations {
+  const { runs, simulators } = sources;
+
+  return {
+    ...createSimulatorInput(sources, 'agent'),
+    'simulator.status': ({ sessionId }) =>
+      simulators.status(runs.sessions.checkout(sessionId)),
+    'simulator.select': async ({ sessionId, udid }) => {
+      await simulators.select(runs.sessions.checkout(sessionId), { udid });
+
+      return {};
+    },
+    'simulator.play': async ({ sessionId, udid, candidateId }) => {
+      await simulators.play(runs.sessions.checkout(sessionId), {
+        udid,
+        candidateId,
+      });
+
+      return {};
+    },
+    'simulator.rebuildNative': async ({ sessionId }) => {
+      await simulators.rebuildNative(runs.sessions.checkout(sessionId));
+
+      return {};
+    },
+    'simulator.shutdown': async ({ sessionId, udid }) => {
+      await simulators.shutdown(runs.sessions.checkout(sessionId), udid);
+
+      return {};
+    },
+    'simulator.takeControl': async ({ sessionId }) => {
+      simulators.takeControl(runs.sessions.checkout(sessionId));
+
+      return {};
+    },
+    'simulator.handBack': async ({ sessionId }) => {
+      simulators.handBack(runs.sessions.checkout(sessionId));
+
+      return {};
+    },
+  };
+}

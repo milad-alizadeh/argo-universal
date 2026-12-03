@@ -331,6 +331,10 @@ _Avoid_: Dev server, process, job, Background Task
 An interactive terminal that runs in a Checkout on the Server Device: a Run's own, or a shell a person opened. Each one is an Inspector tab.
 _Avoid_: Shell (that was the old name for a Background Task), console, PTY
 
+**Simulator**:
+A device Argo's Server Device runs for a Checkout's app, shown as an Inspector tab or a phone's full-screen view: an iOS Simulator today, iPhone or iPad. Shutting a Simulator down is never a Run's Stop. A person's touch takes input from the Agent until they hand it back.
+_Avoid_: Emulator, preview pane, device (alone), simulator toggle
+
 **Change**:
 One line of work in a Session, named by its branch, at one of five stages: Working, Branch, Open, Merged or Closed. A Session can have several at once.
 _Avoid_: PR, pull request, diff, branch (for the work)

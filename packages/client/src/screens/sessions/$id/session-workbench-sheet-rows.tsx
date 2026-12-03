@@ -24,7 +24,7 @@ export interface WorkbenchRow extends RowAppearance {
   page?: Omit<SheetScreenProps, 'name'>;
   // Another row whose page this row opens, as a card's lines all open the card's one page.
   visits?: WorkbenchRow;
-  // A page the sheet holds outside the Workbench's rows, such as a Run's Terminal.
+  // A page the sheet holds outside the Workbench's rows, such as the Runs page.
   opens?: string | SheetDestination;
   // The row's page is in the sheet, but its section draws it only behind a row that opens the full list.
   hidden?: boolean;

@@ -84,6 +84,8 @@ export const iconSymbols = {
   heart: { sf: 'heart', sfFilled: 'heart.fill', material: 'favorite' },
   hand: { sf: 'hand.raised', material: 'front_hand' },
   improve: { sf: 'lightbulb', material: 'lightbulb' },
+  // A tablet, drawn beside `phone` in a device list.
+  ipad: { sf: 'ipad', material: 'tablet' },
   issue: {
     sf: 'record.circle',
     material: 'adjust',

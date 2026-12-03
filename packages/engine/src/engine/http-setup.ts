@@ -10,6 +10,7 @@ import { PairingRegistrations } from '../pairing/registrations';
 import { PairingTickets } from '../pairing/tickets';
 import { Plugins } from '../plugins';
 import { createRuns, launchTerminal } from '../runs';
+import { createSimulators } from '../simulators';
 import { readServerId } from '../system';
 import { discoveryNameOf } from './announce-server';
 import { httpRouterInput } from './http-router-input';
@@ -128,6 +129,15 @@ async function prepareHttpSetup(
 ): Promise<HttpSetup> {
   const serverId = await readServerId(options.database, options.databaseWriter);
 
+  const runs = createRuns({
+    database: options.database,
+    writer: options.databaseWriter,
+    home: options.home,
+    spawn: options.terminalSpawner ?? launchTerminal,
+    now: options.now ?? Date.now,
+    createId: options.createId,
+  });
+
   return {
     database: options.database,
     blobsFolder: blobsFolderIn(options.home),
@@ -136,14 +146,8 @@ async function prepareHttpSetup(
     plugins: new Plugins(options),
     appNavigation: new AppNavigation({ serverId }),
     localNetworkAccess: networkAccessOf(options),
-    runs: createRuns({
-      database: options.database,
-      writer: options.databaseWriter,
-      home: options.home,
-      spawn: options.terminalSpawner ?? launchTerminal,
-      now: options.now ?? Date.now,
-      createId: options.createId,
-    }),
+    runs,
+    simulators: createSimulators(runs, options.home, options.simulatorPorts),
   };
 }
 

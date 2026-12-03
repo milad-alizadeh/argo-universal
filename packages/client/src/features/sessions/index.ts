@@ -69,6 +69,7 @@ export {
 export {
   closeSessionPanel,
   type SessionPanels,
+  type SessionPanelsState,
   useSessionPanels,
 } from './stores/session-panels';
 
@@ -328,6 +329,13 @@ export {
   WorkbenchRuns,
   type SessionRuns,
 } from './components/session-workbench-runs';
+
+export {
+  SimulatorScreen,
+  type SimulatorScreenProps,
+  SimulatorView,
+  type SessionSimulator,
+} from './components/simulator';
 
 export { ShellTerminalInspector } from './components/shell-terminal-inspector';
 

@@ -37,6 +37,7 @@ type ServerSource = {
     | 'slashCommandsWaitMs'
     | 'discoveryName'
     | 'terminalSpawner'
+    | 'simulatorPorts'
   >;
   self: Pick<AnyActorRef, 'system'>;
 };
@@ -80,6 +81,7 @@ export const serverInput: ServerInput = ({ context, self }) => ({
   operationWaitClock: context.operationWaitClock,
   slashCommandsWaitMs: context.slashCommandsWaitMs,
   terminalSpawner: context.terminalSpawner,
+  simulatorPorts: context.simulatorPorts,
   ...serverConfiguration(context),
   database: openDatabaseOf(context),
 });

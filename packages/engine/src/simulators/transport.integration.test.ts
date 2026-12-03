@@ -1,0 +1,148 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import {
+  SimulatorInputResult,
+  type SimulatorSwipeParams,
+  type SimulatorTapParams,
+} from '@repo/contracts';
+import { expect, it, onTestFinished } from 'vitest';
+import { z } from 'zod';
+import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
+import {
+  createFakeSimulators,
+  type FakeSimulators,
+  ipad,
+  iphone,
+} from '#mocks/fake-simulators';
+import { createFakeTerminals } from '#mocks/fake-terminals';
+
+const web = { name: 'web', command: 'pnpm dev', ready: { pattern: 'Local:' } };
+
+type Started = {
+  caller: Awaited<ReturnType<typeof startAcpEngine>>['caller'];
+  fake: FakeSimulators;
+  terminals: ReturnType<typeof createFakeTerminals>;
+  host: Awaited<ReturnType<typeof startAcpEngine>>;
+  sessionId: string;
+};
+
+async function start(): Promise<Started> {
+  const fake = createFakeSimulators([iphone, ipad]);
+  const terminals = createFakeTerminals();
+
+  const host = await startAcpEngine({
+    steps: [],
+    terminalSpawner: terminals.spawn,
+    simulatorPorts: fake.input,
+  });
+
+  const { caller } = host;
+
+  onTestFinished(terminals.end);
+  const { sessionId } = await caller.session.new(emptySessionInput);
+  const { checkout } = await caller.session.get({ sessionId });
+  await mkdir(join(checkout.path, '.argo'), { recursive: true });
+  await writeFile(
+    join(checkout.path, '.argo', 'run.json'),
+    JSON.stringify({ configurations: [web] }),
+  );
+
+  return { caller, fake, terminals, host, sessionId };
+}
+
+// The Agent's call: an Operation run with the user token, as the CLI does, which is never the App's.
+async function agentRun(
+  host: { url: string; home: string },
+  id: 'simulator.tap' | 'simulator.swipe',
+  params: SimulatorTapParams | SimulatorSwipeParams,
+): Promise<SimulatorInputResult> {
+  const token = (
+    await readFile(join(host.home, 'control.token'), 'utf8')
+  ).trim();
+
+  const response = await fetch(`${host.url}/trpc/operations.run`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ id, params }),
+  });
+
+  const body = z
+    .object({
+      result: z.object({ data: z.object({ result: SimulatorInputResult }) }),
+    })
+    .parse(await response.json());
+
+  return body.result.data.result;
+}
+
+it('opens a device for the Session, and leaves the Checkout’s Run running when the device shuts down', async () => {
+  const { caller, fake, terminals, sessionId } = await start();
+
+  const starting = caller.run.start({ sessionId, name: 'web' });
+  const terminal = await terminals.next();
+  terminal.print('Local:\r\n');
+  await starting;
+
+  await caller.simulator.select({ sessionId, udid: iphone.udid });
+
+  await expect(caller.simulator.status({ sessionId })).resolves.toMatchObject({
+    available: true,
+    selected: iphone.udid,
+    phase: { kind: 'live' },
+  });
+
+  await caller.simulator.shutdown({ sessionId, udid: iphone.udid });
+
+  expect(fake.calls).toContain(`shutdown ${iphone.udid}`);
+
+  await expect(caller.run.status({ sessionId })).resolves.toMatchObject({
+    configurations: [{ name: 'web', status: 'ready' }],
+  });
+});
+
+it('refuses the Agent’s tap after a person touches, until the person hands back', async () => {
+  const { caller, fake, host, sessionId } = await start();
+
+  await caller.simulator.select({ sessionId, udid: iphone.udid });
+
+  await expect(
+    agentRun(host, 'simulator.tap', { sessionId, x: 0.5, y: 0.5 }),
+  ).resolves.toMatchObject({ accepted: true, control: 'agent' });
+
+  // A tap from the App is a person's.
+  await expect(
+    caller.simulator.tap({ sessionId, x: 0.1, y: 0.1 }),
+  ).resolves.toEqual({ accepted: true, control: 'person' });
+
+  await expect(
+    agentRun(host, 'simulator.tap', { sessionId, x: 0.9, y: 0.9 }),
+  ).resolves.toEqual({ accepted: false, control: 'person' });
+
+  await caller.simulator.handBack({ sessionId });
+
+  await expect(
+    agentRun(host, 'simulator.swipe', {
+      sessionId,
+      from: { x: 0.5, y: 0.8 },
+      to: { x: 0.5, y: 0.2 },
+    }),
+  ).resolves.toMatchObject({ accepted: true });
+
+  expect(fake.links[0]?.taps).toEqual([
+    { x: 0.5, y: 0.5 },
+    { x: 0.1, y: 0.1 },
+  ]);
+});
+
+it('is unavailable for a Session whose Checkout has no app', async () => {
+  const { caller, fake, sessionId } = await start();
+
+  fake.app.current = undefined;
+
+  await expect(caller.simulator.status({ sessionId })).resolves.toMatchObject({
+    available: false,
+  });
+});

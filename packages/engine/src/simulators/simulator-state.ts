@@ -1,0 +1,151 @@
+import type {
+  SimulatorControl,
+  SimulatorDevice,
+  SimulatorPhase,
+} from '@repo/contracts';
+import { TRPCError } from '@trpc/server';
+import type { RunCheckout } from '../runs';
+import type { DeviceConnection, DevicePoint } from './simulator-ports';
+import {
+  blamedRun,
+  StartFailure,
+  type StartStep,
+  stepsAt,
+} from './simulator-start';
+
+export interface PlayRequest {
+  udid?: string;
+  candidateId?: string;
+}
+
+export const defaultSwipeMs = 300;
+
+export const checkoutKey = ({ projectId, checkoutPath }: RunCheckout): string =>
+  JSON.stringify([projectId, checkoutPath]);
+
+// What one Checkout's viewer is doing: the device it shows and what it is doing on it.
+export interface CheckoutSimulator {
+  selected: string | null;
+  build: 'installed' | 'metro' | null;
+  phase: SimulatorPhase | null;
+  control: SimulatorControl;
+  connection: DeviceConnection | undefined;
+  // The app the person chose when discovery found more than one way to run it.
+  candidateId: string | null;
+  // Ends a native build still running for this viewer when it moves on or the Server closes.
+  cancel: AbortController;
+  // Bumped whenever the viewer moves on, so a start or a reconnect that is still running stops.
+  generation: number;
+}
+
+// A swipe's two points, which the App and an Agent both give as fractions of the screen.
+export interface Swipe {
+  from: DevicePoint;
+  to: DevicePoint;
+  durationMs?: number;
+}
+
+export const bootedFirst = (devices: SimulatorDevice[]): SimulatorDevice[] => [
+  ...devices.filter(({ booted }) => booted),
+  ...devices.filter(({ booted }) => !booted),
+];
+
+export const toBase64 = (data: Uint8Array): string =>
+  Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64');
+
+export const refusal = (message: string): TRPCError =>
+  new TRPCError({ code: 'CONFLICT', message });
+
+export const startingAt = (
+  step: StartStep,
+  plan?: readonly StartStep[],
+): SimulatorPhase => ({
+  kind: 'starting',
+  steps: stepsAt(step, Date.now(), plan),
+});
+
+export const failureOf = (
+  error: StartFailure,
+  runName: string | null,
+): SimulatorPhase => ({
+  kind: 'failed',
+  step: error.step,
+  reason: error.message,
+  runName: blamedRun(error.step, runName),
+});
+
+// What opens the app on a device: how, which Run to blame when it fails, and the device it is for.
+export interface Opening {
+  device: string;
+  runName: string | null;
+  generation: number;
+  open: (
+    began: (step: StartStep, plan?: readonly StartStep[]) => void,
+  ) => Promise<DeviceConnection>;
+}
+
+// A request to open an app on a device, once the device and the start it replaces are settled.
+export interface OpenRequest {
+  play: boolean;
+  rebuild: boolean;
+  device: string;
+  generation: number;
+}
+
+// Whether a Checkout still shows its app on the device: it has not moved on, been shut down or failed.
+export const isShowing = (
+  state: CheckoutSimulator | undefined,
+  device: string,
+): boolean =>
+  state?.selected === device &&
+  state.phase !== null &&
+  state.phase.kind !== 'failed';
+
+export const isUsingDevice = (
+  state: CheckoutSimulator,
+  device: string,
+): boolean =>
+  state.selected === device &&
+  (state.phase?.kind === 'starting' ||
+    state.phase?.kind === 'live' ||
+    state.phase?.kind === 'reconnecting');
+
+// Shown when another Checkout's app holds the device; nothing was started, so no Run is to blame.
+export const takenDevice: SimulatorPhase = failureOf(
+  new StartFailure(
+    'boot',
+    new Error(
+      'Another Checkout is using that device. Pick another device, so its app and Metro stay as they are.',
+    ),
+  ),
+  null,
+);
+
+export const newCheckoutSimulator = (): CheckoutSimulator => ({
+  selected: null,
+  build: null,
+  phase: null,
+  control: 'agent',
+  connection: undefined,
+  candidateId: null,
+  cancel: new AbortController(),
+  generation: 0,
+});
+
+// The device to open: the one named, else the last one shown, else the first booted iPhone.
+export function deviceToOpen(
+  listed: SimulatorDevice[],
+  { named, remembered }: { named?: string; remembered: string | null },
+): string {
+  const devices = bootedFirst(listed);
+
+  const chosen =
+    devices.find(({ udid }) => udid === named) ??
+    devices.find(({ udid }) => udid === remembered) ??
+    devices.find(({ family }) => family === 'iphone') ??
+    devices[0];
+
+  if (!chosen) throw refusal('This Mac has no iOS Simulator devices.');
+
+  return chosen.udid;
+}
