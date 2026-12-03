@@ -31,21 +31,31 @@ function FoldButton(props: FoldButtonProps): ReactElement {
   );
 }
 
-// The rail under the chevron, on the line of its children's rails; a folded parent keeps its room and draws no line.
-const railUnderChevron = (lanes: TreeLanes, open: boolean): string =>
-  cn('flex-1 self-start', lanes.railGap, open && lanes.rail);
+// The rail starts in the row's own lane, at the same alignment as its children's rails.
+function RailColumn({
+  lanes,
+  children,
+}: InLanes<{ children?: ReactNode }>): ReactElement {
+  return (
+    <View pointerEvents="box-none" className={cn('items-center', lanes.column)}>
+      <View pointerEvents="none" className={lanes.own.above} />
+      {children}
+    </View>
+  );
+}
+
+const railClass = 'flex-1 self-start';
 
 // A parent's chevron folds and unfolds its children; an open parent's rail starts under it.
 function FoldColumn({ lanes, ...fold }: InLanes<FoldProps>): ReactElement {
   return (
-    <View pointerEvents="box-none" className={cn('items-center', lanes.column)}>
-      <View pointerEvents="none" className={lanes.own.above} />
+    <RailColumn lanes={lanes}>
       <FoldButton {...fold} className={lanes.chevron} />
       <View
         pointerEvents="none"
-        className={railUnderChevron(lanes, fold.parent.open)}
+        className={cn(railClass, lanes.railGap, fold.parent.open && lanes.rail)}
       />
-    </View>
+    </RailColumn>
   );
 }
 
@@ -55,9 +65,18 @@ function OwnLaneContent({ tree, title, lanes }: OwnLaneProps): ReactNode {
   if (tree.parent)
     return <FoldColumn parent={tree.parent} title={title} lanes={lanes} />;
 
-  if (tree.depth === 0) return null;
-
-  return <View pointerEvents="none" className={lanes.ownStub} />;
+  return (
+    <>
+      {tree.depth > 0 && (
+        <View pointerEvents="none" className={lanes.ownStub} />
+      )}
+      {tree.startsRail && (
+        <RailColumn lanes={lanes}>
+          <View pointerEvents="none" className={cn(railClass, lanes.rail)} />
+        </RailColumn>
+      )}
+    </>
+  );
 }
 
 // The row's own lane: a parent's chevron and the start of its rail, or the end of the stub from the parent's rail.

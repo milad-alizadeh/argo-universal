@@ -326,15 +326,7 @@ export { ShellTerminalInspector } from './components/shell-terminal-inspector';
 
 export { SessionListRow } from './components/sessions-list/sessions-list-rows';
 
-export {
-  nestedSessionEntries,
-  visibleSessionEntries,
-} from './components/sessions-list/sessions-list-nesting';
-
-export {
-  sessionTree,
-  useSessionNesting,
-} from './components/sessions-list/sessions-list-tree';
+export { nestedSessionEntries } from './components/sessions-list/sessions-list-nesting';
 
 export {
   nativeRowStatus,

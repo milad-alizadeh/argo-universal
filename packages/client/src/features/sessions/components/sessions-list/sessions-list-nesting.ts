@@ -14,7 +14,7 @@ export type NestedSession<Session extends SessionIdentity> = Omit<
   'session'
 > & { session: Session };
 
-export type SessionTree = Omit<TreeRow, 'parent'> & { hasChildren: boolean };
+export type SessionTree = Omit<TreeRow, 'parent'>;
 
 const root: TreeRow = { depth: 0, through: [], last: true };
 
@@ -73,7 +73,7 @@ function flattenSession<Session extends SessionIdentity>(
     kind: 'session',
     id: session.sessionId,
     session,
-    tree: { ...tree, hasChildren: rows.length > 0 },
+    tree: { ...tree, startsRail: rows.length > 0 },
   };
 
   return [entry, ...flattenChildren(rows, children, tree)];
@@ -91,23 +91,6 @@ function flattenChildren<Session extends SessionIdentity>(
       childTree(tree, index === rows.length - 1),
     ),
   );
-}
-
-// Descendants follow their parent immediately, so one folded lane skips that whole branch without losing other roots.
-export function visibleSessionEntries<
-  Entry extends { id: string; kind: string; tree?: SessionTree },
->(entries: Entry[], folded: ReadonlySet<string>): Entry[] {
-  let hiddenBelow = Infinity;
-
-  return entries.filter((entry) => {
-    const depth = entry.tree?.depth ?? 0;
-
-    if (depth > hiddenBelow) return false;
-
-    hiddenBelow = folded.has(entry.id) ? depth : Infinity;
-
-    return true;
-  });
 }
 
 function listedParent<Session extends SessionIdentity>(

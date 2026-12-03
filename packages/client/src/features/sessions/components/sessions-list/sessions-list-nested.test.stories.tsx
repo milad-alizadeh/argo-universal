@@ -1,4 +1,3 @@
-import { canPointAt } from '@repo/kit/mocks/point-hit';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { expect, waitFor } from 'storybook/test';
 import {
@@ -16,36 +15,33 @@ const meta = { ...sessionsMeta, title: 'Tests/Sessions/SessionsList/Nested' };
 
 export default meta;
 
-export const FoldDelegatedWork: Story = {
+export const WideDelegatedWork: Story = {
   args: nestedSessions,
   beforeEach: () => settleLayout('wide'),
-  play: async ({ canvas, userEvent }) => {
-    const fold = await canvas.findByRole('button', {
-      name: 'Investigate the regression',
-    });
-
-    await waitFor(() => expect(canvas.getByText(childTitle)).toBeVisible());
-    await waitFor(() =>
-      expect(canvas.getByText('Check the edge cases')).toBeVisible(),
-    );
-    const childFold = canvas.getByRole('button', { name: childTitle });
-
-    await waitFor(async () => {
-      for (const button of [fold, childFold]) {
-        const { left, width, bottom } = button.getBoundingClientRect();
-
+  play: async ({ canvas }) => {
+    const titles = [
+      'Investigate the regression',
+      childTitle,
+      'Check the edge cases',
+    ];
+    await Promise.all(
+      titles.map(async (title) => {
         await expect(
-          canPointAt(button, { x: left + width / 2, y: bottom - 1 }),
-        ).toBe(true);
-      }
-    });
-    await userEvent.click(fold);
-    await expect(canvas.queryByText(childTitle)).not.toBeInTheDocument();
-    await expect(
-      canvas.queryByText('Check the edge cases'),
-    ).not.toBeInTheDocument();
-    await userEvent.click(fold);
-    await waitFor(() => expect(canvas.getByText(childTitle)).toBeVisible());
+          await canvas.findByRole('button', { name: `${title}, Idle` }),
+        ).toBeVisible();
+        await expect(
+          canvas.queryByRole('button', { name: title }),
+        ).not.toBeInTheDocument();
+      }),
+    );
+
+    // The title is drawn beside the web press target.
+    const [parent, child, grandchild] = titles.map(
+      (title) => canvas.getByText(title).getBoundingClientRect().left,
+    );
+
+    await expect(child).toBeGreaterThan(parent);
+    await expect(grandchild).toBeGreaterThan(child);
   },
 };
 

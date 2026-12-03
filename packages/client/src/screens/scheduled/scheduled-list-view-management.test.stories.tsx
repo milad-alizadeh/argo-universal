@@ -68,17 +68,13 @@ export const StartedSessionsUseTheTree: Story = {
     onOpenStarted: fn(),
   },
   play: async ({ args, canvas, userEvent }): Promise<void> => {
-    const fold = await canvas.findByRole('button', {
-      name: firstSchedule.name,
-      expanded: true,
-    });
-
-    await expect(canvas.getByText(startedSession.title)).toBeVisible();
-    await userEvent.click(fold);
+    await expect(await canvas.findByText(startedSession.title)).toBeVisible();
     await expect(
-      canvas.queryByText(startedSession.title),
+      canvas.queryByRole('button', {
+        name: firstSchedule.name,
+        expanded: true,
+      }),
     ).not.toBeInTheDocument();
-    await userEvent.click(fold);
     await userEvent.click(
       await canvas.findByRole('button', {
         name: new RegExp(startedSession.title),

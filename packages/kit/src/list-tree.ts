@@ -20,6 +20,8 @@ export interface TreeRow {
   through: readonly boolean[];
   // The last child of its parent: its rail ends in an elbow.
   last: boolean;
+  // Start the rail for always-expanded children.
+  startsRail?: boolean;
   // Set on a row that holds child ListItems: whether it is open, and its List's one toggle, which it hands its own key.
   parent?: { open: boolean; key: string; toggle: (key: string) => void };
 }
@@ -57,6 +59,7 @@ export function sameTreeRow(a?: TreeRow, b?: TreeRow): boolean {
   return (
     a.depth === b.depth &&
     a.last === b.last &&
+    a.startsRail === b.startsRail &&
     sameRails(a.through, b.through) &&
     sameParent(a.parent, b.parent)
   );
