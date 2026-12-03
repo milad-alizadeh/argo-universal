@@ -2,7 +2,7 @@
 
 Researched 2026-12-03 from this repo's code at `9859d3106`, a read-only look at the Server Device, and Tailscale and Apple documentation. Nothing was run on a phone. Confirmed means read in code or observed on the Mac; inferred means reasoned from a source and not measured.
 
-Short answer: the App is built to reach a Server over a tailnet, but nothing on the Mac gives it a tailnet address to use. Tailscale is not installed on the Server Device, so the QR never carried a `100.x` address, and the phone keeps only the home LAN address. Behind that sits a second, unverified risk: iOS may block plain `ws://` to a bare `100.x` address even once the Mac has one.
+Short answer: the App is built to reach a Server over a tailnet, but nothing on the Mac gives it a tailnet address to use. Tailscale is not installed on the Mac inspected, so its QR never carried a `100.x` address, and the phone keeps only the home LAN address. Behind that sits a second, unverified risk: iOS may block plain `ws://` to a bare `100.x` address even once the Mac has one.
 
 ## Root cause, ranked
 
@@ -40,18 +40,19 @@ Short answer: the App is built to reach a Server over a tailnet, but nothing on 
 - Host and Origin checks: none gate the channel. ADR-0045 deletes `Host` checking, and the Noise handshake with the Device Key is the only gate, whatever address the connection arrives on.
 - Discovery: Bonjour works only on the local network (`packages/client/src/features/connection/discovery/resolve-server.ts:98-108`). Off it, it only times out (3 s), and `ChannelRoute` already tries kept addresses without waiting for it. ADR-0045's design is correct here.
 - iOS Local Network permission: only gates the LAN and Bonjour. It is not involved over cellular.
+- Background: the App declares only the `audio` background mode (`apps/universal-app/app.json:15`), so when the owner leaves it, iOS moves it to the background and then suspends it, and can reclaim it at any time ([Managing your app's life cycle](https://developer.apple.com/documentation/uikit/managing-your-app-s-life-cycle)). The channel is expected to drop then and to reopen on `active` through `ForegroundSignal`. That is the same at home and away, so it does not explain the symptom. Tailscale on iOS is a VPN that must already be up when the App dials; VPN On Demand keeps it up ([VPN On Demand](https://tailscale.com/kb/1291/ios-vpn-on-demand)).
 - Sleep: on AC power this Mac does not sleep (`pmset`: `sleep 0`). On battery it sleeps after 1 minute (`sleep 1`). `womp 1` is set, but Tailscale traffic does not wake a Mac. If the laptop is unplugged at home, the Server goes away whatever else is right.
 
 ## What Milad should do now
 
 Only steps that work with today's code.
 
-1. On the Mac, install Tailscale and sign in to the same tailnet as the phone. Use the standalone build; Tailscale recommends it over the App Store build, and neither starts before login, so log in after any reboot. [macOS variants](https://tailscale.com/kb/1065/macos-variants).
+1. On the Mac, install Tailscale and sign in to the same tailnet as the phone. Use the Standalone variant, which Tailscale recommends. Neither it nor the App Store variant runs before login (only `tailscaled` does), so log in to the Mac after any reboot. [macOS variants](https://tailscale.com/kb/1065/macos-variants).
 2. In the Tailscale admin console, open Machines and choose Disable Key Expiry for the Mac. Keys expire after 180 days by default and an expired device stops connecting. [Key expiry](https://tailscale.com/kb/1028/key-expiry).
-3. Read the Mac's MagicDNS name from the Tailscale menu or the admin console. It looks like `<mac>.<tailnet>.ts.net`; MagicDNS is on by default for tailnets created after 2022-10-20. [MagicDNS](https://tailscale.com/kb/1081/magicdns).
+3. Read the Mac's MagicDNS name from the Tailscale menu or the admin console. It looks like `<mac>.<tailnet>.ts.net`; MagicDNS is on by default for tailnets created on or after 20 October 2022. [MagicDNS](https://tailscale.com/kb/1081/magicdns).
 4. Keep the Mac plugged in and keep Settings, Local network access on.
 5. On the phone, turn Tailscale on. In its settings, check VPN On Demand is not set to Never for cellular, because iOS then drops the VPN. [VPN On Demand](https://tailscale.com/kb/1291/ios-vpn-on-demand).
-6. Unpair the Server on the phone, then pair again. Re-pairing with the QR now would add a `100.x` address but may hit cause 2. The route that should work today: on the Mac open Pair a Device, and on the phone choose type the code. Type the code and the address as `<mac>.<tailnet>.ts.net:7337`, using the port the sheet shows. The App accepts `host:port` or an `http://` link (`packages/client/src/features/servers/pairing/typed-address.ts:14-30`, hint at `pair-sheet-copy.ts:91`). The `ts.net` exception in `app.json` covers it.
+6. Unpair the Server on the phone, then pair again. Re-pairing with the QR now would add a `100.x` address but may hit cause 2. The route that should work today: on the Mac open Pair a Device, and on the phone choose type the code. Type the code and the address as `<mac>.<tailnet>.ts.net:7337`, using the port the sheet shows. The App accepts `host:port` or an `http://` link (`packages/client/src/features/servers/pairing/typed-address.ts:14-30`, hint at `packages/client/src/screens/settings/servers/add/pair-sheet-copy.ts:91`). The `ts.net` exception in `app.json` covers it.
 7. Test: turn Wi-Fi off on the phone, force-quit the App, reopen. The Connection should come up on the `ts.net` address (`docs/agents/remote-testing.md`).
 
 Limits to say plainly:
@@ -68,14 +69,14 @@ Proposals only.
 2. **Offer the MagicDNS name in the QR (M).** The Server only lists interface IPs. Read the local Tailscale status (or `100.x` interface plus `tailscale status --json`) and add `http://<mac>.<tailnet>.ts.net:<port>` to `urls`, ranked after the home address. The name is covered by the existing `ts.net` exception, so it sidesteps cause 2 and survives a tailnet IP change. M because the Engine must find the name on three Tailscale variants and ADR-0045 calls Tailscale optional, so it must be best effort. Files: `packages/engine/src/network-access/listening-addresses.ts`, `packages/engine/src/pairing/router.ts`, tests beside them. Does not contradict ADR-0045: it keeps Tailscale optional and does not make it a requirement.
 3. **Tell the owner why it is unreachable (M).** The banner says only "Can't reach <Server>", and a Server row says "Not found on this network" (`server-rows.ts:33`). When the kept addresses hold no `100.x` or `ts.net` entry and the phone is on cellular, say the Server needs Tailscale and re-pairing. This is a visible new state, so it needs a Paper design first. Files: `packages/client/src/features/connection/components/connection-banner/`, `packages/client/src/screens/settings/servers/server-rows.ts`.
 4. **Reconnect on a network change (S).** Foreground already retries (`_layout.tsx:143-152`). Add a connectivity signal beside it so a Wi-Fi to cellular switch retries at once instead of waiting up to 30 s. Use the conventional library, `@react-native-community/netinfo` (not installed today), not a custom monitor. Files: `apps/universal-app/src/app/_layout.tsx`, `apps/universal-app/package.json`.
-5. **Refresh kept addresses after each connect (M).** Today the kept list is frozen at pairing. After a channel opens, the Server could send its current addresses (including a tailnet one that appeared later), and the App could merge them, so a phone paired before Tailscale was set up learns the tailnet address while on home Wi-Fi. This removes the need to re-pair. M because it adds a field to the handshake or a tRPC call and a store update. Files: `packages/engine/src/pairing/`, `packages/client/src/features/servers/known-servers.ts`, `packages/client/src/features/servers/app-server.ts`.
+5. **Refresh kept addresses after each connect (M).** Today the kept list is frozen at pairing. After a channel opens, the Server could send its current addresses (including a tailnet one that appeared later), and the App could merge them, so a phone paired before Tailscale was set up learns the tailnet address while on home Wi-Fi. This removes the need to re-pair. Do it as a tRPC query after the channel opens, not as a handshake field: ADR-0045 fixes the Noise handshake. M because it adds a query and a store update. Files: `packages/engine/src/pairing/`, `packages/client/src/features/servers/known-servers.ts`, `packages/client/src/features/servers/app-server.ts`.
 6. **Say it in Settings (S).** The Local network access row could add that Tailscale on both Devices reaches the Server away from home. Copy only; check `no-invented-ui` rules before adding a visible element. Files: `packages/client/src/screens/settings/`.
 
-Order: 1 first (it decides whether 2 is needed), then 5, 2, 4, 3.
+Order: 1 and 2 first (1 decides whether a bare `100.x` works; 2 sidesteps that question), then 5, 4, 3, 6.
 
 ## Uncertainty
 
-- Whether iOS blocks `ws://` to a bare `100.x` address. Unmeasured; needs one device test.
+- Whether iOS blocks `ws://` to a bare `100.x` address. Unmeasured; needs one device test. `docs/agents/remote-testing.md` still lists a bare `100.x` as a route to try, so the two disagree until that test runs.
 - Whether the Server for Milad's phone is the Mac that was inspected. Tailscale is absent on it.
 - Whether the phone's Tailscale is signed in to the same tailnet, online, or has VPN On Demand set to Never. The phone cannot be inspected from the Mac, and with no Tailscale on the Mac there is no peer list to read.
 - Step 6 of the Milad section has not been run on a device.
@@ -88,6 +89,7 @@ Order: 1 first (it decides whether 2 is needed), then 5, 2, 4, 3.
 - Tailscale, VPN On Demand: https://tailscale.com/kb/1291/ios-vpn-on-demand
 - Apple, NSAllowsLocalNetworking: https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsallowslocalnetworking
 - Apple, NSExceptionDomains: https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsexceptiondomains
+- Apple, Managing your app's life cycle: https://developer.apple.com/documentation/uikit/managing-your-app-s-life-cycle
 - Apple, TN3179 Understanding local network privacy: https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy
 - This repo: ADR-0045 (`docs/adr/0045-pairing-gives-every-device-its-own-key.md`), `docs/agents/remote-testing.md`, `docs/research/expo-dev-server-connection.md`.
 - Not fetched, so not cited: Tailscale's pages on "Use Tailscale DNS" and Serve (the iOS install page did not cover the DNS toggle), and Apple's WWDC20 local network session. Apple pages were read from their documentation JSON, because the HTML needs JavaScript.
