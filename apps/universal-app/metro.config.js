@@ -49,7 +49,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   ) {
     return {
       type: 'sourceFile',
-      filePath: path.resolve(__dirname, 'src/lib/expo-dev-wake-lock-stub.js'),
+      filePath: require.resolve('./src/lib/expo-dev-wake-lock-stub.js'),
     };
   }
 
