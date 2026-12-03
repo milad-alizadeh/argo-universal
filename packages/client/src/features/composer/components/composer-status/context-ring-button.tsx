@@ -12,6 +12,7 @@ import { ContextGauge } from './context-gauge';
 
 interface ContextRingButtonProps {
   context?: ComposerContext;
+  compact?: boolean;
   disabled: boolean;
   onPress: () => void;
   children?: ReactNode;
@@ -20,13 +21,14 @@ interface ContextRingButtonProps {
 
 export function ContextRingButton({
   context,
+  compact,
   disabled,
   onPress,
   children,
   ref,
 }: ContextRingButtonProps): JSX.Element {
   const accessibility = {
-    accessibilityLabel: 'Context window',
+    accessibilityLabel: compact ? 'Agent and model' : 'Context window',
     accessibilityHint: 'Opens Agent and model',
     accessibilityValue: context
       ? { text: `${contextPercent(context)}% used` }
@@ -37,11 +39,14 @@ export function ContextRingButton({
     <ContextRingGlyph context={context}>{children}</ContextRingGlyph>
   );
 
-  if (Platform.OS !== 'web') {
+  if (Platform.OS !== 'web' || compact) {
     return (
       <IconButton
         icon="agent"
         insetGlyph={glyph}
+        insetCircle={
+          compact ? { diameter: 32, hitSize: 44, material: 'plain' } : undefined
+        }
         size="sm"
         variant="secondary"
         inset

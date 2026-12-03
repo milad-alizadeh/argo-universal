@@ -1,12 +1,14 @@
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { RichTextarea } from '@repo/kit/primitives/controls/rich-textarea';
 import type * as React from 'react';
-import { useContext } from 'react';
+import { createContext, useContext } from 'react';
 import { Platform, View } from 'react-native';
 import { ComposerFeedBlur } from '#lib/product/composer-cover';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
+import { ConversationComposerSurface } from './composer-conversation-surface';
 import { ComposerDraftScroll } from './composer-draft-scroll';
+import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
 import { ComposerToolbar } from './composer-toolbar';
 import { ComposerTypography } from './composer-typography';
@@ -60,7 +62,34 @@ function ComposerDraftBody(props: SurfaceProps): React.JSX.Element {
   );
 }
 
+export const ConversationComposerPreview = createContext<
+  'ios' | 'android' | 'web' | undefined
+>(undefined);
+
 export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
+  const preview = useContext(ConversationComposerPreview);
+  const platform = preview ?? Platform.OS;
+  const conversation = props.layout.props.conversation;
+  if (
+    props.phone &&
+    (platform === 'android' ||
+      (platform === 'ios' && (preview || !Platform.isPad))) &&
+    conversationIsOpenHere(conversation) &&
+    !props.layout.props.queueEdit
+  ) {
+    return (
+      <ConversationComposerSurface
+        {...props}
+        platform={platform}
+        conversation={conversation}
+      />
+    );
+  }
+
+  return <StandardComposerSurface {...props} />;
+}
+
+function StandardComposerSurface(props: SurfaceProps): React.JSX.Element {
   const field = {
     ...props.field,
     fieldClassName: 'px-4 wide:px-4.75 pb-2 pt-3 type-body',

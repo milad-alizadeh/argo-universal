@@ -25,7 +25,9 @@ const composerActionsButton = {
   accessibilityLabel: 'Composer actions',
 } as const;
 
-export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
+export function ComposerActionsSheet(
+  layout: AttachLayout & { conversation?: boolean },
+): ReactElement {
   const [open, setOpen] = useComposerOverlay(layout.inactive);
   const after = useAfterClose(setOpen);
   const configuration = layout.props.configuration;
@@ -50,7 +52,20 @@ export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
       contentScrolls
       detents={['medium', 'large']}
       trigger={
-        <IconButton {...composerActionsButton} disabled={layout.inactive} />
+        <IconButton
+          {...composerActionsButton}
+          accessibilityLabel={
+            layout.conversation
+              ? 'Attach'
+              : composerActionsButton.accessibilityLabel
+          }
+          insetCircle={
+            layout.conversation
+              ? { diameter: 44, material: 'plain' }
+              : undefined
+          }
+          disabled={layout.inactive}
+        />
       }
     >
       <Sheet.Screen name="actions" title="Composer">

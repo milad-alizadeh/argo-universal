@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
+import { useState } from 'react';
 import { action } from 'storybook/actions';
 import { SessionLayout } from '#lib/product/session-layout';
 import { composerProps } from '../../../../../mocks/composer-mock';
@@ -20,6 +21,7 @@ import {
   conversationSpeakerMutedComposer,
 } from './composer-conversation-fixtures';
 import { conversationIsOpenHere } from './composer-edge';
+import { ConversationComposerPreview } from './composer-surface';
 
 const meta = {
   title: 'Composer/Composer/Conversation',
@@ -96,3 +98,61 @@ export const StatusConnecting: Story = { args: edgeConnectingComposer };
 export const StatusConnected: Story = { args: edgeConnectedComposer };
 
 export const StatusMuted: Story = { args: edgeMutedComposer };
+
+type PhonePlatform = 'ios' | 'android';
+
+export function PhoneConversationPreview({
+  platform,
+  ...args
+}: React.ComponentProps<typeof Composer> & {
+  platform: PhonePlatform;
+}): React.JSX.Element {
+  const [draft, setDraft] = useState(args.draft);
+  return (
+    <ConversationComposerPreview value={platform}>
+      {meta.render({ ...args, draft, onDraftChange: setDraft })}
+    </ConversationComposerPreview>
+  );
+}
+
+function phoneConversation(
+  platform: PhonePlatform,
+  args: Story['args'],
+): Story {
+  return {
+    args,
+    render: (props) => (
+      <PhoneConversationPreview
+        key={props.draft.text}
+        {...props}
+        platform={platform}
+      />
+    ),
+  };
+}
+
+export const IosConversationIdle = phoneConversation(
+  'ios',
+  conversationComposer,
+);
+export const IosConversationTyping = phoneConversation(
+  'ios',
+  conversationDraftComposer,
+);
+export const IosConversationMuted = phoneConversation(
+  'ios',
+  conversationMicMutedComposer,
+);
+
+export const AndroidConversationIdle = phoneConversation(
+  'android',
+  conversationComposer,
+);
+export const AndroidConversationTyping = phoneConversation(
+  'android',
+  conversationDraftComposer,
+);
+export const AndroidConversationMuted = phoneConversation(
+  'android',
+  conversationMicMutedComposer,
+);
