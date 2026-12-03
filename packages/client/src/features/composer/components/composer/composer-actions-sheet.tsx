@@ -12,6 +12,7 @@ import {
 } from '../composer-configuration/configuration-values';
 import { ModeContents } from '../composer-configuration/mode-choices';
 import { usePendingChoices } from '../composer-configuration/use-pending-choices';
+import { composerFieldControlSize } from './composer-control-sizes';
 import { slashCommandsChoice } from './composer-slash-commands-choice';
 import type { AttachLayout } from './composer-toolbar-types';
 
@@ -25,7 +26,9 @@ const composerActionsButton = {
   accessibilityLabel: 'Composer actions',
 } as const;
 
-export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
+export function ComposerActionsSheet(
+  layout: AttachLayout & { conversation?: boolean },
+): ReactElement {
   const [open, setOpen] = useComposerOverlay(layout.inactive);
   const after = useAfterClose(setOpen);
   const configuration = layout.props.configuration;
@@ -50,7 +53,10 @@ export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
       contentScrolls
       detents={['medium', 'large']}
       trigger={
-        <IconButton {...composerActionsButton} disabled={layout.inactive} />
+        <ComposerActionsTrigger
+          inactive={layout.inactive}
+          conversation={layout.conversation}
+        />
       }
     >
       <Sheet.Screen name="actions" title="Composer">
@@ -70,6 +76,31 @@ export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
         </Sheet.Screen>
       ) : null}
     </Sheet>
+  );
+}
+
+function ComposerActionsTrigger(props: {
+  inactive: boolean;
+  conversation?: boolean;
+  onPress?: () => void;
+}): ReactElement {
+  return (
+    <IconButton
+      {...composerActionsButton}
+      accessibilityLabel={
+        props.conversation ? 'Attach' : composerActionsButton.accessibilityLabel
+      }
+      insetCircle={
+        props.conversation
+          ? {
+              ...composerFieldControlSize,
+              material: 'plain',
+            }
+          : undefined
+      }
+      disabled={props.inactive}
+      onPress={props.onPress}
+    />
   );
 }
 

@@ -44,7 +44,7 @@ export interface SessionListViewProps {
   onArchive?: (sessionId: string) => void;
   onNewSession: () => void;
   onNewSessionInProject: (projectId: string) => void;
-  onProjectSettings: (projectName: string) => void;
+  onProjectSettings: (projectName: string, projectId: string) => void;
   onLoadMore: () => void;
   onRefresh?: () => Promise<void>;
   // Desktop and the web: the Sessions chosen in selection mode; a phone has no selection mode.

@@ -1,6 +1,7 @@
 import {
   parseScreenLink,
   type ScreenDestination,
+  screenLinkPath,
   type ScreenLinkParse,
 } from '@repo/contracts/navigation';
 import { productName } from '@repo/contracts/product-identity';
@@ -9,6 +10,8 @@ import type { Href } from 'expo-router';
 export type OpenLinkOutcome =
   | { status: 'loading' }
   | { status: 'open'; href: Href }
+  // The link is for another Server the App holds: looking at it lets that Server's screens open the link at `href`.
+  | { status: 'look'; serverId: string; href: Href }
   | { status: 'refused'; message: string };
 
 export interface OpenLinkFacts {
@@ -20,6 +23,11 @@ export interface OpenLinkFacts {
   serverId: string | undefined;
   // The connected Server's Projects, once they have arrived.
   projects: readonly { id: string; name: string }[] | undefined;
+  /*
+   * The other Servers the App holds, by the id each gives its links, naming each by the App's own id for it; undefined
+   * until each has answered or failed to.
+   */
+  otherServers: ReadonlyMap<string, string> | undefined;
 }
 
 const refused = (message: string): OpenLinkOutcome => ({
@@ -94,9 +102,20 @@ type ReadLink = Extract<ScreenLinkParse, { ok: true }>;
 function forThisServer(link: ReadLink, facts: OpenLinkFacts): OpenLinkOutcome {
   if (facts.serverId === undefined) return loading;
 
-  return link.serverId === facts.serverId
-    ? destinationOutcome(link.destination, facts.projects)
-    : refused('That link is for another Server.');
+  if (link.serverId === facts.serverId)
+    return destinationOutcome(link.destination, facts.projects);
+
+  if (facts.otherServers === undefined) return loading;
+
+  const other = facts.otherServers.get(link.serverId);
+
+  return other === undefined
+    ? refused('That link is for another Server.')
+    : {
+        status: 'look',
+        serverId: other,
+        href: screenLinkPath(link.serverId, link.destination),
+      };
 }
 
 // The `/open` route's catch-all segments as the path they name.
@@ -110,8 +129,9 @@ const linkOf = ({ link, stray }: OpenLinkFacts): ScreenLinkParse =>
 
 /*
  * What a Screen link does in this App: the Expo route it opens, or why it is refused. The one resolver every
- * platform's `argo://` link and the web `/open` entry go through. A link only navigates, and a link for
- * another Server is refused, never resolved against this one.
+ * platform's `argo://` link and the web `/open` entry go through. A link only navigates. A link for another Server
+ * the App holds moves the App to that Server (ADR-0022); one for a Server it does not hold is refused. Neither is
+ * ever resolved against this one.
  */
 export function openLinkOutcome(facts: OpenLinkFacts): OpenLinkOutcome {
   const link = linkOf(facts);

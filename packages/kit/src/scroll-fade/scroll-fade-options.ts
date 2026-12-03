@@ -33,6 +33,8 @@ export interface ScrollFadeOptions {
   edges?: PerEdge<ScrollFadeEdge>;
   // How deep each edge fades, where the default would not suit.
   depth?: PerEdge<number>;
+  // Fade steadily instead of hiding most of the content in the first half.
+  gradual?: PerEdge<boolean>;
   // How far something laid over the scroll view covers each edge: the fade ends where it begins, and the content under it is hidden.
   inset?: PerEdge<number>;
   // The surface colour a native overlay fades into; the web fades the content itself and needs none.

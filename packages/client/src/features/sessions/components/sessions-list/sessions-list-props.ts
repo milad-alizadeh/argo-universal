@@ -39,5 +39,5 @@ export interface SessionsListProps {
   // Desktop and the web only: the List draws no selection mode on a phone.
   onArchiveMany?: (sessionIds: readonly string[]) => void;
   onNewSession?: (projectId: string) => void;
-  onProjectSettings?: (projectName: string) => void;
+  onProjectSettings?: (projectName: string, projectId: string) => void;
 }

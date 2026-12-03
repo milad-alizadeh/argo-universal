@@ -1,3 +1,4 @@
+import { ListPlaceContext } from '@repo/kit/list-place';
 import { type CardProps, CardSection } from '@repo/kit/primitives/layout/card';
 import type { ReactElement, ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
@@ -63,7 +64,11 @@ function RowsEdge({
 }): ReactNode {
   if (section.noRows) return children;
 
-  return <View className="-mx-1">{children}</View>;
+  return (
+    <ListPlaceContext value="workbench">
+      <View className="-mx-1">{children}</View>
+    </ListPlaceContext>
+  );
 }
 
 // A text Button keeps 12 beside its label; RowsEdge gives back 4, this the other 8, so its icon sits on the title's edge.

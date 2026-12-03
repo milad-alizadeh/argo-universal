@@ -87,6 +87,7 @@ const gradientProps = (
   className: options.surfaceClassName,
   height: options.depth[edge],
   inset: edgeInset(edge, options.inset),
+  gradual: options.gradual?.[edge],
 });
 
 // One edge's gradient, its opacity set on the UI thread as the view scrolls.

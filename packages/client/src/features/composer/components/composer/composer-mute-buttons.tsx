@@ -47,7 +47,7 @@ function MuteIconButton(
   );
 }
 
-const microphoneOf = (mutes: ComposerConversationMutes): MuteButton => ({
+export const microphoneOf = (mutes: ComposerConversationMutes): MuteButton => ({
   id: microphoneButtonId,
   label: mutes.microphone ? 'Unmute microphone' : 'Mute microphone',
   icon: mutes.microphone ? 'voice-off' : 'voice',

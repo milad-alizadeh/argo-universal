@@ -1,3 +1,4 @@
+import { Icon } from '@repo/kit/primitives/content/icon';
 import { Sheet } from '@repo/kit/primitives/overlays/sheet';
 import { useCallback, useRef, type ComponentRef, type RefObject } from 'react';
 import type * as React from 'react';
@@ -15,6 +16,7 @@ type SheetProps = {
   disabled: boolean;
   context?: ComposerContext;
   showRing?: boolean;
+  iconOnly?: boolean;
   trigger: React.ComponentProps<typeof Sheet>['trigger'];
 };
 
@@ -33,12 +35,15 @@ export function AgentModelSheet(props: SheetProps): React.JSX.Element {
       {props.showRing && (
         <ContextRingButton
           context={props.context}
+          compact={props.iconOnly}
           disabled={props.disabled}
           ref={ref}
           onPress={openRing}
         >
-          {props.configuration.agent && (
+          {props.configuration.agent ? (
             <AgentIcon agent={props.configuration.agent} size="sm" />
+          ) : (
+            props.iconOnly && <Icon name="agent" size="sm" />
           )}
         </ContextRingButton>
       )}

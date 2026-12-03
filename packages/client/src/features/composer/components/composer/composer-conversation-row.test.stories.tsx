@@ -1,12 +1,19 @@
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { useState, type JSX } from 'react';
 import { expect, waitFor } from 'storybook/test';
-import { Composer } from './composer';
+import { Composer, type ComposerProps } from './composer';
 import { edgeConnectedComposer } from './composer-conversation-edge-fixtures';
 import { conversationComposer } from './composer-conversation-fixtures';
-import presentation from './composer-conversation.stories';
+import presentation, {
+  AndroidConversationIdle,
+  AndroidConversationMuted,
+  IosConversationIdle,
+  IosConversationMuted,
+} from './composer-conversation.stories';
 import { microphoneButtonId } from './composer-mute-buttons';
 import { endButtonId } from './composer-primary-action';
+import { ConversationComposerPreview } from './composer-surface';
 
 // Drawn as the Composer's voice stories draw it, in the Session column, so the row has the width it has there.
 const meta = {
@@ -22,35 +29,105 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-type Canvas = Parameters<NonNullable<Story['play']>>[0]['canvas'];
+const messageLabel = { name: 'Message' };
 
-const middleOf = (element: Element): number => {
-  const box = element.getBoundingClientRect();
+const conversationFieldId = 'conversation-message-field';
 
-  return Math.round(box.top + box.height / 2);
-};
+async function expectMatchingFieldControls(
+  field: HTMLElement,
+  send: HTMLElement,
+  controls: HTMLElement[],
+): Promise<void> {
+  const { width, height } = send.getBoundingClientRect();
 
-/*
- * Where Attach, Mode, the microphone's mute and End sit down the page; one line holds them at one height. Attach opens
- * the line, so a right-hand group that wraps as a whole still shows.
- */
-const rowOf = (canvas: Canvas): number[] => [
-  middleOf(canvas.getByRole('button', { name: 'Attach' })),
-  middleOf(canvas.getByText('Ask first')),
-  middleOf(canvas.getByTestId(microphoneButtonId)),
-  middleOf(canvas.getByTestId(endButtonId)),
-];
+  await expect(field).toContainElement(send);
 
-const oneLine = async (canvas: Canvas): Promise<void> => {
+  for (const control of controls) {
+    const box = control.getBoundingClientRect();
+    await expect(box.width).toBe(width);
+    await expect(box.height).toBe(height);
+  }
+}
+
+const typingTransition: NonNullable<Story['play']> = async ({
+  canvas,
+  userEvent,
+}) => {
   await settleLayout('phone');
-  await canvas.findByTestId(endButtonId);
-  await waitFor(() => expect(new Set(rowOf(canvas)).size).toBe(1));
+  const field = canvas.getByTestId(conversationFieldId);
+  const input = canvas.getByRole('textbox', messageLabel);
+  const attach = canvas.getByRole('button', { name: 'Attach' });
+  const agent = canvas.getByRole('button', { name: 'Agent and model' });
+  const mute = canvas.getByTestId(microphoneButtonId);
+  const end = canvas.getByTestId(endButtonId);
+  const width = field.getBoundingClientRect().width;
+
+  await expect(field).toContainElement(attach);
+  await expect(field).toContainElement(input);
+  await expect(field).toContainElement(agent);
+  await expect(field).not.toContainElement(mute);
+  await expect(field).not.toContainElement(end);
+
+  await userEvent.click(input);
+  await expect(input).toHaveFocus();
+  await expect(mute).toBeVisible();
+  await expect(end).toBeVisible();
+  await expect(field.getBoundingClientRect().width).toBe(width);
+
+  await userEvent.type(input, 'Y');
+  await expectMatchingFieldControls(
+    field,
+    await canvas.findByRole('button', { name: 'Send' }),
+    [attach, agent],
+  );
+  await expect(mute).not.toBeInTheDocument();
+  await expect(end).not.toBeInTheDocument();
+  await expect(input).toHaveFocus();
+  await waitFor(() =>
+    expect(field.getBoundingClientRect().width).toBeGreaterThan(width),
+  );
+
+  const callControlsAreVisible = async (): Promise<void> => {
+    await waitFor(async () => {
+      await expect(canvas.getByTestId(endButtonId)).toBeVisible();
+      await expect(canvas.getByTestId(microphoneButtonId)).toBeVisible();
+    });
+  };
+
+  await userEvent.clear(input);
+  await callControlsAreVisible();
+
+  await userEvent.type(input, 'Send this');
+  await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
+  await callControlsAreVisible();
 };
 
-// On a phone's call, Mode, the microphone's mute and End share Attach's line rather than wrapping under it.
-export const PhoneConversationKeepsOneLine: Story = {
-  args: conversationComposer,
-  play: async ({ canvas }) => oneLine(canvas),
+export const IosFieldWidensWhileTyping: Story = {
+  ...IosConversationIdle,
+  play: typingTransition,
+};
+
+export const AndroidFieldWidensWhileTyping: Story = {
+  ...AndroidConversationIdle,
+  play: typingTransition,
+};
+
+const mutedButton: NonNullable<Story['play']> = async ({ canvas }) => {
+  await settleLayout('phone');
+  await expect(
+    canvas.getByRole('button', { name: 'Unmute microphone' }),
+  ).toBeVisible();
+  await expect(canvas.getByTestId(endButtonId)).toBeVisible();
+};
+
+export const IosMutedCallControls: Story = {
+  ...IosConversationMuted,
+  play: mutedButton,
+};
+
+export const AndroidMutedCallControls: Story = {
+  ...AndroidConversationMuted,
+  play: mutedButton,
 };
 
 // The right controls stay together on narrow browsers.
@@ -72,4 +149,61 @@ export const CompactWebCaptionAndCallControlsStayTogether: Story = {
       );
     });
   },
+};
+
+function StartableConversation({
+  platform,
+  props,
+}: {
+  platform: 'ios' | 'android';
+  props: ComposerProps;
+}): JSX.Element {
+  const [active, setActive] = useState(false);
+  const current = conversationComposer.conversation;
+
+  return (
+    <ConversationComposerPreview value={platform}>
+      {presentation.render({
+        ...props,
+        conversation: active
+          ? { ...current, onEnd: (): void => setActive(false) }
+          : { kind: 'start', onStart: (): void => setActive(true) },
+      })}
+    </ConversationComposerPreview>
+  );
+}
+
+const keepsEditorAcrossStartAndEnd: NonNullable<Story['play']> = async ({
+  canvas,
+  userEvent,
+}) => {
+  await settleLayout('phone');
+  const editor = canvas.getByRole('textbox', messageLabel);
+  const field = canvas.getByTestId(conversationFieldId);
+  const top = field.getBoundingClientRect().top;
+
+  await userEvent.click(
+    canvas.getByRole('button', { name: 'Start Conversation' }),
+  );
+  await expect(canvas.getByRole('textbox', messageLabel)).toBe(editor);
+  await expect(canvas.getByTestId(conversationFieldId)).toBe(field);
+  await expect(field.getBoundingClientRect().top).toBe(top);
+  await userEvent.click(canvas.getByRole('button', { name: 'End' }));
+  await expect(canvas.getByRole('textbox', messageLabel)).toBe(editor);
+  await expect(canvas.getByTestId(conversationFieldId)).toBe(field);
+  await expect(
+    await canvas.findByRole('button', { name: 'Start Conversation' }),
+  ).toBeVisible();
+};
+
+export const IosKeepsTheEditorAcrossStartAndEnd: Story = {
+  args: conversationComposer,
+  render: (props) => <StartableConversation platform="ios" props={props} />,
+  play: keepsEditorAcrossStartAndEnd,
+};
+
+export const AndroidKeepsTheEditorAcrossStartAndEnd: Story = {
+  args: conversationComposer,
+  render: (props) => <StartableConversation platform="android" props={props} />,
+  play: keepsEditorAcrossStartAndEnd,
 };

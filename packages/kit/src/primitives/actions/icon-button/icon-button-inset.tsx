@@ -34,8 +34,13 @@ export function InsetIconButton(props: IconButtonProps): ReactElement {
   const { theme } = useUniwind();
   const darkGlass = props.glassTint === 'dark' && theme === 'dark';
 
+  const hitSize = props.insetCircle?.hitSize ?? props.insetCircle?.diameter;
+
   return (
     <Pressable
+      style={
+        hitSize === undefined ? undefined : { width: hitSize, height: hitSize }
+      }
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel}
       accessibilityHint={props.accessibilityHint}
@@ -49,7 +54,7 @@ export function InsetIconButton(props: IconButtonProps): ReactElement {
       onPress={pressOf(props)}
       testID={props.testID}
       className={cn(
-        insetControlTarget,
+        hitSize === undefined && insetControlTarget,
         'shrink-0 items-center justify-center',
         props.disabled && 'opacity-35',
       )}
@@ -81,6 +86,17 @@ function InsetSurface(props: SurfaceProps): ReactElement {
 
   const pressLook = props.pressed && 'opacity-75';
 
+  if (props.insetCircle) {
+    return (
+      <FixedCircle
+        circle={props.insetCircle}
+        danger={props.danger}
+        pressed={props.pressed}
+        glyph={glyph}
+      />
+    );
+  }
+
   return props.darkGlass ? (
     <LiquidGlass
       corners="pill"
@@ -103,11 +119,70 @@ function InsetSurface(props: SurfaceProps): ReactElement {
   );
 }
 
-type GlyphProps = Pick<IconButtonProps, 'icon' | 'selected'> & { ink: string };
+function FixedCircle(
+  props: Pick<SurfaceProps, 'danger' | 'pressed'> & {
+    circle: NonNullable<IconButtonProps['insetCircle']>;
+    glyph: ReactElement;
+  },
+): ReactElement {
+  const { diameter, material } = props.circle;
 
-function InsetGlyph({ icon, selected, ink }: GlyphProps): ReactElement {
+  const base = cn(
+    'flex-1 items-center justify-center rounded-full',
+    props.pressed && 'opacity-75',
+  );
+
+  const surface = {
+    clear: props.danger
+      ? 'border border-danger/30 bg-danger/10'
+      : 'border border-border/50',
+    'dark-glass': 'border border-inset-control-border',
+    tonal: props.danger ? 'bg-danger/15' : 'border border-border bg-card',
+    solid: 'bg-primary',
+    'solid-danger': 'bg-tone-danger-700 dark:bg-tone-danger-300',
+    plain: '',
+  }[material];
+
+  const darkTint = material === 'dark-glass';
+
   return (
-    <Icon name={icon} size="sm" filled={selected ?? false} className={ink} />
+    <View style={{ width: diameter, height: diameter }}>
+      {material === 'clear' || darkTint ? (
+        <LiquidGlass
+          corners="pill"
+          clear
+          darkTint={darkTint}
+          className={cn(base, surface)}
+          fallbackClassName={darkTint ? 'bg-ink-on-light' : 'bg-card'}
+        >
+          {props.glyph}
+        </LiquidGlass>
+      ) : (
+        <View className={cn(base, surface)}>{props.glyph}</View>
+      )}
+    </View>
+  );
+}
+
+type GlyphProps = Pick<
+  IconButtonProps,
+  'icon' | 'selected' | 'size' | 'insetCircle'
+> & { ink: string };
+
+function InsetGlyph({
+  icon,
+  selected,
+  ink,
+  size,
+  insetCircle,
+}: GlyphProps): ReactElement {
+  return (
+    <Icon
+      name={icon}
+      size={insetCircle && size === 'md' ? 'md' : 'sm'}
+      filled={selected ?? false}
+      className={ink}
+    />
   );
 }
 
@@ -162,7 +237,18 @@ function InsetGlyphCrossfade({
 }
 
 function glyphInk(props: SurfaceProps, primary: boolean): string {
+  if (props.insetCircle?.material === 'solid-danger') return 'text-ink-on-dark';
+
   if (props.danger) return 'text-danger';
+
+  if (props.insetCircle) {
+    if (props.insetCircle.material === 'dark-glass')
+      return 'text-inset-control-glass-foreground';
+
+    return props.insetCircle.material === 'solid'
+      ? 'text-primary-foreground'
+      : 'text-foreground';
+  }
 
   if (props.darkGlass) return 'text-inset-control-glass-foreground';
 

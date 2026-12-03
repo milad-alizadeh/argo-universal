@@ -38,6 +38,13 @@ export const ComposerPillLift = createContext(0);
 // How far the Composer covers the Feed's end: its overlap, or under iOS 26's glass Composer, the whole Composer area.
 export const ComposerCover = createContext(composerOverlap);
 
+// Drawn in the glass card so trays and the Conversation caption do not affect its bounds.
+export const ComposerFeedBlur = createContext<ReactNode>(null);
+
+export const ComposerFeedFade = createContext<ComposerFade | undefined>(
+  undefined,
+);
+
 // Where the system draws Liquid Glass, the phone Composer is glass, laid over the Feed's end.
 export function useGlassComposer(): boolean {
   const contentWide = useContentWide();
@@ -59,9 +66,11 @@ export interface FeedEndClearance {
 export function useFeedEndClearance(): FeedEndClearance {
   const cover = useContext(ComposerCover);
   const lift = useContext(ComposerPillLift);
+  const gap = useSpacing(feedEndGap);
+  const fade = useContext(ComposerFeedFade);
 
   return {
-    endSpace: cover + useSpacing(feedEndGap) + lift,
+    endSpace: (fade?.gradual ? fade.inset + fade.depth : cover + gap) + lift,
     composerTop: cover,
     floatingBottom: cover + lift + overlayGap,
     pillBottom: cover + overlayGap,
@@ -111,18 +120,22 @@ export interface ComposerFade {
   // How far above the Feed's bottom edge the fade ends.
   inset: number;
   depth: number;
+  gradual?: boolean;
 }
 
-// Where the Feed fades out above the Composer. Over a glass Composer it starts at the pills' top and ends at the card's top, so nothing above the pills fades; with no pills, only a short fade above the card, at the Feed's end and away from it alike.
+// The fade ends at the Composer's card. On glass it covers the pills, and during a Conversation it reaches above them into the glow.
 export function useComposerFade(atEnd: boolean): ComposerFade {
   const composerTop = useContext(ComposerCover);
   const pills = useContext(ComposerPills);
   const depth = useComposerFadeDepth(atEnd);
   const shortDepth = useComposerFadeDepth(true);
 
-  if (pills === undefined) return { inset: composerTop, depth };
+  if (pills === undefined) return { inset: composerTop, depth: depth };
 
-  return { inset: composerTop - pills, depth: pills || shortDepth };
+  return {
+    inset: composerTop - pills,
+    depth: pills || shortDepth,
+  };
 }
 
 /*

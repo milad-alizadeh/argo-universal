@@ -62,7 +62,7 @@ const statusEdges = (layout: 'wide' | 'phone'): Story =>
 
 export const StatusEdgeWide = statusEdges('wide');
 
-export const StatusEdgePhone = statusEdges('phone');
+export const StatusEdgeCompactWeb = statusEdges('phone');
 
 const readLevel = fn(() => 0.7);
 
@@ -99,7 +99,10 @@ export const BackgroundReadsLevel: Story = {
   },
 };
 
-const phoneState = (args: NonNullable<Story['args']>, name: string): Story =>
+const compactWebState = (
+  args: NonNullable<Story['args']>,
+  name: string,
+): Story =>
   onCall(
     'phone',
     async (canvas) => {
@@ -109,15 +112,21 @@ const phoneState = (args: NonNullable<Story['args']>, name: string): Story =>
     args,
   );
 
-export const PhoneConnecting = phoneState(
+export const CompactWebConnecting = compactWebState(
   edgeConnectingComposer,
   'Connecting…',
 );
 
-export const PhoneConnected = phoneState(edgeConnectedComposer, '2:43');
+export const CompactWebConnected = compactWebState(
+  edgeConnectedComposer,
+  '2:43',
+);
 
-export const PhoneMuted = phoneState(edgeMutedComposer, '3:10');
+export const CompactWebMuted = compactWebState(edgeMutedComposer, '3:10');
 
-export const PhoneReconnecting = phoneState(edgeReconnectingComposer, '3:14');
+export const CompactWebReconnecting = compactWebState(
+  edgeReconnectingComposer,
+  '3:14',
+);
 
-export const PhoneBlocked = phoneState(edgeBlockedComposer, '3:20');
+export const CompactWebBlocked = compactWebState(edgeBlockedComposer, '3:20');

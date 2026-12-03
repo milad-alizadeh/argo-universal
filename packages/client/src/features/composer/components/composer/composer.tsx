@@ -11,7 +11,7 @@ import {
 } from '../prompt-queue/use-queue-composer';
 import { ComposerControls } from './composer-card';
 import { oversizedAttachments, sendButtonState } from './composer-conditions';
-import { conversationIsOpenHere, edgeOf } from './composer-edge';
+import { conversationIsOpenHere } from './composer-edge';
 import { useComposerLayout } from './composer-layout';
 import { ComposerTray } from './composer-tray';
 import { ComposerPhoneTray } from './composer-trays';
@@ -54,7 +54,6 @@ function ComposerBody(input: ComposerProps): React.JSX.Element {
       <ComposerPhoneTray {...layout} />
       <ComposerTray {...layout} />
       <ComposerControls key={props.queueEdit?.id ?? 'draft'} {...layout} />
-      {Platform.OS !== 'web' && edgeOf(props)}
       {Platform.OS === 'web' ? (
         <View aria-live="polite" aria-atomic className="sr-only">
           {announcement}

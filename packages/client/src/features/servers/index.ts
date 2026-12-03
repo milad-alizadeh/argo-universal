@@ -26,6 +26,16 @@ export {
 } from './servers-context';
 
 export {
+  AnotherServerContext,
+  type AnotherServerProps,
+  type OtherServerLinks,
+  useAnotherServer,
+  useLookAt,
+  useOtherServers,
+  useOtherServersByLinkId,
+} from './other-servers';
+
+export {
   createServersStore,
   showsServer,
   type ServersSnapshot,

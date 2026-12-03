@@ -3,6 +3,7 @@ import {
   type ListItemProps,
 } from '@repo/kit/primitives/lists/list-item';
 import { memo } from 'react';
+import { useServerScope } from '#lib/product/server-scope';
 import {
   type CalledRowProps,
   useSessionRowCall,
@@ -41,11 +42,12 @@ export const SessionRow = memo(function SessionRow(row: SessionRowProps) {
   const call = useSessionRowCall(row.session.sessionId);
   const props = { ...row, call };
   const sidebar = useSidebarRows();
+  const { id: serverId } = useServerScope();
 
   return (
     <ListItem
       {...rowIdentity(props)}
-      {...sessionRowMenu(props)}
+      {...sessionRowMenu(props, serverId)}
       {...sidebarDrawing(props.session.status, sidebar)}
       leading={<SessionMark {...props} />}
       {...rowEnds(props, sidebar)}

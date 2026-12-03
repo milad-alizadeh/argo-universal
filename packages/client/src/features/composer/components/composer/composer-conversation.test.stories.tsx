@@ -9,7 +9,6 @@ import type { Story } from '../../../../../mocks/composer/composer-story-context
 import { meta as composerTestMeta } from '../../../../../mocks/composer/composer-story-context.test.mocks';
 import { FakeConversationConnection } from '../../../../../mocks/conversation/fake-conversation-connection';
 import { Composer } from './composer';
-import { connectingRingId } from './composer-connecting-ring';
 import {
   edgeConnectedComposer,
   edgeConnectingComposer,
@@ -67,7 +66,7 @@ export const Idle: Story = {
   },
 };
 
-// The call is starting: End is already there with a ring turning inside it, and pressing it hangs up. Mute waits for the connection.
+// The call is starting: End is already there, and pressing it hangs up. Mute waits for the connection.
 export const Connecting: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
@@ -77,7 +76,6 @@ export const Connecting: Story = {
     await expect(
       canvas.queryByRole('button', { name: 'Send' }),
     ).not.toBeInTheDocument();
-    await expect(canvas.getByTestId(connectingRingId)).toBeInTheDocument();
     await expect(
       canvas.queryByTestId(microphoneButtonId),
     ).not.toBeInTheDocument();

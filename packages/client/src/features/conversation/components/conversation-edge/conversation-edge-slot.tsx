@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import {
   type ComposerConversation,
   conversationIsOpenHere,
@@ -17,7 +18,7 @@ export function withEdge(
 
   return {
     ...conversation,
-    edge: <ConversationEdge {...status} />,
+    ...(Platform.OS === 'web' && { edge: <ConversationEdge {...status} /> }),
     announcement: <ConversationAnnouncer {...status.call} />,
     ...(level && { level }),
   };

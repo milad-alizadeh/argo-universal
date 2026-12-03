@@ -180,7 +180,13 @@ export { type SessionConfigChange } from './hooks/use-session-config-change';
 export { liveUpdatesStopped } from './utils/live-updates-stopped';
 
 export {
+  mergeServerSessions,
+  serverListKey,
+} from './utils/merged-server-sessions';
+
+export {
   type QueryProgress,
+  serversLoadState,
   sessionsLoadState,
 } from './utils/sessions-load-state';
 
@@ -318,6 +324,7 @@ export { RunTerminal } from './components/run-terminal';
 export type { RunOutputSource } from './components/run-terminal-props';
 
 export {
+  runsIcon,
   WorkbenchRuns,
   type SessionRuns,
 } from './components/session-workbench-runs';
