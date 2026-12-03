@@ -41,6 +41,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const deviceActionsLabel = 'Device actions';
+
 export const ShowsOnlyTheCurrentStartupStage: Story = {
   args: { simulator: { ...simulator, status: startingNative } },
   play: async ({ canvas }) => {
@@ -58,6 +60,7 @@ export const NamesTheSimulatorModelAndIOSVersionInThePicker: Story = {
 
     await expect(picker).toHaveTextContent(customTitle);
     await userEvent.click(picker);
+
     const device = await screen.findByRole('menuitemradio', {
       name: 'iPhone 17 · iOS 27.1',
     });
@@ -85,8 +88,9 @@ export const HandsBackToTheAgent: Story = {
       canvas.queryByRole('button', { name: 'Take control' }),
     ).toBeNull();
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Device actions' }),
+      canvas.getByRole('button', { name: deviceActionsLabel }),
     );
+
     const handBack = await screen.findByRole('menuitem', {
       name: 'Hand back to Agent',
     });
@@ -123,7 +127,7 @@ export const RetriesOnlyAfterAWhile: Story = {
 export const ShutsTheDeviceDownFromItsOwnMenu: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Device actions' }),
+      canvas.getByRole('button', { name: deviceActionsLabel }),
     );
 
     const shutdown = await screen.findByRole('menuitem', {
@@ -159,7 +163,7 @@ export const RunsTheFirstAppWhenNothingIsPicked: Story = {
 export const RebuildsNativeFromTheDeviceMenu: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Device actions' }),
+      canvas.getByRole('button', { name: deviceActionsLabel }),
     );
 
     const rebuild = await screen.findByRole('menuitem', {

@@ -68,22 +68,22 @@ function devicesOfRuntime(
     ({ udid, name, state, isAvailable, deviceTypeIdentifier }) => {
       const family = familyOf(deviceTypeIdentifier, name);
 
+      if (!family || isAvailable === false) return [];
+
       const modelName = deviceTypeIdentifier
         ? modelNames.get(deviceTypeIdentifier)
         : undefined;
+      const device: SimulatorDevice = {
+        udid,
+        name,
+        family,
+        booted: state === 'Booted',
+        iosVersion,
+      };
 
-      return family && isAvailable !== false
-        ? [
-            {
-              udid,
-              name,
-              ...(modelName ? { modelName } : {}),
-              family,
-              booted: state === 'Booted',
-              iosVersion,
-            },
-          ]
-        : [];
+      if (modelName) device.modelName = modelName;
+
+      return [device];
     },
   );
 }
