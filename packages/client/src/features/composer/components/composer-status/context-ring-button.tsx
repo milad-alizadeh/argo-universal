@@ -1,7 +1,8 @@
+import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { buttonInteractionProps } from '@repo/kit/primitives/actions/pressable';
 import { cn } from '@repo/kit/utils';
 import type { ComponentProps, JSX, ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import {
   contextFullness,
   contextPercent,
@@ -22,30 +23,54 @@ export function ContextRingButton({
   children?: ReactNode;
   ref?: ComponentProps<typeof Pressable>['ref'];
 }): JSX.Element {
+  const value = context
+    ? { text: `${contextPercent(context)}% used` }
+    : undefined;
+  const glyph = (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className="size-8 items-center justify-center"
+    >
+      <View className="absolute inset-0">
+        <ContextGauge percent={context ? contextFullness(context) : 0} />
+      </View>
+      {children}
+    </View>
+  );
+
+  if (Platform.OS !== 'web') {
+    return (
+      <IconButton
+        icon="agent"
+        glyph={glyph}
+        size="sm"
+        variant="secondary"
+        inset
+        accessibilityLabel="Context window"
+        accessibilityHint="Opens Agent and model"
+        accessibilityValue={value}
+        disabled={disabled}
+        onPress={onPress}
+      />
+    );
+  }
+
   return (
     <Pressable
       ref={ref}
       {...buttonInteractionProps({ disabled })}
       accessibilityLabel="Context window"
       accessibilityHint="Opens Agent and model"
-      accessibilityValue={
-        context ? { text: `${contextPercent(context)}% used` } : undefined
-      }
+      accessibilityValue={value}
       onPress={onPress}
       className={cn(
         'size-11 shrink-0 items-center justify-center rounded-full active:bg-pressed',
         disabled && 'opacity-35',
       )}
     >
-      <View
-        pointerEvents="none"
-        className="size-8 items-center justify-center rounded-full bg-inset-control"
-      >
-        <View className="absolute inset-0">
-          <ContextGauge percent={context ? contextFullness(context) : 0} />
-        </View>
-        {children}
-      </View>
+      <View className="rounded-full bg-inset-control">{glyph}</View>
     </Pressable>
   );
 }

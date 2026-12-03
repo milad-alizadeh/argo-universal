@@ -29,7 +29,7 @@ export function AgentModelSheet(props: SheetProps): React.JSX.Element {
   const { ref, openRing, closed } = useRingOpener(after);
 
   return (
-    <View className="min-w-0 shrink flex-row items-center gap-2">
+    <View className="min-w-0 shrink flex-row items-center web:gap-2">
       {props.showRing && (
         <ContextRingButton
           context={props.context}

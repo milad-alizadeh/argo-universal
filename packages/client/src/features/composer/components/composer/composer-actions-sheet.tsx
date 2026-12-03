@@ -45,6 +45,7 @@ export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
         <IconButton
           icon="add"
           variant="secondary"
+          size="sm"
           inset
           accessibilityLabel="Composer actions"
           disabled={layout.inactive}

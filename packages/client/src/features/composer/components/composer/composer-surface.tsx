@@ -117,7 +117,7 @@ export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
   };
 
   return (
-    <LiquidGlass {...cardGlass}>
+    <LiquidGlass {...cardGlass} clear={props.phone}>
       {animated ? (
         <AnimatedComposerEdge open={Boolean(edge)} motion={motion} />
       ) : (

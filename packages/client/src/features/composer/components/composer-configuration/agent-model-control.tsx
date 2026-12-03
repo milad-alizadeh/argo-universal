@@ -143,16 +143,22 @@ function ModelNameButton({
       accessibilityLabel="Agent and model"
       accessibilityValue={{ text: label }}
       className={cn(
-        'min-h-11 min-w-0 shrink flex-row items-center gap-0.5 rounded-md px-1 web:hover:bg-hover active:bg-pressed',
+        'min-h-11 min-w-0 shrink flex-row items-center gap-0.5 rounded-md pr-1 web:pl-1 web:hover:bg-hover active:bg-pressed',
         disabled && 'opacity-35',
       )}
     >
       <View className="min-w-0 shrink">
-        <Text role="control" tone="muted" numberOfLines={1}>
+        <Text
+          role="control"
+          tone={Platform.OS === 'web' ? 'muted' : 'neutral'}
+          numberOfLines={1}
+        >
           {label}
         </Text>
       </View>
-      <Icon name="chevron-up-down" size="sm" tone="muted" />
+      {Platform.OS === 'web' && (
+        <Icon name="chevron-up-down" size="sm" tone="muted" />
+      )}
       <AgentModelTrailing configuration={configuration} wide={false} />
     </Pressable>
   );

@@ -29,7 +29,7 @@ const circle = cn(
   'items-center justify-center rounded-full',
 );
 
-// iOS stock glass ties the painted circle to its Button size. The inset drawing gives each circle an independent Pressable.
+// The inset drawing gives the circle its own touch target and can host a custom glyph.
 export function InsetIconButton(props: IconButtonProps): ReactElement {
   const { theme } = useUniwind();
   const darkGlass = props.glassTint === 'dark' && theme === 'dark';
@@ -38,6 +38,8 @@ export function InsetIconButton(props: IconButtonProps): ReactElement {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel}
+      accessibilityHint={props.accessibilityHint}
+      accessibilityValue={props.accessibilityValue}
       accessibilityState={{
         ...props.accessibilityState,
         selected: props.selected ?? props.accessibilityState?.selected,
@@ -65,15 +67,17 @@ function InsetSurface(props: SurfaceProps): ReactElement {
   const primary = variantOf(props) === 'primary';
   const ink = glyphInk(props, primary);
 
-  const glyph = props.alternateIcon ? (
-    <InsetGlyphCrossfade
-      {...props}
-      alternateIcon={props.alternateIcon}
-      ink={ink}
-    />
-  ) : (
-    <InsetGlyph {...props} ink={ink} />
-  );
+  const glyph =
+    props.glyph ??
+    (props.alternateIcon ? (
+      <InsetGlyphCrossfade
+        {...props}
+        alternateIcon={props.alternateIcon}
+        ink={ink}
+      />
+    ) : (
+      <InsetGlyph {...props} ink={ink} />
+    ));
 
   const pressLook = props.pressed && 'opacity-75';
 
