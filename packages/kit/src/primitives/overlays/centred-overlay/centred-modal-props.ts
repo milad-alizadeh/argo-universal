@@ -12,6 +12,7 @@ export type CentredModalFrameProps = {
   // False while the content holds unsaved input: only its own actions close it.
   dismissible?: boolean;
   scrimDismissLabel?: string;
+  scrimTintClassName?: string;
   onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
 };

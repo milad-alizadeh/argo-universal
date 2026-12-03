@@ -2,6 +2,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { Platform, View, useWindowDimensions } from 'react-native';
 import { OfferColumn } from '#kit/content-column/content-column';
 import { SidebarGutterHeld } from '#kit/sidebar-gutter';
+import { cn } from '#kit/utils';
+import { glassMaterialClass } from '#primitives/content/liquid-glass';
 import { CentredModalRoot } from '#primitives/overlays/centred-overlay';
 import { ScreenListColumn } from '#primitives/scaffolds/screen';
 import { SectionModalOverlay } from './section-modal-overlay';
@@ -35,7 +37,11 @@ export function SectionModal(props: SectionModalProps): ReactElement {
         label={props.label}
         scrimDismissLabel={`Dismiss ${props.label}`}
         onCloseAutoFocus={props.onCloseAutoFocus}
-        className="overflow-hidden rounded-3xl bg-content shadow-2xl"
+        scrimTintClassName="bg-scrim/20 dark:bg-scrim/60"
+        className={cn(
+          'overflow-hidden rounded-3xl',
+          Platform.OS === 'web' ? glassMaterialClass : 'bg-content shadow-2xl',
+        )}
       >
         <View
           className="flex-row"
