@@ -290,7 +290,10 @@ it.each(['ios', 'android'] as const)(
     const desktop = connectScreenSightApp(host.url);
     await desktop.ready;
     const { invite } = await host.caller.pairing.mint();
-    const device = await connectAsDevice(host, { ticket: invite.ticket });
+    const device = await connectAsDevice(host, {
+      ticket: invite.ticket,
+      platform,
+    });
     const phone = await keepDeviceApp(device, platform);
     onTestFinished(phone.close);
 
@@ -363,16 +366,6 @@ it.each(['ios', 'android'] as const)(
     ).toHaveLength(1);
     expect(JSON.stringify(feed)).not.toContain(capturedImage.data);
 
-    subscription.unsubscribe();
-    expect(
-      mcpValue(
-        await callMcp(client, {
-          id: screenshotOperation,
-          params: { deviceId: device.deviceId },
-          wait: true,
-        }),
-      ),
-    ).toMatchObject({ kind: 'result', result: { status: 'not_opened' } });
     expect(desktop.asked).toEqual([]);
   },
   30_000,

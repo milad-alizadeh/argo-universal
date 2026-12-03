@@ -110,7 +110,7 @@ Owner spec, 2026-11-19. An Agent and the voice can see the person's whole screen
 
 Owner amendment, 2026-12-03. An Agent can pass an explicit Paired Device ID to `app.screenshot` to see the foreground Argo window on iOS or Android. Calls without a Device ID still reach the desktop App on the Server Device. The voice keeps its desktop capture path.
 
-- The Server sends the request to one listening App Connection for the authenticated Device ID. Only that Connection can answer. A missing or disconnected App answers `not_opened`. A capture that times out or cannot read an active Argo window answers `not_available`.
+- The Server sends the request to one listening App Connection for the authenticated Device ID. Only that Connection can answer. The mobile App listens on the Connection to the Server it is showing. A missing or disconnected App answers `not_opened`. A capture that times out or cannot read an active Argo window answers `not_available`.
 - The existing Screen sharing switch under Settings → Agent access is off by default on the Device. The App checks it at capture time. Each Agent attempt leaves one Notice in the requesting Session's Feed.
 - The App captures its own active window and sends one bounded JPEG in memory over the Connection. The image is returned as an MCP image and kept out of the Feed, Tool call history, and Blob storage.
 

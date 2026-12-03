@@ -43,7 +43,8 @@ const mobileMiss = (result: NotCaptured): string => {
   if (result.status === 'not_opened')
     return 'No picture was taken: Argo on the selected Device could not be reached.';
 
-  if (result.status === 'not_available') return result.reason;
+  if (result.status === 'not_available')
+    return 'No picture was taken: Argo on the selected Device could not capture its window.';
 
   return missWords.refused;
 };

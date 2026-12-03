@@ -1,6 +1,7 @@
 import {
   maxMobileScreenImageLength,
   type AppScreenshotResult,
+  type ScreenImage,
   type ScreenRequester,
   type ScreenSightReply,
   type ScreenSightStreamEvent,
@@ -18,6 +19,10 @@ export type NoticeWriter = (sessionId: string, notice: ScreenNotice) => void;
 const isPairedPhone = ({ identity, surface }: RpcConnection): boolean =>
   identity?.serverDevice === false &&
   (surface?.platform === 'ios' || surface?.platform === 'android');
+
+const validMobileImage = ({ data }: ScreenImage): boolean =>
+  data.length <= maxMobileScreenImageLength &&
+  Buffer.from(data, 'base64').toString('base64') === data;
 
 const mobileTimeout = {
   milliseconds: 10_000,
@@ -87,13 +92,13 @@ export class ScreenSight {
     if (
       isPairedPhone(connection) &&
       reply.answer.status === 'captured' &&
-      reply.answer.image.data.length > maxMobileScreenImageLength
+      !validMobileImage(reply.answer.image)
     ) {
       this.pending.answer(connection, {
         requestId: reply.requestId,
         answer: {
           status: 'not_available',
-          reason: 'The selected App’s picture exceeded the size limit.',
+          reason: 'The selected App returned an invalid or oversized picture.',
         },
       });
 
