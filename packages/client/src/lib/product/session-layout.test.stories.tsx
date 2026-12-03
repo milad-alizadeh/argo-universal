@@ -11,6 +11,8 @@ import { SessionLayout } from './session-layout';
 
 const feedText = 'Read 2 files, edited 1 file';
 
+const beamSelector = '[data-voice-beam]';
+
 const meta = {
   title: 'Tests/Design System/Patterns/SessionLayout',
   component: SessionLayout,
@@ -193,7 +195,7 @@ export const ConversationGlowSitsAtTheBottomOfTheSessionPane: Story = {
     const feed = await canvas.findByText(feedText);
     const pane = canvas.getByTestId('session-layout');
     const composer = canvas.getByTestId('composer-column');
-    const beam = canvasElement.querySelector<HTMLElement>('[data-voice-beam]');
+    const beam = canvasElement.querySelector<HTMLElement>(beamSelector);
 
     if (!beam) throw new Error('The Session needs its Conversation glow.');
     await expect(composer).not.toContainElement(beam);
@@ -254,7 +256,7 @@ export const ConversationGlowStaysMountedAcrossScreens: Story = {
     const pane = canvas.getByTestId('session-layout');
 
     const findBeam = (): HTMLElement | null =>
-      frame.querySelector('[data-voice-beam]');
+      frame.querySelector(beamSelector);
 
     await waitFor(async () => {
       const beam = findBeam();
@@ -280,6 +282,6 @@ export const ConversationGlowStaysMountedAcrossScreens: Story = {
     );
     await expect(canvas.getByText('Settings')).toBeVisible();
     await expect(findBeam()).toBe(beam);
-    await expect(frame.querySelectorAll('[data-voice-beam]')).toHaveLength(1);
+    await expect(frame.querySelectorAll(beamSelector)).toHaveLength(1);
   },
 };

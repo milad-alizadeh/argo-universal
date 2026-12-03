@@ -238,6 +238,7 @@ function Hosted({
   connection: ConversationConnection | null;
 }): JSX.Element {
   const status = useServerConversationStatus();
+
   const content =
     Platform.OS === 'web' ? (
       <DesktopBackground connection={connection} status={status}>

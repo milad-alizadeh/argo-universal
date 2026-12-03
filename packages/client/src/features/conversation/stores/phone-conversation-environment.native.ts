@@ -33,7 +33,7 @@ interface LevelsNative {
   startWithBands?: (
     peerConnectionId: number,
     microphoneMuted: boolean,
-    onLevels: typeof onLevels,
+    publish: typeof onLevels,
   ) => void;
   setMicrophoneMuted: (peerConnectionId: number, muted: boolean) => void;
   stop: (peerConnectionId: number) => void;
@@ -44,6 +44,7 @@ const levels = requireOptionalNativeModule<LevelsNative>(
 );
 
 const silentBands: VoiceBands = { user: [0], agent: [0] };
+
 const bands = makeMutable(silentBands);
 
 if (levels?.startWithBands) installOnUIRuntime(getUIRuntimeHolder());
@@ -93,6 +94,7 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     // `_pcId` is the id react-native-webrtc keeps this connection under. A closed peer must not start a reading.
     if (!this.closed) {
       bands.set(silentBands);
+
       if (levels?.startWithBands) {
         levels.startWithBands(
           this.connection._pcId,
