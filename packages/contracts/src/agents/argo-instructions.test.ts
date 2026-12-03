@@ -158,3 +158,22 @@ it("asks the Agent to start the Project's app through Runs, naming every Operati
   ])
     expect(runs).toContain(word);
 });
+
+// Delegated work skipped the repository's own workflow skills, which only a person could type.
+it("asks the Agent to look up the target repository's Slash commands and begin a fitting Prompt with one, naming none", () => {
+  const skills = argoInstructions.find(
+    ({ name }) => name === 'Repository skills',
+  )?.text;
+
+  for (const word of [
+    'session.listSlashCommands',
+    'operation_run',
+    'session.new',
+    'session.prompt',
+    '`/name args`',
+    'only a person may invoke',
+  ])
+    expect(skills).toContain(word);
+
+  expect(argoInstructionsMarkdown()).not.toContain('session.offerSkill');
+});

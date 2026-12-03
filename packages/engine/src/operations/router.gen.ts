@@ -289,6 +289,17 @@ export function generatedOperations(runner: OperationRunner) {
             connectionSignal: ctx.connection.signal,
           }),
         ),
+      listSlashCommands: publicProcedure
+        .input(operations['session.listSlashCommands'].params)
+        .output(operations['session.listSlashCommands'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'session.listSlashCommands',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
       schedulePrompt: authenticatedAppProcedure
         .input(operations['session.schedulePrompt'].params)
         .output(operations['session.schedulePrompt'].result)
@@ -318,28 +329,6 @@ export function generatedOperations(runner: OperationRunner) {
           runner.run({
             kind: 'app',
             id: 'session.manageSchedule',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-          }),
-        ),
-      offerSkill: authenticatedAppProcedure
-        .input(operations['session.offerSkill'].params)
-        .output(operations['session.offerSkill'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'session.offerSkill',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-          }),
-        ),
-      confirmSkill: authenticatedAppProcedure
-        .input(operations['session.confirmSkill'].params)
-        .output(operations['session.confirmSkill'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'session.confirmSkill',
             params: input,
             connectionSignal: ctx.connection.signal,
           }),
