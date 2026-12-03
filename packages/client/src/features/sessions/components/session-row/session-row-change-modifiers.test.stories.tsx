@@ -14,9 +14,8 @@ const meta = {
 
 export default meta;
 
-function modifiers(width: number, layout: 'regular' | 'compact'): Story {
+function modifiers(width: number): Story {
   return {
-    args: { layout },
     render: (args) => (
       <>
         <SessionRow
@@ -64,10 +63,6 @@ function modifiers(width: number, layout: 'regular' | 'compact'): Story {
   };
 }
 
-export const CompactPhone = modifiers(layoutWidths.phone, 'compact');
+export const Phone = modifiers(layoutWidths.phone);
 
-export const CompactWide = modifiers(layoutWidths.wide, 'compact');
-
-export const RegularPhone = modifiers(layoutWidths.phone, 'regular');
-
-export const RegularWide = modifiers(layoutWidths.wide, 'regular');
+export const Wide = modifiers(layoutWidths.wide);

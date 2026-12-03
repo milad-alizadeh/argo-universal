@@ -10,9 +10,9 @@ import {
 import { quietAge, type SessionRowProps } from './session-row-props';
 import { rowStatus } from './session-row-status';
 
-type RegularEnds = Pick<ListItemProps, 'trailing' | 'titleEnd'>;
+type RowEnds = Pick<ListItemProps, 'trailing' | 'titleEnd'>;
 
-export const endParts = (
+const endParts = (
   detail: React.ReactNode,
   status: React.ReactNode,
 ): React.ReactNode =>
@@ -23,8 +23,8 @@ export const endParts = (
     </View>
   ) : undefined;
 
-// A row's time in its detail style: a phone row's title end, or a Compact row's detail.
-export const timeOf = (age: string | undefined): React.ReactNode =>
+// A phone row draws the time at the end of the title line.
+const timeOf = (age: string | undefined): React.ReactNode =>
   age === undefined ? undefined : <Text role="row-detail">{age}</Text>;
 
 const sidebarTimeOf = (age: string | undefined): React.ReactNode =>
@@ -35,7 +35,7 @@ const sidebarTimeOf = (age: string | undefined): React.ReactNode =>
   );
 
 // A row ends its title line on the time, while the Session is quiet, then its status: the progress pie or the dot.
-const statusEnds = (props: SessionRowProps, sidebar: boolean): RegularEnds => {
+const statusEnds = (props: SessionRowProps, sidebar: boolean): RowEnds => {
   const dot = rowStatus(props.session);
 
   return sidebar
@@ -44,14 +44,14 @@ const statusEnds = (props: SessionRowProps, sidebar: boolean): RegularEnds => {
 };
 
 // While a Conversation is attached, its mark ends the title line in place of the status dot and the time.
-const callEnds = (call: SessionRowCall, sidebar: boolean): RegularEnds => {
+const callEnds = (call: SessionRowCall, sidebar: boolean): RowEnds => {
   const mark = <SessionRowCallMark call={call} />;
 
   return sidebar ? { trailing: mark } : { titleEnd: mark };
 };
 
-export const regularEnds = (
+export const rowEnds = (
   props: SessionRowProps & CalledRowProps,
   sidebar: boolean,
-): RegularEnds =>
+): RowEnds =>
   props.call ? callEnds(props.call, sidebar) : statusEnds(props, sidebar);

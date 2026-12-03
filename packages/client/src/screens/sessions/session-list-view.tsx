@@ -30,7 +30,7 @@ export interface SessionListViewProps {
   query: string;
   // The phone's header search and a wide window's title row set it.
   onQueryChange: (query: string) => void;
-  // How the list orders, groups, filters and lays out its rows.
+  // How the list groups and filters its rows.
   view: SessionsView;
   selectedSessionId?: string;
   // What the Plugins add to each row under this Device's choices, and the page an item opens.

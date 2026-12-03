@@ -1,3 +1,4 @@
+import { nextFrames } from '@repo/kit/mocks/next-frames';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
@@ -159,25 +160,27 @@ export const PressingAHandleThenLeavingHidesIt: Story = {
   },
 };
 
-// A touch is not a hover: the same enter, from a finger, shows no grip. A mouse over the next card, which does show its grip, marks the touch as handled.
+function enterCard(card: HTMLElement, pointerType: 'mouse' | 'touch'): void {
+  card.dispatchEvent(
+    new PointerEvent('pointerover', { pointerType, bubbles: true }),
+  );
+}
+
+// Give both pointer types the same enter event, independent of the mouse left by another story.
 export const ATouchOverACardShowsNoHandle: Story = {
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas }) => {
     const card = canvas.getByText('One line.');
+    const handle = handleOf(canvas, 'First');
 
-    for (const type of ['pointerover', 'pointerenter']) {
-      card.dispatchEvent(
-        new PointerEvent(type, {
-          pointerType: 'touch',
-          bubbles: type === 'pointerover',
-        }),
-      );
-    }
-
-    await userEvent.hover(
-      canvas.getByText('A body of two lines, so the cards differ in height.'),
+    enterCard(card, 'touch');
+    await nextFrames();
+    await Promise.all(
+      handle.getAnimations().map((animation) => animation.finished),
     );
-    await waitFor(() => expect(handleOf(canvas, 'Second')).toBeVisible());
-    await expect(handleOf(canvas, 'First')).not.toBeVisible();
+    await expect(handle).not.toBeVisible();
+
+    enterCard(card, 'mouse');
+    await waitFor(() => expect(handle).toBeVisible());
   },
 };
 

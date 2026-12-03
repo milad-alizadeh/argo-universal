@@ -16,7 +16,7 @@ import type { MoreEntry } from './session-row-more';
 
 export type { SessionRowMetadataProps } from './session-row-metadata-props';
 
-// One part of a Regular row's meta line: how the line draws it, and how "+N" lists it once it no longer fits.
+// One part of a Session row's meta line: how the line draws it, and how "+N" lists it once it no longer fits.
 export interface MetaPart {
   line: React.ReactElement;
   entry: MoreEntry;

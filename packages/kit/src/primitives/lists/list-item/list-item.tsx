@@ -4,11 +4,7 @@ import { ContextActions } from '#primitives/actions/action';
 import { useListItemGroup, useMoveActions } from '#primitives/lists/list';
 import { useSkeletonLoading } from '#primitives/status/skeleton';
 import { ListTileContext, RowPositionContext } from '../../../list-context';
-import {
-  drawsSidebar,
-  useCompactRows,
-  useListLook,
-} from '../../../list-look-context';
+import { drawsSidebar, useListLook } from '../../../list-look-context';
 import { nestedRows, nestsChildren } from '../../../list-tree';
 import { useSeparatorCovered } from '../../../row-highlights';
 import { ListMovePicker } from '../list/list-move-picker-drawing';
@@ -40,13 +36,14 @@ import { useItemSurface } from './list-item-surface';
 
 const hairline = { height: StyleSheet.hairlineWidth };
 
-function useItemDrawing(props: Pick<ListItemProps, 'sidebar'>): ItemDrawing {
+function useItemDrawing(): ItemDrawing {
   const { position } = useContext(RowPositionContext);
+  const look = useListLook();
 
   return {
-    look: useListLook(),
+    look,
     position,
-    compact: useCompactRows(props.sidebar),
+    compact: look.compact,
   };
 }
 
@@ -82,7 +79,7 @@ export function ListItemFrame(props: DrawingProps): ReactElement {
 
 // A chosen row shows its check only, with no selected fill; a selected row without a check keeps its tint.
 function ItemSurface(props: DrawingProps): ReactElement {
-  const drawing = useItemDrawing(props);
+  const drawing = useItemDrawing();
   const tile = useContext(ListTileContext);
   // A row a Skeleton holds is a placeholder whose title is a width, so the row hides its own label. Both Skeletons hide everything they hold as well; this says it on the row itself, which is where the web story can see it. Skeleton.Ignore sets the context false.
   const loading = useSkeletonLoading();

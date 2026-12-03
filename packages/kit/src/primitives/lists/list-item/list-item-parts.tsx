@@ -6,7 +6,7 @@ import {
   type IconSizing,
 } from '#primitives/content/icon';
 import { leadingMarkClass } from '../../../leading-mark';
-import { useCompactRows, useListLook } from '../../../list-look-context';
+import { useListLook } from '../../../list-look-context';
 import { hasBadge, ItemBadge, useLeadingBadge } from '../../../row-badge';
 import { StatusMarkHidden } from '../../../status-mark-context';
 import { rowGlyphSizing } from '../../../symbols/row-glyph';
@@ -57,9 +57,9 @@ function leadingLane(menu: boolean, sidebar: boolean): LeadingLane {
 }
 
 function useLeadingLane(sidebar: boolean | undefined): LeadingLane {
-  const compact = useCompactRows(sidebar);
+  const { compact, menu } = useListLook();
 
-  return leadingLane(useListLook().menu, sidebar === true || compact);
+  return leadingLane(menu, sidebar === true || compact);
 }
 
 // The leading lane holds no accessory, so a row with accessories lets its presses through.
