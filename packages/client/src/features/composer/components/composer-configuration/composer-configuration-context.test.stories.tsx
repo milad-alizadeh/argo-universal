@@ -6,9 +6,9 @@ import { ComposerAgentModelControl } from './composer-configuration';
 import {
   ContextInUse,
   ContextNearlyFull,
-  fastModeConfiguration,
   NewSessionSheet,
   EffortMenu,
+  ShortEffortLabels,
   WiderEffortLabels,
 } from './composer-configuration-fixtures';
 import { DefaultEffort } from './composer-configuration.stories';
@@ -170,15 +170,15 @@ export const WideEffortFallsBackToMenu = effortFallsBackToMenu(
 );
 
 export const WideEffortFitsAsSegments: Story = {
-  args: fastModeConfiguration,
+  args: ShortEffortLabels,
   play: async (step) => {
     await settleLayout(layoutWidths.wide);
     const overlay = await openSheet(step, sheetName);
     const effort = await overlay.findByRole('group', { name: 'Effort' });
-    const medium = within(effort).getByRole('button', { name: 'Medium' });
+    const high = within(effort).getByRole('button', { name: 'High' });
     const low = within(effort).getByRole('button', { name: 'Low' });
 
-    await expect(medium).toHaveAttribute('aria-pressed', 'true');
+    await expect(high).toHaveAttribute('aria-pressed', 'true');
     await step.userEvent.click(low);
     await expect(low).toHaveAttribute('aria-pressed', 'true');
     await expect(overlay.queryByRole('slider')).not.toBeInTheDocument();

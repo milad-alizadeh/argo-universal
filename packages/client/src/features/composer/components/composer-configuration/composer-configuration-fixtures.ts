@@ -137,6 +137,12 @@ function effortFixture(options: EffortOption[]): ConfigurationFixture {
   };
 }
 
+export const ShortEffortLabels = effortFixture([
+  { name: 'Low', value: 'low' },
+  { name: 'Medium', value: 'medium' },
+  { name: 'High', value: 'high' },
+]);
+
 export const WiderEffortLabels = effortFixture([
   { name: 'Low', value: 'low' },
   { name: 'Medium', value: 'medium' },
