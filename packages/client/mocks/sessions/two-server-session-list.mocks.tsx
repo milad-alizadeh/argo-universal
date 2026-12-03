@@ -12,6 +12,7 @@ import {
 } from '#features/servers';
 import { defaultSessionsView, type SessionsView } from '#features/sessions';
 import { ServerScopeProvider } from '#lib/product/server-scope';
+import { AnotherServer } from '../../src/looked-at-server';
 import { LiveSessionList } from '../../src/screens/sessions/live-session-list';
 import {
   type LiveSessionListFixture,
@@ -30,6 +31,7 @@ const macMini: AppServer = {
   id: 'mac-mini',
   name: 'Mac mini',
   serverDevice: false,
+  url: 'ws://127.0.0.1:1',
 };
 
 const miniProjectId = 'mini-project';
@@ -72,16 +74,33 @@ export interface TwoServerFixture {
   macMini: LiveSessionListFixture;
 }
 
-export function twoServerFixture(): TwoServerFixture {
+export function twoServerFixture(sharedProject = false): TwoServerFixture {
   const [project] = projectsList;
 
   if (!project) throw new Error('The fixture lists no Project');
 
   return {
-    macBookPro: liveSessionListFixture(),
+    macBookPro: sharedProject
+      ? liveSessionListFixture({
+          projects: [project],
+          sessions: {
+            sessions: activeSessions.sessions
+              .slice(0, 1)
+              .map((row) => ({ ...row, projectId: project.id })),
+            nextCursor: null,
+          },
+        })
+      : liveSessionListFixture(),
     macMini: liveSessionListFixture({
-      sessions: { sessions: miniSessions, nextCursor: null },
-      projects: [{ ...project, id: miniProjectId, name: 'argo-universal' }],
+      sessions: {
+        sessions: sharedProject
+          ? miniSessions.map((row) => ({ ...row, projectId: project.id }))
+          : miniSessions,
+        nextCursor: null,
+      },
+      projects: sharedProject
+        ? [project]
+        : [{ ...project, id: miniProjectId, name: 'argo-universal' }],
     }),
   };
 }
@@ -150,17 +169,25 @@ function useHeldServers(fixture: TwoServerFixture): {
 export function TwoServerSessionListPreview({
   fixture,
   view = defaultSessionsView,
+  pairedPhone = false,
 }: {
   fixture: TwoServerFixture;
   view?: SessionsView;
+  pairedPhone?: boolean;
 }): JSX.Element {
   const held = useHeldServers(fixture);
+
+  const lookedAt = pairedPhone
+    ? { ...macBookPro, serverDevice: false }
+    : macBookPro;
 
   return (
     <ServersContext.Provider value={held.servers}>
       <ServerConnectionsContext.Provider value={held.connections}>
-        <AnotherServerContext.Provider value={held.anotherServer}>
-          <ServerProviders server={macBookPro} fixture={fixture.macBookPro}>
+        <AnotherServerContext.Provider
+          value={pairedPhone ? AnotherServer : held.anotherServer}
+        >
+          <ServerProviders server={lookedAt} fixture={fixture.macBookPro}>
             <LiveSessionList query="" onQueryChange={noop} view={view} />
           </ServerProviders>
         </AnotherServerContext.Provider>

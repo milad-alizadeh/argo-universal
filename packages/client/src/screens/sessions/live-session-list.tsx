@@ -17,7 +17,11 @@ import {
   useLookAt,
   useOtherServers,
 } from '#features/servers';
-import { type SessionRowCall, type SessionsView } from '#features/sessions';
+import {
+  serverListKey,
+  type SessionRowCall,
+  type SessionsView,
+} from '#features/sessions';
 import {
   newSessionHref,
   projectHref,
@@ -42,38 +46,57 @@ export interface LiveSessionListProps {
   selectedSessionId?: string;
 }
 
-function useSessionsNavigation(
-  serverOf: MergedSessions['serverOf'],
-): Pick<
+function useSessionsNavigation({
+  serverOf,
+  originalIdOf,
+  projectOf,
+}: Pick<MergedSessions, 'serverOf' | 'originalIdOf' | 'projectOf'>): Pick<
   SessionListViewProps,
   'onSelect' | 'onNewSession' | 'onNewSessionInProject' | 'onProjectSettings'
 > {
   const navigate = useNavigateFromShown();
   const lookingAt = useServerScope().id;
   const look = useLookAt();
-  const latest = useRef(serverOf);
+  const latest = useRef({ serverOf, originalIdOf, projectOf });
 
   useLayoutEffect(() => {
-    latest.current = serverOf;
+    latest.current = { serverOf, originalIdOf, projectOf };
   });
 
   // Each keeps one identity, so a row redraws only when its own Session changes.
   return useMemo(
     () => ({
       onSelect: (id) => {
-        const server = latest.current(id);
+        const server = latest.current.serverOf(id);
+        const sessionId = latest.current.originalIdOf(id);
+
+        if (!sessionId) return;
 
         // Selecting a row explicitly opens the Session and starts opted-in Runs, on the Server it runs on.
-        server?.onOpen(id);
+        server?.onOpen(sessionId);
 
         // A Session on another Server opens with the App looking at that Server, which its screens read.
         if (server && server.serverId !== lookingAt) look(server.serverId);
 
-        navigate(sessionHref(id));
+        navigate(sessionHref(sessionId));
       },
       onNewSession: () => navigate(newSessionHref()),
-      onNewSessionInProject: (projectId) => navigate(newSessionHref(projectId)),
-      onProjectSettings: (name) => navigate(projectHref(name)),
+      onNewSessionInProject: (key) => {
+        const project = latest.current.projectOf(key);
+
+        if (!project) return;
+
+        if (project.serverId !== lookingAt) look(project.serverId);
+        navigate(newSessionHref(project.projectId));
+      },
+      onProjectSettings: (name, key) => {
+        const project = latest.current.projectOf(key);
+
+        if (!project) return;
+
+        if (project.serverId !== lookingAt) look(project.serverId);
+        navigate(projectHref(name));
+      },
     }),
     [navigate, lookingAt, look],
   );
@@ -81,6 +104,7 @@ function useSessionsNavigation(
 
 function useRowCall(): SessionRowCall | null {
   const call = useListedConversation();
+  const { id: serverId } = useServerScope();
 
   return useMemo(() => {
     if (!call) return null;
@@ -88,12 +112,12 @@ function useRowCall(): SessionRowCall | null {
     const { band, sessionId, startedAt } = call;
 
     return {
-      sessionId,
+      sessionId: serverListKey(serverId, sessionId),
       startedAt,
       muted: band.call.microphoneMuted,
       indicator: <MiniConversationBand {...band} />,
     };
-  }, [call]);
+  }, [call, serverId]);
 }
 
 interface ServerSessionsSources {
@@ -141,15 +165,22 @@ function useSessionsViewProps(
   props: LiveSessionListProps,
   servers: readonly ServerSessions[],
 ): SessionListViewProps {
-  const { serverOf, plugins, ...list } = useMergedSessions(servers);
+  const merged = useMergedSessions(servers);
+  const { plugins, serverOf, originalIdOf, projectOf, ...list } = merged;
+  const { id: serverId } = useServerScope();
+
+  const selectedSessionId =
+    props.selectedSessionId && serverListKey(serverId, props.selectedSessionId);
+
   const openPage = useOpenPluginPage();
 
   return {
     ...props,
     ...list,
+    selectedSessionId,
     plugins: useMemo(() => ({ ...plugins, openPage }), [plugins, openPage]),
     call: useRowCall(),
-    ...useSessionsNavigation(serverOf),
+    ...useSessionsNavigation({ serverOf, originalIdOf, projectOf }),
   };
 }
 
@@ -166,7 +197,7 @@ export const LiveSessionList = memo(function LiveSessionList(
   const AnotherServer = useAnotherServer();
 
   const order = useMemo(
-    () => [lookingAt, ...others.map(({ id }) => id)],
+    () => [...new Set([lookingAt, ...others.map(({ id }) => id)])],
     [lookingAt, others],
   );
 

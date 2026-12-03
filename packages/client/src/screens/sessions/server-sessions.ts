@@ -7,6 +7,7 @@ export type SessionsSearch = Pick<SessionListViewProps, 'view' | 'query'>;
 // One Server's Sessions as its own queries have them, with the actions that reach that Server.
 export interface ServerSessions {
   serverId: string;
+  remoteServerName?: string;
   sessions: SessionListViewProps['sessions'];
   // The Server has older pages the App has not read yet.
   hasMore: boolean;
