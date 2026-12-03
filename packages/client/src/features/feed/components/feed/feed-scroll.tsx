@@ -192,7 +192,7 @@ export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
   const fade = useScrollFadeList(list, { ...listProps, ...fadeOptions });
 
   return (
-    <FeedGlideFrame follows={props.atEnd && !props.opensAtStart}>
+    <FeedGlideFrame list={list} follows={props.atEnd && !props.opensAtStart}>
       <ScrollFadeFrame {...fade.frame}>
         <LegendList ref={list} {...fade.list} />
       </ScrollFadeFrame>

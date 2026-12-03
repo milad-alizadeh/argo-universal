@@ -23,7 +23,15 @@ type Story = StoryObj<typeof meta>;
 
 const copyId = 'arriving-copy';
 
-const words = ['Hello', ' **bright**', ' world', ' again', ' and', ' on', ' it'];
+const words = [
+  'Hello',
+  ' **bright**',
+  ' world',
+  ' again',
+  ' and',
+  ' on',
+  ' it',
+];
 
 const answerAfter = (chunks: number): string =>
   words.slice(0, chunks + 1).join('');

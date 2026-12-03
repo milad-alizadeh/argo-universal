@@ -13,6 +13,7 @@ import {
   FeedGrowth,
   type FeedGlideFrameProps,
   glideMilliseconds,
+  hasScrolled,
   maxGlide,
   useMayGlide,
 } from './feed-glide';
@@ -38,6 +39,7 @@ function glide(offset: SharedValue<number>, grown: number): void {
  * position and changes no layout, and the list never hears of it.
  */
 export function FeedGlideFrame({
+  list,
   follows,
   children,
 }: FeedGlideFrameProps): React.JSX.Element {
@@ -46,9 +48,9 @@ export function FeedGlideFrame({
 
   const onGrowth = useCallback(
     (grown: number) => {
-      if (may.current) scheduleOnUI(glide, offset, grown);
+      if (may.current && hasScrolled(list)) scheduleOnUI(glide, offset, grown);
     },
-    [may, offset],
+    [list, may, offset],
   );
 
   const style = useAnimatedStyle(() => ({

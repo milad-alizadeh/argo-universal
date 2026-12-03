@@ -6,6 +6,7 @@ import {
   FeedGrowth,
   type FeedGlideFrameProps,
   glideMilliseconds,
+  hasScrolled,
   maxGlide,
   useMayGlide,
 } from './feed-glide';
@@ -28,6 +29,7 @@ const glideFrames = (grown: number): Keyframe[] => [
  * scroll position written and no layout, and the list never hears of it.
  */
 export function FeedGlideFrame({
+  list,
   follows,
   children,
 }: FeedGlideFrameProps): React.JSX.Element {
@@ -38,10 +40,10 @@ export function FeedGlideFrame({
     (grown: number) => {
       const element = frame.current;
 
-      if (may.current && element instanceof HTMLElement)
+      if (may.current && hasScrolled(list) && element instanceof HTMLElement)
         element.animate(glideFrames(grown), timing);
     },
-    [may],
+    [list, may],
   );
 
   // On a wide window `feed-scrollbar` keeps the web scrollbar drawn while the Feed can scroll, rather than only while it moves.
