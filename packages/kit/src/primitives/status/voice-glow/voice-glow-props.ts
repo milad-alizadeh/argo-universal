@@ -3,6 +3,7 @@ import type { ViewStyle } from 'react-native';
 
 // The space above the Composer where the glow fades to transparent.
 export const voiceGlowFadeHeight = 96;
+
 export const iosVoiceGlowFadeHeight = 48;
 
 export interface VoiceGlowProps {

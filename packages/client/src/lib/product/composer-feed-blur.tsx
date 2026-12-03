@@ -15,37 +15,60 @@ interface ComposerCardBounds {
   below: number;
 }
 
-export function useComposerCardBounds(
-  onComposerLayout: (event: LayoutChangeEvent) => void,
-): {
+interface ComposerCardMeasurement {
   bounds: ComposerCardBounds | undefined;
-  stage: React.RefObject<ViewInstance | null>;
+  attachStage: (view: ViewInstance | null) => void;
   measure: () => void;
   attach: (view: ViewInstance | null) => void;
   reportComposer: (event: LayoutChangeEvent) => void;
-} {
+}
+
+function readCardBounds(
+  card: ViewInstance,
+  stage: ViewInstance,
+  publish: (bounds: ComposerCardBounds) => void,
+): void {
+  card.measureInWindow((...[, y, , height]) => {
+    if (height <= 0) return;
+
+    stage.measureInWindow((...[, top, , stageHeight]) => {
+      publish({ height, below: Math.max(0, top + stageHeight - y - height) });
+    });
+  });
+}
+
+export function useComposerCardBounds(
+  onComposerLayout: (event: LayoutChangeEvent) => void,
+): ComposerCardMeasurement {
   const stage = useRef<ViewInstance | null>(null);
   const card = useRef<ViewInstance | null>(null);
   const [bounds, setBounds] = useState<ComposerCardBounds>();
 
   const measure = useCallback(() => {
     const view = card.current;
-    view?.measureInWindow((_x, y, _width, height) => {
-      stage.current?.measureInWindow((_left, top, _span, stageHeight) => {
-        if (view !== card.current || height <= 0) return;
-        const below = Math.max(0, top + stageHeight - y - height);
-        setBounds((previous) =>
-          previous?.height === height && previous.below === below
-            ? previous
-            : { height, below },
-        );
-      });
+    const container = stage.current;
+
+    if (!view || !container) return;
+
+    readCardBounds(view, container, (next) => {
+      if (view !== card.current) return;
+
+      setBounds((previous) =>
+        previous?.height === next.height && previous.below === next.below
+          ? previous
+          : next,
+      );
     });
+  }, []);
+
+  const attachStage = useCallback((view: ViewInstance | null) => {
+    stage.current = view;
   }, []);
 
   const attach = useCallback(
     (view: ViewInstance | null) => {
       card.current = view;
+
       if (view) measure();
       else setBounds(undefined);
     },
@@ -57,31 +80,37 @@ export function useComposerCardBounds(
     measure();
   };
 
-  return { bounds, stage, measure, attach, reportComposer };
+  return { bounds, attachStage, measure, attach, reportComposer };
 }
 
-export function ComposerCardBlur(props: {
-  attach: (view: ViewInstance | null) => void;
+interface ComposerCardBlurProps {
+  ref: (view: ViewInstance | null) => void;
   measure: () => void;
   style: ViewProps['style'];
-}): React.JSX.Element | null {
+}
+
+export function ComposerCardBlur({
+  ref,
+  measure,
+  style,
+}: ComposerCardBlurProps): React.JSX.Element | null {
   const { borderRadius } = useResolveClassNames('rounded-sheet');
 
   if (!NativeComposerBlurView) return null;
 
   return (
     <View
-      ref={props.attach}
+      ref={ref}
       collapsable={false}
       pointerEvents="none"
       accessibilityElementsHidden
-      onLayout={props.measure}
+      onLayout={() => measure()}
       style={StyleSheet.absoluteFill}
     >
       <NativeComposerBlurView
         pointerEvents="none"
         radius={typeof borderRadius === 'number' ? borderRadius : 0}
-        style={props.style}
+        style={style}
       />
     </View>
   );

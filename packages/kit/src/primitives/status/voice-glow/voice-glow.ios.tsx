@@ -15,9 +15,11 @@ export function VoiceGlow(props: VoiceGlowProps): ReactElement {
   const { bottomCover, bottomExtension = 0, children } = props;
   const anchored = bottomCover !== undefined && children == null;
   const fadeHeight = anchored ? iosVoiceGlowFadeHeight : voiceGlowFadeHeight;
+
   const cover = anchored
     ? bottomCover + fadeHeight + bottomExtension
     : bottomCover;
+
   const placement = voiceGlowPlacement(cover);
 
   return (

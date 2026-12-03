@@ -256,15 +256,18 @@ const composerBlurStyle = {
 function GlassComposerStage(
   props: ComposerLayoutProps & { glass: GlassCover; top: number },
 ): React.JSX.Element {
-  const card = useComposerCardBounds(props.glass.onComposerLayout);
-  const fade = card.bounds && {
-    depth: card.bounds.height / 2,
-    inset: card.bounds.below,
+  const { bounds, attachStage, measure, attach, reportComposer } =
+    useComposerCardBounds(props.glass.onComposerLayout);
+
+  const fade = bounds && {
+    depth: bounds.height / 2,
+    inset: bounds.below,
   };
+
   return (
     <View
-      ref={card.stage}
-      onLayout={card.measure}
+      ref={attachStage}
+      onLayout={() => measure()}
       className="relative min-h-0 flex-1"
     >
       <GlassCoverProvider
@@ -274,8 +277,8 @@ function GlassComposerStage(
           value={
             drawsGlowOverFeed && props.composer != null ? (
               <ComposerCardBlur
-                attach={card.attach}
-                measure={card.measure}
+                ref={attach}
+                measure={measure}
                 style={composerBlurStyle}
               />
             ) : null
@@ -293,7 +296,7 @@ function GlassComposerStage(
           <GlassComposer
             top={props.top}
             measure={props.glass.measureComposer}
-            onLayout={card.reportComposer}
+            onLayout={reportComposer}
           >
             {props.composer}
           </GlassComposer>
@@ -311,10 +314,11 @@ function SessionFeed(props: {
   showGlow: boolean;
   fade?: ComposerFade;
   children: ReactNode;
-}): React.JSX.Element {
-  if (!drawsGlowOverFeed) return <>{props.children}</>;
+}): ReactNode {
+  if (!drawsGlowOverFeed) return props.children;
 
   const depth = props.showGlow ? iosVoiceGlowFadeHeight : 0;
+
   return (
     <ComposerGlowFade.Provider value={depth}>
       {/* Keep the surface-coloured fade below the sibling glow in Fabric. */}
