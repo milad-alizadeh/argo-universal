@@ -5,7 +5,7 @@ import type {
 } from '@repo/contracts';
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { Icon } from '@repo/kit/primitives/content/icon';
-import { List } from '@repo/kit/primitives/lists/list';
+import { List, phonesGrouped } from '@repo/kit/primitives/lists/list';
 import { ListItem } from '@repo/kit/primitives/lists/list-item';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
 import { useClock } from '@repo/kit/use-clock';
@@ -16,6 +16,8 @@ import {
   runStatusLabel,
   runStatusTone,
 } from './run-status';
+
+export const runsIcon = 'terminal';
 
 type RunGroupControls = {
   status: RunDefaultGroup;
@@ -30,6 +32,7 @@ export interface WorkbenchRunsProps {
   onStop: (name: string) => void;
   defaultGroup?: RunGroupControls;
   now?: number;
+  selectedRun?: string;
   shells?: WorkbenchShells;
 }
 
@@ -39,7 +42,10 @@ type WorkbenchShells = {
   onNew?: () => void;
 };
 
-export type SessionRuns = Omit<WorkbenchRunsProps, 'onOpen' | 'shells'> & {
+export type SessionRuns = Omit<
+  WorkbenchRunsProps,
+  'onOpen' | 'selectedRun' | 'shells'
+> & {
   draft?: { pending: boolean; onPress: () => void };
   shells?: readonly ShellTerminal[];
   openShell?: (opened: (shell: ShellTerminal) => void) => void;
@@ -57,13 +63,23 @@ export type SessionRuns = Omit<WorkbenchRunsProps, 'onOpen' | 'shells'> & {
   ) => ReactNode;
 };
 
-type RowProps = Pick<WorkbenchRunsProps, 'onOpen' | 'onStart' | 'onStop'> & {
+type RowProps = Pick<
+  WorkbenchRunsProps,
+  'onOpen' | 'onStart' | 'onStop' | 'selectedRun'
+> & {
   run: RunConfigurationRow;
   now: number;
 };
 
 // The action and the Terminal link are separate controls on the same row.
-function RunRow({ run, now, onOpen, onStart, onStop }: RowProps): ReactElement {
+function RunRow({
+  run,
+  now,
+  onOpen,
+  onStart,
+  onStop,
+  selectedRun,
+}: RowProps): ReactElement {
   const { name, port, status } = run;
   const active = runIsActive(run);
   const label = runStatusLabel(run, now, status === 'starting');
@@ -73,7 +89,8 @@ function RunRow({ run, now, onOpen, onStart, onStop }: RowProps): ReactElement {
     <ListItem
       title={name}
       subtitle={detail}
-      leading={<StatusDot tone={runStatusTone[status]} />}
+      leading={<Icon name={runsIcon} tone="muted" />}
+      selected={selectedRun === undefined ? undefined : selectedRun === name}
       accessibilityLabel={`Open ${name} Terminal, ${detail}`}
       onPress={() => onOpen(name)}
       trailingAccessories={
@@ -152,7 +169,7 @@ export function WorkbenchRuns({
   );
 
   return (
-    <List appearance="plain" fit>
+    <List appearance="plain" onPhones={phonesGrouped} fit>
       {defaultGroup && defaultGroup.status.members.length > 0 && (
         <GroupRow {...defaultGroup} runs={runs} />
       )}

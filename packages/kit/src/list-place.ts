@@ -12,6 +12,7 @@ export type ListPlace =
   | 'detail'
   | 'aside'
   | 'card'
+  | 'workbench'
   | 'popover'
   | 'choice'
   | 'sidebar'
@@ -52,6 +53,7 @@ const facts = {
   detail: { ...none, padded: true },
   aside: { ...none, padded: true },
   card: { ...none, padded: true, ends: true, card: true },
+  workbench: { ...none, padded: true, ends: true, card: true },
   popover: { ...none, menu: true },
   choice: { ...none, menu: true, choosing: true },
   sidebar: { ...none, sidebar: true },
@@ -74,6 +76,7 @@ const popoverPlaces = {
   detail: 'popover',
   aside: 'popover',
   card: 'popover',
+  workbench: 'popover',
   popover: 'popover',
   choice: 'choice',
   sidebar: 'sidebar-menu',

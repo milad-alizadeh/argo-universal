@@ -26,6 +26,7 @@ export function hasLeading(
  * and sidebar slots (list-item-tree-lanes.ts).
  */
 const leadingClasses = {
+  workbench: `relative ${leadingMarkClass} shrink-0 items-center justify-center`,
   row: 'relative h-6 w-6 wide-type:h-5 shrink-0 items-center justify-center',
   menu: 'relative h-5 w-5 shrink-0 items-center justify-center',
   sidebar: 'relative h-5 w-4 shrink-0 items-center justify-center',
@@ -40,6 +41,7 @@ type LeadingLane = keyof typeof leadingClasses;
  * narrower lane takes the size that fits it. An avatar is not a glyph and sizes itself with its own lane.
  */
 const leadingIconSizes = {
+  workbench: rowGlyphSizing,
   row: rowGlyphSizing,
   menu: { size: 'md', fixed: true },
   sidebar: { size: 'sm', fixed: true },
@@ -50,16 +52,13 @@ type LeadingProps = Pick<
   'leading' | 'badge' | 'sidebar' | 'leadingSize'
 >;
 
-function leadingLane(menu: boolean, sidebar: boolean): LeadingLane {
-  if (menu) return 'menu';
-
-  return sidebar ? 'sidebar' : 'row';
-}
-
 function useLeadingLane(sidebar: boolean | undefined): LeadingLane {
-  const { compact, menu } = useListLook();
+  const { compact, menu, place } = useListLook();
 
-  return leadingLane(menu, sidebar === true || compact);
+  if (menu) return 'menu';
+  if (sidebar || compact) return 'sidebar';
+
+  return place === 'workbench' ? 'workbench' : 'row';
 }
 
 // The leading lane holds no accessory, so a row with accessories lets its presses through.

@@ -3,6 +3,7 @@ import {
   activePreview,
   backgroundTaskIsRunning,
   runGroupState,
+  runsIcon,
   runStatusLabel,
   runStatusTone,
   ScheduleList,
@@ -145,6 +146,7 @@ const tasksGroup = (
 const runRow = (run: RunConfigurationRow): WorkbenchRow => ({
   key: runTabKey(run.name),
   label: run.name,
+  leading: runsIcon,
   status: {
     label: runStatusLabel(run, 0, false),
     tone: runStatusTone[run.status],
@@ -182,6 +184,7 @@ function defaultGroupRow({ defaultGroup, runs }: SessionRuns): WorkbenchRow[] {
 const manageRuns: WorkbenchRow = {
   key: workbenchRunsKey,
   label: 'Manage Runs',
+  leading: runsIcon,
   opens: workbenchRunsKey,
 };
 
