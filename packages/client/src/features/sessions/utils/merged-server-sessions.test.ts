@@ -38,8 +38,8 @@ describe('mergeServerSessions', () => {
       { serverId: 'mini', sessions: [session('voice', 70)], hasMore: false },
     ]);
 
-    expect(merged.serverOf.get('perf')).toBe('macbook');
-    expect(merged.serverOf.get('voice')).toBe('mini');
+    expect(merged.serverIdOf.get('perf')).toBe('macbook');
+    expect(merged.serverIdOf.get('voice')).toBe('mini');
   });
 
   it('holds back Sessions older than a Server’s unloaded pages could be', () => {

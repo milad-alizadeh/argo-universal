@@ -8,7 +8,7 @@ const projects = [
   { id: 'p-2', name: 'argo' },
 ];
 
-const facts = { serverId, projects, stray: false };
+const facts = { serverId, projects, stray: false, otherServers: new Map() };
 
 const at = (segments: string[]): string => openRoutePath(segments);
 
@@ -43,20 +43,31 @@ describe('a link for this Server', () => {
 
 describe('a link for another Server this App holds', () => {
   // The link names a Server by the id it gives its own links; the App names it by its own key.
-  const otherServers = new Map([['mini-link-id', 'mini-key']]);
+  const miniLinkId = 'mini-link-id';
+  const otherServers = new Map([[miniLinkId, 'mini-key']]);
 
   it('looks at that Server, whose screens then open the link', () => {
     expect(
       openLinkOutcome({
         ...facts,
         otherServers,
-        link: at(['mini-link-id', 'session', 's1']),
+        link: at([miniLinkId, 'session', 's1']),
       }),
     ).toEqual({
       status: 'look',
       serverId: 'mini-key',
       href: '/open/mini-link-id/session/s1',
     });
+  });
+
+  it('waits to learn the other Servers before refusing a link', () => {
+    expect(
+      openLinkOutcome({
+        ...facts,
+        otherServers: undefined,
+        link: at([miniLinkId, 'session', 's1']),
+      }),
+    ).toEqual({ status: 'loading' });
   });
 
   it('never resolves it against the Server the App is looking at', () => {
@@ -83,7 +94,11 @@ describe('a link that cannot open', () => {
 
   it('refuses a link for a Server this App does not hold', () => {
     expect(
-      openLinkOutcome({ ...facts, link: at(['other', 'session', 's1']) }),
+      openLinkOutcome({
+        ...facts,
+        otherServers: new Map(),
+        link: at(['other', 'session', 's1']),
+      }),
     ).toMatchObject({
       status: 'refused',
       message: expect.stringContaining('another Server'),

@@ -28,6 +28,7 @@ export {
 export {
   AnotherServerContext,
   type AnotherServerProps,
+  type OtherServerLinks,
   useAnotherServer,
   useLookAt,
   useOtherServers,

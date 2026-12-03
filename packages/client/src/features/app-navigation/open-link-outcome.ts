@@ -23,8 +23,11 @@ export interface OpenLinkFacts {
   serverId: string | undefined;
   // The connected Server's Projects, once they have arrived.
   projects: readonly { id: string; name: string }[] | undefined;
-  // The other Servers the App holds, by the id each gives its links, naming each by the App's own id for it.
-  otherServers?: ReadonlyMap<string, string>;
+  /*
+   * The other Servers the App holds, by the id each gives its links, naming each by the App's own id for it; undefined
+   * until each has answered or failed to.
+   */
+  otherServers: ReadonlyMap<string, string> | undefined;
 }
 
 const refused = (message: string): OpenLinkOutcome => ({
@@ -102,7 +105,9 @@ function forThisServer(link: ReadLink, facts: OpenLinkFacts): OpenLinkOutcome {
   if (link.serverId === facts.serverId)
     return destinationOutcome(link.destination, facts.projects);
 
-  const other = facts.otherServers?.get(link.serverId);
+  if (facts.otherServers === undefined) return loading;
+
+  const other = facts.otherServers.get(link.serverId);
 
   return other === undefined
     ? refused('That link is for another Server.')

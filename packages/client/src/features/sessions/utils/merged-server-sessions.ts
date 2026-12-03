@@ -14,8 +14,8 @@ export interface ServerSessionPages<Session extends ListedSession> {
 
 export interface MergedServerSessions<Session extends ListedSession> {
   sessions: Session[];
-  // The Server each listed Session runs on, by Session id.
-  serverOf: ReadonlyMap<string, string>;
+  // The id of the Server each listed Session runs on, by Session id.
+  serverIdOf: ReadonlyMap<string, string>;
 }
 
 /*
@@ -41,7 +41,7 @@ export function mergeServerSessions<Session extends ListedSession>(
 ): MergedServerSessions<Session> {
   const since = shownSince(servers);
 
-  const serverOf = new Map(
+  const serverIdOf = new Map(
     servers.flatMap(({ serverId, sessions }) =>
       sessions.map(({ sessionId }): [string, string] => [sessionId, serverId]),
     ),
@@ -52,5 +52,5 @@ export function mergeServerSessions<Session extends ListedSession>(
     .filter(({ activityAt }) => activityAt >= since)
     .sort((a, b) => b.activityAt - a.activityAt);
 
-  return { sessions, serverOf };
+  return { sessions, serverIdOf };
 }

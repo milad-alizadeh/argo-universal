@@ -29,7 +29,7 @@ export function useOpenLink(
     stray,
     serverId: server.data?.serverId,
     projects: useProjects().data,
-    otherServers: useOtherServersByLinkId(),
+    otherServers: useOtherServersByLinkId().known,
   });
 
   const lookingFor = outcome.status === 'look' ? outcome.serverId : undefined;

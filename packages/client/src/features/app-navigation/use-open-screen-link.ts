@@ -3,7 +3,11 @@ import { showToast } from '@repo/kit/primitives/overlays/toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { useTRPC } from '#features/connection';
-import { useLookAt, useOtherServersByLinkId } from '#features/servers';
+import {
+  type OtherServerLinks,
+  useLookAt,
+  useOtherServersByLinkId,
+} from '#features/servers';
 import { useNavigate } from '#lib/product/navigation/navigation';
 import { type OpenLinkOutcome, openLinkOutcome } from './open-link-outcome';
 
@@ -12,7 +16,7 @@ type Navigate = ReturnType<typeof useNavigate>;
 type Queries = {
   client: ReturnType<typeof useQueryClient>;
   trpc: ReturnType<typeof useTRPC>;
-  otherServers: ReadonlyMap<string, string>;
+  learnOtherServers: OtherServerLinks['learn'];
 };
 
 type Moves = { navigate: Navigate; lookAt: (serverId: string) => void };
@@ -33,11 +37,12 @@ function useStableNavigate(): Navigate {
 
 async function settled(
   link: string,
-  { client, trpc, otherServers }: Queries,
+  { client, trpc, learnOtherServers }: Queries,
 ): Promise<OpenLinkOutcome> {
-  const [server, projects] = await Promise.all([
+  const [server, projects, others] = await Promise.all([
     client.fetchQuery(trpc.navigation.server.queryOptions()),
     client.fetchQuery(trpc.project.list.queryOptions()),
+    learnOtherServers(),
   ]);
 
   return openLinkOutcome({
@@ -45,7 +50,7 @@ async function settled(
     stray: false,
     serverId: server.serverId,
     projects,
-    otherServers,
+    otherServers: others,
   });
 }
 
@@ -65,9 +70,9 @@ function present(outcome: OpenLinkOutcome, { navigate, lookAt }: Moves): void {
 
   // A link for another Server the App holds opens through the `/open` route once the App looks at that Server.
   if (outcome.status === 'look') {
-    navigate(outcome.href);
+    lookAt(outcome.serverId);
 
-    return lookAt(outcome.serverId);
+    return navigate(outcome.href);
   }
 
   showToast({
@@ -87,14 +92,14 @@ export function useOpenScreenLink(): (link: string) => Promise<void> {
   const trpc = useTRPC();
   const navigate = useStableNavigate();
   const lookAt = useLookAt();
-  const otherServers = useOtherServersByLinkId();
+  const learnOtherServers = useOtherServersByLinkId().learn;
 
   return useCallback(
     async (link) =>
-      present(await resolved(link, { client, trpc, otherServers }), {
+      present(await resolved(link, { client, trpc, learnOtherServers }), {
         navigate,
         lookAt,
       }),
-    [client, trpc, otherServers, navigate, lookAt],
+    [client, trpc, learnOtherServers, navigate, lookAt],
   );
 }

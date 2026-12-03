@@ -63,12 +63,13 @@ function useSessionsNavigation(
       onSelect: (id) => {
         const server = latest.current(id);
 
-        navigate(sessionHref(id));
         // Selecting a row explicitly opens the Session and starts opted-in Runs, on the Server it runs on.
         server?.onOpen(id);
 
         // A Session on another Server opens with the App looking at that Server, which its screens read.
         if (server && server.serverId !== lookingAt) look(server.serverId);
+
+        navigate(sessionHref(id));
       },
       onNewSession: () => navigate(newSessionHref()),
       onNewSessionInProject: (projectId) => navigate(newSessionHref(projectId)),
@@ -101,8 +102,10 @@ interface ServerSessionsSources {
   onGone: (serverId: string) => void;
 }
 
-// Each Server's Sessions as its source last told them, the looked-at Server's first.
-function useServerSessionsBySource(): ServerSessionsSources {
+// Each Server's Sessions as its source last told them, in the App's order of Servers with the looked-at one first.
+function useServerSessionsBySource(
+  order: readonly string[],
+): ServerSessionsSources {
   const [byServer, setByServer] = useState<ReadonlyMap<string, ServerSessions>>(
     new Map(),
   );
@@ -121,7 +124,15 @@ function useServerSessionsBySource(): ServerSessionsSources {
     });
   }, []);
 
-  const servers = useMemo(() => [...byServer.values()], [byServer]);
+  const servers = useMemo(
+    () =>
+      order.flatMap((serverId) => {
+        const sessions = byServer.get(serverId);
+
+        return sessions ? [sessions] : [];
+      }),
+    [order, byServer],
+  );
 
   return { servers, onSessions, onGone };
 }
@@ -153,7 +164,13 @@ export const LiveSessionList = memo(function LiveSessionList(
   const lookingAt = useServerScope().id;
   const others = useOtherServers();
   const AnotherServer = useAnotherServer();
-  const { servers, onSessions, onGone } = useServerSessionsBySource();
+
+  const order = useMemo(
+    () => [lookingAt, ...others.map(({ id }) => id)],
+    [lookingAt, others],
+  );
+
+  const { servers, onSessions, onGone } = useServerSessionsBySource(order);
 
   const search = useMemo(
     () => ({ view: props.view, query: props.query }),

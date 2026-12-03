@@ -1,8 +1,14 @@
-import { useQueries } from '@tanstack/react-query';
+import {
+  queryOptions,
+  type UseQueryOptions,
+  useQueries,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   type ComponentType,
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useMemo,
 } from 'react';
@@ -49,38 +55,24 @@ export function useOtherServers(): readonly AppServer[] {
   );
 }
 
-type LinkIdResult = { data?: { serverId: string } };
+type LinkId = { serverId: string };
+
+type LinkIdKey = readonly ['otherServerLinkId', string];
+
+type LinkIdResult = { data?: LinkId };
 
 // The other Servers by the id each gives its Screen links, naming each by the App's own id for it.
-const byLinkId =
-  (others: readonly AppServer[]) =>
-  (results: readonly LinkIdResult[]): ReadonlyMap<string, string> =>
-    new Map(
-      results.flatMap(({ data }, index): [string, string][] => {
-        const server = others[index];
+const byLinkId = (
+  others: readonly AppServer[],
+  results: readonly LinkIdResult[],
+): ReadonlyMap<string, string> =>
+  new Map(
+    results.flatMap(({ data }, index): [string, string][] => {
+      const server = others[index];
 
-        return data && server ? [[data.serverId, server.id]] : [];
-      }),
-    );
-
-/*
- * Asks each other Server the App holds for the id it gives its Screen links, which is not the key the App holds it
- * by, so a link for that Server opens it instead of being refused. Each is read over its own Connection and kept,
- * since a Server's id never changes.
- */
-export function useOtherServersByLinkId(): ReadonlyMap<string, string> {
-  const others = useOtherServers();
-  const connections = useContext(ServerConnectionsContext);
-
-  return useQueries({
-    queries: others.map((server) => ({
-      queryKey: ['otherServerLinkId', server.id],
-      queryFn: () => linkIdOf(connections, server.id),
-      staleTime: Number.POSITIVE_INFINITY,
-    })),
-    combine: useMemo(() => byLinkId(others), [others]),
-  });
-}
+      return data && server ? [[data.serverId, server.id]] : [];
+    }),
+  );
 
 async function linkIdOf(
   connections: ReadonlyMap<string, OpenConnection>,
@@ -91,4 +83,63 @@ async function linkIdOf(
   if (!connection) throw new Error('The App no longer holds this Server');
 
   return connection.client.navigation.server.query();
+}
+
+// A Server's id never changes, so each is asked once and kept.
+const linkIdQuery = (
+  server: AppServer,
+  connections: ReadonlyMap<string, OpenConnection>,
+): UseQueryOptions<LinkId, Error, LinkId, LinkIdKey> =>
+  queryOptions({
+    queryKey: ['otherServerLinkId', server.id] as const,
+    queryFn: () => linkIdOf(connections, server.id),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+export interface OtherServerLinks {
+  // By the id each other Server gives its Screen links; undefined until each has answered or failed to.
+  known: ReadonlyMap<string, string> | undefined;
+  // Asks every other Server that has not answered yet, for a link that has to be judged now.
+  learn: () => Promise<ReadonlyMap<string, string>>;
+}
+
+/*
+ * Asks each other Server the App holds for the id it gives its Screen links, which is not the key the App holds it
+ * by, so a link for that Server opens it instead of being refused. Each is read over its own Connection.
+ */
+export function useOtherServersByLinkId(): OtherServerLinks {
+  const others = useOtherServers();
+  const connections = useContext(ServerConnectionsContext);
+  const queryClient = useQueryClient();
+
+  const queries = useMemo(
+    () => others.map((server) => linkIdQuery(server, connections)),
+    [others, connections],
+  );
+
+  const known = useQueries({
+    queries,
+    combine: useCallback(
+      (results: readonly (LinkIdResult & { isPending: boolean })[]) =>
+        results.some(({ isPending }) => isPending)
+          ? undefined
+          : byLinkId(others, results),
+      [others],
+    ),
+  });
+
+  const learn = useCallback(async () => {
+    const settled = await Promise.allSettled(
+      queries.map((query) => queryClient.fetchQuery(query)),
+    );
+
+    return byLinkId(
+      others,
+      settled.map((result) => ({
+        data: result.status === 'fulfilled' ? result.value : undefined,
+      })),
+    );
+  }, [queries, queryClient, others]);
+
+  return useMemo(() => ({ known, learn }), [known, learn]);
 }

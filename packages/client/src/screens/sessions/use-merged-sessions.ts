@@ -75,8 +75,14 @@ function usePartsMemo<Part, Value>(
 }
 
 function merged(servers: readonly ServerSessions[]): MergedList {
-  const { sessions, serverOf } = mergeServerSessions(servers);
+  const { sessions, serverIdOf } = mergeServerSessions(servers);
   const byId = new Map(servers.map((server) => [server.serverId, server]));
+
+  const serverOf = (sessionId: string): ServerSessions | undefined => {
+    const serverId = serverIdOf.get(sessionId);
+
+    return serverId === undefined ? undefined : byId.get(serverId);
+  };
 
   return {
     sessions,
@@ -88,7 +94,7 @@ function merged(servers: readonly ServerSessions[]): MergedList {
     liveUpdatesStopped: servers.some((server) => server.liveUpdatesStopped),
     loadMoreFailed: servers.some((server) => server.loadMoreFailed),
     isFetchingNextPage: servers.some((server) => server.isFetchingNextPage),
-    serverOf: (sessionId) => byId.get(serverOf.get(sessionId) ?? ''),
+    serverOf,
   };
 }
 
@@ -124,8 +130,21 @@ function rowsDrawnOnServers(ids: readonly string[], { servers }: Latest): void {
   for (const server of servers) server.plugins.onRowsDrawn?.(ids);
 }
 
+/*
+ * Refreshes every Server's Sessions. A Server that cannot be reached leaves its rows as they were; the refresh fails
+ * only when no Server answered, as it did when the list read one.
+ */
 async function refreshServers({ servers }: Latest): Promise<void> {
-  await Promise.all(servers.map((server) => server.onRefresh?.()));
+  const settled = await Promise.allSettled(
+    servers.map((server) => server.onRefresh?.()),
+  );
+
+  const failures = settled.flatMap((result) =>
+    result.status === 'rejected' ? [result.reason] : [],
+  );
+
+  if (failures.length > 0 && failures.length === settled.length)
+    throw failures[0];
 }
 
 // The actions read the Servers as they are when called, so they keep one identity however often the Servers change.
