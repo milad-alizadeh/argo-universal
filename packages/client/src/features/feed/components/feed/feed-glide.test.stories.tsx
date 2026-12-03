@@ -16,6 +16,7 @@ import { toFeedView } from '../../view/to-feed-view';
 import { liveHeaderNow, workingHeader } from '../live-header/live-header.mocks';
 import { Feed } from './feed';
 import {
+  afterTwoFrames,
   feedScrollId,
   scrollAwayFromEnd,
   scrolledToEnd,
@@ -157,7 +158,10 @@ export const AReaderAwayFromTheEndSeesNoGlide: Story = {
     const reader = await openAtEnd(canvas, canvasElement);
     await scrollAwayFromEnd(canvas, reader.scroll);
 
-    await sendChunk(canvas, 1);
+    // The answer may be out of the rows the list holds now, so the chunk is given its commit and a frame to draw.
+    stream.send?.();
+    await afterTwoFrames();
+    await afterTwoFrames();
 
     await expect(reader.glides()).toBe(0);
     reader.restore();
