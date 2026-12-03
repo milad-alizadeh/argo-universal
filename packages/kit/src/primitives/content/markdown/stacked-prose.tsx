@@ -1,11 +1,9 @@
 import type * as React from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, {
-  cubicBezier,
-  useReducedMotion,
-} from 'react-native-reanimated';
+import Animated, { cubicBezier } from 'react-native-reanimated';
 import { markdownMarkClassNames } from '#kit/markdown-marks';
 import { easingCurve } from '#kit/motion';
+import { useReducedMotionNow } from '#kit/use-reduced-motion-now';
 import { cn } from '#kit/utils';
 import { copiedMarks, fadeMilliseconds } from './arriving-text';
 import type { Arriving } from './inline-tokens';
@@ -48,7 +46,7 @@ function Copy({ run, arriving, ...line }: CopyProps): React.JSX.Element {
     >
       <ProseLine
         {...line}
-        arriving={{ ...arriving, only: run }}
+        arriving={{ ...arriving, onlyRun: run }}
         selectable={false}
         codeClassName={copyCodeClassName}
       />
@@ -58,7 +56,7 @@ function Copy({ run, arriving, ...line }: CopyProps): React.JSX.Element {
 
 // The runs to fade, newest last: none under Reduce Motion, where arriving text shows at once.
 function useCopiedMarks(arriving: Arriving | undefined): readonly number[] {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionNow();
 
   return arriving && !reduced ? copiedMarks(arriving.marks) : [];
 }

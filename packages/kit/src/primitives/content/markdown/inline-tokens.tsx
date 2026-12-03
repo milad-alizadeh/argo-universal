@@ -15,7 +15,7 @@ export interface Arriving {
   marks: readonly number[];
   start: number;
   // Set in a copy of the block laid over it: the one run the copy draws, by where it begins.
-  only?: number;
+  onlyRun?: number;
 }
 
 interface Drawing {
@@ -41,9 +41,9 @@ const markClassNames: Record<MarkToken['type'], string> = {
  * run plain, and every other piece as the run the block holds a place for. A piece is held by where it starts, so
  * text on screen keeps its element and never fades twice.
  */
-function pieceNode(only: number | undefined) {
+function pieceNode(onlyRun: number | undefined) {
   return ({ text, start, arriving, run }: Piece): ReactNode => {
-    const plain = only === undefined ? !arriving : run === only;
+    const plain = onlyRun === undefined ? !arriving : run === onlyRun;
 
     return plain ? text : <ArrivingRun key={start}>{text}</ArrivingRun>;
   };
@@ -54,7 +54,7 @@ function runsOf(text: string, arriving: Arriving | undefined): ReactNode {
   if (!arriving) return text;
 
   return piecesOf({ text, start: arriving.start }, arriving.marks).map(
-    pieceNode(arriving.only),
+    pieceNode(arriving.onlyRun),
   );
 }
 
