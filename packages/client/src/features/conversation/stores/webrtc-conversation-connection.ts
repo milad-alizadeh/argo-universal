@@ -91,7 +91,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
 
   private watchPeer(held: HeldConversation<Stream>): void {
     this.held = held;
-    held.peer.onConnected?.(() => {
+    held.peer.onConnected(() => {
       if (this.held !== held) return;
 
       this.connected = true;
@@ -112,9 +112,8 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     this.unreached = true;
   }
 
-  // Only a peer that reports connecting can be held to the limit.
   private startConnectLimit(held: HeldConversation<Stream>): void {
-    if (!held.peer.onConnected || this.connected) return;
+    if (this.connected) return;
 
     this.connectLimit = setTimeout(() => {
       if (this.held !== held || this.connected) return;

@@ -109,7 +109,6 @@ export class Conversations implements ConversationsPort {
     });
   }
 
-  // The App ends a call as failed, with its words for the Notice, when its voice never connected.
   public end(
     sessionId?: string,
     conversationId?: string,
