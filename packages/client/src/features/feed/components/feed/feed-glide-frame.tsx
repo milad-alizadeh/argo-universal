@@ -17,6 +17,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnUI } from 'react-native-worklets';
 import {
   FeedGlideContext,
   type AttachScrollView,
@@ -40,15 +41,38 @@ function glide(offset: SharedValue<number>, moved: number): void {
   offset.set(withTiming(0, timing));
 }
 
+// The height of the row being written, or none while it has no box.
+function heightOf(row: AnimatedRef<ViewInstance>): number {
+  'worklet';
+
+  return measure(row)?.height ?? 0;
+}
+
 // How much taller the row being written is than when it was last read; none the first time it is read.
 function growthOf(row: AnimatedRef<ViewInstance>, height: SharedValue<number>): number {
   'worklet';
-  const now = measure(row)?.height ?? 0;
+  const now = heightOf(row);
   const before = height.get();
 
   if (now > 0) height.set(now);
 
   return before > 0 && now > 0 ? now - before : 0;
+}
+
+/*
+ * A row that starts being written is read as it arrived, so its arrival moves the Feed at once and only its growth
+ * glides. This runs when the row's word reaches the UI thread, which may be before the row has a box (the list's
+ * follow of its arrival then reads it) or after that follow: either way the row is first read at its arriving height.
+ */
+function noteRow(
+  row: AnimatedRef<ViewInstance>,
+  height: SharedValue<number>,
+  writing: SharedValue<boolean>,
+  isWriting: boolean,
+): void {
+  'worklet';
+  writing.set(isWriting);
+  height.set(isWriting ? heightOf(row) : 0);
 }
 
 /*
@@ -106,13 +130,10 @@ function useGlide(follows: boolean): Glide {
     [height, may, offset, row, scroll, writing],
   );
 
-  // A row that starts being written is read afresh at the list's next scroll, the follow of its arrival: it arrives at once, and only its growth glides.
   const onWriting = useCallback(
-    (isWriting: boolean) => {
-      height.set(0);
-      writing.set(isWriting);
-    },
-    [height, writing],
+    (isWriting: boolean) =>
+      scheduleOnUI(noteRow, row, height, writing, isWriting),
+    [height, row, writing],
   );
 
   const attachScrollView = useCallback(
