@@ -92,20 +92,27 @@ function moreActions({
 
 export function SimulatorToolbar({
   simulator,
+  compact,
 }: {
   simulator: SessionSimulator;
+  compact?: boolean;
 }): ReactElement {
   const actions = moreActions(simulator);
 
   return (
-    <View className="flex-row items-center gap-2 px-2 py-2">
-      <DeviceChip simulator={simulator} />
-      {simulator.status.build === 'installed' && (
-        <Text role="secondary" tone="muted" numberOfLines={1}>
-          Installed build
-        </Text>
-      )}
-      <View className="flex-1" />
+    <View
+      className={`min-w-0 flex-row items-center gap-2 ${compact ? 'px-2 py-2' : 'min-h-8 px-3'}`}
+    >
+      <View className="min-w-0 shrink">
+        <DeviceChip simulator={simulator} />
+      </View>
+      <View className="min-w-0 flex-1">
+        {simulator.status.build === 'installed' && (
+          <Text role="secondary" tone="muted" numberOfLines={1}>
+            Installed build
+          </Text>
+        )}
+      </View>
       {actions.length > 0 && (
         <Menu
           accessibilityLabel="Device actions"

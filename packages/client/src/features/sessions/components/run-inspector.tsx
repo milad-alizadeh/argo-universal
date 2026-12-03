@@ -25,7 +25,9 @@ function RunHeader({ run, controls, compact, picker }: Props): ReactElement {
   const now = useClock(active, controls.now);
 
   return (
-    <View className="min-w-0 flex-row items-center gap-2">
+    <View
+      className={`min-w-0 flex-row items-center gap-2 ${compact ? '' : 'min-h-8 pl-2'}`}
+    >
       {picker ?? <Icon name="terminal" tone="muted" />}
       {!compact && (
         <View className="min-w-0 shrink">
@@ -38,22 +40,24 @@ function RunHeader({ run, controls, compact, picker }: Props): ReactElement {
           {runStatusLabel(run, now, true)}
         </Text>
       </View>
-      <IconButton
-        icon="retry"
-        variant="ghost"
-        size="sm"
-        accessibilityLabel={`Restart ${name}`}
-        onPress={() => controls.onRestart(name)}
-      />
-      <IconButton
-        icon="stop"
-        variant="ghost"
-        size="sm"
-        danger
-        disabled={!active}
-        accessibilityLabel={`Stop ${name}`}
-        onPress={() => controls.onStop(name)}
-      />
+      <View className="shrink-0 flex-row items-center">
+        <IconButton
+          icon="retry"
+          variant="ghost"
+          size="sm"
+          accessibilityLabel={`Restart ${name}`}
+          onPress={() => controls.onRestart(name)}
+        />
+        <IconButton
+          icon="stop"
+          variant="ghost"
+          size="sm"
+          danger
+          disabled={!active}
+          accessibilityLabel={`Stop ${name}`}
+          onPress={() => controls.onStop(name)}
+        />
+      </View>
     </View>
   );
 }
@@ -85,7 +89,7 @@ export function RunInspector({
   picker,
 }: Props): ReactElement {
   return (
-    <View className="min-h-0 flex-1 gap-2 px-2 pb-2">
+    <View className={`min-h-0 flex-1 gap-2 pb-2 ${compact ? 'px-2' : 'px-3'}`}>
       <RunHeader {...{ run, controls, compact, picker }} />
       {run.url && <RunAddress url={run.url} compact={compact} />}
       {controls.renderTerminal(run, visible, compact)}

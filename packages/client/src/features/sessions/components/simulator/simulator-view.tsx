@@ -61,9 +61,18 @@ export function SimulatorView({
     <View className="min-h-0 flex-1 gap-1">
       {/* The board's phone list has no device chip above it. */}
       {!(compact && status.phase?.kind === 'choose') && (
-        <SimulatorToolbar simulator={simulator} />
+        <SimulatorToolbar simulator={simulator} compact={compact} />
       )}
-      <Notice simulator={simulator} compact={compact} />
+      {(status.phase?.kind === 'live' ||
+        status.phase?.kind === 'reconnecting') && (
+        <View
+          className={
+            compact ? undefined : 'mx-3 overflow-hidden rounded-control'
+          }
+        >
+          <Notice simulator={simulator} compact={compact} />
+        </View>
+      )}
       <SimulatorStage simulator={simulator} compact={compact} />
     </View>
   );
