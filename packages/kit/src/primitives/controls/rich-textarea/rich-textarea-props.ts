@@ -32,6 +32,8 @@ export interface RichTextareaProps {
   placeholder?: string;
   // Native fields on translucent surfaces need fully opaque placeholder ink.
   strongPlaceholder?: boolean;
+  // Hide native text ink while the parent is still drawing its empty state.
+  hideNativeText?: boolean;
   inlineSuggestion?: {
     text: string;
     onAccept: () => void;

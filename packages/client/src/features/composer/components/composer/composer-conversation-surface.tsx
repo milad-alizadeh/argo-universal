@@ -152,6 +152,8 @@ function ConversationDraft({
         <View className="min-w-0 flex-1 py-2">
           <RichTextarea
             {...field}
+            // Reveal the first native glyph in the commit that removes the call controls.
+            hideNativeText={platform === 'android' && !composing}
             strongPlaceholder={platform === 'ios'}
             scrollWithParent={hasAttachments}
           />

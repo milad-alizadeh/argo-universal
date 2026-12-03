@@ -51,6 +51,7 @@ const textFieldProps = ({
   fieldClassName: _fieldClassName,
   autoFocus: _autoFocus,
   strongPlaceholder: _strongPlaceholder,
+  hideNativeText: _hideNativeText,
   references: _references,
   suggestions: _suggestions,
   onResourcesChange: _onResourcesChange,
@@ -76,6 +77,7 @@ const fieldClassName = (props: RichTextareaProps): string =>
     'w-full min-h-0 shrink overflow-hidden text-foreground',
     plainFieldClassName,
     props.fieldClassName,
+    props.hideNativeText && 'text-transparent',
     props.disabled === true && 'opacity-50',
   );
 
