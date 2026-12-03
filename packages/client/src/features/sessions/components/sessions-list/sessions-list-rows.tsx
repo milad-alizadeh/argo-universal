@@ -124,6 +124,7 @@ function useHeadingActions(props: ProjectListHeadingProps): HeadingActions {
   const toggle = useCallback(() => onToggle(id), [id, onToggle]);
 
   const { name, projectId, onProjectSettings } = props;
+
   const settings = useCallback(
     () => onProjectSettings?.(name, projectId),
     [name, projectId, onProjectSettings],
