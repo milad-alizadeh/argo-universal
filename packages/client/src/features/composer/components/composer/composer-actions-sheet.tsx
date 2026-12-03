@@ -17,6 +17,14 @@ import type { AttachLayout } from './composer-toolbar-types';
 
 const permissionPage = 'mode';
 
+const composerActionsButton = {
+  icon: 'add',
+  variant: 'secondary',
+  size: 'sm',
+  inset: true,
+  accessibilityLabel: 'Composer actions',
+} as const;
+
 export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
   const [open, setOpen] = useComposerOverlay(layout.inactive);
   const after = useAfterClose(setOpen);
@@ -42,13 +50,7 @@ export function ComposerActionsSheet(layout: AttachLayout): ReactElement {
       contentScrolls
       detents={['medium', 'large']}
       trigger={
-        <IconButton
-          icon="add"
-          variant="secondary"
-          inset
-          accessibilityLabel="Composer actions"
-          disabled={layout.inactive}
-        />
+        <IconButton {...composerActionsButton} disabled={layout.inactive} />
       }
     >
       <Sheet.Screen name="actions" title="Composer">

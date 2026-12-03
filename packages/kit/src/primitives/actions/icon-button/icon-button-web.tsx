@@ -28,6 +28,7 @@ const owned = new Set([
   'control',
   'alternateIcon',
   'inset',
+  'insetGlyph',
   'glassTint',
   'accessibilityLabel',
   'disabled',

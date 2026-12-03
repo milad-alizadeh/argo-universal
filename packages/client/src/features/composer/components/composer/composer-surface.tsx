@@ -65,7 +65,7 @@ export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
   };
 
   return (
-    <LiquidGlass {...cardGlass}>
+    <LiquidGlass {...cardGlass} clear={props.phone}>
       <ComposerDraftBody {...props} field={field} />
       <ComposerTypography compact={props.phone}>
         <ComposerToolbar {...props.layout} />

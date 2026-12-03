@@ -22,6 +22,8 @@ export type IconButtonProps = IconButtonDataProps & {
   alternateIcon?: { name: IconSymbol; visible: boolean };
   // iOS Composer: a 32-point control in a 48-point touch target.
   inset?: boolean;
+  // A custom drawing inside the native inset circle, such as an Agent logo with a Context gauge.
+  insetGlyph?: ReactElement;
   glassTint?: 'dark';
 } & Omit<
     ComponentProps<typeof Pressable>,

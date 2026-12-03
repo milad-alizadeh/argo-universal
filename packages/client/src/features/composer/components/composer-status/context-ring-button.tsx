@@ -1,7 +1,8 @@
+import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { buttonInteractionProps } from '@repo/kit/primitives/actions/pressable';
 import { cn } from '@repo/kit/utils';
 import type { ComponentProps, JSX, ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import {
   contextFullness,
   contextPercent,
@@ -9,43 +10,79 @@ import {
 } from '../../utils/status';
 import { ContextGauge } from './context-gauge';
 
+interface ContextRingButtonProps {
+  context?: ComposerContext;
+  disabled: boolean;
+  onPress: () => void;
+  children?: ReactNode;
+  ref?: ComponentProps<typeof Pressable>['ref'];
+}
+
 export function ContextRingButton({
   context,
   disabled,
   onPress,
   children,
   ref,
-}: {
-  context?: ComposerContext;
-  disabled: boolean;
-  onPress: () => void;
-  children?: ReactNode;
-  ref?: ComponentProps<typeof Pressable>['ref'];
-}): JSX.Element {
+}: ContextRingButtonProps): JSX.Element {
+  const accessibility = {
+    accessibilityLabel: 'Context window',
+    accessibilityHint: 'Opens Agent and model',
+    accessibilityValue: context
+      ? { text: `${contextPercent(context)}% used` }
+      : undefined,
+  };
+
+  const glyph = (
+    <ContextRingGlyph context={context}>{children}</ContextRingGlyph>
+  );
+
+  if (Platform.OS !== 'web') {
+    return (
+      <IconButton
+        icon="agent"
+        insetGlyph={glyph}
+        size="sm"
+        variant="secondary"
+        inset
+        {...accessibility}
+        disabled={disabled}
+        onPress={onPress}
+      />
+    );
+  }
+
   return (
     <Pressable
       ref={ref}
       {...buttonInteractionProps({ disabled })}
-      accessibilityLabel="Context window"
-      accessibilityHint="Opens Agent and model"
-      accessibilityValue={
-        context ? { text: `${contextPercent(context)}% used` } : undefined
-      }
+      {...accessibility}
       onPress={onPress}
       className={cn(
         'size-11 shrink-0 items-center justify-center rounded-full active:bg-pressed',
         disabled && 'opacity-35',
       )}
     >
-      <View
-        pointerEvents="none"
-        className="size-8 items-center justify-center rounded-full bg-inset-control"
-      >
-        <View className="absolute inset-0">
-          <ContextGauge percent={context ? contextFullness(context) : 0} />
-        </View>
-        {children}
-      </View>
+      <View className="rounded-full bg-inset-control">{glyph}</View>
     </Pressable>
+  );
+}
+
+function ContextRingGlyph({
+  context,
+  children,
+}: Pick<ContextRingButtonProps, 'context' | 'children'>): JSX.Element {
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className="size-8 items-center justify-center"
+    >
+      <View className="absolute inset-0">
+        <ContextGauge percent={context ? contextFullness(context) : 0} />
+      </View>
+      {children}
+    </View>
   );
 }
