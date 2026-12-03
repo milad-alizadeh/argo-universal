@@ -44,6 +44,8 @@ export interface FeedProps {
   onAtEndChange?: (atEnd: boolean) => void;
   // A Feed read without a Composer, such as a Subagent's: it opens on the first row, pins no prompt and does not follow the end, and nothing at its end clears a Composer.
   opensAtStart?: boolean;
+  // The Session row's preview opens at the latest message and leaves the Session's reading position alone.
+  preview?: boolean;
 }
 
 // An empty Feed's end is always on screen, even when its rows are hidden.
@@ -114,7 +116,15 @@ const DrawFeed = memo(function DrawFeed({
       </EmptyFeedAtEnd>
     );
 
-  return <FeedWithImages {...props} {...feed} />;
+  return (
+    <FeedWithImages
+      {...props}
+      {...feed}
+      sessionId={props.preview ? undefined : props.sessionId}
+      opensAtStart={!props.preview && props.opensAtStart}
+      alignItemsAtEnd={props.preview}
+    />
+  );
 });
 
 // The Feed's images open above its list, so one stays open when its row scrolls out and is no longer drawn.

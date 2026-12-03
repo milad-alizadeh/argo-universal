@@ -6,7 +6,7 @@ import { NativeInspectorPlace } from '@repo/kit/primitives/scaffolds/inspector';
 import type * as React from 'react';
 import { use } from 'react';
 import type { ComposerProps } from '#features/composer';
-import type { FeedProps } from '#features/feed';
+import { Feed, type FeedProps } from '#features/feed';
 import type { ElicitationFormProps } from '#features/requests';
 import {
   serverSilentMessage,
@@ -18,6 +18,7 @@ import {
   type SessionPanels,
   type TerminalSignInProps,
 } from '#features/sessions';
+import { ComposerCover } from '#lib/product/composer-cover';
 import { useContentWide } from '#lib/product/content-layout';
 import type { DroppedFiles } from '#lib/product/file-drop/file-drop-pane';
 import { SessionLayout } from '#lib/product/session-layout';
@@ -84,7 +85,13 @@ export function SessionDetailView({
   useErrorToast(failureToast(props));
 
   if (props.state === 'open')
-    return <OpenSessionView {...props} drawHeader={drawHeader} />;
+    return props.preview ? (
+      <ComposerCover.Provider value={0}>
+        <Feed {...props.feed} preview />
+      </ComposerCover.Provider>
+    ) : (
+      <OpenSessionView {...props} drawHeader={drawHeader} />
+    );
 
   return (
     <>
@@ -103,10 +110,7 @@ function OpenSessionView(session: HeadedSession): React.JSX.Element {
   const { drawHeader, ...props } = session;
   const phone = usePhoneSheet(useInspectorPanels(props));
 
-  const workbench = useSessionWorkbench(
-    props,
-    props.preview ? undefined : props.bar,
-  );
+  const workbench = useSessionWorkbench(props, props.bar);
 
   return (
     <>

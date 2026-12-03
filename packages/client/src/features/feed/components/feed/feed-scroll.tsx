@@ -99,8 +99,6 @@ const feedListProps = {
   // Legend List's `isNearEnd` is within this of the end, which is what Jump to latest reads.
   onEndReachedThreshold: endThreshold,
   maintainVisibleContentPosition: true,
-  // A short Feed starts at the top of the view.
-  alignItemsAtEnd: false,
   // Page in older rows before the reader reaches the start.
   onStartReachedThreshold: startThreshold,
   ...platformProps,
@@ -162,6 +160,7 @@ export interface FeedScrollProps extends EntryDrawing {
   atEnd: boolean;
   // The Feed does not follow its end, for a Feed read without a Composer.
   opensAtStart?: boolean;
+  alignItemsAtEnd?: boolean;
   sessionId?: string;
 }
 
@@ -174,6 +173,7 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
     renderItem: useRenderRow(props),
     getFixedItemSize: useFeedRowSize(),
     maintainScrollAtEnd: !props.opensAtStart,
+    alignItemsAtEnd: props.alignItemsAtEnd ?? false,
     onStartReached: props.onStartReached,
     onScroll: useFeedOnScroll(props.sessionId, props.list),
     contentContainerStyle: contentStyle,
