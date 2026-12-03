@@ -10,15 +10,15 @@ import {
 it('starts an eleventh running Session while ten it started still run', async () => {
   const journey = await delegationJourney();
 
-  for (let index = 0; index < 11; index += 1) {
+  for (let index = 0; index < 10; index += 1) {
     const child = await startDelegated(journey);
     await holdSession(journey, child.sessionId);
   }
 
-  const twelfth = await startDelegated(journey);
+  const eleventh = await startDelegated(journey);
 
   expect(
-    await journey.host.caller.session.get({ sessionId: twelfth.sessionId }),
+    await journey.host.caller.session.get({ sessionId: eleventh.sessionId }),
   ).toMatchObject({ startedBySessionId: journey.caller.sessionId });
 }, 30_000);
 

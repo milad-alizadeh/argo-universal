@@ -25,5 +25,4 @@ export type OperationsDeps = RegistryDeps &
     plugins: PluginsRouterDeps;
     operationWaitClock?: OperationWaitClock;
     sessionCommandSignal?: AbortSignal;
-    createId: () => string;
   };

@@ -44,7 +44,7 @@ The Server creates an owned detached Checkout at the exact reviewed commit throu
 
 A detached Checkout isolates normal file edits and git commands from the Change's branch. It is not an operating-system sandbox for hostile Agent code. The Reviewer receives the base-to-head comparison and a read-only review instruction. It receives no consent authority and no ability to approve, dismiss Findings or merge through Operations.
 
-The Engine creates at most two active Reviewer Sessions across the Server. Further runs wait and can be cancelled. These Engine-created Sessions do not consume the starter's Agent delegation slots. They cannot create further Sessions through Operations. This exception does not change ordinary Started Session limits or Prompt-chain rules. Owner amendment, 2026-12-03: ADR-0044 removed those limits and the Prompt chain, so only the two-Reviewer queue remains.
+The Engine creates at most two active Reviewer Sessions across the Server. Further runs wait and can be cancelled. They cannot create further Sessions through Operations. Owner amendment, 2026-12-03: ADR-0044 removed the delegation slots and Prompt chain this paragraph used to exempt them from, so only the two-Reviewer queue remains.
 
 A new head cancels the old Review and its waiting and active runs. Results carry their Review, run and head identity; late results cannot update the replacement Review. A closed or merged Change also cancels active review work.
 

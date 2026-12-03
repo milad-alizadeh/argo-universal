@@ -39,7 +39,7 @@ export class Delegation {
     'session.new': (context, params) => this.start(context, params),
     'session.prompt': (context, params) => prompt(context, params),
   };
-  public constructor(private readonly ports: ScopePorts) {}
+  public constructor(private readonly directory: SessionDirectory) {}
   // Params are parsed once here, and the start runs with exactly these.
   public run<Id extends NativeStartId>(
     context: ScopedRun,
@@ -64,7 +64,7 @@ export class Delegation {
     return {
       ...params,
       projectId: params.projectId ?? caller.projectId,
-      agent: params.agent ?? this.ports.directory.agent(caller.sessionId),
+      agent: params.agent ?? this.directory.agent(caller.sessionId),
     };
   }
 }
