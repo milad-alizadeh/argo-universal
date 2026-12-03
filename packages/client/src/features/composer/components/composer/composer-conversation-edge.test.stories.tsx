@@ -8,13 +8,12 @@ import { Composer } from './composer';
 import {
   edgeBlockedComposer,
   edgeConnectingComposer,
-  edgeListeningComposer,
+  edgeConnectedComposer,
   edgeMutedComposer,
   edgeReconnectingComposer,
-  edgeTalkingComposer,
-  edgeThinkingComposer,
 } from './composer-conversation-edge-fixtures';
 import { conversationIsOpenHere } from './composer-edge';
+import { microphoneButtonId } from './composer-mute-buttons';
 
 const meta = { ...composerTestMeta, title: 'Tests/Composer/Conversation/Edge' };
 
@@ -25,7 +24,7 @@ type Canvas = Parameters<NonNullable<Story['play']>>[0]['canvas'];
 const onCall = (
   layout: Extract<LayoutName, 'wide' | 'phone'>,
   play: (canvas: Canvas) => Promise<void>,
-  args: NonNullable<Story['args']> = edgeTalkingComposer,
+  args: NonNullable<Story['args']> = edgeConnectedComposer,
 ): Story => ({
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
@@ -37,17 +36,28 @@ const onCall = (
   },
 });
 
-// The timer stays inside the status edge at every width.
+// The caption shares the toolbar with the microphone at both browser widths.
 const statusEdges = (layout: 'wide' | 'phone'): Story =>
   onCall(layout, async (canvas) => {
-    const edge = canvas
+    const caption = canvas
       .getByTestId('conversation-edge')
       .getBoundingClientRect();
 
-    const timer = canvas.getByText('2:51').getBoundingClientRect();
+    const message = canvas
+      .getByRole('textbox', { name: 'Message' })
+      .getBoundingClientRect();
 
-    await expect(timer.bottom).toBeLessThanOrEqual(edge.bottom);
-    await expect(timer.top).toBeGreaterThanOrEqual(edge.top);
+    await expect(caption.top).toBeGreaterThanOrEqual(message.bottom);
+
+    const mic = canvas.getByTestId(microphoneButtonId);
+
+    await waitFor(async () => {
+      const box = mic.getBoundingClientRect();
+
+      await expect(caption.right).toBeLessThanOrEqual(box.left);
+      await expect(caption.top).toBeLessThan(box.bottom);
+      await expect(caption.bottom).toBeGreaterThan(box.top);
+    });
   });
 
 export const StatusEdgeWide = statusEdges('wide');
@@ -68,8 +78,8 @@ export const BackgroundReadsLevel: Story = {
       );
     },
     {
-      ...edgeTalkingComposer,
-      conversation: { ...edgeTalkingComposer.conversation, level: readLevel },
+      ...edgeConnectedComposer,
+      conversation: { ...edgeConnectedComposer.conversation, level: readLevel },
     },
   ),
   render: (args) => {
@@ -93,8 +103,7 @@ const phoneState = (args: NonNullable<Story['args']>, name: string): Story =>
   onCall(
     'phone',
     async (canvas) => {
-      await expect(await canvas.findByRole('img', { name })).toBeVisible();
-      await expect(canvas.queryByText(name)).not.toBeInTheDocument();
+      await expect(canvas.getByRole('group', { name })).toBeVisible();
       await expect(canvas.queryByPlaceholderText(name)).not.toBeInTheDocument();
     },
     args,
@@ -105,17 +114,10 @@ export const PhoneConnecting = phoneState(
   'Connecting…',
 );
 
-export const PhoneListening = phoneState(edgeListeningComposer, 'Listening');
+export const PhoneConnected = phoneState(edgeConnectedComposer, '2:43');
 
-export const PhoneTalking = phoneState(edgeTalkingComposer, 'Talking');
+export const PhoneMuted = phoneState(edgeMutedComposer, '3:10');
 
-export const PhoneThinking = phoneState(edgeThinkingComposer, 'Thinking');
+export const PhoneReconnecting = phoneState(edgeReconnectingComposer, '3:14');
 
-export const PhoneMuted = phoneState(edgeMutedComposer, 'Mic off');
-
-export const PhoneReconnecting = phoneState(
-  edgeReconnectingComposer,
-  'Reconnecting…',
-);
-
-export const PhoneBlocked = phoneState(edgeBlockedComposer, 'Mic blocked');
+export const PhoneBlocked = phoneState(edgeBlockedComposer, '3:20');

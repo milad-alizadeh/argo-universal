@@ -3,7 +3,7 @@ import { reduceMotion } from '@repo/kit/mocks/reduced-motion';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor } from 'storybook/test';
 import {
   rehearsedConnectMilliseconds,
   ConversationRehearsal,
@@ -32,15 +32,13 @@ const composerColumnId = 'composer-column';
 
 const edgeId = 'conversation-edge';
 
-// The status runs along the Composer's top edge for the length of the call, and the Feed scrolls above it.
+// The caption stays with the Composer while the call runs.
 export const StatusStaysInTheComposer: Story = {
   play: async ({ canvas }) => {
     await settleLayout(1440);
-    const edge = await canvas.findByTestId(edgeId);
+    const edge = await canvas.findByRole('group', { name: '4:12' });
     const column = canvas.getByTestId(composerColumnId);
 
-    await expect(canvas.getByText('Listening')).toBeInTheDocument();
-    await expect(canvas.getByText('4:12')).toBeInTheDocument();
     await expect(column).toContainElement(edge);
   },
 };
@@ -66,10 +64,8 @@ async function startAndEnd(canvas: Canvas): Promise<void> {
   await userEvent.click(
     await canvas.findByRole('button', { name: 'Start Conversation' }),
   );
-  const edge = within(await canvas.findByTestId(edgeId));
-
-  await edge.findByText('Connecting…');
-  await edge.findByText('Listening', undefined, settled);
+  await canvas.findByRole('group', { name: 'Connecting…' });
+  await canvas.findByRole('group', { name: /^\d+:\d\d$/ }, settled);
 
   const microphone = await canvas.findByRole('button', {
     name: 'Mute microphone',
@@ -95,7 +91,7 @@ export const StatusComesAndGoesWithTheConversation: Story = {
   play: ({ canvas }) => startAndEnd(canvas),
 };
 
-// Under reduced motion the status and the mutes only fade, and still arrive and leave.
+// The caption and mute controls still arrive and leave with reduced motion.
 export const StatusComesAndGoesWithReducedMotion: Story = {
   render: (): React.JSX.Element => <ConversationRehearsal />,
   beforeEach: reduceMotion,

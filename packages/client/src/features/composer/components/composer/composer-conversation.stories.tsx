@@ -6,7 +6,7 @@ import { composerProps } from '../../../../../mocks/composer-mock';
 import { Composer } from './composer';
 import {
   edgeConnectingComposer,
-  edgeListeningComposer,
+  edgeConnectedComposer,
   edgeMutedComposer,
 } from './composer-conversation-edge-fixtures';
 import {
@@ -90,9 +90,9 @@ export const ConversationInAnotherSession: Story = {
   args: callElsewhereComposer,
 };
 
-// The Conversation status sits at the card's top edge, with the timer once connected.
+// The browser toolbar caption shows the timer once the Conversation connects.
 export const StatusConnecting: Story = { args: edgeConnectingComposer };
 
-export const StatusListening: Story = { args: edgeListeningComposer };
+export const StatusConnected: Story = { args: edgeConnectedComposer };
 
 export const StatusMuted: Story = { args: edgeMutedComposer };

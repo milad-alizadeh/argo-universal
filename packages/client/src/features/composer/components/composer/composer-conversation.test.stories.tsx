@@ -2,7 +2,7 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { Button } from '@repo/kit/primitives/actions/button';
 import type * as React from 'react';
 import { useState } from 'react';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { useSessionMutes } from '#features/conversation';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import type { Story } from '../../../../../mocks/composer/composer-story-context.test.mocks';
@@ -11,10 +11,10 @@ import { FakeConversationConnection } from '../../../../../mocks/conversation/fa
 import { Composer } from './composer';
 import { connectingRingId } from './composer-connecting-ring';
 import {
+  edgeConnectedComposer,
   edgeConnectingComposer,
   edgeMutedComposer,
   edgeReconnectingComposer,
-  edgeTalkingComposer,
 } from './composer-conversation-edge-fixtures';
 import { callPointerId } from './composer-conversation-pointer';
 import { microphoneButtonId, speakerButtonId } from './composer-mute-buttons';
@@ -250,31 +250,30 @@ export const SendBesideAConversationElsewhere: Story = {
   },
 };
 
-// The status edge sits inside the one card, above the text box, with the state and the timer at its right end.
+// The toolbar caption shows the elapsed time.
 export const StatusOnAConversation: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
   ),
-  args: edgeTalkingComposer,
+  args: edgeConnectedComposer,
   play: async ({ canvas }) => {
     const edge = canvas.getByTestId(edgeId);
     const field = canvas.getByRole('textbox', { name: 'Message' });
 
     await expect(edge).toBeVisible();
-    await expect(canvas.getByText('Talking')).toBeVisible();
-    await expect(canvas.getByText('2:51')).toBeVisible();
-    await expect(edge.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      field.getBoundingClientRect().top + 1,
+    await expect(edge).toHaveAccessibleName('2:43');
+    await expect(edge.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      field.getBoundingClientRect().bottom,
     );
   },
 };
 
-// The text box under the status is today's: the person can type throughout the call.
+// The person can type throughout the call.
 export const TypingUnderTheStatus: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
   ),
-  args: edgeTalkingComposer,
+  args: edgeConnectedComposer,
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('textbox', { name: 'Message' }));
     await userEvent.keyboard('Also run the stories');
@@ -295,9 +294,9 @@ export const ConnectingStatus: Story = {
   ),
   args: edgeConnectingComposer,
   play: async ({ canvas }) => {
-    await expect(
-      within(canvas.getByTestId(edgeId)).getByText('Connecting…'),
-    ).toBeVisible();
+    await expect(canvas.getByTestId(edgeId)).toHaveAccessibleName(
+      'Connecting…',
+    );
     await expect(canvas.queryByText(/^\d+:\d\d$/)).not.toBeInTheDocument();
   },
 };
@@ -308,8 +307,7 @@ export const ReconnectingStatus: Story = {
   ),
   args: edgeReconnectingComposer,
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Reconnecting…')).toBeVisible();
-    await expect(canvas.getByText('3:14')).toBeVisible();
+    await expect(canvas.getByTestId(edgeId)).toHaveAccessibleName('3:14');
   },
 };
 
@@ -319,7 +317,7 @@ export const MutedStatus: Story = {
   ),
   args: edgeMutedComposer,
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Mic off')).toBeVisible();
+    await expect(canvas.getByTestId(edgeId)).toHaveAccessibleName('3:10');
     await expect(canvas.queryByText('Listening')).not.toBeInTheDocument();
   },
 };

@@ -8,7 +8,6 @@ export const conversationIsOpenHere = (
   { kind: 'connecting' | 'connected' }
 > => conversation?.kind === 'connecting' || conversation?.kind === 'connected';
 
-// What a call here draws along the card's top edge, if anything.
 export const edgeOf = ({
   conversation,
 }: Pick<ComposerProps, 'conversation'>): ReactNode =>
