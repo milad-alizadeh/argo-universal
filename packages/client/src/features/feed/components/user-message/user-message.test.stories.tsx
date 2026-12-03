@@ -91,6 +91,7 @@ function opensImage(agent: MockAgent, width: number): Story {
         name: 'Open image, 32×32',
       });
 
+      await waitFor(() => expect(thumbnail).toBeEnabled());
       const thumbnailWidth = thumbnail.getBoundingClientRect().width;
       await userEvent.click(thumbnail);
       const dialog = await within(document.body).findByRole('dialog');
@@ -142,9 +143,12 @@ export const NamedImageOpensWithItsName: Story = {
     },
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(
-      canvas.getByRole('button', { name: `Open image, ${namedImage}` }),
-    );
+    const thumbnail = canvas.getByRole('button', {
+      name: `Open image, ${namedImage}`,
+    });
+
+    await waitFor(() => expect(thumbnail).toBeEnabled());
+    await userEvent.click(thumbnail);
 
     const dialog = await within(document.body).findByRole('dialog', {
       name: namedImage,
