@@ -152,7 +152,12 @@ function SessionPageBody({
 }: SessionPage & { opened: OpenedSession }): React.JSX.Element {
   const menu = useSessionPageMenu(sessionId, opened.props);
 
-  if (preview) return <SessionDetailView {...previewed(menu.props)} />;
+  if (preview)
+    return (
+      <View className="min-h-0 flex-1 overflow-hidden bg-content">
+        <SessionDetailView {...previewed(menu.props)} />
+      </View>
+    );
 
   return headed(sessionId, opened.cards, menu);
 }

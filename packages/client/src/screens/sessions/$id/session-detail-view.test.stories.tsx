@@ -10,7 +10,10 @@ import {
 } from '../../../../mocks/session-view/session-view-failure.test.mocks';
 import { lastRowRestsAboveTheComposer } from '../../../../mocks/session-view/session-view-feed-end.test.mocks';
 import { feedReflowsAfterThePaneCollapses } from '../../../../mocks/session-view/session-view-pane.test.mocks';
-import { previewShowsTheFeedAlone } from '../../../../mocks/session-view/session-view-preview.test.mocks';
+import {
+  previewOpensAtLatest,
+  previewShowsTheFeedAlone,
+} from '../../../../mocks/session-view/session-view-preview.test.mocks';
 import {
   feedScrollTestId,
   meta as sessionDetailViewTestMeta,
@@ -190,5 +193,7 @@ export const LastRowRestsAboveTheComposer = lastRowRestsAboveTheComposer;
 export const AuthenticationRequired = authenticationRequired;
 
 export const PreviewShowsTheFeedAlone = previewShowsTheFeedAlone;
+
+export const PreviewOpensAtLatest = previewOpensAtLatest;
 
 export const ArchivedIsReadOnly = archivedIsReadOnly;
