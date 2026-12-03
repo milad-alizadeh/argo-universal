@@ -132,6 +132,13 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
 
   public conversationId = (): string | undefined => this.answeredId;
 
+  public observeDiagnostics: NonNullable<
+    ConversationConnection['observeDiagnostics']
+  > = (record) => this.held?.peer.observeDiagnostics?.(record);
+
+  public packetCounts: NonNullable<ConversationConnection['packetCounts']> =
+    async () => this.held?.peer.packetCounts?.();
+
   public failedConversationId = (): string | undefined =>
     this.failed ? this.answeredId : undefined;
 

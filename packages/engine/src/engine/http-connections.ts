@@ -37,15 +37,23 @@ export function connectWebSockets(
   const webSocketServer = createWebSocketServer(input);
 
   const shutdown = new WeakMap<WebSocket, AppSocketDiagnostics>();
-  webSocketServer.on('connection', (socket) => {
-    shutdown.set(socket, new AppSocketDiagnostics(socket, input.log));
+  const diagnostics = new WeakMap<IncomingMessage, AppSocketDiagnostics>();
+  webSocketServer.on('connection', (socket, request) => {
+    const observed = new AppSocketDiagnostics(socket, input.log);
+    shutdown.set(socket, observed);
+    diagnostics.set(request, observed);
   });
 
   applyWSSHandler({
     wss: webSocketServer,
     router: input.router,
     createContext: ({ req, info }) =>
-      connectionContext(input.guard, req, info.connectionParams),
+      connectionContext(
+        input.guard,
+        req,
+        info.connectionParams,
+        diagnostics.get(req),
+      ),
   });
 
   return closeConnections({ webSocketServer, input, shutdown });
@@ -129,6 +137,7 @@ function connectionContext(
   guard: RequestGuard,
   request: IncomingMessage,
   params: Record<string, string | undefined> | null | undefined,
+  diagnostics: AppSocketDiagnostics | undefined,
 ): RpcContext {
   const token = bearerToken(request.headers) ?? params?.['token'];
 
@@ -136,5 +145,13 @@ function connectionContext(
     guard.allowsConnection({ origin: request.headers.origin, token }),
   );
 
-  return { ...createRpcContext(request.socket, params, identity), token };
+  return {
+    ...createRpcContext(
+      request.socket,
+      params,
+      identity,
+      diagnostics?.closeReport,
+    ),
+    token,
+  };
 }

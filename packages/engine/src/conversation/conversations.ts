@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
   ConversationAvailability,
+  ConversationDiagnostics,
   ConversationEndOutput,
   ConversationStartInput,
   ConversationStartOutput,
@@ -35,6 +36,8 @@ type CallStart = Extract<ConversationEvent, { type: 'call.start' }>;
 
 /* The Conversation machine behind its Operations: the machine alone decides whether a start or an end may act. */
 export class Conversations implements ConversationsPort {
+  // Allow a brief backlog to arrive after the call ended, from the same App only.
+  private readonly diagnosticOwners = new Map<string, string>();
   public readonly choices: VoiceChoices;
   public readonly devices = new ConversationDevices(
     () => this.snapshot().context.call?.connection ?? null,
@@ -49,6 +52,19 @@ export class Conversations implements ConversationsPort {
 
   public async status(): Promise<ConversationStatus> {
     return { ...this.current(), availability: await this.availability() };
+  }
+
+  public diagnostics(
+    { conversationId, events }: ConversationDiagnostics,
+    connection: AbortSignal,
+  ): void {
+    const app = appOfConnection(connection);
+    if (!app || this.diagnosticOwners.get(conversationId) !== app) return;
+    const { log } = this.snapshot().context;
+    for (const event of events)
+      log(
+        `Conversation ${conversationId}: App diagnostic ${JSON.stringify(event)}`,
+      );
   }
 
   private current(): ConversationUpdate {
@@ -81,7 +97,19 @@ export class Conversations implements ConversationsPort {
     requireBegun(this.snapshot(), conversationId);
     this.devices.used(connection);
 
-    return answerOf(await waitFor(this.actor, startSettled), conversationId);
+    const answer = answerOf(
+      await waitFor(this.actor, startSettled),
+      conversationId,
+    );
+    const app = connection && appOfConnection(connection);
+    if (app) {
+      this.diagnosticOwners.set(conversationId, app);
+      if (this.diagnosticOwners.size > 8) {
+        const oldest = this.diagnosticOwners.keys().next().value;
+        if (oldest) this.diagnosticOwners.delete(oldest);
+      }
+    }
+    return answer;
   }
 
   private replaceLostPeer(

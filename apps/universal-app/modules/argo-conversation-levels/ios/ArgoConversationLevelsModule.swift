@@ -22,6 +22,7 @@ public final class ArgoConversationLevelsModule: Module {
   private let queue = DispatchQueue(label: "dev.argo.conversation-levels")
   // The peer connection being read and its poll: one Conversation's levels at a time.
   private var reading: (peer: Int, stop: () -> Void)?
+  private var diagnosticEvents: ConversationDiagnosticEvents?
 
   private let latest = OSAllocatedUnfairLock(initialState: (levels: ConversationLevels.silent, muted: false))
 
@@ -32,6 +33,15 @@ public final class ArgoConversationLevelsModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("ArgoConversationLevels")
+
+    Events("conversationDiagnostic")
+    Function("supportsDiagnostics") { true }
+    OnStartObserving("conversationDiagnostic") {
+      self.diagnosticEvents = ConversationDiagnosticEvents { [weak self] event in
+        self?.sendEvent("conversationDiagnostic", event)
+      }
+    }
+    OnStopObserving("conversationDiagnostic") { self.diagnosticEvents = nil }
 
     Function("benchmarkMode") { benchmarkMode }
 
@@ -73,6 +83,7 @@ public final class ArgoConversationLevelsModule: Module {
     }
 
     OnDestroy {
+      self.diagnosticEvents = nil
       self.queue.sync { self.stopReading() }
     }
   }

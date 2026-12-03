@@ -13,6 +13,7 @@ import { AppState, Platform } from 'react-native';
 import { useConnectionState, useTRPC } from '#features/connection';
 import { useShowsServer } from '#features/servers';
 import { ConversationBackground } from '#lib/product/conversation-background';
+import { useConversationDiagnostics } from '../hooks/use-conversation-diagnostics';
 import { useStartCall } from '../hooks/use-conversation-reads';
 import { useServerConversationStatus } from '../hooks/use-conversation-status';
 import { useReportedConversationDevices } from '../hooks/use-reported-conversation-devices';
@@ -177,6 +178,7 @@ function ServerConversationHost({
   children,
 }: Pick<HostProps, 'connection' | 'status' | 'children'>): JSX.Element {
   const reopen = useStartCall(connection);
+  useConversationDiagnostics(connection);
   const hangUp = useMutation(useTRPC().conversation.end.mutationOptions());
 
   return (

@@ -4,6 +4,7 @@ import {
   type BrowseServers,
 } from '../discovery/resolve-server';
 import { type Connection, createConnection } from '../stores/connection';
+import { reportConnectionClose } from '../stores/connection-close-events';
 import { appChannelPlatform } from './channel/channel-platform';
 import {
   type ChannelPlatform,
@@ -90,7 +91,10 @@ function openOver(endpoint: ServerEndpoint, network: Network): OpenConnection {
   const connection = createConnection();
   const { url, channel } = wiredTo(endpoint, network, connection);
 
-  const trpc = createTRPCClient(url, connection.nextAttempt, { channel });
+  const trpc = createTRPCClient(url, connection.nextAttempt, {
+    channel,
+    onClose: (event) => reportConnectionClose(connection, event),
+  });
 
   connection.watch(trpc.webSocketClient.connectionState);
 

@@ -12,6 +12,7 @@ export {
 
 export {
   appOfConnection,
+  connectionCloseReport,
   createRpcContext,
   liveConnection,
   type RpcConnection,

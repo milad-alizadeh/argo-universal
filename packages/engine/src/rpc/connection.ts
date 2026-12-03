@@ -31,9 +31,11 @@ export function createRpcContext(
   socket: RpcSocket,
   params?: Record<string, string | undefined> | null,
   identity: RpcIdentity | undefined = identityOf(socket),
+  closeReport?: Promise<string>,
 ): RpcContext {
   const signal = abortOnClose(socket);
   const appInstance = parseAppInstance(params?.['appInstance']);
+  if (closeReport) closeReports.set(signal, closeReport);
 
   if (identity && appInstance)
     appConnections.set(signal, JSON.stringify([identity, appInstance]));
@@ -54,6 +56,11 @@ function parseAppInstance(value: string | undefined): string | undefined {
 }
 
 const appConnections = new WeakMap<AbortSignal, string>();
+const closeReports = new WeakMap<AbortSignal, Promise<string>>();
+
+export const connectionCloseReport = (
+  signal: AbortSignal,
+): Promise<string> | undefined => closeReports.get(signal);
 
 // The running App instance, scoped to the Device the socket proved.
 export const appOfConnection = (signal: AbortSignal): string | undefined =>

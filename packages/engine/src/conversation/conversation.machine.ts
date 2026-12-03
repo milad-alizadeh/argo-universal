@@ -337,6 +337,15 @@ const conversationSetup = setup({
       return { call: { ...runningCall(context), connection: event.signal } };
     }),
     recordProviderFailure: assign({ failure: providerFailure }),
+    logProviderClosure: ({ context, event }): void => {
+      const report = providerEventOf(event);
+      if (
+        report.type === 'trail' &&
+        (report.note.startsWith('link closed ') ||
+          report.note.startsWith('session.closed '))
+      )
+        logConversation(context, `Provider closure: ${report.note}`);
+    },
     foldProvider: assign(
       ({ context, event }): Partial<ConversationContext> => ({
         call: reported(runningCall(context), providerEventOf(event)),
@@ -517,6 +526,7 @@ export const conversationMachine = conversationSetup.createMachine({
           src: 'watchConnection',
           input: ({ context }): ConnectionWatchInput => ({
             signal: runningCall(context).connection,
+            log: (line) => logConversation(context, line),
           }),
         },
       ],
@@ -578,7 +588,7 @@ export const conversationMachine = conversationSetup.createMachine({
             guard: 'asksRelay',
             actions: sendTo('agentRelay', ({ event }) => event),
           },
-          { actions: 'foldProvider' },
+          { actions: ['foldProvider', 'logProviderClosure'] },
         ],
         'session.turn': { guard: 'turnChanged', actions: 'foldTurn' },
         'voice.say': {

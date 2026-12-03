@@ -1,4 +1,5 @@
 import type {
+  ConversationDiagnostics,
   ConversationEndOutput,
   ConversationStartInput,
   ConversationStartOutput,
@@ -12,6 +13,7 @@ import type { VoiceChoicesPort } from './voice-choices';
 
 // What the App and Operations ask of the Conversation: start it, end it, read it, watch it.
 export interface ConversationsPort {
+  diagnostics: (input: ConversationDiagnostics, signal: AbortSignal) => void;
   status: () => Promise<ConversationStatus>;
   start: (
     input: ConversationStartInput,

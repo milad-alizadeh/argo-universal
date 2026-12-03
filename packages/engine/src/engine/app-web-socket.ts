@@ -30,6 +30,8 @@ function closeLine({ localReason, code, reason }: CloseReport): string {
 }
 
 export class AppSocketDiagnostics {
+  private readonly closed = Promise.withResolvers<string>();
+  public readonly closeReport = this.closed.promise;
   private localReason: ServerClose | undefined;
   private readonly keepalive = new AppSocketKeepalive({
     ping: (): boolean => this.sendPing(),
@@ -45,7 +47,9 @@ export class AppSocketDiagnostics {
     socket.on('message', () => this.keepalive.heard());
     socket.once('close', (code, reason) => {
       this.clearTimers();
-      log(closeLine({ localReason: this.localReason, code, reason }));
+      const report = closeLine({ localReason: this.localReason, code, reason });
+      this.closed.resolve(report);
+      log(report);
     });
     this.keepalive.heard();
   }

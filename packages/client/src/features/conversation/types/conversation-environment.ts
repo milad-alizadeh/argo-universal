@@ -1,3 +1,4 @@
+import type { AppDiagnostic } from '@repo/contracts';
 import type { SharedValue } from 'react-native-reanimated';
 import type { VoiceBands } from './conversation-connection';
 
@@ -25,6 +26,12 @@ export interface VoicePlayback {
 
 // A peer connection reduced to what a call needs.
 export interface VoicePeer<Stream = MediaStream> {
+  observeDiagnostics?: (
+    record: (event: AppDiagnostic, at?: number) => void,
+  ) => () => void;
+  packetCounts?: () => Promise<
+    Extract<AppDiagnostic, { kind: 'rtp' }> | undefined
+  >;
   // Sends the microphone up and opens the channel the provider expects; returns the complete offer.
   offer: (microphone: Microphone) => Promise<string>;
   // Sends another microphone's sound up in place of the one sending now, without a new offer.

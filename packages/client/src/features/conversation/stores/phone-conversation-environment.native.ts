@@ -1,4 +1,9 @@
-import { installOnUIRuntime, requireOptionalNativeModule } from 'expo';
+import type { AppDiagnostic } from '@repo/contracts';
+import {
+  installOnUIRuntime,
+  requireOptionalNativeModule,
+  type NativeModule,
+} from 'expo';
 import { setAudioModeAsync } from 'expo-audio';
 import { Platform } from 'react-native';
 import { makeMutable } from 'react-native-reanimated';
@@ -28,7 +33,15 @@ import {
 } from './phone-conversation-audio';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
 
-interface LevelsNative {
+type NativeDiagnostic = {
+  kind: 'network-path' | 'audio-interruption';
+  state: string;
+  at: number;
+};
+
+interface LevelsNative extends NativeModule<{
+  conversationDiagnostic: (event: NativeDiagnostic) => void;
+}> {
   start: (peerConnectionId: number, microphoneMuted: boolean) => void;
   startWithBands?: (
     peerConnectionId: number,
@@ -37,6 +50,7 @@ interface LevelsNative {
   ) => void;
   setMicrophoneMuted: (peerConnectionId: number, muted: boolean) => void;
   stop: (peerConnectionId: number) => void;
+  supportsDiagnostics?: () => boolean;
 }
 
 const levels = requireOptionalNativeModule<LevelsNative>(
@@ -82,6 +96,59 @@ class PhonePeer implements VoicePeer<PhoneStream> {
   private readonly connection = new RTCPeerConnection();
   private closed = false;
   private microphoneMuted = false;
+
+  public observeDiagnostics(
+    record: (event: AppDiagnostic, at?: number) => void,
+  ): () => void {
+    const { connection } = this;
+    const peer = (): void =>
+      record({ kind: 'peer', state: connection.connectionState });
+    const ice = (): void =>
+      record({ kind: 'ice', state: connection.iceConnectionState });
+    connection.addEventListener('connectionstatechange', peer);
+    connection.addEventListener('iceconnectionstatechange', ice);
+    peer();
+    ice();
+    const native = levels?.supportsDiagnostics?.()
+      ? levels.addListener('conversationDiagnostic', ({ kind, state, at }) =>
+          record({ kind, state }, at),
+        )
+      : undefined;
+
+    return () => {
+      connection.removeEventListener('connectionstatechange', peer);
+      connection.removeEventListener('iceconnectionstatechange', ice);
+      native?.remove();
+    };
+  }
+
+  public async packetCounts(): Promise<
+    Extract<AppDiagnostic, { kind: 'rtp' }> | undefined
+  > {
+    const stats = await this.connection.getStats();
+    let sent = 0;
+    let received = 0;
+    let found = false;
+    for (const report of stats.values()) {
+      if (report.kind !== 'audio' && report.mediaType !== 'audio') continue;
+      if (
+        report.type === 'outbound-rtp' &&
+        typeof report.packetsSent === 'number'
+      ) {
+        found = true;
+        sent += report.packetsSent;
+      }
+      if (
+        report.type === 'inbound-rtp' &&
+        typeof report.packetsReceived === 'number'
+      ) {
+        found = true;
+        received += report.packetsReceived;
+      }
+    }
+
+    return found ? { kind: 'rtp', sent, received } : undefined;
+  }
 
   public async offer(microphone: Microphone): Promise<string> {
     const stream = streamOf(microphone);
