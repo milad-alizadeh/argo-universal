@@ -35,6 +35,7 @@ type Look = LiveActivityLook<ColorValue>;
  * the Lock Screen. Expo Widgets hands this function's source to the widget's own runtime, so every helper and size it
  * draws with sits inside it, and what changes with the call comes in `content`.
  */
+// oxlint-disable-next-line max-lines-per-function -- expo-widgets copies only this function's source into the widget extension, so the whole layout and its helpers have to live in this one function; it can't be split.
 export function conversationLiveActivityLayout(
   content: LiveActivityContent<ColorValue>,
 ): LiveActivityLayout {
@@ -53,6 +54,7 @@ export function conversationLiveActivityLayout(
     compactMicrophone: 15,
   };
 
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- expo-widgets runs this function's source on its own, so its helpers can't move out of it.
   const waveform = (look: Look, size: number): React.JSX.Element => (
     <Image systemName="waveform" size={size} color={look.waveform} />
   );

@@ -282,18 +282,10 @@
     },
     {
       // Expo Widgets renders in a separate iOS extension. The widget renderer supports SwiftUI Image and sizes symbols for the system presentation.
-      // ADR-0016 (14): it is handed the layout function's source alone, so the function holds its own helpers, under a 110-line cap.
       "files": [
         "packages/client/src/features/conversation/stores/conversation-live-activity-layout.tsx"
       ],
-      "rules": {
-        "argo/icon-size": "off",
-        "max-lines-per-function": [
-          "error",
-          { "max": 110, "skipBlankLines": true, "skipComments": true }
-        ],
-        "unicorn/consistent-function-scoping": "off"
-      }
+      "rules": { "argo/icon-size": "off" }
     },
     {
       // A screen leaves its spacing to Screen, List and FieldGroup, as a Plugin's page must; a missing gap becomes a scaffold prop in @repo/kit.
