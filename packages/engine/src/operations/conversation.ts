@@ -75,8 +75,8 @@ const lifeOperations = (
   ConversationImplementations,
   'conversation.end' | 'conversation.hangUp'
 > => ({
-  'conversation.end': ({ sessionId, conversationId }) =>
-    Promise.resolve(conversation.end(sessionId, conversationId)),
+  'conversation.end': ({ sessionId, conversationId, failure }) =>
+    Promise.resolve(conversation.end(sessionId, conversationId, failure)),
   'conversation.hangUp': ({ sessionId }) =>
     Promise.resolve(conversation.hangUp(sessionId)),
 });

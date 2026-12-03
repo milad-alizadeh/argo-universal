@@ -32,6 +32,7 @@ import {
 } from './conversation-live-activity';
 import { phoneConversationEnvironment } from './phone-conversation-environment';
 import { placedConversation } from './placed-conversation';
+import { useEndsUnreached } from './use-ends-unreached';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
 // Desktop and supported native Apps carry Conversation audio through their respective environments.
@@ -65,6 +66,8 @@ interface HostProps {
   reopen?: ReturnType<typeof useStartCall>;
   online?: boolean;
   onHangUp?: (conversation: Conversation) => void;
+  // Ends the Server's call as failed, with this as the Notice, when its voice never connected.
+  onUnreached?: (conversation: Conversation, failure: string) => void;
   children: ReactNode;
 }
 
@@ -78,6 +81,7 @@ export function ConversationConnectionHost({
   reopen,
   online = true,
   onHangUp,
+  onUnreached,
   children,
 }: HostProps): JSX.Element {
   const active = useSyncExternalStore(
@@ -93,6 +97,13 @@ export function ConversationConnectionHost({
     connection.failedConversationId,
     connection.failedConversationId,
   );
+
+  useEndsUnreached({
+    connection,
+    follower,
+    call: status.conversation,
+    onUnreached,
+  });
 
   useEffect(
     () =>
@@ -213,6 +224,9 @@ function ServerConversationHost({
       reopen={reopen}
       onHangUp={({ sessionId, conversationId }) =>
         hangUp.mutate({ sessionId, conversationId })
+      }
+      onUnreached={({ sessionId, conversationId }, failure) =>
+        hangUp.mutate({ sessionId, conversationId, failure })
       }
     >
       {children}
