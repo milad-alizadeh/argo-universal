@@ -126,10 +126,12 @@ function FixedCircle(
   },
 ): ReactElement {
   const { diameter, material } = props.circle;
+
   const base = cn(
     'flex-1 items-center justify-center rounded-full',
     props.pressed && 'opacity-75',
   );
+
   const surface = {
     clear: props.danger
       ? 'border border-danger/30 bg-danger/10'

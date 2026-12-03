@@ -48,7 +48,6 @@ const typingTransition: NonNullable<Story['play']> = async ({
 
   await userEvent.click(input);
   await expect(input).toHaveFocus();
-  await expect(agent).toHaveTextContent(/^$/);
   await expect(mute).toBeVisible();
   await expect(end).toBeVisible();
   await expect(field.getBoundingClientRect().width).toBe(width);

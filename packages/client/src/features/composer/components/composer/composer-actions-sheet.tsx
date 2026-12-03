@@ -52,19 +52,9 @@ export function ComposerActionsSheet(
       contentScrolls
       detents={['medium', 'large']}
       trigger={
-        <IconButton
-          {...composerActionsButton}
-          accessibilityLabel={
-            layout.conversation
-              ? 'Attach'
-              : composerActionsButton.accessibilityLabel
-          }
-          insetCircle={
-            layout.conversation
-              ? { diameter: 44, material: 'plain' }
-              : undefined
-          }
-          disabled={layout.inactive}
+        <ComposerActionsTrigger
+          inactive={layout.inactive}
+          conversation={layout.conversation}
         />
       }
     >
@@ -85,6 +75,26 @@ export function ComposerActionsSheet(
         </Sheet.Screen>
       ) : null}
     </Sheet>
+  );
+}
+
+function ComposerActionsTrigger(props: {
+  inactive: boolean;
+  conversation?: boolean;
+  onPress?: () => void;
+}): ReactElement {
+  return (
+    <IconButton
+      {...composerActionsButton}
+      accessibilityLabel={
+        props.conversation ? 'Attach' : composerActionsButton.accessibilityLabel
+      }
+      insetCircle={
+        props.conversation ? { diameter: 44, material: 'plain' } : undefined
+      }
+      disabled={props.inactive}
+      onPress={props.onPress}
+    />
   );
 }
 

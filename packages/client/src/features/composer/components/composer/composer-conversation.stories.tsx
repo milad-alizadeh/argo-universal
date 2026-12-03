@@ -108,6 +108,7 @@ export function PhoneConversationPreview({
   platform: PhonePlatform;
 }): React.JSX.Element {
   const [draft, setDraft] = useState(args.draft);
+
   return (
     <ConversationComposerPreview value={platform}>
       {meta.render({
@@ -143,10 +144,12 @@ export const IosConversationIdle = phoneConversation(
   'ios',
   conversationComposer,
 );
+
 export const IosConversationTyping = phoneConversation(
   'ios',
   conversationDraftComposer,
 );
+
 export const IosConversationMuted = phoneConversation(
   'ios',
   conversationMicMutedComposer,
@@ -156,10 +159,12 @@ export const AndroidConversationIdle = phoneConversation(
   'android',
   conversationComposer,
 );
+
 export const AndroidConversationTyping = phoneConversation(
   'android',
   conversationDraftComposer,
 );
+
 export const AndroidConversationMuted = phoneConversation(
   'android',
   conversationMicMutedComposer,

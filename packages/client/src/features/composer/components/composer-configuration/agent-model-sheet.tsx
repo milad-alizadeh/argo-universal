@@ -42,9 +42,9 @@ export function AgentModelSheet(props: SheetProps): React.JSX.Element {
         >
           {props.configuration.agent ? (
             <AgentIcon agent={props.configuration.agent} size="sm" />
-          ) : props.iconOnly ? (
-            <Icon name="agent" size="sm" />
-          ) : null}
+          ) : (
+            props.iconOnly && <Icon name="agent" size="sm" />
+          )}
         </ContextRingButton>
       )}
       <Sheet

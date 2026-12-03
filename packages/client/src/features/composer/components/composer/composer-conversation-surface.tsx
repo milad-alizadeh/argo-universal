@@ -34,18 +34,22 @@ interface ConversationSurfaceProps {
   >;
 }
 
-const enter = FadeIn.duration(150).reduceMotion(ReduceMotion.Never);
+const fadeDuration = 150;
+
+const enter = FadeIn.duration(fadeDuration).reduceMotion(ReduceMotion.Never);
 
 const geometry = {
   ios: {
-    field: 'min-h-[46px] pl-0.5 pr-[1px]',
+    padding: 'pl-0.5 pr-px',
     gap: 'gap-1.5',
+    gapWidth: 6,
     call: 46,
     send: 34,
   },
   android: {
-    field: 'min-h-12 pl-0.5 pr-0.5',
+    padding: 'pl-0.5 pr-0.5',
     gap: 'gap-2',
+    gapWidth: 8,
     call: 48,
     send: 36,
   },
@@ -54,96 +58,23 @@ const geometry = {
 export function ConversationComposerSurface(
   props: ConversationSurfaceProps,
 ): JSX.Element {
-  const { platform, layout, field, conversation } = props;
+  const { platform, layout, conversation } = props;
   const size = geometry[platform];
-  const blur = useContext(ComposerFeedBlur);
-  const glass = platform === 'ios';
-  const { configuration, status, draft } = layout.props;
-  const composing = conversationHasDraft(draft);
-  const sendState =
-    composing && ['end', 'connecting'].includes(layout.sendState)
-      ? 'blocked'
-      : layout.sendState;
-  const action = sendButtonAction({ ...layout, sendState }, false);
-  const hasAttachments = draft.attachments.length > 0;
+  const composing = conversationHasDraft(layout.props.draft);
 
-  const fieldContent = (
-    <>
-      {blur}
-      <ComposerDraftScroll followsCaret={hasAttachments}>
-        <ComposerAttachments {...layout} />
-        <View
-          testID="conversation-message-field"
-          className={cn('min-w-0 flex-row items-center', size.field)}
-        >
-          <ComposerActionsSheet {...layout} conversation />
-          <View className="min-w-0 flex-1">
-            <RichTextarea
-              {...field}
-              fieldClassName="type-body py-2"
-              scrollWithParent={hasAttachments}
-            />
-          </View>
-          <FollowUpAcceptance
-            suggestion={field.inlineSuggestion}
-            phone
-            onAccept={layout.field.insertWord}
-          />
-          {configuration && (
-            <ComposerAgentModelControl
-              configuration={configuration}
-              context={status?.context}
-              disabled={layout.configurationInactive}
-              iconOnly
-            />
-          )}
-          {composing && (
-            <Animated.View entering={enter}>
-              <IconButton
-                {...action}
-                insetCircle={{
-                  diameter: size.send,
-                  hitSize: 44,
-                  material: 'solid',
-                }}
-              />
-            </Animated.View>
-          )}
-        </View>
-      </ComposerDraftScroll>
-    </>
-  );
+  const trailingWidth =
+    size.call +
+    (conversation.kind === 'connected' ? size.call + size.gapWidth : 0);
 
   return (
     <View
       pointerEvents="box-none"
       className={cn('w-full min-h-0 shrink flex-row items-end', size.gap)}
     >
-      {props.ownsPrimary ? (
-        <View className="min-h-0 min-w-0 flex-1 shrink overflow-hidden rounded-full">
-          {fieldContent}
-        </View>
-      ) : (
-        <LiquidGlass
-          corners="pill"
-          glass={glass}
-          clear
-          className="min-h-0 min-w-0 flex-1 shrink"
-          fallbackClassName="border border-border bg-card"
-        >
-          {fieldContent}
-        </LiquidGlass>
-      )}
+      <ConversationField {...props} composing={composing} />
       {props.ownsPrimary ? (
         !composing && (
-          <View
-            pointerEvents="none"
-            style={{
-              width:
-                size.call +
-                (conversation.kind === 'connected' ? size.call + 6 : 0),
-            }}
-          />
+          <View pointerEvents="none" style={{ width: trailingWidth }} />
         )
       ) : (
         <FadingCallButtons {...props} composing={composing} />
@@ -152,24 +83,120 @@ export function ConversationComposerSurface(
   );
 }
 
+type DraftProps = ConversationSurfaceProps & { composing: boolean };
+
+function ConversationField(props: DraftProps): JSX.Element {
+  const blur = useContext(ComposerFeedBlur);
+
+  const content = (
+    <>
+      {blur}
+      <ConversationDraft {...props} />
+    </>
+  );
+
+  return (
+    <View
+      className={cn(
+        'min-h-0 min-w-0 flex-1 shrink overflow-hidden rounded-full',
+        props.platform === 'android' && 'border border-border bg-card',
+      )}
+    >
+      {props.platform === 'ios' && !props.ownsPrimary ? (
+        <LiquidGlass corners="pill" clear>
+          {content}
+        </LiquidGlass>
+      ) : (
+        content
+      )}
+    </View>
+  );
+}
+
+function ConversationDraft({
+  platform,
+  layout,
+  field,
+  composing,
+}: DraftProps): JSX.Element {
+  const { configuration, status, draft } = layout.props;
+  const size = geometry[platform];
+  const hasAttachments = draft.attachments.length > 0;
+
+  return (
+    <ComposerDraftScroll followsCaret={hasAttachments}>
+      <ComposerAttachments {...layout} />
+      <View
+        testID="conversation-message-field"
+        className={cn('min-w-0 flex-row items-center', size.padding)}
+        style={{ minHeight: size.call }}
+      >
+        <ComposerActionsSheet {...layout} conversation />
+        <View className="min-w-0 flex-1 py-2">
+          <RichTextarea {...field} scrollWithParent={hasAttachments} />
+        </View>
+        <FollowUpAcceptance
+          suggestion={field.inlineSuggestion}
+          phone
+          onAccept={layout.field.insertWord}
+        />
+        {configuration && (
+          <ComposerAgentModelControl
+            configuration={configuration}
+            context={status?.context}
+            disabled={layout.configurationInactive}
+            iconOnly
+          />
+        )}
+        {composing && <ConversationSend platform={platform} layout={layout} />}
+      </View>
+    </ComposerDraftScroll>
+  );
+}
+
+function ConversationSend({
+  platform,
+  layout,
+}: Pick<ConversationSurfaceProps, 'platform' | 'layout'>): JSX.Element {
+  const sendState = ['end', 'connecting'].includes(layout.sendState)
+    ? 'blocked'
+    : layout.sendState;
+
+  const action = sendButtonAction({ ...layout, sendState }, false);
+
+  return (
+    <Animated.View entering={enter}>
+      <IconButton
+        {...action}
+        insetCircle={{
+          diameter: geometry[platform].send,
+          hitSize: 44,
+          material: 'solid',
+        }}
+      />
+    </Animated.View>
+  );
+}
+
 function FadingCallButtons({
   platform,
   conversation,
   layout,
   composing,
-}: ConversationSurfaceProps & { composing: boolean }): JSX.Element {
+}: DraftProps): JSX.Element {
   const size = geometry[platform];
   const connecting = conversation.kind === 'connecting';
-  // Keep the exiting buttons mounted so rapid edits never leave a second, actionable copy.
+
   const fade = useAnimatedStyle(
     () => ({
       opacity: withTiming(composing ? 0 : 1, {
-        duration: 150,
+        duration: fadeDuration,
         reduceMotion: ReduceMotion.Never,
       }),
     }),
     [composing],
   );
+
   const end = sendButtonAction(
     { ...layout, sendState: connecting ? 'connecting' : 'end' },
     false,
@@ -178,8 +205,6 @@ function FadingCallButtons({
   return (
     <Animated.View
       aria-hidden={composing}
-      accessibilityElementsHidden={composing}
-      importantForAccessibility={composing ? 'no-hide-descendants' : 'auto'}
       pointerEvents={composing ? 'none' : 'box-none'}
       style={fade}
       className={cn(
@@ -215,6 +240,7 @@ function ConversationMicrophone({
 }): JSX.Element {
   const mic = microphoneOf(conversation.mutes);
   const glass = platform === 'ios';
+
   return (
     <IconButton
       accessibilityLabel={mic.label}

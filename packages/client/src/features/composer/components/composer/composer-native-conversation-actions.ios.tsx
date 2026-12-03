@@ -1,17 +1,17 @@
+import { Host } from '@expo/ui';
 import {
+  Button,
   GlassEffectContainer,
   HStack,
-  Image,
   Namespace,
-  Spacer,
   Rectangle,
   RNHostView,
+  Spacer,
   ZStack,
-  Button,
 } from '@expo/ui/swift-ui';
 import {
-  accessibilityLabel,
   accessibilityHidden,
+  accessibilityLabel,
   animation,
   Animation,
   background,
@@ -27,16 +27,14 @@ import {
 import { useNativeTheme } from '@repo/kit/native-theme';
 import { Icon } from '@repo/kit/primitives/content/icon';
 import { liquidGlassAvailable } from '@repo/kit/primitives/content/liquid-glass';
-import { Host } from '@repo/kit/primitives/native/host';
 import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
-import { useId, type ComponentProps, type JSX } from 'react';
+import { useId, type JSX } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { conversationHasDraft } from './composer-conditions';
 import { ConnectingRing } from './composer-connecting-ring';
 import { conversationIsOpenHere } from './composer-edge';
 import { microphoneOf } from './composer-mute-buttons';
 import type { NativeConversationActionsProps } from './composer-native-conversation-actions';
-import { sendButtonAction } from './composer-primary-action';
 
 export function useNativeConversationActionsAvailable(): boolean {
   const reduced = useReducedMotionNow();
@@ -44,18 +42,31 @@ export function useNativeConversationActionsAvailable(): boolean {
   return liquidGlassAvailable && !reduced;
 }
 
-type Glyph =
-  | NonNullable<ComponentProps<typeof Image>['systemName']>
-  | 'voice-bars';
+const startDiameter = 32;
 
-interface Action {
-  id: string;
+const callDiameter = 46;
+
+const callGap = 6;
+
+const glassSpacing = 8;
+
+const morph = Animation.spring({ duration: 0.32 });
+
+const glassPhase = {
+  hidden: 0,
+  ready: 1,
+  connecting: 2,
+  connected: 3,
+  typing: 4,
+};
+
+type Action = {
+  id: 'primary' | 'microphone';
   label: string;
-  glyph: Glyph;
+  icon: 'voice-bars' | 'close' | 'voice' | 'voice-off';
   diameter: number;
   onPress: () => void;
-  muted?: boolean;
-}
+};
 
 function primaryOf({
   layout,
@@ -63,60 +74,75 @@ function primaryOf({
   visible,
 }: NativeConversationActionsProps): Action | undefined {
   if (!visible) return undefined;
-  const { conversation } = layout.props;
-  const common = {
-    id: 'primary',
-    label: sendButtonAction(layout, false).accessibilityLabel,
-  };
+
+  const { conversation, draft } = layout.props;
+
   if (conversation?.kind === 'start')
     return {
-      ...common,
-      glyph: 'voice-bars',
-      diameter: 32,
+      id: 'primary',
+      label: 'Start Conversation',
+      icon: 'voice-bars',
+      diameter: startDiameter,
       onPress: conversation.onStart,
     };
+
   if (
     !onCall ||
     !conversationIsOpenHere(conversation) ||
-    conversationHasDraft(layout.props.draft)
+    conversationHasDraft(draft)
   )
     return undefined;
-  if (layout.sendState === 'end' || layout.sendState === 'connecting')
-    return {
-      ...common,
-      glyph: 'xmark',
-      diameter: 46,
-      onPress: conversation.onEnd,
-    };
-  return undefined;
+
+  return {
+    id: 'primary',
+    label: 'End',
+    icon: 'close',
+    diameter: callDiameter,
+    onPress: conversation.onEnd,
+  };
 }
 
-const morph = Animation.spring({ duration: 0.32 });
+function microphoneAction(
+  props: NativeConversationActionsProps,
+  primary: Action | undefined,
+): Action | undefined {
+  const { conversation } = props.layout.props;
+
+  if (!primary || conversation?.kind !== 'connected') return undefined;
+
+  const mic = microphoneOf(conversation.mutes);
+
+  return {
+    id: 'microphone',
+    label: mic.label,
+    icon: mic.muted ? 'voice-off' : 'voice',
+    diameter: callDiameter,
+    onPress: mic.onPress,
+  };
+}
+
+function phaseOf(
+  props: NativeConversationActionsProps,
+  primary: Action | undefined,
+): number {
+  if (!props.visible) return glassPhase.hidden;
+
+  if (!props.onCall) return glassPhase.ready;
+
+  if (!primary) return glassPhase.typing;
+
+  return props.layout.sendState === 'connecting'
+    ? glassPhase.connecting
+    : glassPhase.connected;
+}
 
 export function NativeConversationActions(
   props: NativeConversationActionsProps,
 ): JSX.Element {
   const namespace = useId();
+  const { colorScheme } = useNativeTheme();
   const primary = primaryOf(props);
-  const { conversation } = props.layout.props;
-  const starting = props.layout.sendState === 'conversation';
-  const ending = primary?.glyph === 'xmark';
-  const connecting = props.layout.sendState === 'connecting';
-  const microphone =
-    ending && conversation?.kind === 'connected'
-      ? microphoneOf(conversation.mutes)
-      : undefined;
-  const phase = starting
-    ? 1
-    : ending
-      ? connecting
-        ? 2
-        : 3
-      : props.onCall
-        ? 4
-        : 0;
-  // Centre the 32-point start button on the same point as its 46-point End state.
-  const primaryInset = starting ? (46 - 32) / 2 : 0;
+  const phase = phaseOf(props, primary);
 
   return (
     <View
@@ -126,72 +152,88 @@ export function NativeConversationActions(
     >
       <Host
         style={StyleSheet.absoluteFill}
+        colorScheme={colorScheme}
         ignoreSafeArea="all"
         pointerEvents="box-none"
       >
         <Namespace id={namespace}>
           <GlassEffectContainer
-            spacing={8}
+            spacing={glassSpacing}
             modifiers={[animation(morph, phase)]}
           >
-            <HStack
-              spacing={6}
-              alignment="bottom"
-              modifiers={[
-                padding({ trailing: primaryInset, bottom: primaryInset }),
-                frame({
-                  maxWidth: Infinity,
-                  maxHeight: Infinity,
-                  alignment: 'bottomTrailing',
-                }),
-              ]}
-            >
-              {props.onCall ? (
-                <Rectangle
-                  modifiers={[
-                    foregroundStyle('transparent'),
-                    accessibilityHidden(),
-                    glassEffect({
-                      shape: 'capsule',
-                      glass: { variant: 'clear' },
-                    }),
-                    glassEffectId('field', namespace),
-                  ]}
-                />
-              ) : (
-                <Spacer minLength={0} />
-              )}
-              {microphone && (
-                <GlassAction
-                  key="microphone"
-                  namespace={namespace}
-                  action={{
-                    id: 'microphone',
-                    label: microphone.label,
-                    glyph: microphone.muted ? 'mic.slash' : 'mic',
-                    diameter: 46,
-                    muted: microphone.muted,
-                    onPress: microphone.onPress,
-                  }}
-                />
-              )}
-              {primary && (
-                <GlassAction
-                  key="primary"
-                  namespace={namespace}
-                  action={primary}
-                />
-              )}
-            </HStack>
+            <ConversationGlassRow
+              namespace={namespace}
+              primary={primary}
+              mic={microphoneAction(props, primary)}
+              onCall={props.onCall}
+              starting={phase === glassPhase.ready}
+            />
           </GlassEffectContainer>
         </Namespace>
       </Host>
-      {connecting && ending && (
-        <View className="pointer-events-none absolute right-0 bottom-0 size-[46px]">
+      {phase === glassPhase.connecting && (
+        <View
+          pointerEvents="none"
+          className="absolute right-0 bottom-0"
+          style={{ width: callDiameter, height: callDiameter }}
+        >
           <ConnectingRing centered />
         </View>
       )}
     </View>
+  );
+}
+
+function ConversationGlassRow({
+  namespace,
+  primary,
+  mic,
+  onCall,
+  starting,
+}: {
+  namespace: string;
+  primary?: Action;
+  mic?: Action;
+  onCall: boolean;
+  starting: boolean;
+}): JSX.Element {
+  // The start and End states share a centre as well as an identity.
+  const inset = starting ? (callDiameter - startDiameter) / 2 : 0;
+
+  return (
+    <HStack
+      spacing={callGap}
+      alignment="bottom"
+      modifiers={[
+        padding({ trailing: inset, bottom: inset }),
+        frame({
+          maxWidth: Infinity,
+          maxHeight: Infinity,
+          alignment: 'bottomTrailing',
+        }),
+      ]}
+    >
+      {onCall ? <GlassField namespace={namespace} /> : <Spacer minLength={0} />}
+      {mic && (
+        <GlassAction key="microphone" namespace={namespace} action={mic} />
+      )}
+      {primary && (
+        <GlassAction key="primary" namespace={namespace} action={primary} />
+      )}
+    </HStack>
+  );
+}
+
+function GlassField({ namespace }: { namespace: string }): JSX.Element {
+  return (
+    <Rectangle
+      modifiers={[
+        foregroundStyle('transparent'),
+        accessibilityHidden(),
+        glassEffect({ ['shape']: 'capsule', glass: { variant: 'clear' } }),
+        glassEffectId('field', namespace),
+      ]}
+    />
   );
 }
 
@@ -204,22 +246,17 @@ function GlassAction({
 }): JSX.Element {
   const { colors } = useNativeTheme();
   const solid = action.id === 'primary';
-  const ink = solid
-    ? colors.primaryForeground
-    : action.muted
-      ? colors.danger
-      : colors.foreground;
+  const fill = solid && colors.primary;
+
   return (
     <Button
       onPress={action.onPress}
       modifiers={[
         buttonStyle('plain'),
         accessibilityLabel(action.label),
-        ...(solid && colors.primary
-          ? [background(colors.primary), cornerRadius(action.diameter / 2)]
-          : []),
+        ...(fill ? [background(fill), cornerRadius(action.diameter / 2)] : []),
         glassEffect({
-          shape: 'circle',
+          ['shape']: 'circle',
           glass: { variant: 'clear', interactive: true },
         }),
         glassEffectId(action.id, namespace),
@@ -228,23 +265,21 @@ function GlassAction({
       <ZStack
         modifiers={[
           frame({ width: action.diameter, height: action.diameter }),
-          ...(ink ? [foregroundStyle(ink)] : []),
           contentTransition('opacity'),
         ]}
       >
-        {action.glyph === 'voice-bars' ? (
-          <RNHostView matchContents>
-            <View pointerEvents="none">
-              <Icon
-                name="voice-bars"
-                size="sm"
-                className="text-primary-foreground"
-              />
-            </View>
-          </RNHostView>
-        ) : (
-          <Image systemName={action.glyph} size={17} />
-        )}
+        <RNHostView matchContents>
+          <View
+            pointerEvents="none"
+            className={solid ? 'text-primary-foreground' : 'text-foreground'}
+          >
+            <Icon
+              name={action.icon}
+              size="sm"
+              tone={action.icon === 'voice-off' ? 'danger' : undefined}
+            />
+          </View>
+        </RNHostView>
       </ZStack>
     </Button>
   );

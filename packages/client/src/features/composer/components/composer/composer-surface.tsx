@@ -74,15 +74,20 @@ export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
   const preview = useContext(ConversationComposerPreview);
   const platform = preview ?? Platform.OS;
   const conversation = props.layout.props.conversation;
+
   const nativePhone =
     props.phone &&
     (platform === 'android' ||
-      (platform === 'ios' && (preview || !Platform.isPad))) &&
+      (platform === 'ios' &&
+        (preview || (Platform.OS === 'ios' && !Platform.isPad)))) &&
     !props.layout.props.queueEdit;
+
   const onCall = nativePhone && conversationIsOpenHere(conversation);
   const nativeGlass = useNativeConversationActionsAvailable();
+
   const nativeActions =
     nativePhone && platform === 'ios' && !preview && nativeGlass;
+
   const ownsPrimary =
     nativeActions && (onCall || props.layout.sendState === 'conversation');
 
