@@ -40,6 +40,7 @@ export interface ComposerConversationElsewhere {
 
 interface ComposerConversationEdge {
   edge?: ReactNode;
+  announcement?: ReactNode;
   // Reads the current audio level when the web glow draws a frame.
   level?: () => number;
 }

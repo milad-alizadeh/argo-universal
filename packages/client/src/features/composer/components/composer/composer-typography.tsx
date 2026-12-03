@@ -45,7 +45,7 @@ type RoleStyle = Pick<
   'fontSize' | 'lineHeight'
 >;
 
-export function roleVariables(
+function roleVariables(
   { fontSize, lineHeight }: RoleStyle,
   roles: string[],
 ): Record<string, string | number> {

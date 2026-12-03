@@ -2,6 +2,7 @@ import {
   type ComposerConversation,
   conversationIsOpenHere,
 } from '#features/composer';
+import { ConversationAnnouncer } from './conversation-announcer';
 import {
   ConversationEdge,
   type ConversationEdgeProps,
@@ -17,6 +18,7 @@ export function withEdge(
   return {
     ...conversation,
     edge: <ConversationEdge {...status} />,
+    announcement: <ConversationAnnouncer {...status.call} />,
     ...(level && { level }),
   };
 }

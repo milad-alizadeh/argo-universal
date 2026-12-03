@@ -26,7 +26,7 @@ type ConnectedComposerFixture = ComposerFixture & {
 const noop = (): void => {};
 
 const connected = {
-  state: 'listening',
+  status: 'connected',
   trouble: null,
   microphoneMuted: false,
 } as const;
@@ -67,16 +67,11 @@ export const edgeConnectingComposer = {
   conversation: {
     kind: 'connecting',
     onEnd: noop,
-    edge: edge({ ...connected, state: 'none' }),
+    edge: edge({ ...connected, status: 'connecting' }),
   },
 } satisfies ComposerFixture;
 
-export const edgeListeningComposer = onCall(connected);
-
-export const edgeTalkingComposer = onCall(
-  { ...connected, state: 'talking' },
-  '2:51',
-);
+export const edgeConnectedComposer = onCall(connected);
 
 export const edgeMutedComposer = onCall(
   { ...connected, microphoneMuted: true },
@@ -85,13 +80,8 @@ export const edgeMutedComposer = onCall(
 
 // A reconnect keeps the timer running.
 export const edgeReconnectingComposer = onCall(
-  { ...connected, state: 'none', trouble: 'reconnecting' },
+  { ...connected, trouble: 'reconnecting' },
   '3:14',
-);
-
-export const edgeThinkingComposer = onCall(
-  { ...connected, state: 'thinking' },
-  '3:02',
 );
 
 export const edgeBlockedComposer = onCall(
