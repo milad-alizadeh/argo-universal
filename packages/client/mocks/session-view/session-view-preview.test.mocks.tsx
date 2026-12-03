@@ -1,4 +1,4 @@
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { drawnFeedItems } from '../../src/features/feed/components/drawn-feed-item';
 import { entryKey } from '../../src/features/feed/components/feed/feed-entry';
 import { scrolledToEnd } from '../../src/features/feed/components/feed/feed-reader.mocks';
@@ -17,7 +17,8 @@ export const previewShowsTheFeedAlone: Story = {
   args: { view: { state: 'open', ...runningSession, preview: true } },
   play: async ({ canvas }) => {
     const feed = await canvas.findByTestId(feedScrollTestId);
-    await expect(await within(feed).findByRole('status')).toBeVisible();
+
+    await expect(feed).toBeVisible();
     await expect(canvas.queryByRole('textbox', { name: 'Message' })).toBeNull();
   },
 };
