@@ -31,14 +31,36 @@ const withoutAlias = (moduleName) =>
       )
     : moduleName;
 
-config.resolver.resolveRequest = (context, moduleName, platform) =>
-  context.resolveRequest(
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const mobile = platform === 'ios' || platform === 'android';
+
+  // Only mobile development bundles need to load the battery feature.
+  if (moduleName === '@/lib/dev-screen-awake' && (!mobile || !context.dev)) {
+    return { type: 'empty' };
+  }
+
+  // Replace only Expo's unconditional dev lock. App and media imports still use the native module.
+  if (
+    mobile &&
+    moduleName === 'expo-keep-awake' &&
+    /[/\\]expo[/\\](src|build)[/\\]launch[/\\]withDevTools(\.ios)?\.[jt]sx?$/.test(
+      context.originModulePath,
+    )
+  ) {
+    return {
+      type: 'sourceFile',
+      filePath: path.resolve(__dirname, 'src/lib/expo-dev-wake-lock-stub.js'),
+    };
+  }
+
+  return context.resolveRequest(
     context,
     isWebRoot(moduleName, platform)
       ? 'react-dom/profiling'
       : withoutAlias(moduleName),
     platform,
   );
+};
 
 // A logo SVG imports as a react-native-svg component on every platform, so `Icon` draws it with one renderer (ADR-0019).
 config.transformer.babelTransformerPath =

@@ -440,6 +440,9 @@ catalogs:
     expo-audio:
       specifier: ~58.0.12
       version: 58.0.12
+    expo-battery:
+      specifier: ~58.0.4
+      version: 58.0.4
     expo-build-properties:
       specifier: ~58.0.12
       version: 58.0.12
@@ -1061,6 +1064,9 @@ importers:
       expo-audio:
         specifier: 'catalog:'
         version: 58.0.12(expo-asset@58.0.21(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2))(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+      expo-battery:
+        specifier: 'catalog:'
+        version: 58.0.4(expo@58.1.0)(react@19.3.0)
       expo-build-properties:
         specifier: 'catalog:'
         version: 58.0.12(expo@58.1.0)
@@ -1097,6 +1103,9 @@ importers:
       expo-image-picker:
         specifier: 'catalog:'
         version: 58.0.10(expo@58.1.0)
+      expo-keep-awake:
+        specifier: 'catalog:'
+        version: 58.0.4(expo@58.1.0)(react@19.3.0)
       expo-linking:
         specifier: 'catalog:'
         version: 58.0.17(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2)
@@ -7398,6 +7407,12 @@ packages:
       expo-asset: '*'
       react: '*'
       react-native: '*'
+
+  expo-battery@58.0.4:
+    resolution: {integrity: sha512-yX5n2pAUxY95wfL1CU20E5ZDoIA8P8qV1vMf6yZ6e31gMAUEBSpSbnjKJiA5hflIhWg2V3NsnrDSQGXXXJS43Q==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
 
   expo-build-properties@58.0.12:
     resolution: {integrity: sha512-Wrs1X1iz0kigrBBDs3qILxvXmANccvbsjpR937KqX0Qq7ON6ISk2uJyfz7Tb7/GFhDuJ6MAfW0jR+oryYdOhcg==}
@@ -15587,6 +15602,11 @@ snapshots:
       expo-asset: 58.0.21(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2)
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
+
+  expo-battery@58.0.4(expo@58.1.0)(react@19.3.0):
+    dependencies:
+      expo: 58.1.0(ce7851107aa9745a8bdb7259f8af45e2)
+      react: 19.3.0
 
   expo-build-properties@58.0.12(expo@58.1.0):
     dependencies:
