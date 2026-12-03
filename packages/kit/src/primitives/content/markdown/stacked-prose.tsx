@@ -12,7 +12,7 @@ import { copiedMarks, fadeMilliseconds } from './arriving-text';
 import type { Arriving } from './inline-tokens';
 import { ProseLine, type ProseLineProps } from './prose-line';
 
-const { x1, y1, x2, y2 } = easingCurve.streamingText;
+const { x1, y1, x2, y2 } = easingCurve.glow;
 
 // Played once by Reanimated on the UI thread as a copy mounts. Under Reduce Motion no copy is drawn at all.
 const entering = FadeIn.duration(fadeMilliseconds).easing(

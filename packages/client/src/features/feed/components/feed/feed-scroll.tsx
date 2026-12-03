@@ -17,6 +17,7 @@ import { useFeedEndClearance } from '#lib/product/composer-cover';
 import { useFeedFade } from '#lib/product/feed-fade';
 import { feedRowViewability } from '../feed-row-visibility';
 import type { FeedEntry } from './feed-entry';
+import { FeedGlideFrame } from './feed-glide-frame';
 import type { FeedOpening } from './feed-opening';
 import { type EntryDrawing, FeedRow } from './feed-row';
 import {
@@ -89,7 +90,8 @@ const platformProps = Platform.select({
  * Every prop here is Legend List's own. The list holds the Feed's position itself, the same way whatever the reader
  * or the Turn is doing: it follows its end at once while the reader is there (`maintainScrollAtEnd`), and keeps the
  * reader's place as rows above them page in or measure (`maintainVisibleContentPosition`). The Feed corrects
- * nothing, and scrolls only when the reader presses Jump to latest.
+ * nothing, and scrolls only when the reader presses Jump to latest. The glide while text is written is drawn by
+ * the frame around the list (feed-glide-frame.tsx), never by the list.
  */
 const feedListProps = {
   ...listTestIdProps('feed-scroll'),
@@ -189,12 +191,11 @@ export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
   const fadeOptions = useFeedFade(props.atEnd);
   const fade = useScrollFadeList(list, { ...listProps, ...fadeOptions });
 
-  // On a wide window `feed-scrollbar` keeps the web scrollbar drawn while the Feed can scroll, rather than only while it moves.
   return (
-    <View className="feed-scrollbar min-h-0 flex-1">
+    <FeedGlideFrame follows={props.atEnd && !props.opensAtStart}>
       <ScrollFadeFrame {...fade.frame}>
         <LegendList ref={list} {...fade.list} />
       </ScrollFadeFrame>
-    </View>
+    </FeedGlideFrame>
   );
 }

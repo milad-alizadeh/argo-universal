@@ -18,6 +18,17 @@ The Feed reached Legend List through the kit's general `List`, and held its scro
 - **A row keeps the height of its first layout.** It changes only for new data or the reader's own press, and a press that changes it asks the list to measure in the same commit with Legend's `useSyncLayout`.
 - **A Collapsible inside a virtualized list opens and shuts in one step.** Its height animation was a JavaScript frame loop that laid the list out again on every step. An animation stays in the Feed only if it runs on the UI thread and changes no layout.
 
+## The Feed glides while it follows text being written
+
+Owner amendment, 2026-12-03. The owner looked at the instant follow on a phone, as the research asked, and wants the Feed to move up smoothly as an answer streams, as ChatGPT's does. With the instant follow alone the text above jumps a line at a time.
+
+- **The list's follow stays instant.** `maintainScrollAtEnd` is unchanged, and nothing in the Feed writes a scroll position, Legend's anchor or a row's size. "No custom scroll code" stands.
+- **The frame around the list glides.** When the row being written grows while the reader is at the Feed's end, the frame is drawn lower by the growth, at most about a line and a half, and eases back into place in 160 ms on the VoiceGlow's curve. It is one transform, played on the UI thread on iOS and Android and by the browser on the web, with no render, no layout and no frame loop. The row reads its own height in the commit that grew it; the list never hears of the glide.
+- **Only there.** Opening a Session, Jump to latest, the reader's own scrolling, rows that arrive whole and paging older rows all move at once, as before. Under Reduce Motion nothing glides.
+- **It stays only while it costs no frames.** The glide ships with frame times measured beside the instant follow, and is removed, with this section, if a later measurement shows it dropping frames.
+
+Rejected again: Legend's animated follow (`animated: true`), for the reasons above and in the research.
+
 ## Consequences
 
 - The reading place is restored only when its row is still among the rows held. The Feed no longer pages back to find it.
