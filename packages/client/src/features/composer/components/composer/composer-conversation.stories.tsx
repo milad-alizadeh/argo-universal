@@ -101,7 +101,7 @@ export const StatusMuted: Story = { args: edgeMutedComposer };
 
 type PhonePlatform = 'ios' | 'android';
 
-export function PhoneConversationPreview({
+function PhoneConversationPreview({
   platform,
   ...args
 }: React.ComponentProps<typeof Composer> & {
