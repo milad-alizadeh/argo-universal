@@ -1,12 +1,14 @@
+import { glassMaterial } from '@repo/kit/primitives/content/liquid-glass';
+
 /*
  * The trays above and below the Composer card on a wide window: the plan or request tray and the status tray.
- * Paper fills them with content at 80% in light and a white 3% tray in dark, ringed.
+ * On the web and desktop each tray is the card's own glass, the shared material the sidebar draws too: its fill,
+ * edge and frost, so the Feed shows through the trays as it does through the card. A wide native window (iPad)
+ * draws the flat tray Paper fills, content at 80% in light and a white 3% in dark, ringed.
  * Each tray tucks under the card, so it is inset by the card's corner radius: any less and its side and hairline
  * show in the card's rounded corner. The web card is `rounded-2xl` (18px), a native one `rounded-sheet` (28px).
- * The card is the shared frosted glass; a tray takes no backdrop blur of its own.
  */
-export const composerTrayClass =
-  'self-stretch mx-7 web:mx-4.5 web:z-2 bg-content/80 dark:bg-tray shadow-tray';
+export const composerTrayClass = `self-stretch mx-7 web:mx-4.5 web:z-2 bg-tray shadow-tray ${glassMaterial.fill} ${glassMaterial.edge} ${glassMaterial.frost}`;
 
 /*
  * Each tray tucks 12px under the card, so its side and hairline never show in the card's rounded corner. The web's
