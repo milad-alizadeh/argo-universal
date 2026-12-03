@@ -204,6 +204,7 @@ describe('recovering this App’s Conversation', () => {
     await connection.accept('answer', call.conversationId);
     hear(statusOf(call), reopen);
 
+    environment.peer.connect();
     environment.peer.fail();
     const failed = connection.failedConversationId();
     expect(failed).toBe(call.conversationId);

@@ -69,6 +69,46 @@ describe('a Conversation that ends by failure', () => {
     });
   });
 
+  it('says why in the Notice when the App reports its voice never connected', async () => {
+    const work = await startConversationWork([]);
+    await work.start();
+    const { conversation } = await work.host.caller.conversation.status();
+    const unreached = 'The voice could not connect from this network.';
+
+    expect(
+      await work.host.caller.conversation.end({
+        sessionId: work.sessionId,
+        conversationId: conversation?.conversationId,
+        failure: unreached,
+      }),
+    ).toEqual({ ended: true });
+    expect(await work.host.caller.conversation.status()).toMatchObject({
+      conversation: null,
+      ended: { reason: 'failed' },
+    });
+    await expect.poll(() => notices(work)).toHaveLength(1);
+    expect((await notices(work))[0]).toMatchObject({
+      title: failedTitle,
+      description: unreached,
+    });
+  });
+
+  it('leaves a newer call alone when an older one reports it never connected', async () => {
+    const work = await startConversationWork([]);
+    await work.start();
+
+    expect(
+      await work.host.caller.conversation.end({
+        sessionId: work.sessionId,
+        conversationId: 'an-older-call',
+        failure: 'Never connected.',
+      }),
+    ).toEqual({ ended: false });
+    expect(await work.host.caller.conversation.status()).toMatchObject({
+      conversation: { sessionId: work.sessionId },
+    });
+  });
+
   it('adds none when the person or the Session ends the call', async () => {
     const work = await startConversationWork([]);
     await work.start();

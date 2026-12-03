@@ -14,6 +14,8 @@ export interface ConversationConnection {
   // The Server's Conversation this App has answered with its own media peer.
   conversationId: () => string | undefined;
   failedConversationId: () => string | undefined;
+  // The answered Conversation whose voice never connected: no route to the provider from this network.
+  unreachedConversationId: () => string | undefined;
   // Stops the microphone sending sound without ending the call. A connection with no call running ignores it.
   setMicrophoneMuted: (muted: boolean) => void;
   // Sets the voice's output volume to zero, or back, without ending the call. A connection with no call running ignores it.

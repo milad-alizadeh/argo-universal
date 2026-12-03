@@ -36,6 +36,8 @@ export interface VoicePeer<Stream = MediaStream> {
   onVoice: (listener: (stream: Stream) => void) => void;
   // Reports terminal loss of media. A transient disconnection can recover on the existing peer.
   onFailure?: (listener: () => void) => void;
+  // Reports the first time media connects to the provider.
+  onConnected?: (listener: () => void) => void;
   close: () => void;
 }
 

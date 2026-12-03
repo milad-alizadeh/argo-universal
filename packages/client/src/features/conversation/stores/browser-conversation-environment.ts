@@ -11,7 +11,7 @@ import {
   firstVoiceStream,
   microphoneReplacer,
   offerWithCandidates,
-  watchPeerFailure,
+  peerStateWatchers,
 } from './peer-media';
 import { AudioElementPlayback } from './speaker-sink';
 
@@ -43,9 +43,9 @@ class BrowserPeer implements VoicePeer {
     await this.connection.setRemoteDescription({ type: 'answer', sdp: answer });
   }
 
-  public onFailure(listener: () => void): void {
-    watchPeerFailure(this.connection, listener);
-  }
+  private readonly watchers = peerStateWatchers(this.connection);
+  public onFailure = this.watchers.onFailure;
+  public onConnected = this.watchers.onConnected;
 
   public onVoice(listener: (stream: MediaStream) => void): void {
     this.connection.addEventListener('track', firstVoiceStream(listener));

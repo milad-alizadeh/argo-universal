@@ -20,7 +20,7 @@ import {
   firstVoiceStream,
   microphoneReplacer,
   offerWithCandidates,
-  watchPeerFailure,
+  peerStateWatchers,
 } from './peer-media';
 import {
   configureConversationAudio,
@@ -122,9 +122,9 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     );
   }
 
-  public onFailure(listener: () => void): void {
-    watchPeerFailure(this.connection, listener);
-  }
+  private readonly watchers = peerStateWatchers(this.connection);
+  public onFailure = this.watchers.onFailure;
+  public onConnected = this.watchers.onConnected;
 
   public onVoice(listener: (stream: PhoneStream) => void): void {
     this.connection.addEventListener('track', firstVoiceStream(listener));

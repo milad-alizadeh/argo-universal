@@ -168,6 +168,13 @@ export type ConversationEndInput = z.infer<typeof ConversationEndInput>;
 // If the App is discarding a late answer, only the Conversation that sent it should end.
 export const ConversationAppEndInput = ConversationEndInput.extend({
   conversationId: z.string().min(1).optional(),
+  failure: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Why the App's voice could not connect; ends the Conversation as failed with this as its Notice.",
+    ),
 });
 
 export const ConversationEndOutput = z.strictObject({ ended: z.boolean() });

@@ -62,6 +62,48 @@ export function firstVoiceStream<Stream>(
   };
 }
 
+// Calls the listener once, when media first reaches the provider.
+export function watchPeerConnected(
+  peer: {
+    connectionState: string;
+    addEventListener: (
+      type: 'connectionstatechange',
+      listener: () => void,
+    ) => void;
+  },
+  connected: () => void,
+): void {
+  let heard = false;
+
+  peer.addEventListener('connectionstatechange', () => {
+    if (heard || peer.connectionState !== 'connected') return;
+
+    heard = true;
+    connected();
+  });
+}
+
+interface PeerStateConnection {
+  connectionState: string;
+  addEventListener: (
+    type: 'connectionstatechange',
+    listener: () => void,
+  ) => void;
+}
+
+// What the call needs to hear of a peer's media: when it first connects, and when it fails for good.
+interface PeerStateWatchers {
+  onConnected: (listener: () => void) => void;
+  onFailure: (listener: () => void) => void;
+}
+
+export const peerStateWatchers = (
+  connection: PeerStateConnection,
+): PeerStateWatchers => ({
+  onConnected: (listener) => watchPeerConnected(connection, listener),
+  onFailure: (listener) => watchPeerFailure(connection, listener),
+});
+
 // Only a failed peer needs a new offer. An ICE disconnection may recover on its own.
 export function watchPeerFailure(
   peer: {

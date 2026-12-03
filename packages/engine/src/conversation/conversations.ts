@@ -109,19 +109,26 @@ export class Conversations implements ConversationsPort {
     });
   }
 
+  // The App ends a call as failed, with its words for the Notice, when its voice never connected.
   public end(
     sessionId?: string,
     conversationId?: string,
+    failure?: string,
   ): ConversationEndOutput {
-    if (
-      conversationId &&
-      this.snapshot().context.call?.conversationId !== conversationId
-    )
+    const { call } = this.snapshot().context;
+
+    if (conversationId && call?.conversationId !== conversationId)
       return { ended: false };
 
-    return {
-      ended: this.ends({ type: 'call.end', reason: 'person', sessionId }),
-    };
+    if (failure === undefined)
+      return {
+        ended: this.ends({ type: 'call.end', reason: 'person', sessionId }),
+      };
+
+    if (!call || (sessionId && call.sessionId !== sessionId))
+      return { ended: false };
+
+    return { ended: this.ends({ type: 'call.failed', message: failure }) };
   }
 
   public hangUp(sessionId?: string): ConversationEndOutput {
@@ -132,7 +139,9 @@ export class Conversations implements ConversationsPort {
   }
 
   // Sends the end and answers whether the machine ended a call for it.
-  private ends(end: Extract<ConversationEvent, { type: 'call.end' }>): boolean {
+  private ends(
+    end: Extract<ConversationEvent, { type: 'call.end' | 'call.failed' }>,
+  ): boolean {
     const before = this.snapshot();
     this.actor.send(end);
 

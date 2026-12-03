@@ -66,7 +66,39 @@ interface HostProps {
   reopen?: ReturnType<typeof useStartCall>;
   online?: boolean;
   onHangUp?: (conversation: Conversation) => void;
+  // Ends the Server's call as failed, with this as the Notice, when its voice never connected.
+  onUnreached?: (conversation: Conversation, failure: string) => void;
   children: ReactNode;
+}
+
+export const unreachedFailure =
+  'The voice could not connect from this network, which may block calls. Try another Wi-Fi network or mobile data.';
+
+// Retrying from the same network would fail the same way, so the call ends with a Notice saying why.
+function useEndsUnreached({
+  connection,
+  follower,
+  call,
+  onUnreached,
+}: {
+  connection: ConversationConnection;
+  follower: ReturnType<typeof followConversation>;
+  call: Conversation | null;
+  onUnreached: HostProps['onUnreached'];
+}): void {
+  const unreached = useSyncExternalStore(
+    connection.subscribe,
+    connection.unreachedConversationId,
+    connection.unreachedConversationId,
+  );
+
+  useEffect(() => {
+    if (!call || call.conversationId !== unreached) return;
+
+    placedConversation.release(call.sessionId);
+    follower.hangUp();
+    onUnreached?.(call, unreachedFailure);
+  }, [follower, call, unreached, onUnreached]);
 }
 
 /*
@@ -79,6 +111,7 @@ export function ConversationConnectionHost({
   reopen,
   online = true,
   onHangUp,
+  onUnreached,
   children,
 }: HostProps): JSX.Element {
   const active = useSyncExternalStore(
@@ -94,6 +127,13 @@ export function ConversationConnectionHost({
     connection.failedConversationId,
     connection.failedConversationId,
   );
+
+  useEndsUnreached({
+    connection,
+    follower,
+    call: status.conversation,
+    onUnreached,
+  });
 
   useEffect(
     () =>
@@ -187,6 +227,9 @@ function ServerConversationHost({
       reopen={reopen}
       onHangUp={({ sessionId, conversationId }) =>
         hangUp.mutate({ sessionId, conversationId })
+      }
+      onUnreached={({ sessionId, conversationId }, failure) =>
+        hangUp.mutate({ sessionId, conversationId, failure })
       }
     >
       {children}
