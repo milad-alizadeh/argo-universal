@@ -46,20 +46,41 @@ const typingTransition: NonNullable<Story['play']> = async ({
   await expect(field).not.toContainElement(end);
   await expect(canvas.queryByRole('button', { name: 'Ask first' })).toBeNull();
 
+  await userEvent.click(input);
+  await expect(input).toHaveFocus();
+  await expect(agent).toHaveTextContent(/^$/);
+  await expect(mute).toBeVisible();
+  await expect(end).toBeVisible();
+  await expect(field.getBoundingClientRect().width).toBe(width);
+
   await userEvent.type(input, 'Yes');
   await expect(field).toContainElement(
     canvas.getByRole('button', { name: 'Send' }),
   );
-  await expect(canvas.queryByTestId(microphoneButtonId)).toBeNull();
-  await expect(canvas.queryByTestId(endButtonId)).toBeNull();
+  await waitFor(async () => {
+    await expect(
+      canvas.queryByRole('button', { name: 'Mute microphone' }),
+    ).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'End' })).toBeNull();
+  });
   await expect(input).toHaveFocus();
   await waitFor(() =>
     expect(field.getBoundingClientRect().width).toBeGreaterThan(width),
   );
 
+  const callControlsAreVisible = async (): Promise<void> => {
+    await waitFor(async () => {
+      await expect(canvas.getByTestId(endButtonId)).toBeVisible();
+      await expect(canvas.getByTestId(microphoneButtonId)).toBeVisible();
+    });
+  };
+
   await userEvent.clear(input);
-  await expect(canvas.getByTestId(endButtonId)).toBeVisible();
-  await expect(canvas.getByTestId(microphoneButtonId)).toBeVisible();
+  await callControlsAreVisible();
+
+  await userEvent.type(input, 'Send this');
+  await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
+  await callControlsAreVisible();
 };
 
 export const IosFieldWidensWhileTyping: Story = {

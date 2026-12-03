@@ -10,6 +10,10 @@ import { ConversationComposerSurface } from './composer-conversation-surface';
 import { ComposerDraftScroll } from './composer-draft-scroll';
 import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
+import {
+  NativeConversationActions,
+  useNativeConversationActionsAvailable,
+} from './composer-native-conversation-actions';
 import { ComposerToolbar } from './composer-toolbar';
 import { ComposerTypography } from './composer-typography';
 
@@ -70,26 +74,44 @@ export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
   const preview = useContext(ConversationComposerPreview);
   const platform = preview ?? Platform.OS;
   const conversation = props.layout.props.conversation;
-  if (
+  const nativePhone =
     props.phone &&
     (platform === 'android' ||
       (platform === 'ios' && (preview || !Platform.isPad))) &&
-    conversationIsOpenHere(conversation) &&
-    !props.layout.props.queueEdit
-  ) {
-    return (
-      <ConversationComposerSurface
-        {...props}
-        platform={platform}
-        conversation={conversation}
-      />
-    );
-  }
+    !props.layout.props.queueEdit;
+  const onCall = nativePhone && conversationIsOpenHere(conversation);
+  const nativeGlass = useNativeConversationActionsAvailable();
+  const nativeActions =
+    nativePhone && platform === 'ios' && !preview && nativeGlass;
+  const ownsPrimary =
+    nativeActions && (onCall || props.layout.sendState === 'conversation');
 
-  return <StandardComposerSurface {...props} />;
+  return (
+    <View className="relative w-full min-h-0 shrink">
+      {nativeActions && (
+        <NativeConversationActions
+          layout={props.layout}
+          onCall={onCall}
+          visible={ownsPrimary}
+        />
+      )}
+      {onCall ? (
+        <ConversationComposerSurface
+          {...props}
+          platform={platform}
+          conversation={conversation}
+          ownsPrimary={ownsPrimary}
+        />
+      ) : (
+        <StandardComposerSurface {...props} ownsPrimary={ownsPrimary} />
+      )}
+    </View>
+  );
 }
 
-function StandardComposerSurface(props: SurfaceProps): React.JSX.Element {
+function StandardComposerSurface(
+  props: SurfaceProps & { ownsPrimary: boolean },
+): React.JSX.Element {
   const field = {
     ...props.field,
     fieldClassName: 'px-4 wide:px-4.75 pb-2 pt-3 type-body',
@@ -100,7 +122,7 @@ function StandardComposerSurface(props: SurfaceProps): React.JSX.Element {
       {useContext(ComposerFeedBlur)}
       <ComposerDraftBody {...props} field={field} />
       <ComposerTypography compact={props.phone}>
-        <ComposerToolbar {...props.layout} />
+        <ComposerToolbar {...props.layout} ownsPrimary={props.ownsPrimary} />
       </ComposerTypography>
     </LiquidGlass>
   );

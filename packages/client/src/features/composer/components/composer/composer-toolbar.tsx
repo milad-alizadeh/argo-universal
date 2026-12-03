@@ -34,7 +34,9 @@ import { usesPhoneComposer } from './phone-composer';
 const toolbarClassName =
   'pointer-events-box-none shrink-0 flex-row flex-wrap items-center justify-end gap-x-2 gap-y-1.5 pl-2 pr-2.5 wide:px-4.75 pb-2.5';
 
-export function ComposerToolbar(layout: ToolbarLayout): React.JSX.Element {
+export function ComposerToolbar(
+  layout: ToolbarLayout & { ownsPrimary?: boolean },
+): React.JSX.Element {
   return (
     <View className={toolbarClassName}>
       <ComposerLeftControls {...layout} />
@@ -95,7 +97,9 @@ function ComposerPhoneStatus({
   return <ComposerStatusControls status={props.status} disabled={inactive} />;
 }
 
-function ComposerRightControls(layout: RightControlsLayout): React.JSX.Element {
+function ComposerRightControls(
+  layout: RightControlsLayout & { ownsPrimary?: boolean },
+): React.JSX.Element {
   return (
     <View className="pointer-events-box-none max-w-full shrink-0 flex-row items-center gap-2.5">
       <ComposerConfigurationActions {...layout} />
@@ -105,7 +109,11 @@ function ComposerRightControls(layout: RightControlsLayout): React.JSX.Element {
         wide={layout.wide}
       />
       <View className="shrink-0">
-        <ComposerSendButton {...layout} />
+        {layout.ownsPrimary ? (
+          <View className="size-12" />
+        ) : (
+          <ComposerSendButton {...layout} />
+        )}
       </View>
     </View>
   );

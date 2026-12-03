@@ -110,7 +110,15 @@ export function PhoneConversationPreview({
   const [draft, setDraft] = useState(args.draft);
   return (
     <ConversationComposerPreview value={platform}>
-      {meta.render({ ...args, draft, onDraftChange: setDraft })}
+      {meta.render({
+        ...args,
+        draft,
+        onDraftChange: setDraft,
+        onSend: (sent) => {
+          args.onSend(sent);
+          setDraft({ text: '', attachments: [] });
+        },
+      })}
     </ConversationComposerPreview>
   );
 }
