@@ -43,7 +43,7 @@ interface BuildOpening {
 function heldElsewhere(
   { owners, checkouts }: BuildSurface,
   checkout: RunCheckout,
-  { device, bundleId }: { device: string; bundleId: string },
+  { udid: device, bundleId }: BuildOnDevice,
 ): boolean {
   const holder = owners.holder(
     { device, bundleId, checkout: checkoutKey(checkout) },
@@ -77,26 +77,26 @@ async function heldAcrossRestart(
 
 async function startPlay(
   surface: BuildSurface,
-  { checkout, state, request }: Omit<BuildOpening, 'targets'>,
+  {
+    checkout,
+    state,
+    request: { device, generation, rebuild },
+  }: Omit<BuildOpening, 'targets'>,
   target: PlayTarget,
 ): Promise<void> {
   const { play } = surface.input;
-  const { device, generation } = request;
 
   if (!play) return;
 
   const { signal } = state.cancel;
   const on = { udid: device, bundleId: target.bundleId };
-  const ownership = { device, bundleId: target.bundleId };
-
-  if (heldElsewhere(surface, checkout, ownership))
-    return surface.show(checkout, state, takenDevice);
-
-  const held = await heldAcrossRestart(surface, play, { checkout, on });
+  const held =
+    heldElsewhere(surface, checkout, on) ||
+    (await heldAcrossRestart(surface, play, { checkout, on }));
 
   if (signal.aborted) return;
 
-  if (held || heldElsewhere(surface, checkout, ownership))
+  if (held || heldElsewhere(surface, checkout, on))
     return surface.show(checkout, state, takenDevice);
 
   surface.owners.claim(device, target.bundleId, checkoutKey(checkout));
@@ -105,7 +105,7 @@ async function startPlay(
     device,
     target,
     checkout,
-    rebuild: request.rebuild,
+    rebuild,
     signal,
   };
 
@@ -115,6 +115,7 @@ async function startPlay(
     runName: target.run.name,
     open: async (began) => {
       began('boot');
+
       try {
         await play.store.claim(on, checkout);
         signal.throwIfAborted();

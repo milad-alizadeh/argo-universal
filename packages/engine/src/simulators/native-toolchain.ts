@@ -1,9 +1,9 @@
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { arch } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { createProjectHashAsync } from '@expo/fingerprint';
 import { shellEnvironment } from '../agents';
 import type { NativeToolchain } from './play-ports';
 import { appContainer } from './simctl-host';
@@ -272,6 +272,19 @@ function toolchainTag(): Promise<string> {
   return tag;
 }
 
+// Expo starts its config loader from the installed package, so keep that package out of the Engine bundle.
+const requireFromToolchain = createRequire(import.meta.url);
+
+function fingerprint(root: string): Promise<string> {
+  const expo: typeof import('@expo/fingerprint') =
+    requireFromToolchain('@expo/fingerprint');
+
+  return expo.createProjectHashAsync(root, {
+    platforms: ['ios'],
+    silent: true,
+  });
+}
+
 /*
  * The native build's tools. The fingerprint hashes the native inputs for iOS, for Expo and bare React Native alike. An Expo
  * build runs prebuild for a project that generates its ios folder, then `expo run:ios`, which builds the development client
@@ -279,8 +292,7 @@ function toolchainTag(): Promise<string> {
  * run-ios`. A project's own build command replaces either.
  */
 export const nativeToolchain: NativeToolchain = {
-  fingerprint: (root) =>
-    createProjectHashAsync(root, { platforms: ['ios'], silent: true }),
+  fingerprint,
   build: (request) => {
     const { root, udid, bundleId, command, env, signal } = request;
 

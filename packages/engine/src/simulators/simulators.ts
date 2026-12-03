@@ -317,16 +317,8 @@ export class Simulators {
   ): Promise<void> {
     const current = (): boolean => state.generation === request.generation;
 
-    const inUse = [...this.checkouts.values()].some(
-      (other) =>
-        other !== state &&
-        other.selected === request.device &&
-        (other.phase?.kind === 'starting' ||
-          other.phase?.kind === 'live' ||
-          other.phase?.kind === 'reconnecting'),
-    );
-
-    if (inUse) return this.show(checkout, state, takenDevice);
+    if (this.deviceInUse(state, request.device))
+      return this.show(checkout, state, takenDevice);
 
     try {
       const link = await request.open((step, plan) => {
@@ -343,6 +335,17 @@ export class Simulators {
       if (current())
         this.show(checkout, state, failureOf(error, request.runName));
     }
+  }
+
+  private deviceInUse(state: CheckoutSimulator, device: string): boolean {
+    return [...this.checkouts.values()].some(
+      (other) =>
+        other !== state &&
+        other.selected === device &&
+        (other.phase?.kind === 'starting' ||
+          other.phase?.kind === 'live' ||
+          other.phase?.kind === 'reconnecting'),
+    );
   }
 
   private keepLinked(
