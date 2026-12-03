@@ -1,0 +1,29 @@
+run,platform,code,variant,condition,load_1min,chunks_streamed,late_or_back_frames_while_streaming,jump_frames_while_streaming,mean_gap_ms_while_streaming,gaps_over_ms_while_streaming,loop_restarts_excluded,frames,mean_gap_ms,fps_while_moving,gaps_over_ms,worst_gap_ms,down_moves_whole_recording,jump_frames,glide_frames,note,recording
+ios-01-draft-glide-flag-single,iOS,"e200f9da3 draft, 325 ms",glide,single replay; iOS flag on,not recorded,0,,,,,3,232,18.1,55.2,11 over 25,95,1,10,116,,phone/ios-01-draft-glide-flag-single.mp4
+ios-02-instant-single,iOS,main,instant follow,single replay,not recorded,0,,,,,0,150,18.7,53.6,7 over 25,82,0,7,1,,phone/ios-02-instant-single.mp4
+ios-03-instant-empty,iOS,main,instant follow,story did not restart,not recorded,0,,,,,0,1,,,0 over 25,,0,0,0,"static screen, no stream: invalid",phone/ios-03-instant-empty.mp4
+ios-04-instant-empty,iOS,main,instant follow,story did not restart,not recorded,0,,,,,0,1,,,0 over 25,,0,0,0,"static screen, no stream: invalid",phone/ios-04-instant-empty.mp4
+ios-05-instant-loop,iOS,main,instant follow,looping replay,not recorded,44,0,20,16.4,0 over 25,40,1178,16.3,61.4,5 over 25,48,2,44,13,,phone/ios-05-instant-loop.mp4
+ios-06-draft-glide-flag-loop,iOS,0e1c06984 draft,glide,looping; iOS flag on,not recorded,33,0,0,16.5,0 over 25,38,1289,16.4,60.8,4 over 25,37,1,18,662,,phone/ios-06-draft-glide-flag-loop.mp4
+ios-07-draft-glide-noflag-loop,iOS,0e1c06984 JS on an unflagged native build,glide,looping; flag off,not recorded,55,8,7,16.6,0 over 25,37,1342,16.5,60.6,2 over 25,32,10,25,651,control for the flag,phone/ios-07-draft-glide-noflag-loop.mp4
+android-01-glide-noflag-loop,Android,0e1c06984 plus uncommitted edits,glide,looping; Android flag off,not recorded,about 44,22,10,18.3,6 over 40,0,1465,18.3,54.7,6 over 40,75,22,50,304,control for the flag,phone/android-01-glide-noflag-loop.mp4
+android-02-glide-flag-loop,Android,same JS as android-01,glide,looping; Android flag on,not recorded,about 44,0,10,17.9,3 over 40,0,1351,17.9,55.9,3 over 40,68,0,32,270,,phone/android-02-glide-flag-loop.mp4
+android-03-glide-flag-loop,Android,00cb0a92f,glide,looping; Android flag on,not recorded,about 44,0,9,20.0,16 over 40,0,1100,20.0,50.0,16 over 40,91,0,26,349,,phone/android-03-glide-flag-loop.mp4
+android-04-glide-flag-loop-overloaded,Android,d5c119560,glide,looping,35 to 59,about 77,1,8,57.8,75 over 40,3,245,57.8,17.3,75 over 40,99,1,30,16,emulator recorded about 4 fps; not usable for frame times,phone/android-04-glide-flag-loop-overloaded.mp4
+ios-08-glide-pretrim-loop,iOS,d5c119560,glide,looping,70,77,0,0,16.3,3 over 25,98,1843,16.4,61.0,19 over 25,65,1,28,771,,phone/ios-08-glide-pretrim-loop.mp4
+ios-09-instant-loop,iOS,main,instant follow,looping,86,44,3,20,16.4,4 over 25,60,1094,17.5,57.3,56 over 25,97,3,35,12,recorded right after ios-08,phone/ios-09-instant-loop.mp4
+ios-10-reduce-motion-pretrim,iOS,d5c119560,"glide code, Reduce Motion on",looping,47,33,0,15,50.8,9 over 25,4,61,35.2,28.4,10 over 25,92,0,27,6,,phone/ios-10-reduce-motion-pretrim.mp4
+ios-11-scrolled-up-pretrim,iOS,d5c119560,"glide code, reader scrolled up",looping,about 50,0,,,,,0,19,5.0,200.0,0 over 25,5,0,0,0,the scroll did not land; the Feed stayed at its end,phone/ios-11-scrolled-up-pretrim.mp4
+ios-12-glide-pretrim-clip,iOS,d5c119560,glide,single replay,about 59,22,0,0,16.7,0 over 25,13,461,16.7,59.9,0 over 25,23,0,6,201,,phone/ios-12-glide-pretrim-clip.mp4
+ios-13-glide-final-loop,iOS,ea60a586d final,glide,looping,67,77,0,0,16.6,0 over 25,98,1878,16.4,60.9,16 over 25,50,0,28,784,,phone/ios-13-glide-final-loop.mp4
+ios-14-scrolled-up-final,iOS,ea60a586d final,"glide code, reader scrolled up",looping,67,0,,,,,0,17,,,0 over 25,,0,0,0,,phone/ios-14-scrolled-up-final.mp4
+ios-15-reduce-motion-final,iOS,ea60a586d final,"glide code, Reduce Motion on",looping,594,33,0,15,40.9,8 over 25,8,80,26.7,37.4,8 over 25,85,0,32,10,Mac heavily loaded,phone/ios-15-reduce-motion-final.mp4
+android-05-glide-final-loop,Android,ea60a586d final,glide,looping,37,about 77,0,14,40.1,461 over 40,2,1009,40.1,25.0,461 over 40,100,0,37,248,,phone/android-05-glide-final-loop.mp4
+android-06-instant-loop,Android,main,instant follow,looping,189,about 66,0,10,40.6,246 over 40,0,609,40.6,24.7,246 over 40,100,0,53,1,recorded right after android-05,phone/android-06-instant-loop.mp4
+android-07-reduce-motion-final,Android,ea60a586d final,"glide code, animations off (Reduce Motion)",looping,432,about 44,0,5,61.4,34 over 40,4,97,61.4,16.3,34 over 40,96,0,10,0,emulator recorded about 2 fps,phone/android-07-reduce-motion-final.mp4
+android-08-scrolled-up-final,Android,ea60a586d final,"glide code, reader scrolled up",looping,205,0,,,52.8,6 over 40,0,47,52.8,18.9,6 over 40,90,0,0,0,,phone/android-08-scrolled-up-final.mp4
+web-glide-phone-reduce,"web, Chromium 390x844",ea60a586d final,"glide code, Reduce Motion on",looping; per animation frame,402.19,,,,,,,1190,16.8,59.5,7 over 25,83,0,28,0,,
+web-glide-phone,"web, Chromium 390x844",ea60a586d final,glide,looping; per animation frame,402.19,,,,,,,1795,16.7,59.8,2 over 25,117,0,15,364,frame-by-frame PNGs: web-glide-phone-frames/,web-glide-phone-frames/
+web-glide-wide,"web, Chromium 1280x800",ea60a586d final,glide,looping; per animation frame,234.94,,,,,,,1793,16.7,59.7,7 over 25,67,0,15,265,frame-by-frame PNGs: web-glide-wide-frames/,web-glide-wide-frames/
+web-instant-phone,"web, Chromium 390x844",main,instant follow,looping; per animation frame,119.47,,,,,,,1798,16.7,59.9,3 over 25,33,0,39,0,frame-by-frame PNGs: web-instant-phone-frames/,web-instant-phone-frames/
+web-instant-wide,"web, Chromium 1280x800",main,instant follow,looping; per animation frame,101.11,,,,,,,1789,16.8,59.6,8 over 25,83,0,31,0,frame-by-frame PNGs: web-instant-wide-frames/,web-instant-wide-frames/
