@@ -5,6 +5,7 @@ import {
 } from 'expo-widgets';
 import type * as React from 'react';
 import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
+import { DynamicColorIOS, type ColorValue } from 'react-native';
 import { ScopedTheme, useCSSVariable } from 'uniwind';
 import {
   liveActivityColors,
@@ -12,10 +13,17 @@ import {
   liveActivityPress,
   liveActivityTokens,
   type LiveActivityColors,
+  type Adapt,
   type LiveActivityContent,
 } from '../utils/conversation-live-activity-content';
 import type { ConversationLiveActivityProps } from './conversation-live-activity';
 import { conversationLiveActivityLayout } from './conversation-live-activity-layout';
+
+type Content = LiveActivityContent<ColorValue>;
+
+// The Lock Screen's colours follow the system's appearance by themselves, as the Live Activity is drawn outside the App.
+const adapt: Adapt<ColorValue> = (light, dark) =>
+  DynamicColorIOS({ light, dark });
 
 const activity = createLiveActivity(
   'ArgoConversation',
@@ -24,8 +32,8 @@ const activity = createLiveActivity(
 
 // The Live Activity on screen and what it was last given, so it is updated only when that changes.
 interface Shown {
-  instance: LiveActivity<LiveActivityContent>;
-  content: LiveActivityContent;
+  instance: LiveActivity<Content>;
+  content: Content;
 }
 
 function dismiss(instance: Shown['instance']): void {
@@ -34,7 +42,7 @@ function dismiss(instance: Shown['instance']): void {
   });
 }
 
-function update(shown: Shown, content: LiveActivityContent): void {
+function update(shown: Shown, content: Content): void {
   shown.content = content;
 
   void shown.instance.update(content).catch((error: Error): void => {
@@ -52,7 +60,7 @@ function useThemeColors(): LiveActivityColors | undefined {
 // iOS starts a Live Activity only from the foreground; once shown, it follows the mute from the background too.
 function useShown(
   active: boolean,
-  content: LiveActivityContent | undefined,
+  content: Content | undefined,
 ): React.RefObject<Shown | null> {
   const current = useRef<Shown | null>(null);
 
@@ -94,7 +102,12 @@ function ShownLiveActivity({
   const dark = useThemeColors();
 
   const content = useMemo(
-    () => liveActivityContent(conversationId, microphoneMuted, { light, dark }),
+    () =>
+      liveActivityContent(
+        { conversationId, microphoneMuted },
+        { light, dark },
+        adapt,
+      ),
     [conversationId, microphoneMuted, light, dark],
   );
 

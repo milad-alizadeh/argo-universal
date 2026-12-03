@@ -12,18 +12,23 @@ import {
   accessibilityLabel,
   activityBackgroundTint,
   buttonStyle,
+  fixedSize,
   font,
   foregroundStyle,
   frame,
-  opacity,
+  lineLimit,
   padding,
 } from '@expo/ui/swift-ui/modifiers';
-import type { LiveActivityEnvironment, LiveActivityLayout } from 'expo-widgets';
+import type { LiveActivityLayout } from 'expo-widgets';
 import type * as React from 'react';
+import type { ColorValue } from 'react-native';
 import type {
   LiveActivityContent,
   LiveActivityLook,
 } from '../utils/conversation-live-activity-content';
+
+// The island's look is plain colours and the Lock Screen's adapts to the appearance; both draw the same way.
+type Look = LiveActivityLook<ColorValue>;
 
 /*
  * Paper "A · Composer controls": the Composer's two circles, the mic beside End, in one row on the Dynamic Island and
@@ -31,8 +36,7 @@ import type {
  * draws with sits inside it, and what changes with the call comes in `content`.
  */
 export function conversationLiveActivityLayout(
-  content: LiveActivityContent,
-  environment: LiveActivityEnvironment,
+  content: LiveActivityContent<ColorValue>,
 ): LiveActivityLayout {
   'widget';
 
@@ -49,23 +53,11 @@ export function conversationLiveActivityLayout(
     compactMicrophone: 15,
   };
 
-  // The Dynamic Island is black whatever the appearance, so it always takes the dark look.
-  const island = content.dark;
-
-  const lockScreen =
-    environment.colorScheme === 'dark' ? content.dark : content.light;
-
-  const waveform = (
-    look: LiveActivityLook,
-    size: number,
-  ): React.JSX.Element => (
+  const waveform = (look: Look, size: number): React.JSX.Element => (
     <Image systemName="waveform" size={size} color={look.waveform} />
   );
 
-  const microphone = (
-    look: LiveActivityLook,
-    size: number,
-  ): React.JSX.Element => (
+  const microphone = (look: Look, size: number): React.JSX.Element => (
     <Image
       systemName={content.microphoneSymbol}
       size={size}
@@ -75,7 +67,7 @@ export function conversationLiveActivityLayout(
 
   const circle = (
     button: { target: string; label: string },
-    fill: { color: string; strength: number },
+    fill: ColorValue,
     glyph: React.JSX.Element,
   ): React.JSX.Element => (
     <Button
@@ -85,15 +77,13 @@ export function conversationLiveActivityLayout(
       <ZStack
         modifiers={[frame({ width: sizes.circle, height: sizes.circle })]}
       >
-        <Circle
-          modifiers={[foregroundStyle(fill.color), opacity(fill.strength)]}
-        />
+        <Circle modifiers={[foregroundStyle(fill)]} />
         {glyph}
       </ZStack>
     </Button>
   );
 
-  const words = (look: LiveActivityLook): React.JSX.Element => (
+  const words = (look: Look): React.JSX.Element => (
     <HStack spacing={sizes.gap}>
       {waveform(look, sizes.waveform)}
       <VStack alignment="leading" spacing={0}>
@@ -109,6 +99,8 @@ export function conversationLiveActivityLayout(
           modifiers={[
             font({ size: sizes.title, weight: 'semibold' }),
             foregroundStyle(look.title),
+            lineLimit(1),
+            fixedSize(),
           ]}
         >
           {content.title}
@@ -117,16 +109,16 @@ export function conversationLiveActivityLayout(
     </HStack>
   );
 
-  const controls = (look: LiveActivityLook): React.JSX.Element => (
+  const controls = (look: Look): React.JSX.Element => (
     <HStack spacing={sizes.gap}>
       {circle(
         { target: content.microphoneTarget, label: content.microphoneLabel },
-        { color: look.microphoneCircle, strength: look.microphoneWash },
+        look.microphoneCircle,
         microphone(look, sizes.microphone),
       )}
       {circle(
         { target: content.endTarget, label: 'End' },
-        { color: look.endCircle, strength: 1 },
+        look.endCircle,
         <Image systemName="xmark" size={sizes.end} color={look.endGlyph} />,
       )}
     </HStack>
@@ -137,20 +129,20 @@ export function conversationLiveActivityLayout(
       <HStack
         modifiers={[
           padding({ all: sizes.inset }),
-          activityBackgroundTint(lockScreen.card),
+          activityBackgroundTint(content.lockScreen.card),
         ]}
       >
-        {words(lockScreen)}
+        {words(content.lockScreen)}
         <Spacer />
-        {controls(lockScreen)}
+        {controls(content.lockScreen)}
       </HStack>
     ),
-    compactLeading: waveform(island, sizes.compactWaveform),
-    compactTrailing: microphone(island, sizes.compactMicrophone),
+    compactLeading: waveform(content.island, sizes.compactWaveform),
+    compactTrailing: microphone(content.island, sizes.compactMicrophone),
     minimal: content.microphoneMuted
-      ? microphone(island, sizes.compactMicrophone)
-      : waveform(island, sizes.compactWaveform),
-    expandedLeading: words(island),
-    expandedTrailing: controls(island),
+      ? microphone(content.island, sizes.compactMicrophone)
+      : waveform(content.island, sizes.compactWaveform),
+    expandedLeading: words(content.island),
+    expandedTrailing: controls(content.island),
   };
 }
