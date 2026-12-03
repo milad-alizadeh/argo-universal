@@ -8,10 +8,7 @@ const WrappedCall = z.object({
   server: z.string().min(1),
   tool: z.string().min(1),
   arguments: z.unknown(),
-  serverDisplayName: z
-    .unknown()
-    .optional()
-    .transform((value) => ServerDisplayName.safeParse(value).data),
+  serverDisplayName: z.unknown().optional(),
 });
 
 type McpCall = z.infer<typeof WrappedCall>;
@@ -79,7 +76,7 @@ export function mcpToolTitle(row: ToolCallUpdate): string | undefined {
   if (isArgoMcpServer(call.server)) return 'Argo Operation';
 
   const displayName =
-    call.serverDisplayName ??
+    ServerDisplayName.safeParse(call.serverDisplayName).data ??
     ServerDisplayName.safeParse(row._meta?.acp?.serverDisplayName).data;
 
   const server =

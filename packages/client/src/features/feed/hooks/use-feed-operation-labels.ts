@@ -11,7 +11,7 @@ import {
 } from '../view/operation-records';
 
 function catalogEntries(
-  results: readonly UseQueryResult<OperationInputRow[]>[],
+  results: readonly Pick<UseQueryResult<OperationInputRow[]>, 'data'>[],
 ): (readonly [string, OperationPresentation])[] {
   return results.flatMap(
     ({ data }) =>
