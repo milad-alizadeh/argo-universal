@@ -861,6 +861,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@repo/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@repo/engine':
         specifier: workspace:*
         version: link:../../packages/engine

@@ -7,7 +7,18 @@ import type { PairOutcome } from './pair-with-invite';
 export type TypedOutcome =
   | PairOutcome
   | { kind: 'mistyped' }
-  | { kind: 'turned-away' };
+  | { kind: 'turned-away' }
+  | ConnectionFailure;
+
+export interface ConnectionFailure {
+  kind: 'connection-failed';
+  message: string;
+}
+
+export const connectionFailure = (cause: unknown): ConnectionFailure => ({
+  kind: 'connection-failed',
+  message: cause instanceof Error ? cause.message : 'The connection failed.',
+});
 
 // What `PairingRefused` carries, read by shape as in `pair-with-invite.ts`.
 export const Refused = z.object({ refusal: PairingRefusal });

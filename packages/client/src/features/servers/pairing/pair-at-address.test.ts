@@ -51,7 +51,11 @@ describe('pairing at an address the owner typed', () => {
       depsFor({ requestKey, pair }),
     );
 
-    expect(requestKey).toHaveBeenCalledExactlyOnceWith(at, ticket);
+    expect(requestKey).toHaveBeenCalledExactlyOnceWith(
+      at,
+      ticket,
+      expect.anything(),
+    );
     expect(browse).not.toHaveBeenCalled();
     expect(resolve).not.toHaveBeenCalled();
     expect(pair).toHaveBeenCalledWith(
@@ -73,15 +77,15 @@ describe('pairing at an address the owner typed', () => {
       depsFor({ requestKey: vi.fn<Ask>().mockResolvedValue(key), onFound }),
     );
 
-    expect(onFound).toHaveBeenCalledWith(typed);
+    expect(onFound).toHaveBeenCalledWith(host);
   });
 
-  it('says not found when nothing answers at the address', async () => {
+  it('reports why an explicit connection failed', async () => {
     const requestKey = vi.fn<Ask>().mockRejectedValue(new Error('timed out'));
 
     await expect(
       pairWithTypedCode(code, depsFor({ requestKey })),
-    ).resolves.toEqual({ kind: 'not-found' });
+    ).resolves.toEqual({ kind: 'connection-failed', message: 'timed out' });
   });
 
   it.each([
@@ -99,12 +103,16 @@ describe('pairing at an address the owner typed', () => {
     },
   );
 
-  it('leaves a bare name to discovery, which asks the Servers it hears', async () => {
-    const requestKey = vi.fn<Ask>();
+  it('pairs by a bare name without Bonjour', async () => {
+    const requestKey = vi.fn<Ask>().mockResolvedValue(key);
 
     await pairWithTypedCode(code, depsFor({ requestKey, host, browse: null }));
 
-    expect(requestKey).not.toHaveBeenCalled();
+    expect(requestKey).toHaveBeenCalledExactlyOnceWith(
+      { host, port: 7337 },
+      ticket,
+      expect.anything(),
+    );
   });
 });
 
@@ -120,7 +128,6 @@ describe('reading a typed address', () => {
   it.each([
     undefined,
     '',
-    host,
     `${host}:`,
     ':4000',
     `${host}:0`,

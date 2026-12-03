@@ -1,13 +1,7 @@
-import { channelPath } from '@repo/contracts';
-import type {
-  ByteSocket,
-  ChannelAddress,
-  OpenSocket,
-  UpgradeHeaders,
-} from './byte-socket';
+import { channelConnectTimeoutMs, channelUrl } from '@repo/contracts';
+import type { ByteSocket, OpenSocket, UpgradeHeaders } from './byte-socket';
 
-// A Server on the local network answers in milliseconds; one that has not in this long is not at that address, and the next one is tried. The platform's own wait is over a minute.
-const connectTimeoutMs = 4000;
+export { channelUrl } from '@repo/contracts';
 
 type Message = ArrayBuffer | string;
 
@@ -15,12 +9,6 @@ const bytesOf = (data: Message): Uint8Array =>
   typeof data === 'string'
     ? new TextEncoder().encode(data)
     : new Uint8Array(data);
-
-const bracketedIfIPv6 = (host: string): string =>
-  host.includes(':') ? `[${host}]` : host;
-
-export const channelUrl = ({ host, port }: ChannelAddress): string =>
-  `ws://${bracketedIfIPv6(host)}:${port}${channelPath}`;
 
 function adapter(webSocket: WebSocket): ByteSocket {
   const bytes: ByteSocket = {
@@ -47,7 +35,7 @@ function giveUpAfterTimeout(
   return setTimeout(() => {
     webSocket.close();
     settle.reject(new Error(`No answer at ${url}`));
-  }, connectTimeoutMs);
+  }, channelConnectTimeoutMs);
 }
 
 /*

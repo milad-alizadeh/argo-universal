@@ -45,6 +45,7 @@ export interface PairOutcomeProps {
   pairing: PairServer;
   state: Shown;
   way: PairWay;
+  onBack?: () => void;
 }
 
 // Cancelling the look or the wait and scanning again are one thing; every ending that is no sheet leads back to the scanner.
@@ -70,6 +71,7 @@ function PendingPage(
       kind="waiting"
       serverName={serverName}
       way={props.way}
+      onBack={props.onBack}
       onAction={props.pairing.back}
     />
   );
@@ -106,7 +108,17 @@ function PlainPage(
       kind={kind}
       serverName={props.state.serverName}
       way={props.way}
-      onAction={kind === 'not-found' ? () => pairing.retry() : pairing.back}
+      onBack={props.onBack}
+      message={
+        props.state.outcome.kind === 'connection-failed'
+          ? props.state.outcome.message
+          : undefined
+      }
+      onAction={
+        kind === 'not-found' || kind === 'connection-failed'
+          ? () => pairing.retry()
+          : pairing.back
+      }
     />
   );
 }

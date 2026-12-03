@@ -13,6 +13,7 @@ import { handleChartPreview } from './handle-chart-preview';
 import { handleExternalLinks } from './handle-external-links';
 import { handleScreenCapture } from './handle-screen-capture';
 import { answerAppPermissionRequests } from './microphone-permission';
+import { handlePairingChannel } from './pairing-channel';
 import { handleProjectFolder } from './project-folder';
 import { reportUnexpectedFailure } from './report-unexpected-failure';
 import { reportFailure } from './server-failure-dialog';
@@ -96,6 +97,8 @@ handleWindowBackground(windowOrigin);
 handleShareMenu(windowOrigin);
 
 handleProjectFolder(windowOrigin);
+
+handlePairingChannel(windowOrigin);
 
 if (process.platform === 'darwin') handleSymbolImages(windowOrigin);
 

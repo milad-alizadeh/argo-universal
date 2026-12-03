@@ -21,6 +21,7 @@ const meta = {
         'declined',
         'unanswered',
         'not-found',
+        'connection-failed',
       ],
     },
     serverName: { control: 'text' },
@@ -50,4 +51,13 @@ export const TypedCodeExpired: Story = {
 
 export const TypedServerNotFound: Story = {
   args: { kind: 'not-found', way: 'type' },
+};
+
+const connectionError = 'No answer at ws://studio.tailnet.ts.net:7337/channel';
+
+export const ConnectionFailed: Story = {
+  args: {
+    kind: 'connection-failed',
+    message: connectionError,
+  },
 };

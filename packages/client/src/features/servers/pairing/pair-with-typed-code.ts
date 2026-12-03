@@ -11,6 +11,7 @@ import {
 import { readTypedAddress } from './typed-address';
 import {
   type Asked,
+  connectionFailure,
   Refused,
   type TypedOutcome,
   verdict,
@@ -25,7 +26,7 @@ export interface TypedDeps extends PairDeps {
   settleMs?: number;
   // Called with the name of the Server that knew the code, before the wait on its owner begins, so the page can say whose approval it is waiting for.
   onFound?: (serverName: string) => void;
-  // What the owner typed in the Address field: `host:port` is the place to knock with no discovery at all, and a bare name or address is tried first among the addresses discovery gave, for a network that announces a name but not where it is.
+  // What the owner typed in the optional Address field.
   host?: string;
 }
 
@@ -40,7 +41,12 @@ async function askAt(
   const at = { host, port: server.port };
 
   try {
-    return { kind: 'key', key: await deps.requestKey(at, ticket), server, at };
+    return {
+      kind: 'key',
+      key: await deps.requestKey(at, ticket, { signal: deps.signal }),
+      server,
+      at,
+    };
   } catch (cause) {
     const refused = Refused.safeParse(cause);
 
@@ -50,15 +56,12 @@ async function askAt(
   }
 }
 
-// The owner's own address first, then what the Server announced.
-const hostsOf = (server: DiscoveredServer, deps: TypedDeps): string[] =>
-  deps.host ? [deps.host, ...server.addresses] : [...server.addresses];
-
 async function askServer(
   server: DiscoveredServer,
   asking: { ticket: string; deps: TypedDeps },
 ): Promise<Asked> {
-  for (const host of hostsOf(server, asking.deps)) {
+  for (const host of server.addresses) {
+    if (asking.deps.signal?.aborted) break;
     const asked = await askAt(server, host, asking);
 
     if (asked) return asked;
@@ -111,6 +114,7 @@ function pairFound(
   ticket: string,
   deps: TypedDeps,
 ): Promise<PairOutcome> {
+  if (deps.signal?.aborted) return Promise.resolve({ kind: 'not-found' });
   deps.onFound?.(found.server.name);
 
   return pairWithInvite(
@@ -132,7 +136,7 @@ export async function pairWithTypedCode(
   return ticket ? pairWithTicket(ticket, deps) : { kind: 'mistyped' };
 }
 
-// An address with a port is the Server asked for; otherwise each Server discovery heard is asked in turn.
+// A typed address bypasses discovery. A blank address lets each discovered Server answer.
 async function pairWithTicket(
   ticket: string,
   deps: TypedDeps,
@@ -140,6 +144,12 @@ async function pairWithTicket(
   const at = readTypedAddress(deps.host);
 
   if (at) return pairAtAddress(ticket, at, deps);
+
+  if (deps.host?.trim())
+    return connectionFailure(
+      new Error('Enter a valid Server name, IP address, or host:port.'),
+    );
+
   const found = await findServer(ticket, deps);
 
   return 'key' in found ? pairFound(found, ticket, deps) : found;

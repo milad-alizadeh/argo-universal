@@ -72,6 +72,7 @@ describe('pairing with a code that was typed', () => {
     expect(requestKey).toHaveBeenCalledWith(
       { host: studioHost, port: 4000 },
       ticket,
+      expect.anything(),
     );
     expect(pair).toHaveBeenCalledWith(
       expect.objectContaining({ serverPublicKey: studioKey }),
@@ -82,26 +83,6 @@ describe('pairing with a code that was typed', () => {
       kind: 'paired',
       server: { name: 'Studio', key: studioKey },
     });
-  });
-
-  it('tries an address the owner typed before the ones the network announced', async () => {
-    const requestKey = vi
-      .fn<Ask>()
-      .mockRejectedValueOnce(new Error('no answer'))
-      .mockResolvedValueOnce(studioKey);
-
-    await pairWithTypedCode(code, depsFor({ requestKey, host: 'typed.local' }));
-
-    expect(requestKey).toHaveBeenNthCalledWith(
-      1,
-      { host: 'typed.local', port: 4000 },
-      ticket,
-    );
-    expect(requestKey).toHaveBeenNthCalledWith(
-      2,
-      { host: studioHost, port: 4000 },
-      ticket,
-    );
   });
 
   it('finds the Server the code belongs to among those it does not', async () => {
