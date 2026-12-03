@@ -136,7 +136,7 @@ function rowsDrawnOnServers(ids: readonly string[], { servers }: Latest): void {
  */
 async function refreshServers({ servers }: Latest): Promise<void> {
   const settled = await Promise.allSettled(
-    servers.map((server) => server.onRefresh?.()),
+    servers.flatMap(({ onRefresh }) => (onRefresh ? [onRefresh()] : [])),
   );
 
   const failures = settled.flatMap((result) =>
