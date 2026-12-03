@@ -114,7 +114,11 @@ it('records the blobs a job names that are stored, once per Session', (): void =
     .run();
 
   const prompt = [
-    { ...row({ state: 'settled' }), sessionUpdate: 'user_message' as const },
+    {
+      ...row({ state: 'settled' }),
+      sessionUpdate: 'user_message' as const,
+      _meta: undefined,
+    },
   ];
 
   const blobIds = ['image-1', 'no-such-blob'];

@@ -577,7 +577,7 @@ A point where the Agent condensed the Session history so that the Session can co
 _Avoid_: Summarisation, context reset
 
 **Unread**:
-A Session whose Feed changed after anyone last saw its end, on any App.
+An idle Session with an Agent message that nobody has seen in its Feed on any App.
 _Avoid_: New, unseen
 
 **Live header**:

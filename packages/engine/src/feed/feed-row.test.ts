@@ -75,6 +75,7 @@ describe('promptBlobIds', (): void => {
       ...message,
       id,
       sessionUpdate: 'user_message' as const,
+      _meta: undefined,
       content: [{ type: 'text' as const, text: 'Look' }, ...blobIds.map(image)],
     });
 
