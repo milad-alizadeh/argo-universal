@@ -162,11 +162,11 @@ function listRows({
   return rows;
 }
 
-type TreeListProps = SessionsListProps & { treeDrawn: boolean };
-
-export function SessionsListContent(props: TreeListProps): React.JSX.Element {
+export function SessionsListContent(
+  props: SessionsListProps,
+): React.JSX.Element {
   const scrolling = useScrolling();
-  const rows = useListRows(props, props.treeDrawn);
+  const rows = useListRows(props);
   const selection = useSessionsSelection(props);
 
   return (

@@ -16,16 +16,12 @@ import {
   rowStatusDot,
   SessionListRow,
   sessionStatusLabels,
-  sessionTree,
-  useSessionNesting,
-  visibleSessionEntries,
   sessionsListHeadingClassName,
   sessionsListLook,
   sessionsListSidebarRows,
   sessionsListTopPadding,
   useSessionsListRowClassName,
 } from '#features/sessions';
-import { useContentWide } from '#lib/product/content-layout';
 import { NativeScheduleRows } from './native-schedule-rows';
 import {
   menuEntries,
@@ -66,7 +62,7 @@ export function ScheduledListView(props: ScheduledListViewProps): ReactElement {
           ],
         })}
         <NativeScheduleRows
-          entries={scheduleEntries(props, true, new Set())}
+          entries={scheduleEntries(props, true)}
           props={props}
           empty={<EmptyState title={emptyTitle(props.status)} />}
         />
@@ -123,7 +119,6 @@ export type ScheduleEntry = ScheduleSection | NestedEntry;
 function scheduleEntries(
   props: ScheduledListViewProps,
   pausedExpanded: boolean,
-  folded: ReadonlySet<string>,
 ): ScheduleEntry[] {
   const sessions = props.taskSessions ?? [];
 
@@ -146,7 +141,7 @@ function scheduleEntries(
     ...sessions.filter((session) => !isTaskSession(session)),
   ]);
 
-  const sections = scheduleSections(visibleSessionEntries(entries, folded));
+  const sections = scheduleSections(entries);
 
   return [
     ...(sections.Active.length ? ['Active' as const, ...sections.Active] : []),
@@ -211,11 +206,10 @@ function entrySections(
 function ScheduleRows(props: ScheduledListViewProps): ReactElement {
   const gutterHeld = useSidebarGutterHeld();
   const [pausedExpanded, setPausedExpanded] = useState(true);
-  const nesting = useSessionNesting(useContentWide());
-  const items = scheduleEntries(props, pausedExpanded, nesting.folded);
+  const items = scheduleEntries(props, pausedExpanded);
 
   const renderEntry = (entry: ScheduleEntry): ReactElement => {
-    if (typeof entry !== 'string') return nestedRow(entry, nesting, props);
+    if (typeof entry !== 'string') return nestedRow(entry, props);
 
     const isExpanded = entry === 'Active' || pausedExpanded;
 
@@ -254,11 +248,9 @@ function ScheduleRows(props: ScheduledListViewProps): ReactElement {
 
 function nestedRow(
   entry: NestedEntry,
-  nesting: ReturnType<typeof useSessionNesting>,
   props: ScheduledListViewProps,
 ): ReactElement {
-  const { session } = entry;
-  const tree = sessionTree(entry, nesting);
+  const { session, tree } = entry;
 
   if ('schedule' in session) {
     return (
