@@ -191,7 +191,10 @@ function foldReturnsToHeader(
       const stuckAt = await scrollIntoLargeFile();
 
       await foldWith((element) => userEvent.click(element));
-      await expect(fileHeader(largeFile)).toHaveAttribute(expanded, 'false');
+      // The file folds once the list has scrolled back to its header.
+      await waitFor(() =>
+        expect(fileHeader(largeFile)).toHaveAttribute(expanded, 'false'),
+      );
       await waitFor(async () => {
         const header = fileHeader(largeFile).getBoundingClientRect();
 
@@ -228,6 +231,69 @@ export const FoldByMarkReturnsToHeaderWide = foldReturnsToHeader(
   layoutWidths.wide,
   foldByMark,
 );
+
+interface Frame {
+  scrollTop: number;
+  open: boolean;
+}
+
+const changesScroller = (): HTMLElement =>
+  screen.getByRole('list', { name: 'Changed files' });
+
+// Every frame's scroll and fold until `done` settles, a few frames on, so a fold drawn in one frame is caught too.
+async function framesDuring(done: () => Promise<void>): Promise<Frame[]> {
+  const frames: Frame[] = [];
+  let watching = true;
+
+  const record = (): void => {
+    frames.push({
+      scrollTop: changesScroller().scrollTop,
+      open: isOpen(fileHeader(largeFile)),
+    });
+
+    if (watching) requestAnimationFrame(record);
+  };
+
+  requestAnimationFrame(record);
+  await done();
+  await waitFor(() => expect(isOpen(fileHeader(largeFile))).toBe(false));
+  await nextFrames();
+  watching = false;
+
+  return frames;
+}
+
+// Frames where the open file stood between where the list was and where it ends: the reader watched it travel.
+const travelling = (frames: Frame[], from: number, to: number): Frame[] =>
+  frames.filter(
+    (frame) =>
+      frame.open && frame.scrollTop < from - 1 && frame.scrollTop > to + 1,
+  );
+
+/*
+ * Ticking the file whose header is stuck scrolls the list back to that header, so the reader sees where it goes, and
+ * folds the file only once it is there: never a jump.
+ */
+export const FoldByMarkTravelsToHeaderFirst: Story = {
+  args: { catalog: longFileInMiddle },
+  play: async ({ userEvent }) => {
+    await settleChanges(layoutWidths.phone);
+    await scrollIntoLargeFile();
+
+    const from = changesScroller().scrollTop;
+
+    const frames = await framesDuring(() =>
+      foldByMark((element) => userEvent.click(element)),
+    );
+
+    const to = changesScroller().scrollTop;
+    const firstFolded = frames.find((frame) => !frame.open);
+
+    await expect(to).toBeLessThan(from);
+    await expect(travelling(frames, from, to).length).toBeGreaterThan(1);
+    await expect(firstFolded?.scrollTop).toBeCloseTo(to, 0);
+  },
+};
 
 // A file whose header is in view keeps its place when it folds: only the files below move.
 export const FoldInViewStaysPut: Story = {

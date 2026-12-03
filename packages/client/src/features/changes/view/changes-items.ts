@@ -1,24 +1,29 @@
-import type { FileDiff } from '#features/feed';
 import { isImagePath, isSvgPath } from './changes-images';
 import type { ChangedFile, FileDiffPages } from './changes-view-props';
 import { idle, settled } from './diff-pages-state';
 
 /*
  * The Changes list as one flat list, so each file's header can stick to the top while its own diff scrolls under it:
- * a header per file, a separator between files, and under an opened file each loaded page of its diff, then a status
- * row when the load failed or the file has no lines to show. A drawn `more` row, where a file's next page would go,
- * asks for that page: the list draws rows only near the viewport. Headers are always drawn, so they ask for nothing.
+ * a header per file, a separator between files, and under an opened file one row of every loaded page of its diff, so
+ * the whole file scrolls sideways as one, then a status row when the load failed or the file has no lines to show. A
+ * drawn `more` row, where a file's next page would go, asks for that page: the list draws rows only near the viewport.
+ * Headers are always drawn, so they ask for nothing.
  */
 export type ChangesItem =
   | { kind: 'separator'; key: string }
   | { kind: 'header'; key: string; file: ChangedFile }
-  | { kind: 'page'; key: string; file: ChangedFile; hunks: FileDiff['hunks'] }
+  | {
+      kind: 'lines';
+      key: string;
+      file: ChangedFile;
+      pages: FileDiffPages['pages'];
+    }
   | { kind: 'more'; key: string; file: ChangedFile; nextPages: number }
   | { kind: 'status'; key: string; file: ChangedFile; diff: FileDiffPages }
   | { kind: 'image'; key: string; file: ChangedFile; diff: FileDiffPages };
 
 // The items under a file's header; the rest are the list's own parts.
-const diffKinds = ['page', 'more', 'status', 'image'] as const;
+const diffKinds = ['lines', 'more', 'status', 'image'] as const;
 
 export type DiffItem = Extract<
   ChangesItem,
@@ -54,13 +59,11 @@ const hasLines = (diff: FileDiffPages): boolean =>
 const needsStatus = (diff: FileDiffPages): boolean =>
   diff.loadError !== undefined || (settled(diff) && !hasLines(diff));
 
-const pageItems = (file: ChangedFile, diff: FileDiffPages): ChangesItem[] =>
-  diff.pages.map((hunks, page) => ({
-    kind: 'page',
-    key: `page:${file.path}:${page}`,
-    file,
-    hunks,
-  }));
+// The pages so far in one row: each new page grows it, and its lines scroll sideways with the rest of the file.
+const linesItems = (file: ChangedFile, diff: FileDiffPages): ChangesItem[] =>
+  hasLines(diff)
+    ? [{ kind: 'lines', key: `lines:${file.path}`, file, pages: diff.pages }]
+    : [];
 
 const moreItems = (file: ChangedFile, diff: FileDiffPages): ChangesItem[] =>
   idle(diff) && diff.more
@@ -82,7 +85,7 @@ const statusItems = (file: ChangedFile, diff: FileDiffPages): ChangesItem[] =>
 const diffItems = (file: ChangedFile, diff?: FileDiffPages): ChangesItem[] =>
   diff
     ? [
-        ...pageItems(file, diff),
+        ...linesItems(file, diff),
         ...moreItems(file, diff),
         ...statusItems(file, diff),
       ]
