@@ -4,7 +4,10 @@ import type * as React from 'react';
 import { fn } from 'storybook/test';
 import type { FeedDelegated } from '#features/feed';
 import type { ElicitationFormProps } from '#features/requests';
-import { composerTodos } from '../../../../mocks/composer-mock';
+import {
+  composerTodos,
+  composerTodosDone,
+} from '../../../../mocks/composer-mock';
 import {
   elicitationProps,
   longQuestionRequest,
@@ -213,6 +216,27 @@ export const ChangesAndTodos: Story = {
     ...changedSession,
     state: 'open',
     composer: { ...idleSession.composer, status: { plan: composerTodos } },
+  },
+  render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
+};
+
+// A long Feed scrolled under a wide window's two trays, so their glass shows the Feed through it as the card's does.
+export const TraysOverFeed: Story = {
+  args: {
+    state: 'open',
+    ...longSession,
+    composer: {
+      ...longSession.composer,
+      status: {
+        plan: composerTodosDone,
+        usage: {
+          limits: [
+            { label: '5-hour limit', usedPercent: 95, resets: 'Resets in 1h' },
+          ],
+        },
+        context: { used: 110_000, size: 1_000_000, onCompact: fn() },
+      },
+    },
   },
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
 };
