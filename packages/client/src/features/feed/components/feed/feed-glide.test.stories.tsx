@@ -18,6 +18,7 @@ import { Feed } from './feed';
 import {
   afterTwoFrames,
   feedScrollId,
+  markSettledMiddleOfView,
   scrollAwayFromEnd,
   scrolledToEnd,
   settleWait,
@@ -130,6 +131,43 @@ async function sendChunk(canvas: Canvas, chunk: number): Promise<void> {
   await canvas.findByText(paragraph(chunk));
 }
 
+// A glide starts from the list's own scroll, a frame or two after the chunk draws.
+const glided = (reader: Reader, glides: number): Promise<void> =>
+  waitFor(() => expect(reader.glides()).toBe(glides), settleWait);
+
+// How long a row is watched after a chunk: the glide's length and a few frames more.
+const watchMilliseconds = 500;
+
+interface Moves {
+  // The furthest one frame moved the row down, against the follow.
+  down: number;
+  // The furthest one frame moved it up, and how far it moved up in all.
+  biggestUp: number;
+  up: number;
+}
+
+// Where a row above the answer is on every frame while a chunk arrives and the Feed follows it.
+async function movesDuring(row: Element, send: () => void): Promise<Moves> {
+  const moves: Moves = { down: 0, biggestUp: 0, up: 0 };
+  let top = row.getBoundingClientRect().top;
+  const until = performance.now() + watchMilliseconds;
+  send();
+
+  while (performance.now() < until) {
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => resolve()),
+    );
+    const now = row.getBoundingClientRect().top;
+    const moved = now - top;
+    top = now;
+    moves.down = Math.max(moves.down, moved);
+    moves.biggestUp = Math.max(moves.biggestUp, -moved);
+    moves.up += Math.max(0, -moved);
+  }
+
+  return moves;
+}
+
 const feedRowUpdates = (counts: RenderCounts): number =>
   counts.FeedRow?.updates.length ?? 0;
 
@@ -140,14 +178,34 @@ export const AGrowingAnswerGlidesOncePerChunkAndStaysAtTheEnd: Story = {
 
     const counts = await renders.during(canvasElement, async () => {
       await sendChunk(canvas, 1);
+      await glided(reader, 1);
       await sendChunk(canvas, 2);
+      await glided(reader, 2);
     });
 
-    await expect(reader.glides()).toBe(2);
     // The list followed its end at once, as it does without the glide.
     await waitFor(() => expect(scrolledToEnd(reader.scroll)).toBe(true));
     // A glide is the browser's: each chunk drew the answer's row and the live header's, and nothing else.
     await expect(feedRowUpdates(counts)).toBe(4);
+    reader.restore();
+  },
+};
+
+export const TheTextAboveAGrowingAnswerOnlyMovesUpAndInSteps: Story = {
+  render: () => <StreamingFeed />,
+  play: async ({ canvas, canvasElement }) => {
+    const reader = await openAtEnd(canvas, canvasElement);
+    const { element } = await markSettledMiddleOfView(reader.scroll);
+
+    const moves = await movesDuring(element, () => stream.send?.());
+
+    await canvas.findByText(paragraph(1));
+    // The Feed followed the chunk: the row above it moved up.
+    await expect(moves.up).toBeGreaterThan(1);
+    // It never moved down first: the glide starts in the frame the list follows in, not before it or after.
+    await expect(moves.down).toBeLessThan(1);
+    // It glided there: no one frame carried most of the way.
+    await expect(moves.biggestUp).toBeLessThan(moves.up / 2);
     reader.restore();
   },
 };
@@ -176,8 +234,10 @@ export const ReducedMotionNeverGlides: Story = {
 
     await sendChunk(canvas, 1);
 
-    await expect(reader.glides()).toBe(0);
+    // The list still follows at once, and the frames after its scroll bring no glide.
     await waitFor(() => expect(scrolledToEnd(reader.scroll)).toBe(true));
+    await afterTwoFrames();
+    await expect(reader.glides()).toBe(0);
     reader.restore();
   },
 };
