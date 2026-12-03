@@ -290,10 +290,12 @@ it.each(['ios', 'android'] as const)(
     const desktop = connectScreenSightApp(host.url);
     await desktop.ready;
     const { invite } = await host.caller.pairing.mint();
+
     const device = await connectAsDevice(host, {
       ticket: invite.ticket,
       platform,
     });
+
     const phone = await keepDeviceApp(device, platform);
     onTestFinished(phone.close);
 
