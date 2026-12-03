@@ -33,6 +33,22 @@ const messageLabel = { name: 'Message' };
 
 const conversationFieldId = 'conversation-message-field';
 
+async function expectMatchingFieldControls(
+  field: HTMLElement,
+  send: HTMLElement,
+  controls: HTMLElement[],
+): Promise<void> {
+  const { width, height } = send.getBoundingClientRect();
+
+  await expect(field).toContainElement(send);
+
+  for (const control of controls) {
+    const box = control.getBoundingClientRect();
+    await expect(box.width).toBe(width);
+    await expect(box.height).toBe(height);
+  }
+}
+
 const typingTransition: NonNullable<Story['play']> = async ({
   canvas,
   userEvent,
@@ -59,8 +75,10 @@ const typingTransition: NonNullable<Story['play']> = async ({
   await expect(field.getBoundingClientRect().width).toBe(width);
 
   await userEvent.type(input, 'Y');
-  await expect(field).toContainElement(
+  await expectMatchingFieldControls(
+    field,
     await canvas.findByRole('button', { name: 'Send' }),
+    [attach, agent],
   );
   await expect(mute).not.toBeInTheDocument();
   await expect(end).not.toBeInTheDocument();

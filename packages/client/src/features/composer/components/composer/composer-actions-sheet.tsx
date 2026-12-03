@@ -12,6 +12,7 @@ import {
 } from '../composer-configuration/configuration-values';
 import { ModeContents } from '../composer-configuration/mode-choices';
 import { usePendingChoices } from '../composer-configuration/use-pending-choices';
+import { composerFieldControlSize } from './composer-control-sizes';
 import { slashCommandsChoice } from './composer-slash-commands-choice';
 import type { AttachLayout } from './composer-toolbar-types';
 
@@ -92,7 +93,7 @@ function ComposerActionsTrigger(props: {
       insetCircle={
         props.conversation
           ? {
-              diameter: 44,
+              ...composerFieldControlSize,
               material: 'plain',
             }
           : undefined

@@ -8,6 +8,7 @@ import {
   contextPercent,
   type ComposerContext,
 } from '../../utils/status';
+import { composerFieldControlSize } from '../composer/composer-control-sizes';
 import { ContextGauge } from './context-gauge';
 
 interface ContextRingButtonProps {
@@ -20,8 +21,7 @@ interface ContextRingButtonProps {
 }
 
 const compactRing = {
-  diameter: 32,
-  hitSize: 44,
+  ...composerFieldControlSize,
   material: 'plain',
 } as const;
 

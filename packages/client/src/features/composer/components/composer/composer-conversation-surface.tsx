@@ -13,6 +13,7 @@ import { ComposerAndroidCallSlot } from './composer-android-call-slot';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
 import { conversationHasDraft } from './composer-conditions';
+import { composerFieldControlSize } from './composer-control-sizes';
 import { ComposerCallPointer } from './composer-conversation-pointer';
 import { ComposerDraftScroll } from './composer-draft-scroll';
 import { conversationIsOpenHere } from './composer-edge';
@@ -41,14 +42,12 @@ const geometry = {
     gap: 'gap-1.5',
     gapWidth: 6,
     call: 46,
-    send: 34,
   },
   android: {
     padding: 'pl-0.5 pr-0.5',
     gap: 'gap-2',
     gapWidth: 8,
     call: 48,
-    send: 36,
   },
 } as const;
 
@@ -221,8 +220,7 @@ function ConversationSend({
       <IconButton
         {...action}
         insetCircle={{
-          diameter: geometry[platform].send,
-          hitSize: 44,
+          ...composerFieldControlSize,
           material: platform === 'ios' ? 'plain' : 'solid',
         }}
       />
