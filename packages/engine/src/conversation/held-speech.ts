@@ -4,8 +4,7 @@ import type { ConversationProviderEvent } from './provider';
 export const heldSpeechTiming = {
   // How long the person must stay quiet after their turn before held speech is said.
   silenceMs: 1000,
-  // How long an open turn may go with no word, from the person or the voice, before held speech is said anyway.
-  // A lost turn end then holds nothing for ever.
+  // How long an open turn may go with no word, from the person or the voice, before held speech is said anyway, so a lost turn end holds nothing for ever.
   stallMs: 3000,
 };
 
@@ -46,8 +45,10 @@ export class HeldSpeech {
     else this.held.push(deliver);
   }
 
-  // The person's words keep speech held: an open turn up to the stall cap, a finished one for the silence after it.
-  // The voice's turn keeps it held until the turn ends, or until the voice goes the stall cap without a word.
+  /*
+   * The person's words keep speech held: an open turn up to the stall cap, a finished one for the silence after it.
+   * The voice's turn keeps it held until the turn ends, or until the voice goes the stall cap without a word.
+   */
   public heard(event: ConversationProviderEvent): void {
     switch (event.type) {
       case 'person.transcript':
@@ -63,6 +64,7 @@ export class HeldSpeech {
         break;
       case 'speaking':
         if (event.interrupted) this.holdFor(heldSpeechTiming.stallMs);
+
         if (event.speaking) this.watchVoiceStall();
         else this.endVoiceTurn();
         break;
