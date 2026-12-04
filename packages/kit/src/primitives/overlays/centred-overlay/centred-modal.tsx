@@ -70,7 +70,7 @@ export function CentredModal(props: CentredModalFrameProps): ReactElement {
         <CentredOverlayScope>
           <CentredModalFrame
             {...props}
-            className={cn(glassMaterialClass, props.className)}
+            className={cn(!props.solid && glassMaterialClass, props.className)}
           />
         </CentredOverlayScope>
       </Scrim>

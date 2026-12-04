@@ -18,13 +18,13 @@ export function InspectorSheet(props: InspectorProps): ReactElement {
 
 function SheetContent(props: InspectorProps): ReactElement {
   return (
-    <View testID={props.testID} className="flex-1">
+    <View testID={props.testID} className="flex-1 bg-content">
       {props.sheetHeader}
       <SheetActions {...props} />
       <InspectorBody
         {...props}
         search={Platform.OS === 'ios' ? undefined : props.search}
-        surface="android:bg-content"
+        surface="bg-content"
       />
     </View>
   );

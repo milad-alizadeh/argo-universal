@@ -140,14 +140,14 @@ function hiddenUnlessTop(place: ScreenPlace): {
 
 const placeClass: Record<ScreenPlace, string> = {
   top: 'relative',
-  under: 'invisible absolute inset-x-0 top-0',
-  leaving: 'absolute inset-x-0 top-0 translate-x-full opacity-0',
+  under: 'absolute inset-x-0 top-0',
+  leaving: 'absolute inset-x-0 top-0 translate-x-full',
   none: 'hidden',
 };
 
 function screenClass(props: ScreenProps): string {
   return cn(
-    'flex min-h-0 shrink flex-col transition duration-200 ease-out',
+    'flex min-h-0 shrink flex-col bg-content transition-transform duration-200 ease-out',
     placeClass[props.place],
     props.index > 0 && 'starting:translate-x-full',
   );

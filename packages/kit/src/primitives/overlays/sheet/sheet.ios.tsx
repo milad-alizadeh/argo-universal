@@ -8,7 +8,6 @@ import {
   presentationDragIndicator,
 } from '@expo/ui/swift-ui/modifiers';
 import type { ReactElement } from 'react';
-import { hasLiquidGlass } from '#kit/native-header';
 import { useNativeTheme } from '#kit/native-theme';
 import { CompactScope } from '../../../use-size-class/compact-scope';
 import { useSizeClass } from '../../../use-size-class/use-size-class';
@@ -159,9 +158,7 @@ function useSheetModifiers(props: PresentationProps): ModifierConfig[] {
 
   return [
     ...(detents ? [detentsModifier(detents, props.initialDetent)] : []),
-    ...(!hasLiquidGlass && colors.content
-      ? [presentationBackground(colors.content)]
-      : []),
+    ...(colors.content ? [presentationBackground(colors.content)] : []),
     presentationDragIndicator(
       !isDismissible(props.dismissible) && detents?.length === 1
         ? 'hidden'

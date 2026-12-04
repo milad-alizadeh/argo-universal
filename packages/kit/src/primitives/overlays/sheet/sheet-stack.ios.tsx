@@ -116,7 +116,7 @@ function useScreenModifiers(page: SheetScreenEntry): ModifierConfig[] {
   const search = useSheetSearch(page.search);
 
   return [
-    ...(!hasLiquidGlass && content
+    ...(content
       ? [background(content), containerBackground(content, 'navigation')]
       : []),
     ...titleModifiers(page.title),

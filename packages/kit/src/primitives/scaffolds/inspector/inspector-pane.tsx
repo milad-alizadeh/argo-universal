@@ -170,7 +170,7 @@ export function InspectorPane(props: InspectorPaneProps): ReactElement {
       {fittedSheet ? props.sheetHeader : <InspectorHeader {...props} />}
       <InspectorBody
         {...props}
-        surface="bg-transparent"
+        surface={props.inSheet ? surface : 'bg-transparent'}
         fitContent={fittedSheet}
       />
     </View>
@@ -188,9 +188,9 @@ function InspectorControls(props: InspectorPaneProps): ReactElement | null {
   );
 }
 
-// A hosted pane inherits the window's glass; a sheet likewise supplies its own material.
+// A hosted pane inherits the window's glass; a sheet keeps its content fill.
 function usePaneSurface(props: InspectorPaneProps): string {
   if (use(InspectorControlsContext)) return 'bg-transparent';
 
-  return props.inSheet ? 'bg-transparent' : glassMaterialClass;
+  return props.inSheet ? 'bg-content' : glassMaterialClass;
 }

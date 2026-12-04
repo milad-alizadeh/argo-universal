@@ -52,7 +52,9 @@ export function AgentModelMenu(props: ContentsProps): ReactElement {
 
   return (
     <View
-      className={props.wide ? undefined : 'native:flex-1 android:bg-content'}
+      className={
+        props.wide ? undefined : 'native:flex-1 bg-content web:wide:bg-card'
+      }
       {...layout}
     >
       <PopoverHoverGroup>
