@@ -30,7 +30,7 @@ export interface CheckoutSimulator {
   phase: SimulatorPhase | null;
   control: SimulatorControl;
   connection: DeviceConnection | undefined;
-  // The app the person chose when discovery found more than one way to run it.
+  // The target last opened through Play, used by retry and Rebuild Native.
   candidateId: string | null;
   // Ends a native build still running for this viewer when it moves on or the Server closes.
   cancel: AbortController;
@@ -132,10 +132,10 @@ export const newCheckoutSimulator = (): CheckoutSimulator => ({
   generation: 0,
 });
 
-// The device to open: the one named, else the last one shown, else the first booted iPhone.
+// The device to open: the one named, else the last one shown or, after a Server restart, the one this Checkout's build claimed, else the first booted iPhone.
 export function deviceToOpen(
   listed: SimulatorDevice[],
-  { named, remembered }: { named?: string; remembered: string | null },
+  { named, remembered }: { named?: string; remembered?: string | null },
 ): string {
   const devices = bootedFirst(listed);
 

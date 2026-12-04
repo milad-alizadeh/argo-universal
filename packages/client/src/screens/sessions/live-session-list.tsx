@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { View } from 'react-native';
 import {
   MiniConversationBand,
   useListedConversation,
@@ -20,6 +21,8 @@ import {
 import {
   serverListKey,
   type SessionRowCall,
+  type SessionsServerFilter,
+  SessionsServerTabs,
   type SessionsView,
 } from '#features/sessions';
 import {
@@ -43,6 +46,8 @@ export interface LiveSessionListProps {
   onQueryChange: (query: string) => void;
   // How the list orders, groups, filters and lays out its rows.
   view: SessionsView;
+  serverFilter?: SessionsServerFilter;
+  onNewSession: () => void;
   // The open Session, which the wide sidebar marks.
   selectedSessionId?: string;
 }
@@ -53,7 +58,7 @@ function useSessionsNavigation({
   projectOf,
 }: Pick<MergedSessions, 'serverOf' | 'originalIdOf' | 'projectOf'>): Pick<
   SessionListViewProps,
-  'onSelect' | 'onNewSession' | 'onNewSessionInProject' | 'onProjectSettings'
+  'onSelect' | 'onNewSessionInProject' | 'onProjectSettings'
 > {
   const navigate = useNavigateFromShown();
   const lookingAt = useServerScope().id;
@@ -81,7 +86,6 @@ function useSessionsNavigation({
 
         navigate(sessionHref(sessionId));
       },
-      onNewSession: () => navigate(newSessionHref()),
       onNewSessionInProject: (key) => {
         const project = latest.current.projectOf(key);
 
@@ -165,8 +169,17 @@ function useServerSessionsBySource(
 function useSessionsViewProps(
   props: LiveSessionListProps,
   servers: readonly ServerSessions[],
+  selected: string | null,
 ): SessionListViewProps {
-  const merged = useMergedSessions(servers);
+  const filtered = useMemo(
+    () =>
+      selected === null
+        ? servers
+        : servers.filter(({ serverId }) => serverId === selected),
+    [selected, servers],
+  );
+
+  const merged = useMergedSessions(filtered, servers);
   const { plugins, serverOf, originalIdOf, projectOf, ...list } = merged;
   const { id: serverId } = useServerScope();
 
@@ -184,6 +197,28 @@ function useSessionsViewProps(
     logoMotion: useSessionsLogoMotion(),
     ...useSessionsNavigation({ serverOf, originalIdOf, projectOf }),
   };
+}
+
+function ServerSessionsScene({
+  props,
+  servers,
+  selected,
+  unavailable,
+}: {
+  props: LiveSessionListProps;
+  servers: readonly ServerSessions[];
+  selected: string | null;
+  unavailable?: boolean;
+}): React.JSX.Element {
+  const listView = useSessionsViewProps(props, servers, selected);
+
+  return (
+    <SessionListView
+      {...listView}
+      serverUnavailable={unavailable}
+      loadState={unavailable ? 'ready' : listView.loadState}
+    />
+  );
 }
 
 /*
@@ -205,19 +240,35 @@ export const LiveSessionList = memo(function LiveSessionList(
 
   const { servers, onSessions, onGone } = useServerSessionsBySource(order);
 
-  const search = useMemo(
-    () => ({ view: props.view, query: props.query }),
-    [props.view, props.query],
+  const sources = useMemo(
+    () => ({
+      search: { view: props.view, query: props.query },
+      onSessions,
+      onGone,
+    }),
+    [props.view, props.query, onSessions, onGone],
   );
 
-  const sources = { search, onSessions, onGone };
-
-  const listView = useSessionsViewProps(props, servers);
+  const filter = props.serverFilter;
 
   return (
     <>
-      {/* iOS finds the scroll view through the first native child. The Server sources mount alert anchors. */}
-      <SessionListView {...listView} />
+      {/* Keep the list pane before the Server sources that mount alert anchors on iOS. */}
+      {filter && filter.servers.length > 1 ? (
+        <SessionsServerTabs
+          {...filter}
+          renderServer={(selected) => (
+            <View role="tabpanel" className="flex-1">
+              <ServerSessionsScene
+                {...{ props, servers, selected }}
+                unavailable={selected !== null && !order.includes(selected)}
+              />
+            </View>
+          )}
+        />
+      ) : (
+        <ServerSessionsScene {...{ props, servers }} selected={null} />
+      )}
       <ServerSessionsSource serverId={lookingAt} {...sources} />
       {AnotherServer &&
         others.map(({ id }) => (

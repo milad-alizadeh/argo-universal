@@ -67,7 +67,7 @@ export const Idle: Story = {
   },
 };
 
-// The call is starting: End is already there, and pressing it hangs up. Mute waits for the connection.
+// The call is starting: End is already there, busy until the call connects, and pressing it hangs up. Mute waits for the connection.
 export const Connecting: Story = {
   render: (args) => (
     <Composer {...composerProps({ ...args, sessionStarted: true })} />
@@ -80,6 +80,10 @@ export const Connecting: Story = {
     await expect(
       canvas.queryByTestId(microphoneButtonId),
     ).not.toBeInTheDocument();
+    await expect(canvas.getByTestId(endButtonId)).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
     await userEvent.click(canvas.getByTestId(endButtonId));
     await expect(endOf(args.conversation)).toHaveBeenCalledOnce();
   },

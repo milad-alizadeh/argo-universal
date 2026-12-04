@@ -105,3 +105,13 @@ export const ChecksOverflow: Story = {
 export const GitHubSignInRequired: Story = {
   args: disconnectedChangeRow,
 };
+
+export const GitHubAccessRequired: Story = {
+  args: {
+    change: {
+      ...checksPassedChangeRow.change,
+      repository: 'arenaclub/arena-ui',
+      stale: 'access',
+    },
+  },
+};

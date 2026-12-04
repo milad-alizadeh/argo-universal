@@ -138,6 +138,25 @@ async function writeServer(server: KnownServer): Promise<void> {
   await AsyncStorage.setItem(serversKey, JSON.stringify([...entries, server]));
 }
 
+// Update the name without moving the entry or changing the address Pairing kept.
+export function keepKnownServerName(key: string, name: string): void {
+  writes = writes.then(() => writeServerName(key, name)).catch(keepFailed);
+}
+
+const Renamable = Kept.loose();
+
+async function writeServerName(key: string, name: string): Promise<void> {
+  const entries = keptEntries(await AsyncStorage.getItem(serversKey));
+
+  const renamed = entries.map((entry) => {
+    const server = Renamable.safeParse(entry).data;
+
+    return server?.key === key ? { ...server, name } : entry;
+  });
+
+  await AsyncStorage.setItem(serversKey, JSON.stringify(renamed));
+}
+
 // Forgets a Server this Device has unpaired from: its entry goes, and so does the choice to look at it.
 export function forgetKnownServer(key: string): Promise<void> {
   writes = writes.then(() => removeServer(key)).catch(keepFailed);

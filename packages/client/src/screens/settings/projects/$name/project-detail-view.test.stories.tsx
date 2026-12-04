@@ -14,6 +14,7 @@ import {
 import { newSessionBranches } from './project-detail-new-sessions-fixtures';
 import {
   longPathProject,
+  githubAccessItem,
   pluginItems,
 } from './project-detail-plugins-fixtures';
 import { projectRunSettings } from './project-detail-run-settings-fixtures';
@@ -414,5 +415,18 @@ export const SavesPersonalRunSettings: Story = {
 
     await chooseFrom({ canvas, userEvent }, /Run Configuration/, 'docs');
     await expect(await canvas.findByRole('switch', autoStart)).toBeDisabled();
+  },
+};
+
+export const GitHubAccessOpensAccessPage: Story = {
+  args: { pluginItems: [githubAccessItem], onOpenPluginPage: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('link', { name: /GitHub access required.*arenaclub/ }),
+    );
+    await expect(args.onOpenPluginPage).toHaveBeenCalledWith(
+      'github',
+      '/repository-access',
+    );
   },
 };

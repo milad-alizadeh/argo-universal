@@ -1,6 +1,6 @@
 import { formatCallTime } from '@repo/kit/format-elapsed';
 import { Icon } from '@repo/kit/primitives/content/icon';
-import { Text } from '@repo/kit/primitives/content/text';
+import { ClockText, Text } from '@repo/kit/primitives/content/text';
 import { useClock } from '@repo/kit/use-clock';
 import type * as React from 'react';
 import { createContext, useContext } from 'react';
@@ -90,8 +90,8 @@ function CallTime({
   const clock = useClock(true, now);
 
   return (
-    <Text role="row-detail" tone="muted">
+    <ClockText role="row-detail" tone="muted" numberOfLines={1}>
       {formatCallTime(startedAt, clock)}
-    </Text>
+    </ClockText>
   );
 }

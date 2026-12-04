@@ -77,7 +77,7 @@ export const SimulatorPhase = z.discriminatedUnion('kind', [
     runName: z.string(),
     unsaved: z.literal(true).optional(),
   }),
-  // Discovery found more than one way to run the app, so Argo asks instead of guessing.
+  // Read older Servers that still send the retired chooser phase.
   z.strictObject({
     kind: z.literal('choose'),
     candidates: z.array(AppCandidate).min(1),
@@ -96,6 +96,10 @@ export const SimulatorStatus = z.strictObject({
   build: z.enum(['installed', 'metro']).nullable(),
   // The Run whose Play opens the app: the Run that starts Metro. Null when the app needs none.
   appRun: z.string().nullable(),
+  // When several Run Configurations serve Simulator apps, Play can target each from Runs.
+  appRuns: z
+    .array(z.strictObject({ name: z.string(), candidateId: z.string() }))
+    .optional(),
   phase: SimulatorPhase.nullable(),
   control: SimulatorControl,
 });

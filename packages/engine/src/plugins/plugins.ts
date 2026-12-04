@@ -8,7 +8,10 @@ import type { PluginsRouterDeps } from './router';
 import type { PluginRuntime } from './runtime/plugin-runtime';
 import { SessionActs } from './session-acts';
 import { startBackgroundPlugins } from './start-background';
-import { discoverPullRequests } from './turn-end-discovery';
+import {
+  discoverPullRequests,
+  type ShowGitHubNotice,
+} from './turn-end-discovery';
 
 // Engine owns the lifetime. This module owns Plugin assembly and the ordering of its finite operations.
 export class Plugins {
@@ -25,7 +28,7 @@ export class Plugins {
     this.home = options.home;
     this.parts = assemble({ ...options, sessionActs: this.sessionActs });
     this.hooks = this.parts.hookPort.hooks;
-    this.router = this.routerDeps();
+    this.router = this.routerDeps(options.sessions);
     this.attachHooks();
 
     this.unwatchTurns = watchTurnActivity(options.sessions, (active) => {
@@ -41,27 +44,7 @@ export class Plugins {
     const discovery = {
       home: this.home,
       operations: this.router.operations,
-      signInRequired: (sessionId: string): void => {
-        const session = sessions.getSnapshot().context.sessions[sessionId];
-
-        session?.getSnapshot().children.feed?.send({
-          type: 'feed.change',
-          turnId: null,
-          blobs: [],
-          change: {
-            type: 'upsert',
-            update: {
-              id: `github-discovery-sign-in:${sessionId}`,
-              sessionUpdate: 'notice',
-              state: 'settled',
-              severity: 'warning',
-              title: 'GitHub sign-in required',
-              description:
-                'Pull-request discovery could not run. Open Settings › Plugins › GitHub and choose Continue with GitHub.',
-            },
-          },
-        });
-      },
+      unavailable: noticeFor(sessions),
     };
 
     return watchTurnEnds(sessions, (turn) => {
@@ -88,10 +71,33 @@ export class Plugins {
   }
 
   // What the Plugin procedures reach: the service, its Accounts and the Operations Plugins declare.
-  private routerDeps(): PluginsRouterDeps {
+  private routerDeps(sessions: PluginsOptions['sessions']): PluginsRouterDeps {
     const { service, runtime, accounts, listChanges } = this.parts;
 
-    const operations = new PluginOperationService(service, runtime.operations);
+    const operations = new PluginOperationService(
+      service,
+      runtime.operations,
+      ({ pluginId, name, caller, params, message }) => {
+        if (
+          pluginId !== 'github' ||
+          name !== 'attach' ||
+          !message.includes('Review or extend GitHub access for ')
+        )
+          return;
+
+        const sessionId =
+          typeof params.sessionId === 'string'
+            ? params.sessionId
+            : caller.sessionId;
+
+        if (sessionId)
+          noticeFor(sessions)(sessionId, {
+            kind: 'attach-access',
+            title: 'Could not attach pull request',
+            description: message,
+          });
+      },
+    );
 
     return {
       plugins: service,
@@ -109,4 +115,27 @@ export class Plugins {
       log: (line) => writeLog({ home: this.home, label: 'plugins', line }),
     });
   }
+}
+
+function noticeFor(sessions: PluginsOptions['sessions']): ShowGitHubNotice {
+  return (sessionId, { kind, title, description }): void => {
+    const session = sessions.getSnapshot().context.sessions[sessionId];
+
+    session?.getSnapshot().children.feed?.send({
+      type: 'feed.change',
+      turnId: null,
+      blobs: [],
+      change: {
+        type: 'upsert',
+        update: {
+          id: `github-discovery-${kind}:${sessionId}`,
+          sessionUpdate: 'notice',
+          state: 'settled',
+          severity: 'warning',
+          title,
+          description,
+        },
+      },
+    });
+  };
 }

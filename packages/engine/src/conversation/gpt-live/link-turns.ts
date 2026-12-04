@@ -7,6 +7,16 @@ export type Utterance = { id: string; text: string };
 // An open turn, with the words last reported as its final.
 type OpenTurn = Utterance & { speaker: Speaker; reported: string };
 
+type SpeakingTurn = { speaker: Speaker; id: string };
+
+const speechOf = (
+  speaker: Speaker,
+  speaking: boolean,
+): ConversationProviderEvent =>
+  speaker === 'person'
+    ? { type: 'person.speaking', speaking }
+    : { type: 'speaking', speaking };
+
 const transcriptType = {
   person: 'person.transcript',
   voice: 'voice.transcript',
@@ -39,7 +49,7 @@ function partialOf(turn: OpenTurn): ConversationProviderEvent[] {
  */
 export class SpokenTurns {
   private readonly open = new Map<Speaker, OpenTurn>();
-  private voiceTurnId: string | null = null;
+  private speaking: SpeakingTurn | null = null;
 
   // A new turn; it supersedes the speaker's open turn, and cuts the other speaker's short.
   public opened(
@@ -51,16 +61,7 @@ export class SpokenTurns {
 
     this.open.set(speaker, opened);
 
-    const events = [...said, ...partialOf(opened)];
-    const voiceWasSpeaking = this.voiceTurnId !== null;
-
-    this.voiceTurnId = speaker === 'voice' ? turn.id : null;
-
-    if (speaker === 'voice') events.push({ type: 'speaking', speaking: true });
-    else if (voiceWasSpeaking)
-      events.push({ type: 'speaking', speaking: false, interrupted: true });
-
-    return events;
+    return [...said, ...partialOf(opened), ...this.startSpeaking(opened)];
   }
 
   public grew(turnId: string, delta: string): ConversationProviderEvent[] {
@@ -79,17 +80,12 @@ export class SpokenTurns {
 
     if (this.open.get(speaker)?.id === turn.id) this.open.delete(speaker);
 
-    const events = this.settle({
+    const said = this.settle({
       ...open,
       text: turn.text.trim() ? turn.text : open.text,
     });
 
-    if (speaker === 'voice' && this.voiceTurnId === turn.id) {
-      this.voiceTurnId = null;
-      events.push({ type: 'speaking', speaking: false });
-    }
-
-    return events;
+    return [...said, ...this.stopSpeaking(speaker, turn.id)];
   }
 
   // The call closing: every open turn keeps what it said so far.
@@ -103,6 +99,35 @@ export class SpokenTurns {
 
   private others(turnId: string): OpenTurn[] {
     return [...this.open.values()].filter((open) => open.id !== turnId);
+  }
+
+  private startSpeaking({
+    speaker,
+    id,
+  }: SpeakingTurn): ConversationProviderEvent[] {
+    const previous = this.speaking?.speaker;
+    this.speaking = { speaker, id };
+
+    if (!previous || previous === speaker) return [speechOf(speaker, true)];
+
+    return previous === 'voice'
+      ? [
+          speechOf('person', true),
+          { type: 'speaking', speaking: false, interrupted: true },
+        ]
+      : [speechOf('person', false), speechOf('voice', true)];
+  }
+
+  private stopSpeaking(
+    speaker: Speaker,
+    id: string,
+  ): ConversationProviderEvent[] {
+    if (this.speaking?.speaker !== speaker || this.speaking.id !== id)
+      return [];
+
+    this.speaking = null;
+
+    return [speechOf(speaker, false)];
   }
 
   // The open turn under `turnId`, or a fresh one when it was never seen open.

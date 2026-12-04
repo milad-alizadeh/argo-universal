@@ -16,7 +16,7 @@ import {
   talkingIndicator,
   liveConversation,
 } from './session-row-call-fixtures';
-import { idleSession } from './session-row-fixtures';
+import { idleSession, pluginItemsSession } from './session-row-fixtures';
 
 const meta = {
   ...sessionRowTestMeta,
@@ -86,6 +86,35 @@ export const LiveCall: Story = {
     await expect(
       canvas.getByRole('button', { name: /, in a Conversation$/ }),
     ).toBeVisible();
+  },
+};
+
+export const TimerKeepsOneLineOnPhone: Story = {
+  args: {
+    ...pluginItemsSession,
+    session: {
+      ...idleSession.session,
+      remoteServerName: 'Milad’s MacBook Pro',
+    },
+  },
+  decorators: [onCall(liveConversation)],
+  play: async ({ canvas }) => {
+    await settleLayout(layoutWidths.phone);
+    const timer = canvas.getByText(liveTime);
+    const style = getComputedStyle(timer);
+    const lineHeight = Number.parseFloat(style.lineHeight);
+    const text = timer.ownerDocument.createRange();
+
+    text.selectNodeContents(timer);
+
+    await expect(style.fontVariantNumeric).toContain('tabular-nums');
+    await expect(Number.parseFloat(style.minWidth)).toBeGreaterThan(0);
+    await expect(timer.getBoundingClientRect().height).toBeLessThanOrEqual(
+      lineHeight,
+    );
+    await expect(text.getBoundingClientRect().width).toBeLessThanOrEqual(
+      timer.getBoundingClientRect().width,
+    );
   },
 };
 

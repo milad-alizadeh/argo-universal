@@ -25,7 +25,6 @@ const simulator = {
   onOpen: fn(),
   onSelect: fn(),
   onPlay: fn(),
-  onChoose: fn(),
   onShutdown: fn(),
   onTakeControl: fn(),
   onHandBack: fn(),

@@ -36,3 +36,10 @@ The preview draws the device's own chrome, the skin Simulator.app draws, round t
 - **Fallback.** With no skin (no Xcode chrome, an unknown device, any failure) the preview draws the plain frame it had before. The stream never waits on the skin.
 - **Storybook** draws the plain frame, or a neutral placeholder chrome Argo drew itself.
 - **Not yet.** The side buttons are part of the picture; they are not pressable.
+
+## Proposed amendment: Opening the Simulator (pending Milad's approval)
+
+Opening the Simulator starts or reuses the Run when one configured app is available.
+If more than one app is available, the Simulator opens and the person can use the device or Play an app from Runs.
+If discovery finds only scripts or app folders, opening the Simulator does not save a Run Configuration.
+The Simulator has no app chooser.

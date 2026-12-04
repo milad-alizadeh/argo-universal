@@ -73,3 +73,15 @@ export const StopsPartiallyReadyDefaultGroup: Story = {
     await expect(args.onOpen).not.toHaveBeenCalled();
   },
 };
+
+export const OpensAnActiveAppInTheSimulator: Story = {
+  args: { simulatorRuns: ['web'], onStart: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Play web in Simulator' }),
+    );
+
+    await expect(args.onStart).toHaveBeenCalledWith('web');
+    await expect(args.onStop).not.toHaveBeenCalled();
+  },
+};

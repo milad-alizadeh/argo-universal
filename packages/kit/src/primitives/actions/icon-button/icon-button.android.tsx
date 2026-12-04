@@ -22,6 +22,7 @@ import { androidGlyphOf, androidModifiersOf } from './icon-button-android-size';
 import { sizeOf, variantOf } from './icon-button-defaults';
 import { InsetIconButton } from './icon-button-inset';
 import { pressOf } from './icon-button-press';
+import { PendingBreath } from './pending-breath';
 
 type Variant = NonNullable<IconButtonProps['variant']>;
 
@@ -39,9 +40,11 @@ export function IconButton(props: IconButtonProps): ReactElement {
     return <InsetIconButton {...props} />;
 
   return (
-    <Host seed="primary" matchContents>
-      <ComposeControl {...props} />
-    </Host>
+    <PendingBreath active={props.pending ?? false}>
+      <Host seed="primary" matchContents>
+        <ComposeControl {...props} />
+      </Host>
+    </PendingBreath>
   );
 }
 

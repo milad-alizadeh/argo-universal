@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import { expect, waitFor } from 'storybook/test';
+import { ConversationFrameContext } from '#lib/product/conversation-frame-context';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
 import { unreachedFailure } from '../hooks/use-ends-unreached';
 import { callIn, statusOf } from '../utils/session-conversation.test.mocks';
@@ -39,6 +40,14 @@ const freshApp = (): void => {
 
 const endLabel = 'End the call on the Server';
 
+const glowLabel = 'Window glow active';
+
+function FrameSignal(): React.JSX.Element | null {
+  return useContext(ConversationFrameContext)?.active ? (
+    <Text>{glowLabel}</Text>
+  ) : null;
+}
+
 // The App at its root with Settings shown and no Session page: the Server's call ends while the person is elsewhere.
 function AppOnSettings(): React.JSX.Element {
   const [status, setStatus] = useState(statusOf(callIn('s1')));
@@ -51,6 +60,7 @@ function AppOnSettings(): React.JSX.Element {
         app.unreached.push({ conversationId, failure })
       }
     >
+      <FrameSignal />
       <Text>Settings</Text>
       <Pressable
         accessibilityRole="button"
@@ -71,6 +81,19 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+export const OnlyTheCarryingAppGlows: Story = {
+  play: async ({ canvas }) => {
+    await canvas.findByText('Settings');
+    await expect(canvas.queryByText(glowLabel)).toBeNull();
+
+    await app.connection.createOffer();
+    await app.connection.accept('answer', callIn('s1').conversationId);
+    app.environment.peer.connect();
+
+    await expect(await canvas.findByText(glowLabel)).toBeVisible();
+  },
+};
 
 // A call that ends while no Session page is shown still releases the microphone.
 export const ReleasesTheMicrophoneOffASessionPage: Story = {

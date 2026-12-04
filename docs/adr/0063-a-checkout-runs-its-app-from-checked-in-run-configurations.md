@@ -86,3 +86,13 @@ Owner-approved for #2625 (Play an Expo app from its Checkout). A Run Configurati
 - `-RCT_jsLocation` is read by React Native's `RCTBundleURLProvider`, which the stock template uses. An app that loads its bundle another way does not read it, and Play then fails at the JavaScript step with "did not connect to Metro".
 - `react-native run-ios --no-packager` launches the app on the default Metro port while it installs, which may be another Checkout's Metro. Play ends the app right after the build, before opening it again on this Checkout's Metro, so it never stays attached elsewhere.
 - A kept build is keyed by the native fingerprint, platform, profile, toolchain, bundle id, app toolchain and a hash of the build command, so a different app or build command never reuses it.
+
+## Proposed amendment: Simulator uses Runs (pending Milad's approval)
+
+A Run Configuration with an `app` block identifies the app even when its command wraps Metro in a workspace script.
+When one app has a Run Configuration, opening the Simulator uses that Run.
+When several apps have Run Configurations, their existing Play actions in Runs open the individual apps.
+
+Play reuses a Run that is ready or starting. It can also use a local Expo server when Expo identifies the same app folder.
+Play starts the Run only when there is no server to reuse.
+A change to a custom build command can require a Run restart from Runs before the Simulator uses that command.

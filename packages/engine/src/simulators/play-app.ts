@@ -23,6 +23,7 @@ export interface PlayStart {
   checkout: { projectId: string; checkoutPath: string };
   // Builds even when the installed or cached build fits.
   rebuild: boolean;
+  servingPort?: number;
   // Ends the native build when the viewer moves on or the Server closes.
   signal: AbortSignal;
 }
@@ -162,9 +163,6 @@ class AppPlay {
     if (fit.action === 'install')
       await this.checked('build', () => this.install(fit));
 
-    // Before any build command runs, the Run it comes from is the one the person started from the current file.
-    await this.checked('metro', () => this.refreshRun());
-
     if (fit.action === 'build')
       await this.step('build', withBuild, () => this.build());
 
@@ -211,6 +209,12 @@ class AppPlay {
   private async build(): Promise<void> {
     const { root, buildCommand, bundleId, kind } = this.start.target;
 
+    if (buildCommand && this.start.target.run.saved)
+      await this.ports.runs.checkCurrent(
+        this.start.checkout,
+        this.start.target.run.name,
+      );
+
     await this.ports.toolchain.build({
       kind,
       root,
@@ -241,16 +245,17 @@ class AppPlay {
     await this.ports.store.markInstalled(this.on, key ?? 'unknown');
   }
 
-  private async refreshRun(): Promise<void> {
-    const { checkout, target } = this.start;
-
-    if (target.run.saved)
-      await this.ports.runs.refresh(checkout, target.run.name);
-  }
-
   // Starts the Checkout's Metro Run, or finds it running, and gives the port it listens on.
   private async metro(): Promise<number> {
     const { checkout, target } = this.start;
+
+    const port =
+      this.start.servingPort ??
+      (await this.ports.runs.existing(checkout, target));
+
+    if (port !== undefined) return port;
+
+    this.start.signal.throwIfAborted();
 
     if (!target.run.saved) await this.ports.saver.save(checkout, target);
 

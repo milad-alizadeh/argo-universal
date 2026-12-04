@@ -31,6 +31,7 @@ import {
 import { defaultSessionsView } from '#features/sessions';
 import { createQueryClient, keepServerLists } from '../../src/query-cache';
 import { LiveSessionList } from '../../src/screens/sessions/live-session-list';
+import { useSessionsServerFilter } from '../../src/screens/sessions/use-sessions-server-filter';
 
 const noop = (): void => {};
 
@@ -211,6 +212,9 @@ export function liveSessionListFixture(
   const queryClient = createQueryClient();
   const client = createTRPCClient<AppRouter>({ links: [serverLink(state)] });
 
+  // The on-device preview uses an in-memory link even if the App's Server is offline.
+  queryClient.setDefaultOptions({ queries: { networkMode: 'always' } });
+
   // The App's own lists and their 30 s freshness.
   const trpc = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
   keepServerLists(queryClient, trpc);
@@ -274,15 +278,23 @@ export function LiveSessionListPreview({
           trpcClient={fixture.client}
           queryClient={fixture.queryClient}
         >
-          {shown ? (
-            <LiveSessionList
-              query=""
-              onQueryChange={noop}
-              view={defaultSessionsView}
-            />
-          ) : null}
+          {shown ? <OneServerList /> : null}
         </TRPCProvider>
       </QueryClientProvider>
     </ConnectionContext.Provider>
+  );
+}
+
+function OneServerList(): JSX.Element {
+  const serverFilter = useSessionsServerFilter();
+
+  return (
+    <LiveSessionList
+      query=""
+      onQueryChange={noop}
+      view={defaultSessionsView}
+      serverFilter={serverFilter}
+      onNewSession={noop}
+    />
   );
 }

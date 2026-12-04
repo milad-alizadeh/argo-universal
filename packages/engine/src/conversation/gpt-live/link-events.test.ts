@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   personTurnDone,
+  personTurnId,
   personTurnOpens,
   voiceTurnDone,
   voiceTurnOpens,
@@ -65,4 +66,26 @@ it('keeps the newer turn open when an older turn finishes late', () => {
       final: true,
     },
   ]);
+});
+
+it('stops reporting person speech when the voice starts before the person’s final transcript', () => {
+  const reader = new LinkReader();
+  const personSpeech = 'person.speaking';
+
+  expect(reader.read(personTurnOpens)).toContainEqual({
+    type: personSpeech,
+    speaking: true,
+  });
+  expect(reader.read(voiceTurnOpens)).toContainEqual({
+    type: personSpeech,
+    speaking: false,
+  });
+
+  const newer = personTurnOpens.replace(personTurnId, 'newer');
+  reader.read(newer);
+
+  expect(reader.read(personTurnDone)).not.toContainEqual({
+    type: personSpeech,
+    speaking: false,
+  });
 });

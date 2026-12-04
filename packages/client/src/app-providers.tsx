@@ -22,6 +22,7 @@ import {
   useServerConnections,
 } from '#features/servers';
 import { PairedOperationRelay } from './features/servers/paired-operation-relay';
+import { usePairedServerNames } from './features/servers/paired-server-names';
 import { AnotherServer, LookedAtServer } from './looked-at-server';
 import { serversStoreHooks } from './servers-store-hooks';
 
@@ -101,8 +102,11 @@ function serversActions(
 }
 
 // Every Server the App holds, each with its own Connection, and the one it is looking at.
-function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
-  const { onShowSessions } = props;
+function AppServers({
+  store,
+  onShowSessions,
+  ...props
+}: AppServersProps): React.JSX.Element {
   const servers = useServers(store);
 
   const [landing, setLanding] = useState<{
@@ -124,6 +128,7 @@ function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
   const ready = connections.has(servers.lookingAt);
 
   useRememberConnected(connections);
+  usePairedServerNames(connections, store.reportName);
 
   useEffect(() => {
     if (

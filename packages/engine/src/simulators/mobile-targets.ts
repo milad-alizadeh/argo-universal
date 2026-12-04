@@ -29,7 +29,7 @@ export interface TargetSources {
   rows: Row[];
 }
 
-export type Found = { target: PlayTarget; ready: boolean };
+export type Found = { target: PlayTarget; ready: boolean; starting?: boolean };
 
 const where = (checkoutPath: string, folder: string): string =>
   relative(checkoutPath, folder) || '.';
@@ -61,9 +61,6 @@ const targetOf = (
 
   return built;
 };
-
-const readyOf = (rows: Row[], name: string): boolean =>
-  rows.some((row) => row.name === name && row.status === 'ready');
 
 // The toolchain a Metro command names, when it names one.
 const commandKind = (command: string): MobileApp['kind'] | undefined => {
@@ -113,9 +110,12 @@ function explicit({ checkoutPath, apps, file, rows }: TargetSources): Found[] {
 
     if (!app) return [];
 
+    const status = rows.find(({ name }) => name === configuration.name)?.status;
+
     return [
       {
-        ready: readyOf(rows, configuration.name),
+        ready: status === 'ready',
+        starting: status === 'starting',
         target: targetOf(
           app,
           { checkoutPath },

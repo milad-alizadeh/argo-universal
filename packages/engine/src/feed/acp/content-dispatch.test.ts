@@ -153,3 +153,24 @@ describe('an ACP update that names content the Feed does not hold', (): void => 
     });
   });
 });
+
+it('shows the final pi provider error as a Notice', () => {
+  const result = assembleContentChange(
+    input({
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: '429 Provider rate limit' },
+      _meta: { piAcp: { notify: { level: 'argo-provider-error' } } },
+    }),
+  );
+
+  expect(result).toMatchObject({
+    change: {
+      update: {
+        sessionUpdate: 'notice',
+        severity: 'error',
+        title: 'Provider retries failed',
+        description: '429 Provider rate limit',
+      },
+    },
+  });
+});

@@ -8,6 +8,7 @@ import {
   disabled,
   dynamicTypeSize,
   labelStyle,
+  symbolEffect,
 } from '@expo/ui/swift-ui/modifiers';
 import type { IconSize } from '@repo/contracts/kit-symbols';
 import type { IconButtonSize } from '@repo/contracts/kit-tokens';
@@ -22,6 +23,7 @@ import { sizeOf, variantOf } from './icon-button-defaults';
 import { iconButtonGlyph } from './icon-button-glyph';
 import { InsetIconButton } from './icon-button-inset';
 import { pressOf } from './icon-button-press';
+import { PendingBreath } from './pending-breath';
 
 type SwiftProps = ComponentProps<typeof SwiftButton>;
 
@@ -80,19 +82,24 @@ function SystemIconButton(props: IconButtonProps): ReactElement {
 
   const glyph = iconButtonGlyph(icon, props.selected ?? false);
 
+  const modifiers = [
+    ...swiftButtonModifiers(props, fixed),
+    ...pendingModifiers(props),
+  ];
+
   return (
     <Host seed="primary" matchContents>
       {glyph.kind === 'system' ? (
         <SwiftButton
           label={props.accessibilityLabel}
           systemImage={glyph.name}
-          modifiers={swiftButtonModifiers(props, fixed)}
+          modifiers={modifiers}
           onPress={pressOf(props)}
         />
       ) : (
         <SwiftButton
           modifiers={[
-            ...swiftButtonModifiers(props, fixed),
+            ...modifiers,
             accessibilityLabel(props.accessibilityLabel),
           ]}
           onPress={pressOf(props)}
@@ -100,7 +107,9 @@ function SystemIconButton(props: IconButtonProps): ReactElement {
           {glyph.kind === 'asset' ? (
             <Image assetName={glyph.name} />
           ) : (
-            <HostedGlyph {...props} icon={icon} />
+            <PendingBreath active={props.pending ?? false}>
+              <HostedGlyph {...props} icon={icon} />
+            </PendingBreath>
           )}
         </SwiftButton>
       )}
@@ -161,6 +170,16 @@ export function swiftButtonModifiers(
     ...(fixed ? [dynamicTypeSize('large')] : []),
   ];
 }
+
+// The SF Symbol breathes while what the button acts on is still starting.
+const breathing = symbolEffect(
+  { effect: 'breathe', style: 'pulse' },
+  { options: { repeat: 'continuous' } },
+);
+
+const pendingModifiers = (
+  props: Pick<IconButtonProps, 'pending'>,
+): NonNullable<SwiftProps['modifiers']> => (props.pending ? [breathing] : []);
 
 // Expo UI's shared icon name also allows an Android drawable; on iOS it is always an SF Symbol name.
 export function swiftSystemImage(
