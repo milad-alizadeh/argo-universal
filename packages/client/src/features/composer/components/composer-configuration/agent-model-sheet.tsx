@@ -1,4 +1,4 @@
-import { Icon } from '@repo/kit/primitives/content/icon';
+import { Icon, SecondaryGlyphs } from '@repo/kit/primitives/content/icon';
 import { Sheet } from '@repo/kit/primitives/overlays/sheet';
 import { useCallback, useRef, type ComponentRef, type RefObject } from 'react';
 import type * as React from 'react';
@@ -40,11 +40,7 @@ export function AgentModelSheet(props: SheetProps): React.JSX.Element {
           ref={ref}
           onPress={openRing}
         >
-          {props.configuration.agent ? (
-            <AgentIcon agent={props.configuration.agent} size="sm" />
-          ) : (
-            props.iconOnly && <Icon name="agent" size="sm" />
-          )}
+          <RingAgentGlyph {...props} />
         </ContextRingButton>
       )}
       <Sheet
@@ -62,6 +58,18 @@ export function AgentModelSheet(props: SheetProps): React.JSX.Element {
       </Sheet>
     </View>
   );
+}
+
+function RingAgentGlyph({
+  configuration,
+  iconOnly,
+}: SheetProps): React.JSX.Element | null {
+  if (!configuration.agent)
+    return iconOnly ? <Icon name="agent" size="sm" /> : null;
+
+  const logo = <AgentIcon agent={configuration.agent} size="sm" />;
+
+  return iconOnly ? <SecondaryGlyphs>{logo}</SecondaryGlyphs> : logo;
 }
 
 type RingOpener = {

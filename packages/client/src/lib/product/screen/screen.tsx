@@ -1,4 +1,4 @@
-import { useAnimatedStyle } from '@repo/kit/animated-hooks';
+import { useAnimatedStyle, useDerivedValue } from '@repo/kit/animated-hooks';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import type { ReactNode } from 'react';
@@ -42,15 +42,13 @@ interface KeyboardAvoidingContentProps {
   inset?: number;
 }
 
-function useKeyboardSpace(
-  inset: number,
-): ReturnType<typeof useAnimatedStyle<ViewStyle>> {
+export function useKeyboardClearance(
+  inset = 0,
+): ReturnType<typeof useDerivedValue<number>> {
   const { height, progress } = useReanimatedKeyboardAnimation();
 
-  return useAnimatedStyle(
-    () => ({
-      paddingBottom: keyboardSpace(height.get(), inset, progress.get()),
-    }),
+  return useDerivedValue(
+    () => keyboardSpace(height.get(), inset, progress.get()),
     [inset],
   );
 }
@@ -59,7 +57,10 @@ function useKeyboardSpace(
 export function KeyboardAvoidingContent(
   props: KeyboardAvoidingContentProps,
 ): React.JSX.Element {
-  const space = useKeyboardSpace(props.inset ?? 0);
+  const clearance = useKeyboardClearance(props.inset);
+  const space = useAnimatedStyle<ViewStyle>(() => ({
+    paddingBottom: clearance.get(),
+  }));
 
   return (
     <Animated.View style={[keyboardAvoidingStyle, space]}>
