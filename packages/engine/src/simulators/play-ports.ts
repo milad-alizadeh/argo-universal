@@ -56,6 +56,8 @@ export interface BuildStore {
   markInstalled: (device: BuildOnDevice, key: string) => Promise<void>;
   // The Checkout that last opened this app on the device, kept across Server restarts.
   holder: (device: BuildOnDevice) => Promise<RunCheckout | undefined>;
+  // The device this Checkout's build last claimed, which a Server restart does not forget.
+  claimedBy: (checkout: RunCheckout) => Promise<string | undefined>;
   claim: (device: BuildOnDevice, checkout: RunCheckout) => Promise<void>;
 }
 

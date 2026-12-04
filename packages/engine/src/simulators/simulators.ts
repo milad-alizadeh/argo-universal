@@ -275,7 +275,8 @@ export class Simulators {
     if (!app) throw refusal('No app in this Checkout can open in a Simulator.');
 
     const device = deviceToOpen(await this.input.host.list(), {
-      remembered: state.selected,
+      remembered:
+        state.selected ?? (await this.input.play?.store.claimedBy(checkout)),
       named: request.udid,
     });
 

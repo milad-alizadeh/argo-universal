@@ -402,6 +402,21 @@ it('refuses a device another Checkout held before a Server restart while its Met
   expect(fake.calls).toEqual(['holds /other dev.argo.fixture iPhone 17 Pro']);
 });
 
+it('opens the device this Checkout’s build claimed when selecting after a Server restart, not the first booted one', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.play(otherCheckout, { udid: iphone.udid });
+  await simulators.play(checkout, { udid: secondIphone.udid });
+
+  // The Server restarts: only the store remembers which device this Checkout's build claimed.
+  const restarted = new Simulators(fake.input);
+  await restarted.select(checkout, {});
+
+  await expect(restarted.status(checkout)).resolves.toMatchObject({
+    selected: secondIphone.udid,
+  });
+});
+
 it('takes a device another Checkout held before a restart once its Metro no longer lists the app', async () => {
   const { fake, simulators } = setup();
 
