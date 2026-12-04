@@ -1,24 +1,19 @@
 import type { ChangesComparison } from '../view/changes-comparison';
 import type { ChangedFile } from '../view/changes-view-props';
 
-// How many pages of each opened file's diff the list has asked for, by path.
-export type WantedPages = Readonly<Record<string, number>>;
-
-// What was picked, marked, folded and asked for: all of it belongs to one comparison.
+// The selected comparison and its Viewed marks and folds.
 export interface ChangesState {
   comparison: ChangesComparison;
   // The paths marked Viewed, each with a fingerprint of the file as it was then: a later change no longer matches it.
   viewed: Readonly<Record<string, string>>;
   // The paths folded away; every other file shows its diff.
   folded: readonly string[];
-  wanted: WantedPages;
 }
 
 export const initialChangesState: ChangesState = {
   comparison: { kind: 'main' },
   viewed: {},
   folded: [],
-  wanted: {},
 };
 
 const fingerprintOf = (file: ChangedFile): string =>
@@ -122,13 +117,3 @@ export function refreshed(
 
   return stale.size === 0 ? marked : without(marked, stale);
 }
-
-// Asking again for as many pages, or fewer, keeps the state, so a row can ask on every draw.
-export const wantedMore = (
-  state: ChangesState,
-  path: string,
-  pages: number,
-): ChangesState =>
-  (state.wanted[path] ?? 0) >= pages
-    ? state
-    : { ...state, wanted: { ...state.wanted, [path]: pages } };

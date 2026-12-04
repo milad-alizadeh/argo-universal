@@ -2,7 +2,7 @@ import { useDiffContentHeight } from '@repo/kit/primitives/content/code';
 import { List, type ListProps } from '@repo/kit/primitives/lists/list';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { oldSideLabel } from '../../view/changes-images';
 import {
@@ -16,6 +16,7 @@ import {
 } from '../../view/changes-items';
 import type {
   ChangedFile,
+  ChangesDiffReads,
   ChangesViewProps,
 } from '../../view/changes-view-props';
 import { fileHunks } from '../../view/file-hunks';
@@ -27,7 +28,7 @@ import {
   type ShownLines,
 } from './changes-file-rows';
 import { type FoldScroll, useFoldScroll } from './use-fold-scroll';
-import { useOpenFiles } from './use-open-files';
+import { type OpenFiles, useOpenFiles } from './use-open-files';
 
 const changedFilesLabel = 'Changed files';
 
@@ -66,7 +67,9 @@ const identity = {
  * Later pages load as the end comes into view, with one spinner at the list's end.
  */
 export function FileList(props: FileListProps): React.JSX.Element {
-  const { folded, ...rows } = useRows(props);
+  const open = useOpenFiles(props);
+  const reads = useDiffReads(props, open.folded);
+  const rows = useRows({ ...props, ...reads }, open);
   const diffHeight = useDiffContentHeight();
 
   // A long scrolled file must never stand in for the height of the unmeasured diffs above it.
@@ -81,40 +84,39 @@ export function FileList(props: FileListProps): React.JSX.Element {
       : undefined;
   };
 
-  useFirstDiffPages(props, folded);
-
   return (
     <List<ChangesItem>
       {...rows}
       {...identity}
-      {...listEnd(props, folded)}
+      {...listEnd({ ...props, ...reads }, open.folded)}
       header={props.header}
       getFixedItemSize={getFixedItemSize}
       // Legend List invalidates fixed sizes from extraData when pages or spacing change.
-      extraData={{ context: rows.extraData, diffs: props.diffs, diffHeight }}
+      extraData={{ context: rows.extraData, diffs: reads.diffs, diffHeight }}
     />
   );
 }
 
-function useFirstDiffPages(
-  {
-    files,
-    diffs,
-    onLoadDiff,
-  }: Pick<FileListProps, 'files' | 'diffs' | 'onLoadDiff'>,
-  folded: ReadonlySet<string>,
-): void {
-  useEffect(() => {
-    const unread = files.filter(
-      ({ path }) => !folded.has(path) && !Object.hasOwn(diffs, path),
-    );
+const emptyDiffs: ChangesDiffReads['diffs'] = {};
 
-    for (const { path } of unread) onLoadDiff(path, 1);
-  }, [files, diffs, folded, onLoadDiff]);
+const ignore = (): void => {};
+
+function useDiffReads(
+  { files, useDiffs, diffs = emptyDiffs, onLoadDiff = ignore }: FileListProps,
+  folded: ReadonlySet<string>,
+): ChangesDiffReads {
+  const paths = useMemo(
+    () => files.filter(({ path }) => !folded.has(path)).map(({ path }) => path),
+    [files, folded],
+  );
+
+  const useReads =
+    useDiffs ?? ((): ChangesDiffReads => ({ diffs, onLoadDiff }));
+
+  return useReads(paths);
 }
 
 interface Rows {
-  folded: ReadonlySet<string>;
   ref: FoldScroll['ref'];
   items: ChangesItem[];
   stickyHeaderIndices: number[];
@@ -181,8 +183,10 @@ const useRenderItem = (context: RowContext): Rows['renderItem'] =>
     [context],
   );
 
-function useRows(props: FileListProps): Rows {
-  const open = useOpenFiles(props);
+function useRows(
+  props: FileListProps & ChangesDiffReads,
+  open: OpenFiles,
+): Rows {
   const shown = useShownLines();
   const { ref, setOpen } = useFoldScroll(open.setOpen);
 
@@ -197,7 +201,6 @@ function useRows(props: FileListProps): Rows {
   });
 
   return {
-    folded: open.folded,
     ref,
     items: lists.items,
     stickyHeaderIndices: lists.sticky,
@@ -208,7 +211,7 @@ function useRows(props: FileListProps): Rows {
 }
 
 function useListItems(
-  props: Pick<FileListProps, 'files' | 'diffs'>,
+  props: Pick<FileListProps, 'files'> & Pick<ChangesDiffReads, 'diffs'>,
   folded: ReadonlySet<string>,
   lines: ReadonlySet<string>,
 ): ChangesItems {
@@ -225,7 +228,8 @@ function useListItems(
   }, [keep, props.files, folded, props.diffs, lines]);
 }
 
-type EndProps = Pick<FileListProps, 'moreFiles' | 'onLoadMoreFiles' | 'diffs'>;
+type EndProps = Pick<FileListProps, 'moreFiles' | 'onLoadMoreFiles'> &
+  Pick<ChangesDiffReads, 'diffs'>;
 
 const isLoadingMore = (
   props: EndProps,
