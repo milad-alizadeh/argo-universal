@@ -25,6 +25,7 @@ export const promptComposerProps = (
 ): ComposerProps => ({
   ...composerDraftProps(props),
   slashCommands: props.slashCommands,
+  status: props.status,
   ...attachOf(props),
   onSend: props.onSend,
   configuration: configurationOf(props),

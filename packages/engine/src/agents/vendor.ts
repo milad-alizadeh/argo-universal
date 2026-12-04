@@ -156,7 +156,7 @@ const accountUsage = new Map<string | undefined, AccountReader>([
 ]);
 
 export function accountUsageOf(
-  launch: AgentLaunch,
+  launch: Pick<AgentLaunch, 'registryId' | 'env'>,
 ): AccountUsageReader | undefined {
   const reader = accountUsage.get(launch.registryId);
 

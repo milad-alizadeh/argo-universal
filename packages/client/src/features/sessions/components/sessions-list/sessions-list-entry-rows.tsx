@@ -7,7 +7,7 @@ import {
 } from './sessions-list-collapsed';
 import { useListEntries } from './sessions-list-entries-state';
 import type { SessionsListProps } from './sessions-list-props';
-import { useAnimateReorder } from './sessions-list-reorder';
+import { useFadeRowsOnReorder } from './sessions-list-reorder';
 import {
   type ListRowData,
   type SessionRowContext,
@@ -83,8 +83,6 @@ function renderEntry(
 }
 
 export interface ListRows {
-  // Whether the list is moving rows now.
-  animating: boolean;
   items: SessionsListEntry[];
   extraData: ListRowData & {
     collapsed: ReadonlySet<string>;
@@ -131,7 +129,7 @@ type RowInputs = RenderInputs & { entries: SessionsListEntry[] };
 function useRowInputs(props: SessionsListProps): RowInputs {
   const collapsedProjects = useCollapsedProjects(props);
   const entries = useListEntries(props, collapsedProjects.collapsed);
-  const animating = useAnimateReorder(entries);
+  const animating = useFadeRowsOnReorder(entries);
   const rows = useListRowData(props);
 
   return { collapsedProjects, entries, animating, rows };
@@ -141,7 +139,6 @@ export function useListRows(props: SessionsListProps): ListRows {
   const input = useRowInputs(props);
 
   return {
-    animating: input.animating,
     items: input.entries,
     extraData: useExtraData(input.rows, input.collapsedProjects),
     renderItem: useRenderItem(props, input),

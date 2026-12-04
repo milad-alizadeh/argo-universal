@@ -137,6 +137,14 @@ export class FakePlay {
         return this.devices.get(deviceKey(device));
       },
       holder: async (device) => this.holders.get(deviceKey(device)),
+      claimedBy: async (checkout) =>
+        [...this.holders]
+          .flatMap(([key, holder]) =>
+            holder.checkoutPath === checkout.checkoutPath
+              ? [key.split('|')[0] ?? '']
+              : [],
+          )
+          .at(-1),
       claim: async (device, checkout) => {
         this.calls.push(`claim ${device.udid} ${checkout.checkoutPath}`);
         this.holders.set(deviceKey(device), checkout);

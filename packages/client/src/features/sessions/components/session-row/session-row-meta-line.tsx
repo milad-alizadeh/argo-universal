@@ -80,7 +80,11 @@ export function sessionMetaLine(
       pointerEvents="box-none"
       className="min-w-0 shrink flex-row items-center gap-3"
     >
-      {callDetail && <ListItemInert>{callDetail}</ListItemInert>}
+      {callDetail && (
+        <ListItemInert>
+          <View className="shrink-0">{callDetail}</View>
+        </ListItemInert>
+      )}
       {hasItems && <FittedMetaLine {...line} />}
     </View>
   );

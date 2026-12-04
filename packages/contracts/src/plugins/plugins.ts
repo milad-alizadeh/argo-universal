@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WebUrl } from './account-calls';
 import { validateAccountCapabilities } from './account-manifest';
 import { AccountHost, PluginCapability } from './capabilities';
 import { DeclaredContributions } from './declared-slots';
@@ -66,7 +67,11 @@ export const PluginManifest = z
         accounts: z
           .array(
             z.strictObject(
-              { host: AccountHost, page: PluginPath },
+              {
+                host: AccountHost,
+                page: PluginPath,
+                manageUrl: WebUrl.optional(),
+              },
               {
                 error: ({ input }) =>
                   typeof input === 'string'

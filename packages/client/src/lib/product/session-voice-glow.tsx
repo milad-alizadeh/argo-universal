@@ -1,7 +1,15 @@
 import { useAnimatedStyle } from '@repo/kit/animated-hooks';
 import { VoiceGlow } from '@repo/kit/primitives/status/voice-glow';
 import type * as React from 'react';
-import { Dimensions, Platform, StyleSheet, type ViewStyle } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import {
+  Dimensions,
+  Platform,
+  StyleSheet,
+  View,
+  type ViewInstance,
+  type ViewStyle,
+} from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { InFrameBackdrop } from './frame-backdrop';
@@ -30,50 +38,98 @@ export function SessionGlow({
   );
 }
 
-// Draw above the Feed's native surface. Counter the keyboard padding so the glow stays at the screen edge.
-export function IosSessionGlow({
+interface ScreenReach {
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+const noReach: ScreenReach = { bottom: 0, left: 0, right: 0 };
+
+const sameReach = (a: ScreenReach, b: ScreenReach): boolean =>
+  a.bottom === b.bottom && a.left === b.left && a.right === b.right;
+
+interface ScreenReachMeasure {
+  reach: ScreenReach;
+  attach: (view: ViewInstance | null) => void;
+  measure: () => void;
+}
+
+interface WindowBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function reachOf(box: WindowBox): ScreenReach {
+  const screen = Dimensions.get('screen');
+
+  return {
+    bottom: Math.max(0, screen.height - box.y - box.height),
+    left: Math.max(0, box.x),
+    right: Math.max(0, screen.width - box.x - box.width),
+  };
+}
+
+function useScreenReach(): ScreenReachMeasure {
+  const stage = useRef<ViewInstance | null>(null);
+  const [reach, setReach] = useState(noReach);
+
+  const measure = useCallback(() => {
+    stage.current?.measureInWindow((...[x, y, width, height]) => {
+      const next = reachOf({ x, y, width, height });
+
+      setReach((previous) => (sameReach(previous, next) ? previous : next));
+    });
+  }, []);
+
+  const attach = useCallback((view: ViewInstance | null) => {
+    stage.current = view;
+  }, []);
+
+  return { reach, attach, measure };
+}
+
+export function PhoneSessionGlow({
   conversation,
   cover,
-  stageBottom,
   keyboardInset,
 }: SessionGlowProps & {
-  stageBottom?: number;
   keyboardInset?: number;
 }): React.JSX.Element {
   const clearance = useKeyboardClearance(keyboardInset);
-
-  const bottomExtension = useBottomExtension(keyboardInset, stageBottom);
+  const { reach, attach, measure } = useScreenReach();
+  const { bottom: safeBottom } = useSafeAreaInsets();
 
   const placement = useAnimatedStyle<ViewStyle>(() => ({
-    transform: [{ translateY: clearance.get() }],
+    // iOS stays below the keyboard. Android follows the resized stage above it.
+    bottom: ios
+      ? -Math.max(reach.bottom, clearance.get() + (keyboardInset ?? 0))
+      : -Math.min(reach.bottom, safeBottom),
   }));
 
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[StyleSheet.absoluteFill, placement]}
-    >
-      <VoiceGlow
-        active={conversation !== undefined}
-        bottomCover={cover}
-        bottomExtension={bottomExtension}
+    <>
+      <View
+        ref={attach}
+        collapsable={false}
+        onLayout={measure}
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
       />
-    </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { left: -reach.left, right: -reach.right },
+          placement,
+        ]}
+      >
+        <VoiceGlow active={conversation !== undefined} bottomCover={cover} />
+      </Animated.View>
+    </>
   );
 }
 
-function useBottomExtension(
-  keyboardInset?: number,
-  stageBottom?: number,
-): number {
-  const { bottom } = useSafeAreaInsets();
-
-  if (keyboardInset !== undefined) return keyboardInset;
-
-  return stageBottom === undefined
-    ? 0
-    : Math.min(
-        bottom,
-        Math.max(0, Dimensions.get('screen').height - stageBottom),
-      );
-}
+const ios = Platform.OS === 'ios';

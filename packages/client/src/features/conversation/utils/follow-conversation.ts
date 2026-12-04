@@ -1,4 +1,5 @@
 import type { Conversation, ConversationStatus } from '@repo/contracts';
+import { appConversation } from '../stores/app-conversation';
 import type {
   ConversationConnection,
   ConversationMutes,
@@ -61,6 +62,8 @@ class ConversationFollower {
     { online = true, active = true, failed }: ConnectionStatus = {},
   ): void => {
     this.status = status;
+
+    if (status.ended) appConversation.forgetEnded(status.ended.conversationId);
     this.reopen = reopen;
 
     if ((this.online && !online) || (!this.active && active))

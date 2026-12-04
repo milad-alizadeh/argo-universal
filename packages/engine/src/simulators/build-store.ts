@@ -113,6 +113,17 @@ export class FolderBuildStore implements BuildStore {
     return (await this.index())[deviceKey(device)]?.checkout;
   }
 
+  public async claimedBy(checkout: RunCheckout): Promise<string | undefined> {
+    const claimed = Object.entries(await this.index()).filter(
+      ([, { checkout: holder }]) =>
+        holder?.projectId === checkout.projectId &&
+        holder.checkoutPath === checkout.checkoutPath,
+    );
+
+    // The device key is `udid|bundleId`; a udid holds no `|`.
+    return claimed.at(-1)?.[0].split('|')[0];
+  }
+
   public async claim(
     device: BuildOnDevice,
     checkout: RunCheckout,

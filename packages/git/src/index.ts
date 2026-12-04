@@ -2,6 +2,8 @@ export * from './changes';
 
 export { createCheckout } from './checkout';
 
+export { restoreMissingCheckout } from './checkout-restore';
+
 export {
   resolveCheckoutBase,
   resolveWorktreeBaseBranch,

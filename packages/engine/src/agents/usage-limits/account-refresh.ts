@@ -1,96 +1,120 @@
-import { setTimeout as delay } from 'node:timers/promises';
-import type { AgentAuthSubject, UsageLimit } from '@repo/contracts';
+import type { UsageLimit } from '@repo/contracts';
 import { readAccountUsage } from '../account-usage-process';
-import type { AccountUsageReader } from '../account-usage-protocol';
 import type { AgentLaunch } from '../agent-launch';
 import { accountUsageOf } from '../vendor';
-import { type UsageLimits, subjectKey } from './usage-limits';
+import type { UsageLimits } from './usage-limits';
 
-const refreshIntervalMs = 30_000;
+// While a Turn of an Agent runs, its account is read this often.
+const turnPollMs = 300_000;
 
-type Request = {
-  launch: AgentLaunch;
-  signal: AbortSignal;
-  reason: 'open' | 'turn';
-};
+// An attempt or reading this young answers a question without another read.
+const reuseMs = 60_000;
 
-type Refresh = {
-  at: number;
-  signal: AbortSignal;
-  pending: boolean;
-};
+// Reaching the Agent's program, which may first install it, takes longer than the read itself.
+const readDeadlineMs = 60_000;
 
-type Read = {
-  request: Request;
-  reader: AccountUsageReader;
-  subject: AgentAuthSubject;
-};
+// The Installed Agent's own launch: a read has no Session or Project.
+export type AccountLaunch = (
+  agent: string,
+  signal: AbortSignal,
+) => Promise<AgentLaunch>;
 
-function stillPending(refresh: Refresh | undefined): boolean {
-  if (!refresh) return false;
+type Poll = { turns: number; timer: ReturnType<typeof setInterval> };
 
-  return refresh.pending && !refresh.signal.aborted;
-}
+function isFresh(limits: readonly UsageLimit[], now: number): boolean {
+  const taken = limits.flatMap((limit) =>
+    limit.observed === 'snapshot' ? [Date.parse(limit.observedAt)] : [],
+  );
 
-function waitForRefresh(previous: Refresh | undefined): number {
-  if (!previous || previous.signal.aborted) return 0;
-
-  return Math.max(0, previous.at + refreshIntervalMs - Date.now());
-}
-
-function shouldSkipOpen(wait: number, reason: Request['reason']): boolean {
-  return wait > 0 && reason === 'open';
+  return taken.length > 0 && now - Math.max(...taken) < reuseMs;
 }
 
 export class AccountUsageRefresh {
-  private readonly latest = new Map<string, Refresh>();
+  private readonly polls = new Map<string, Poll>();
+  private readonly reads = new Map<string, Promise<void>>();
+  // Kept even when the read yields nothing, so an Agent that cannot be read is not retried on every call.
+  private readonly attempts = new Map<string, number>();
+  private launchOf: AccountLaunch = () =>
+    Promise.reject(new Error('No account launch is provided'));
   public constructor(private readonly limits: UsageLimits) {}
 
-  public request(request: Request): void {
-    const { launch, signal } = request;
-    const reader = accountUsageOf(launch);
-
-    if (!reader || signal.aborted) return;
-    const subject = { agent: launch.agentId, projectId: launch.projectId };
-
-    this.schedule({ request, reader, subject });
+  public provideLaunch(launchOf: AccountLaunch): void {
+    this.launchOf = launchOf;
   }
-  private schedule(read: Read): void {
-    const key = subjectKey(read.subject);
-    const previous = this.latest.get(key);
 
-    if (stillPending(previous)) return;
-    const wait = waitForRefresh(previous);
+  // Settles when the Agent's reading is stored; callers of one Agent share one read.
+  public refreshNow(agent: string): Promise<void> {
+    const shared = this.reads.get(agent);
 
-    if (shouldSkipOpen(wait, read.request.reason)) return;
-    this.start(read, { key, wait });
+    if (shared) return shared;
+    const now = Date.now();
+
+    if (now - (this.attempts.get(agent) ?? -Infinity) < reuseMs)
+      return Promise.resolve();
+
+    if (isFresh(this.limits.read({ agent }).limits, now))
+      return Promise.resolve();
+
+    this.attempts.set(agent, now);
+
+    const read = this.read(agent)
+      .catch(() => {
+        // A failed read leaves the stored reading to answer.
+      })
+      .finally(() => this.reads.delete(agent));
+
+    this.reads.set(agent, read);
+
+    return read;
   }
-  private start(
-    read: Read,
-    { key, wait }: { key: string; wait: number },
-  ): void {
-    const { signal } = read.request;
-    const refresh = { at: Date.now() + wait, signal, pending: wait > 0 };
-    this.latest.set(key, refresh);
+  private async read(agent: string): Promise<void> {
+    const signal = AbortSignal.timeout(readDeadlineMs);
+    const launch = await this.launchOf(agent, signal);
 
-    void this.run(read, refresh, wait).catch(() => {
-      // A failed read leaves the latest account and ACP readings available.
-    });
+    try {
+      const reader = accountUsageOf(launch);
+
+      const readings =
+        reader && (await readAccountUsage(launch, reader, signal));
+
+      if (readings) await this.limits.publishAccount({ agent }, readings);
+    } finally {
+      launch.release?.();
+    }
   }
-  private async run(read: Read, refresh: Refresh, wait: number): Promise<void> {
-    const { launch, signal } = read.request;
 
-    if (wait > 0) await delay(wait, undefined, { signal, ref: false });
-    refresh.pending = false;
-    const readings = await readAccountUsage(launch, read.reader, signal);
+  /*
+   * Reads the Agent's account every few minutes while any of its Turns runs, and once when a Turn ends.
+   * The returned function ends this Turn; the last Turn of an Agent to end stops its poll.
+   */
+  public trackTurn(agent: string): () => void {
+    const poll = this.polls.get(agent) ?? this.startPoll(agent);
+    poll.turns += 1;
 
-    if (signal.aborted) return;
-    this.publish(read.subject, readings);
+    let ended = false;
+
+    return () => {
+      if (ended) return;
+      ended = true;
+      poll.turns -= 1;
+
+      if (poll.turns === 0) this.stopPoll(agent);
+      void this.refreshNow(agent);
+    };
   }
-  private publish(
-    subject: AgentAuthSubject,
-    readings: UsageLimit[] | undefined,
-  ): void {
-    if (readings) this.limits.publishAccount(subject, readings);
+  private startPoll(agent: string): Poll {
+    const timer = setInterval(() => {
+      void this.refreshNow(agent);
+    }, turnPollMs);
+
+    const poll = { turns: 0, timer };
+
+    this.polls.set(agent, poll);
+
+    return poll;
+  }
+  private stopPoll(agent: string): void {
+    clearInterval(this.polls.get(agent)?.timer);
+    this.polls.delete(agent);
   }
 }

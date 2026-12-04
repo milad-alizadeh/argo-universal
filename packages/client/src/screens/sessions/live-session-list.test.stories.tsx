@@ -2,7 +2,7 @@ import { renderCounter } from '@repo/kit/mocks/render-counts';
 import { activeSessions, projectsList } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Profiler } from 'react';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   type LiveSessionListFixture,
   LiveSessionListPreview,
@@ -219,5 +219,109 @@ export const SameProjectOnTwoPairedServers: Story = {
     });
     await expect(fixture.macBookPro.listReads()).toBe(1);
     await expect(fixture.macMini.listReads()).toBe(1);
+  },
+};
+
+const selectedAttribute = 'aria-selected';
+
+export const HidesTabsWithOneServer: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const canvas = await openedList(
+      mount,
+      canvasElement,
+      liveSessionListFixture(),
+    );
+
+    await expect(canvas.queryByRole('tablist')).toBeNull();
+  },
+};
+
+export const StartsNewSessionOnTheSelectedServer: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const calls: string[] = [];
+    const openNewSession = 'open New Session';
+
+    await mount(
+      <TwoServerSessionListPreview
+        fixture={twoServerFixture()}
+        look={(id) => calls.push(id)}
+        navigate={() => calls.push(openNewSession)}
+      />,
+    );
+    const canvas = within(canvasElement);
+
+    const newSession = await canvas.findByRole('button', {
+      name: 'New Session',
+    });
+
+    await userEvent.click(newSession);
+    await expect(calls).toEqual([openNewSession]);
+    calls.length = 0;
+
+    await userEvent.click(
+      await canvas.findByRole('tab', { name: /^Mac mini/ }),
+    );
+    await expect(calls).toEqual([]);
+    await userEvent.click(newSession);
+    await expect(calls).toEqual(['mac-mini', openNewSession]);
+  },
+};
+
+export const FiltersSessionsByServer: Story = {
+  play: async ({ mount, canvasElement }) => {
+    await mount(<TwoServerSessionListPreview fixture={twoServerFixture()} />);
+    const canvas = within(canvasElement);
+    const all = await canvas.findByRole('tab', { name: /^All$/ });
+    const mini = await canvas.findByRole('tab', { name: /^Mac mini/ });
+    const local = await canvas.findByRole('tab', { name: /^This computer/ });
+
+    const remoteRow = await canvas.findByRole('button', {
+      name: /Research · GPT-Live voice accent, Mac mini/,
+    });
+
+    const [localRow] = await canvas.findAllByRole('button', {
+      name: (name) => name.startsWith(firstTitle),
+    });
+
+    if (!localRow) throw new Error('Recorded catalog needs a local Session');
+
+    await expect(all).toHaveAttribute(selectedAttribute, 'true');
+    await expect(
+      canvas.queryByRole('tab', { name: /^MacBook Pro/ }),
+    ).toBeNull();
+    await expect(within(remoteRow).queryByText('Mac mini')).toBeNull();
+    await expect(within(localRow).queryByText('MacBook Pro')).toBeNull();
+    await expect(localRow).not.toHaveAccessibleName(/MacBook Pro/);
+
+    await userEvent.click(mini);
+    await expect(mini).toHaveAttribute(selectedAttribute, 'true');
+    await expect(
+      await canvas.findByRole('button', {
+        name: new RegExp(miniSession.title),
+      }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        canvas.queryAllByRole('button', { name: new RegExp(firstTitle) }),
+      ).toHaveLength(0),
+    );
+
+    await userEvent.click(local);
+    await expect(local).toHaveAttribute(selectedAttribute, 'true');
+    await expect(
+      await canvas.findAllByRole('button', { name: new RegExp(firstTitle) }),
+    ).not.toHaveLength(0);
+    await waitFor(() =>
+      expect(
+        canvas.queryByRole('button', { name: new RegExp(miniSession.title) }),
+      ).toBeNull(),
+    );
+
+    await userEvent.keyboard('{Home}');
+    await expect(all).toHaveFocus();
+    await expect(all).toHaveAttribute(selectedAttribute, 'true');
+    await expect(
+      await canvas.findAllByRole('button', { name: new RegExp(firstTitle) }),
+    ).not.toHaveLength(0);
   },
 };

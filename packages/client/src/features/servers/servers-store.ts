@@ -3,6 +3,7 @@ import { type AppServer, ownAppServer, pairedAppServer } from './app-server';
 import {
   forgetKnownServer,
   keepKnownServer,
+  keepKnownServerName,
   keepLookedAtServer,
   loadKnownServers,
   loadLookedAtServer,
@@ -25,6 +26,8 @@ export interface ServersStore {
   look: (id: string) => void;
   // Lists a Server this Device has just paired with, keeps it, and shows it; its Connection opens at once.
   add: (server: KnownServer) => void;
+  // The current name reported by an authenticated paired Server.
+  reportName: (id: string, name: string) => void;
   // Forgets a Server this Device has unpaired from; the App looks at its own Server if it was showing that one. The own Server cannot be removed.
   remove: (id: string) => void;
 }
@@ -103,6 +106,20 @@ class AppServersStore implements ServersStore {
     void forgetServerHistory(id);
 
     for (const forget of this.hooks.onForgotten) forget(id);
+  };
+
+  public readonly reportName = (id: string, reported: string): void => {
+    const name = reported.trim();
+    const server = this.snapshot.servers.find((entry) => entry.id === id);
+
+    if (!server || server.serverDevice || !name || server.name === name) return;
+
+    const servers = this.snapshot.servers.map((entry) =>
+      entry === server ? { ...entry, name } : entry,
+    );
+
+    this.set({ ...this.snapshot, servers });
+    keepKnownServerName(id, name);
   };
 
   private set(next: ServersSnapshot): void {

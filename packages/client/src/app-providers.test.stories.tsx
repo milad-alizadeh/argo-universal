@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { ConnectionMock, NoServerMock } from './app-providers.mocks';
-import { mockWebSocket } from './websocket-report.mocks';
+import {
+  mockWebSocket,
+  pairedComputerName,
+  pairedIp,
+  pairedPort,
+} from './websocket-report.mocks';
 
 const oneOpenConnection = 'Open Connections: 1';
 
@@ -32,19 +37,43 @@ export const ClosesItsConnectionOnUnmount: Story = {
 const keptServersKey = 'known-servers';
 
 // A Server this Device has paired with, as Pairing kept it; the App only reads the list.
-const keepPairedServer = (): (() => void) => {
+const keepPairedServerAt = (host: string, name: string): (() => void) => {
   window.localStorage.setItem(
     keptServersKey,
     JSON.stringify([
       {
-        name: 'Studio',
+        name,
         key: 'studio-key',
-        address: { host: 'studio.local', port: 7339 },
+        address: { host, port: pairedPort },
       },
     ]),
   );
 
   return () => window.localStorage.removeItem(keptServersKey);
+};
+
+const keepPairedServer = (): (() => void) =>
+  keepPairedServerAt('studio.local', 'Studio');
+
+export const ReplacesAStoredAddressWithTheServerName: Story = {
+  beforeEach: () => keepPairedServerAt(pairedIp, pairedIp),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
+    await expect(
+      await canvas.findByRole('button', {
+        name: `Look at ${pairedComputerName}`,
+      }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(window.localStorage.getItem(keptServersKey)).toContain(
+        `"name":"${pairedComputerName}"`,
+      ),
+    );
+    await expect(window.localStorage.getItem(keptServersKey)).toContain(
+      `"host":"${pairedIp}"`,
+    );
+    await expect(canvas.getByText(noClosedConnections)).toBeVisible();
+  },
 };
 
 /*

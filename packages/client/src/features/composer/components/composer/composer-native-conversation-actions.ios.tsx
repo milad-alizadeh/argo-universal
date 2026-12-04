@@ -20,6 +20,7 @@ import {
   glassEffect,
   glassEffectId,
   shapes,
+  symbolEffect,
 } from '@expo/ui/swift-ui/modifiers';
 import { useNativeTheme } from '@repo/kit/native-theme';
 import { liquidGlassAvailable } from '@repo/kit/primitives/content/liquid-glass';
@@ -217,6 +218,7 @@ function ConversationGlassRow({
             namespace={namespace}
             action={primary}
             diameter={diameter}
+            breathing={phase === glassPhase.connecting}
           />
         )}
         {pointerSlot && (
@@ -263,14 +265,22 @@ function GlassField({
   );
 }
 
+// While the call connects, End's X breathes with SF Symbols' own effect until it connects.
+const breathe = symbolEffect(
+  { effect: 'breathe', style: 'pulse' },
+  { options: { repeat: 'continuous' } },
+);
+
 function GlassAction({
   action,
   namespace,
   diameter,
+  breathing = false,
 }: {
   action: Action;
   namespace: string;
   diameter: number;
+  breathing?: boolean;
 }): JSX.Element {
   const { colors } = useNativeTheme();
 
@@ -297,6 +307,7 @@ function GlassAction({
           frame({ width: diameter, height: diameter }),
           contentShape(shapes.circle()),
           contentTransition('opacity'),
+          ...(breathing ? [breathe] : []),
         ]}
       >
         <NativeSymbol

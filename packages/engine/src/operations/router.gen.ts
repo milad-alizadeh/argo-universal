@@ -61,6 +61,17 @@ export function generatedOperations(runner: OperationRunner) {
             connectionSignal: ctx.connection.signal,
           }),
         ),
+      getUsage: publicProcedure
+        .input(operations['agent.getUsage'].params)
+        .output(operations['agent.getUsage'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'agent.getUsage',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
       getTodoList: publicProcedure
         .input(operations['agent.getTodoList'].params)
         .output(operations['agent.getTodoList'].result)
