@@ -241,11 +241,26 @@ function scriptTarget(
   };
 }
 
-function scripts({ checkoutPath, apps, file }: TargetSources): Found[] {
-  const taken = new Set(file.configurations.map(({ name }) => name));
+type UnsavedSources = Pick<TargetSources, 'apps' | 'checkoutPath'> & {
+  taken: Set<string>;
+};
+
+function unsavedSources({
+  apps,
+  file,
+  checkoutPath,
+}: TargetSources): UnsavedSources {
+  return {
+    apps: apps.filter(({ devClient }) => devClient),
+    taken: new Set(file.configurations.map(({ name }) => name)),
+    checkoutPath,
+  };
+}
+
+function scripts(sources: TargetSources): Found[] {
+  const { apps, taken, checkoutPath } = unsavedSources(sources);
 
   return apps
-    .filter(({ devClient }) => devClient)
     .flatMap((app) => appScripts(app, checkoutPath, taken))
     .sort(
       ({ target: left }, { target: right }) =>
@@ -260,35 +275,33 @@ const discoveredCommands: Record<MobileApp['kind'], string> = {
 };
 
 // An app with a development client and nothing that says how to start it, found by looking only.
-function discovered({ checkoutPath, apps, file }: TargetSources): Found[] {
-  const taken = new Set(file.configurations.map(({ name }) => name));
+function discovered(sources: TargetSources): Found[] {
+  const { apps, taken, checkoutPath } = unsavedSources(sources);
 
-  return apps
-    .filter(({ devClient }) => devClient)
-    .map((app) => ({
-      ready: false,
-      target: targetOf(
-        app,
-        { checkoutPath },
-        {
-          id: `found:${where(checkoutPath, app.folder)}`,
-          source: 'discovered',
-          how: discoveredCommands[app.kind],
-          run: {
-            name: freeName(
-              taken,
-              `${basename(app.folder)}-${app.kind === 'expo' ? 'expo' : 'metro'}`,
-            ),
-            saved: false,
-            draft: {
-              command: discoveredCommands[app.kind],
-              cwd: where(checkoutPath, app.folder),
-              env: {},
-            },
+  return apps.map((app) => ({
+    ready: false,
+    target: targetOf(
+      app,
+      { checkoutPath },
+      {
+        id: `found:${where(checkoutPath, app.folder)}`,
+        source: 'discovered',
+        how: discoveredCommands[app.kind],
+        run: {
+          name: freeName(
+            taken,
+            `${basename(app.folder)}-${app.kind === 'expo' ? 'expo' : 'metro'}`,
+          ),
+          saved: false,
+          draft: {
+            command: discoveredCommands[app.kind],
+            cwd: where(checkoutPath, app.folder),
+            env: {},
           },
         },
-      ),
-    }));
+      },
+    ),
+  }));
 }
 
 /*
