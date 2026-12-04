@@ -12,18 +12,16 @@ export async function restoreMissingCheckout(
   projectPath: string,
   checkout: Checkout,
   signal?: AbortSignal,
-): Promise<boolean> {
+): Promise<void> {
   const { path, branch } = checkout;
 
-  if (!branch || !path || existsSync(path)) return false;
+  if (!branch || existsSync(path)) return;
 
   if (!(await listBranches(projectPath, signal)).branches.includes(branch))
-    return false;
+    return;
 
   // Git still lists a worktree whose folder is gone, and would refuse to add its branch again.
   await git(projectPath, ['worktree', 'prune'], signal);
   await mkdir(dirname(path), { recursive: true });
   await git(projectPath, ['worktree', 'add', '--', path, branch], signal);
-
-  return true;
 }

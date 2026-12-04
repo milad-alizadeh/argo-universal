@@ -1,15 +1,14 @@
 import type { SessionConfigOption } from '@repo/contracts';
-import { restoreMissingCheckout } from '@repo/git';
 import type { AcpSessionLease } from '../agents';
 import { attachmentsFolderIn, blobsFolderIn } from '../blob';
 import { publishTurnContent, type FeedActorRef } from '../feed';
-import { readProjectPath } from '../projects';
 import { readAcpConfiguration } from './acp/acp-configuration';
 import type {
   AcpPromptRequest as PromptRequest,
   AcpPromptResponse as PromptResponse,
 } from './acp/prompts/prompt-types';
 import { commitLocalPrompt } from './acp/prompts/submission';
+import { restoreOwnedCheckout } from './restore-checkout';
 import type { SessionContext } from './session-context';
 
 export type OpenedAcpSession = {
@@ -129,11 +128,7 @@ export const promptAcp = async (
 export const openAcp = async (
   context: SessionContext,
 ): Promise<OpenedAcpSession> => {
-  // The Agent refuses a cwd that is gone, so a Session's worktree comes back from its branch first.
-  await restoreMissingCheckout(
-    readProjectPath(context.input.database, context.projectId),
-    context.checkout,
-  );
+  await restoreOwnedCheckout(context.input.database, context);
 
   const lease = await context.acpLifetime.open(context);
 

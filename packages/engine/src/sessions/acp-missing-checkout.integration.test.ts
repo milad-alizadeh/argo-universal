@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import type {
   NewSessionRequest,
   ResumeSessionRequest,
@@ -11,14 +11,14 @@ import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 
 type Host = Awaited<ReturnType<typeof startAcpEngine>>;
 
-type Located = { path: string; branch: string | null; project: string };
+type Located = { path: string; branch: string | null; projectPath: string };
 
 const locate = (host: Host, sessionId: string): Located => {
   const row = host.database
     .select({
       path: session.checkoutPath,
       branch: session.checkoutBranch,
-      project: project.path,
+      projectPath: project.path,
     })
     .from(session)
     .innerJoin(project, eq(project.id, session.projectId))
@@ -30,45 +30,52 @@ const locate = (host: Host, sessionId: string): Located => {
   return row;
 };
 
-// A worktree removed behind the Server's back, as `git worktree remove --force` does.
-const removeWorktreeBehindServer = async ({
-  path,
-  project: projectPath,
-}: Located): Promise<void> => {
-  await gitIn(projectPath)('worktree', 'remove', '--force', path);
-};
+// Two ways a worktree goes behind the Server's back: Git forgets it, or only its folder is deleted and Git still lists it.
+const removals = {
+  'git worktree remove': async ({
+    path,
+    projectPath,
+  }: Located): Promise<void> => {
+    await gitIn(projectPath)('worktree', 'remove', '--force', path);
+  },
+  'deleting the folder': ({ path }: Located): void => {
+    rmSync(path, { recursive: true, force: true });
+  },
+} satisfies Record<string, (located: Located) => Promise<void> | void>;
 
-it('re-creates a Session worktree that is gone from its branch before launching the Agent', async () => {
-  const first = await startAcpEngine({ steps: [] });
+it.each(Object.entries(removals))(
+  'opening a Session whose worktree went by %s re-creates it from its branch',
+  async (_, remove) => {
+    const first = await startAcpEngine({ steps: [] });
 
-  const { sessionId } = await first.caller.session.new({
-    ...emptySessionInput,
-    checkout: { type: 'worktree', baseBranch: 'main' },
-    prompt: [{ type: 'text', text: 'Start' }],
-  });
+    const { sessionId } = await first.caller.session.new({
+      ...emptySessionInput,
+      checkout: { type: 'worktree', baseBranch: 'main' },
+      prompt: [{ type: 'text', text: 'Start' }],
+    });
 
-  const located = locate(first, sessionId);
-  const { path, branch } = located;
-  await first.stop();
-  await removeWorktreeBehindServer(located);
-  expect(existsSync(path)).toBe(false);
+    const located = locate(first, sessionId);
+    await first.stop();
+    await remove(located);
+    expect(existsSync(located.path)).toBe(false);
 
-  const opened: Array<NewSessionRequest | ResumeSessionRequest> = [];
+    const opened: Array<NewSessionRequest | ResumeSessionRequest> = [];
 
-  const second = await startAcpEngine({
-    steps: [],
-    restartOver: first.home,
-    responses: {
-      'session/new': [{ requests: opened }],
-      'session/resume': [{ requests: opened }],
-    },
-  });
+    const second = await startAcpEngine({
+      steps: [],
+      restartOver: first.home,
+      responses: {
+        'session/new': [{ requests: opened }],
+        'session/resume': [{ requests: opened }],
+      },
+    });
 
-  await second.caller.session.open({ sessionId });
+    await second.caller.session.open({ sessionId });
 
-  expect({
-    cwd: opened.at(0)?.cwd,
-    exists: existsSync(path),
-    branch: (await gitIn(path)('branch', '--show-current')).trim(),
-  }).toEqual({ cwd: path, exists: true, branch });
-});
+    expect({
+      cwd: opened.at(0)?.cwd,
+      exists: existsSync(located.path),
+      branch: (await gitIn(located.path)('branch', '--show-current')).trim(),
+    }).toEqual({ cwd: located.path, exists: true, branch: located.branch });
+  },
+);
