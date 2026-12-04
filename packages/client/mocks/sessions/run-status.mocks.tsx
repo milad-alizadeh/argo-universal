@@ -5,6 +5,7 @@ import { createTRPCClient, type TRPCClient, type TRPCLink } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useEffect, useState, type JSX } from 'react';
 import { Button, Text } from 'react-native';
+import { z } from 'zod';
 import { ConnectionContext, TRPCProvider } from '#features/connection';
 import { useSessionRuns } from '../../src/screens/sessions/$id/use-session-runs';
 import { connectionOf } from '../feed/connection-link';
@@ -26,6 +27,8 @@ function snapshot(name: string): RunStatusResult {
   };
 }
 
+const RunSubject = z.object({ sessionId: z.string() });
+
 type Receive = (status: RunStatusResult) => void;
 
 interface RunServer {
@@ -40,19 +43,23 @@ function runServer(): RunServer {
 
   let held = false;
 
-  const link: TRPCLink<AppRouter> = () => () =>
-    observable((observer) => {
-      const send: Receive = (data) =>
-        observer.next({ result: { type: 'data', data } });
+  const link: TRPCLink<AppRouter> =
+    () =>
+    ({ op }) =>
+      observable((observer) => {
+        const send: Receive = (data) =>
+          observer.next({ result: { type: 'data', data } });
 
-      receivers.add(send);
+        receivers.add(send);
 
-      if (!held) send(snapshot('web'));
+        const subject = RunSubject.parse(op.input);
 
-      return (): void => {
-        receivers.delete(send);
-      };
-    });
+        if (!held) send(snapshot(subject.sessionId === 'B' ? 'worker' : 'web'));
+
+        return (): void => {
+          receivers.delete(send);
+        };
+      });
 
   const client = createTRPCClient<AppRouter>({ links: [link] });
 

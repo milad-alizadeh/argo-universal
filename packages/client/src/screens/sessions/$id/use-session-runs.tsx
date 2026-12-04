@@ -38,13 +38,21 @@ function useRunStatus(sessionId: string, active: boolean): RunStatusResult {
 
   const options = trpc.run.watchStatus.subscriptionOptions(
     { sessionId },
-    {
-      enabled: active,
-      onData: (status) => cache.setQueryData(options.queryKey, status),
-    },
+    { enabled: active },
   );
 
-  const stream = useSubscription(options);
+  const stream = useSubscription({
+    ...options,
+    // Bind the reply to the key that opened the stream, even during a change of Session or Server.
+    subscribe: (callbacks) =>
+      options.subscribe({
+        ...callbacks,
+        onData: (snapshot) => {
+          cache.setQueryData(options.queryKey, snapshot);
+          callbacks.onData?.(snapshot);
+        },
+      }),
+  });
 
   const status = useQuery<RunStatusResult>({
     queryKey: options.queryKey,
