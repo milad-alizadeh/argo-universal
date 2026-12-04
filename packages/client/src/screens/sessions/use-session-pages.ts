@@ -25,8 +25,6 @@ export type SessionPages = Pick<
   | 'onLoadMore'
   | 'onRefresh'
 > & {
-  // The Server has older pages the App has not read yet.
-  hasMore: boolean;
   progress: QueryProgress;
 };
 
@@ -92,7 +90,6 @@ export function useSessionPages(search: SessionsSearch): SessionPages {
     sessions: useUniqueSessions(sessions.data),
     loadMoreFailed: sessions.isFetchNextPageError,
     isFetchingNextPage: sessions.isFetchingNextPage,
-    hasMore: sessions.hasNextPage,
     onLoadMore: useLoadMore(sessions),
     onRefresh: useRefreshPages(sessions),
     progress: {

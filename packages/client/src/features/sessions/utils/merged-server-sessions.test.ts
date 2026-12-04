@@ -24,12 +24,10 @@ describe('mergeServerSessions', () => {
       {
         serverId: 'macbook',
         sessions: [session('perf', 90), session('chore', 40)],
-        hasMore: false,
       },
       {
         serverId: 'mini',
         sessions: [session('voice', 70), session('lights', 10)],
-        hasMore: false,
       },
     ]);
 
@@ -43,8 +41,8 @@ describe('mergeServerSessions', () => {
 
   it('names the Server each Session runs on', () => {
     const merged = mergeServerSessions([
-      { serverId: 'macbook', sessions: [session('perf', 90)], hasMore: false },
-      { serverId: 'mini', sessions: [session('voice', 70)], hasMore: false },
+      { serverId: 'macbook', sessions: [session('perf', 90)] },
+      { serverId: 'mini', sessions: [session('voice', 70)] },
     ]);
 
     expect(merged.serverIdOf.get(serverListKey('macbook', 'perf'))).toBe(
@@ -63,13 +61,11 @@ describe('mergeServerSessions', () => {
         sessions: [
           { ...session('macbook-session', 90), projectId: project.id },
         ],
-        hasMore: false,
       },
       {
         serverId: 'mini',
         remoteServerName: 'Mac mini',
         sessions: [{ ...session('mini-session', 80), projectId: project.id }],
-        hasMore: false,
       },
     ]);
 
@@ -90,17 +86,14 @@ describe('mergeServerSessions', () => {
       {
         serverId: 'macbook',
         sessions: [session('same', 90)],
-        hasMore: false,
       },
       {
         serverId: 'mini',
         sessions: [session('same', 80)],
-        hasMore: false,
       },
       {
         serverId: 'mini',
         sessions: [session('same', 80)],
-        hasMore: false,
       },
     ]);
 
@@ -111,28 +104,33 @@ describe('mergeServerSessions', () => {
     );
   });
 
-  it('holds back Sessions older than a Server’s unloaded pages could be', () => {
-    const merged = mergeServerSessions([
-      {
-        serverId: 'macbook',
-        sessions: [session('perf', 90), session('chore', 60)],
-        hasMore: true,
-      },
-      {
-        serverId: 'mini',
-        sessions: [session('voice', 70), session('lights', 10)],
-        hasMore: false,
-      },
-    ]);
+  it('keeps older Sessions from a paired Server when another Server’s rows arrive', () => {
+    const mini = {
+      serverId: 'mini',
+      sessions: [session('voice', 70), session('lights', 10)],
+    };
 
-    // The MacBook Pro's next page may hold Sessions active between 60 and 10, so the Mac mini's older row waits.
-    expect(originalIds(merged.sessions)).toEqual(['perf', 'voice', 'chore']);
+    const macbook = {
+      serverId: 'macbook',
+      sessions: [session('perf', 90), session('chore', 60)],
+    };
+
+    expect(originalIds(mergeServerSessions([mini]).sessions)).toEqual([
+      'voice',
+      'lights',
+    ]);
+    expect(originalIds(mergeServerSessions([macbook, mini]).sessions)).toEqual([
+      'perf',
+      'voice',
+      'chore',
+      'lights',
+    ]);
   });
 
-  it('does not hold the list back for a Server that has loaded nothing yet', () => {
+  it('lists Sessions while another Server has loaded nothing yet', () => {
     const merged = mergeServerSessions([
-      { serverId: 'macbook', sessions: [], hasMore: true },
-      { serverId: 'mini', sessions: [session('voice', 70)], hasMore: false },
+      { serverId: 'macbook', sessions: [] },
+      { serverId: 'mini', sessions: [session('voice', 70)] },
     ]);
 
     expect(originalIds(merged.sessions)).toEqual(['voice']);
