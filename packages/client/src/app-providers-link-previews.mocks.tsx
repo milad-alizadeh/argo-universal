@@ -10,7 +10,7 @@ import { FeedMediaProvider } from './features/feed';
 import { FeedVideo } from './features/feed/components/feed-media/feed-video';
 import { mockWebSocketRequests } from './websocket-report.mocks';
 
-export const videoHref = 'https://youtu.be/testing1234';
+const videoHref = 'https://youtu.be/testing1234';
 
 export const guideHref = 'https://example.com/guide';
 
