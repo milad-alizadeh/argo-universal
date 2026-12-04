@@ -69,6 +69,17 @@ interface Screen {
   attach: (show: (shown: boolean) => void) => void;
 }
 
+function screenFixture(): Screen {
+  let showList: (shown: boolean) => void = noop;
+
+  return {
+    show: (shown) => showList(shown),
+    attach: (show) => {
+      showList = show;
+    },
+  };
+}
+
 type RowContext = SlotContextOf<typeof sessionRowSlotId>;
 
 export interface LiveSessionListFixture {
@@ -219,19 +230,10 @@ export function liveSessionListFixture(
   const trpc = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
   keepServerLists(queryClient, trpc);
 
-  let showList: (shown: boolean) => void = noop;
-
-  const screen: Screen = {
-    show: (shown) => showList(shown),
-    attach: (show) => {
-      showList = show;
-    },
-  };
-
   return {
     queryClient,
     client,
-    screen,
+    screen: screenFixture(),
     connection: connectionOf(link),
     listReads: () => state.listReads,
     rowContexts: () => state.rowContexts,
