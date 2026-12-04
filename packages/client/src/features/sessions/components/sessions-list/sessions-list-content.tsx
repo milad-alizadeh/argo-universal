@@ -135,6 +135,7 @@ const viewableRows = { itemVisiblePercentThreshold: 1 };
 
 function SessionsLegendList(props: SessionsLegendListProps): React.JSX.Element {
   const report = props.plugins?.onRowsDrawn;
+
   const onViewableItemsChanged = useCallback<ReportViewableRows>(
     ({ viewableItems }) => {
       const sessions = viewableItems.flatMap(({ item }) =>

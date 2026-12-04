@@ -195,9 +195,10 @@ function rowsInsideViewport(scroll: HTMLElement): string[] {
   const viewport = scroll.getBoundingClientRect();
   const rows = scroll.querySelectorAll('[data-testid="session-row-surface"]');
 
-  return Array.from(rows).flatMap((row) => {
+  return [...rows].flatMap((row) => {
     const bounds = row.getBoundingClientRect();
     const label = row.querySelector('[aria-label^="Large Session "]');
+
     const number = /Large Session (\d+),/.exec(
       label?.getAttribute('aria-label') ?? '',
     )?.[1];
@@ -222,6 +223,7 @@ export const ReportsVisibleSessionsWhileScrolling: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     const scroll = await canvas.findByTestId(sessionsScrollId);
+
     const project = await canvas.findByRole('button', {
       name: exampleProjectName,
     });
