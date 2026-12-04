@@ -4,12 +4,11 @@ import { List } from '@repo/kit/primitives/lists/list';
 import { useSidebarGutterHeld } from '@repo/kit/sidebar-gutter';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useCallback } from 'react';
 import { View } from 'react-native';
 import { useSidebarRows } from '../session-row/session-row-sidebar';
 import type { SessionsListEntry } from '../sessions-list-entries';
 import { EmptySessionsList } from './empty-sessions-list';
-import { DrawnRows } from './sessions-list-drawn-rows';
 import { listsFlat, searchesAsOneList } from './sessions-list-entries-state';
 import { type ListRows, useListRows } from './sessions-list-entry-rows';
 import { sessionsListLook } from './sessions-list-look';
@@ -128,7 +127,24 @@ function sessionListOptions(
   };
 }
 
+type ReportViewableRows = NonNullable<
+  React.ComponentProps<typeof List<SessionsListEntry>>['onViewableItemsChanged']
+>;
+
+const viewableRows = { itemVisiblePercentThreshold: 1 };
+
 function SessionsLegendList(props: SessionsLegendListProps): React.JSX.Element {
+  const report = props.plugins?.onRowsDrawn;
+  const onViewableItemsChanged = useCallback<ReportViewableRows>(
+    ({ viewableItems }) =>
+      report?.(
+        viewableItems.flatMap(({ item }) =>
+          item.kind === 'session' ? [item.session.sessionId] : [],
+        ),
+      ),
+    [report],
+  );
+
   return (
     <List
       {...listBehaviour}
@@ -136,6 +152,8 @@ function SessionsLegendList(props: SessionsLegendListProps): React.JSX.Element {
       {...sessionListOptions(props, useSidebarGutterHeld(), useSidebarRows())}
       {...sessionsListBehaviours(props)}
       onScroll={props.onScroll}
+      onViewableItemsChanged={report ? onViewableItemsChanged : undefined}
+      viewabilityConfig={report ? viewableRows : undefined}
       {...listRows(props.rows)}
       {...listChrome(props)}
     />
@@ -159,12 +177,10 @@ export function SessionsListContent(
 
   return (
     <SessionsListSurface glide={rows.animating && !scrolling.scrolling}>
-      <DrawnRows onRowsDrawn={props.plugins?.onRowsDrawn}>
-        <SessionsLegendList
-          {...{ ...props, ...selection, rows }}
-          onScroll={scrolling.onScroll}
-        />
-      </DrawnRows>
+      <SessionsLegendList
+        {...{ ...props, ...selection, rows }}
+        onScroll={scrolling.onScroll}
+      />
     </SessionsListSurface>
   );
 }

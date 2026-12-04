@@ -12,6 +12,7 @@ export type ChildrenOptions = Omit<
   | 'keyExtractor'
   | 'getItemType'
   | 'getFixedItemSize'
+  | 'onViewableItemsChanged'
   | 'maintainVisibleContentPosition'
 >;
 
@@ -25,6 +26,7 @@ export function childrenOptions<Item>({
   keyExtractor: _key,
   getItemType: _type,
   getFixedItemSize: _size,
+  onViewableItemsChanged: _viewableItems,
   maintainVisibleContentPosition: _position,
   ...props
 }: ListProps<Item>): ChildrenOptions {

@@ -202,6 +202,13 @@ Feature: Plugin navigation
     Then the Plugin page shows Counter
 
   @web-only
+  Scenario: A visible Session row keeps its Plugin item while the Server restarts
+    Given a Session row named "Check the live list" on a wide Frame
+    Then the Session row "Check the live list" shows the Plugin item "Counter item"
+    And the Session row "Check the live list" keeps "Counter item" during a Server restart
+    And the Session row "Check the live list" shows the Plugin item "Counter item"
+
+  @web-only
   Scenario: A revisited Session row draws its cached Plugin item until the Server clears it
     Given a wide Frame with delayable Session row answers
     And a Session row named "Check the live list" on a wide Frame

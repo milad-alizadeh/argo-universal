@@ -23,6 +23,7 @@ function useDataListProps<Item>(
     ...useScrollProps(props),
     ...useKeptRows(props),
     data: props.items ?? [],
+    onViewableItemsChanged: props.onViewableItemsChanged,
     renderItem,
     contentContainerStyle: useListPadding(props),
     ListEmptyComponent: (
