@@ -55,7 +55,9 @@ export const RemountsWithTheLastRunAndShellStatus: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Show Session B' }),
     );
-    await expect(await canvas.findByText(firstWeb)).toBeVisible();
+    await expect(
+      await canvas.findByText('First: worker and worker shell'),
+    ).toBeVisible();
     args.data.server.hold();
     await userEvent.click(
       canvas.getByRole('button', { name: 'Show Session A' }),
