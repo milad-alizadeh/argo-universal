@@ -1,8 +1,9 @@
+import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import type * as React from 'react';
 import { useEffect } from 'react';
-import { Text } from 'react-native';
 import { showsServer, useAppServers } from '#features/servers';
+import { Screen } from '#lib/product/screen/screen';
 import { newSessionId } from '../../../lib/product/navigation/new-session';
 import { SessionDetailScreen } from './session-detail-screen';
 
@@ -13,6 +14,7 @@ export function SessionRoute(): React.JSX.Element | null {
     draft?: string;
     server?: string;
   }>();
+
   const { look, lookingAt, servers } = useAppServers();
   const focused = useIsFocused();
   const switching = server !== undefined && server !== lookingAt;
@@ -31,9 +33,9 @@ export function SessionRoute(): React.JSX.Element | null {
 
   if (!available)
     return (
-      <Text className="p-4 text-foreground">
-        This Session's Server is unavailable.
-      </Text>
+      <Screen edges={['bottom']}>
+        <EmptyState title="This Session's Server is unavailable" />
+      </Screen>
     );
 
   // The retained navigator can draw this route before the target Server owns its reads.

@@ -149,8 +149,8 @@ const setSessionParams = (href: Exclude<Href, string>): void =>
 export function go(href: Href, place: Place, options: NavigateOptions): void {
   if (canReuseSession(place, options) && isSessionHref(href)) {
     // Back must be able to recover the previous Session's Server as well as its id.
-    if (href.params?.server !== place.serverId) router.push(href);
-    else setSessionParams(href);
+    if (href.params?.server === place.serverId) setSessionParams(href);
+    else router.push(href);
   } else goToOtherPage(href, place, options);
 }
 

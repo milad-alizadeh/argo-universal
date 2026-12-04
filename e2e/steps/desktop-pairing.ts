@@ -1,5 +1,6 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
+import { watchSessionOpenErrors } from '../desktop/session-open-errors';
 import { expect } from '../fixtures';
 import { addressBeyondLoopback } from '../network-probe';
 import { startOwnServer } from '../own-server';
@@ -26,31 +27,40 @@ export const test = base.extend<{ pairingTarget: PairingTarget }>({
     const owner = connectOwner(server.serverUrl);
     const unhandled: string[] = [];
     const thrown: string[] = [];
-    page.on('pageerror', (error) =>
-      thrown.push(`${error.name}: ${error.message}`),
-    );
-    page.on('console', (message) => {
-      if (message.type() === 'error' && message.text().includes('Uncaught'))
-        thrown.push(message.text());
-
-      if (message.text().includes('was not handled by any navigator'))
-        unhandled.push(message.text());
-    });
+    watchNavigation(page, { thrown, unhandled });
 
     try {
       await use({ owner, port: server.port, unhandled, thrown });
     } finally {
-      if (thrown.length)
-        await testInfo.attach('Desktop App errors', {
-          body: thrown.join('\n'),
-          contentType: 'text/plain',
-        });
-
       owner.close();
       await server.stop();
+      if (thrown.length) await attachAppErrors(testInfo, thrown);
     }
   },
 });
+
+function watchNavigation(
+  page: Page,
+  { thrown, unhandled }: Pick<PairingTarget, 'thrown' | 'unhandled'>,
+): void {
+  page.on('pageerror', (error) =>
+    thrown.push(`${error.name}: ${error.message}`),
+  );
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes('Uncaught'))
+      thrown.push(message.text());
+
+    if (message.text().includes('was not handled by any navigator'))
+      unhandled.push(message.text());
+  });
+}
+
+function attachAppErrors(testInfo: TestInfo, thrown: string[]): Promise<void> {
+  return testInfo.attach('Desktop App errors', {
+    body: thrown.join('\n'),
+    contentType: 'text/plain',
+  });
+}
 
 const { Given, Then, When } = createBdd(test);
 
@@ -319,40 +329,12 @@ When('I reload in the desktop window', async ({ page }) => {
   await page.reload();
 });
 
-function watchSessionOpenErrors(): void {
-  const report = (): void => {
-    for (const line of document.body?.innerText.split('\n') ?? [])
-      if (
-        /Couldn't open the Session|This Session doesn't exist|\bNo Session \S/.test(
-          line,
-        )
-      )
-        void window.reportSessionOpenError(line);
-  };
-
-  new MutationObserver(report).observe(document, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  });
-}
-
-declare global {
-  interface Window {
-    reportSessionOpenError(text: string): Promise<void>;
-  }
-}
-
-// The toast is transient. Keep the text outside the renderer so that a reload cannot clear it.
 When(
   'I watch for errors while I switch Servers',
-  async ({ page, pairingTarget: { thrown } }) => {
-    await page.exposeFunction('reportSessionOpenError', (message: string) => {
+  async ({ page, pairingTarget: { thrown } }) =>
+    watchSessionOpenErrors(page, (message) => {
       if (!thrown.includes(message)) thrown.push(message);
-    });
-    await page.addInitScript(watchSessionOpenErrors);
-    await page.evaluate(watchSessionOpenErrors);
-  },
+    }),
 );
 
 Then(
