@@ -40,9 +40,15 @@ export default defineProject({
       enabled: true,
       headless: true,
       viewport: STORY_VIEWPORT,
-      // Audio and Video stories press play from synthetic events, which Chromium's autoplay policy refuses.
       provider: playwright({
-        launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
+        launchOptions: {
+          args: [
+            // Audio and Video stories start playback from synthetic events.
+            '--autoplay-policy=no-user-gesture-required',
+            // Conversation rim stories need WebGL even on runners without a GPU.
+            '--enable-unsafe-swiftshader',
+          ],
+        },
       }),
       instances: [{ browser: 'chromium' }],
     },
