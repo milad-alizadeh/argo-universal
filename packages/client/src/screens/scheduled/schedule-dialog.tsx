@@ -4,11 +4,13 @@ import { ScheduleDeleteView } from './schedule-delete-view';
 import {
   ScheduleFormScreen,
   type ScheduleContext,
+  SessionScheduleForm,
 } from './schedule-form-screen';
 import type { useScheduleManagement } from './scheduled-management';
 
 type ScheduleDialogProps = {
   context?: ScheduleContext;
+  sessionId?: string;
   management: ReturnType<typeof useScheduleManagement>;
 };
 
@@ -29,6 +31,7 @@ export function ScheduleDialog(props: ScheduleDialogProps): ReactElement {
 
 function ScheduleDialogContent({
   context,
+  sessionId,
   management,
 }: ScheduleDialogProps): ReactElement | null {
   const { overlay, onClose, saving, onDelete } = management;
@@ -37,7 +40,11 @@ function ScheduleDialogContent({
 
   switch (overlay.type) {
     case 'create':
-      return <ScheduleFormScreen context={context} onClose={onClose} />;
+      return sessionId && !context ? (
+        <SessionScheduleForm sessionId={sessionId} onClose={onClose} />
+      ) : (
+        <ScheduleFormScreen context={context} onClose={onClose} />
+      );
     case 'edit':
       return (
         <ScheduleFormScreen
