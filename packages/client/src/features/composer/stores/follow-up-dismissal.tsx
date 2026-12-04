@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { createContext, use, useState } from 'react';
 import { useServerScope } from '#lib/product/server-scope';
-import { rememberedSessions } from '#lib/product/session-memory';
+import { rememberedSessions } from '../../../lib/product/session-memory';
 
 type DismissedTurns = ReadonlyMap<string, string>;
 
