@@ -124,6 +124,7 @@ it(
   async () => {
     const run = await journey();
     run.github.failWith.status = forbidden;
+
     const page = await run.test.pages.open({
       path: '/repository-access',
       projectId: caller.projectId,

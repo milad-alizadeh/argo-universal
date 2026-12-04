@@ -26,15 +26,16 @@ import type { Answer } from './plugin-operations';
  * What running a Plugin's own Operation needs of the Plugin service: the declared Plugins, a worker
  * that is running, and the call itself (ADR-0044).
  */
+type OperationFailure = CheckedRun & {
+  pluginId: string;
+  name: string;
+  message: string;
+};
+
 export type OperationsPort = {
   list: () => Promise<PluginList>;
   requireRunning: (pluginId: string) => Promise<void>;
-  onFailure?: (
-    pluginId: string,
-    name: string,
-    checked: CheckedRun,
-    message: string,
-  ) => void;
+  onFailure?: (failure: OperationFailure) => void;
   call: (
     pluginId: string,
     request: {
@@ -91,7 +92,12 @@ export async function runDeclaredOperation(
   });
 
   if (!answer.ok) {
-    port.onFailure?.(input.pluginId, input.name, checked, answer.error);
+    port.onFailure?.({
+      ...checked,
+      pluginId: input.pluginId,
+      name: input.name,
+      message: answer.error,
+    });
     throw new Error(answer.error);
   }
 

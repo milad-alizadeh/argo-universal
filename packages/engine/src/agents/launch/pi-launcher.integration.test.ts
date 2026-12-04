@@ -124,6 +124,7 @@ it('passes the final provider error to pi-acp instead of reporting that retries 
   const directory = await writeLauncher();
   const pi = join(directory, 'pi-stand-in');
   const failure = '429 This request would exceed your account’s rate limit.';
+
   const events = [
     { type: 'auto_retry_start', attempt: 3, errorMessage: failure },
     { type: 'auto_retry_end', success: false, finalError: failure },
@@ -132,11 +133,9 @@ it('passes the final provider error to pi-acp instead of reporting that retries 
     { type: 'auto_retry_end', success: false, finalError: 'Retry cancelled' },
   ];
 
-  await writeFile(
-    pi,
-    `#!/bin/sh\nprintf '%s\\n' ${events.map((event) => `'${JSON.stringify(event)}'`).join(' ')}\n`,
-    { mode: 0o755 },
-  );
+  const lines = events.map((event) => `'${JSON.stringify(event)}'`).join(' ');
+
+  await writeFile(pi, `#!/bin/sh\nprintf '%s\\n' ${lines}\n`, { mode: 0o755 });
 
   const { stdout } = await run(
     join(directory, productCompatibility.piLauncher),

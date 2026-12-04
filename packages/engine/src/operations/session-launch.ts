@@ -1,28 +1,5 @@
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { productCompatibility } from '@repo/contracts/product-identity';
-import { writePiLauncher, type AcpResourceInput } from '../agents';
-import { quote, replaceFile } from '../lib/launcher-file';
+import { writeCliLauncher, type AcpResourceInput } from '../agents';
 import type { SessionTokens } from './session-tokens';
-
-// The Server's Node can be bundled or absent from the Project login shell's PATH.
-const cliLauncher = (cliEntry: string): string => `#!/bin/sh
-exec ${quote(process.execPath)} ${quote(cliEntry)} "$@"
-`;
-
-function writeCliLauncher(home: string, cliEntry: string): string {
-  const directory = join(home, 'cli', 'bin');
-  mkdirSync(directory, { recursive: true });
-
-  replaceFile(directory, {
-    name: productCompatibility.command,
-    content: cliLauncher(cliEntry),
-    mode: 0o755,
-  });
-  writePiLauncher(directory);
-
-  return directory;
-}
 
 export function sessionLaunchPolicy(
   home: string,

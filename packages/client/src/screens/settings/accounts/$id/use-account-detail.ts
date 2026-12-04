@@ -50,9 +50,11 @@ export function useAccountDetail(accountId: string): AccountDetail {
   const answers = useAccountAnswers(accountId);
   const pluginName = usePluginNames();
   const { plugins } = usePluginEntries();
+
   const provider = plugins?.find(
     ({ manifest }) => manifest.id === answers.account?.providedBy,
   );
+
   const manageUrl = provider?.manifest.contributes.accounts?.find(
     ({ host }) => host === answers.account?.host,
   )?.manageUrl;

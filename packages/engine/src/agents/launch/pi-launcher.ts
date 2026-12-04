@@ -6,6 +6,7 @@ import { quote, replaceFile, type LauncherFile } from '../../lib/launcher-file';
 import { piRetryRelay } from './pi-retry-relay';
 
 const { environment, piExtension: extensionName } = productCompatibility;
+
 const relayName = 'argo-pi-retry-relay.mjs';
 
 /*
@@ -69,5 +70,6 @@ export const piLauncherFiles = (directory: string): LauncherFile[] => [
 
 export function writePiLauncher(directory: string): void {
   mkdirSync(directory, { recursive: true });
+
   for (const file of piLauncherFiles(directory)) replaceFile(directory, file);
 }

@@ -2,18 +2,24 @@ import { writeLog } from '@repo/machine-log';
 import type { EndedTurn } from '../sessions';
 import type { PluginOperationService } from './operations';
 
+type GitHubNotice = {
+  kind: 'sign-in' | 'access' | 'attach-access';
+  title: string;
+  description: string;
+};
+
+export type ShowGitHubNotice = (
+  sessionId: string,
+  notice: GitHubNotice,
+) => void;
+
 type Discovery = {
   home: string;
   operations: {
     rows: () => Promise<{ id: string }[]>;
     run: PluginOperationService['run'];
   };
-  unavailable: (
-    sessionId: string,
-    kind: 'sign-in' | 'access',
-    title: string,
-    description: string,
-  ) => void;
+  unavailable: ShowGitHubNotice;
 };
 
 const discoverId = 'github.discover';
@@ -52,20 +58,19 @@ async function look(
     return;
 
   if (answer.signIn === true)
-    discovery.unavailable(
-      sessionId,
-      'sign-in',
-      'GitHub sign-in required',
-      'Pull-request discovery could not run. Open Settings › Plugins › GitHub and choose Continue with GitHub.',
-    );
+    discovery.unavailable(sessionId, {
+      kind: 'sign-in',
+      title: 'GitHub sign-in required',
+      description:
+        'Pull-request discovery could not run. Open Settings › Plugins › GitHub and choose Continue with GitHub.',
+    });
 
   if (answer.access === true && typeof answer.message === 'string')
-    discovery.unavailable(
-      sessionId,
-      'access',
-      'GitHub access required',
-      answer.message,
-    );
+    discovery.unavailable(sessionId, {
+      kind: 'access',
+      title: 'GitHub access required',
+      description: answer.message,
+    });
 }
 
 /*

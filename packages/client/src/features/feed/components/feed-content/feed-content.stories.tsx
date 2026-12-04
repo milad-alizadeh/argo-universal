@@ -1,3 +1,4 @@
+import type { AgentMessage } from '@repo/contracts';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { recordedAcpContent } from '../../../../lib/product/acp-feed-content.mocks';
 import { toFeedView } from '../../view/to-feed-view';
@@ -81,8 +82,10 @@ export const ConversationPromptDuringToolCall: Story = {
 
 const retryProgress =
   'Retrying (attempt 1/3, waiting 2s)...Retrying (attempt 2/3, waiting 4s)...Retrying (attempt 3/3, waiting 8s)...';
+
 const { sessionId, turnId } = errorNotice.row;
-const retryMessage = (text: string) => ({
+
+const retryMessage = (text: string): AgentMessage => ({
   id: 'pi-retry-progress',
   sessionId,
   turnId,

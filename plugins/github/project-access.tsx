@@ -10,7 +10,9 @@ import { call, githubHost, isRateLimit } from './pull-reads';
 import { repositoryOfOrigin } from './pull-reference';
 
 const accessPath = '/repository-access';
+
 const forbiddenStatus = 403;
+
 const notFoundStatus = 404;
 
 async function accessRows(
@@ -19,6 +21,7 @@ async function accessRows(
   repository: string,
 ): Promise<ProjectDetailsItem[]> {
   const reply = await fetch(...call(`/repos/${repository}`, projectId));
+
   if (!reply || isRateLimit(reply)) return [];
 
   if (reply.status !== forbiddenStatus && reply.status !== notFoundStatus)
@@ -48,6 +51,7 @@ export function registerProjectAccess(argo: Argo): void {
           const repository = repositoryOfOrigin(
             projects.get(projectId) ?? null,
           );
+
           const items = repository
             ? await accessRows(argo.fetch, projectId, repository).catch(
                 () => [],
@@ -65,6 +69,7 @@ export function registerProjectAccess(argo: Argo): void {
       const project = (await argo.projects.list()).find(
         ({ id }) => id === context.projectId,
       );
+
       const repository = repositoryOfOrigin(project?.originUrl ?? null);
       const account = await argo.accounts.get(githubHost);
 

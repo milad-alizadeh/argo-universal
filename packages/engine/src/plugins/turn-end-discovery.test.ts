@@ -1,5 +1,8 @@
 import { expect, it, vi } from 'vitest';
-import { discoverPullRequests } from './turn-end-discovery';
+import {
+  discoverPullRequests,
+  type ShowGitHubNotice,
+} from './turn-end-discovery';
 
 const turn = { sessionId: 'session', projectId: 'project' };
 
@@ -10,7 +13,7 @@ it.each([
 ])(
   'reports a sign-in failure only for $result with signIn=$signIn',
   async ({ result, signIn, expected }) => {
-    const unavailable = vi.fn();
+    const unavailable = vi.fn<ShowGitHubNotice>();
 
     const operations = {
       rows: async (): Promise<{ id: string }[]> => [{ id: 'github.discover' }],
@@ -22,14 +25,15 @@ it.each([
 
     await discoverPullRequests({ home: '', operations, unavailable }, turn);
 
-    expect(unavailable.mock.calls.map(([id, kind]) => [id, kind])).toEqual(
-      expected ? [[turn.sessionId, 'sign-in']] : [],
-    );
+    expect(
+      unavailable.mock.calls.map(([id, notice]) => [id, notice.kind]),
+    ).toEqual(expected ? [[turn.sessionId, 'sign-in']] : []);
   },
 );
 
 it('surfaces the access message when discovery cannot read the Project repository', async () => {
-  const unavailable = vi.fn();
+  const unavailable = vi.fn<ShowGitHubNotice>();
+
   const message =
     'Review or extend GitHub access for owner in Settings › Accounts.';
 
@@ -50,10 +54,9 @@ it('surfaces the access message when discovery cannot read the Project repositor
     turn,
   );
 
-  expect(unavailable).toHaveBeenCalledExactlyOnceWith(
-    turn.sessionId,
-    'access',
-    'GitHub access required',
-    message,
-  );
+  expect(unavailable).toHaveBeenCalledExactlyOnceWith(turn.sessionId, {
+    kind: 'access',
+    title: 'GitHub access required',
+    description: message,
+  });
 });

@@ -8,7 +8,10 @@ import type { PluginsRouterDeps } from './router';
 import type { PluginRuntime } from './runtime/plugin-runtime';
 import { SessionActs } from './session-acts';
 import { startBackgroundPlugins } from './start-background';
-import { discoverPullRequests } from './turn-end-discovery';
+import {
+  discoverPullRequests,
+  type ShowGitHubNotice,
+} from './turn-end-discovery';
 
 // Engine owns the lifetime. This module owns Plugin assembly and the ordering of its finite operations.
 export class Plugins {
@@ -74,7 +77,7 @@ export class Plugins {
     const operations = new PluginOperationService(
       service,
       runtime.operations,
-      (pluginId, name, { caller, params }, message) => {
+      ({ pluginId, name, caller, params, message }) => {
         if (
           pluginId !== 'github' ||
           name !== 'attach' ||
@@ -88,12 +91,11 @@ export class Plugins {
             : caller.sessionId;
 
         if (sessionId)
-          noticeFor(sessions)(
-            sessionId,
-            'attach-access',
-            'Could not attach pull request',
-            message,
-          );
+          noticeFor(sessions)(sessionId, {
+            kind: 'attach-access',
+            title: 'Could not attach pull request',
+            description: message,
+          });
       },
     );
 
@@ -115,13 +117,8 @@ export class Plugins {
   }
 }
 
-function noticeFor(sessions: PluginsOptions['sessions']) {
-  return (
-    sessionId: string,
-    kind: string,
-    title: string,
-    description: string,
-  ): void => {
+function noticeFor(sessions: PluginsOptions['sessions']): ShowGitHubNotice {
+  return (sessionId, { kind, title, description }): void => {
     const session = sessions.getSnapshot().context.sessions[sessionId];
 
     session?.getSnapshot().children.feed?.send({

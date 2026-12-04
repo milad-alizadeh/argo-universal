@@ -60,4 +60,4 @@ export {
   type RegistryDeps,
 } from './registry/registry-operations';
 
-export { writePiLauncher } from './launch/pi-launcher';
+export { writeCliLauncher } from './launch/session-launchers';

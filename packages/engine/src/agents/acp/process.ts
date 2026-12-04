@@ -172,6 +172,7 @@ export async function launchAcpProcess(
   runtimeDirectory?: string,
 ): Promise<AcpProcess> {
   const env = await agentEnvironment(launch);
+
   if (
     runtimeDirectory &&
     !launch.sessionAccess &&

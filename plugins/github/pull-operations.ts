@@ -121,6 +121,7 @@ export async function attach(
   caller: SessionCaller,
 ): Promise<Attached> {
   const named = await namedOf(scope, reference, caller);
+
   const pull = await fetchPull(scope.fetch, { ...named, ...caller }).catch(
     (cause: unknown) => {
       if (cause instanceof RepositoryAccessError)

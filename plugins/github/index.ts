@@ -121,6 +121,11 @@ function registerWatch(argo: Argo, { source, pulls }: Parts): void {
   });
 }
 
+function registerProjectPages(host: Argo, argo: Argo): void {
+  definePace(argo);
+  registerProjectAccess(host);
+}
+
 /*
  * Every part of the Plugin reads GitHub through the one `fetch` that falls back to the GitHub CLI, so a repository in an
  * organization that has not approved Argo's app still reads. Every REST `GET` is diverted; GraphQL and writes stay on the
@@ -131,8 +136,7 @@ export function register(host: Argo): void {
   const source = sourceOf(argo);
   const pulls = createPulls(source, () => argo.changed());
 
-  definePace(argo);
-  registerProjectAccess(host);
+  registerProjectPages(host, argo);
   registerOperations(argo, { source, pulls });
   registerFiles(argo, { source, pulls });
   registerChanges(argo, { source, pulls });

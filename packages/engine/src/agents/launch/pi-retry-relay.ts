@@ -1,5 +1,7 @@
-// pi-acp 0.0.34 and 0.0.35 announce that every retry resumed. They do forward
-// extension notifications, so relay a failed retry through that existing RPC event.
+/*
+ * pi-acp 0.0.34 and 0.0.35 announce that every retry resumed. They do forward
+ * extension notifications, so relay a failed retry through that existing RPC event.
+ */
 export const piRetryRelay = `
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
