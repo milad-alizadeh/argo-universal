@@ -5,7 +5,7 @@ import { reactNative, type MobileApp } from './mobile-apps';
 import type { PlayTarget } from './play-ports';
 
 // A Run whose command starts Metro, for Expo or React Native.
-const metroCommand = /\b(?:expo|react-native|rnx-cli)\b.*\bstart\b|\bmetro\b/u;
+const metroCommand = /\b(?:expo|react-native|rnx-cli)\s+start\b|\bmetro\b/u;
 
 type Row = RunStatusResult['configurations'][number];
 
@@ -145,14 +145,17 @@ const freeName = (taken: Set<string>, wanted: string): string => {
 };
 
 const devScripts: Record<MobileApp['kind'], RegExp> = {
-  expo: /\bexpo\b.*\bstart\b/u,
-  [reactNative]: /\b(?:react-native|rnx-cli)\b.*\bstart\b/u,
+  expo: /\bexpo\s+start\b/u,
+  [reactNative]: /\b(?:react-native|rnx-cli)\s+start\b/u,
 };
 
 const otherPlatform =
   /(?:^|\s)--(?:android|web)(?=\s|=|$)|\b(?:run:android|run-android)\b/u;
 
-const expoIosBuild = /^(?:npx\s+)?expo\s+run:ios(?:\s|$)/u;
+const expoIosBuild =
+  /^(?:(?:npx|pnpm(?:\s+exec)?|npm\s+exec(?:\s+--)?|yarn)\s+)?expo\s+run:ios(?:\s|$)/u;
+
+const fixedDevice = /(?:^|\s)(?:--device|-d)(?=\s|=|$)/u;
 
 function scriptRank(script: string): number {
   if (script === 'ios') return 0;
@@ -180,7 +183,9 @@ function appScripts(
       !/^\w[\w.:-]*$/u.test(script) ||
       /^(?:android|web)(?:$|[:-])/u.test(script) ||
       otherPlatform.test(command) ||
-      (!build && !devScripts[app.kind].test(command)) ||
+      (build
+        ? fixedDevice.test(command)
+        : !devScripts[app.kind].test(command)) ||
       seen.has(command)
     )
       return [];
@@ -264,9 +269,12 @@ function scripts(sources: TargetSources): Found[] {
     .flatMap((app) => appScripts(app, checkoutPath, taken))
     .sort(
       ({ target: left }, { target: right }) =>
-        Number(right.id.endsWith(':ios')) - Number(left.id.endsWith(':ios')),
+        iosPriority(right) - iosPriority(left),
     );
 }
+
+const iosPriority = (target: PlayTarget): number =>
+  target.buildCommand !== undefined ? 2 : Number(target.id.endsWith(':ios'));
 
 const discoveredCommands: Record<MobileApp['kind'], string> = {
   expo: 'npx expo start --dev-client --port $PORT',
