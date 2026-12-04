@@ -4,6 +4,7 @@ import {
   AgentAuthState,
   AgentAuthenticateOutput,
   AgentAuthTerminalRead,
+  AgentAuthTerminalSubscribe,
   AgentAuthTerminalWrite,
   AgentAuthTerminalFrame,
 } from '@repo/contracts';
@@ -12,6 +13,7 @@ import {
   publicProcedure,
   router,
   routerFactory,
+  zTrackedAsyncIterable,
 } from '../../rpc';
 import type { AgentsRouterDeps } from '../router';
 import {
@@ -19,6 +21,7 @@ import {
   authenticate,
   cancelAuthentication,
   readAuthTerminal,
+  watchAuthTerminal,
   writeAuthTerminal,
 } from './auth-connection';
 
@@ -58,6 +61,14 @@ const terminalRouter = routerFactory((deps: AgentsRouterDeps) =>
       .input(AgentAuthTerminalRead)
       .output(AgentAuthTerminalFrame)
       .query(({ input }) => readAuthTerminal(deps, input, input.cursor)),
+    authTerminalOutput: publicProcedure
+      .input(AgentAuthTerminalSubscribe)
+      .output(zTrackedAsyncIterable({ yield: AgentAuthTerminalFrame }))
+      .subscription(({ input, signal }) => {
+        if (!signal) throw new Error('Terminal subscription signal is missing');
+
+        return watchAuthTerminal(deps, input, signal);
+      }),
     authTerminalInput: publicProcedure
       .input(AgentAuthTerminalWrite)
       .mutation(({ input }) => writeAuthTerminal(deps, input, input.input)),
