@@ -18,6 +18,8 @@ import { runCli } from '../mocks/cli-process';
 import { callMcp, connectMcp, mcpValue } from '../mocks/mcp-client';
 import { publishCliAddress } from '../mocks/operations-cli';
 
+const sessionNewOperation = 'session.new';
+
 it('starts an Agent’s Session on the destination Server through the paired Connection', async () => {
   const local = await delegationJourney();
   const destinationAgent = 'destination-agent';
@@ -66,7 +68,7 @@ it('starts an Agent’s Session on the destination Server through the paired Con
 
   const { sessionId } = SessionNewOutput.parse(
     await run({
-      id: 'session.new',
+      id: sessionNewOperation,
       params: {
         ...emptySessionInput,
         agent: destinationAgent,
@@ -132,16 +134,19 @@ it('returns the destination Session ID while its Agent is still opening', async 
   onTestFinished(() => release.resolve());
 
   const local = await delegationJourney();
+
   const remote = await startAcpEngine({
     steps: [],
     responses: {
       'session/new': [
         {
-          received: { resolve: () => opening.resolve() },
+          received: { resolve: (): void => opening.resolve() },
           waitFor: release.promise,
         },
       ],
-      'session/prompt': [{ received: { resolve: () => prompted.resolve() } }],
+      'session/prompt': [
+        { received: { resolve: (): void => prompted.resolve() } },
+      ],
     },
   });
 
@@ -152,7 +157,7 @@ it('returns the destination Session ID while its Agent is still opening', async 
   let reply: Json = null;
 
   const starting = callMcp(mcp, {
-    id: 'session.new',
+    id: sessionNewOperation,
     params: {
       ...emptySessionInput,
       server: serverId,
@@ -252,7 +257,7 @@ async function expectPairedPolicies(
 ): Promise<void> {
   await expect(
     paired.caller.operations.runForwarded.mutate({
-      id: 'session.new',
+      id: sessionNewOperation,
       caller: 'session',
       params: { ...emptySessionInput, followThrough: true },
     }),
