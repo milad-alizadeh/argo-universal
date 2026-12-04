@@ -15,7 +15,10 @@ export { useSentRowItems } from './hooks/use-session-row-answers';
 
 export { useSessionRowPlugins } from './hooks/use-session-row-plugins';
 
-export { PluginSessionRowProvider } from './stores/plugin-session-row-provider';
+export {
+  FeedSessionRowProvider,
+  PluginSessionRowProvider,
+} from './stores/plugin-session-row-provider';
 
 export { showsBack } from './utils/plugin-back';
 

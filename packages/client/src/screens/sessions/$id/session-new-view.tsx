@@ -14,6 +14,7 @@ import {
   type ComposerConversation,
   StartSessionIn,
 } from '#features/composer';
+import type { StartServerOption } from '#features/servers';
 import {
   type SessionCalloutProps,
   type StartingFeed,
@@ -33,6 +34,9 @@ export interface ReadySessionNewViewProps {
   // False while the Connection to the Server is down and the App retries.
   connected: boolean;
   projects: ProjectInfo[];
+  servers: StartServerOption[];
+  serverId: string;
+  onServerChange: (serverId: string) => void;
   projectId: string;
   onProjectChange: (projectId: string) => void;
   // The Installed Agents to choose from, in name order; the chosen one is the configuration's Agent.
@@ -148,6 +152,9 @@ const startInProps = (
 ): React.ComponentProps<typeof StartSessionIn> => ({
   serverName: props.serverName,
   serverConnected: props.connected,
+  servers: props.servers,
+  serverId: props.serverId,
+  onServerChange: props.onServerChange,
   projects: props.projects,
   projectId: props.projectId,
   onProjectChange: props.onProjectChange,

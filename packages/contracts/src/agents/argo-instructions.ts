@@ -100,7 +100,7 @@ const pullRequests: ArgoInstruction = {
     'Say that it attached.',
 };
 
-// Usage limits belong to the Agent's account, so any Session can answer for every Agent (ADR-0071).
+// Usage limits belong to the Agent's account, so any Session can answer for every Agent (ADR-0072).
 const usageLimits: ArgoInstruction = {
   name: 'Usage limits',
   text:

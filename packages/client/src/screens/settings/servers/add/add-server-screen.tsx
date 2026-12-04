@@ -1,9 +1,8 @@
 import { useCameraPermissions } from 'expo-camera';
-import { useRouter } from 'expo-router';
 import type * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
-import type { KnownServer, ServerAddress } from '#features/connection';
+import type { ServerAddress } from '#features/connection';
 import { useAppServers, usePairServer } from '#features/servers';
 import { PairOutcome, shown } from './pair-outcome';
 import { ScanCamera } from './scan-camera';
@@ -24,7 +23,8 @@ export interface AddServerScreenProps {
 export function AddServerScreen(
   props: AddServerScreenProps,
 ): React.JSX.Element {
-  const pairing = usePairServer(useAddServer());
+  const { add } = useAppServers();
+  const pairing = usePairServer(add);
 
   useLink(props.link, pairing.read);
 
@@ -90,20 +90,6 @@ function Typing({ pairing, onBack, onTyping }: EntryProps): React.JSX.Element {
       onScan={typesTheCode ? undefined : () => onTyping(false)}
     />
   );
-}
-
-// A paired Server is listed and shown at once, and the page leaves for its Sessions. The Settings stack is emptied first: `dismissTo('/')` left the page standing when it had been opened from a Server's own page (Pair again), so it showed "Waiting for approval" for good after the Server had let this Device in.
-function useAddServer(): (server: KnownServer) => void {
-  const router = useRouter();
-  const { add } = useAppServers();
-
-  return (server) => {
-    add(server);
-
-    // On a phone that held no Server, Pairing is the only page and holding one opens the App, so there is nothing to empty.
-    if (router.canDismiss()) router.dismissAll();
-    router.navigate('/');
-  };
 }
 
 // The link is read once, when the page opens: a code in it is spent by that one attempt.

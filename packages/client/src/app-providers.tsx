@@ -1,6 +1,14 @@
 import type * as React from 'react';
-import { type ReactNode, useMemo, useSyncExternalStore } from 'react';
 import {
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  type AppServers as AppServersValue,
   AnotherServerContext,
   createServersStore,
   type OpenServerConnection,
@@ -13,6 +21,7 @@ import {
   useRememberConnected,
   useServerConnections,
 } from '#features/servers';
+import { PairedOperationRelay } from './features/servers/paired-operation-relay';
 import { AnotherServer, LookedAtServer } from './looked-at-server';
 import { serversStoreHooks } from './servers-store-hooks';
 
@@ -21,8 +30,12 @@ export interface AppProvidersProps {
   serverUrl?: string;
   // How a Connection to a Server is opened; a story stands in for the network here.
   openServer?: OpenServerConnection;
+  // Opens Sessions once the routed tree for the shown Server has mounted.
+  onShowSessions?: (reason: ServerLanding) => void;
   children: ReactNode;
 }
+
+type ServerLanding = 'switched' | 'paired-again';
 
 /*
  * The App's Servers: a Connection to each one it holds (ADR-0022), and the Sessions, Projects and Feed of the one it
@@ -35,7 +48,11 @@ export function AppProviders(props: AppProvidersProps): React.JSX.Element {
   );
 
   return (
-    <AppServers store={store} openServer={props.openServer}>
+    <AppServers
+      store={store}
+      openServer={props.openServer}
+      onShowSessions={props.onShowSessions}
+    >
       {props.children}
     </AppServers>
   );
@@ -47,27 +64,87 @@ const useServers = (store: ServersStore): ServersSnapshot =>
 interface AppServersProps {
   store: ServersStore;
   openServer?: OpenServerConnection;
+  onShowSessions?: AppProvidersProps['onShowSessions'];
   children: ReactNode;
 }
 
-const serversActions = (
-  store: ServersStore,
-): Pick<ServersStore, 'look' | 'add' | 'remove'> => ({
-  look: store.look,
-  add: store.add,
-  remove: store.remove,
-});
+function serversActions(
+  store: Pick<ServersStore, 'getSnapshot' | 'look' | 'add' | 'remove'>,
+  land: (reason: ServerLanding) => void,
+): Pick<AppServersValue, 'look' | 'add' | 'remove'> {
+  const lookingAt = (): string => store.getSnapshot().lookingAt;
+
+  return {
+    look: (id, options) => {
+      const previous = lookingAt();
+
+      store.look(id);
+
+      if (previous !== lookingAt() && !options?.keepPage) land('switched');
+    },
+    add: (server) => {
+      const previous = lookingAt();
+
+      store.add(server);
+
+      land(previous === lookingAt() ? 'paired-again' : 'switched');
+    },
+    remove: (id, onSameServer) => {
+      const previous = lookingAt();
+
+      store.remove(id);
+
+      if (previous === lookingAt()) onSameServer?.();
+      else if (lookingAt()) land('switched');
+    },
+  };
+}
 
 // Every Server the App holds, each with its own Connection, and the one it is looking at.
 function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
+  const { onShowSessions } = props;
   const servers = useServers(store);
+
+  const [landing, setLanding] = useState<{
+    reason: ServerLanding;
+    serverId: string;
+  }>();
+
+  const handled = useRef<typeof landing | null>(null);
+
+  const actions = useMemo(
+    () =>
+      serversActions(store, (reason) =>
+        setLanding({ reason, serverId: store.getSnapshot().lookingAt }),
+      ),
+    [store],
+  );
+
   const connections = useServerConnections(servers.servers, props.openServer);
+  const ready = connections.has(servers.lookingAt);
 
   useRememberConnected(connections);
 
+  useEffect(() => {
+    if (
+      !ready ||
+      !landing ||
+      landing.serverId !== servers.lookingAt ||
+      handled.current === landing
+    )
+      return;
+
+    handled.current = landing;
+    onShowSessions?.(landing.reason);
+  }, [ready, landing, onShowSessions, servers.lookingAt]);
+
   return (
-    <ServersContext.Provider value={{ ...servers, ...serversActions(store) }}>
+    <ServersContext.Provider value={{ ...servers, ...actions }}>
       <ServerConnectionsContext.Provider value={connections}>
+        <PairedOperationRelay
+          servers={servers.servers}
+          connections={connections}
+        />
         <AnotherServerContext.Provider value={AnotherServer}>
           {servers.read ? shown({ servers, connections, ...props }) : null}
         </AnotherServerContext.Provider>

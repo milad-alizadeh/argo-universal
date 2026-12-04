@@ -10,6 +10,7 @@ import { conversationSettingsOperations } from './conversation-settings';
 import { diagramOperations } from './diagram';
 import type { ImageVisibility } from './image-visibility';
 import type { OperationTier, OperationPolicy } from './metadata';
+import { pairedServerOperations } from './paired-servers';
 import { pluginOperations } from './plugins';
 import { projectScheduleOperations } from './project-schedules';
 import { projectOperations } from './projects';
@@ -108,6 +109,7 @@ export const operations = {
   ...conversationDeviceOperations,
   ...voiceOperations,
   ...pluginOperations,
+  ...pairedServerOperations,
   ...registryOperations,
   ...projectOperations,
   ...projectScheduleOperations,

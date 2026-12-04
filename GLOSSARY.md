@@ -203,7 +203,7 @@ A kit component of columns of cards that a person moves between columns, by drag
 _Avoid_: Kanban, lanes (for the Plugin's columns)
 
 **SessionRow**:
-A kit component that draws one of the App's own Sessions as its row in the Sessions list, from the live Session. A Plugin sends only the Session's id, and needs `sessions:read`; it opens the Session when pressed. A Session the App does not list draws nothing. Not the Session row Slot, which adds items to the list's own rows.
+A kit component that draws one of the App's own Sessions as its row in the Sessions list, from the live Session. A Plugin sends only the Session's id, and needs `sessions:read`; it opens the Session when pressed. The Feed draws the Sessions its Agent started with it too. A Session the App does not list draws nothing. Not the Session row Slot, which adds items to the list's own rows.
 _Avoid_: Session card, attached Session row
 
 **Capability**:

@@ -240,8 +240,11 @@ function keyboardKeepsTheEditor(phone: Story): Story {
   if (!render)
     throw new Error('The phone Conversation story needs a render function.');
 
+  const draftText = 'Keep this draft';
+
   return {
     ...phone,
+    args: { ...phone.args, draft: { text: draftText, attachments: [] } },
     render: (args, context) => (
       <WithKeyboardProgress>{render(args, context)}</WithKeyboardProgress>
     ),
@@ -256,7 +259,7 @@ function keyboardKeepsTheEditor(phone: Story): Story {
       });
 
       await userEvent.click(editor);
-      await userEvent.type(editor, 'Keep this draft');
+      await expect(editor).toHaveFocus();
 
       const controlsBelowEditor = (): boolean =>
         attach.getBoundingClientRect().top >=
@@ -266,12 +269,14 @@ function keyboardKeepsTheEditor(phone: Story): Story {
       await fireEvent.click(toggle);
       await waitFor(() => expect(controlsBelowEditor()).toBe(true));
       await expect(editor).toHaveFocus();
-      await expect(editor).toHaveTextContent('Keep this draft');
+      await expect(canvas.getByRole('textbox', messageLabel)).toBe(editor);
+      await expect(editor.textContent).toBe(draftText);
 
       await fireEvent.click(toggle);
       await waitFor(() => expect(controlsBelowEditor()).toBe(false));
       await expect(canvas.getByRole('textbox', messageLabel)).toBe(editor);
       await expect(editor).toHaveFocus();
+      await expect(editor.textContent).toBe(draftText);
     },
   };
 }

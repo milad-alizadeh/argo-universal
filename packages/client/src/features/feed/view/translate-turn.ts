@@ -2,6 +2,7 @@ import type { SessionSnapshot, SessionUpdate } from '@repo/contracts';
 import type { FeedViewItem } from './feed-view';
 import { isGroupRow } from './grouping-rules';
 import { OpenGroup } from './open-group';
+import { appendStartedSession, startedSession } from './started-sessions';
 import { subagentItem } from './subagent-items';
 import { isTodoCall } from './todo-call';
 import { turnEndItem } from './turn-end-item';
@@ -36,6 +37,12 @@ function appendRow(row: SessionUpdate, pass: Pass): void {
 }
 
 function appendContentRow(row: SessionUpdate, pass: Pass): void {
+  const started = startedSession(row);
+
+  // A start draws with the Sessions it started, never inside a group of Tool calls.
+  if (started)
+    return appendStartedSession(pass.items, pass.group.flush(), started);
+
   if (isGroupRow(row)) return pass.group.add(row);
 
   if (row.sessionUpdate === 'subagent_update')

@@ -27,7 +27,7 @@ it('names each param, marking the ones an Agent may leave out', () => {
   expect(lineOf('session.new')).toMatch(
     /^- session\.new\(.*projectId\?.*agent\?.*prompt\?.*\)/,
   );
-  expect(lineOf('project.list')).toContain('project.list()');
+  expect(lineOf('project.list')).toContain('project.list(server?)');
   expect(lineOf('run.start')).toContain('(name, sessionId?, timeoutMs?)');
 });
 

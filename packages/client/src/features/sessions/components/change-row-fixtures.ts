@@ -15,6 +15,24 @@ export const checksRunningChangeRow = {
   change: { ...pullRequestMocks.checksRunning, ...openChange },
 } satisfies ChangeRowFixture;
 
+export const largeChangeRow = {
+  change: {
+    ...checksRunningChangeRow.change,
+    number: 2888,
+    summary: { files: 151, additions: 4518, deletions: 1731 },
+    checks: {
+      passed: 27,
+      failing: 0,
+      running: 2,
+      total: 29,
+      details: Array.from({ length: 29 }, (_, index) => ({
+        name: `Check ${index + 1}`,
+        state: index < 27 ? ('passed' as const) : ('running' as const),
+      })),
+    },
+  },
+} satisfies ChangeRowFixture;
+
 export const checksFailingChangeRow = {
   change: { ...pullRequestMocks.checksFailing, ...openChange },
 } satisfies ChangeRowFixture;

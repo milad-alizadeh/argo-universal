@@ -12,6 +12,10 @@ export interface NewSessionWiring {
     ReadySessionNewViewProps['configuration'],
     'configOptions' | 'onConfigChange' | 'opening'
   >;
+  servers: Pick<
+    ReadySessionNewViewProps,
+    'servers' | 'serverId' | 'onServerChange'
+  >;
   data: NewSessionData;
   // The chosen Agent's Usage limits, followed as the choice changes.
   usageLimits: UsageLimitsRead;

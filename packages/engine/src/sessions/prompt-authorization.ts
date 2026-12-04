@@ -31,6 +31,7 @@ const sendsNativeCommands = (sender: PromptSender | undefined): boolean =>
   !sender ||
   sender.type === 'user' ||
   sender.type === 'skill' ||
+  sender.type === 'remote-agent' ||
   (sender.type === 'session' &&
     !sender.delegatedResult &&
     !sender.delegatedInput);

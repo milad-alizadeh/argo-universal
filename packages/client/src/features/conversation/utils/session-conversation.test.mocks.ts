@@ -47,13 +47,14 @@ export function inputOf(
 ): SessionConversationInput {
   return {
     status,
+    carriedConversationId: status.conversation?.conversationId,
     sessionId,
     now,
     mutes: { microphone: false, speaker: false },
     titleOf: (id) => (id === 's-call' ? 'Fix the build' : undefined),
     actions: {
       start: () => asked.push('start'),
-      end: () => asked.push('end'),
+      end: (id) => asked.push(`end:${id}`),
       setMicrophoneMuted: (muted) => asked.push(`microphone:${muted}`),
       setSpeakerMuted: (muted) => asked.push(`speaker:${muted}`),
       open: (id) => asked.push(`open:${id}`),

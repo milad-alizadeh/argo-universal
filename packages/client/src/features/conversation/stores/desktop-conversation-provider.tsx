@@ -35,7 +35,10 @@ import {
   type ConversationLiveActivityProps,
 } from './conversation-live-activity';
 import { phoneConversationEnvironment } from './phone-conversation-environment';
-import { placedConversation } from './placed-conversation';
+import {
+  placedConversation,
+  usePlacedConversation,
+} from './placed-conversation';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
 // Desktop and supported native Apps carry Conversation audio through their respective environments.
@@ -79,13 +82,42 @@ function useAppActive(): boolean {
 }
 
 function useFrameSignal(
-  active: boolean,
+  carrying: boolean,
   connection: ConversationConnection,
 ): { active: boolean; level: () => number } {
+  const placing = usePlacedConversation();
+  const active = carrying || placing !== null;
+
   return useMemo(
     () => ({ active, level: (): number => conversationLevel(connection) }),
     [active, connection],
   );
+}
+
+function useFailedConversation(
+  connection: ConversationConnection,
+): string | undefined {
+  return useSyncExternalStore(
+    connection.subscribe,
+    connection.failedConversationId,
+    connection.failedConversationId,
+  );
+}
+
+function useCarriedConversation(
+  connection: ConversationConnection,
+  conversation: Conversation | null,
+  failed: string | undefined,
+): Conversation | null {
+  const answered = useSyncExternalStore(
+    connection.subscribe,
+    connection.conversationId,
+    connection.conversationId,
+  );
+
+  return conversation && conversation.conversationId === answered && !failed
+    ? conversation
+    : null;
 }
 
 /*
@@ -105,11 +137,7 @@ export function ConversationConnectionHost({
 
   const follower = useMemo(() => followConversation(connection), [connection]);
 
-  const failed = useSyncExternalStore(
-    connection.subscribe,
-    connection.failedConversationId,
-    connection.failedConversationId,
-  );
+  const failed = useFailedConversation(connection);
 
   useEndsUnreached({
     connection,
@@ -128,16 +156,21 @@ export function ConversationConnectionHost({
     [follower, status, reopen, online, active, failed],
   );
 
-  const frame = useFrameSignal(status.conversation !== null, connection);
+  const carried = useCarriedConversation(
+    connection,
+    status.conversation,
+    failed,
+  );
+
+  const frame = useFrameSignal(carried !== null, connection);
 
   return (
     <ConversationConnectionProvider value={connection}>
       <ConversationFrameContext value={frame}>
         <ConversationSystemControls
           connection={connection}
-          conversation={status.conversation}
+          owned={carried}
           active={active}
-          failed={failed}
           hangUp={() => follower.hangUp()}
           onHangUp={onHangUp}
         />
@@ -174,30 +207,17 @@ function CallLiveActivity({
 
 function ConversationSystemControls({
   connection,
-  conversation,
+  owned,
   active,
-  failed,
   hangUp,
   onHangUp,
 }: {
   connection: ConversationConnection;
-  conversation: Conversation | null;
+  owned: Conversation | null;
   active: boolean;
-  failed: string | undefined;
   hangUp: () => void;
   onHangUp?: HostProps['onHangUp'];
 }): JSX.Element {
-  const answered = useSyncExternalStore(
-    connection.subscribe,
-    connection.conversationId,
-    connection.conversationId,
-  );
-
-  const owned =
-    conversation && conversation.conversationId === answered && !failed
-      ? conversation
-      : null;
-
   const keepScreenAwake = Platform.OS === 'ios' && active && owned;
 
   const end = (): void => {
