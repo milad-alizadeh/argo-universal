@@ -11,6 +11,10 @@ export interface NewSessionWiring {
     ReadySessionNewViewProps['configuration'],
     'configOptions' | 'onConfigChange' | 'opening'
   >;
+  servers: Pick<
+    ReadySessionNewViewProps,
+    'servers' | 'serverId' | 'onServerChange'
+  >;
   data: NewSessionData;
   connected: boolean;
   navigate: Navigate;

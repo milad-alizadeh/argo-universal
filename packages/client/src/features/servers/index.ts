@@ -51,3 +51,8 @@ export type { PairPhase } from './pairing/pair-hook';
 export { type PairServer, usePairServer } from './pairing/use-pair-server';
 
 export { serverStateLabel, serverStateTone } from './server-state-presentation';
+
+export {
+  startServerOptions,
+  type StartServerOption,
+} from './start-session-servers';

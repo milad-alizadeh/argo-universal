@@ -102,6 +102,21 @@ export interface ParentResult {
   childPosition?: number;
 }
 
+// One Session this Session's Agent started, with the finished `session.new` call that started it.
+export interface StartedSession {
+  sessionId: string;
+  // Drawn instead of the Session's row where the App draws no Session rows.
+  row: ToolCallUpdate;
+}
+
+// Sessions this Session's Agent started one after another, drawn together as their Sessions list rows.
+export interface FeedStartedSessions {
+  type: 'started_sessions';
+  // The first start's row id, which keys the item.
+  id: string;
+  sessions: StartedSession[];
+}
+
 export interface FeedDelegated {
   type: 'delegated';
   id: string;
@@ -118,6 +133,7 @@ export type FeedViewItem =
   | FeedGroup
   | FeedStandaloneRow
   | FeedSubagent
+  | FeedStartedSessions
   | FeedDelegated
   | FeedTurnEnd;
 

@@ -76,11 +76,11 @@ function gutterBoundary(width: number): Story {
   };
 }
 
-export const CardsStaySeparateAtTheIndependentBoundary = gutterBoundary(1604);
+export const CardsStaySeparateAtTheIndependentBoundary = gutterBoundary(1652);
 
 // Below it the page's gutters together no longer hold the cards, so they hide and the conversation stays centred in the page.
 export const CardsAutoHideBelowTheIndependentBoundary: Story = {
-  beforeEach: (): Promise<void> => settleLayout(1603),
+  beforeEach: (): Promise<void> => settleLayout(1651),
   play: async ({ canvas }) => {
     await canvas.findByTestId(composerId);
     await waitFor(() =>
@@ -152,8 +152,8 @@ export const WideGuttersKeepTheConversationInPlace: Story = {
   },
 };
 
-// On a page too narrow to keep the column centred beside the cards, it moves aside as Codex's thread does: half the card's 312 and the 8 inset.
-const asideOfTheCards = 160;
+// On a page too narrow to keep the column centred beside the cards, it moves aside by half the card and inset.
+const asideOfTheCards = 184;
 
 const centreOf = (element: HTMLElement): number => {
   const box = element.getBoundingClientRect();
@@ -166,7 +166,7 @@ const pageCentre = (canvas: Canvas): number =>
 
 // Where the trailing gutter alone does not hold the cards, the conversation centres in the room beside them and returns to the page's centre when they hide.
 export const NarrowGuttersCentreTheConversationBesideTheCards: Story = {
-  beforeEach: (): Promise<void> => settleLayout(1604),
+  beforeEach: (): Promise<void> => settleLayout(1652),
   play: async ({ canvas, userEvent }) => {
     const composer = await canvas.findByTestId(composerId);
     await expectSeparateCards(canvas);

@@ -5,6 +5,7 @@ import { StartSessionIn } from './start-session-in';
 import {
   connectedServer,
   reconnectingServer,
+  severalServers,
 } from './start-session-in-fixtures';
 
 const meta = {
@@ -55,3 +56,6 @@ export const Connected: Story = { args: connectedServer };
 
 // The Server is not answering: a warning dot and Reconnecting take the Server's place.
 export const Reconnecting: Story = { args: reconnectingServer };
+
+// The App holds another Server: a Server choice sits before the Project, on the Server the App is looking at.
+export const SeveralServers: Story = { args: severalServers };
