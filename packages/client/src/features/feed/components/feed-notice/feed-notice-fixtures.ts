@@ -55,6 +55,15 @@ export const warningNotice = {
 
 export const errorNotice = { row: noticeOf('error') } satisfies FeedNoticeProps;
 
+export const piProviderRetriesFailed = {
+  row: {
+    ...errorNotice.row,
+    title: 'Provider retries failed',
+    description:
+      '429 This request would exceed your account’s rate limit. Please try again later.',
+  },
+} satisfies FeedNoticeProps;
+
 export const unrecognisedNotice = {
   row: noticeOf('unrecognised'),
 } satisfies FeedNoticeProps;

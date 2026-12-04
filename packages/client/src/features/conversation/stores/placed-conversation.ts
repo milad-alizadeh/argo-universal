@@ -54,6 +54,8 @@ class PlacedConversation {
 
 export const placedConversation = new PlacedConversation();
 
+export const placingConversationId = 'placing';
+
 // The Session a call is being placed in, as the App holds it.
 export const usePlacedConversation = (): string | null =>
   useSyncExternalStore(
@@ -64,7 +66,7 @@ export const usePlacedConversation = (): string | null =>
 
 // What a placed call looks like until the Server has it: connecting, with no elapsed time yet.
 const placingIn = (sessionId: string): Conversation => ({
-  conversationId: 'placing',
+  conversationId: placingConversationId,
   sessionId,
   status: 'connecting',
   state: 'none',

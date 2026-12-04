@@ -8,6 +8,7 @@ import type {
   AcpPromptResponse as PromptResponse,
 } from './acp/prompts/prompt-types';
 import { commitLocalPrompt } from './acp/prompts/submission';
+import { restoreOwnedCheckout } from './restore-checkout';
 import type { SessionContext } from './session-context';
 
 export type OpenedAcpSession = {
@@ -127,6 +128,8 @@ export const promptAcp = async (
 export const openAcp = async (
   context: SessionContext,
 ): Promise<OpenedAcpSession> => {
+  await restoreOwnedCheckout(context.input.database, context);
+
   const lease = await context.acpLifetime.open(context);
 
   return {

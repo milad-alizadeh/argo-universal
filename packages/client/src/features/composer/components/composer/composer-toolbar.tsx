@@ -197,9 +197,13 @@ function sendButtonProps(
     // Start and End are see-through glass like the mic and speaker beside them, not a solid white circle.
     ...(web && callGlass(layout.sendState) && callEndProps),
     inset: usesPhoneComposer(layout.wide),
-    'aria-busy': layout.sendState === 'sending',
+    'aria-busy': busy(layout.sendState),
   };
 }
+
+// Sending, and a call connecting, both answer with a busy button.
+const busy = (state: SendLayout['sendState']): boolean =>
+  state === 'sending' || state === 'connecting';
 
 const inCall = (state: SendLayout['sendState']): boolean =>
   state === 'end' || state === 'connecting';

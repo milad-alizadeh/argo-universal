@@ -54,7 +54,7 @@ export interface CheckoutApp {
   // For a development build: the Metro Run and whether it is ready.
   metro?: { runName: string; ready: boolean };
   // The ways Play can open a development build, best source first. Present only for an Expo development build.
-  targets?: { target: PlayTarget; ready: boolean }[];
+  targets?: { target: PlayTarget; ready: boolean; starting?: boolean }[];
 }
 
 export interface CheckoutApps {

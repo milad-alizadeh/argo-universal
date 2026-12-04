@@ -1,10 +1,14 @@
 import type { SimulatorPhase } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { playApp, type PlayStart } from './play-app';
-import { decideTarget, type DeviceOwners, type Targets } from './play-choice';
-import type { BuildOnDevice, PlayPorts, PlayTarget } from './play-ports';
-import type { SimulatorsInput } from './simulator-ports';
-import { StartFailure } from './simulator-start';
+import {
+  developmentTarget,
+  type DevelopmentTarget,
+  type DeviceOwners,
+} from './play-choice';
+import type { BuildOnDevice, PlayPorts } from './play-ports';
+import type { CheckoutApp, SimulatorsInput } from './simulator-ports';
+import { startApp, StartFailure } from './simulator-start';
 import {
   checkoutKey,
   type CheckoutSimulator,
@@ -35,8 +39,8 @@ export interface BuildSurface {
 interface BuildOpening {
   checkout: RunCheckout;
   state: CheckoutSimulator;
-  targets: Targets;
   request: PlayRequest & OpenRequest;
+  targets: NonNullable<CheckoutApp['targets']>;
 }
 
 // Whether another Checkout still shows an app on the device, so nothing here may take or overwrite it.
@@ -75,14 +79,10 @@ async function heldAcrossRestart(
     : play.holds(holder, { bundleId: on.bundleId, deviceName });
 }
 
-async function startPlay(
+async function startDevelopmentBuild(
   surface: BuildSurface,
-  {
-    checkout,
-    state,
-    request: { device, generation, rebuild },
-  }: Omit<BuildOpening, 'targets'>,
-  target: PlayTarget,
+  { checkout, state, request: { device, generation, rebuild } }: BuildOpening,
+  { target, servingPort }: DevelopmentTarget,
 ): Promise<void> {
   const { play } = surface.input;
 
@@ -107,6 +107,7 @@ async function startPlay(
     target,
     checkout,
     rebuild,
+    servingPort,
     signal,
   };
 
@@ -129,23 +130,34 @@ async function startPlay(
   });
 }
 
-/*
- * Opens an Expo development build: asks which app when more than one way was found, leads a stopped Metro to its Run unless
- * Play was pressed, refuses a device whose app another Checkout shows, and otherwise plays the app.
- */
 export async function openDevelopmentBuild(
   surface: BuildSurface,
   opening: BuildOpening,
 ): Promise<void> {
   const { checkout, state, targets, request } = opening;
+  const { device, generation, play } = request;
 
-  const decision = decideTarget(targets, {
-    chosen: request.candidateId ?? state.candidateId,
-    play: request.play,
+  const chosen = await developmentTarget(
+    targets,
+    { chosen: request.candidateId ?? (play ? state.candidateId : null), play },
+    async (target) => surface.input.play?.runs.existing(checkout, target),
+  );
+
+  if (state.generation !== generation) return;
+
+  if (chosen) {
+    state.candidateId = chosen.target.id;
+
+    return startDevelopmentBuild(surface, opening, chosen);
+  }
+
+  state.candidateId = null;
+  state.build = null;
+
+  await surface.start(checkout, state, {
+    device,
+    generation,
+    runName: null,
+    open: (began) => startApp(surface.input, { device }, began),
   });
-
-  if ('show' in decision) return surface.show(checkout, state, decision.show);
-
-  state.candidateId = decision.target.id;
-  await startPlay(surface, opening, decision.target);
 }

@@ -56,6 +56,8 @@ export interface BuildStore {
   markInstalled: (device: BuildOnDevice, key: string) => Promise<void>;
   // The Checkout that last opened this app on the device, kept across Server restarts.
   holder: (device: BuildOnDevice) => Promise<RunCheckout | undefined>;
+  // The device this Checkout's build last claimed, which a Server restart does not forget.
+  claimedBy: (checkout: RunCheckout) => Promise<string | undefined>;
   claim: (device: BuildOnDevice, checkout: RunCheckout) => Promise<void>;
 }
 
@@ -90,11 +92,12 @@ export interface MetroLink {
 }
 
 interface MetroRuns {
-  /*
-   * Starts the Run again when the one that lives was started from a Run Configuration that has since changed, so the person's
-   * first start of the current one is on record before its build command runs. Nothing happens for a current or stopped Run.
-   */
-  refresh: (checkout: RunCheckout, name: string) => Promise<void>;
+  existing: (
+    checkout: RunCheckout,
+    target: PlayTarget,
+  ) => Promise<number | undefined>;
+  // A changed build command needs the current Run Configuration to have been started.
+  checkCurrent: (checkout: RunCheckout, name: string) => Promise<void>;
   start: (checkout: RunCheckout, name: string) => Promise<RunStartResult>;
 }
 

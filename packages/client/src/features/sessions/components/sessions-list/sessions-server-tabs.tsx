@@ -1,0 +1,204 @@
+import { Text } from '@repo/kit/primitives/content/text';
+import { StatusDot } from '@repo/kit/primitives/status/status-dot';
+import { DarkTheme, DefaultTheme } from 'expo-router';
+import {
+  MaterialTopTabBar,
+  type MaterialTopTabBarProps,
+  type MaterialTopTabEmitter,
+  type MaterialTopTabNavigationOptions,
+  MaterialTopTabView,
+} from 'expo-router/js-top-tabs';
+import {
+  LinkingContext,
+  LocaleDirContext,
+  ThemeContext,
+  ThemeProvider,
+} from 'expo-router/react-navigation';
+import { type ReactElement, use } from 'react';
+import {
+  I18nManager,
+  type KeyDownEvent,
+  useColorScheme,
+  View,
+} from 'react-native';
+import {
+  type AppServerState,
+  serverStateLabel,
+  serverStateTone,
+} from '#features/servers';
+
+interface SessionServerTab {
+  id: string;
+  name: string;
+}
+
+export interface SessionsServerFilter {
+  servers: readonly SessionServerTab[];
+  states: ReadonlyMap<string, AppServerState>;
+  selected: string | null;
+  select: (id: string | null) => void;
+}
+
+interface ServerTabsProps extends SessionsServerFilter {
+  renderServer: (id: string | null) => ReactElement;
+}
+
+const allKey = 'all';
+
+const routeKey = (id: string): string => `server:${id}`;
+
+const emitter: MaterialTopTabEmitter = {
+  /* SAFETY: All top-tab events carry no data and have no listeners in this local view. */
+  // oxlint-disable-next-line typescript/consistent-type-assertions
+  emit: ((event) => ({
+    ...event,
+    defaultPrevented: false,
+    preventDefault: () => {},
+  })) as MaterialTopTabEmitter['emit'],
+};
+
+// These pages live in the Sessions list pane. The stack above it owns Session URLs.
+const tabLinks = {
+  options: { prefixes: [], getPathFromState: (): string => '' },
+};
+
+function moveTab(event: KeyDownEvent): void {
+  const current = event.target;
+
+  if (typeof HTMLElement === 'undefined' || !(current instanceof HTMLElement))
+    return;
+
+  const list = current.closest('[role="tablist"]');
+  const tabs = [...(list?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])];
+  const index = tabs.indexOf(current);
+
+  const target = new Map([
+    ['ArrowLeft', (index + tabs.length - 1) % tabs.length],
+    ['ArrowRight', (index + 1) % tabs.length],
+    ['Home', 0],
+    ['End', tabs.length - 1],
+  ]).get(event.nativeEvent.key);
+
+  if (target === undefined || index < 0) return;
+
+  event.preventDefault();
+  tabs[target]?.focus();
+  tabs[target]?.click();
+}
+
+function serverTabBar(props: MaterialTopTabBarProps): ReactElement {
+  return (
+    <View onKeyDown={moveTab} className="border-b border-border">
+      <LinkingContext value={tabLinks}>
+        <MaterialTopTabBar {...props} />
+      </LinkingContext>
+    </View>
+  );
+}
+
+function tabOptions(
+  name: string,
+  state?: AppServerState,
+): MaterialTopTabNavigationOptions {
+  return {
+    title: name,
+    swipeEnabled: false,
+    tabBarScrollEnabled: true,
+    tabBarItemStyle: { width: 'auto' },
+    tabBarStyle: { backgroundColor: 'transparent', elevation: 0 },
+    sceneStyle: { backgroundColor: 'transparent' },
+    tabBarAccessibilityLabel: state
+      ? `${name}, ${serverStateLabel(state)}`
+      : name,
+    tabBarLabel: ({ focused }) => (
+      <View className="max-w-48 flex-row items-center gap-2">
+        {state && <StatusDot tone={serverStateTone(state)} />}
+        <Text
+          role="body"
+          tone={focused ? 'neutral' : 'muted'}
+          numberOfLines={1}
+        >
+          {name}
+        </Text>
+      </View>
+    ),
+  };
+}
+
+interface ServerTabNavigation {
+  routes: MaterialTopTabBarProps['state']['routes'];
+  descriptors: MaterialTopTabBarProps['descriptors'];
+}
+
+function tabDescriptors({
+  servers,
+  states,
+  renderServer,
+}: ServerTabsProps): ServerTabNavigation {
+  const pages = [
+    { key: allKey, id: null, name: 'All', state: undefined },
+    ...servers.map(({ id, name }) => ({
+      key: routeKey(id),
+      id,
+      name,
+      state: states.get(id) ?? 'unreachable',
+    })),
+  ];
+
+  const routes = pages.map(({ key }) => ({ key, name: key }));
+
+  /* SAFETY: Expo's tab view and bar read only route, options and render from each descriptor. */
+  // oxlint-disable-next-line typescript/consistent-type-assertions
+  const descriptors = Object.fromEntries(
+    pages.map(({ key, id, name, state }) => [
+      key,
+      {
+        route: { key: undefined, name: key },
+        options: tabOptions(name, state),
+        render: (): ReactElement => renderServer(id),
+      },
+    ]),
+  ) as MaterialTopTabBarProps['descriptors'];
+
+  return { routes, descriptors };
+}
+
+export function SessionsServerTabs(props: ServerTabsProps): ReactElement {
+  const theme = use(ThemeContext);
+  const direction = use(LocaleDirContext);
+  const dark = useColorScheme() === 'dark';
+
+  const { routes, descriptors } = tabDescriptors(props);
+
+  const selectedKey =
+    props.selected === null ? allKey : routeKey(props.selected);
+
+  const index = Math.max(
+    0,
+    routes.findIndex(({ key }) => key === selectedKey),
+  );
+
+  const select = (key: string): void => {
+    props.select(
+      props.servers.find(({ id }) => routeKey(id) === key)?.id ?? null,
+    );
+  };
+
+  return (
+    <ThemeProvider value={theme ?? (dark ? DarkTheme : DefaultTheme)}>
+      <LocaleDirContext
+        value={direction ?? (I18nManager.isRTL ? 'rtl' : 'ltr')}
+      >
+        <MaterialTopTabView
+          state={{ routes, index }}
+          descriptors={descriptors}
+          emitter={emitter}
+          navigateToTab={select}
+          navigateToTabSync={select}
+          tabBar={serverTabBar}
+          safeAreaInsets={{ left: 0, right: 0 }}
+        />
+      </LocaleDirContext>
+    </ThemeProvider>
+  );
+}

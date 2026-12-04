@@ -29,6 +29,7 @@ export interface SessionListViewProps {
   agents: AgentServer[];
   sessions: SessionInfo[];
   query: string;
+  serverUnavailable?: boolean;
   // The phone's header search and a wide window's title row set it.
   onQueryChange: (query: string) => void;
   // How the list groups and filters its rows.

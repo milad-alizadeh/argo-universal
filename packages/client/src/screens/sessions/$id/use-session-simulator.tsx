@@ -2,7 +2,7 @@ import type { SimulatorSkin, SimulatorStatus } from '@repo/contracts';
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   useResubscribeOnReconnect,
   useTRPC,
@@ -107,6 +107,51 @@ function useSimulatorErrorToast(
   useErrorToast(message ? { title: 'Simulator', message } : undefined);
 }
 
+type SimulatorLaunch = Pick<
+  SessionSimulator,
+  'onSelect' | 'onOpen' | 'onPlay'
+> & {
+  select: { error: { message: string } | null };
+  play: { error: { message: string } | null };
+};
+
+function useSimulatorLaunch(
+  sessionId: string,
+  status: SimulatorStatus,
+): SimulatorLaunch {
+  const select = useMutation(useTRPC().simulator.select.mutationOptions());
+
+  const play = useMutation(useTRPC().simulator.play.mutationOptions());
+  const openingFromRun = useRef(false);
+
+  const udid = status.selected ?? undefined;
+
+  return {
+    select,
+    play,
+    onSelect: (device) => select.mutate({ sessionId, udid: device }),
+    onOpen: () => {
+      if (!openingFromRun.current) select.mutate({ sessionId });
+    },
+    onPlay: (runName) => {
+      openingFromRun.current = true;
+      play.mutate(
+        {
+          sessionId,
+          udid,
+          candidateId: status.appRuns?.find(({ name }) => name === runName)
+            ?.candidateId,
+        },
+        {
+          onSettled: () => {
+            openingFromRun.current = false;
+          },
+        },
+      );
+    },
+  };
+}
+
 /*
  * The Checkout's Simulator. It watches the Server while the Session is shown. The page supplies `onOpenTerminal`, since it
  * holds the panels a Run's Terminal opens in.
@@ -116,9 +161,7 @@ export function useSessionSimulator(
   active: boolean,
 ): SessionSimulator {
   const status = useSimulatorStatus(sessionId, active);
-  const select = useMutation(useTRPC().simulator.select.mutationOptions());
-
-  const play = useMutation(useTRPC().simulator.play.mutationOptions());
+  const launch = useSimulatorLaunch(sessionId, status);
 
   const rebuild = useMutation(
     useTRPC().simulator.rebuildNative.mutationOptions(),
@@ -133,8 +176,8 @@ export function useSessionSimulator(
   const handBack = useMutation(useTRPC().simulator.handBack.mutationOptions());
 
   useSimulatorErrorToast([
-    select,
-    play,
+    launch.select,
+    launch.play,
     rebuild,
     shutdown,
     takeControl,
@@ -146,10 +189,9 @@ export function useSessionSimulator(
   return {
     status,
     skin: useSimulatorSkin(udid),
-    onSelect: (device) => select.mutate({ sessionId, udid: device }),
-    onOpen: () => select.mutate({ sessionId }),
-    onPlay: () => play.mutate({ sessionId, udid }),
-    onChoose: (candidateId) => play.mutate({ sessionId, udid, candidateId }),
+    onOpen: launch.onOpen,
+    onPlay: launch.onPlay,
+    onSelect: launch.onSelect,
     onRebuildNative:
       status.build === 'metro'
         ? () => rebuild.mutate({ sessionId })
@@ -157,7 +199,7 @@ export function useSessionSimulator(
     onShutdown: (device) => shutdown.mutate({ sessionId, udid: device }),
     onTakeControl: () => takeControl.mutate({ sessionId }),
     onHandBack: () => handBack.mutate({ sessionId }),
-    onReconnect: () => udid && select.mutate({ sessionId, udid }),
+    onReconnect: () => udid && launch.onSelect(udid),
     onOpenTerminal: () => {},
     renderScreen: useScreen(
       sessionId,

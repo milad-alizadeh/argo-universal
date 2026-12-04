@@ -126,6 +126,7 @@ export interface RunningCall {
   // When the call first connected.
   startedAt: string | null;
   speaking: boolean;
+  personSpeaking: boolean;
   // The Agent is working on the Session, whoever started its Turn.
   agentWorking: boolean;
   microphoneBlocked: boolean;

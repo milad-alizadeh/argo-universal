@@ -9,7 +9,7 @@ import type {
 } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { openDevelopmentBuild, type BuildSurface } from './development-build';
-import { DeviceOwners } from './play-choice';
+import { appRunsOf, DeviceOwners } from './play-choice';
 import { keepLinked } from './simulator-link';
 import type {
   DeviceConnection,
@@ -63,6 +63,7 @@ export class Simulators {
     const state = this.stateOf(checkout);
 
     return {
+      appRuns: appRunsOf(app?.targets),
       available: app !== undefined,
       devices: bootedFirst(await this.input.host.list()),
       selected: state.selected,
@@ -274,7 +275,8 @@ export class Simulators {
     if (!app) throw refusal('No app in this Checkout can open in a Simulator.');
 
     const device = deviceToOpen(await this.input.host.list(), {
-      remembered: state.selected,
+      remembered:
+        state.selected ?? (await this.input.play?.store.claimedBy(checkout)),
       named: request.udid,
     });
 
@@ -282,9 +284,7 @@ export class Simulators {
 
     Object.assign(state, { selected: device, build: app.build });
 
-    const play = this.input.play;
-
-    if (play && app.targets)
+    if (this.input.play && app.targets)
       return openDevelopmentBuild(this.surface, {
         checkout,
         state,

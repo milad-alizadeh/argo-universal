@@ -146,9 +146,16 @@ const withTerminalLink = (
     // Play on the Run that starts the app's Metro opens the app in the Simulator, which starts that Run itself.
     runs: runs && {
       ...runs,
+      simulatorRuns: simulator.status.appRuns?.map(({ name }) => name),
       onStart: (name) => {
-        if (name !== simulator.status.appRun) return runs.onStart(name);
-        simulator.onPlay();
+        const { appRun, appRuns } = simulator.status;
+
+        if (
+          appRuns ? !appRuns.some((run) => run.name === name) : name !== appRun
+        )
+          return runs.onStart(name);
+
+        simulator.onPlay(appRuns ? name : undefined);
         panels.select(simulatorTabKey);
       },
     },

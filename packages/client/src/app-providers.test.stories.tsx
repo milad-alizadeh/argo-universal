@@ -13,7 +13,12 @@ import {
   SessionRowProvidersMock,
 } from './app-providers-row-items.mocks';
 import { ConnectionMock, NoServerMock } from './app-providers.mocks';
-import { mockWebSocket } from './websocket-report.mocks';
+import {
+  mockWebSocket,
+  pairedComputerName,
+  pairedIp,
+  pairedPort,
+} from './websocket-report.mocks';
 
 const oneOpenConnection = 'Open Connections: 1';
 
@@ -46,15 +51,15 @@ const keptServersKey = 'known-servers';
 const lookedAtServerKey = 'looking-at-server';
 
 // A Server this Device has paired with, as Pairing kept it; the App only reads the list.
-const keepPairedServer = (): (() => void) => {
+const keepPairedServerAt = (host: string, name: string): (() => void) => {
   window.localStorage.removeItem(lookedAtServerKey);
   window.localStorage.setItem(
     keptServersKey,
     JSON.stringify([
       {
-        name: 'Studio',
+        name,
         key: 'studio-key',
-        address: { host: 'studio.local', port: 7339 },
+        address: { host, port: pairedPort },
       },
     ]),
   );
@@ -63,6 +68,30 @@ const keepPairedServer = (): (() => void) => {
     window.localStorage.removeItem(keptServersKey);
     window.localStorage.removeItem(lookedAtServerKey);
   };
+};
+
+const keepPairedServer = (): (() => void) =>
+  keepPairedServerAt('studio.local', 'Studio');
+
+export const ReplacesAStoredAddressWithTheServerName: Story = {
+  beforeEach: () => keepPairedServerAt(pairedIp, pairedIp),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
+    await expect(
+      await canvas.findByRole('button', {
+        name: `Look at ${pairedComputerName}`,
+      }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(window.localStorage.getItem(keptServersKey)).toContain(
+        `"name":"${pairedComputerName}"`,
+      ),
+    );
+    await expect(window.localStorage.getItem(keptServersKey)).toContain(
+      `"host":"${pairedIp}"`,
+    );
+    await expect(canvas.getByText(noClosedConnections)).toBeVisible();
+  },
 };
 
 /*

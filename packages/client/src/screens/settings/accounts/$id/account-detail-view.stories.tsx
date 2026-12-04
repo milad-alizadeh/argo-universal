@@ -40,3 +40,7 @@ export const Loading: Story = { args: { account: { status: 'loading' } } };
 export const Missing: Story = {
   args: { title: 'acc-gone', account: { status: 'missing' } },
 };
+
+export const GitHubAccess: Story = {
+  args: { onReviewAccess: action('review GitHub access') },
+};

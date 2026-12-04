@@ -11,9 +11,12 @@ import {
   ServersContext,
 } from '#features/servers';
 import { defaultSessionsView, type SessionsView } from '#features/sessions';
+import type { Navigate } from '#lib/product/navigation/navigation';
 import { ServerScopeProvider } from '#lib/product/server-scope';
 import { AnotherServer } from '../../src/looked-at-server';
 import { LiveSessionList } from '../../src/screens/sessions/live-session-list';
+import { SessionsSectionList } from '../../src/screens/sessions/sessions-section-list';
+import { useSessionsServerFilter } from '../../src/screens/sessions/use-sessions-server-filter';
 import {
   type LiveSessionListFixture,
   liveSessionListFixture,
@@ -193,7 +196,10 @@ function ServerProviders({
   );
 }
 
-function useHeldServers(fixture: TwoServerFixture): {
+function useHeldServers(
+  fixture: TwoServerFixture,
+  look: (id: string) => void,
+): {
   servers: React.ContextType<typeof ServersContext>;
   connections: React.ContextType<typeof ServerConnectionsContext>;
   anotherServer: (props: AnotherServerProps) => JSX.Element;
@@ -203,7 +209,7 @@ function useHeldServers(fixture: TwoServerFixture): {
       servers: {
         servers: [macBookPro, macMini],
         lookingAt: macBookPro.id,
-        look: noop,
+        look,
         add: noop,
         remove: noop,
       },
@@ -223,7 +229,7 @@ function useHeldServers(fixture: TwoServerFixture): {
         </ServerProviders>
       ),
     }),
-    [fixture],
+    [fixture, look],
   );
 }
 
@@ -232,12 +238,16 @@ export function TwoServerSessionListPreview({
   fixture,
   view = defaultSessionsView,
   pairedPhone = false,
+  look = noop,
+  navigate,
 }: {
   fixture: TwoServerFixture;
   view?: SessionsView;
   pairedPhone?: boolean;
+  look?: (id: string) => void;
+  navigate?: Navigate;
 }): JSX.Element {
-  const held = useHeldServers(fixture);
+  const held = useHeldServers(fixture, look);
 
   const lookedAt = pairedPhone
     ? { ...macBookPro, serverDevice: false }
@@ -250,10 +260,36 @@ export function TwoServerSessionListPreview({
           value={pairedPhone ? AnotherServer : held.anotherServer}
         >
           <ServerProviders server={lookedAt} fixture={fixture.macBookPro}>
-            <LiveSessionList query="" onQueryChange={noop} view={view} />
+            {navigate ? (
+              <SessionsSectionList
+                sessions={{
+                  query: '',
+                  onQueryChange: noop,
+                  view,
+                  onViewChange: noop,
+                }}
+                navigate={navigate}
+              />
+            ) : (
+              <StandaloneList view={view} />
+            )}
           </ServerProviders>
         </AnotherServerContext.Provider>
       </ServerConnectionsContext.Provider>
     </ServersContext.Provider>
+  );
+}
+
+function StandaloneList({ view }: { view: SessionsView }): JSX.Element {
+  const serverFilter = useSessionsServerFilter();
+
+  return (
+    <LiveSessionList
+      query=""
+      onQueryChange={noop}
+      view={view}
+      serverFilter={serverFilter}
+      onNewSession={noop}
+    />
   );
 }

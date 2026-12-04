@@ -20,7 +20,8 @@ function extensions(): string[] {
 
 // Resolve once before spawn so the process always receives an absolute executable path.
 export function resolveExecutable(command: string): string {
-  const directories = (process.env.PATH ?? '').split(path.delimiter);
+  const searchPath: string = process.env.PATH ?? '';
+  const directories = searchPath.split(path.delimiter);
 
   const candidates = directories.flatMap((directory): string[] =>
     extensions().map((extension): string =>

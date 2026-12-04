@@ -12,6 +12,7 @@ import type { IconButtonProps } from './icon-button';
 import { sizeOf, variantOf } from './icon-button-defaults';
 import { pressOf } from './icon-button-press';
 import { webBoxOf, webGlyphOf } from './icon-button-web-size';
+import { PendingBreath } from './pending-breath';
 
 type Variant = NonNullable<IconButtonProps['variant']>;
 
@@ -31,6 +32,7 @@ const owned = new Set([
   'inset',
   'insetGlyph',
   'glassTint',
+  'pending',
   'accessibilityLabel',
   'disabled',
   'onPress',
@@ -55,7 +57,9 @@ export function WebIconButton(props: WebProps): ReactElement {
       {...pressableProps(props)}
       aria-pressed={props.selected}
     >
-      <WebGlyph {...props} />
+      <PendingBreath active={props.pending ?? false}>
+        <WebGlyph {...props} />
+      </PendingBreath>
     </Pressable>
   );
 }

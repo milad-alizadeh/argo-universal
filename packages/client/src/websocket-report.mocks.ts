@@ -1,4 +1,17 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
+
+export const pairedIp = '127.0.0.1';
+
+export const pairedPort = 7339;
+
+export const pairedComputerName = "Milad's Mac mini";
+
+const SystemInfoRequest = z.object({
+  id: z.number(),
+  method: z.literal('query'),
+  params: z.object({ path: z.literal('system.info') }),
+});
 
 export interface ConnectionReport {
   serverUrl: string;
@@ -136,10 +149,15 @@ class WebSocketMock extends EventTarget implements WebSocket {
 
   send(data: Parameters<WebSocket['send']>[0]): void {
     if (data !== 'PING') {
-      if (typeof data === 'string')
-        onRequest?.(new URL(this.url), data, (reply) =>
-          queueMicrotask(() => this.receive(reply)),
-        );
+      if (typeof data !== 'string') return;
+
+      const address = new URL(this.url);
+
+      if (address.port === String(pairedPort)) this.respondToSystemInfo(data);
+
+      onRequest?.(address, data, (reply) =>
+        queueMicrotask(() => this.receive(reply)),
+      );
 
       return;
     }
@@ -153,6 +171,21 @@ class WebSocketMock extends EventTarget implements WebSocket {
     if (this.readyState !== WebSocketMock.OPEN) return;
 
     this.dispatchEvent(new MessageEvent('message', { data }));
+  }
+
+  private respondToSystemInfo(data: string): void {
+    const request = SystemInfoRequest.safeParse(JSON.parse(data));
+
+    if (!request.success) return;
+
+    const response = {
+      id: request.data.id,
+      result: { data: { name: pairedComputerName } },
+    };
+
+    queueMicrotask(() => {
+      this.receive(JSON.stringify(response));
+    });
   }
 
   // Native control pongs have no JavaScript event; only the connecting-state error is observable.
