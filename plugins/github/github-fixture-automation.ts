@@ -54,7 +54,10 @@ const byId = (
 // The merge states GitHub could merge now, so it will not queue auto-merge on them.
 const mergeableNow = new Set(['clean', 'has_hooks', 'unstable']);
 
-// GitHub's own words for a pull request it could merge now.
+/*
+ * GitHub's own words for a pull request it could merge now, verbatim: its template names the type and the object, and
+ * both come out as "Pull request".
+ */
 const mergeableNowRefusal = (state: string): FixtureAnswer => ({
   json: {
     errors: [{ message: `Pull request Pull request is in ${state} status` }],
