@@ -1,10 +1,10 @@
-import type {
-  DrawAnswer,
-  DrawRequest,
+import {
+  type DrawAnswer,
+  type DrawRequest,
+  treeAnswer,
 } from '@repo/contracts/plugins/page-draw';
 import type { WireNode } from '@repo/contracts/plugins/wire';
 import { emptyPage } from '@repo/contracts/plugins/wire-empty-page';
-import { treeHash } from '@repo/contracts/plugins/wire-identity';
 import { renderCounter } from '@repo/kit/mocks/render-counts';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Profiler, type ReactElement, useEffect, useState } from 'react';
@@ -62,18 +62,21 @@ type Answer = 'waiting' | 'filled' | 'empty' | 'updated';
 
 class CardServer {
   private answer: Answer;
-  private waiting: ((answer: DrawAnswer) => void)[] = [];
+  private waiting: (() => void)[] = [];
 
   constructor(answer: Answer) {
     this.answer = answer;
   }
 
-  readonly draw = ({ path }: DrawRequest): Promise<DrawAnswer> => {
-    if (path === other.path) return Promise.resolve(drawnText(otherText));
+  readonly draw = ({ path, known }: DrawRequest): Promise<DrawAnswer> => {
+    if (path === other.path)
+      return Promise.resolve(drawnText(otherText, known));
 
     return this.answer === 'waiting'
-      ? new Promise((resolve) => this.waiting.push(resolve))
-      : Promise.resolve(this.drawn());
+      ? new Promise((resolve) =>
+          this.waiting.push(() => resolve(this.drawn(known))),
+        )
+      : Promise.resolve(this.drawn(known));
   };
 
   reply(answer: Answer): void {
@@ -81,25 +84,23 @@ class CardServer {
 
     if (answer === 'waiting') return;
 
-    for (const resolve of this.waiting.splice(0)) resolve(this.drawn());
+    for (const resolve of this.waiting.splice(0)) resolve();
   }
 
-  private drawn(): DrawAnswer {
-    if (this.answer === 'updated') return drawnText(updatedText);
+  private drawn(known: string | undefined): DrawAnswer {
+    if (this.answer === 'updated') return drawnText(updatedText, known);
 
-    return drawn(this.answer === 'filled' ? text : emptyPage());
+    return drawn(this.answer === 'filled' ? text : emptyPage(), known);
   }
 }
 
-const drawn = (root: WireNode): DrawAnswer => ({
-  kind: 'tree',
-  root,
-  hash: treeHash(root),
+const drawn = (root: WireNode, known: string | undefined): DrawAnswer => ({
+  ...treeAnswer(root, undefined, known),
   pages: 0,
 });
 
-const drawnText = (children: string): DrawAnswer =>
-  drawn({ ...text, props: { children } });
+const drawnText = (children: string, known: string | undefined): DrawAnswer =>
+  drawn({ ...text, props: { children } }, known);
 
 type CardsProps = { sessionId: string; answer: Answer; twoCards?: boolean };
 
