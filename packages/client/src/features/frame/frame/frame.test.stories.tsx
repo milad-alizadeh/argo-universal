@@ -249,11 +249,12 @@ export const InspectorWidthBeatsALateRestore: Story = {
 
     const divider = canvas.getByRole('separator', { name: 'Resize Inspector' });
     const initial = Number(divider.getAttribute(dividerWidth));
-    await userEvent.type(divider, '{ArrowLeft}');
+    divider.focus();
+    await userEvent.keyboard('{ArrowLeft}');
     await waitFor(() => expect(storedWidth.writes).toHaveLength(1));
     const first = Number(divider.getAttribute(dividerWidth));
     await expect(first).toBeGreaterThan(initial);
-    await userEvent.type(divider, '{ArrowLeft}');
+    await userEvent.keyboard('{ArrowLeft}');
     const latest = Number(divider.getAttribute(dividerWidth));
     await expect(latest).toBeGreaterThan(first);
     await expect(storedWidth.writes).toHaveLength(1);
