@@ -1,5 +1,6 @@
 import type { AgentServer } from '@repo/contracts';
 import {
+  composerStatus,
   type ChosenSettings,
   chooseAnotherProject,
   openProblem,
@@ -96,6 +97,7 @@ const readyProps = (
   ...agentChoiceProps(agents, wiring),
   configuration: configurationProps(wiring),
   slashCommands: wiring.discovery?.commands ?? undefined,
+  status: composerStatus(null, undefined, wiring.usageLimits),
   ...draftProps(wiring),
   ...openingProps(wiring),
   ...noticeProps(wiring),

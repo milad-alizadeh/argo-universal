@@ -236,3 +236,51 @@ it('does not read an Agent whose environment its reader does not support', async
   });
   expect(await reads()).toBe(0);
 });
+
+it('refreshes one Agent for the App at once, without waiting for the read', async () => {
+  startAt(first);
+  const { host, reads } = await usageHost(['hang', 'answer']);
+  const subject = { agent: account.agent };
+
+  // The first read hangs; the call must not wait for it.
+  await host.caller.agents.refreshUsageLimits(subject);
+  await expect.poll(reads).toBe(1);
+  expect(await host.caller.agents.usageLimits(subject)).toEqual({
+    limits: [],
+  });
+});
+
+it('stores the reading an App refresh took, streams it, and reuses it for a minute', async () => {
+  const move = startAt(first);
+  const { host, reads } = await usageHost(['answer']);
+  const subject = { agent: account.agent };
+  const watching = new AbortController();
+  onTestFinished(() => watching.abort());
+  const seen: { limits: unknown[] }[] = [];
+
+  const changes = await host
+    .createCaller({ signal: watching.signal })
+    .agents.usageLimitsChanges(subject);
+
+  void (async (): Promise<void> => {
+    for await (const change of changes) seen.push(change);
+  })();
+
+  await host.caller.agents.refreshUsageLimits(subject);
+  await expect
+    .poll(async () => (await host.caller.agents.usageLimits(subject)).limits)
+    .toHaveLength(2);
+  await expect.poll(() => seen.at(-1)?.limits).toHaveLength(2);
+  move('2026-11-18T10:00:30.000Z');
+  await host.caller.agents.refreshUsageLimits(subject);
+  expect(await reads()).toBe(1);
+});
+
+it('refreshes nothing for an Agent that is not installed or has no reader', async () => {
+  startAt(first);
+  const { host, reads } = await usageHost(['answer']);
+  await host.caller.agents.refreshUsageLimits({ agent: 'absent' });
+  await host.caller.agents.refreshUsageLimits({ agent: 'mock' });
+
+  expect(await reads()).toBe(0);
+});

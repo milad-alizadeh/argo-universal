@@ -22,10 +22,11 @@ const noUsageLimits: UsageLimitsRead = { limits: [], now: new Date(0) };
 const usageControl = ({
   limits: reported,
   now,
+  refresh,
 }: UsageLimitsRead): ComposerStatusProps['usage'] => {
   const limits = usageLimitRows(reported, now);
 
-  return limits.length > 0 ? { limits } : undefined;
+  return limits.length > 0 ? { limits, onOpen: refresh } : undefined;
 };
 
 const showsAnyControl = (status: ComposerStatusProps): boolean =>

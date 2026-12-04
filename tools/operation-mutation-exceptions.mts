@@ -9,6 +9,8 @@ const retained = new Map<string, readonly string[]>([
     ['authenticate', 'cancelAuthenticate', 'authTerminalInput'],
   ],
   ['plugins/accounts/router.ts', ['choose', 'grant', 'signOut']],
+  // The Usage detail opening asks the Server to read an Agent's account now: App plumbing that returns at once. Agents have `agent.getUsage`, which refreshes through the same reuse and waits for the answer.
+  ['agents/usage-limits/router.ts', ['refreshUsageLimits']],
   // A Loader page's tap runs the Plugin's declared Operation through the registry's own checks (ADR-0050); only the App's transport to it is hand-written, as an App's report of a Replaceable Slot it failed to draw is.
   ['plugins/router.ts', ['renderFailed', 'run']],
   ['notifications/router.ts', ['attention', 'acknowledge']],

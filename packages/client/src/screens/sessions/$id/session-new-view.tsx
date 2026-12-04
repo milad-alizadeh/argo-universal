@@ -9,6 +9,7 @@ import {
   Composer,
   type ComposerConfigurationProps,
   type ComposerDraft,
+  type ComposerProps,
   ComposerStack,
   type ComposerConversation,
   StartSessionIn,
@@ -42,6 +43,8 @@ export interface ReadySessionNewViewProps {
   configuration: ComposerConfigurationProps;
   // The chosen Agent's Slash commands for the chosen Project; undefined until the Server has seen a list.
   slashCommands?: SlashCommand[];
+  // The chosen Agent's Usage control, when it has limits to show.
+  status?: ComposerProps['status'];
   // The first prompt; sending it opens the Session.
   draft: ComposerDraft;
   onDraftChange: (draft: ComposerDraft) => void;

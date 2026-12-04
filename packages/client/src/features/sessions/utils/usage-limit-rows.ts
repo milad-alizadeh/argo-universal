@@ -26,11 +26,10 @@ const windowOrder: Record<NonNullable<UsageLimit['window']>, number> = {
 const windowRank = (limit: UsageLimit): number =>
   windowOrder[limit.window ?? 'other'];
 
-const modelRank = (limit: UsageLimit): number => (limit.model ? 1 : 0);
+const exhaustedRank = (limit: UsageLimit): number =>
+  limit.capacity === 'exhausted' ? 0 : 1;
 
-// The shortest window first, as the Usage control's trigger shows the first; a limit on one model after the plan's own.
-const byWindow = (left: UsageLimit, right: UsageLimit): number =>
-  windowRank(left) - windowRank(right) || modelRank(left) - modelRank(right);
+const modelRank = (limit: UsageLimit): number => (limit.model ? 1 : 0);
 
 const fractionShare = (measure: Measure): number | undefined =>
   measure.kind === 'fraction' ? measure.used : undefined;
@@ -43,6 +42,13 @@ const budgetShare = (measure: Measure): number | undefined =>
 // The used share, when the Agent reported one a percentage may be drawn for.
 const usedShare = (measure: Measure): number | undefined =>
   fractionShare(measure) ?? budgetShare(measure);
+
+// Exhausted limits first, then the most used; equally used limits keep the shortest window first, a limit on one model after the plan's own.
+const byUse = (left: UsageLimit, right: UsageLimit): number =>
+  exhaustedRank(left) - exhaustedRank(right) ||
+  (usedShare(right.measure) ?? -1) - (usedShare(left.measure) ?? -1) ||
+  windowRank(left) - windowRank(right) ||
+  modelRank(left) - modelRank(right);
 
 const percentOf = (share: number): number =>
   Math.min(fullPercent, Math.max(0, Math.round(share * fullPercent)));
@@ -109,13 +115,13 @@ function usageLimitRow(
   };
 }
 
-// The Usage control's rows: limits with a reported percentage. A known reset must still be ahead.
+// The Usage control's rows, the most used first (its trigger shows the first): limits with a reported percentage. A known reset must still be ahead.
 export function usageLimitRows(
   limits: readonly UsageLimit[],
   now: Date,
 ): UsageLimitRow[] {
   return [...limits]
-    .sort(byWindow)
+    .sort(byUse)
     .map((limit) => usageLimitRow(limit, now))
     .filter((row) => row !== undefined);
 }
