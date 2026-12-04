@@ -145,33 +145,49 @@ Then(
 
     if (!pairedProject) throw new Error('The paired Server has no Project');
 
-    const seed = 'Draft for the paired Server';
-    const params = new URLSearchParams({
-      projectId: pairedProject.id,
-      draft: seed,
-    });
-
-    await page.goto(`${sessionsUrl}/new?${params}`);
-    await expectMessage(page, seed);
-    const paths: string[] = [];
-    const recordPath = (frame: Frame): void => {
-      if (frame === page.mainFrame()) paths.push(new URL(frame.url()).pathname);
-    };
-
-    page.on('framenavigated', recordPath);
-    try {
-      await chooseProjectAfterSwitchingServer(
-        page,
-        realpathSync(app.projectPath),
-      );
-      await expectMessage(page, '');
-      await chooseProjectAfterSwitchingServer(page, pairedProject.path);
-      expect(paths).not.toContain('/sessions');
-    } finally {
-      page.off('framenavigated', recordPath);
-    }
+    await openSeededNewSession(page, pairedProject.id);
+    await verifyServerSwitches(
+      page,
+      realpathSync(app.projectPath),
+      pairedProject.path,
+    );
   },
 );
+
+async function openSeededNewSession(
+  page: Page,
+  projectId: string,
+): Promise<void> {
+  const seed = 'Draft for the paired Server';
+
+  const params = new URLSearchParams({ projectId, draft: seed });
+
+  await page.goto(`${sessionsUrl}/new?${params}`);
+  await expectMessage(page, seed);
+}
+
+async function verifyServerSwitches(
+  page: Page,
+  ownProjectPath: string,
+  pairedProjectPath: string,
+): Promise<void> {
+  const paths: string[] = [];
+
+  const recordPath = (frame: Frame): void => {
+    if (frame === page.mainFrame()) paths.push(new URL(frame.url()).pathname);
+  };
+
+  page.on('framenavigated', recordPath);
+
+  try {
+    await chooseProjectAfterSwitchingServer(page, ownProjectPath);
+    await expectMessage(page, '');
+    await chooseProjectAfterSwitchingServer(page, pairedProjectPath);
+    expect(paths).not.toContain('/sessions');
+  } finally {
+    page.off('framenavigated', recordPath);
+  }
+}
 
 async function chooseProjectAfterSwitchingServer(
   page: Page,
