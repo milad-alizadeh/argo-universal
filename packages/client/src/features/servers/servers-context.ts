@@ -8,7 +8,7 @@ export interface AppServers {
   lookingAt: string;
   /*
    * `open` runs once the Server's screens are mounted, at once when the App already looks at it: a navigation to a
-   * page on that Server goes there, since the screens a switch replaces would drop it.
+   * page on that Server goes there, since the screens a switch replaces would drop it. It keeps the page, as `keepPage`.
    */
   look: (
     id: string,

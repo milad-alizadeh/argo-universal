@@ -177,7 +177,7 @@ export const ShowsAProjectAddedElsewhereWithItsSession: Story = {
   },
 };
 
-// The App holds a Connection to two Macs and reads each one's Sessions once, showing this computer's first (ADR-0022).
+// The App holds a Connection to two Macs (ADR-0022) and reads each one's Sessions once, showing this computer's tab first.
 export const ReadsEveryServerAndShowsThisComputerFirst: Story = {
   play: async ({ mount, canvasElement }) => {
     const fixture = twoServerFixture();

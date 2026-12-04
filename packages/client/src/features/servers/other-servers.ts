@@ -41,12 +41,15 @@ const noServers: readonly AppServer[] = [];
  */
 export function useLookAtForNavigation(): (
   serverId: string,
-  go: () => void,
+  go?: () => void,
 ) => void {
   const look = useContext(ServersContext)?.look;
 
   return useCallback(
-    (id, go) => (look ? look(id, { keepPage: true, open: go }) : go()),
+    (id, go) => {
+      if (look) look(id, go ? { open: go } : { keepPage: true });
+      else go?.();
+    },
     [look],
   );
 }
