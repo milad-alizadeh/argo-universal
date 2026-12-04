@@ -36,8 +36,8 @@ function entryKind(entry: SessionsListEntry): SessionsListEntry['kind'] {
 
 const fillStyle = { minHeight: 0 };
 
-// Web Session rows measure 40–44px. Start at the shorter height so the wide Frame has enough containers.
-const webRowEstimate = 40;
+// Web Session rows measure 40–44px. The compact estimate gives the initial pool room for headers.
+const webRowEstimate = 36;
 
 const nativeRowEstimate = 80;
 
