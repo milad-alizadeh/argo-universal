@@ -34,9 +34,14 @@ const accountServer = `
 
 const minute = 60_000;
 
+// Each read spawns a real account process, which can take seconds on a busy Mac.
+const spawned = { timeout: 15_000 };
+
 type Host = {
   open: (sessionId: string) => Promise<AcpSessionLease>;
   reads: () => number;
+  // Settles once read n has started and stored its reading, so the next tick starts a new read rather than sharing this one.
+  settled: (n: number) => Promise<void>;
   resources: ReturnType<typeof createAcpResources>;
 };
 
@@ -90,7 +95,14 @@ async function openHost(): Promise<Host> {
 
   const reads = (): number => readFileSync(log, 'utf8').split('\n').length - 1;
 
-  return { open, reads, resources };
+  // Under a minute after an attempt, refreshNow starts no read: it shares the one in flight or settles at once.
+  const settled = async (n: number): Promise<void> => {
+    await expect.poll(reads, spawned).toBe(n);
+    await resources.accountUsage.refreshNow(resourceLaunch.agentId);
+    expect(reads()).toBe(n);
+  };
+
+  return { open, reads, resources, settled };
 }
 
 it('reads no account when a Session opens', async () => {
@@ -111,7 +123,10 @@ it('reads once when a Turn ends and publishes the account windows', async () => 
   end();
 
   await expect
-    .poll(() => resources.usageLimits.read({ agent: resourceLaunch.agentId }))
+    .poll(
+      () => resources.usageLimits.read({ agent: resourceLaunch.agentId }),
+      spawned,
+    )
     .toMatchObject({
       limits: [
         { window: 'five_hour', measure: { kind: 'fraction', used: 0.3 } },
@@ -122,34 +137,34 @@ it('reads once when a Turn ends and publishes the account windows', async () => 
 });
 
 it('reads every 5 minutes while a Turn runs, sharing one poll between Sessions, and stops with the last Turn', async () => {
-  const { open, reads } = await openHost();
+  const { open, reads, settled } = await openHost();
   const first = (await open('one')).trackTurn();
   const second = (await open('two')).trackTurn();
 
   await vi.advanceTimersByTimeAsync(4 * minute);
   expect(reads()).toBe(0);
   await vi.advanceTimersByTimeAsync(minute);
-  await expect.poll(reads).toBe(1);
+  await settled(1);
 
   await vi.advanceTimersByTimeAsync(5 * minute);
-  await expect.poll(reads).toBe(2);
+  await settled(2);
 
   first();
   await vi.advanceTimersByTimeAsync(5 * minute);
-  await expect.poll(reads).toBe(3);
+  await settled(3);
 
   // The poll's reading is seconds old, so the last Turn ending reuses it.
   second();
   await vi.advanceTimersByTimeAsync(30 * minute);
   expect(reads()).toBe(3);
-});
+}, 30_000);
 
 it('reuses a reading under a minute old when a Turn ends', async () => {
   const { open, reads } = await openHost();
   const lease = await open('session');
 
   lease.trackTurn()();
-  await expect.poll(reads).toBe(1);
+  await expect.poll(reads, spawned).toBe(1);
   lease.trackTurn()();
   await vi.advanceTimersByTimeAsync(1000);
 
