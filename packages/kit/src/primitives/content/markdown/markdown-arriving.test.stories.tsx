@@ -29,7 +29,7 @@ const meta = {
       ).toBe(true),
     );
 
-    return async () => {
+    return async (): Promise<void> => {
       await cdp().send('Emulation.setEmulatedMedia', { features: [] });
     };
   },
