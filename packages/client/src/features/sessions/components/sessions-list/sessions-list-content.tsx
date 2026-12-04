@@ -5,7 +5,7 @@ import { useSidebarGutterHeld } from '@repo/kit/sidebar-gutter';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useSidebarRows } from '../session-row/session-row-sidebar';
 import type { SessionsListEntry } from '../sessions-list-entries';
 import { EmptySessionsList } from './empty-sessions-list';
@@ -36,8 +36,8 @@ function entryKind(entry: SessionsListEntry): SessionsListEntry['kind'] {
 
 const fillStyle = { minHeight: 0 };
 
-// A Session row and its spacing below.
-const estimatedItemSize = 80;
+// Web Session rows measure 40–44px. Start at the shorter height so the wide Frame has enough containers.
+const estimatedItemSize = Platform.OS === 'web' ? 40 : 80;
 
 const listBehaviour = {
   testID: 'sessions-scroll',
