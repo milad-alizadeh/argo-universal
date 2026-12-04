@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { argoInstructionsMarkdown } from '@repo/contracts/agents/argo-instructions';
 import { productCompatibility } from '@repo/contracts/product-identity';
-import { quote, replaceFile, type LauncherFile } from './launcher-file';
+import { quote, replaceFile, type LauncherFile } from '../../lib/launcher-file';
 import { piRetryRelay } from './pi-retry-relay';
 
 const { environment, piExtension: extensionName } = productCompatibility;

@@ -27,3 +27,33 @@ it.each([
     );
   },
 );
+
+it('surfaces the access message when discovery cannot read the Project repository', async () => {
+  const unavailable = vi.fn();
+  const message =
+    'Review or extend GitHub access for owner in Settings › Accounts.';
+
+  await discoverPullRequests(
+    {
+      home: '',
+      operations: {
+        rows: async () => [{ id: 'github.discover' }],
+        run: async () => ({
+          result: 'unavailable',
+          signIn: false,
+          access: true,
+          message,
+        }),
+      },
+      unavailable,
+    },
+    turn,
+  );
+
+  expect(unavailable).toHaveBeenCalledExactlyOnceWith(
+    turn.sessionId,
+    'access',
+    'GitHub access required',
+    message,
+  );
+});

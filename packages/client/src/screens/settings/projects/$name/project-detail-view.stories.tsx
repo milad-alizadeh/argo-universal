@@ -96,5 +96,5 @@ export const RunSettings: Story = {
 };
 
 export const GitHubAccess: Story = {
-  args: { pluginItems: [githubAccessItem], onOpenAccounts: fn() },
+  args: { pluginItems: [githubAccessItem], onOpenPluginPage: fn() },
 };

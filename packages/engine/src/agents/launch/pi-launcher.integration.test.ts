@@ -129,6 +129,7 @@ it('passes the final provider error to pi-acp instead of reporting that retries 
     { type: 'auto_retry_end', success: false, finalError: failure },
     { type: 'agent_settled' },
     { type: 'auto_retry_end', success: true },
+    { type: 'auto_retry_end', success: false, finalError: 'Retry cancelled' },
   ];
 
   await writeFile(

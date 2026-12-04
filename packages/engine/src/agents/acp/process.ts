@@ -12,8 +12,8 @@ import {
   forgetProcessOwner,
   recordAgentOwner,
 } from '../../lib/terminal-owner-record';
-import { writePiLauncher } from '../../operations/pi-launcher';
 import { agentEnvironment } from '../launch/agent-environment';
+import { writePiLauncher } from '../launch/pi-launcher';
 import { vendorRegistryIds, vendorSessionEnvironment } from '../vendor';
 import { ProcessOutput, exitDrainMs } from './process-output';
 import { agentProcessWrapper } from './process-wrapper';

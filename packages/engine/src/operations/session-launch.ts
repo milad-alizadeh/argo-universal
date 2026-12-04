@@ -1,9 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { productCompatibility } from '@repo/contracts/product-identity';
-import type { AcpResourceInput } from '../agents';
-import { quote, replaceFile } from './launcher-file';
-import { writePiLauncher } from './pi-launcher';
+import { writePiLauncher, type AcpResourceInput } from '../agents';
+import { quote, replaceFile } from '../lib/launcher-file';
 import type { SessionTokens } from './session-tokens';
 
 // The Server's Node can be bundled or absent from the Project login shell's PATH.

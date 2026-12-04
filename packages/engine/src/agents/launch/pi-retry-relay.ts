@@ -32,6 +32,8 @@ function relay(line) {
 
   if (event?.type !== 'auto_retry_end' || event.success !== false) return line;
 
+  if (event.finalError === 'Retry cancelled') return;
+
   return JSON.stringify({
     type: 'extension_ui_request',
     id: randomUUID(),
@@ -44,6 +46,8 @@ function relay(line) {
 }
 
 for await (const line of createInterface({ input: pi.stdout, crlfDelay: Infinity })) {
-  if (!process.stdout.write(relay(line) + '\\n')) await once(process.stdout, 'drain');
+  const message = relay(line);
+  if (message !== undefined && !process.stdout.write(message + '\\n'))
+    await once(process.stdout, 'drain');
 }
 `;

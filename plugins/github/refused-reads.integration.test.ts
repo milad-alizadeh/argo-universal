@@ -143,7 +143,7 @@ it(
               item: {
                 title: 'GitHub access required',
                 value: 'owner',
-                action: { openAccounts: true },
+                action: { path: '/repository-access' },
               },
             }),
           ]),

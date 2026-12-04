@@ -25,7 +25,7 @@ export class Plugins {
     this.home = options.home;
     this.parts = assemble({ ...options, sessionActs: this.sessionActs });
     this.hooks = this.parts.hookPort.hooks;
-    this.router = this.routerDeps();
+    this.router = this.routerDeps(options.sessions);
     this.attachHooks();
 
     this.unwatchTurns = watchTurnActivity(options.sessions, (active) => {
@@ -41,31 +41,7 @@ export class Plugins {
     const discovery = {
       home: this.home,
       operations: this.router.operations,
-      unavailable: (
-        sessionId: string,
-        kind: string,
-        title: string,
-        description: string,
-      ): void => {
-        const session = sessions.getSnapshot().context.sessions[sessionId];
-
-        session?.getSnapshot().children.feed?.send({
-          type: 'feed.change',
-          turnId: null,
-          blobs: [],
-          change: {
-            type: 'upsert',
-            update: {
-              id: `github-discovery-${kind}:${sessionId}`,
-              sessionUpdate: 'notice',
-              state: 'settled',
-              severity: 'warning',
-              title,
-              description,
-            },
-          },
-        });
-      },
+      unavailable: noticeFor(sessions),
     };
 
     return watchTurnEnds(sessions, (turn) => {
@@ -92,10 +68,34 @@ export class Plugins {
   }
 
   // What the Plugin procedures reach: the service, its Accounts and the Operations Plugins declare.
-  private routerDeps(): PluginsRouterDeps {
+  private routerDeps(sessions: PluginsOptions['sessions']): PluginsRouterDeps {
     const { service, runtime, accounts, listChanges } = this.parts;
 
-    const operations = new PluginOperationService(service, runtime.operations);
+    const operations = new PluginOperationService(
+      service,
+      runtime.operations,
+      (pluginId, name, { caller, params }, message) => {
+        if (
+          pluginId !== 'github' ||
+          name !== 'attach' ||
+          !message.includes('Review or extend GitHub access for ')
+        )
+          return;
+
+        const sessionId =
+          typeof params.sessionId === 'string'
+            ? params.sessionId
+            : caller.sessionId;
+
+        if (sessionId)
+          noticeFor(sessions)(
+            sessionId,
+            'attach-access',
+            'Could not attach pull request',
+            message,
+          );
+      },
+    );
 
     return {
       plugins: service,
@@ -113,4 +113,32 @@ export class Plugins {
       log: (line) => writeLog({ home: this.home, label: 'plugins', line }),
     });
   }
+}
+
+function noticeFor(sessions: PluginsOptions['sessions']) {
+  return (
+    sessionId: string,
+    kind: string,
+    title: string,
+    description: string,
+  ): void => {
+    const session = sessions.getSnapshot().context.sessions[sessionId];
+
+    session?.getSnapshot().children.feed?.send({
+      type: 'feed.change',
+      turnId: null,
+      blobs: [],
+      change: {
+        type: 'upsert',
+        update: {
+          id: `github-discovery-${kind}:${sessionId}`,
+          sessionUpdate: 'notice',
+          state: 'settled',
+          severity: 'warning',
+          title,
+          description,
+        },
+      },
+    });
+  };
 }

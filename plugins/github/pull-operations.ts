@@ -8,7 +8,7 @@ import {
 } from './pull-checkout';
 import { discover, type Checkout, type Discovered } from './pull-discovery';
 import { failureMessage } from './pull-known';
-import { fetchPull } from './pull-reads';
+import { fetchPull, RepositoryAccessError } from './pull-reads';
 import { parseReference, type PullReference } from './pull-reference';
 import type { PullLink } from './pull-store';
 import type { Pulls } from './pull-sync';
@@ -121,7 +121,15 @@ export async function attach(
   caller: SessionCaller,
 ): Promise<Attached> {
   const named = await namedOf(scope, reference, caller);
-  const pull = await fetchPull(scope.fetch, { ...named, ...caller });
+  const pull = await fetchPull(scope.fetch, { ...named, ...caller }).catch(
+    (cause: unknown) => {
+      if (cause instanceof RepositoryAccessError)
+        throw new RepositoryAccessError(
+          `Could not attach ${named.repository}#${named.number}. ${cause.message}`,
+        );
+      throw cause;
+    },
+  );
 
   const link = { ...caller, repository: pull.repository, number: pull.number };
 

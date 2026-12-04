@@ -418,12 +418,15 @@ export const SavesPersonalRunSettings: Story = {
   },
 };
 
-export const GitHubAccessOpensAccounts: Story = {
-  args: { pluginItems: [githubAccessItem], onOpenAccounts: fn() },
+export const GitHubAccessOpensAccessPage: Story = {
+  args: { pluginItems: [githubAccessItem], onOpenPluginPage: fn() },
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(
       canvas.getByRole('link', { name: /GitHub access required.*arenaclub/ }),
     );
-    await expect(args.onOpenAccounts).toHaveBeenCalledOnce();
+    await expect(args.onOpenPluginPage).toHaveBeenCalledWith(
+      'github',
+      '/repository-access',
+    );
   },
 };

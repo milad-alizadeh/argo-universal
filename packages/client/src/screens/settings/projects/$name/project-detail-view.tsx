@@ -36,7 +36,6 @@ export interface ProjectDetailViewProps {
   pluginItems?: readonly ReadItem<ProjectDetailsItem>[];
   // Opens the Plugin page a row drills into (ADR-0046); a row with no action never calls it.
   onOpenPluginPage?: OpenPluginPage;
-  onOpenAccounts?: () => void;
   // The Accounts this Project chose per host, drawn below Folder; omitted until the Server has answered.
   accounts?: ProjectAccountsProps;
   // What changes where this Project's Sessions start and what archiving them does; omitted until the page can save one.
@@ -51,7 +50,6 @@ type BodyProps = Pick<
   | 'otherDevice'
   | 'pluginItems'
   | 'onOpenPluginPage'
-  | 'onOpenAccounts'
   | 'accounts'
   | 'newSessions'
   | 'runSettings'
@@ -62,7 +60,6 @@ type SectionsProps = Pick<
   | 'otherDevice'
   | 'pluginItems'
   | 'onOpenPluginPage'
-  | 'onOpenAccounts'
   | 'accounts'
   | 'newSessions'
   | 'runSettings'
@@ -128,10 +125,7 @@ function ProjectSections(props: SectionsProps): React.JSX.Element {
       {accountsSection(accounts)}
       {newSessionsSections(project, props.newSessions)}
       {runSettings}
-      {pluginSections(pluginItems, {
-        openPage: props.onOpenPluginPage,
-        openAccounts: props.onOpenAccounts,
-      })}
+      {pluginSections(pluginItems, props.onOpenPluginPage)}
       {removeSection()}
     </FieldGroup>
   );

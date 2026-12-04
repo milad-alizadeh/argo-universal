@@ -43,5 +43,5 @@ export const longPathProject: ProjectInfo = {
 export const githubAccessItem = read('github', 'GitHub', {
   title: 'GitHub access required',
   value: 'arenaclub',
-  action: { openAccounts: true },
+  action: { path: '/repository-access' },
 });

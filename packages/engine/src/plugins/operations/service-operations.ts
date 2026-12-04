@@ -29,6 +29,12 @@ import type { Answer } from './plugin-operations';
 export type OperationsPort = {
   list: () => Promise<PluginList>;
   requireRunning: (pluginId: string) => Promise<void>;
+  onFailure?: (
+    pluginId: string,
+    name: string,
+    checked: CheckedRun,
+    message: string,
+  ) => void;
   call: (
     pluginId: string,
     request: {
@@ -84,7 +90,10 @@ export async function runDeclaredOperation(
     ...(input.serverDevice && { serverDevice: true }),
   });
 
-  if (!answer.ok) throw new Error(answer.error);
+  if (!answer.ok) {
+    port.onFailure?.(input.pluginId, input.name, checked, answer.error);
+    throw new Error(answer.error);
+  }
 
   return answer.result;
 }

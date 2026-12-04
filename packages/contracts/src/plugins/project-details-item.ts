@@ -18,13 +18,8 @@ export const ProjectDetailsItem = z.strictObject({
   // The trailing value a settings row shows, such as the Tracker this Project chose.
   value: z.string().trim().min(1).max(projectDetailsTextLimit).optional(),
   tone: z.enum(tones).optional(),
-  // Opens this Plugin's page or Accounts when the row is pressed.
-  action: z
-    .union([
-      z.strictObject({ path: PluginPath }),
-      z.strictObject({ openAccounts: z.literal(true) }),
-    ])
-    .optional(),
+  // Opens this Plugin page when the row is pressed.
+  action: z.strictObject({ path: PluginPath }).optional(),
 });
 
 export type ProjectDetailsItem = z.infer<typeof ProjectDetailsItem>;
