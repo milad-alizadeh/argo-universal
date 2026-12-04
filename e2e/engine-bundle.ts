@@ -1,3 +1,4 @@
+import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build, type Plugin } from 'rolldown';
@@ -22,17 +23,29 @@ const sourceLocations: Plugin = {
       : null,
 };
 
-// Playwright global setup: bundles the E2E Engine bootstrap once before any worker starts.
+// Playwright builds before its workers start. Integration test files can build concurrently.
 export default async function bundleEngine(): Promise<void> {
-  await build({
-    cwd: serverDirectory,
-    input: 'mocks/e2e-engine.ts',
-    platform: 'node',
-    resolve: { mainFields: ['module', 'main'] },
-    external: ['node-pty', 'esbuild', '@napi-rs/keyring'],
+  const directory = path.dirname(engineBundlePath);
+  await mkdir(directory, { recursive: true });
+  const staging = await mkdtemp(path.join(directory, '.build-'));
+  const output = path.join(staging, path.basename(engineBundlePath));
 
-    logLevel: 'warn',
-    plugins: [sourceLocations],
-    output: { file: engineBundlePath, format: 'esm' },
-  });
+  try {
+    await build({
+      cwd: serverDirectory,
+      input: 'mocks/e2e-engine.ts',
+      platform: 'node',
+      resolve: { mainFields: ['module', 'main'] },
+      external: ['node-pty', 'esbuild', '@napi-rs/keyring'],
+
+      logLevel: 'warn',
+      plugins: [sourceLocations],
+      output: { file: output, format: 'esm' },
+    });
+
+    // A worker may be starting the Engine while another one finishes building it.
+    await rename(output, engineBundlePath);
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
 }

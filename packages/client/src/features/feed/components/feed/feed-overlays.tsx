@@ -55,7 +55,8 @@ export function JumpToLatestWhenAway({
   return (
     <JumpToLatest
       hasNewRows={newestKeyWhenLeftEnd !== newestKey}
-      onPress={() => void list.current?.scrollToEnd({ animated: true })}
+      // A moving end can invalidate an animated scroll target while an answer is growing.
+      onPress={() => void list.current?.scrollToEnd({ animated: false })}
     />
   );
 }

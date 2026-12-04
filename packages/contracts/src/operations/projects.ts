@@ -6,6 +6,7 @@ import {
 import { ProjectInfo } from '../projects/list';
 import { ProjectUpdateInput } from '../projects/update';
 import type { OperationDefinition } from './index';
+import { ServerTarget } from './paired-servers';
 
 // What adding a Project answers: the Project that now holds the folder.
 export const ProjectAdded = z.strictObject({ projectId: z.string() });
@@ -18,7 +19,7 @@ export const projectOperations = {
     label: 'List Projects',
     icon: 'folders',
     description: 'List registered Projects and their available Checkouts.',
-    params: z.strictObject({}).default({}),
+    params: z.strictObject({ server: ServerTarget }).default({}),
     result: z.array(ProjectInfo.extend({ inScope: z.boolean().optional() })),
     tier: 'read',
     policy: 'allow',

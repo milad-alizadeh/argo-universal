@@ -7,7 +7,9 @@ import { View, type ViewStyle } from 'react-native';
 import { FeedMediaProvider } from '#features/feed';
 import {
   ConnectedReplaceableSlots,
+  FeedSessionRowProvider,
   LinkMarksProvider,
+  useOpenPluginPage,
 } from '#features/plugins';
 import { newSessionId } from '../../../lib/product/navigation/new-session';
 import { sessionsInDrawOrder, retainSession } from './retained-sessions';
@@ -121,19 +123,22 @@ const RetainedSession = memo(function RetainedSession({
   );
 });
 
-// A Feed row a Plugin replaces runs its Operations for this Session and its Project. The cards' pages are drawn beside the page, so a preview draws the same cards.
+// A Feed row a Plugin replaces runs its Operations for this Session and its Project; the Sessions its Agent started draw as the Sessions list's own rows. The cards' pages are drawn beside the page, so a preview draws the same cards.
 function ConnectedSession({
   sessionId,
 }: Pick<SessionPage, 'sessionId'>): React.JSX.Element {
   const preview = useIsPreview();
   const opened = useSessionPage({ sessionId, preview });
   const body = { sessionId, preview, opened };
+  const openPage = useOpenPluginPage();
 
   return (
     <ConnectedReplaceableSlots session={opened.session}>
       <LinkMarksProvider projectId={opened.session.projectId}>
         <FeedMediaProvider sessionId={sessionId}>
-          <SessionPageBody {...body} />
+          <FeedSessionRowProvider onOpenPluginPage={openPage}>
+            <SessionPageBody {...body} />
+          </FeedSessionRowProvider>
         </FeedMediaProvider>
       </LinkMarksProvider>
       {opened.cards.held}

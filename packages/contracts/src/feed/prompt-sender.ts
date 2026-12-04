@@ -51,6 +51,10 @@ export const SentPromptSender = z.union([
     sessionId: sessionColumns.shape.id,
     originTurnId: z.string(),
   }),
+  z.strictObject({
+    type: z.literal('remote-agent'),
+    title: z.literal('Agent on a paired Server'),
+  }),
   // The Conversation (ADR-0064): its Prompts are stored and never drawn.
   z.strictObject({ type: z.literal('conversation') }),
 ]);

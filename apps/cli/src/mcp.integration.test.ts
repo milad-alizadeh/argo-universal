@@ -24,8 +24,6 @@ const screenshotOperation = 'app.screenshot';
 
 const projectList = 'project.list';
 
-const archiveSession = 'session.archive';
-
 it('advertises exactly two tools without loading Operation definitions', async () => {
   const host = await startCliHost();
   const client = await connectMcp(host.home);
@@ -193,8 +191,7 @@ it('reports the user refusal when observing previously started work', async () =
   const client = await connectMcp(host.home, host.token);
 
   const response = await callMcp(client, {
-    id: archiveSession,
-    params: host.target,
+    ...host.operation,
   });
 
   expect(response.isError).not.toBe(true);
@@ -224,8 +221,7 @@ it('completes a waiting write only after the user allows it', async () => {
   const client = await connectMcp(host.home, host.token);
 
   const running = callMcp(client, {
-    id: archiveSession,
-    params: host.target,
+    ...host.operation,
     wait: true,
   });
 
@@ -234,7 +230,10 @@ it('completes a waiting write only after the user allows it', async () => {
   const response = await running;
 
   expect(response.isError).not.toBe(true);
-  expect(mcpValue(response)).toEqual({ kind: 'result', result: {} });
+  expect(mcpValue(response)).toEqual({
+    kind: 'result',
+    result: { enabled: false },
+  });
 }, 30_000);
 
 it('returns resumable work at thirty seconds without cancelling the Operation', async () => {
@@ -242,8 +241,7 @@ it('returns resumable work at thirty seconds without cancelling the Operation', 
   const client = await connectMcp(host.home, host.token);
 
   const running = callMcp(client, {
-    id: archiveSession,
-    params: host.target,
+    ...host.operation,
     wait: true,
   });
 
@@ -258,7 +256,7 @@ it('returns resumable work at thirty seconds without cancelling the Operation', 
     {
       id: pending.id,
       status: 'settled',
-      result: {},
+      result: { enabled: false },
     },
   );
 }, 30_000);

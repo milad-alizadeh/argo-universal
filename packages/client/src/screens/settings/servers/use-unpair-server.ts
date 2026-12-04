@@ -18,10 +18,7 @@ export function useUnpairServer(id: string, onDone: () => void): () => void {
 
   const unpair = useMutation({
     mutationFn: () => tellServer(connection),
-    onSuccess: () => {
-      remove(id);
-      onDone();
-    },
+    onSuccess: () => remove(id, onDone),
   });
 
   useErrorToast(errorToast('Could not unpair from the Server', unpair.error));

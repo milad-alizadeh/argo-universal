@@ -1,6 +1,8 @@
 import type { FeedSubscribeOutput } from '@repo/contracts';
 import { feedEventId } from '@repo/contracts';
+import { nextFrames } from '@repo/kit/mocks/next-frames';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { flushSync } from 'react-dom';
 import { expect, waitFor } from 'storybook/test';
 import { page, rowEvents, streamed } from '../../../../mocks/feed-state.mocks';
 import {
@@ -215,12 +217,14 @@ export const DropsAFrameHeldWhenTheReaderLeaves: Story = {
     const fixture = await streamedSession(mount);
 
     fixture.send(newerChange());
-    fixture.show(false);
+    // Commit the hide while the delivered change still waits for its frame.
+    flushSync(() => fixture.show(false));
     await waitFor(() => expect(fixture.server.closed).toBe(1));
 
     fixture.show(true);
     await waitFor(() => expect(fixture.server.opened).toHaveLength(2));
 
+    await nextFrames();
     await expect(fixture.window()?.revision).toBe(newest.revision);
   },
 };

@@ -2,16 +2,21 @@ import { storedOperationGrants } from '../agent-access';
 import { createImplementations } from './implementations';
 import { OperationArchive } from './operation-archive';
 import type { OperationsDeps } from './operations';
+import type { PairedServerRelay } from './paired-servers';
 import { OperationRunner } from './runner';
 import { createRunStarts } from './runs';
 import { SessionScope } from './session-scope';
 import { createSimulatorInput } from './simulators';
 
 // Every caller's one runner, reading Sessions through the Session directory.
-export function createRunner(deps: OperationsDeps): OperationRunner {
+export function createRunner(
+  deps: OperationsDeps,
+  relay: PairedServerRelay,
+): OperationRunner {
   const { directory } = deps.sessions;
 
-  return new OperationRunner(createImplementations(deps), {
+  return new OperationRunner(createImplementations(deps, relay), {
+    relay,
     directory,
     appRunStarts: createRunStarts(deps, true),
     appSimulatorInput: createSimulatorInput(deps, 'person'),
