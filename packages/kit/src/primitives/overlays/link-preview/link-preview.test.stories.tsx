@@ -351,7 +351,9 @@ export const AFormerReplyDoesNotReplaceTheCurrentLinkWide: Story = {
       expect(page.queryByRole('tooltip')).not.toBeInTheDocument(),
     );
     change.click();
-    await userEvent.hover(canvas.getByRole('link', { name: 'the next guide' }));
+    await userEvent.hover(
+      await canvas.findByRole('link', { name: 'the next guide' }),
+    );
     await expect(await page.findByRole('tooltip')).toHaveTextContent(finalHref);
 
     const finishNext = canvas.getByRole('button', { name: finishNextLink });
