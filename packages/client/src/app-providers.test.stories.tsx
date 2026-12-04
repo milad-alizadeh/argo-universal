@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect, waitFor } from 'storybook/test';
+import { ownServerId } from '#lib/product/server-scope';
 import { ConnectionMock, NoServerMock } from './app-providers.mocks';
 import {
   mockWebSocket,
+  ownComputerName,
   pairedComputerName,
   pairedIp,
   pairedPort,
@@ -89,24 +91,29 @@ export const HoldsAConnectionToEachServer: Story = {
   },
 };
 
-/*
- * Looking at another Server gives its screens a cache of their own, so no answer from one Server is ever shown for
- * another, and the Connections to both stay open while it happens (ADR-0022).
- */
-export const GivesEachServerItsOwnCache: Story = {
+export const SharesOneCacheAndKeepsServerAnswersApart: Story = {
+  args: { readServerAnswer: true },
   beforeEach: keepPairedServer,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
     await expect(
-      await canvas.findByText('Caches the screens saw: 1'),
+      await canvas.findByText(`Answer: ${ownComputerName}`),
     ).toBeVisible();
 
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Look at Studio' }),
+      await canvas.findByRole('button', {
+        name: `Look at ${pairedComputerName}`,
+      }),
     );
 
     await expect(
-      await canvas.findByText('Caches the screens saw: 2'),
+      await canvas.findByText(`Answer: ${pairedComputerName}`),
+    ).toBeVisible();
+    await expect(canvas.getByText('Caches the screens saw: 1')).toBeVisible();
+    await expect(
+      await canvas.findByText(
+        `Answers the screens saw: ${ownServerId}=${ownComputerName}, studio-key=${pairedComputerName}`,
+      ),
     ).toBeVisible();
     await expect(canvas.getByText('Open Connections: 2')).toBeVisible();
     await expect(canvas.getByText(noClosedConnections)).toBeVisible();

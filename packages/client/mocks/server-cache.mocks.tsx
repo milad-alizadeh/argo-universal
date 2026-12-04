@@ -2,7 +2,11 @@ import { FeedSubscribeInput } from '@repo/contracts';
 import type { AppRouter } from '@repo/engine/router';
 import { activeSessions } from '@repo/mocks/app';
 import type { AsyncStorage as PersisterStorage } from '@tanstack/query-persist-client-core';
-import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import { createTRPCClient, type TRPCClient } from '@trpc/client';
 import { observable, type Observer } from '@trpc/server/observable';
 import type { JSX } from 'react';
@@ -24,7 +28,6 @@ import {
   mergeNewestPage,
 } from '../src/features/feed/view/feed-state';
 import { serverQueryPersister } from '../src/features/servers/server-cache-store';
-import { createQueryClient, keepServerLists } from '../src/query-cache';
 import { restoreFromDevice } from '../src/server-cache';
 import { page, streamed } from './feed-state.mocks';
 import { keyedTrpc } from './keyed-trpc.mocks';
@@ -37,7 +40,7 @@ const noop = (): void => {};
 
 // What an App that has run before left on the Device: a Feed seen at revision 0, its snapshot and the Session list.
 function seededDevice(storage: PersisterStorage): Promise<void[]> {
-  const seeding = createQueryClient(ownServerId);
+  const seeding = new QueryClient();
 
   const trpc = keyedTrpc(createTRPCClient<AppRouter>({ links: [] }), seeding);
 
@@ -103,7 +106,7 @@ function device(mode: DeviceMode): Device {
 type Wire = Observer<{ result: { type: 'started' } }, never>;
 
 export interface ServerCacheFixture {
-  queryClient: ReturnType<typeof createQueryClient>;
+  queryClient: QueryClient;
   client: TRPCClient<AppRouter>;
   connection: Connection;
   // The `lastEventId` of each `feed.subscribe` the App opened.
@@ -158,13 +161,11 @@ export function serverCacheFixture(
   state: ConnectionState,
   mode: DeviceMode,
 ): ServerCacheFixture {
-  const queryClient = createQueryClient(ownServerId);
+  const queryClient = new QueryClient();
   const kept = device(mode);
   const asked: Asked = { opened: [], listUpdates: 0 };
   const client = unreachableClient(asked);
   const trpc = keyedTrpc(client, queryClient);
-
-  keepServerLists(queryClient, trpc);
 
   restoreFromDevice(queryClient, trpc, {
     serverId,

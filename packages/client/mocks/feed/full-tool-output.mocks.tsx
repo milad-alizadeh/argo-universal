@@ -5,7 +5,7 @@ import { BlobReadContext } from '#features/connection';
 import { ownServerId } from '#lib/product/server-scope';
 import { FullToolOutputContext } from '../../src/features/feed/hooks/full-tool-output-context';
 import { FullToolOutputProvider } from '../../src/features/feed/hooks/use-full-tool-output-query';
-import { createQueryClient } from '../../src/query-cache';
+import { createQueryClient } from '../query-client';
 
 const contentBlob: BlobRef = {
   blobId: 'c'.repeat(64),

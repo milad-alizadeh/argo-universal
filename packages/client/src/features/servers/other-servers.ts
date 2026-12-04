@@ -13,25 +13,23 @@ import {
   useMemo,
 } from 'react';
 import type { OpenConnection } from '#features/connection';
+import { serverKey } from '../../lib/product/server-key';
 import type { AppServer } from './app-server';
 import { ServerConnectionsContext } from './server-connections';
 import { ServersContext } from './servers-context';
 
-export interface AnotherServerProps {
+export interface ServerScopeProps {
   serverId: string;
   children: ReactNode;
 }
 
-/*
- * Reads one more Server the App holds, beside the one it is looking at: its children query that Server through its own
- * Connection and a query client of its own (ADR-0022). AppProviders gives it, since only it builds a Server's client.
- */
-export const AnotherServerContext =
-  createContext<ComponentType<AnotherServerProps> | null>(null);
+// AppProviders supplies the scope for connected screens that read several Servers.
+export const ServerScopeContext =
+  createContext<ComponentType<ServerScopeProps> | null>(null);
 
 // How another Server is read, or none where nothing holds Servers, such as a story drawing one screen.
-export const useAnotherServer = (): ComponentType<AnotherServerProps> | null =>
-  useContext(AnotherServerContext);
+export const useServerScopeComponent =
+  (): ComponentType<ServerScopeProps> | null => useContext(ServerScopeContext);
 
 const noServers: readonly AppServer[] = [];
 
@@ -70,8 +68,6 @@ export function useOtherServers(): readonly AppServer[] {
 
 type LinkId = { serverId: string };
 
-type LinkIdKey = readonly ['otherServerLinkId', string];
-
 type LinkIdResult = { data?: LinkId };
 
 // The other Servers by the id each gives its Screen links, naming each by the App's own id for it.
@@ -102,9 +98,9 @@ async function linkIdOf(
 const linkIdQuery = (
   server: AppServer,
   connections: ReadonlyMap<string, OpenConnection>,
-): UseQueryOptions<LinkId, Error, LinkId, LinkIdKey> =>
+): UseQueryOptions<LinkId> =>
   queryOptions({
-    queryKey: ['otherServerLinkId', server.id] as const,
+    queryKey: serverKey(server.id, 'otherServerLinkId'),
     queryFn: () => linkIdOf(connections, server.id),
     staleTime: Number.POSITIVE_INFINITY,
   });
