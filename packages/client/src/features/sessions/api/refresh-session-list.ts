@@ -6,7 +6,9 @@ import type { QueryClient, QueryFilters } from '@tanstack/react-query';
  * React Query takes its success for the refresh, nothing is left to correct the list: a row stays
  * missing, or keeps a title it was renamed out of, for as long as the page stays open. Cancelling
  * first leaves the rows the list already shows in place and asks again from here.
- * `silent` is left off: it hands back the cancelled fetch's own rejection, which a caller that holds the fetch without catching it, as the Device copy's restore does, reports as an uncaught `CancelledError`. `revert` alone answers it with the rows the list holds.
+ * `silent` is left off: it answers a cancelled fetch with its own rejection, which an uncaught caller, such as
+ * the persister restoring the list from the Device, reports as a `CancelledError`. `revert` alone answers it
+ * with the rows the list holds. It cannot do that for a fetch with no rows yet, which still rejects.
  * `createCoalescedRefetch` is what keeps a burst of updates from asking once per update.
  */
 export async function refreshSessionList(

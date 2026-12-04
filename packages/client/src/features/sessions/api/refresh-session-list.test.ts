@@ -1,6 +1,6 @@
 import { experimental_createQueryPersister } from '@tanstack/query-persist-client-core';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { refreshSessionList } from './refresh-session-list';
 
 const liveTitle = 'Check the live list';
@@ -8,6 +8,18 @@ const liveTitle = 'Check the live list';
 const listKey = ['session', 'list'] as const;
 
 const listFilter = { queryKey: listKey };
+
+const neverTooOld = Number.POSITIVE_INFINITY;
+
+// The Server answers after the refresh has had its turn; a turn past that lets a stray rejection surface.
+const serverAnswersMs = 50;
+
+const settleMs = 100;
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise<void>((resolve): void => {
+    setTimeout(resolve, ms);
+  });
 
 // Enough turns for a cancelled fetch, the fetch that replaces it and its answer.
 const settleRounds = 20;
@@ -97,7 +109,7 @@ describe('refreshing the Sessions list for a live update', () => {
     expect(listedTitles(held.client)).toStrictEqual([liveTitle]);
   });
 
-  it('leaves nothing uncaught when it cancels the fetch the Device copy restore started', async () => {
+  it('leaves nothing uncaught when it cancels the fetch a restore from the Device started', async () => {
     const stored = new Map<string, string>();
 
     stored.set(
@@ -112,8 +124,7 @@ describe('refreshing the Sessions list for a live update', () => {
 
     const persister = experimental_createQueryPersister({
       prefix: 'kept',
-      // The copy's age is fixed; it is never too old to restore.
-      maxAge: Number.POSITIVE_INFINITY,
+      maxAge: neverTooOld,
       storage: {
         getItem: async (key): Promise<string | null> => stored.get(key) ?? null,
         setItem: async (key, value): Promise<void> =>
@@ -129,25 +140,32 @@ describe('refreshing the Sessions list for a live update', () => {
       queryFn: ({ signal }): Promise<string[]> =>
         new Promise<string[]>((resolve, reject): void => {
           signal.addEventListener('abort', (): void => reject(signal.reason));
-          setTimeout((): void => resolve([liveTitle]), 50);
+          setTimeout((): void => resolve([liveTitle]), serverAnswersMs);
         }),
       persister: persister.persisterFn,
       staleTime: 0,
     }).subscribe((): void => {});
 
-    const uncaught: unknown[] = [];
-    const onUncaught = (reason: Error): number => uncaught.push(reason);
+    const uncaught: Error[] = [];
 
-    process.on('unhandledRejection', onUncaught);
-    // The restore reads the copy, then asks the Server in the background.
-    await new Promise<void>((resolve): void => {
-      setTimeout(resolve, 10);
-    });
-    await refreshSessionList(held.client, listFilter);
-    await new Promise<void>((resolve): void => {
-      setTimeout(resolve, 100);
-    });
-    process.off('unhandledRejection', onUncaught);
+    const remember = (reason: Error): void => {
+      uncaught.push(reason);
+    };
+
+    process.on('unhandledRejection', remember);
+
+    try {
+      await vi.waitFor((): void => {
+        expect(held.client.getQueryState(listKey)?.fetchStatus).toBe(
+          'fetching',
+        );
+        expect(listedTitles(held.client)).toStrictEqual(['kept on the Device']);
+      });
+      await refreshSessionList(held.client, listFilter);
+      await sleep(settleMs);
+    } finally {
+      process.off('unhandledRejection', remember);
+    }
 
     expect(uncaught).toStrictEqual([]);
   });
