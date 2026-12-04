@@ -94,15 +94,14 @@ function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
 
   return (
     <View onKeyDown={moveTab}>
-      <View className="border-b border-border">
+      <View className="border-b border-border wide:mb-2">
+        {/* Below the wide breakpoint the list sits 35px under the bar already; wide starts flush, so the bar keeps its own 8px. */}
         <View className={held ? 'pl-0.5' : 'pl-2 wide:pl-1.5'}>
           <LinkingContext value={tabLinks}>
             <MaterialTopTabBar {...props} />
           </LinkingContext>
         </View>
       </View>
-      {/* A phone's list already starts 20px below the bar; a wide list starts flush, so it gets this gap. */}
-      <View className="h-0 wide:h-2" />
     </View>
   );
 }
