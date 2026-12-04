@@ -9,7 +9,7 @@ import {
   autoAllowPlugin,
   permissionScenario,
 } from './native-permission-scenario';
-import { askOperation } from './operation-permissions';
+import { askOperation, type AskedOperation } from './operation-permissions';
 import { beginHeldTurn } from './operation-race';
 import { openAccessSession } from './session-access';
 
@@ -61,8 +61,11 @@ export const changeAgentAccess = {
   params: { enabled: false },
 } as const;
 
-export async function askAccessChange(journey: PermissionJourney) {
+export async function askAccessChange(
+  journey: PermissionJourney,
+): Promise<AskedOperation> {
   const { host, session } = journey;
+
   await beginHeldTurn(host, session.sessionId);
 
   const asked = await askOperation(journey, changeAgentAccess);

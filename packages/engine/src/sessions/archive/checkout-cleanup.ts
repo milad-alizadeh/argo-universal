@@ -121,10 +121,12 @@ export async function removeSessionCheckout(
   if (!mayCleanUp(database, data.sessionId)) return;
 
   const cleanup = (): Promise<void> => attemptCleanup(database, data, options);
+
   const target = {
     projectId: data.projectId,
     checkoutPath: data.checkout.path,
   };
+
   const attempt = options.terminals
     ? options.terminals.removeCheckout(target, cleanup)
     : cleanup();
