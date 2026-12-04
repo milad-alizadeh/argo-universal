@@ -5,6 +5,7 @@ import {
   experimental_createQueryPersister,
 } from '@tanstack/query-persist-client-core';
 import { keptForMs } from '../../kept-for';
+import { loadingTreeKeyPrefix } from '../../query-cache';
 
 /*
  * Where one Server's cache is kept on the Device (ADR-0045, amended 2026-11-24): TanStack's per-query persister over
@@ -19,8 +20,32 @@ const buster = '1';
 const prefixOf = (serverId: string): string =>
   `query-cache:${encodeURIComponent(serverId)}:`;
 
-// A Server this Device has unpaired from, or that was removed, takes no more writes until it is paired again.
-const forgotten = new Set<string>();
+interface ServerCache {
+  generation: object | null;
+  pending: Promise<void>;
+  wipe?: Promise<void>;
+}
+
+const caches = new Map<string, ServerCache>();
+
+function cacheOf(serverId: string): ServerCache {
+  const existing = caches.get(serverId);
+
+  if (existing) return existing;
+
+  const cache: ServerCache = { generation: {}, pending: Promise.resolve() };
+  caches.set(serverId, cache);
+
+  return cache;
+}
+
+// Each Server's wipe runs after any native write already in flight and before writes from the next pairing.
+function queue(cache: ServerCache, change: () => Promise<void>): Promise<void> {
+  const next = cache.pending.then(change).catch(() => {});
+  cache.pending = next;
+
+  return next;
+}
 
 type Entries = [key: string, value: string][];
 
@@ -45,36 +70,86 @@ async function readEntriesUnder(prefix: string): Promise<Entries> {
   );
 }
 
-// The Device's storage as one Server's persister reads it; once the Server is forgotten, a write that was still queued does nothing.
+async function storedValue(key: string): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+// An identical Skeleton can be skipped only once it was saved. A rejected write leaves no memo to suppress a retry.
+async function sameSkeleton(key: string, value: string): Promise<boolean> {
+  const saved = await storedValue(key);
+
+  if (saved === null) return false;
+
+  try {
+    const previous: PersistedQuery = JSON.parse(saved);
+    const next: PersistedQuery = JSON.parse(value);
+
+    return (
+      previous.buster === next.buster &&
+      Date.now() - previous.state.dataUpdatedAt <= keptForMs &&
+      JSON.stringify(previous.state.data) === JSON.stringify(next.state.data)
+    );
+  } catch {
+    return false;
+  }
+}
+
+// A persister belongs to the pairing it opened with, including callbacks that run after a re-pair.
 export function serverCacheStorage(serverId: string): PersisterStorage {
   const prefix = prefixOf(serverId);
+  const skeleton = `${prefix}-["${loadingTreeKeyPrefix[0]}",`;
+  const cache = cacheOf(serverId);
+  const { generation } = cache;
+
+  const active = (): boolean =>
+    generation !== null && generation === cache.generation;
+
+  const read = async <Value>(
+    fetch: () => Promise<Value>,
+    missing: Value,
+  ): Promise<Value> => {
+    if (!active()) return missing;
+
+    await cache.wipe;
+
+    const value = await fetch();
+
+    return active() ? value : missing;
+  };
+
+  const change = (write: () => Promise<void>): Promise<void> =>
+    queue(cache, async () => {
+      if (active()) await write();
+    });
 
   return {
-    // Storage that cannot be read holds nothing the App can use; it is read as empty.
-    getItem: async (key) => {
-      try {
-        return await AsyncStorage.getItem(key);
-      } catch {
-        return null;
-      }
-    },
-    // TanStack's persister does not await a write, so one the Device refuses is dropped here; the query is written again when it next changes.
-    setItem: async (key, value) => {
-      try {
-        if (!forgotten.has(serverId)) await AsyncStorage.setItem(key, value);
-      } catch {
-        // The copy on the Device stays as it was.
-      }
-    },
-    removeItem: async (key) => {
-      try {
-        await AsyncStorage.removeItem(key);
-      } catch {
-        // A key that cannot be removed is read again, and dropped, next time.
-      }
-    },
-    entries: () => entriesUnder(prefix),
+    getItem: (key) => read(() => storedValue(key), null),
+    // The persister does not await storage writes. The queue absorbs a refused write and still takes the next one.
+    setItem: (key, value) =>
+      change(async () => {
+        if (!key.startsWith(skeleton) || !(await sameSkeleton(key, value)))
+          await AsyncStorage.setItem(key, value);
+      }),
+    removeItem: (key) => change(() => AsyncStorage.removeItem(key)),
+    entries: () => read(() => entriesUnder(prefix), []),
   };
+}
+
+const legacyLoadingTree = /^[^:]+:plugin-loading-tree:[^:]+:/;
+
+async function removeKeys(match: (key: string) => boolean): Promise<void> {
+  const keys = (await AsyncStorage.getAllKeys()).filter(match);
+
+  if (keys.length) await AsyncStorage.multiRemove(keys);
+}
+
+// The old Skeleton namespace had no expiration. Its keys are never restored by the per-query persister.
+export async function expireLegacyLoadingTrees(): Promise<void> {
+  await removeKeys((key) => legacyLoadingTree.test(key)).catch(() => {});
 }
 
 interface PersisterOptions {
@@ -100,11 +175,23 @@ export function serverQueryPersister(
 
 // A Server paired again is written to again.
 export function rememberServerCache(serverId: string): void {
-  forgotten.delete(serverId);
+  cacheOf(serverId).generation ??= {};
 }
 
 // Wipes everything kept for a Server: the Device was unpaired from it, or it was removed from the App.
 export async function forgetServerCache(serverId: string): Promise<void> {
-  forgotten.add(serverId);
-  await serverQueryPersister(serverId).removeQueries();
+  const cache = cacheOf(serverId);
+  const prefix = prefixOf(serverId);
+  const legacy = `${serverId}:plugin-loading-tree:`;
+
+  cache.generation = null;
+
+  const wipe = queue(cache, () =>
+    removeKeys((key) => key.startsWith(prefix) || key.startsWith(legacy)),
+  );
+
+  cache.wipe = wipe;
+  await wipe;
+
+  if (cache.wipe === wipe) cache.wipe = undefined;
 }

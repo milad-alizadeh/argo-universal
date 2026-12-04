@@ -9,6 +9,8 @@ import {
 import { rowAnswerPrefix } from './features/plugins/utils/session-row-cache';
 import { keptForMs } from './kept-for';
 
+export const loadingTreeKeyPrefix = ['plugin-loading-tree'] as const;
+
 const minuteMs = 60_000,
   minutesKept = 30,
   rowAnswerMinutesKept = 5;
