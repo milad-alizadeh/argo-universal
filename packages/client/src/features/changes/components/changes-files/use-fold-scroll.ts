@@ -30,7 +30,7 @@ const listWithStuckHeader = (
 
 /*
  * A file that folds while its header is stuck would drop the reader somewhere in the files below, so the list first
- * scrolls back to that header, where the reader can watch it go, and the file folds once the header is in its own
+ * returns to that header immediately, and the file folds once the header is in its own
  * place. Everything above that header stays put, so its place is the same before and after the fold.
  */
 export function useFoldScroll(setOpen: OpenFiles['setOpen']): FoldScroll {
@@ -46,9 +46,9 @@ export function useFoldScroll(setOpen: OpenFiles['setOpen']): FoldScroll {
         return;
       }
 
-      // At the list's own pace, so the reader sees where it goes; the file folds once the scroll settles, however it ends.
+      // Reposition before folding so the header stays in place without an animated scroll.
       void stuck
-        .scrollToKey({ key: headerKey(path), animated: true })
+        .scrollToKey({ key: headerKey(path), animated: false })
         .finally(() => setOpen(path, open));
     },
     [setOpen],

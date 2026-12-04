@@ -284,10 +284,10 @@ const travelling = (frames: Frame[], from: number, to: number): Frame[] =>
   );
 
 /*
- * Ticking the file whose header is stuck scrolls the list back to that header, so the reader sees where it goes, and
- * folds the file only once it is there: never a jump.
+ * Ticking the file whose header is stuck returns the list immediately to that header, and
+ * folds the file only once it is there.
  */
-export const FoldByMarkTravelsToHeaderFirst: Story = {
+export const FoldByMarkReturnsToHeaderWithoutAnimation: Story = {
   args: { catalog: longFileInMiddle },
   play: async ({ userEvent }) => {
     await settleChanges(layoutWidths.phone);
@@ -303,7 +303,7 @@ export const FoldByMarkTravelsToHeaderFirst: Story = {
     const firstFolded = frames.find((frame) => !frame.open);
 
     await expect(to).toBeLessThan(from);
-    await expect(travelling(frames, from, to).length).toBeGreaterThan(1);
+    await expect(travelling(frames, from, to).length).toBe(0);
     await expect(firstFolded?.scrollTop).toBeCloseTo(to, 0);
   },
 };
