@@ -61,6 +61,7 @@ async function mockPreview(
 
         const frame: unknown = JSON.parse(message.toString());
         const batch = Array.isArray(frame);
+
         const substituted = (batch ? frame : [frame]).map((request) => {
           const query = PreviewQuery.safeParse(request).data;
 
