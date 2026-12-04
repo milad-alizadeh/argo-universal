@@ -16,6 +16,8 @@ const firstSession = 'session-1';
 
 const secondSession = 'session-2';
 
+const firstCheckoutTitle = 'First Checkout';
+
 // A build that counts its runs, and answers at once unless held.
 function counting(held = false): Build {
   const waiting: (() => void)[] = [];
@@ -120,9 +122,9 @@ it('reads a Checkout again when a Session moves away and back', async () => {
   const sessions = new SessionInfoCache<Row, Info>(() => 0);
   const build = counting();
 
-  await sessions.read(firstSession, { title: 'First Checkout' }, build);
+  await sessions.read(firstSession, { title: firstCheckoutTitle }, build);
   await sessions.read(firstSession, { title: 'Second Checkout' }, build);
-  await sessions.read(firstSession, { title: 'First Checkout' }, build);
+  await sessions.read(firstSession, { title: firstCheckoutTitle }, build);
 
   expect(build.count).toBe(3);
 });
@@ -141,12 +143,12 @@ async function readOtherSessions(
 it('does not reuse a prior Checkout after its answer completes out of order', async () => {
   const sessions = new SessionInfoCache<Row, Info>(() => 0);
   const held = counting(true);
-  const original = { title: 'First Checkout' };
+  const original = { title: firstCheckoutTitle };
   const initial = sessions.read(firstSession, original, held);
 
   await readOtherSessions(sessions, 255);
   held.release();
-  expect(await initial).toEqual({ title: 'First Checkout' });
+  expect(await initial).toEqual({ title: firstCheckoutTitle });
 
   const current = counting();
 
@@ -163,7 +165,8 @@ it('does not reuse a prior Checkout after its answer completes out of order', as
 it('shares a pending Checkout read despite a full turn of completed cache entries', async () => {
   const sessions = new SessionInfoCache<Row, Info>(() => 0);
   const held = counting(true);
-  const checkout = { title: 'Held Checkout' };
+  const title = 'Held Checkout';
+  const checkout = { title };
   const first = sessions.read(firstSession, checkout, held);
 
   await readOtherSessions(sessions, 256);
@@ -172,9 +175,6 @@ it('shares a pending Checkout read despite a full turn of completed cache entrie
 
   held.release();
 
-  expect(await Promise.all([first, second])).toEqual([
-    { title: 'Held Checkout' },
-    { title: 'Held Checkout' },
-  ]);
+  expect(await Promise.all([first, second])).toEqual([{ title }, { title }]);
   expect(held.count).toBe(1);
 });

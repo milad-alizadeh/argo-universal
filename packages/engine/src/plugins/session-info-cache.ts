@@ -14,8 +14,10 @@ type Lookup<Checkout, Info> = {
 type Answer<Info> = { checkoutKey: string; info: Info };
 
 export class SessionInfoCache<Checkout extends object, Info> {
-  // LRU eviction drops a retained value, while callers can still join its
-  // current read until it settles or the Session switches Checkouts.
+  /*
+   * A caller can join a pending read after LRU eviction, until the read
+   * settles or the Session switches Checkouts.
+   */
   private readonly pending = new Map<
     string,
     { checkoutKey: string; answer: Promise<Answer<Info>> }
@@ -47,12 +49,7 @@ export class SessionInfoCache<Checkout extends object, Info> {
     checkout: Checkout | undefined,
     build: Lookup<Checkout, Info>['build'],
   ): Promise<Info | null> {
-    if (checkout === undefined) {
-      this.pending.delete(sessionId);
-      this.kept.delete(sessionId);
-
-      return null;
-    }
+    if (checkout === undefined) return this.forget(sessionId);
 
     const checkoutKey = JSON.stringify(checkout);
     const pending = this.pending.get(sessionId);
@@ -69,12 +66,24 @@ export class SessionInfoCache<Checkout extends object, Info> {
       return kept.info;
     }
 
+    return this.fetch(sessionId, { checkout, checkoutKey, build });
+  }
+
+  private forget(sessionId: string): null {
+    this.pending.delete(sessionId);
     this.kept.delete(sessionId);
 
-    const answer = this.kept.forceFetch(sessionId, {
-      context: { checkout, checkoutKey, build },
-    });
-    const lookup = { checkoutKey, answer };
+    return null;
+  }
+
+  private async fetch(
+    sessionId: string,
+    context: Lookup<Checkout, Info>,
+  ): Promise<Info> {
+    this.kept.delete(sessionId);
+
+    const answer = this.kept.forceFetch(sessionId, { context });
+    const lookup = { checkoutKey: context.checkoutKey, answer };
 
     this.pending.set(sessionId, lookup);
 
