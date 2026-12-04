@@ -12,12 +12,15 @@ import {
   useCreateProjectSchedule,
   useEditProjectSchedule,
 } from '#features/project-schedules';
+import { sessionMissing } from '#features/sessions';
 import { useNavigate } from '#lib/product/navigation/navigation';
 import { ScheduleFormView } from './schedule-form-view';
 import { scheduleHref } from './schedule-href';
 import { useScheduleTiming } from './use-schedule-timing';
 
 export type ScheduleContext = { projectId: string; agent: string };
+
+const snapshotRetries = 3;
 
 export function ScheduleFormScreen({
   context,
@@ -71,7 +74,19 @@ export function SessionScheduleForm({
   onClose: () => void;
 }): ReactElement {
   const trpc = useTRPC();
-  const session = useQuery(trpc.session.get.queryOptions({ sessionId }));
+
+  const session = useQuery(
+    trpc.session.get.queryOptions(
+      { sessionId },
+      {
+        retry: (count, error) =>
+          !sessionMissing(error) && count < snapshotRetries,
+      },
+    ),
+  );
+
+  if (sessionMissing(session.error))
+    return <ScheduleFormScreen onClose={onClose} />;
 
   if (session.isError)
     return <FormStatus description="Could not load the selected Session." />;
