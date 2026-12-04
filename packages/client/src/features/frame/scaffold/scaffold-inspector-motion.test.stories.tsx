@@ -1,7 +1,8 @@
+import { reduceMotion } from '@repo/kit/mocks/reduced-motion';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect, waitFor } from 'storybook/test';
-import { cdp, userEvent as browserUser } from 'vitest/browser';
+import { userEvent as browserUser } from 'vitest/browser';
 import {
   ancestorsOf,
   boxOf,
@@ -93,6 +94,13 @@ async function assertNothingOverTheGlass(
         over,
         `Workbench over the glass at step ${frames}`,
       ).toBeUndefined();
+
+      if (frames === 7 && boxOf(glass).right - boxOf(glass).left > 32) {
+        await expect(
+          Number(getComputedStyle(content).opacity),
+          'Inspector content should be visible while its panel moves',
+        ).toBeGreaterThan(0);
+      }
 
       for (const text of [cardText, fileText]) {
         const hidden = ancestorsOf(text).some(
@@ -214,22 +222,18 @@ export const WorkbenchCardOpensTheInspector: Story = {
 
 export const ReducedMotionAppliesThePanelLayoutImmediately: Story = {
   args: { inspectorOpen: false, initialWorkbenchIntent: 'shown' },
-  play: async ({ canvas }) => {
-    const session = cdp();
-    await session.send('Emulation.setEmulatedMedia', {
-      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
-    });
+  beforeEach: async (): Promise<() => Promise<void>> => {
+    await settleLayout(1856);
 
-    try {
-      const { glass, workbench } = parts(canvas);
-      canvas.getByRole('button', { name: showInspector }).click();
-      await waitFor(() => expect(glass).toBeVisible());
-      await expect(workbench).not.toBeVisible();
-      await expect(
-        ancestorsOf(glass).flatMap((element) => element.getAnimations()),
-      ).toEqual([]);
-    } finally {
-      await session.send('Emulation.setEmulatedMedia', { features: [] });
-    }
+    return reduceMotion();
+  },
+  play: async ({ canvas }) => {
+    const { glass, workbench } = parts(canvas);
+    canvas.getByRole('button', { name: showInspector }).click();
+    await waitFor(() => expect(glass).toBeVisible());
+    await expect(workbench).not.toBeVisible();
+    await expect(
+      ancestorsOf(glass).flatMap((element) => element.getAnimations()),
+    ).toEqual([]);
   },
 };

@@ -34,9 +34,9 @@ const webTerminalRow = { name: /^Open web Terminal,/ };
 export const OpensSiblingTerminalsAndClosesWithoutStopping: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', webTerminalRow));
-    await expect(
-      await canvas.findByRole('tabpanel', { name: 'web' }),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByRole('tabpanel', { name: 'web' })).toBeVisible(),
+    );
     await userEvent.click(
       canvas.getByRole('button', { name: /^Open docs Terminal,/ }),
     );
@@ -47,9 +47,9 @@ export const OpensSiblingTerminalsAndClosesWithoutStopping: Story = {
     await waitFor(() =>
       expect(canvas.queryByRole('tab', { name: 'docs' })).toBeNull(),
     );
-    await expect(
-      await canvas.findByRole('tabpanel', { name: 'web' }),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByRole('tabpanel', { name: 'web' })).toBeVisible(),
+    );
     await expect(args.runs?.onStop).not.toHaveBeenCalled();
   },
 };

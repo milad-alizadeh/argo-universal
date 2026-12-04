@@ -1,7 +1,9 @@
 import { cdp } from 'vitest/browser';
 import { nextFrames } from '#mocks/next-frames';
 
-const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
+const motionFeature = 'prefers-reduced-motion';
+
+const reducedMotionQuery = `(${motionFeature}: reduce)`;
 
 const stalledAfterMs = 10_000;
 
@@ -23,13 +25,13 @@ async function untilPageReports(reduced: boolean): Promise<void> {
   clearTimeout(stalled);
 }
 
-async function emulate(reduced: boolean): Promise<void> {
+async function setMotionPreference(
+  value?: 'reduce' | 'no-preference',
+): Promise<void> {
   await cdp().send('Emulation.setEmulatedMedia', {
-    features: reduced
-      ? [{ name: 'prefers-reduced-motion', value: 'reduce' }]
-      : [],
+    features: value ? [{ name: motionFeature, value }] : [],
   });
-  await untilPageReports(reduced);
+  await untilPageReports(value === 'reduce');
 }
 
 /*
@@ -38,7 +40,12 @@ async function emulate(reduced: boolean): Promise<void> {
  * would load with it still on if this returned before the page saw it end, and its sweeps and glints would not draw.
  */
 export async function reduceMotion(): Promise<() => Promise<void>> {
-  await emulate(true);
+  await setMotionPreference('reduce');
 
-  return () => emulate(false);
+  return () => setMotionPreference();
+}
+
+// Browser stories start with motion enabled. A story can opt into reduced motion for its own run.
+export function allowMotion(): Promise<void> {
+  return setMotionPreference('no-preference');
 }

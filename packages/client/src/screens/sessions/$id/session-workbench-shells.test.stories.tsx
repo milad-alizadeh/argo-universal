@@ -4,7 +4,7 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { withStack } from '@repo/kit/story-stack';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState, type ReactElement } from 'react';
-import { expect, fn, screen, within } from 'storybook/test';
+import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import {
   partiallyReadyGroup,
   workbenchRuns,
@@ -125,9 +125,11 @@ export const OpensFromHeaderAndInspectorAndClosesEachShellIndependently: Story =
   {
     play: async ({ args, canvas, userEvent }) => {
       await openNewTerminalFromHeader(canvas, userEvent);
-      await expect(
-        await canvas.findByRole('tabpanel', { name: firstShell }),
-      ).toBeVisible();
+      await waitFor(() =>
+        expect(
+          canvas.getByRole('tabpanel', { name: firstShell }),
+        ).toBeVisible(),
+      );
 
       // The icon hides the Terminal view and leaves the shell running.
       await userEvent.click(canvas.getByRole('button', { name: hideTerminal }));
@@ -138,9 +140,11 @@ export const OpensFromHeaderAndInspectorAndClosesEachShellIndependently: Story =
       await userEvent.click(
         canvas.getByRole('button', { name: reopenFirstShell }),
       );
-      await expect(
-        await canvas.findByRole('tabpanel', { name: firstShell }),
-      ).toBeVisible();
+      await waitFor(() =>
+        expect(
+          canvas.getByRole('tabpanel', { name: firstShell }),
+        ).toBeVisible(),
+      );
 
       // The title in the title bar opens the Session's menu.
       await userEvent.click(await titleTrigger(canvas));
@@ -162,9 +166,9 @@ export const OpensFromHeaderAndInspectorAndClosesEachShellIndependently: Story =
 
       await settleOverlays(add);
       await userEvent.click(add);
-      await expect(
-        await canvas.findByRole('tabpanel', { name: 'Shell 2' }),
-      ).toBeVisible();
+      await waitFor(() =>
+        expect(canvas.getByRole('tabpanel', { name: 'Shell 2' })).toBeVisible(),
+      );
       await expect(canvas.getByRole('tab', { name: firstShell })).toBeVisible();
 
       await userEvent.click(
@@ -188,7 +192,9 @@ export const ClosesDesktopShellFromTheHeader: Story = {
       await canvas.findByRole('tabpanel', { name: firstShell }),
     );
 
-    await userEvent.click(terminal.getByRole('button', { name: /^Close$/ }));
+    await userEvent.click(
+      await terminal.findByRole('button', { name: /^Close$/ }),
+    );
     await expect(args.closed).toHaveBeenCalledOnce();
     await expect(args.closed).toHaveBeenCalledWith('shell-1');
     await expect(
@@ -229,9 +235,9 @@ export const ShowsTheLastTerminalFromTheHeader: Story = {
     await userEvent.click(
       await canvas.findByRole('button', { name: showTerminal }),
     );
-    await expect(
-      await canvas.findByRole('tabpanel', { name: firstShell }),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByRole('tabpanel', { name: firstShell })).toBeVisible(),
+    );
     await expect(
       canvas.getByRole('button', { name: hideTerminal }),
     ).toHaveAttribute('aria-pressed', 'true');

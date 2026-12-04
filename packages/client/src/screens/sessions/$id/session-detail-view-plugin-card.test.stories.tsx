@@ -2,7 +2,7 @@ import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import {
   coverageCard,
   coverageCardSummary,
@@ -51,7 +51,9 @@ const workbenchId = 'desktop-workbench';
 export const CardsFollowArgosInTheWorkbench: Story = {
   play: async ({ canvas }) => {
     const workbench = within(await canvas.findByTestId(workbenchId));
-    await expect(workbench.getByText(issueCardSummary)).toBeVisible();
+    await waitFor(() =>
+      expect(workbench.getByText(issueCardSummary)).toBeVisible(),
+    );
     await expect(workbench.getByText(coverageCardSummary)).toBeVisible();
 
     const changes = workbench
@@ -78,7 +80,7 @@ export const CardOpensItsInspectorTab: Story = {
     );
 
     const tab = within(await canvas.findByRole('tabpanel', { name: 'Issue' }));
-    await expect(tab.getByText(issueCardFullView)).toBeVisible();
+    await waitFor(() => expect(tab.getByText(issueCardFullView)).toBeVisible());
   },
 };
 
@@ -102,7 +104,7 @@ export const PressingARowInACardOpensItsTab: Story = {
     await userEvent.click(await canvas.findByText(listCardRow));
 
     const tab = within(await canvas.findByRole('tabpanel', { name: 'Rows' }));
-    await expect(tab.getByText(issueCardFullView)).toBeVisible();
+    await waitFor(() => expect(tab.getByText(issueCardFullView)).toBeVisible());
   },
 };
 
@@ -178,6 +180,6 @@ export const AMenuRowInACardOpensTheTabAndKeepsItsMenu: Story = {
       await canvas.findByRole('tabpanel', { name: 'Menu rows' }),
     );
 
-    await expect(tab.getByText(issueCardFullView)).toBeVisible();
+    await waitFor(() => expect(tab.getByText(issueCardFullView)).toBeVisible());
   },
 };

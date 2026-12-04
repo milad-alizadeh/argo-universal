@@ -3,6 +3,7 @@ import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { Platform, ScrollView, View, type ViewProps } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { bandWorkbench } from '#lib/product/window-band';
+import { useStableContentWidth } from '../components/frame-pane/stable-content-width';
 import type { ViewElement } from '../hooks/frame-slide-types';
 import { useFrameSlide } from '../hooks/use-frame-offset';
 import type { PartReads, ScaffoldLayout } from './use-scaffold-layout';
@@ -27,7 +28,7 @@ export function ScaffoldWorkbench(
       <View className="flex-1" {...visibilityProps(layout.workbench.width > 0)}>
         <WorkbenchScroll
           onCardBody={parts.onCardBody}
-          visible={layout.workbench.width > 0}
+          panelWidth={layout.workbench.width}
         >
           {workbench}
         </WorkbenchScroll>
@@ -118,22 +119,26 @@ const scrollProps = {
  */
 function WorkbenchScroll({
   onCardBody,
-  visible,
+  panelWidth,
   children,
 }: {
   children: ReactNode;
   onCardBody?: (node: ViewElement | null) => void;
-  visible?: boolean;
+  panelWidth?: number;
 }): ReactElement {
   // The iPad panel can cover the Feed. Give its text an opaque backing.
   const material = Platform.OS === 'ios' ? 'card' : 'glass';
+  const width = useStableContentWidth(panelWidth ?? 0);
 
   return (
     <View pointerEvents="auto" className="max-h-full">
       <Surface kind={material} fill={Platform.OS === 'web'}>
         <View
           ref={onCardBody}
-          style={{ opacity: visible === false ? 0 : 1 }}
+          style={{
+            width: panelWidth === undefined ? undefined : width,
+            opacity: Number(panelWidth !== 0),
+          }}
           className="min-h-0 shrink overflow-hidden rounded-2xl"
         >
           <ScrollView {...scrollProps}>{children}</ScrollView>

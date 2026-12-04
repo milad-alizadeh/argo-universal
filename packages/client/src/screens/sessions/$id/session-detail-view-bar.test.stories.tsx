@@ -56,7 +56,17 @@ const openName = (pluginName: string): string => `Open ${pluginName}`;
 type Canvas = ReturnType<typeof within>;
 
 const findWorkbench = async (canvas: Canvas): Promise<Canvas> =>
-  within(await canvas.findByTestId(workbenchId));
+  waitFor(async () => {
+    const panel = canvas.getByTestId(workbenchId);
+
+    const content = within(panel).getByRole('region', {
+      name: 'Workbench overview',
+    });
+
+    await expect(content).toBeVisible();
+
+    return within(panel);
+  });
 
 // A wide window draws no strip under the header: each Plugin's line is its own Workbench card (#2012).
 export const WideLinesAreWorkbenchCards: Story = {

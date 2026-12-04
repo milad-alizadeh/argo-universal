@@ -19,6 +19,7 @@ import type { ScaffoldLayout } from './use-scaffold-layout';
 
 function panelStyle({ offset, width }: PaneSpan): CSSProperties {
   return {
+    pointerEvents: 'none',
     left: offset,
     width,
     visibility: width > 0 ? 'visible' : 'hidden',
@@ -73,7 +74,7 @@ function InspectorPanel({
           data-testid="desktop-inspector-content"
           style={{
             opacity: Number(inspector.open),
-            width: inspector.open ? undefined : width,
+            width,
           }}
           className="flex min-h-0 flex-1 flex-col"
         >
@@ -106,6 +107,7 @@ function InspectorCapsule({
         glassMaterialClass,
       )}
       style={{
+        pointerEvents: 'none',
         left: box.x,
         top: box.y - safeTop - panesTop,
         width: box.width,
@@ -123,12 +125,19 @@ function workbenchSpan({ workbench, inspector }: ScaffoldLayout): PaneSpan {
     : { offset: inspector.offset, width: 0 };
 }
 
+const panelMotion = (
+  layout: ScaffoldLayout,
+): Parameters<typeof useTrailingPanelMotion>[1] => ({
+  ...layout.motion,
+  windowWidth: layout.width,
+  layout: { inspector: layout.inspector, workbench: workbenchSpan(layout) },
+});
+
 export function ScaffoldTrailingPanels({
   children,
   ...parts
 }: TrailingPanelsProps): ReactElement {
-  const { inspector, motion } = parts.layout;
-  const workbench = workbenchSpan(parts.layout);
+  const motion = panelMotion(parts.layout);
   const inspectorRef = useRef<HTMLDivElement>(null);
   const workbenchRef = useRef<HTMLDivElement>(null);
   const capsuleRef = useRef<HTMLDivElement>(null);
@@ -143,7 +152,7 @@ export function ScaffoldTrailingPanels({
       inspectorContent: bodyRef,
       cardContent,
     },
-    { ...motion, layout: { inspector, workbench } },
+    motion,
   );
 
   // Both endpoints keep the Workbench to the left of the Inspector, so interpolating together keeps the panels apart.
@@ -155,7 +164,7 @@ export function ScaffoldTrailingPanels({
           bandWorkbench(parts.scaffold.band) ? 'desktop-workbench' : undefined
         }
         className="pointer-events-none absolute bottom-frame-inset top-0 flex flex-col"
-        style={panelStyle(workbench)}
+        style={panelStyle(motion.layout.workbench)}
       >
         <ScaffoldWorkbench
           {...parts}

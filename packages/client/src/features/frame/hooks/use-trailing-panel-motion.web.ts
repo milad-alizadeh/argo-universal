@@ -1,10 +1,10 @@
-import { cssTransition } from '@repo/kit/motion';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 import type { FrameMotion } from '../utils/frame-timing';
 import type { PaneSpan } from '../utils/pane-shift';
 import {
   cancelMotion,
   type ElementFrame,
+  playFrames,
   useCancelOnUnmount,
 } from './use-frame-transition.web';
 
@@ -25,11 +25,6 @@ interface PanelLayout {
   inspector: PaneSpan;
   workbench: PaneSpan;
 }
-
-// Give content its full width during each fade. Both panel spans move in the middle of the same timeline.
-const fadeOutEnd = 0.15;
-
-const fadeInStart = 0.85;
 
 function runningStyle(
   element: HTMLElement | null,
@@ -55,77 +50,82 @@ const panelFrame = ({ offset, width }: PaneSpan): Keyframe => ({
 interface PanelChange {
   from: PaneSpan;
   to: PaneSpan;
-  easing: string;
 }
 
 function boundsFrames(
-  element: HTMLElement | null,
-  { from, to, easing }: PanelChange,
+  current: CSSStyleDeclaration | undefined,
+  { from, to }: PanelChange,
 ): Keyframe[] {
-  // An interrupted animation still owns both coordinates until this batch replaces it.
-  const current = runningStyle(element);
-
-  const start = current
-    ? {
-        left: current.left,
-        width: current.width,
-        visibility: current.visibility,
-      }
-    : panelFrame(from);
-
-  const end = panelFrame(to);
-
   return [
-    start,
-    { ...start, offset: fadeOutEnd, easing },
-    { ...end, offset: fadeInStart },
-    end,
+    current
+      ? {
+          left: current.left,
+          width: current.width,
+          visibility: current.visibility,
+        }
+      : panelFrame(from),
+    panelFrame(to),
   ];
 }
 
+interface ContentSpan {
+  startWidth: number;
+  endWidth: number;
+}
+
 function contentFrames(
-  element: HTMLElement | null,
-  { from, to }: PanelChange,
+  element: HTMLElement,
+  { startWidth, endWidth }: ContentSpan,
 ): Keyframe[] {
-  const start = Number(runningStyle(element)?.opacity ?? Number(shown(from)));
+  /* The contents keep their open layout and follow the panel's width without rewrapping rows mid-motion. */
+  const width = Math.max(1, element.offsetWidth);
 
-  if (!shown(to))
-    return [
-      { opacity: start },
-      { opacity: 0, offset: fadeOutEnd },
-      { opacity: 0 },
-    ];
+  const start = Number(
+    runningStyle(element)?.opacity ?? Number(startWidth > 0),
+  );
 
-  if (!shown(from) || start < 1)
-    return [
-      { opacity: start },
-      { opacity: start, offset: fadeInStart },
-      { opacity: 1 },
-    ];
-
-  return [{ opacity: start }, { opacity: 1 }];
+  return [
+    {
+      transformOrigin: 'left center',
+      transform: `scaleX(${startWidth / width})`,
+      opacity: start,
+    },
+    {
+      transformOrigin: 'left center',
+      transform: `scaleX(${endWidth / width})`,
+      opacity: Number(endWidth > 0),
+    },
+  ];
 }
 
 const sameSpan = (from: PaneSpan, to: PaneSpan): boolean =>
   from.offset === to.offset && from.width === to.width;
 
-const panelFrames = (
-  panel: PanelMotion,
+function panelFrames(
+  { box, content }: PanelMotion,
   change: PanelChange,
-): ElementFrame[] => [
-  [panel.box, boundsFrames(panel.box, change)],
-  [panel.content, contentFrames(panel.content, change)],
-];
+): ElementFrame[] {
+  const current = runningStyle(box);
+  const bounds: ElementFrame = [box, boundsFrames(current, change)];
+
+  if (!content) return [bounds];
+
+  const span = {
+    startWidth: current ? Number.parseFloat(current.width) : change.from.width,
+    endWidth: change.to.width,
+  };
+
+  return [bounds, [content, contentFrames(content, span)]];
+}
 
 interface LayoutChange {
   from: PanelLayout;
   to: PanelLayout;
-  easing: string;
 }
 
 function trailingFrames(
   refs: TrailingPanelRefs,
-  { from, to, easing }: LayoutChange,
+  { from, to }: LayoutChange,
 ): ElementFrame[] {
   const capsule = refs.capsule.current;
 
@@ -138,7 +138,6 @@ function trailingFrames(
       {
         from: from.inspector,
         to: to.inspector,
-        easing,
       },
     ),
     ...panelFrames(
@@ -146,7 +145,6 @@ function trailingFrames(
       {
         from: from.workbench,
         to: to.workbench,
-        easing,
       },
     ),
     [
@@ -175,11 +173,13 @@ function useReducedMotion(animations: RefObject<Animation[]>): void {
 
 interface TrailingMotion extends FrameMotion {
   layout: PanelLayout;
+  windowWidth: number;
 }
 
 interface PriorLayout {
   layout: PanelLayout;
   key: string;
+  windowWidth: number;
 }
 
 function nextFrames(
@@ -189,21 +189,15 @@ function nextFrames(
 ): ElementFrame[] {
   if (from.key === to.transitionKey || motionPreference().matches) return [];
 
-  const { duration, curve } = to.timing;
-
-  return trailingFrames(refs, {
-    from: from.layout,
-    to: to.layout,
-    easing: cssTransition(duration, curve).easing,
-  });
+  return trailingFrames(refs, { from: from.layout, to: to.layout });
 }
 
 export function useTrailingPanelMotion(
   refs: TrailingPanelRefs,
   motion: TrailingMotion,
 ): void {
-  const { layout, transitionKey } = motion;
-  const previous = useRef({ layout, key: transitionKey });
+  const { layout, transitionKey, windowWidth } = motion;
+  const previous = useRef({ layout, key: transitionKey, windowWidth });
   const animations = useRef<Animation[]>([]);
 
   useCancelOnUnmount(animations);
@@ -211,9 +205,9 @@ export function useTrailingPanelMotion(
 
   useLayoutEffect(() => {
     const from = previous.current;
-    previous.current = { layout, key: transitionKey };
+    previous.current = { layout, key: transitionKey, windowWidth };
 
-    if (!motion.animate) {
+    if (!motion.animate || from.windowWidth !== windowWidth) {
       cancelMotion(animations.current);
 
       return;
@@ -228,10 +222,6 @@ export function useTrailingPanelMotion(
     const frames = nextFrames(refs, from, motion);
 
     cancelMotion(animations.current);
-    animations.current = frames.flatMap(([element, keyframes]) =>
-      element
-        ? [element.animate(keyframes, { duration: motion.timing.duration })]
-        : [],
-    );
+    animations.current = playFrames(frames, motion.timing);
   });
 }
