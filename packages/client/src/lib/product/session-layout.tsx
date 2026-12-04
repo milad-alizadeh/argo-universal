@@ -30,7 +30,7 @@ import {
   SessionFillProvider,
   useSessionFill,
 } from './session-fill';
-import { IosSessionGlow, SessionGlow } from './session-voice-glow';
+import { PhoneSessionGlow, SessionGlow } from './session-voice-glow';
 
 export interface SessionLayoutProps {
   // Draws nothing itself: the Session's Screen header is the band's on a wide window and the stack's on a phone, and what this holds only claims the band's Workbench.
@@ -168,14 +168,14 @@ function OverlapPane(props: OverlapPaneProps): React.JSX.Element {
       onDropFiles={props.onDropFiles}
     >
       {ios && props.showGlow && (
-        <IosSessionGlow
+        <PhoneSessionGlow
           conversation={props.conversation}
           cover={props.composerHeight}
           keyboardInset={props.bottom}
         />
       )}
       {android && props.showGlow && (
-        <SessionGlow
+        <PhoneSessionGlow
           conversation={props.conversation}
           cover={props.composerHeight}
         />
@@ -294,12 +294,9 @@ function GlassComposerStage(
         >
           <SessionFeed fade={fade}>{props.feed}</SessionFeed>
           {ios && props.showGlow && (
-            <IosSessionGlow
+            <PhoneSessionGlow
               conversation={props.conversation}
               cover={props.glass.cover}
-              stageBottom={
-                props.panel == null ? bounds?.stageBottom : undefined
-              }
             />
           )}
           <GlassComposer
