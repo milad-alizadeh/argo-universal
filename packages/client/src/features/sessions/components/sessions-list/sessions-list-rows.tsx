@@ -13,7 +13,6 @@ import {
   type ProjectHeadingProps,
 } from '../project-heading/project-heading';
 import { SessionRow, type SessionRowProps } from '../session-row/session-row';
-import { useDrawnRow } from './sessions-list-drawn-rows';
 import {
   emptyRowClassName,
   headingClassName,
@@ -84,8 +83,6 @@ export const SessionListRow = memo(function SessionListRow({
   closing,
   ...props
 }: SessionListRowProps) {
-  useDrawnRow(props.session.sessionId);
-
   return (
     <Animated.View
       {...rowSurface(animate)}
