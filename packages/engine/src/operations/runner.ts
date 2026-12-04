@@ -133,6 +133,7 @@ export class OperationRunner {
       params: wireJson(params),
       caller: run.kind,
     };
+
     requireForwarded(operation);
 
     return this.ports.relay
@@ -142,6 +143,7 @@ export class OperationRunner {
   }
   public async runForwarded(operation: ForwardedOperation): Promise<Json> {
     const { id, params, caller } = operation;
+
     requireForwarded(operation);
 
     if (!isNativeStartOperation(id))

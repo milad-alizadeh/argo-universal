@@ -134,7 +134,7 @@ export function PairedOperationRelay(props: RelayProps): null {
       subscription = listen();
     });
 
-    return () => {
+    return (): void => {
       stopWatching();
       subscription.unsubscribe();
     };
