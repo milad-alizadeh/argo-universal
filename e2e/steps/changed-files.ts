@@ -6,6 +6,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { releaseAgent } from './agent-requests';
 import { readAgent } from './agents';
+import { giveGreetingAContinuation } from './changed-diff-cursor';
 import { Given, When, Then } from './fixtures';
 import { onPhone, openPhoneWorkbench } from './frame';
 import { submitButton } from './new-session';
@@ -179,3 +180,20 @@ async function reopenDiff(page: Page): Promise<void> {
 function greetingDiff(page: Page): Locator {
   return page.getByRole('list', { name: 'Changed files', exact: true });
 }
+
+Given(
+  'the Server returns a shorter first diff page',
+  async ({ page, server }) => {
+    await giveGreetingAContinuation(page, server.httpUrl);
+  },
+);
+
+Then('both greeting diff pages appear', async ({ page }) => {
+  const list = greetingDiff(page);
+  await expect(greetingHeader(page)).toBeVisible();
+  await expect(list.getByText(updatedGreeting, { exact: true })).toBeVisible();
+  await expect(
+    list.getByText('Second page of the greeting', { exact: true }),
+  ).toHaveCount(1);
+  await capture(page, 'changed-files-continuation');
+});

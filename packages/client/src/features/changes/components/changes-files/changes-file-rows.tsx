@@ -9,6 +9,7 @@ import { isSvgPath } from '../../view/changes-images';
 import type { ChangesItem } from '../../view/changes-items';
 import type {
   ChangedFile,
+  ChangesDiffReads,
   ChangesViewProps,
   FileDiffPages,
 } from '../../view/changes-view-props';
@@ -23,10 +24,8 @@ export interface ShownLines {
   setLines: (path: string, lines: boolean) => void;
 }
 
-export type RowContext = Pick<
-  ChangesViewProps,
-  'viewed' | 'onViewedChange' | 'onLoadDiff'
-> &
+export type RowContext = Pick<ChangesViewProps, 'viewed' | 'onViewedChange'> &
+  Pick<ChangesDiffReads, 'onLoadDiff'> &
   OpenFiles &
   ShownLines & {
     // The name over a changed image's old side.

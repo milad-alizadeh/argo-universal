@@ -33,3 +33,15 @@ Feature: Changed files on live data
     And I press Create PR in the Workbench
     Then the Agent receives a Prompt to open and attach the pull request
     And the Message box shows "Keep this draft"
+
+  Scenario: A shorter diff page continues at the Server's cursor
+    Given the Server returns a shorter first diff page
+    And a wide Frame
+    And the Project has a committed greeting
+    And Agent 1 edits a file and keeps its Turn running
+    And a New Session with Agent 1
+    When I send the prompt "Update the greeting"
+    And the Agent edits the greeting
+    Then the changed-files entry shows 1 file while the Turn runs
+    When I open the changed files
+    Then both greeting diff pages appear
