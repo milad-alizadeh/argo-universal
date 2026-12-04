@@ -233,6 +233,7 @@ export const TheTextAboveAGrowingAnswerOnlyMovesUpAndInSteps: Story = {
 };
 
 const measurementHeight = 80;
+
 const spaceBeforeOverflow = 14;
 
 export const TheFirstOverflowGlides: Story = {
@@ -255,9 +256,9 @@ export const TheFirstOverflowGlides: Story = {
     const fittedHeight = scroll.scrollHeight + spaceBeforeOverflow;
     canvas.getByTestId('short-feed').style.height = `${fittedHeight}px`;
 
-    await waitFor(() => {
-      expect(scroll.clientHeight).toBe(fittedHeight);
-      expect(scroll.scrollTop).toBe(0);
+    await waitFor(async () => {
+      await expect(scroll.clientHeight).toBe(fittedHeight);
+      await expect(scroll.scrollTop).toBe(0);
     });
     await afterTwoFrames();
 
