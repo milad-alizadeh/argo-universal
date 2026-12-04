@@ -1,7 +1,7 @@
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
+import { LiteDebouncer } from '@tanstack/pacer-lite';
 import { useEffect, useState, type ReactElement } from 'react';
 import { percentLabel } from './conversation-options';
-import { SettledValue } from './settled-value';
 
 /*
  * What a row shows while the person edits it: their own value until the Server's changes, so a save coming back, or
@@ -56,45 +56,32 @@ type SliderRowProps = {
   onCommit: (value: number) => void;
 };
 
-// Sends the value a drag rests on, and what is waiting when the row goes away.
-function useSettled(): SettledValue<number> {
-  const [settled] = useState(() => new SettledValue<number>(settleMs));
-
-  useEffect(() => (): void => settled.flush(), [settled]);
-
-  return settled;
-}
-
-const sliderRowProps = (
-  props: SliderRowProps,
-  [value, setValue]: [number, (value: number) => void],
-  settled: SettledValue<number>,
-): React.ComponentProps<typeof FieldGroup.Slider> => ({
-  title: props.title,
-  max: props.max,
-  disabled: props.disabled,
-  min: 0,
-  step: 1,
-  value,
-  valueLabel: percentLabel(Math.round(value)),
-  onValueChange: (next) =>
-    moved(next, setValue, () => settled.push(Math.round(next), props.onCommit)),
-});
-
-// The thumb follows the pointer at once; the Server hears the value once the drag rests.
-const moved = (
-  next: number,
-  show: (value: number) => void,
-  send: () => void,
-): void => {
-  show(next);
-  send();
-};
-
 // A percentage the Server keeps: it moves under the pointer and is sent once the drag rests.
 export function HeldSliderRow(props: SliderRowProps): ReactElement {
-  const held = useHeld(props.value);
-  const settled = useSettled();
+  const [value, setValue] = useHeld(props.value);
+  const [settled] = useState(
+    () =>
+      new LiteDebouncer(
+        (next: number, commit: SliderRowProps['onCommit']) => commit(next),
+        { wait: settleMs },
+      ),
+  );
 
-  return <FieldGroup.Slider {...sliderRowProps(props, held, settled)} />;
+  useEffect(() => settled.flush, [settled]);
+
+  return (
+    <FieldGroup.Slider
+      title={props.title}
+      max={props.max}
+      disabled={props.disabled}
+      min={0}
+      step={1}
+      value={value}
+      valueLabel={percentLabel(Math.round(value))}
+      onValueChange={(next) => {
+        setValue(next);
+        settled.maybeExecute(Math.round(next), props.onCommit);
+      }}
+    />
+  );
 }

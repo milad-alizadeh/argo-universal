@@ -37,8 +37,9 @@ Feature: Live Sessions list
     When I view the phone navigation
     Then navigation shows one Session needing attention
 
-  Scenario: A long list loads more Sessions as it scrolls
+  Scenario: A long list loads and decorates the Sessions at the end of a fling
     Given a wide Frame
     And more long-list Sessions than fit one page
-    When I scroll the Sessions list to the end
+    When I fling the Sessions list to the end
     Then the Sessions list shows the oldest Session
+    And the Session row "Long list Session 001" shows the Plugin item "Counter item"

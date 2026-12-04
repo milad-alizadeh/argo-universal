@@ -1,6 +1,8 @@
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { expect, fn, within } from 'storybook/test';
+import { useState, type ReactElement } from 'react';
+import { flushSync } from 'react-dom';
+import { expect, fireEvent, fn, waitFor, within } from 'storybook/test';
 import { ConversationDetailView } from './conversation-detail-view';
 import {
   idleMeters,
@@ -186,5 +188,60 @@ export const PhonesShowNoMicrophoneAndSpeaker: Story = {
     await expect(canvas.queryByText('Volume')).toBeNull();
     await expect(canvas.queryByText('Microphone gain')).toBeNull();
     await expect(canvas.queryByTestId('field-picker-meter')).toBeNull();
+  },
+};
+
+const gainSlider = { name: 'Microphone gain' };
+
+export const SavesTheLastGainAfterTheDragRests: Story = {
+  args: { onConversationOptionsChange: fn() },
+  play: async ({ canvas, args }) => {
+    const slider = canvas.getByRole('slider', gainSlider);
+
+    fireEvent.change(slider, { target: { value: '130' } });
+    fireEvent.change(slider, { target: { value: '140' } });
+
+    await waitFor(() =>
+      expect(args.onConversationOptionsChange).toHaveBeenCalledWith({
+        microphoneGain: 140,
+      }),
+    );
+    await expect(args.onConversationOptionsChange).toHaveBeenCalledOnce();
+  },
+};
+
+function ClosableConversation(
+  props: React.ComponentProps<typeof ConversationDetailView>,
+): ReactElement {
+  const [shown, setShown] = useState(true);
+
+  return (
+    <>
+      <button type="button" onClick={() => setShown(false)}>
+        Close Conversation settings
+      </button>
+      {shown && <ConversationDetailView {...props} />}
+    </>
+  );
+}
+
+export const SavesTheLastGainWhenTheScreenCloses: Story = {
+  args: { onConversationOptionsChange: fn() },
+  render: (args) => <ClosableConversation {...args} />,
+  play: async ({ canvas, args }) => {
+    const slider = canvas.getByRole('slider', gainSlider);
+    const close = canvas.getByRole('button', {
+      name: 'Close Conversation settings',
+    });
+
+    fireEvent.change(slider, { target: { value: '145' } });
+    flushSync(() => {
+      close.click();
+    });
+
+    await expect(args.onConversationOptionsChange).toHaveBeenCalledWith({
+      microphoneGain: 145,
+    });
+    await expect(args.onConversationOptionsChange).toHaveBeenCalledOnce();
   },
 };
