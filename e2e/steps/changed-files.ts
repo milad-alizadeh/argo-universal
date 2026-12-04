@@ -6,6 +6,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { releaseAgent } from './agent-requests';
 import { readAgent } from './agents';
+import { checkoutPath } from './archive';
 import {
   giveGreetingAContinuation,
   greetingDiffRelay,
@@ -14,6 +15,8 @@ import {
 import { Given, When, Then } from './fixtures';
 import { onPhone, openPhoneWorkbench, wide } from './frame';
 import { submitButton } from './new-session';
+
+const greetingPath = 'greeting.txt';
 
 const updatedGreeting = 'Hello Argo';
 
@@ -38,8 +41,8 @@ async function capture(page: Page, name: string): Promise<void> {
 }
 
 Given('the Project has a committed greeting', async ({ app }) => {
-  await writeFile(path.join(app.projectPath, 'greeting.txt'), 'Hello world\n');
-  await execute('git', ['add', 'greeting.txt'], { cwd: app.projectPath });
+  await writeFile(path.join(app.projectPath, greetingPath), 'Hello world\n');
+  await execute('git', ['add', greetingPath], { cwd: app.projectPath });
   await commitGreeting(app.projectPath);
 });
 
@@ -243,5 +246,39 @@ Then(
     await expectGreetingPages(page);
     await capture(page, 'changed-files-cached-continuation');
     releaseGreetingDiffs(relay);
+  },
+);
+
+const externalGreeting = 'Hello from outside Argo';
+
+When(
+  'an external edit changes the greeting while the Server is down',
+  async ({ page, app }) => {
+    await app.restartEngine(async () => {
+      await expect(
+        page
+          .getByText('Reconnecting…', { exact: true })
+          .filter({ visible: true })
+          .first(),
+      ).toBeVisible();
+      await writeFile(
+        path.join(checkoutPath(app), greetingPath),
+        `${externalGreeting}\n`,
+      );
+    });
+  },
+);
+
+Then(
+  'the Inspector shows the external greeting after reconnection',
+  async ({ page }) => {
+    const diff = greetingDiff(page);
+    await expect(diff.getByText(externalGreeting, { exact: true })).toBeVisible(
+      {
+        timeout: 30_000,
+      },
+    );
+    await expect(diff.getByText(updatedGreeting, { exact: true })).toBeHidden();
+    await capture(page, 'changed-files-after-reconnect');
   },
 );

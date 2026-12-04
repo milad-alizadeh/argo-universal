@@ -59,7 +59,10 @@ export function useSessionFeed(
     snapshot,
     hasOlder: feed.epoch === null || feed.hasOlder,
     revision: feed.revision,
-    workRevision: newestWorkRevision(feed.rows),
+    workRevision:
+      snapshot?.checkoutRevision === undefined
+        ? newestWorkRevision(feed.rows)
+        : 0,
     liveToolCall: findLiveToolCall(feed.rows, snapshot),
     permissionToolCall: findPermissionToolCall(feed.rows, snapshot, sessionId),
     ready: feed.epoch !== null && snapshot !== null,
