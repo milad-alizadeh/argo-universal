@@ -553,15 +553,8 @@ export class AcpConnection {
     const ready = this.requireReady();
     const lease = this.registeredLease(opening, ready);
 
-    const trackTurn: AcpSessionLease['trackTurn'] = () => {
-      // The Session's launch stays with the Session: a read must not release it.
-      const { release: _release, ...launch } = lease.launch;
-
-      return this.hooks.accountUsage.trackTurn({
-        agent: launch.agentId,
-        launch: () => Promise.resolve(launch),
-      });
-    };
+    const trackTurn: AcpSessionLease['trackTurn'] = () =>
+      this.hooks.accountUsage.trackTurn(lease.launch.agentId);
 
     return { ...lease, authentication: this.authentication, trackTurn };
   }

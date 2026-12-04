@@ -32,6 +32,7 @@ const limitOf = (limit: UsageLimit): AgentUsageLimit => {
     capacity: limit.capacity,
     ...(usedPercent !== undefined && { usedPercent }),
     ...(limit.resetsAt && { resetsAt: limit.resetsAt }),
+    observedAt: limit.observedAt,
   };
 };
 
@@ -67,13 +68,9 @@ export function createAgentUsageOperations(
 
       await waitForReads(
         Promise.all(
-          servers.filter(canRead).map((server) =>
-            accountUsage.refreshNow({
-              agent: server.id,
-              launch: (signal) =>
-                deps.installedAgents.accountLaunch(server, signal),
-            }),
-          ),
+          servers
+            .filter(canRead)
+            .map((server) => accountUsage.refreshNow(server.id)),
         ),
       );
 

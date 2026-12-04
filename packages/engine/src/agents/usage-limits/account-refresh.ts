@@ -7,17 +7,17 @@ import type { UsageLimits } from './usage-limits';
 // While a Turn of an Agent runs, its account is read this often.
 const turnPollMs = 300_000;
 
-// A reading this young answers a question without another read.
+// An attempt or reading this young answers a question without another read.
 const reuseMs = 60_000;
 
 // Reaching the Agent's program, which may first install it, takes longer than the read itself.
-const onDemandDeadlineMs = 60_000;
+const readDeadlineMs = 60_000;
 
-type OnDemand = {
-  agent: string;
-  // The Agent's own launch environment: an on-demand read has no Session or Project.
-  launch: (signal: AbortSignal) => Promise<AgentLaunch>;
-};
+// The Installed Agent's own launch: a read has no Session or Project.
+export type AccountLaunch = (
+  agent: string,
+  signal: AbortSignal,
+) => Promise<AgentLaunch>;
 
 type Poll = { turns: number; timer: NodeJS.Timeout };
 
@@ -31,35 +31,45 @@ function isFresh(limits: readonly UsageLimit[], now: number): boolean {
 
 export class AccountUsageRefresh {
   private readonly polls = new Map<string, Poll>();
-  private readonly onDemand = new Map<string, Promise<void>>();
+  private readonly reads = new Map<string, Promise<void>>();
+  // Kept even when the read yields nothing, so an Agent that cannot be read is not retried on every call.
+  private readonly attempts = new Map<string, number>();
+  private launchOf: AccountLaunch = () =>
+    Promise.reject(new Error('No account launch is provided'));
   public constructor(private readonly limits: UsageLimits) {}
 
-  // Settles when the Agent's reading is stored; callers of one Agent share one read, and a reading under a minute old is reused.
-  public refreshNow(request: OnDemand): Promise<void> {
-    const shared = this.onDemand.get(request.agent);
+  public provideLaunch(launchOf: AccountLaunch): void {
+    this.launchOf = launchOf;
+  }
+
+  // Settles when the Agent's reading is stored; callers of one Agent share one read.
+  public refreshNow(agent: string): Promise<void> {
+    const shared = this.reads.get(agent);
 
     if (shared) return shared;
-    const subject = { agent: request.agent };
+    const now = Date.now();
 
-    if (isFresh(this.limits.read(subject).limits, Date.now()))
+    if (now - (this.attempts.get(agent) ?? -Infinity) < reuseMs)
       return Promise.resolve();
 
-    const read = this.readOnDemand(subject, request.launch)
+    if (isFresh(this.limits.read({ agent }).limits, now))
+      return Promise.resolve();
+
+    this.attempts.set(agent, now);
+
+    const read = this.read(agent)
       .catch(() => {
         // A failed read leaves the stored reading to answer.
       })
-      .finally(() => this.onDemand.delete(request.agent));
+      .finally(() => this.reads.delete(agent));
 
-    this.onDemand.set(request.agent, read);
+    this.reads.set(agent, read);
 
     return read;
   }
-  private async readOnDemand(
-    subject: UsageLimitsSubject,
-    resolve: OnDemand['launch'],
-  ): Promise<void> {
-    const signal = AbortSignal.timeout(onDemandDeadlineMs);
-    const launch = await resolve(signal);
+  private async read(agent: string): Promise<void> {
+    const signal = AbortSignal.timeout(readDeadlineMs);
+    const launch = await this.launchOf(agent, signal);
 
     try {
       const reader = accountUsageOf(launch);
@@ -67,7 +77,7 @@ export class AccountUsageRefresh {
       const readings =
         reader && (await readAccountUsage(launch, reader, signal));
 
-      if (readings) await this.limits.publishAccount(subject, readings);
+      if (readings) await this.limits.publishAccount({ agent }, readings);
     } finally {
       launch.release?.();
     }
@@ -77,8 +87,8 @@ export class AccountUsageRefresh {
    * Reads the Agent's account every few minutes while any of its Turns runs, and once when a Turn ends.
    * The returned function ends this Turn; the last Turn of an Agent to end stops its poll.
    */
-  public trackTurn(request: OnDemand): () => void {
-    const poll = this.polls.get(request.agent) ?? this.startPoll(request);
+  public trackTurn(agent: string): () => void {
+    const poll = this.polls.get(agent) ?? this.startPoll(agent);
     poll.turns += 1;
 
     let ended = false;
@@ -88,20 +98,20 @@ export class AccountUsageRefresh {
       ended = true;
       poll.turns -= 1;
 
-      if (poll.turns === 0) this.stopPoll(request.agent);
-      void this.refreshNow(request);
+      if (poll.turns === 0) this.stopPoll(agent);
+      void this.refreshNow(agent);
     };
   }
-  private startPoll(request: OnDemand): Poll {
+  private startPoll(agent: string): Poll {
     const timer = setInterval(() => {
-      void this.refreshNow(request);
+      void this.refreshNow(agent);
     }, turnPollMs);
 
     timer.unref();
 
     const poll = { turns: 0, timer };
 
-    this.polls.set(request.agent, poll);
+    this.polls.set(agent, poll);
 
     return poll;
   }

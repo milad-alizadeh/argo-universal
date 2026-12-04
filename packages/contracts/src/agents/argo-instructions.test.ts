@@ -184,6 +184,6 @@ it('names agent.getUsage for usage questions and before choosing a model or star
 
   expect(usage?.text).toContain('agent.getUsage');
   expect(usage?.text).toContain('before you choose a model');
-  expect(usage?.text).toContain('observedAt');
+  expect(usage?.text).toContain('Each limit has its own observedAt');
   expect(argoInstructionsMarkdown()).toContain('## Usage limits');
 });

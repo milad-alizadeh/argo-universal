@@ -2,7 +2,10 @@ import type { DeferredAgentLaunch } from '../..';
 import { AuthChanges } from '../../auth/auth-changes';
 import type { ConnectionAuthentication } from '../../auth/authenticate';
 import { UsageLimits } from '../../usage-limits';
-import { AccountUsageRefresh } from '../../usage-limits/account-refresh';
+import {
+  AccountUsageRefresh,
+  type AccountLaunch,
+} from '../../usage-limits/account-refresh';
 import { awaitAcpOpening } from '../connection/client';
 import { AcpConnections } from './resource-connections';
 import { entryAuthentication } from './resource-entry';
@@ -29,6 +32,9 @@ class EngineAcpResources implements AcpResources {
       usageLimits: this.usageLimits,
       accountUsage: this.accountUsage,
     });
+  }
+  public provideAccountLaunch(launchOf: AccountLaunch): void {
+    this.accountUsage.provideLaunch(launchOf);
   }
   public async open(input: AcpOpenInput): Promise<AcpSessionLease> {
     this.assertOpening(input);

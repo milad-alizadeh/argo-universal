@@ -109,7 +109,7 @@ const usageLimits: ArgoInstruction = {
     'Also run it before you choose a model and before you start long work, and say so if the limit you depend on is nearly spent. ' +
     'Each limit has a window, usedPercent and resetsAt; a limit that covers one model names it. ' +
     "A missing usedPercent means unknown, never zero, and reported false means Argo cannot see that Agent's usage. " +
-    'Each Agent has an observedAt: tell the person when the reading is not fresh.',
+    'Each limit has its own observedAt, and the Agent has the newest: tell the person when the reading is not fresh.',
 };
 
 export const argoInstructions: readonly ArgoInstruction[] = [

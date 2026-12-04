@@ -65,15 +65,25 @@ async function openHost(): Promise<Host> {
     rmSync(folder, { recursive: true, force: true });
   });
 
+  // The Installed Agent's own launch reads the account; a Session's launch, with its Project folder and environment, never does.
+  resources.provideAccountLaunch(() =>
+    Promise.resolve({
+      ...resourceLaunch,
+      registryId: vendorRegistryIds.codex,
+      cwd: process.cwd(),
+      executable: process.execPath,
+      args: ['-e', accountServer, log],
+    }),
+  );
+
   const open = (sessionId: string): Promise<AcpSessionLease> =>
     resources.open({
       ...createResourceOpening(),
       launch: deferLaunch({
         ...resourceLaunch,
         registryId: vendorRegistryIds.codex,
-        cwd: process.cwd(),
-        executable: process.execPath,
-        args: ['-e', accountServer, log],
+        cwd: '/a/folder/that/does/not/exist',
+        executable: '/a/program/that/does/not/exist',
       }),
       sessionId,
     });
