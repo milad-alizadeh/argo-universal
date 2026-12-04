@@ -77,13 +77,21 @@ async function riskAt(path: string): Promise<CheckoutCleanupRisk> {
   // Git can hide edits marked assume-unchanged or skip-worktree.
   if (hiddenIndexEntries(index)) return { kind: 'uncertain' };
 
-  return unchanged(status, unreachable)
-    ? { kind: 'safe' }
-    : lossAt(path, status, unreachable);
-}
+  if (status || unreachable) return lossAt(path, status, unreachable);
 
-const unchanged = (status: string, unreachable: string): boolean =>
-  !status && !unreachable;
+  // Git can remove ignored files even without --force.
+  const ignored = await git(path, [
+    'ls-files',
+    '--others',
+    '--ignored',
+    '--exclude-standard',
+    '--directory',
+    '--no-empty-directory',
+    '-z',
+  ]);
+
+  return ignored ? { kind: 'uncertain' } : { kind: 'safe' };
+}
 
 async function lossAt(
   path: string,
