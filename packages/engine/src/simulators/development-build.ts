@@ -1,6 +1,6 @@
 import type { SimulatorPhase } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
-import { playApp, type PlayStart } from './play-app';
+import { playApp } from './play-app';
 import {
   developmentTarget,
   type DevelopmentTarget,
@@ -28,12 +28,12 @@ export interface BuildSurface {
     checkout: RunCheckout,
     state: CheckoutSimulator,
     phase: SimulatorPhase,
-  ) => void;
+  ) => string | undefined;
   start: (
     checkout: RunCheckout,
     state: CheckoutSimulator,
     opening: Opening,
-  ) => Promise<void>;
+  ) => Promise<string | undefined>;
 }
 
 interface BuildOpening {
@@ -83,7 +83,7 @@ async function startDevelopmentBuild(
   surface: BuildSurface,
   { checkout, state, request: { device, generation, rebuild } }: BuildOpening,
   { target, servingPort }: DevelopmentTarget,
-): Promise<void> {
+): Promise<string | undefined> {
   const { play } = surface.input;
 
   if (!play) return;
@@ -102,16 +102,7 @@ async function startDevelopmentBuild(
 
   surface.owners.claim(device, target.bundleId, checkoutKey(checkout));
 
-  const start: PlayStart = {
-    device,
-    target,
-    checkout,
-    rebuild,
-    servingPort,
-    signal,
-  };
-
-  await surface.start(checkout, state, {
+  return surface.start(checkout, state, {
     device,
     generation,
     runName: target.run.name,
@@ -125,7 +116,18 @@ async function startDevelopmentBuild(
         throw new StartFailure('boot', error);
       }
 
-      return playApp({ ports: play, devices: surface.input }, start, began);
+      return playApp(
+        { ports: play, devices: surface.input },
+        {
+          device,
+          target,
+          checkout,
+          rebuild,
+          servingPort,
+          signal,
+        },
+        began,
+      );
     },
   });
 }
@@ -133,7 +135,7 @@ async function startDevelopmentBuild(
 export async function openDevelopmentBuild(
   surface: BuildSurface,
   opening: BuildOpening,
-): Promise<void> {
+): Promise<string | undefined> {
   const { checkout, state, targets, request } = opening;
   const { device, generation, play } = request;
 
@@ -154,7 +156,7 @@ export async function openDevelopmentBuild(
   state.candidateId = null;
   state.build = null;
 
-  await surface.start(checkout, state, {
+  return surface.start(checkout, state, {
     device,
     generation,
     runName: null,

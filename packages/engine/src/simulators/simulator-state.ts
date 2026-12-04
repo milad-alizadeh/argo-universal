@@ -1,7 +1,9 @@
+import { isDeepStrictEqual } from 'node:util';
 import type {
   SimulatorControl,
   SimulatorDevice,
   SimulatorPhase,
+  SimulatorStatus,
 } from '@repo/contracts';
 import { TRPCError } from '@trpc/server';
 import type { RunCheckout } from '../runs';
@@ -19,6 +21,23 @@ export interface PlayRequest {
 }
 
 export const defaultSwipeMs = 300;
+
+export async function* changedStatuses(
+  status: () => Promise<SimulatorStatus>,
+  changes: AsyncIterable<unknown>,
+): AsyncGenerator<SimulatorStatus> {
+  let previous = await status();
+  yield previous;
+
+  for await (const _ of changes) {
+    const next = await status();
+
+    if (isDeepStrictEqual(previous, next)) continue;
+
+    previous = next;
+    yield next;
+  }
+}
 
 export const checkoutKey = ({ projectId, checkoutPath }: RunCheckout): string =>
   JSON.stringify([projectId, checkoutPath]);
@@ -67,7 +86,7 @@ export const startingAt = (
 export const failureOf = (
   error: StartFailure,
   runName: string | null,
-): SimulatorPhase => ({
+): Extract<SimulatorPhase, { kind: 'failed' }> => ({
   kind: 'failed',
   step: error.step,
   reason: error.message,
@@ -111,7 +130,7 @@ export const isUsingDevice = (
     state.phase?.kind === 'reconnecting');
 
 // Shown when another Checkout's app holds the device; nothing was started, so no Run is to blame.
-export const takenDevice: SimulatorPhase = failureOf(
+export const takenDevice = failureOf(
   new StartFailure(
     'boot',
     new Error(

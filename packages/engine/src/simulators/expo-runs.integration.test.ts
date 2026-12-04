@@ -105,8 +105,12 @@ type InspectorTarget = {
   deviceName?: string;
 };
 
-const metroAnswering = async (targets: InspectorTarget[]): Promise<number> => {
+const metroAnswering = async (
+  targets: InspectorTarget[],
+  statusCode = 200,
+): Promise<number> => {
   const server = createServer((_request, response) => {
+    response.statusCode = statusCode;
     response.end(JSON.stringify(targets));
   });
 
@@ -160,6 +164,20 @@ it('sees the app connected once Metro lists it, on the port it was given', async
   await expect(
     inspectorMetroLink.connected({ port, bundleId: fixtureBundle }),
   ).resolves.toBe(true);
+});
+
+it('reports the wrong port without waiting for the app to connect', async () => {
+  const port = await metroAnswering([], 404);
+
+  await expect(
+    inspectorMetroLink.connected({
+      port,
+      bundleId: fixtureBundle,
+      timeoutMs: 600,
+    }),
+  ).rejects.toThrow(
+    `Metro is not serving its inspector on port ${port} (HTTP 404).`,
+  );
 });
 
 it('does not take another app on this Metro for the one Play opened', async () => {

@@ -57,26 +57,62 @@ interface Looking {
 
 const lookMs = 2_000;
 
+type InspectorLook =
+  | { kind: 'connected' | 'waiting' }
+  | { kind: 'unavailable'; reason: string };
+
 const connectedNow = async ({
   port,
   bundleId,
   deviceName,
   signal,
-}: Looking): Promise<boolean> => {
+}: Looking): Promise<InspectorLook> => {
   try {
     const response = await fetch(`http://127.0.0.1:${port}/json/list`, {
+      redirect: 'manual',
       signal: AbortSignal.any([
         AbortSignal.timeout(lookMs),
         ...(signal ? [signal] : []),
       ]),
     });
 
-    const targets = Targets.safeParse(await response.json());
+    if (!response.ok) {
+      await response.body?.cancel();
 
-    return targets.success && listsApp(targets.data, { bundleId, deviceName });
-  } catch {
-    // Metro that does not answer in time, or a look that was ended, has no app connected.
-    return false;
+      return {
+        kind: 'unavailable',
+        reason: `Metro is not serving its inspector on port ${port} (HTTP ${response.status}).`,
+      };
+    }
+
+    const targets = Targets.safeParse(await response.json().catch(() => null));
+
+    return targets.success
+      ? {
+          kind: listsApp(targets.data, { bundleId, deviceName })
+            ? 'connected'
+            : 'waiting',
+        }
+      : {
+          kind: 'unavailable',
+          reason: `Port ${port} did not return a Metro inspector list.`,
+        };
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.cause instanceof Error &&
+      'code' in error.cause &&
+      error.cause.code === 'ECONNREFUSED'
+    )
+      return {
+        kind: 'unavailable',
+        reason: `Metro is not listening on port ${port}.`,
+      };
+
+    return {
+      kind: 'unavailable',
+      reason: `Metro did not answer on port ${port}.`,
+    };
   }
 };
 
@@ -86,17 +122,28 @@ const connectedNow = async ({
  * consulted for this one's app.
  */
 export const inspectorMetroLink: MetroLink = {
-  connected: async ({ timeoutMs = connectTimeoutMs, ...looking }) => {
+  connected: async ({
+    timeoutMs = connectTimeoutMs,
+    reportUnavailable = timeoutMs > 0,
+    ...looking
+  }) => {
     const deadline = Date.now() + timeoutMs;
 
     // Asked at least once, so a zero wait is a single look.
-    if (await connectedNow(looking)) return true;
+    do {
+      const result = await connectedNow(looking);
 
-    while (Date.now() < deadline && !looking.signal?.aborted) {
+      if (looking.signal?.aborted) return false;
+
+      if (result.kind === 'connected') return true;
+
+      if (reportUnavailable && result.kind === 'unavailable')
+        throw new Error(result.reason);
+
+      if (Date.now() >= deadline) break;
+
       await sleep(pollEveryMs);
-
-      if (await connectedNow(looking)) return true;
-    }
+    } while (!looking.signal?.aborted);
 
     return false;
   },

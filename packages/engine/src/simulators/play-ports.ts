@@ -84,6 +84,8 @@ export interface MetroLink {
     bundleId: string;
     // How long to wait for the app to appear; a minute and a half by default.
     timeoutMs?: number;
+    // Fail on an unavailable inspector. Defaults to true when waiting for a connection.
+    reportUnavailable?: boolean;
     // The device the app must be on, by name, which Metro's inspector reports for each app.
     deviceName?: string;
     // Ends the wait.

@@ -1,5 +1,4 @@
 import { EventEmitter, on } from 'node:events';
-import { isDeepStrictEqual } from 'node:util';
 import type {
   SimulatorControl,
   SimulatorFrame,
@@ -19,6 +18,7 @@ import type {
 import { startApp, StartFailure } from './simulator-start';
 import {
   bootedFirst,
+  changedStatuses,
   type CheckoutSimulator,
   checkoutKey,
   defaultSwipeMs,
@@ -82,7 +82,7 @@ export class Simulators {
     const changes = on(this.events, checkoutKey(checkout), { signal });
 
     try {
-      yield* this.changedStatuses(checkout, changes);
+      yield* changedStatuses(() => this.status(checkout), changes);
     } catch (error) {
       if (!signal.aborted) throw error;
     } finally {
@@ -90,23 +90,30 @@ export class Simulators {
     }
   }
 
-  public select(
+  public async select(
     checkout: RunCheckout,
     { udid }: { udid?: string },
   ): Promise<void> {
-    return this.open(checkout, { udid, play: false, rebuild: false });
+    await this.open(checkout, { udid, play: false, rebuild: false });
   }
 
-  public play(checkout: RunCheckout, request: PlayRequest): Promise<void> {
-    return this.open(checkout, { ...request, play: true, rebuild: false });
+  public play(
+    checkout: RunCheckout,
+    request: PlayRequest,
+  ): Promise<string | undefined> {
+    return this.open(checkout, {
+      ...request,
+      play: true,
+      rebuild: false,
+    });
   }
 
-  public rebuildNative(checkout: RunCheckout): Promise<void> {
+  public async rebuildNative(checkout: RunCheckout): Promise<void> {
     const { selected } = this.stateOf(checkout);
 
     if (!selected) throw refusal('Open a device before rebuilding the app.');
 
-    return this.open(checkout, { udid: selected, play: true, rebuild: true });
+    await this.open(checkout, { udid: selected, play: true, rebuild: true });
   }
 
   public async shutdown(checkout: RunCheckout, udid: string): Promise<void> {
@@ -182,22 +189,6 @@ export class Simulators {
     }
   }
 
-  private async *changedStatuses(
-    checkout: RunCheckout,
-    changes: AsyncIterable<unknown>,
-  ): AsyncGenerator<SimulatorStatus> {
-    let previous = await this.status(checkout);
-    yield previous;
-
-    for await (const _ of changes) {
-      const status = await this.status(checkout);
-
-      if (isDeepStrictEqual(previous, status)) continue;
-      previous = status;
-      yield status;
-    }
-  }
-
   private stateOf(checkout: RunCheckout): CheckoutSimulator {
     const key = checkoutKey(checkout);
     const known = this.checkouts.get(key);
@@ -219,9 +210,15 @@ export class Simulators {
     checkout: RunCheckout,
     state: CheckoutSimulator,
     phase: SimulatorPhase,
-  ): void {
+  ): string | undefined {
     state.phase = phase;
     this.changed(checkout);
+
+    if (phase.kind === 'failed') return phase.reason;
+
+    return phase.kind === 'metro-stopped'
+      ? `${phase.runName} is stopped.`
+      : undefined;
   }
 
   private setControl(checkout: RunCheckout, control: SimulatorControl): void {
@@ -267,8 +264,11 @@ export class Simulators {
 
   private async open(
     checkout: RunCheckout,
-    request: PlayRequest & { play: boolean; rebuild: boolean },
-  ): Promise<void> {
+    request: PlayRequest & {
+      play: boolean;
+      rebuild: boolean;
+    },
+  ): Promise<string | undefined> {
     const state = this.stateOf(checkout);
     const app = await this.input.apps.find(checkout);
 
@@ -298,7 +298,7 @@ export class Simulators {
         runName: app.metro.runName,
       });
 
-    await this.start(checkout, state, {
+    return this.start(checkout, state, {
       device,
       generation,
       runName: app.metro?.runName ?? null,
@@ -311,7 +311,7 @@ export class Simulators {
     checkout: RunCheckout,
     state: CheckoutSimulator,
     request: Opening,
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     const current = (): boolean => state.generation === request.generation;
 
     if (
@@ -321,21 +321,31 @@ export class Simulators {
     )
       return this.show(checkout, state, takenDevice);
 
-    try {
-      const link = await request.open((step, plan) => {
+    const opening = await request
+      .open((step, plan) => {
         if (current()) this.show(checkout, state, startingAt(step, plan));
+      })
+      .catch((error: unknown) => {
+        if (error instanceof StartFailure) return error;
+
+        throw error;
       });
 
-      if (!current()) return link.close();
-      state.connection = link;
-      this.show(checkout, state, { kind: 'live' });
-      void this.keepLinked({ checkout, state, ...request }, link);
-    } catch (error) {
-      if (!(error instanceof StartFailure)) throw error;
+    if (opening instanceof StartFailure)
+      return current()
+        ? this.show(checkout, state, failureOf(opening, request.runName))
+        : undefined;
 
-      if (current())
-        this.show(checkout, state, failureOf(error, request.runName));
+    if (!current()) {
+      opening.close();
+
+      return;
     }
+
+    state.connection = opening;
+    void this.keepLinked({ checkout, state, ...request }, opening);
+
+    return this.show(checkout, state, { kind: 'live' });
   }
 
   private keepLinked(

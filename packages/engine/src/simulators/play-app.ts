@@ -295,7 +295,9 @@ class AppPlay {
     };
 
     // An app already connected to this Metro follows its edits by Fast Refresh, so it only comes to the front.
-    if (await metro.connected({ ...app, timeoutMs: 0 }))
+    if (
+      await metro.connected({ ...app, timeoutMs: 0, reportUnavailable: true })
+    )
       return this.devices.host.launchApp(device, target.bundleId);
 
     // An app left running on another Metro keeps the JavaScript it loaded, so it starts again to load this one's.
