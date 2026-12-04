@@ -51,12 +51,13 @@ const startThreshold = 3;
  * What a row that has not been measured is worth. The recorded Feeds average 138px a row on a phone and
  * 91px in the 800px column of a wide window. The native App is drawn on phones, so it takes the phone's
  * average (a tablet's wider column measures shorter rows and corrects as they measure). On web,
- * start below the full Feed average: compact history rows can be 32px, and using the average
- * underallocates the initial pool when reading them. Each kind takes its own measured average after that.
+ * start close to compact history rows: a long history on web measured 20–56px per row, with a
+ * median of 32px. Leaving room above that median still provisions the pool for a burst of short rows.
+ * Each kind takes its own measured average after that.
  */
 const nativeEstimatedRowHeight = 138;
 
-const webEstimatedRowHeight = 64;
+const webEstimatedRowHeight = 40;
 
 // A fast fling can cross 6,000 points before the list draws again. Keep two such steps ready on iOS.
 const iosDrawDistance = 12_000;
