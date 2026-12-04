@@ -4,8 +4,21 @@ import type { RunConfigurations } from '../runs/run-configurations';
 import { reactNative, type MobileApp } from './mobile-apps';
 import type { PlayTarget } from './play-ports';
 
-// A Run whose command starts Metro, for Expo or React Native.
-const metroCommand = /\b(?:expo|react-native|rnx-cli)\b.*\bstart\b|\bmetro\b/u;
+const cliPrefix = String.raw`(?:\w+=\S+\s+)*(?:(?:npx(?:\s+--no-install)?|pnpm(?:\s+exec)?|npm\s+exec(?:\s+--)?|yarn)\s+)?`;
+
+const cliCommand = (invocation: string): RegExp =>
+  new RegExp('^' + cliPrefix + invocation + String.raw`(?=\s|$)`, 'u');
+
+const devScripts: Record<MobileApp['kind'], RegExp> = {
+  expo: cliCommand(String.raw`expo\s+start`),
+  [reactNative]: cliCommand(String.raw`(?:react-native|rnx-cli)\s+start`),
+};
+
+const standaloneMetro = cliCommand('metro');
+
+const startsMetro = (command: string): boolean =>
+  standaloneMetro.test(command) ||
+  Object.values(devScripts).some((start) => start.test(command));
 
 type Row = RunStatusResult['configurations'][number];
 
@@ -82,25 +95,22 @@ function configuredApp(
   return ofKind.find(
     (candidate) =>
       candidate.folder === root ||
-      (configuration.app === undefined &&
-        metroCommand.test(configuration.command) &&
-        ofKind.length === 1),
+      (configuration.app === undefined && ofKind.length === 1),
   );
 }
 
 // A Run Configuration that serves a development build: it says so in `app`, or it starts Metro from an app's folder.
 function explicit({ checkoutPath, apps, file, rows }: TargetSources): Found[] {
   return file.configurations.flatMap((configuration) => {
-    if (!configuration.app && otherPlatform.test(configuration.command))
-      return [];
+    const command = configuration.command.trim();
+    const servesMetro =
+      startsMetro(command) && !launchesElsewhere.test(command);
+
+    if (!configuration.app && !servesMetro) return [];
 
     const app = configuredApp(checkoutPath, apps, configuration);
 
-    if (
-      !app ||
-      !(configuration.app || metroCommand.test(configuration.command))
-    )
-      return [];
+    if (!app) return [];
 
     return [
       {
@@ -144,15 +154,12 @@ const freeName = (taken: Set<string>, wanted: string): string => {
   return name;
 };
 
-const devScripts: Record<MobileApp['kind'], RegExp> = {
-  expo: /\bexpo\b.*\bstart\b/u,
-  [reactNative]: /\b(?:react-native|rnx-cli)\b.*\bstart\b/u,
-};
+// Argo opens the selected Simulator after Metro starts.
+const launchesElsewhere = /(?:^|\s)(?:--(?:android|web|ios)|-[aiw])(?=\s|=|$)/u;
 
-const otherPlatform =
-  /(?:^|\s)--(?:android|web)(?=\s|=|$)|\b(?:run:android|run-android)\b/u;
+const expoIosBuild = cliCommand(String.raw`expo\s+run:ios`);
 
-const expoIosBuild = /^(?:npx\s+)?expo\s+run:ios(?:\s|$)/u;
+const fixedDevice = /(?:^|\s)(?:--device|-d)(?=\s|=|$)/u;
 
 function scriptRank(script: string): number {
   if (script === 'ios') return 0;
@@ -173,14 +180,17 @@ function appScripts(
     ([left], [right]) => scriptRank(left) - scriptRank(right),
   );
 
-  return entries.flatMap(([script, command]) => {
+  return entries.flatMap(([script, source]) => {
+    const command = source.trim();
     const build = app.kind === 'expo' && expoIosBuild.test(command);
 
     if (
       !/^\w[\w.:-]*$/u.test(script) ||
       /^(?:android|web)(?:$|[:-])/u.test(script) ||
-      otherPlatform.test(command) ||
-      (!build && !devScripts[app.kind].test(command)) ||
+      launchesElsewhere.test(command) ||
+      (build
+        ? fixedDevice.test(command)
+        : !devScripts[app.kind].test(command)) ||
       seen.has(command)
     )
       return [];
@@ -264,9 +274,12 @@ function scripts(sources: TargetSources): Found[] {
     .flatMap((app) => appScripts(app, checkoutPath, taken))
     .sort(
       ({ target: left }, { target: right }) =>
-        Number(right.id.endsWith(':ios')) - Number(left.id.endsWith(':ios')),
+        iosPriority(right) - iosPriority(left),
     );
 }
+
+const iosPriority = (target: PlayTarget): number =>
+  target.buildCommand !== undefined ? 2 : Number(target.id.endsWith(':ios'));
 
 const discoveredCommands: Record<MobileApp['kind'], string> = {
   expo: 'npx expo start --dev-client --port $PORT',
