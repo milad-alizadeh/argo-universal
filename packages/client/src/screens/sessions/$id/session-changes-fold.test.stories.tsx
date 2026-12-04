@@ -3,7 +3,9 @@ import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
 import { expect, screen, waitFor, within } from 'storybook/test';
+import { userEvent as browserUser } from 'vitest/browser';
 import { settleChanges } from './session-changes-settle.test.mocks';
+import { longChangedFiles } from './session-changes-sheet.mocks';
 import {
   fewChanges,
   fileHeader,
@@ -241,24 +243,31 @@ const changesScroller = (): HTMLElement =>
   screen.getByRole('list', { name: 'Changed files' });
 
 // Every frame's scroll and fold until `done` settles, a few frames on, so a fold drawn in one frame is caught too.
-async function framesDuring(done: () => Promise<void>): Promise<Frame[]> {
+async function framesDuring(
+  done: () => Promise<void>,
+  path = largeFile,
+): Promise<Frame[]> {
   const frames: Frame[] = [];
-  let watching = true;
+  let frame: number;
 
   const record = (): void => {
     frames.push({
       scrollTop: changesScroller().scrollTop,
-      open: isOpen(fileHeader(largeFile)),
+      open: isOpen(fileHeader(path)),
     });
 
-    if (watching) requestAnimationFrame(record);
+    frame = requestAnimationFrame(record);
   };
 
-  requestAnimationFrame(record);
-  await done();
-  await waitFor(() => expect(isOpen(fileHeader(largeFile))).toBe(false));
-  await nextFrames();
-  watching = false;
+  frame = requestAnimationFrame(record);
+
+  try {
+    await done();
+    await waitFor(() => expect(isOpen(fileHeader(path))).toBe(false));
+    await nextFrames();
+  } finally {
+    cancelAnimationFrame(frame);
+  }
 
   return frames;
 }
@@ -292,6 +301,72 @@ export const FoldByMarkTravelsToHeaderFirst: Story = {
     await expect(to).toBeLessThan(from);
     await expect(travelling(frames, from, to).length).toBeGreaterThan(1);
     await expect(firstFolded?.scrollTop).toBeCloseTo(to, 0);
+  },
+};
+
+const pagedFile =
+  '/repo/packages/client/src/features/inspector/settings/section-4/inspector-settings-section-4.ts';
+
+export const ViewedKeepsPagedHeaderWide: Story = {
+  args: { catalog: longChangedFiles },
+  play: async () => {
+    await settleChanges(layoutWidths.wide);
+    const header = await findFileHeader(pagedFile);
+    await screen.findAllByTestId('diff-line');
+
+    const list = changesScroller();
+    // Reach the file before scrolling under its pinned header, so estimates of the preceding files have settled.
+    await waitFor(async () => {
+      const offset = topOf(header) - topOf(list);
+
+      if (offset < 0 || offset > 3 * header.offsetHeight) {
+        list.scrollTop += offset - 2 * header.offsetHeight;
+        throw new Error('Scrolling to the file');
+      }
+
+      await expect(offset).toBeGreaterThanOrEqual(0);
+    });
+    const headerOffset = list.scrollTop + topOf(header) - topOf(list);
+    list.scrollTop = headerOffset + 250;
+
+    const mark = await waitFor(() => {
+      const bounds = header.getBoundingClientRect();
+
+      const mark = screen
+        .getAllByRole('checkbox', { name: 'Viewed' })
+        .find((checkbox) => {
+          const { x, y, width, height } = checkbox.getBoundingClientRect();
+          const middle = y + height / 2;
+
+          return (
+            middle >= bounds.top &&
+            middle <= bounds.bottom &&
+            checkbox.contains(document.elementFromPoint(x + width / 2, middle))
+          );
+        });
+
+      if (!mark)
+        throw new Error('The pinned file’s Viewed mark is still offscreen');
+
+      return mark;
+    });
+
+    await nextFrames();
+    await expect(list.scrollTop).toBeGreaterThan(headerOffset);
+
+    const frames = await framesDuring(() => browserUser.click(mark), pagedFile);
+
+    const finalOffset = list.scrollTop;
+    await expect(finalOffset).toBeGreaterThan(list.clientHeight);
+    await expect(
+      Math.min(...frames.map(({ scrollTop }) => scrollTop)),
+    ).toBeGreaterThanOrEqual(headerOffset - header.offsetHeight);
+    await expect(topOf(fileHeader(pagedFile))).toBeGreaterThanOrEqual(
+      topOf(list),
+    );
+    await expect(topOf(fileHeader(pagedFile))).toBeLessThan(
+      topOf(list) + header.offsetHeight,
+    );
   },
 };
 
