@@ -99,10 +99,12 @@ const renders = renderCounter();
 // The Long Feed with one answer that grows by a paragraph each time the story sends a chunk.
 function StreamingFeed({
   withHistory = true,
+  initialChunks = 1,
 }: {
   withHistory?: boolean;
+  initialChunks?: number;
 }): React.JSX.Element {
-  const [chunks, setChunks] = useState(1);
+  const [chunks, setChunks] = useState(initialChunks);
   useEffect(() => {
     stream.send = (): void => setChunks((sent) => sent + 1);
 
@@ -232,39 +234,33 @@ export const TheTextAboveAGrowingAnswerOnlyMovesUpAndInSteps: Story = {
   },
 };
 
-const measurementHeight = 80;
+const paragraphsBeforeOverflow = 16;
 
-const spaceBeforeOverflow = 14;
+// The next paragraph overflows this viewport by only part of a line.
+const firstOverflowHeight = 590;
 
 export const TheFirstOverflowGlides: Story = {
   render: () => (
-    <div
-      data-testid="short-feed"
-      style={{ height: measurementHeight, display: 'flex' }}
-    >
-      <StreamingFeed withHistory={false} />
+    <div style={{ height: firstOverflowHeight, display: 'flex' }}>
+      <StreamingFeed
+        withHistory={false}
+        initialChunks={paragraphsBeforeOverflow}
+      />
     </div>
   ),
   play: async ({ canvas, canvasElement }) => {
     const { scroll } = await openAtEnd(canvas, canvasElement);
     const firstParagraph = await canvas.findByText(paragraph(0));
 
-    // Measure in the already-constrained Feed before resizing it to fit the first paragraph.
-    await waitFor(() =>
-      expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight),
-    );
-    const fittedHeight = scroll.scrollHeight + spaceBeforeOverflow;
-    canvas.getByTestId('short-feed').style.height = `${fittedHeight}px`;
-
-    await waitFor(async () => {
-      await expect(scroll.clientHeight).toBe(fittedHeight);
-      await expect(scroll.scrollTop).toBe(0);
-    });
+    // The mounted Feed fits the answer until the next paragraph forces its first scroll.
+    await canvas.findByText(paragraph(paragraphsBeforeOverflow - 1));
     await afterTwoFrames();
+    await expect(scroll.scrollHeight).toBe(scroll.clientHeight);
+    await expect(scroll.scrollTop).toBe(0);
 
     const moves = await movesDuring(firstParagraph, () => stream.send?.());
 
-    await canvas.findByText(paragraph(1));
+    await canvas.findByText(paragraph(paragraphsBeforeOverflow));
     await expect(scroll.scrollTop).toBeGreaterThan(0);
     await expectGlidedMovement(moves);
   },
