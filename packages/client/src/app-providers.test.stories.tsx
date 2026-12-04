@@ -263,13 +263,13 @@ export const NullPreviewKeepsTheUrl = unavailablePreview('null');
 
 export const FailedPreviewKeepsTheUrl = unavailablePreview('error');
 
+const localServerScope = 'Looking at: server-device';
+
 export const DismissalBelongsToItsServer: Story = {
   beforeEach: keepPairedServer,
   render: () => <FollowUpDismissalMock />,
   play: async ({ canvas, userEvent }) => {
-    await expect(
-      await canvas.findByText('Looking at: server-device'),
-    ).toBeVisible();
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
     await userEvent.click(
       canvas.getByRole('button', { name: 'Dismiss the suggestion' }),
     );
@@ -286,9 +286,7 @@ export const DismissalBelongsToItsServer: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Switch to server-device' }),
     );
-    await expect(
-      await canvas.findByText('Looking at: server-device'),
-    ).toBeVisible();
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
     await expect(canvas.getByText('Dismissed')).toBeVisible();
   },
 };
@@ -296,15 +294,16 @@ export const DismissalBelongsToItsServer: Story = {
 export const ForgetsTheOldestDismissal: Story = {
   render: () => <FollowUpDismissalMock />,
   play: async ({ canvas, userEvent }) => {
-    await expect(
-      await canvas.findByText('Looking at: server-device'),
-    ).toBeVisible();
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+
     const dismiss = canvas.getByRole('button', {
       name: 'Dismiss the suggestion',
     });
+
     const next = canvas.getByRole('button', { name: 'Visit next Session' });
 
     await userEvent.click(dismiss);
+
     for (let index = 0; index < 20; index += 1) {
       await userEvent.click(next);
       await expect(canvas.getByText('Offered')).toBeVisible();

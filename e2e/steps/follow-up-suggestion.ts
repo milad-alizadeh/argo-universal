@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from '../fixtures';
 import { expectListedAgent } from './agents';
 import { Given, Then, When } from './fixtures';
@@ -8,7 +8,7 @@ Given('Agent {int} predicts the next Prompt', expectListedAgent);
 
 const suggestionTimeout = { timeout: 45_000 };
 
-const shownSuggestion = (page: Page, text: string) =>
+const shownSuggestion = (page: Page, text: string): Locator =>
   page.getByText(text, { exact: true }).filter({ visible: true });
 
 Then(
