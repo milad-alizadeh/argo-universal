@@ -2,7 +2,10 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect, fn, screen, within } from 'storybook/test';
 import { severalPullRequests } from '../../../features/sessions/components/session-pull-request.mocks';
-import { ChangesSheet, changedFiles } from './session-changes-sheet.mocks';
+import {
+  ChangesInspectorStory,
+  changedFiles,
+} from './session-changes-sheet.mocks';
 import { withPullRequests } from './session-detail-view-pull-request.mocks';
 import { idleSession } from './session-detail-view.mocks';
 
@@ -15,16 +18,16 @@ const menuRows = severalPullRequests.map((change) => ({
 // The sheet lists pull requests on a phone alone; a wide Inspector's Changes tab holds none.
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesSheet',
-  component: ChangesSheet,
+  component: ChangesInspectorStory,
   parameters: { screenPreview: true },
   args: {
-    catalog: changedFiles,
+    changes: changedFiles,
     header: withPullRequests(idleSession, menuRows).header,
   },
   beforeEach: async (): Promise<void> => {
     await settleLayout('phone');
   },
-} satisfies Meta<typeof ChangesSheet>;
+} satisfies Meta<typeof ChangesInspectorStory>;
 
 export default meta;
 

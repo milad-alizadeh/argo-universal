@@ -147,5 +147,8 @@ if (
   process.argv.includes('--auth-pattern') ||
   process.argv.includes('--auth-fail')
 )
-  runTerminalLoginMock();
+  runTerminalLoginMock(() => {
+    if (scenario.authentication)
+      scenario.authentication.credentials.signedIn = true;
+  });
 else connect();

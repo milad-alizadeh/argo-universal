@@ -8,10 +8,15 @@ import {
 import type {
   ChangesQuery,
   ChangesScope,
-  ChangesSource,
   FilesPages,
 } from './source/changes-source';
-import { serverChanges } from './source/use-server-changes-query';
+import {
+  useServerBranches,
+  useServerFileImages,
+  useServerFiles,
+  useServerRefresh,
+} from './source/use-server-changes-query';
+import { useServerDiffs } from './source/use-server-diffs';
 import {
   type ChangesState,
   compared,
@@ -80,37 +85,33 @@ type LoadedProps = FilesProps &
   Pick<ChangesViewProps, 'branches' | 'useDiffs' | 'images'>;
 
 // The rows read a changed image through the source, against the comparison in force.
-function useImages(source: ChangesSource, query: ChangesQuery): ChangesImages {
+function useImages(query: ChangesQuery): ChangesImages {
   const { sessionId, open, comparison } = query;
 
   return useMemo(
     () => ({
       useFileImages: (path: string) =>
-        source.useFileImages({ sessionId, open, comparison }, path),
+        useServerFileImages({ sessionId, open, comparison }, path),
     }),
-    [source, sessionId, open, comparison],
+    [sessionId, open, comparison],
   );
 }
 
 // The file list reads diffs for its own open paths when it is mounted.
-function useLoaded(
-  source: ChangesSource,
-  scope: ChangesScope,
-  state: ChangesState,
-): LoadedProps {
-  const branches = source.useBranches(scope);
+function useLoaded(scope: ChangesScope, state: ChangesState): LoadedProps {
+  const branches = useServerBranches(scope);
   const query = changesQuery(scope, state.comparison, branches.data);
-  const files = useFilesOf(source.useFiles(query));
+  const files = useFilesOf(useServerFiles(query));
 
-  source.useRefresh(scope);
+  useServerRefresh(scope);
 
-  const images = useImages(source, query);
+  const images = useImages(query);
 
   return {
     ...files,
     branches: branchesOf(branches),
     images,
-    useDiffs: (paths) => source.useDiffs(query, paths),
+    useDiffs: (paths) => useServerDiffs(query, paths),
   };
 }
 
@@ -138,16 +139,14 @@ function useRefreshedMarks(
  * A Session's Changes for the comparison picked (kept with the Session when `held`): the changed files a page at a time, each opened file's diff a page
  * of lines at a time, and the paths marked Viewed. Picking another comparison starts all of it over. Nothing loads
  * for a scope that is not open, and a new revision reloads them. A Session page is open while it is drawn, because
- * its Workbench card summarises the same reading its Inspector tab shows. The Server is the source unless a story
- * passes one.
+ * its Workbench card summarises the same reading its Inspector tab shows.
  */
 export function useChanges(
   scope: ChangesScope,
-  source: ChangesSource = serverChanges,
   held?: HeldChanges,
 ): ChangesViewProps {
   const [state, update, actions] = useChangesState(held);
-  const loaded = useLoaded(source, scope, state);
+  const loaded = useLoaded(scope, state);
 
   useRefreshedMarks(loaded.files, state, update);
 

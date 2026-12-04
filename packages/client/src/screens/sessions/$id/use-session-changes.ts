@@ -3,7 +3,6 @@ import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import { use, useMemo } from 'react';
 import {
   type ChangesRevision,
-  type ChangesSource,
   type ChangesViewProps,
   initialChangesState,
   useChanges,
@@ -33,8 +32,6 @@ export interface ChangedSession {
   sessionId: string;
   props: SessionDetailViewProps;
   feed: CheckoutSignals;
-  // The Server, unless a story passes an in-memory stand-in.
-  source?: ChangesSource;
 }
 
 const changesHeader = (
@@ -90,14 +87,13 @@ function useOpenChanges(
   session: ChangedSession,
   panels: SessionPanels,
 ): OpenChanges {
-  const { sessionId, feed, source } = session;
+  const { sessionId, feed } = session;
   const revision = useCheckoutRevision(feed);
 
   return {
     header: changesHeader(panels, feed),
     changes: useChanges(
       { sessionId, open: useShownOpen(session), revision },
-      source,
       useSessionMemory(changesMemory, sessionId),
     ),
   };

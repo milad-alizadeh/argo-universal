@@ -12,7 +12,7 @@ import {
   restoreWindowFocus,
 } from '../../../mocks/sessions/live-session-list.mocks';
 import {
-  addNewRowsOnBothServers,
+  addNewRows,
   largeTwoServerFixture,
   miniSession,
   TwoServerSessionListPreview,
@@ -251,22 +251,18 @@ export const ReorderedRowsAskTheirOwnServers: Story = {
 
     const canvas = within(canvasElement);
     await expectOriginalRow(fixture.macBookPro, 'book-50');
+    addNewRows(fixture.macBookPro, 'Book');
+    await expect(await canvas.findByText('Book Session 58')).toBeVisible();
+    await expectReorderedRows(fixture.macBookPro, 'book');
 
     const mini = await canvas.findByRole('tab', { name: /^Mac mini/ });
 
     await userEvent.click(mini);
     await expectOriginalRow(fixture.macMini, 'mini-50');
 
-    addNewRowsOnBothServers(fixture);
-
+    addNewRows(fixture.macMini, 'Mini');
     await expect(await canvas.findByText('Mini Session 58')).toBeVisible();
     await expectReorderedRows(fixture.macMini, 'mini');
-
-    const local = await canvas.findByRole('tab', { name: /^This computer/ });
-
-    await userEvent.click(local);
-    await expect(await canvas.findByText('Book Session 58')).toBeVisible();
-    await expectReorderedRows(fixture.macBookPro, 'book');
   },
 };
 

@@ -84,27 +84,33 @@ export function twoServerFixture(sharedProject = false): TwoServerFixture {
 
   return {
     macBookPro: sharedProject
-      ? liveSessionListFixture({
-          projects: [project],
-          sessions: {
-            sessions: activeSessions.sessions
-              .slice(0, 1)
-              .map((row) => ({ ...row, projectId: project.id })),
-            nextCursor: null,
+      ? liveSessionListFixture(
+          {
+            projects: [project],
+            sessions: {
+              sessions: activeSessions.sessions
+                .slice(0, 1)
+                .map((row) => ({ ...row, projectId: project.id })),
+              nextCursor: null,
+            },
           },
-        })
-      : liveSessionListFixture(),
-    macMini: liveSessionListFixture({
-      sessions: {
-        sessions: sharedProject
-          ? miniSessions.map((row) => ({ ...row, projectId: project.id }))
-          : miniSessions,
-        nextCursor: null,
+          macBookPro.id,
+        )
+      : liveSessionListFixture(undefined, macBookPro.id),
+    macMini: liveSessionListFixture(
+      {
+        sessions: {
+          sessions: sharedProject
+            ? miniSessions.map((row) => ({ ...row, projectId: project.id }))
+            : miniSessions,
+          nextCursor: null,
+        },
+        projects: sharedProject
+          ? [project]
+          : [{ ...project, id: miniProjectId, name: 'argo-universal' }],
       },
-      projects: sharedProject
-        ? [project]
-        : [{ ...project, id: miniProjectId, name: 'argo-universal' }],
-    }),
+      macMini.id,
+    ),
   };
 }
 
@@ -137,15 +143,18 @@ function numberedSessions(
 }
 
 const numberedServer = (device: 'Book' | 'Mini'): LiveSessionListFixture =>
-  liveSessionListFixture({
-    projects: projectsList.slice(0, 1),
-    sessions: {
-      sessions: numberedSessions(device, 1, rowsPerServer).reverse(),
-      nextCursor: null,
+  liveSessionListFixture(
+    {
+      projects: projectsList.slice(0, 1),
+      sessions: {
+        sessions: numberedSessions(device, 1, rowsPerServer).reverse(),
+        nextCursor: null,
+      },
     },
-  });
+    device === 'Book' ? macBookPro.id : macMini.id,
+  );
 
-// Both Servers list the same Project id, but their own Sessions interleave in the flat list.
+// Both Servers list the same Project id, but each has its own flat list.
 export function largeTwoServerFixture(): TwoServerFixture {
   return {
     macBookPro: numberedServer('Book'),
@@ -153,21 +162,17 @@ export function largeTwoServerFixture(): TwoServerFixture {
   };
 }
 
-// Sessions arrive at the front on both Servers while the first rows are already on screen.
-export function addNewRowsOnBothServers(fixture: TwoServerFixture): void {
+// Sessions arrive at the front while that Server's first rows are on screen.
+export function addNewRows(
+  server: LiveSessionListFixture,
+  device: 'Book' | 'Mini',
+): void {
   for (const session of numberedSessions(
-    'Book',
+    device,
     rowsPerServer + 1,
     newRowsPerServer,
   ))
-    fixture.macBookPro.sendSession(session);
-
-  for (const session of numberedSessions(
-    'Mini',
-    rowsPerServer + 1,
-    newRowsPerServer,
-  ))
-    fixture.macMini.sendSession(session);
+    server.sendSession(session);
 }
 
 interface ServerProps {

@@ -138,12 +138,14 @@ async function openPhoneSheet(page: Page): Promise<void> {
   await (await phoneFilesEntry(page, 1)).click();
 }
 
-async function openInspector(page: Page): Promise<void> {
+export async function openInspector(page: Page, count = 1): Promise<void> {
   await page
     .getByTestId('session-workbench')
     .getByRole('button', { name: 'Open Changes overview' })
     .click();
-  await expect(page.getByText('0/1 viewed', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`0/${count} viewed`, { exact: true }),
+  ).toBeVisible();
 }
 
 export function greetingHeader(page: Page): Locator {
@@ -184,7 +186,7 @@ async function reopenDiff(page: Page): Promise<void> {
   );
 }
 
-function greetingDiff(page: Page): Locator {
+export function greetingDiff(page: Page): Locator {
   return page.getByRole('list', { name: 'Changed files', exact: true });
 }
 

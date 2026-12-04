@@ -13,11 +13,11 @@ import {
   movedTo,
   renamedChanges,
 } from './session-changes-empty.test.mocks';
+import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
   findFileHeader,
   largeFile,
   loadingChanges,
-  MemoryChangesInspector,
   noChanges,
   staleChanges,
   unloadableChanges,
@@ -27,9 +27,9 @@ import {
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesEmpty',
   globals: { mode: 'light' },
-  args: { catalog: noChanges },
-  render: (args): JSX.Element => <MemoryChangesInspector {...args} />,
-} satisfies Meta<typeof MemoryChangesInspector>;
+  args: { changes: noChanges },
+  render: (args): JSX.Element => <ChangesInspectorStory {...args} />,
+} satisfies Meta<typeof ChangesInspectorStory>;
 
 export default meta;
 
@@ -63,7 +63,7 @@ export const NoChangesSinceMain: Story = {
 // A binary file remains accessible by its full path while its status can fold and reopen; it never claims an empty text diff.
 function binaryFile(width: number): Story {
   return {
-    args: { catalog: binaryChanges },
+    args: { changes: binaryChanges },
     beforeEach: (): Promise<void> => settleLayout(width),
     play: async ({ userEvent }) => {
       const header = await findFileHeader(binaryPath);
@@ -101,7 +101,7 @@ export const BinaryFileWide = binaryFile(layoutWidths.wide);
 // A moved file reads as where it was and where it is, not as its new path alone.
 function renamedFile(width: number): Story {
   return {
-    args: { catalog: renamedChanges },
+    args: { changes: renamedChanges },
     beforeEach: (): Promise<void> => settleLayout(width),
     play: async () => {
       // The header's name says both paths, so a screen reader is told of the rename a sighted reader is shown.
@@ -128,7 +128,7 @@ export const RenamedFileWide = renamedFile(layoutWidths.wide);
 // A deleted file is marked Deleted in its header, and its body says it was deleted rather than that it has no lines.
 function deletedFiles(width: number): Story {
   return {
-    args: { catalog: deletedChanges },
+    args: { changes: deletedChanges },
     beforeEach: (): Promise<void> => settleLayout(width),
     play: async () => {
       for (const path of [deletedTextPath, deletedBinaryPath])
@@ -152,7 +152,7 @@ export const DeletedFilesPhone = deletedFiles(layoutWidths.phone);
 export const DeletedFilesWide = deletedFiles(layoutWidths.wide);
 
 export const LoadingShowsSpinner: Story = {
-  args: { catalog: loadingChanges },
+  args: { changes: loadingChanges },
   play: async () => {
     if (process.env.NODE_ENV !== 'test') return;
 
@@ -169,7 +169,7 @@ export const LoadingShowsSpinner: Story = {
 // A failed first load toasts once and shows neither a spinner nor an empty list.
 function loadErrorToastsOnce(width: number): Story {
   return {
-    args: { catalog: unloadableChanges },
+    args: { changes: unloadableChanges },
     // Set before the first draw: a phone draws its sheet afresh, which would toast again.
     beforeEach: (): Promise<void> => settleLayout(width),
     play: async () => {
@@ -190,7 +190,7 @@ export const LoadErrorToastsOnceWide = loadErrorToastsOnce(layoutWidths.wide);
 // A failed refresh keeps the files it already had.
 function loadErrorKeepsFiles(width: number): Story {
   return {
-    args: { catalog: staleChanges },
+    args: { changes: staleChanges },
     // Set before the first draw: a phone draws its sheet afresh, which would toast again.
     beforeEach: (): Promise<void> => settleLayout(width),
     play: async () => {

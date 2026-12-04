@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { expect, screen, waitFor } from 'storybook/test';
 import { cdp } from 'vitest/browser';
 import { recordedFile } from '../../../../mocks/feed-edit-mock';
+import { changesProps } from '../../../features/changes/view/changes-story.mocks';
 import {
   atEnd,
   boxesOnScreen,
@@ -13,11 +14,11 @@ import {
   drawnHeaders,
   overlaps,
 } from './session-changes-scroll.test.mocks';
+import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
   fileHeader,
   findFileHeader,
   manyChanges,
-  MemoryChangesInspector,
 } from './session-changes.test.mocks';
 
 const recorded = recordedFile('agent-2', 'edit-states');
@@ -46,18 +47,15 @@ const fileOf = (lines: number, index: number): typeof recorded => ({
   ],
 });
 
-const longFiles = {
-  ...manyChanges,
-  files: (): (typeof recorded)[] => fileLines.map(fileOf),
-};
+const longFiles = changesProps(fileLines.map(fileOf));
 
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesSticky',
   globals: { mode: 'light' },
-  args: { catalog: longFiles },
-  render: (args): JSX.Element => <MemoryChangesInspector {...args} />,
+  args: { changes: longFiles },
+  render: (args): JSX.Element => <ChangesInspectorStory {...args} />,
   beforeEach: (): Promise<void> => settleLayout('wide'),
-} satisfies Meta<typeof MemoryChangesInspector>;
+} satisfies Meta<typeof ChangesInspectorStory>;
 
 export default meta;
 
@@ -154,7 +152,7 @@ const spinnersGone = (): Promise<void> =>
 
 // The first diff page of a far file is ready before the reader scrolls to it.
 export const FarDiffLoadsWithItsHeader: Story = {
-  args: { catalog: manyChanges },
+  args: { changes: manyChanges },
   play: async () => {
     const lastFile = '/repo/src/module-60/index.ts';
 
@@ -289,7 +287,7 @@ async function trackpadDown(scroller: HTMLElement): Promise<void> {
 
 // At a fractional pixel ratio a stuck header settles where it is pushed, rather than chasing its own measurement (#2092).
 export const StuckHeaderSettlesWhenZoomed: Story = {
-  args: { catalog: manyChanges },
+  args: { changes: manyChanges },
   beforeEach: async () => {
     runaway = capObservers();
     const unzoom = await zoomTo110();
