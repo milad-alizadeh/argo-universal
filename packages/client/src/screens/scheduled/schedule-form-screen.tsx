@@ -63,6 +63,24 @@ export function ScheduleFormScreen({
   );
 }
 
+export function SessionScheduleForm({
+  sessionId,
+  onClose,
+}: {
+  sessionId: string;
+  onClose: () => void;
+}): ReactElement {
+  const trpc = useTRPC();
+  const session = useQuery(trpc.session.get.queryOptions({ sessionId }));
+
+  if (session.isError)
+    return <FormStatus description="Could not load the selected Session." />;
+
+  if (session.isPending) return <FormStatus description="Loading Session…" />;
+
+  return <ScheduleFormScreen context={session.data} onClose={onClose} />;
+}
+
 function FormStatus({ description }: { description: string }): ReactElement {
   return (
     <DialogForm

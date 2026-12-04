@@ -1,4 +1,4 @@
-import type { Page, WebSocketRoute } from '@playwright/test';
+import type { Locator, Page, WebSocketRoute } from '@playwright/test';
 import { z } from 'zod';
 import { expect } from '../fixtures';
 import { readAgent } from './agents';
@@ -18,6 +18,7 @@ type ScheduleReads = {
   sessions: string[];
   hold: boolean;
   release?: () => void;
+  selectedSessionId?: string;
 };
 
 const asks = new WeakMap<Page, ScheduleReads>();
@@ -66,28 +67,34 @@ function relayReads(app: WebSocketRoute, reads: ScheduleReads): void {
   });
 }
 
-Given('Session snapshots are recorded for Schedule creation', async ({
-  page,
-  server,
-}) => {
-  const reads: ScheduleReads = { sessions: [], hold: false };
-  asks.set(page, reads);
+Given(
+  'Session snapshots are recorded for Schedule creation',
+  async ({ page, server }) => {
+    const reads: ScheduleReads = { sessions: [], hold: false };
+    asks.set(page, reads);
 
-  await page.routeWebSocket(
-    (url) => url.host === new URL(server.httpUrl).host,
-    (socket) => relayReads(socket, reads),
-  );
-});
+    await page.routeWebSocket(
+      (url) => url.host === new URL(server.httpUrl).host,
+      (socket) => relayReads(socket, reads),
+    );
+  },
+);
 
 When('I hold Session snapshot replies', ({ page }) => {
   readsFor(page).hold = true;
 });
 
 Then('no Session snapshot was requested for Schedule creation', ({ page }) => {
-  expect(readsFor(page).sessions).toEqual([]);
+  const reads = readsFor(page);
+  const [, sessionId] = new URL(page.url()).pathname.split('/').filter(Boolean);
+
+  expect(sessionId).toBeTruthy();
+  expect(reads.sessions).toEqual([]);
+  reads.selectedSessionId = sessionId;
 });
 
-const form = (page: Page) => page.getByRole('dialog', { name: 'New Schedule' });
+const form = (page: Page): Locator =>
+  page.getByRole('dialog', { name: 'New Schedule' });
 
 When('I open the New Schedule form', async ({ page }) => {
   await page.getByRole('button', { name: 'New Schedule', exact: true }).click();
@@ -112,12 +119,23 @@ Then(
   'the new Schedule uses Project {string} and Agent {int}',
   async ({ page, server }, project: string, ordinal: number) => {
     const agent = await readAgent(page, server.httpUrl, ordinal);
-    const dialog = form(page);
 
-    await expect(dialog.getByText(project, { exact: true })).toBeVisible();
-    await expect(dialog.getByRole('link', { name: /^Advanced/ })).toContainText(
-      agent.name,
-    );
-    expect(readsFor(page).sessions).toHaveLength(1);
+    await expectScheduleChoices(page, project, agent.name);
+    const reads = readsFor(page);
+
+    expect(reads.sessions).toEqual([reads.selectedSessionId]);
   },
 );
+
+export async function expectScheduleChoices(
+  page: Page,
+  project: string,
+  agent: string,
+): Promise<void> {
+  const dialog = form(page);
+
+  await expect(dialog.getByText(project, { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('link', { name: /^Advanced/ })).toContainText(
+    agent,
+  );
+}
