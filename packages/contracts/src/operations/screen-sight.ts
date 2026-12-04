@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
+export const maxMobileScreenImageLength = 1_048_576;
+
 /*
- * A picture of the person's whole screen, held in memory for the one reader that asked for it: never stored, never
+ * A picture of a screen or App window, held in memory for the one reader that asked for it: never stored, never
  * drawn in the Feed (ADR-0064). `data` is the image's bytes in base64.
  */
 export const ScreenImage = z.strictObject({

@@ -28,15 +28,32 @@ const askerOf = (requester: Asker): string =>
 export const noticeFor = (
   requester: Asker,
   result: AppScreenshotResult,
+  mobile: boolean,
 ): ScreenNotice =>
   result.status === 'captured'
     ? {
         title: 'Screen captured',
-        description: `${askerOf(requester)} looked at a picture of your screen.`,
+        description: mobile
+          ? `${askerOf(requester)} looked at a picture of Argo on the selected Device.`
+          : `${askerOf(requester)} looked at a picture of your screen.`,
       }
-    : missedNotice(requester, result);
+    : missedNotice(requester, result, mobile);
 
-const missedNotice = (requester: Asker, result: NotCaptured): ScreenNotice => ({
+const mobileMiss = (result: NotCaptured): string => {
+  if (result.status === 'not_opened')
+    return 'No picture was taken: Argo on the selected Device could not be reached.';
+
+  if (result.status === 'not_available')
+    return 'No picture was taken: Argo on the selected Device could not capture its window.';
+
+  return missWords.refused;
+};
+
+const missedNotice = (
+  requester: Asker,
+  result: NotCaptured,
+  mobile: boolean,
+): ScreenNotice => ({
   title: 'Screen not captured',
-  description: `${askerOf(requester)} asked to see your screen. ${missWords[result.status]}`,
+  description: `${askerOf(requester)} asked to see your screen. ${mobile ? mobileMiss(result) : missWords[result.status]}`,
 });

@@ -1,4 +1,8 @@
 import {
+  currentPluginSurface,
+  type PluginSurface,
+} from '@repo/contracts/plugins/kit';
+import {
   createTRPCClient,
   createWSClient,
   wsLink,
@@ -15,19 +19,28 @@ import type { TestDevice } from './engine-channel';
 
 export type DeviceApp = TestDevice & { close: () => void };
 
-export async function keepDeviceApp(device: TestDevice): Promise<DeviceApp> {
-  return { ...device, ...(await channelApp(device.channel)) };
+export async function keepDeviceApp(
+  device: TestDevice,
+  platform?: PluginSurface['platform'],
+): Promise<DeviceApp> {
+  return { ...device, ...(await channelApp(device.channel, platform)) };
 }
 
 type DeviceConnection = { caller: TRPCClient<AppRouter>; close: () => void };
 
 // Unlike a handshake-per-request probe, an App keeps its authenticated Connection while it edits or subscribes.
-async function channelApp(input: ChannelInput): Promise<DeviceConnection> {
+async function channelApp(
+  input: ChannelInput,
+  platform?: PluginSurface['platform'],
+): Promise<DeviceConnection> {
   const { socket } = await connectChannel(input);
 
   const client = createWSClient({
     url: `ws://${input.address.host}:${input.address.port}`,
     WebSocket: socketOnChannel(socket),
+    connectionParams: platform
+      ? { pluginSurface: JSON.stringify(currentPluginSurface(platform)) }
+      : undefined,
   });
 
   return {

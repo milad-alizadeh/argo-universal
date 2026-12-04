@@ -4,6 +4,7 @@ import { Button } from '@repo/kit/primitives/actions/button';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import { Screen } from '@repo/kit/primitives/scaffolds/screen';
 import type * as React from 'react';
+import { Platform } from 'react-native';
 import { GrantsSection } from './agent-access-grants';
 
 export type AgentAccessLoad =
@@ -92,8 +93,12 @@ function todoListSection(props: AgentAccessDetailViewProps): React.JSX.Element {
   );
 }
 
-const screenSightFooter =
-  'When on, Agents and the voice can take a picture of your whole screen when they need to see it. Each capture shows a Notice, and pictures are never saved. When off, nothing is captured.';
+const screenSightFooter = Platform.select({
+  native:
+    'When on, Agents can take a picture of the foreground Argo window on this Device. Each attempt leaves a Notice in the Session’s Feed. Pictures are never saved.',
+  default:
+    'When on, Agents and the voice can take a picture of your whole screen when they need to see it. Each capture shows a Notice, and pictures are never saved. When off, nothing is captured.',
+});
 
 function screenSightSection(
   props: AgentAccessDetailViewProps,

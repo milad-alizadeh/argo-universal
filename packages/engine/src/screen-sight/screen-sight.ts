@@ -1,23 +1,43 @@
-import type {
-  AppScreenshotResult,
-  ScreenRequester,
-  ScreenSightReply,
-  ScreenSightStreamEvent,
+import {
+  maxMobileScreenImageLength,
+  type AppScreenshotResult,
+  type ScreenImage,
+  type ScreenRequester,
+  type ScreenSightReply,
+  type ScreenSightStreamEvent,
 } from '@repo/contracts/operations';
-import { LocalDesktopRequests, PendingReplies } from '../local-desktop';
+import {
+  ConnectionRequests,
+  LocalDesktopRequests,
+  PendingReplies,
+} from '../local-desktop';
 import type { RpcConnection } from '../rpc';
 import { noticeFor, type ScreenNotice } from './notices';
 
 export type NoticeWriter = (sessionId: string, notice: ScreenNotice) => void;
 
-/*
- * Takes a picture of the person's whole screen by asking the one desktop App on the Server Device (ADR-0064's
- * amendment on screen sight). The picture is held only while a reader waits for it: nothing here keeps one, and
- * the Feed gets one Notice that a capture was taken, never the picture.
- */
+const isPairedPhone = ({ identity, surface }: RpcConnection): boolean =>
+  identity?.serverDevice === false &&
+  (surface?.platform === 'ios' || surface?.platform === 'android');
+
+const validMobileImage = ({ data }: ScreenImage): boolean =>
+  data.length <= maxMobileScreenImageLength &&
+  Buffer.from(data, 'base64').toString('base64') === data;
+
+const mobileTimeout = {
+  milliseconds: 10_000,
+  answer: {
+    status: 'not_available',
+    reason: 'The selected App did not answer the capture request.',
+  },
+} as const;
+
 export class ScreenSight {
-  private readonly receivers =
+  private readonly desktops =
     new LocalDesktopRequests<ScreenSightStreamEvent>();
+  private readonly phones = new ConnectionRequests<ScreenSightStreamEvent>(
+    isPairedPhone,
+  );
   private readonly pending = new PendingReplies<AppScreenshotResult>('screen-');
 
   // `notify` writes a capture's Notice into the requesting Session's Feed.
@@ -25,15 +45,26 @@ export class ScreenSight {
 
   public async capture(
     requester: ScreenRequester,
+    deviceId?: string,
   ): Promise<AppScreenshotResult> {
-    const result = await this.take(requester);
-    this.announce(requester, result);
+    const result = await this.take(requester, deviceId);
+    this.announce(requester, result, deviceId !== undefined);
 
     return result;
   }
 
-  private take(requester: ScreenRequester): Promise<AppScreenshotResult> {
-    const receiver = this.receivers.latest();
+  private take(
+    requester: ScreenRequester,
+    deviceId: string | undefined,
+  ): Promise<AppScreenshotResult> {
+    const receiver =
+      deviceId === undefined
+        ? this.desktops.latest()
+        : this.phones.latest(
+            ({ identity }) =>
+              identity?.serverDevice === false &&
+              identity.deviceId === deviceId,
+          );
 
     if (!receiver) return Promise.resolve({ status: 'not_opened' });
 
@@ -41,6 +72,7 @@ export class ScreenSight {
       connection: receiver.connection,
       signal: receiver.signal,
       disconnected: { status: 'not_opened' },
+      deadline: deviceId === undefined ? undefined : mobileTimeout,
       send: (requestId) =>
         receiver.send({ type: 'capture', requestId, requester }),
     });
@@ -49,21 +81,38 @@ export class ScreenSight {
   private announce(
     requester: ScreenRequester,
     result: AppScreenshotResult,
+    mobile: boolean,
   ): void {
     if (requester.kind !== 'person')
-      this.notify(requester.sessionId, noticeFor(requester, result));
+      this.notify(requester.sessionId, noticeFor(requester, result, mobile));
   }
 
   // What an App says to a request: only the Connection that was asked may answer it.
   public answer(connection: RpcConnection, reply: ScreenSightReply): void {
+    if (
+      isPairedPhone(connection) &&
+      reply.answer.status === 'captured' &&
+      !validMobileImage(reply.answer.image)
+    ) {
+      this.pending.answer(connection, {
+        requestId: reply.requestId,
+        answer: {
+          status: 'not_available',
+          reason: 'The selected App returned an invalid or oversized picture.',
+        },
+      });
+
+      return;
+    }
+
     this.pending.answer(connection, reply);
   }
 
-  // A Connection that is not a local desktop App gets its handshake and nothing else.
   public async *requests(
     connection: RpcConnection,
     signal: AbortSignal = connection.signal,
   ): AsyncGenerator<ScreenSightStreamEvent> {
-    yield* this.receivers.listen(connection, signal, { type: 'ready' });
+    const receivers = isPairedPhone(connection) ? this.phones : this.desktops;
+    yield* receivers.listen(connection, signal, { type: 'ready' });
   }
 }

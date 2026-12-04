@@ -10,11 +10,19 @@ interface Receiver<Event> {
 const isLocalDesktop = ({ identity, surface }: RpcConnection): boolean =>
   identity?.serverDevice === true && surface?.platform === 'desktop';
 
-export class LocalDesktopRequests<Event> {
+export class ConnectionRequests<Event> {
   private readonly receivers = new Set<Receiver<Event>>();
 
-  public latest(): Receiver<Event> | undefined {
-    return [...this.receivers].findLast(({ signal }) => !signal.aborted);
+  public constructor(
+    private readonly accepts: (connection: RpcConnection) => boolean,
+  ) {}
+
+  public latest(
+    matches: (connection: RpcConnection) => boolean = this.accepts,
+  ): Receiver<Event> | undefined {
+    return [...this.receivers].findLast(
+      ({ connection, signal }) => !signal.aborted && matches(connection),
+    );
   }
 
   public async *listen(
@@ -32,7 +40,7 @@ export class LocalDesktopRequests<Event> {
       send: (event: Event): void => queue.push(event),
     };
 
-    if (isLocalDesktop(connection)) this.receivers.add(receiver);
+    if (this.accepts(connection)) this.receivers.add(receiver);
 
     try {
       yield ready;
@@ -41,5 +49,11 @@ export class LocalDesktopRequests<Event> {
       this.receivers.delete(receiver);
       closed.abort();
     }
+  }
+}
+
+export class LocalDesktopRequests<Event> extends ConnectionRequests<Event> {
+  public constructor() {
+    super(isLocalDesktop);
   }
 }

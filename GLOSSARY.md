@@ -468,7 +468,7 @@ A service or local model that runs a Conversation.
 _Avoid_: Voice provider, realtime provider, voice backend
 
 **Screen sight**:
-Letting an Agent or the voice of a Voice call see the person's whole screen as one still picture, taken by the desktop App when asked. Nothing asks the person before a capture. Off until the person turns it on for the Device, shown to the person as one Notice, and never stored. The person reads it as "Screen sharing", the label of its switch on the Agent access page; "Screen sight" is the term in code and docs.
+Letting an Agent or the voice of a Voice call see the Server Device’s whole screen as one still picture, taken by the desktop App when asked. An Agent can also ask for one picture of the foreground Argo window on a selected iOS or Android Paired Device. Nothing asks the person before a capture. Off until the person turns it on for the Device, shown to the person as one Notice, and never stored. The person reads it as "Screen sharing", the label of its switch on the Agent access page; "Screen sight" is the term in code and docs.
 _Avoid_: Screen share, screen capture, screenshot (for the feature; `app.screenshot` is the Operation); "Screen sight" in any text the person reads
 
 **Stored Turn**:

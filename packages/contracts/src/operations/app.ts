@@ -58,8 +58,10 @@ export const appOperations = {
     label: 'See the screen',
     icon: 'app-window',
     description:
-      'Take one picture of the person’s whole screen and return it as an image, so you can see what they see. It needs no permission, and works only when the person turned screen sight on for this Device. It answers captured with the image, refused with why (off), not_opened when no desktop App is reachable, or not_available with what to do. The picture is never stored; the Feed shows one Notice that a capture was taken.',
-    params: z.strictObject({}).default({}),
+      'Take one picture and return it as an image. Omit deviceId for the whole screen on the Server’s Device, or pass the ID of an iOS or Android Paired Device for its foreground Argo window. Screen sharing must be on for the selected Device. Answers captured, refused (off), not_opened when the selected App is unreachable, or not_available with why. The picture is never stored. An Agent’s attempt leaves one Notice in its Session’s Feed.',
+    params: z
+      .strictObject({ deviceId: z.string().min(1).optional() })
+      .default({}),
     result: AppScreenshotResult,
     imageVisibility: screenVisibility,
     tier: 'act',

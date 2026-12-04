@@ -7,7 +7,7 @@ import { loadScreenSightEnabled, tellDesktop } from './screen-sight-preference';
 
 const bridge = (): Window['argo'] => globalThis.window?.argo;
 
-// Only the desktop App's preload makes this a desktop App; the Server asks no other App to capture.
+// Only the desktop App's preload makes this a desktop App; the browser has no capture path.
 const isDesktopApp = (): boolean =>
   typeof bridge()?.links?.onOpen === 'function';
 
