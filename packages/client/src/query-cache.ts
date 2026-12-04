@@ -28,7 +28,7 @@ const listsFreshFor = 30_000;
 
 /*
  * Each kept list is named through the real tRPC proxy, so a renamed procedure cannot leave its key dead (finding 8 of #2685).
- * A kept list is still asked for again on every visit; what it keeps is what the reader sees meanwhile.
+ * A list draws its kept answer while an invalidation or a later visit refreshes it.
  */
 export function keepServerLists(queryClient: QueryClient, trpc: TRPC): void {
   for (const key of [
@@ -37,6 +37,8 @@ export function keepServerLists(queryClient: QueryClient, trpc: TRPC): void {
     trpc.project.list.pathKey(),
     trpc.session.list.pathKey(),
     trpc.system.info.pathKey(),
+    trpc.plugin.list.pathKey(),
+    trpc.plugins.declared.pathKey(),
   ])
     queryClient.setQueryDefaults(key, {
       gcTime: keptFor,

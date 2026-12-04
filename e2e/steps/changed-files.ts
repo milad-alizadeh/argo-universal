@@ -6,8 +6,13 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { releaseAgent } from './agent-requests';
 import { readAgent } from './agents';
+import {
+  giveGreetingAContinuation,
+  greetingDiffRelay,
+  releaseGreetingDiffs,
+} from './changed-diff-cursor';
 import { Given, When, Then } from './fixtures';
-import { onPhone, openPhoneWorkbench } from './frame';
+import { onPhone, openPhoneWorkbench, wide } from './frame';
 import { submitButton } from './new-session';
 
 const updatedGreeting = 'Hello Argo';
@@ -179,3 +184,64 @@ async function reopenDiff(page: Page): Promise<void> {
 function greetingDiff(page: Page): Locator {
   return page.getByRole('list', { name: 'Changed files', exact: true });
 }
+
+Given(
+  'the Server returns a shorter first diff page',
+  async ({ page, server }) => {
+    await giveGreetingAContinuation(page, server.httpUrl);
+  },
+);
+
+When(
+  'I scroll and resize while the next diff page is pending',
+  async ({ page }) => {
+    const relay = greetingDiffRelay(page);
+    await expect.poll(() => relay.held.length).toBe(1);
+
+    for (const height of [600, 700, wide.height]) {
+      await page.setViewportSize({ ...wide, height });
+      await greetingDiff(page).hover();
+      await page.mouse.wheel(0, 1000);
+      await expect(greetingDiff(page)).toBeVisible();
+    }
+
+    expect(relay.continuationReads).toBe(1);
+    releaseGreetingDiffs(relay);
+  },
+);
+
+async function expectGreetingPages(page: Page): Promise<void> {
+  const list = greetingDiff(page);
+  await expect(greetingHeader(page)).toBeVisible();
+  await expect(list.getByText(updatedGreeting, { exact: true })).toBeVisible();
+  await expect(
+    list.getByText('Second page of the greeting', { exact: true }),
+  ).toBeVisible();
+}
+
+Then('both greeting diff pages appear', async ({ page }) => {
+  await expectGreetingPages(page);
+  await capture(page, 'changed-files-continuation');
+});
+
+When(
+  'I close the Changes Inspector and hold fresh diff replies',
+  async ({ page }) => {
+    greetingDiffRelay(page).hold = 'refresh';
+    await page
+      .getByRole('button', { name: 'Close Changes', exact: true })
+      .click();
+    await expect(greetingDiff(page)).toBeHidden();
+  },
+);
+
+Then(
+  'both cached greeting diff pages appear before the refresh answers',
+  async ({ page }) => {
+    const relay = greetingDiffRelay(page);
+    await expect.poll(() => relay.held.length).toBeGreaterThan(0);
+    await expectGreetingPages(page);
+    await capture(page, 'changed-files-cached-continuation');
+    releaseGreetingDiffs(relay);
+  },
+);

@@ -3,21 +3,15 @@ import {
   type SessionComparison,
   sessionDiffPageLines,
 } from '@repo/contracts';
-import { useEffect, useMemo, useState } from 'react';
-import type {
-  ChangesQuery,
-  ChangesSource,
-  DiffPage,
-  DiffPageKey,
-  FilesPages,
-  Loaded,
-} from './changes-source';
+import { useEffect, useMemo } from 'react';
+import type { ChangesDiffReads } from '../view/changes-view-props';
+import type { ChangesQuery, ChangesSource, FilesPages } from './changes-source';
 import {
   type MemoryCatalog,
-  memoryDiffPage,
+  memoryDiffPages,
   memoryFilesPage,
 } from './memory-pages.mocks';
-import { type Paging, usePaging } from './memory-paging.mocks';
+import { usePaging } from './memory-paging.mocks';
 
 export { diffLinesPerPage } from './changes-source';
 
@@ -76,74 +70,50 @@ function useMemoryFiles(
   return { ...pages, loadMore: () => paging.ask(list, count + 1) };
 }
 
-function diffPage(
+function useMemoryDiffs(
   catalog: MemoryCatalog,
   query: ChangesQuery,
-  { path, index }: DiffPageKey,
-): DiffPage {
-  const file = catalog
-    .files(query.comparison)
-    ?.find((changed) => changed.path === path);
+  paths: readonly string[],
+): ChangesDiffReads {
+  'use no memo';
 
+  const paging = usePaging();
+  const files = catalog.files(query.comparison);
   const lines = catalog.linesPerPage ?? sessionDiffPageLines;
 
-  return memoryDiffPage(file, index, lines);
-}
-
-const answeredOf = (
-  paging: Paging,
-  query: ChangesQuery,
-  key: DiffPageKey,
-): number => paging.answered[listOf(query.comparison, key.path)] ?? 0;
-
-// The pages the list wants of each file, by list; none while the Changes are closed.
-const wantedCounts = (
-  query: ChangesQuery,
-  keys: readonly DiffPageKey[],
-): [string, number][] =>
-  query.open
-    ? keys.map((key) => [listOf(query.comparison, key.path), key.index + 1])
-    : [];
-
-// Asks once each draw is done, so asking never sets state while drawing.
-function useAsking(paging: Paging, wanted: [string, number][]): void {
-  useEffect(() => {
-    for (const [list, pages] of wanted) paging.ask(list, pages);
-  });
-}
-
-// Like a query's data, a page keeps one identity once it has arrived.
-function useDiffPageOnce(
-  catalog: MemoryCatalog,
-  query: ChangesQuery,
-): (key: DiffPageKey) => DiffPage {
-  const [arrived] = useState(() => new Map<string, DiffPage>());
-
-  return (key) => {
-    const id = `${listOf(query.comparison, key.path)}:${key.index}`;
-    const page = arrived.get(id) ?? diffPage(catalog, query, key);
-
-    arrived.set(id, page);
-
-    return page;
-  };
-}
-
-function useMemoryDiffPages(
-  catalog: MemoryCatalog,
-  query: ChangesQuery,
-  keys: readonly DiffPageKey[],
-): Loaded<DiffPage>[] {
-  const paging = usePaging();
-  const pageOf = useDiffPageOnce(catalog, query);
-
-  useAsking(paging, wantedCounts(query, keys));
-
-  return keys.map((key) =>
-    key.index < answeredOf(paging, query, key)
-      ? { data: pageOf(key), pending: false }
-      : { pending: true },
+  const pagesByFile = useMemo(
+    () =>
+      new Map(files?.map((file) => [file.path, memoryDiffPages(file, lines)])),
+    [files, lines],
   );
+
+  useEffect(() => {
+    if (query.open)
+      for (const path of paths) paging.ask(listOf(query.comparison, path), 1);
+  });
+
+  const diffs = Object.fromEntries(
+    paths.map((path) => {
+      const list = listOf(query.comparison, path);
+      const count = paging.answered[list] ?? 0;
+      const pages = pagesByFile.get(path) ?? [];
+
+      return [
+        path,
+        {
+          pages: pages.slice(0, count),
+          loading: count === 0 || (paging.asked[list] ?? 0) > count,
+          more: count < pages.length,
+        },
+      ];
+    }),
+  );
+
+  return {
+    diffs,
+    onLoadDiff: (path, pages) =>
+      paging.ask(listOf(query.comparison, path), pages),
+  };
 }
 
 const branchesOf = (catalog: MemoryCatalog): SessionBranchesOutput => ({
@@ -159,7 +129,7 @@ export function memoryChanges(catalog: MemoryCatalog): ChangesSource {
   return {
     useBranches: () => ({ data: branchesOf(catalog), pending: false }),
     useFiles: (query) => useMemoryFiles(catalog, query),
-    useDiffPages: (query, keys) => useMemoryDiffPages(catalog, query, keys),
+    useDiffs: (query, paths) => useMemoryDiffs(catalog, query, paths),
     useRefresh: ignore,
     useFileImages: (_query, path) => catalog.images?.[path] ?? null,
   };

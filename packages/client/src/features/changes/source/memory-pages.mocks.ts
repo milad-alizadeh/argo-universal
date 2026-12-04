@@ -6,7 +6,6 @@ import type {
 import type { FileDiff } from '#features/feed';
 import { uniqueChangedFiles } from '../view/changes-files';
 import type { FileImages } from '../view/changes-images';
-import type { DiffPage } from './changes-source';
 
 // A file the in-memory Server holds; a binary one has no counts, as Git reports it.
 export type MemoryFile = FileDiff & { binary?: boolean };
@@ -53,22 +52,14 @@ function linePages(hunks: Hunks, lines: number): Hunks[] {
 const nextCursor = (next: number, total: number): number | null =>
   next < total ? next : null;
 
-const hunksOf = (file: FileDiff | undefined): FileDiff['hunks'] =>
-  file?.hunks ?? [];
-
-// One page of one file's diff; a file with no lines has one empty page.
-export function memoryDiffPage(
-  file: FileDiff | undefined,
-  index: number,
+export const memoryDiffPages = (
+  file: MemoryFile | undefined,
   lines: number,
-): DiffPage {
-  const pages = linePages(hunksOf(file), lines);
+): Hunks[] => {
+  const pages = linePages(file?.hunks ?? [], lines);
 
-  return {
-    hunks: pages[index] ?? [],
-    nextCursor: nextCursor(index + 1, pages.length),
-  };
-}
+  return pages.length > 0 ? pages : [[]];
+};
 
 function summaryOf(files: readonly FileDiff[]): ChangesSummary {
   const unique = uniqueChangedFiles(files);
