@@ -4,6 +4,11 @@ import type {
   SessionInfo,
   SessionListOutput,
 } from '@repo/contracts';
+import {
+  sessionRowSlotId,
+  SlotItemsInput,
+  type SlotContextOf,
+} from '@repo/contracts/plugins/wire';
 import type { AppRouter } from '@repo/engine/router';
 import { activeSessions, agentsList, projectsList } from '@repo/mocks/app';
 import { focusManager, QueryClientProvider } from '@tanstack/react-query';
@@ -63,6 +68,8 @@ interface Screen {
   attach: (show: (shown: boolean) => void) => void;
 }
 
+type RowContext = SlotContextOf<typeof sessionRowSlotId>;
+
 export interface LiveSessionListFixture {
   screen: Screen;
   queryClient: ReturnType<typeof createQueryClient>;
@@ -70,6 +77,8 @@ export interface LiveSessionListFixture {
   connection: Connection;
   // How many `session.list` reads reached the Server.
   listReads: () => number;
+  // The original Session and Project ids in the latest row subscription at this Server's wire.
+  rowContexts: () => readonly RowContext[];
   // How many `session.list` reads are on their way.
   listFetching: () => number;
   // How many `session.listUpdates` subscriptions started.
@@ -91,6 +100,7 @@ export interface LiveSessionListFixture {
 
 interface ServerState {
   listReads: number;
+  rowContexts: readonly RowContext[];
   updatesStarted: number;
   updatesWire: Wire | undefined;
   agentsHeld: boolean;
@@ -106,7 +116,7 @@ const answer = (wire: Wire, data: Answer): void => {
   wire.complete();
 };
 
-// The link a Server answers through: `session.list`, `project.list`, `agent.list` and `session.listUpdates`; anything else stays pending, as a slow Server leaves it.
+// The link answers the lists and their updates. Plugin requests stay pending, so their contexts can be inspected without an answer.
 function serverLink(state: ServerState): TRPCLink<AppRouter> {
   const forward: OperationLink<AppRouter> = ({
     op,
@@ -129,6 +139,14 @@ function serverLink(state: ServerState): TRPCLink<AppRouter> {
           if (state.agentsHeld) state.waitingForAgents.push(wire);
           else answer(wire, agentsList);
           break;
+        case 'plugins.slotItems': {
+          const input = SlotItemsInput.safeParse(op.input).data;
+
+          if (input?.slotId === sessionRowSlotId)
+            state.rowContexts = input.contexts;
+
+          break;
+        }
         default:
       }
     });
@@ -181,6 +199,7 @@ export function liveSessionListFixture(
 
   const state: ServerState = {
     listReads: 0,
+    rowContexts: [],
     updatesStarted: 0,
     updatesWire: undefined,
     agentsHeld: false,
@@ -210,6 +229,7 @@ export function liveSessionListFixture(
     screen,
     connection: connectionOf(link),
     listReads: () => state.listReads,
+    rowContexts: () => state.rowContexts,
     listFetching: () => queryClient.isFetching(trpc.session.list.pathFilter()),
     listUpdatesStarted: () => state.updatesStarted,
     dropListUpdates: () =>

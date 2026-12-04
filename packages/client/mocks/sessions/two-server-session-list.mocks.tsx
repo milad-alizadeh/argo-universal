@@ -105,6 +105,68 @@ export function twoServerFixture(sharedProject = false): TwoServerFixture {
   };
 }
 
+const rowsPerServer = 50;
+
+const newRowsPerServer = 8;
+
+function numberedSessions(
+  device: 'Book' | 'Mini',
+  first: number,
+  count: number,
+): SessionInfo[] {
+  const [project] = projectsList;
+
+  if (!project) throw new Error('The fixture lists no Project');
+
+  return Array.from({ length: count }, (_, offset) => {
+    const number = first + offset;
+    const time = newestOnMacBookPro + number * 2 + (device === 'Book' ? 1 : 0);
+
+    return {
+      ...sessionRows.idle,
+      sessionId: `${device.toLowerCase()}-${number}`,
+      projectId: project.id,
+      title: `${device} Session ${number}`,
+      createdAt: time,
+      activityAt: time,
+    };
+  });
+}
+
+const numberedServer = (device: 'Book' | 'Mini'): LiveSessionListFixture =>
+  liveSessionListFixture({
+    projects: projectsList.slice(0, 1),
+    sessions: {
+      sessions: numberedSessions(device, 1, rowsPerServer).reverse(),
+      nextCursor: null,
+    },
+  });
+
+// Both Servers list the same Project id, but their own Sessions interleave in the flat list.
+export function largeTwoServerFixture(): TwoServerFixture {
+  return {
+    macBookPro: numberedServer('Book'),
+    macMini: numberedServer('Mini'),
+  };
+}
+
+// Sessions arrive at the front on both Servers while the first rows are already on screen.
+export function addNewRowsOnBothServers(fixture: TwoServerFixture): void {
+  for (const session of numberedSessions(
+    'Book',
+    rowsPerServer + 1,
+    newRowsPerServer,
+  ))
+    fixture.macBookPro.sendSession(session);
+
+  for (const session of numberedSessions(
+    'Mini',
+    rowsPerServer + 1,
+    newRowsPerServer,
+  ))
+    fixture.macMini.sendSession(session);
+}
+
 interface ServerProps {
   server: AppServer;
   fixture: LiveSessionListFixture;
