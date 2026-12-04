@@ -3,6 +3,7 @@ import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { Platform, ScrollView, View, type ViewProps } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { bandWorkbench } from '#lib/product/window-band';
+import type { ViewElement } from '../hooks/frame-slide-types';
 import { useFrameSlide } from '../hooks/use-frame-offset';
 import type { PartReads, ScaffoldLayout } from './use-scaffold-layout';
 
@@ -12,12 +13,27 @@ type WorkbenchLayoutReads = Pick<ScaffoldLayout, WorkbenchLayout>;
 
 // Cards keep their Slot and mounted tree as the width budget changes their placement.
 export function ScaffoldWorkbench(
-  parts: PartReads<'band', WorkbenchLayout>,
+  parts: PartReads<'band', WorkbenchLayout> & {
+    onCardBody?: (node: ViewElement | null) => void;
+  },
 ): ReactElement | null {
   const { scaffold, layout } = parts;
   const workbench = bandWorkbench(scaffold.band);
 
   if (!workbench) return null;
+
+  if (Platform.OS === 'web') {
+    return (
+      <View className="flex-1" {...visibilityProps(layout.workbench.width > 0)}>
+        <WorkbenchScroll
+          onCardBody={parts.onCardBody}
+          visible={layout.workbench.width > 0}
+        >
+          {workbench}
+        </WorkbenchScroll>
+      </View>
+    );
+  }
 
   return <WorkbenchPanel layout={layout}>{workbench}</WorkbenchPanel>;
 }
@@ -54,11 +70,7 @@ function useWorkbenchPlacement(layout: WorkbenchLayoutReads): PanelProps {
     ...slide,
     testID: 'desktop-workbench',
     className: placement.className,
-    style: [
-      placement.style,
-      style,
-      Platform.OS !== 'web' && !visible && { opacity: 0 },
-    ],
+    style: [placement.style, style, !visible && { opacity: 0 }],
     ...visibilityProps(visible),
   };
 }
@@ -104,15 +116,27 @@ const scrollProps = {
  * It takes its cards' height up to the column's and scrolls past that: the panel fills the column only as far as its
  * cards reach, and shrinks to it once they reach further.
  */
-function WorkbenchScroll(props: { children: ReactNode }): ReactElement {
+function WorkbenchScroll({
+  onCardBody,
+  visible,
+  children,
+}: {
+  children: ReactNode;
+  onCardBody?: (node: ViewElement | null) => void;
+  visible?: boolean;
+}): ReactElement {
   // The iPad panel can cover the Feed. Give its text an opaque backing.
   const material = Platform.OS === 'ios' ? 'card' : 'glass';
 
   return (
     <View pointerEvents="auto" className="max-h-full">
       <Surface kind={material} fill={Platform.OS === 'web'}>
-        <View className="min-h-0 shrink overflow-hidden rounded-2xl">
-          <ScrollView {...scrollProps}>{props.children}</ScrollView>
+        <View
+          ref={onCardBody}
+          style={{ opacity: visible === false ? 0 : 1 }}
+          className="min-h-0 shrink overflow-hidden rounded-2xl"
+        >
+          <ScrollView {...scrollProps}>{children}</ScrollView>
         </View>
       </Surface>
     </View>

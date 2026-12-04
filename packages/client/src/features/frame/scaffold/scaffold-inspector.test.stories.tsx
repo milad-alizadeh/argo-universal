@@ -83,7 +83,9 @@ function inspectorTakesTheDetailAreaAndRestoresIt(
       await pressInspectorButton(context, controlled, 'closed');
       await expectHidden(context, inspectorId);
       await controlled.render({ inspectorState: 'open' });
-      await expect(canvas.getByTestId(inspectorContentId)).toBeVisible();
+      await waitFor(() =>
+        expect(canvas.getByTestId(inspectorContentId)).toBeVisible(),
+      );
       await settleLayout(roomyDesktop);
       await waitFor(() =>
         expect(canvas.getByTestId(detailContentId)).toBeVisible(),
