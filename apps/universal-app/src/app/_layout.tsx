@@ -32,6 +32,7 @@ import {
   voiceGlowBenchmarkMode,
 } from '@/lib/voice-glow-benchmark';
 import { useWindowBackground } from '@/lib/window-background';
+import { useOpenServerSessions } from '@/navigation/open-server-sessions';
 import { RootNavigationHost } from '@/navigation/root-navigation-host';
 
 export {
@@ -98,10 +99,12 @@ export default function RootLayout(): React.JSX.Element {
 
 // The first screen waits for the theme chosen in Settings › Appearance, so it never flashes the system one.
 function RestoredApp(): React.JSX.Element | null {
+  const openServerSessions = useOpenServerSessions();
+
   if (!useRestoredThemeChoice()) return null;
 
   return (
-    <AppProviders serverUrl={serverUrl}>
+    <AppProviders serverUrl={serverUrl} onShowSessions={openServerSessions}>
       <DesktopConversationProvider
         desktop={globalThis.window?.argo !== undefined}
       >

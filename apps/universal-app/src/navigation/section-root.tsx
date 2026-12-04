@@ -14,7 +14,6 @@ import {
 import { ImpactFeedbackStyle, impactAsync } from 'expo-haptics';
 import { useFocusEffect, useNavigation } from 'expo-router';
 import {
-  CommonActions,
   DrawerActions,
   type NavigationProp,
   type ParamListBase,
@@ -23,6 +22,7 @@ import type * as React from 'react';
 import { useCallback, type PropsWithChildren } from 'react';
 import { View } from 'react-native';
 import { nativeFrame } from './native-frame';
+import { resetSectionStack } from './reset-section-stack';
 
 interface OpenFirstPageProps {
   useFirstPage: NonNullable<SectionList['useFirstPage']>;
@@ -31,15 +31,17 @@ interface OpenFirstPageProps {
 type StackNavigation = NavigationProp<ParamListBase>;
 
 function resetOverIndex(navigation: StackNavigation, first: FirstPage): void {
+  const stack = navigation.getState();
+  const root = stack.routes[0];
+
+  if (!root) return;
+
   const routes = [
-    { name: 'index' },
-    { name: first.page, params: first.params },
+    { name: 'index', key: root.key },
+    { name: first.page, key: `${first.page}-first`, params: first.params },
   ];
 
-  // The router no longer completes a partial state, so the stack's own state carries the new routes.
-  const stack = navigation.getState();
-
-  navigation.dispatch(CommonActions.reset({ ...stack, index: 1, routes }));
+  resetSectionStack(navigation, { ...stack, index: 1, routes });
 }
 
 /*
