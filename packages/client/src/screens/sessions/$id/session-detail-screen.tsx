@@ -141,7 +141,7 @@ function ConnectedSession({
           </FeedSessionRowProvider>
         </FeedMediaProvider>
       </LinkMarksProvider>
-      {opened.cards.held}
+      {opened.cards.follows}
     </ConnectedReplaceableSlots>
   );
 }

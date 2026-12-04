@@ -1,17 +1,27 @@
+import type {
+  DrawAnswer,
+  DrawRequest,
+} from '@repo/contracts/plugins/page-draw';
 import type { WireNode } from '@repo/contracts/plugins/wire';
 import { emptyPage } from '@repo/contracts/plugins/wire-empty-page';
+import { treeHash } from '@repo/contracts/plugins/wire-identity';
+import { renderCounter } from '@repo/kit/mocks/render-counts';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { type ReactElement, useState, useSyncExternalStore } from 'react';
+import { Profiler, type ReactElement, useEffect, useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import { expect, userEvent } from 'storybook/test';
+import { type PageOpening, usePluginPageRoot } from '#features/plugins';
 import { useSessionPanels } from '#features/sessions';
-import { HeldCardStore } from './held-card-store';
-import { HeldCardPages, type UsePage } from './plugin-card-pages';
+import {
+  MockPageDraws,
+  useMockPageAddresses,
+} from '../../../features/plugins/hooks/page-addresses-mock.mocks';
 import { pluginCardKey } from './sections/plugin-card-section';
+import { useWorkbenchCardPages } from './use-workbench-card-pages';
 
 const cardKey = pluginCardKey('notes', 'notes');
 
-const card = { cardKey, pluginId: 'notes', path: '/notes' };
+const notes = { pluginId: 'notes', path: '/notes', projectId: 'project' };
 
 const text: WireNode = {
   type: 'Text',
@@ -30,6 +40,14 @@ const nextSessionId = (): string => {
   return `session-${sessions}`;
 };
 
+const other = { ...notes, path: '/other' };
+
+const otherText = 'Unrelated note';
+
+const updatedText = 'Updated note';
+
+const renders = renderCounter();
+
 const noCard = 'No card';
 
 const cardDrawn = 'Card drawn';
@@ -40,39 +58,83 @@ const tabClosed = 'Tab closed';
 
 const fill = 'Fill';
 
-const noop = (): Promise<void> => Promise.resolve();
+type Answer = 'waiting' | 'filled' | 'empty' | 'updated';
 
-type Answer = 'waiting' | 'filled' | 'empty';
+class CardServer {
+  private answer: Answer;
+  private waiting: ((answer: DrawAnswer) => void)[] = [];
 
-const rootOf = (answer: Answer): WireNode | null => {
-  if (answer === 'waiting') return null;
+  constructor(answer: Answer) {
+    this.answer = answer;
+  }
 
-  return answer === 'filled' ? text : emptyPage();
-};
+  readonly draw = ({ path }: DrawRequest): Promise<DrawAnswer> => {
+    if (path === other.path) return Promise.resolve(drawnText(otherText));
 
-// The Session's card pages, mounted fresh each time `generation` changes, as a Session page that mounts again.
-function MountedCards({
-  sessionId,
-  answer,
-}: {
-  sessionId: string;
-  answer: Answer;
-}): ReactElement {
-  const [store] = useState(() => new HeldCardStore());
-  const filled = useSyncExternalStore(store.subscribe, store.filled);
-  const usePage: UsePage = () => ({ root: rootOf(answer), onPageCall: noop });
+    return this.answer === 'waiting'
+      ? new Promise((resolve) => this.waiting.push(resolve))
+      : Promise.resolve(this.drawn());
+  };
+
+  reply(answer: Answer): void {
+    this.answer = answer;
+
+    if (answer === 'waiting') return;
+
+    for (const resolve of this.waiting.splice(0)) resolve(this.drawn());
+  }
+
+  private drawn(): DrawAnswer {
+    if (this.answer === 'updated') return drawnText(updatedText);
+
+    return drawn(this.answer === 'filled' ? text : emptyPage());
+  }
+}
+
+const drawn = (root: WireNode): DrawAnswer => ({
+  kind: 'tree',
+  root,
+  hash: treeHash(root),
+  pages: 0,
+});
+
+const drawnText = (children: string): DrawAnswer =>
+  drawn({ ...text, props: { children } });
+
+type CardsProps = { sessionId: string; answer: Answer; twoCards?: boolean };
+
+// A new mount reads through a fresh cache, as a Session page does once its previous cache expires.
+function MountedCards(props: CardsProps): ReactElement {
+  const [server] = useState(() => new CardServer(props.answer));
 
   return (
-    <>
-      <HeldCardPages
-        store={store}
-        usePage={usePage}
-        opening={{ sessionId, projectId: 'project' }}
-        cards={[card]}
-      />
-      <Text>{filled.includes(cardKey) ? cardDrawn : noCard}</Text>
-    </>
+    <MockPageDraws draw={server.draw}>
+      {props.twoCards ? (
+        <TwoCards sessionId={props.sessionId} server={server} />
+      ) : (
+        <ReadCards {...props} server={server} />
+      )}
+    </MockPageDraws>
   );
+}
+
+function ReadCards({
+  sessionId,
+  answer,
+  server,
+}: CardsProps & { server: CardServer }): ReactElement {
+  const addresses = useMockPageAddresses();
+
+  const { filled } = useWorkbenchCardPages(sessionId, [
+    { key: cardKey, opening: { ...notes, sessionId } },
+  ]);
+
+  useEffect(() => {
+    server.reply(answer);
+    addresses.markStale({ pluginId: notes.pluginId });
+  }, [addresses, answer, server]);
+
+  return <Text>{filled.includes(cardKey) ? cardDrawn : noCard}</Text>;
 }
 
 const button = (label: string, onPress: () => void): ReactElement => (
@@ -99,6 +161,39 @@ function Harness(): ReactElement {
       {button('Empty and remount', () => {
         setAnswer('empty');
         setGeneration((count) => count + 1);
+      })}
+    </>
+  );
+}
+
+function CardText({ opening }: { opening: PageOpening }): ReactElement {
+  const root = usePluginPageRoot(opening);
+
+  const title = root?.props.children;
+
+  return <Text>{typeof title === 'string' ? title : ''}</Text>;
+}
+
+function TwoCards({
+  sessionId,
+  server,
+}: Pick<CardsProps, 'sessionId'> & { server: CardServer }): ReactElement {
+  const addresses = useMockPageAddresses();
+  const primary = { ...notes, sessionId };
+  const secondary = { ...other, sessionId };
+
+  const { filled } = useWorkbenchCardPages(sessionId, [
+    { key: cardKey, opening: primary },
+    { key: 'other', opening: secondary },
+  ]);
+
+  return (
+    <>
+      {filled.includes(cardKey) && <CardText opening={primary} />}
+      {filled.includes('other') && <CardText opening={secondary} />}
+      {button('Update first card', () => {
+        server.reply('updated');
+        addresses.markStale({ pluginId: notes.pluginId });
       })}
     </>
   );
@@ -150,5 +245,28 @@ export const ACardStillWaitingKeepsItsTab: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Remount' }));
     await expect(canvas.getByText(noCard)).toBeVisible();
     await expect(canvas.getByText(tabOpen)).toBeVisible();
+  },
+};
+
+export const OnlyTheChangedCardRendersAgain: Story = {
+  render: (): ReactElement => (
+    <Profiler id={renders.id} onRender={renders.onRender}>
+      <MountedCards sessionId="two-cards" answer="filled" twoCards />
+    </Profiler>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await expect(await canvas.findByText('A note')).toBeVisible();
+    await expect(await canvas.findByText(otherText)).toBeVisible();
+
+    const counts = await renders.during(canvasElement, async () => {
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Update first card' }),
+      );
+      await expect(await canvas.findByText(updatedText)).toBeVisible();
+    });
+
+    await expect(counts.CardText?.updates).toEqual([
+      { opening: { ...notes, sessionId: 'two-cards' } },
+    ]);
   },
 };

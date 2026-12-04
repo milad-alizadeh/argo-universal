@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect } from '../fixtures';
 import { requests } from './agent-requests';
 import { Given, Then, When } from './fixtures';
+import { openPhoneWorkbench } from './frame';
 import { openHeaderMenu } from './session-header-menu';
 
 // The fixture Plugins' cards in the Workbench column, keyed by the Plugin and the card each declares.
@@ -110,5 +111,41 @@ Then(
           requests(app.requestLogPath, 'session/prompt').at(-1)?.params?.prompt,
       )
       .toEqual(expect.arrayContaining([createPullRequestPrompt]));
+  },
+);
+
+const workbenchSheet = (page: Page): Locator =>
+  page.getByRole('dialog', { name: 'Workbench', exact: true });
+
+When('I open the phone Workbench', async ({ page }): Promise<void> => {
+  await openPhoneWorkbench(page);
+});
+
+Then(
+  'the Counter card shows its live summary',
+  async ({ page }): Promise<void> => {
+    await expect(
+      cardOf(page, 'Counter card').getByText('Live Counter summary', {
+        exact: true,
+      }),
+    ).toBeVisible();
+  },
+);
+
+When(
+  'I open the live Counter summary in the Workbench sheet',
+  async ({ page }): Promise<void> => {
+    await workbenchSheet(page)
+      .getByRole('link', { name: 'Live Counter summary', exact: true })
+      .click();
+  },
+);
+
+Then(
+  'the phone Workbench shows the full Counter card',
+  async ({ page }): Promise<void> => {
+    await expect(
+      page.getByText('Counter card in full', { exact: true }),
+    ).toBeVisible();
   },
 );

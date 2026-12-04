@@ -38,7 +38,15 @@ export interface WorkbenchGroup {
   key: string;
   title?: string;
   rows: readonly WorkbenchRow[];
+  renderRows?: (draw: (row: WorkbenchRow) => ReactElement) => ReactElement;
 }
+
+// The row naming how many of a section's items wait behind the page it opens.
+export const moreRow = (
+  key: string,
+  more: number,
+  visits: WorkbenchRow,
+): WorkbenchRow => ({ key: `${key}:more`, label: `${more} more`, visits });
 
 export type Visit = (row: WorkbenchRow) => void;
 
@@ -79,11 +87,13 @@ const shown = (rows: readonly WorkbenchRow[]): WorkbenchRow[] =>
   rows.filter((row) => !row.hidden);
 
 const fieldSection = (
-  { key, title, rows }: WorkbenchGroup,
+  { key, title, rows, renderRows }: WorkbenchGroup,
   open: (row: WorkbenchRow) => void,
 ): ReactElement => (
   <FieldGroup.Section key={key} title={title}>
-    {shown(rows).map((row) => fieldRow(row, open))}
+    {renderRows
+      ? renderRows((row) => fieldRow(row, open))
+      : shown(rows).map((row) => fieldRow(row, open))}
   </FieldGroup.Section>
 );
 

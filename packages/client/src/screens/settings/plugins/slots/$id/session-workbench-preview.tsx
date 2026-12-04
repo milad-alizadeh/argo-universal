@@ -63,14 +63,14 @@ export function LiveWorkbenchPreview({
   visibility,
 }: SlotPreviewProps): React.JSX.Element {
   const latest = useLatestSession();
-  const { open, held } = useWorkbenchCards(sessionOf(latest));
+  const { open, follows } = useWorkbenchCards(sessionOf(latest));
 
   if (!latest) return <Text role="secondary">{noSessionToPreview}</Text>;
 
   return (
     <>
       <WorkbenchCardsPreview cards={open} visibility={visibility} />
-      {held}
+      {follows}
     </>
   );
 }

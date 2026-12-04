@@ -1,0 +1,85 @@
+import type { PageState } from '@repo/contracts/plugins/page-address';
+import type { WireNode } from '@repo/contracts/plugins/wire';
+import { drawsNothing } from '@repo/contracts/plugins/wire-empty-page';
+import { pluginPageFallback } from '@repo/contracts/plugins/wire-limits';
+import {
+  useQueries,
+  useQuery,
+  type UseQueryResult,
+} from '@tanstack/react-query';
+import { useScreenFocused } from '#lib/product/navigation/navigation';
+import type { KeptPage, PageOpening } from '../utils/page-addresses';
+import { isLive } from '../utils/page-answer';
+import { useLivePage } from './use-live-page';
+import { usePageAddresses } from './use-page-addresses';
+
+const rootOf = ({ root }: KeptPage): WireNode => root;
+
+const noState: PageState = {};
+
+interface PageAvailability {
+  content: 'pending' | 'empty' | 'filled';
+  live: boolean;
+}
+
+function availability({
+  data,
+  isError,
+}: UseQueryResult<KeptPage>): PageAvailability {
+  const live = isLive(data);
+
+  if (!data) return { content: isError ? 'filled' : 'pending', live };
+
+  return { content: drawsNothing(data.root) ? 'empty' : 'filled', live };
+}
+
+const availabilityOf = (
+  results: readonly UseQueryResult<KeptPage>[],
+): PageAvailability[] => results.map(availability);
+
+const statesOf = (results: readonly UseQueryResult<PageState>[]): PageState[] =>
+  results.map(({ data }) => data ?? noState);
+
+// Observe which Pages have content, keeping the combined result while only the trees change.
+export function usePluginPageAvailability(
+  openings: readonly PageOpening[],
+): readonly PageAvailability[] {
+  const addresses = usePageAddresses();
+  const subscribed = useScreenFocused();
+
+  const states = useQueries({
+    queries: openings.map((opening) => addresses.state(opening)),
+    combine: statesOf,
+    subscribed,
+  });
+
+  return useQueries({
+    queries: openings.map((opening, at) =>
+      addresses.tree(opening, states[at] ?? noState),
+    ),
+    combine: availabilityOf,
+    subscribed,
+  });
+}
+
+// The visible card or sheet rows each read only their own root. The Workbench owns the live follow.
+export function usePluginPageRoot(opening: PageOpening): WireNode | null {
+  const addresses = usePageAddresses();
+  const { data: pageState } = useQuery(addresses.state(opening));
+
+  const { data, isError } = useQuery({
+    ...addresses.tree(opening, pageState),
+    select: rootOf,
+    enabled: false,
+    subscribed: useScreenFocused(),
+  });
+
+  return data ?? (isError ? pluginPageFallback : null);
+}
+
+// Only mounted for a Page whose last draw reports a live Loader.
+export function PluginPageFollow({ opening }: { opening: PageOpening }): null {
+  useLivePage(usePageAddresses(), opening, true);
+
+  return null;
+}
