@@ -8,13 +8,27 @@ const projects = [
   { id: 'p-2', name: 'argo' },
 ];
 
-const facts = { serverId, projects, stray: false, otherServers: new Map() };
+const serverHandle = 'server-device';
+
+const facts = {
+  serverId,
+  serverHandle,
+  projects,
+  stray: false,
+  otherServers: new Map(),
+};
 
 const at = (segments: string[]): string => openRoutePath(segments);
 
 describe('a link for this Server', () => {
   it.each([
-    [['session', 's1'], { pathname: '/sessions/[id]', params: { id: 's1' } }],
+    [
+      ['session', 's1'],
+      {
+        pathname: '/sessions/[id]',
+        params: { id: 's1', server: serverHandle },
+      },
+    ],
     [['sessions'], '/sessions'],
     [['agents'], '/settings/agents'],
     [['settings'], '/settings'],
@@ -46,7 +60,7 @@ describe('a link for another Server this App holds', () => {
   const miniLinkId = 'mini-link-id';
   const otherServers = new Map([[miniLinkId, 'mini-key']]);
 
-  it('looks at that Server, whose screens then open the link', () => {
+  it('opens a Session by the Paired Server handle', () => {
     expect(
       openLinkOutcome({
         ...facts,
@@ -54,9 +68,11 @@ describe('a link for another Server this App holds', () => {
         link: at([miniLinkId, 'session', 's1']),
       }),
     ).toEqual({
-      status: 'look',
-      serverId: 'mini-key',
-      href: '/open/mini-link-id/session/s1',
+      status: 'open',
+      href: {
+        pathname: '/sessions/[id]',
+        params: { id: 's1', server: 'mini-key' },
+      },
     });
   });
 

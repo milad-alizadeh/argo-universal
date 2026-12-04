@@ -62,6 +62,7 @@ function useSessionsNavigation({
 > {
   const navigate = useNavigateFromShown();
   const look = useLookAtForNavigation();
+  const { id: serverId } = useServerScope();
   const latest = useRef({ serverOf, originalIdOf, projectOf });
 
   useLayoutEffect(() => {
@@ -80,11 +81,7 @@ function useSessionsNavigation({
         // Selecting a row explicitly opens the Session and starts opted-in Runs, on the Server it runs on.
         server?.onOpen(sessionId);
 
-        // A Session on another Server opens with the App looking at that Server, which its screens read.
-        const go = (): void => navigate(sessionHref(sessionId));
-
-        if (server) look(server.serverId, go);
-        else go();
+        navigate(sessionHref(sessionId, server?.serverId ?? serverId));
       },
       onNewSessionInProject: (key) => {
         const project = latest.current.projectOf(key);
@@ -103,7 +100,7 @@ function useSessionsNavigation({
         look(project.serverId, () => navigate(projectHref(name)));
       },
     }),
-    [navigate, look],
+    [navigate, look, serverId],
   );
 }
 

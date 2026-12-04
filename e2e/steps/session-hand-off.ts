@@ -51,7 +51,7 @@ Then(
       watch: await page.evaluate<unknown>('window.promptWatch'),
     }).toEqual({
       path: true,
-      search: '',
+      search: '?server=server-device',
       history: historyBefore.get(page),
       watch: { seen: true, dropped: false },
     });

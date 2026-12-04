@@ -13,6 +13,7 @@ import {
   sessionHref,
 } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
+import { useServerScope } from '#lib/product/server-scope';
 import { type ArchiveSession, useArchiveSession } from '../use-archive-session';
 import {
   type RenamableSession,
@@ -85,10 +86,11 @@ export function useSessionPageMenu(
 function useHandoff(sessionId: string): NonNullable<SessionMenu['handoff']> {
   const trpc = useTRPC();
   const navigate = useNavigateFromShown();
+  const { id: serverId } = useServerScope();
 
   const handoff = useMutation(
     trpc.session.handoff.mutationOptions({
-      onSuccess: (next) => navigate(sessionHref(next.sessionId)),
+      onSuccess: (next) => navigate(sessionHref(next.sessionId, serverId)),
       onError: (error) => {
         const toast = errorToast('Handoff failed', error);
 
