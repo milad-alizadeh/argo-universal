@@ -120,6 +120,9 @@ const entryOf = (answer: AgentUsage[], agent: string): AgentUsage | undefined =>
 
 const first = '2026-11-18T10:00:00.000Z';
 
+// A minute and a second after the first reading, past the reuse.
+const minuteOn = '2026-11-18T10:01:01.000Z';
+
 it('is a read Operation that marks an Agent without a reader as not reported', async () => {
   const host = await startEngineTestHost();
   const { operations } = await operationCaller(host);
@@ -156,10 +159,10 @@ it('reads again once the reading is a minute old, and answers with the fresh one
   const move = startAt(first);
   const { ask, reads } = await usageHost(['answer']);
   await ask();
-  move('2026-11-18T10:01:01.000Z');
+  move(minuteOn);
 
   expect(entryOf(await ask(), account.agent)).toEqual(
-    accountEntry(20, '2026-11-18T10:01:01.000Z'),
+    accountEntry(20, minuteOn),
   );
   expect(await reads()).toBe(2);
 });
@@ -273,7 +276,7 @@ it('reads a failing account once for calls within a minute', async () => {
   await ask();
 
   expect(await reads()).toBe(1);
-  move('2026-11-18T10:01:01.000Z');
+  move(minuteOn);
   await ask();
   expect(await reads()).toBe(2);
 });

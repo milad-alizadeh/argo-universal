@@ -1,4 +1,4 @@
-import type { UsageLimit, UsageLimitsSubject } from '@repo/contracts';
+import type { UsageLimit } from '@repo/contracts';
 import { readAccountUsage } from '../account-usage-process';
 import type { AgentLaunch } from '../agent-launch';
 import { accountUsageOf } from '../vendor';

@@ -73,15 +73,14 @@ export function useUsageLimits(
   const input = subject ?? skipToken;
   const read = useQuery(trpc.agents.usageLimits.queryOptions(input));
 
-  const { mutate } = useMutation(
-    trpc.agents.refreshUsageLimits.mutationOptions(),
-  );
+  // The fresh reading arrives through `usageLimitsChanges`, so the Operation's answer is ignored.
+  const { mutate } = useMutation(trpc.operations.run.mutationOptions());
 
   const agent = subject?.agent;
 
   // Stable per Agent, so a Usage detail that stays open asks once, not on each draw.
   const refresh = useCallback((): void => {
-    if (agent) mutate({ agent });
+    if (agent) mutate({ id: 'agent.getUsage', params: { agent } });
   }, [agent, mutate]);
 
   useFollowUsageLimits(input);

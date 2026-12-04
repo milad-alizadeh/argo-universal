@@ -43,10 +43,14 @@ const budgetShare = (measure: Measure): number | undefined =>
 const usedShare = (measure: Measure): number | undefined =>
   fractionShare(measure) ?? budgetShare(measure);
 
+// Sorts below every reported share.
+const unknownShare = -1;
+
 // Exhausted limits first, then the most used; equally used limits keep the shortest window first, a limit on one model after the plan's own.
 const byUse = (left: UsageLimit, right: UsageLimit): number =>
   exhaustedRank(left) - exhaustedRank(right) ||
-  (usedShare(right.measure) ?? -1) - (usedShare(left.measure) ?? -1) ||
+  (usedShare(right.measure) ?? unknownShare) -
+    (usedShare(left.measure) ?? unknownShare) ||
   windowRank(left) - windowRank(right) ||
   modelRank(left) - modelRank(right);
 

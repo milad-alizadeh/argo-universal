@@ -1,8 +1,10 @@
 import { type UsageLimit, UsageLimitsSubject } from '@repo/contracts';
+import { OperationRunRequest } from '@repo/contracts/operations/control';
 import type { AppRouter } from '@repo/engine/router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
   createTRPCClient,
+  type Operation,
   type OperationLink,
   type TRPCClient,
   type TRPCLink,
@@ -43,7 +45,7 @@ type Wire = Observer<
 export interface UsageLimitsFixture {
   queryClient: ReturnType<typeof createQueryClient>;
   client: TRPCClient<AppRouter>;
-  // How many `agents.refreshUsageLimits` calls reached the Server, per Agent.
+  // How many `agent.getUsage` runs for an Agent reached the Server.
   refreshes: (agent: string) => number;
   // The Server stores a fresh reading and streams it to every watching Device.
   push: (agent: string, limits: UsageLimit[]) => void;
@@ -73,12 +75,18 @@ interface ServerState {
   current: Map<string, UsageLimit[]>;
 }
 
-type Answer = { limits: UsageLimit[] } | null;
+type Answer = { limits: UsageLimit[] } | { kind: 'result'; result: [] };
 
 const answer = (wire: Wire, data: Answer): void => {
   wire.next({ result: { type: 'data', data } });
   wire.complete();
 };
+
+// The Agent a call is about: a Usage limits procedure names it, and so does the `agent.getUsage` run.
+const agentOf = ({ path, input }: Operation): string =>
+  UsageLimitsSubject.parse(
+    path === 'operations.run' ? OperationRunRequest.parse(input).params : input,
+  ).agent;
 
 // How the Server answers each procedure the Usage limits use.
 function handle(
@@ -89,9 +97,9 @@ function handle(
   if (path === 'agents.usageLimits')
     answer(wire, { limits: state.current.get(agent) ?? [] });
 
-  if (path === 'agents.refreshUsageLimits') {
+  if (path === 'operations.run') {
     state.refreshes.set(agent, (state.refreshes.get(agent) ?? 0) + 1);
-    answer(wire, null);
+    answer(wire, { kind: 'result', result: [] });
   }
 
   if (path === 'agents.usageLimitsChanges') {
@@ -114,11 +122,7 @@ export function usageLimitsFixture(
     op,
   }): ReturnType<OperationLink<AppRouter>> =>
     observable((wire: Wire): void =>
-      handle(
-        state,
-        { path: op.path, agent: UsageLimitsSubject.parse(op.input).agent },
-        wire,
-      ),
+      handle(state, { path: op.path, agent: agentOf(op) }, wire),
     );
 
   const link: TRPCLink<AppRouter> = () => forward;
