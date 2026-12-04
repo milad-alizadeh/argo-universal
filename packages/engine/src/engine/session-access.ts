@@ -1,6 +1,10 @@
 import type { Database } from '@repo/db';
 import { readAgentAccess } from '../agent-access';
-import { createAcpResources, type SessionProcessAccess } from '../agents';
+import {
+  createAcpResources,
+  type SessionProcessAccess,
+  type UsageLimitsStorage,
+} from '../agents';
 import {
   argoToolsGraceMs,
   SessionTokens,
@@ -14,6 +18,7 @@ type AccessServices = Pick<EngineContext, 'acpResources' | 'sessionTokens'>;
 export function sessionAccessServices(
   input: Pick<EngineInput, 'acp' | 'home' | 'cliEntry' | 'argoToolsGraceMs'>,
   database: () => Database,
+  write: UsageLimitsStorage['write'],
 ): AccessServices {
   const sessionTokens = tokensFor(input);
 
@@ -26,6 +31,7 @@ export function sessionAccessServices(
       ...input.acp,
       sessionAccess,
       runtimeDirectory: input.home,
+      usageStorage: { database, write },
     }),
   };
 }

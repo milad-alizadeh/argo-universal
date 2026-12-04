@@ -1,10 +1,12 @@
-import { expect, it, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import {
   createResourceOpening,
   deferLaunch,
   resourceLaunch,
 } from '#mocks/acp-resource';
+import { openTestDatabase } from '#mocks/database';
 import { createScriptedAgentProcess } from '#mocks/scripted-agent';
+import { writeJobs } from '../../storage';
 import { createAcpResources } from '../acp';
 import { vendorRegistryIds } from '../vendor';
 
@@ -26,12 +28,29 @@ const accountServer = `
 `;
 
 it('publishes the installed Agent’s account windows when a Session opens', async () => {
-  const resources = createAcpResources(
-    createScriptedAgentProcess({ steps: [] }),
-  );
+  // The windows' resets lie ahead of this Date.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-18T10:00:00.000Z'));
+  onTestFinished((): void => {
+    vi.useRealTimers();
+  });
+  const storage = openTestDatabase();
+  const { database } = storage;
+  database.$client.exec("INSERT INTO agent_servers (id) VALUES ('agent')");
 
-  onTestFinished(() => resources.shutdown());
-  const { agentId: agent, projectId } = resourceLaunch;
+  const resources = createAcpResources({
+    ...createScriptedAgentProcess({ steps: [] }),
+    usageStorage: {
+      database: () => database,
+      write: (job) => Promise.resolve(writeJobs(database, [job])),
+    },
+  });
+
+  onTestFinished(async () => {
+    await resources.shutdown();
+    storage.remove();
+  });
+  const { agentId: agent } = resourceLaunch;
 
   const launch = deferLaunch({
     ...resourceLaunch,
@@ -48,7 +67,7 @@ it('publishes the installed Agent’s account windows when a Session opens', asy
   });
 
   await expect
-    .poll(() => resources.usageLimits.read({ agent, projectId }))
+    .poll(() => resources.usageLimits.read({ agent }))
     .toMatchObject({
       limits: [
         { window: 'five_hour', measure: { kind: 'fraction', used: 0.3 } },

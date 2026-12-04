@@ -280,7 +280,7 @@ export class AcpConnection {
       .owner(notification.sessionId)
       ?.destination.asyncTask?.(notification.update);
   }
-  // Usage limits belong to the sign-in, so an update from any of the connection's sessions counts.
+  // Usage limits belong to the Agent's account, so an update from any of the connection's sessions counts.
   private publishUsageLimits(notification: SessionNotification): void {
     const launch = this.initialized?.launch;
 
@@ -292,10 +292,7 @@ export class AcpConnection {
       this.usageLimitRejections,
     );
 
-    this.hooks.usageLimits.publish(
-      { agent: launch.agentId, projectId: launch.projectId },
-      readings,
-    );
+    this.hooks.usageLimits.publish({ agent: launch.agentId }, readings);
   }
   private unknownUpdate(id: string): undefined {
     if (!this.isLoading(id)) this.find(id);

@@ -18,9 +18,10 @@ import type {
 
 class EngineAcpResources implements AcpResources {
   public readonly authChanges = new AuthChanges();
-  public readonly usageLimits = new UsageLimits();
+  public readonly usageLimits: UsageLimits;
   private readonly connections: AcpConnections;
   public constructor(input: AcpResourceInput) {
+    this.usageLimits = new UsageLimits(input.usageStorage);
     this.connections = new AcpConnections(input, {
       authChanges: this.authChanges,
       usageLimits: this.usageLimits,

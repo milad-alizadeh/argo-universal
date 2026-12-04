@@ -1,8 +1,10 @@
 import type { AgentUsageLimits, UsageLimit } from '@repo/contracts';
 import { expect, it, onTestFinished } from 'vitest';
+import { openTestDatabase } from '#mocks/database';
+import { writeJobs } from '../../storage';
 import { UsageLimits } from './usage-limits';
 
-const subject = { agent: 'agent-1', projectId: 'project-1' };
+const subject = { agent: 'agent-1' };
 
 const limit = (
   id: string,
@@ -16,6 +18,22 @@ const limit = (
   observed: 'admission',
   observedAt,
 });
+
+// Usage limits over a migrated database that commits each job at once.
+const openLimits = (): UsageLimits => {
+  const storage = openTestDatabase();
+  const { database } = storage;
+  onTestFinished(() => storage.remove());
+
+  database.$client.exec(
+    "INSERT INTO agent_servers (id) VALUES ('agent-1'), ('agent-2')",
+  );
+
+  return new UsageLimits({
+    database: () => database,
+    write: (job) => Promise.resolve(writeJobs(database, [job])),
+  });
+};
 
 const watch = (limits: UsageLimits): AgentUsageLimits[] => {
   const watching = new AbortController();
@@ -31,7 +49,7 @@ const watch = (limits: UsageLimits): AgentUsageLimits[] => {
 };
 
 it('keeps the newest reading of each limit and the others beside it', () => {
-  const limits = new UsageLimits();
+  const limits = openLimits();
 
   limits.publish(subject, [limit('five_hour', 0.2)]);
   limits.publish(subject, [limit('seven_day', 0.1)]);
@@ -42,23 +60,17 @@ it('keeps the newest reading of each limit and the others beside it', () => {
   });
 });
 
-it('keeps each Agent and Project apart', () => {
-  const limits = new UsageLimits();
+it('keeps each Agent apart', () => {
+  const limits = openLimits();
 
   limits.publish(subject, [limit('five_hour', 0.2)]);
 
-  expect(limits.read({ ...subject, projectId: 'project-2' })).toEqual({
-    limits: [],
-  });
-  expect(limits.read({ ...subject, agent: 'agent-2' })).toEqual({
-    limits: [],
-  });
+  expect(limits.read({ agent: 'agent-2' })).toEqual({ limits: [] });
 });
 
 it('tells watchers of a change but not of the same values read again', async () => {
-  const limits = new UsageLimits();
+  const limits = openLimits();
   const seen = watch(limits);
-  const other = watch(new UsageLimits());
   await Promise.resolve();
 
   limits.publish(subject, [limit('five_hour', 0.2)]);
@@ -66,9 +78,7 @@ it('tells watchers of a change but not of the same values read again', async () 
     limit('five_hour', 0.2, '2026-11-18T10:05:00.000Z'),
   ]);
   limits.publish(subject, [limit('five_hour', 0.3)]);
-  limits.publish({ ...subject, projectId: 'project-2' }, [
-    limit('five_hour', 0.9),
-  ]);
+  limits.publish({ agent: 'agent-2' }, [limit('five_hour', 0.9)]);
 
   await expect
     .poll(() => seen)
@@ -76,11 +86,10 @@ it('tells watchers of a change but not of the same values read again', async () 
       { limits: [limit('five_hour', 0.2)] },
       { limits: [limit('five_hour', 0.3)] },
     ]);
-  expect(other).toEqual([]);
 });
 
 it('drops omitted account windows and keeps limits received from ACP', async () => {
-  const limits = new UsageLimits();
+  const limits = openLimits();
   const seen = watch(limits);
   await Promise.resolve();
 
@@ -98,7 +107,7 @@ it('drops omitted account windows and keeps limits received from ACP', async () 
 });
 
 it('keeps an account percentage when a later ACP update has no usage figure', () => {
-  const limits = new UsageLimits();
+  const limits = openLimits();
   const weekly = limit('seven_day', 0.5);
 
   limits.publishAccount(subject, [weekly]);

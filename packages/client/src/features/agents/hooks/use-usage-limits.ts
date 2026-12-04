@@ -33,7 +33,7 @@ function useCurrentMinute(): Date {
 type UsageLimitsInput = UsageLimitsSubject | typeof skipToken;
 
 // The cache key of a skipped read; nothing is ever written under it.
-const noSubject: UsageLimitsSubject = { agent: '', projectId: '' };
+const noSubject: UsageLimitsSubject = { agent: '' };
 
 const keyInput = (input: UsageLimitsInput): UsageLimitsSubject =>
   input === skipToken ? noSubject : input;

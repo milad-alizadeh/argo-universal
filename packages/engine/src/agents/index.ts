@@ -1,5 +1,7 @@
 export * from './acp';
 
+export type { UsageLimitsStorage } from './usage-limits';
+
 export { reportsModelCallContext, promptUsageScope } from './usage-scope';
 
 export { type AgentsRouterDeps, createAgentsRouter } from './router';

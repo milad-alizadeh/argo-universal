@@ -1,1 +1,1 @@
-export { UsageLimits } from './usage-limits';
+export { UsageLimits, type UsageLimitsStorage } from './usage-limits';

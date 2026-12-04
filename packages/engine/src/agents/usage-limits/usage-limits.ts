@@ -1,16 +1,24 @@
 import { EventEmitter, on } from 'node:events';
-import type {
-  AgentAuthSubject,
-  AgentUsageLimits,
+import {
   UsageLimit,
+  type AgentUsageLimits,
+  type UsageLimitsSubject,
 } from '@repo/contracts';
+import type { Database } from '@repo/db';
+import { agentUsageLimits } from '@repo/db/schema';
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import type { StorageTransaction, WriterJob } from '../../storage';
 
-type UsageLimitsEvent = { key: string; limits: AgentUsageLimits };
+type UsageLimitsEvent = { agent: string; limits: AgentUsageLimits };
 
 type UsageLimitsEvents = EventEmitter<{ change: [UsageLimitsEvent] }>;
 
-export const subjectKey = (subject: AgentAuthSubject): string =>
-  JSON.stringify([subject.agent, subject.projectId]);
+// Where the readings are kept: the Server database, written through its Writer.
+export type UsageLimitsStorage = {
+  database: () => Database;
+  write: (job: WriterJob) => Promise<void>;
+};
 
 const limitKey = (limit: UsageLimit): string =>
   JSON.stringify([limit.id, limit.model ?? null]);
@@ -22,6 +30,14 @@ const withoutObservedAt = ({
 }: UsageLimit): Omit<UsageLimit, 'observedAt'> => limit;
 
 type Readings = Map<string, UsageLimit>;
+
+type StoredReadings = { acp: Readings; account: Readings };
+
+const readingsOf = (limits: readonly UsageLimit[]): Readings =>
+  new Map(limits.map((limit) => [limitKey(limit), limit]));
+
+// A stored column that no longer reads as Usage limits is a reading lost, not an error.
+const StoredLimits = z.array(UsageLimit).catch([]);
 
 function combine(latest: UsageLimit, older: UsageLimit): UsageLimit {
   if (latest.measure.kind !== 'none') return latest;
@@ -37,99 +53,159 @@ function prefer(account: UsageLimit, acp: UsageLimit | undefined): UsageLimit {
     : combine(acp, account);
 }
 
-function readLimits(
-  acp: Readings | undefined,
-  account: Readings | undefined,
-): AgentUsageLimits {
+function mergeReadings({ acp, account }: StoredReadings): AgentUsageLimits {
   const limits = new Map(acp);
 
-  for (const [name, reading] of account ?? [])
+  for (const [name, reading] of account)
     limits.set(name, prefer(reading, limits.get(name)));
 
   return { limits: [...limits.values()] };
 }
 
+// A limit whose window has reset is no longer exhausted or spent; nothing is known of the new window yet.
+function resetBy(limit: UsageLimit, now: number): UsageLimit {
+  if (!limit.resetsAt || Date.parse(limit.resetsAt) > now) return limit;
+
+  return { ...limit, capacity: 'unknown', measure: { kind: 'none' } };
+}
+
 const content = ({ limits }: AgentUsageLimits): string =>
   JSON.stringify(limits.map(withoutObservedAt));
 
-// One per Engine: every connection publishes here, so every Device watching an Agent and Project sees the same Usage limits.
+function readStored(
+  database: Pick<Database, 'select'>,
+  agent: string,
+): StoredReadings {
+  const row = database
+    .select()
+    .from(agentUsageLimits)
+    .where(eq(agentUsageLimits.agent, agent))
+    .get();
+
+  return {
+    acp: readingsOf(StoredLimits.parse(row?.acpLimits)),
+    account: readingsOf(StoredLimits.parse(row?.accountLimits)),
+  };
+}
+
+type Update = (stored: StoredReadings) => StoredReadings;
+
+// Merges one reading into the Agent's stored row inside the Writer's transaction, so overlapping readings never lose each other.
+class PublishJob implements WriterJob {
+  public before: AgentUsageLimits = { limits: [] };
+  public after: AgentUsageLimits = { limits: [] };
+  public constructor(
+    private readonly agent: string,
+    private readonly update: Update,
+  ) {}
+  public describe(): string {
+    return `publish Usage limits of Agent ${this.agent}`;
+  }
+  public commit(transaction: StorageTransaction): void {
+    const stored = readStored(transaction, this.agent);
+    const next = this.update(stored);
+
+    const row = {
+      agent: this.agent,
+      acpLimits: [...next.acp.values()],
+      accountLimits: [...next.account.values()],
+    };
+
+    this.before = mergeReadings(stored);
+    this.after = mergeReadings(next);
+    transaction
+      .insert(agentUsageLimits)
+      .values(row)
+      .onConflictDoUpdate({ target: agentUsageLimits.agent, set: row })
+      .run();
+  }
+}
+
+// One per Engine: every connection publishes here, so every Device watching an Agent sees the same Usage limits, whatever the Project.
 export class UsageLimits {
-  private readonly acp = new Map<string, Readings>();
-  private readonly account = new Map<string, Readings>();
   private readonly events: UsageLimitsEvents = new EventEmitter();
-  public constructor() {
+  public constructor(private readonly storage?: UsageLimitsStorage) {
     // Each watching App holds one listener; the count is bounded by open subscriptions.
     this.events.setMaxListeners(0);
   }
   public publish(
-    subject: AgentAuthSubject,
+    { agent }: UsageLimitsSubject,
     readings: readonly UsageLimit[],
   ): void {
     if (readings.length === 0) return;
+    this.write(agent, ({ acp, account }) => {
+      const limits = new Map(acp);
 
-    const key = subjectKey(subject);
-    const before = this.read(subject);
-    const limits = new Map(this.acp.get(key));
+      for (const reading of readings) limits.set(limitKey(reading), reading);
 
-    for (const reading of readings) limits.set(limitKey(reading), reading);
-
-    this.acp.set(key, limits);
-    this.emitChange(subject, before);
+      return { acp: limits, account };
+    });
   }
   public publishAccount(
-    subject: AgentAuthSubject,
+    { agent }: UsageLimitsSubject,
     readings: readonly UsageLimit[],
   ): void {
-    const before = this.read(subject);
+    this.write(agent, ({ acp }) => ({
+      acp,
+      account: new Map(readings.map((reading) => [limitKey(reading), reading])),
+    }));
+  }
+  private write(agent: string, update: Update): void {
+    const { storage } = this;
 
-    const limits = new Map(
-      readings.map((reading) => [limitKey(reading), reading]),
+    if (!storage) return;
+    const job = new PublishJob(agent, update);
+
+    void storage
+      .write(job)
+      .then((): void => this.emitChange(agent, job))
+      .catch(() => {
+        // A reading lost to a stopping Writer is read again the next time it is asked for.
+      });
+  }
+  private emitChange(agent: string, job: PublishJob): void {
+    if (content(job.before) === content(job.after)) return;
+
+    this.events.emit('change', { agent, limits: this.served(job.after) });
+  }
+  private served({ limits }: AgentUsageLimits): AgentUsageLimits {
+    const now = Date.now();
+
+    return { limits: limits.map((limit) => resetBy(limit, now)) };
+  }
+  public read({ agent }: UsageLimitsSubject): AgentUsageLimits {
+    if (!this.storage) return { limits: [] };
+
+    return this.served(
+      mergeReadings(readStored(this.storage.database(), agent)),
     );
-
-    this.account.set(subjectKey(subject), limits);
-    this.emitChange(subject, before);
-  }
-  private emitChange(
-    subject: AgentAuthSubject,
-    before: AgentUsageLimits,
-  ): void {
-    const limits = this.read(subject);
-
-    if (content(before) === content(limits)) return;
-
-    this.events.emit('change', { key: subjectKey(subject), limits });
-  }
-  public read(subject: AgentAuthSubject): AgentUsageLimits {
-    const key = subjectKey(subject);
-
-    return readLimits(this.acp.get(key), this.account.get(key));
   }
   public watch(
-    subject: AgentAuthSubject,
+    { agent }: UsageLimitsSubject,
     signal: AbortSignal,
   ): AsyncGenerator<AgentUsageLimits> {
-    return readUsageLimitsStream(this.events, subjectKey(subject), signal);
+    return readUsageLimitsStream(this.events, agent, signal);
   }
 }
 
 async function* readUsageLimitsStream(
   events: UsageLimitsEvents,
-  key: string,
+  agent: string,
   signal: AbortSignal,
 ): AsyncGenerator<AgentUsageLimits> {
   try {
-    yield* subjectLimits(on(events, 'change', { signal }), key);
+    yield* agentLimits(on(events, 'change', { signal }), agent);
   } catch (error) {
     if (!signal.aborted) throw error;
   }
 }
 
-async function* subjectLimits(
+async function* agentLimits(
   stream: AsyncIterable<UsageLimitsEvent[]>,
-  key: string,
+  agent: string,
 ): AsyncGenerator<AgentUsageLimits> {
   for await (const changes of stream)
     yield* changes
-      .filter((change) => change.key === key)
+      .filter((change) => change.agent === agent)
       .map((change) => change.limits);
 }

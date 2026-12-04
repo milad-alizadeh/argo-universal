@@ -14,7 +14,7 @@ import type { AgentLaunch, DeferredAgentLaunch } from '../..';
 import type { LaunchLoginTerminal } from '../..';
 import type { AuthChanges } from '../../auth/auth-changes';
 import type { ConnectionAuthentication } from '../../auth/authenticate';
-import type { UsageLimits } from '../../usage-limits';
+import type { UsageLimits, UsageLimitsStorage } from '../../usage-limits';
 import type { AsyncTaskUpdate } from '../connection/async-tasks';
 import type { TerminalRequests } from '../connection/terminal-requests';
 
@@ -108,6 +108,8 @@ export type AcpResourceInput = {
   launchLoginTerminal?: LaunchLoginTerminal;
   launchProcess?: (launch: AgentLaunch) => Promise<AcpProcess>;
   closeTimeoutMs?: number;
+  // Where Usage limits are kept; without it none are kept.
+  usageStorage?: UsageLimitsStorage;
 };
 
 export type AcpResources = {

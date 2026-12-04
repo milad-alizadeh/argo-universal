@@ -1,10 +1,10 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import type { AgentAuthSubject, UsageLimit } from '@repo/contracts';
+import type { UsageLimit, UsageLimitsSubject } from '@repo/contracts';
 import { readAccountUsage } from '../account-usage-process';
 import type { AccountUsageReader } from '../account-usage-protocol';
 import type { AgentLaunch } from '../agent-launch';
 import { accountUsageOf } from '../vendor';
-import { type UsageLimits, subjectKey } from './usage-limits';
+import type { UsageLimits } from './usage-limits';
 
 const refreshIntervalMs = 30_000;
 
@@ -23,7 +23,7 @@ type Refresh = {
 type Read = {
   request: Request;
   reader: AccountUsageReader;
-  subject: AgentAuthSubject;
+  subject: UsageLimitsSubject;
 };
 
 function stillPending(refresh: Refresh | undefined): boolean {
@@ -51,12 +51,12 @@ export class AccountUsageRefresh {
     const reader = accountUsageOf(launch);
 
     if (!reader || signal.aborted) return;
-    const subject = { agent: launch.agentId, projectId: launch.projectId };
+    const subject = { agent: launch.agentId };
 
     this.schedule({ request, reader, subject });
   }
   private schedule(read: Read): void {
-    const key = subjectKey(read.subject);
+    const key = read.subject.agent;
     const previous = this.latest.get(key);
 
     if (stillPending(previous)) return;
@@ -88,7 +88,7 @@ export class AccountUsageRefresh {
     this.publish(read.subject, readings);
   }
   private publish(
-    subject: AgentAuthSubject,
+    subject: UsageLimitsSubject,
     readings: UsageLimit[] | undefined,
   ): void {
     if (readings) this.limits.publishAccount(subject, readings);

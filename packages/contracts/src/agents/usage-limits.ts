@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { AgentAuthSubject } from './auth';
 
 // How much of a Usage limit is spent. Only `budget` and `fraction` may be drawn as a percentage.
 export const UsageLimitMeasure = z.discriminatedUnion('kind', [
@@ -53,12 +52,14 @@ export const UsageLimit = z.strictObject({
 
 export type UsageLimit = z.infer<typeof UsageLimit>;
 
-// The Agent and Project whose Usage limits are kept: the pair its sign-in is kept for.
-export const UsageLimitsSubject = AgentAuthSubject;
+// The Agent whose Usage limits are kept: they belong to its account on the Server, in every Project.
+export const UsageLimitsSubject = z.strictObject({
+  agent: z.string().min(1),
+});
 
 export type UsageLimitsSubject = z.infer<typeof UsageLimitsSubject>;
 
-// The latest Usage limits of one Agent and Project.
+// The latest Usage limits of one Agent.
 export const AgentUsageLimits = z.strictObject({
   limits: z.array(UsageLimit),
 });

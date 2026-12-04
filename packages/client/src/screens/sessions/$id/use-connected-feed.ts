@@ -8,13 +8,11 @@ import {
   type SessionCommands,
 } from './use-session-commands';
 
-// A Session's Usage limits are its Agent's, kept for the Agent and Project.
+// A Session's Usage limits are its Agent's, the same in every Project.
 const usageLimitsSubject = (
   snapshot: SessionSnapshot | null | undefined,
 ): UsageLimitsSubject | undefined =>
-  snapshot
-    ? { agent: snapshot.agent, projectId: snapshot.projectId }
-    : undefined;
+  snapshot ? { agent: snapshot.agent } : undefined;
 
 export interface ConnectedFeed {
   schedules: ReturnType<typeof useSchedules>;
