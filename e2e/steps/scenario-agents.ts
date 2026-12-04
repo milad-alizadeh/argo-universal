@@ -84,6 +84,10 @@ const namedScenarioSteps = [
   [agentStep('starts a Shell when released'), 'shell-live'],
   [agentStep('edits a file and keeps its Turn running'), 'changed-files'],
   [agentStep('plans an edit and waits'), 'planned-edit'],
+  [
+    agentStep('revises a greeting twice when released'),
+    'successive-greeting-edits',
+  ],
   [agentStep('supplies a long Feed history'), 'feed-history'],
   [agentStep('supplies Agent reports'), 'subagent-reports'],
   [agentStep('asks for an Elicitation'), 'elicitation'],

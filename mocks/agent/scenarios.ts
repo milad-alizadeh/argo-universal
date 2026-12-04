@@ -8,6 +8,7 @@ import { cancellableScenarios } from './cancellable-scenarios.ts';
 import {
   changedFilesSteps,
   plannedEditSteps,
+  successiveGreetingSteps,
 } from './changed-files-scenario.ts';
 import { contextUsageScenarios } from './context-usage.ts';
 import { delegationSteps } from './delegation-scenario.ts';
@@ -89,6 +90,7 @@ export const scenarios = {
   'subagent-reports': subagentReports,
   'changed-files': scenario(changedFilesSteps),
   'planned-edit': scenario(plannedEditSteps),
+  'successive-greeting-edits': scenario(successiveGreetingSteps),
   'feed-history': feedHistoryScenario,
   'feed-work': scenario(feedWorkReplySteps),
   'completed-tool-held-turn': scenario([...feedWorkSteps, { type: 'hold' }]),
