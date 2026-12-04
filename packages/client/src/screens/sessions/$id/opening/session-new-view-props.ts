@@ -91,6 +91,7 @@ const readyProps = (
 ): ReadySessionNewViewProps => ({
   serverName,
   connected: wiring.connected,
+  ...wiring.servers,
   projects,
   ...projectProps(wiring),
   ...agentChoiceProps(agents, wiring),

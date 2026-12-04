@@ -7,6 +7,7 @@ import {
 import { fn } from 'storybook/test';
 import type { ComposerDraft } from '#features/composer';
 import { startingFeed } from '#features/sessions';
+import { ownServerId } from '#lib/product/server-scope';
 import type { ReadySessionNewViewProps } from './session-new-view';
 
 const [firstAgent] = newSessionCatalogs.bothAvailable;
@@ -22,6 +23,9 @@ export const exampleProject = firstProject;
 export const readyNewSession: ReadySessionNewViewProps = {
   serverName: serverInfo.name,
   connected: true,
+  servers: [],
+  serverId: ownServerId,
+  onServerChange: fn(),
   projects: newSessionProjects,
   projectId: exampleProject.id,
   onProjectChange: fn(),

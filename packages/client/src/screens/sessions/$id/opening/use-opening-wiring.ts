@@ -5,6 +5,7 @@ import { useNavigate } from '#lib/product/navigation/navigation';
 import type { NewSessionWiring } from './new-session-wiring';
 import { type NewSessionData, useNewSessionData } from './use-new-session-data';
 import { type AttachmentDraft, useSessionOpening } from './use-session-opening';
+import { useStartServers } from './use-start-servers';
 
 export function useOpeningWiring(
   projectId: string | undefined,
@@ -15,7 +16,16 @@ export function useOpeningWiring(
   const data = useNewSessionData(projectId);
   const attachmentDraft = useNewSessionDraft(data, draft);
   const sessionOpening = useSessionOpening(attachmentDraft, data, connected);
-  const base = { data, connected, navigate, attachmentDraft, sessionOpening };
+  const servers = useStartServers(navigate);
+
+  const base = {
+    servers,
+    data,
+    connected,
+    navigate,
+    attachmentDraft,
+    sessionOpening,
+  };
 
   return { ...base, conversation: useOpeningConversation(sessionOpening) };
 }

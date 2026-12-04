@@ -9,6 +9,7 @@ import { useServerPaired } from '#lib/product/server-scope';
 interface ServerLocationProps {
   name: string;
   connected: boolean;
+  showsName: boolean;
 }
 
 interface ServerLayout extends ServerLocationProps {
@@ -32,7 +33,7 @@ export function ServerLocation(
 function ServerDetails(props: ServerLayout): React.JSX.Element {
   return (
     <View className={serverClassName(props.wide)}>
-      {props.paired && <ServerName name={props.name} />}
+      {props.paired && props.showsName && <ServerName name={props.name} />}
       <ServerConnection connected={props.connected} />
       <ServerReconnecting connected={props.connected} />
     </View>
