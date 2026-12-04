@@ -115,12 +115,14 @@ function GuideReplyMock(): ReactElement {
   const cache = useQueryClient();
   const trpc = useTRPC();
   const key = trpc.linkPreview.get.queryKey({ href: guideHref });
+
   const outcome = useSyncExternalStore(
     (changed) => cache.getQueryCache().subscribe(changed),
     () => {
       const state = cache.getQueryState(key);
 
       if (state?.status === 'success' && state.data === null) return 'empty';
+
       if (state?.status === 'error') return 'error';
 
       return 'waiting';
