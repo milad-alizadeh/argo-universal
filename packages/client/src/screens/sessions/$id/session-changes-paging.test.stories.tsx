@@ -2,7 +2,10 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { type JSX, useEffect, useState } from 'react';
 import { expect, screen, waitFor } from 'storybook/test';
-import { DiffPageStory } from './session-changes-page.test.mocks';
+import {
+  deliverDiffContinuation,
+  DiffPageStory,
+} from './session-changes-page.test.mocks';
 import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
   drawnRows,
@@ -48,13 +51,14 @@ function largeFileLines(): HTMLElement[] {
 
 function FilePageStory(): JSX.Element {
   const [rest, setRest] = useState(false);
+
   const changes = rest
     ? pagedChanges
     : {
         ...pagedChanges,
         files: pagedChanges.files?.slice(0, 20),
         moreFiles: true,
-        onLoadMoreFiles: () => setRest(true),
+        onLoadMoreFiles: (): void => setRest(true),
       };
 
   return <ChangesInspectorStory changes={changes} />;
@@ -127,6 +131,7 @@ export const DiffArrivesInPages: Story = {
     await findFileHeader(largeFile);
     await waitFor(() => expect(diffLines().length).toBeGreaterThan(0));
     await expect(screen.queryByText(lastAddedLine)).toBeNull();
+    deliverDiffContinuation();
     await scrollUntil(
       largeFileLines,
       () => screen.queryByText(lastAddedLine) !== null,

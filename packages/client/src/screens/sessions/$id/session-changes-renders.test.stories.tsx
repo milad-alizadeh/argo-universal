@@ -1,9 +1,12 @@
 import { type RenderCount, renderCounter } from '@repo/kit/mocks/render-counts';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { type JSX, Profiler } from 'react';
+import { type JSX, Profiler, useCallback, useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
-import { DiffPageStory } from './session-changes-page.test.mocks';
+import {
+  deliverDiffContinuation,
+  DiffPageStory,
+} from './session-changes-page.test.mocks';
 import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
   drawnRows,
@@ -14,6 +17,7 @@ import {
   hundredsOfChanges,
   largeFile,
   longPatchChanges,
+  longPatchDiffs,
   longPatchPath,
   scrollUntil,
   shortFile,
@@ -60,9 +64,14 @@ export const DiffPageDrawsOnlyItsOwnRows: Story = {
       { timeout: 10_000 },
     );
 
-    const counts = await renders.during(canvasElement, () =>
-      scrollUntil(drawnRows, () => screen.queryByText(lastAddedLine) !== null),
-    );
+    const counts = await renders.during(canvasElement, () => {
+      deliverDiffContinuation();
+
+      return scrollUntil(
+        drawnRows,
+        () => screen.queryByText(lastAddedLine) !== null,
+      );
+    });
 
     await expect(updatesOf(counts.PageRow)).toEqual([]);
     await expect(updatesOf(counts.HeaderRow)).toEqual([]);
@@ -172,9 +181,25 @@ export const FoldingOneOfManyFilesDrawsOnlyItsHeader: Story = {
   },
 };
 
+// The fixture delivers the next stage only when the view requests it.
+function LongPatchStory(): JSX.Element {
+  const [diffs, setDiffs] = useState(longPatchDiffs[0]);
+  const onLoadDiff = useCallback((_path: string, pages: number): void => {
+    setDiffs(longPatchDiffs[pages - 1] ?? longPatchDiffs.at(-1));
+  }, []);
+
+  return (
+    <Profiler id={renders.id} onRender={renders.onRender}>
+      <ChangesInspectorStory
+        changes={{ ...longPatchChanges, diffs, onLoadDiff }}
+      />
+    </Profiler>
+  );
+}
+
 // Opening a long patch only mounts the code lines near the reader.
 export const ReopeningALongPatchBoundsLineMounts: Story = {
-  args: { changes: longPatchChanges },
+  render: () => <LongPatchStory />,
   beforeEach: () => settleLayout('phone'),
   play: async ({ canvasElement }) => {
     const header = await findFileHeader(longPatchPath);

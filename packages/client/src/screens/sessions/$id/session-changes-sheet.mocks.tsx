@@ -7,7 +7,7 @@ import {
   changesProps,
   type ChangesStoryFixture,
   useChangesStory,
-} from './session-changes-props.mocks';
+} from '../../../features/changes/view/changes-story.mocks';
 import { SessionInspector } from './session-inspector';
 
 // Recorded edits: a long modified file, a short one and an added one.

@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { expect, screen, waitFor } from 'storybook/test';
 import { cdp } from 'vitest/browser';
 import { recordedFile } from '../../../../mocks/feed-edit-mock';
-import { changesProps } from './session-changes-props.mocks';
+import { changesProps } from '../../../features/changes/view/changes-story.mocks';
 import {
   atEnd,
   boxesOnScreen,

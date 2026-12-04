@@ -2,7 +2,7 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
 import { expect } from 'storybook/test';
-import type { ChangesStoryFixture } from './session-changes-props.mocks';
+import type { ChangesStoryFixture } from '../../../features/changes/view/changes-story.mocks';
 import {
   atEnd,
   boxesOnScreen,

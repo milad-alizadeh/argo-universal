@@ -2,7 +2,7 @@ import { layoutWidths } from '@repo/kit/mocks/story-layout';
 import { expect, screen, waitFor } from 'storybook/test';
 import type { FileDiff } from '#features/feed';
 import { recordedFile } from '../../../../mocks/feed-edit-mock';
-import { changesProps } from './session-changes-props.mocks';
+import { changesProps } from '../../../features/changes/view/changes-story.mocks';
 
 const branchNames = [
   'main',
@@ -71,6 +71,32 @@ export const longPatchChanges = changesProps([
     hunks: [{ header: `@@ -0,0 +1,${longPatchLines} @@`, lines: longLines }],
   },
 ]);
+
+// Explicit fixture states: the view must not request all 600 lines as soon as it opens the file.
+const longPatchPage = (start: number, end: number): FileDiff['hunks'] => [
+  {
+    header: `@@ -0,0 +1,${longPatchLines} @@`,
+    lines: longLines.slice(start, end),
+  },
+];
+
+const firstPatchPage = longPatchPage(0, 80);
+
+const secondPatchPage = longPatchPage(80, 160);
+
+export const longPatchDiffs = [
+  { [longPatchPath]: { pages: [firstPatchPage], more: true } },
+  { [longPatchPath]: { pages: [firstPatchPage, secondPatchPage], more: true } },
+  {
+    [longPatchPath]: {
+      pages: [
+        firstPatchPage,
+        secondPatchPage,
+        longPatchPage(160, longPatchLines),
+      ],
+    },
+  },
+];
 
 export const noChanges = changesProps([]);
 

@@ -1,4 +1,4 @@
-import { changesProps } from './session-changes-props.mocks';
+import { changesProps } from '../../../features/changes/view/changes-story.mocks';
 
 export const binaryPath =
   '/repo/assets/illustrations/a-very-long-binary-filename-for-the-inspector.png';

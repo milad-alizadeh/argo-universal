@@ -1,7 +1,10 @@
 import type { ChangesSummary } from '@repo/contracts';
 import { type JSX, useSyncExternalStore } from 'react';
 import type { FileDiff } from '#features/feed';
-import { changesProps, useChangesStory } from './session-changes-props.mocks';
+import {
+  changesProps,
+  useChangesStory,
+} from '../../../features/changes/view/changes-story.mocks';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { idleSession } from './session-detail-view.mocks';
 

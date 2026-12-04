@@ -2,6 +2,7 @@ import { useState, type JSX } from 'react';
 import { View } from 'react-native';
 import { fn } from 'storybook/test';
 import { SubagentFeed, useSessionPanels } from '#features/sessions';
+import { useChangesStory } from '../../../features/changes/view/changes-story.mocks';
 import {
   sessionShells,
   runningShell,
@@ -13,7 +14,6 @@ import {
   runningSubagent,
   subagentNow,
 } from '../../../features/sessions/components/subagent-list/subagent-list.mocks';
-import { useChangesStory } from './session-changes-props.mocks';
 import { manyChanges } from './session-changes.test.mocks';
 import { SessionInspector } from './session-inspector';
 

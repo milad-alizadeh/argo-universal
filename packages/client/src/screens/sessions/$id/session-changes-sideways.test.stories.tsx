@@ -3,7 +3,7 @@ import { layoutWidths } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
 import { expect, fireEvent, screen } from 'storybook/test';
-import { changesProps } from './session-changes-props.mocks';
+import { changesProps } from '../../../features/changes/view/changes-story.mocks';
 import { settleChanges } from './session-changes-settle.test.mocks';
 import {
   ChangesInspectorStory,
@@ -24,6 +24,7 @@ const wideLines = 60;
 const linesPerPage = 20;
 
 const wide = wideFile(widePath, wideLines);
+
 const [hunk] = wide.hunks;
 
 if (!hunk)

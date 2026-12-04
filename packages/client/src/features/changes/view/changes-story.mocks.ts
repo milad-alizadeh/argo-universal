@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
-import type { ChangesViewProps } from '#features/changes';
 import type { FileDiff } from '#features/feed';
 import {
   compared,
   initialChangesState,
   markedViewed,
   setOpen,
-} from '../../../features/changes/state/changes-state';
-import { uniqueChangedFiles } from '../../../features/changes/view/changes-files';
+} from '../state/changes-state';
+import { uniqueChangedFiles } from './changes-files';
+import type { ChangesViewProps } from './changes-view-props';
 
 type StoryFile = FileDiff & { binary?: boolean };
 
@@ -52,6 +52,7 @@ export function useChangesStory(
   fixture: ChangesStoryFixture,
 ): ChangesViewProps {
   const [state, update] = useState(initialChangesState);
+
   const actions = useMemo<
     Pick<
       ChangesViewProps,
@@ -59,17 +60,19 @@ export function useChangesStory(
     >
   >(
     () => ({
-      onComparisonChange: (comparison) =>
+      onComparisonChange: (comparison): void =>
         update((current) => compared(current, comparison)),
-      onViewedChange: (path, viewed) =>
+      onViewedChange: (path, viewed): void =>
         update((current) => markedViewed(current, path, viewed)),
-      onOpenChange: (path, open) =>
+      onOpenChange: (path, open): void =>
         update((current) => setOpen(current, path, open)),
     }),
     [update],
   );
+
   const viewed = useMemo(() => Object.keys(state.viewed), [state.viewed]);
   const { otherComparison, ...props } = fixture;
+
   const drawn =
     state.comparison.kind === 'main' ? props : (otherComparison ?? props);
 

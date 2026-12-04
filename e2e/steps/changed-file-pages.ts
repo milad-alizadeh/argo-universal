@@ -34,6 +34,7 @@ Then(
   'the last changed file appears only after scrolling to the next page',
   async ({ page }) => {
     const list = greetingDiff(page);
+
     const last = list.getByRole('button', {
       name: `Diff for ${numberedFile(64)}`,
       exact: true,
