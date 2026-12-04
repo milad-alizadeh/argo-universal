@@ -39,11 +39,11 @@ const sessionConfigExample = {
 
 const catalogIntroduction =
   'Argo Operations (`?` marks optional params). Call simple Operations directly with operation_run. ' +
-  'Leave out sessionId and projectId to act on your own Session and Project. ' +
+  'Omit sessionId and projectId to use your own. ' +
   'session.new starts with your Agent in the Project\'s Checkout choice. Prompt: [{"type":"text","text":"…"}]. ' +
   `Configuration override: ${JSON.stringify(sessionConfigExample)}. Use IDs and values offered by the target Agent. ` +
   'Before passing unfamiliar nested params, call operation_list with {"id":"operation.id"} for its input schema. ' +
-  'Use filter to find Operations by intent, including Plugin Operations.';
+  'Filter by intent to find Operations, including Plugins.';
 
 // Operations the catalog leaves out besides the App-only ones, such as the checklist's while the person has it off.
 export type CatalogChoices = { hidden?: ReadonlySet<string> };
