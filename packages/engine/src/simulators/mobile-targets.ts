@@ -103,6 +103,7 @@ function configuredApp(
 function explicit({ checkoutPath, apps, file, rows }: TargetSources): Found[] {
   return file.configurations.flatMap((configuration) => {
     const command = configuration.command.trim();
+
     const servesMetro =
       startsMetro(command) && !launchesElsewhere.test(command);
 
@@ -279,7 +280,7 @@ function scripts(sources: TargetSources): Found[] {
 }
 
 const iosPriority = (target: PlayTarget): number =>
-  target.buildCommand !== undefined ? 2 : Number(target.id.endsWith(':ios'));
+  target.buildCommand === undefined ? Number(target.id.endsWith(':ios')) : 2;
 
 const discoveredCommands: Record<MobileApp['kind'], string> = {
   expo: 'npx expo start --dev-client --port $PORT',
