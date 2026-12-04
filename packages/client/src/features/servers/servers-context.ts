@@ -6,7 +6,14 @@ import { showsServer } from './servers-store';
 export interface AppServers {
   servers: readonly AppServer[];
   lookingAt: string;
-  look: (id: string, options?: { keepPage?: boolean }) => void;
+  /*
+   * `open` runs once the Server's screens are mounted, at once when the App already looks at it: a navigation to a
+   * page on that Server goes there, since the screens a switch replaces would drop it.
+   */
+  look: (
+    id: string,
+    options?: { keepPage?: boolean; open?: () => void },
+  ) => void;
   add: (server: KnownServer) => void;
   remove: (id: string, onSameServer?: () => void) => void;
 }

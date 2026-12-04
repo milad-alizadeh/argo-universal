@@ -177,25 +177,25 @@ export const ShowsAProjectAddedElsewhereWithItsSession: Story = {
   },
 };
 
-// The App holds a Connection to two Macs, so the list draws both Macs' Sessions together, newest first (ADR-0022).
-export const ListsEveryServersSessionsTogether: Story = {
+// The App holds a Connection to two Macs and reads each one's Sessions once, showing this computer's first (ADR-0022).
+export const ReadsEveryServerAndShowsThisComputerFirst: Story = {
   play: async ({ mount, canvasElement }) => {
     const fixture = twoServerFixture();
 
     await mount(<TwoServerSessionListPreview fixture={fixture} />);
     const canvas = within(canvasElement);
 
-    await expect(
-      await canvas.findAllByText(miniSession.title),
-    ).not.toHaveLength(0);
     await expect(await canvas.findAllByText(firstTitle)).not.toHaveLength(0);
-    await expect(fixture.macMini.listReads()).toBe(1);
+    await waitFor(() => expect(fixture.macMini.listReads()).toBe(1));
+    await expect(canvas.queryAllByText(miniSession.title)).toHaveLength(0);
   },
 };
 
+// Two Servers with the same Project each list it under their own tab, never merged into one.
 export const SameProjectOnTwoPairedServers: Story = {
   play: async ({ mount, canvasElement }) => {
     const fixture = twoServerFixture(true);
+    const project = projectsList[0]?.name;
 
     await mount(<TwoServerSessionListPreview fixture={fixture} pairedPhone />);
     const canvas = within(canvasElement);
@@ -205,17 +205,25 @@ export const SameProjectOnTwoPairedServers: Story = {
 
       await expect(
         list.getByRole('button', {
-          name: (name) => name.startsWith(`${firstTitle}, MacBook Pro,`),
+          name: (name) => name.startsWith(firstTitle),
         }),
       ).toBeVisible();
+      await expect(list.getAllByRole('button', { name: project })).toHaveLength(
+        1,
+      );
+    });
+
+    await userEvent.click(
+      await canvas.findByRole('tab', { name: /^Mac mini/ }),
+    );
+
+    await waitFor(async () => {
       await expect(
-        list.getByRole('button', {
-          name: /Research · GPT-Live voice accent, Mac mini/,
-        }),
+        canvas.getByRole('button', { name: new RegExp(miniSession.title) }),
       ).toBeVisible();
       await expect(
-        list.getAllByRole('button', { name: projectsList[0]?.name }),
-      ).toHaveLength(2);
+        canvas.getAllByRole('button', { name: project }),
+      ).toHaveLength(1);
     });
     await expect(fixture.macBookPro.listReads()).toBe(1);
     await expect(fixture.macMini.listReads()).toBe(1);
@@ -254,6 +262,7 @@ export const StartsNewSessionOnTheSelectedServer: Story = {
       name: 'New Session',
     });
 
+    // This computer's tab is open first, and the App already looks at it.
     await userEvent.click(newSession);
     await expect(calls).toEqual([openNewSession]);
     calls.length = 0;
@@ -271,13 +280,9 @@ export const FiltersSessionsByServer: Story = {
   play: async ({ mount, canvasElement }) => {
     await mount(<TwoServerSessionListPreview fixture={twoServerFixture()} />);
     const canvas = within(canvasElement);
-    const all = await canvas.findByRole('tab', { name: /^All$/ });
+    await expect(canvas.queryByRole('tab', { name: /^All$/ })).toBeNull();
     const mini = await canvas.findByRole('tab', { name: /^Mac mini/ });
     const local = await canvas.findByRole('tab', { name: /^This computer/ });
-
-    const remoteRow = await canvas.findByRole('button', {
-      name: /Research · GPT-Live voice accent, Mac mini/,
-    });
 
     const [localRow] = await canvas.findAllByRole('button', {
       name: (name) => name.startsWith(firstTitle),
@@ -285,13 +290,14 @@ export const FiltersSessionsByServer: Story = {
 
     if (!localRow) throw new Error('Recorded catalog needs a local Session');
 
-    await expect(all).toHaveAttribute(selectedAttribute, 'true');
+    // Each Server has one tab and the list opens on this computer's.
+    await expect(local).toHaveAttribute(selectedAttribute, 'true');
     await expect(
       canvas.queryByRole('tab', { name: /^MacBook Pro/ }),
     ).toBeNull();
-    await expect(within(remoteRow).queryByText('Mac mini')).toBeNull();
-    await expect(within(localRow).queryByText('MacBook Pro')).toBeNull();
-    await expect(localRow).not.toHaveAccessibleName(/MacBook Pro/);
+    await expect(
+      canvas.queryByRole('button', { name: new RegExp(miniSession.title) }),
+    ).toBeNull();
 
     await userEvent.click(mini);
     await expect(mini).toHaveAttribute(selectedAttribute, 'true');
@@ -317,11 +323,8 @@ export const FiltersSessionsByServer: Story = {
       ).toBeNull(),
     );
 
-    await userEvent.keyboard('{Home}');
-    await expect(all).toHaveFocus();
-    await expect(all).toHaveAttribute(selectedAttribute, 'true');
-    await expect(
-      await canvas.findAllByRole('button', { name: new RegExp(firstTitle) }),
-    ).not.toHaveLength(0);
+    await userEvent.keyboard('{End}');
+    await expect(mini).toHaveFocus();
+    await expect(mini).toHaveAttribute(selectedAttribute, 'true');
   },
 };

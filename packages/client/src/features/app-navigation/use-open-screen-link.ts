@@ -19,7 +19,10 @@ type Queries = {
   learnOtherServers: OtherServerLinks['learn'];
 };
 
-type Moves = { navigate: Navigate; lookAt: (serverId: string) => void };
+type Moves = {
+  navigate: Navigate;
+  lookAt: ReturnType<typeof useLookAtForNavigation>;
+};
 
 const notOpened = `${productName} could not open that link.`;
 
@@ -70,9 +73,9 @@ function present(outcome: OpenLinkOutcome, { navigate, lookAt }: Moves): void {
 
   // A link for another Server the App holds opens through the `/open` route once the App looks at that Server.
   if (outcome.status === 'look') {
-    lookAt(outcome.serverId);
+    const { href } = outcome;
 
-    return navigate(outcome.href);
+    return lookAt(outcome.serverId, () => navigate(href));
   }
 
   showToast({

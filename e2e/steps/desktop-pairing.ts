@@ -5,29 +5,40 @@ import { addressBeyondLoopback } from '../network-probe';
 import { startOwnServer } from '../own-server';
 import { connectOwner, type Owner, watchForDevice } from '../owner';
 import { test as base } from './fixtures';
+import { agentId } from './scenario-agents';
+import { openSession } from './session-switching';
 
 type PairingTarget = {
   owner: Owner;
   port: number;
   unhandled: string[];
+  // What the page threw and did not catch, such as a CancelledError.
+  thrown: string[];
 };
 
 export const test = base.extend<{ pairingTarget: PairingTarget }>({
-  pairingTarget: async ({ page }, use, testInfo) => {
+  pairingTarget: async ({ page, mockAgents }, use, testInfo) => {
     const server = await startOwnServer(
       testInfo.outputPath('second-server'),
-      {},
+      mockAgents,
     );
 
     const owner = connectOwner(server.serverUrl);
     const unhandled: string[] = [];
+    const thrown: string[] = [];
+    page.on('pageerror', (error) =>
+      thrown.push(`${error.name}: ${error.message}`),
+    );
     page.on('console', (message) => {
+      if (message.type() === 'error' && message.text().includes('Uncaught'))
+        thrown.push(message.text());
+
       if (message.text().includes('was not handled by any navigator'))
         unhandled.push(message.text());
     });
 
     try {
-      await use({ owner, port: server.port, unhandled });
+      await use({ owner, port: server.port, unhandled, thrown });
     } finally {
       owner.close();
       await server.stop();
@@ -35,7 +46,7 @@ export const test = base.extend<{ pairingTarget: PairingTarget }>({
   },
 });
 
-const { Then, When } = createBdd(test);
+const { Given, Then, When } = createBdd(test);
 
 const sessionsUrl = 'app://app/sessions';
 
@@ -211,3 +222,108 @@ async function showServer(page: Page, detail: string): Promise<void> {
     .click();
   await expect(page).toHaveURL(sessionsUrl);
 }
+
+// A Session the second Server's owner started there, before this App pairs with it.
+Given(
+  'a second Server with a Session named {string}',
+  async ({ pairingTarget: { owner } }, title: string) => {
+    const [project] = await owner.client.project.list.query({});
+
+    if (!project) throw new Error('The second Server has no Project');
+
+    await owner.client.session.new.mutate({
+      projectId: project.id,
+      agent: agentId(1),
+      checkout: { type: 'main' },
+      configOptions: [],
+      prompt: [{ type: 'text', text: title }],
+    });
+  },
+);
+
+When(
+  'I pair with the second Server from the desktop Servers page',
+  async ({ page, pairingTarget: { owner, port } }) => {
+    await page.goto(new URL('/settings/servers', page.url()).href);
+    await addServer(page).click();
+    await owner.client.network.setLocalAccess.mutate({ enabled: true });
+
+    const host = await addressBeyondLoopback(port);
+    const { invite } = await owner.client.pairing.mint.mutate();
+
+    await approvePairing(owner, () =>
+      submitCode(page, { address: `${host}:${port}`, ticket: invite.ticket }),
+    );
+    await expect(page).toHaveURL(sessionsUrl);
+  },
+);
+
+const thisComputer = /^This computer/;
+
+// Both Servers run on this Mac, so the second one reports the same computer name; its tab is the one that is not This computer's.
+const serverTab = (page: Page, own: boolean): Locator =>
+  own
+    ? page.getByRole('tab', { name: thisComputer })
+    : page.getByRole('tab').filter({ hasNotText: thisComputer });
+
+async function openInTab(
+  page: Page,
+  title: string,
+  own: boolean,
+): Promise<void> {
+  const tab = serverTab(page, own);
+
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await openSession(page, title);
+}
+
+When(
+  "I open the Session {string} in the second Server's tab",
+  async ({ page }, title: string) => openInTab(page, title, false),
+);
+
+When(
+  "I open the Session {string} in This computer's tab",
+  async ({ page }, title: string) => openInTab(page, title, true),
+);
+
+const failedToOpen = "Couldn't open the Session";
+
+// The failure toast shows only for a moment, so the page itself notes each one it draws.
+When('I watch for errors while I switch Servers', async ({ page }) => {
+  await page.evaluate((title) => {
+    const { body } = document;
+
+    body.dataset.openFailures = '';
+    new MutationObserver(() => {
+      const at = body.innerText.indexOf(title);
+
+      if (at >= 0)
+        body.dataset.openFailures += body.innerText.slice(at, at + 120);
+    }).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  }, failedToOpen);
+});
+
+Then(
+  'no Session failed to open and nothing was thrown',
+  async ({ page, pairingTarget: { thrown } }) => {
+    const failures = await page.evaluate(
+      () => document.body.dataset.openFailures,
+    );
+
+    expect(failures).toBe('');
+    expect(thrown).toEqual([]);
+  },
+);
+
+When(
+  "I show This computer's Sessions from its Server page",
+  async ({ page }) => {
+    await showServer(page, 'app://app/settings/servers/server-device');
+  },
+);

@@ -12,6 +12,7 @@ import {
 import { useTRPCClient } from './features/connection/api/trpc/context';
 import { DesktopConversationProvider } from './features/conversation';
 import { useAppServers } from './features/servers';
+import { useServerScope } from './lib/product/server-scope';
 import {
   currentReport,
   recordScreenCache,
@@ -48,6 +49,7 @@ export function ConnectionMock({
       <ControlButtonsMock {...controls} />
       <ProvidersMock {...controls} strictMode={strictMode} />
       <ConnectionReportMock />
+      <OpenedOnMock />
     </View>
   );
 }
@@ -102,6 +104,7 @@ function ProvidersMock(props: ProvidersMockProps): React.JSX.Element | null {
     <AppProviders serverUrl={props.serverUrl} openServer={openOverMockSocket}>
       <LookAtKeptServerMock />
       <ScreenMock />
+      <ScreenServerMock />
     </AppProviders>
   ) : null;
 
@@ -112,7 +115,47 @@ function ProvidersMock(props: ProvidersMockProps): React.JSX.Element | null {
   );
 }
 
-// Looks at the Server this Device paired with, as the Servers page does.
+// The Server whose screens are mounted now, as a page that a navigation opens would read it.
+let mountedScreensServer: string | undefined;
+
+// Where the page opened, kept outside AppProviders, whose screens a Server switch remounts.
+let openedOn: string | undefined;
+
+const openedListeners = new Set<() => void>();
+
+const subscribeOpened = (listener: () => void): (() => void) => {
+  openedListeners.add(listener);
+
+  return () => openedListeners.delete(listener);
+};
+
+const recordOpened = (): void => {
+  openedOn = mountedScreensServer;
+
+  for (const listener of openedListeners) listener();
+};
+
+function OpenedOnMock(): React.JSX.Element | null {
+  const server = useSyncExternalStore(subscribeOpened, () => openedOn);
+
+  return server === undefined ? null : <Text>{`Opened on: ${server}`}</Text>;
+}
+
+function ScreenServerMock(): null {
+  const { id } = useServerScope();
+
+  useEffect(() => {
+    mountedScreensServer = id;
+    openedOn = undefined;
+  }, [id]);
+
+  return null;
+}
+
+/*
+ * Looks at the Server this Device paired with, as the Servers page does, and opens a page there as a Session row
+ * does: the page must open on that Server's screens, not on the ones the switch is replacing.
+ */
 function LookAtKeptServerMock(): React.JSX.Element {
   const { look, servers } = useAppServers();
 
@@ -121,11 +164,18 @@ function LookAtKeptServerMock(): React.JSX.Element {
       {servers
         .filter((server) => !server.serverDevice)
         .map(({ id, name }) => (
-          <ButtonMock
-            key={id}
-            label={`Look at ${name}`}
-            onPress={() => look(id)}
-          />
+          <View key={id}>
+            <ButtonMock label={`Look at ${name}`} onPress={() => look(id)} />
+            <ButtonMock
+              label={`Open a page on ${name}`}
+              onPress={() =>
+                look(id, {
+                  keepPage: true,
+                  open: recordOpened,
+                })
+              }
+            />
+          </View>
         ))}
     </>
   );

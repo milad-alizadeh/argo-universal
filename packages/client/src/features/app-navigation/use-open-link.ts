@@ -38,7 +38,8 @@ export function useOpenLink(
   const lookingFor = outcome.status === 'look' ? outcome.serverId : undefined;
 
   useEffect(() => {
-    if (lookingFor !== undefined) lookAt(lookingFor);
+    // The route stays shown across the switch and opens the link on the Server's own screens.
+    if (lookingFor !== undefined) lookAt(lookingFor, () => {});
   }, [lookingFor, lookAt]);
 
   return outcome.status === 'look' ? waiting : outcome;
