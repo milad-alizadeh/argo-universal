@@ -1,7 +1,6 @@
 import type { Conversation } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import { startConversationWork } from '#mocks/conversation-work';
-import { LinkReader } from './gpt-live/link-events';
 
 const microphoneBlocked = 'microphone-blocked';
 
@@ -88,12 +87,6 @@ describe('the Conversation as the App draws it', () => {
     const work = await startConversationWork([
       { prompt: job, messages: [], holdUntil: release.promise },
     ]);
-    const reader = new LinkReader();
-    const turn = { id: 'person-1', role: 'user' };
-    const report = (type: string): void => {
-      for (const event of reader.read(JSON.stringify({ type, turn })))
-        work.provider.call.emit(event);
-    };
 
     try {
       await work.start();
@@ -101,11 +94,11 @@ describe('the Conversation as the App draws it', () => {
       await expect
         .poll(() => callOf(work))
         .toMatchObject({ state: 'thinking' });
-      report('turn.created');
+      work.provider.call.emit({ type: 'person.speaking', speaking: true });
       await expect
         .poll(() => callOf(work))
         .toMatchObject({ state: 'listening' });
-      report('turn.done');
+      work.provider.call.emit({ type: 'person.speaking', speaking: false });
       await expect
         .poll(() => callOf(work))
         .toMatchObject({ state: 'thinking' });

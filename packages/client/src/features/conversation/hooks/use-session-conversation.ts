@@ -10,6 +10,8 @@ import { useConversationConnection } from '../stores/conversation-connection-con
 import {
   placedConversation,
   placingConversationId,
+  usePlacedConversation,
+  withPlacedConversation,
 } from '../stores/placed-conversation';
 import type { ConversationConnection } from '../types/conversation-connection';
 import {
@@ -19,7 +21,7 @@ import {
 } from '../utils/session-conversation';
 import type { SessionPageConversation } from '../utils/session-conversation-page';
 import { useSessionTitle, useStartCall } from './use-conversation-reads';
-import { useConversationStatus } from './use-conversation-status';
+import { useServerConversationStatus } from './use-conversation-status';
 import { useHeldPartials } from './use-held-partials';
 import { type SessionMutes, useSessionMutes } from './use-session-mutes';
 import { useSessionPageConversation } from './use-session-page-conversation';
@@ -95,13 +97,23 @@ function useTitleOf(
 function useInput(
   { sessionId, resumeFeed }: ConversationPage,
   connection: ConversationConnection | null,
-  status: ConversationStatus,
+  serverStatus: ConversationStatus,
 ): SessionConversationInput {
   const mutes = useSessionMutes(connection);
   const answeredConversationId = useSyncExternalStore(
     connection?.subscribe ?? noSubscription,
     connection?.conversationId ?? noAnswer,
     noAnswer,
+  );
+  const placing = usePlacedConversation();
+  const serverCall = serverStatus.conversation;
+  const awaitingAnswer =
+    serverCall &&
+    serverCall.sessionId === placing &&
+    serverCall.conversationId !== answeredConversationId;
+  const status = withPlacedConversation(
+    awaitingAnswer ? { ...serverStatus, conversation: null } : serverStatus,
+    placing,
   );
   const conversationId = status.conversation?.conversationId;
   const carriedConversationId =
@@ -133,7 +145,7 @@ export function useSessionConversation(
   page: ConversationPage,
 ): SessionPageConversation {
   const connection = useConversationConnection();
-  const status = useConversationStatus();
+  const status = useServerConversationStatus();
   const view = sessionConversation(useInput(page, connection, status));
   const partials = useHeldPartials(view.partials);
 

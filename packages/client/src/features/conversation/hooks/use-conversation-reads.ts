@@ -83,20 +83,27 @@ async function placeCall(
 ): Promise<boolean> {
   const { mutes } = placing;
   const send = sendWhileWanted(placement, placing);
+  let startedConversationId: string | undefined;
+
   await startConversation(connection, {
-    send: (offer) => {
+    send: async (offer) => {
       if (mutes) {
         connection?.setMicrophoneMuted(mutes.microphone);
         connection?.setSpeakerMuted(mutes.speaker);
       }
 
-      return send(offer);
+      const started = await send(offer);
+      startedConversationId = started.conversationId;
+      return started;
     },
     resumeFeed: placing.resumeFeed,
     signal: placement.signal,
   });
   await placing.refresh();
   placedConversation.finish(placement);
+
+  if (placement.signal.aborted && startedConversationId)
+    placing.end(placement.sessionId, startedConversationId);
 
   return !placement.signal.aborted;
 }
