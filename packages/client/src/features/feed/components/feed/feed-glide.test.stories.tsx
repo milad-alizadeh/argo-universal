@@ -22,6 +22,10 @@ import { toFeedView } from '../../view/to-feed-view';
 import { liveHeaderNow, workingHeader } from '../live-header/live-header.mocks';
 import { Feed } from './feed';
 import {
+  FirstOverflowReplayFeed,
+  replayParagraph as paragraph,
+} from './feed-first-overflow.mocks';
+import {
   afterTwoFrames,
   feedScrollId,
   markSettledMiddleOfView,
@@ -61,8 +65,6 @@ const lastRow = longTail.at(-1);
 
 if (!lastRow) throw new Error('Recorded catalog needs a Long Feed');
 
-const paragraph = (index: number): string => `Paragraph ${index} of it.`;
-
 // Each chunk is a paragraph of its own, so each one makes the answer taller.
 const answerText = (chunks: number): string =>
   Array.from({ length: chunks }, (_unused, index) => paragraph(index)).join(
@@ -86,9 +88,8 @@ interface Stream {
 const stream: Stream = { send: null, view: null };
 
 // What the Session's Feed store does with each chunk: a new view that keeps the items the chunk did not change.
-function viewAfter(chunks: number, withHistory: boolean): FeedView {
-  const history = withHistory ? longTail : [];
-  const next = toFeedView([...history, answerAfter(chunks)], longSnapshot);
+function viewAfter(chunks: number): FeedView {
+  const next = toFeedView([...longTail, answerAfter(chunks)], longSnapshot);
   stream.view = stream.view ? keepUnchangedItems(stream.view, next) : next;
 
   return stream.view;
@@ -97,14 +98,8 @@ function viewAfter(chunks: number, withHistory: boolean): FeedView {
 const renders = renderCounter();
 
 // The Long Feed with one answer that grows by a paragraph each time the story sends a chunk.
-function StreamingFeed({
-  withHistory = true,
-  initialChunks = 1,
-}: {
-  withHistory?: boolean;
-  initialChunks?: number;
-}): React.JSX.Element {
-  const [chunks, setChunks] = useState(initialChunks);
+function StreamingFeed(): React.JSX.Element {
+  const [chunks, setChunks] = useState(1);
   useEffect(() => {
     stream.send = (): void => setChunks((sent) => sent + 1);
 
@@ -118,7 +113,7 @@ function StreamingFeed({
     <Profiler id={renders.id} onRender={renders.onRender}>
       <Feed
         {...feedArgs}
-        items={viewAfter(chunks, withHistory).items}
+        items={viewAfter(chunks).items}
         liveHeader={workingHeader}
         now={liveHeaderNow}
       />
@@ -236,20 +231,13 @@ export const TheTextAboveAGrowingAnswerOnlyMovesUpAndInSteps: Story = {
 
 const paragraphsBeforeOverflow = 16;
 
-// The next paragraph overflows this viewport by only part of a line.
-const firstOverflowHeight = 590;
-
 export const TheFirstOverflowGlides: Story = {
   render: () => (
-    <div style={{ height: firstOverflowHeight, display: 'flex' }}>
-      <StreamingFeed
-        withHistory={false}
-        initialChunks={paragraphsBeforeOverflow}
-      />
-    </div>
+    <FirstOverflowReplayFeed initialParagraphs={paragraphsBeforeOverflow} />
   ),
-  play: async ({ canvas, canvasElement }) => {
-    const { scroll } = await openAtEnd(canvas, canvasElement);
+  play: async ({ canvas }) => {
+    await settleLayout('wide');
+    const scroll = await canvas.findByTestId(feedScrollId);
     const firstParagraph = await canvas.findByText(paragraph(0));
 
     // The mounted Feed fits the answer until the next paragraph forces its first scroll.
@@ -258,7 +246,8 @@ export const TheFirstOverflowGlides: Story = {
     await expect(scroll.scrollHeight).toBe(scroll.clientHeight);
     await expect(scroll.scrollTop).toBe(0);
 
-    const moves = await movesDuring(firstParagraph, () => stream.send?.());
+    const append = canvas.getByRole('button', { name: 'Append paragraph' });
+    const moves = await movesDuring(firstParagraph, () => append.click());
 
     await canvas.findByText(paragraph(paragraphsBeforeOverflow));
     await expect(scroll.scrollTop).toBeGreaterThan(0);
