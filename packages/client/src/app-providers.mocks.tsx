@@ -21,7 +21,7 @@ import {
 } from './websocket-report.mocks';
 
 // A paired Server is reached inside an encrypted channel, which a story has no network for; it is opened over the mock socket instead, since what these stories show is how many Connections the App holds.
-const openOverMockSocket = (endpoint: ServerEndpoint): OpenConnection => {
+export function openOverMockSocket(endpoint: ServerEndpoint): OpenConnection {
   const open = openConnection(
     isPaired(endpoint)
       ? { url: `ws://${endpoint.host}:${endpoint.port}` }
@@ -31,7 +31,7 @@ const openOverMockSocket = (endpoint: ServerEndpoint): OpenConnection => {
   return isPaired(endpoint)
     ? { ...open, fetch: async () => new Response() }
     : open;
-};
+}
 
 export interface ConnectionMockProps {
   strictMode?: boolean;

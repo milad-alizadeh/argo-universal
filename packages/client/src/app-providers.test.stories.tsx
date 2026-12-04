@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect } from 'storybook/test';
+import {
+  clearLocalRowItems,
+  mockSessionRowRequests,
+  SessionRowProvidersMock,
+} from './app-providers-row-items.mocks';
 import { ConnectionMock, NoServerMock } from './app-providers.mocks';
 import { mockWebSocket } from './websocket-report.mocks';
 
@@ -127,5 +132,20 @@ export const DrawsItsScreensWhenNoServerIsPaired: Story = {
   render: () => <NoServerMock />,
   play: async ({ canvas }) => {
     await expect(await canvas.findByText('Pairing')).toBeVisible();
+  },
+};
+
+export const KeepsSessionRowAnswersWithTheirServer: Story = {
+  beforeEach: [keepPairedServer, mockSessionRowRequests],
+  render: () => <SessionRowProvidersMock />,
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText('Laptop issue')).toBeVisible();
+    await expect(await canvas.findByText('Studio issue')).toBeVisible();
+
+    clearLocalRowItems();
+
+    await expect(await canvas.findByText('No local issue')).toBeVisible();
+    await expect(canvas.queryByText('Laptop issue')).not.toBeInTheDocument();
+    await expect(canvas.getByText('Studio issue')).toBeVisible();
   },
 };

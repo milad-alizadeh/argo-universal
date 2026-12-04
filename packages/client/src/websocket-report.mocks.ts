@@ -10,6 +10,12 @@ export interface ConnectionReport {
   cachesScreensSaw: number;
 }
 
+type Send = (data: string) => void;
+
+type OnRequest = (url: URL, data: string, reply: Send) => void;
+
+let onRequest: OnRequest | undefined;
+
 const sockets: WebSocketMock[] = [];
 
 const statesScreensSaw = new Set<string>();
@@ -67,7 +73,7 @@ export function subscribe(listener: () => void) {
   return (): boolean => listeners.delete(listener);
 }
 
-// Stands in for the Server's end of each WebSocket: it opens at once, answers PING, and never answers a request.
+// Stands in for the Server's end of each WebSocket: it opens at once, answers PING and hands requests to the scenario.
 class WebSocketMock extends EventTarget implements WebSocket {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
@@ -129,11 +135,24 @@ class WebSocketMock extends EventTarget implements WebSocket {
   }
 
   send(data: Parameters<WebSocket['send']>[0]): void {
-    if (data !== 'PING') return;
+    if (data !== 'PING') {
+      if (typeof data === 'string')
+        onRequest?.(new URL(this.url), data, (reply) =>
+          queueMicrotask(() => this.receive(reply)),
+        );
+
+      return;
+    }
+
     setTimeout(() => {
-      if (this.readyState !== WebSocketMock.OPEN) return;
-      this.dispatchEvent(new MessageEvent('message', { data: 'PONG' }));
+      this.receive('PONG');
     });
+  }
+
+  private receive(data: string): void {
+    if (this.readyState !== WebSocketMock.OPEN) return;
+
+    this.dispatchEvent(new MessageEvent('message', { data }));
   }
 
   // Native control pongs have no JavaScript event; only the connecting-state error is observable.
@@ -159,7 +178,13 @@ class WebSocketMock extends EventTarget implements WebSocket {
 
 // Swaps the browser's WebSocket for WebSocketMock; the returned function swaps it back.
 export function mockWebSocket(): () => void {
+  return mockWebSocketRequests();
+}
+
+export function mockWebSocketRequests(respond?: OnRequest): () => void {
   const browserWebSocket = globalThis.WebSocket;
+
+  onRequest = respond;
   sockets.splice(0);
   screenSubscriptions = 0;
   statesScreensSaw.clear();
@@ -168,6 +193,7 @@ export function mockWebSocket(): () => void {
   globalThis.WebSocket = WebSocketMock;
 
   return (): void => {
+    onRequest = undefined;
     globalThis.WebSocket = browserWebSocket;
   };
 }
