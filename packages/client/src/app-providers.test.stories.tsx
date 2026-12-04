@@ -1,5 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
+import {
+  guideHref,
+  linkPreviewReads,
+  LinkPreviewProvidersMock,
+  mockLinkPreviewRequests,
+  videoTitle,
+} from './app-providers-link-previews.mocks';
 import {
   clearLocalRowItems,
   mockSessionRowRequests,
@@ -155,3 +162,52 @@ export const KeepsSessionRowAnswersWithTheirServer: Story = {
     await expect(canvas.getByText('Studio issue')).toBeVisible();
   },
 };
+
+export const FeedAndHoverShareTheVideoPreview: Story = {
+  beforeEach: () => mockLinkPreviewRequests('video'),
+  render: () => <LinkPreviewProvidersMock withVideo />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      await canvas.findByRole('button', { name: 'Play video, ' + videoTitle }),
+    ).toBeVisible();
+    await expect(linkPreviewReads()).toBe(1);
+
+    await userEvent.hover(canvas.getByRole('link', { name: 'the video' }));
+
+    const preview = await within(document.body).findByRole('dialog', {
+      name: 'Link preview',
+    });
+
+    await expect(preview).toHaveTextContent(videoTitle);
+    await expect(linkPreviewReads()).toBe(1);
+  },
+};
+
+function unavailablePreview(kind: 'null' | 'error'): Story {
+  return {
+    beforeEach: () => mockLinkPreviewRequests(kind),
+    render: () => <LinkPreviewProvidersMock />,
+    play: async ({ canvas, userEvent }) => {
+      await userEvent.hover(canvas.getByRole('link', { name: 'the guide' }));
+      await waitFor(() => expect(linkPreviewReads()).toBe(1));
+      await expect(
+        await canvas.findByText(
+          kind === 'null' ? 'Guide reply: empty' : 'Guide reply: error',
+        ),
+      ).toBeVisible();
+
+      const page = within(document.body);
+
+      await expect(await page.findByRole('tooltip')).toHaveTextContent(
+        guideHref,
+      );
+      await expect(
+        page.queryByRole('dialog', { name: 'Link preview' }),
+      ).not.toBeInTheDocument();
+    },
+  };
+}
+
+export const NullPreviewKeepsTheUrl = unavailablePreview('null');
+
+export const FailedPreviewKeepsTheUrl = unavailablePreview('error');
