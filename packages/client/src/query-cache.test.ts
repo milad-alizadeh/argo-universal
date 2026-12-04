@@ -1,11 +1,20 @@
+import { sessionHeaderSlotId } from '@repo/contracts/plugins/declared-slots';
 import type { AppRouter } from '@repo/engine/router';
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import {
+  QueryObserver,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { createTRPCClient } from '@trpc/client';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, type Mock, vi } from 'vitest';
 import type { TRPC } from '#features/connection';
 import { feedKey, snapshotKey } from './features/feed/api/feed-query';
 import { treeKey } from './features/plugins/utils/page-keys';
+import {
+  invalidatePluginState,
+  refreshLivePluginState,
+} from './features/plugins/utils/plugin-state-refresh';
 import { createQueryClient, keepServerLists } from './query-cache';
 
 const minuteMs = 60_000;
@@ -89,6 +98,68 @@ describe('a kept Server list', () => {
     expect(options.staleTime).toBeUndefined();
     expect(options.gcTime).toBeUndefined();
   });
+});
+
+const pluginReads = [
+  [
+    'Plugin catalog',
+    (trpc: TRPC): QueryKey => trpc.plugin.list.queryOptions().queryKey,
+  ],
+  [
+    'Plugin declarations',
+    (trpc: TRPC): QueryKey =>
+      trpc.plugins.declared.queryOptions({ slotId: sessionHeaderSlotId })
+        .queryKey,
+  ],
+] as const;
+
+type ScreenQuery = {
+  client: QueryClient;
+  trpc: TRPC;
+  options: { queryKey: QueryKey; queryFn: Mock<() => Promise<string>> };
+};
+
+describe.each(pluginReads)('%s', (_name, keyOf) => {
+  function screenQuery(): ScreenQuery {
+    const client = createQueryClient();
+    const trpc = procedures(client);
+    keepServerLists(client, trpc);
+    onTestFinished(() => client.clear());
+
+    const queryFn = vi.fn<() => Promise<string>>(async () => 'original');
+    const options = { queryKey: keyOf(trpc), queryFn };
+
+    return { client, trpc, options };
+  }
+
+  it('reuses the previous screen’s answer when the next screen mounts', async () => {
+    const { client, options } = screenQuery();
+
+    await client.fetchQuery(options);
+    const nextScreen = new QueryObserver(client, options);
+    onTestFinished(nextScreen.subscribe(() => {}));
+
+    expect(options.queryFn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['live update', refreshLivePluginState],
+    ['Settings save', invalidatePluginState],
+  ] as const)(
+    'reads a warm answer again after a %s',
+    async (_change, refresh) => {
+      const { client, trpc, options } = screenQuery();
+
+      await client.fetchQuery(options);
+      const screen = new QueryObserver(client, options);
+      onTestFinished(screen.subscribe(() => {}));
+      options.queryFn.mockResolvedValue('updated');
+
+      await refresh(client, trpc);
+
+      expect(screen.getCurrentResult().data).toBe('updated');
+    },
+  );
 });
 
 it('keeps a Feed and its snapshot without ever going stale, far longer than ten minutes', () => {
