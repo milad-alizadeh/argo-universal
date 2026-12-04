@@ -1,6 +1,6 @@
 import { requireNativeView } from 'expo';
 import type { ReactElement } from 'react';
-import { StyleSheet, type ViewProps } from 'react-native';
+import { StyleSheet, View, type ViewProps } from 'react-native';
 import { useUniwind } from 'uniwind';
 import { VoiceGlowFrame } from './voice-glow-frame';
 import { type VoiceGlowProps, voiceGlowFadeHeight } from './voice-glow-props';
@@ -16,7 +16,11 @@ const styles = StyleSheet.create({
   },
 });
 
-// Android draws the stock Compose glow behind the Composer.
+/*
+ * Android draws the stock Compose glow's phone preset. Anchored at the screen's bottom edge, its canvas is the
+ * whole stage and past it to the screen edge, square at the corners, so the light rises from the edge and blooms
+ * with the voice with no edge of its own.
+ */
 export function VoiceGlow({
   active,
   children,
@@ -27,10 +31,6 @@ export function VoiceGlow({
 
   const anchored = bottomCover !== undefined && children == null;
 
-  const cover = anchored
-    ? bottomCover + voiceGlowFadeHeight + bottomExtension
-    : bottomCover;
-
   const glow = (
     <NativeVoiceGlow
       active={active === true}
@@ -40,8 +40,18 @@ export function VoiceGlow({
     />
   );
 
+  if (anchored)
+    return (
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { bottom: -bottomExtension }]}
+      >
+        {glow}
+      </View>
+    );
+
   return (
-    <VoiceGlowFrame cover={cover} bottomExtension={bottomExtension} glow={glow}>
+    <VoiceGlowFrame cover={bottomCover} bottomExtension={0} glow={glow}>
       {children}
     </VoiceGlowFrame>
   );

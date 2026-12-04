@@ -49,13 +49,15 @@ function ComposerPhonePlan(layout: PlanLayout): React.JSX.Element | null {
   return hasPhoneTray(layout) ? <ComposerPhonePills {...layout} /> : null;
 }
 
-// The row reports its height for the Feed fade; its horizontal ScrollView must not grow vertically on native.
+/*
+ * The row reports its height for the Feed fade; its horizontal ScrollView must not grow vertically on native. The
+ * scroller runs out past the column's 16-point phone gutter to the screen's edges, so a pill that does not fit slides
+ * under the edge rather than being cut flat at the gutter; its content keeps the gutter and the row's own 8 as
+ * padding, so the pills still start where they did.
+ */
 function ComposerPhonePills(layout: PlanLayout): React.JSX.Element {
   return (
-    <View
-      className="max-w-full pb-1 web:z-2"
-      onLayout={useReportComposerPills()}
-    >
+    <View className="-mx-4 pb-1 web:z-2" onLayout={useReportComposerPills()}>
       <ScrollView {...phoneScrollProps}>
         {layout.props.phonePill}
         <ComposerPlans {...layout} />
@@ -70,7 +72,7 @@ const phoneScrollProps = {
   horizontal: true,
   showsHorizontalScrollIndicator: false,
   contentContainerClassName:
-    'min-h-7 flex-grow flex-row items-center justify-center gap-2 px-2 py-2',
+    'min-h-7 flex-grow flex-row items-center justify-center gap-2 px-6 py-2',
 } as const;
 
 function PhoneWorkChips(layout: PlanLayout): React.JSX.Element | null {
