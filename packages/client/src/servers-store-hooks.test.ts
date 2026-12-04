@@ -58,7 +58,11 @@ it('opens the new Server cache when its re-pairing is published', async () => {
 
   const stop = store.subscribe(() => {
     if (store.getSnapshot().lookingAt === studio.key)
-      keep(createServerQueryClient(studio.key), address, fresh);
+      keep(
+        { client: createServerQueryClient(studio.key), serverId: studio.key },
+        address,
+        fresh,
+      );
   });
 
   store.add(studio);
@@ -67,7 +71,7 @@ it('opens the new Server cache when its re-pairing is published', async () => {
   await vi.waitFor(async () =>
     expect(
       await createServerQueryClient(studio.key).fetchQuery(
-        loadingTreeQuery(address),
+        loadingTreeQuery(studio.key, address),
       ),
     ).toEqual(fresh),
   );

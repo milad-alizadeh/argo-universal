@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { useConnection, useTRPC, useTRPCClient } from '#features/connection';
 import type { EmptySessionPorts } from '#features/sessions';
+import { useServerScope } from '#lib/product/server-scope';
 
 export type EmptySessionDraftPorts = Pick<
   EmptySessionPorts,
@@ -25,6 +26,7 @@ export function useEmptySessionPorts({
   forgetSentDraft,
 }: EmptySessionDraftPorts): EmptySessionPorts {
   const client = useTRPCClient();
+  const { id: server } = useServerScope();
   const queryClient = useQueryClient();
   const projects = useTRPC().project.list.queryFilter();
 
@@ -38,7 +40,7 @@ export function useEmptySessionPorts({
     },
     // The shown New Session becomes the Session by its params alone: the same screen, no new page, and its Project and draft left behind.
     handOff: (id) =>
-      router.setParams({ id, projectId: undefined, draft: undefined }),
+      router.setParams({ id, server, projectId: undefined, draft: undefined }),
     clearDraft: useCurrentDraftClear(clearDraft),
     forgetSentDraft,
     connectionState: useConnection().state,

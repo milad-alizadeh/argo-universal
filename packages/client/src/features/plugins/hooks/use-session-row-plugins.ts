@@ -11,6 +11,7 @@ import type {
   SessionsListPlugins,
 } from '#features/sessions';
 import { useSlotChoices } from '#features/settings';
+import { useServerScope } from '#lib/product/server-scope';
 import {
   keepRowAnswers,
   rowAnswerQuery,
@@ -38,6 +39,7 @@ function rowsIn(
 function useRowSubscription(contexts: RowContext[]): void {
   const trpc = useTRPC();
   const cache = useQueryClient();
+  const { id: serverId } = useServerScope();
   const focused = useAppFocused();
 
   const options = trpc.plugins.slotItems.subscriptionOptions(
@@ -53,7 +55,7 @@ function useRowSubscription(contexts: RowContext[]): void {
       options.subscribe({
         ...handlers,
         onData: (items) => {
-          keepRowAnswers(cache, contexts, items);
+          keepRowAnswers({ client: cache, serverId }, contexts, items);
           handlers.onData?.(items);
         },
       }),
@@ -87,10 +89,11 @@ function useRows(
   contexts: RowContext[],
 ): ReadonlyMap<string, SessionRowPlugins> {
   const draw = useRowDrawing();
+  const { id: serverId } = useServerScope();
 
   const rows = useQueries({
     queries: contexts.map((context) => ({
-      ...rowAnswerQuery(context),
+      ...rowAnswerQuery(serverId, context),
       select: draw,
     })),
     combine: (answers) =>

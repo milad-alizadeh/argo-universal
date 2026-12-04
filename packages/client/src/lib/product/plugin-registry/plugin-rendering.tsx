@@ -17,6 +17,7 @@ export type OnPageCall = (
 
 export interface RenderContext {
   key: string;
+  serverId: string;
   openPage: OpenPluginPage;
   pluginId?: string;
   controls: PluginControls;

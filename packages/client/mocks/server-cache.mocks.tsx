@@ -5,7 +5,6 @@ import type { AsyncStorage as PersisterStorage } from '@tanstack/query-persist-c
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { createTRPCClient, type TRPCClient } from '@trpc/client';
 import { observable, type Observer } from '@trpc/server/observable';
-import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import type { JSX } from 'react';
 import {
   type Connection,
@@ -16,6 +15,7 @@ import {
   useTRPC,
 } from '#features/connection';
 import { useSessionListUpdates } from '#features/sessions';
+import { ownServerId } from '#lib/product/server-scope';
 import { ConnectionBanner } from '../src/features/connection/components/connection-banner/connection-banner';
 import { feedKey, snapshotKey } from '../src/features/feed/api/feed-query';
 import { useSessionFeed } from '../src/features/feed/hooks/use-session-feed';
@@ -27,36 +27,36 @@ import { serverQueryPersister } from '../src/features/servers/server-cache-store
 import { createQueryClient, keepServerLists } from '../src/query-cache';
 import { restoreFromDevice } from '../src/server-cache';
 import { page, streamed } from './feed-state.mocks';
+import { keyedTrpc } from './keyed-trpc.mocks';
 
 const sessionId = 'session-1';
 
-const serverId = 'story-server';
+const serverId = ownServerId;
 
 const noop = (): void => {};
 
 // What an App that has run before left on the Device: a Feed seen at revision 0, its snapshot and the Session list.
 function seededDevice(storage: PersisterStorage): Promise<void[]> {
-  const seeding = createQueryClient();
+  const seeding = createQueryClient(ownServerId);
 
-  const trpc = createTRPCOptionsProxy<AppRouter>({
-    client: createTRPCClient<AppRouter>({ links: [] }),
-    queryClient: seeding,
-  });
+  const trpc = keyedTrpc(createTRPCClient<AppRouter>({ links: [] }), seeding);
 
   const persister = serverQueryPersister(serverId, { storage });
   const listKey = trpc.session.list.queryOptions({ archived: false }).queryKey;
 
   seeding.setQueryData(listKey, activeSessions);
   seeding.setQueryData(
-    feedKey(sessionId),
+    feedKey(ownServerId, sessionId),
     mergeNewestPage(emptyFeed, page([], 0)),
   );
-  seeding.setQueryData(snapshotKey(sessionId), streamed.snapshot);
+  seeding.setQueryData(snapshotKey(ownServerId, sessionId), streamed.snapshot);
 
   return Promise.all(
-    [listKey, feedKey(sessionId), snapshotKey(sessionId)].map((queryKey) =>
-      persister.persistQueryByKey(queryKey, seeding),
-    ),
+    [
+      listKey,
+      feedKey(ownServerId, sessionId),
+      snapshotKey(ownServerId, sessionId),
+    ].map((queryKey) => persister.persistQueryByKey(queryKey, seeding)),
   );
 }
 
@@ -158,11 +158,11 @@ export function serverCacheFixture(
   state: ConnectionState,
   mode: DeviceMode,
 ): ServerCacheFixture {
-  const queryClient = createQueryClient();
+  const queryClient = createQueryClient(ownServerId);
   const kept = device(mode);
   const asked: Asked = { opened: [], listUpdates: 0 };
   const client = unreachableClient(asked);
-  const trpc = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
+  const trpc = keyedTrpc(client, queryClient);
 
   keepServerLists(queryClient, trpc);
 
@@ -219,6 +219,7 @@ export function ServerCachePreview({
         <TRPCProvider
           trpcClient={fixture.client}
           queryClient={fixture.queryClient}
+          keyPrefix={ownServerId}
         >
           <Screens />
         </TRPCProvider>

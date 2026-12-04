@@ -6,6 +6,7 @@ import {
   useOtherServersByLinkId,
 } from '#features/servers';
 import { useProjects } from '#features/settings';
+import { useServerScope } from '#lib/product/server-scope';
 import {
   type OpenLinkOutcome,
   openLinkOutcome,
@@ -31,6 +32,7 @@ export function useOpenLink(
     link: openRoutePath(segments),
     stray,
     serverId: server.data?.serverId,
+    serverHandle: useServerScope().id,
     projects: useProjects().data,
     otherServers: useOtherServersByLinkId().known,
   });

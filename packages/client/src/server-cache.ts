@@ -23,6 +23,7 @@ import {
 import { keptOnDevice } from './features/feed/api/restore-feed';
 import { keepNewestRows } from './features/feed/view/feed-state';
 import { keepLoadingTrees } from './features/plugins/stores/loading-trees';
+import { treesKey } from './features/plugins/utils/page-keys';
 import {
   expireLegacyLoadingTrees,
   serverCacheStorage,
@@ -49,15 +50,16 @@ const writeEveryMs = 2000;
 // How many Feeds a Server keeps on the Device; the ones written least recently go first, with their snapshots.
 const feedsKept = 20;
 
-const pageTreeKey = ['pluginPageTree'] as const;
-
 // The Session list, every Feed and its snapshot, and the Plugin page trees: what a screen waits on before it can draw.
-function keptKeys(trpc: TRPC): readonly (readonly unknown[])[] {
+function keptKeys(
+  trpc: TRPC,
+  serverId: string,
+): readonly (readonly unknown[])[] {
   return [
     trpc.session.list.pathKey(),
-    feedKeyPrefix,
-    snapshotKeyPrefix,
-    pageTreeKey,
+    feedKeyPrefix(serverId),
+    snapshotKeyPrefix(serverId),
+    treesKey(serverId),
   ];
 }
 
@@ -73,10 +75,13 @@ const isFeedState = (data: unknown): data is FeedState =>
   typeof data === 'object' && data !== null && 'rows' in data;
 
 // A Feed is kept as its newest page; what is older pages in again, as it does for a Session opened cold.
-function trimmed(kept: PersistedQuery): string {
+function trimmed(serverId: string, kept: PersistedQuery): string {
   const { data } = kept.state;
 
-  if (!partialMatchKey(kept.queryKey, feedKeyPrefix) || !isFeedState(data))
+  if (
+    !partialMatchKey(kept.queryKey, feedKeyPrefix(serverId)) ||
+    !isFeedState(data)
+  )
     return JSON.stringify(kept);
 
   const state = { ...kept.state, data: keepNewestRows(data, feedPageSize) };
@@ -88,7 +93,10 @@ const persisterOf = ({
   serverId,
   storage,
 }: DeviceCache): ReturnType<typeof serverQueryPersister> =>
-  serverQueryPersister(serverId, { storage, serialize: trimmed });
+  serverQueryPersister(serverId, {
+    storage,
+    serialize: (kept) => trimmed(serverId, kept),
+  });
 
 interface KeptEntry {
   key: string;
@@ -118,7 +126,9 @@ async function keepNewestFeeds({
   const entries = await keptEntries(storage);
 
   const dropped = [...entries]
-    .filter(({ queryKey }) => partialMatchKey(queryKey, feedKeyPrefix))
+    .filter(({ queryKey }) =>
+      partialMatchKey(queryKey, feedKeyPrefix(serverId)),
+    )
     .sort((a, b) => b.at - a.at)
     .slice(feedsKept)
     .map(({ queryKey }) => sessionIdOf(queryKey));
@@ -127,8 +137,8 @@ async function keepNewestFeeds({
 
   for (const entry of entries)
     if (
-      (partialMatchKey(entry.queryKey, feedKeyPrefix) ||
-        partialMatchKey(entry.queryKey, snapshotKeyPrefix)) &&
+      (partialMatchKey(entry.queryKey, feedKeyPrefix(serverId)) ||
+        partialMatchKey(entry.queryKey, snapshotKeyPrefix(serverId))) &&
       gone.has(sessionIdOf(entry.queryKey))
     )
       await storage.removeItem(entry.key);
@@ -147,9 +157,9 @@ export function restoreFromDevice(
 ): void {
   const persister = persisterOf(cache);
 
-  keepLoadingTrees(queryClient, persister);
+  keepLoadingTrees(queryClient, cache.serverId, persister);
 
-  for (const key of keptKeys(trpc)) {
+  for (const key of keptKeys(trpc, cache.serverId)) {
     const defaults = queryClient.getQueryDefaults(key);
 
     queryClient.setQueryDefaults(key, {
@@ -176,11 +186,12 @@ export async function trimDevice(cache: DeviceCache): Promise<void> {
  * Connection's own client is not open yet.
  */
 export function createServerQueryClient(serverId: string): QueryClient {
-  const queryClient = createQueryClient();
+  const queryClient = createQueryClient(serverId);
 
-  const trpc = createTRPCOptionsProxy<AppRouter>({
+  const trpc = createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
     client: createTRPCClient<AppRouter>({ links: [] }),
     queryClient,
+    keyPrefix: serverId,
   });
 
   keepServerLists(queryClient, trpc);
@@ -220,7 +231,7 @@ export function writeToDevice(
   cache: DeviceCache,
 ): DeviceWriter {
   const persister = persisterOf(cache);
-  const kept = keptKeys(trpc);
+  const kept = keptKeys(trpc, cache.serverId);
   const writers = new Map<string, LiteThrottler<() => void>>();
 
   const written = new Set<string>();
@@ -231,7 +242,7 @@ export function writeToDevice(
     written.add(query.queryHash);
     await persister.persistQuery(query);
 
-    if (first && partialMatchKey(query.queryKey, feedKeyPrefix))
+    if (first && partialMatchKey(query.queryKey, feedKeyPrefix(cache.serverId)))
       await keepNewestFeeds(cache);
   };
 

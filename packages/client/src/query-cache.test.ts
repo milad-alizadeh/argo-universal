@@ -19,11 +19,14 @@ import { createQueryClient, keepServerLists } from './query-cache';
 
 const minuteMs = 60_000;
 
+const serverId = 'server-1';
+
 // Only the paths are read, so no Server is reached.
 function procedures(queryClient: QueryClient): TRPC {
-  return createTRPCOptionsProxy<AppRouter>({
+  return createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
     client: createTRPCClient<AppRouter>({ links: [] }),
     queryClient,
+    keyPrefix: serverId,
   });
 }
 
@@ -34,13 +37,13 @@ interface ScreenQuery {
 }
 
 it('keeps a Plugin page tree in memory far longer than the default five minutes after its page is left', () => {
-  const key = treeKey({
+  const key = treeKey(serverId, {
     pluginId: 'tracker',
     path: '/issues',
     pageState: {},
   });
 
-  const kept = createQueryClient().getQueryDefaults(key);
+  const kept = createQueryClient(serverId).getQueryDefaults(key);
 
   expect(kept.gcTime).toBeGreaterThanOrEqual(60 * minuteMs);
 });
@@ -87,7 +90,7 @@ describe('a kept Server list', () => {
   it.each(kept)(
     'the %s is fresh for 30 seconds and kept for 30 minutes after its screen is left',
     (_name, screenQuery) => {
-      const client = createQueryClient();
+      const client = createQueryClient(serverId);
       keepServerLists(client, procedures(client));
 
       // The key a screen's own query carries is the key the defaults must match.
@@ -101,7 +104,7 @@ describe('a kept Server list', () => {
   );
 
   it('does not change a query outside the kept lists', () => {
-    const client = createQueryClient();
+    const client = createQueryClient(serverId);
     keepServerLists(client, procedures(client));
 
     const options = client.defaultQueryOptions(
@@ -121,7 +124,7 @@ type PluginScreenQuery = {
 
 describe.each(pluginReads)('%s', (_name, read) => {
   function screenQuery(): PluginScreenQuery {
-    const client = createQueryClient();
+    const client = createQueryClient(serverId);
     const trpc = procedures(client);
     keepServerLists(client, trpc);
     onTestFinished(() => client.clear());
@@ -163,16 +166,19 @@ describe.each(pluginReads)('%s', (_name, read) => {
 });
 
 it('keeps a Feed and its snapshot without ever going stale, far longer than ten minutes', () => {
-  const client = createQueryClient();
+  const client = createQueryClient(serverId);
 
-  for (const key of [feedKey('session-1'), snapshotKey('session-1')]) {
+  for (const key of [
+    feedKey(serverId, 'session-1'),
+    snapshotKey(serverId, 'session-1'),
+  ]) {
     const kept = client.getQueryDefaults(key);
 
     expect(kept.staleTime).toBe(Infinity);
     expect(kept.gcTime).toBeGreaterThan(10 * minuteMs);
   }
 
-  expect(client.getQueryDefaults(feedKey('session-1')).structuralSharing).toBe(
-    false,
-  );
+  expect(
+    client.getQueryDefaults(feedKey(serverId, 'session-1')).structuralSharing,
+  ).toBe(false);
 });

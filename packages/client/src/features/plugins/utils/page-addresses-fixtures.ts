@@ -154,7 +154,12 @@ export function cacheOverMemory(): Cache {
 
   const server = new MemoryServer();
   const live = new MemoryLive();
-  const addresses = new PageAddresses(client, server.draw, live.follow);
+
+  const addresses = new PageAddresses(
+    { client, serverId: 'server-1' },
+    server.draw,
+    live.follow,
+  );
 
   return { addresses, server, live, client };
 }
