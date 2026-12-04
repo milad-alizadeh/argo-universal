@@ -90,8 +90,8 @@ export const insertSessionWithoutOverlap: Story = {
     await expect(finalTop - initialTop).toBeGreaterThan(0);
     await expect(
       positions.some((top) => top > initialTop + 1 && top < finalTop - 1),
-      'Existing rows must pass through intermediate positions, not jump',
-    ).toBe(true);
+      'Existing rows take their new positions without sliding',
+    ).toBe(false);
     await userEvent.hover(inserted);
   },
 };
