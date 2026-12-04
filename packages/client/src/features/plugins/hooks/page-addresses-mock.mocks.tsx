@@ -37,6 +37,27 @@ function clientDrawing(
   return createTRPCClient<AppRouter>({ links: [link] });
 }
 
+export function MockPageDraws({
+  draw,
+  children,
+}: {
+  draw: (request: DrawRequest) => Promise<DrawAnswer>;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  const [queryClient] = React.useState(() => new QueryClient());
+  const [client] = React.useState(() => clientDrawing(draw));
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TRPCProvider trpcClient={client} queryClient={queryClient}>
+        {children}
+      </TRPCProvider>
+    </QueryClientProvider>
+  );
+}
+
+export const useMockPageAddresses = usePageAddresses;
+
 const idle = (): TRPCClient<AppRouter> =>
   clientDrawing(() => Promise.reject(new Error('Nothing is drawn')));
 

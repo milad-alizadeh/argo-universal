@@ -13,16 +13,9 @@ import {
   type SessionRuns,
   showMoreLabel,
   subagentIsWorking,
-  workbenchPreviewLimit,
 } from '#features/sessions';
-import { pluginSymbol } from '../../../lib/product/plugin-symbol';
 import { agentsFacts } from './sections/agents-facts';
 import { changesFacts } from './sections/changes-facts';
-import type { PluginCardLine } from './sections/plugin-card-rows';
-import {
-  pluginCardKey,
-  type SessionPluginCard,
-} from './sections/plugin-card-section';
 import { createRunFileLabel } from './sections/runs-section';
 import { schedulesSection } from './sections/schedules-section';
 import { shellsFacts } from './sections/shells-facts';
@@ -34,22 +27,20 @@ import {
   taskRow,
   type Tasks,
 } from './session-workbench-details';
+import { pluginGroup } from './session-workbench-plugin-group';
 import {
   type OpenTerminal,
   workbenchRunsKey,
 } from './session-workbench-run-pages';
 import {
+  moreRow,
   type Visit,
   type WorkbenchGroup,
   type WorkbenchRow,
   WorkbenchRowList,
 } from './session-workbench-sheet-rows';
 
-// A Plugin card's page read as lines; none while the card holds no tree.
-export type CardLines = (card: SessionPluginCard) => readonly PluginCardLine[];
-
 interface Building {
-  cardLines: CardLines;
   onVisit: Visit;
   onOpenTerminal: OpenTerminal;
 }
@@ -61,7 +52,7 @@ interface Building {
  */
 export function workbenchGroups(
   content: SessionInspectorContent,
-  { cardLines, onVisit, onOpenTerminal }: Building,
+  { onVisit, onOpenTerminal }: Building,
 ): WorkbenchGroup[] {
   const groups: WorkbenchGroup[] = [
     { ...changesFacts, rows: changeRows(content, onVisit) },
@@ -69,9 +60,7 @@ export function workbenchGroups(
     tasksGroup(content, onVisit),
     ...runsGroup(content.runs, onOpenTerminal),
     ...schedulesGroup(content),
-    ...(content.pluginCards ?? []).map((card) =>
-      pluginGroup(card, cardLines(card)),
-    ),
+    ...(content.pluginCards ?? []).map(pluginGroup),
   ];
 
   return groups.filter(({ rows }) => rows.some((row) => !row.hidden));
@@ -270,13 +259,6 @@ const scheduleTone = {
   expired: 'muted',
 } as const;
 
-// The row naming how many of a section's items wait behind the page it opens.
-const moreRow = (
-  key: string,
-  more: number,
-  visits: WorkbenchRow,
-): WorkbenchRow => ({ key: `${key}:more`, label: `${more} more`, visits });
-
 const addScheduleRow = (visits: WorkbenchRow): WorkbenchRow => ({
   key: `${schedulesKey}:add`,
   label: 'Add Schedule',
@@ -301,41 +283,4 @@ function schedulesGroup({
   ];
 
   return [{ key: schedulesKey, title: schedulesSection.title, rows }];
-}
-
-const lineRow =
-  (card: WorkbenchRow) =>
-  ({ title, value }: PluginCardLine, at: number): WorkbenchRow => ({
-    key: `${card.key}:line:${at}`,
-    label: title,
-    value,
-    visits: card,
-  });
-
-/*
- * A Plugin's card: its page's lines as rows, each opening the card's full view, or the card itself when it has
- * none, as a press on the card in the column does. A page with no lines to read keeps one row that opens it.
- */
-function pluginGroup(
-  { pluginId, card, page, tab }: SessionPluginCard,
-  lines: readonly PluginCardLine[],
-): WorkbenchGroup {
-  const key = pluginCardKey(pluginId, card.id);
-  const more = lines.length - workbenchPreviewLimit;
-
-  const open: WorkbenchRow = {
-    key,
-    label: `Open ${card.title}`,
-    leading: pluginSymbol(card.icon),
-    hidden: lines.length > 0,
-    page: { title: card.title, children: tab ?? page },
-  };
-
-  const rows = [
-    open,
-    ...lines.slice(0, workbenchPreviewLimit).map(lineRow(open)),
-    ...(more > 0 ? [moreRow(key, more, open)] : []),
-  ];
-
-  return { key, title: card.title, rows };
 }
