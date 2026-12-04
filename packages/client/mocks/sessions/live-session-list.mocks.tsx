@@ -147,6 +147,7 @@ function serverLink(state: ServerState): TRPCLink<AppRouter> {
 
           break;
         }
+
         default:
       }
     });
