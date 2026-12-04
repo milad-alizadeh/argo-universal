@@ -51,12 +51,15 @@ const byId = (
   id: string | undefined,
 ): FixturePull[] => [...pulls.values()].filter((pull) => pull.node_id === id);
 
+// The merge states GitHub could merge now, so it will not queue auto-merge on them.
+const mergeableNow = new Set(['clean', 'has_hooks', 'unstable']);
+
 // GitHub's own words for a pull request it could merge now.
-const clean: FixtureAnswer = {
+const mergeableNowRefusal = (state: string): FixtureAnswer => ({
   json: {
-    errors: [{ message: 'Pull request Pull request is in clean status' }],
+    errors: [{ message: `Pull request Pull request is in ${state} status` }],
   },
-};
+});
 
 function merge(pull: FixturePull): undefined {
   pull.state = 'closed';
@@ -66,7 +69,8 @@ function merge(pull: FixturePull): undefined {
 }
 
 function enable(pull: FixturePull, method: string): FixtureAnswer | undefined {
-  if (pull.mergeable_state === 'clean') return clean;
+  if (mergeableNow.has(pull.mergeable_state))
+    return mergeableNowRefusal(pull.mergeable_state);
 
   pull.auto_merge = { merge_method: method };
 

@@ -154,12 +154,12 @@ it(
   slow,
 );
 
-it(
-  'merges a pull request GitHub could merge now, with the same method, when GitHub will not queue auto-merge on it',
-  async () => {
+it.each(['clean', 'has_hooks', 'unstable'])(
+  'merges a pull request GitHub could merge now (%s), with the same method, when GitHub will not queue auto-merge on it',
+  async (state) => {
     const run = await attached();
 
-    pullOf12(run).mergeable_state = 'clean';
+    pullOf12(run).mergeable_state = state;
     await tap(run, { kind: 'merge', on: true });
 
     expect(run.github.autoMergeCalls()).toEqual([

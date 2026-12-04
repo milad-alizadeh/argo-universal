@@ -34,8 +34,12 @@ const enableRequest = methodRequest(enableMutation);
 
 const mergeRequest = methodRequest(mergeMutation);
 
-// GitHub refuses to queue auto-merge on a pull request it could merge now; its words, as the API gives them.
-const cleanStatus = /is in clean status/i;
+/*
+ * GitHub refuses to queue auto-merge on a pull request it could merge now; its words, as the API gives them. These are
+ * the merge states `gh pr merge --auto` merges at once: clean, has hooks, and unstable (only checks that are not
+ * required are failing or pending).
+ */
+const mergeableNow = /is in (clean|has_hooks|unstable) status/i;
 
 /*
  * Turns on GitHub's auto-merge. A pull request GitHub could merge now has nothing to wait for, so GitHub refuses to
@@ -47,7 +51,7 @@ export async function enableAutoMerge(
 ): Promise<void> {
   const body = await bodyOf(fetch, enableRequest(enable), 'Auto-merge');
 
-  if (cleanStatus.test(refusalOf(body) ?? ''))
+  if (mergeableNow.test(refusalOf(body) ?? ''))
     return mutate(fetch, mergeRequest(enable));
 
   dataOf(body, invalidAutoMerge);
