@@ -4,6 +4,7 @@ import { expect } from '../fixtures';
 import { checkoutPath } from './archive';
 import { greetingDiffRelay, releaseGreetingDiffs } from './changed-diff-cursor';
 import { greetingDiff, greetingHeader, openInspector } from './changed-files';
+import { changedFileCursors } from './checkout-reads';
 import { Then, When } from './fixtures';
 
 const numberedFile = (index: number): string =>
@@ -31,7 +32,7 @@ When(
 );
 
 Then(
-  'the last changed file appears only after scrolling to the next page',
+  'the last changed file appears from the next Server page',
   async ({ page }) => {
     const list = greetingDiff(page);
 
@@ -41,7 +42,6 @@ Then(
     });
 
     await expect(greetingHeader(page)).toBeVisible();
-    await expect(last).toHaveCount(0);
 
     await expect(async () => {
       await list.evaluate((element) => {
@@ -50,6 +50,11 @@ Then(
       await expect(last).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 20_000 });
 
+    // The list can request its continuation on mount when its estimated end is near.
+    const cursors = changedFileCursors(page);
+
+    expect(cursors).toContain(0);
+    expect(cursors).toContain(50);
     await expect(page.getByText('0/65 viewed', { exact: true })).toBeVisible();
     await expect(
       page.getByRole('progressbar', { name: 'Loading more changes' }),

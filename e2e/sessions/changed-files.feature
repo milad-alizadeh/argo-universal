@@ -53,7 +53,8 @@ Feature: Changed files on live data
     Then both cached greeting diff pages appear before the refresh answers
 
   Scenario: The Changes Inspector reads the remaining files while retaining the comparison total
-    Given a wide Frame
+    Given the Checkout reads are recorded
+    And a wide Frame
     And the Project has a committed greeting
     And Agent 1 edits a file and keeps its Turn running
     And a New Session with Agent 1
@@ -62,7 +63,7 @@ Feature: Changed files on live data
     And the Agent edits the greeting
     Then the changed-files entry shows 65 files while the Turn runs
     When I open the Changes Inspector for 65 files
-    Then the last changed file appears only after scrolling to the next page
+    Then the last changed file appears from the next Server page
     When I stop the Turn
 
   Scenario: A Prompt and Plan do not reread the Checkout

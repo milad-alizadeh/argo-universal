@@ -184,6 +184,7 @@ export const FoldingOneOfManyFilesDrawsOnlyItsHeader: Story = {
 // The fixture delivers the next stage only when the view requests it.
 function LongPatchStory(): JSX.Element {
   const [diffs, setDiffs] = useState(longPatchDiffs[0]);
+
   const onLoadDiff = useCallback((_path: string, pages: number): void => {
     setDiffs(longPatchDiffs[pages - 1] ?? longPatchDiffs.at(-1));
   }, []);
