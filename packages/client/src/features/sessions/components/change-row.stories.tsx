@@ -22,7 +22,7 @@ const meta = {
   decorators: [
     (Story): React.JSX.Element => (
       <View className="w-full">
-        <View className="w-frame-list">
+        <View className="w-frame-workbench">
           <Story />
         </View>
       </View>

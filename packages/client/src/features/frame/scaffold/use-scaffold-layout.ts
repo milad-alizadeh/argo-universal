@@ -79,7 +79,7 @@ function useFrameMeasures(): FrameMeasures {
     inset: useCSSPixels('--spacing-frame-inset'),
     titleBarTop: useCSSPixels('--spacing-frame-top'),
     titleBarHeight: useCSSPixels('--spacing-frame-title-bar'),
-    workbenchWidth: useCSSPixels('--spacing-frame-list'),
+    workbenchWidth: useCSSPixels('--spacing-frame-workbench'),
     paneGap: useCSSPixels('--spacing-4'),
     composerWidth: useCSSPixels('--container-composer'),
     ...contentMeasures(useContentRule()),
