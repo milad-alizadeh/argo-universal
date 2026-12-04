@@ -124,6 +124,16 @@ it(
   async () => {
     const run = await journey();
     run.github.failWith.status = forbidden;
+    const page = await run.test.pages.open({
+      path: '/repository-access',
+      projectId: caller.projectId,
+    });
+
+    expect(page.find('Open GitHub Account').props.onPress).toMatchObject({
+      action: 'openAccount',
+      accountId: expect.any(String),
+    });
+
     const controller = new AbortController();
 
     try {

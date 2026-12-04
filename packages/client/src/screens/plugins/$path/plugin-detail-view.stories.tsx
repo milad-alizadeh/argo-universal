@@ -10,6 +10,7 @@ import {
   type PluginDetailViewProps,
 } from './plugin-detail-view';
 import {
+  githubAccess,
   loading,
   loadingJiraList,
   developmentPace,
@@ -218,3 +219,5 @@ export const HomeNoMatchingScenes: StoryObj<typeof meta> = {
 export const HomeNoScenes: StoryObj<typeof meta> = { args: homeNoScenes };
 
 export const HomeOffLight: StoryObj<typeof meta> = { args: homeOffLight };
+
+export const GitHubAccess: StoryObj<typeof meta> = { args: githubAccess };

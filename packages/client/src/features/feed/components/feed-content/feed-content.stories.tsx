@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { recordedAcpContent } from '../../../../lib/product/acp-feed-content.mocks';
 import { toFeedView } from '../../view/to-feed-view';
-import { compactingNotice } from '../feed-notice/feed-notice-fixtures';
+import {
+  compactingNotice,
+  errorNotice,
+} from '../feed-notice/feed-notice-fixtures';
 import { Feed } from '../feed/feed';
 import {
   thinkingHeader,
@@ -74,4 +77,46 @@ export const Compacting: Story = {
 export const ConversationPromptDuringToolCall: Story = {
   name: 'Conversation Prompt during a Tool call',
   args: conversationPromptDuringToolCall,
+};
+
+const retryProgress =
+  'Retrying (attempt 1/3, waiting 2s)...Retrying (attempt 2/3, waiting 4s)...Retrying (attempt 3/3, waiting 8s)...';
+const { sessionId, turnId } = errorNotice.row;
+const retryMessage = (text: string) => ({
+  id: 'pi-retry-progress',
+  sessionId,
+  turnId,
+  position: 0,
+  revision: 1,
+  state: 'settled' as const,
+  sessionUpdate: 'agent_message' as const,
+  messageId: 'pi-retry-progress',
+  content: [{ type: 'text' as const, text }],
+});
+
+export const PiRetryBefore: Story = {
+  args: {
+    items: toFeedView(
+      [retryMessage(retryProgress + 'Retry finished, resuming.')],
+      snapshot,
+    ).items,
+  },
+};
+
+export const PiRetryFailed: Story = {
+  args: {
+    items: toFeedView(
+      [
+        retryMessage(retryProgress),
+        {
+          ...errorNotice.row,
+          position: 1,
+          title: 'Provider retries failed',
+          description:
+            '429 This request would exceed your account’s rate limit. Please try again later.',
+        },
+      ],
+      snapshot,
+    ).items,
+  },
 };

@@ -1,0 +1,43 @@
+{
+  "type": "Screen",
+  "key": "0",
+  "props": {
+    "title": "GitHub access"
+  },
+  "children": [
+    {
+      "type": "Stack",
+      "key": "0",
+      "props": {
+        "gap": 3,
+        "direction": "column"
+      },
+      "children": [
+        {
+          "type": "Text",
+          "key": "0",
+          "props": {
+            "children": "The Project’s GitHub Account could not read owner/repository. Check the repository and review the Account’s access."
+          },
+          "children": [],
+          "slots": {}
+        },
+        {
+          "type": "Button",
+          "key": "1",
+          "props": {
+            "label": "Open GitHub Account",
+            "onPress": {
+              "action": "openAccount",
+              "accountId": "00000000-0000-4000-8000-000000000001"
+            }
+          },
+          "children": [],
+          "slots": {}
+        }
+      ],
+      "slots": {}
+    }
+  ],
+  "slots": {}
+}

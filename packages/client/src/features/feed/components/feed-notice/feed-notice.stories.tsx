@@ -62,17 +62,6 @@ export const SkippedWhileOffline: Story = { args: skippedWhileOffline };
 
 export const SkippedWhileWaiting: Story = { args: skippedWhileWaiting };
 
-export const PiProviderRetriesFailed: Story = {
-  args: {
-    row: {
-      ...errorNotice.row,
-      title: 'Provider retries failed',
-      description:
-        '429 This request would exceed your account’s rate limit. Please try again later.',
-    },
-  },
-};
-
 export const GitHubAccessRequired: Story = {
   args: {
     row: {
