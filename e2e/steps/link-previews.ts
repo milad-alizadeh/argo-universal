@@ -59,6 +59,7 @@ async function mockPreview(
 
         const frame: unknown = JSON.parse(text);
         const batch = Array.isArray(frame);
+
         const remaining = (batch ? frame : [frame]).filter((request) => {
           const parsed = PreviewQuery.safeParse(request);
 

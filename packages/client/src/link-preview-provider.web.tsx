@@ -27,14 +27,17 @@ function ServerPreview({ href, children }: LinkPreviewContentProps): ReactNode {
 
 function ServerPreviewCard({ data }: { data: LinkPreviewData }): ReactNode {
   const blobUrl = useBlobUrl();
+
   const image = useBlobRefSource(
     blobUrl,
     data.kind === 'web' ? data.image : undefined,
   );
+
   const icon = useBlobRefSource(
     blobUrl,
     data.kind === 'web' ? data.icon : undefined,
   );
+
   const avatar = useBlobRefSource(
     blobUrl,
     data.kind === 'web' ? undefined : data.avatar,
