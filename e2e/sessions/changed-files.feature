@@ -45,3 +45,5 @@ Feature: Changed files on live data
     Then the changed-files entry shows 1 file while the Turn runs
     When I open the changed files
     Then both greeting diff pages appear
+    When I revisit the Changes Inspector
+    Then both greeting diff pages appear

@@ -197,3 +197,11 @@ Then('both greeting diff pages appear', async ({ page }) => {
   ).toHaveCount(1);
   await capture(page, 'changed-files-continuation');
 });
+
+When('I revisit the Changes Inspector', async ({ page }) => {
+  await page
+    .getByRole('button', { name: 'Close Changes', exact: true })
+    .click();
+  await expect(greetingDiff(page)).toBeHidden();
+  await openChangedFiles(page);
+});

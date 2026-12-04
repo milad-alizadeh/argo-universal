@@ -74,6 +74,17 @@ function observeDiff(
 
 const noPages: FileDiffPages['pages'] = [];
 
+function diffOf(reader: DiffObserver): FileDiffPages {
+  const read = reader.getCurrentResult();
+
+  return {
+    pages: read.data ?? noPages,
+    loading: read.isPending || read.isFetching,
+    more: read.hasNextPage,
+    loadError: read.error?.message,
+  };
+}
+
 // useQueries creates ordinary observers. Each open file needs an infinite observer with its own next-page action.
 function watchDiffs(
   connection: Connection,
@@ -84,6 +95,7 @@ function watchDiffs(
     paths.map((path) => [path, observeDiff(connection, query, path)]),
   );
 
+  let entries: ReadonlyArray<readonly [string, FileDiffPages]> = [];
   let snapshot: ChangesDiffReads['diffs'] = {};
 
   return {
@@ -102,21 +114,17 @@ function watchDiffs(
       };
     },
     getSnapshot(): ChangesDiffReads['diffs'] {
-      const next = Array.from(readers, ([path, reader]) => {
-        const read = reader.getCurrentResult();
+      const next = Array.from(
+        readers,
+        ([path, reader]) => [path, diffOf(reader)] as const,
+      );
 
-        return [
-          path,
-          {
-            pages: read.data ?? noPages,
-            loading: read.isPending || read.isFetching,
-            more: read.hasNextPage,
-            loadError: read.error?.message,
-          },
-        ] as const;
-      });
+      const shared = replaceEqualDeep(entries, next);
 
-      snapshot = replaceEqualDeep(snapshot, Object.fromEntries(next));
+      if (shared !== entries) {
+        entries = shared;
+        snapshot = Object.fromEntries(entries);
+      }
 
       return snapshot;
     },

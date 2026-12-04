@@ -88,7 +88,7 @@ type TRPC = ReturnType<typeof useTRPC>;
 const changesReload =
   (queryClient: QueryClient, trpc: TRPC, sessionId: string) =>
   async (): Promise<void> => {
-    // A reload already on its way is left to finish: it is answered by the pacer's next one.
+    // Files and images already on their way are left to finish.
     const whole = { cancelRefetch: false };
     const files = trpc.session.changes.infiniteQueryFilter({ sessionId });
     const diffs = trpc.session.diff.infiniteQueryFilter({ sessionId });
@@ -96,7 +96,8 @@ const changesReload =
 
     await Promise.all([
       queryClient.invalidateQueries(files, whole),
-      queryClient.invalidateQueries(diffs, whole),
+      // A diff refresh supersedes a pending next page so the first page also reflects the edit.
+      queryClient.invalidateQueries(diffs),
       queryClient.invalidateQueries(images, whole),
     ]);
   };
