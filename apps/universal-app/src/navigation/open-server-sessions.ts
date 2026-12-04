@@ -11,21 +11,25 @@ type OpenSessions = NonNullable<
 function frameOf(state: NavigationState): NavigationState | undefined {
   for (const route of state.routes) {
     if (route.state?.stale !== false) continue;
+
     if (route.name === '(frame)') return route.state;
 
     const frame = frameOf(route.state);
+
     if (frame) return frame;
   }
 
   return undefined;
 }
 
-function settingsReset(state: NavigationState) {
+function settingsReset(
+  state: NavigationState,
+): ReturnType<typeof sectionStackReset> | null {
   const frame = frameOf(state);
   const settings = frame?.routes.find(({ name }) => name === 'settings')?.state;
 
   if (!frame || settings?.stale !== false || settings.routes.length < 2)
-    return undefined;
+    return null;
 
   const routes = settings.routes.slice(0, 1);
 
@@ -41,6 +45,7 @@ export function useOpenServerSessions(): OpenSessions {
       // Pair again keeps Settings mounted, even if its modal closed while approval was pending.
       if (reason === 'paired-again') {
         const reset = settingsReset(navigation.getRootState());
+
         if (reset) navigation.dispatch(reset);
       }
 

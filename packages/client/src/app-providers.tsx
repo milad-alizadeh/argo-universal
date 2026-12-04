@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -76,17 +77,23 @@ function serversActions(
   return {
     look: (id, options) => {
       const previous = lookingAt();
+
       store.look(id);
+
       if (previous !== lookingAt() && !options?.keepPage) land('switched');
     },
     add: (server) => {
       const previous = lookingAt();
+
       store.add(server);
+
       land(previous === lookingAt() ? 'paired-again' : 'switched');
     },
     remove: (id, onSameServer) => {
       const previous = lookingAt();
+
       store.remove(id);
+
       if (previous === lookingAt()) onSameServer?.();
       else if (lookingAt()) land('switched');
     },
@@ -95,19 +102,41 @@ function serversActions(
 
 // Every Server the App holds, each with its own Connection, and the one it is looking at.
 function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
+  const { onShowSessions } = props;
   const servers = useServers(store);
-  const [landing, land] = useState<ServerLanding>();
-  const actions = useMemo(() => serversActions(store, land), [store]);
+
+  const [landing, setLanding] = useState<{
+    reason: ServerLanding;
+    serverId: string;
+  }>();
+
+  const handled = useRef<typeof landing | null>(null);
+
+  const actions = useMemo(
+    () =>
+      serversActions(store, (reason) =>
+        setLanding({ reason, serverId: store.getSnapshot().lookingAt }),
+      ),
+    [store],
+  );
+
   const connections = useServerConnections(servers.servers, props.openServer);
+  const ready = connections.has(servers.lookingAt);
 
   useRememberConnected(connections);
 
   useEffect(() => {
-    if (!landing || !connections.has(servers.lookingAt)) return;
+    if (
+      !ready ||
+      !landing ||
+      landing.serverId !== servers.lookingAt ||
+      handled.current === landing
+    )
+      return;
 
-    props.onShowSessions?.(landing);
-    land(undefined);
-  }, [connections, landing, props.onShowSessions, servers.lookingAt]);
+    handled.current = landing;
+    onShowSessions?.(landing.reason);
+  }, [ready, landing, onShowSessions, servers.lookingAt]);
 
   return (
     <ServersContext.Provider value={{ ...servers, ...actions }}>

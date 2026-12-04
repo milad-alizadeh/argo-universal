@@ -20,6 +20,7 @@ type Navigation = NavigationProp<ParamListBase>;
 function closeNewSession(navigation: Navigation): void {
   const pages = navigation.getState();
   const next = withoutNewSession(pages);
+
   if (next) resetSectionStack(navigation, { ...pages, ...next });
 }
 

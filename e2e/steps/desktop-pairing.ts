@@ -18,6 +18,7 @@ export const test = base.extend<{ pairingTarget: PairingTarget }>({
       testInfo.outputPath('second-server'),
       {},
     );
+
     const owner = connectOwner(server.serverUrl);
     const unhandled: string[] = [];
     page.on('console', (message) => {
@@ -35,6 +36,8 @@ export const test = base.extend<{ pairingTarget: PairingTarget }>({
 });
 
 const { Then, When } = createBdd(test);
+
+const sessionsUrl = 'app://app/sessions';
 
 const addServer = (page: Page): Locator =>
   page.getByRole('button', { name: 'Add a Server', exact: true });
@@ -128,7 +131,7 @@ Then(
 
     await owner.client.network.setLocalAccess.mutate({ enabled: true });
     await approvePairing(owner, () => retry.click());
-    await expect(page).toHaveURL('app://app/sessions');
+    await expect(page).toHaveURL(sessionsUrl);
     expect(unhandled).toEqual([]);
   },
 );
@@ -141,7 +144,7 @@ When(
 );
 
 Then('the pairing page is gone when I reopen Settings', async ({ page }) => {
-  await expect(page).toHaveURL('app://app/sessions');
+  await expect(page).toHaveURL(sessionsUrl);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page).toHaveURL('app://app/settings/accounts');
 });
@@ -168,7 +171,9 @@ async function pairAgain(
   const device = (await owner.client.devices.list.query()).find(
     ({ serverDevice }) => !serverDevice,
   );
+
   expect(device?.platform).toBe('macos');
+
   if (!device) throw new Error('The Server did not register the desktop App');
 
   const { invite } = await owner.client.pairing.mint.mutate();
@@ -196,7 +201,7 @@ async function showAndUnpair(page: Page, owner: Owner): Promise<void> {
     .getByRole('dialog', { name: /^Unpair/ })
     .getByRole('button', { name: 'Unpair', exact: true })
     .click();
-  await expect(page).toHaveURL('app://app/sessions');
+  await expect(page).toHaveURL(sessionsUrl);
 }
 
 async function showServer(page: Page, detail: string): Promise<void> {
@@ -204,5 +209,5 @@ async function showServer(page: Page, detail: string): Promise<void> {
   await page
     .getByRole('button', { name: 'Show its Sessions', exact: true })
     .click();
-  await expect(page).toHaveURL('app://app/sessions');
+  await expect(page).toHaveURL(sessionsUrl);
 }

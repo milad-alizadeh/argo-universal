@@ -7,8 +7,10 @@ import {
 
 type Navigation = NavigationProp<ParamListBase>;
 
-// Carry the section's new stack in the Frame's state so Expo Router updates the current browser entry.
-// A reset dispatched to the section itself records a browser push or pop when its index changes.
+/*
+ * Carry the section's new stack in the Frame's state so Expo Router updates the current browser entry.
+ * A reset dispatched to the section itself records a browser push or pop when its index changes.
+ */
 export function resetSectionStack(
   navigation: Pick<Navigation, 'getParent'>,
   pages: NavigationState,
