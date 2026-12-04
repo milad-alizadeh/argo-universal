@@ -6,8 +6,7 @@ import type { IssueDeps } from './issue-deps';
 /*
  * `setStatus` closes or reopens one Issue in a Project (ADR-0044), the write a filter list's row runs
  * (ADR-0050). `setLabel`, `createLabel` and `setAssignee` put labels and people on an Issue or take them off, from the
- * Issue page's Properties. The other open pages hear of it as they do of the Issue page's own change, which also
- * reads the Projects' counts again for the pages it makes stale.
+ * Issue page's Properties. When each Operation completes, Argo refreshes the Queries held by open pages and wakes the Slots (ADR-0060).
  */
 export function registerStatusOperation(
   argo: Pick<Argo, 'operations' | 'changed'>,
@@ -17,7 +16,7 @@ export function registerStatusOperation(
   argo.operations.register('setLabel', setLabel(deps));
   argo.operations.register('createLabel', createLabel(deps));
   argo.operations.register('setAssignee', setAssignee(deps));
-  // Says the Plugin's answers may have changed, so the pages read again; the page that ran it draws the new ones.
+  // An explicit refresh also works when an Agent runs this read-tier Operation outside a page.
   argo.operations.register('checkAgain', () => {
     argo.changed();
 
@@ -43,7 +42,6 @@ async function runEdit(
   const client = await openDepsClient({ project, deps });
 
   await client.edit(number, edit);
-  deps.changes.publish(number);
 
   return { number };
 }

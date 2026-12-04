@@ -23,15 +23,16 @@ export class QueryEntry {
   private flight: Promise<void> | undefined;
   // Whether code outside a draw, such as a Slot's provider, read it, so a list's clock may make it due.
   private readOutside = false;
+  private readBySlot = false;
 
   constructor(
     readonly owner: QueryOwner,
     private readonly services: EntryServices,
   ) {
     this.timing = new QueryTiming(services.clock);
-    this.rest = new QueryRest(restServices(owner, services), () => {
-      void this.refreshHeld();
-    });
+    this.rest = new QueryRest(restServices(owner, services), () =>
+      this.retry(),
+    );
   }
 
   /*
@@ -47,6 +48,11 @@ export class QueryEntry {
     const kept = this.serving(read);
 
     if (read.outside) this.readOutside = true;
+
+    if (read.slot) {
+      this.readBySlot = true;
+      this.rest.wakeWhenRested();
+    }
 
     this.holders.hold(read.holder, reading);
 
@@ -157,7 +163,7 @@ export class QueryEntry {
     const before = this.state;
 
     this.publish(queryState(this.state, reply));
-    this.rest.read(reply.ok, this.holders.any, this.timing.overtaken);
+    this.rest.read(reply.ok, this.wantsRetry(), this.timing.overtaken);
 
     if (shows(before, this.state, this.readOutside)) this.markHolders();
   }
@@ -173,11 +179,21 @@ export class QueryEntry {
     const error = runtimeError(cause);
     const before = this.state;
 
-    this.rest.read(false, this.holders.any, this.timing.overtaken);
+    this.rest.read(false, this.wantsRetry(), this.timing.overtaken);
     this.services.log(`Plugin ${this.owner.pluginId}: Query failed: ${error}`);
     this.publish({ ...this.state, error, stale: false });
 
     if (shows(before, this.state, this.readOutside)) this.markHolders();
+  }
+
+  private wantsRetry(): boolean {
+    return this.holders.any || this.readBySlot;
+  }
+
+  // An open Slot drives the read once the failed entry's rest ends.
+  private retry(): void {
+    if (this.holders.any) void this.refreshHeld();
+    else this.services.marked(this.owner.pluginId, []);
   }
 
   private finished(): void {

@@ -1,6 +1,6 @@
 import type { SessionBarItem, SessionRowItem } from '@argo/plugin-kit';
 import { statuses } from './issue-status-view';
-import type { IssueSummary } from './issue-summary';
+import type { IssueSummary } from './issue-summary-reads';
 import type { IssueLink } from './tracker-storage';
 
 // An Issue a Session is attached to, with the summary stored for it so far.
