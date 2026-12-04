@@ -12,6 +12,7 @@ export async function awaitReady(
   timeoutMs: number,
 ): Promise<RunStartResult> {
   const deadline = new AbortController();
+
   const outcome = await Promise.race([
     run.whenReady().then((): 'ready' => 'ready'),
     run.whenEnded().then((): 'ended' => 'ended'),

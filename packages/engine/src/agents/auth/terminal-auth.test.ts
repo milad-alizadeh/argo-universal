@@ -90,6 +90,8 @@ it('drops input sent while the sign-in program starts when it fails to start, an
   expect(program.write).not.toHaveBeenCalled();
 });
 
+const ignoreOutput = (): void => {};
+
 const claudeLogin = {
   ...terminalRun,
   launch: { ...launch, agentId: vendorRegistryIds.claude },
@@ -105,7 +107,8 @@ it.each([
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     onTestFinished(() => void vi.useRealTimers());
     const { program, exited } = startingProgram();
-    let print: Parameters<LaunchLoginTerminal>[1] = () => {};
+    let print: Parameters<LaunchLoginTerminal>[1] = ignoreOutput;
+
     const terminal = new AuthTerminal((_launch, onData) => {
       print = onData;
       print('Login ');
@@ -136,7 +139,8 @@ it.each([
 
 it('reports a failed sign-in when the program exits with its final output', async () => {
   const { program, exited } = startingProgram();
-  let print: Parameters<LaunchLoginTerminal>[1] = () => {};
+  let print: Parameters<LaunchLoginTerminal>[1] = ignoreOutput;
+
   const terminal = new AuthTerminal((_launch, onData) => {
     print = onData;
 

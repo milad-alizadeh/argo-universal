@@ -113,13 +113,14 @@ export class AuthTerminal {
     return new Promise((resolve) => {
       if (!patterns.length) return;
 
-      this.checkOutput = () => {
+      this.checkOutput = (): void => {
         if (!patterns.some((pattern) => this.output.includes(pattern))) return;
 
         this.checkOutput = undefined;
         // A program that exits with its final output is judged by that exit.
         queueMicrotask(() => resolve('matched'));
       };
+
       this.checkOutput();
     });
   }
