@@ -263,9 +263,10 @@ function stepsFromCommandOutput(width: number): Story {
       await userEvent.click(
         await canvas.findByRole('button', { name: commandTitle }),
       );
-      await userEvent.click(
-        await canvas.findByRole('button', thumbnail(commandImage)),
-      );
+      const opener = await canvas.findByRole('button', thumbnail(commandImage));
+
+      await settleOverlays(opener);
+      await userEvent.click(opener);
       await shows(commandImage);
       await steps(context, 'ArrowLeft', [answerImage]);
       await steps(context, 'ArrowRight', [commandImage, commandImage]);

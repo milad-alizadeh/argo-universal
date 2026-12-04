@@ -2,6 +2,7 @@ import { pressTarget } from '@repo/kit/mocks/press-target';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import { sessionRows } from '@repo/mocks/app';
 import { type JSX, useState } from 'react';
+import { useSharedValue } from 'react-native-reanimated';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { statusDots } from '../../../../../mocks/session-row/session-row-status-dots.test.mocks';
 import {
@@ -31,6 +32,54 @@ const meta = { ...sessionRowTestMeta, title: 'Tests/Sessions/SessionRow' };
 export default meta;
 
 export const Running = running;
+
+function ControlledLogo({
+  row,
+  initiallyMoving,
+}: {
+  row: SessionRowProps;
+  initiallyMoving: boolean;
+}): JSX.Element {
+  const motion = useSharedValue(initiallyMoving);
+
+  return (
+    <>
+      <button onClick={(): void => motion.set(false)}>Cover list</button>
+      <button onClick={(): void => motion.set(true)}>Show list</button>
+      <SessionRow {...row} logoMotion={motion} />
+    </>
+  );
+}
+
+function logoAngle(
+  canvas: Parameters<NonNullable<Story['play']>>[0]['canvas'],
+): string {
+  const container = canvas.getByTestId('session-logo').parentElement;
+
+  return container?.style.transform ?? '';
+}
+
+export const CoveredLogoStops: Story = {
+  render: (args) => <ControlledLogo row={args} initiallyMoving />,
+  play: async ({ canvas, userEvent }) => {
+    await waitFor(() =>
+      expect(logoAngle(canvas)).toMatch(/^rotate\((?!0deg\))/),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Cover list' }));
+    await waitFor(() => expect(logoAngle(canvas)).toBe('rotate(0deg)'));
+  },
+};
+
+export const ShownLogoResumes: Story = {
+  render: (args) => <ControlledLogo row={args} initiallyMoving={false} />,
+  play: async ({ canvas, userEvent }) => {
+    await waitFor(() => expect(logoAngle(canvas)).toBe('rotate(0deg)'));
+    await userEvent.click(canvas.getByRole('button', { name: 'Show list' }));
+    await waitFor(() =>
+      expect(logoAngle(canvas)).toMatch(/^rotate\((?!0deg\))/),
+    );
+  },
+};
 
 // A Regular row draws the title and its status, never the Session's activity.
 export const NoActivity: Story = {

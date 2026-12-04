@@ -5,7 +5,7 @@ import { applyEdits, modify, parse, type ParseError } from 'jsonc-parser';
 import { z } from 'zod';
 import { runConfigurationsFile } from '../runs/run-configurations';
 import { writeRunDraft } from '../runs/write-run-draft';
-import type { MetroLink, MetroRun, PlayTarget, RunSaver } from './play-ports';
+import type { MetroLink, PlayTarget, RunSaver } from './play-ports';
 
 const pollEveryMs = 500;
 
@@ -109,8 +109,11 @@ const refusal = (message: string): TRPCError =>
 // The file with the Run added. A file that does not parse or is not a list of configurations is never rewritten.
 const withRun = (
   source: string,
-  run: MetroRun,
-  kind: PlayTarget['kind'],
+  {
+    run,
+    kind,
+    buildCommand,
+  }: Pick<PlayTarget, 'run' | 'kind' | 'buildCommand'>,
 ): string => {
   const errors: ParseError[] = [];
 
@@ -141,7 +144,7 @@ const withRun = (
     name: run.name,
     command: run.draft.command,
     cwd: run.draft.cwd,
-    app: { kind },
+    app: { kind, build: buildCommand },
   };
 
   if (!existing.success)
@@ -167,7 +170,7 @@ const missing = (error: NodeJS.ErrnoException): boolean =>
  * not valid is left exactly as it is.
  */
 export const runFileSaver: RunSaver = {
-  save: async ({ checkoutPath }, run, kind) => {
+  save: async ({ checkoutPath }, target) => {
     const source = await readFile(
       join(checkoutPath, runConfigurationsFile),
       'utf8',
@@ -176,10 +179,6 @@ export const runFileSaver: RunSaver = {
       throw error;
     });
 
-    await writeRunDraft(
-      checkoutPath,
-      withRun(source, run, kind),
-      source !== '',
-    );
+    await writeRunDraft(checkoutPath, withRun(source, target), source !== '');
   },
 };

@@ -7,6 +7,7 @@ import type { SessionsView } from '../../stores/sessions-view';
 import type {
   OpenPluginItemPage,
   SessionRowPlugins,
+  SessionRowProps,
 } from '../session-row/session-row-props';
 
 // What the Plugins add to the list's rows (ADR-0035), and what the list tells them back.
@@ -27,6 +28,7 @@ export interface SessionsListProps {
   // How the list groups, filters and lays out its rows.
   view: SessionsView;
   selectedSessionId?: string;
+  logoMotion?: SessionRowProps['logoMotion'];
   // What the Plugins add to the rows, and the page an item opens.
   plugins?: SessionsListPlugins;
   onSelect: (id: string) => void;

@@ -6,6 +6,8 @@ import { expect, it, onTestFinished } from 'vitest';
 import type { RunCheckout } from '../runs';
 import { CheckoutAppFinder } from './checkout-apps';
 
+const startDevClient = 'expo start --dev-client';
+
 // The two files the finder reads.
 type Document = {
   expo?: { ios: { bundleIdentifier: string } };
@@ -142,8 +144,8 @@ it('finds an app in a monorepo and leads its development build to the Run that s
         ready: false,
         target: {
           source: 'run-configuration',
-          label: mobileLabel,
-          detail: 'apps/mobile · Run Configuration',
+          label: 'expo · mobile · Expo',
+          detail: 'apps/mobile · pnpm expo start --dev-client',
           scheme: 'exp+mobile',
           run: { name: 'expo', saved: true },
         },
@@ -155,7 +157,7 @@ it('finds an app in a monorepo and leads its development build to the Run that s
 it('prefers an explicit Run Configuration with an app block over a script and discovery', async () => {
   const path = await folder();
 
-  await mobileApp(path, { ios: 'expo start --dev-client' });
+  await mobileApp(path, { ios: startDevClient });
   await runFile(path, [
     {
       name: 'metro',
@@ -176,7 +178,7 @@ it('prefers an explicit Run Configuration with an app block over a script and di
 
 it('offers a project script before looking, and a looked-for command last, each unsaved', async () => {
   const withScript = await folder();
-  await mobileApp(withScript, { ios: 'expo start --dev-client' });
+  await mobileApp(withScript, { ios: startDevClient });
 
   const bare = await folder();
   await mobileApp(bare);
@@ -188,7 +190,7 @@ it('offers a project script before looking, and a looked-for command last, each 
     {
       target: {
         source: 'script',
-        detail: 'apps/mobile · package.json script',
+        detail: 'apps/mobile · expo start --dev-client',
         run: { saved: false, draft: { cwd: mobileFolder } },
       },
     },
@@ -206,6 +208,31 @@ it('offers a project script before looking, and a looked-for command last, each 
   ]);
   // Nothing saved means no Run leads the toggle.
   expect(found?.metro).toBeUndefined();
+});
+
+it('offers distinct iOS Simulator scripts with the iOS build first', async () => {
+  const path = await folder();
+
+  await mobileApp(path, {
+    dev: startDevClient,
+    start: startDevClient,
+    web: 'expo start --web',
+    android: 'expo start --android',
+    auto: 'expo start --ios',
+    help: 'echo "expo start"',
+    export: 'expo export --output-dir start',
+    device: 'expo run:ios --device "My iPhone"',
+    'build:simulator': 'pnpm exec expo run:ios',
+  });
+
+  const app = await finder().find(checkout(path));
+
+  expect(
+    app?.targets?.map(({ target }) => [target.label, target.detail]),
+  ).toEqual([
+    ['build:simulator · mobile · Expo', 'apps/mobile · pnpm exec expo run:ios'],
+    ['start · mobile · Expo', 'apps/mobile · expo start --dev-client'],
+  ]);
 });
 
 it('lists every app found in the same source, so Argo asks rather than guesses', async () => {
@@ -351,7 +378,8 @@ it('finds the app in a monorepo’s workspace folders, whatever they are called'
     {
       target: {
         bundleId: 'dev.example.phone',
-        detail: 'clients/phone · found by looking, not run before',
+        detail:
+          'clients/phone · npx --no-install react-native start --port $PORT',
         run: { draft: { cwd: 'clients/phone' } },
       },
     },

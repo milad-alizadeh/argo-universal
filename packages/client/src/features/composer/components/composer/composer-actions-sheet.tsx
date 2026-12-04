@@ -122,7 +122,14 @@ function ActionGroups({
     <FieldGroup>
       <FieldGroup.Section>
         <Action title="Camera" run={props.onAttachCamera} close={close} />
-        <Action title="Add files" run={props.onAttachFiles} close={close} />
+        <Action
+          title="Add files"
+          run={
+            props.onAttachFiles ??
+            (layout.wide ? props.onAttachImages : undefined)
+          }
+          close={close}
+        />
         <Action title="Photos" run={props.onAttachImages} close={close} />
       </FieldGroup.Section>
       {permission !== undefined && (
@@ -132,6 +139,9 @@ function ActionGroups({
       )}
       <FieldGroup.Section>
         <Action title={commands.label} run={commands.onPress} close={close} />
+        {layout.wide && (
+          <Action title="Goal" run={props.onCreateGoal} close={close} />
+        )}
       </FieldGroup.Section>
     </FieldGroup>
   );

@@ -42,7 +42,7 @@ export const AppCandidate = z.strictObject({
   label: z.string().min(1),
   kind: z.enum(['expo', 'react-native']),
   source: z.enum(['run-configuration', 'script', 'discovered']),
-  // Where the app lives, relative to the Checkout, with a word on how it was found.
+  // Where the app lives, relative to the Checkout, with the command that distinguishes this choice.
   detail: z.string(),
 });
 
@@ -72,7 +72,11 @@ export const SimulatorPhase = z.discriminatedUnion('kind', [
     runName: z.string().nullable(),
   }),
   z.strictObject({ kind: z.literal('reconnecting'), attempts: z.int() }),
-  z.strictObject({ kind: z.literal('metro-stopped'), runName: z.string() }),
+  z.strictObject({
+    kind: z.literal('metro-stopped'),
+    runName: z.string(),
+    unsaved: z.literal(true).optional(),
+  }),
   // Discovery found more than one way to run the app, so Argo asks instead of guessing.
   z.strictObject({
     kind: z.literal('choose'),

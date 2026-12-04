@@ -2,7 +2,7 @@ import { withArgoSlashCommands } from '@repo/contracts';
 import { newSessionCatalogs } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { action } from 'storybook/actions';
 import { fn } from 'storybook/test';
 import { ContentLayout } from '#lib/product/content-layout';
@@ -25,6 +25,7 @@ import {
   multiLineComposer,
   oversizedAttachmentComposer,
   planlessSessionComposer,
+  placeholderAndDraftComposer,
   readyComposer,
   runningTurnComposer,
   queueReadyComposer,
@@ -134,6 +135,23 @@ export const Empty: Story = { args: emptyComposer };
 
 // A prompt with something in it: Send is ready.
 export const Ready: Story = { args: readyComposer };
+
+export const PlaceholderAndDraft: Story = {
+  args: placeholderAndDraftComposer,
+  render: (args) => (
+    <SessionColumn>
+      <View className="gap-4">
+        <Composer {...composerProps(args)} />
+        <Composer
+          {...composerProps({
+            ...args,
+            draft: { text: args.placeholder ?? '', attachments: [] },
+          })}
+        />
+      </View>
+    </SessionColumn>
+  ),
+};
 
 // A draft that wraps: the field grows to hold every line.
 export const MultiLine: Story = { args: multiLineComposer };

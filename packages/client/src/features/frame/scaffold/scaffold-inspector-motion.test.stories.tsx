@@ -1,3 +1,4 @@
+import { reduceMotion } from '@repo/kit/mocks/reduced-motion';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect, waitFor } from 'storybook/test';
@@ -5,7 +6,6 @@ import { userEvent as browserUser } from 'vitest/browser';
 import {
   ancestorsOf,
   boxOf,
-  clipBox,
   intersection,
   isBackdropRoot,
   isInside,
@@ -30,6 +30,8 @@ type Canvas = Parameters<NonNullable<Story['play']>>[0]['canvas'];
 
 const workbenchId = 'desktop-workbench';
 
+const showInspector = 'Show Inspector';
+
 interface InspectorMotionParts {
   workbench: HTMLElement;
   glass: HTMLElement;
@@ -39,12 +41,11 @@ interface InspectorMotionParts {
 function parts(canvas: Canvas): InspectorMotionParts {
   const glass = canvas.getByTestId('inspector-glass');
 
-  const content = glass.nextElementSibling;
-
-  if (!(content instanceof HTMLElement))
-    throw new Error('The Inspector glass needs its content beside it.');
-
-  return { workbench: canvas.getByTestId(workbenchId), glass, content };
+  return {
+    workbench: canvas.getByTestId(workbenchId),
+    glass,
+    content: canvas.getByTestId('desktop-inspector-content'),
+  };
 }
 
 /*
@@ -61,24 +62,67 @@ async function assertNothingOverTheGlass(
   await expect(ancestorsOf(workbench).filter(isBackdropRoot)).toEqual([]);
 
   const button = canvas.getByRole('button', { name: action });
+  const cardText = canvas.getByText('2 files');
+  const fileText = canvas.getByText('Branch files');
   let frames = 0;
 
   const motion = await sampleMotion(
     () => button.click(),
-    [workbench, glass, content, ...ancestorsOf(workbench)],
+    [
+      ...new Set([
+        workbench,
+        glass,
+        content,
+        ...ancestorsOf(cardText),
+        ...ancestorsOf(fileText),
+      ]),
+    ],
     async () => {
       frames += 1;
       const shown = shownBox(workbench);
       const over = shown && intersection(shown, boxOf(glass));
+
+      if (shown) {
+        const bounds = boxOf(workbench);
+        await expect(
+          Math.abs(shown.right - bounds.right),
+          `Workbench clipped at step ${frames}`,
+        ).toBeLessThanOrEqual(1);
+      }
+
       await expect(
         over,
         `Workbench over the glass at step ${frames}`,
       ).toBeUndefined();
 
-      await expect(
-        isInside(clipBox(content), boxOf(glass)),
-        `Content outside the glass at step ${frames}`,
-      ).toBe(true);
+      if (frames === 7 && boxOf(glass).right - boxOf(glass).left > 32) {
+        await expect(
+          Number(getComputedStyle(content).opacity),
+          'Inspector content should be visible while its panel moves',
+        ).toBeGreaterThan(0);
+      }
+
+      for (const text of [cardText, fileText]) {
+        const hidden = ancestorsOf(text).some(
+          (ancestor) => Number(getComputedStyle(ancestor).opacity) === 0,
+        );
+
+        if (hidden || getComputedStyle(text).visibility === 'hidden') continue;
+
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const textBox = range.getBoundingClientRect();
+        const panel = text === cardText ? workbench : glass;
+
+        await expect(isInside(textBox, boxOf(panel))).toBe(true);
+      }
+
+      if (Number(getComputedStyle(content).opacity) > 0) {
+        await expect(
+          isInside(boxOf(content), boxOf(glass)),
+          `Visible content outside the glass at step ${frames}`,
+        ).toBe(true);
+      }
     },
   );
 
@@ -89,7 +133,7 @@ export const WorkbenchStaysOffTheGlassAsTheInspectorOpens: Story = {
   args: { inspectorOpen: false, initialWorkbenchIntent: 'shown' },
   play: async ({ canvas }) => {
     await waitFor(() => expect(canvas.getByTestId(workbenchId)).toBeVisible());
-    await assertNothingOverTheGlass(canvas, 'Show Inspector');
+    await assertNothingOverTheGlass(canvas, showInspector);
   },
 };
 
@@ -101,8 +145,25 @@ export const WorkbenchStaysOffTheGlassAsTheInspectorCloses: Story = {
   },
 };
 
-export const WorkbenchStaysOffTheGlassWhenToggledBesideTheInspector: Story = {
+export const TheDockedWorkbenchStaysClearAsTheInspectorOpens: Story = {
+  args: { inspectorOpen: false, initialWorkbenchIntent: 'shown' },
+  beforeEach: (): Promise<void> => settleLayout(2560),
+  play: async ({ canvas }) => {
+    await assertNothingOverTheGlass(canvas, showInspector);
+    await expect(canvas.getByTestId(workbenchId)).toBeVisible();
+  },
+};
+
+export const TheWorkbenchOpensBesideTheInspector: Story = {
   args: { inspectorOpen: true, initialWorkbenchIntent: 'auto' },
+  play: async ({ canvas }) => {
+    await assertNothingOverTheGlass(canvas, 'Toggle Workbench');
+  },
+};
+
+export const TheWorkbenchClosesBesideTheInspector: Story = {
+  args: { inspectorOpen: true, initialWorkbenchIntent: 'shown' },
+  beforeEach: (): Promise<void> => settleLayout(2560),
   play: async ({ canvas }) => {
     await assertNothingOverTheGlass(canvas, 'Toggle Workbench');
   },
@@ -121,23 +182,31 @@ export const WorkbenchStaysOffTheGlassAsTheExpandedInspectorOpensAndRestores: St
 // A resize moves the Inspector at once, and the Workbench's edge goes with it.
 export const WorkbenchEdgeFollowsTheInspectorAcrossAResize: Story = {
   args: { inspectorOpen: true, initialWorkbenchIntent: 'auto' },
+  beforeEach: (): Promise<void> => settleLayout(2560),
   play: async ({ canvas }) => {
-    const { glass } = parts(canvas);
-    const clip = canvas.getByTestId('workbench-clip');
+    const { glass, workbench } = parts(canvas);
+    const frame = canvas.getByTestId('wide-frame');
+    await waitFor(() => expect(workbench).toBeVisible());
+    const inset = boxOf(frame).right - boxOf(glass).right;
+    const gap = boxOf(glass).left - boxOf(workbench).right;
 
-    for (const width of [2200, 1856]) {
+    for (const width of [2700, 2560]) {
       await settleLayout(width);
-      await waitFor(() =>
-        expect(
-          Math.abs(boxOf(clip).right - boxOf(glass).left),
-        ).toBeLessThanOrEqual(1),
-      );
+      await waitFor(async () => {
+        await expect(workbench).toBeVisible();
+        await expect(boxOf(frame).right).toBeCloseTo(width, 0);
+        await expect(boxOf(glass).right).toBeCloseTo(width - inset, 0);
+        await expect(boxOf(workbench).right).toBeCloseTo(
+          boxOf(glass).left - gap,
+          0,
+        );
+      });
     }
   },
 };
 
-// The clip passes the Workbench's pointer: its card takes the press.
-export const WorkbenchCardTakesAPressInsideItsClip: Story = {
+// The floating Workbench still passes a card press to its Inspector.
+export const WorkbenchCardOpensTheInspector: Story = {
   args: { inspectorOpen: false, initialWorkbenchIntent: 'shown' },
   play: async ({ canvas }) => {
     const card = await canvas.findByRole('button', { name: 'Changes' });
@@ -148,5 +217,23 @@ export const WorkbenchCardTakesAPressInsideItsClip: Story = {
     await expect(
       canvas.getByRole('button', { name: 'Hide Inspector' }),
     ).toBeVisible();
+  },
+};
+
+export const ReducedMotionAppliesThePanelLayoutImmediately: Story = {
+  args: { inspectorOpen: false, initialWorkbenchIntent: 'shown' },
+  beforeEach: async (): Promise<() => Promise<void>> => {
+    await settleLayout(1856);
+
+    return reduceMotion();
+  },
+  play: async ({ canvas }) => {
+    const { glass, workbench } = parts(canvas);
+    canvas.getByRole('button', { name: showInspector }).click();
+    await waitFor(() => expect(glass).toBeVisible());
+    await expect(workbench).not.toBeVisible();
+    await expect(
+      ancestorsOf(glass).flatMap((element) => element.getAnimations()),
+    ).toEqual([]);
   },
 };

@@ -1,12 +1,8 @@
 import type { RunStatusResult } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { readRunFile } from '../runs/run-file';
-import {
-  mobileApps,
-  mobileTargets,
-  type MobileApp,
-  type Found,
-} from './mobile-targets';
+import { mobileApps, type MobileApp } from './mobile-apps';
+import { mobileTargets, type Found } from './mobile-targets';
 import type { CheckoutApp, CheckoutApps } from './simulator-ports';
 
 interface RunsView {

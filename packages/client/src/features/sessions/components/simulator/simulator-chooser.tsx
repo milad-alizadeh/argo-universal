@@ -37,7 +37,7 @@ function Candidate({
       <RadioMark on={on} />
       <View className="min-w-0 flex-1">
         <Text numberOfLines={1}>{candidate.label}</Text>
-        <Text role="secondary" tone="muted" numberOfLines={1}>
+        <Text role="secondary" tone="muted">
           {candidate.detail}
         </Text>
       </View>

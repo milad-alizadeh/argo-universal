@@ -9,6 +9,7 @@ import {
   agentDriving,
   buildFailed,
   chooseApp,
+  oneApp,
   metroFailed,
   personInControl,
   placeholderSkin,
@@ -146,9 +147,13 @@ export const ShutsTheDeviceDownFromItsOwnMenu: Story = {
 export const RunsTheAppThatWasPicked: Story = {
   args: { simulator: { ...simulator, status: chooseApp } },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('radio', { name: 'ios script' }));
+    await userEvent.click(
+      canvas.getByRole('radio', { name: 'start · universal-app · Expo' }),
+    );
     await userEvent.click(canvas.getByRole('button', { name: 'Run' }));
-    await expect(args.simulator.onChoose).toHaveBeenCalledWith('script:ios');
+    await expect(args.simulator.onChoose).toHaveBeenCalledWith(
+      'script:apps/universal-app:start',
+    );
   },
 };
 
@@ -156,7 +161,18 @@ export const RunsTheFirstAppWhenNothingIsPicked: Story = {
   args: { simulator: { ...simulator, status: chooseApp } },
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Run' }));
-    await expect(args.simulator.onChoose).toHaveBeenCalledWith('run:mobile');
+    await expect(args.simulator.onChoose).toHaveBeenCalledWith(
+      'script:apps/universal-app:ios',
+    );
+  },
+};
+
+export const RunsTheOnlyAppWithoutAChooser: Story = {
+  args: { simulator: { ...simulator, status: oneApp } },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.queryByRole('radiogroup')).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Run' }));
+    await expect(args.simulator.onPlay).toHaveBeenCalledTimes(1);
   },
 };
 

@@ -46,12 +46,15 @@ const subagentsEntry = { name: `Open ${firstTitle}` };
 async function openBoth({ canvas, userEvent }: Context): Promise<void> {
   await userEvent.click(await canvas.findByRole('button', changesEntry));
   await userEvent.click(canvas.getByRole('button', subagentsEntry));
-  await expect(
-    await within(canvas.getByRole('tabpanel', subagentsName)).findByText(
-      firstTitle,
-    ),
-  ).toBeVisible();
+  await expectAgentsVisible(canvas);
 }
+
+const expectAgentsVisible = (canvas: Context['canvas']): Promise<void> =>
+  waitFor(() =>
+    expect(
+      within(canvas.getByRole('tabpanel', subagentsName)).getByText(firstTitle),
+    ).toBeVisible(),
+  );
 
 // The Workbench card focuses an existing tab and restores its content without adding another tab.
 export const FocusExistingTab: Story = {
@@ -69,9 +72,7 @@ export const FocusExistingTab: Story = {
     await expect(canvas.getByRole('tab', subagentsTab)).toHaveAttribute(
       ...selected,
     );
-    await expect(
-      within(canvas.getByRole('tabpanel', subagentsName)).getByText(firstTitle),
-    ).toBeVisible();
+    await expectAgentsVisible(canvas);
   },
 };
 
@@ -109,9 +110,7 @@ export const ExpandSelectedPanel: Story = {
     await expect(canvas.getByRole('tab', subagentsTab)).toHaveAttribute(
       ...selected,
     );
-    await expect(
-      within(canvas.getByRole('tabpanel', subagentsName)).getByText(firstTitle),
-    ).toBeVisible();
+    await expectAgentsVisible(canvas);
     await userEvent.click(canvas.getByRole('button', restoreInspector));
     await waitFor(() => expect(inspectorWidth(canvas)).toBe(resizedWidth));
   },
@@ -123,7 +122,9 @@ export const CloseTabs: Story = {
     const { canvas, userEvent } = context;
 
     await openBoth(context);
-    await userEvent.click(canvas.getByRole('button', { name: 'Close Agents' }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Close Agents' }),
+    );
     await expect(
       canvas.queryByRole('tab', subagentsTab),
     ).not.toBeInTheDocument();
@@ -131,7 +132,7 @@ export const CloseTabs: Story = {
       ...selected,
     );
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Close Changes' }),
+      await canvas.findByRole('button', { name: 'Close Changes' }),
     );
     await expect(canvas.queryByRole('tab')).not.toBeInTheDocument();
     await expect(canvas.getByRole('button', showInspector)).toHaveAttribute(

@@ -12,6 +12,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "dev.argo.app",
       "infoPlist": {
+        "NSSupportsLiveActivities": true,
         "UIBackgroundModes": ["audio"],
         "NSBonjourServices": ["_argo._tcp"],
         "NSAppTransportSecurity": {

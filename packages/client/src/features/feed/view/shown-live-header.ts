@@ -43,6 +43,8 @@ export function shownLiveHeader(
 
   if (runsAboveNewest(items, liveHeader)) return null;
 
+  if (streamsAnswer(items.at(-1), liveHeader)) return null;
+
   if (!isOpenWork(items.at(-1))) return liveHeader;
 
   return independentHeader(liveHeader);
@@ -78,6 +80,23 @@ function drawnToolCalls(item: FeedViewItem | FeedActivity): ToolCallUpdate[] {
     default:
       return [];
   }
+}
+
+/*
+ * An answer streaming at the Feed's end already shows the Agent at work, so a bare Working line below it would only be
+ * pushed down line by line. A header that names something else, such as a retry, still shows.
+ */
+function streamsAnswer(
+  newest: FeedViewItem | undefined,
+  { source }: LiveHeader,
+): boolean {
+  if (source.type !== 'working') return false;
+
+  return (
+    newest?.type === 'row' &&
+    newest.row.sessionUpdate === 'agent_message' &&
+    newest.row.state === 'open'
+  );
 }
 
 function independentHeader(liveHeader: LiveHeader): LiveHeader | null {

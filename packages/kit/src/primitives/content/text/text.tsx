@@ -150,6 +150,12 @@ function Text(options: TextProps): ReactElement {
   );
 }
 
+export function ClockText(
+  props: Omit<TextProps, 'className' | 'style'>,
+): ReactElement {
+  return <Text {...props} className="min-w-12 text-center tabular-nums" />;
+}
+
 export { SecondaryTextClassContext, Text, TextClassContext };
 
 const textToneClass = (

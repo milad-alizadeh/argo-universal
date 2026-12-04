@@ -90,6 +90,11 @@ function RunRow({
       title={name}
       subtitle={detail}
       leading={<Icon name={runsIcon} tone="muted" />}
+      badge={{
+        kind: 'status',
+        tone: runStatusTone[status],
+        pulse: status === 'starting',
+      }}
       selected={selectedRun === undefined ? undefined : selectedRun === name}
       accessibilityLabel={`Open ${name} Terminal, ${detail}`}
       onPress={() => onOpen(name)}

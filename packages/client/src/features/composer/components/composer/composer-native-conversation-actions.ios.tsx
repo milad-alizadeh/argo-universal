@@ -15,7 +15,6 @@ import {
   buttonStyle,
   contentTransition,
   contentShape,
-  fixedSize,
   foregroundStyle,
   frame,
   glassEffect,
@@ -30,8 +29,9 @@ import { useId, type JSX } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useCSSVariable } from 'uniwind';
 import { conversationHasDraft } from './composer-conditions';
+import { conversationControlGap } from './composer-control-sizes';
 import { conversationIsOpenHere } from './composer-edge';
-import { microphoneOf } from './composer-mute-buttons';
+import { microphoneOf, speakerOf } from './composer-mute-buttons';
 import type { NativeConversationActionsProps } from './composer-native-conversation-actions';
 
 export function useNativeConversationActionsAvailable(): boolean {
@@ -40,16 +40,7 @@ export function useNativeConversationActionsAvailable(): boolean {
   return liquidGlassAvailable && !reduced;
 }
 
-const startDiameter = 32;
-
 const startSymbol = 'voice-bars';
-
-const callDiameter = 46;
-
-const callGap = 6;
-
-// The smaller Start circle is inset in the stable primary slot.
-const glassSpacing = callGap + (callDiameter - startDiameter) / 2;
 
 const morph = Animation.spring({ duration: 0.32 });
 
@@ -61,9 +52,15 @@ const glassPhase = {
 };
 
 type Action = {
-  id: 'primary' | 'microphone';
+  id: 'primary' | 'microphone' | 'speaker';
   label: string;
-  symbol: typeof startSymbol | 'close' | 'voice' | 'voice-off';
+  symbol:
+    | typeof startSymbol
+    | 'close'
+    | 'voice'
+    | 'voice-off'
+    | 'speaker'
+    | 'speaker-off';
   onPress: () => void;
 };
 
@@ -93,22 +90,36 @@ function primaryOf({
   return undefined;
 }
 
-function microphoneAction(
-  props: NativeConversationActionsProps,
+function muteActions(
+  { layout }: NativeConversationActionsProps,
   primary: Action | undefined,
-): Action | undefined {
-  const { conversation } = props.layout.props;
+): Action[] {
+  const { conversation } = layout.props;
 
-  if (!primary || conversation?.kind !== 'connected') return undefined;
+  if (!primary || conversation?.kind !== 'connected') return [];
 
   const mic = microphoneOf(conversation.mutes);
 
-  return {
-    id: 'microphone',
-    label: mic.label,
-    symbol: mic.muted ? 'voice-off' : 'voice',
-    onPress: mic.onPress,
-  };
+  const actions: Action[] = [
+    {
+      id: 'microphone',
+      label: mic.label,
+      symbol: mic.icon,
+      onPress: mic.onPress,
+    },
+  ];
+
+  if (layout.wide) {
+    const speaker = speakerOf(conversation.mutes);
+    actions.push({
+      id: 'speaker',
+      label: speaker.label,
+      symbol: speaker.icon,
+      onPress: speaker.onPress,
+    });
+  }
+
+  return actions;
 }
 
 function phaseOf(
@@ -144,8 +155,11 @@ export function NativeConversationActions(
           <ConversationGlassRow
             namespace={namespace}
             phase={phase}
+            diameter={props.diameter}
+            expanded={props.expanded}
             primary={primary}
-            mic={microphoneAction(props, primary)}
+            mutes={muteActions(props, primary)}
+            pointerSlot={props.layout.callPointer !== undefined}
           />
         </Namespace>
       </Host>
@@ -153,56 +167,97 @@ export function NativeConversationActions(
   );
 }
 
+const glassRowFrame = frame({
+  maxWidth: Infinity,
+  maxHeight: Infinity,
+  alignment: 'bottomTrailing',
+});
+
+interface ConversationGlassRowProps {
+  namespace: string;
+  phase: number;
+  diameter: number;
+  expanded: boolean;
+  primary?: Action;
+  mutes: readonly Action[];
+  pointerSlot: boolean;
+}
+
 function ConversationGlassRow({
   namespace,
   phase,
+  diameter,
+  expanded,
   primary,
-  mic,
-}: {
-  namespace: string;
-  phase: number;
-  primary?: Action;
-  mic?: Action;
-}): JSX.Element {
+  mutes,
+  pointerSlot,
+}: ConversationGlassRowProps): JSX.Element {
   return (
-    <HStack
-      spacing={primary ? callGap : 0}
-      alignment="bottom"
-      modifiers={[
-        frame({
-          maxWidth: Infinity,
-          maxHeight: Infinity,
-          alignment: 'bottomTrailing',
-        }),
-        animation(morph, phase),
-      ]}
+    <GlassEffectContainer
+      spacing={conversationControlGap}
+      modifiers={[animation(morph, phase), animation(morph, expanded)]}
     >
-      <GlassField />
-      {/* The primary button is the only candidate for the microphone's glass transition. */}
-      <GlassEffectContainer
-        spacing={glassSpacing}
-        modifiers={[fixedSize({ horizontal: true }), animation(morph, phase)]}
+      <HStack
+        spacing={conversationControlGap}
+        alignment="bottom"
+        modifiers={[glassRowFrame]}
       >
-        <HStack spacing={callGap}>
-          {mic && (
-            <GlassAction key="microphone" namespace={namespace} action={mic} />
-          )}
-          {primary && (
-            <GlassAction key="primary" namespace={namespace} action={primary} />
-          )}
-        </HStack>
-      </GlassEffectContainer>
-    </HStack>
+        <GlassField namespace={namespace} expanded={expanded} />
+        {mutes.map((mute) => (
+          <GlassAction
+            key={mute.id}
+            namespace={namespace}
+            action={mute}
+            diameter={diameter}
+          />
+        ))}
+        {primary && (
+          <GlassAction
+            key="primary"
+            namespace={namespace}
+            action={primary}
+            diameter={diameter}
+          />
+        )}
+        {pointerSlot && (
+          <Rectangle
+            modifiers={[
+              foregroundStyle('transparent'),
+              accessibilityHidden(),
+              frame({ width: diameter, height: diameter }),
+            ]}
+          />
+        )}
+      </HStack>
+    </GlassEffectContainer>
   );
 }
 
-function GlassField(): JSX.Element {
+function GlassField({
+  namespace,
+  expanded,
+}: {
+  namespace: string;
+  expanded: boolean;
+}): JSX.Element {
+  const sheetRadius = useCSSVariable('--radius-sheet');
+
+  const radius =
+    typeof sheetRadius === 'number'
+      ? sheetRadius
+      : Number.parseFloat(sheetRadius ?? '');
+
   return (
     <Rectangle
       modifiers={[
         foregroundStyle('transparent'),
         accessibilityHidden(),
-        glassEffect({ ['shape']: 'capsule', glass: { variant: 'regular' } }),
+        glassEffect({
+          ['shape']: expanded ? 'roundedRectangle' : 'capsule',
+          cornerRadius: radius,
+          glass: { variant: 'regular' },
+        }),
+        glassEffectId('field', namespace),
       ]}
     />
   );
@@ -211,23 +266,17 @@ function GlassField(): JSX.Element {
 function GlassAction({
   action,
   namespace,
+  diameter,
 }: {
   action: Action;
   namespace: string;
+  diameter: number;
 }): JSX.Element {
   const { colors } = useNativeTheme();
-  const solid = action.id === 'primary';
 
-  const diameter = action.symbol === startSymbol ? startDiameter : callDiameter;
-
-  const darkTint = useCSSVariable('--color-neutral-900');
-  const tint = solid && typeof darkTint === 'string' ? darkTint : undefined;
-
-  const microphoneInk =
-    action.symbol === 'voice-off' ? colors.danger : colors.foreground;
-
-  const lightInk = useCSSVariable('--color-inset-control-glass-foreground');
-  const ink = solid && typeof lightInk === 'string' ? lightInk : microphoneInk;
+  const ink = action.symbol.endsWith('-off')
+    ? colors.danger
+    : colors.foreground;
 
   return (
     <Button
@@ -238,10 +287,9 @@ function GlassAction({
         accessibilityLabel(action.label),
         glassEffect({
           ['shape']: 'circle',
-          glass: { variant: 'clear', interactive: true, tint },
+          glass: { variant: 'regular', interactive: true },
         }),
         glassEffectId(action.id, namespace),
-        frame({ width: callDiameter, height: callDiameter }),
       ]}
     >
       <ZStack

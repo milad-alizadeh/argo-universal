@@ -10,6 +10,7 @@ import { View } from 'react-native';
 import {
   type SessionRowCall,
   type SessionsListPlugins,
+  type SessionsListProps,
   type SessionsLoadState,
   type SessionsView,
   serverSilentMessage,
@@ -33,6 +34,7 @@ export interface SessionListViewProps {
   // How the list groups and filters its rows.
   view: SessionsView;
   selectedSessionId?: string;
+  logoMotion?: SessionsListProps['logoMotion'];
   // What the Plugins add to each row under this Device's choices, and the page an item opens.
   plugins?: SessionsListPlugins;
   // The live Conversation, marked on the row of the Session it is attached to; none without a call.

@@ -14,9 +14,8 @@ const silent = (): number => 0;
 const maxDistortionArea = 60_000;
 
 /*
- * Web and desktop: voice-glow's stock VoiceBeam, in its `mobile` type for the bottom of a screen, drawn on an empty
- * box behind the children. The Composer above keeps its own surface and the glow is the background behind it. Every
- * look option keeps the library's default except for distortion on large hosts.
+ * Web and desktop draw VoiceBeam behind the Composer. Its wide lobes and shallow contour
+ * spread the light along the bottom of the pane.
  */
 export function VoiceGlow(props: VoiceGlowProps): ReactElement {
   const { theme } = useUniwind();
@@ -37,6 +36,18 @@ export function VoiceGlow(props: VoiceGlowProps): ReactElement {
     >
       <VoiceBeam
         type="mobile"
+        borderRadius={0}
+        strength={0.55}
+        glowWidth={3}
+        glowHeight={1.5}
+        softness={1.07}
+        coreSize={0.16}
+        bend={60}
+        bandSpread={1.3}
+        rangeWidth={2.3}
+        lobeSpacing={0.85}
+        bandSkew={0}
+        spread={0.9}
         {...(largeHost ? { distortion: 0 } : {})}
         active={props.active === true}
         level={props.level ?? silent}
@@ -51,10 +62,9 @@ export function VoiceGlow(props: VoiceGlowProps): ReactElement {
   );
 }
 
-const glowLift = 16;
+const topFade = `linear-gradient(to bottom, transparent, black ${voiceGlowFadeHeight}px)`;
 
-// Feather the lower edge now that it sits inside the window.
-const fadeMask = `linear-gradient(to bottom, transparent, black ${voiceGlowFadeHeight}px, black calc(100% - ${glowLift}px), transparent)`;
+const fadeMask = `${topFade}, var(--voice-glow-edge-mask)`;
 
 const background = {
   position: 'absolute',
@@ -65,7 +75,7 @@ const background = {
   left: 0,
   maskImage: fadeMask,
   WebkitMaskImage: fadeMask,
-  transform: `translateY(-${glowLift}px)`,
+  maskComposite: 'intersect',
   // Its own stacking context, so voice-glow's layered z-indexes stay beneath the children that follow it.
   zIndex: 0,
   pointerEvents: 'none',

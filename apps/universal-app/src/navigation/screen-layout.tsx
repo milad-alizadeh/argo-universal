@@ -12,15 +12,20 @@ type ScreenLayout = NonNullable<ComponentProps<typeof Stack>['screenLayout']>;
 
 interface BannerProps {
   overHeader: boolean;
+  allServers: boolean;
 }
 
 // Under a header that floats over the screen, the banner moves down by the header's height, as the stack reports it.
-function UnderHeaderBanner({ overHeader }: BannerProps): React.JSX.Element {
+function UnderHeaderBanner({
+  overHeader,
+  allServers,
+}: BannerProps): React.JSX.Element {
   const headerHeight = useAnimatedHeaderHeight();
 
   return (
     <PhoneConnectionBanner
       headerHeight={overHeader ? headerHeight : undefined}
+      allServers={allServers}
     />
   );
 }
@@ -40,11 +45,26 @@ function NarrowReturn(): React.JSX.Element | null {
 }
 
 // The screen keeps its place in the tree at every width.
-export const screenLayout: ScreenLayout = ({ children, options, route }) => (
-  <View className="flex-1">
-    <ScreenBesideList value={!nestedScreen(route)}>{children}</ScreenBesideList>
-    <NarrowBanner overHeader={options.headerTransparent === true} />
-    <NarrowReturn />
-    <RepairDeepLinkStack />
-  </View>
-);
+function layout(
+  { children, options, route }: Parameters<ScreenLayout>[0],
+  allServers: boolean,
+): React.JSX.Element {
+  return (
+    <View className="flex-1">
+      <ScreenBesideList value={!nestedScreen(route)}>
+        {children}
+      </ScreenBesideList>
+      <NarrowBanner
+        overHeader={options.headerTransparent === true}
+        allServers={allServers}
+      />
+      <NarrowReturn />
+      <RepairDeepLinkStack />
+    </View>
+  );
+}
+
+export const screenLayout: ScreenLayout = (props) => layout(props, false);
+
+export const sessionsScreenLayout: ScreenLayout = (props) =>
+  layout(props, props.route.name === 'index');

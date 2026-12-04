@@ -4,6 +4,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import {
   useEffect,
   useMemo,
+  useState,
   useSyncExternalStore,
   type JSX,
   type ReactNode,
@@ -11,12 +12,14 @@ import {
 import { AppState, Platform } from 'react-native';
 import { useConnectionState, useTRPC } from '#features/connection';
 import { useShowsServer } from '#features/servers';
+import { ConversationFrameContext } from '#lib/product/conversation-frame-context';
 import { useConversationDiagnostics } from '../hooks/use-conversation-diagnostics';
 import { useStartCall } from '../hooks/use-conversation-reads';
 import { useServerConversationStatus } from '../hooks/use-conversation-status';
 import { useEndsUnreached } from '../hooks/use-ends-unreached';
 import { useReportedConversationDevices } from '../hooks/use-reported-conversation-devices';
 import {
+  conversationLevel,
   toggleMicrophone,
   type ConversationConnection,
 } from '../types/conversation-connection';
@@ -71,6 +74,20 @@ interface HostProps {
   children: ReactNode;
 }
 
+function useAppActive(): boolean {
+  return useSyncExternalStore(observeAppState, appIsActive, appIsActive);
+}
+
+function useFrameSignal(
+  active: boolean,
+  connection: ConversationConnection,
+): { active: boolean; level: () => number } {
+  return useMemo(
+    () => ({ active, level: (): number => conversationLevel(connection) }),
+    [active, connection],
+  );
+}
+
 /*
  * The App's voice connection, given to every screen and closed when the Server's call ends, whatever screen is shown.
  * Pages read it; none decides its lifetime.
@@ -84,11 +101,7 @@ export function ConversationConnectionHost({
   onUnreached,
   children,
 }: HostProps): JSX.Element {
-  const active = useSyncExternalStore(
-    observeAppState,
-    appIsActive,
-    appIsActive,
-  );
+  const active = useAppActive();
 
   const follower = useMemo(() => followConversation(connection), [connection]);
 
@@ -115,17 +128,21 @@ export function ConversationConnectionHost({
     [follower, status, reopen, online, active, failed],
   );
 
+  const frame = useFrameSignal(status.conversation !== null, connection);
+
   return (
     <ConversationConnectionProvider value={connection}>
-      <ConversationSystemControls
-        connection={connection}
-        conversation={status.conversation}
-        active={active}
-        failed={failed}
-        hangUp={() => follower.hangUp()}
-        onHangUp={onHangUp}
-      />
-      {children}
+      <ConversationFrameContext value={frame}>
+        <ConversationSystemControls
+          connection={connection}
+          conversation={status.conversation}
+          active={active}
+          failed={failed}
+          hangUp={() => follower.hangUp()}
+          onHangUp={onHangUp}
+        />
+        {children}
+      </ConversationFrameContext>
     </ConversationConnectionProvider>
   );
 }
@@ -270,7 +287,8 @@ export function DesktopConversationProvider({
   desktop,
   children,
 }: Props): JSX.Element {
-  const connection = useMemo(() => connectionFor(desktop), [desktop]);
+  // Keep the peer for the lifetime of the App, including Fast Refresh during a call.
+  const [connection] = useState(() => connectionFor(desktop));
   // The Server's call is read over a Server's Connection; a Device holding none, as a clean install is, has no call to follow.
   const showsServer = useShowsServer();
 

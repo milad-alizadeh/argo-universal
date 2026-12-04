@@ -36,15 +36,19 @@ export const RunningAgentsGetRowsAndTheRestCountAsDone: Story = {
   play: async ({ canvas, userEvent }) => {
     const content = within(await canvas.findByTestId(cardId));
 
-    await expect(content.getByText(activeTitle)).toBeVisible();
+    await waitFor(() => expect(content.getByText(activeTitle)).toBeVisible());
     await expect(content.getByLabelText('Running')).toBeVisible();
     await expect(content.getByLabelText('Needs input')).toBeVisible();
     await expect(content.queryByText(completedTitle)).toBeNull();
     await expect(
       content.getAllByRole('button', { name: /^Open / }),
     ).toHaveLength(2);
-    await userEvent.click(content.getByRole('button', { name: 'Show 2 done' }));
-    await expect(canvas.getByRole('tab', { name: 'Agents: 4' })).toBeVisible();
+    await userEvent.click(
+      await content.findByRole('button', { name: 'Show 2 done' }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByRole('tab', { name: 'Agents: 4' })).toBeVisible(),
+    );
   },
 };
 
@@ -79,7 +83,11 @@ export const FinishedAgentsAreOneDoneRow: Story = {
 
     await expect(content.queryByLabelText('Running')).toBeNull();
     await expect(content.queryByRole('button', { name: /^Open / })).toBeNull();
-    await userEvent.click(content.getByRole('button', { name: 'Show 2 done' }));
-    await expect(canvas.getByRole('tab', { name: 'Agents: 2' })).toBeVisible();
+    await userEvent.click(
+      await content.findByRole('button', { name: 'Show 2 done' }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByRole('tab', { name: 'Agents: 2' })).toBeVisible(),
+    );
   },
 };

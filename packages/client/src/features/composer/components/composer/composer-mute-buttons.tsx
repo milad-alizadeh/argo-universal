@@ -34,6 +34,7 @@ function MuteIconButton(
     <IconButton
       variant="secondary"
       inset={button.inset}
+      glass
       size="sm"
       control
       testID={button.id}
@@ -55,7 +56,7 @@ export const microphoneOf = (mutes: ComposerConversationMutes): MuteButton => ({
   onPress: mutes.onMicrophone,
 });
 
-const speakerOf = (mutes: ComposerConversationMutes): MuteButton => ({
+export const speakerOf = (mutes: ComposerConversationMutes): MuteButton => ({
   id: speakerButtonId,
   label: mutes.speaker ? 'Unmute speaker' : 'Mute speaker',
   icon: mutes.speaker ? 'speaker-off' : 'speaker',

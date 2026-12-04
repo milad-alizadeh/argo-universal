@@ -2,30 +2,20 @@ import { InspectorControlsContext } from '@repo/kit/primitives/scaffolds/inspect
 import type * as React from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, View, type ViewProps, type ViewStyle } from 'react-native';
-import {
-  FramePane,
-  type FramePaneProps,
-} from '../components/frame-pane/frame-pane';
-import { trailingPill } from './band-geometry';
-import { bandGeometryInput } from './band-input';
+import { FrameBackdrop } from '../../../lib/product/frame-backdrop';
+import type { FramePaneProps } from '../components/frame-pane/frame-pane';
 import { shownInspectorState } from './inspector-column';
-import {
-  InspectorGlass,
-  type InspectorBox,
-  inspectorSurface,
-} from './inspector-glass';
 import { isFramed } from './is-framed';
 import { ScaffoldBand } from './scaffold-band';
 import { InspectorTitleBar } from './scaffold-band-controls';
 import { PaneBanner, type PaneBannerProps } from './scaffold-chrome';
 import type { ScaffoldProps } from './scaffold-props';
 import { ScaffoldResizeHandles } from './scaffold-resize-handles';
-import { ScaffoldWorkbench } from './scaffold-workbench';
+import { ScaffoldTrailingPanels } from './scaffold-trailing-panels';
 import {
   type ScaffoldPartProps,
   useScaffoldLayout,
 } from './use-scaffold-layout';
-import { WorkbenchClip } from './workbench-clip';
 
 export interface ScaffoldParts extends ScaffoldPartProps {
   // A wide window: the sidebar and the list sit beside the page.
@@ -51,76 +41,6 @@ export function useScaffoldParts(props: ScaffoldProps): ScaffoldParts {
 export type PanePlacement = Omit<FramePaneProps, 'testID' | 'children'>;
 
 type InspectorReads = ScaffoldPartProps;
-
-const inspectorPlacement = ({ layout }: InspectorReads): PanePlacement => ({
-  offset: layout.inspector.offset,
-  width: layout.inspector.width,
-  hidden: !layout.inspector.open,
-  ...layout.motion,
-});
-
-/*
- * The Inspector's glass: the open panel, the closed Inspector's capsule round the title bar's buttons, or, with no
- * buttons to hold, the panel faded past the window's edge.
- */
-function inspectorBox(parts: InspectorReads): InspectorBox {
-  const { layout } = parts;
-  const { inspector, measures } = layout;
-
-  const panel = {
-    x: inspector.offset,
-    y: -measures.titleBarHeight,
-    width: inspector.width,
-    height: null,
-    bottom: measures.inset,
-    opacity: 1,
-  };
-
-  if (inspector.open) return panel;
-  const pill = trailingPill(bandGeometryInput(parts));
-
-  if (!pill)
-    return {
-      ...panel,
-      x: layout.width,
-      width: measures.inspectorWidth,
-      opacity: 0,
-    };
-  const top = layout.safeTop + layout.panesTop;
-
-  return {
-    ...pill,
-    y: pill.y - top,
-    bottom: 0,
-    opacity: 1,
-  };
-}
-
-// The Inspector floats as the sidebar does: its panel runs up beside the title bar, whose row it holds its controls in.
-function FramedInspector(parts: InspectorReads): React.JSX.Element {
-  return (
-    <InspectorGlass box={inspectorBox(parts)} {...parts.layout.motion}>
-      <View
-        pointerEvents="box-none"
-        className="absolute flex-row"
-        style={inspectorPosition(parts)}
-      >
-        <FramePane
-          testID="desktop-inspector"
-          surface={inspectorSurface}
-          {...inspectorPlacement(parts)}
-        >
-          <InspectorTitleBar {...parts} />
-          <View className="min-h-0 flex-1">
-            <InspectorControlsContext value={true}>
-              {parts.scaffold.inspector(parts.layout.inspector.expanded)}
-            </InspectorControlsContext>
-          </View>
-        </FramePane>
-      </View>
-    </InspectorGlass>
-  );
-}
 
 function inspectorPosition({ layout }: InspectorReads): ViewStyle {
   return {
@@ -188,14 +108,14 @@ function OverlayContents(parts: ScaffoldParts): React.JSX.Element {
   return (
     <>
       <WorkbenchDismiss layout={parts.layout} testID="workbench-dismiss" />
-      <WorkbenchClip
-        edge={inspectorBox(parts).x}
-        inspectorOpen={parts.layout.inspector.open}
-        {...parts.layout.motion}
-      >
-        <ScaffoldWorkbench {...parts} />
-      </WorkbenchClip>
-      <FramedInspector {...parts} />
+      <ScaffoldTrailingPanels {...parts}>
+        <InspectorTitleBar {...parts} />
+        <View className="min-h-0 flex-1">
+          <InspectorControlsContext value={true}>
+            {parts.scaffold.inspector(parts.layout.inspector.expanded)}
+          </InspectorControlsContext>
+        </View>
+      </ScaffoldTrailingPanels>
       <InspectorDismiss {...parts} />
       <ScaffoldResizeHandles {...parts} />
       <PaneBanner {...bannerPlacement(parts)}>
@@ -205,7 +125,7 @@ function OverlayContents(parts: ScaffoldParts): React.JSX.Element {
   );
 }
 
-// The Inspector, Workbench and handles share the panes' origin below the band. The Inspector floats over the Workbench, which slides out from under its edge and is clipped there.
+// The Inspector, Workbench and handles share the panes' origin below the band. The panels are placed together above the page.
 function Overlays(parts: ScaffoldParts): React.JSX.Element {
   return (
     <View
@@ -256,9 +176,11 @@ export function ScaffoldFrame({
 
   return (
     <View {...frameViewProps(parts)}>
-      {before}
-      <View className="min-w-0 flex-1">{children}</View>
-      {after}
+      <FrameBackdrop>
+        {before}
+        <View className="min-w-0 flex-1">{children}</View>
+        {after}
+      </FrameBackdrop>
     </View>
   );
 }

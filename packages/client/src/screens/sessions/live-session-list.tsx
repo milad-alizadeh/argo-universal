@@ -36,6 +36,7 @@ import {
   type SessionListViewProps,
 } from './session-list-view';
 import { type MergedSessions, useMergedSessions } from './use-merged-sessions';
+import { useSessionsLogoMotion } from './use-sessions-logo-motion';
 
 export interface LiveSessionListProps {
   query: string;
@@ -180,6 +181,7 @@ function useSessionsViewProps(
     selectedSessionId,
     plugins: useMemo(() => ({ ...plugins, openPage }), [plugins, openPage]),
     call: useRowCall(),
+    logoMotion: useSessionsLogoMotion(),
     ...useSessionsNavigation({ serverOf, originalIdOf, projectOf }),
   };
 }
@@ -214,6 +216,8 @@ export const LiveSessionList = memo(function LiveSessionList(
 
   return (
     <>
+      {/* iOS finds the scroll view through the first native child. The Server sources mount alert anchors. */}
+      <SessionListView {...listView} />
       <ServerSessionsSource serverId={lookingAt} {...sources} />
       {AnotherServer &&
         others.map(({ id }) => (
@@ -221,7 +225,6 @@ export const LiveSessionList = memo(function LiveSessionList(
             <ServerSessionsSource serverId={id} {...sources} />
           </AnotherServer>
         ))}
-      <SessionListView {...listView} />
     </>
   );
 });

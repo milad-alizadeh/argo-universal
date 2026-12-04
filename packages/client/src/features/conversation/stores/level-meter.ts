@@ -15,6 +15,8 @@ export class LevelMeter {
     this.analyser.fftSize = fftSize;
     this.bins = new Uint8Array(this.analyser.frequencyBinCount);
     this.context.createMediaStreamSource(stream).connect(this.analyser);
+    // The WebRTC tracks can carry sound while a separate metering context is suspended.
+    void this.context.resume().catch((): void => {});
   }
 
   public level(): number {

@@ -26,6 +26,7 @@ export type { ListAppearance } from '../../../list-context';
 
 export {
   JumpToLatestButton,
+  useJumpToLatestHeight,
   useNewestKeyWhenLeftEnd,
   type JumpToLatestButtonProps,
 } from './list-jump-to-latest';

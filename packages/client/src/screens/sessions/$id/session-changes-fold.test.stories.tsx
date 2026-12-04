@@ -1,4 +1,5 @@
 import { nextFrames } from '@repo/kit/mocks/next-frames';
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
@@ -172,12 +173,15 @@ type Press = (element: HTMLElement) => Promise<void>;
 const foldByChevron = (press: Press): Promise<void> =>
   press(fileHeader(largeFile));
 
-function foldByMark(press: Press): Promise<void> {
+async function foldByMark(press: Press): Promise<void> {
   const row = fileHeader(largeFile).parentElement;
 
   if (!row) throw new Error('Missing file row');
 
-  return press(within(row).getByRole('checkbox', { name: 'Viewed' }));
+  const mark = within(row).getByRole('checkbox', { name: 'Viewed' });
+
+  await settleOverlays(mark);
+  await press(mark);
 }
 
 // Folding a file scrolled part way leaves its header where it was stuck, with the next file directly under it.

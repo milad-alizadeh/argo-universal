@@ -2,19 +2,42 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { expect, waitFor } from 'storybook/test';
+import { expect, spyOn, waitFor } from 'storybook/test';
+import { cdp } from 'vitest/browser';
 import { Markdown } from './index';
+
+const sendId = 'send';
+
+const streamingProse = '.streaming-prose';
 
 const meta = {
   title: 'Tests/Design System/Primitives/Content/Markdown/Arriving',
   parameters: { screenPreview: true },
+  beforeEach: async () => {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-motion', value: 'no-preference' },
+        { name: 'forced-colors', value: 'none' },
+      ],
+    });
+
+    await waitFor(() =>
+      expect(
+        matchMedia(
+          '(prefers-reduced-motion: no-preference) and (forced-colors: none)',
+        ).matches,
+      ).toBe(true),
+    );
+
+    return async (): Promise<void> => {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    };
+  },
 } satisfies Meta;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
-
-const arrivingId = 'arriving-text';
 
 // An answer as three chunks leave it: its first words, more of the same paragraph, then a second paragraph.
 const secondParagraph = 'A second paragraph';
@@ -30,7 +53,7 @@ function Answer({ streaming }: { streaming: boolean }): React.JSX.Element {
   const text = answers[Math.min(sent, answers.length - 1)] ?? '';
 
   return (
-    <Pressable testID="send" onPress={() => setSent((chunks) => chunks + 1)}>
+    <Pressable testID={sendId} onPress={() => setSent((chunks) => chunks + 1)}>
       <View>
         <Markdown text={text} streaming={streaming} />
       </View>
@@ -38,83 +61,48 @@ function Answer({ streaming }: { streaming: boolean }): React.JSX.Element {
   );
 }
 
-const isArriving = (node: Node): node is HTMLElement =>
-  node instanceof HTMLElement && node.dataset.testid === arrivingId;
-
-const arrivingIn = (node: Node): HTMLElement[] =>
-  node instanceof HTMLElement
-    ? [...node.querySelectorAll<HTMLElement>(`[data-testid="${arrivingId}"]`)]
-    : [];
-
-// Every piece of text drawn as arriving, in the order it was drawn. A piece is noted as it is added, so the note does not depend on how long its fade then lasts.
-interface Noted {
-  texts: string[];
-  stop: () => void;
-}
-
-function noteArriving(root: HTMLElement): Noted {
-  const texts: string[] = [];
-
-  const observer = new MutationObserver((records) => {
-    for (const node of records.flatMap((record) => [...record.addedNodes])) {
-      const pieces = isArriving(node) ? [node] : arrivingIn(node);
-
-      texts.push(...pieces.map((piece) => piece.textContent));
-    }
-  });
-
-  observer.observe(root, { childList: true, subtree: true });
-
-  const stop = (): void => observer.disconnect();
-
-  return { texts, stop };
-}
-
-const fadeEndsWithin = { timeout: 3000 };
+const masks = (root: HTMLElement): HTMLElement[] => [
+  ...root.querySelectorAll<HTMLElement>(
+    '.streaming-prose[style*="mask-image"]',
+  ),
+];
 
 export const NewTextFadesInAndReadTextDoesNot: Story = {
   render: () => <Answer streaming />,
   play: async ({ canvas, canvasElement, userEvent }) => {
-    const send = await canvas.findByTestId('send');
+    const send = await canvas.findByTestId(sendId);
     await canvas.findByText('Hello');
-    // Text already there when the message is first drawn does not fade.
-    await expect(canvas.queryAllByTestId(arrivingId)).toEqual([]);
+    await expect(masks(canvasElement)).toEqual([]);
 
-    const noted = noteArriving(canvasElement);
-
-    await userEvent.click(send);
-    await canvas.findByText('bright');
-    await expect(noted.texts).toEqual([' ', 'bright', ' world']);
+    using animate = spyOn(Element.prototype, 'animate');
 
     await userEvent.click(send);
-    await canvas.findByText(secondParagraph);
-    // The end of the first paragraph and the whole of the second arrive in one commit, in either order.
-    await expect(noted.texts.slice(3).toSorted()).toEqual([
-      ' again',
-      secondParagraph,
-    ]);
+    const bright = await canvas.findByText('bright');
+    const paragraph = bright.closest(streamingProse);
+    await expect(
+      animate.mock.contexts.filter((element) => element === paragraph),
+    ).toEqual([paragraph]);
+    await expect(canvas.queryAllByTestId('arriving-text')).toHaveLength(0);
 
-    noted.stop();
-    // Once the fades end the text is plain again, so nothing can fade a second time.
-    await waitFor(
-      () => expect(canvas.queryAllByTestId(arrivingId)).toEqual([]),
-      fadeEndsWithin,
-    );
+    await userEvent.click(send);
+    const next = await canvas.findByText(secondParagraph);
+    await expect(next.closest(streamingProse)).not.toBe(paragraph);
+    await expect(bright.closest(streamingProse)).toBe(paragraph);
+
+    await waitFor(() => expect(masks(canvasElement)).toEqual([]));
   },
 };
 
 export const SettledTextNeverFades: Story = {
   render: () => <Answer streaming={false} />,
   play: async ({ canvas, canvasElement, userEvent }) => {
-    const send = await canvas.findByTestId('send');
-    const noted = noteArriving(canvasElement);
+    const send = await canvas.findByTestId(sendId);
 
     await userEvent.click(send);
     await canvas.findByText('bright');
     await userEvent.click(send);
     await canvas.findByText(secondParagraph);
-    noted.stop();
 
-    await expect(noted.texts).toEqual([]);
+    await expect(masks(canvasElement)).toEqual([]);
   },
 };

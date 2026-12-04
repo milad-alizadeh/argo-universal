@@ -3,19 +3,20 @@ import { Tooltip } from '@repo/kit/primitives/overlays/tooltip';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import type { ComposerConversationElsewhere } from './composer-types';
 
 export const callPointerId = 'composer-call-pointer';
 
-// The voice button's own look: Send's circle with the voice bars.
+// The voice button's own look: on the web the see-through glass of the call buttons, elsewhere Send's circle.
 const pointerProps = (
   elsewhere: ComposerConversationElsewhere,
 ): React.ComponentProps<typeof IconButton> => ({
   testID: callPointerId,
   accessibilityLabel: `Call in ${elsewhere.title}`,
   icon: 'voice-bars',
-  variant: 'primary',
+  variant: Platform.OS === 'web' ? 'secondary' : 'primary',
+  glass: Platform.OS === 'web',
   size: 'sm',
   control: true,
   onPress: elsewhere.onOpen,
@@ -42,16 +43,18 @@ function LiveDot({ inset }: { inset: boolean }): React.JSX.Element {
 export function ComposerCallPointer({
   elsewhere,
   inset,
+  insetCircle,
 }: {
   elsewhere: ComposerConversationElsewhere;
   inset: boolean;
+  insetCircle?: React.ComponentProps<typeof IconButton>['insetCircle'];
 }): React.JSX.Element {
   const props = pointerProps(elsewhere);
 
   return (
     <View>
       <Tooltip label={props.accessibilityLabel}>
-        <IconButton {...props} inset={inset} />
+        <IconButton {...props} inset={inset} insetCircle={insetCircle} />
       </Tooltip>
       <LiveDot inset={inset} />
     </View>

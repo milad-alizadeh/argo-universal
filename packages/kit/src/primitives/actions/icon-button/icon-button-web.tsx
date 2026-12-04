@@ -26,6 +26,7 @@ const owned = new Set([
   'muted',
   'danger',
   'control',
+  'glass',
   'alternateIcon',
   'inset',
   'insetGlyph',
@@ -68,8 +69,13 @@ function pressableProps(
     disabled: props.disabled ?? false,
     onPress: pressOf(props),
     testID: props.testID,
-    className: cn(webClass, webBox(props), ghostClass(props)),
-    style: (state) => webLook(props, state),
+    className: cn(
+      webClass,
+      webBox(props),
+      ghostClass(props),
+      glassClass(props),
+    ),
+    style: (state) => (props.glass ? {} : webLook(props, state)),
   };
 }
 
@@ -101,6 +107,12 @@ const ghostClass = (props: IconButtonProps): string =>
         'web:hover:bg-hover web:active:bg-pressed',
         props.selected && 'bg-selected',
       )
+    : '';
+
+// Glass takes a see-through tint and the backdrop's blur in place of the lit looks, which bring a solid fill and an outline.
+const glassClass = (props: IconButtonProps): string =>
+  props.glass
+    ? 'bg-foreground/10 web:backdrop-blur-glass web:hover:bg-foreground/15 web:active:bg-foreground/20'
     : '';
 
 function webGlyph(props: IconButtonProps): string {

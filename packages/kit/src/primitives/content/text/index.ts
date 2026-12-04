@@ -1,4 +1,5 @@
 export {
+  ClockText,
   SecondaryTextClassContext,
   Text,
   TextClassContext,

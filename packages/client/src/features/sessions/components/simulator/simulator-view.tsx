@@ -1,3 +1,4 @@
+import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
 import { useEffect, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { ReconnectingStrip } from './simulator-notice-bar';
@@ -13,6 +14,7 @@ export function SimulatorView({
   simulator: SessionSimulator;
   compact?: boolean;
 }): ReactElement {
+  const headerHeight = useFloatingHeaderHeight();
   const { onOpen, onSelect, status } = simulator;
   const { phase, selected } = status;
   const open = status.devices.find(({ udid }) => udid === selected);
@@ -26,7 +28,10 @@ export function SimulatorView({
   }, [empty, onOpen]);
 
   return (
-    <View className="min-h-0 flex-1 gap-1">
+    <View
+      className="min-h-0 flex-1 gap-1"
+      style={compact ? { marginTop: headerHeight } : undefined}
+    >
       {/* The board's phone list has no device chip above it. */}
       {!(compact && status.phase?.kind === 'choose') && (
         <SimulatorToolbar simulator={simulator} compact={compact} />

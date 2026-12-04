@@ -1,5 +1,7 @@
+import { reduceMotion } from '@repo/kit/mocks/reduced-motion';
 import { settleLayout, type LayoutName } from '@repo/kit/mocks/story-layout';
 import { expect, fn, waitFor } from 'storybook/test';
+import { cdp } from 'vitest/browser';
 import { SessionLayout } from '#lib/product/session-layout';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import type { Story } from '../../../../../mocks/composer/composer-story-context.test.mocks';
@@ -67,12 +69,19 @@ export const StatusEdgeCompactWeb = statusEdges('phone');
 const readLevel = fn(() => 0.7);
 
 export const BackgroundReadsLevel: Story = {
-  beforeEach: () => {
+  beforeEach: async () => {
     readLevel.mockClear();
+
+    return reduceMotion();
   },
   ...onCall(
     'wide',
     async () => {
+      await expect(readLevel).not.toHaveBeenCalled();
+      await cdp().send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+      });
+
       await waitFor(() =>
         expect(readLevel.mock.calls.length).toBeGreaterThan(1),
       );
@@ -106,7 +115,7 @@ const compactWebState = (
   onCall(
     'phone',
     async (canvas) => {
-      await expect(canvas.getByRole('group', { name })).toBeVisible();
+      await expect(canvas.getByLabelText(name)).toBeVisible();
       await expect(canvas.queryByPlaceholderText(name)).not.toBeInTheDocument();
     },
     args,

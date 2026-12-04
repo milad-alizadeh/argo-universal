@@ -2,6 +2,8 @@ import type { CardLayout } from './composer-card-types';
 
 export interface NativeConversationActionsProps {
   layout: CardLayout;
+  diameter: number;
+  expanded: boolean;
 }
 
 export const useNativeConversationActionsAvailable = (): boolean => false;

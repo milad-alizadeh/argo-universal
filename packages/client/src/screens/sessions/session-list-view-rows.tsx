@@ -15,6 +15,7 @@ type ListData = Pick<
   | 'view'
   | 'selectedSessionId'
   | 'plugins'
+  | 'logoMotion'
 >;
 
 function listData(props: SessionListViewProps): ListData {
@@ -26,6 +27,7 @@ function listData(props: SessionListViewProps): ListData {
     view: props.view,
     selectedSessionId: props.selectedSessionId,
     plugins: props.plugins,
+    logoMotion: props.logoMotion,
   };
 }
 

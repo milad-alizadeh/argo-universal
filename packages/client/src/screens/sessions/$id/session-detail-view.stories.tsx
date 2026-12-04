@@ -34,6 +34,7 @@ import { usageLimitsSession } from './session-detail-view-usage.mocks';
 import {
   emptySession,
   idleSession,
+  fastFlingSession,
   longSession,
   runningSession,
 } from './session-detail-view.mocks';
@@ -83,7 +84,9 @@ export const StoppedTurnOverQueue: Story = {
 };
 
 // Every recording in turn, so the Feed scrolls under a pinned header and Composer.
-export const LongFeed: Story = { args: { state: 'open', ...longSession } };
+export const LongFeed: Story = {
+  args: { state: 'open', ...fastFlingSession },
+};
 
 // A long Feed in the Frame: the rail's toggle collapses and expands the sidebar while the Feed keeps its layout and only slides.
 export const LongFeedInFrame: Story = {

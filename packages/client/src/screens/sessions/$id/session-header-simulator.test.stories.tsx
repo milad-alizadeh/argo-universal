@@ -3,7 +3,7 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { withStack } from '@repo/kit/story-stack';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { ReactElement } from 'react';
-import { expect, fn, screen } from 'storybook/test';
+import { expect, fn, screen, waitFor } from 'storybook/test';
 import type { SessionSimulator } from '#features/sessions';
 import { workbenchRuns } from '../../../../mocks/run-configurations';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
@@ -65,9 +65,9 @@ export const ShowsAndHidesTheSimulatorBesideTheTerminal: Story = {
     const show = await canvas.findByRole('button', { name: showSimulator });
     await userEvent.click(show);
 
-    await expect(
-      await canvas.findByRole('button', { name: 'Device' }),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: 'Device' })).toBeVisible(),
+    );
     await expect(
       canvas.getByRole('button', { name: hideSimulator }),
     ).toBeVisible();

@@ -162,6 +162,17 @@ describe('send button', () => {
     expect(shown({ ...composer(pointing), sending: true })).toBe('sending');
   });
 
+  it.each(['start', 'connecting', 'connected', 'elsewhere'] as const)(
+    'keeps Send disabled while a whitespace-only draft occupies the %s call slot',
+    (slot) => {
+      const props = composer(['empty', slot, 'idle', 'blocked']);
+
+      expect(shown({ ...props, draft: { text: ' ', attachments: [] } })).toBe(
+        'blocked',
+      );
+    },
+  );
+
   it('is not the conversation button while sending or disabled', () => {
     expect(shown({ ...composer(idle), sending: true })).toBe('sending');
     expect(shown({ ...composer(idle), disabled: true })).toBe('blocked');

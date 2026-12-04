@@ -18,6 +18,7 @@ import {
 import { callPointerId } from './composer-conversation-pointer';
 import { microphoneButtonId, speakerButtonId } from './composer-mute-buttons';
 import { endButtonId, conversationButtonId } from './composer-primary-action';
+import { ConversationComposerPreview } from './composer-surface';
 import type { ComposerConversation } from './composer-types';
 
 // The status edge's test id, as `ConversationEdge` sets it.
@@ -231,6 +232,50 @@ export const PointerToTheConversation: Story = {
     await expect(openOf(args.conversation)).toHaveBeenCalledOnce();
   },
 };
+
+const mobileComposer = (platform: 'ios' | 'android', story: Story): Story => ({
+  ...story,
+  render: (args) => (
+    <ConversationComposerPreview value={platform}>
+      <Composer {...composerProps({ ...args, sessionStarted: true })} />
+    </ConversationComposerPreview>
+  ),
+  play: async (context) => {
+    await settleLayout(390);
+    await expect(
+      await context.canvas.findByTestId('conversation-message-field'),
+    ).toBeVisible();
+    await story.play?.(context);
+  },
+});
+
+export const IosCallElsewhereUsesMobileComposer = mobileComposer(
+  'ios',
+  PointerToTheConversation,
+);
+
+export const AndroidCallElsewhereUsesMobileComposer = mobileComposer(
+  'android',
+  PointerToTheConversation,
+);
+
+const noCall: Story = {
+  args: { conversation: undefined },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Attach' })).toBeVisible();
+  },
+};
+
+export const IosUsesMobileComposerWithoutConversation = mobileComposer(
+  'ios',
+  noCall,
+);
+
+export const AndroidUsesMobileComposerWithoutConversation = mobileComposer(
+  'android',
+  noCall,
+);
 
 // Typing in another Session while a call runs elsewhere: Send works as in any Session, and the pointer steps aside.
 export const SendBesideAConversationElsewhere: Story = {

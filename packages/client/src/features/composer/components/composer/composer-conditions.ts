@@ -79,7 +79,8 @@ const inCall: Partial<
 
 // While a call runs here and the draft is empty, the button is End: it comes back as Send once the person types.
 function callSendState(props: ComposerProps): 'connecting' | 'end' | undefined {
-  if (hasDraftContent(props) || !props.conversation) return undefined;
+  if (conversationHasDraft(props.draft) || !props.conversation)
+    return undefined;
 
   return inCall[props.conversation.kind];
 }
@@ -126,7 +127,7 @@ const conversationSlotConditions: ((props: ComposerProps) => boolean)[] = [
   (props) => !isInactive(props),
   (props) => props.sendable ?? true,
   (props) => !props.queueEdit,
-  (props) => !hasDraftContent(props),
+  (props) => !conversationHasDraft(props.draft),
 ];
 
 const conversationSlotFree = (props: ComposerProps): boolean =>

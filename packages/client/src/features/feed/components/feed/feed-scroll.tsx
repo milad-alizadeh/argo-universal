@@ -57,15 +57,16 @@ const nativeEstimatedRowHeight = 138;
 
 const webEstimatedRowHeight = 112;
 
-// Keep rows ready for a reversal while limiting how many mount in a fling frame.
-const nativeDrawDistance = 1600;
+// A fast fling can cross 6,000 points before the list draws again. Keep two such steps ready on iOS.
+const iosDrawDistance = 12_000;
+
+const androidDrawDistance = 6_400;
 
 const webDrawDistance = 800;
 
 // Under iOS 26's transparent header, the Feed starts below it and scrolls on under the glass.
 const nativeProps = {
   estimatedItemSize: nativeEstimatedRowHeight,
-  drawDistance: nativeDrawDistance,
   contentInsetAdjustmentBehavior: 'automatic',
 } as const;
 
@@ -73,12 +74,14 @@ const nativeProps = {
 const platformProps = Platform.select({
   ios: {
     ...nativeProps,
+    drawDistance: iosDrawDistance,
     getItemType: rowType,
     viewabilityConfig: feedRowViewability,
     keyboardDismissMode: 'interactive',
   },
   android: {
     ...nativeProps,
+    drawDistance: androidDrawDistance,
     getItemType: androidRowType,
     decelerationRate: 'fast',
     keyboardDismissMode: 'on-drag',

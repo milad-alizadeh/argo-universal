@@ -1,0 +1,67 @@
+import { useAnimatedStyle } from '@repo/kit/animated-hooks';
+import { useState, type JSX, type ReactNode } from 'react';
+import { View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import Animated from 'react-native-reanimated';
+
+interface ComposerKeyboardFieldProps {
+  rowHeight: number;
+  leading: ReactNode;
+  trailing: ReactNode;
+  children: ReactNode;
+  onFieldLayout?: (event: LayoutChangeEvent) => void;
+}
+
+const inputInset = 14;
+
+// The editor stays mounted. Its side insets make space for the controls at rest, and keyboard progress opens a row below it.
+export function ComposerKeyboardField(
+  props: ComposerKeyboardFieldProps,
+): JSX.Element {
+  const [leading, setLeading] = useState(0);
+  const [trailing, setTrailing] = useState(0);
+  const { progress } = useReanimatedKeyboardAnimation();
+  const { rowHeight } = props;
+
+  const layout = useAnimatedStyle<ViewStyle>(() => {
+    const expanded = Math.min(1, Math.max(0, progress.get()));
+    const rest = 1 - expanded;
+
+    return {
+      paddingStart: leading * rest + inputInset * expanded,
+      paddingEnd: trailing * rest + inputInset * expanded,
+      paddingBottom: rowHeight * expanded,
+    };
+  }, [leading, trailing, rowHeight, progress]);
+
+  return (
+    <Animated.View
+      testID="conversation-message-field"
+      className="relative min-w-0"
+      style={layout}
+    >
+      <View
+        className="min-w-0 justify-center py-2"
+        style={{ minHeight: rowHeight }}
+        onLayout={props.onFieldLayout}
+      >
+        {props.children}
+      </View>
+      <View
+        pointerEvents="box-none"
+        className="absolute bottom-0 left-0 right-0 flex-row items-center justify-between px-0.5"
+        style={{ minHeight: rowHeight }}
+      >
+        <View onLayout={(event) => setLeading(event.nativeEvent.layout.width)}>
+          {props.leading}
+        </View>
+        <View
+          className="min-w-0 shrink flex-row items-center"
+          onLayout={(event) => setTrailing(event.nativeEvent.layout.width)}
+        >
+          {props.trailing}
+        </View>
+      </View>
+    </Animated.View>
+  );
+}

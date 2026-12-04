@@ -163,7 +163,7 @@ export class FakePlay {
       },
     },
     saver: {
-      save: async (_checkout, run, kind) => {
+      save: async (_checkout, { run, kind }) => {
         this.savedKinds.push(kind);
         this.calls.push(`save ${run.name}`);
         this.saved.push(run.name);

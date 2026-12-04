@@ -203,8 +203,8 @@ export const AGrowingAnswerGlidesOncePerChunkAndStaysAtTheEnd: Story = {
 
     // The list followed its end at once, as it does without the glide.
     await waitFor(() => expect(scrolledToEnd(reader.scroll)).toBe(true));
-    // A glide is the browser's: each chunk drew the answer's row and the live header's, and nothing else.
-    await expect(feedRowUpdates(counts)).toBe(4);
+    // A glide is the browser's: each chunk drew only the answer's row.
+    await expect(feedRowUpdates(counts)).toBe(2);
   },
 };
 

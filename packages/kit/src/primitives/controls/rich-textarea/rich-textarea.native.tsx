@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { useImperativeHandle, useRef } from 'react';
 import {
-  Text,
+  Platform,
   TextInput,
   useWindowDimensions,
   View,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useResolveClassNames } from 'uniwind';
 import { cn } from '#kit/utils';
+import { Text } from '#primitives/content/text';
 import {
   useNativeSuggestions,
   type NativeSuggestions,
@@ -50,7 +51,6 @@ const textFieldProps = ({
   disabled: _disabled,
   fieldClassName: _fieldClassName,
   autoFocus: _autoFocus,
-  strongPlaceholder: _strongPlaceholder,
   hideNativeText: _hideNativeText,
   references: _references,
   suggestions: _suggestions,
@@ -63,9 +63,10 @@ const textFieldProps = ({
 const plainFieldProps = (props: RichTextareaProps): TextInputProps => ({
   ...textFieldProps(props),
   editable: props.disabled !== true,
-  placeholderTextColorClassName: props.strongPlaceholder
-    ? 'accent-transparent'
-    : 'accent-muted-foreground/70 dark:accent-muted-foreground',
+  placeholderTextColorClassName:
+    Platform.OS === 'ios'
+      ? 'accent-placeholder/85'
+      : 'accent-muted-foreground/70 dark:accent-muted-foreground',
 });
 
 const fieldClassName = (props: RichTextareaProps): string =>
@@ -103,33 +104,40 @@ function PlainField({
   inputRef,
   fieldProps,
 }: PlainFieldProps): React.JSX.Element {
-  const input = (
-    <TextInput ref={inputRef} {...usePlainFieldProps(props)} {...fieldProps} />
-  );
+  const suggestion =
+    Platform.OS === 'ios' && !props.value
+      ? props.inlineSuggestion?.text
+      : undefined;
 
-  if (!props.strongPlaceholder) return input;
+  const plain = usePlainFieldProps(props);
 
   return (
-    <View className="relative min-h-0 shrink">
-      {input}
-      {!props.value && <CenteredPlaceholder {...props} />}
-    </View>
-  );
-}
-
-function CenteredPlaceholder({
-  inlineSuggestion,
-  placeholder,
-}: RichTextareaProps): React.JSX.Element {
-  return (
-    <View
-      pointerEvents="none"
-      accessibilityElementsHidden
-      className="absolute inset-0 justify-center"
-    >
-      <Text className="type-control text-foreground" numberOfLines={1}>
-        {inlineSuggestion?.text ?? placeholder}
-      </Text>
+    <View className="relative">
+      <TextInput
+        ref={inputRef}
+        {...plain}
+        {...fieldProps}
+        placeholder={suggestion ? undefined : plain.placeholder}
+      />
+      {suggestion && (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          className="absolute inset-0 justify-center"
+        >
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            className={cn(
+              plainFieldClassName,
+              props.fieldClassName,
+              'text-placeholder/85!',
+            )}
+          >
+            {suggestion}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
