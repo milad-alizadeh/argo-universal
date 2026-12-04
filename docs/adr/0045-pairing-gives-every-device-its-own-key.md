@@ -90,7 +90,7 @@ So: the Engine gains a listener for the channel; the App opens a raw socket and 
 
 Unpair confirms first and offers no Undo toast, because it cannot be undone without the other Device present. A paired Device unpairs itself from the Server's row in its own list of Servers, since it has no Devices page; the word is "Unpair" in both directions.
 
-**The phone holds a list of Servers from day one,** with one entry as the ordinary case. That is what makes a laptop both a Server Device for its own Server and a Paired Device for the desktop's: the Device heading in Settings keys off which Server is being looked at. **No copy says "Mac":** the Server Device may be Windows or Linux, which is why there is an Electron shell.
+**The phone holds a list of Servers from day one,** with one entry as the ordinary case. That is what makes a laptop both a Server Device for its own Server and a Paired Device for the desktop's: the Device heading in Settings keys off which Server is being looked at. Proposed, pending Milad's approval (#2967, [ADR-0073](0073-the-app-keeps-one-query-cache-keyed-by-server-and-a-page-carries-its-server.md)): every Server in the list stays connected and live at once; the looked-at Server only chooses what the Frame draws. **No copy says "Mac":** the Server Device may be Windows or Linux, which is why there is an Electron shell.
 
 ## Pairing is the user's alone, and no Operation
 
