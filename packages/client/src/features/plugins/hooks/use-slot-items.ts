@@ -18,7 +18,7 @@ export interface SlotItemsSnapshot<Context = ItemsContext> {
 }
 
 // Whether the App is in front, as TanStack Query's focus manager tracks it: a visible tab, or an active phone App.
-const useAppFocused = (): boolean =>
+export const useAppFocused = (): boolean =>
   useSyncExternalStore(
     (changed) => focusManager.subscribe(changed),
     () => focusManager.isFocused(),
