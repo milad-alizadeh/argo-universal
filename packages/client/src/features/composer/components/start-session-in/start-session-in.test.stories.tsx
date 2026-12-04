@@ -7,7 +7,7 @@ import type * as React from 'react';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { ServerScopeProvider } from '#lib/product/server-scope';
+import { ownServerId, ServerScopeProvider } from '#lib/product/server-scope';
 import { StartSessionIn, type StartSessionInProps } from './start-session-in';
 
 const searchName = 'Search Project';
@@ -62,7 +62,7 @@ const meta = {
     serverName: serverInfo.name,
     serverConnected: true,
     servers: [],
-    serverId: 'server-device',
+    serverId: ownServerId,
     onServerChange: fn(),
     projects: newSessionProjects,
     projectId: exampleProject.id,

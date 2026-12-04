@@ -18,7 +18,7 @@ export function StartSessionIn(props: StartSessionInProps): React.JSX.Element {
       <ServerLocation
         name={props.serverName}
         connected={props.serverConnected}
-        named={props.servers.length < 2}
+        showsName={props.servers.length < 2}
       />
       <SessionProjectControl props={props} wide={wide} />
       {!wide && <SessionCheckoutControl {...props} />}

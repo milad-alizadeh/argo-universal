@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { ownServerId as ownId, ownServerName } from '#lib/product/server-scope';
 import type { AppServer } from './app-server';
-import { chooseStartServer, startServerOptions } from './start-session-servers';
-
-const ownId = 'server-device';
+import { startServerOptions } from './start-session-servers';
 
 const miniId = 'mini-key';
 
@@ -10,7 +9,7 @@ const studioId = 'studio-key';
 
 const own: AppServer = {
   id: ownId,
-  name: 'This computer',
+  name: ownServerName,
   serverDevice: true,
 };
 
@@ -31,7 +30,7 @@ describe('the Servers New Session can start a Session on', () => {
     const options = startServerOptions({
       servers: [own, mini, studio],
       lookingAt: miniId,
-      held: new Set([ownId, miniId, studioId]),
+      connectedIds: new Set([ownId, miniId, studioId]),
     });
 
     expect(options.map(({ value }) => value)).toEqual([
@@ -40,7 +39,7 @@ describe('the Servers New Session can start a Session on', () => {
       studioId,
     ]);
     expect(options.map(({ label }) => label)).toEqual([
-      'This computer',
+      ownServerName,
       'Mac mini',
       'Studio',
     ]);
@@ -50,7 +49,7 @@ describe('the Servers New Session can start a Session on', () => {
     const options = startServerOptions({
       servers: [own, mini, studio],
       lookingAt: ownId,
-      held: new Set([ownId, studioId]),
+      connectedIds: new Set([ownId, studioId]),
     });
 
     expect(options.map(({ value }) => value)).toEqual([ownId, studioId]);
@@ -60,21 +59,9 @@ describe('the Servers New Session can start a Session on', () => {
     const options = startServerOptions({
       servers: [own, mini],
       lookingAt: miniId,
-      held: new Set([ownId]),
+      connectedIds: new Set([ownId]),
     });
 
     expect(options.map(({ value }) => value)).toEqual([ownId, miniId]);
-  });
-});
-
-describe('choosing a Server', () => {
-  it('moves the App to another Server and starts New Session there', () => {
-    expect(chooseStartServer(miniId, ownId)).toEqual({
-      look: miniId,
-    });
-  });
-
-  it('does nothing for the Server the App is already looking at', () => {
-    expect(chooseStartServer(miniId, miniId)).toBeUndefined();
   });
 });

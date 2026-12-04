@@ -1,6 +1,5 @@
 import { useContext, useMemo } from 'react';
 import {
-  chooseStartServer,
   ServerConnectionsContext,
   startServerOptions,
   useAppServers,
@@ -8,29 +7,26 @@ import {
 import { newSessionHref } from '#lib/product/navigation/navigation';
 import type { NewSessionWiring } from './new-session-wiring';
 
-// The Servers New Session can start on, and the choice of another: the App looks at it and New Session opens there.
 export function useStartServers(
   navigate: NewSessionWiring['navigate'],
 ): NewSessionWiring['servers'] {
   const { servers, lookingAt, look } = useAppServers();
-  const held = useContext(ServerConnectionsContext);
+  const connections = useContext(ServerConnectionsContext);
 
   return useMemo(
     () => ({
       servers: startServerOptions({
         servers,
         lookingAt,
-        held: new Set(held.keys()),
+        connectedIds: new Set(connections.keys()),
       }),
       serverId: lookingAt,
+      // The App remounts on the chosen Server, so its own Projects and Agents load and the Session starts there.
       onServerChange: (chosen: string): void => {
-        const choice = chooseStartServer(chosen, lookingAt);
-
-        if (!choice) return;
-        look(choice.look);
+        look(chosen);
         navigate(newSessionHref());
       },
     }),
-    [servers, lookingAt, held, look, navigate],
+    [servers, lookingAt, connections, look, navigate],
   );
 }

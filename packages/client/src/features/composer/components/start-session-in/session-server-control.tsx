@@ -19,6 +19,7 @@ function ServerPicker({ props }: StartSessionLayout): React.JSX.Element {
     <FieldPicker
       trigger="pill"
       presentation="page"
+      searchable
       title="Server"
       leading="computer"
       disabled={props.disabled}

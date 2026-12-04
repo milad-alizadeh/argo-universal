@@ -1,4 +1,5 @@
 import { newSessionProjects, serverInfo } from '@repo/mocks/app';
+import { ownServerId, ownServerName } from '#lib/product/server-scope';
 import type { StartSessionInProps } from './start-session-in';
 
 // A story supplies the Project callback; a fixture is the Server, the Projects and the checkout.
@@ -13,7 +14,7 @@ export const connectedServer = {
   serverName: serverInfo.name,
   serverConnected: true,
   servers: [],
-  serverId: 'server-device',
+  serverId: ownServerId,
   onServerChange: (): void => {},
   projects: newSessionProjects,
   projectId: firstProject.id,
@@ -30,7 +31,7 @@ export const reconnectingServer = {
 export const severalServers = {
   ...connectedServer,
   servers: [
-    { value: 'server-device', label: 'This computer' },
+    { value: ownServerId, label: ownServerName },
     { value: 'mini-key', label: 'Mac mini' },
   ],
   serverId: 'mini-key',
