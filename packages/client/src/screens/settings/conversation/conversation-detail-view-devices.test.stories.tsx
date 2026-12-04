@@ -2,7 +2,8 @@ import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState, type ReactElement } from 'react';
 import { flushSync } from 'react-dom';
-import { expect, fireEvent, fn, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, fn, within } from 'storybook/test';
+import { expect as check, vi } from 'vitest';
 import { ConversationDetailView } from './conversation-detail-view';
 import {
   idleMeters,
@@ -198,15 +199,24 @@ export const SavesTheLastGainAfterTheDragRests: Story = {
   play: async ({ canvas, args }) => {
     const slider = canvas.getByRole('slider', gainSlider);
 
-    await fireEvent.change(slider, { target: { value: '130' } });
-    await fireEvent.change(slider, { target: { value: '140' } });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-    await waitFor(() =>
-      expect(args.onConversationOptionsChange).toHaveBeenCalledWith({
+    try {
+      await fireEvent.change(slider, { target: { value: '120' } });
+      await fireEvent.change(slider, { target: { value: '130' } });
+      vi.advanceTimersByTime(200);
+      await fireEvent.change(slider, { target: { value: '140' } });
+      vi.advanceTimersByTime(249);
+
+      check(args.onConversationOptionsChange).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(1);
+      check(args.onConversationOptionsChange).toHaveBeenCalledExactlyOnceWith({
         microphoneGain: 140,
-      }),
-    );
-    await expect(args.onConversationOptionsChange).toHaveBeenCalledOnce();
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   },
 };
 
@@ -235,14 +245,32 @@ export const SavesTheLastGainWhenTheScreenCloses: Story = {
       name: 'Close Conversation settings',
     });
 
-    await fireEvent.change(slider, { target: { value: '145' } });
-    flushSync(() => {
-      close.click();
-    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-    await expect(args.onConversationOptionsChange).toHaveBeenCalledWith({
-      microphoneGain: 145,
-    });
-    await expect(args.onConversationOptionsChange).toHaveBeenCalledOnce();
+    try {
+      await fireEvent.change(slider, { target: { value: '145' } });
+      check(args.onConversationOptionsChange).not.toHaveBeenCalled();
+
+      flushSync(() => close.click());
+      check(args.onConversationOptionsChange).toHaveBeenCalledExactlyOnceWith({
+        microphoneGain: 145,
+      });
+
+      vi.advanceTimersByTime(500);
+      check(args.onConversationOptionsChange).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+};
+
+export const ClosingWithoutEditingSavesNothing: Story = {
+  args: { onConversationOptionsChange: fn() },
+  render: (args) => <ClosableConversation {...args} />,
+  play: async ({ canvas, args, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Close Conversation settings' }),
+    );
+    await expect(args.onConversationOptionsChange).not.toHaveBeenCalled();
   },
 };
