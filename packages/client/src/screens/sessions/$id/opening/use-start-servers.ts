@@ -23,8 +23,7 @@ export function useStartServers(
       serverId: lookingAt,
       // The App remounts on the chosen Server, so its own Projects and Agents load and the Session starts there.
       onServerChange: (chosen: string): void => {
-        look(chosen);
-        navigate(newSessionHref());
+        look(chosen, { open: () => navigate(newSessionHref()) });
       },
     }),
     [servers, lookingAt, connections, look, navigate],
