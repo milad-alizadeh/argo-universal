@@ -95,6 +95,19 @@ When('I go back to Counter', async ({ page }) => {
 });
 
 Then(
+  "the cold redraw fixture loads without Counter's content",
+  async ({ page }) => {
+    await expect.poll(() => redrawFor(page).held.length).toBeGreaterThan(0);
+    await expect(
+      page.getByLabel('Loading page', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Counter fixture', { exact: true }),
+    ).toBeHidden();
+  },
+);
+
+Then(
   'the redraw fixture is visible while its draw is still held',
   async ({ page }) => {
     await expect.poll(() => redrawFor(page).held.length).toBeGreaterThan(0);
