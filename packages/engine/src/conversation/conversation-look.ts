@@ -21,8 +21,9 @@ const phaseStatuses: Record<Phase, ConversationPhase> = {
   reconnecting: 'connected',
 };
 
-// The voice's own speech shows over the Agent's work, and the work over waiting for the person.
+// Speech takes precedence over the Agent's work.
 function liveOrb(call: RunningCall): ConversationState {
+  if (call.personSpeaking) return 'listening';
   if (call.speaking) return 'talking';
 
   return call.agentWorking ? 'thinking' : 'listening';

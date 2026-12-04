@@ -112,6 +112,7 @@ const newCall = (start: CallStartEvent): RunningCall => ({
   answer: null,
   startedAt: null,
   speaking: false,
+  personSpeaking: false,
   agentWorking: false,
   microphoneBlocked: false,
   trail: [],
@@ -134,6 +135,9 @@ type Reports = {
 // What each provider report changes about the running call; reports not listed change nothing.
 const reports: Reports = {
   speaking: (event) => ({ speaking: event.speaking }),
+  'person.speaking': (event) => ({ personSpeaking: event.speaking }),
+  status: (event) =>
+    event.status === 'disconnected' ? { personSpeaking: false } : {},
   trouble: (event) => ({ microphoneBlocked: event.trouble !== null }),
   // A usage report that says how much allowance is left warns as a limit report does.
   usage: ({ inputTokens, outputTokens, limit }) => ({
@@ -637,7 +641,11 @@ export const conversationMachine = conversationSetup.createMachine({
                 target: 'connected',
                 reenter: true,
               },
-              { guard: 'isDisconnected', target: 'reconnecting' },
+              {
+                guard: 'isDisconnected',
+                target: 'reconnecting',
+                actions: 'foldProvider',
+              },
             ],
             'call.turns': turnsChanged,
           },

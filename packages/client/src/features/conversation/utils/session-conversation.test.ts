@@ -165,7 +165,7 @@ describe("a Session's view of the Conversation", () => {
 
     press(running.composer);
 
-    expect(asked).toEqual(['start', 'end']);
+    expect(asked).toEqual(['start', 'end:call-1']);
   });
 
   it('hands over what is being said only for the Session the call is in', () => {
@@ -178,4 +178,28 @@ describe("a Session's view of the Conversation", () => {
     expect(sessionConversation(inputOf(call, 's1')).partials).toBe(partials);
     expect(sessionConversation(inputOf(call, 's2')).partials).toEqual([]);
   });
+
+  it.each([undefined, 'previous-call'])(
+    'keeps the plain Composer when this App carries %s',
+    (carriedConversationId) => {
+      const call = statusOf(callIn('s1'), {
+        partials: [
+          {
+            speaker: 'person',
+            id: 'p1',
+            rowId: 'call-1:person:p1',
+            text: 'Hello',
+          },
+        ],
+      });
+
+      const input = { ...inputOf(call, 's1'), carriedConversationId };
+
+      expect(sessionConversation(input)).toEqual({
+        composer: undefined,
+        edge: undefined,
+        partials: [],
+      });
+    },
+  );
 });

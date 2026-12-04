@@ -1,12 +1,16 @@
 import type { ConversationStatus } from '@repo/contracts';
 import { useClock } from '@repo/kit/use-clock';
 import { useMutation } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { useTRPC } from '#features/connection';
 import { sessionHref } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
 import { useConversationConnection } from '../stores/conversation-connection-context';
-import { placedConversation } from '../stores/placed-conversation';
+import {
+  placedConversation,
+  placingConversationId,
+} from '../stores/placed-conversation';
 import type { ConversationConnection } from '../types/conversation-connection';
 import {
   sessionConversation,
@@ -36,14 +40,9 @@ function useStartHere(
   return () => void start(sessionId);
 }
 
-// Ending lets go of a call still being placed here, and ends the Server's call if it has one.
-function endHere(
-  sessionId: string,
-  end: (input: { sessionId: string }) => void,
-): void {
-  placedConversation.release(sessionId);
-  end({ sessionId });
-}
+const noAnswer = (): undefined => undefined;
+
+const noSubscription = (): (() => void) => () => {};
 
 function useActions(
   page: ConversationPage,
@@ -55,9 +54,17 @@ function useActions(
 
   return {
     start: useStartHere(page, connection),
-    end: () => {
-      connection?.close();
-      endHere(page.sessionId, end.mutate);
+    end: (conversationId) => {
+      if (conversationId === placingConversationId) {
+        if (!placedConversation.holds(page.sessionId)) return;
+        placedConversation.release(page.sessionId);
+        connection?.close();
+        return;
+      }
+      if (connection?.conversationId() !== conversationId) return;
+      placedConversation.release(page.sessionId);
+      connection.close();
+      end.mutate({ sessionId: page.sessionId, conversationId });
     },
     setMicrophoneMuted: mutes.setMicrophoneMuted,
     setSpeakerMuted: mutes.setSpeakerMuted,
@@ -91,11 +98,26 @@ function useInput(
   status: ConversationStatus,
 ): SessionConversationInput {
   const mutes = useSessionMutes(connection);
+  const answeredConversationId = useSyncExternalStore(
+    connection?.subscribe ?? noSubscription,
+    connection?.conversationId ?? noAnswer,
+    noAnswer,
+  );
+  const conversationId = status.conversation?.conversationId;
+  const carriedConversationId =
+    conversationId === placingConversationId
+      ? placingConversationId
+      : answeredConversationId;
 
   return {
     status,
+    carriedConversationId,
     sessionId,
-    now: useClock(Platform.OS === 'web' && callSessionOf(status) === sessionId),
+    now: useClock(
+      Platform.OS === 'web' &&
+        carriedConversationId === conversationId &&
+        callSessionOf(status) === sessionId,
+    ),
     mutes: mutes.mutes,
     titleOf: useTitleOf(status, sessionId),
     actions: useActions({ sessionId, resumeFeed }, connection, mutes),
@@ -115,5 +137,8 @@ export function useSessionConversation(
   const view = sessionConversation(useInput(page, connection, status));
   const partials = useHeldPartials(view.partials);
 
-  return useSessionPageConversation(connection, { ...view, partials });
+  return useSessionPageConversation(connection, {
+    ...view,
+    partials: status.conversation && !view.edge ? view.partials : partials,
+  });
 }

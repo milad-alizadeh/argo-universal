@@ -14,7 +14,7 @@ import type { ConversationMutes } from '../types/conversation-connection';
 // What the view asks of the App when the person presses something.
 export interface SessionConversationActions {
   start: () => void;
-  end: () => void;
+  end: (conversationId: string) => void;
   setMicrophoneMuted: (muted: boolean) => void;
   setSpeakerMuted: (muted: boolean) => void;
   // Takes the person to a Session.
@@ -24,6 +24,8 @@ export interface SessionConversationActions {
 export interface SessionConversationInput {
   // The Server's standing for the one Conversation, as `conversation.status` and `conversation.watch` give it.
   status: ConversationStatus;
+  // The Conversation this App carries, including one it has just begun placing.
+  carriedConversationId: string | undefined;
   // The Session the page shows.
   sessionId: string;
   // The time, for the call's timer.
@@ -53,13 +55,6 @@ const fallbackTitle = 'another Session';
 const conversationOffered = (status: ConversationStatus): boolean =>
   status.enabled && status.availability.usable;
 
-// The call is here when the Session is the one it runs in.
-const hereOf = (
-  call: ConversationStatus['conversation'],
-  sessionId: string,
-): Conversation | undefined =>
-  call?.sessionId === sessionId ? call : undefined;
-
 function mutesOf(
   mutes: ConversationMutes,
   actions: SessionConversationActions,
@@ -86,7 +81,7 @@ function hereSlotOf(
   call: Conversation,
   input: SessionConversationInput,
 ): ComposerConversation {
-  const onEnd = input.actions.end;
+  const onEnd = (): void => input.actions.end(call.conversationId);
 
   return call.status === 'connected'
     ? { kind: 'connected', onEnd, mutes: mutesOf(input.mutes, input.actions) }
@@ -104,14 +99,14 @@ const idleSlotOf = (
 // The Composer's one voice slot, resolved here so the Composer only draws it.
 function composerOf(
   input: SessionConversationInput,
+  here: Conversation | undefined,
 ): ComposerConversation | undefined {
   const { conversation: call } = input.status;
 
   if (!call) return idleSlotOf(input);
+  if (here) return hereSlotOf(here, input);
 
-  return call.sessionId === input.sessionId
-    ? hereSlotOf(call, input)
-    : elsewhereOf(call, input);
+  if (call.sessionId !== input.sessionId) return elsewhereOf(call, input);
 }
 
 // What New Session needs for its slot: there is no Session yet, so nothing runs here and nothing is muted.
@@ -151,10 +146,19 @@ function edgeOf(
 export function sessionConversation(
   input: SessionConversationInput,
 ): SessionConversation {
-  const here = hereOf(input.status.conversation, input.sessionId);
+  const {
+    status: { conversation: call },
+    sessionId,
+    carriedConversationId,
+  } = input;
+  const here =
+    call?.sessionId === sessionId &&
+    call.conversationId === carriedConversationId
+      ? call
+      : undefined;
 
   return {
-    composer: composerOf(input),
+    composer: composerOf(input, here),
     edge: edgeOf(here, input),
     partials: here ? input.status.partials : noPartials,
   };

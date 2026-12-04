@@ -1,6 +1,7 @@
 import type { Conversation } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import { startConversationWork } from '#mocks/conversation-work';
+import { LinkReader } from './gpt-live/link-events';
 
 const microphoneBlocked = 'microphone-blocked';
 
@@ -80,6 +81,37 @@ describe('the Conversation as the App draws it', () => {
     work.provider.call.emit({ type: 'speaking', speaking: true });
     await expect.poll(() => callOf(work)).toMatchObject({ state: 'talking' });
     release.resolve();
+  });
+
+  it('listens while the person speaks during a Turn and thinks again when they stop', async () => {
+    const release = Promise.withResolvers<void>();
+    const work = await startConversationWork([
+      { prompt: job, messages: [], holdUntil: release.promise },
+    ]);
+    const reader = new LinkReader();
+    const turn = { id: 'person-1', role: 'user' };
+    const report = (type: string): void => {
+      for (const event of reader.read(JSON.stringify({ type, turn })))
+        work.provider.call.emit(event);
+    };
+
+    try {
+      await work.start();
+      work.provider.call.requestWork('r1', job);
+      await expect
+        .poll(() => callOf(work))
+        .toMatchObject({ state: 'thinking' });
+      report('turn.created');
+      await expect
+        .poll(() => callOf(work))
+        .toMatchObject({ state: 'listening' });
+      report('turn.done');
+      await expect
+        .poll(() => callOf(work))
+        .toMatchObject({ state: 'thinking' });
+    } finally {
+      release.resolve();
+    }
   });
 
   it('says reconnecting while the connection is down, with no orb, and recovers', async () => {

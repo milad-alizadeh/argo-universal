@@ -57,8 +57,11 @@ export class SpokenTurns {
     this.voiceTurnId = speaker === 'voice' ? turn.id : null;
 
     if (speaker === 'voice') events.push({ type: 'speaking', speaking: true });
-    else if (voiceWasSpeaking)
-      events.push({ type: 'speaking', speaking: false, interrupted: true });
+    else {
+      events.push({ type: 'person.speaking', speaking: true });
+      if (voiceWasSpeaking)
+        events.push({ type: 'speaking', speaking: false, interrupted: true });
+    }
 
     return events;
   }
@@ -77,12 +80,17 @@ export class SpokenTurns {
   public done(speaker: Speaker, turn: Utterance): ConversationProviderEvent[] {
     const open = this.matching(speaker, turn.id);
 
-    if (this.open.get(speaker)?.id === turn.id) this.open.delete(speaker);
+    const wasOpen = this.open.get(speaker)?.id === turn.id;
+
+    if (wasOpen) this.open.delete(speaker);
 
     const events = this.settle({
       ...open,
       text: turn.text.trim() ? turn.text : open.text,
     });
+
+    if (speaker === 'person' && wasOpen)
+      events.push({ type: 'person.speaking', speaking: false });
 
     if (speaker === 'voice' && this.voiceTurnId === turn.id) {
       this.voiceTurnId = null;
