@@ -70,6 +70,7 @@ export function openTerminalApp(host: Host): TerminalApp {
     WebSocket: AppPageSocket,
     url: host.url.replace(/^http/u, 'ws'),
   });
+
   const client = createTRPCClient<AppRouter>({
     links: [wsLink({ client: socket })],
   });
