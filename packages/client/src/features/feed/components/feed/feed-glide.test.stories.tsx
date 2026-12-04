@@ -25,6 +25,7 @@ import {
   FirstOverflowReplayFeed,
   replayParagraph as paragraph,
 } from './feed-first-overflow.mocks';
+import { glideMilliseconds } from './feed-glide';
 import {
   afterTwoFrames,
   feedScrollId,
@@ -155,39 +156,6 @@ async function sendChunk(canvas: Canvas, chunk: number): Promise<void> {
 const glided = (reader: Reader, glides: number): Promise<void> =>
   waitFor(() => expect(reader.glides()).toBe(glides), settleWait);
 
-// How long a row is watched after a chunk: the glide's length and a few frames more.
-const watchMilliseconds = 500;
-
-interface Moves {
-  // The furthest one frame moved the row down, against the follow.
-  down: number;
-  // The furthest one frame moved it up, and how far it moved up in all.
-  biggestUp: number;
-  up: number;
-}
-
-// Where a row above the answer is on every frame while a chunk arrives and the Feed follows it.
-async function movesDuring(row: Element, send: () => void): Promise<Moves> {
-  const moves: Moves = { down: 0, biggestUp: 0, up: 0 };
-  let top = row.getBoundingClientRect().top;
-  const until = performance.now() + watchMilliseconds;
-  send();
-
-  while (performance.now() < until) {
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => resolve()),
-    );
-    const now = row.getBoundingClientRect().top;
-    const moved = now - top;
-    top = now;
-    moves.down = Math.max(moves.down, moved);
-    moves.biggestUp = Math.max(moves.biggestUp, -moved);
-    moves.up += Math.max(0, -moved);
-  }
-
-  return moves;
-}
-
 const feedRowUpdates = (counts: RenderCounts): number =>
   counts.FeedRow?.updates.length ?? 0;
 
@@ -210,10 +178,52 @@ export const AGrowingAnswerGlidesOncePerChunkAndStaysAtTheEnd: Story = {
   },
 };
 
-async function expectGlidedMovement(moves: Moves): Promise<void> {
-  await expect(moves.up).toBeGreaterThan(1);
-  await expect(moves.down).toBeLessThan(1);
-  await expect(moves.biggestUp).toBeLessThan(moves.up / 2);
+// Seek the browser's actual transform without depending on the runner delivering a frame on time.
+function holdFrameGlide(frame: Element): void {
+  animate?.mockImplementation(function (this: Element, keyframes, options) {
+    const effect = new KeyframeEffect(this, keyframes, options);
+    const animation = new Animation(effect, this.ownerDocument.timeline);
+
+    if (this === frame) {
+      animation.pause();
+      animation.currentTime = 0;
+    } else animation.play();
+
+    return animation;
+  });
+}
+
+async function expectGlide(
+  scroll: HTMLElement,
+  anchor: Element,
+  grow: () => Promise<void>,
+): Promise<void> {
+  const frame = scroll.closest('.feed-scrollbar');
+
+  if (!frame) throw new Error('The Feed has no glide frame');
+
+  holdFrameGlide(frame);
+  const before = anchor.getBoundingClientRect().top;
+  const scrollBefore = scroll.scrollTop;
+  await grow();
+  await waitFor(() => expect(scroll.scrollTop).toBeGreaterThan(scrollBefore));
+  const [glide] = frame.getAnimations();
+
+  if (!glide) throw new Error('The answer grew without starting a glide');
+
+  const compensated = anchor.getBoundingClientRect().top;
+  glide.currentTime = glideMilliseconds / 2;
+  const midway = anchor.getBoundingClientRect().top;
+  glide.finish();
+  const settled = anchor.getBoundingClientRect().top;
+
+  await expect(compensated).toBeCloseTo(before, 0);
+  await expect(midway).toBeLessThan(compensated);
+  await expect(midway).toBeGreaterThan(settled);
+  await expect(before - settled).toBeCloseTo(
+    scroll.scrollTop - scrollBefore,
+    0,
+  );
 }
 
 export const TheTextAboveAGrowingAnswerOnlyMovesUpAndInSteps: Story = {
@@ -222,10 +232,7 @@ export const TheTextAboveAGrowingAnswerOnlyMovesUpAndInSteps: Story = {
     const { scroll } = await openAtEnd(canvas, canvasElement);
     const { element } = await markSettledMiddleOfView(scroll);
 
-    const moves = await movesDuring(element, () => stream.send?.());
-
-    await canvas.findByText(paragraph(1));
-    await expectGlidedMovement(moves);
+    await expectGlide(scroll, element, () => sendChunk(canvas, 1));
   },
 };
 
@@ -246,12 +253,10 @@ export const TheFirstOverflowGlides: Story = {
     await expect(scroll.scrollHeight).toBe(scroll.clientHeight);
     await expect(scroll.scrollTop).toBe(0);
 
-    const append = canvas.getByRole('button', { name: 'Append paragraph' });
-    const moves = await movesDuring(firstParagraph, () => append.click());
-
-    await canvas.findByText(paragraph(paragraphsBeforeOverflow));
-    await expect(scroll.scrollTop).toBeGreaterThan(0);
-    await expectGlidedMovement(moves);
+    await expectGlide(scroll, firstParagraph, async () => {
+      canvas.getByRole('button', { name: 'Append paragraph' }).click();
+      await canvas.findByText(paragraph(paragraphsBeforeOverflow));
+    });
   },
 };
 
@@ -283,10 +288,9 @@ export const TheFirstChunkAfterJumpingToLatestGlides: Story = {
     const firstParagraph = await canvas.findByText(paragraph(0));
     await afterTwoFrames();
 
-    const moves = await movesDuring(firstParagraph, () => stream.send?.());
-
-    await canvas.findByText(paragraph(1));
-    await expectGlidedMovement(moves);
+    await expectGlide(reader.scroll, firstParagraph, () =>
+      sendChunk(canvas, 1),
+    );
   },
 };
 
