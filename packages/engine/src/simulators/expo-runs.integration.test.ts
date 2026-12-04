@@ -321,6 +321,12 @@ it('keeps builds private, drops the least recently used past the cap, and reads 
     checkoutPath: '/c',
   });
   await expect(store.installed(device)).resolves.toBe('old-key');
+  await expect(
+    store.claimedBy({ projectId: 'p', checkoutPath: '/c' }),
+  ).resolves.toBe('udid-one');
+  await expect(
+    store.claimedBy({ projectId: 'p', checkoutPath: '/elsewhere' }),
+  ).resolves.toBeUndefined();
 
   expect((await stat(root)).mode & 0o777).toBe(0o700);
   expect((await stat(join(root, 'installed.json'))).mode & 0o777).toBe(0o600);

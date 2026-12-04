@@ -132,10 +132,10 @@ export const newCheckoutSimulator = (): CheckoutSimulator => ({
   generation: 0,
 });
 
-// The device to open: the one named, else the last one shown, else the first booted iPhone.
+// The device to open: the one named, else the last one shown or, after a Server restart, the one this Checkout's build claimed, else the first booted iPhone.
 export function deviceToOpen(
   listed: SimulatorDevice[],
-  { named, remembered }: { named?: string; remembered: string | null },
+  { named, remembered }: { named?: string; remembered?: string | null },
 ): string {
   const devices = bootedFirst(listed);
 
