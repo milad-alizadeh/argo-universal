@@ -20,8 +20,9 @@ const bottomCentreWidth = 0.16;
 
 const bottomTrailingPosition = 0.84;
 
+export const rippleFields = 3;
+
 const ripple = {
-  fields: 3,
   phaseOffset: 2.4,
   travel: 1.15,
   widthChange: 0.36,
@@ -86,7 +87,7 @@ export function writeRipples(
   },
 ): void {
   for (const [index, part] of layout.entries()) {
-    const offset = index * ripple.fields;
+    const offset = index * rippleFields;
     const phase = rimTime - (part.centre / span) * Math.PI * 2;
     const swell = Math.sin(phase + index * ripple.phaseOffset);
     const response = strength * part.response;

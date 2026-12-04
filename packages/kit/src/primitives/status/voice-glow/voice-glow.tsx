@@ -64,6 +64,8 @@ export function VoiceGlow(props: VoiceGlowProps): ReactElement {
 
 const topFade = `linear-gradient(to bottom, transparent, black ${voiceGlowFadeHeight}px)`;
 
+const fadeMask = `${topFade}, var(--voice-glow-edge-mask)`;
+
 const background = {
   position: 'absolute',
   // Taller than the children, and faded over the extra height, so the glow dies out above the card instead of being cut.
@@ -71,8 +73,8 @@ const background = {
   right: 0,
   bottom: 0,
   left: 0,
-  maskImage: `${topFade}, var(--voice-glow-edge-mask)`,
-  WebkitMaskImage: `${topFade}, var(--voice-glow-edge-mask)`,
+  maskImage: fadeMask,
+  WebkitMaskImage: fadeMask,
   maskComposite: 'intersect',
   // Its own stacking context, so voice-glow's layered z-indexes stay beneath the children that follow it.
   zIndex: 0,

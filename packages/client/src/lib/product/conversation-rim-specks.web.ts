@@ -1,3 +1,4 @@
+import { millisecondsPerSecond } from '@repo/kit/format-elapsed';
 export const dustLimit = 64;
 
 export const rippleCount = 44;
@@ -16,8 +17,6 @@ export const speckField = {
 export const fields = 6;
 
 export const secondsPerStep = 1 / 60;
-
-export const millisecondsPerSecond = 1000;
 
 export const maxCatchUp = 0.1;
 
@@ -45,9 +44,9 @@ const random = (): number => Math.random();
 
 export class Specks {
   public readonly data = new Float32Array(instanceCount * fields);
-  public time = 0;
-  public accumulator = 0;
-  public lastFrame = 0;
+  private time = 0;
+  private accumulator = 0;
+  private lastFrame = 0;
   private carry = 0;
   private cursor = 0;
   private dirty = true;
@@ -69,7 +68,7 @@ export class Specks {
 
     const rate = maxSpecksPerSecond * raised * raised;
 
-    this.step(rate, height, strength);
+    this.step({ rate, height, strength });
 
     const changed = this.dirty;
 
@@ -78,11 +77,27 @@ export class Specks {
     return changed;
   }
 
+  public get elapsed(): number {
+    return this.time;
+  }
+
+  public get fraction(): number {
+    return this.accumulator / secondsPerStep;
+  }
+
   public get visible(): boolean {
     return this.time < this.newestDeath;
   }
 
-  private step(rate: number, height: number, strength: number): void {
+  private step({
+    rate,
+    height,
+    strength,
+  }: {
+    rate: number;
+    height: number;
+    strength: number;
+  }): void {
     while (this.accumulator >= secondsPerStep) {
       this.time += secondsPerStep;
       this.accumulator -= secondsPerStep;

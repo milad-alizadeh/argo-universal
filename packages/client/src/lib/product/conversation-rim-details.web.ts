@@ -1,9 +1,9 @@
+import { millisecondsPerSecond } from '@repo/kit/format-elapsed';
 import { fragment, vertex } from './conversation-rim-detail-shaders.web';
 import {
   fields,
   instanceCount,
   maxCatchUp,
-  millisecondsPerSecond,
   secondsPerStep,
   Specks,
   speckField,
@@ -200,8 +200,8 @@ class DetailPass implements Details {
 
     if (updated) gl.bufferSubData(gl.ARRAY_BUFFER, 0, life.data);
 
-    gl.uniform1f(uniforms.elapsed, life.time);
-    gl.uniform1f(uniforms.fraction, life.accumulator / secondsPerStep);
+    gl.uniform1f(uniforms.elapsed, life.elapsed);
+    gl.uniform1f(uniforms.fraction, life.fraction);
     gl.uniform1f(uniforms.speech, speech);
     gl.uniform1f(uniforms.phase, this.phase);
     gl.clear(gl.COLOR_BUFFER_BIT);

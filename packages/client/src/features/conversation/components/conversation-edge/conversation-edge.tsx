@@ -1,4 +1,4 @@
-import { Text } from '@repo/kit/primitives/content/text';
+import { ClockText, Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { Platform, View } from 'react-native';
 import {
@@ -38,17 +38,14 @@ export function ConversationEdge(
 
   // The clock is a label, not a control, so it draws as plain text with no pill. Even-width digits in a fixed minimum keep the controls beside it still as it ticks.
   return (
-    <View className="min-w-12 items-center">
-      <Text
-        testID="conversation-edge"
-        accessible
-        accessibilityLabel={caption}
-        role="control"
-        tone={tone}
-        tabularNumbers
-      >
-        {caption}
-      </Text>
-    </View>
+    <ClockText
+      testID="conversation-edge"
+      accessible
+      accessibilityLabel={caption}
+      role="control"
+      tone={tone}
+    >
+      {caption}
+    </ClockText>
   );
 }

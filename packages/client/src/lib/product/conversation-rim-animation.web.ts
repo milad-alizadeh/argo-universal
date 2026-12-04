@@ -1,3 +1,4 @@
+import { millisecondsPerSecond } from '@repo/kit/format-elapsed';
 import {
   defaultStyle,
   duration,
@@ -8,7 +9,11 @@ import {
   type WaveRenderer,
 } from 'distortion-waves';
 import { createRimDetails } from './conversation-rim-details.web';
-import { rimLayoutOf, writeRipples } from './conversation-rim-ripples.web';
+import {
+  rimLayoutOf,
+  rippleFields,
+  writeRipples,
+} from './conversation-rim-ripples.web';
 
 const rimStyle = {
   ...defaultStyle('vertical'),
@@ -21,7 +26,6 @@ const rimStyle = {
 
 const rimTiming = {
   framesPerSecond: 30,
-  millisecondsPerSecond: 1000,
   maxFrameMilliseconds: 100,
   settledFront: 0.48,
   strengthAdvance: 0.035,
@@ -29,8 +33,7 @@ const rimTiming = {
   speechStrength: 0.045,
 };
 
-const frameInterval =
-  rimTiming.millisecondsPerSecond / rimTiming.framesPerSecond;
+const frameInterval = millisecondsPerSecond / rimTiming.framesPerSecond;
 
 const rimResolution = 0.4;
 
@@ -163,8 +166,7 @@ class RimAnimation {
     this.last = now;
 
     const step =
-      Math.min(elapsed, rimTiming.maxFrameMilliseconds) /
-      rimTiming.millisecondsPerSecond;
+      Math.min(elapsed, rimTiming.maxFrameMilliseconds) / millisecondsPerSecond;
 
     const strength = this.strengthFor(step);
 

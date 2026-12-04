@@ -54,11 +54,11 @@ type RNTextProps = React.ComponentProps<typeof RNText> & {
 
 type TextDrawing = Pick<
   RoleTextProps,
-  'role' | 'tone' | 'dimmed' | 'className' | 'tabularNumbers'
+  'role' | 'tone' | 'dimmed' | 'className'
 >;
 
 function textClassName(
-  { role, tone, dimmed, className, tabularNumbers }: TextDrawing,
+  { role, tone, dimmed, className }: TextDrawing,
   inherited?: string,
   secondary?: string,
 ): string {
@@ -70,7 +70,6 @@ function textClassName(
     role && textRoles[role],
     secondaryClass(role, secondary),
     textToneClass(tone, dimmed),
-    tabularNumbers && 'tabular-nums',
     className,
   );
 }
@@ -117,25 +116,15 @@ const useInheritedClasses = (): [string | undefined, string | undefined] => [
 ];
 
 function useDrawnProps(options: RoleTextProps): RNTextProps {
-  const {
-    className,
-    role,
-    tone,
-    dimmed,
-    tabularNumbers,
-    accessibilityRole,
-    ...props
-  } = options;
+  const { className, role, tone, dimmed, accessibilityRole, ...props } =
+    options;
 
   const key = useNativeTextKey();
   const inherited = useInheritedClasses();
 
   return {
     key,
-    className: textClassName(
-      { role, tone, dimmed, className, tabularNumbers },
-      ...inherited,
-    ),
+    className: textClassName({ role, tone, dimmed, className }, ...inherited),
     role: accessibilityRole,
     ...props,
   };
@@ -159,6 +148,12 @@ function Text(options: TextProps): ReactElement {
   ) : (
     <RoleText {...options} role={options.role} />
   );
+}
+
+export function ClockText(
+  props: Omit<TextProps, 'className' | 'style'>,
+): ReactElement {
+  return <Text {...props} className="min-w-12 text-center tabular-nums" />;
 }
 
 export { SecondaryTextClassContext, Text, TextClassContext };
