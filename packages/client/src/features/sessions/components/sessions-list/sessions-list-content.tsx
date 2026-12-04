@@ -127,8 +127,6 @@ function SessionsLegendList(props: SessionsLegendListProps): React.JSX.Element {
       {...sessionsFade}
       {...sessionListOptions(props, useSidebarGutterHeld(), useSidebarRows())}
       {...sessionsListBehaviours(props)}
-      header={props.header}
-      headerBleeds={props.header !== undefined}
       {...props.rows}
       {...listChrome(props)}
     />

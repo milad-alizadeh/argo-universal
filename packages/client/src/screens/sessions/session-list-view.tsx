@@ -29,7 +29,6 @@ export interface SessionListViewProps {
   agents: AgentServer[];
   sessions: SessionInfo[];
   query: string;
-  header?: SessionsListProps['header'];
   serverUnavailable?: boolean;
   // The phone's header search and a wide window's title row set it.
   onQueryChange: (query: string) => void;

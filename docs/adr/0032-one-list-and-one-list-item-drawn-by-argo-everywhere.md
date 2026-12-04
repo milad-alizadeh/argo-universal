@@ -107,9 +107,11 @@ Owner amendment, 2026-11-25 (#2681). The iPad Sessions sidebar uses the shared d
 Pending Milad's approval. The Sessions list shows tabs when the App knows more
 than one Server. **All** is selected by default. The App names its own Server
 **This computer** and uses the reported names of paired Servers. Each Server
-tab shows its Connection state and filters the list to that Server. Selecting
-a tab leaves the App looking at the same Server. The active indicator moves
-between tabs using the kit's motion tokens on iOS, Android and desktop.
+tab shows its Connection state and opens a page of that Server's Sessions within
+the list pane. Expo Router's Material Top Tabs draw the bar and animate its active
+indicator on iOS, Android and desktop. Selecting a tab leaves the App looking at
+the same Server. **New Session** in a Server tab switches to that Server before
+opening the form. Individual Sessions open in the Sessions stack.
 
 The tabs show Server names in place of labels on individual rows. A remote
 Session still includes its Server name in the row's accessibility label. Local

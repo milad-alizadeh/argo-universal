@@ -1,4 +1,4 @@
-import { type ReactElement, useContext, useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { useConnectionState } from '#features/connection';
 import {
   type ServerStates,
@@ -6,7 +6,7 @@ import {
   serverStateOf,
   useAppServerStates,
 } from '#features/servers';
-import { SessionsServerTabs } from '#features/sessions';
+import type { SessionsServerFilter } from '#features/sessions';
 import { ownServerName, useServerScope } from '#lib/product/server-scope';
 
 function useTabConnectionStates(serverId: string): ServerStates {
@@ -17,11 +17,6 @@ function useTabConnectionStates(serverId: string): ServerStates {
     () => new Map(states).set(serverId, current),
     [states, serverId, current],
   );
-}
-
-interface SessionsServerFilter {
-  selected: string | null;
-  header?: ReactElement;
 }
 
 export function useSessionsServerFilter(): SessionsServerFilter {
@@ -46,16 +41,8 @@ export function useSessionsServerFilter(): SessionsServerFilter {
     select(null);
   }
 
-  const header = useMemo(
-    () =>
-      servers.length < 2 ? undefined : (
-        <SessionsServerTabs
-          {...{ servers, states, selected }}
-          onSelect={select}
-        />
-      ),
+  return useMemo(
+    () => ({ servers, states, selected, select }),
     [servers, states, selected],
   );
-
-  return { selected, header };
 }

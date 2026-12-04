@@ -26,6 +26,7 @@ import {
 import { defaultSessionsView } from '#features/sessions';
 import { createQueryClient, keepServerLists } from '../../src/query-cache';
 import { LiveSessionList } from '../../src/screens/sessions/live-session-list';
+import { useSessionsServerFilter } from '../../src/screens/sessions/use-sessions-server-filter';
 
 const noop = (): void => {};
 
@@ -256,15 +257,23 @@ export function LiveSessionListPreview({
           trpcClient={fixture.client}
           queryClient={fixture.queryClient}
         >
-          {shown ? (
-            <LiveSessionList
-              query=""
-              onQueryChange={noop}
-              view={defaultSessionsView}
-            />
-          ) : null}
+          {shown ? <OneServerList /> : null}
         </TRPCProvider>
       </QueryClientProvider>
     </ConnectionContext.Provider>
+  );
+}
+
+function OneServerList(): JSX.Element {
+  const serverFilter = useSessionsServerFilter();
+
+  return (
+    <LiveSessionList
+      query=""
+      onQueryChange={noop}
+      view={defaultSessionsView}
+      serverFilter={serverFilter}
+      onNewSession={noop}
+    />
   );
 }

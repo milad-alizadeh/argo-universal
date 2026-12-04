@@ -232,7 +232,38 @@ export const HidesTabsWithOneServer: Story = {
       liveSessionListFixture(),
     );
 
-    await expect(canvas.queryByRole('tablist', { name: 'Servers' })).toBeNull();
+    await expect(canvas.queryByRole('tablist')).toBeNull();
+  },
+};
+
+export const StartsNewSessionOnTheSelectedServer: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const calls: string[] = [];
+    const openNewSession = 'open New Session';
+
+    await mount(
+      <TwoServerSessionListPreview
+        fixture={twoServerFixture()}
+        look={(id) => calls.push(id)}
+        navigate={() => calls.push(openNewSession)}
+      />,
+    );
+    const canvas = within(canvasElement);
+
+    const newSession = await canvas.findByRole('button', {
+      name: 'New Session',
+    });
+
+    await userEvent.click(newSession);
+    await expect(calls).toEqual([openNewSession]);
+    calls.length = 0;
+
+    await userEvent.click(
+      await canvas.findByRole('tab', { name: /^Mac mini/ }),
+    );
+    await expect(calls).toEqual([]);
+    await userEvent.click(newSession);
+    await expect(calls).toEqual(['mac-mini', openNewSession]);
   },
 };
 
@@ -264,21 +295,33 @@ export const FiltersSessionsByServer: Story = {
 
     await userEvent.click(mini);
     await expect(mini).toHaveAttribute(selectedAttribute, 'true');
-    await expect(await canvas.findByText(miniSession.title)).toBeVisible();
+    await expect(
+      await canvas.findByRole('button', {
+        name: new RegExp(miniSession.title),
+      }),
+    ).toBeVisible();
     await waitFor(() =>
-      expect(canvas.queryAllByText(firstTitle)).toHaveLength(0),
+      expect(
+        canvas.queryAllByRole('button', { name: new RegExp(firstTitle) }),
+      ).toHaveLength(0),
     );
 
     await userEvent.click(local);
     await expect(local).toHaveAttribute(selectedAttribute, 'true');
-    await expect(await canvas.findAllByText(firstTitle)).not.toHaveLength(0);
+    await expect(
+      await canvas.findAllByRole('button', { name: new RegExp(firstTitle) }),
+    ).not.toHaveLength(0);
     await waitFor(() =>
-      expect(canvas.queryByText(miniSession.title)).toBeNull(),
+      expect(
+        canvas.queryByRole('button', { name: new RegExp(miniSession.title) }),
+      ).toBeNull(),
     );
 
     await userEvent.keyboard('{Home}');
     await expect(all).toHaveFocus();
     await expect(all).toHaveAttribute(selectedAttribute, 'true');
-    await expect(await canvas.findAllByText(firstTitle)).not.toHaveLength(0);
+    await expect(
+      await canvas.findAllByRole('button', { name: new RegExp(firstTitle) }),
+    ).not.toHaveLength(0);
   },
 };
