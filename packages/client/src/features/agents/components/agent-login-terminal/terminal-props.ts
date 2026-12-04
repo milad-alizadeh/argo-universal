@@ -12,7 +12,7 @@ export type TerminalReaderProps = {
   onFailure: (message: string) => Promise<void>;
 };
 
-export type ListenTerminalOutput = (
+type ListenTerminalOutput = (
   cursor: number,
   receive: (frame: AgentAuthTerminalFrame) => void,
   fail: () => void,
