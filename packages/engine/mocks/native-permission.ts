@@ -69,6 +69,7 @@ export async function askAccessChange(
   await beginHeldTurn(host, session.sessionId);
 
   const asked = await askOperation(journey, changeAgentAccess);
+
   const { configOptions } = await waitForAcpSnapshot(
     host,
     session.sessionId,

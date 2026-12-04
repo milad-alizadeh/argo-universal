@@ -35,6 +35,7 @@ it('queues Argo requests in order and exposes only the next request after the fi
     changeAgentAccess.id,
     first.request.toolCallId,
   );
+
   const secondToolCallId = secondRow.toolCallId;
 
   const snapshot = await waitForAcpSnapshot(

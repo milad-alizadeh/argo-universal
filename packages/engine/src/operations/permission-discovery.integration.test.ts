@@ -13,7 +13,9 @@ import { beginHeldTurn } from '#mocks/operation-race';
 import { operationCaller, runOperation } from '#mocks/operations';
 
 const archiveId = 'session.archive';
+
 const unsavedWork = 'uncommitted work';
+
 const unsavedFile = 'uncommitted.txt';
 
 it('advertises Session confirmations only during a live Turn while a shared CLI token cannot confirm', async () => {
