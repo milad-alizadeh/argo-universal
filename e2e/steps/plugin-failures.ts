@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import type { Page, WebSocket } from '@playwright/test';
 import { z } from 'zod';
 import { expect } from '../fixtures';
 import { dropConnection, awaitReconnection } from './connection-drop';
@@ -94,16 +95,33 @@ When('the Plugin crash toast dismisses', async ({ page }): Promise<void> => {
   await expect(toast(page, title)).toHaveCount(0, { timeout: 10_000 });
 });
 
+const replaysCrash = (payload: string | Buffer): boolean =>
+  String(payload).includes('"key"') &&
+  String(payload).includes('Fixture Plugin crashed');
+
+/*
+ * The Server's replay of the crash, on whichever socket the App reconnects over. A reconnect can take more than one
+ * attempt, and an attempt's socket may close before the replay, so the first socket opened is not always the one.
+ */
+function crashReplayed(page: Page): Promise<void> {
+  return new Promise<void>((replayed): void => {
+    const watch = (socket: WebSocket): void => {
+      socket.on('framereceived', ({ payload }): void => {
+        if (!replaysCrash(payload)) return;
+
+        page.off('websocket', watch);
+        replayed();
+      });
+    };
+
+    page.on('websocket', watch);
+  });
+}
+
 When(
   'the Connection reconnects to the same Plugin failure',
   async ({ page }): Promise<void> => {
-    const replay = page.waitForEvent('websocket').then((socket) =>
-      socket.waitForEvent('framereceived', {
-        predicate: ({ payload }) =>
-          String(payload).includes('"key"') &&
-          String(payload).includes('Fixture Plugin crashed'),
-      }),
-    );
+    const replay = crashReplayed(page);
 
     await dropConnection(page);
     await replay;
