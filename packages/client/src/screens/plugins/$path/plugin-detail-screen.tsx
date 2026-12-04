@@ -73,7 +73,6 @@ function PluginPageDetail(props: PluginPageDetailProps): React.JSX.Element {
 
   return (
     <PluginPageDetailView
-      key={JSON.stringify([section.pluginId, path, projectId, sessionId])}
       {...opening}
       title={section.title}
       onOpenPage={onOpenPage}

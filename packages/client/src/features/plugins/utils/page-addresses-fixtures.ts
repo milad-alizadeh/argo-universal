@@ -167,6 +167,7 @@ export const issues: PageOpening = {
 
 export interface OnScreen {
   answer: () => KeptPage | undefined;
+  error: () => Error | null;
   leave: () => void;
 }
 
@@ -180,7 +181,11 @@ export function onScreen(
 
   const leave = observer.subscribe(() => null);
 
-  return { answer: () => observer.getCurrentResult().data, leave };
+  return {
+    answer: () => observer.getCurrentResult().data,
+    error: () => observer.getCurrentResult().error,
+    leave,
+  };
 }
 
 // Enough turns for the draws waiting now and the ones their answers start.
