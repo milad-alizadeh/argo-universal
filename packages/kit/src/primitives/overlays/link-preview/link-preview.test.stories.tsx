@@ -1,5 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { cdp } from 'vitest/browser';
 import { changeMarks } from '#kit/stage-marks';
@@ -7,7 +14,11 @@ import { settleLayout } from '#mocks/story-layout';
 import { Link } from '#primitives/content/link';
 import { Text } from '#primitives/content/text';
 import { LinkPreviewCard } from './link-preview-card';
-import { LinkPreviewContext, type LinkMark } from './link-preview-context';
+import {
+  LinkPreviewContext,
+  type LinkPreviewContentProps,
+  type LinkMark,
+} from './link-preview-context';
 import { pullPreview, webPreview } from './link-preview.mocks';
 
 const href = 'https://example.com/guide';
@@ -22,25 +33,73 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function DelayedPreview(): ReactElement {
-  const [resolve, setResolve] = useState<((value: ReactNode) => void) | null>(
-    null,
-  );
+const finalHref = 'https://example.com/next-guide';
 
-  const [source] = useState(() => ({
-    load: (): Promise<ReactNode> =>
-      new Promise((ready) => setResolve(() => ready)),
-  }));
+const delayed = createContext<{
+  request: (target: string) => void;
+  ready: ReadonlySet<string>;
+} | null>(null);
+
+function WaitingForReply({
+  href: target,
+  children,
+}: LinkPreviewContentProps): ReactNode {
+  const result = useContext(delayed);
+  const request = result?.request;
+
+  useEffect(() => {
+    request?.(target);
+  }, [request, target]);
+
+  return children(
+    result?.ready.has(target) ? (
+      <LinkPreviewCard
+        data={
+          target === href
+            ? webPreview
+            : { ...webPreview, title: 'The next guide' }
+        }
+      />
+    ) : null,
+  );
+}
+
+const waiting = { Content: WaitingForReply };
+
+function DelayedPreview({
+  canChange = false,
+}: {
+  canChange?: boolean;
+}): ReactElement {
+  const [target, setTarget] = useState(href);
+  const [requested, setRequested] = useState<string | null>(null);
+  const [ready, setReady] = useState<ReadonlySet<string>>(() => new Set());
+
+  const finish = (finished: string): void =>
+    setReady((held) => new Set([...held, finished]));
 
   return (
-    <LinkPreviewContext value={source}>
-      <p>
-        See <Link href={href} label="the guide" /> for details.
-      </p>
-      <button onClick={() => resolve?.(<LinkPreviewCard data={webPreview} />)}>
-        Finish loading
-      </button>
-    </LinkPreviewContext>
+    <delayed.Provider value={{ request: setRequested, ready }}>
+      <LinkPreviewContext value={waiting}>
+        <p>
+          See <Link href={target} label="the guide" /> for details.
+        </p>
+        <button disabled={!requested} onClick={() => finish(href)}>
+          Finish loading
+        </button>
+        {canChange && (
+          <>
+            <button onClick={() => setTarget(finalHref)}>Change link</button>
+            <button
+              disabled={requested !== finalHref}
+              onClick={() => finish(finalHref)}
+            >
+              Finish next link
+            </button>
+          </>
+        )}
+      </LinkPreviewContext>
+    </delayed.Provider>
   );
 }
 
@@ -51,9 +110,14 @@ export const TooltipBecomesCardWhenReadyWide: Story = {
     const page = within(document.body);
     await userEvent.hover(canvas.getByRole('link'));
     await expect(page.queryByRole('tooltip')).not.toBeInTheDocument();
+    await expect(
+      canvas.getByRole('button', { name: 'Finish loading' }),
+    ).toBeDisabled();
     await expect(await page.findByRole('tooltip')).toHaveTextContent(href);
     // Complete the Server reply without moving focus or the pointer away from the Link.
-    canvas.getByRole('button', { name: 'Finish loading' }).click();
+    const finish = canvas.getByRole('button', { name: 'Finish loading' });
+    await waitFor(() => expect(finish).toBeEnabled());
+    finish.click();
     await expect(
       await page.findByRole('dialog', { name: cardName }),
     ).toHaveTextContent(webPreview.title);
@@ -65,7 +129,9 @@ export const TooltipBecomesCardWhenReadyWide: Story = {
   },
 };
 
-const failed = { load: async (): Promise<ReactNode> => null };
+const failed = {
+  Content: ({ children }: LinkPreviewContentProps): ReactNode => children(null),
+};
 
 export const MissingPreviewKeepsUrlTooltipWide: Story = {
   render: () => (
@@ -88,7 +154,8 @@ export const MissingPreviewKeepsUrlTooltipWide: Story = {
 };
 
 const ready = {
-  load: async (): Promise<ReactNode> => <LinkPreviewCard data={webPreview} />,
+  Content: ({ children }: LinkPreviewContentProps): ReactNode =>
+    children(<LinkPreviewCard data={webPreview} />),
 };
 
 export const KeyboardFocusKeepsNavigationWide: Story = {
@@ -123,11 +190,12 @@ export const KeyboardFocusKeepsNavigationWide: Story = {
 };
 
 const pullReady = {
-  load: async (): Promise<ReactNode> => (
-    <LinkPreviewCard
-      data={{ ...pullPreview, state: 'open', additions: 238, deletions: 512 }}
-    />
-  ),
+  Content: ({ children }: LinkPreviewContentProps): ReactNode =>
+    children(
+      <LinkPreviewCard
+        data={{ ...pullPreview, state: 'open', additions: 238, deletions: 512 }}
+      />,
+    ),
 };
 
 export const CardInsideTextKeepsItsRowsInsideWide: Story = {
@@ -157,10 +225,15 @@ export const CardInsideTextKeepsItsRowsInsideWide: Story = {
 
 const pullHref = 'https://github.com/example/app/pull/42';
 
+const noop = (): void => {};
+
+function PullCard({ children }: LinkPreviewContentProps): ReactNode {
+  return children(<LinkPreviewCard data={pullPreview} />);
+}
+
 const marked = {
-  load: async (): Promise<ReactNode> => <LinkPreviewCard data={pullPreview} />,
-  mark: (target: string): Promise<LinkMark> | null =>
-    target === pullHref ? Promise.resolve(changeMarks.merged) : null,
+  Content: PullCard,
+  marks: { of: new Map([[pullHref, changeMarks.merged]]), track: noop },
 };
 
 export const MarkShowsBeforeHoverWide: Story = {
@@ -190,26 +263,33 @@ export const MarkShowsBeforeHoverWide: Story = {
   },
 };
 
+const replyMark = createContext<(() => void) | null>(null);
+
+function RefreshedPullCard({ children }: LinkPreviewContentProps): ReactNode {
+  const refresh = useContext(replyMark);
+
+  useEffect(() => refresh?.(), [refresh]);
+
+  return children(
+    <LinkPreviewCard data={{ ...pullPreview, state: 'closed' }} />,
+  );
+}
+
 function RefreshingMark(): ReactElement {
-  const [source] = useState(() => {
-    let state: 'open' | 'closed' = 'open';
-
-    return {
-      load: async (): Promise<ReactNode> => {
-        state = 'closed';
-
-        return <LinkPreviewCard data={{ ...pullPreview, state }} />;
-      },
-      mark: async (): Promise<LinkMark> => changeMarks[state],
-    };
-  });
+  const [state, setState] = useState<'open' | 'closed'>('open');
+  const [refresh] = useState(() => () => setState('closed'));
+  const of = new Map<string, LinkMark>([[pullHref, changeMarks[state]]]);
 
   return (
-    <LinkPreviewContext value={source}>
-      <Text role="body">
-        See <Link href={pullHref} label="the pull request" />.
-      </Text>
-    </LinkPreviewContext>
+    <replyMark.Provider value={refresh}>
+      <LinkPreviewContext
+        value={{ Content: RefreshedPullCard, marks: { of, track: noop } }}
+      >
+        <Text role="body">
+          See <Link href={pullHref} label="the pull request" />.
+        </Text>
+      </LinkPreviewContext>
+    </replyMark.Provider>
   );
 }
 
@@ -232,5 +312,28 @@ export const HoverRefreshesMarkWide: Story = {
     await expect(
       await canvas.findByTestId('icon-pr-closed'),
     ).toBeInTheDocument();
+  },
+};
+
+export const AFormerReplyDoesNotReplaceTheCurrentLinkWide: Story = {
+  beforeEach: pointerToCorner,
+  render: () => <DelayedPreview canChange />,
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout('wide');
+    const page = within(document.body);
+    await userEvent.hover(canvas.getByRole('link'));
+    await expect(await page.findByRole('tooltip')).toHaveTextContent(href);
+    canvas.getByRole('button', { name: 'Change link' }).click();
+    await userEvent.hover(canvas.getByRole('link'));
+    await expect(await page.findByRole('tooltip')).toHaveTextContent(finalHref);
+
+    const finishNext = canvas.getByRole('button', { name: 'Finish next link' });
+    await waitFor(() => expect(finishNext).toBeEnabled());
+    finishNext.click();
+    const card = await page.findByRole('dialog', { name: cardName });
+    await expect(card).toHaveTextContent('The next guide');
+    canvas.getByRole('button', { name: 'Finish loading' }).click();
+    await expect(card).toHaveTextContent('The next guide');
+    await expect(card).not.toHaveTextContent(webPreview.title);
   },
 };
