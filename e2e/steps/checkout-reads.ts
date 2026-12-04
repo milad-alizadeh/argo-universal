@@ -48,6 +48,8 @@ function readFrame<Result>(
     (message.startsWith('{') || message.startsWith('['))
   )
     return schema.safeParse(JSON.parse(message)).data;
+
+  return undefined;
 }
 
 function recordCheckoutRequests(app: WebSocketRoute, relay: ReadRelay): void {
