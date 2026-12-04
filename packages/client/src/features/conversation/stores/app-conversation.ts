@@ -72,21 +72,22 @@ export class AppConversation {
 
   private async connect(
     connection: ConversationConnection,
-    { send, end, resumeFeed, refresh, signal }: CallStart,
+    call: CallStart,
     offer: string,
   ): Promise<void> {
+    const { send, end, resumeFeed, refresh, signal } = call;
     let started: ConversationStartOutput | undefined;
     let accepted = false;
 
     try {
-      try {
-        started = await send(offer);
-        await this.accept(connection, started, end, signal);
-        accepted = true;
-      } finally {
-        resumeFeed();
-      }
+      await send(offer)
+        .then((response) => {
+          started = response;
 
+          return this.accept(connection, response, call);
+        })
+        .finally(resumeFeed);
+      accepted = true;
       await refresh?.();
     } finally {
       if (!accepted || signal?.aborted)
@@ -97,8 +98,7 @@ export class AppConversation {
   private async accept(
     connection: ConversationConnection,
     { answer, conversationId }: ConversationStartOutput,
-    end: CallStart['end'],
-    signal: AbortSignal | undefined,
+    { end, signal }: CallStart,
   ): Promise<void> {
     this.carried = { connection, id: conversationId, end };
     signal?.throwIfAborted();

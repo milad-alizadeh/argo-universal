@@ -5,6 +5,8 @@ import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversatio
 import { AppConversation } from './app-conversation';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
+type ServerStart = Parameters<AppConversation['start']>[1];
+
 let app: AppConversation;
 
 beforeEach(() => {
@@ -12,7 +14,9 @@ beforeEach(() => {
 });
 
 const answerSdp = 'v=0 answer';
+
 const noEnd = async (): Promise<void> => {};
+
 const noFeed = (): void => {};
 
 const answered = (): Promise<{ answer: string; conversationId: string }> =>
@@ -74,13 +78,8 @@ describe('starting a call from a Session page', () => {
 
 it('ends the Conversation on the previous Server before starting on another Server', async () => {
   const live = new Set<string>();
-  const server = (
-    conversationId: string,
-  ): {
-    send: () => Promise<ConversationStartOutput>;
-    end: (id: string) => Promise<void>;
-    resumeFeed: () => void;
-  } => ({
+
+  const server = (conversationId: string): ServerStart => ({
     send: async (): Promise<ConversationStartOutput> => {
       live.add(conversationId);
 
@@ -208,6 +207,7 @@ it('does not send a second offer if ending the previous Conversation fails', asy
   });
 
   const send = vi.fn<typeof answered>(answered);
+
   const next = {
     send,
     end: noEnd,
