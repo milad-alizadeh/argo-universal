@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactElement } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable } from 'react-native';
+import { LiquidGlass } from '#primitives/content/liquid-glass';
 import {
   CentredModalFrame,
   CentredOverlayScope,
@@ -38,7 +39,9 @@ export function SectionModalOverlay({
             onAccessibilityTap={dismiss}
             onPress={dismiss}
           />
-          <View className={className}>{children}</View>
+          <LiquidGlass corners="container" className={className}>
+            {children}
+          </LiquidGlass>
         </CentredModalFrame>
       </CentredOverlayScope>
     </Modal>

@@ -10,7 +10,7 @@ import {
 import type { DialogContentProps as ContentProps } from './dialog-props';
 
 const contentClassName =
-  'bg-card border-border z-50 mx-auto flex w-full flex-col gap-4 rounded-2xl border p-6 min-w-90 sm:max-w-lg web:border-0 web:dark:border web:shadow-card web:animate-in web:fade-in-0 web:zoom-in-95 web:max-w-full web:duration-200 native:shadow-raised';
+  'z-50 mx-auto flex w-full flex-col gap-4 rounded-2xl p-6 min-w-90 sm:max-w-lg web:animate-in web:fade-in-0 web:zoom-in-95 web:max-w-full web:duration-200 native:shadow-raised';
 
 const closeClassName =
   'absolute right-4 top-4 rounded opacity-70 active:opacity-100 web:transition-opacity web:hover:opacity-100';

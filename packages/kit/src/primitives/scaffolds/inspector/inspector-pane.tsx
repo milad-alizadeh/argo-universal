@@ -7,6 +7,7 @@ export { InspectorActions } from './inspector-actions';
 
 import { Button } from '#primitives/actions/button';
 import { ChromeIconButton } from '#primitives/actions/icon-button';
+import { glassMaterialClass } from '#primitives/content/liquid-glass';
 import { Text } from '#primitives/content/text';
 import { InspectorControlsContext } from './inspector-controls-context';
 import { isFittedSheet, paneSizing } from './inspector-pane-sizing';
@@ -167,7 +168,11 @@ export function InspectorPane(props: InspectorPaneProps): ReactElement {
   return (
     <View testID={props.testID} className={cn(paneSizing(props), surface)}>
       {fittedSheet ? props.sheetHeader : <InspectorHeader {...props} />}
-      <InspectorBody {...props} surface={surface} fitContent={fittedSheet} />
+      <InspectorBody
+        {...props}
+        surface="bg-transparent"
+        fitContent={fittedSheet}
+      />
     </View>
   );
 }
@@ -183,9 +188,9 @@ function InspectorControls(props: InspectorPaneProps): ReactElement | null {
   );
 }
 
-// A hosted pane inherits the window's glass; sheets and standalone panes own their existing surface.
+// A hosted pane inherits the window's glass; a sheet likewise supplies its own material.
 function usePaneSurface(props: InspectorPaneProps): string {
   if (use(InspectorControlsContext)) return 'bg-transparent';
 
-  return props.inSheet ? 'bg-content' : 'bg-tint';
+  return props.inSheet ? 'bg-transparent' : glassMaterialClass;
 }

@@ -6,6 +6,7 @@ export const LiquidGlassMaterial = createContext(false);
 export const glassCornerClass = {
   container: 'rounded-2xl',
   sheet: 'rounded-sheet',
+  'top-sheet': 'rounded-t-sheet',
   pill: 'rounded-full',
 } as const;
 

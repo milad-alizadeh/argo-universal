@@ -2,6 +2,8 @@ import { Group, RNHostView } from '@expo/ui/swift-ui';
 import { ignoreSafeArea } from '@expo/ui/swift-ui/modifiers';
 import type { ReactElement, ReactNode } from 'react';
 import { View, useWindowDimensions } from 'react-native';
+import { hasLiquidGlass } from '#kit/native-header';
+import { cn } from '#kit/utils';
 import { SheetBody } from './sheet-body';
 import type { SheetProps } from './sheet-props';
 
@@ -46,7 +48,7 @@ function HostedContent(props: ContentProps): ReactElement {
     <RNHostView matchContents={!props.fill}>
       <View
         style={props.fill ? undefined : { width }}
-        className={props.fill ? 'flex-1 bg-content' : 'bg-content'}
+        className={cn(props.fill && 'flex-1', !hasLiquidGlass && 'bg-content')}
       >
         <SheetBody {...props} />
       </View>

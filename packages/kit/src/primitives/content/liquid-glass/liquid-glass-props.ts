@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 // System Liquid Glass where available; one shared fallback elsewhere (ADR-0023).
 export interface LiquidGlassProps {
   // A radius role: a container (a Surface or card), a sheet, or a pill (fully rounded, as a chip).
-  corners: 'container' | 'sheet' | 'pill';
+  corners: 'container' | 'sheet' | 'top-sheet' | 'pill';
   // Overrides the shared fallback on platforms without system Liquid Glass.
   fallbackClassName?: string;
   // Layout only (width, alignment, stacking), kept by both drawings.

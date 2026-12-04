@@ -1,5 +1,6 @@
 import { type ReactElement, useCallback, useEffect, useId } from 'react';
 import { BackHandler, View } from 'react-native';
+import { LiquidGlass } from '#primitives/content/liquid-glass';
 import { NativeOnlyAnimatedView } from '#primitives/native/native-only-animated-view';
 import {
   triggerChild,
@@ -67,7 +68,11 @@ function Card(props: CentredModalFrameProps): ReactElement {
     <NativeOnlyAnimatedView {...scrimProps} onPress={onPress}>
       <NativeOnlyAnimatedView entering={cardEntering} exiting={modalExiting}>
         <CentredOverlayScope>
-          <CentredModalFrame {...props} />
+          <CentredModalFrame {...props} className={undefined}>
+            <LiquidGlass corners="container" className={props.className}>
+              {props.children}
+            </LiquidGlass>
+          </CentredModalFrame>
         </CentredOverlayScope>
       </NativeOnlyAnimatedView>
     </NativeOnlyAnimatedView>

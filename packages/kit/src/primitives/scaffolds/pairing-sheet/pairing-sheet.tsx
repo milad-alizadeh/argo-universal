@@ -2,6 +2,7 @@ import type * as React from 'react';
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LiquidGlass } from '#primitives/content/liquid-glass';
 import { Text } from '#primitives/content/text';
 import { Portal } from '#primitives/overlays/portal';
 import { SheetFooter } from '#primitives/overlays/sheet';
@@ -42,9 +43,9 @@ function Panel(props: PairingSheetProps): React.JSX.Element {
   const { bottom } = useSafeAreaInsets();
 
   return (
-    <View
-      className="max-h-full min-h-0 shrink rounded-t-sheet bg-card px-6 pt-2"
-      style={{ paddingBottom: bottom }}
+    <LiquidGlass
+      corners="top-sheet"
+      className="max-h-full min-h-0 shrink px-6 pt-2"
     >
       <View className="h-3.5 shrink-0 items-center">
         <View className="h-1 w-9 rounded-full bg-tone-neutral-300" />
@@ -57,9 +58,11 @@ function Panel(props: PairingSheetProps): React.JSX.Element {
         {props.children && <View className="mt-5">{props.children}</View>}
       </ScrollView>
       <SheetFooter>
-        <View className="mt-6 gap-2.5 pb-8">{props.actions}</View>
+        <View className="mt-6 gap-2.5 pb-8" style={{ marginBottom: bottom }}>
+          {props.actions}
+        </View>
       </SheetFooter>
-    </View>
+    </LiquidGlass>
   );
 }
 

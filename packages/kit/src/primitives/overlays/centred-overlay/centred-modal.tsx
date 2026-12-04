@@ -6,6 +6,8 @@ import {
   type ReactNode,
 } from 'react';
 import { type GestureResponderEvent, Pressable, View } from 'react-native';
+import { cn } from '#kit/utils';
+import { glassMaterialClass } from '#primitives/content/liquid-glass';
 import {
   triggerChild,
   type TriggerElement,
@@ -58,7 +60,7 @@ export function CentredModalTrigger(props: {
 }
 
 const scrimClass =
-  'fixed inset-0 z-50 flex items-center justify-center bg-scrim/60 p-2 web:backdrop-blur-md web:[app-region:no-drag] web:animate-in web:fade-in-0 web:cursor-default web:*:cursor-auto';
+  'fixed inset-0 z-50 flex items-center justify-center p-2 web:[app-region:no-drag] web:animate-in web:fade-in-0 web:cursor-default web:*:cursor-auto';
 
 // The card over a scrim, centred on the window.
 export function CentredModal(props: CentredModalFrameProps): ReactElement {
@@ -66,7 +68,10 @@ export function CentredModal(props: CentredModalFrameProps): ReactElement {
     <RadixDialog.Portal>
       <Scrim dismissible={props.dismissible}>
         <CentredOverlayScope>
-          <CentredModalFrame {...props} />
+          <CentredModalFrame
+            {...props}
+            className={cn(glassMaterialClass, props.className)}
+          />
         </CentredOverlayScope>
       </Scrim>
     </RadixDialog.Portal>
@@ -83,7 +88,10 @@ function Scrim(props: {
   return (
     <RadixDialog.Overlay className={scrimClass}>
       {/* A click that crosses the card edge targets the endpoints' common ancestor. */}
-      <Pressable className="absolute inset-0" {...press} />
+      <Pressable
+        className="absolute inset-0 bg-scrim/60 web:backdrop-blur-md"
+        {...press}
+      />
       {props.children}
     </RadixDialog.Overlay>
   );

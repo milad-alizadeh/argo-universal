@@ -35,7 +35,7 @@ export function SectionModal(props: SectionModalProps): ReactElement {
         label={props.label}
         scrimDismissLabel={`Dismiss ${props.label}`}
         onCloseAutoFocus={props.onCloseAutoFocus}
-        className="overflow-hidden rounded-3xl bg-content shadow-2xl"
+        className="overflow-hidden rounded-3xl"
       >
         <View
           className="flex-row"

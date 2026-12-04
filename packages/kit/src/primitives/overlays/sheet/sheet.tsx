@@ -2,6 +2,7 @@ import { cloneElement, type ReactElement, type Ref } from 'react';
 import { View } from 'react-native';
 import { Drawer } from 'vaul';
 import { cn } from '#kit/utils';
+import { glassMaterialClass } from '#primitives/content/liquid-glass';
 import { useCentresOverlays } from '#primitives/overlays/centred-overlay';
 import { useWide } from '../../../use-wide/use-wide';
 import { isDismissible } from './sheet-dismissible';
@@ -139,7 +140,8 @@ function drawerProps(props: PresentationProps): DrawerProps {
 // A sheet that rests only at its full height fills the window; any other is as tall as its content, so `initialDetent` is ignored.
 function drawerClass(props: PresentationProps): string {
   return cn(
-    'sheet sheet-drawer overflow-hidden fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-sheet bg-content shadow-card outline-none dark:border dark:border-border',
+    glassMaterialClass,
+    'sheet sheet-drawer overflow-hidden fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-sheet outline-none',
     sheetHeightClass(props),
     props.bottomEdge && 'sheet-edge',
     props.floating && 'sheet-floating',

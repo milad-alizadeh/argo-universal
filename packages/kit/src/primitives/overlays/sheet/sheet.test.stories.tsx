@@ -27,11 +27,14 @@ function screensAt(width: number): Story {
     beforeEach: (): Promise<void> => settleLayout(width),
     play: async ({ canvas, userEvent }) => {
       await userEvent.click(canvas.getByRole('button', { name: 'Settings' }));
-      await userEvent.click(await body.findByRole('link', { name: /Fruit/ }));
+      const fruitLink = await body.findByRole('link', { name: /Fruit/ });
+      await userEvent.click(fruitLink);
       // A wide window's popover is still fading in from transparent when the page is pushed.
       await waitFor(() =>
         expect(body.getByRole('heading', fruitScreen)).toBeVisible(),
       );
+      await expect(fruitLink).toBeInTheDocument();
+      await expect(fruitLink).not.toBeVisible();
       await userEvent.click(
         body.getByRole('button', { name: 'Back to Settings' }),
       );
