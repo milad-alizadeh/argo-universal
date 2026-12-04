@@ -32,3 +32,21 @@ export const changedFilesSteps: ScriptedStep[] = [
   },
   { type: 'wait-for-cancel' },
 ];
+
+export const plannedEditSteps: ScriptedStep[] = [
+  { type: 'wait-for-release' },
+  {
+    type: 'update',
+    update: {
+      sessionUpdate: 'plan',
+      entries: [
+        {
+          content: 'Plan the greeting',
+          priority: 'medium',
+          status: 'in_progress',
+        },
+      ],
+    },
+  },
+  { type: 'wait-for-cancel' },
+];

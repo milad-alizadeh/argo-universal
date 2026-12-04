@@ -25,7 +25,10 @@ type SnapshotDeps = Pick<FeedDeps, 'database' | 'findFeed' | 'findWriter'>;
 
 type SessionState = ReturnType<SessionActorRef['getSnapshot']> | null;
 
-type FeedState = Pick<SessionSnapshot, 'epoch' | 'maxRevision'> & {
+type FeedState = Pick<
+  SessionSnapshot,
+  'epoch' | 'maxRevision' | 'checkoutRevision'
+> & {
   rows?: Record<string, SessionUpdate>;
   changes?: ChangesSummary;
 };

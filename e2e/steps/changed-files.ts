@@ -6,6 +6,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { releaseAgent } from './agent-requests';
 import { readAgent } from './agents';
+import { checkoutPath } from './archive';
 import {
   giveGreetingAContinuation,
   greetingDiffRelay,
@@ -243,5 +244,39 @@ Then(
     await expectGreetingPages(page);
     await capture(page, 'changed-files-cached-continuation');
     releaseGreetingDiffs(relay);
+  },
+);
+
+const externalGreeting = 'Hello from outside Argo';
+
+When(
+  'an external edit changes the greeting while the Server is down',
+  async ({ page, app }) => {
+    await app.restartEngine(async () => {
+      await expect(
+        page
+          .getByText('Reconnecting…', { exact: true })
+          .filter({ visible: true })
+          .first(),
+      ).toBeVisible();
+      await writeFile(
+        path.join(checkoutPath(app), 'greeting.txt'),
+        `${externalGreeting}\n`,
+      );
+    });
+  },
+);
+
+Then(
+  'the Inspector shows the external greeting after reconnection',
+  async ({ page }) => {
+    const diff = greetingDiff(page);
+    await expect(diff.getByText(externalGreeting, { exact: true })).toBeVisible(
+      {
+        timeout: 30_000,
+      },
+    );
+    await expect(diff.getByText(updatedGreeting, { exact: true })).toBeHidden();
+    await capture(page, 'changed-files-after-reconnect');
   },
 );

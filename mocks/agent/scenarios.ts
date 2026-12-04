@@ -5,7 +5,10 @@ import {
   smallModelUpdate,
 } from './acp-configuration.ts';
 import { cancellableScenarios } from './cancellable-scenarios.ts';
-import { changedFilesSteps } from './changed-files-scenario.ts';
+import {
+  changedFilesSteps,
+  plannedEditSteps,
+} from './changed-files-scenario.ts';
 import { contextUsageScenarios } from './context-usage.ts';
 import { delegationSteps } from './delegation-scenario.ts';
 import { feedHistoryScenario } from './feed-history-scenario.ts';
@@ -85,6 +88,7 @@ export const scenarios = {
   ...subagentScenarios,
   'subagent-reports': subagentReports,
   'changed-files': scenario(changedFilesSteps),
+  'planned-edit': scenario(plannedEditSteps),
   'feed-history': feedHistoryScenario,
   'feed-work': scenario(feedWorkReplySteps),
   'completed-tool-held-turn': scenario([...feedWorkSteps, { type: 'hold' }]),
