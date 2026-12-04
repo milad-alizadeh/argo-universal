@@ -3,7 +3,7 @@ import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 import { finishTestTurn } from '#mocks/close-session';
 import {
   answerPermission,
-  askArchive,
+  askAccessChange,
   permissionJourney,
   permissionRow,
 } from '#mocks/native-permission';
@@ -12,7 +12,7 @@ it.each(['completion', 'cancel', 'close'] as const)(
   'cancels an Argo Permission when the calling Turn ends through %s',
   async (ending) => {
     const journey = await permissionJourney();
-    const { request, outcome } = await askArchive(journey);
+    const { request, outcome } = await askAccessChange(journey);
     const { host, session } = journey;
 
     if (ending === 'completion') journey.release.resolve();
@@ -34,9 +34,7 @@ it.each(['completion', 'cancel', 'close'] as const)(
     await expect(
       answerPermission(journey, request, 'allow_once'),
     ).rejects.toMatchObject({ code: 'CONFLICT' });
-    expect(
-      (await host.caller.session.list({ archived: false })).sessions,
-    ).toContainEqual(expect.objectContaining(journey.target));
+    expect(await host.caller.agent.getAccess()).toEqual({ enabled: true });
   },
   30_000,
 );

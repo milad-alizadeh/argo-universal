@@ -22,10 +22,16 @@ export function sendSessionCommand(
   session: SessionActorRef,
   command: SessionCommand,
 ): void {
-  const snapshot = session.getSnapshot();
-
-  if (!snapshot.can(command)) rejectSessionCommand(session, command.type);
+  requireSessionCommand(session, command);
   session.send(command);
+}
+
+export function requireSessionCommand(
+  session: SessionActorRef,
+  command: SessionCommand,
+): void {
+  if (!session.getSnapshot().can(command))
+    rejectSessionCommand(session, command.type);
 }
 
 // A procedure that needs a ready Session: a Session command, or `session.open`, which only waits for one.

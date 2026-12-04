@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useTRPC } from '#features/connection';
 import {
   type OtherServerLinks,
-  useLookAt,
+  useLookAtForNavigation,
   useOtherServersByLinkId,
 } from '#features/servers';
 import { useNavigate } from '#lib/product/navigation/navigation';
@@ -91,7 +91,7 @@ export function useOpenScreenLink(): (link: string) => Promise<void> {
   const client = useQueryClient();
   const trpc = useTRPC();
   const navigate = useStableNavigate();
-  const lookAt = useLookAt();
+  const lookAt = useLookAtForNavigation();
   const learnOtherServers = useOtherServersByLinkId().learn;
 
   return useCallback(

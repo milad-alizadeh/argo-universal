@@ -108,7 +108,12 @@ const samePageSection = (shown: string, next: string): boolean =>
 
 // A wide window shows one page beside its section's list: another page of that section swaps out the shown one, so under it the stack keeps only the list for a narrow window's Back.
 function swapsPage({ shown, wide }: Place, next: string): boolean {
-  return wide && isPage(next) && samePageSection(shown, next);
+  return (
+    wide &&
+    isPage(next) &&
+    samePageSection(shown, next) &&
+    !next.startsWith(`${shown}/`)
+  );
 }
 
 function isSessionHref(href: Href): href is Exclude<Href, string> {

@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTRPC } from '#features/connection';
-import { useLookAt, useOtherServersByLinkId } from '#features/servers';
+import {
+  useLookAtForNavigation,
+  useOtherServersByLinkId,
+} from '#features/servers';
 import { useProjects } from '#features/settings';
 import {
   type OpenLinkOutcome,
@@ -22,7 +25,7 @@ export function useOpenLink(
   stray: boolean,
 ): LandingOutcome {
   const server = useQuery(useTRPC().navigation.server.queryOptions());
-  const lookAt = useLookAt();
+  const lookAt = useLookAtForNavigation();
 
   const outcome = openLinkOutcome({
     link: openRoutePath(segments),
