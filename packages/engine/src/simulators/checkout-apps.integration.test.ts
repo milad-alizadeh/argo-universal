@@ -218,6 +218,8 @@ it('offers distinct iOS Simulator scripts with the iOS build first', async () =>
     start: startDevClient,
     web: 'expo start --web',
     android: 'expo start --android',
+    auto: 'expo start --ios',
+    help: 'echo "expo start"',
     export: 'expo export --output-dir start',
     device: 'expo run:ios --device "My iPhone"',
     'build:simulator': 'pnpm exec expo run:ios',
