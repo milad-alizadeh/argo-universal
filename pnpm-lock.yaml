@@ -1844,9 +1844,6 @@ importers:
       clsx:
         specifier: 'catalog:'
         version: 2.1.1
-      distortion-waves:
-        specifier: 'catalog:'
-        version: 0.1.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       expo:
         specifier: 'catalog:'
         version: 58.1.0(ce7851107aa9745a8bdb7259f8af45e2)

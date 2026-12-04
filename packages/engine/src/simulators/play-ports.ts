@@ -2,7 +2,7 @@ import type { AppCandidate, RunStartResult } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 
 // The Run that serves the app's JavaScript, as the Checkout already has it or as Play would save it.
-export interface MetroRun {
+interface MetroRun {
   name: string;
   // False for a script or a discovered command that is not yet in `.argo/run.json`; Play saves it first.
   saved: boolean;
