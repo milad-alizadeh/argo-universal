@@ -9,7 +9,12 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
-import { type ClientError, useBlobUrl, useTRPC } from '#features/connection';
+import {
+  type ClientError,
+  useBlobUrl,
+  useConnectionState,
+  useTRPC,
+} from '#features/connection';
 import { useBlobRefUri } from '#features/feed';
 import type { FileImages, ImageSide } from '../view/changes-images';
 import {
@@ -119,10 +124,16 @@ function useReloadPacer(sessionId: string): ReloadPacer {
 
 function useServerRefresh({ sessionId, open, revision }: ChangesScope): void {
   const pacer = useReloadPacer(sessionId);
+  const connected = useConnectionState() === 'open';
+  const watching = open && connected;
 
   useEffect(() => {
-    if (open) pacer.request();
-  }, [pacer, open, revision]);
+    if (!watching) pacer.stop();
+  }, [pacer, watching]);
+
+  useEffect(() => {
+    if (watching) pacer.request();
+  }, [pacer, watching, revision]);
 }
 
 // A side's address on this Device: undefined until a paired Server's copy arrives, null for a side the file lacks.

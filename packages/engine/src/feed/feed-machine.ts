@@ -225,6 +225,7 @@ export const feedMachine = setup({
     outputBlobs: [],
     changes: emptyChangesSummary,
     changesRequest: 0,
+    checkoutRevision: 0,
   }),
   initial: 'active',
   states: {
@@ -234,7 +235,14 @@ export const feedMachine = setup({
       on: {
         'feed.acpUpdate': { actions: 'applyAcpUpdate' },
         'feed.completeTurn': { actions: 'settleTurnRows' },
-        'feed.refreshChanges': { actions: 'refreshChanges' },
+        'feed.refreshChanges': {
+          actions: [
+            assign({
+              checkoutRevision: ({ context }) => context.checkoutRevision + 1,
+            }),
+            'refreshChanges',
+          ],
+        },
         'feed.readLinkedImages': { actions: 'readLinkedImages' },
         'feed.linkedImageRead': { actions: 'applyLinkedImage' },
         'feed.changesRefreshed': {
