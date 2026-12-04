@@ -64,8 +64,7 @@ async function readChoices({
 
     return { choices: unwrap(await read(query)), choicesError: '' };
   } catch (cause) {
-    if (cause instanceof SignInRequired) throw cause;
-
+    // The Issue read owns its sign-in gate. The choices can be unavailable while the Issue itself is readable.
     return { choices: null, choicesError: String(Object(cause).message) };
   }
 }

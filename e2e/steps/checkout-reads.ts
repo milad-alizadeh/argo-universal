@@ -11,7 +11,10 @@ import { Given, Then, When } from './fixtures';
 
 const Request = z.object({
   id: z.number(),
-  params: z.object({ path: z.string() }),
+  params: z.object({
+    path: z.string(),
+    input: z.object({ cursor: z.number().optional() }).optional(),
+  }),
 });
 
 const RequestFrame = z.union([z.array(z.unknown()), z.looseObject({})]);
@@ -25,6 +28,7 @@ const DiffReply = z.object({
 
 type ReadRelay = {
   reads: string[];
+  fileCursors: number[];
   holdDiff: boolean;
   releaseDiff?: () => void;
 };
@@ -33,11 +37,9 @@ const relays = new WeakMap<Page, ReadRelay>();
 
 const diffPath = 'session.diff';
 
-const checkoutPaths = new Set([
-  'session.changes',
-  diffPath,
-  'media.diffImages',
-]);
+const filesPath = 'session.changes';
+
+const checkoutPaths = new Set([filesPath, diffPath, 'media.diffImages']);
 
 function readFrame<Result>(
   schema: z.ZodType<Result>,
@@ -66,6 +68,9 @@ function recordCheckoutRequests(app: WebSocketRoute, relay: ReadRelay): void {
       relay.reads.push(read.params.path);
 
       if (read.params.path === diffPath) diffs.add(read.id);
+
+      if (read.params.path === filesPath)
+        relay.fileCursors.push(read.params.input?.cursor ?? 0);
     }
 
     server.send(message);
@@ -91,7 +96,7 @@ function recordCheckoutRequests(app: WebSocketRoute, relay: ReadRelay): void {
 }
 
 Given('the Checkout reads are recorded', async ({ page, server }) => {
-  const relay = { reads: [], holdDiff: false };
+  const relay = { reads: [], fileCursors: [], holdDiff: false };
 
   relays.set(page, relay);
 
@@ -117,6 +122,9 @@ function checkoutRelay(page: Page): ReadRelay {
 
   return relay;
 }
+
+export const changedFileCursors = (page: Page): readonly number[] =>
+  checkoutRelay(page).fileCursors;
 
 // The pacer waits for one second after a read before answering a trailing request.
 const afterQuietTime = (): Promise<void> => setTimeout(1_500);

@@ -12,7 +12,7 @@ import {
   restoreWindowFocus,
 } from '../../../mocks/sessions/live-session-list.mocks';
 import {
-  addNewRowsOnBothServers,
+  addNewRows,
   largeTwoServerFixture,
   miniSession,
   TwoServerSessionListPreview,
@@ -250,54 +250,53 @@ export const ReorderedRowsAskTheirOwnServers: Story = {
     );
 
     const canvas = within(canvasElement);
-    const projectId = projectsList[0]?.id;
-
-    await waitFor(async () => {
-      await expect(fixture.macBookPro.rowContexts()).toContainEqual({
-        sessionId: 'book-50',
-        projectId,
-      });
-      await expect(fixture.macMini.rowContexts()).toContainEqual({
-        sessionId: 'mini-50',
-        projectId,
-      });
-    });
-
-    addNewRowsOnBothServers(fixture);
-
+    await expectOriginalRow(fixture.macBookPro, 'book-50');
+    addNewRows(fixture.macBookPro, 'Book');
     await expect(await canvas.findByText('Book Session 58')).toBeVisible();
+    await expectReorderedRows(fixture.macBookPro, 'book');
+
+    const mini = await canvas.findByRole('tab', { name: /^Mac mini/ });
+
+    await userEvent.click(mini);
+    await expectOriginalRow(fixture.macMini, 'mini-50');
+
+    addNewRows(fixture.macMini, 'Mini');
     await expect(await canvas.findByText('Mini Session 58')).toBeVisible();
-
-    await waitFor(async () => {
-      const bookRows = fixture.macBookPro.rowContexts();
-      const miniRows = fixture.macMini.rowContexts();
-
-      await expect(bookRows).toContainEqual({
-        sessionId: 'book-58',
-        projectId,
-      });
-      await expect(miniRows).toContainEqual({
-        sessionId: 'mini-58',
-        projectId,
-      });
-      await expect(bookRows).not.toContainEqual({
-        sessionId: 'book-50',
-        projectId,
-      });
-      await expect(miniRows).not.toContainEqual({
-        sessionId: 'mini-50',
-        projectId,
-      });
-
-      await expect(bookRows.map(({ sessionId }) => sessionId)).toEqual(
-        bookRows.map(() => expect.stringMatching(/^book-\d+$/)),
-      );
-      await expect(miniRows.map(({ sessionId }) => sessionId)).toEqual(
-        miniRows.map(() => expect.stringMatching(/^mini-\d+$/)),
-      );
-    });
+    await expectReorderedRows(fixture.macMini, 'mini');
   },
 };
+
+async function expectOriginalRow(
+  server: LiveSessionListFixture,
+  sessionId: string,
+): Promise<void> {
+  await waitFor(() =>
+    expect(server.rowContexts()).toContainEqual({
+      sessionId,
+      projectId: projectsList[0]?.id,
+    }),
+  );
+}
+
+async function expectReorderedRows(
+  server: LiveSessionListFixture,
+  prefix: 'book' | 'mini',
+): Promise<void> {
+  const projectId = projectsList[0]?.id;
+
+  await waitFor(async () => {
+    const rows = server.rowContexts();
+
+    await expect(rows).toContainEqual({ sessionId: `${prefix}-58`, projectId });
+    await expect(rows).not.toContainEqual({
+      sessionId: `${prefix}-50`,
+      projectId,
+    });
+    await expect(rows.map(({ sessionId }) => sessionId)).toEqual(
+      rows.map(() => expect.stringMatching(new RegExp(`^${prefix}-\\d+$`))),
+    );
+  });
+}
 
 const selectedAttribute = 'aria-selected';
 
@@ -361,6 +360,8 @@ export const FiltersSessionsByServer: Story = {
 
     // Each Server has one tab and the list opens on this computer's.
     await expect(local).toHaveAttribute(selectedAttribute, 'true');
+    await expect(within(localRow).queryByText('MacBook Pro')).toBeNull();
+    await expect(localRow).not.toHaveAccessibleName(/MacBook Pro/);
     await expect(
       canvas.queryByRole('tab', { name: /^MacBook Pro/ }),
     ).toBeNull();
@@ -370,11 +371,13 @@ export const FiltersSessionsByServer: Story = {
 
     await userEvent.click(mini);
     await expect(mini).toHaveAttribute(selectedAttribute, 'true');
-    await expect(
-      await canvas.findByRole('button', {
-        name: new RegExp(miniSession.title),
-      }),
-    ).toBeVisible();
+
+    const remoteRow = await canvas.findByRole('button', {
+      name: new RegExp(miniSession.title),
+    });
+
+    await expect(remoteRow).toBeVisible();
+    await expect(within(remoteRow).queryByText('Mac mini')).toBeNull();
     await waitFor(() =>
       expect(
         canvas.queryAllByRole('button', { name: new RegExp(firstTitle) }),
@@ -395,5 +398,12 @@ export const FiltersSessionsByServer: Story = {
     await userEvent.keyboard('{End}');
     await expect(mini).toHaveFocus();
     await expect(mini).toHaveAttribute(selectedAttribute, 'true');
+
+    await userEvent.keyboard('{Home}');
+    await expect(local).toHaveFocus();
+    await expect(local).toHaveAttribute(selectedAttribute, 'true');
+    await expect(
+      await canvas.findAllByRole('button', { name: new RegExp(firstTitle) }),
+    ).not.toHaveLength(0);
   },
 };
