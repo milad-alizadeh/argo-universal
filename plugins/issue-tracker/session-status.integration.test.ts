@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { signedInRoot, project } from './journey-fixture';
+import { drawnUntil } from './drawn-again';
+import { signedInRoot, project, issueTitle } from './journey-fixture';
 import {
   attach,
   barSlot,
@@ -40,3 +41,35 @@ it('refreshes attached Session items after an external closure is read by Issue 
   expect(itemsOf(row)).toMatchObject([{ tone: 'done' }]);
   expect(itemsOf(bar)).toMatchObject([{ tone: 'done', text: '#42 · Closed' }]);
 }, 20_000);
+
+it('refreshes the Issue, its filter list, and open Session Slots after an Act', async () => {
+  const { test, github, root } = await signedInRoot();
+  const rows = watch(test, rowSlot);
+  const bar = watch(test, barSlot);
+
+  await attach(test, 'attach');
+  await Promise.all([until(rows, shows('Open')), until(bar, shows('Open'))]);
+  const list = await root.press('Open');
+  const page = await list.press(issueTitle);
+
+  github.keepIssueEdits();
+  await page.press('Close Issue');
+
+  const [closedRow, closedBar] = await Promise.all([
+    until(rows, shows('Closed')),
+    until(bar, shows('Closed')),
+    drawnUntil(page, 'Reopen Issue'),
+  ]);
+
+  await list.draw();
+  expect(list.findText(issueTitle)).toBeUndefined();
+  expect(itemsOf(closedRow)).toMatchObject([{ text: '#42', tone: 'done' }]);
+  expect(itemsOf(closedBar)).toMatchObject([
+    { text: '#42 · Closed', tone: 'done' },
+  ]);
+}, 20_000);
+
+const shows =
+  (status: string) =>
+  (answer: Parameters<typeof itemsOf>[0]): boolean =>
+    JSON.stringify(itemsOf(answer)).includes(status);

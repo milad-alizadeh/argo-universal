@@ -1,19 +1,14 @@
 import type { Argo, LoaderInput } from '@argo/plugin-kit';
 import type { IssueDeps } from './issue-deps';
 import { issuePath } from './issue-paths';
-import { createIssueSummaries, type IssueSummaries } from './issue-summary';
+import { readTogether, type Together } from './issue-summary-reads';
 import { registerLinkMarks } from './link-marks';
 import { barItems, rowItems, type Linked, type PathOf } from './session-items';
-import type { IssueLink, TrackerStorage } from './tracker-storage';
+import type { IssueLink } from './tracker-storage';
 
 const sessionRowSlot = 'argo/session/row/v1';
 
 const sessionBarSlot = 'argo/session/bar/v1';
-
-type Attachments = Pick<
-  TrackerStorage,
-  'attachSession' | 'detachSession' | 'detachedSession'
->;
 
 type Request = Readonly<{
   contexts: readonly Readonly<{ sessionId: string }>[];
@@ -24,39 +19,28 @@ type ToItems = (
 ) => ReturnType<typeof rowItems> | ReturnType<typeof barItems>;
 
 /*
- * The Issue tracker's fills for a Session (ADR-0035): the Issues a Session is attached to (`attach`, ADR-0044) show as
- * items on its row and as individual lines in its Session bar. The link is this
- * Plugin's own `issue_sessions` store. Returns the attachments wrapped so attaching or detaching refreshes the Slots.
+ * The Issue tracker's fills show attached Issues on Session rows and in the Session bar (ADR-0035).
+ * When an attach or detach Operation completes, Argo asks the open Slots again (ADR-0060).
  */
-export function registerSessionFills(api: Argo, deps: IssueDeps): Attachments {
-  const changed = slotsChanged(api);
-  const summaries = createIssueSummaries(deps, changed);
+export function registerSessionFills(api: Argo, deps: IssueDeps): void {
+  const summaries = readTogether(deps);
 
-  deps.changes.subscribe(changed);
   registerItems(api, { deps, summaries });
-  registerRefresh(api, deps, summaries);
   registerLinkMarks(api, deps, summaries);
-
-  return announcing(deps.storage, changed);
-}
-
-function registerRefresh(
-  api: Argo,
-  deps: IssueDeps,
-  summaries: IssueSummaries,
-): void {
   api.pages.define('/session-issues', {
-    load: (input) => refreshProject({ deps, summaries }, input),
+    load: (input) => refreshProject(deps, input),
     render: () => null,
   });
 }
 
 async function refreshProject(
-  { deps, summaries }: Fills,
+  deps: IssueDeps,
   { context: { projectId }, read }: LoaderInput,
 ): Promise<null> {
   if (projectId)
-    await summaries.refresh(await deps.storage.projectIssues(projectId), read);
+    await readTogether({ ...deps, readQuery: read })(
+      await deps.storage.projectIssues(projectId),
+    );
 
   return null;
 }
@@ -83,14 +67,11 @@ type SlotProvider = (request: Request) => Promise<Answered>;
 
 type Answered = Record<string, ReturnType<ToItems>>;
 
-// What the Session row and bar show changed, so Argo asks their Slots again.
-const slotsChanged = (api: Argo) => (): void => api.changed();
-
 const pathOf: PathOf = ({ projectId, number }) => issuePath(projectId, number);
 
 type Answering = {
   deps: IssueDeps;
-  summaries: IssueSummaries;
+  summaries: Together;
   toItems: ToItems;
 };
 
@@ -110,10 +91,10 @@ async function answerSessions(
 }
 
 const withSummaries = async (
-  summaries: IssueSummaries,
+  summaries: Together,
   links: IssueLink[],
 ): Promise<Linked[]> => {
-  const answered = await summaries.answer(links);
+  const answered = await summaries(links);
 
   return links.map((link, index) => ({
     link,
@@ -131,18 +112,4 @@ function groupBySession(entries: Linked[]): Map<string, Linked[]> {
   }
 
   return grouped;
-}
-
-function announcing(storage: Attachments, changed: () => void): Attachments {
-  return {
-    attachSession: async (link) => {
-      await storage.attachSession(link);
-      changed();
-    },
-    detachSession: async (link) => {
-      await storage.detachSession(link);
-      changed();
-    },
-    detachedSession: (link) => storage.detachedSession(link),
-  };
 }
