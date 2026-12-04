@@ -7,17 +7,21 @@ const checkoutLimit = 256;
 
 type Lookup<Checkout, Info> = {
   checkout: Checkout;
+  checkoutKey: string;
   build: (checkout: Checkout) => Promise<Info>;
 };
 
-export class SessionInfoCache<Checkout extends object, Info> {
-  private readonly keys = new LRUCache<string, string>({ max: checkoutLimit });
+type Answer<Info> = { checkoutKey: string; info: Info };
 
-  private readonly kept: LRUCache<
+export class SessionInfoCache<Checkout extends object, Info> {
+  // LRU eviction drops a retained value, while callers can still join its
+  // current read until it settles or the Session switches Checkouts.
+  private readonly pending = new Map<
     string,
-    { info: Info },
-    Lookup<Checkout, Info>
-  >;
+    { checkoutKey: string; answer: Promise<Answer<Info>> }
+  >();
+
+  private readonly kept: LRUCache<string, Answer<Info>, Lookup<Checkout, Info>>;
 
   constructor(now: () => number = Date.now) {
     this.kept = new LRUCache({
@@ -28,10 +32,11 @@ export class SessionInfoCache<Checkout extends object, Info> {
       perf: { now: (): number => now() + 1 },
       ignoreFetchAbort: true,
       fetchMethod: async (
-        _key,
+        _sessionId,
         _stale,
-        { context: { checkout, build } },
-      ): Promise<{ info: Info }> => ({
+        { context: { checkout, checkoutKey, build } },
+      ): Promise<Answer<Info>> => ({
+        checkoutKey,
         info: await build(checkout),
       }),
     });
@@ -42,24 +47,42 @@ export class SessionInfoCache<Checkout extends object, Info> {
     checkout: Checkout | undefined,
     build: Lookup<Checkout, Info>['build'],
   ): Promise<Info | null> {
-    const key = checkout && JSON.stringify([sessionId, checkout]);
-    const previous = this.keys.get(sessionId);
-
-    if (previous && previous !== key) this.kept.delete(previous);
-
-    if (key === undefined || checkout === undefined) {
-      this.keys.delete(sessionId);
+    if (checkout === undefined) {
+      this.pending.delete(sessionId);
+      this.kept.delete(sessionId);
 
       return null;
     }
 
-    this.keys.set(sessionId, key);
+    const checkoutKey = JSON.stringify(checkout);
+    const pending = this.pending.get(sessionId);
 
-    const { info } = await this.kept.forceFetch(key, {
-      context: { checkout, build },
-      forceRefresh: this.kept.getRemainingTTL(key) === 0,
+    if (pending?.checkoutKey === checkoutKey)
+      return (await pending.answer).info;
+
+    const kept = this.kept.get(sessionId);
+
+    if (
+      kept?.checkoutKey === checkoutKey &&
+      this.kept.getRemainingTTL(sessionId) > 0
+    ) {
+      return kept.info;
+    }
+
+    this.kept.delete(sessionId);
+
+    const answer = this.kept.forceFetch(sessionId, {
+      context: { checkout, checkoutKey, build },
     });
+    const lookup = { checkoutKey, answer };
 
-    return info;
+    this.pending.set(sessionId, lookup);
+
+    try {
+      return (await answer).info;
+    } finally {
+      if (this.pending.get(sessionId) === lookup)
+        this.pending.delete(sessionId);
+    }
   }
 }

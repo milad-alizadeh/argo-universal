@@ -126,3 +126,55 @@ it('reads a Checkout again when a Session moves away and back', async () => {
 
   expect(build.count).toBe(3);
 });
+
+async function readOtherSessions(
+  sessions: SessionInfoCache<Row, Info>,
+  count: number,
+): Promise<void> {
+  const build = counting();
+
+  for (let index = 0; index < count; index++) {
+    await sessions.read(`other-${index}`, { title: 'Other' }, build);
+  }
+}
+
+it('does not reuse a prior Checkout after its answer completes out of order', async () => {
+  const sessions = new SessionInfoCache<Row, Info>(() => 0);
+  const held = counting(true);
+  const original = { title: 'First Checkout' };
+  const initial = sessions.read(firstSession, original, held);
+
+  await readOtherSessions(sessions, 255);
+  held.release();
+  expect(await initial).toEqual({ title: 'First Checkout' });
+
+  const current = counting();
+
+  await sessions.read('another-session', { title: 'Other' }, current);
+  await sessions.read(firstSession, { title: 'Second Checkout' }, current);
+
+  expect(
+    await sessions.read(firstSession, original, async () => ({
+      title: 'New branch on the first Checkout',
+    })),
+  ).toEqual({ title: 'New branch on the first Checkout' });
+});
+
+it('shares a pending Checkout read despite a full turn of completed cache entries', async () => {
+  const sessions = new SessionInfoCache<Row, Info>(() => 0);
+  const held = counting(true);
+  const checkout = { title: 'Held Checkout' };
+  const first = sessions.read(firstSession, checkout, held);
+
+  await readOtherSessions(sessions, 256);
+
+  const second = sessions.read(firstSession, checkout, held);
+
+  held.release();
+
+  expect(await Promise.all([first, second])).toEqual([
+    { title: 'Held Checkout' },
+    { title: 'Held Checkout' },
+  ]);
+  expect(held.count).toBe(1);
+});
