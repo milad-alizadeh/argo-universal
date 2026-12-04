@@ -37,3 +37,5 @@ export * from '#schema-server-settings';
 export * from '#schema-local-network-access';
 
 export * from '#schema-operation-grants';
+
+export * from '#schema-agent-usage-limits';

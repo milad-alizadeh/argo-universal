@@ -1,6 +1,8 @@
 import type * as React from 'react';
+import { useContext } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useReportComposerPills } from '#lib/product/composer-cover';
+import { ComposerColumnGutter } from '#lib/product/session-column';
 import {
   ComposerTodos,
   ComposerWorkChips,
@@ -49,14 +51,22 @@ function ComposerPhonePlan(layout: PlanLayout): React.JSX.Element | null {
   return hasPhoneTray(layout) ? <ComposerPhonePills {...layout} /> : null;
 }
 
-// The row reports its height for the Feed fade; its horizontal ScrollView must not grow vertically on native.
+const phonePillInset = 8;
+
+// Let pills scroll through the column gutter while preserving their resting inset.
 function ComposerPhonePills(layout: PlanLayout): React.JSX.Element {
+  const gutter = useContext(ComposerColumnGutter);
+
   return (
     <View
-      className="max-w-full pb-1 web:z-2"
+      className="pb-1 web:z-2"
+      style={{ marginHorizontal: -gutter }}
       onLayout={useReportComposerPills()}
     >
-      <ScrollView {...phoneScrollProps}>
+      <ScrollView
+        {...phoneScrollProps}
+        contentContainerStyle={{ paddingHorizontal: gutter + phonePillInset }}
+      >
         {layout.props.phonePill}
         <ComposerPlans {...layout} />
         <PhoneWorkChips {...layout} />
@@ -70,7 +80,7 @@ const phoneScrollProps = {
   horizontal: true,
   showsHorizontalScrollIndicator: false,
   contentContainerClassName:
-    'min-h-7 flex-grow flex-row items-center justify-center gap-2 px-2 py-2',
+    'min-h-7 flex-grow flex-row items-center justify-center gap-2 py-2',
 } as const;
 
 function PhoneWorkChips(layout: PlanLayout): React.JSX.Element | null {

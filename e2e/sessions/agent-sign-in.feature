@@ -14,3 +14,23 @@ Feature: Agent sign-in
     And configuration discovery has not sent a prompt
     When I send the prompt "Only Send creates my Session"
     Then the Agent replies "The shared fixture completed this Turn."
+
+  Scenario Outline: Terminal output streams while the sign-in waits for input @web-only
+    Given a <frame> Frame
+    And Agent 1 signs in through a terminal
+    And sign-in terminal requests are observed
+    When I open a New Session
+    And I open the configuration picker
+    Then the App asks to authenticate to Agent 1 with "Terminal sign-in"
+    When I choose the sign-in method "Terminal sign-in"
+    Then the sign-in terminal shows "Continue in your browser"
+    And the sign-in terminal uses one subscription and no polling requests
+    When I press Enter in the sign-in terminal
+    Then the sign-in callout is gone
+    And the Composer shows Agent options
+    And no sign-in terminal subscription remains open
+
+    Examples:
+      | frame |
+      | wide  |
+      | phone |

@@ -1,6 +1,12 @@
 import { useAnimatedStyle } from '@repo/kit/animated-hooks';
+import { cn } from '@repo/kit/utils';
 import { useState, type JSX, type ReactNode } from 'react';
-import { View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import {
+  Platform,
+  View,
+  type LayoutChangeEvent,
+  type ViewStyle,
+} from 'react-native';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated from 'react-native-reanimated';
 
@@ -13,6 +19,9 @@ interface ComposerKeyboardFieldProps {
 }
 
 const inputInset = 14;
+
+// iOS sets a line's text low in its line box, so its field sits 2 points higher to centre the text on the controls.
+const textInset = Platform.OS === 'ios' ? 'pt-1 pb-3' : 'py-2';
 
 // The editor stays mounted. Its side insets make space for the controls at rest, and keyboard progress opens a row below it.
 export function ComposerKeyboardField(
@@ -41,7 +50,7 @@ export function ComposerKeyboardField(
       style={layout}
     >
       <View
-        className="min-w-0 justify-center py-2"
+        className={cn('min-w-0 justify-center', textInset)}
         style={{ minHeight: rowHeight }}
         onLayout={props.onFieldLayout}
       >

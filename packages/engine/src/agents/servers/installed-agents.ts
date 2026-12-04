@@ -39,6 +39,11 @@ export type InstalledAgents = {
       onInstalling?: (progress?: number) => void;
     },
   ) => Promise<DeferredAgentLaunch>;
+  // The Agent's own launch, read at once for its account: no Project, so it runs in the Server's home folder.
+  accountLaunch: (
+    agent: InstalledAgent,
+    signal: AbortSignal,
+  ) => Promise<AgentLaunch>;
 };
 
 export type InstalledAgentsInput = {
@@ -61,7 +66,23 @@ export const createInstalledAgents = (
   },
   launch: (agent, projectId, options) =>
     launchInstalledAgent(input, { agent, projectId, ...options }),
+  accountLaunch: (agent, signal) => launchForAccount(input, agent, signal),
 });
+
+const launchForAccount = async (
+  input: InstalledAgentsInput,
+  agent: InstalledAgent,
+  signal: AbortSignal,
+): Promise<AgentLaunch> => {
+  const entry = await getRegistryEntry({ ...input, id: agent.id, signal });
+
+  // `projectId` names no Project: the launch starts no Session.
+  return resolveLaunch(
+    input,
+    { agent, projectId: '', signal },
+    { entry, cwd: input.home },
+  );
+};
 
 // New Session, Send, open, Retry and sign-in admit only an Installed Agent, and all show this one open failure otherwise.
 export const requireInstalledAgent = (

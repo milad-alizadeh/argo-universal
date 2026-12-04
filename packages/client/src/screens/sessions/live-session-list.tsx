@@ -61,7 +61,6 @@ function useSessionsNavigation({
   'onSelect' | 'onNewSessionInProject' | 'onProjectSettings'
 > {
   const navigate = useNavigateFromShown();
-  const lookingAt = useServerScope().id;
   const look = useLookAtForNavigation();
   const latest = useRef({ serverOf, originalIdOf, projectOf });
 
@@ -82,28 +81,29 @@ function useSessionsNavigation({
         server?.onOpen(sessionId);
 
         // A Session on another Server opens with the App looking at that Server, which its screens read.
-        if (server && server.serverId !== lookingAt) look(server.serverId);
+        const go = (): void => navigate(sessionHref(sessionId));
 
-        navigate(sessionHref(sessionId));
+        if (server) look(server.serverId, go);
+        else go();
       },
       onNewSessionInProject: (key) => {
         const project = latest.current.projectOf(key);
 
         if (!project) return;
 
-        if (project.serverId !== lookingAt) look(project.serverId);
-        navigate(newSessionHref(project.projectId));
+        look(project.serverId, () =>
+          navigate(newSessionHref(project.projectId)),
+        );
       },
       onProjectSettings: (name, key) => {
         const project = latest.current.projectOf(key);
 
         if (!project) return;
 
-        if (project.serverId !== lookingAt) look(project.serverId);
-        navigate(projectHref(name));
+        look(project.serverId, () => navigate(projectHref(name)));
       },
     }),
-    [navigate, lookingAt, look],
+    [navigate, look],
   );
 }
 
@@ -169,11 +169,11 @@ function useServerSessionsBySource(
 function useSessionsViewProps(
   props: LiveSessionListProps,
   servers: readonly ServerSessions[],
-  selected: string | null,
+  selected: string | undefined,
 ): SessionListViewProps {
   const filtered = useMemo(
     () =>
-      selected === null
+      selected === undefined
         ? servers
         : servers.filter(({ serverId }) => serverId === selected),
     [selected, servers],
@@ -207,7 +207,7 @@ function ServerSessionsScene({
 }: {
   props: LiveSessionListProps;
   servers: readonly ServerSessions[];
-  selected: string | null;
+  selected: string | undefined;
   unavailable?: boolean;
 }): React.JSX.Element {
   const listView = useSessionsViewProps(props, servers, selected);
@@ -261,13 +261,13 @@ export const LiveSessionList = memo(function LiveSessionList(
             <View role="tabpanel" className="flex-1">
               <ServerSessionsScene
                 {...{ props, servers, selected }}
-                unavailable={selected !== null && !order.includes(selected)}
+                unavailable={!order.includes(selected)}
               />
             </View>
           )}
         />
       ) : (
-        <ServerSessionsScene {...{ props, servers }} selected={null} />
+        <ServerSessionsScene {...{ props, servers }} selected={undefined} />
       )}
       <ServerSessionsSource serverId={lookingAt} {...sources} />
       {AnotherServer &&
