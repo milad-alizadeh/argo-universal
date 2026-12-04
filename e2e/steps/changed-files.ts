@@ -16,6 +16,8 @@ import { Given, When, Then } from './fixtures';
 import { onPhone, openPhoneWorkbench, wide } from './frame';
 import { submitButton } from './new-session';
 
+const greetingPath = 'greeting.txt';
+
 const updatedGreeting = 'Hello Argo';
 
 const execute = promisify(execFile);
@@ -39,8 +41,8 @@ async function capture(page: Page, name: string): Promise<void> {
 }
 
 Given('the Project has a committed greeting', async ({ app }) => {
-  await writeFile(path.join(app.projectPath, 'greeting.txt'), 'Hello world\n');
-  await execute('git', ['add', 'greeting.txt'], { cwd: app.projectPath });
+  await writeFile(path.join(app.projectPath, greetingPath), 'Hello world\n');
+  await execute('git', ['add', greetingPath], { cwd: app.projectPath });
   await commitGreeting(app.projectPath);
 });
 
@@ -260,7 +262,7 @@ When(
           .first(),
       ).toBeVisible();
       await writeFile(
-        path.join(checkoutPath(app), 'greeting.txt'),
+        path.join(checkoutPath(app), greetingPath),
         `${externalGreeting}\n`,
       );
     });

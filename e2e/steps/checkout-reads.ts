@@ -7,7 +7,9 @@ import { readAgent } from './agents';
 import { Given, Then, When } from './fixtures';
 
 const Request = z.object({ params: z.object({ path: z.string() }) });
+
 const changedReads = new WeakMap<Page, string[]>();
+
 const checkoutPaths = new Set([
   'session.changes',
   'session.diff',

@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
@@ -7,6 +8,7 @@ import { requireScriptedProcessAt } from '#mocks/scripted-agent';
 
 it('publishes a new Checkout revision when a settled edit keeps the same totals', async () => {
   const host = await startAcpEngine({ steps: [] });
+
   const { sessionId } = await host.caller.session.new({
     ...emptySessionInput,
     prompt: [{ type: 'text', text: 'Open the Session' }],
@@ -39,16 +41,7 @@ it('publishes a new Checkout revision when a settled edit keeps the same totals'
     });
 });
 
-function settledEdit(toolCallId: string): {
-  type: 'update';
-  update: {
-    sessionUpdate: 'tool_call_update';
-    toolCallId: string;
-    title: string;
-    kind: 'edit';
-    status: 'completed';
-  };
-} {
+function settledEdit(toolCallId: string): ScriptedStep {
   return {
     type: 'update',
     update: {
