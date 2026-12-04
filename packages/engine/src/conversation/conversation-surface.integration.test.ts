@@ -82,31 +82,6 @@ describe('the Conversation as the App draws it', () => {
     release.resolve();
   });
 
-  it('listens while the person speaks during a Turn and thinks again when they stop', async () => {
-    const release = Promise.withResolvers<void>();
-    const work = await startConversationWork([
-      { prompt: job, messages: [], holdUntil: release.promise },
-    ]);
-
-    try {
-      await work.start();
-      work.provider.call.requestWork('r1', job);
-      await expect
-        .poll(() => callOf(work))
-        .toMatchObject({ state: 'thinking' });
-      work.provider.call.emit({ type: 'person.speaking', speaking: true });
-      await expect
-        .poll(() => callOf(work))
-        .toMatchObject({ state: 'listening' });
-      work.provider.call.emit({ type: 'person.speaking', speaking: false });
-      await expect
-        .poll(() => callOf(work))
-        .toMatchObject({ state: 'thinking' });
-    } finally {
-      release.resolve();
-    }
-  });
-
   it('says reconnecting while the connection is down, with no orb, and recovers', async () => {
     const work = await startConversationWork([]);
     await work.start();
@@ -195,4 +170,24 @@ describe('the Conversation as the App draws it', () => {
 
     expect(await callOf(work)).not.toHaveProperty('limit');
   });
+});
+
+it('listens while the person speaks during a Turn and thinks again when they stop', async () => {
+  const release = Promise.withResolvers<void>();
+
+  const work = await startConversationWork([
+    { prompt: job, messages: [], holdUntil: release.promise },
+  ]);
+
+  try {
+    await work.start();
+    work.provider.call.requestWork('r1', job);
+    await expect.poll(() => callOf(work)).toMatchObject({ state: 'thinking' });
+    work.provider.call.emit({ type: 'person.speaking', speaking: true });
+    await expect.poll(() => callOf(work)).toMatchObject({ state: 'listening' });
+    work.provider.call.emit({ type: 'person.speaking', speaking: false });
+    await expect.poll(() => callOf(work)).toMatchObject({ state: 'thinking' });
+  } finally {
+    release.resolve();
+  }
 });

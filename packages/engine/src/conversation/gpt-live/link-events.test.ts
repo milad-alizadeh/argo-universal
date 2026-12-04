@@ -70,13 +70,14 @@ it('keeps the newer turn open when an older turn finishes late', () => {
 
 it('stops reporting person speech when the voice starts before the person’s final transcript', () => {
   const reader = new LinkReader();
+  const personSpeech = 'person.speaking';
 
   expect(reader.read(personTurnOpens)).toContainEqual({
-    type: 'person.speaking',
+    type: personSpeech,
     speaking: true,
   });
   expect(reader.read(voiceTurnOpens)).toContainEqual({
-    type: 'person.speaking',
+    type: personSpeech,
     speaking: false,
   });
 
@@ -84,7 +85,7 @@ it('stops reporting person speech when the voice starts before the person’s fi
   reader.read(newer);
 
   expect(reader.read(personTurnDone)).not.toContainEqual({
-    type: 'person.speaking',
+    type: personSpeech,
     speaking: false,
   });
 });

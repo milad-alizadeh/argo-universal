@@ -61,8 +61,10 @@ function useActions(
         if (!placedConversation.holds(page.sessionId)) return;
         placedConversation.release(page.sessionId);
         connection?.close();
+
         return;
       }
+
       if (connection?.conversationId() !== conversationId) return;
       placedConversation.release(page.sessionId);
       connection.close();
@@ -100,22 +102,28 @@ function useInput(
   serverStatus: ConversationStatus,
 ): SessionConversationInput {
   const mutes = useSessionMutes(connection);
+
   const answeredConversationId = useSyncExternalStore(
     connection?.subscribe ?? noSubscription,
     connection?.conversationId ?? noAnswer,
     noAnswer,
   );
+
   const placing = usePlacedConversation();
   const serverCall = serverStatus.conversation;
+
   const awaitingAnswer =
     serverCall &&
     serverCall.sessionId === placing &&
     serverCall.conversationId !== answeredConversationId;
+
   const status = withPlacedConversation(
     awaitingAnswer ? { ...serverStatus, conversation: null } : serverStatus,
     placing,
   );
+
   const conversationId = status.conversation?.conversationId;
+
   const carriedConversationId =
     conversationId === placingConversationId
       ? placingConversationId

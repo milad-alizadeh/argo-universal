@@ -104,6 +104,7 @@ function composerOf(
   const { conversation: call } = input.status;
 
   if (!call) return idleSlotOf(input);
+
   if (here) return hereSlotOf(here, input);
 
   if (call.sessionId !== input.sessionId) return elsewhereOf(call, input);
@@ -151,6 +152,7 @@ export function sessionConversation(
     sessionId,
     carriedConversationId,
   } = input;
+
   const here =
     call?.sessionId === sessionId &&
     call.conversationId === carriedConversationId

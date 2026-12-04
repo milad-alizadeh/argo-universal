@@ -35,7 +35,10 @@ import {
   type ConversationLiveActivityProps,
 } from './conversation-live-activity';
 import { phoneConversationEnvironment } from './phone-conversation-environment';
-import { placedConversation } from './placed-conversation';
+import {
+  placedConversation,
+  usePlacedConversation,
+} from './placed-conversation';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
 // Desktop and supported native Apps carry Conversation audio through their respective environments.
@@ -88,6 +91,22 @@ function useFrameSignal(
   );
 }
 
+function useCarriedConversation(
+  connection: ConversationConnection,
+  conversation: Conversation | null,
+  failed: string | undefined,
+): Conversation | null {
+  const answered = useSyncExternalStore(
+    connection.subscribe,
+    connection.conversationId,
+    connection.conversationId,
+  );
+
+  return conversation && conversation.conversationId === answered && !failed
+    ? conversation
+    : null;
+}
+
 /*
  * The App's voice connection, given to every screen and closed when the Server's call ends, whatever screen is shown.
  * Pages read it; none decides its lifetime.
@@ -128,16 +147,23 @@ export function ConversationConnectionHost({
     [follower, status, reopen, online, active, failed],
   );
 
-  const frame = useFrameSignal(status.conversation !== null, connection);
+  const carried = useCarriedConversation(
+    connection,
+    status.conversation,
+    failed,
+  );
+  const frame = useFrameSignal(
+    usePlacedConversation() !== null || carried !== null,
+    connection,
+  );
 
   return (
     <ConversationConnectionProvider value={connection}>
       <ConversationFrameContext value={frame}>
         <ConversationSystemControls
           connection={connection}
-          conversation={status.conversation}
+          owned={carried}
           active={active}
-          failed={failed}
           hangUp={() => follower.hangUp()}
           onHangUp={onHangUp}
         />
@@ -174,30 +200,17 @@ function CallLiveActivity({
 
 function ConversationSystemControls({
   connection,
-  conversation,
+  owned,
   active,
-  failed,
   hangUp,
   onHangUp,
 }: {
   connection: ConversationConnection;
-  conversation: Conversation | null;
+  owned: Conversation | null;
   active: boolean;
-  failed: string | undefined;
   hangUp: () => void;
   onHangUp?: HostProps['onHangUp'];
 }): JSX.Element {
-  const answered = useSyncExternalStore(
-    connection.subscribe,
-    connection.conversationId,
-    connection.conversationId,
-  );
-
-  const owned =
-    conversation && conversation.conversationId === answered && !failed
-      ? conversation
-      : null;
-
   const keepScreenAwake = Platform.OS === 'ios' && active && owned;
 
   const end = (): void => {

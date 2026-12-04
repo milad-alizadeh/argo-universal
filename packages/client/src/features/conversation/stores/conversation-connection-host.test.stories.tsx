@@ -3,6 +3,7 @@ import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import { expect, waitFor } from 'storybook/test';
+import { FrameBackdrop } from '#lib/product/frame-backdrop';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
 import { unreachedFailure } from '../hooks/use-ends-unreached';
 import { callIn, statusOf } from '../utils/session-conversation.test.mocks';
@@ -51,13 +52,15 @@ function AppOnSettings(): React.JSX.Element {
         app.unreached.push({ conversationId, failure })
       }
     >
-      <Text>Settings</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setStatus(statusOf(null))}
-      >
-        <Text>{endLabel}</Text>
-      </Pressable>
+      <FrameBackdrop>
+        <Text>Settings</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setStatus(statusOf(null))}
+        >
+          <Text>{endLabel}</Text>
+        </Pressable>
+      </FrameBackdrop>
     </ConversationConnectionHost>
   );
 }
@@ -71,6 +74,19 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+export const OnlyTheCarryingAppGlows: Story = {
+  play: async ({ canvasElement }) => {
+    const rim = '[data-conversation-rim]';
+    await expect(canvasElement.querySelector(rim)).toBeNull();
+
+    await app.connection.createOffer();
+    await app.connection.accept('answer', callIn('s1').conversationId);
+    app.environment.peer.connect();
+
+    await waitFor(() => expect(canvasElement.querySelector(rim)).toBeVisible());
+  },
+};
 
 // A call that ends while no Session page is shown still releases the microphone.
 export const ReleasesTheMicrophoneOffASessionPage: Story = {

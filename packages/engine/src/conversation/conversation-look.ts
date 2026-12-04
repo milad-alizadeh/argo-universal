@@ -24,6 +24,7 @@ const phaseStatuses: Record<Phase, ConversationPhase> = {
 // Speech takes precedence over the Agent's work.
 function liveOrb(call: RunningCall): ConversationState {
   if (call.personSpeaking) return 'listening';
+
   if (call.speaking) return 'talking';
 
   return call.agentWorking ? 'thinking' : 'listening';

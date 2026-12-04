@@ -94,6 +94,7 @@ async function placeCall(
 
       const started = await send(offer);
       startedConversationId = started.conversationId;
+
       return started;
     },
     resumeFeed: placing.resumeFeed,
