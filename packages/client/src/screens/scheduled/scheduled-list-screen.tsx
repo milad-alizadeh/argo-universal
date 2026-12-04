@@ -110,11 +110,12 @@ type ScheduledNavigation = Pick<
 
 function useScheduledNavigation(): ScheduledNavigation {
   const navigate = useNavigate();
+  const { id: serverId } = useServerScope();
   const client = useTRPCClient();
 
   return {
     onDeleteSelected: (sessionId) =>
-      navigate(sessionHref(sessionId), { replace: true }),
+      navigate(sessionHref(sessionId, serverId), { replace: true }),
     onOpen: (schedule) => navigate(scheduleHref(schedule)),
     onOpenStarted: (schedule, sessionId) => {
       navigate({

@@ -31,6 +31,7 @@ export {
 export { NotFoundScreen } from './screens/not-found/not-found-screen';
 
 export { SessionDetailScreen } from './screens/sessions/$id/session-detail-screen';
+export { SessionRoute } from './screens/sessions/$id/session-route-screen';
 
 export { AccountListScreen } from './screens/settings/accounts/account-list-screen';
 

@@ -6,6 +6,7 @@ import {
 } from '@repo/contracts/navigation';
 import { productName } from '@repo/contracts/product-identity';
 import type { Href } from 'expo-router';
+import { sessionHref } from '../../lib/product/navigation/session-href';
 
 export type OpenLinkOutcome =
   | { status: 'loading' }
@@ -19,6 +20,8 @@ export interface OpenLinkFacts {
   link: string;
   // The link carried a query the route has no use for.
   stray: boolean;
+  // The connected Server's handle in this App.
+  serverHandle: string;
   // The connected Server's id, once it has answered.
   serverId: string | undefined;
   // The connected Server's Projects, once they have arrived.
@@ -55,13 +58,6 @@ const listHrefs = {
 const pluginHref = ({ pluginId, navId, page }: Destination<'plugin'>): Href =>
   `/plugins/${[pluginId, navId, ...page].map(encodeURIComponent).join('/')}`;
 
-const screenHref = (
-  destination: Exclude<ScreenDestination, Destination<'plugin' | 'project'>>,
-): Href =>
-  destination.screen === 'session'
-    ? { pathname: '/sessions/[id]', params: { id: destination.sessionId } }
-    : listHrefs[destination.screen];
-
 type Projects = NonNullable<OpenLinkFacts['projects']>;
 
 function foundProject(projectId: string, projects: Projects): OpenLinkOutcome {
@@ -75,13 +71,6 @@ function foundProject(projectId: string, projects: Projects): OpenLinkOutcome {
     : refused('That Project is not on this Server.');
 }
 
-const hrefOf = (
-  destination: Exclude<ScreenDestination, Destination<'project'>>,
-): Href =>
-  destination.screen === 'plugin'
-    ? pluginHref(destination)
-    : screenHref(destination);
-
 const projectOutcome = (
   projectId: string,
   projects: Projects | undefined,
@@ -89,12 +78,16 @@ const projectOutcome = (
 
 function destinationOutcome(
   destination: ScreenDestination,
-  projects: Projects | undefined,
+  { projects, serverHandle }: Pick<OpenLinkFacts, 'projects' | 'serverHandle'>,
 ): OpenLinkOutcome {
   if (destination.screen === 'project')
     return projectOutcome(destination.projectId, projects);
 
-  return open(hrefOf(destination));
+  if (destination.screen === 'plugin') return open(pluginHref(destination));
+  if (destination.screen === 'session')
+    return open(sessionHref(destination.sessionId, serverHandle));
+
+  return open(listHrefs[destination.screen]);
 }
 
 type ReadLink = Extract<ScreenLinkParse, { ok: true }>;
@@ -103,19 +96,22 @@ function forThisServer(link: ReadLink, facts: OpenLinkFacts): OpenLinkOutcome {
   if (facts.serverId === undefined) return loading;
 
   if (link.serverId === facts.serverId)
-    return destinationOutcome(link.destination, facts.projects);
+    return destinationOutcome(link.destination, facts);
 
   if (facts.otherServers === undefined) return loading;
 
   const other = facts.otherServers.get(link.serverId);
 
-  return other === undefined
-    ? refused('That link is for another Server.')
-    : {
-        status: 'look',
-        serverId: other,
-        href: screenLinkPath(link.serverId, link.destination),
-      };
+  if (other === undefined) return refused('That link is for another Server.');
+
+  if (link.destination.screen === 'session')
+    return open(sessionHref(link.destination.sessionId, other));
+
+  return {
+    status: 'look',
+    serverId: other,
+    href: screenLinkPath(link.serverId, link.destination),
+  };
 }
 
 // The `/open` route's catch-all segments as the path they name.

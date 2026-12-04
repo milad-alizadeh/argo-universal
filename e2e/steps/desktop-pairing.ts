@@ -40,6 +40,12 @@ export const test = base.extend<{ pairingTarget: PairingTarget }>({
     try {
       await use({ owner, port: server.port, unhandled, thrown });
     } finally {
+      if (thrown.length)
+        await testInfo.attach('Desktop App errors', {
+          body: thrown.join('\n'),
+          contentType: 'text/plain',
+        });
+
       owner.close();
       await server.stop();
     }
@@ -288,35 +294,70 @@ When(
   async ({ page }, title: string) => openInTab(page, title, true),
 );
 
-const failedToOpen = "Couldn't open the Session";
-
-// The failure toast shows only for a moment, so the page itself notes each one it draws.
-When('I watch for errors while I switch Servers', async ({ page }) => {
-  await page.evaluate((title) => {
-    const { body } = document;
-
-    body.dataset.openFailures = '';
-    new MutationObserver(() => {
-      const at = body.innerText.indexOf(title);
-
-      if (at >= 0)
-        body.dataset.openFailures += body.innerText.slice(at, at + 120);
-    }).observe(document.body, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-  }, failedToOpen);
+Then('the Session URL names This computer', async ({ page }) => {
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get('server') === 'server-device',
+  );
 });
 
 Then(
-  'no Session failed to open and nothing was thrown',
-  async ({ page, pairingTarget: { thrown } }) => {
-    const failures = await page.evaluate(
-      () => document.body.dataset.openFailures,
-    );
+  'the Session URL names the second Server',
+  async ({ page, pairingTarget: { owner } }) => {
+    const { publicKey } = await owner.client.devices.serverKey.query();
 
-    expect(failures).toBe('');
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get('server') === publicKey,
+    );
+  },
+);
+
+When('I go Back in the desktop window', async ({ page }) => {
+  await page.goBack();
+});
+
+When('I reload in the desktop window', async ({ page }) => {
+  await page.reload();
+});
+
+function watchSessionOpenErrors(): void {
+  const report = (): void => {
+    for (const line of document.body?.innerText.split('\n') ?? [])
+      if (
+        /Couldn't open the Session|This Session doesn't exist|\bNo Session \S/.test(
+          line,
+        )
+      )
+        void window.reportSessionOpenError(line);
+  };
+
+  new MutationObserver(report).observe(document, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+}
+
+declare global {
+  interface Window {
+    reportSessionOpenError(text: string): Promise<void>;
+  }
+}
+
+// The toast is transient. Keep the text outside the renderer so that a reload cannot clear it.
+When(
+  'I watch for errors while I switch Servers',
+  async ({ page, pairingTarget: { thrown } }) => {
+    await page.exposeFunction('reportSessionOpenError', (message: string) => {
+      if (!thrown.includes(message)) thrown.push(message);
+    });
+    await page.addInitScript(watchSessionOpenErrors);
+    await page.evaluate(watchSessionOpenErrors);
+  },
+);
+
+Then(
+  'no Session failed to open and nothing was thrown',
+  ({ pairingTarget: { thrown } }) => {
     expect(thrown).toEqual([]);
   },
 );
