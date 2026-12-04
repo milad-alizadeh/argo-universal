@@ -61,10 +61,9 @@ const identity = {
 } satisfies Partial<ListProps<ChangesItem>>;
 
 /*
- * One flat list: each open file's header sticks to the top while its diff scrolls under it. Every header stays drawn,
- * because the list only makes a drawn row stick, and a header scrolled back to may not be drawn yet (#1895). Each open
- * file arrives with its first diff page. Later pages load as the end comes into view, with one spinner at the list's
- * end.
+ * One flat list: each open file's header sticks to the top while its diff scrolls under it, until its file's end row
+ * pushes it off. Headers and end rows stay drawn (`changesItems`). Each open file arrives with its first diff page.
+ * Later pages load as the end comes into view, with one spinner at the list's end.
  */
 export function FileList(props: FileListProps): React.JSX.Element {
   const { folded, ...rows } = useRows(props);
@@ -202,7 +201,7 @@ function useRows(props: FileListProps): Rows {
     ref,
     items: lists.items,
     stickyHeaderIndices: lists.sticky,
-    alwaysRender: { keys: lists.headers },
+    alwaysRender: { keys: lists.drawn },
     extraData: context,
     renderItem: useRenderItem(context),
   };

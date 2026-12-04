@@ -2,9 +2,18 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { type JSX, useState } from 'react';
 import { View } from 'react-native';
-import { expect, screen, waitFor } from 'storybook/test';
+import { expect } from 'storybook/test';
 import { useSessionPanels } from '#features/sessions';
 import type { MemoryCatalog } from '../../../features/changes/source/memory-changes.mocks';
+import {
+  atEnd,
+  boxesOnScreen,
+  cellOf,
+  changesScroller,
+  type HeaderBox,
+  headerBox,
+  overlaps,
+} from './session-changes-scroll.test.mocks';
 import {
   findFileHeader,
   hundredsFirstFile,
@@ -54,29 +63,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const changesScroller = (): Promise<HTMLElement> =>
-  waitFor(() => {
-    const list = screen.getByRole('list', { name: 'Changed files' });
-
-    if (list.scrollHeight <= list.clientHeight + 50)
-      throw new Error('Changed files do not scroll');
-
-    return list;
-  });
-
-const headers = (): HTMLElement[] =>
-  screen.queryAllByRole('button', { name: /^Diff for / });
-
-function cellOf(header: HTMLElement): HTMLElement {
-  const cell = header.closest<HTMLElement>('[style*="contain:"]');
-
-  if (!cell) throw new Error('A file header is not inside a list cell');
-
-  return cell;
-}
-
-type Box = { path: string; top: number; bottom: number };
-
 /*
  * How far the browser scrolls a frame ahead of the page's own code: it moves the content and holds each
  * `position: sticky` cell where it is, transform and all, before any scroll listener can answer. Under load, as in the
@@ -84,97 +70,63 @@ type Box = { path: string; top: number; bottom: number };
  */
 const compositorLead = 8;
 
-const pathOf = (header: HTMLElement): string =>
-  (header.getAttribute('aria-label') ?? '').replace('Diff for ', '');
-
-const boxOf = (header: HTMLElement): Box => {
-  const box = cellOf(header).getBoundingClientRect();
-
-  return {
-    path: pathOf(header),
-    top: Math.round(box.top),
-    bottom: Math.round(box.bottom),
-  };
-};
-
 // Where a header's cell lands in that frame.
-const leadBoxOf = (header: HTMLElement): Box => {
-  const cell = cellOf(header);
-  const box = cell.getBoundingClientRect();
-  const lead = cell.style.position === 'sticky' ? 0 : compositorLead;
-
-  return {
-    path: pathOf(header),
-    top: Math.round(box.top - lead),
-    bottom: Math.round(box.bottom - lead),
-  };
-};
+const compositorBox = (header: HTMLElement): HeaderBox =>
+  headerBox(
+    header,
+    cellOf(header).style.position === 'sticky' ? 0 : compositorLead,
+  );
 
 // Between two folded files sits only their one-pixel separator, and a rounding pixel.
 const joinWithin = 2;
 
-// Where the headers on screen fail to tile in the browser's next frame: two drawn over each other, or a blank between.
-function breaks(scroller: HTMLElement): string[] {
-  const view = scroller.getBoundingClientRect();
+const gaps = (boxes: HeaderBox[]): string[] =>
+  boxes.flatMap((box, index) => {
+    const next = boxes[index + 1];
 
-  const shown = headers()
-    .map(leadBoxOf)
-    .filter((box) => box.bottom > view.top && box.top < view.bottom)
-    .sort((a, b) => a.top - b.top);
-
-  return shown.flatMap((box, index) => {
-    const next = shown[index + 1];
-
-    if (!next) return [];
-
-    if (next.top < box.bottom) return [`overlap ${box.path} / ${next.path}`];
-
-    return next.top - box.bottom > joinWithin
-      ? [`gap ${box.path} / ${next.path}`]
+    return next && next.top - box.bottom > joinWithin
+      ? [`${box.path} / ${next.path}`]
       : [];
   });
+
+// Where the headers fail to tile in the browser's next frame: two drawn over each other, or a blank between.
+function overlapsAndGapsAhead(scroller: HTMLElement): string[] {
+  const boxes = boxesOnScreen(scroller, compositorBox);
+
+  return [
+    ...overlaps(boxes).map((pair) => `overlap ${pair}`),
+    ...gaps(boxes).map((pair) => `gap ${pair}`),
+  ];
 }
 
-const frame = (): Promise<void> =>
+const settledOverlaps = (scroller: HTMLElement): string[] =>
+  overlaps(boxesOnScreen(scroller));
+
+const nextFrame = (): Promise<void> =>
   new Promise((resolve) => {
     requestAnimationFrame(() => resolve());
   });
 
-const settledBreaks = (scroller: HTMLElement): string[] => {
-  const view = scroller.getBoundingClientRect();
-
-  const shown = headers()
-    .map(boxOf)
-    .filter((box) => box.bottom > view.top && box.top < view.bottom)
-    .sort((a, b) => a.top - b.top);
-
-  return shown.flatMap((box, index) => {
-    const next = shown[index + 1];
-
-    return next && next.top < box.bottom
-      ? [`overlap ${box.path} / ${next.path}`]
-      : [];
-  });
-};
-
 // A trackpad's steps: fractional, and smaller than a header, so each header is caught partway through handing off.
 const trackpadStep = 9.7;
 
-const reach = 1500;
+// Far enough to cross dozens of folded headers handing off.
+const foldedReach = 1500;
 
-const atEnd = (scroller: HTMLElement): boolean =>
-  scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
-
-// Each settled step, and the frame the browser would draw ahead of the next.
-async function breaksDown(scroller: HTMLElement): Promise<string[]> {
+// Steps down to `foldedReach`, each left to settle, collecting what `check` finds along the way.
+async function findWalkingDown(
+  scroller: HTMLElement,
+  step: number,
+  check: (scroller: HTMLElement) => string[],
+): Promise<string[]> {
   const seen = new Set<string>();
 
-  while (scroller.scrollTop < reach && !atEnd(scroller)) {
-    scroller.scrollTop += trackpadStep;
-    await frame();
-    await frame();
+  while (scroller.scrollTop < foldedReach && !atEnd(scroller)) {
+    scroller.scrollTop += step;
+    await nextFrame();
+    await nextFrame();
 
-    for (const found of breaks(scroller)) seen.add(found);
+    for (const found of check(scroller)) seen.add(found);
   }
 
   return [...seen];
@@ -186,24 +138,11 @@ export const FoldedHeadersScrollWithoutJitter: Story = {
     await findFileHeader(hundredsFirstFile);
     const scroller = await changesScroller();
 
-    await expect(await breaksDown(scroller)).toEqual([]);
+    await expect(
+      await findWalkingDown(scroller, trackpadStep, overlapsAndGapsAhead),
+    ).toEqual([]);
   },
 };
-
-// Each settled step down, where the open file's header, once its file has scrolled by, is drawn over a folded one.
-async function overlapsDown(scroller: HTMLElement): Promise<string[]> {
-  const seen = new Set<string>();
-
-  while (scroller.scrollTop < reach && !atEnd(scroller)) {
-    scroller.scrollTop += trackpadStep * 4;
-    await frame();
-    await frame();
-
-    for (const found of settledBreaks(scroller)) seen.add(found);
-  }
-
-  return [...seen];
-}
 
 // An open file's header sticks over its own diff only: once the file ends, it leaves the folded files below it alone.
 export const OpenHeaderLeavesFoldedFilesBelow: Story = {
@@ -212,6 +151,8 @@ export const OpenHeaderLeavesFoldedFilesBelow: Story = {
     await findFileHeader(hundredsFirstFile);
     const scroller = await changesScroller();
 
-    await expect(await overlapsDown(scroller)).toEqual([]);
+    await expect(
+      await findWalkingDown(scroller, trackpadStep * 4, settledOverlaps),
+    ).toEqual([]);
   },
 };

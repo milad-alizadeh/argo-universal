@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changesItems, diffsLoading } from './changes-items';
+import { type ChangesItems, changesItems, diffsLoading } from './changes-items';
 import type { ChangedFile } from './changes-view-props';
 
 const loading = { pages: [], loading: true };
@@ -33,12 +33,15 @@ const file = (path: string): ChangedFile => ({
   removed: 1,
 });
 
-const stickyKeys = (paths: string[], folded: string[]): string[] => {
-  const { items, sticky } = changesItems(paths.map(file), {
+const listOf = (paths: string[], folded: string[]): ChangesItems =>
+  changesItems(paths.map(file), {
     folded: new Set(folded),
     diffs: Object.fromEntries(paths.map((path) => [path, settled])),
     lines: new Set(),
   });
+
+const stickyKeys = (paths: string[], folded: string[]): string[] => {
+  const { items, sticky } = listOf(paths, folded);
 
   return sticky.map((index) => items[index]?.key ?? '');
 };
@@ -59,4 +62,13 @@ describe('sticky items', () => {
       'end:/b',
     ]);
   });
+});
+
+// A row the list has not drawn can neither stick nor push the stuck header off (#1895).
+it("keeps every header and every opened file's end drawn", () => {
+  expect(listOf(['/a', '/b'], ['/a']).drawn).toEqual([
+    'header:/a',
+    'header:/b',
+    'end:/b',
+  ]);
 });

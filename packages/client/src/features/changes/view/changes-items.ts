@@ -41,8 +41,8 @@ export interface ChangesItems {
   items: ChangesItem[];
   // The places in `items` of the opened files' headers and ends.
   sticky: number[];
-  // The headers' keys.
-  headers: string[];
+  // The rows the list keeps drawn, wherever it is scrolled: every header and every opened file's end.
+  drawn: string[];
 }
 
 type Diffs = Readonly<Record<string, FileDiffPages>>;
@@ -166,7 +166,7 @@ export function changesItems(
   return {
     items,
     sticky: stickyIndices(items, lists.folded),
-    headers: ready.map((file) => headerKey(file.path)),
+    drawn: items.flatMap((item) => (alwaysDrawn(item) ? [item.key] : [])),
   };
 }
 
@@ -194,6 +194,10 @@ export function itemKeeper(): (items: ChangesItem[]) => ChangesItem[] {
     return kept;
   };
 }
+
+// The list makes only a drawn row stick or push, and a row scrolled back to in one jump may not be drawn yet (#1895).
+const alwaysDrawn = (item: ChangesItem): boolean =>
+  item.kind === 'header' || item.kind === 'end';
 
 const sticks = (item: ChangesItem, folded: ReadonlySet<string>): boolean =>
   item.kind === 'end' ||
