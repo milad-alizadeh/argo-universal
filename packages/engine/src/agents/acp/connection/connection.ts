@@ -553,21 +553,22 @@ export class AcpConnection {
     const ready = this.requireReady();
     const lease = this.registeredLease(opening, ready);
 
-    const refreshUsage: AcpSessionLease['refreshUsage'] = (reason) =>
-      this.hooks.accountUsage.request({
-        launch: lease.launch,
-        signal: ready.connection.signal,
-        reason,
+    const trackTurn: AcpSessionLease['trackTurn'] = () => {
+      // The Session's launch stays with the Session: a read must not release it.
+      const { release: _release, ...launch } = lease.launch;
+
+      return this.hooks.accountUsage.trackTurn({
+        agent: launch.agentId,
+        launch: () => Promise.resolve(launch),
       });
+    };
 
-    if (opening.input.sessionId !== undefined) refreshUsage('open');
-
-    return { ...lease, authentication: this.authentication, refreshUsage };
+    return { ...lease, authentication: this.authentication, trackTurn };
   }
   private registeredLease(
     opening: LeaseOpening,
     { connection, initialization, launch }: Ready,
-  ): Omit<AcpConnectionLease, 'refreshUsage'> {
+  ): Omit<AcpConnectionLease, 'trackTurn'> {
     return {
       ...opening.opened,
       launch,

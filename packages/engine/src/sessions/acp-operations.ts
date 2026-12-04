@@ -113,15 +113,17 @@ export const promptAcp = async (
 
   const lease = context.acpLease;
 
-  const response = context.acpResponseReaders['session/prompt'].parse(
-    await lease.agent
-      .request<unknown>('session/prompt', context.acpPrompt)
-      .catch(lease.rejectRequest),
-  );
+  const endTurn = lease.trackTurn();
 
-  lease.refreshUsage('turn');
-
-  return response;
+  try {
+    return context.acpResponseReaders['session/prompt'].parse(
+      await lease.agent
+        .request<unknown>('session/prompt', context.acpPrompt)
+        .catch(lease.rejectRequest),
+    );
+  } finally {
+    endTurn();
+  }
 };
 
 export const openAcp = async (

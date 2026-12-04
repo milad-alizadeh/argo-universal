@@ -53,7 +53,8 @@ export type AcpSessionLease = {
   sessionId: SessionId;
   initialization: InitializeResponse;
   steering?: boolean;
-  refreshUsage: (reason: 'open' | 'turn') => void;
+  // Marks a Turn running for its Agent's Usage limits reads; the returned function ends it.
+  trackTurn: () => () => void;
   response: NewSessionResponse | ResumeSessionResponse;
   // A private connection's answer to whether its Agent loaded Argo's tools; a shared one gives none.
   argoTools?: () => ArgoToolsState;

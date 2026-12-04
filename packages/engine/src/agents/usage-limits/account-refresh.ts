@@ -1,12 +1,11 @@
-import { setTimeout as delay } from 'node:timers/promises';
 import type { UsageLimit, UsageLimitsSubject } from '@repo/contracts';
 import { readAccountUsage } from '../account-usage-process';
-import type { AccountUsageReader } from '../account-usage-protocol';
 import type { AgentLaunch } from '../agent-launch';
 import { accountUsageOf } from '../vendor';
 import type { UsageLimits } from './usage-limits';
 
-const refreshIntervalMs = 30_000;
+// While a Turn of an Agent runs, its account is read this often.
+const turnPollMs = 300_000;
 
 // A reading this young answers a question without another read.
 const reuseMs = 60_000;
@@ -14,45 +13,13 @@ const reuseMs = 60_000;
 // Reaching the Agent's program, which may first install it, takes longer than the read itself.
 const onDemandDeadlineMs = 60_000;
 
-type Request = {
-  launch: AgentLaunch;
-  signal: AbortSignal;
-  reason: 'open' | 'turn';
-};
-
-type Refresh = {
-  at: number;
-  signal: AbortSignal;
-  pending: boolean;
-};
-
-type Read = {
-  request: Request;
-  reader: AccountUsageReader;
-  subject: UsageLimitsSubject;
-};
-
-function stillPending(refresh: Refresh | undefined): boolean {
-  if (!refresh) return false;
-
-  return refresh.pending && !refresh.signal.aborted;
-}
-
-function waitForRefresh(previous: Refresh | undefined): number {
-  if (!previous || previous.signal.aborted) return 0;
-
-  return Math.max(0, previous.at + refreshIntervalMs - Date.now());
-}
-
-function shouldSkipOpen(wait: number, reason: Request['reason']): boolean {
-  return wait > 0 && reason === 'open';
-}
-
 type OnDemand = {
   agent: string;
   // The Agent's own launch environment: an on-demand read has no Session or Project.
   launch: (signal: AbortSignal) => Promise<AgentLaunch>;
 };
+
+type Poll = { turns: number; timer: NodeJS.Timeout };
 
 function isFresh(limits: readonly UsageLimit[], now: number): boolean {
   const taken = limits.flatMap((limit) =>
@@ -63,7 +30,7 @@ function isFresh(limits: readonly UsageLimit[], now: number): boolean {
 }
 
 export class AccountUsageRefresh {
-  private readonly latest = new Map<string, Refresh>();
+  private readonly polls = new Map<string, Poll>();
   private readonly onDemand = new Map<string, Promise<void>>();
   public constructor(private readonly limits: UsageLimits) {}
 
@@ -106,51 +73,40 @@ export class AccountUsageRefresh {
     }
   }
 
-  public request(request: Request): void {
-    const { launch, signal } = request;
-    const reader = accountUsageOf(launch);
+  /*
+   * Reads the Agent's account every few minutes while any of its Turns runs, and once when a Turn ends.
+   * The returned function ends this Turn; the last Turn of an Agent to end stops its poll.
+   */
+  public trackTurn(request: OnDemand): () => void {
+    const poll = this.polls.get(request.agent) ?? this.startPoll(request);
+    poll.turns += 1;
 
-    if (!reader || signal.aborted) return;
-    const subject = { agent: launch.agentId };
+    let ended = false;
 
-    this.schedule({ request, reader, subject });
+    return () => {
+      if (ended) return;
+      ended = true;
+      poll.turns -= 1;
+
+      if (poll.turns === 0) this.stopPoll(request.agent);
+      void this.refreshNow(request);
+    };
   }
-  private schedule(read: Read): void {
-    const key = read.subject.agent;
-    const previous = this.latest.get(key);
+  private startPoll(request: OnDemand): Poll {
+    const timer = setInterval(() => {
+      void this.refreshNow(request);
+    }, turnPollMs);
 
-    if (stillPending(previous)) return;
-    const wait = waitForRefresh(previous);
+    timer.unref();
 
-    if (shouldSkipOpen(wait, read.request.reason)) return;
-    this.start(read, { key, wait });
+    const poll = { turns: 0, timer };
+
+    this.polls.set(request.agent, poll);
+
+    return poll;
   }
-  private start(
-    read: Read,
-    { key, wait }: { key: string; wait: number },
-  ): void {
-    const { signal } = read.request;
-    const refresh = { at: Date.now() + wait, signal, pending: wait > 0 };
-    this.latest.set(key, refresh);
-
-    void this.run(read, refresh, wait).catch(() => {
-      // A failed read leaves the latest account and ACP readings available.
-    });
-  }
-  private async run(read: Read, refresh: Refresh, wait: number): Promise<void> {
-    const { launch, signal } = read.request;
-
-    if (wait > 0) await delay(wait, undefined, { signal, ref: false });
-    refresh.pending = false;
-    const readings = await readAccountUsage(launch, read.reader, signal);
-
-    if (signal.aborted) return;
-    this.publish(read.subject, readings);
-  }
-  private publish(
-    subject: UsageLimitsSubject,
-    readings: UsageLimit[] | undefined,
-  ): void {
-    if (readings) void this.limits.publishAccount(subject, readings);
+  private stopPoll(agent: string): void {
+    clearInterval(this.polls.get(agent)?.timer);
+    this.polls.delete(agent);
   }
 }
