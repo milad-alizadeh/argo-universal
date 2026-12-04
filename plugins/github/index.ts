@@ -1,6 +1,7 @@
 import type { Argo } from '@argo/plugin-kit';
 import { githubReadFetch } from './github-cli-reads';
 import { definePace } from './pace-page';
+import { registerProjectAccess } from './project-access';
 import { createAutoArchive } from './pull-auto-archive';
 import { createAutoFix } from './pull-auto-fix';
 import { defineAutomationReads } from './pull-automation-reads';
@@ -120,6 +121,11 @@ function registerWatch(argo: Argo, { source, pulls }: Parts): void {
   });
 }
 
+function registerProjectPages(host: Argo, argo: Argo): void {
+  definePace(argo);
+  registerProjectAccess(host);
+}
+
 /*
  * Every part of the Plugin reads GitHub through the one `fetch` that falls back to the GitHub CLI, so a repository in an
  * organization that has not approved Argo's app still reads. Every REST `GET` is diverted; GraphQL and writes stay on the
@@ -130,7 +136,7 @@ export function register(host: Argo): void {
   const source = sourceOf(argo);
   const pulls = createPulls(source, () => argo.changed());
 
-  definePace(argo);
+  registerProjectPages(host, argo);
   registerOperations(argo, { source, pulls });
   registerFiles(argo, { source, pulls });
   registerChanges(argo, { source, pulls });

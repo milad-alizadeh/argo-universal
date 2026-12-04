@@ -59,3 +59,5 @@ export {
   syncRegistry,
   type RegistryDeps,
 } from './registry/registry-operations';
+
+export { writeCliLauncher } from './launch/session-launchers';

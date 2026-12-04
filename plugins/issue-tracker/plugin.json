@@ -221,7 +221,8 @@
     "accounts": [
       {
         "host": "api.github.com",
-        "page": "/sign-in"
+        "page": "/sign-in",
+        "manageUrl": "https://github.com/settings/connections/applications/Ov23livvjnJww4D3CYGd"
       }
     ]
   },

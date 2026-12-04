@@ -100,10 +100,26 @@ const rateLimitedPart = (): ReactElement => (
   </View>
 );
 
+function accessRequired(repository?: string): ReactElement {
+  const owner = repository?.split('/')[0];
+
+  return (
+    <View className="ml-auto">
+      <Text role="secondary" tone="muted">
+        {owner
+          ? `Review GitHub access for ${owner} in Accounts`
+          : 'Review GitHub access in Accounts'}
+      </Text>
+    </View>
+  );
+}
+
 function trailingPart(
   change: SessionPullRequest,
   onOpen: () => void,
 ): ReactElement | undefined {
+  if (change.stale === 'access') return accessRequired(change.repository);
+
   if (change.stale === 'signIn')
     return (
       <View className="ml-auto">

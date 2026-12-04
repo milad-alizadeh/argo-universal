@@ -24,13 +24,18 @@ export type OperationHost = {
 export class PluginOperationService {
   private readonly port: OperationsPort;
 
-  public constructor(host: OperationHost, operations: PluginOperations) {
+  public constructor(
+    host: OperationHost,
+    operations: PluginOperations,
+    onFailure?: OperationsPort['onFailure'],
+  ) {
     this.port = {
       list: (): Promise<PluginList> => host.list(),
       requireRunning: (pluginId): Promise<void> =>
         requireRunning(host, pluginId),
       call: (pluginId, request): Promise<Answer> =>
         operations.run(pluginId, request),
+      onFailure,
     };
   }
 

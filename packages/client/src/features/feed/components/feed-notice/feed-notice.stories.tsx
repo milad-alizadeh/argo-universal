@@ -6,6 +6,7 @@ import {
   compactionFailedNotice,
   compactionStoppedNotice,
   errorNotice,
+  piProviderRetriesFailed,
   infoNotice,
   SkippedWhileOffline as skippedWhileOffline,
   SkippedWhileWaiting as skippedWhileWaiting,
@@ -45,6 +46,8 @@ export const Warning: Story = { args: warningNotice };
 // `Error` is a global, so the story is named for what it draws.
 export const ErrorNotice: Story = { args: errorNotice };
 
+export const PiProviderRetriesFailed: Story = { args: piProviderRetriesFailed };
+
 // A severity Argo does not know yet: the row keeps the words and says so.
 export const Unrecognised: Story = { args: unrecognisedNotice };
 
@@ -61,3 +64,14 @@ export const CompactionStopped: Story = { args: compactionStoppedNotice };
 export const SkippedWhileOffline: Story = { args: skippedWhileOffline };
 
 export const SkippedWhileWaiting: Story = { args: skippedWhileWaiting };
+
+export const GitHubAccessRequired: Story = {
+  args: {
+    row: {
+      ...warningNotice.row,
+      title: 'GitHub access required',
+      description:
+        'Review or extend GitHub access for arenaclub in Settings › Accounts.',
+    },
+  },
+};
