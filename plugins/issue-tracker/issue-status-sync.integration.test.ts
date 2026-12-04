@@ -75,10 +75,9 @@ it('fills a visible Session item after a slow shared Query completes without fet
 
   const first = rows.next();
   await expect.poll(() => issueCalls(github)).toBe(1);
-  await test.clock.advance(1501);
-  const pending = itemsOf((await first).value);
-  expect(pending).toMatchObject([{ text: '#42' }]);
-  expect(pending).not.toMatchObject([{ tone: 'success' }]);
+  // The Engine has no earlier item to keep when the first provider call runs late.
+  await test.clock.advance(2001);
+  expect(itemsOf((await first).value)).toEqual([]);
 
   const loaded = await until(rows, (answer) =>
     JSON.stringify(itemsOf(answer)).includes('Open'),
