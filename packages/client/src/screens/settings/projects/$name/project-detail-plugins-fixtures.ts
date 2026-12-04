@@ -39,3 +39,9 @@ export const longPathProject: ProjectInfo = {
   ...worktreeProject,
   path: '/Users/milad/Developer/clients/acme-corporation/platform/services/billing-and-invoicing/checkout-worktree',
 };
+
+export const githubAccessItem = read('github', 'GitHub', {
+  title: 'GitHub access required',
+  value: 'arenaclub',
+  action: { openAccounts: true },
+});

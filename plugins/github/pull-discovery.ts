@@ -5,6 +5,7 @@ import {
   Unavailable,
   type Lookup,
 } from './discovery-reads';
+import { RepositoryAccessError } from './pull-reads';
 import { repositoryOfOrigin, type PullReference } from './pull-reference';
 import type { PullStore } from './pull-store';
 import type { Pulls } from './pull-sync';
@@ -21,7 +22,7 @@ export type Discovered =
   | { result: 'branchless' }
   | { result: 'attached' }
   | { result: 'not-github' }
-  | { result: 'unavailable'; signIn: boolean; message: string };
+  | { result: 'unavailable'; signIn: boolean; access?: true; message: string };
 
 export type Checkout = { originUrl: string | null; branch: string | null };
 
@@ -41,6 +42,7 @@ const isReady = (checked: Ready | Discovered): checked is Ready =>
 const unavailable = (cause: unknown): Discovered => ({
   result: 'unavailable',
   signIn: cause instanceof Unavailable && cause.signIn,
+  ...(cause instanceof RepositoryAccessError && { access: true }),
   message: cause instanceof Error ? cause.message : String(cause),
 });
 

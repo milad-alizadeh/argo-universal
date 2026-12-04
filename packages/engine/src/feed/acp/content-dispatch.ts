@@ -1,4 +1,5 @@
 import type { SessionNotification } from '@agentclientprotocol/sdk';
+import { z } from 'zod';
 import type { ContentAssemblyInput, ContentAssemblyResult } from './assembly';
 import { applyCompactionUpdate } from './compaction';
 import { appendCompactionSummary } from './compaction-summary';
@@ -76,10 +77,40 @@ const assembleAdvisoryContent = (
   });
 };
 
+const PiProviderNotification = z.object({
+  piAcp: z.object({
+    notify: z.object({ level: z.literal('argo-provider-error') }),
+  }),
+});
+
+function assemblePiProviderNotice(
+  input: ContentAssemblyInput,
+): ContentAssemblyResult {
+  const { update } = input;
+
+  if (
+    update.sessionUpdate !== 'agent_message_chunk' ||
+    update.content.type !== 'text' ||
+    !PiProviderNotification.safeParse(update._meta).success
+  )
+    return undefined;
+
+  return assembleAdvisoryContent({
+    ...input,
+    update: {
+      sessionUpdate: 'notice',
+      severity: 'error',
+      title: 'Provider retries failed',
+      description: update.content.text,
+    },
+  });
+}
+
 export const assembleContentChange = (
   input: ContentAssemblyInput,
 ): ContentAssemblyResult => {
-  const conversation = assembleConversationContent(input);
+  const conversation =
+    assemblePiProviderNotice(input) ?? assembleConversationContent(input);
 
   if (conversation) return conversation;
 

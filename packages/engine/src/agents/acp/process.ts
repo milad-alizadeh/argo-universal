@@ -4,6 +4,7 @@ import {
   type ChildProcessWithoutNullStreams,
 } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import { stopProcessGroup, supportsProcessGroups } from '@repo/process/group';
 import { z } from 'zod';
 import type { AgentLaunch } from '..';
@@ -11,7 +12,9 @@ import {
   forgetProcessOwner,
   recordAgentOwner,
 } from '../../lib/terminal-owner-record';
+import { writePiLauncher } from '../../operations/pi-launcher';
 import { agentEnvironment } from '../launch/agent-environment';
+import { vendorRegistryIds, vendorSessionEnvironment } from '../vendor';
 import { ProcessOutput, exitDrainMs } from './process-output';
 import { agentProcessWrapper } from './process-wrapper';
 import type { AcpProcess } from './resources/resource-types';
@@ -169,6 +172,15 @@ export async function launchAcpProcess(
   runtimeDirectory?: string,
 ): Promise<AcpProcess> {
   const env = await agentEnvironment(launch);
+  if (
+    runtimeDirectory &&
+    !launch.sessionAccess &&
+    launch.registryId === vendorRegistryIds.pi
+  ) {
+    const directory = join(runtimeDirectory, 'cli', 'bin');
+    writePiLauncher(directory);
+    Object.assign(env, vendorSessionEnvironment(launch, directory, env));
+  }
 
   if (!supportsProcessGroups)
     return observeDirectAgent(spawnAgent(launch, env));

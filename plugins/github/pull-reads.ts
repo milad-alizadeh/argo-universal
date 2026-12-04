@@ -122,10 +122,29 @@ const refusalText = (reply: Reply, subject: string): string =>
     ? `${refusalMessage(reply.status, subject)}${cliReasonOf(reply)}`
     : `${refusalMessage(reply.status, subject)}${reasonOf(reply)}${cliReasonOf(reply)}`;
 
-const refusalOf = (reply: Reply, subject: string): Error =>
-  new Error(
-    isRateLimit(reply) ? rateLimitMessage : refusalText(reply, subject),
-  );
+const accessAdvice = 'Review or extend GitHub access for ';
+
+export const needsRepositoryAccess = (message: string): boolean =>
+  message.includes(accessAdvice);
+
+export class RepositoryAccessError extends Error {}
+
+export function readRefusal(
+  reply: Reply,
+  subject: string,
+  repository?: string,
+): Error {
+  if (isRateLimit(reply)) return new Error(rateLimitMessage);
+
+  const message = refusalText(reply, subject);
+  const owner = repository?.split('/')[0];
+
+  return owner && reply.status === forbiddenStatus
+    ? new RepositoryAccessError(
+        `${message} ${accessAdvice}${owner} in Settings › Accounts.`,
+      )
+    : new Error(message);
+}
 
 export const call = (path: string, projectId: string): Parameters<Fetch> => [
   `https://${githubHost}${path}`,
@@ -147,7 +166,14 @@ export async function bodyOf(
 
   if (!reply) throw new Error(signInMessage);
 
-  if (reply.status !== okStatus) throw refusalOf(reply, subject);
+  if (reply.status !== okStatus) {
+    const repository =
+      /^https:\/\/api\.github\.com\/repos\/([^/]+\/[^/?]+)/.exec(
+        request[0],
+      )?.[1];
+
+    throw readRefusal(reply, subject, repository);
+  }
 
   return reply.text();
 }

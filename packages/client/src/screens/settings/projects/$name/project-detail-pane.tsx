@@ -77,6 +77,7 @@ function LoadedProjectDetail(props: LoadedProps): React.JSX.Element {
   const { detail, project } = props;
   const onOpenPluginPage = useOpenProjectPluginPage(project.id);
   const newSessions = useProjectNewSessions(project);
+  const navigate = useNavigate();
 
   return (
     <ProjectDetailView
@@ -86,6 +87,7 @@ function LoadedProjectDetail(props: LoadedProps): React.JSX.Element {
       runSettings={useProjectRunSettings(project)}
       pluginItems={useProjectDetailsItems(project.id)}
       onOpenPluginPage={onOpenPluginPage}
+      onOpenAccounts={() => navigate('/settings/accounts')}
     />
   );
 }

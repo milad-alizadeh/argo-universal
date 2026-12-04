@@ -35,6 +35,7 @@ export interface AccountDetailViewProps {
   onRevoke: (pluginId: string) => void;
   onAllow: (pluginId: string) => void;
   onSignOut: () => void;
+  onReviewAccess?: () => void;
   onBack?: () => void;
 }
 
@@ -81,7 +82,7 @@ const accountSections = (
   onSignOutPress: () => void,
 ): React.JSX.Element => (
   <>
-    {detailsSection(props.title, props.account)}
+    {detailsSection(props.title, props.account, props.onReviewAccess)}
     {accessSection(props)}
     {signOutSection(props.account, onSignOutPress)}
   </>
@@ -91,10 +92,14 @@ const accountSections = (
 const detailsSection = (
   title: string,
   account: LoadedAccount,
+  onReviewAccess?: () => void,
 ): React.JSX.Element => (
   <FieldGroup.Section title={title}>
     <FieldGroup.Value title="Host" value={account.host} />
     <FieldGroup.Value title="Provided by" value={account.provider} />
+    {onReviewAccess && (
+      <FieldGroup.Link title="Review access" onPress={onReviewAccess} />
+    )}
   </FieldGroup.Section>
 );
 

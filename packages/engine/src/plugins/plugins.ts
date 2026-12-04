@@ -41,7 +41,12 @@ export class Plugins {
     const discovery = {
       home: this.home,
       operations: this.router.operations,
-      signInRequired: (sessionId: string): void => {
+      unavailable: (
+        sessionId: string,
+        kind: string,
+        title: string,
+        description: string,
+      ): void => {
         const session = sessions.getSnapshot().context.sessions[sessionId];
 
         session?.getSnapshot().children.feed?.send({
@@ -51,13 +56,12 @@ export class Plugins {
           change: {
             type: 'upsert',
             update: {
-              id: `github-discovery-sign-in:${sessionId}`,
+              id: `github-discovery-${kind}:${sessionId}`,
               sessionUpdate: 'notice',
               state: 'settled',
               severity: 'warning',
-              title: 'GitHub sign-in required',
-              description:
-                'Pull-request discovery could not run. Open Settings › Plugins › GitHub and choose Continue with GitHub.',
+              title,
+              description,
             },
           },
         });

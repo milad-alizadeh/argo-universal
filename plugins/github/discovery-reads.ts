@@ -1,6 +1,6 @@
 import type { Argo } from '@argo/plugin-kit';
 import { valueAt, type Json } from './json';
-import { cliReasonOf, githubHost, signInMessage } from './pull-reads';
+import { call, readRefusal, signInMessage } from './pull-reads';
 import type { PullReference } from './pull-reference';
 
 type Fetch = Argo['fetch'];
@@ -29,31 +29,26 @@ export type Lookup = {
 
 type Reply = NonNullable<Awaited<ReturnType<Fetch>>>;
 
-const refusalOf = (reply: Reply): Unavailable | null => {
+const refusalOf = (reply: Reply, repository: string): Error | null => {
   if (reply.status === okStatus) return null;
 
   return reply.status === unauthorizedStatus
     ? new Unavailable(signInMessage, true)
-    : new Unavailable(
-        `GitHub answered ${reply.status}.${cliReasonOf(reply)}`,
-        false,
-      );
+    : readRefusal(reply, repository, repository);
 };
 
 async function bodyOf(
   { fetch, projectId }: Pick<Lookup, 'fetch' | 'projectId'>,
-  path: string,
+  repository: string,
+  suffix = '',
 ): Promise<string> {
-  const reply = await fetch(`https://${githubHost}${path}`, {
-    method: 'GET',
-    headers: { accept: 'application/vnd.github+json' },
-    account: githubHost,
-    projectId,
-  });
+  const reply = await fetch(
+    ...call(`/repos/${repository}${suffix}`, projectId),
+  );
 
   if (!reply) throw new Unavailable(signInMessage, true);
 
-  const refusal = refusalOf(reply);
+  const refusal = refusalOf(reply, repository);
 
   if (refusal) throw refusal;
 
@@ -88,9 +83,7 @@ const sameName = (one: string | null, other: string): boolean =>
  * it was forked from, where a fork's work is proposed. On the origin's default branch only the latter (ADR-0052).
  */
 export async function targetsOf(lookup: Lookup): Promise<string[]> {
-  const info: Json = JSON.parse(
-    await bodyOf(lookup, `/repos/${lookup.repository}`),
-  );
+  const info: Json = JSON.parse(await bodyOf(lookup, lookup.repository));
 
   const parent = valueAt(info, ['parent', 'full_name']);
   const upstreams = typeof parent === 'string' ? [parent] : [];
@@ -110,7 +103,8 @@ export async function proposedFrom(
 ): Promise<PullReference[]> {
   const body = await bodyOf(
     lookup,
-    `/repos/${target}/pulls?head=${headOf(lookup)}&state=all&per_page=100`,
+    target,
+    `/pulls?head=${headOf(lookup)}&state=all&per_page=100`,
   );
 
   return listedPulls(body)

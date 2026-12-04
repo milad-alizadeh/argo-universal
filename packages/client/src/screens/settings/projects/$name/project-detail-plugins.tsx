@@ -9,7 +9,8 @@ export type OpenPluginPage = (pluginId: string, path: string) => void;
 
 type Read = ReadItem<ProjectDetailsItem>;
 
-type Row = { read: Read; rowKey: string; onOpen: OpenPluginPage | undefined };
+type Actions = { openPage?: OpenPluginPage; openAccounts?: () => void };
+type Row = { read: Read; rowKey: string; actions: Actions };
 
 // Each Plugin's rows together, in the order the Slot answered, so each Plugin gets one section.
 function byPlugin(items: readonly Read[]): [pluginId: string, read: Read[]][] {
@@ -28,12 +29,12 @@ function byPlugin(items: readonly Read[]): [pluginId: string, read: Read[]][] {
  */
 export function pluginSections(
   items: readonly Read[],
-  onOpen: OpenPluginPage | undefined,
+  actions: Actions,
 ): React.JSX.Element[] {
   return byPlugin(items).map(([pluginId, read]) => (
     <FieldGroup.Section key={pluginId} title={read[0]?.pluginName}>
       {read.map((row, index) =>
-        pluginRow({ read: row, rowKey: `${pluginId}-${index}`, onOpen }),
+        pluginRow({ read: row, rowKey: `${pluginId}-${index}`, actions }),
       )}
     </FieldGroup.Section>
   ));
@@ -44,7 +45,7 @@ function pluginRow(row: Row): React.JSX.Element {
   const { item } = row.read;
 
   return item.action ? (
-    drillInRow(row, item.action.path)
+    drillInRow(row, item.action)
   ) : (
     <FieldGroup.Value
       key={row.rowKey}
@@ -56,8 +57,8 @@ function pluginRow(row: Row): React.JSX.Element {
 
 // The row the item's `action` opens a page from, with the Plugin's own glyph when it sent one.
 function drillInRow(
-  { read, rowKey, onOpen }: Row,
-  path: string,
+  { read, rowKey, actions }: Row,
+  action: NonNullable<ProjectDetailsItem['action']>,
 ): React.JSX.Element {
   const { pluginId, item } = read;
 
@@ -67,7 +68,11 @@ function drillInRow(
       title={item.title}
       value={item.value}
       {...(item.icon && { leading: pluginSymbol(item.icon) })}
-      onPress={() => onOpen?.(pluginId, path)}
+      onPress={
+        'path' in action
+          ? () => actions.openPage?.(pluginId, action.path)
+          : actions.openAccounts
+      }
     />
   );
 }

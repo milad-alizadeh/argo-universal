@@ -61,3 +61,25 @@ export const CompactionStopped: Story = { args: compactionStoppedNotice };
 export const SkippedWhileOffline: Story = { args: skippedWhileOffline };
 
 export const SkippedWhileWaiting: Story = { args: skippedWhileWaiting };
+
+export const PiProviderRetriesFailed: Story = {
+  args: {
+    row: {
+      ...errorNotice.row,
+      title: 'Provider retries failed',
+      description:
+        '429 This request would exceed your account’s rate limit. Please try again later.',
+    },
+  },
+};
+
+export const GitHubAccessRequired: Story = {
+  args: {
+    row: {
+      ...warningNotice.row,
+      title: 'GitHub access required',
+      description:
+        'Review or extend GitHub access for arenaclub in Settings › Accounts.',
+    },
+  },
+};

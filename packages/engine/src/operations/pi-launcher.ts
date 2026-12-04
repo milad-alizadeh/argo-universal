@@ -1,16 +1,19 @@
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { argoInstructionsMarkdown } from '@repo/contracts/agents/argo-instructions';
 import { productCompatibility } from '@repo/contracts/product-identity';
-import { quote, type LauncherFile } from './launcher-file';
+import { quote, replaceFile, type LauncherFile } from './launcher-file';
+import { piRetryRelay } from './pi-retry-relay';
 
 const { environment, piExtension: extensionName } = productCompatibility;
+const relayName = 'argo-pi-retry-relay.mjs';
 
 /*
  * pi-acp starts `pi --mode rpc` and passes pi neither the Session's MCP servers nor an ACP system prompt (ADR-0053).
  * So a pi Session starts through this launcher, which loads an extension that adds both; a pi command the person set still runs.
  */
 const piLauncher = (directory: string): string => `#!/bin/sh
-exec "\${${environment.piCommand}:-pi}" -e ${quote(join(directory, extensionName))} "$@"
+exec ${quote(process.execPath)} ${quote(join(directory, relayName))} "\${${environment.piCommand}:-pi}" -e ${quote(join(directory, extensionName))} "$@"
 `;
 
 // Direct exposure declares `operation_run` to the model, so it needs no codemode script or tool search to reach the checklist Operations.
@@ -56,9 +59,15 @@ const piExtension = (directory: string): string =>
 // The files beside the \`argo\` launcher that start pi for a Session.
 export const piLauncherFiles = (directory: string): LauncherFile[] => [
   { name: extensionName, content: piExtension(directory), mode: 0o644 },
+  { name: relayName, content: piRetryRelay, mode: 0o644 },
   {
     name: productCompatibility.piLauncher,
     content: piLauncher(directory),
     mode: 0o755,
   },
 ];
+
+export function writePiLauncher(directory: string): void {
+  mkdirSync(directory, { recursive: true });
+  for (const file of piLauncherFiles(directory)) replaceFile(directory, file);
+}

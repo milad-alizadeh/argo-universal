@@ -10,7 +10,7 @@ it.each([
 ])(
   'reports a sign-in failure only for $result with signIn=$signIn',
   async ({ result, signIn, expected }) => {
-    const signInRequired = vi.fn<(sessionId: string) => void>();
+    const unavailable = vi.fn();
 
     const operations = {
       rows: async (): Promise<{ id: string }[]> => [{ id: 'github.discover' }],
@@ -20,10 +20,10 @@ it.each([
       }),
     };
 
-    await discoverPullRequests({ home: '', operations, signInRequired }, turn);
+    await discoverPullRequests({ home: '', operations, unavailable }, turn);
 
-    expect(signInRequired.mock.calls).toEqual(
-      expected ? [[turn.sessionId]] : [],
+    expect(unavailable.mock.calls.map(([id, kind]) => [id, kind])).toEqual(
+      expected ? [[turn.sessionId, 'sign-in']] : [],
     );
   },
 );

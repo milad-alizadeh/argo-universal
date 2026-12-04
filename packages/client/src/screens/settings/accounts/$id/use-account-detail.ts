@@ -6,6 +6,7 @@ import { errorToast } from '@repo/kit/error-toast';
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTRPC } from '#features/connection';
+import { usePluginEntries } from '#features/plugins';
 import { usePluginNames } from '../use-accounts';
 import type { AccountBorrower, AccountDetailLoad } from './account-detail-view';
 
@@ -13,6 +14,7 @@ export interface AccountDetail {
   // The Account's label, or its id until the Account loads.
   title: string;
   account: AccountDetailLoad;
+  manageUrl?: string;
 }
 
 const loading: AccountDetailLoad = { status: 'loading' };
@@ -47,10 +49,18 @@ function useAccountAnswers(accountId: string): AccountAnswers {
 export function useAccountDetail(accountId: string): AccountDetail {
   const answers = useAccountAnswers(accountId);
   const pluginName = usePluginNames();
+  const { plugins } = usePluginEntries();
+  const provider = plugins?.find(
+    ({ manifest }) => manifest.id === answers.account?.providedBy,
+  );
+  const manageUrl = provider?.manifest.contributes.accounts?.find(
+    ({ host }) => host === answers.account?.host,
+  )?.manageUrl;
 
   return {
     title: answers.account ? answers.account.label : accountId,
     account: toAccountLoad(answers, pluginName),
+    manageUrl,
   };
 }
 

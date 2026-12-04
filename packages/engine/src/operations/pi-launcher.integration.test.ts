@@ -119,3 +119,44 @@ it('leaves the checklist instruction out when the person turned it off', async (
 it('does nothing in a pi that Argo did not start', async () => {
   expect(await loadExtension({})).toEqual({ servers: {}, prompt: null });
 });
+
+it('passes the final provider error to pi-acp instead of reporting that retries resumed', async () => {
+  const directory = await writeLauncher();
+  const pi = join(directory, 'pi-stand-in');
+  const failure = '429 This request would exceed your account’s rate limit.';
+  const events = [
+    { type: 'auto_retry_start', attempt: 3, errorMessage: failure },
+    { type: 'auto_retry_end', success: false, finalError: failure },
+    { type: 'agent_settled' },
+    { type: 'auto_retry_end', success: true },
+  ];
+
+  await writeFile(
+    pi,
+    `#!/bin/sh\nprintf '%s\\n' ${events.map((event) => `'${JSON.stringify(event)}'`).join(' ')}\n`,
+    { mode: 0o755 },
+  );
+
+  const { stdout } = await run(
+    join(directory, productCompatibility.piLauncher),
+    ['--mode', 'rpc'],
+    { env: { PATH: process.env.PATH, ARGO_PI_COMMAND: pi } },
+  );
+
+  expect(
+    stdout
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line)),
+  ).toEqual([
+    events[0],
+    expect.objectContaining({
+      type: 'extension_ui_request',
+      method: 'notify',
+      notifyType: 'argo-provider-error',
+      message: failure,
+    }),
+    events[2],
+    events[3],
+  ]);
+});

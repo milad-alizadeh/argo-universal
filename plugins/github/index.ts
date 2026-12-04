@@ -1,6 +1,7 @@
 import type { Argo } from '@argo/plugin-kit';
 import { githubReadFetch } from './github-cli-reads';
 import { definePace } from './pace-page';
+import { registerProjectAccess } from './project-access';
 import { createAutoArchive } from './pull-auto-archive';
 import { createAutoFix } from './pull-auto-fix';
 import { defineAutomationReads } from './pull-automation-reads';
@@ -131,6 +132,7 @@ export function register(host: Argo): void {
   const pulls = createPulls(source, () => argo.changed());
 
   definePace(argo);
+  registerProjectAccess(host);
   registerOperations(argo, { source, pulls });
   registerFiles(argo, { source, pulls });
   registerChanges(argo, { source, pulls });

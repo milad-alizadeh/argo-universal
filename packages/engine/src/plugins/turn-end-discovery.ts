@@ -8,7 +8,12 @@ type Discovery = {
     rows: () => Promise<{ id: string }[]>;
     run: PluginOperationService['run'];
   };
-  signInRequired: (sessionId: string) => void;
+  unavailable: (
+    sessionId: string,
+    kind: 'sign-in' | 'access',
+    title: string,
+    description: string,
+  ) => void;
 };
 
 const discoverId = 'github.discover';
@@ -39,13 +44,28 @@ async function look(
   });
 
   if (
-    answer &&
-    typeof answer === 'object' &&
-    !Array.isArray(answer) &&
-    answer.result === 'unavailable' &&
-    answer.signIn === true
+    !answer ||
+    typeof answer !== 'object' ||
+    Array.isArray(answer) ||
+    answer.result !== 'unavailable'
   )
-    discovery.signInRequired(sessionId);
+    return;
+
+  if (answer.signIn === true)
+    discovery.unavailable(
+      sessionId,
+      'sign-in',
+      'GitHub sign-in required',
+      'Pull-request discovery could not run. Open Settings › Plugins › GitHub and choose Continue with GitHub.',
+    );
+
+  if (answer.access === true && typeof answer.message === 'string')
+    discovery.unavailable(
+      sessionId,
+      'access',
+      'GitHub access required',
+      answer.message,
+    );
 }
 
 /*

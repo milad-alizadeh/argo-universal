@@ -141,3 +141,11 @@ export const ShowsLoadingUntilTheServerAnswers: Story = {
     ).toBeNull();
   },
 };
+
+export const ReviewsGitHubAccess: Story = {
+  args: { onReviewAccess: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('link', { name: 'Review access' }));
+    await expect(args.onReviewAccess).toHaveBeenCalledOnce();
+  },
+};

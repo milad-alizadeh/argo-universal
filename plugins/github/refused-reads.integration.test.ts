@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { cliPath, cliTitle } from './github-cli-fixture';
 import { attach, changesOf } from './journey-calls-fixture';
-import { journey } from './journey-fixture';
+import { caller, journey } from './journey-fixture';
 import { openChanges, refreshed, tick } from './journey-watch-fixture';
 
 const slow = 60_000;
@@ -81,6 +81,92 @@ it(
     await expect(attach(run, '#12')).rejects.toThrow(
       /GitHub answered 403\..*OAuth App access restrictions.*SSO: required; url=https:\/\/github\.com\/orgs\/owner\/sso/s,
     );
+  },
+  slow,
+);
+
+it(
+  'names the repository owner and how to extend GitHub access after a refused attach',
+  async () => {
+    const run = await journey();
+
+    run.github.failWith.status = forbidden;
+    await expect(attach(run, '#12')).rejects.toThrow(
+      'Review or extend GitHub access for owner in Settings › Accounts.',
+    );
+
+    run.github.failWith.status = null;
+    await attach(run, '#12');
+    expect(await changesOf(run)).toMatchObject([{ stage: 'open' }]);
+  },
+  slow,
+);
+
+it(
+  'reports the repository access failure when it looks for the Session PR',
+  async () => {
+    const run = await journey();
+    run.github.failWith.status = forbidden;
+
+    await expect(
+      run.test.operations.run({ name: 'discover', params: {}, caller }),
+    ).resolves.toMatchObject({
+      result: 'unavailable',
+      access: true,
+      message: expect.stringContaining('GitHub access for owner'),
+    });
+  },
+  slow,
+);
+
+it(
+  'shows an Account action on Project details before anyone tries to attach',
+  async () => {
+    const run = await journey();
+    run.github.failWith.status = forbidden;
+    const controller = new AbortController();
+
+    try {
+      const rows = run.test.slotItems(
+        {
+          slotId: 'argo/project/details/v1',
+          contexts: [{ projectId: caller.projectId }],
+        },
+        { signal: controller.signal },
+      );
+
+      expect((await rows.next()).value).toMatchObject({
+        [caller.projectId]: {
+          items: expect.arrayContaining([
+            expect.objectContaining({
+              pluginId: 'github',
+              item: {
+                title: 'GitHub access required',
+                value: 'owner',
+                action: { openAccounts: true },
+              },
+            }),
+          ]),
+        },
+      });
+    } finally {
+      controller.abort();
+    }
+  },
+  slow,
+);
+
+it(
+  'marks an attached PR as needing access when GitHub refuses a refresh',
+  async () => {
+    const run = await journey();
+    await attach(run, '#12');
+    run.github.failWith.status = forbidden;
+    await refreshed(run);
+
+    expect(await changesOf(run)).toMatchObject([
+      { stage: 'open', stale: 'access' },
+    ]);
   },
   slow,
 );

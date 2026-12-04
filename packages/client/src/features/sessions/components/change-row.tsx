@@ -2,6 +2,7 @@ import { Text } from '@repo/kit/primitives/content/text';
 import { Tooltip } from '@repo/kit/primitives/overlays/tooltip';
 import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
+import { useNavigate } from '#lib/product/navigation/navigation';
 import { ChangeChecks } from './change-checks-popover';
 import { ChangeDiffTotal } from './change-diff-total';
 import { ChangeContextMenu, ChangeMenu } from './change-row-menu';
@@ -100,10 +101,34 @@ const rateLimitedPart = (): ReactElement => (
   </View>
 );
 
+function GitHubAccessRequired({
+  repository,
+}: Pick<SessionPullRequest, 'repository'>): ReactElement {
+  const navigate = useNavigate();
+  const owner = repository?.split('/')[0];
+
+  return (
+    <Pressable
+      role="link"
+      className="ml-auto web:hover:underline"
+      onPress={() => navigate('/settings/accounts')}
+    >
+      <Text role="secondary" tone="muted">
+        {owner
+          ? `GitHub access required for ${owner}`
+          : 'GitHub access required'}
+      </Text>
+    </Pressable>
+  );
+}
+
 function trailingPart(
   change: SessionPullRequest,
   onOpen: () => void,
 ): ReactElement | undefined {
+  if (change.stale === 'access')
+    return <GitHubAccessRequired repository={change.repository} />;
+
   if (change.stale === 'signIn')
     return (
       <View className="ml-auto">

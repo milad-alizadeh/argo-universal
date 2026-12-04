@@ -10,6 +10,7 @@ import { chosenAccounts } from './project-detail-accounts-fixtures';
 import { newSessionBranches } from './project-detail-new-sessions-fixtures';
 import {
   longPathProject,
+  githubAccessItem,
   pluginItems,
 } from './project-detail-plugins-fixtures';
 import { projectRunSettings } from './project-detail-run-settings-fixtures';
@@ -92,4 +93,8 @@ export const Missing: Story = {
 
 export const RunSettings: Story = {
   args: { runSettings: { entries: projectRunSettings, onSave: fn() } },
+};
+
+export const GitHubAccess: Story = {
+  args: { pluginItems: [githubAccessItem], onOpenAccounts: fn() },
 };
