@@ -100,12 +100,14 @@ function registerLinkMarks(argo: Argo, pulls: Pulls): void {
   );
 }
 
-function registerRowItems(argo: Argo, { source, pulls }: Parts): void {
-  const shown = pulls.slot();
-
-  // The pull requests of a Session on its row, before the Issues (ADR-0035), from the record the Changes read too.
+/*
+ * The pull requests of a Session on its row, before the Issues (ADR-0035), from the record the Changes read too. A row
+ * never asks GitHub (ADR-0052): the open Session's Changes and the Watch keep the record, so a sidebar of many Sessions
+ * spends no rate limit.
+ */
+function registerRowItems(argo: Argo, { source }: Parts): void {
   argo.slots.register('argo/session/row/v1', async ({ contexts }) =>
-    rowItemsBySession(await shown(await linksOf(source, contexts))),
+    rowItemsBySession(await source.records.of(await linksOf(source, contexts))),
   );
 }
 
@@ -120,7 +122,7 @@ function registerWatch(argo: Argo, { source, pulls }: Parts): void {
 
 /*
  * Every part of the Plugin reads GitHub through the one `fetch` that falls back to the GitHub CLI, so a repository in an
- * organization that has not approved Argo's app still reads. Only `GET /repos/` reads are diverted; writes stay on the
+ * organization that has not approved Argo's app still reads. Every REST `GET` is diverted; GraphQL and writes stay on the
  * Project's Account.
  */
 export function register(host: Argo): void {

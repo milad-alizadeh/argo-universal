@@ -2,7 +2,6 @@ import { expect, it } from 'vitest';
 import {
   attached,
   automationOf,
-  graphqlOrder,
   mergeOf,
   pullOf12,
   refresh,
@@ -145,10 +144,16 @@ it(
     for (const on of [true, false]) {
       await tap(run, { kind: 'merge', on });
 
-      const order = graphqlOrder(run);
+      const calls = run.github.requests.map(({ path, body }) =>
+        path === '/graphql' && body.includes('mutation') ? 'write' : path,
+      );
 
-      expect(order.at(-1)).toBe('read');
-      expect(order.at(-2)).toBe('write');
+      const written = calls.lastIndexOf('write');
+
+      expect(written).toBeGreaterThanOrEqual(0);
+      expect(calls.slice(written + 1)).toContain(
+        '/repos/owner/repository/pulls/12',
+      );
     }
   },
   slow,

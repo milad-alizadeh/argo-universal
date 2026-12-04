@@ -17,6 +17,8 @@ export type Pulls = {
     sessionIds: readonly string[],
     validated?: ValidatedPull,
   ) => Promise<void>;
+  // Asks GitHub for these pull requests only and keeps what it answers, for a Watch turn that needs no others.
+  read: (links: readonly PullKey[]) => Promise<void>;
   // Says what the Slots show changed, after a sync that already read all there is to read.
   changed: () => void;
   // One Slot's answers. A Slot answers at once and is asked again when a sync changed what is kept.
@@ -109,6 +111,7 @@ export function createPulls(source: ChangesSource, say: () => void): Pulls {
         kind: 'sync',
         validated,
       }),
+    read: async (links) => state.refreshes.run(links, { kind: 'sync' }),
     slot: () => slotOf(state),
   };
 }

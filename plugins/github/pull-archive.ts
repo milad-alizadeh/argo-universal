@@ -2,7 +2,7 @@ import type { Argo } from '@argo/plugin-kit';
 import type { ArchiveStore } from './pull-archive-store';
 import type { AutomationState } from './pull-automation';
 import type { Fresh } from './pull-automations';
-import { freshReads } from './pull-fresh';
+import { freshUnsettled } from './pull-fresh';
 import type { PullInfo } from './pull-info';
 import { sameLink } from './pull-kept';
 import type { Known } from './pull-known';
@@ -28,7 +28,7 @@ const isOver = ({ data, failure }: Known<PullInfo>): boolean =>
 
 // Every pull request attached to the Session must be Merged or Closed; one not known to be is waited for.
 async function settled(fresh: Fresh, link: PullLink): Promise<boolean> {
-  const reads = await freshReads(fresh, link.sessionId);
+  const reads = await freshUnsettled(fresh, link);
 
   return (
     reads.some((read) => sameLink(read.link, link)) &&

@@ -48,6 +48,9 @@ export const rateLimited = (message: string): boolean =>
 
 type Reply = NonNullable<Awaited<ReturnType<Fetch>>>;
 
+// The header that carries why the GitHub CLI could not read, so a refusal names both logins' answers.
+export const cliReasonHeader = 'x-argo-github-cli-refused';
+
 // One header of an answer, its name in lower case.
 export type HeaderOf = (name: string) => string | undefined;
 
@@ -106,11 +109,18 @@ function reasonOf(reply: Reply): string {
   return parts.length > 0 ? ` ${parts.join('. ')}` : '';
 }
 
+// Why the GitHub CLI could not read in the Account's place, when the Account was refused; empty when it was not asked.
+export function cliReasonOf(reply: Reply): string {
+  const reason = headerOf(reply)(cliReasonHeader);
+
+  return reason ? ` The GitHub CLI could not read it either: ${reason}.` : '';
+}
+
 // A 401 and a 404 already say what to do; any other refusal also says why GitHub gave it.
 const refusalText = (reply: Reply, subject: string): string =>
   refusals.has(reply.status)
-    ? refusalMessage(reply.status, subject)
-    : `${refusalMessage(reply.status, subject)}${reasonOf(reply)}`;
+    ? `${refusalMessage(reply.status, subject)}${cliReasonOf(reply)}`
+    : `${refusalMessage(reply.status, subject)}${reasonOf(reply)}${cliReasonOf(reply)}`;
 
 const refusalOf = (reply: Reply, subject: string): Error =>
   new Error(

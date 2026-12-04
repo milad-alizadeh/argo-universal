@@ -1,6 +1,6 @@
 import type { Argo } from '@argo/plugin-kit';
 import { valueAt, type Json } from './json';
-import { githubHost, signInMessage } from './pull-reads';
+import { cliReasonOf, githubHost, signInMessage } from './pull-reads';
 import type { PullReference } from './pull-reference';
 
 type Fetch = Argo['fetch'];
@@ -27,12 +27,17 @@ export type Lookup = {
   branch: string;
 };
 
-const refusalOf = (status: number): Unavailable | null => {
-  if (status === okStatus) return null;
+type Reply = NonNullable<Awaited<ReturnType<Fetch>>>;
 
-  return status === unauthorizedStatus
+const refusalOf = (reply: Reply): Unavailable | null => {
+  if (reply.status === okStatus) return null;
+
+  return reply.status === unauthorizedStatus
     ? new Unavailable(signInMessage, true)
-    : new Unavailable(`GitHub answered ${status}.`, false);
+    : new Unavailable(
+        `GitHub answered ${reply.status}.${cliReasonOf(reply)}`,
+        false,
+      );
 };
 
 async function bodyOf(
@@ -48,7 +53,7 @@ async function bodyOf(
 
   if (!reply) throw new Unavailable(signInMessage, true);
 
-  const refusal = refusalOf(reply.status);
+  const refusal = refusalOf(reply);
 
   if (refusal) throw refusal;
 
