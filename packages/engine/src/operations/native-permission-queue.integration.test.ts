@@ -30,7 +30,11 @@ it('queues Argo requests in order and exposes only the next request after the fi
     }),
   ]);
 
-  const secondRow = await nextOperationRow(events, first.request.toolCallId);
+  const secondRow = await nextOperationRow(
+    events,
+    changeAgentAccess.id,
+    first.request.toolCallId,
+  );
   const secondToolCallId = secondRow.toolCallId;
 
   const snapshot = await waitForAcpSnapshot(
