@@ -7,9 +7,14 @@ const DiffRequest = z.object({
   id: z.number(),
   params: z.object({
     path: z.literal('session.diff'),
-    input: z.object({ cursor: z.number().optional() }),
+    input: z.object({
+      path: z.literal('greeting.txt'),
+      cursor: z.number().optional(),
+    }),
   }),
 });
+
+const RequestBatch = z.union([z.array(z.unknown()), z.looseObject({})]);
 
 const DiffReply = z.looseObject({
   id: z.number(),
@@ -25,7 +30,9 @@ function readMessage<Result>(
   schema: z.ZodType<Result>,
   message: string | Buffer,
 ): Result | undefined {
-  if (typeof message !== 'string' || !message.startsWith('{')) return;
+  if (typeof message !== 'string') return;
+
+  if (!message.startsWith('{') && !message.startsWith('[')) return;
 
   return schema.safeParse(JSON.parse(message)).data;
 }
@@ -36,9 +43,13 @@ function withContinuation(app: WebSocketRoute): void {
   const reads = new Map<number, number>();
 
   app.onMessage((message) => {
-    const read = readMessage(DiffRequest, message);
+    const requests = readMessage(RequestBatch, message);
 
-    if (read) reads.set(read.id, read.params.input.cursor ?? 0);
+    for (const request of Array.isArray(requests) ? requests : [requests]) {
+      const { data } = DiffRequest.safeParse(request);
+
+      if (data) reads.set(data.id, data.params.input.cursor ?? 0);
+    }
 
     server.send(message);
   });
