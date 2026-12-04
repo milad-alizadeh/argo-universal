@@ -86,8 +86,9 @@ interface Stream {
 const stream: Stream = { send: null, view: null };
 
 // What the Session's Feed store does with each chunk: a new view that keeps the items the chunk did not change.
-function viewAfter(chunks: number): FeedView {
-  const next = toFeedView([...longTail, answerAfter(chunks)], longSnapshot);
+function viewAfter(chunks: number, withHistory: boolean): FeedView {
+  const history = withHistory ? longTail : [];
+  const next = toFeedView([...history, answerAfter(chunks)], longSnapshot);
   stream.view = stream.view ? keepUnchangedItems(stream.view, next) : next;
 
   return stream.view;
@@ -96,7 +97,11 @@ function viewAfter(chunks: number): FeedView {
 const renders = renderCounter();
 
 // The Long Feed with one answer that grows by a paragraph each time the story sends a chunk.
-function StreamingFeed(): React.JSX.Element {
+function StreamingFeed({
+  withHistory = true,
+}: {
+  withHistory?: boolean;
+}): React.JSX.Element {
   const [chunks, setChunks] = useState(1);
   useEffect(() => {
     stream.send = (): void => setChunks((sent) => sent + 1);
@@ -111,7 +116,7 @@ function StreamingFeed(): React.JSX.Element {
     <Profiler id={renders.id} onRender={renders.onRender}>
       <Feed
         {...feedArgs}
-        items={viewAfter(chunks).items}
+        items={viewAfter(chunks, withHistory).items}
         liveHeader={workingHeader}
         now={liveHeaderNow}
       />
@@ -208,21 +213,52 @@ export const AGrowingAnswerGlidesOncePerChunkAndStaysAtTheEnd: Story = {
   },
 };
 
+async function expectGlidedMovement(moves: Moves): Promise<void> {
+  await expect(moves.up).toBeGreaterThan(1);
+  await expect(moves.down).toBeLessThan(1);
+  await expect(moves.biggestUp).toBeLessThan(moves.up / 2);
+}
+
 export const TheTextAboveAGrowingAnswerOnlyMovesUpAndInSteps: Story = {
   render: () => <StreamingFeed />,
   play: async ({ canvas, canvasElement }) => {
-    const reader = await openAtEnd(canvas, canvasElement);
-    const { element } = await markSettledMiddleOfView(reader.scroll);
+    const { scroll } = await openAtEnd(canvas, canvasElement);
+    const { element } = await markSettledMiddleOfView(scroll);
 
     const moves = await movesDuring(element, () => stream.send?.());
 
     await canvas.findByText(paragraph(1));
-    // The Feed followed the chunk: the row above it moved up.
-    await expect(moves.up).toBeGreaterThan(1);
-    // It never moved down first: the glide starts in the frame the list follows in, not before it or after.
-    await expect(moves.down).toBeLessThan(1);
-    // It glided there: no one frame carried most of the way.
-    await expect(moves.biggestUp).toBeLessThan(moves.up / 2);
+    await expectGlidedMovement(moves);
+  },
+};
+
+export const TheFirstOverflowGlides: Story = {
+  render: () => (
+    <div data-testid="short-feed" style={{ height: '100%', display: 'flex' }}>
+      <StreamingFeed withHistory={false} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const { scroll } = await openAtEnd(canvas, canvasElement);
+    const firstParagraph = await canvas.findByText(paragraph(0));
+    await afterTwoFrames();
+
+    // Measure the content with the Feed constrained, then leave less room than the next paragraph needs.
+    const frame = canvas.getByTestId('short-feed');
+    const measurementHeight = 80;
+    const spaceBeforeOverflow = 14;
+    frame.style.height = `${measurementHeight}px`;
+    await afterTwoFrames();
+    await expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
+    frame.style.height = `${scroll.scrollHeight + spaceBeforeOverflow}px`;
+    await afterTwoFrames();
+    await expect(scroll.scrollTop).toBe(0);
+
+    const moves = await movesDuring(firstParagraph, () => stream.send?.());
+
+    await canvas.findByText(paragraph(1));
+    await expect(scroll.scrollTop).toBeGreaterThan(0);
+    await expectGlidedMovement(moves);
   },
 };
 
@@ -238,6 +274,26 @@ export const AReaderAwayFromTheEndSeesNoGlide: Story = {
     await afterTwoFrames();
 
     await expect(reader.glides()).toBe(0);
+  },
+};
+
+export const TheFirstChunkAfterJumpingToLatestGlides: Story = {
+  render: () => <StreamingFeed />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const reader = await openAtEnd(canvas, canvasElement);
+    await scrollAwayFromEnd(canvas, reader.scroll);
+    const jump = canvas.getByRole('button', { name: 'Jump to latest' });
+
+    await userEvent.click(jump);
+    await waitFor(() => expect(scrolledToEnd(reader.scroll)).toBe(true));
+    await waitFor(() => expect(jump).not.toBeInTheDocument());
+    const firstParagraph = await canvas.findByText(paragraph(0));
+    await afterTwoFrames();
+
+    const moves = await movesDuring(firstParagraph, () => stream.send?.());
+
+    await canvas.findByText(paragraph(1));
+    await expectGlidedMovement(moves);
   },
 };
 

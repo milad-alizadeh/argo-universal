@@ -75,22 +75,11 @@ function startReading(row: WrittenRow, writing: boolean): void {
   row.height.set(writing ? heightOf(row) : 0);
 }
 
-/*
- * Whether the Feed may glide, where the UI thread reads it: it follows its end, and motion is not reduced. A Feed
- * that stops following forgets the row's height, so what the row grew by while the reader was away is never glided.
- */
-function useMayGlideValue(
-  follows: boolean,
-  height: SharedValue<number>,
-): SharedValue<boolean> {
+// Whether the Feed can glide, where the UI thread reads it.
+function useMayGlideValue(follows: boolean): SharedValue<boolean> {
   const reduced = useReducedMotionNow();
   const may = useSharedValue(false);
-  useEffect(() => {
-    const now = follows && !reduced;
-    may.set(now);
-
-    if (!now) height.set(0);
-  }, [follows, height, may, reduced]);
+  useEffect(() => may.set(follows && !reduced), [follows, may, reduced]);
 
   return may;
 }
@@ -116,13 +105,20 @@ function useGlide({
   const height = useSharedValue(0);
   const writing = useSharedValue(false);
   const offset = useSharedValue(0);
-  const may = useMayGlideValue(follows, height);
+  const may = useMayGlideValue(follows);
 
   useAnimatedReaction(
-    () => scroll?.get() ?? 0,
+    () => (may.get() ? (scroll?.get() ?? 0) : null),
     (now, before) => {
-      if (!may.get() || !writing.get()) return;
+      if (now === null) {
+        height.set(0);
 
+        return;
+      }
+
+      if (!writing.get()) return;
+
+      // Read the height as soon as the reader returns. The next scroll can then glide the growth that caused it.
       const grown = growthOf({ view, height, writing });
 
       if (before !== null && now > before && grown > 0)
