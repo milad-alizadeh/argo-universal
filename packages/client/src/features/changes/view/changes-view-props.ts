@@ -32,7 +32,7 @@ export interface ChangesDiffReads {
   onLoadDiff: (path: string, pages: number) => void;
 }
 
-export type UseChangesDiffs = (paths: readonly string[]) => ChangesDiffReads;
+type UseChangesDiffs = (paths: readonly string[]) => ChangesDiffReads;
 
 export interface ChangesViewProps {
   comparison: ChangesComparison;
