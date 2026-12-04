@@ -1,3 +1,4 @@
+import { experimental_createQueryPersister } from '@tanstack/query-persist-client-core';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { refreshSessionList } from './refresh-session-list';
@@ -94,5 +95,60 @@ describe('refreshing the Sessions list for a live update', () => {
     await refreshed;
 
     expect(listedTitles(held.client)).toStrictEqual([liveTitle]);
+  });
+
+  it('leaves nothing uncaught when it cancels the fetch the Device copy restore started', async () => {
+    const stored = new Map<string, string>();
+
+    stored.set(
+      ['kept', JSON.stringify(listKey)].join('-'),
+      JSON.stringify({
+        queryKey: listKey,
+        queryHash: JSON.stringify(listKey),
+        buster: '',
+        state: { data: ['kept on the Device'], dataUpdatedAt: 1 },
+      }),
+    );
+
+    const persister = experimental_createQueryPersister({
+      prefix: 'kept',
+      // The copy's age is fixed; it is never too old to restore.
+      maxAge: Number.POSITIVE_INFINITY,
+      storage: {
+        getItem: async (key): Promise<string | null> => stored.get(key) ?? null,
+        setItem: async (key, value): Promise<void> =>
+          void stored.set(key, value),
+        removeItem: async (key): Promise<void> => void stored.delete(key),
+      },
+    });
+
+    const held = heldSessionList();
+
+    new QueryObserver(held.client, {
+      queryKey: listKey,
+      queryFn: ({ signal }): Promise<string[]> =>
+        new Promise<string[]>((resolve, reject): void => {
+          signal.addEventListener('abort', (): void => reject(signal.reason));
+          setTimeout((): void => resolve([liveTitle]), 50);
+        }),
+      persister: persister.persisterFn,
+      staleTime: 0,
+    }).subscribe((): void => {});
+
+    const uncaught: unknown[] = [];
+    const onUncaught = (reason: Error): number => uncaught.push(reason);
+
+    process.on('unhandledRejection', onUncaught);
+    // The restore reads the copy, then asks the Server in the background.
+    await new Promise<void>((resolve): void => {
+      setTimeout(resolve, 10);
+    });
+    await refreshSessionList(held.client, listFilter);
+    await new Promise<void>((resolve): void => {
+      setTimeout(resolve, 100);
+    });
+    process.off('unhandledRejection', onUncaught);
+
+    expect(uncaught).toStrictEqual([]);
   });
 });
