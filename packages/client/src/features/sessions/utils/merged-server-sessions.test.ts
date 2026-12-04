@@ -109,6 +109,7 @@ describe('mergeServerSessions', () => {
       serverId: 'mini',
       sessions: [session('voice', 70), session('lights', 10)],
     };
+
     const macbook = {
       serverId: 'macbook',
       sessions: [session('perf', 90), session('chore', 60)],
