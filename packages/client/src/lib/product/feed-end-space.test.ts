@@ -3,8 +3,7 @@ import { feedEndSpace } from './feed-end-space';
 
 describe('Feed end clearance', () => {
   test('keeps the last row above the measured phone tray during a Conversation', () => {
-    // The Composer and tray cover 128 points. The card fade starts 82 points
-    // from the bottom, inside that cover.
+    // The card fade starts 82 points from the bottom, inside the 128-point Composer and tray.
     expect(
       feedEndSpace({
         cover: 128,

@@ -152,16 +152,12 @@ export function useComposerFade(atEnd: boolean): ComposerFade {
   const jumpHeight = useJumpToLatestHeight();
   const phoneSession = Platform.OS !== 'web' && !wide && pills !== undefined;
 
-  if (phoneSession && !atEnd) {
+  if (phoneSession && (!atEnd || pills)) {
     return {
-      inset: floatingBottom + jumpHeight,
+      inset: atEnd ? composerTop : floatingBottom + jumpHeight,
       depth,
       gradual: sessionFade?.gradual,
     };
-  }
-
-  if (phoneSession && pills) {
-    return { inset: composerTop, depth, gradual: sessionFade?.gradual };
   }
 
   return sessionFade ?? { inset: composerTop, depth };
