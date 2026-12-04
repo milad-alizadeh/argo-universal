@@ -6,13 +6,7 @@ import type {
 } from '@repo/contracts/plugins/page-draw';
 import { hashKey, type QueryClient } from '@tanstack/react-query';
 import type { DrawTracking } from './draw-tracking';
-import {
-  keptAfter,
-  keptOf,
-  shownOf,
-  type Kept,
-  type KeptPage,
-} from './page-answer';
+import { keptAfter, shownOf, type KeptPage } from './page-answer';
 import { treeKey } from './page-keys';
 
 // The one call the cache makes: a draw of an address, naming what it keeps. tRPC in the App, a function in tests.
@@ -20,7 +14,7 @@ export type DrawPage = (request: DrawRequest) => Promise<DrawAnswer>;
 
 const requestOf = (
   address: PageAddress,
-  kept: Kept | undefined,
+  kept: KeptPage | undefined,
   how: DrawOptions,
 ): DrawRequest => ({
   ...address,
@@ -65,13 +59,13 @@ export class TreeDraws {
       await this.paint(address, how);
     } finally {
       this.tracking.end(key);
-    }
 
-    if (this.tracking.takeMarked(key))
-      void this.client.invalidateQueries(
-        { queryKey, exact: true },
-        { cancelRefetch: false },
-      );
+      if (this.tracking.takeMarked(key))
+        void this.client.invalidateQueries(
+          { queryKey, exact: true },
+          { cancelRefetch: false },
+        );
+    }
   }
 
   // The tree drawn, unless an optimistic patch or other pages landed meanwhile.
@@ -93,7 +87,7 @@ export class TreeDraws {
     how: DrawOptions = {},
   ): Promise<KeptPage> {
     const before = this.client.getQueryData<KeptPage>(treeKey(address));
-    const answer = await this.draw(requestOf(address, keptOf(before), how));
+    const answer = await this.draw(requestOf(address, before, how));
 
     return keptAfter(before, answer);
   }

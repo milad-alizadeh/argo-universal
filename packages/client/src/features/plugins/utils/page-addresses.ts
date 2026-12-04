@@ -8,16 +8,19 @@ import { loadMoreAt } from '@repo/contracts/plugins/page-calls';
 import type { WireNode } from '@repo/contracts/plugins/wire';
 import {
   hashKey,
+  queryOptions,
   replaceEqualDeep,
+  type DataTag,
   type QueryClient,
   type QueryKey,
+  type UnusedSkipTokenOptions,
 } from '@tanstack/react-query';
 import { AskedStates } from './asked-states';
 import { DrawTracking } from './draw-tracking';
 import { LiveBackoff } from './live-backoff';
 import { followLive, type FollowPage } from './live-follow';
 import { patchedAnswer, patchedAt, unpatchedAt } from './optimistic-patch';
-import { keptOf, treePacing, type KeptPage, type Kept } from './page-answer';
+import { PageDrawError, treePacing, type KeptPage } from './page-answer';
 import { stateKey, treeKey, type PageOpening } from './page-keys';
 import { StaleMarker } from './stale-marker';
 import { TreeDraws, type DrawPage } from './tree-draws';
@@ -26,9 +29,11 @@ export type { KeptPage } from './page-answer';
 
 export type { PageOpening } from './page-keys';
 
-type QueryOptions<Data> = { queryKey: QueryKey; queryFn: () => Promise<Data> };
+type TreeOptions = UnusedSkipTokenOptions<KeptPage> & {
+  queryKey: DataTag<QueryKey, KeptPage, Error>;
+};
 
-type TreeOptions = QueryOptions<KeptPage> & typeof treePacing;
+type QueryOptions<Data> = { queryKey: QueryKey; queryFn: () => Promise<Data> };
 
 // Page state is never asked for: it is what the cache last remembered, or none.
 type StateOptions = QueryOptions<PageState> & {
@@ -37,6 +42,7 @@ type StateOptions = QueryOptions<PageState> & {
 };
 
 const noState: PageState = {};
+const transportRetries = 3;
 
 /*
  * Everything the App knows about its Page addresses (ADR-0050), kept in TanStack Query: each address's tree, hash
@@ -77,10 +83,7 @@ export class PageAddresses {
    * not read from the cache here, so options a render keeps change with the address.
    */
   public tree(opening: PageOpening, pageState: PageState): TreeOptions {
-    return {
-      ...this.treeAt(this.addressOf(opening, pageState)),
-      ...treePacing,
-    };
+    return this.treeAt(this.addressOf(opening, pageState));
   }
 
   /*
@@ -142,21 +145,13 @@ export class PageAddresses {
     key: string,
     next: PageState,
   ): Promise<void> {
-    const before = this.shown(opening);
-    const tree = this.treeAt(this.addressOf(opening, next));
+    const tree = this.treeAt(
+      this.addressOf(opening, next),
+      this.shown(opening),
+    );
 
     try {
-      await this.client.fetchQuery({
-        ...tree,
-        queryFn: async () => {
-          const answer = await tree.queryFn();
-
-          // The first draw at a new address can still reuse nodes from the tree on screen.
-          return before && answer.ok
-            ? { ...answer, root: replaceEqualDeep(before, answer.root) }
-            : answer;
-        },
-      });
+      await this.client.fetchQuery(tree);
     } catch (error) {
       this.asked.landed(key, next);
 
@@ -216,15 +211,26 @@ export class PageAddresses {
     return { ...opening, pageState };
   }
 
-  private keptAt(address: PageAddress): Kept | undefined {
-    return keptOf(this.client.getQueryData<KeptPage>(treeKey(address)));
+  private keptAt(address: PageAddress): KeptPage | undefined {
+    return this.client.getQueryData<KeptPage>(treeKey(address));
   }
 
-  private treeAt(address: PageAddress): QueryOptions<KeptPage> {
-    return {
+  private treeAt(address: PageAddress, previousRoot?: WireNode): TreeOptions {
+    return queryOptions({
       queryKey: treeKey(address),
-      queryFn: () => this.draws.refreshed(address),
-    };
+      queryFn: async () => {
+        const answer = await this.draws.refreshed(address);
+
+        // A new state of this Page can reuse the nodes that are still on screen.
+        return previousRoot
+          ? { ...answer, root: replaceEqualDeep(previousRoot, answer.root) }
+          : answer;
+      },
+      // A reported Loader failure can respond to the next refresh. Only transport errors retry this draw.
+      retry: (count, error) =>
+        !(error instanceof PageDrawError) && count < transportRetries,
+      ...treePacing,
+    });
   }
 }
 

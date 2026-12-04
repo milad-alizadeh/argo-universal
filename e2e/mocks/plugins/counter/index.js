@@ -41,6 +41,7 @@ function Counter({ projectId, sessionId, state, to }) {
       <Button label="Open details" onPress={to.set({ view: 'details' })} />
       <Button label="Open item" onPress={to.set({ view: 'item' })} />
       <StartSession projectId={projectId} />
+      <Button label="Open redraw fixture" onPress={to.go('/redraw')} />
     </Stack>
   );
 }
@@ -97,6 +98,10 @@ function defineCard(argo) {
 export function register(argo) {
   registerQueueHook(argo);
   defineCounter(argo);
+  argo.pages.define('/redraw', {
+    load: () => null,
+    render: () => <Text>Redraw fixture</Text>,
+  });
   defineCard(argo);
   argo.slots.register('argo/project/details/v1', projectRows);
   argo.slots.register('argo/session/row/v1', rowItems);
