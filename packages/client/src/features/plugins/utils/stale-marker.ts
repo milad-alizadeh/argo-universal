@@ -7,6 +7,7 @@ import { staleFilters } from './page-keys';
 export class StaleMarker {
   public constructor(
     private readonly client: QueryClient,
+    private readonly serverId: string,
     private readonly tracking: DrawTracking,
   ) {}
 
@@ -16,7 +17,7 @@ export class StaleMarker {
    * before the change, so it is left to finish and then marked again.
    */
   public mark(mark: StaleMark): void {
-    for (const filter of staleFilters(mark)) {
+    for (const filter of staleFilters(this.serverId, mark)) {
       for (const query of this.client.getQueryCache().findAll(filter))
         this.markWhenLanded(query);
 

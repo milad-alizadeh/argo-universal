@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type * as React from 'react';
 import { useMemo } from 'react';
 import { useBlobRead } from '#features/connection';
+import { useServerScope } from '#lib/product/server-scope';
 import { blobTextQuery, createBlobTextReader } from '../api/blob-text-query';
 import { fullOutputBlobIds, withFullOutput } from '../view/full-tool-output';
 import { FullToolOutputContext } from './full-tool-output-context';
@@ -10,10 +11,11 @@ import { FullToolOutputContext } from './full-tool-output-context';
 // The text of one Blob, read when an opened row asks and not before.
 function useBlobText(blobId: string | undefined): string | undefined {
   const blobRead = useBlobRead();
+  const serverId = useServerScope().id;
   const read = useMemo(() => createBlobTextReader(blobRead), [blobRead]);
 
   return useQuery({
-    ...blobTextQuery(read, blobId ?? ''),
+    ...blobTextQuery(serverId, read, blobId ?? ''),
     enabled: blobId !== undefined,
   }).data;
 }

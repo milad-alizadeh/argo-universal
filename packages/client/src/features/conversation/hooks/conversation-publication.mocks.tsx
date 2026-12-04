@@ -9,6 +9,7 @@ import {
   TRPCProvider,
   type Connection,
 } from '#features/connection';
+import { ownServerId } from '#lib/product/server-scope';
 import { ConversationEdge } from '../components/conversation-edge/conversation-edge';
 import { sessionConversation } from '../utils/session-conversation';
 import {
@@ -106,6 +107,7 @@ export function ConversationPublicationPreview({
         <TRPCProvider
           trpcClient={fixture.client}
           queryClient={fixture.queryClient}
+          keyPrefix={ownServerId}
         >
           <ConversationIndicators />
         </TRPCProvider>

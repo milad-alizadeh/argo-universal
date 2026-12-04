@@ -71,7 +71,12 @@ it('reads the whole output of a tool call from the Server, once, and keeps it', 
   };
 
   const queryClient = new QueryClient();
-  const query = blobTextQuery(createBlobTextReader(counting), blobId);
+
+  const query = blobTextQuery(
+    'server-1',
+    createBlobTextReader(counting),
+    blobId,
+  );
 
   const first = await queryClient.fetchQuery(query);
   const again = await queryClient.fetchQuery(query);

@@ -4,8 +4,9 @@ import {
   type PersistedQuery,
   experimental_createQueryPersister,
 } from '@tanstack/query-persist-client-core';
+import { hashKey, notifyManager } from '@tanstack/react-query';
 import { keptForMs } from '../../kept-for';
-import { loadingTreeKeyPrefix } from '../../query-cache';
+import { loadingTreesKey } from '../plugins/utils/page-keys';
 
 /*
  * Where one Server's cache is kept on the Device (ADR-0045, amended 2026-11-24): TanStack's per-query persister over
@@ -13,8 +14,8 @@ import { loadingTreeKeyPrefix } from '../../query-cache';
  * its own under the Server's prefix, so one write is one query and a wipe is every key under the prefix.
  */
 
-// Raised when the shape of a kept query changes, so an older copy is dropped rather than misread.
-const buster = '1';
+// Raised when the shape of a kept query changes, so an older copy is dropped rather than misread. 2: every key starts with its Server's id.
+const buster = '2';
 
 // A Server's keys, whatever its id holds; the colon ends the id, so no Server's prefix starts another's.
 const prefixOf = (serverId: string): string =>
@@ -101,7 +102,7 @@ async function sameSkeleton(key: string, value: string): Promise<boolean> {
 // A persister belongs to the pairing it opened with, including callbacks that run after a re-pair.
 export function serverCacheStorage(serverId: string): PersisterStorage {
   const prefix = prefixOf(serverId);
-  const skeleton = `${prefix}-["${loadingTreeKeyPrefix[0]}",`;
+  const skeleton = `${prefix}-${hashKey(loadingTreesKey(serverId)).slice(0, -1)},`;
   const cache = cacheOf(serverId);
   const { generation } = cache;
 
@@ -159,18 +160,50 @@ interface PersisterOptions {
   serialize?: (kept: PersistedQuery) => string;
 }
 
+type QueryPersister = ReturnType<typeof experimental_createQueryPersister>;
+
+const ignore = (): void => {};
+
+/*
+ * A query restored from the Device is asked again when it is stale, as TanStack's `refetchOnRestore` does, except
+ * that this ask handles its own rejection. TanStack's leaves `query.fetch()` unhandled (5.108 still does), and when
+ * another read of the query is already in flight that call hands back the read's own promise: the next cancel of
+ * that read, a refresh's or a catch-up's `cancelRefetch` after a Server switch or a Connection drop, then rejects it
+ * with an uncaught `CancelledError`. A read the query answered from the Server is fresh, so it is not asked again.
+ */
+function refetchesRestoredQueries(
+  persisterFn: QueryPersister['persisterFn'],
+): QueryPersister['persisterFn'] {
+  return async (queryFn, context, query) => {
+    const answer = await persisterFn(queryFn, context, query);
+
+    // After the restore's own turn, which dates the query to when the Device kept it.
+    notifyManager.schedule(() => {
+      if (query.isStale()) query.fetch().catch(ignore);
+    });
+
+    return answer;
+  };
+}
+
 export function serverQueryPersister(
   serverId: string,
   { storage = serverCacheStorage(serverId), serialize }: PersisterOptions = {},
-): ReturnType<typeof experimental_createQueryPersister> {
-  return experimental_createQueryPersister({
+): QueryPersister {
+  const persister = experimental_createQueryPersister({
     storage,
     serialize,
     prefix: prefixOf(serverId),
     // The copy on the Device lives as long as the Feed and the Plugin page trees do in memory.
     maxAge: keptForMs,
     buster,
+    refetchOnRestore: false,
   });
+
+  return {
+    ...persister,
+    persisterFn: refetchesRestoredQueries(persister.persisterFn),
+  };
 }
 
 // A Server paired again is written to again.

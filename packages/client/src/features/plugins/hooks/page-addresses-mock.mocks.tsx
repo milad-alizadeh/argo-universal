@@ -10,6 +10,7 @@ import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Text } from 'react-native';
 import { TRPCProvider } from '#features/connection';
+import { ownServerId } from '#lib/product/server-scope';
 import type { PageAddresses } from '../utils/page-addresses';
 import {
   cacheOverMemory,
@@ -49,7 +50,11 @@ export function MockPageDraws({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TRPCProvider trpcClient={client} queryClient={queryClient}>
+      <TRPCProvider
+        trpcClient={client}
+        queryClient={queryClient}
+        keyPrefix={ownServerId}
+      >
         {children}
       </TRPCProvider>
     </QueryClientProvider>
@@ -77,7 +82,11 @@ function Providers(props: {
 }): React.JSX.Element {
   return (
     <QueryClientProvider client={props.queryClient}>
-      <TRPCProvider trpcClient={props.client} queryClient={props.queryClient}>
+      <TRPCProvider
+        trpcClient={props.client}
+        queryClient={props.queryClient}
+        keyPrefix={ownServerId}
+      >
         <Caller found={props.found} />
         <Caller found={props.found} />
       </TRPCProvider>

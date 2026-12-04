@@ -20,7 +20,6 @@ import {
   type TRPCLink,
 } from '@trpc/client';
 import { observable, type Observer } from '@trpc/server/observable';
-import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import { type JSX, useEffect, useState } from 'react';
 import {
   type Connection,
@@ -29,9 +28,11 @@ import {
   TRPCProvider,
 } from '#features/connection';
 import { defaultSessionsView } from '#features/sessions';
+import { ownServerId } from '#lib/product/server-scope';
 import { createQueryClient, keepServerLists } from '../../src/query-cache';
 import { LiveSessionList } from '../../src/screens/sessions/live-session-list';
 import { useSessionsServerFilter } from '../../src/screens/sessions/use-sessions-server-filter';
+import { keyedTrpc } from '../keyed-trpc.mocks';
 
 const noop = (): void => {};
 
@@ -220,14 +221,15 @@ export function liveSessionListFixture(
     ...listing,
   };
 
-  const queryClient = createQueryClient();
+  const queryClient = createQueryClient(ownServerId);
   const client = createTRPCClient<AppRouter>({ links: [serverLink(state)] });
 
   // The on-device preview uses an in-memory link even if the App's Server is offline.
   queryClient.setDefaultOptions({ queries: { networkMode: 'always' } });
 
   // The App's own lists and their 30 s freshness.
-  const trpc = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
+  const trpc = keyedTrpc(client, queryClient);
+
   keepServerLists(queryClient, trpc);
 
   return {
@@ -279,6 +281,7 @@ export function LiveSessionListPreview({
         <TRPCProvider
           trpcClient={fixture.client}
           queryClient={fixture.queryClient}
+          keyPrefix={ownServerId}
         >
           {shown ? <OneServerList /> : null}
         </TRPCProvider>

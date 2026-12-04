@@ -24,7 +24,7 @@ export async function refreshPluginList(
 ): Promise<void> {
   await Promise.all(
     lists.map(async (list): Promise<void> => {
-      await client.cancelQueries(list, { revert: true, silent: true });
+      await client.cancelQueries(list, { revert: true });
       await client.invalidateQueries(list);
     }),
   );

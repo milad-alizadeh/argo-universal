@@ -8,7 +8,6 @@ import {
   type TRPCLink,
 } from '@trpc/client';
 import { observable, type Observer } from '@trpc/server/observable';
-import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import type { JSX } from 'react';
 import type { z } from 'zod';
 import {
@@ -17,7 +16,9 @@ import {
   TRPCProvider,
 } from '#features/connection';
 import { useSchedules } from '#features/sessions';
+import { ownServerId } from '#lib/product/server-scope';
 import { createQueryClient } from '../../src/query-cache';
+import { keyedTrpc } from '../keyed-trpc.mocks';
 
 const noop = (): void => {};
 
@@ -99,9 +100,9 @@ export function sessionSchedulesFixture(
 
   const link: TRPCLink<AppRouter> = () => forward;
 
-  const queryClient = createQueryClient();
+  const queryClient = createQueryClient(ownServerId);
   const client = createTRPCClient<AppRouter>({ links: [link] });
-  const trpc = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
+  const trpc = keyedTrpc(client, queryClient);
 
   return {
     queryClient,
@@ -144,6 +145,7 @@ export function SessionSchedulesPreview({
         <TRPCProvider
           trpcClient={fixture.client}
           queryClient={fixture.queryClient}
+          keyPrefix={ownServerId}
         >
           <Schedules />
         </TRPCProvider>

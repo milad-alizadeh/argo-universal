@@ -188,6 +188,7 @@ function ServerProviders({
         <TRPCProvider
           trpcClient={fixture.client}
           queryClient={fixture.queryClient}
+          keyPrefix={server.id}
         >
           <ServerScopeProvider server={server}>{children}</ServerScopeProvider>
         </TRPCProvider>

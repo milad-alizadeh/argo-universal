@@ -119,3 +119,5 @@ The tabs show Server names in place of labels on individual rows. A remote
 Session still includes its Server name in the row's accessibility label. Local
 Sessions omit it, as in #2867. The Conversation timer stays on one line with
 tabular digits and a minimum width.
+
+Proposed, pending Milad's approval (#2967, [ADR-0073](0073-the-app-keeps-one-query-cache-keyed-by-server-and-a-page-carries-its-server.md)): a Server tab and **New Session** no longer switch the looked-at Server. Each Server's Sessions list reads that Server through its own Server scope, and a Session row opens the Session's own route, which names its Server.
