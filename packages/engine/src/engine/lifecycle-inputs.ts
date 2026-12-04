@@ -3,6 +3,7 @@ import type { AnyActorRef, InputFrom } from 'xstate';
 import {
   createInstalledAgents,
   defaultInstallPorts,
+  requireInstalledAgent,
   type InstalledAgents,
 } from '../agents';
 import { blobsFolderIn } from '../blob';
@@ -75,14 +76,25 @@ const installedAgentsInput = ({
   self,
 }: SessionsSource & {
   self: Pick<AnyActorRef, 'system'>;
-}): InstalledAgents =>
-  createInstalledAgents({
+}): InstalledAgents => {
+  const installedAgents = createInstalledAgents({
     database: openDatabaseOf(context),
     home: context.home,
     registry: requireRegistry(self.system),
     resources: context.acpResources,
     ports: context.installationPorts ?? defaultInstallPorts,
   });
+
+  // Usage reads and Turn polls use the Installed Agent's own launch, never a Session's.
+  context.acpResources.provideAccountLaunch((id, signal) =>
+    installedAgents.accountLaunch(
+      requireInstalledAgent(installedAgents, id),
+      signal,
+    ),
+  );
+
+  return installedAgents;
+};
 
 export const sessionsInput = ({
   context,

@@ -14,7 +14,11 @@ import type { AgentLaunch, DeferredAgentLaunch } from '../..';
 import type { LaunchLoginTerminal } from '../..';
 import type { AuthChanges } from '../../auth/auth-changes';
 import type { ConnectionAuthentication } from '../../auth/authenticate';
-import type { UsageLimits } from '../../usage-limits';
+import type { UsageLimits, UsageLimitsStorage } from '../../usage-limits';
+import type {
+  AccountLaunch,
+  AccountUsageRefresh,
+} from '../../usage-limits/account-refresh';
 import type { AsyncTaskUpdate } from '../connection/async-tasks';
 import type { TerminalRequests } from '../connection/terminal-requests';
 
@@ -52,7 +56,8 @@ export type AcpSessionLease = {
   sessionId: SessionId;
   initialization: InitializeResponse;
   steering?: boolean;
-  refreshUsage: (reason: 'open' | 'turn') => void;
+  // Marks a Turn running for its Agent's Usage limits reads; the returned function ends it.
+  trackTurn: () => () => void;
   response: NewSessionResponse | ResumeSessionResponse;
   // A private connection's answer to whether its Agent loaded Argo's tools; a shared one gives none.
   argoTools?: () => ArgoToolsState;
@@ -108,6 +113,8 @@ export type AcpResourceInput = {
   launchLoginTerminal?: LaunchLoginTerminal;
   launchProcess?: (launch: AgentLaunch) => Promise<AcpProcess>;
   closeTimeoutMs?: number;
+  // Where Usage limits are kept; without it none are kept.
+  usageStorage?: UsageLimitsStorage;
 };
 
 export type AcpResources = {
@@ -120,6 +127,9 @@ export type AcpResources = {
   ) => Promise<ConnectionAuthentication> | undefined;
   authChanges: Pick<AuthChanges, 'watch'>;
   usageLimits: Pick<UsageLimits, 'read' | 'watch'>;
+  accountUsage: Pick<AccountUsageRefresh, 'refreshNow'>;
+  // The Engine hands over how an Installed Agent's account is reached once its Installed Agents exist.
+  provideAccountLaunch: (launchOf: AccountLaunch) => void;
   dropAgentConnections: (agentId: string) => void;
   isDirectoryInUse: (directory: string) => boolean;
   open: (input: AcpOpenInput) => Promise<AcpSessionLease>;

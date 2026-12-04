@@ -5,6 +5,10 @@ import { usageLimitRows } from './usage-limit-rows';
 
 const fiveHourLabel = '5-hour limit';
 
+const weeklyLabel = 'Weekly limit';
+
+const fableLabel = 'Weekly Fable limit';
+
 const fiveHourResets = 'Resets in 2h 14m';
 
 const now = new Date('2026-11-18T10:00:00.000Z');
@@ -92,7 +96,57 @@ it('shows the reported percentage without a reset time', () => {
   ]);
 });
 
-it('puts the shortest window first and a model limit after the plan limit', () => {
+it('puts the most-used limit first, so the trigger shows it', () => {
+  const rows = usageLimitRows(
+    [
+      limit({ id: 'week', label: weeklyLabel, window: 'week' }),
+      limit({
+        id: 'fable',
+        label: fableLabel,
+        window: 'week',
+        model: 'fable',
+        measure: { kind: 'fraction', used: 0.91 },
+      }),
+      limit({ id: 'other', label: 'Extra usage', window: 'other' }),
+    ],
+    now,
+  );
+
+  expect(rows.map((row) => row.label)).toEqual([
+    fableLabel,
+    weeklyLabel,
+    'Extra usage',
+  ]);
+});
+
+it('puts an exhausted limit ahead of any other', () => {
+  const rows = usageLimitRows(
+    [
+      limit({ id: 'week', label: weeklyLabel, window: 'week' }),
+      limit({
+        id: 'fable',
+        label: fableLabel,
+        window: 'week',
+        model: 'fable',
+        capacity: 'exhausted',
+        measure: { kind: 'fraction', used: 0.8 },
+      }),
+      limit({
+        id: 'five_hour',
+        measure: { kind: 'fraction', used: 0.99 },
+      }),
+    ],
+    now,
+  );
+
+  expect(rows.map((row) => row.label)).toEqual([
+    fableLabel,
+    fiveHourLabel,
+    weeklyLabel,
+  ]);
+});
+
+it('keeps the shortest window first among equally used limits, a model limit after the plan limit', () => {
   const rows = usageLimitRows(
     [
       limit({
@@ -101,8 +155,7 @@ it('puts the shortest window first and a model limit after the plan limit', () =
         window: 'week',
         model: 'opus',
       }),
-      limit({ id: 'week', label: 'Weekly limit', window: 'week' }),
-      limit({ id: 'other', label: 'Extra usage', window: 'other' }),
+      limit({ id: 'week', label: weeklyLabel, window: 'week' }),
       limit({}),
     ],
     now,
@@ -110,9 +163,8 @@ it('puts the shortest window first and a model limit after the plan limit', () =
 
   expect(rows.map((row) => row.label)).toEqual([
     fiveHourLabel,
-    'Weekly limit',
+    weeklyLabel,
     'Weekly Opus limit',
-    'Extra usage',
   ]);
 });
 

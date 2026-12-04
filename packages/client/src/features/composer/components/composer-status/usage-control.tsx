@@ -1,6 +1,6 @@
 import { ListSection } from '@repo/kit/primitives/lists/list';
 import { ListItem } from '@repo/kit/primitives/lists/list-item';
-import type { JSX } from 'react';
+import { useEffect, type JSX } from 'react';
 import { View } from 'react-native';
 import type { ComposerStatusProps, UsageLimit } from '../../utils/status';
 import { ComposerPopover } from '../composer-popover/composer-popover';
@@ -73,7 +73,16 @@ function usageLimitItem(limit: UsageLimit): JSX.Element {
   );
 }
 
+// The detail mounts as the popover or sheet opens, so each opening asks once for a fresh reading.
+function useRefreshOnOpen({ onOpen }: UsageProps['usage']): void {
+  useEffect(() => {
+    onOpen?.();
+  }, [onOpen]);
+}
+
 function UsageContent({ usage }: Pick<UsageProps, 'usage'>): JSX.Element {
+  useRefreshOnOpen(usage);
+
   if (phoneSheet) return <UsageSheetContent usage={usage} />;
 
   return (

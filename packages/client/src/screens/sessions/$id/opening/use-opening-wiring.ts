@@ -1,3 +1,4 @@
+import { useUsageLimits } from '#features/agents';
 import { useAttachmentDraft } from '#features/composer';
 import { useConnectionState } from '#features/connection';
 import { useNewSessionConversation } from '#features/conversation';
@@ -16,11 +17,13 @@ export function useOpeningWiring(
   const data = useNewSessionData(projectId);
   const attachmentDraft = useNewSessionDraft(data, draft);
   const sessionOpening = useSessionOpening(attachmentDraft, data, connected);
+  const usageLimits = useUsageLimits(usageSubject(data));
   const servers = useStartServers(navigate);
 
   const base = {
     servers,
     data,
+    usageLimits,
     connected,
     navigate,
     attachmentDraft,
@@ -29,6 +32,12 @@ export function useOpeningWiring(
 
   return { ...base, conversation: useOpeningConversation(sessionOpening) };
 }
+
+// New Session's Usage limits are the chosen Agent's, so they follow a change of Agent.
+const usageSubject = ({
+  choices,
+}: NewSessionData): { agent: string } | undefined =>
+  choices.agent && { agent: choices.agent.id };
 
 function useOpeningConversation(
   opening: ReturnType<typeof useSessionOpening>,
