@@ -19,6 +19,8 @@ export type IconButtonProps = IconButtonDataProps & {
   danger?: boolean;
   // On the web, a 28 box on a line of 28 controls, such as the Composer's beside its Pills.
   control?: boolean;
+  // On the web, a see-through frosted circle with no outline, so the button sits in the glass around it.
+  glass?: boolean;
   // A second glyph in the same button. The action and spoken label always describe the current state.
   alternateIcon?: { name: IconSymbol; visible: boolean };
   // iOS Composer: a 32-point control in a 48-point touch target.

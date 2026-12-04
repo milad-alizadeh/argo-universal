@@ -4,6 +4,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import {
   useEffect,
   useMemo,
+  useState,
   useSyncExternalStore,
   type JSX,
   type ReactNode,
@@ -17,6 +18,7 @@ import { useServerConversationStatus } from '../hooks/use-conversation-status';
 import { useEndsUnreached } from '../hooks/use-ends-unreached';
 import { useReportedConversationDevices } from '../hooks/use-reported-conversation-devices';
 import {
+  conversationLevel,
   toggleMicrophone,
   type ConversationConnection,
 } from '../types/conversation-connection';
@@ -25,7 +27,10 @@ import {
   browserCarriesAudio,
   browserConversationEnvironment,
 } from './browser-conversation-environment';
-import { ConversationConnectionProvider } from './conversation-connection-context';
+import {
+  ConversationConnectionProvider,
+  ConversationFrameContext,
+} from './conversation-connection-context';
 import { useConversationDeviceChoice } from './conversation-device-choice';
 import {
   ConversationLiveActivity,
@@ -115,17 +120,25 @@ export function ConversationConnectionHost({
     [follower, status, reopen, online, active, failed],
   );
 
+  const callActive = status.conversation !== null;
+  const frame = useMemo(
+    () => ({ active: callActive, level: () => conversationLevel(connection) }),
+    [callActive, connection],
+  );
+
   return (
     <ConversationConnectionProvider value={connection}>
-      <ConversationSystemControls
-        connection={connection}
-        conversation={status.conversation}
-        active={active}
-        failed={failed}
-        hangUp={() => follower.hangUp()}
-        onHangUp={onHangUp}
-      />
-      {children}
+      <ConversationFrameContext value={frame}>
+        <ConversationSystemControls
+          connection={connection}
+          conversation={status.conversation}
+          active={active}
+          failed={failed}
+          hangUp={() => follower.hangUp()}
+          onHangUp={onHangUp}
+        />
+        {children}
+      </ConversationFrameContext>
     </ConversationConnectionProvider>
   );
 }
@@ -270,7 +283,8 @@ export function DesktopConversationProvider({
   desktop,
   children,
 }: Props): JSX.Element {
-  const connection = useMemo(() => connectionFor(desktop), [desktop]);
+  // Keep the peer for the lifetime of the App, including Fast Refresh during a call.
+  const [connection] = useState(() => connectionFor(desktop));
   // The Server's call is read over a Server's Connection; a Device holding none, as a clean install is, has no call to follow.
   const showsServer = useShowsServer();
 

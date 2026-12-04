@@ -1,17 +1,18 @@
 import { Text } from '@repo/kit/primitives/content/text';
-import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { expect, fn, waitFor, within } from 'storybook/test';
+import { ConversationFrameContext } from '../../features/conversation/stores/conversation-connection-context';
 import { useFeedEndClearance } from './composer-cover';
+import { FrameBackdrop } from './frame-backdrop';
 import { Screen } from './screen/screen';
 import { SessionLayout } from './session-layout';
 
 const feedText = 'Read 2 files, edited 1 file';
 
-const beamSelector = '[data-voice-beam]';
+const rimSelector = '[data-conversation-rim]';
 
 const meta = {
   title: 'Tests/Design System/Patterns/SessionLayout',
@@ -182,45 +183,24 @@ export const NoDraftNoZone: Story = {
   },
 };
 
-export const ConversationGlowSitsAtTheBottomOfTheSessionPane: Story = {
-  args: {
-    conversation: { level: () => 0.5 },
-    feed: (
-      <View className="flex-1 items-center justify-end pb-16">
-        <Text>{feedText}</Text>
-      </View>
-    ),
-  },
+export const ConversationRimFillsTheUnframedSession: Story = {
+  args: { conversation: { level: () => 0.5 } },
   play: async ({ canvas, canvasElement }) => {
-    const feed = await canvas.findByText(feedText);
     const pane = canvas.getByTestId('session-layout');
-    const composer = canvas.getByTestId('composer-column');
-    const beam = canvasElement.querySelector<HTMLElement>(beamSelector);
+    const rim = canvasElement.querySelector(rimSelector);
 
-    if (!beam) throw new Error('The Session needs its Conversation glow.');
-    await expect(composer).not.toContainElement(beam);
+    if (!rim) throw new Error('The Session needs its Conversation rim.');
+
     await waitFor(async () => {
-      const glow = beam.getBoundingClientRect();
+      const glow = rim.getBoundingClientRect();
       const bounds = pane.getBoundingClientRect();
 
       await expect(glow.left).toBeCloseTo(bounds.left);
+      await expect(glow.top).toBeCloseTo(bounds.top);
       await expect(glow.right).toBeCloseTo(bounds.right);
-      await expect(
-        beam.parentElement?.getBoundingClientRect().bottom,
-      ).toBeCloseTo(bounds.bottom);
+      await expect(glow.bottom).toBeCloseTo(bounds.bottom);
     });
-    const { x, y, width, height } = feed.getBoundingClientRect();
-    const pointerEvents = beam.style.pointerEvents;
-
-    // Include the decorative layer in the hit test long enough to read paint order.
-    beam.style.pointerEvents = 'auto';
-    const layers = document.elementsFromPoint(x + width / 2, y + height / 2);
-
-    beam.style.pointerEvents = pointerEvents;
-
-    await expect(layers).toContain(beam);
-    await expect(layers).toContain(feed);
-    await expect(layers.indexOf(feed)).toBeLessThan(layers.indexOf(beam));
+    await expect(canvasElement.querySelector('[data-voice-beam]')).toBeNull();
   },
 };
 
@@ -228,50 +208,57 @@ function FramedConversation(
   props: React.ComponentProps<typeof SessionLayout>,
 ): React.JSX.Element {
   const [shown, setShown] = useState(true);
+  const [active, setActive] = useState(true);
 
   return (
     <View testID="frame" className="relative min-h-0 flex-1 flex-row">
-      <Pressable accessibilityRole="button" onPress={() => setShown(false)}>
-        <Text>Show another page</Text>
-      </Pressable>
-      <View className={shown ? 'flex-1' : 'hidden'}>
-        <RetainedPageVisibility value={shown}>
-          <SessionLayout {...props} />
-        </RetainedPageVisibility>
-      </View>
-      {!shown && (
-        <Screen>
-          <Text>Settings</Text>
-        </Screen>
-      )}
+      <ConversationFrameContext value={{ active, level: () => 0.5 }}>
+        <FrameBackdrop>
+          <Pressable accessibilityRole="button" onPress={() => setShown(false)}>
+            <Text>Show another Session</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setActive(false)}
+          >
+            <Text>End call</Text>
+          </Pressable>
+          {shown ? (
+            <SessionLayout {...props} />
+          ) : (
+            <Screen>
+              <Text>Another Session</Text>
+            </Screen>
+          )}
+        </FrameBackdrop>
+      </ConversationFrameContext>
     </View>
   );
 }
 
-// The glow belongs to the Session the Conversation runs in: it is drawn inside that Session's pane, and another page shows none.
-export const ConversationGlowStaysOnItsSession: Story = {
+export const ConversationRimFollowsTheCallAcrossSessions: Story = {
   args: { conversation: { level: () => 0.5 } },
   render: (args) => <FramedConversation {...args} />,
   play: async ({ canvas, userEvent }) => {
     const frame = canvas.getByTestId('frame');
     const pane = canvas.getByTestId('session-layout');
+    const findRim = (): HTMLElement | null => frame.querySelector(rimSelector);
+    const rim = findRim();
 
-    const findBeam = (): HTMLElement | null =>
-      frame.querySelector(beamSelector);
+    if (!rim) throw new Error('The Frame needs its Conversation rim.');
 
-    await waitFor(async () => {
-      const beam = findBeam();
-
-      if (!beam) throw new Error('The Session needs its Conversation glow.');
-
-      await expect(pane).toContainElement(beam);
-    });
+    await expect(pane).not.toContainElement(rim);
+    await expect(rim.getBoundingClientRect().width).toBeCloseTo(
+      frame.getBoundingClientRect().width,
+    );
 
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Show another page' }),
+      canvas.getByRole('button', { name: 'Show another Session' }),
     );
-    await expect(canvas.getByText('Settings')).toBeVisible();
-    await expect(findBeam()).not.toBeVisible();
+    await expect(canvas.getByText('Another Session')).toBeVisible();
+    await expect(findRim()).toBe(rim);
+    await userEvent.click(canvas.getByRole('button', { name: 'End call' }));
+    await waitFor(() => expect(findRim()).toBeNull());
   },
 };
 

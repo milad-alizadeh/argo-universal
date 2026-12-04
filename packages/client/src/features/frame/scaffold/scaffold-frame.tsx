@@ -2,6 +2,7 @@ import { InspectorControlsContext } from '@repo/kit/primitives/scaffolds/inspect
 import type * as React from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, View, type ViewProps, type ViewStyle } from 'react-native';
+import { FrameBackdrop } from '../../../lib/product/frame-backdrop';
 import {
   FramePane,
   type FramePaneProps,
@@ -256,9 +257,11 @@ export function ScaffoldFrame({
 
   return (
     <View {...frameViewProps(parts)}>
-      {before}
-      <View className="min-w-0 flex-1">{children}</View>
-      {after}
+      <FrameBackdrop>
+        {before}
+        <View className="min-w-0 flex-1">{children}</View>
+        {after}
+      </FrameBackdrop>
     </View>
   );
 }

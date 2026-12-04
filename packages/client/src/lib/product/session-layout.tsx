@@ -21,6 +21,7 @@ import {
 } from './composer-cover';
 import { ComposerCardBlur, useComposerCardBounds } from './composer-feed-blur';
 import { type DroppedFiles, FileDropPane } from './file-drop/file-drop-pane';
+import { InFrameBackdrop } from './frame-backdrop';
 import { GlassComposer } from './glass-composer';
 import { KeyboardAvoidingContent, Screen } from './screen/screen';
 import { ComposerColumn, sessionSurface } from './session-column';
@@ -98,12 +99,20 @@ function SessionGlow({
   bottomExtension,
 }: SessionGlowProps): React.JSX.Element {
   return (
-    <VoiceGlow
-      active={conversation !== undefined}
-      {...(Platform.OS === 'web' && { level: conversation?.level })}
-      bottomCover={cover}
-      bottomExtension={bottomExtension}
-    />
+    <InFrameBackdrop
+      conversation={{
+        active: conversation !== undefined,
+        level: conversation?.level,
+      }}
+    >
+      {Platform.OS !== 'web' && (
+        <VoiceGlow
+          active={conversation !== undefined}
+          bottomCover={cover}
+          bottomExtension={bottomExtension}
+        />
+      )}
+    </InFrameBackdrop>
   );
 }
 

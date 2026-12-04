@@ -255,7 +255,7 @@
   --radius-control: var(--radius-lg);
   /* The glass sidebar, the Composer and every card, popover and menu. */
   --radius-2xl: calc(var(--radius) + 8px);
-  --blur-glass: 28px;
+  --blur-glass: 14px;
   --blur-tray: 3px;
   /* Sheets, dialogs and alerts on a wide window. */
   --radius-sheet: 28px;

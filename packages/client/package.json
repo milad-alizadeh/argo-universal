@@ -35,6 +35,7 @@
     "@xterm/addon-fit": "catalog:",
     "@xterm/xterm": "catalog:",
     "diff": "catalog:",
+    "distortion-waves": "catalog:",
     "expo": "catalog:",
     "expo-audio": "catalog:",
     "expo-camera": "catalog:",

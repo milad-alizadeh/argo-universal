@@ -34,6 +34,7 @@ function MuteIconButton(
     <IconButton
       variant="secondary"
       inset={button.inset}
+      glass
       size="sm"
       control
       testID={button.id}
