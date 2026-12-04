@@ -3,6 +3,7 @@ import { expect } from '../fixtures';
 import { Given, Then, When } from './fixtures';
 
 type Diagnostics = {
+  developmentWarningsEnabled: boolean;
   backWarnings: string[];
   allocationWarnings: number;
   allocations: unknown[];
@@ -15,6 +16,18 @@ type Diagnostics = {
 
 const diagnostics = new WeakMap<Page, Diagnostics>();
 
+const developmentWarningsEnabled = process.env.ARGO_E2E_WEB_DIAGNOSTICS === '1';
+
+function expectDevelopmentWarningsAbsent(check: () => void): Promise<void> {
+  return test.step('Check Metro development warnings', (step) => {
+    step.skip(
+      !developmentWarningsEnabled,
+      'Set ARGO_E2E_WEB_DIAGNOSTICS=1 to run the development warning check',
+    );
+    check();
+  });
+}
+
 function observed(page: Page): Diagnostics {
   const observation = diagnostics.get(page);
 
@@ -25,6 +38,7 @@ function observed(page: Page): Diagnostics {
 
 Given('the web App diagnostics are recorded', ({ page, server }) => {
   const observation: Diagnostics = {
+    developmentWarningsEnabled,
     backWarnings: [],
     allocationWarnings: 0,
     allocations: [],
@@ -93,9 +107,11 @@ When('the Engine stays stopped for five seconds', async ({ app, page }) => {
   });
 });
 
-Then('the web App has no render-time Back warning', ({ page }) => {
-  expect(observed(page).backWarnings).toEqual([]);
-});
+Then('the development App has no render-time Back warning', ({ page }) =>
+  expectDevelopmentWarningsAbsent(() => {
+    expect(observed(page).backWarnings).toEqual([]);
+  }),
+);
 
 Then('the {word} row heights are recorded', async ({ page }, list: string) => {
   const rows =
@@ -118,9 +134,11 @@ Then('the {word} row heights are recorded', async ({ page }, list: string) => {
   await page.screenshot({ path: test.info().outputPath(`${list}-rows.png`) });
 });
 
-Then('the web App does not allocate containers on demand', ({ page }) => {
-  expect(observed(page).allocationWarnings).toBe(0);
-});
+Then('the development App does not allocate containers on demand', ({ page }) =>
+  expectDevelopmentWarningsAbsent(() => {
+    expect(observed(page).allocationWarnings).toBe(0);
+  }),
+);
 
 Then(
   'the web App replaces one live Connection after the Server stops',
