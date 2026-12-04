@@ -2,8 +2,13 @@ import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { RichTextarea } from '@repo/kit/primitives/controls/rich-textarea';
 import { cn } from '@repo/kit/utils';
-import { useContext, type ComponentProps, type JSX } from 'react';
-import { View, type ViewProps } from 'react-native';
+import {
+  useContext,
+  type ComponentProps,
+  type JSX,
+  type ReactNode,
+} from 'react';
+import { StyleSheet, View, type ViewProps } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { ComposerFeedBlur } from '#lib/product/composer-cover';
 import {
@@ -105,9 +110,25 @@ export function ConversationComposerSurface(
 
 type DraftProps = ConversationSurfaceProps & { composing: boolean };
 
-function ConversationField(props: DraftProps): JSX.Element {
+/*
+ * On iOS the field is the same Liquid Glass as the mute and End beside it. The Feed blur still measures the card for
+ * the Feed's fade, but draws nothing here: its half-height band would make the field a different material.
+ */
+const hiddenBlur = { ...StyleSheet.absoluteFill, opacity: 0 };
+
+function FieldBlur({ platform }: Pick<DraftProps, 'platform'>): ReactNode {
   const blur = useContext(ComposerFeedBlur);
 
+  if (platform !== 'ios') return blur;
+
+  return (
+    <View pointerEvents="none" style={hiddenBlur}>
+      {blur}
+    </View>
+  );
+}
+
+function ConversationField(props: DraftProps): JSX.Element {
   const expanded =
     props.keyboardOpen ||
     (props.platform === 'ios' &&
@@ -115,7 +136,7 @@ function ConversationField(props: DraftProps): JSX.Element {
 
   const content = (
     <>
-      {blur}
+      <FieldBlur platform={props.platform} />
       <ConversationDraft {...props} />
     </>
   );
@@ -131,7 +152,7 @@ function ConversationField(props: DraftProps): JSX.Element {
       )}
     >
       {props.platform === 'ios' && !props.ownsPrimary ? (
-        <LiquidGlass corners={expanded ? 'sheet' : 'pill'} clear>
+        <LiquidGlass corners={expanded ? 'sheet' : 'pill'}>
           {content}
         </LiquidGlass>
       ) : (

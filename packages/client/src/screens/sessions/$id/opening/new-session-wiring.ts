@@ -1,3 +1,4 @@
+import type { UsageLimitsRead } from '#features/agents';
 import type { ComposerConversation } from '#features/composer';
 import type { useSessionOptions, SessionCallouts } from '#features/sessions';
 import type { Navigate } from '#lib/product/navigation/navigation';
@@ -16,6 +17,8 @@ export interface NewSessionWiring {
     'servers' | 'serverId' | 'onServerChange'
   >;
   data: NewSessionData;
+  // The chosen Agent's Usage limits, followed as the choice changes.
+  usageLimits: UsageLimitsRead;
   connected: boolean;
   navigate: Navigate;
   attachmentDraft: AttachmentDraft;

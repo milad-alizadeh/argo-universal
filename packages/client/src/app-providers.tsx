@@ -69,9 +69,16 @@ interface AppServersProps {
   children: ReactNode;
 }
 
+// What the App does once a Server it moved to has mounted its screens.
+type LandingAsked =
+  | { reason: ServerLanding }
+  | { reason: 'open'; open: () => void };
+
+type Landing = LandingAsked & { serverId: string };
+
 function serversActions(
   store: Pick<ServersStore, 'getSnapshot' | 'look' | 'add' | 'remove'>,
-  land: (reason: ServerLanding) => void,
+  land: (landing: LandingAsked) => void,
 ): Pick<AppServersValue, 'look' | 'add' | 'remove'> {
   const lookingAt = (): string => store.getSnapshot().lookingAt;
 
@@ -81,14 +88,21 @@ function serversActions(
 
       store.look(id);
 
-      if (previous !== lookingAt() && !options?.keepPage) land('switched');
+      const switched = previous !== lookingAt();
+
+      // A switch remounts the screens, which would drop a navigation sent now, so it waits for the new ones.
+      if (options?.open && !switched) options.open();
+      else if (options?.open) land({ reason: 'open', open: options.open });
+      else if (switched && !options?.keepPage) land({ reason: 'switched' });
     },
     add: (server) => {
       const previous = lookingAt();
 
       store.add(server);
 
-      land(previous === lookingAt() ? 'paired-again' : 'switched');
+      land({
+        reason: previous === lookingAt() ? 'paired-again' : 'switched',
+      });
     },
     remove: (id, onSameServer) => {
       const previous = lookingAt();
@@ -96,7 +110,7 @@ function serversActions(
       store.remove(id);
 
       if (previous === lookingAt()) onSameServer?.();
-      else if (lookingAt()) land('switched');
+      else if (lookingAt()) land({ reason: 'switched' });
     },
   };
 }
@@ -109,17 +123,14 @@ function AppServers({
 }: AppServersProps): React.JSX.Element {
   const servers = useServers(store);
 
-  const [landing, setLanding] = useState<{
-    reason: ServerLanding;
-    serverId: string;
-  }>();
+  const [landing, setLanding] = useState<Landing>();
 
   const handled = useRef<typeof landing | null>(null);
 
   const actions = useMemo(
     () =>
-      serversActions(store, (reason) =>
-        setLanding({ reason, serverId: store.getSnapshot().lookingAt }),
+      serversActions(store, (next) =>
+        setLanding({ ...next, serverId: store.getSnapshot().lookingAt }),
       ),
     [store],
   );
@@ -140,7 +151,9 @@ function AppServers({
       return;
 
     handled.current = landing;
-    onShowSessions?.(landing.reason);
+
+    if (landing.reason === 'open') landing.open();
+    else onShowSessions?.(landing.reason);
   }, [ready, landing, onShowSessions, servers.lookingAt]);
 
   return (

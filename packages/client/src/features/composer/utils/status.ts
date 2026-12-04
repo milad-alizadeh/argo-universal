@@ -12,7 +12,8 @@ export interface ComposerStatusProps {
   plan?: PlanEntry[];
   subagents?: ComposerWork;
   shells?: ComposerWork;
-  usage?: { limits: UsageLimit[] };
+  // `onOpen` runs each time the Usage detail opens, to ask for a fresh reading.
+  usage?: { limits: UsageLimit[]; onOpen?: () => void };
   context?: ComposerContext;
 }
 

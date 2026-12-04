@@ -2,7 +2,7 @@ import { type Database } from '@repo/db';
 import { assign } from 'xstate';
 import { conversationSystemId } from '../conversation';
 import { openSessionsId } from '../sessions';
-import { databaseWriterId } from '../storage';
+import { databaseWriterId, writeDatabaseJobAndWaitForCommit } from '../storage';
 import type { OpenDatabaseInput } from './engine-database';
 import { type HttpServer } from './http-server';
 import type { EngineMessage } from './ipc';
@@ -20,6 +20,7 @@ import {
   engineSetup,
   openDatabaseOf,
   createEngineContext,
+  requireDatabaseWriter,
   stoppingLog,
   type EngineContext,
   type EngineOutput,
@@ -36,8 +37,14 @@ export type { EngineInput } from './setup.machine';
 export const engineMachine = engineSetup.createMachine({
   id: 'engine',
   context: ({ input, self }): EngineContext =>
-    createEngineContext(input, () =>
-      openDatabaseOf(self.getSnapshot().context),
+    createEngineContext(
+      input,
+      () => openDatabaseOf(self.getSnapshot().context),
+      (job) =>
+        writeDatabaseJobAndWaitForCommit(
+          requireDatabaseWriter(self.system),
+          job,
+        ),
     ),
   invoke: { id: 'processSignals', src: 'processSignals' },
   initial: 'openingDatabase',

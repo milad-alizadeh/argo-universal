@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { IconName } from '../kit-symbols';
 import { agentAccessOperations } from './agent-access';
+import { agentUsageOperations } from './agent-usage';
 import { appOperations } from './app';
 import { chartOperations } from './chart';
 import { conversationOperations } from './conversation';
@@ -24,6 +25,8 @@ import { todoListOperations } from './todo-list';
 import { voiceOperations } from './voice';
 
 export { AgentAccess, OperationGrant } from './agent-access';
+
+export { AgentUsage, AgentUsageLimit } from './agent-usage';
 
 export { appOperations, AppOpenResult } from './app';
 
@@ -94,6 +97,7 @@ export interface OperationDefinition {
 
 export const operations = {
   ...agentAccessOperations,
+  ...agentUsageOperations,
   ...appOperations,
   ...diagramOperations,
   ...chartOperations,

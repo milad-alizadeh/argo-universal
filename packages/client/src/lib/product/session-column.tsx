@@ -32,6 +32,8 @@ type ColumnPaneProps = Pick<
   'fill' | 'shrink' | 'pointerEvents' | 'children'
 >;
 
+export const ComposerColumnGutter = createContext(0);
+
 export const WideColumnGutter = createContext<number | undefined>(undefined);
 
 const shrinkClass = 'min-h-0 shrink';
@@ -103,12 +105,16 @@ export function ComposerColumn(
     fill?: boolean;
   },
 ): React.JSX.Element {
+  const gutter = useColumnGutter();
+
   return (
-    <SessionColumn
-      {...props}
-      shrink
-      testID="composer-column"
-      className={cn('items-center', shrinkClass, props.fill && filledClass)}
-    />
+    <ComposerColumnGutter.Provider value={gutter}>
+      <SessionColumn
+        {...props}
+        shrink
+        testID="composer-column"
+        className={cn('items-center', shrinkClass, props.fill && filledClass)}
+      />
+    </ComposerColumnGutter.Provider>
   );
 }

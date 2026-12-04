@@ -2,7 +2,7 @@ import { requireNativeView } from 'expo';
 import type { ReactElement } from 'react';
 import { StyleSheet, type ViewProps } from 'react-native';
 import { useUniwind } from 'uniwind';
-import { VoiceGlowFrame } from './voice-glow-frame';
+import { isAnchoredVoiceGlow, VoiceGlowFrame } from './voice-glow-frame';
 import { type VoiceGlowProps, voiceGlowFadeHeight } from './voice-glow-props';
 
 const NativeVoiceGlow = requireNativeView<
@@ -16,7 +16,6 @@ const styles = StyleSheet.create({
   },
 });
 
-// Android draws the stock Compose glow behind the Composer.
 export function VoiceGlow({
   active,
   children,
@@ -25,11 +24,7 @@ export function VoiceGlow({
 }: VoiceGlowProps): ReactElement {
   const { theme } = useUniwind();
 
-  const anchored = bottomCover !== undefined && children == null;
-
-  const cover = anchored
-    ? bottomCover + voiceGlowFadeHeight + bottomExtension
-    : bottomCover;
+  const anchored = isAnchoredVoiceGlow({ bottomCover, children });
 
   const glow = (
     <NativeVoiceGlow
@@ -41,7 +36,12 @@ export function VoiceGlow({
   );
 
   return (
-    <VoiceGlowFrame cover={cover} bottomExtension={bottomExtension} glow={glow}>
+    <VoiceGlowFrame
+      anchored={anchored}
+      cover={bottomCover}
+      bottomExtension={bottomExtension}
+      glow={glow}
+    >
       {children}
     </VoiceGlowFrame>
   );

@@ -209,7 +209,11 @@ function useHeldServers(
       servers: {
         servers: [macBookPro, macMini],
         lookingAt: macBookPro.id,
-        look,
+        // The App stays on the MacBook Pro here, so a page asked for after a switch opens at once.
+        look: (id, options) => {
+          if (id !== macBookPro.id) look(id);
+          options?.open?.();
+        },
         add: noop,
         remove: noop,
       },

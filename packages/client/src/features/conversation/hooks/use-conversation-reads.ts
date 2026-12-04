@@ -2,8 +2,9 @@ import type {
   ConversationStartInput,
   ConversationStartOutput,
 } from '@repo/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTRPC } from '#features/connection';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTRPC, useTRPCClient } from '#features/connection';
+import { appConversation } from '../stores/app-conversation';
 import {
   placedConversation,
   type ConversationPlacement,
@@ -12,7 +13,6 @@ import type {
   ConversationConnection,
   ConversationMutes,
 } from '../types/conversation-connection';
-import { startConversation } from '../utils/start-conversation';
 
 // A Session's title as the Sessions list reads it; none until it loads, or without a Session.
 export function useSessionTitle(
@@ -39,40 +39,10 @@ interface Placing {
   mutes?: ConversationMutes;
   replaceConversationId?: string;
   start: Start;
-  end: (sessionId: string, conversationId: string) => void;
+  end: (sessionId: string, conversationId: string) => Promise<void>;
   // Reads the Server's status again, so it carries the call before the placed one gives way.
   refresh: () => Promise<void>;
   resumeFeed: () => void;
-}
-
-const unwanted = (): Error =>
-  new Error('The Conversation was ended before it began');
-
-/*
- * Sends the offer while the call is still wanted. A call ended before the offer is never sent; one ended before the
- * answer came is ended on the Server too, and either way the connection lets go of the microphone.
- */
-function sendWhileWanted(
-  { sessionId, signal }: ConversationPlacement,
-  {
-    start,
-    end,
-    replaceConversationId,
-  }: Pick<Placing, 'start' | 'end' | 'replaceConversationId'>,
-): (offer: string) => Promise<ConversationStartOutput> {
-  return async (offer) => {
-    signal.throwIfAborted();
-
-    const started = await start({
-      sessionId,
-      offer,
-      ...(replaceConversationId && { replaceConversationId }),
-    });
-
-    if (!signal.aborted) return started;
-    end(sessionId, started.conversationId);
-    throw unwanted();
-  };
 }
 
 // The placed call gives way once the status has been read again: to the Server's call, or to nothing if it failed.
@@ -82,44 +52,58 @@ async function placeCall(
   placing: Placing,
 ): Promise<boolean> {
   const { mutes } = placing;
-  const send = sendWhileWanted(placement, placing);
-  let startedConversationId: string | undefined;
 
-  await startConversation(connection, {
-    send: async (offer) => {
+  await appConversation.start(connection, {
+    end: (id) => placing.end(placement.sessionId, id),
+    ...(placing.replaceConversationId && {
+      replaceConversationId: placing.replaceConversationId,
+    }),
+    send: (offer) => {
       if (mutes) {
         connection?.setMicrophoneMuted(mutes.microphone);
         connection?.setSpeakerMuted(mutes.speaker);
       }
 
-      const started = await send(offer);
-      startedConversationId = started.conversationId;
-
-      return started;
+      return placing.start({
+        sessionId: placement.sessionId,
+        offer,
+        ...(placing.replaceConversationId && {
+          replaceConversationId: placing.replaceConversationId,
+        }),
+      });
     },
     resumeFeed: placing.resumeFeed,
+    refresh: placing.refresh,
     signal: placement.signal,
   });
-  await placing.refresh();
   placedConversation.finish(placement);
-
-  if (placement.signal.aborted && startedConversationId)
-    placing.end(placement.sessionId, startedConversationId);
 
   return !placement.signal.aborted;
 }
 
+const endTimeoutMs = 10_000;
+
 function usePlacing(resumeFeed: () => void): Placing {
   const trpc = useTRPC();
   const cache = useQueryClient();
-  const start = useMutation(trpc.conversation.start.mutationOptions());
-  const end = useMutation(trpc.conversation.end.mutationOptions());
+  const client = useTRPCClient();
   const queryKey = trpc.conversation.status.queryKey();
 
   return {
-    start: start.mutateAsync,
-    end: (sessionId, conversationId) =>
-      end.mutate({ sessionId, conversationId }),
+    start: (input) => client.conversation.start.mutate(input),
+    end: async (sessionId, conversationId) => {
+      const request = new AbortController();
+      const limit = setTimeout(() => request.abort(), endTimeoutMs);
+
+      try {
+        await client.conversation.end.mutate(
+          { sessionId, conversationId },
+          { signal: request.signal },
+        );
+      } finally {
+        clearTimeout(limit);
+      }
+    },
     refresh: () => cache.invalidateQueries({ queryKey }),
     resumeFeed,
   };
@@ -127,7 +111,7 @@ function usePlacing(resumeFeed: () => void): Placing {
 
 /*
  * Starting a call in a Session: the call is placed at once, so its status, glow and End show on the frame the person
- * pressed, and the microphone, the offer and the Server's start follow; then the page's Feed resumes (see `startConversation`).
+ * pressed, and the microphone, the offer and the Server's start follow; then the page's Feed resumes.
  */
 export function useStartCall(
   connection: ConversationConnection | null,
