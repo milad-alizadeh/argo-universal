@@ -49,7 +49,10 @@ export class QueryEntry {
 
     if (read.outside) this.readOutside = true;
 
-    if (read.slot) this.readBySlot = true;
+    if (read.slot) {
+      this.readBySlot = true;
+      this.rest.wakeWhenRested();
+    }
 
     this.holders.hold(read.holder, reading);
 
