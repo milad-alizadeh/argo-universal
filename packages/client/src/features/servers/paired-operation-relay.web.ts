@@ -8,6 +8,10 @@ import { ownServerId } from '#lib/product/server-scope';
 import type { ServerConnections } from './server-connections';
 import type { AppServers } from './servers-context';
 
+const discoveryTimeoutMs = 3_000;
+
+const forwardingTimeoutMs = 25_000;
+
 type RelayProps = {
   servers: AppServers['servers'];
   connections: ServerConnections;
@@ -37,7 +41,7 @@ async function destinations({
       return [
         connection.client.navigation.server
           .query(undefined, {
-            signal: AbortSignal.timeout(3_000),
+            signal: AbortSignal.timeout(discoveryTimeoutMs),
           })
           .then(({ serverId }) => ({ id: serverId, name, connection })),
       ];
@@ -73,7 +77,7 @@ async function answerRequest(
       result:
         await destination.connection.client.operations.runForwarded.mutate(
           request.operation,
-          { signal: AbortSignal.timeout(25_000) },
+          { signal: AbortSignal.timeout(forwardingTimeoutMs) },
         ),
     };
   } catch (cause) {
@@ -90,6 +94,7 @@ async function answerRequest(
 // Listen on the App's own Server even when its Screens show a paired Server.
 export function PairedOperationRelay(props: RelayProps): null {
   const local = props.connections.get(ownServerId);
+
   const reply = useEffectEvent((request: PairedServerRequest) =>
     answerRequest(request, props),
   );
@@ -98,23 +103,41 @@ export function PairedOperationRelay(props: RelayProps): null {
     if (!local || typeof globalThis.window?.argo?.links?.onOpen !== 'function')
       return;
 
-    const subscription = local.client.operations.pairedRequests.subscribe(
-      undefined,
-      {
-        async onData(event) {
-          if (event.type !== 'request') return;
-          const answer = await reply(event.request);
-          await local.client.operations.pairedReply
-            .mutate({
-              requestId: event.requestId,
-              answer,
-            })
-            .catch(() => undefined);
-        },
-      },
-    );
+    let failed = false;
 
-    return () => subscription.unsubscribe();
+    const listen = (): { unsubscribe: () => void } =>
+      local.client.operations.pairedRequests.subscribe(undefined, {
+        onError: () => {
+          failed = true;
+        },
+        onData(event) {
+          if (event.type !== 'request') return;
+
+          void reply(event.request)
+            .then((answer) =>
+              local.client.operations.pairedReply.mutate({
+                requestId: event.requestId,
+                answer,
+              }),
+            )
+            .catch(() => {});
+        },
+      });
+
+    let subscription = listen();
+
+    const stopWatching = local.connection.subscribe(() => {
+      if (!failed || local.connection.state() !== 'open') return;
+
+      subscription.unsubscribe();
+      failed = false;
+      subscription = listen();
+    });
+
+    return () => {
+      stopWatching();
+      subscription.unsubscribe();
+    };
   }, [local]);
 
   return null;

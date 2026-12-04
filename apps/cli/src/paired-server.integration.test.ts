@@ -1,4 +1,5 @@
 import { SessionNewOutput } from '@repo/contracts';
+import type { PairedServerEvent } from '@repo/contracts/operations/paired-servers';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import { currentPluginSurface } from '@repo/contracts/plugins/kit';
 import {
@@ -21,51 +22,73 @@ it('starts an Agent’s Session on the destination Server through the paired Con
   const local = await delegationJourney();
   const remote = await startAcpEngine();
   const { invite } = await remote.caller.pairing.mint();
+
   const paired = await keepDeviceApp(
     await connectAsDevice(remote, { ticket: invite.ticket, platform: 'macos' }),
     'desktop',
   );
+
   onTestFinished(paired.close);
 
   const { serverId } = await paired.caller.navigation.server.query();
+
   const app = connectNavigationApp(
     local.host.url,
     currentPluginSurface('desktop'),
   );
+
   await app.ready;
   const ready = Promise.withResolvers<void>();
-  const relay = app.client.operations.pairedRequests.subscribe(undefined, {
-    onError: ready.reject,
-    async onData(event) {
-      if (event.type === 'ready') return ready.resolve();
 
-      const result =
-        event.request.type === 'list'
-          ? [{ id: serverId, name: 'Destination Server' }]
-          : await paired.caller.operations.runForwarded.mutate(
-              event.request.operation,
-            );
+  const respond = async (event: PairedServerEvent): Promise<void> => {
+    if (event.type === 'ready') return ready.resolve();
 
+    if (event.request.type === 'run' && event.request.server !== serverId) {
       await app.client.operations.pairedReply.mutate({
         requestId: event.requestId,
-        answer: { ok: true, result },
+        answer: { ok: false, message: 'Paired Server is unavailable' },
       });
+
+      return;
+    }
+
+    const result =
+      event.request.type === 'list'
+        ? [{ id: serverId, name: 'Destination Server' }]
+        : await paired.caller.operations.runForwarded.mutate(
+            event.request.operation,
+          );
+
+    await app.client.operations.pairedReply.mutate({
+      requestId: event.requestId,
+      answer: { ok: true, result },
+    });
+  };
+
+  const relay = app.client.operations.pairedRequests.subscribe(undefined, {
+    onError: ready.reject,
+    onData(event) {
+      void respond(event).catch(ready.reject);
     },
   });
+
   onTestFinished(() => relay.unsubscribe());
   await ready.promise;
 
   publishCliAddress(local.host);
   const mcp = await connectMcp(local.host.home, local.caller.token);
-  const run = async (input: Record<string, Json>): Promise<unknown> => {
+
+  const run = async (input: Record<string, Json>): Promise<Json> => {
     const response = await callMcp(mcp, input);
-    expect(response.isError, JSON.stringify(response.content)).not.toBe(true);
-    return z.object({ result: z.unknown() }).parse(mcpValue(response)).result;
+    expect(response.isError).not.toBe(true);
+
+    return z.object({ result: z.json() }).parse(mcpValue(response)).result;
   };
 
   await expect(run({ id: 'server.listPaired' })).resolves.toEqual([
     { id: serverId, name: 'Destination Server' },
   ]);
+
   const { sessionId } = SessionNewOutput.parse(
     await run({
       id: 'session.new',
@@ -88,12 +111,14 @@ it('starts an Agent’s Session on the destination Server through the paired Con
       (session) => session.sessionId,
     ),
   ).not.toContain(sessionId);
+
   const cli = await runCli(local.host.home, [
     'run',
     'session.feed',
     '--params',
     JSON.stringify({ sessionId, server: serverId }),
   ]);
+
   expect(cli).toMatchObject({ code: 0, stderr: '' });
   expect(JSON.parse(cli.stdout)).toMatchObject({ messages: expect.any(Array) });
 
@@ -122,6 +147,12 @@ it('starts an Agent’s Session on the destination Server through the paired Con
       params: { projectId: 'project-1' },
     }),
   ).rejects.toThrow('requires a live paired Connection');
+
+  paired.close();
+  await remote.caller.devices.unpair({ deviceId: paired.deviceId });
+  await expect(
+    connectAsDevice(remote, { deviceKey: paired.deviceKey }),
+  ).rejects.toThrow();
 
   relay.unsubscribe();
   await expect.poll(() => run({ id: 'server.listPaired' })).toEqual([]);

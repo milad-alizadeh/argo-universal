@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   PairedServers,
   type PairedServerAnswer,
@@ -17,9 +18,14 @@ const unavailable = {
 
 export class PairedServerRelay {
   private readonly receivers = new LocalDesktopRequests<PairedServerEvent>();
-  private readonly replies = new PendingReplies<PairedServerAnswer>();
+  private readonly replies = new PendingReplies<PairedServerAnswer>(
+    randomUUID(),
+  );
 
-  public listen(connection: RpcConnection, signal: AbortSignal) {
+  public listen(
+    connection: RpcConnection,
+    signal: AbortSignal,
+  ): AsyncGenerator<PairedServerEvent> {
     return this.receivers.listen(connection, signal, { type: 'ready' });
   }
 
@@ -35,6 +41,7 @@ export class PairedServerRelay {
 
   public async request(request: PairedServerRequest): Promise<Json> {
     const receiver = this.receivers.latest();
+
     const answer = receiver
       ? await this.replies.ask({
           connection: receiver.connection,

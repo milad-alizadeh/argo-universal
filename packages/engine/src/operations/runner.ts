@@ -96,6 +96,12 @@ export class OperationRunner {
     requireAppCaller(run);
 
     if (run.kind === 'app') {
+      if (run.id === 'server.listPaired')
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Use an Agent or CLI token to list paired Servers',
+        });
+
       if ('server' in run.params && run.params.server !== undefined)
         throw new TRPCError({
           code: 'BAD_REQUEST',
@@ -121,6 +127,7 @@ export class OperationRunner {
     const { server, ...params } = validateParams(id.data, run.params);
 
     if (!server) return;
+
     const operation = {
       id: id.data,
       params: wireJson(params),
