@@ -99,3 +99,30 @@ it('answers null for a Session that has gone, and forgets what it kept', async (
   await sessions.read(firstSession, { title: 'One' }, build);
   expect(build.count).toBe(2);
 });
+
+it('forgets a cold Checkout after enough other Sessions have been read', async () => {
+  const sessions = new SessionInfoCache<Row, Info>(() => 0);
+  const build = counting();
+
+  await sessions.read(firstSession, { title: 'One' }, build);
+
+  for (let index = 0; index < 256; index++) {
+    await sessions.read(`other-${index}`, { title: 'Other' }, build);
+  }
+
+  expect(await sessions.read(firstSession, { title: 'One' }, build)).toEqual({
+    title: 'One',
+  });
+  expect(build.count).toBe(258);
+});
+
+it('reads a Checkout again when a Session moves away and back', async () => {
+  const sessions = new SessionInfoCache<Row, Info>(() => 0);
+  const build = counting();
+
+  await sessions.read(firstSession, { title: 'First Checkout' }, build);
+  await sessions.read(firstSession, { title: 'Second Checkout' }, build);
+  await sessions.read(firstSession, { title: 'First Checkout' }, build);
+
+  expect(build.count).toBe(3);
+});

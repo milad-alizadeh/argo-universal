@@ -1,59 +1,63 @@
-// How long a Session's branch is kept when its row has not changed: an Agent or a person may switch it outside Argo.
+import { LRUCache } from 'lru-cache';
+
+// An Agent or a person can switch the Checkout's branch outside Argo.
 export const sessionInfoKeptMs = 30_000;
 
-type Kept<Info> = { row: string; at: number; info: Promise<Info> };
+const checkoutLimit = 256;
 
-/*
- * What `argo.sessions.get` answers, kept in core per Session (#2197). The Session's row is the cheap part and is
- * read every time; the answer built from it (the Checkout's current branch is a `git` run) is kept while the row is
- * unchanged, so a page drawn again, or every Slot of one draw, asks the Checkout once. Calls that arrive together
- * share the one run.
- */
-export class SessionInfoCache<Row extends object, Info> {
-  private readonly kept = new Map<string, Kept<Info>>();
+type Lookup<Checkout, Info> = {
+  checkout: Checkout;
+  build: (checkout: Checkout) => Promise<Info>;
+};
 
-  constructor(private readonly now: () => number = Date.now) {}
+export class SessionInfoCache<Checkout extends object, Info> {
+  private readonly keys = new LRUCache<string, string>({ max: checkoutLimit });
 
-  // The answer for the row as it is now, or null when the Session has gone, which leaves nothing kept.
-  read(
+  private readonly kept: LRUCache<
+    string,
+    { info: Info },
+    Lookup<Checkout, Info>
+  >;
+
+  constructor(now: () => number = Date.now) {
+    this.kept = new LRUCache({
+      max: checkoutLimit,
+      ttl: sessionInfoKeptMs,
+      ttlResolution: 0,
+      // The cache reserves zero as the start time of a value without a TTL.
+      perf: { now: (): number => now() + 1 },
+      ignoreFetchAbort: true,
+      fetchMethod: async (
+        _key,
+        _stale,
+        { context: { checkout, build } },
+      ): Promise<{ info: Info }> => ({
+        info: await build(checkout),
+      }),
+    });
+  }
+
+  async read(
     sessionId: string,
-    row: Row | undefined,
-    build: (row: Row) => Promise<Info>,
+    checkout: Checkout | undefined,
+    build: Lookup<Checkout, Info>['build'],
   ): Promise<Info | null> {
-    if (!row) {
-      this.kept.delete(sessionId);
+    const key = checkout && JSON.stringify([sessionId, checkout]);
+    const previous = this.keys.get(sessionId);
 
-      return Promise.resolve(null);
+    if (previous && previous !== key) this.kept.delete(previous);
+
+    if (key === undefined || checkout === undefined) {
+      this.keys.delete(sessionId);
+
+      return null;
     }
 
-    return this.keptFor(sessionId, row) ?? this.keep(sessionId, row, build);
-  }
+    this.keys.set(sessionId, key);
 
-  // The kept answer while the row is the one it was built from and still fresh.
-  private keptFor(sessionId: string, row: Row): Promise<Info> | undefined {
-    const kept = this.kept.get(sessionId);
-
-    return kept && this.holds(kept, row) ? kept.info : undefined;
-  }
-
-  private holds(kept: Kept<Info>, row: Row): boolean {
-    return (
-      this.now() - kept.at < sessionInfoKeptMs &&
-      kept.row === JSON.stringify(row)
-    );
-  }
-
-  private keep(
-    sessionId: string,
-    row: Row,
-    build: (row: Row) => Promise<Info>,
-  ): Promise<Info> {
-    const info = build(row);
-
-    this.kept.set(sessionId, {
-      row: JSON.stringify(row),
-      at: this.now(),
-      info,
+    const { info } = await this.kept.forceFetch(key, {
+      context: { checkout, build },
+      forceRefresh: this.kept.getRemainingTTL(key) === 0,
     });
 
     return info;
