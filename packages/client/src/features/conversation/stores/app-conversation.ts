@@ -1,0 +1,122 @@
+import type { ConversationStartOutput } from '@repo/contracts';
+import type { ConversationConnection } from '../types/conversation-connection';
+import { offerTo } from '../utils/offer-to';
+
+interface CallStart {
+  // Both operations belong to the Server that received the offer.
+  send: (offer: string) => Promise<ConversationStartOutput>;
+  end: (conversationId: string) => Promise<void>;
+  replaceConversationId?: string;
+  resumeFeed: () => void;
+  refresh?: () => Promise<void>;
+  signal?: AbortSignal;
+}
+
+interface StartedConversation {
+  connection: ConversationConnection;
+  id: string;
+  end: CallStart['end'];
+}
+
+// A Server switch can remount the host and its peer. Ownership lives for the whole App.
+export class AppConversation {
+  private carried: StartedConversation | undefined;
+  private starting = Promise.resolve();
+
+  public forgetEnded(id: string): void {
+    if (this.carried?.id === id) this.carried = undefined;
+  }
+
+  // A later start waits for the previous answer, so it can end even a Conversation still starting on another Server.
+  public start(
+    connection: ConversationConnection | null,
+    call: CallStart,
+  ): Promise<void> | undefined {
+    if (!connection) return undefined;
+
+    this.starting = this.starting
+      .then(() => this.place(connection, call))
+      .catch(() => {});
+
+    return this.starting;
+  }
+
+  private async place(
+    connection: ConversationConnection,
+    call: CallStart,
+  ): Promise<void> {
+    const { replaceConversationId, signal } = call;
+
+    if (signal?.aborted) return;
+
+    const { carried } = this;
+
+    if (carried) {
+      carried.connection.close();
+
+      // The owning Server already ends this Conversation as part of replacing a lost peer.
+      if (carried.id !== replaceConversationId) {
+        await carried.end(carried.id);
+        this.forgetEnded(carried.id);
+      }
+    }
+
+    if (signal?.aborted) return;
+
+    await offerTo(
+      connection,
+      (offer) => this.connect(connection, call, offer),
+      signal,
+    );
+  }
+
+  private async connect(
+    connection: ConversationConnection,
+    { send, end, resumeFeed, refresh, signal }: CallStart,
+    offer: string,
+  ): Promise<void> {
+    let started: ConversationStartOutput | undefined;
+    let accepted = false;
+
+    try {
+      try {
+        started = await send(offer);
+        await this.accept(connection, started, end, signal);
+        accepted = true;
+      } finally {
+        resumeFeed();
+      }
+
+      await refresh?.();
+    } finally {
+      if (!accepted || signal?.aborted)
+        await this.release(connection, end, started?.conversationId);
+    }
+  }
+
+  private async accept(
+    connection: ConversationConnection,
+    { answer, conversationId }: ConversationStartOutput,
+    end: CallStart['end'],
+    signal: AbortSignal | undefined,
+  ): Promise<void> {
+    this.carried = { connection, id: conversationId, end };
+    signal?.throwIfAborted();
+    await connection.accept(answer, conversationId);
+  }
+
+  private async release(
+    connection: ConversationConnection,
+    end: CallStart['end'],
+    id: string | undefined,
+  ): Promise<void> {
+    connection.close();
+
+    if (id) {
+      await end(id);
+      this.forgetEnded(id);
+    }
+  }
+}
+
+export const appConversation = new AppConversation();
