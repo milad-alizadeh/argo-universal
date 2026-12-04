@@ -1,3 +1,4 @@
+import { Card } from '@repo/kit/primitives/layout/card';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { View } from 'react-native';
@@ -13,6 +14,7 @@ import {
   mergedChangeRow,
   rateLimitedChangeRow,
   disconnectedChangeRow,
+  largeChangeRow,
 } from './change-row-fixtures';
 
 // Paper 24GB-0: Components / ChangeRow, including the checks StatusDot states.
@@ -48,6 +50,17 @@ type Story = StoryObj<typeof meta>;
 
 // The glyph, the number and the title, then a meta line of the diff total and the Change's checks.
 export const ChecksRunning: Story = { args: checksRunningChangeRow };
+
+export const LargeChange: Story = {
+  args: largeChangeRow,
+  decorators: [
+    (Story) => (
+      <Card kind="glass" title="Changes">
+        <Story />
+      </Card>
+    ),
+  ],
+};
 
 export const ChecksFailing: Story = { args: checksFailingChangeRow };
 
