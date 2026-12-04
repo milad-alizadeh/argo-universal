@@ -306,3 +306,84 @@ it('keeps the live row while replacing an older in-flight page reply', async () 
     expect(result.data?.pages).toEqual([live]);
   });
 });
+
+it('does not show a Session that stopped matching during a pending search', async () => {
+  const { client, list, update } = watchedLists();
+  const loaded = page(session('a', 1, { title: 'Fix the watcher' }));
+  const formerMatch = session('b', 2, { title: 'Fix the request' });
+  const held = Promise.withResolvers<SessionListOutput>();
+
+  const asks = vi
+    .fn<() => Promise<SessionListOutput>>()
+    .mockReturnValueOnce(held.promise)
+    .mockResolvedValueOnce(loaded);
+
+  const listObserver = new InfiniteQueryObserver(client, {
+    ...list.infiniteQueryOptions(
+      { query: 'Fix' },
+      { getNextPageParam: (last) => last.nextCursor },
+    ),
+    initialData: { pages: [loaded], pageParams: [null] },
+    queryFn: asks,
+  });
+
+  onTestFinished(listObserver.subscribe(() => {}));
+  void listObserver.refetch();
+  expect(asks).toHaveBeenCalledTimes(1);
+
+  update({
+    type: 'changed',
+    session: { ...formerMatch, title: 'Investigate the request' },
+  });
+  held.resolve(page(formerMatch, ...loaded.sessions));
+
+  await vi.waitFor(() => {
+    expect(listObserver.getCurrentResult().fetchStatus).toBe('idle');
+    expect(listObserver.getCurrentResult().data?.pages).toEqual([loaded]);
+    expect(asks).toHaveBeenCalledTimes(2);
+  });
+});
+
+it('discards a stale next page and still loads the renamed older Session', async () => {
+  const { client, list, update } = watchedLists();
+  const first = { ...page(session('a', 10)), nextCursor: 'more' };
+  const older = session('b', 2);
+  const renamed = { ...older, title: 'Renamed' };
+  const held = Promise.withResolvers<SessionListOutput>();
+
+  const asks = vi
+    .fn<(cursor: string | null) => Promise<SessionListOutput>>()
+    .mockReturnValueOnce(held.promise)
+    .mockResolvedValueOnce(first)
+    .mockResolvedValueOnce(page(renamed));
+
+  const listObserver = new InfiniteQueryObserver(client, {
+    ...list.infiniteQueryOptions(
+      {},
+      { getNextPageParam: (last) => last.nextCursor },
+    ),
+    initialData: { pages: [first], pageParams: [null] },
+    queryFn: ({ pageParam }): Promise<SessionListOutput> =>
+      asks(pageParam ?? null),
+  });
+
+  onTestFinished(listObserver.subscribe(() => {}));
+  void listObserver.fetchNextPage();
+  expect(asks.mock.calls).toEqual([['more']]);
+
+  update({ type: 'changed', session: renamed });
+  held.resolve(page(older));
+
+  await vi.waitFor(() => {
+    expect(listObserver.getCurrentResult().fetchStatus).toBe('idle');
+    expect(listObserver.getCurrentResult().data?.pages).toEqual([first]);
+    expect(asks.mock.calls).toEqual([['more'], [null]]);
+  });
+
+  await listObserver.fetchNextPage();
+  expect(asks.mock.calls).toEqual([['more'], [null], ['more']]);
+  expect(listObserver.getCurrentResult().data?.pages).toEqual([
+    first,
+    page(renamed),
+  ]);
+});

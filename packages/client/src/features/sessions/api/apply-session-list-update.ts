@@ -58,7 +58,7 @@ export function createSessionListUpdater(
  * Applies a live update to the pages the list already holds, and says whether the Server must be asked again.
  * A changed row the list already shows is replaced where it sits, so a Session streaming for a minute costs no request.
  * A matching new row inside the loaded range also appears immediately. A fresh read reconciles page boundaries, removals and filter changes.
- * Pages order by creation, which no update changes, so a row older than the last loaded page is not in the list yet and asks nothing.
+ * Pages order by creation, which no update changes, so an older row asks nothing unless a pending read might bring it in.
  */
 export function applySessionListUpdate(
   client: QueryClient,
@@ -132,8 +132,11 @@ function applyToPages(
 ): Outcome {
   const matching = matches(session, input);
 
-  // A row the list's filters no longer let in leaves it, which only a fresh read can say where.
-  if (!matching) return shown ? 'asks' : 'unaffected';
+  // A pending page may bring in a row that matched before the update.
+  if (!matching)
+    return shown || (fetching && matchesListScope(session, input))
+      ? 'asks'
+      : 'unaffected';
 
   const outcome = matchedOutcome(data, session, shown);
 
@@ -146,14 +149,11 @@ function applyToPages(
     client.setQueryData(query.queryKey, inserted(data, session));
   }
 
-  if (outcome === 'placed') {
+  if (outcome === 'placed')
     client.setQueryData(query.queryKey, replaced(data, session));
 
-    // Do not let a read started before the live row replace it.
-    return fetching ? 'asks' : outcome;
-  }
-
-  return outcome;
+  // Even for an older row, a pending page may answer from before the update.
+  return fetching ? 'asks' : outcome;
 }
 
 function matchedOutcome(
