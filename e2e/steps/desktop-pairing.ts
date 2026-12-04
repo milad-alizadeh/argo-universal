@@ -1,9 +1,40 @@
 import type { Locator, Page } from '@playwright/test';
+import { createBdd } from 'playwright-bdd';
 import { expect } from '../fixtures';
 import { addressBeyondLoopback } from '../network-probe';
 import { startOwnServer } from '../own-server';
 import { connectOwner, type Owner, watchForDevice } from '../owner';
-import { test, Then, When } from './fixtures';
+import { test as base } from './fixtures';
+
+type PairingTarget = {
+  owner: Owner;
+  port: number;
+  unhandled: string[];
+};
+
+export const test = base.extend<{ pairingTarget: PairingTarget }>({
+  pairingTarget: async ({ page }, use, testInfo) => {
+    const server = await startOwnServer(
+      testInfo.outputPath('second-server'),
+      {},
+    );
+    const owner = connectOwner(server.serverUrl);
+    const unhandled: string[] = [];
+    page.on('console', (message) => {
+      if (message.text().includes('was not handled by any navigator'))
+        unhandled.push(message.text());
+    });
+
+    try {
+      await use({ owner, port: server.port, unhandled });
+    } finally {
+      owner.close();
+      await server.stop();
+    }
+  },
+});
+
+const { Then, When } = createBdd(test);
 
 const addServer = (page: Page): Locator =>
   page.getByRole('button', { name: 'Add a Server', exact: true });
@@ -92,33 +123,40 @@ async function approvePairing(
 
 Then(
   'I can pair with a second Server by address after a connection failure',
-  async ({ page }) => {
-    const server = await startOwnServer(
-      test.info().outputPath('second-server'),
-      {},
-    );
+  async ({ page, pairingTarget: { owner, port, unhandled } }) => {
+    const retry = await submitToUnavailableServer(page, owner, port);
 
-    const unhandled: string[] = [];
-    page.on('console', (message) => {
-      if (message.text().includes('was not handled by any navigator'))
-        unhandled.push(message.text());
-    });
-    const owner = connectOwner(server.serverUrl);
+    await owner.client.network.setLocalAccess.mutate({ enabled: true });
+    await approvePairing(owner, () => retry.click());
+    await expect(page).toHaveURL('app://app/sessions');
+    expect(unhandled).toEqual([]);
+  },
+);
 
-    try {
-      const retry = await submitToUnavailableServer(page, owner, server.port);
+When(
+  'I pair again with the shown Server after it unpairs this App',
+  async ({ page, pairingTarget: { owner, port } }) => {
+    await pairAgain(page, owner, port);
+  },
+);
 
-      await owner.client.network.setLocalAccess.mutate({ enabled: true });
-      await approvePairing(owner, () => retry.click());
-      await expect(page).toHaveURL('app://app/sessions');
-      expect(unhandled).toEqual([]);
-      await pairAgain(page, owner, server.port);
-      await showAndUnpair(page, owner);
-      expect(unhandled).toEqual([]);
-    } finally {
-      owner.close();
-      await server.stop();
-    }
+Then('the pairing page is gone when I reopen Settings', async ({ page }) => {
+  await expect(page).toHaveURL('app://app/sessions');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page).toHaveURL('app://app/settings/accounts');
+});
+
+When(
+  'I show both Servers in turn and unpair the shown Server',
+  async ({ page, pairingTarget: { owner } }) => {
+    await showAndUnpair(page, owner);
+  },
+);
+
+Then(
+  'the App has handled each navigation action',
+  async ({ pairingTarget: { unhandled } }) => {
+    expect(unhandled).toEqual([]);
   },
 );
 
@@ -143,10 +181,6 @@ async function pairAgain(
   await approvePairing(owner, () =>
     submitCode(page, { address: `${host}:${port}`, ticket: invite.ticket }),
   );
-
-  await expect(page).toHaveURL('app://app/sessions');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page).toHaveURL('app://app/settings/accounts');
 }
 
 async function showAndUnpair(page: Page, owner: Owner): Promise<void> {

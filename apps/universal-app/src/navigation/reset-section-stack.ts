@@ -10,23 +10,26 @@ type Navigation = NavigationProp<ParamListBase>;
 // Carry the section's new stack in the Frame's state so Expo Router updates the current browser entry.
 // A reset dispatched to the section itself records a browser push or pop when its index changes.
 export function resetSectionStack(
-  navigation: Navigation,
+  navigation: Pick<Navigation, 'getParent'>,
   pages: NavigationState,
 ): void {
   const frame = navigation.getParent();
 
-  if (!frame) {
-    navigation.dispatch({ ...CommonActions.reset(pages), target: pages.key });
-    return;
-  }
+  if (!frame) return;
 
-  const state = frame.getState();
-  const routes = state.routes.map((route) =>
+  frame.dispatch(sectionStackReset(frame.getState(), pages));
+}
+
+export function sectionStackReset(
+  frame: NavigationState,
+  pages: NavigationState,
+): ReturnType<typeof CommonActions.reset> & { target: string } {
+  const routes = frame.routes.map((route) =>
     route.state?.key === pages.key ? { ...route, state: pages } : route,
   );
 
-  frame.dispatch({
-    ...CommonActions.reset({ ...state, routes }),
-    target: state.key,
-  });
+  return {
+    ...CommonActions.reset({ ...frame, routes }),
+    target: frame.key,
+  };
 }

@@ -2,7 +2,7 @@ import { useCameraPermissions } from 'expo-camera';
 import type * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
-import type { KnownServer, ServerAddress } from '#features/connection';
+import type { ServerAddress } from '#features/connection';
 import { useAppServers, usePairServer } from '#features/servers';
 import { PairOutcome, shown } from './pair-outcome';
 import { ScanCamera } from './scan-camera';

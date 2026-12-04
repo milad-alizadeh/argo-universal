@@ -68,7 +68,7 @@ interface AppServersProps {
 }
 
 function serversActions(
-  store: ServersStore,
+  store: Pick<ServersStore, 'getSnapshot' | 'look' | 'add' | 'remove'>,
   land: (reason: ServerLanding) => void,
 ): Pick<AppServersValue, 'look' | 'add' | 'remove'> {
   const lookingAt = (): string => store.getSnapshot().lookingAt;

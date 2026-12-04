@@ -79,10 +79,7 @@ Then(
 );
 
 When('I press Back in the band', async ({ page }): Promise<void> => {
-  await page
-    .getByTestId('window-band')
-    .getByRole('button', { name: 'Back', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
 });
 
 When('I go Back in the browser', async ({ page }): Promise<void> => {

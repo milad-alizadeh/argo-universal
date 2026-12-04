@@ -32,6 +32,7 @@ import {
   voiceGlowBenchmarkMode,
 } from '@/lib/voice-glow-benchmark';
 import { useWindowBackground } from '@/lib/window-background';
+import { useOpenServerSessions } from '@/navigation/open-server-sessions';
 import { RootNavigationHost } from '@/navigation/root-navigation-host';
 
 export {
@@ -98,6 +99,8 @@ export default function RootLayout(): React.JSX.Element {
 
 // The first screen waits for the theme chosen in Settings › Appearance, so it never flashes the system one.
 function RestoredApp(): React.JSX.Element | null {
+  const openServerSessions = useOpenServerSessions();
+
   if (!useRestoredThemeChoice()) return null;
 
   return (
@@ -111,15 +114,6 @@ function RestoredApp(): React.JSX.Element | null {
     </AppProviders>
   );
 }
-
-// Pair again keeps the current Server's Settings stack, so clear it before leaving for Sessions.
-const openServerSessions: NonNullable<
-  React.ComponentProps<typeof AppProviders>['onShowSessions']
-> = (reason) => {
-  if (reason === 'paired-again' && router.canDismiss()) router.dismissAll();
-
-  router.replace('/sessions');
-};
 
 function ThemedApp(): React.JSX.Element {
   const { theme } = useUniwind();

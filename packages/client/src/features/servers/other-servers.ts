@@ -36,7 +36,7 @@ export const useAnotherServer = (): ComponentType<AnotherServerProps> | null =>
 const noServers: readonly AppServer[] = [];
 
 // Changes Server for a caller that already has a destination, such as a Screen link.
-export function useLookAt(): (serverId: string) => void {
+export function useLookAtForNavigation(): (serverId: string) => void {
   const look = useContext(ServersContext)?.look;
 
   return useCallback((id) => look?.(id, { keepPage: true }), [look]);

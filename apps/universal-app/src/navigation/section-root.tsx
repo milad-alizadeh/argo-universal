@@ -32,12 +32,12 @@ type StackNavigation = NavigationProp<ParamListBase>;
 
 function resetOverIndex(navigation: StackNavigation, first: FirstPage): void {
   const stack = navigation.getState();
-  const index = stack.routes[0];
+  const root = stack.routes[0];
 
-  if (!index) return;
+  if (!root) return;
 
   const routes = [
-    { name: 'index', key: index.key },
+    { name: 'index', key: root.key },
     { name: first.page, key: `${first.page}-first`, params: first.params },
   ];
 

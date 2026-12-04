@@ -31,7 +31,7 @@ export {
   type AnotherServerProps,
   type OtherServerLinks,
   useAnotherServer,
-  useLookAt,
+  useLookAtForNavigation,
   useOtherServers,
   useOtherServersByLinkId,
 } from './other-servers';

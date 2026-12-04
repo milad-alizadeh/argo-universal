@@ -12,6 +12,10 @@ Feature: Desktop pairing
   Scenario Outline: Pair with a second Server after retrying a direct connection
     When I open "<row>" from the desktop Servers page
     Then I can pair with a second Server by address after a connection failure
+    When I pair again with the shown Server after it unpairs this App
+    Then the pairing page is gone when I reopen Settings
+    When I show both Servers in turn and unpair the shown Server
+    Then the App has handled each navigation action
 
     Examples:
       | row          |
