@@ -36,6 +36,7 @@ import {
   type SessionListViewProps,
 } from './session-list-view';
 import { type MergedSessions, useMergedSessions } from './use-merged-sessions';
+import { useSessionsLogoMotion } from './use-sessions-logo-motion';
 
 export interface LiveSessionListProps {
   query: string;
@@ -180,6 +181,7 @@ function useSessionsViewProps(
     selectedSessionId,
     plugins: useMemo(() => ({ ...plugins, openPage }), [plugins, openPage]),
     call: useRowCall(),
+    logoMotion: useSessionsLogoMotion(),
     ...useSessionsNavigation({ serverOf, originalIdOf, projectOf }),
   };
 }
