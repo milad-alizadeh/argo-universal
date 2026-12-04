@@ -115,7 +115,7 @@ pnpm --filter @repo/storybook exec playwright screenshot --viewport-size "1280,8
 
 ## Screen recordings for a PR
 
-Start recording before the first action and stop after the final visible result. Use the running App when the flow depends on App wiring. Play back each recording to check that it shows the full interaction.
+Start the dev server, App or Storybook first and wait until the screen you will record has fully loaded: no bundling, splash or loading spinner. Then start recording just before the first action, and stop after the final visible result. Never record dev server start-up or load times; trim them if they slip in. Use the running App when the flow depends on App wiring. Play back each recording to check that it shows the full interaction.
 
 - **iOS Simulator**. Run `xcrun simctl io "$OWNED_UDID" recordVideo /tmp/argo-ios.mp4` for your Simulator. Press Ctrl-C to finish.
 - **Android Emulator**. Run `adb -s "$OWNED_SERIAL" shell screenrecord /sdcard/argo-pr.mp4` for your Emulator. Press Ctrl-C, then run `adb -s "$OWNED_SERIAL" pull /sdcard/argo-pr.mp4 /tmp/argo-android.mp4`.
