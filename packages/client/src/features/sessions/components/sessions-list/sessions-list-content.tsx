@@ -136,12 +136,14 @@ const viewableRows = { itemVisiblePercentThreshold: 1 };
 function SessionsLegendList(props: SessionsLegendListProps): React.JSX.Element {
   const report = props.plugins?.onRowsDrawn;
   const onViewableItemsChanged = useCallback<ReportViewableRows>(
-    ({ viewableItems }) =>
-      report?.(
-        viewableItems.flatMap(({ item }) =>
-          item.kind === 'session' ? [item.session.sessionId] : [],
-        ),
-      ),
+    ({ viewableItems }) => {
+      const sessions = viewableItems.flatMap(({ item }) =>
+        item.kind === 'session' ? [item.session.sessionId] : [],
+      );
+
+      // Legend List can report in its layout effect, before the parent commits the Sessions' Server routing.
+      queueMicrotask(() => report?.(sessions));
+    },
     [report],
   );
 
