@@ -11,8 +11,9 @@ import {
 } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useServerScope } from '#lib/product/server-scope';
+import { loadingTreesKey } from '../../../query-cache';
 import { loadingTree } from '../utils/loading-tree';
-import { loadingTreesKey } from '../utils/page-keys';
+import type { ServerCache } from '../utils/page-keys';
 
 export interface LoadingPage {
   pluginId: string;
@@ -90,8 +91,7 @@ export function useLoadingTree(page: LoadingPage): LoadingTreeRead {
 const largestLoadingTree = 65_536;
 
 export function keep(
-  client: QueryClient,
-  serverId: string,
+  { client, serverId }: ServerCache,
   page: LoadingPage,
   root: WireNode,
 ): void {
@@ -114,6 +114,6 @@ export function useKeepLoadingTree(
   const { id: serverId } = useServerScope();
 
   useEffect(() => {
-    if (root) keep(client, serverId, { pluginId, path, projectId }, root);
+    if (root) keep({ client, serverId }, { pluginId, path, projectId }, root);
   }, [client, serverId, pluginId, path, projectId, root]);
 }

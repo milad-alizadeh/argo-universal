@@ -6,19 +6,20 @@ import {
 import {
   type DataTag,
   notifyManager,
-  type QueryClient,
+  type QueryKey,
   queryOptions,
   skipToken,
   type UndefinedInitialDataOptions,
 } from '@tanstack/react-query';
 import { serverKey } from '../../../lib/product/server-key';
+import type { ServerCache } from './page-keys';
 import type { SentItems } from './slot-items';
 
 export type RowContext = SlotContextOf<typeof sessionRowSlotId>;
 
 export type RowAnswer = Exclude<SentItems, undefined> | null;
 
-export const rowAnswerPrefix = (serverId: string) =>
+export const rowAnswerPrefix = (serverId: string): QueryKey =>
   serverKey(serverId, sessionRowSlotId);
 
 const rowAnswerKey = (serverId: string, { projectId, sessionId }: RowContext) =>
@@ -47,8 +48,7 @@ export const rowAnswerQuery = (
 
 // An absent key in a reply clears that context; missing replies leave the last answer alone.
 export function keepRowAnswers(
-  client: QueryClient,
-  serverId: string,
+  { client, serverId }: ServerCache,
   contexts: readonly RowContext[],
   items: SlotItems,
 ): void {

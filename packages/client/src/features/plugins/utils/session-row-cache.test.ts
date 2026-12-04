@@ -10,6 +10,7 @@ import {
 } from './session-row-cache';
 
 const serverId = 'primary';
+
 const otherId = 'other';
 
 const context = (sessionId: string, projectId = 'argo'): RowContext => ({
@@ -29,11 +30,13 @@ describe('the answers a Sessions list keeps', () => {
     const b = context('b');
     const c = context('c');
 
-    keepRowAnswers(cache, serverId, [a, b], {
+    keepRowAnswers({ client: cache, serverId }, [a, b], {
       a: answer('Issue 1'),
       b: answer('Issue 2'),
     });
-    keepRowAnswers(cache, serverId, [b, c], { c: answer('Issue 3') });
+    keepRowAnswers({ client: cache, serverId }, [b, c], {
+      c: answer('Issue 3'),
+    });
 
     expect(cache.getQueryData(rowAnswerQuery(serverId, a).queryKey)).toEqual(
       answer('Issue 1'),
@@ -53,7 +56,10 @@ describe('the answers a Sessions list keeps', () => {
       text: JSON.stringify(data),
     }));
 
-    keepRowAnswers(cache, serverId, [a, b], { a: answer('1'), b: answer('2') });
+    keepRowAnswers({ client: cache, serverId }, [a, b], {
+      a: answer('1'),
+      b: answer('2'),
+    });
 
     const rowA = new QueryObserver(cache, {
       ...rowAnswerQuery(serverId, a),
@@ -71,7 +77,7 @@ describe('the answers a Sessions list keeps', () => {
     const before = rowA.getCurrentResult().data;
 
     try {
-      keepRowAnswers(cache, serverId, [a, b], {
+      keepRowAnswers({ client: cache, serverId }, [a, b], {
         a: answer('1'),
         b: answer('3'),
       });
@@ -92,9 +98,15 @@ describe('the answers a Sessions list keeps', () => {
     const here = context('a');
     const there = context('a', 'other-project');
 
-    keepRowAnswers(primary, serverId, [here], { a: answer('Primary Server') });
-    keepRowAnswers(primary, serverId, [there], { a: answer('Other Project') });
-    keepRowAnswers(primary, otherId, [here], { a: answer('Other Server') });
+    keepRowAnswers({ client: primary, serverId }, [here], {
+      a: answer('Primary Server'),
+    });
+    keepRowAnswers({ client: primary, serverId }, [there], {
+      a: answer('Other Project'),
+    });
+    keepRowAnswers({ client: primary, serverId: otherId }, [here], {
+      a: answer('Other Server'),
+    });
 
     expect(
       primary.getQueryData(rowAnswerQuery(serverId, here).queryKey),
@@ -118,7 +130,9 @@ describe('the answers a Sessions list keeps', () => {
       const stop = observer.subscribe(() => {});
       const fiveMinutes = 5 * 60_000;
 
-      keepRowAnswers(cache, serverId, [row], { a: answer('Issue 1') });
+      keepRowAnswers({ client: cache, serverId }, [row], {
+        a: answer('Issue 1'),
+      });
       vi.advanceTimersByTime(fiveMinutes);
       expect(cache.getQueryData(options.queryKey)).toEqual(answer('Issue 1'));
 

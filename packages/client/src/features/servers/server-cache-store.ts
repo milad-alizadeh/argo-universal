@@ -6,7 +6,7 @@ import {
 } from '@tanstack/query-persist-client-core';
 import { hashKey, notifyManager } from '@tanstack/react-query';
 import { keptForMs } from '../../kept-for';
-import { loadingTreesKey } from '../plugins/utils/page-keys';
+import { loadingTreesKey } from '../../query-cache';
 
 /*
  * Where one Server's cache is kept on the Device (ADR-0045, amended 2026-11-24): TanStack's per-query persister over

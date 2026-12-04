@@ -55,7 +55,7 @@ function useRowSubscription(contexts: RowContext[]): void {
       options.subscribe({
         ...handlers,
         onData: (items) => {
-          keepRowAnswers(cache, serverId, contexts, items);
+          keepRowAnswers({ client: cache, serverId }, contexts, items);
           handlers.onData?.(items);
         },
       }),

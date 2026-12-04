@@ -45,7 +45,7 @@ it('opens the new Server cache when its re-pairing is published', async () => {
   const store = createServersStore(undefined, serversStoreHooks);
   const address = { pluginId: 'jira', path: '/issues' };
 
-  const fresh: Parameters<typeof keep>[3] = {
+  const fresh: Parameters<typeof keep>[2] = {
     type: 'Text',
     key: 'fresh',
     props: { text: 'New pairing' },
@@ -58,7 +58,11 @@ it('opens the new Server cache when its re-pairing is published', async () => {
 
   const stop = store.subscribe(() => {
     if (store.getSnapshot().lookingAt === studio.key)
-      keep(createServerQueryClient(studio.key), studio.key, address, fresh);
+      keep(
+        { client: createServerQueryClient(studio.key), serverId: studio.key },
+        address,
+        fresh,
+      );
   });
 
   store.add(studio);

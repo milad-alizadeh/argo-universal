@@ -13,9 +13,6 @@ export type PageOpening = Omit<PageAddress, 'pageState'>;
 
 const treeRoot = 'pluginPageTree';
 
-export const loadingTreesKey = (serverId: string): QueryKey =>
-  serverKey(serverId, 'plugin-loading-tree');
-
 const pluginKey = (serverId: string, pluginId: string): QueryKey =>
   serverKey(serverId, treeRoot, pluginId);
 
