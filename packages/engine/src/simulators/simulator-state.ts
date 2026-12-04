@@ -30,7 +30,7 @@ export interface CheckoutSimulator {
   phase: SimulatorPhase | null;
   control: SimulatorControl;
   connection: DeviceConnection | undefined;
-  // The app the person chose when discovery found more than one way to run it.
+  // The target last opened through Play, used by retry and Rebuild Native.
   candidateId: string | null;
   // Ends a native build still running for this viewer when it moves on or the Server closes.
   cancel: AbortController;

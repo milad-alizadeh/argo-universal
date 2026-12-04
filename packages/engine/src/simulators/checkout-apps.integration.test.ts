@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import type { RunStatusResult } from '@repo/contracts';
@@ -152,6 +159,30 @@ it('finds an app in a monorepo and leads its development build to the Run that s
       },
     ],
   });
+});
+
+it('uses the Checkout Expo Run when its workspace command wraps Metro', async () => {
+  const path = await folder();
+
+  await mobileApp(
+    path,
+    { ios: 'expo run:ios', start: startDevClient },
+    'universal-app',
+  );
+
+  const configuration = await readFile(
+    new URL('../../../../.argo/run.json', import.meta.url),
+  );
+
+  await mkdir(join(path, '.argo'));
+  await writeFile(join(path, '.argo', 'run.json'), configuration);
+
+  const app = await finder([
+    row('expo', 'pnpm --filter @repo/universal-app dev', 'ready'),
+  ]).find(checkout(path));
+
+  expect(app?.targets?.map(({ target }) => target.id)).toEqual(['run:expo']);
+  expect(app?.metro).toEqual({ runName: 'expo', ready: true });
 });
 
 it('prefers an explicit Run Configuration with an app block over a script and discovery', async () => {

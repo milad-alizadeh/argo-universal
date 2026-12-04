@@ -9,9 +9,7 @@ export interface SessionSimulator {
   // Opens a device. The same call is Try again after a failure.
   onSelect: (udid: string) => void;
   // Starts or reuses the Checkout's Metro Run and opens the app on the open device. The same call is Try again after a failure.
-  onPlay: () => void;
-  // Runs the app the person picked when discovery found more than one way to run it.
-  onChoose: (candidateId: string) => void;
+  onPlay: (runName?: string) => void;
   // Shuts a device down. It is never a Run's Stop.
   onShutdown: (udid: string) => void;
   onTakeControl: () => void;

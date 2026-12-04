@@ -50,7 +50,7 @@ export const blamedRun = (
 
 export interface DeviceStart {
   device: string;
-  app: CheckoutApp;
+  app?: CheckoutApp;
 }
 
 type Devices = Pick<SimulatorsInput, 'host' | 'companions'>;
@@ -77,15 +77,20 @@ async function atStep<Done>(
 export async function startApp(
   { host, companions }: Devices,
   { device, app }: DeviceStart,
-  began: (step: StartStep) => void,
+  began: (step: StartStep, plan: StartStep[]) => void,
 ): Promise<DeviceConnection> {
-  const link = await atStep('boot', began, async () => {
+  const plan = app ? startSteps : ['boot' as const];
+  const begin = (step: StartStep): void => began(step, plan);
+
+  const link = await atStep('boot', begin, async () => {
     await host.boot(device);
 
     return companions.connect(device);
   });
 
-  await atStep('javascript', began, () =>
+  if (!app) return link;
+
+  await atStep('javascript', begin, () =>
     host.launchApp(device, app.bundleId),
   ).catch((error: Error) => {
     link.close();

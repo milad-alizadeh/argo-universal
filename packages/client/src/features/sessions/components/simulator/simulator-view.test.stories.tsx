@@ -8,7 +8,6 @@ import {
   AppScreen,
   agentDriving,
   buildFailed,
-  chooseApp,
   oneApp,
   metroFailed,
   personInControl,
@@ -22,7 +21,6 @@ const simulator = {
   onOpen: fn(),
   onSelect: fn(),
   onPlay: fn(),
-  onChoose: fn(),
   onShutdown: fn(),
   onTakeControl: fn(),
   onHandBack: fn(),
@@ -141,29 +139,6 @@ export const ShutsTheDeviceDownFromItsOwnMenu: Story = {
       agentDriving.selected,
     );
     await expect(args.simulator.onSelect).not.toHaveBeenCalled();
-  },
-};
-
-export const RunsTheAppThatWasPicked: Story = {
-  args: { simulator: { ...simulator, status: chooseApp } },
-  play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(
-      canvas.getByRole('radio', { name: 'start · universal-app · Expo' }),
-    );
-    await userEvent.click(canvas.getByRole('button', { name: 'Run' }));
-    await expect(args.simulator.onChoose).toHaveBeenCalledWith(
-      'script:apps/universal-app:start',
-    );
-  },
-};
-
-export const RunsTheFirstAppWhenNothingIsPicked: Story = {
-  args: { simulator: { ...simulator, status: chooseApp } },
-  play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Run' }));
-    await expect(args.simulator.onChoose).toHaveBeenCalledWith(
-      'script:apps/universal-app:ios',
-    );
   },
 };
 

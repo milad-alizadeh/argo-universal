@@ -14,7 +14,12 @@ import { join } from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
 import { readRunConfigurations } from '../runs/run-configurations';
 import { FolderBuildStore } from './build-store';
-import { inspectorMetroLink, listsApp, runFileSaver } from './expo-runs';
+import {
+  existingExpoMetro,
+  inspectorMetroLink,
+  listsApp,
+  runFileSaver,
+} from './expo-runs';
 
 const writeIndex = async (
   root: string,
@@ -113,6 +118,39 @@ const metroAnswering = async (targets: InspectorTarget[]): Promise<number> => {
 
   return typeof address === 'object' && address ? address.port : 0;
 };
+
+it.runIf(process.platform === 'darwin')(
+  'finds a local Expo listener only for its own app folder',
+  async () => {
+    const root = await realpath(process.cwd());
+
+    const server = createServer((request, response) => {
+      if (request.url !== '/status') {
+        response.writeHead(404).end();
+
+        return;
+      }
+
+      response.setHeader('X-React-Native-Project-Root', encodeURI(root));
+      response.end('packager-status:running');
+    });
+
+    await new Promise<void>((listening) => {
+      server.listen(0, '127.0.0.1', listening);
+    });
+    onTestFinished(() => void server.close());
+
+    const address = server.address();
+
+    if (!address || typeof address === 'string')
+      throw new Error('Expo fixture did not get a port');
+
+    await expect(existingExpoMetro(root)).resolves.toBe(address.port);
+    await expect(
+      existingExpoMetro(join(root, 'another-app')),
+    ).resolves.toBeUndefined();
+  },
+);
 
 it('sees the app connected once Metro lists it, on the port it was given', async () => {
   const port = await metroAnswering([

@@ -32,10 +32,7 @@ export function SimulatorView({
       className="min-h-0 flex-1 gap-1"
       style={compact ? { marginTop: headerHeight } : undefined}
     >
-      {/* The board's phone list has no device chip above it. */}
-      {!(compact && status.phase?.kind === 'choose') && (
-        <SimulatorToolbar simulator={simulator} compact={compact} />
-      )}
+      <SimulatorToolbar simulator={simulator} compact={compact} />
       {phase?.kind === 'reconnecting' && (
         <View
           className={
