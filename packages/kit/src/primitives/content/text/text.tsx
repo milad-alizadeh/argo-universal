@@ -54,11 +54,11 @@ type RNTextProps = React.ComponentProps<typeof RNText> & {
 
 type TextDrawing = Pick<
   RoleTextProps,
-  'role' | 'tone' | 'dimmed' | 'className'
+  'role' | 'tone' | 'dimmed' | 'className' | 'tabularNumbers'
 >;
 
 function textClassName(
-  { role, tone, dimmed, className }: TextDrawing,
+  { role, tone, dimmed, className, tabularNumbers }: TextDrawing,
   inherited?: string,
   secondary?: string,
 ): string {
@@ -70,6 +70,7 @@ function textClassName(
     role && textRoles[role],
     secondaryClass(role, secondary),
     textToneClass(tone, dimmed),
+    tabularNumbers && 'tabular-nums',
     className,
   );
 }
@@ -116,15 +117,25 @@ const useInheritedClasses = (): [string | undefined, string | undefined] => [
 ];
 
 function useDrawnProps(options: RoleTextProps): RNTextProps {
-  const { className, role, tone, dimmed, accessibilityRole, ...props } =
-    options;
+  const {
+    className,
+    role,
+    tone,
+    dimmed,
+    tabularNumbers,
+    accessibilityRole,
+    ...props
+  } = options;
 
   const key = useNativeTextKey();
   const inherited = useInheritedClasses();
 
   return {
     key,
-    className: textClassName({ role, tone, dimmed, className }, ...inherited),
+    className: textClassName(
+      { role, tone, dimmed, className, tabularNumbers },
+      ...inherited,
+    ),
     role: accessibilityRole,
     ...props,
   };

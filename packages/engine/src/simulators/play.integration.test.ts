@@ -273,6 +273,7 @@ it('shows a Run action without a chooser when one unsaved target fits', async ()
     ...expoTarget,
     run: { ...expoTarget.run, saved: false },
   };
+
   const { fake, simulators } = setup(false, [target]);
 
   await simulators.select(checkout, { udid: iphone.udid });

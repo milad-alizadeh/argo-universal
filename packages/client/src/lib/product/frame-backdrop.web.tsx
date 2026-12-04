@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ConversationFrameContext } from '../../features/conversation/stores/conversation-connection-context';
+import { ConversationFrameContext } from './conversation-frame-context';
 import { ConversationRim } from './conversation-rim.web';
 import { useScreenFocused } from './navigation/navigation';
 

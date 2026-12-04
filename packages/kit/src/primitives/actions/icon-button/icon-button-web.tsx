@@ -69,7 +69,12 @@ function pressableProps(
     disabled: props.disabled ?? false,
     onPress: pressOf(props),
     testID: props.testID,
-    className: cn(webClass, webBox(props), ghostClass(props), glassClass(props)),
+    className: cn(
+      webClass,
+      webBox(props),
+      ghostClass(props),
+      glassClass(props),
+    ),
     style: (state) => (props.glass ? {} : webLook(props, state)),
   };
 }

@@ -6,6 +6,8 @@ import { expect, it, onTestFinished } from 'vitest';
 import type { RunCheckout } from '../runs';
 import { CheckoutAppFinder } from './checkout-apps';
 
+const startDevClient = 'expo start --dev-client';
+
 // The two files the finder reads.
 type Document = {
   expo?: { ios: { bundleIdentifier: string } };
@@ -155,7 +157,7 @@ it('finds an app in a monorepo and leads its development build to the Run that s
 it('prefers an explicit Run Configuration with an app block over a script and discovery', async () => {
   const path = await folder();
 
-  await mobileApp(path, { ios: 'expo start --dev-client' });
+  await mobileApp(path, { ios: startDevClient });
   await runFile(path, [
     {
       name: 'metro',
@@ -176,7 +178,7 @@ it('prefers an explicit Run Configuration with an app block over a script and di
 
 it('offers a project script before looking, and a looked-for command last, each unsaved', async () => {
   const withScript = await folder();
-  await mobileApp(withScript, { ios: 'expo start --dev-client' });
+  await mobileApp(withScript, { ios: startDevClient });
 
   const bare = await folder();
   await mobileApp(bare);
@@ -212,8 +214,8 @@ it('offers distinct iOS Simulator scripts with ios first', async () => {
   const path = await folder();
 
   await mobileApp(path, {
-    dev: 'expo start --dev-client',
-    start: 'expo start --dev-client',
+    dev: startDevClient,
+    start: startDevClient,
     web: 'expo start --web',
     android: 'expo start --android',
     ios: 'expo run:ios',

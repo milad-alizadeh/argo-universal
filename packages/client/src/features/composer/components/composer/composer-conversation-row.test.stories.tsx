@@ -136,7 +136,7 @@ export const CompactWebCaptionAndCallControlsStayTogether: Story = {
   play: async ({ canvas }) => {
     await settleLayout('phone');
     await waitFor(async () => {
-      const caption = canvas.getByRole('group', { name: '2:43' });
+      const caption = canvas.getByLabelText('2:43');
 
       const boxes = [
         caption,

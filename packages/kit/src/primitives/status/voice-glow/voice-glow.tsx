@@ -63,10 +63,6 @@ export function VoiceGlow(props: VoiceGlowProps): ReactElement {
 }
 
 const topFade = `linear-gradient(to bottom, transparent, black ${voiceGlowFadeHeight}px)`;
-// A long, gentle falloff that keeps the light running edge to edge, rising a little in the middle.
-const edgeFade =
-  'radial-gradient(ellipse 78% 115% at center bottom, rgb(0 0 0 / 82%), rgb(0 0 0 / 90%) 40%, rgb(0 0 0 / 86%) 60%, rgb(0 0 0 / 74%) 75%, rgb(0 0 0 / 60%) 90%, rgb(0 0 0 / 50%))';
-const fadeMask = `${topFade}, ${edgeFade}`;
 
 const background = {
   position: 'absolute',
@@ -75,8 +71,8 @@ const background = {
   right: 0,
   bottom: 0,
   left: 0,
-  maskImage: fadeMask,
-  WebkitMaskImage: fadeMask,
+  maskImage: `${topFade}, var(--voice-glow-edge-mask)`,
+  WebkitMaskImage: `${topFade}, var(--voice-glow-edge-mask)`,
   maskComposite: 'intersect',
   // Its own stacking context, so voice-glow's layered z-indexes stay beneath the children that follow it.
   zIndex: 0,

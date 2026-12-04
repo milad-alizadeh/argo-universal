@@ -72,6 +72,7 @@ export function useFeedEndClearance(): FeedEndClearance {
   const lift = useContext(ComposerPillLift);
   const gap = useSpacing(feedEndGap);
   const fade = useContext(ComposerFeedFade);
+
   const endSpace =
     fade?.gradual && Platform.OS !== 'web'
       ? fade.inset + fade.depth

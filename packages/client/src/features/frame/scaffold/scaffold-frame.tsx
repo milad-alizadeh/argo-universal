@@ -2,6 +2,7 @@ import { InspectorControlsContext } from '@repo/kit/primitives/scaffolds/inspect
 import type * as React from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, View, type ViewProps, type ViewStyle } from 'react-native';
+import { FrameBackdrop } from '../../../lib/product/frame-backdrop';
 import {
   FramePane,
   type FramePaneProps,
@@ -14,7 +15,6 @@ import {
   type InspectorBox,
   inspectorSurface,
 } from './inspector-glass';
-import { FrameBackdrop } from '../../../lib/product/frame-backdrop';
 import { isFramed } from './is-framed';
 import { ScaffoldBand } from './scaffold-band';
 import { InspectorTitleBar } from './scaffold-band-controls';

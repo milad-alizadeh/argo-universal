@@ -252,13 +252,7 @@ class AppPlay {
   private async metro(): Promise<number> {
     const { checkout, target } = this.start;
 
-    if (!target.run.saved)
-      await this.ports.saver.save(
-        checkout,
-        target.run,
-        target.kind,
-        target.buildCommand,
-      );
+    if (!target.run.saved) await this.ports.saver.save(checkout, target);
 
     const result = await this.ports.runs.start(checkout, target.run.name);
 

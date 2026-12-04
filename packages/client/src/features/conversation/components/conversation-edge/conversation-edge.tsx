@@ -38,15 +38,17 @@ export function ConversationEdge(
 
   // The clock is a label, not a control, so it draws as plain text with no pill. Even-width digits in a fixed minimum keep the controls beside it still as it ticks.
   return (
-    <Text
-      testID="conversation-edge"
-      accessible
-      accessibilityLabel={caption}
-      role="control"
-      tone={tone}
-      className="min-w-12 text-center tabular-nums"
-    >
-      {caption}
-    </Text>
+    <View className="min-w-12 items-center">
+      <Text
+        testID="conversation-edge"
+        accessible
+        accessibilityLabel={caption}
+        role="control"
+        tone={tone}
+        tabularNumbers
+      >
+        {caption}
+      </Text>
+    </View>
   );
 }

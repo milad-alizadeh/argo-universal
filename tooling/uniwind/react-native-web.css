@@ -1,6 +1,16 @@
 @import "./fonts.css";
 
 :root {
+  --voice-glow-edge-mask: radial-gradient(
+    ellipse 78% 115% at center bottom,
+    rgb(0 0 0 / 82%),
+    rgb(0 0 0 / 90%) 40%,
+    rgb(0 0 0 / 86%) 60%,
+    rgb(0 0 0 / 74%) 75%,
+    rgb(0 0 0 / 60%) 90%,
+    rgb(0 0 0 / 50%)
+  );
+
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* RN Web's unlayered placeholder rule needs a fallback when its colour prop is unset. */
@@ -168,7 +178,8 @@
 [role="dialog"]:has(> .popover-content) > .popover-content {
   animation: popover-fade-in 240ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-[role="dialog"][data-state="closed"]:has(> .popover-content) > .popover-content {
+[role="dialog"][data-state="closed"]:has(> .popover-content)
+  > .popover-content {
   animation: popover-fade-out 150ms ease-in forwards;
 }
 @keyframes popover-fade-in {

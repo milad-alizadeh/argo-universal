@@ -106,7 +106,7 @@ const compactWebState = (
   onCall(
     'phone',
     async (canvas) => {
-      await expect(canvas.getByRole('group', { name })).toBeVisible();
+      await expect(canvas.getByLabelText(name)).toBeVisible();
       await expect(canvas.queryByPlaceholderText(name)).not.toBeInTheDocument();
     },
     args,

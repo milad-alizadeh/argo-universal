@@ -15,7 +15,7 @@ interface ArrivalsSwitch extends Arrivals {
 const none: Arrivals = {
   began: () => false,
   revealEnd: () => 0,
-  setRevealEnd: () => undefined,
+  setRevealEnd: (): void => {},
 };
 
 export const ArrivalsContext = createContext<Arrivals>(none);

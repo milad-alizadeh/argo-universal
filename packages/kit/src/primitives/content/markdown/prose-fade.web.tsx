@@ -3,7 +3,24 @@ import { useContext, useLayoutEffect, useRef } from 'react';
 import { ArrivalsContext } from './markdown-arrivals';
 import { ProseLine, type ProseLineProps } from './prose-line';
 
-const millisecondsPerLine = 1600;
+const sweepPacing = {
+  millisecondsPerLine: 1600,
+  fallbackLineWidth: 640,
+  edgeEm: 4,
+  maximumSpeed: 1.65,
+  accelerationPerLine: 0.2,
+};
+
+function sweepDuration(distance: number, line: number): number {
+  const lines = distance / line;
+
+  const speed = Math.min(
+    sweepPacing.maximumSpeed,
+    1 + Math.max(0, lines - 1) * sweepPacing.accelerationPerLine,
+  );
+
+  return lines * (sweepPacing.millisecondsPerLine / speed);
+}
 
 interface Sweep {
   animation: Animation;
@@ -21,7 +38,7 @@ interface Drawing {
 }
 
 function advanceWidth(element: HTMLElement): number {
-  return Array.from(element.getClientRects()).reduce(
+  return [...element.getClientRects()].reduce(
     (width, fragment) => width + fragment.width,
     0,
   );
@@ -39,6 +56,14 @@ function clearMask(element: HTMLElement): void {
   element.style.removeProperty('mask-repeat');
 }
 
+function setMask(element: HTMLElement, to: number, prefix: number): void {
+  // The solid part keeps the prefix readable while the tip starts just past it.
+  element.style.maskImage =
+    'linear-gradient(to right, black calc(100% - 4em), transparent), linear-gradient(black, black)';
+  element.style.maskSize = `${to}px 100%, ${prefix}px 100%`;
+  element.style.maskRepeat = 'no-repeat';
+}
+
 function sweepMask(
   element: HTMLElement,
   {
@@ -53,19 +78,18 @@ function sweepMask(
     delay: number;
   },
 ): Sweep {
-  const line = element.parentElement?.clientWidth || 640;
-  const edge = 4 * Number.parseFloat(getComputedStyle(element).fontSize);
+  const line =
+    element.parentElement?.clientWidth || sweepPacing.fallbackLineWidth;
+
+  const edge =
+    sweepPacing.edgeEm * Number.parseFloat(getComputedStyle(element).fontSize);
+
   const to = width + edge;
-  const remaining = Math.max(0, to - from);
-  const speed = Math.min(1.65, 1 + Math.max(0, remaining / line - 1) * 0.2);
-  const duration = (remaining / line) * (millisecondsPerLine / speed);
+  const duration = sweepDuration(Math.max(0, to - from), line);
   const startsAt = performance.now() + delay;
 
-  // The solid part keeps the prefix readable while the tip starts just past it.
-  element.style.maskImage =
-    'linear-gradient(to right, black calc(100% - 4em), transparent), linear-gradient(black, black)';
-  element.style.maskSize = `${to}px 100%, ${prefix}px 100%`;
-  element.style.maskRepeat = 'no-repeat';
+  setMask(element, to, prefix);
+
   const animation = element.animate(
     [{ maskPosition: `${from - to}px 0, 0 0` }, { maskPosition: '0px 0, 0 0' }],
     { delay, duration, fill: 'both' },
@@ -79,6 +103,78 @@ function sweepMask(
   return { animation, from, to, prefix, startsAt };
 }
 
+interface Reveal {
+  arriving: ProseLineProps['arriving'];
+  arrivals: React.ContextType<typeof ArrivalsContext>;
+}
+
+function updateDrawing(
+  element: HTMLElement,
+  last: React.RefObject<Drawing | null>,
+  reveal: Reveal,
+): void {
+  const before = last.current;
+  const text = element.textContent;
+
+  if (text === before?.text) return;
+
+  const sweep = before?.sweep;
+  const active = sweep?.animation.playState === 'idle' ? undefined : sweep;
+  const from = active ? currentTip(active) : (before?.width ?? 0);
+
+  sweep?.animation.cancel();
+  clearMask(element);
+  last.current = nextDrawing(element, { before, active, from, text }, reveal);
+}
+
+function nextDrawing(
+  element: HTMLElement,
+  {
+    before,
+    active,
+    from,
+    text,
+  }: {
+    before: Drawing | null;
+    active: Sweep | undefined;
+    from: number;
+    text: string;
+  },
+  { arriving, arrivals }: Reveal,
+): Drawing {
+  if (
+    !arriving ||
+    !matchMedia(
+      '(prefers-reduced-motion: no-preference) and (forced-colors: none)',
+    ).matches
+  )
+    return { text };
+
+  const width = advanceWidth(element);
+
+  const appended = before
+    ? before.width !== undefined && text.startsWith(before.text)
+    : arriving.marks[0] === 0;
+
+  if (!appended || width === 0) return { text, width };
+
+  const now = performance.now();
+  const after = active?.startsAt ?? (before ? now : arrivals.revealEnd());
+
+  const sweep = sweepMask(element, {
+    width,
+    from,
+    prefix: active?.prefix ?? from,
+    delay: Math.max(0, after - now),
+  });
+
+  arrivals.setRevealEnd(
+    sweep.startsAt + Number(sweep.animation.effect?.getTiming().duration),
+  );
+
+  return { text, width, sweep };
+}
+
 // The text stays in flow. One mask travels across its inline fragments in reading order.
 export function ProseFade({
   arriving,
@@ -90,48 +186,10 @@ export function ProseFade({
 
   useLayoutEffect(() => {
     const element = span.current;
+
     if (!element) return;
 
-    const before = last.current;
-    const text = element.textContent;
-    if (text === before?.text) return;
-
-    const sweep = before?.sweep;
-    const active = sweep && sweep.animation.playState !== 'idle';
-    const from = active ? currentTip(sweep) : (before?.width ?? 0);
-    const prefix = active ? sweep.prefix : from;
-    sweep?.animation.cancel();
-    clearMask(element);
-
-    if (
-      !arriving ||
-      !matchMedia(
-        '(prefers-reduced-motion: no-preference) and (forced-colors: none)',
-      ).matches
-    ) {
-      last.current = { text };
-      return;
-    }
-
-    const width = advanceWidth(element);
-    last.current = { text, width };
-    const appended = before
-      ? before.width !== undefined && text.startsWith(before.text)
-      : arriving.marks[0] === 0;
-    if (!appended || width === 0) return;
-
-    const now = performance.now();
-    const after = active ? sweep.startsAt : before ? now : arrivals.revealEnd();
-    const next = sweepMask(element, {
-      width,
-      from,
-      prefix,
-      delay: Math.max(0, after - now),
-    });
-    last.current = { text, width, sweep: next };
-    arrivals.setRevealEnd(
-      next.startsAt + Number(next.animation.effect?.getTiming().duration),
-    );
+    updateDrawing(element, last, { arriving, arrivals });
   });
 
   return (

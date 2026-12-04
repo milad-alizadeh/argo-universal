@@ -5,6 +5,10 @@ import { Pressable, View } from 'react-native';
 import { expect, waitFor } from 'storybook/test';
 import { Markdown } from './index';
 
+const sendId = 'send';
+
+const streamingProse = '.streaming-prose';
+
 const meta = {
   title: 'Tests/Design System/Primitives/Content/Markdown/Arriving',
   parameters: { screenPreview: true },
@@ -28,7 +32,7 @@ function Answer({ streaming }: { streaming: boolean }): React.JSX.Element {
   const text = answers[Math.min(sent, answers.length - 1)] ?? '';
 
   return (
-    <Pressable testID="send" onPress={() => setSent((chunks) => chunks + 1)}>
+    <Pressable testID={sendId} onPress={() => setSent((chunks) => chunks + 1)}>
       <View>
         <Markdown text={text} streaming={streaming} />
       </View>
@@ -45,21 +49,21 @@ const masks = (root: HTMLElement): HTMLElement[] => [
 export const NewTextFadesInAndReadTextDoesNot: Story = {
   render: () => <Answer streaming />,
   play: async ({ canvas, canvasElement, userEvent }) => {
-    const send = await canvas.findByTestId('send');
+    const send = await canvas.findByTestId(sendId);
     await canvas.findByText('Hello');
     await expect(masks(canvasElement)).toEqual([]);
 
     await userEvent.click(send);
     const bright = await canvas.findByText('bright');
-    const paragraph = bright.closest('.streaming-prose');
+    const paragraph = bright.closest(streamingProse);
     await expect(masks(canvasElement)).toEqual([paragraph]);
     await expect(paragraph?.getAnimations()).toHaveLength(1);
     await expect(canvas.queryAllByTestId('arriving-text')).toHaveLength(0);
 
     await userEvent.click(send);
     const next = await canvas.findByText(secondParagraph);
-    await expect(next.closest('.streaming-prose')).not.toBe(paragraph);
-    await expect(bright.closest('.streaming-prose')).toBe(paragraph);
+    await expect(next.closest(streamingProse)).not.toBe(paragraph);
+    await expect(bright.closest(streamingProse)).toBe(paragraph);
 
     await waitFor(() => expect(masks(canvasElement)).toEqual([]));
   },
@@ -68,7 +72,7 @@ export const NewTextFadesInAndReadTextDoesNot: Story = {
 export const SettledTextNeverFades: Story = {
   render: () => <Answer streaming={false} />,
   play: async ({ canvas, canvasElement, userEvent }) => {
-    const send = await canvas.findByTestId('send');
+    const send = await canvas.findByTestId(sendId);
 
     await userEvent.click(send);
     await canvas.findByText('bright');

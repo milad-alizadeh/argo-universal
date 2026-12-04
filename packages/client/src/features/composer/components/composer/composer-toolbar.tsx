@@ -165,6 +165,7 @@ function FadingButton(layout: SendLayout): React.JSX.Element {
     if (host.current instanceof Element) {
       setSource(host.current.getBoundingClientRect());
     }
+
     button.onPress?.();
   };
 

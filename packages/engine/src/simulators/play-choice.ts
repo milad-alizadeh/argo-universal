@@ -45,14 +45,16 @@ export function decideTarget(
   if (!picked)
     return { show: { kind: 'choose', candidates: candidatesOf(targets) } };
 
-  if (!picked.ready && !request.play)
-    return {
-      show: {
-        kind: 'metro-stopped',
-        runName: picked.target.run.name,
-        ...(picked.target.run.saved ? {} : { unsaved: true }),
-      },
+  if (!picked.ready && !request.play) {
+    const show: Extract<SimulatorPhase, { kind: 'metro-stopped' }> = {
+      kind: 'metro-stopped',
+      runName: picked.target.run.name,
     };
+
+    if (!picked.target.run.saved) show.unsaved = true;
+
+    return { show };
+  }
 
   return { target: picked.target };
 }

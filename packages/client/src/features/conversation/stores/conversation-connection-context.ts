@@ -13,14 +13,6 @@ export const useConversationConnection = (): ConversationConnection | null =>
 export const ConversationConnectionProvider =
   ConversationConnectionContext.Provider;
 
-export interface ConversationFrameSignal {
-  active: boolean;
-  level: () => number;
-}
-
-export const ConversationFrameContext =
-  createContext<ConversationFrameSignal | null>(null);
-
 /*
  * SPIKE (latency on a phone): the connection where a page carries the call, for the parts of Settings › Conversation
  * the spike leaves out on a phone: the device rows, the meters and voice previews.

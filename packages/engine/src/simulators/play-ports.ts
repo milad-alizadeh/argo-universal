@@ -102,9 +102,7 @@ interface MetroRuns {
 export interface RunSaver {
   save: (
     checkout: RunCheckout,
-    run: MetroRun,
-    kind: PlayTarget['kind'],
-    buildCommand?: string,
+    target: Pick<PlayTarget, 'run' | 'kind' | 'buildCommand'>,
   ) => Promise<void>;
 }
 
