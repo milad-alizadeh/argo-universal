@@ -82,12 +82,25 @@ function useAppActive(): boolean {
 }
 
 function useFrameSignal(
-  active: boolean,
+  carrying: boolean,
   connection: ConversationConnection,
 ): { active: boolean; level: () => number } {
+  const placing = usePlacedConversation();
+  const active = carrying || placing !== null;
+
   return useMemo(
     () => ({ active, level: (): number => conversationLevel(connection) }),
     [active, connection],
+  );
+}
+
+function useFailedConversation(
+  connection: ConversationConnection,
+): string | undefined {
+  return useSyncExternalStore(
+    connection.subscribe,
+    connection.failedConversationId,
+    connection.failedConversationId,
   );
 }
 
@@ -124,11 +137,7 @@ export function ConversationConnectionHost({
 
   const follower = useMemo(() => followConversation(connection), [connection]);
 
-  const failed = useSyncExternalStore(
-    connection.subscribe,
-    connection.failedConversationId,
-    connection.failedConversationId,
-  );
+  const failed = useFailedConversation(connection);
 
   useEndsUnreached({
     connection,
@@ -152,10 +161,7 @@ export function ConversationConnectionHost({
     status.conversation,
     failed,
   );
-  const frame = useFrameSignal(
-    usePlacedConversation() !== null || carried !== null,
-    connection,
-  );
+  const frame = useFrameSignal(carried !== null, connection);
 
   return (
     <ConversationConnectionProvider value={connection}>
