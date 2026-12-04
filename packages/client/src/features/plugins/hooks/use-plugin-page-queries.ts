@@ -71,32 +71,43 @@ export function usePluginPageAvailability(
   });
 }
 
-// Each Page observer selects its own rows. Reuse the selected rows of other Pages when one tree changes.
+interface PageSelection<Selection> {
+  opening: PageOpening;
+  select: (page: { root: WireNode | null }) => Selection;
+}
+
+// Each observer keeps its selected rows while the other Pages change.
 export function usePluginPageSelections<Selection>(
-  openings: readonly PageOpening[],
-  select: (root: WireNode | null) => Selection,
+  pages: readonly PageSelection<Selection>[],
 ): readonly Selection[] {
   const addresses = usePageAddresses();
   const subscribed = useScreenFocused();
-  const states = usePluginPageStates(openings, subscribed);
 
-  const selectTree = useCallback(
-    ({ root }: KeptPage) => ({ value: select(root) }),
-    [select],
+  const states = usePluginPageStates(
+    pages.map(({ opening }) => opening),
+    subscribed,
   );
 
   const combine = useCallback(
-    (results: readonly UseQueryResult<{ value: Selection }>[]) =>
-      results.map(
-        ({ data, isError }) => data?.value ?? select(rootOnError(isError)),
-      ),
-    [select],
+    (results: readonly UseQueryResult<Selection>[]) =>
+      pages.map(({ select }, at) => {
+        const result = results[at];
+
+        return (
+          result?.data ??
+          select({ root: rootOnError(result?.isError ?? false) })
+        );
+      }),
+    [pages],
   );
 
-  return useQueries({
-    queries: openings.map((opening, at) => ({
+  return useQueries<
+    { queryFnData: KeptPage; data: Selection; error: Error }[],
+    Selection[]
+  >({
+    queries: pages.map(({ opening, select }, at) => ({
       ...addresses.tree(opening, states[at] ?? noState),
-      select: selectTree,
+      select,
       enabled: false,
     })),
     combine,

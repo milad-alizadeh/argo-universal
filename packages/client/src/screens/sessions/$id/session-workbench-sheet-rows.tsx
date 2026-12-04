@@ -1,3 +1,4 @@
+import type { WireNode } from '@repo/contracts/plugins/wire';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import { List } from '@repo/kit/primitives/lists/list';
 import {
@@ -5,7 +6,7 @@ import {
   type SheetDestination,
   type SheetScreenProps,
 } from '@repo/kit/primitives/overlays/sheet';
-import type { ComponentProps, ReactElement } from 'react';
+import { useMemo, type ComponentProps, type ReactElement } from 'react';
 import { type PageOpening, usePluginPageSelections } from '#features/plugins';
 import {
   pluginCardLines,
@@ -111,14 +112,21 @@ function LiveOverview({
   pages,
   open,
 }: LiveOverviewProps): ReactElement {
-  const lines = usePluginPageSelections(
-    pages.map(({ opening }) => opening),
-    pluginCardLines,
+  const selections = useMemo(
+    () =>
+      pages.map(({ opening, rows }) => ({
+        opening,
+        select: ({
+          root,
+        }: {
+          root: WireNode | null;
+        }): readonly WorkbenchRow[] => rows(pluginCardLines(root)),
+      })),
+    [pages],
   );
 
-  const rows = new Map(
-    pages.map(({ key, rows }, at) => [key, rows(lines[at] ?? [])]),
-  );
+  const selected = usePluginPageSelections(selections);
+  const rows = new Map(pages.map(({ key }, at) => [key, selected[at]]));
 
   return (
     <FieldGroup>

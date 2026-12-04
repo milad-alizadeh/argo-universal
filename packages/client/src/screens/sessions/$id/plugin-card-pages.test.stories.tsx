@@ -4,19 +4,29 @@ import {
   treeAnswer,
 } from '@repo/contracts/plugins/page-draw';
 import type { WireNode } from '@repo/contracts/plugins/wire';
-import { emptyPage } from '@repo/contracts/plugins/wire-empty-page';
+import {
+  drawsNothing,
+  emptyPage,
+} from '@repo/contracts/plugins/wire-empty-page';
 import { renderCounter } from '@repo/kit/mocks/render-counts';
+import { settleLayout } from '@repo/kit/mocks/story-layout';
+import { Sheet } from '@repo/kit/primitives/overlays/sheet';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Profiler, type ReactElement, useEffect, useState } from 'react';
 import { Pressable, Text } from 'react-native';
-import { expect, userEvent } from 'storybook/test';
+import { expect, fn, screen, userEvent, within } from 'storybook/test';
 import { type PageOpening, usePluginPageRoot } from '#features/plugins';
 import { useSessionPanels } from '#features/sessions';
 import {
   MockPageDraws,
   useMockPageAddresses,
 } from '../../../features/plugins/hooks/page-addresses-mock.mocks';
+import type { PluginCardLine } from './sections/plugin-card-rows';
 import { pluginCardKey } from './sections/plugin-card-section';
+import {
+  WorkbenchOverview,
+  type WorkbenchRow,
+} from './session-workbench-sheet-rows';
 import { useWorkbenchCardPages } from './use-workbench-card-pages';
 
 const cardKey = pluginCardKey('notes', 'notes');
@@ -50,9 +60,15 @@ const otherText = 'Unrelated note';
 
 const updatedText = 'Updated note';
 
+const updateFirstCard = 'Update first card';
+
+const phoneSheetLabel = 'Card row projections';
+
 const renders = renderCounter();
 
 const noCard = 'No card';
+
+const blankAnswered = 'Blank Page answered empty';
 
 const cardDrawn = 'Card drawn';
 
@@ -148,7 +164,14 @@ function ReadCards({
     addresses.markStale({ pluginId: notes.pluginId });
   }, [addresses, answer, server]);
 
-  return <Text>{filled.length > 0 ? cardDrawn : noCard}</Text>;
+  const blankRoot = usePluginPageRoot({ ...blank, sessionId });
+
+  return (
+    <>
+      <Text>{filled.length > 0 ? cardDrawn : noCard}</Text>
+      {blankRoot && drawsNothing(blankRoot) && <Text>{blankAnswered}</Text>}
+    </>
+  );
 }
 
 const button = (label: string, onPress: () => void): ReactElement => (
@@ -216,7 +239,7 @@ function TwoCards({
     <>
       {filled.includes(cardKey) && <CardText opening={primary} />}
       {filled.includes('other') && <CardText opening={secondary} />}
-      {button('Update first card', () => {
+      {button(updateFirstCard, () => {
         server.reply('updated');
         addresses.markStale({ pluginId: notes.pluginId });
       })}
@@ -235,6 +258,7 @@ type Story = StoryObj<typeof meta>;
 
 export const ACardComesInAndGoesWithItsTabWhileTheSessionStaysOpen: Story = {
   play: async ({ canvas }) => {
+    await expect(await canvas.findByText(blankAnswered)).toBeVisible();
     await expect(canvas.getByText(noCard)).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: fill }));
     await expect(await canvas.findByText(cardDrawn)).toBeVisible();
@@ -307,7 +331,7 @@ export const OnlyTheChangedCardRendersAgain: Story = {
 
     const counts = await renders.during(canvasElement, async () => {
       await userEvent.click(
-        canvas.getByRole('button', { name: 'Update first card' }),
+        canvas.getByRole('button', { name: updateFirstCard }),
       );
       await expect(await canvas.findByText(updatedText)).toBeVisible();
     });
@@ -316,5 +340,88 @@ export const OnlyTheChangedCardRendersAgain: Story = {
     await expect(counts.CardText?.updates).toEqual([
       { opening: { ...notes, sessionId: 'two-cards' } },
     ]);
+  },
+};
+
+const phoneRows = (lines: readonly PluginCardLine[]): WorkbenchRow[] =>
+  lines.map(({ title, value }) => ({ key: title, label: title, value }));
+
+const primaryRows = fn(phoneRows);
+
+const secondaryRows = fn(phoneRows);
+
+function PhoneCardSheet({ server }: { server: CardServer }): ReactElement {
+  const [open, setOpen] = useState(true);
+  const addresses = useMockPageAddresses();
+  const sessionId = 'phone-cards';
+  const primary = { ...notes, sessionId };
+  const secondary = { ...other, sessionId };
+
+  useWorkbenchCardPages(sessionId, [
+    { key: cardKey, opening: primary },
+    { key: 'other', opening: secondary },
+  ]);
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={setOpen}
+      label={phoneSheetLabel}
+      bottomEdge
+    >
+      <Sheet.Screen name="workbench" title={phoneSheetLabel}>
+        {button(updateFirstCard, () => {
+          server.reply('updated');
+          addresses.markStale({ pluginId: notes.pluginId });
+        })}
+        <WorkbenchOverview
+          groups={[
+            {
+              key: cardKey,
+              title: 'First card',
+              rows: [],
+              pageRows: { opening: primary, rows: primaryRows },
+            },
+            {
+              key: 'other',
+              title: 'Second card',
+              rows: [],
+              pageRows: { opening: secondary, rows: secondaryRows },
+            },
+          ]}
+          onVisit={() => {}}
+        />
+      </Sheet.Screen>
+    </Sheet>
+  );
+}
+
+function PhoneCards(): ReactElement {
+  const [server] = useState(() => new CardServer('filled'));
+
+  return (
+    <MockPageDraws draw={server.draw}>
+      <PhoneCardSheet server={server} />
+    </MockPageDraws>
+  );
+}
+
+export const PhoneWorkbenchKeepsUnrelatedCardRows: Story = {
+  beforeEach: () => settleLayout('phone'),
+  render: (): ReactElement => <PhoneCards />,
+  play: async () => {
+    const sheet = within(
+      await screen.findByRole('dialog', { name: phoneSheetLabel }),
+    );
+
+    await expect(await sheet.findByText('A note')).toBeVisible();
+    await expect(await sheet.findByText(otherText)).toBeVisible();
+    primaryRows.mockClear();
+    secondaryRows.mockClear();
+    await userEvent.click(sheet.getByRole('button', { name: updateFirstCard }));
+    await expect(await sheet.findByText(updatedText)).toBeVisible();
+    await expect(sheet.getByText(otherText)).toBeVisible();
+    await expect(primaryRows).toHaveBeenCalledWith([{ title: updatedText }]);
+    await expect(secondaryRows).not.toHaveBeenCalled();
   },
 };
