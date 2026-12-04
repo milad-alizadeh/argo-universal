@@ -25,6 +25,7 @@
   },
   "imports": {
     "#schema-agent-options": "./src/schema/agent-options.ts",
+    "#schema-agent-usage-limits": "./src/schema/agent-usage-limits.ts",
     "#schema-agent-servers": "./src/schema/agent-servers.ts",
     "#schema-blob": "./src/schema/blob.ts",
     "#schema-feed": "./src/schema/feed.ts",

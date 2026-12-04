@@ -35,11 +35,23 @@ export const useAnotherServer = (): ComponentType<AnotherServerProps> | null =>
 
 const noServers: readonly AppServer[] = [];
 
-// Changes Server for a caller that already has a destination, such as a Screen link.
-export function useLookAtForNavigation(): (serverId: string) => void {
+/*
+ * Changes Server for a caller that already has a destination, such as a Screen link or a Session row, and goes there
+ * once that Server's screens have mounted: the screens a switch replaces would drop a navigation sent with it.
+ */
+export function useLookAtForNavigation(): (
+  serverId: string,
+  go?: () => void,
+) => void {
   const look = useContext(ServersContext)?.look;
 
-  return useCallback((id) => look?.(id, { keepPage: true }), [look]);
+  return useCallback(
+    (id, go) => {
+      if (look) look(id, go ? { open: go } : { keepPage: true });
+      else go?.();
+    },
+    [look],
+  );
 }
 
 // The Servers the App holds a Connection to besides the one it is looking at, in the App's own order.

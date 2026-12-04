@@ -131,6 +131,24 @@ export const GivesEachServerItsOwnCache: Story = {
   },
 };
 
+/*
+ * A page opened on another Server, such as a Session row on the Mac mini, opens once that Server's screens have
+ * mounted: a navigation sent while the switch remounts the screens is lost to the ones going away.
+ */
+export const OpensAPageOnceAnotherServersScreensHaveMounted: Story = {
+  beforeEach: keepPairedServer,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Open a page on Studio' }),
+    );
+
+    await expect(
+      await canvas.findByText('Opened on: studio-key'),
+    ).toBeVisible();
+  },
+};
+
 export const GivesScreensAnOpenConnectionUnderStrictMode: Story = {
   args: { strictMode: true },
   play: async ({ canvas, userEvent }) => {

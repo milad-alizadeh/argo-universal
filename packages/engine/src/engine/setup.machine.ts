@@ -243,9 +243,10 @@ export const stoppingLog = ({
 export const createEngineContext = (
   input: EngineInput,
   database: () => Database,
+  write: Parameters<typeof sessionAccessServices>[2],
 ): EngineContext => ({
   ...input,
-  ...sessionAccessServices(input, database),
+  ...sessionAccessServices(input, database, write),
   database: null,
   server: null,
   failure: null,

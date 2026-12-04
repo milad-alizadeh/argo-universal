@@ -1,4 +1,4 @@
-import type { RegistryDeps } from '../agents';
+import type { AgentsRouterDeps, RegistryDeps } from '../agents';
 import type { AppNavigation } from '../app-navigation';
 import type { ChartPreview } from '../chart-preview';
 import type { ConversationsPort } from '../conversation';
@@ -12,7 +12,8 @@ import type { SessionTokens } from './session-tokens';
 import type { OperationWaitClock } from './work';
 
 export type OperationsDeps = RegistryDeps &
-  Pick<FeedDeps, 'findWriter'> & {
+  Pick<FeedDeps, 'findWriter'> &
+  Pick<AgentsRouterDeps, 'sessionConnections' | 'installedAgents'> & {
     sessions: Sessions;
     runs: Runs;
     simulators: Simulators;

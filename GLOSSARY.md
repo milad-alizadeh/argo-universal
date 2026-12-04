@@ -293,7 +293,7 @@ A named run of agents in phases that a Session's Agent starts in the background,
 _Avoid_: Background task (that is a Shell), job, pipeline
 
 **Usage limit**:
-One limit on the plan an Agent is signed in with, such as Claude's 5-hour or weekly window, read from what the Agent reports. Each says how much is used, when it resets and whether it is exhausted; a number the Agent did not report is unknown, never zero. The Server keeps the latest Usage limits for each Agent and Project, the same pair its sign-in is kept for. The shape follows Copilot's quota observations.
+One limit on the plan an Agent is signed in with, such as Claude's 5-hour or weekly window, read from what the Agent reports. Each says how much is used, when it resets and whether it is exhausted; a number the Agent did not report is unknown, never zero. Usage limits belong to the account the Agent is signed in to on the Server's Device, so the Server keeps one set for each Agent, and every Project and Session reads the same one. The shape follows Copilot's quota observations.
 _Avoid_: Quota, rate limit, plan limit, subscription usage
 
 **Started Session**:

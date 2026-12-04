@@ -35,15 +35,13 @@ interface SessionServerTab {
 export interface SessionsServerFilter {
   servers: readonly SessionServerTab[];
   states: ReadonlyMap<string, AppServerState>;
-  selected: string | null;
-  select: (id: string | null) => void;
+  selected: string;
+  select: (id: string) => void;
 }
 
 interface ServerTabsProps extends SessionsServerFilter {
-  renderServer: (id: string | null) => ReactElement;
+  renderServer: (id: string) => ReactElement;
 }
-
-const allKey = 'all';
 
 const routeKey = (id: string): string => `server:${id}`;
 
@@ -98,7 +96,7 @@ function serverTabBar(props: MaterialTopTabBarProps): ReactElement {
 
 function tabOptions(
   name: string,
-  state?: AppServerState,
+  state: AppServerState,
 ): MaterialTopTabNavigationOptions {
   return {
     title: name,
@@ -107,12 +105,10 @@ function tabOptions(
     tabBarItemStyle: { width: 'auto' },
     tabBarStyle: { backgroundColor: 'transparent', elevation: 0 },
     sceneStyle: { backgroundColor: 'transparent' },
-    tabBarAccessibilityLabel: state
-      ? `${name}, ${serverStateLabel(state)}`
-      : name,
+    tabBarAccessibilityLabel: `${name}, ${serverStateLabel(state)}`,
     tabBarLabel: ({ focused }) => (
       <View className="max-w-48 flex-row items-center gap-2">
-        {state && <StatusDot tone={serverStateTone(state)} />}
+        <StatusDot tone={serverStateTone(state)} />
         <Text
           role="body"
           tone={focused ? 'neutral' : 'muted'}
@@ -135,15 +131,12 @@ function tabDescriptors({
   states,
   renderServer,
 }: ServerTabsProps): ServerTabNavigation {
-  const pages = [
-    { key: allKey, id: null, name: 'All', state: undefined },
-    ...servers.map(({ id, name }) => ({
-      key: routeKey(id),
-      id,
-      name,
-      state: states.get(id) ?? 'unreachable',
-    })),
-  ];
+  const pages = servers.map(({ id, name }) => ({
+    key: routeKey(id),
+    id,
+    name,
+    state: states.get(id) ?? 'unreachable',
+  }));
 
   const routes = pages.map(({ key }) => ({ key, name: key }));
 
@@ -170,8 +163,7 @@ export function SessionsServerTabs(props: ServerTabsProps): ReactElement {
 
   const { routes, descriptors } = tabDescriptors(props);
 
-  const selectedKey =
-    props.selected === null ? allKey : routeKey(props.selected);
+  const selectedKey = routeKey(props.selected);
 
   const index = Math.max(
     0,
@@ -179,9 +171,9 @@ export function SessionsServerTabs(props: ServerTabsProps): ReactElement {
   );
 
   const select = (key: string): void => {
-    props.select(
-      props.servers.find(({ id }) => routeKey(id) === key)?.id ?? null,
-    );
+    const id = props.servers.find((server) => routeKey(server.id) === key)?.id;
+
+    if (id !== undefined) props.select(id);
   };
 
   return (
