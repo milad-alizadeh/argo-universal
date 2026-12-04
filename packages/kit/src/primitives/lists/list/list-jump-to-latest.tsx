@@ -2,6 +2,7 @@ import type { LegendListState } from '@legendapp/list/react-native';
 import type * as React from 'react';
 import { type RefObject, useEffect, useEffectEvent, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { useResolveClassNames } from 'uniwind';
 import { Icon } from '#primitives/content/icon';
 import { LiquidGlass } from '#primitives/content/liquid-glass';
 
@@ -52,15 +53,22 @@ export function useNewestKeyWhenLeftEnd(
   return leftEndAt;
 }
 
-const jumpToLatestClassName =
-  'size-8 items-center justify-center rounded-full active:opacity-70';
+const jumpToLatestSizeClassName = 'size-8';
+
+export function useJumpToLatestHeight(): number {
+  const { height } = useResolveClassNames(jumpToLatestSizeClassName);
+
+  return typeof height === 'number' ? height : 0;
+}
+
+const jumpToLatestClassName = `${jumpToLatestSizeClassName} items-center justify-center rounded-full active:opacity-70`;
 
 // The shared floating material, edge included, as the Composer's status Pills draw it: system glass where supported, the shared readable fallback elsewhere and under Reduce Transparency. It inherits a parent that already owns the material instead of nesting another effect.
 const jumpToLatestSurface = {
   corners: 'pill',
   interactive: true,
   inherit: true,
-  className: 'size-8',
+  className: jumpToLatestSizeClassName,
 } as const;
 
 const newRowsDot = (
