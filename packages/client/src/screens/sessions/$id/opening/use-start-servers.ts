@@ -1,16 +1,20 @@
+import { useNavigation } from 'expo-router';
 import { useContext, useMemo } from 'react';
 import {
   ServerConnectionsContext,
   startServerOptions,
   useAppServers,
+  useLookAtForNavigation,
 } from '#features/servers';
-import { newSessionHref } from '#lib/product/navigation/navigation';
 import type { NewSessionWiring } from './new-session-wiring';
 
 export function useStartServers(
-  navigate: NewSessionWiring['navigate'],
+  projectId: string | undefined,
+  draft: string | undefined,
 ): NewSessionWiring['servers'] {
-  const { servers, lookingAt, look } = useAppServers();
+  const { servers, lookingAt } = useAppServers();
+  const look = useLookAtForNavigation();
+  const navigation = useNavigation();
   const connections = useContext(ServerConnectionsContext);
 
   return useMemo(
@@ -22,11 +26,13 @@ export function useStartServers(
       }),
       serverId: lookingAt,
       // The App remounts on the chosen Server, so its own Projects and Agents load and the Session starts there.
-      onServerChange: (chosen: string): void => {
-        look(chosen);
-        navigate(newSessionHref());
+      onServerChange: (id) => {
+        if (projectId !== undefined || draft !== undefined)
+          navigation.setParams({ projectId: undefined, draft: undefined });
+
+        look(id);
       },
     }),
-    [servers, lookingAt, connections, look, navigate],
+    [servers, lookingAt, connections, look, navigation, projectId, draft],
   );
 }

@@ -20,3 +20,8 @@ Feature: Desktop pairing
     Examples:
       | row          |
       | Add a Server |
+
+  Scenario: Switching Servers keeps New Session open
+    When I open "Add a Server" from the desktop Servers page
+    And I can pair with a second Server by address after a connection failure
+    Then I can choose each Server's Project after switching Servers in New Session

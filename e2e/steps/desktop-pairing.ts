@@ -1,10 +1,12 @@
-import type { Locator, Page } from '@playwright/test';
+import { realpathSync } from 'node:fs';
+import type { Frame, Locator, Page } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
 import { expect } from '../fixtures';
 import { addressBeyondLoopback } from '../network-probe';
 import { startOwnServer } from '../own-server';
 import { connectOwner, type Owner, watchForDevice } from '../owner';
 import { test as base } from './fixtures';
+import { expectMessage } from './new-session';
 
 type PairingTarget = {
   owner: Owner;
@@ -135,6 +137,57 @@ Then(
     expect(unhandled).toEqual([]);
   },
 );
+
+Then(
+  "I can choose each Server's Project after switching Servers in New Session",
+  async ({ page, app, pairingTarget: { owner } }) => {
+    const [pairedProject] = await owner.client.project.list.query();
+
+    if (!pairedProject) throw new Error('The paired Server has no Project');
+
+    const seed = 'Draft for the paired Server';
+    const params = new URLSearchParams({
+      projectId: pairedProject.id,
+      draft: seed,
+    });
+
+    await page.goto(`${sessionsUrl}/new?${params}`);
+    await expectMessage(page, seed);
+    const paths: string[] = [];
+    const recordPath = (frame: Frame): void => {
+      if (frame === page.mainFrame()) paths.push(new URL(frame.url()).pathname);
+    };
+
+    page.on('framenavigated', recordPath);
+    try {
+      await chooseProjectAfterSwitchingServer(
+        page,
+        realpathSync(app.projectPath),
+      );
+      await expectMessage(page, '');
+      await chooseProjectAfterSwitchingServer(page, pairedProject.path);
+      expect(paths).not.toContain('/sessions');
+    } finally {
+      page.off('framenavigated', recordPath);
+    }
+  },
+);
+
+async function chooseProjectAfterSwitchingServer(
+  page: Page,
+  projectPath: string,
+): Promise<void> {
+  await page.getByRole('button', { name: /^Server: / }).click();
+  await page.getByRole('radio', { checked: false }).click();
+  const project = page.getByRole('button', { name: /^Project: / });
+
+  await project.click();
+  await page
+    .getByRole('radio')
+    .filter({ has: page.getByText(projectPath, { exact: true }) })
+    .click();
+  await expect(page).toHaveURL(`${sessionsUrl}/new`);
+}
 
 When(
   'I pair again with the shown Server after it unpairs this App',

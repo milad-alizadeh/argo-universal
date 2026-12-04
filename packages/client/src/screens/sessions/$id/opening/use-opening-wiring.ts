@@ -16,7 +16,7 @@ export function useOpeningWiring(
   const data = useNewSessionData(projectId);
   const attachmentDraft = useNewSessionDraft(data, draft);
   const sessionOpening = useSessionOpening(attachmentDraft, data, connected);
-  const servers = useStartServers(navigate);
+  const servers = useStartServers(projectId, draft);
 
   const base = {
     servers,
