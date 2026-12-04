@@ -9,6 +9,7 @@ import {
   useLoadingTree,
 } from '../stores/loading-trees';
 import type { PageOpening } from '../utils/page-addresses';
+import { isLive } from '../utils/page-answer';
 import { pageCallsPorts } from '../utils/page-calls-ports';
 import { useLivePage } from './use-live-page';
 import { usePageAddresses } from './use-page-addresses';
@@ -38,15 +39,21 @@ export function usePluginPage(opening: PageOpening): PluginPageState {
     subscribed: useScreenFocused(),
   });
 
-  useLivePage(addresses, opening, data);
+  useLivePage(addresses, opening, isLive(data));
 
   const root = data?.root ?? (isError ? pluginPageFallback : null);
 
   useKeepLoadingTree(opening, root);
 
-  const onPageCall = useTreeCalls(
-    pageCallsPorts(addresses, opening, useOperationRunner()),
-  );
+  return {
+    root,
+    loadingTree: useLoadingTree(opening),
+    onPageCall: usePluginPageCalls(opening),
+  };
+}
 
-  return { root, loadingTree: useLoadingTree(opening), onPageCall };
+export function usePluginPageCalls(opening: PageOpening): OnPageCall {
+  return useTreeCalls(
+    pageCallsPorts(usePageAddresses(), opening, useOperationRunner()),
+  );
 }

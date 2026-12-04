@@ -75,10 +75,10 @@ function defineCounter(argo) {
 }
 
 // The Workbench card's own Loader page: a summary in the card, and the whole of it in the Inspector tab.
-function Card({ sessionId }) {
+function Card({ sessionId, summary }) {
   return (
     <Stack direction="column">
-      <Text>Counter card summary</Text>
+      <Text>{summary}</Text>
       {sessionId ? <Text>{`Card for Session ${sessionId}`}</Text> : null}
     </Stack>
   );
@@ -86,8 +86,13 @@ function Card({ sessionId }) {
 
 function defineCard(argo) {
   argo.pages.define('/card', {
-    load: () => null,
-    render: (_data, _to, { context }) => <Card sessionId={context.sessionId} />,
+    load: async function* () {
+      yield 'Counter card summary';
+      yield 'Live Counter summary';
+    },
+    render: (summary, _to, { context }) => (
+      <Card sessionId={context.sessionId} summary={summary} />
+    ),
   });
   argo.pages.define('/card/full', {
     load: () => null,
