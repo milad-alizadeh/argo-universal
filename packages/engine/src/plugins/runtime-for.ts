@@ -40,6 +40,7 @@ function foundationPorts(parts: Foundations): FoundationPorts {
     // A dev build landing may come with a changed `plugin.json`.
     rebuilt: (pluginId, initial) => {
       parts.discovery.located.clear();
+
       if (!initial) parts.listChanges.changed(pluginId);
     },
   };
