@@ -5,6 +5,7 @@ import { useSubscription } from '@trpc/tanstack-react-query';
 import { useResubscribeOnReconnect, useTRPC } from '#features/connection';
 import type { FeedDelegated } from '#features/feed';
 import { sessionHref, useNavigate } from '#lib/product/navigation/navigation';
+import { useServerScope } from '#lib/product/server-scope';
 
 // The input the Sessions this one started wait for, as Feed rows that open them.
 export function useDelegatedAttention(sessionId: string): FeedDelegated[] {
@@ -37,6 +38,7 @@ function useDelegatedRequestLink(
 ): (request: DelegatedInput) => void {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const { id: serverId } = useServerScope();
 
   const openRequest = useMutation({
     mutationFn: async ({
@@ -58,7 +60,7 @@ function useDelegatedRequestLink(
 
       if (pending?.requestId !== requestId)
         throw new Error('This request is no longer pending.');
-      navigate(sessionHref(sourceId));
+      navigate(sessionHref(sourceId, serverId));
     },
   });
 

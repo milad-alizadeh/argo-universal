@@ -9,11 +9,13 @@ import {
   useOtherServersByLinkId,
 } from '#features/servers';
 import { useNavigate } from '#lib/product/navigation/navigation';
+import { useServerScope } from '#lib/product/server-scope';
 import { type OpenLinkOutcome, openLinkOutcome } from './open-link-outcome';
 
 type Navigate = ReturnType<typeof useNavigate>;
 
 type Queries = {
+  serverHandle: string;
   client: ReturnType<typeof useQueryClient>;
   trpc: ReturnType<typeof useTRPC>;
   learnOtherServers: OtherServerLinks['learn'];
@@ -40,7 +42,7 @@ function useStableNavigate(): Navigate {
 
 async function settled(
   link: string,
-  { client, trpc, learnOtherServers }: Queries,
+  { client, trpc, learnOtherServers, serverHandle }: Queries,
 ): Promise<OpenLinkOutcome> {
   const [server, projects, others] = await Promise.all([
     client.fetchQuery(trpc.navigation.server.queryOptions()),
@@ -52,6 +54,7 @@ async function settled(
     link,
     stray: false,
     serverId: server.serverId,
+    serverHandle,
     projects,
     otherServers: others,
   });
@@ -92,6 +95,7 @@ function present(outcome: OpenLinkOutcome, { navigate, lookAt }: Moves): void {
  */
 export function useOpenScreenLink(): (link: string) => Promise<void> {
   const client = useQueryClient();
+  const serverHandle = useServerScope().id;
   const trpc = useTRPC();
   const navigate = useStableNavigate();
   const lookAt = useLookAtForNavigation();
@@ -99,10 +103,13 @@ export function useOpenScreenLink(): (link: string) => Promise<void> {
 
   return useCallback(
     async (link) =>
-      present(await resolved(link, { client, trpc, learnOtherServers }), {
-        navigate,
-        lookAt,
-      }),
-    [client, trpc, learnOtherServers, navigate, lookAt],
+      present(
+        await resolved(link, { client, trpc, learnOtherServers, serverHandle }),
+        {
+          navigate,
+          lookAt,
+        },
+      ),
+    [client, trpc, learnOtherServers, navigate, lookAt, serverHandle],
   );
 }

@@ -9,6 +9,7 @@ import { type ClientError, useTRPC } from '#features/connection';
 import type { PermissionRequestProps } from '#features/requests';
 import { sessionHref } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
+import { useServerScope } from '#lib/product/server-scope';
 
 type PlanActions = Pick<
   PermissionRequestProps,
@@ -62,13 +63,14 @@ function useStartSession(): (input: SessionNewInput) => void {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const navigate = useNavigateFromShown();
+  const { id: serverId } = useServerScope();
 
   return useMutation(
     trpc.session.new.mutationOptions({
       onSuccess: ({ sessionId }) => {
         // A new Session remembers its Checkout choice on the Project, so the kept Project list is refetched.
         void queryClient.invalidateQueries(trpc.project.list.queryFilter());
-        navigate(sessionHref(sessionId));
+        navigate(sessionHref(sessionId, serverId));
       },
       onError: failed("Couldn't start a new Session"),
     }),

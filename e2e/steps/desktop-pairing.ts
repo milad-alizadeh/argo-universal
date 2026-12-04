@@ -1,5 +1,6 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
+import { watchSessionOpenErrors } from '../desktop/session-open-errors';
 import { expect } from '../fixtures';
 import { addressBeyondLoopback } from '../network-probe';
 import { startOwnServer } from '../own-server';
@@ -26,25 +27,41 @@ export const test = base.extend<{ pairingTarget: PairingTarget }>({
     const owner = connectOwner(server.serverUrl);
     const unhandled: string[] = [];
     const thrown: string[] = [];
-    page.on('pageerror', (error) =>
-      thrown.push(`${error.name}: ${error.message}`),
-    );
-    page.on('console', (message) => {
-      if (message.type() === 'error' && message.text().includes('Uncaught'))
-        thrown.push(message.text());
-
-      if (message.text().includes('was not handled by any navigator'))
-        unhandled.push(message.text());
-    });
+    watchNavigation(page, { thrown, unhandled });
 
     try {
       await use({ owner, port: server.port, unhandled, thrown });
     } finally {
       owner.close();
       await server.stop();
+
+      if (thrown.length) await attachAppErrors(testInfo, thrown);
     }
   },
 });
+
+function watchNavigation(
+  page: Page,
+  { thrown, unhandled }: Pick<PairingTarget, 'thrown' | 'unhandled'>,
+): void {
+  page.on('pageerror', (error) =>
+    thrown.push(`${error.name}: ${error.message}`),
+  );
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes('Uncaught'))
+      thrown.push(message.text());
+
+    if (message.text().includes('was not handled by any navigator'))
+      unhandled.push(message.text());
+  });
+}
+
+function attachAppErrors(testInfo: TestInfo, thrown: string[]): Promise<void> {
+  return testInfo.attach('Desktop App errors', {
+    body: thrown.join('\n'),
+    contentType: 'text/plain',
+  });
+}
 
 const { Given, Then, When } = createBdd(test);
 
@@ -288,35 +305,42 @@ When(
   async ({ page }, title: string) => openInTab(page, title, true),
 );
 
-const failedToOpen = "Couldn't open the Session";
-
-// The failure toast shows only for a moment, so the page itself notes each one it draws.
-When('I watch for errors while I switch Servers', async ({ page }) => {
-  await page.evaluate((title) => {
-    const { body } = document;
-
-    body.dataset.openFailures = '';
-    new MutationObserver(() => {
-      const at = body.innerText.indexOf(title);
-
-      if (at >= 0)
-        body.dataset.openFailures += body.innerText.slice(at, at + 120);
-    }).observe(document.body, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-  }, failedToOpen);
+Then('the Session URL names This computer', async ({ page }) => {
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get('server') === 'server-device',
+  );
 });
 
 Then(
-  'no Session failed to open and nothing was thrown',
-  async ({ page, pairingTarget: { thrown } }) => {
-    const failures = await page.evaluate(
-      () => document.body.dataset.openFailures,
-    );
+  'the Session URL names the second Server',
+  async ({ page, pairingTarget: { owner } }) => {
+    const { publicKey } = await owner.client.devices.serverKey.query();
 
-    expect(failures).toBe('');
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get('server') === publicKey,
+    );
+  },
+);
+
+When('I go Back in the desktop window', async ({ page }) => {
+  await page.goBack();
+});
+
+When('I reload in the desktop window', async ({ page }) => {
+  await page.reload();
+});
+
+When(
+  'I watch for errors while I switch Servers',
+  async ({ page, pairingTarget: { thrown } }) =>
+    watchSessionOpenErrors(page, (message) => {
+      if (!thrown.includes(message)) thrown.push(message);
+    }),
+);
+
+Then(
+  'no Session failed to open and nothing was thrown',
+  ({ pairingTarget: { thrown } }) => {
     expect(thrown).toEqual([]);
   },
 );

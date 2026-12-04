@@ -48,6 +48,18 @@ _Avoid_: Client, machine (for a phone)
 The Device that a Server runs on. Each Server has one.
 _Avoid_: Host, host Device, Server machine
 
+**Own Server**:
+The Server that runs on the same Device as the App. The App reaches it without Pairing.
+
+**Paired Server**:
+A Server the App can reach through Pairing with another Device.
+
+**Server scope**:
+The Server a part of the App reads from and acts on.
+
+**Looked-at Server**:
+The Server currently selected for the App's Frame. The App can hold Connections to other Servers at the same time.
+
 **Pairing**:
 Giving a Device access to a Server that runs on another Device.
 _Avoid_: Linking, enrolment, registration
@@ -273,7 +285,7 @@ A coding agent program that Argo drives, such as Claude or Codex. The Agents pag
 _Avoid_: Harness, provider, vendor, model
 
 **Session**:
-One line of work with one Agent: its Prompts, Turns and Feed, with an Argo id and the Agent's own session id.
+One line of work with one Agent: its Prompts, Turns and Feed, with an Argo id and the Agent's own session id. An App names a Session by its Server and its id.
 _Avoid_: Chat, thread, Conversation (that is the spoken feature)
 
 **Empty Session**:

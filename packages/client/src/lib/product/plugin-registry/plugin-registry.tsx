@@ -5,6 +5,7 @@ import { SvgBudget } from '@repo/kit/primitives/visual';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type * as React from 'react';
 import { pageUnavailable, type OpenPluginPage } from '../plugin-actions';
+import { useServerScope } from '../server-scope';
 import { pageCallRefused } from './component-event-props';
 import { DrawnNodes } from './drawn-nodes';
 import { RenderNode } from './plugin-nodes';
@@ -53,6 +54,7 @@ export function PluginTree(props: PluginTreeProps): React.JSX.Element | null {
 
   const context = {
     ...treeIdentity(props),
+    serverId: useServerScope().id,
     openPage: useLatest(props.onOpenPage, pageUnavailable),
     controls: useComponentEvents(props.root, drawn),
     pageCall: useLatest(props.onPageCall, pageCallRefused),

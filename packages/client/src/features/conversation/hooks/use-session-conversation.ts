@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { useTRPC } from '#features/connection';
 import { sessionHref } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
+import { useServerScope } from '#lib/product/server-scope';
 import { useConversationConnection } from '../stores/conversation-connection-context';
 import {
   placedConversation,
@@ -53,6 +54,7 @@ function useActions(
 ): SessionConversationActions {
   const end = useMutation(useTRPC().conversation.end.mutationOptions());
   const navigate = useNavigateFromShown();
+  const { id: serverId } = useServerScope();
 
   return {
     start: useStartHere(page, connection),
@@ -72,7 +74,7 @@ function useActions(
     },
     setMicrophoneMuted: mutes.setMicrophoneMuted,
     setSpeakerMuted: mutes.setSpeakerMuted,
-    open: (target) => navigate(sessionHref(target)),
+    open: (target) => navigate(sessionHref(target, serverId)),
   };
 }
 

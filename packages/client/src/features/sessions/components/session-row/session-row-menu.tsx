@@ -24,7 +24,7 @@ export function sessionRowMenu(
       title: props.session.title,
       preview:
         !listedServerId || listedServerId === serverId
-          ? sessionHref(originalSessionId ?? sessionId)
+          ? sessionHref(originalSessionId ?? sessionId, serverId)
           : undefined,
       onDoubleClick: renameSession(props),
     },

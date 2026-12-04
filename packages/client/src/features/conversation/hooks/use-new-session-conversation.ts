@@ -1,6 +1,7 @@
 import type { ComposerConversation } from '#features/composer';
 import { sessionHref } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
+import { useServerScope } from '#lib/product/server-scope';
 import { useConversationConnection } from '../stores/conversation-connection-context';
 import type { ConversationConnection } from '../types/conversation-connection';
 import {
@@ -19,10 +20,11 @@ function useActions(
 ): NewSessionConversationInput['actions'] {
   const start = useStartCall(connection);
   const navigate = useNavigateFromShown();
+  const { id: serverId } = useServerScope();
 
   return {
     start: () => openForCall((sessionId) => void start(sessionId)),
-    open: (target) => navigate(sessionHref(target)),
+    open: (target) => navigate(sessionHref(target, serverId)),
   };
 }
 
