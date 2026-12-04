@@ -47,6 +47,9 @@ export default defineProject({
             '--autoplay-policy=no-user-gesture-required',
             // Conversation rim stories need WebGL even on runners without a GPU.
             '--enable-unsafe-swiftshader',
+            ...(process.platform === 'linux'
+              ? ['--use-gl=angle', '--use-angle=swiftshader-webgl']
+              : []),
           ],
         },
       }),
