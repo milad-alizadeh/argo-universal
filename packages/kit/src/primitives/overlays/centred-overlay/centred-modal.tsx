@@ -6,6 +6,8 @@ import {
   type ReactNode,
 } from 'react';
 import { type GestureResponderEvent, Pressable, View } from 'react-native';
+import { cn } from '#kit/utils';
+import { glassMaterialClass } from '#primitives/content/liquid-glass';
 import {
   triggerChild,
   type TriggerElement,
@@ -58,15 +60,20 @@ export function CentredModalTrigger(props: {
 }
 
 const scrimClass =
-  'fixed inset-0 z-50 flex items-center justify-center bg-scrim/60 p-2 web:backdrop-blur-md web:[app-region:no-drag] web:animate-in web:fade-in-0 web:cursor-default web:*:cursor-auto';
+  'fixed inset-0 z-50 flex items-center justify-center p-2 web:[app-region:no-drag] web:animate-in web:fade-in-0 web:cursor-default web:*:cursor-auto';
+
+const scrimMaterial = 'bg-scrim/60 web:backdrop-blur-md';
 
 // The card over a scrim, centred on the window.
 export function CentredModal(props: CentredModalFrameProps): ReactElement {
   return (
     <RadixDialog.Portal>
-      <Scrim dismissible={props.dismissible}>
+      <Scrim dismissible={props.dismissible} glass={props.glass}>
         <CentredOverlayScope>
-          <CentredModalFrame {...props} />
+          <CentredModalFrame
+            {...props}
+            className={cn(props.glass && glassMaterialClass, props.className)}
+          />
         </CentredOverlayScope>
       </Scrim>
     </RadixDialog.Portal>
@@ -76,14 +83,20 @@ export function CentredModal(props: CentredModalFrameProps): ReactElement {
 // A press on the bare scrim closes the modal, as Escape does, while it may be dismissed.
 function Scrim(props: {
   dismissible?: boolean;
+  glass?: boolean;
   children: ReactNode;
 }): ReactElement {
   const press = useScrimPress(props.dismissible);
 
   return (
-    <RadixDialog.Overlay className={scrimClass}>
+    <RadixDialog.Overlay
+      className={cn(scrimClass, !props.glass && scrimMaterial)}
+    >
       {/* A click that crosses the card edge targets the endpoints' common ancestor. */}
-      <Pressable className="absolute inset-0" {...press} />
+      <Pressable
+        className={cn('absolute inset-0', props.glass && scrimMaterial)}
+        {...press}
+      />
       {props.children}
     </RadixDialog.Overlay>
   );
