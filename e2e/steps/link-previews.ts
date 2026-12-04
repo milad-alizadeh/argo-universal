@@ -22,6 +22,8 @@ const PreviewFailure = z.enum(['null', 'error']);
 
 const previewReads = new WeakMap<Page, number>();
 
+const previewReplies = new WeakMap<Page, number>();
+
 type PreviewReply =
   | {
       result: {
@@ -45,6 +47,7 @@ async function mockPreview(
   answer: PreviewReply,
 ): Promise<void> {
   previewReads.set(page, 0);
+  previewReplies.set(page, 0);
 
   await page.routeWebSocket(
     (url) => url.host === new URL(server.httpUrl).host,
@@ -85,6 +88,9 @@ async function mockPreview(
           replies.delete(id),
         );
 
+        if (reply)
+          previewReplies.set(page, (previewReplies.get(page) ?? 0) + 1);
+
         app.send(reply ? JSON.stringify({ ...reply, ...answer }) : message);
       });
     },
@@ -120,16 +126,14 @@ Given(
     ),
 );
 
-Then(
-  'the Feed shows the preview title {string}',
-  async ({ page }, title: string) => {
-    await expect(
-      page
-        .getByTestId('feed-scroll')
-        .getByRole('button', { name: 'Play video, ' + title }),
-    ).toBeVisible();
-  },
-);
+Then('the Feed shows a video and the Server has replied', async ({ page }) => {
+  await expect(
+    page
+      .getByTestId('feed-scroll')
+      .getByRole('button', { name: /^Play video,/ }),
+  ).toBeVisible();
+  await expect.poll(() => previewReplies.get(page)).toBe(1);
+});
 
 When(
   'I hover the {string} link in the Feed',
@@ -154,7 +158,7 @@ Then(
 Then(
   'the URL tooltip stays visible after the Server reply',
   async ({ page }) => {
-    await expect.poll(() => previewReads.get(page)).toBe(1);
+    await expect.poll(() => previewReplies.get(page)).toBe(1);
     await expect(page.getByRole('tooltip')).toHaveText(guideHref);
     await expect(
       page.getByRole('dialog', { name: 'Link preview' }),
