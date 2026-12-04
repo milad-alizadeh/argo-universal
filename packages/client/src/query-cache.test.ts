@@ -113,14 +113,14 @@ const pluginReads = [
   ],
 ] as const;
 
-type ScreenQuery = {
+type PluginScreenQuery = {
   client: QueryClient;
   trpc: TRPC;
   options: { queryKey: QueryKey; queryFn: Mock<() => Promise<string>> };
 };
 
 describe.each(pluginReads)('%s', (_name, keyOf) => {
-  function screenQuery(): ScreenQuery {
+  function screenQuery(): PluginScreenQuery {
     const client = createQueryClient();
     const trpc = procedures(client);
     keepServerLists(client, trpc);
