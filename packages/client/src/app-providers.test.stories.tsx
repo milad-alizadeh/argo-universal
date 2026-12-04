@@ -36,8 +36,11 @@ export const ClosesItsConnectionOnUnmount: Story = {
 
 const keptServersKey = 'known-servers';
 
+const lookedAtServerKey = 'looking-at-server';
+
 // A Server this Device has paired with, as Pairing kept it; the App only reads the list.
 const keepPairedServer = (): (() => void) => {
+  window.localStorage.removeItem(lookedAtServerKey);
   window.localStorage.setItem(
     keptServersKey,
     JSON.stringify([
@@ -49,7 +52,10 @@ const keepPairedServer = (): (() => void) => {
     ]),
   );
 
-  return () => window.localStorage.removeItem(keptServersKey);
+  return () => {
+    window.localStorage.removeItem(keptServersKey);
+    window.localStorage.removeItem(lookedAtServerKey);
+  };
 };
 
 /*
