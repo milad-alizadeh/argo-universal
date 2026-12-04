@@ -137,9 +137,9 @@ async function plainFileLimit(checkout: string): Promise<number | undefined> {
       ]),
     );
 
-    if (Number.isSafeInteger(threshold)) {
-      return Math.min(threshold, maxInlineBytes);
-    }
+    return Number.isSafeInteger(threshold)
+      ? Math.min(threshold, maxInlineBytes)
+      : undefined;
   } catch {
     return undefined;
   }
