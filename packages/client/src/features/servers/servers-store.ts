@@ -75,6 +75,8 @@ class AppServersStore implements ServersStore {
     const added = pairedAppServer(known);
     const others = this.snapshot.servers.filter(({ id }) => id !== added.id);
 
+    for (const remember of this.hooks.onAdded) remember(known.key);
+
     this.set({
       servers: [...others, added],
       lookingAt: added.id,
@@ -83,8 +85,6 @@ class AppServersStore implements ServersStore {
     keepLookedAtServer(added.id);
     void keepKnownServer(known);
     void notePaired(known.key, Date.now());
-
-    for (const remember of this.hooks.onAdded) remember(known.key);
   };
 
   public readonly remove = (id: string): void => {
@@ -94,6 +94,8 @@ class AppServersStore implements ServersStore {
 
     if (servers.length === this.snapshot.servers.length) return;
 
+    for (const forget of this.hooks.onForgotten) forget(id);
+
     this.set({
       servers,
       lookingAt: shownOrOwn(servers, this.snapshot.lookingAt),
@@ -101,8 +103,6 @@ class AppServersStore implements ServersStore {
     });
     void forgetKnownServer(id);
     void forgetServerHistory(id);
-
-    for (const forget of this.hooks.onForgotten) forget(id);
   };
 
   private set(next: ServersSnapshot): void {

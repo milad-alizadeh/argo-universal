@@ -6,12 +6,18 @@ import {
   snapshotKeyPrefix,
   snapshotQueryDefaults,
 } from './features/feed/api/feed-query';
+import { rowAnswerPrefix } from './features/plugins/utils/session-row-cache';
 import { keptForMs } from './kept-for';
 
+export const loadingTreeKeyPrefix = ['plugin-loading-tree'] as const;
+
 const minuteMs = 60_000,
-  minutesKept = 30;
+  minutesKept = 30,
+  rowAnswerMinutesKept = 5;
 
 const keptFor = minutesKept * minuteMs;
+
+const rowAnswersKeptFor = rowAnswerMinutesKept * minuteMs;
 
 // A Plugin page's tree is asked for again behind the kept one on every visit, so keeping it costs one stale draw and saves the first draw from waiting on a Plugin start and its Loader's reads.
 const pageTreesKeptFor = keptForMs;
@@ -50,6 +56,7 @@ export function createQueryClient(): QueryClient {
   const client = new QueryClient();
 
   client.setQueryDefaults(['pluginPageTree'], { gcTime: pageTreesKeptFor });
+  client.setQueryDefaults(rowAnswerPrefix, { gcTime: rowAnswersKeptFor });
 
   // A Feed is kept current by its subscription, so it is never stale on a clock.
   client.setQueryDefaults(feedKeyPrefix, feedQueryDefaults);
