@@ -37,7 +37,12 @@ function entryKind(entry: SessionsListEntry): SessionsListEntry['kind'] {
 const fillStyle = { minHeight: 0 };
 
 // Web Session rows measure 40–44px. Start at the shorter height so the wide Frame has enough containers.
-const estimatedItemSize = Platform.OS === 'web' ? 40 : 80;
+const webRowEstimate = 40;
+
+const nativeRowEstimate = 80;
+
+const estimatedItemSize =
+  Platform.OS === 'web' ? webRowEstimate : nativeRowEstimate;
 
 const listBehaviour = {
   testID: 'sessions-scroll',
