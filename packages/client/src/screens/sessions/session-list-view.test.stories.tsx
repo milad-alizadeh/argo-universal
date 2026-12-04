@@ -78,10 +78,14 @@ export const EmptyListKeepsProjects: Story = {
   args: { sessions: [] },
   play: async ({ canvas }) =>
     eachLayout(async () => {
-      await expect(await canvas.findByText(/yet/)).toBeVisible();
+      const project = await canvas.findByRole('button', {
+        name: exampleProjectName,
+      });
+
+      await expect(project).toHaveAttribute('aria-expanded', 'false');
       await expect(
-        canvas.getByRole('button', { name: exampleProjectName }),
-      ).toBeVisible();
+        canvas.queryByText(/No Sessions yet/),
+      ).not.toBeInTheDocument();
     }),
 };
 
