@@ -22,6 +22,7 @@ import { useReducedMotionNow } from '../../../use-reduced-motion-now';
 import type { IconButtonProps } from './icon-button';
 import { variantOf } from './icon-button-defaults';
 import { pressOf } from './icon-button-press';
+import { PendingBreath } from './pending-breath';
 
 const circle = cn(
   insetControlHeight,
@@ -86,13 +87,17 @@ function InsetSurface(props: SurfaceProps): ReactElement {
 
   const pressLook = props.pressed && 'opacity-75';
 
+  const breathing = (
+    <PendingBreath active={props.pending ?? false}>{glyph}</PendingBreath>
+  );
+
   if (props.insetCircle) {
     return (
       <FixedCircle
         circle={props.insetCircle}
         danger={props.danger}
         pressed={props.pressed}
-        glyph={glyph}
+        glyph={breathing}
       />
     );
   }
@@ -104,7 +109,7 @@ function InsetSurface(props: SurfaceProps): ReactElement {
       className={cn(circle, 'border border-inset-control-border', pressLook)}
       fallbackClassName="bg-content"
     >
-      {glyph}
+      {breathing}
     </LiquidGlass>
   ) : (
     <View
@@ -114,7 +119,7 @@ function InsetSurface(props: SurfaceProps): ReactElement {
         pressLook,
       )}
     >
-      {glyph}
+      {breathing}
     </View>
   );
 }

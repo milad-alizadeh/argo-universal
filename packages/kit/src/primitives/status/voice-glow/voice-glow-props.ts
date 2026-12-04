@@ -4,8 +4,6 @@ import type { ViewStyle } from 'react-native';
 // The space above the Composer where the glow fades to transparent.
 export const voiceGlowFadeHeight = 96;
 
-export const iosVoiceGlowFadeHeight = 48;
-
 export interface VoiceGlowProps {
   // Whether a Conversation is open. The glow fades in when it turns true and out when it turns false.
   active?: boolean;

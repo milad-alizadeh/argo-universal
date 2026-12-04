@@ -45,6 +45,16 @@ function endAction(layout: SendLayout, crossfade: boolean): IconButtonProps {
   };
 }
 
+// While the call connects End is already there, and breathes until it connects; pressing it still hangs up.
+const connectingAction = (
+  layout: SendLayout,
+  crossfade: boolean,
+): IconButtonProps => ({
+  ...endAction(layout, crossfade),
+  pending: true,
+  'aria-busy': true,
+});
+
 // End belongs to a call connecting or connected here.
 const endOf = (
   conversation: ComposerConversation | undefined,
@@ -81,7 +91,7 @@ function conversationAction(
 const primaryActions: Record<SendLayout['sendState'], PrimaryAction> = {
   stop: stopButtonAction,
   end: endAction,
-  connecting: endAction,
+  connecting: connectingAction,
   ready: sendAction,
   sending: sendAction,
   blocked: sendAction,

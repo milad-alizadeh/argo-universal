@@ -28,6 +28,8 @@ export type IconButtonProps = IconButtonDataProps & {
   // A custom drawing inside the native inset circle, such as an Agent logo with a Context gauge.
   insetGlyph?: ReactElement;
   glassTint?: 'dark';
+  // The glyph breathes while what the button acts on is still starting, as a call connecting.
+  pending?: boolean;
   // A fixed circle for a tightly spaced group, with an independent hit size when it sits inside a field.
   insetCircle?: {
     diameter: number;
