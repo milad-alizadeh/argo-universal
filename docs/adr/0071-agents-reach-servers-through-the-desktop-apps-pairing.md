@@ -11,7 +11,7 @@ ADR-0044 scopes Agent coordination to one Server. A desktop App can already hold
 - `server.listPaired` returns the Server ids and names of paired Servers reachable through the local desktop App. The ids are the ones the destination Servers give their Screen links.
 - `agent.list` and `project.list` accept an optional `server` id so the Caller can discover the destination’s Installed Agents and Projects.
 - `session.list`, `session.new`, `session.prompt`, and `session.feed` accept an optional `server` id. Omit it to use the local Server. Each supplied Project, Agent, and Session id belongs to the destination Server. Require an explicit Project for a remote Session list or start because the originating Session's Project does not supply a remote default.
-- MCP and the CLI use their existing Operation discovery and run interfaces. The originating Tool call records the remote reply. A forwarded write answers when the destination admits it. Read the destination Feed to follow the Turn. A timeout does not cancel remote work, and a dropped Connection never triggers an automatic retry of a write.
+- MCP and the CLI use their existing Operation discovery and run interfaces. The originating Tool call records the remote reply. A forwarded `session.new` returns the Session id once the destination admits creation. Agent installation, opening and the first Prompt continue on the destination. A forwarded `session.prompt` answers when the destination admits the Prompt. Read the destination Feed to follow the Turn. A timeout does not cancel remote work, and a dropped Connection never triggers an automatic retry of a write.
 
 For example, run `argo run server.listPaired` and use the returned id to discover what the destination Server has.
 

@@ -160,7 +160,12 @@ export class OperationRunner {
           }
         : userOrigin;
 
-    return wireJson(await acceptedResult(this.begin(id, params, origin)));
+    const started = await this.begin(id, params, origin);
+
+    if (id === 'session.new')
+      return wireJson(await parseResult(id, { sessionId: started.sessionId }));
+
+    return wireJson((await started.accepted()).result);
   }
   private runApp<Id extends OperationId>(
     run: AppRun<Id>,

@@ -76,14 +76,14 @@ it('starts an Agent’s Session on the destination Server through the paired Con
     }),
   );
 
-  await expect(
-    run({
-      id: 'session.list',
-      params: { projectId: 'project-1', server: serverId },
-    }),
-  ).resolves.toMatchObject({
-    sessions: [{ sessionId, agent: destinationAgent }],
-  });
+  await expect
+    .poll(() =>
+      run({
+        id: 'session.list',
+        params: { projectId: 'project-1', server: serverId },
+      }),
+    )
+    .toMatchObject({ sessions: [{ sessionId, agent: destinationAgent }] });
   expect(openings).toEqual([
     expect.objectContaining({ cwd: destinationProject?.path }),
   ]);
@@ -122,6 +122,61 @@ it('starts an Agent’s Session on the destination Server through the paired Con
   process.stdout.write(
     `Session ${local.caller.sessionId} on Server ${(await app.ready).serverId} started Session ${sessionId} on Server ${serverId}\n`,
   );
+}, 30_000);
+
+it('returns the destination Session ID while its Agent is still opening', async () => {
+  const opening = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const prompted = Promise.withResolvers<void>();
+
+  onTestFinished(() => release.resolve());
+
+  const local = await delegationJourney();
+  const remote = await startAcpEngine({
+    steps: [],
+    responses: {
+      'session/new': [
+        {
+          received: { resolve: () => opening.resolve() },
+          waitFor: release.promise,
+        },
+      ],
+      'session/prompt': [{ received: { resolve: () => prompted.resolve() } }],
+    },
+  });
+
+  const { serverId } = await connectPairedRelay(local.host.url, remote);
+
+  publishCliAddress(local.host);
+  const mcp = await connectMcp(local.host.home, local.caller.token);
+  let reply: Json = null;
+
+  const starting = callMcp(mcp, {
+    id: 'session.new',
+    params: {
+      ...emptySessionInput,
+      server: serverId,
+      prompt: [{ type: 'text', text: 'Run after the Agent opens' }],
+    },
+  }).then((response) => {
+    reply = mcpValue(response);
+  });
+
+  await opening.promise;
+
+  try {
+    await expect
+      .poll(() => reply)
+      .toMatchObject({
+        kind: 'result',
+        result: { sessionId: expect.any(String) },
+      });
+  } finally {
+    release.resolve();
+    await starting;
+  }
+
+  await prompted.promise;
 }, 30_000);
 
 type EngineFixture = Awaited<ReturnType<typeof startAcpEngine>>;
