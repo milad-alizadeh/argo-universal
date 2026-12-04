@@ -3,14 +3,16 @@ import { layoutWidths } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
 import { expect, fireEvent, screen } from 'storybook/test';
-import type { FileDiff } from '#features/feed';
+import { changesProps } from '../../../features/changes/view/changes-story.mocks';
 import { settleChanges } from './session-changes-settle.test.mocks';
-import { wideFile, wideLine } from './session-changes-sheet.mocks';
+import {
+  ChangesInspectorStory,
+  wideFile,
+  wideLine,
+} from './session-changes-sheet.mocks';
 import {
   drawnRows,
-  fewChanges,
   findFileHeader,
-  MemoryChangesInspector,
   scrollUntil,
 } from './session-changes.test.mocks';
 
@@ -21,18 +23,31 @@ const wideLines = 60;
 // Small pages, so the file's diff arrives as several and a page boundary sits on screen.
 const linesPerPage = 20;
 
+const wide = wideFile(widePath, wideLines);
+
+const [hunk] = wide.hunks;
+
+if (!hunk)
+  throw new Error('The wide file needs a hunk spanning the page boundary');
+
 const widePages = {
-  ...fewChanges,
-  files: (): FileDiff[] => [wideFile(widePath, wideLines)],
-  linesPerPage,
+  ...changesProps([wide]),
+  diffs: {
+    [widePath]: {
+      pages: [
+        [{ ...hunk, lines: hunk.lines.slice(0, linesPerPage) }],
+        [{ ...hunk, lines: hunk.lines.slice(linesPerPage) }],
+      ],
+    },
+  },
 };
 
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesSideways',
   globals: { mode: 'light' },
-  args: { catalog: widePages },
-  render: (args): JSX.Element => <MemoryChangesInspector {...args} />,
-} satisfies Meta<typeof MemoryChangesInspector>;
+  args: { changes: widePages },
+  render: (args): JSX.Element => <ChangesInspectorStory {...args} />,
+} satisfies Meta<typeof ChangesInspectorStory>;
 
 export default meta;
 

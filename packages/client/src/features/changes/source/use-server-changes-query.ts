@@ -20,12 +20,10 @@ import type { FileImages, ImageSide } from '../view/changes-images';
 import {
   type ChangesQuery,
   type ChangesScope,
-  type ChangesSource,
   type FilesPages,
   type Loaded,
 } from './changes-source';
 import { ReloadPacer } from './reload-pacer';
-import { useServerDiffs } from './use-server-diffs';
 
 type Read<Data> = {
   data?: Data;
@@ -39,7 +37,9 @@ const loaded = <Data>(read: Read<Data>): Loaded<Data> => ({
   error: read.error?.message,
 });
 
-function useServerBranches(scope: ChangesScope): Loaded<SessionBranchesOutput> {
+export function useServerBranches(
+  scope: ChangesScope,
+): Loaded<SessionBranchesOutput> {
   const trpc = useTRPC();
 
   return loaded(
@@ -69,7 +69,7 @@ const pagesOf = (files: PagesRead): FilesPages => ({
 });
 
 // A page holds the Server's page of files; the list asks for the next as its end comes into view.
-function useServerFiles(query: ChangesQuery): FilesPages {
+export function useServerFiles(query: ChangesQuery): FilesPages {
   const trpc = useTRPC();
 
   return pagesOf(
@@ -122,7 +122,11 @@ function useReloadPacer(sessionId: string): ReloadPacer {
   return pacer;
 }
 
-function useServerRefresh({ sessionId, open, revision }: ChangesScope): void {
+export function useServerRefresh({
+  sessionId,
+  open,
+  revision,
+}: ChangesScope): void {
   const pacer = useReloadPacer(sessionId);
   const connected = useConnectionState() === 'open';
   const watching = open && connected;
@@ -148,7 +152,7 @@ function useImageSide(
 }
 
 // The Server stores each side as a Blob named by its bytes; the Changes reload asks again when the Checkout changes.
-function useServerFileImages(
+export function useServerFileImages(
   query: ChangesQuery,
   path: string,
 ): FileImages | null | undefined {
@@ -171,12 +175,3 @@ function useServerFileImages(
 
   return { old, new: current };
 }
-
-// The Server's Changes over tRPC: the files a page at a time, each opened file's diff a page of lines at a time.
-export const serverChanges: ChangesSource = {
-  useBranches: useServerBranches,
-  useFiles: useServerFiles,
-  useDiffs: useServerDiffs,
-  useRefresh: useServerRefresh,
-  useFileImages: useServerFileImages,
-};
