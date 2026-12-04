@@ -42,6 +42,7 @@ type StateOptions = QueryOptions<PageState> & {
 };
 
 const noState: PageState = {};
+
 const transportRetries = 3;
 
 /*
