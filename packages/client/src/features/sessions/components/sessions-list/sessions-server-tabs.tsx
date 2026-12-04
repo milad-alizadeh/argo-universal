@@ -1,5 +1,6 @@
 import { Text } from '@repo/kit/primitives/content/text';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
+import { useSidebarGutterHeld } from '@repo/kit/sidebar-gutter';
 import { DarkTheme, DefaultTheme } from 'expo-router';
 import {
   MaterialTopTabBar,
@@ -84,15 +85,31 @@ function moveTab(event: KeyDownEvent): void {
   tabs[target]?.click();
 }
 
-function serverTabBar(props: MaterialTopTabBarProps): ReactElement {
+/*
+ * A tab's own 10px inset puts its Server dot left of the list's icons. This padding brings the dot to the icons' edge:
+ * the list's side padding plus a row's 12px inset, less the tab's 10px. A sidebar column already holds the side padding.
+ */
+function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
+  const held = useSidebarGutterHeld();
+
   return (
-    <View onKeyDown={moveTab} className="border-b border-border">
-      <LinkingContext value={tabLinks}>
-        <MaterialTopTabBar {...props} />
-      </LinkingContext>
+    <View onKeyDown={moveTab}>
+      <View className="border-b border-border">
+        <View className={held ? 'pl-0.5' : 'pl-2 wide:pl-1.5'}>
+          <LinkingContext value={tabLinks}>
+            <MaterialTopTabBar {...props} />
+          </LinkingContext>
+        </View>
+      </View>
+      {/* A phone's list already starts 20px below the bar; a wide list starts flush, so it gets this gap. */}
+      <View className="h-0 wide:h-2" />
     </View>
   );
 }
+
+const serverTabBar = (props: MaterialTopTabBarProps): ReactElement => (
+  <ServerTabBar {...props} />
+);
 
 function tabOptions(
   name: string,
