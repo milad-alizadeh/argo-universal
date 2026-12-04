@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useTRPCClient } from '#features/connection';
 import type { PluginEntry } from '#features/plugins';
 import { useScreenFocused } from '#lib/product/navigation/navigation';
+import { useServerScope } from '#lib/product/server-scope';
+import { serverKey } from '../../../../lib/product/server-key';
 
 const providerId = 'issue-tracker';
 
@@ -52,6 +54,7 @@ function useGitHubRejection(
   accounts: PluginAccount[] | undefined,
 ): boolean {
   const client = useTRPCClient();
+  const serverId = useServerScope().id;
   const focused = useScreenFocused();
   const accountId = accounts?.length === 1 ? accounts[0]?.id : undefined;
 
@@ -60,7 +63,7 @@ function useGitHubRejection(
   );
 
   const check = useQuery({
-    queryKey: ['github-connection-status', accountId],
+    queryKey: serverKey(serverId, 'github-connection-status', accountId),
     enabled:
       focused &&
       accountId !== undefined &&

@@ -18,7 +18,12 @@ import { LiveBackoff } from './live-backoff';
 import { followLive, type FollowPage } from './live-follow';
 import { patchedAnswer, patchedAt, unpatchedAt } from './optimistic-patch';
 import { keptOf, treePacing, type KeptPage, type Kept } from './page-answer';
-import { stateKey, treeKey, type PageOpening } from './page-keys';
+import {
+  stateKey,
+  treeKey,
+  type PageOpening,
+  type ServerCache,
+} from './page-keys';
 import { StaleMarker } from './stale-marker';
 import { TreeDraws, type DrawPage } from './tree-draws';
 
@@ -51,20 +56,24 @@ export class PageAddresses {
   private readonly tracking = new DrawTracking();
   private readonly draws: TreeDraws;
   private readonly marker: StaleMarker;
+  private readonly client: QueryClient;
+  private readonly serverId: string;
 
   public constructor(
-    private readonly client: QueryClient,
+    cache: ServerCache,
     draw: DrawPage,
     private readonly follow: FollowPage,
   ) {
-    this.draws = new TreeDraws(client, draw, this.tracking);
-    this.marker = new StaleMarker(client, this.tracking);
+    this.client = cache.client;
+    this.serverId = cache.serverId;
+    this.draws = new TreeDraws(cache, draw, this.tracking);
+    this.marker = new StaleMarker(cache.client, cache.serverId, this.tracking);
   }
 
   // The Page state the opening shows, as a query only this cache writes.
   public state(opening: PageOpening): StateOptions {
     return {
-      queryKey: stateKey(opening),
+      queryKey: stateKey(this.serverId, opening),
       queryFn: () => Promise.resolve(this.stateOf(opening)),
       initialData: () => this.stateOf(opening),
       staleTime: Number.POSITIVE_INFINITY,
@@ -104,6 +113,7 @@ export class PageAddresses {
 
     return followLive({
       client: this.client,
+      serverId: this.serverId,
       follow: this.follow,
       address,
       known: this.keptAt(address)?.hash,
@@ -126,14 +136,14 @@ export class PageAddresses {
     opening: PageOpening,
     change: PageState,
   ): Promise<void> {
-    const key = hashKey(stateKey(opening));
+    const key = hashKey(stateKey(this.serverId, opening));
     const next = this.asked.next(key, this.stateOf(opening), change);
 
     await this.fetchedAt(opening, key, next);
 
     // Only the Page state asked last is shown, whichever draw lands last.
     if (this.asked.landed(key, next))
-      this.client.setQueryData(stateKey(opening), next);
+      this.client.setQueryData(stateKey(this.serverId, opening), next);
   }
 
   // A draw that fails is no longer asked for, so the one asked before it can still be shown.
@@ -183,7 +193,7 @@ export class PageAddresses {
    * Operation cannot paint over the patch.
    */
   public patch(opening: PageOpening, patch: TreePatch): Promise<void> {
-    this.tracking.touch(treeKey(this.addressOf(opening)));
+    this.tracking.touch(treeKey(this.serverId, this.addressOf(opening)));
 
     return patchedAt(this.treeCache(opening), patchedAnswer(patch));
   }
@@ -201,12 +211,15 @@ export class PageAddresses {
   private treeCache(opening: PageOpening): TreeCache {
     return {
       client: this.client,
-      queryKey: treeKey(this.addressOf(opening)),
+      queryKey: treeKey(this.serverId, this.addressOf(opening)),
     };
   }
 
   private stateOf(opening: PageOpening): PageState {
-    return this.client.getQueryData<PageState>(stateKey(opening)) ?? noState;
+    return (
+      this.client.getQueryData<PageState>(stateKey(this.serverId, opening)) ??
+      noState
+    );
   }
 
   private addressOf(
@@ -217,12 +230,14 @@ export class PageAddresses {
   }
 
   private keptAt(address: PageAddress): Kept | undefined {
-    return keptOf(this.client.getQueryData<KeptPage>(treeKey(address)));
+    return keptOf(
+      this.client.getQueryData<KeptPage>(treeKey(this.serverId, address)),
+    );
   }
 
   private treeAt(address: PageAddress): QueryOptions<KeptPage> {
     return {
-      queryKey: treeKey(address),
+      queryKey: treeKey(this.serverId, address),
       queryFn: () => this.draws.refreshed(address),
     };
   }

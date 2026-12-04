@@ -1,5 +1,6 @@
 import { blobPath } from '@repo/contracts';
 import { queryOptions, type UseQueryOptions } from '@tanstack/react-query';
+import { serverKey } from '../../../lib/product/server-key';
 
 // Reads a Blob's text the way images read theirs: its `/blobs/:id` route, over the channel for a paired Server.
 export type BlobTextReader = (blobId: string) => Promise<string>;
@@ -18,11 +19,12 @@ export const createBlobTextReader =
 
 // A Blob is named by the hash of its content, so what a read brought never goes stale.
 export const blobTextQuery = (
+  serverId: string,
   read: BlobTextReader,
   blobId: string,
-): UseQueryOptions<string, Error, string, string[]> =>
+): UseQueryOptions<string, Error, string, readonly unknown[]> =>
   queryOptions({
-    queryKey: ['blobText', blobId],
+    queryKey: serverKey(serverId, 'blobText', blobId),
     queryFn: () => read(blobId),
     staleTime: Infinity,
     retry: false,

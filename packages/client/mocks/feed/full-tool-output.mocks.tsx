@@ -2,6 +2,7 @@ import { type BlobRef, blobPath, type ToolCallUpdate } from '@repo/contracts';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { type JSX, type ReactNode, useEffect, useState } from 'react';
 import { BlobReadContext } from '#features/connection';
+import { ownServerId } from '#lib/product/server-scope';
 import { FullToolOutputContext } from '../../src/features/feed/hooks/full-tool-output-context';
 import { FullToolOutputProvider } from '../../src/features/feed/hooks/use-full-tool-output-query';
 import { createQueryClient } from '../../src/query-cache';
@@ -123,7 +124,7 @@ export function RealHookPreview({
   blobs: ServerBlobs;
   children: ReactNode;
 }): JSX.Element {
-  const [queryClient] = useState(createQueryClient);
+  const [queryClient] = useState(() => createQueryClient(ownServerId));
 
   return (
     <QueryClientProvider client={queryClient}>
