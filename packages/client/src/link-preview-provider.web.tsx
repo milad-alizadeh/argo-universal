@@ -7,8 +7,7 @@ import {
 } from '@repo/kit/primitives/overlays/link-preview';
 import type { ReactNode } from 'react';
 import { useBlobUrl } from '#features/connection';
-import { useBlobRefUri } from '#features/feed';
-import { useLinkPreviewQuery } from '#lib/product/use-link-preview-query';
+import { useBlobRefSource, useLinkPreviewQuery } from '#features/feed';
 
 const source = { Content: ServerPreview };
 
@@ -28,20 +27,23 @@ function ServerPreview({ href, children }: LinkPreviewContentProps): ReactNode {
 
 function ServerPreviewCard({ data }: { data: LinkPreviewData }): ReactNode {
   const blobUrl = useBlobUrl();
-  const image = useBlobRefUri(
+  const image = useBlobRefSource(
     blobUrl,
     data.kind === 'web' ? data.image : undefined,
   );
-  const icon = useBlobRefUri(
+  const icon = useBlobRefSource(
     blobUrl,
     data.kind === 'web' ? data.icon : undefined,
   );
-  const avatar = useBlobRefUri(
+  const avatar = useBlobRefSource(
     blobUrl,
     data.kind === 'web' ? undefined : data.avatar,
   );
+
   const card: LinkPreviewCardData =
-    data.kind === 'web' ? { ...data, image, icon } : { ...data, avatar };
+    data.kind === 'web'
+      ? { ...data, image: image || undefined, icon: icon || undefined }
+      : { ...data, avatar: avatar || undefined };
 
   return <LinkPreviewCard data={card} />;
 }

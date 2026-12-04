@@ -17,12 +17,17 @@ function timing(data: LinkPreviewData | null | undefined): typeof stable {
     : stable;
 }
 
-export function useLinkPreviewQuery(href: string | undefined): {
+interface LinkPreviewQuery {
   data: LinkPreviewData | null | undefined;
   loading: boolean;
-} {
+}
+
+export function useLinkPreviewQuery(
+  href: string | undefined,
+): LinkPreviewQuery {
   const trpc = useTRPC();
   const cache = useQueryClient();
+
   const options = trpc.linkPreview.get.queryOptions(
     href ? { href } : skipToken,
   );

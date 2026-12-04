@@ -35,6 +35,12 @@ type Story = StoryObj<typeof meta>;
 
 const finalHref = 'https://example.com/next-guide';
 
+const nextTitle = 'The next guide';
+
+const finishLoading = 'Finish loading';
+
+const finishNextLink = 'Finish next link';
+
 const delayed = createContext<{
   request: (target: string) => void;
   ready: ReadonlySet<string>;
@@ -55,9 +61,7 @@ function WaitingForReply({
     result?.ready.has(target) ? (
       <LinkPreviewCard
         data={
-          target === href
-            ? webPreview
-            : { ...webPreview, title: 'The next guide' }
+          target === href ? webPreview : { ...webPreview, title: nextTitle }
         }
       />
     ) : null,
@@ -85,7 +89,7 @@ function DelayedPreview({
           See <Link href={target} label="the guide" /> for details.
         </p>
         <button disabled={!requested} onClick={() => finish(href)}>
-          Finish loading
+          {finishLoading}
         </button>
         {canChange && (
           <>
@@ -94,7 +98,7 @@ function DelayedPreview({
               disabled={requested !== finalHref}
               onClick={() => finish(finalHref)}
             >
-              Finish next link
+              {finishNextLink}
             </button>
           </>
         )}
@@ -111,11 +115,11 @@ export const TooltipBecomesCardWhenReadyWide: Story = {
     await userEvent.hover(canvas.getByRole('link'));
     await expect(page.queryByRole('tooltip')).not.toBeInTheDocument();
     await expect(
-      canvas.getByRole('button', { name: 'Finish loading' }),
+      canvas.getByRole('button', { name: finishLoading }),
     ).toBeDisabled();
     await expect(await page.findByRole('tooltip')).toHaveTextContent(href);
     // Complete the Server reply without moving focus or the pointer away from the Link.
-    const finish = canvas.getByRole('button', { name: 'Finish loading' });
+    const finish = canvas.getByRole('button', { name: finishLoading });
     await waitFor(() => expect(finish).toBeEnabled());
     finish.click();
     await expect(
@@ -277,7 +281,7 @@ function RefreshedPullCard({ children }: LinkPreviewContentProps): ReactNode {
 
 function RefreshingMark(): ReactElement {
   const [state, setState] = useState<'open' | 'closed'>('open');
-  const [refresh] = useState(() => () => setState('closed'));
+  const [refresh] = useState(() => (): void => setState('closed'));
   const of = new Map<string, LinkMark>([[pullHref, changeMarks[state]]]);
 
   return (
@@ -323,17 +327,18 @@ export const AFormerReplyDoesNotReplaceTheCurrentLinkWide: Story = {
     const page = within(document.body);
     await userEvent.hover(canvas.getByRole('link'));
     await expect(await page.findByRole('tooltip')).toHaveTextContent(href);
+    await userEvent.unhover(canvas.getByRole('link'));
     canvas.getByRole('button', { name: 'Change link' }).click();
     await userEvent.hover(canvas.getByRole('link'));
     await expect(await page.findByRole('tooltip')).toHaveTextContent(finalHref);
 
-    const finishNext = canvas.getByRole('button', { name: 'Finish next link' });
+    const finishNext = canvas.getByRole('button', { name: finishNextLink });
     await waitFor(() => expect(finishNext).toBeEnabled());
     finishNext.click();
     const card = await page.findByRole('dialog', { name: cardName });
-    await expect(card).toHaveTextContent('The next guide');
-    canvas.getByRole('button', { name: 'Finish loading' }).click();
-    await expect(card).toHaveTextContent('The next guide');
+    await expect(card).toHaveTextContent(nextTitle);
+    canvas.getByRole('button', { name: finishLoading }).click();
+    await expect(card).toHaveTextContent(nextTitle);
     await expect(card).not.toHaveTextContent(webPreview.title);
   },
 };

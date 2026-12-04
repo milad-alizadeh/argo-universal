@@ -3,13 +3,13 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import type * as React from 'react';
 import { createContext, use } from 'react';
 import { useBlobUrl, useTRPC, useVideoUrl } from '#features/connection';
-import { useLinkPreviewQuery } from '#lib/product/use-link-preview-query';
 import {
   type FeedMedia,
   FeedMediaContext,
   type HostedPreview,
 } from './feed-media-context';
 import { useBlobRefSource, useBlobRefUri } from './use-blob-uri';
+import { useLinkPreviewQuery } from './use-link-preview-query';
 
 // The Session whose Checkout a named file is read from.
 const MediaSessionContext = createContext('');

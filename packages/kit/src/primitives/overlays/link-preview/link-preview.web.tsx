@@ -93,6 +93,7 @@ function PreviewContent({
   state: PreviewState;
 }): ReactElement {
   const Content = useContext(LinkPreviewContext)?.Content;
+
   const draw = (card: ReactNode): ReactElement => (
     <PopoverContent {...contentProps(href, card)}>
       {/* The portal keeps the Link's Text context. The card needs to draw block Views and Texts. */}
