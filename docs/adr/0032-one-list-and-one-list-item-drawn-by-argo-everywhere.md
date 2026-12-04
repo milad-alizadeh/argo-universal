@@ -105,7 +105,9 @@ Owner amendment, 2026-11-25 (#2681). The iPad Sessions sidebar uses the shared d
 ## Proposed Sessions amendment
 
 Pending Milad's approval. The Sessions list shows tabs when the App knows more
-than one Server. **All** is selected by default. The App names its own Server
+than one Server: one tab per Server and no **All** tab, so one Server's Projects
+are never mixed with another's. **This computer** is selected by default, or the
+first paired Server on a Device that runs none. The App names its own Server
 **This computer** and uses the reported names of paired Servers. Each Server
 tab shows its Connection state and opens a page of that Server's Sessions within
 the list pane. Expo Router's Material Top Tabs draw the bar and animate its active

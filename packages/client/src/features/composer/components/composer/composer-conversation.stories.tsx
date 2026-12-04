@@ -42,7 +42,8 @@ const meta = {
       />
     );
   },
-  parameters: { screenPreview: true },
+  // On a phone the Session draws under the home indicator, so native Storybook keeps no safe area round it: the glow runs to the screen's bottom edge, as in the App.
+  parameters: { screenPreview: true, noSafeArea: true },
   args: {
     ...conversationReadyComposer,
     onDraftChange: action('edit draft'),

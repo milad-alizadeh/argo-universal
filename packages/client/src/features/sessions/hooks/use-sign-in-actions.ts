@@ -1,6 +1,6 @@
 import type { AgentAuthenticateOutput, AgentAuthState } from '@repo/contracts';
 import { skipToken, type SkipToken, useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTRPC, useTRPCClient } from '#features/connection';
 import type { TerminalSignInProps } from '../types/session-callout';
 
@@ -20,7 +20,7 @@ export interface SignInActions {
   // Why this Device's last attempt failed, until its next one starts.
   failure: string | undefined;
   cancel: () => void;
-  read: TerminalSignInProps['terminal']['onRead'];
+  output: TerminalSignInProps['terminal']['onOutput'];
   input: TerminalSignInProps['terminal']['onInput'];
 }
 
@@ -69,15 +69,31 @@ function useAuthenticate(
   };
 }
 
-function useTerminalActions(
-  subject: SignInSubject,
-): Pick<SignInActions, 'read' | 'input'> {
+function useTerminalActions({
+  agent,
+  projectId,
+}: SignInSubject): Pick<SignInActions, 'output' | 'input'> {
   const client = useTRPCClient();
 
+  const output = useCallback<SignInActions['output']>(
+    (cursor, receive, fail) => {
+      const subscription = client.agents.authTerminalOutput.subscribe(
+        { agent, projectId, cursor },
+        {
+          onData: (value) => receive('id' in value ? value.data : value),
+          onError: fail,
+        },
+      );
+
+      return (): void => subscription.unsubscribe();
+    },
+    [agent, client, projectId],
+  );
+
   return {
-    read: (cursor) => client.agents.authTerminal.query({ ...subject, cursor }),
+    output,
     input: (input) =>
-      client.agents.authTerminalInput.mutate({ ...subject, input }),
+      client.agents.authTerminalInput.mutate({ agent, projectId, input }),
   };
 }
 
@@ -100,7 +116,7 @@ export function terminalOf(
 const terminalActions = (
   actions: SignInActions,
 ): TerminalSignInProps['terminal'] => ({
-  onRead: actions.read,
+  onOutput: actions.output,
   onInput: actions.input,
   onFailure: async () => actions.cancel(),
 });

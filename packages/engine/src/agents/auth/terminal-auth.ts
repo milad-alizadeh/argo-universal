@@ -1,3 +1,4 @@
+import { EventEmitter, once } from 'node:events';
 import {
   authTerminalOutputLimit,
   type AgentAuthTerminalFrame,
@@ -25,6 +26,7 @@ type TerminalRun = {
 
 export class AuthTerminal {
   private output = '';
+  private readonly outputChanges = new EventEmitter();
   private child?: LoginTerminalProcess;
   private readonly started = Promise.withResolvers<LoginTerminalProcess>();
   private closed = false;
@@ -35,6 +37,7 @@ export class AuthTerminal {
   public constructor(
     private readonly launcher: LaunchLoginTerminal = launchLoginTerminal,
   ) {
+    this.outputChanges.setMaxListeners(0);
     void this.overflow.promise.catch(() => {});
     void this.started.promise.catch(() => {});
   }
@@ -45,11 +48,19 @@ export class AuthTerminal {
       await this.start(input.launch);
       await this.wait(input);
     } finally {
-      this.started.reject(new Error('Sign-in terminal did not start'));
-      this.finishing = true;
-      this.checkOutput = undefined;
+      await this.finishRun();
+    }
+  }
+  private async finishRun(): Promise<void> {
+    this.started.reject(new Error('Sign-in terminal did not start'));
+    this.finishing = true;
+    this.checkOutput = undefined;
+
+    try {
       await this.child?.close();
+    } finally {
       this.closed = true;
+      this.outputChanges.emit('change');
     }
   }
   private async start(launch: AgentLaunch): Promise<void> {
@@ -74,6 +85,7 @@ export class AuthTerminal {
     }
 
     this.output += text;
+    this.outputChanges.emit('change');
     this.checkOutput?.();
   }
   private async wait(run: TerminalRun): Promise<void> {
@@ -154,6 +166,35 @@ export class AuthTerminal {
     if (this.exitCode !== undefined) frame.exitCode = this.exitCode;
 
     return frame;
+  }
+  // The output buffer is the replay source. Notifications only wake an idle reader.
+  public async *watch(
+    cursor: number,
+    signal: AbortSignal,
+  ): AsyncGenerator<AgentAuthTerminalFrame> {
+    let next = cursor;
+
+    while (!signal.aborted) {
+      const frame = this.read(next);
+
+      if (!frame.output && !frame.closed) {
+        await this.waitForOutput(signal);
+
+        continue;
+      }
+
+      next = frame.cursor;
+      yield frame;
+
+      if (frame.closed) return;
+    }
+  }
+  private async waitForOutput(signal: AbortSignal): Promise<void> {
+    try {
+      await once(this.outputChanges, 'change', { signal });
+    } catch (cause) {
+      if (!signal.aborted) throw cause;
+    }
   }
   // The App's terminal shows once the sign-in is pending: input sent while the program starts reaches it once it has.
   public input(input: AgentAuthTerminalInput): void {

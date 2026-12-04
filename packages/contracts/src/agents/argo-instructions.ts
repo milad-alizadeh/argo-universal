@@ -100,6 +100,18 @@ const pullRequests: ArgoInstruction = {
     'Say that it attached.',
 };
 
+// Usage limits belong to the Agent's account, so any Session can answer for every Agent (ADR-0072).
+const usageLimits: ArgoInstruction = {
+  name: 'Usage limits',
+  text:
+    'To answer a question about usage or how much of a limit is left, run the Argo Operation agent.getUsage through the operation_run tool of the Argo MCP server; ' +
+    'pass {"agent":"id"} for one Agent, or no params for every Installed Agent. ' +
+    'Also run it before you choose a model and before you start long work, and say so if the limit you depend on is nearly spent. ' +
+    'Each limit has a window, usedPercent and resetsAt; a limit that covers one model names it. ' +
+    "A missing usedPercent means unknown, never zero, and reported false means Argo cannot see that Agent's usage. " +
+    'Each limit has its own observedAt, and the Agent has the newest: tell the person when the reading is not fresh.',
+};
+
 export const argoInstructions: readonly ArgoInstruction[] = [
   todoList,
   agents,
@@ -109,6 +121,7 @@ export const argoInstructions: readonly ArgoInstruction[] = [
   charts,
   runs,
   pullRequests,
+  usageLimits,
 ];
 
 // What the person's settings leave of the Argo instructions for one Session.

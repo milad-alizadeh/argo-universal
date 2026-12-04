@@ -1,5 +1,7 @@
 export * from './acp';
 
+export type { UsageLimitsStorage } from './usage-limits';
+
 export { reportsModelCallContext, promptUsageScope } from './usage-scope';
 
 export { type AgentsRouterDeps, createAgentsRouter } from './router';
@@ -43,6 +45,8 @@ export {
 } from './servers/installed-agents';
 
 export { readAgentServers } from './servers/agent-servers-sql';
+
+export { accountUsageOf } from './vendor';
 
 export {
   readSuggestionModel,
