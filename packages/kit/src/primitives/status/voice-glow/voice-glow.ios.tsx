@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useUniwind } from 'uniwind';
-import { VoiceGlowFrame } from './voice-glow-frame';
+import { isAnchoredVoiceGlow, VoiceGlowFrame } from './voice-glow-frame';
 import { type VoiceGlowProps, voiceGlowFadeHeight } from './voice-glow-props';
 import { VoiceGlowView } from './voice-glow-view';
 
@@ -13,7 +13,7 @@ import { VoiceGlowView } from './voice-glow-view';
 export function VoiceGlow(props: VoiceGlowProps): ReactElement {
   const { theme } = useUniwind();
   const { bottomCover, bottomExtension = 0, children } = props;
-  const anchored = bottomCover !== undefined && children == null;
+  const anchored = isAnchoredVoiceGlow({ bottomCover, children });
 
   const glow = (
     <VoiceGlowView
@@ -26,18 +26,13 @@ export function VoiceGlow(props: VoiceGlowProps): ReactElement {
     />
   );
 
-  if (anchored)
-    return (
-      <View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { bottom: -bottomExtension }]}
-      >
-        {glow}
-      </View>
-    );
-
   return (
-    <VoiceGlowFrame cover={bottomCover} bottomExtension={0} glow={glow}>
+    <VoiceGlowFrame
+      anchored={anchored}
+      cover={bottomCover}
+      bottomExtension={bottomExtension}
+      glow={glow}
+    >
       {children}
     </VoiceGlowFrame>
   );
