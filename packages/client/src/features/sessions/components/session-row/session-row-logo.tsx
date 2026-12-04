@@ -8,6 +8,8 @@ import type { ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
+  type SharedValue,
+  useAnimatedReaction,
   useSharedValue,
   withRepeat,
   withTiming,
@@ -17,6 +19,8 @@ import { AgentLogo } from '#features/agents';
 const logoTurnMilliseconds = 3000;
 
 function spinForever(): number {
+  'worklet';
+
   return withRepeat(
     withTiming(fullTurnDegrees, {
       duration: logoTurnMilliseconds,
@@ -28,13 +32,19 @@ function spinForever(): number {
 
 function useLogoRotation(
   status: SessionInfo['status'],
+  motion?: SharedValue<boolean>,
 ): ReturnType<typeof useAnimatedStyle<ViewStyle>> {
   const logoRotation = useSharedValue(0);
-  useEffect(() => {
-    logoRotation.set(status === 'running' ? spinForever() : 0);
+  useAnimatedReaction(
+    () => status === 'running' && (motion?.get() ?? true),
+    (spinning, previous) => {
+      if (spinning === previous) return;
 
-    return (): void => cancelAnimation(logoRotation);
-  }, [status, logoRotation]);
+      logoRotation.set(spinning ? spinForever() : 0);
+    },
+    [status, logoRotation, motion],
+  );
+  useEffect(() => (): void => cancelAnimation(logoRotation), [logoRotation]);
 
   return useAnimatedStyle(
     () => ({ transform: [{ rotate: `${logoRotation.get()}deg` }] }),
@@ -46,10 +56,11 @@ interface SessionLogoProps {
   logo: string;
   size: 'sm' | 'md';
   status: SessionInfo['status'];
+  motion?: SharedValue<boolean>;
 }
 
 export function SessionLogo(props: SessionLogoProps): React.JSX.Element {
-  const logoStyle = useLogoRotation(props.status);
+  const logoStyle = useLogoRotation(props.status, props.motion);
 
   return (
     <Animated.View style={[useIconBox(props.size), logoStyle]}>

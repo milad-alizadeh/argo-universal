@@ -1,15 +1,17 @@
 import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import { useWide } from '@repo/kit/use-wide/use-wide';
 import {
+  type EffectCallback,
   type Href,
   router,
+  useFocusEffect,
   useIsFocused,
   useNavigation,
   usePathname,
 } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import type * as React from 'react';
-import { createContext, type ReactNode, use } from 'react';
+import { createContext, type ReactNode, use, useEffect } from 'react';
 import { backOrUp } from './back-or-up';
 import { newSessionId } from './new-session';
 import { returnParams } from './return-to';
@@ -193,6 +195,16 @@ const LeaveGuardContext = createContext<LeaveGuard>(noLeaveGuard);
 // Without the app's router, as in a story, every screen counts as focused.
 const ScreenFocusContext = createContext<() => boolean>(() => true);
 
+function useMountedEffect(effect: EffectCallback): void {
+  useEffect(() => effect(), [effect]);
+}
+
+const ScreenFocusEffectContext = createContext(useMountedEffect);
+
+export function useScreenFocusEffect(effect: EffectCallback): void {
+  use(ScreenFocusEffectContext)(effect);
+}
+
 export interface NavigationProviderProps {
   children: ReactNode;
   // The router's own, unless a story holds the page itself.
@@ -206,7 +218,9 @@ export function NavigationProvider({
 }: NavigationProviderProps): React.JSX.Element {
   return (
     <ScreenFocusContext value={useIsFocused}>
-      <LeaveGuardContext value={leaveGuard}>{children}</LeaveGuardContext>
+      <ScreenFocusEffectContext value={useFocusEffect}>
+        <LeaveGuardContext value={leaveGuard}>{children}</LeaveGuardContext>
+      </ScreenFocusEffectContext>
     </ScreenFocusContext>
   );
 }
