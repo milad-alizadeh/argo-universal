@@ -110,7 +110,7 @@ function reasonOf(reply: Reply): string {
 }
 
 // Why the GitHub CLI could not read in the Account's place, when the Account was refused; empty when it was not asked.
-export function cliReasonOf(reply: Reply): string {
+function cliReasonOf(reply: Reply): string {
   const reason = headerOf(reply)(cliReasonHeader);
 
   return reason ? ` The GitHub CLI could not read it either: ${reason}.` : '';
