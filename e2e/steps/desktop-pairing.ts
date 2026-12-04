@@ -34,6 +34,7 @@ export const test = base.extend<{ pairingTarget: PairingTarget }>({
     } finally {
       owner.close();
       await server.stop();
+
       if (thrown.length) await attachAppErrors(testInfo, thrown);
     }
   },

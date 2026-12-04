@@ -84,6 +84,7 @@ function destinationOutcome(
     return projectOutcome(destination.projectId, projects);
 
   if (destination.screen === 'plugin') return open(pluginHref(destination));
+
   if (destination.screen === 'session')
     return open(sessionHref(destination.sessionId, serverHandle));
 
