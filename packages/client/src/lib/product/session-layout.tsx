@@ -8,9 +8,8 @@ import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   type GlassCover,
-  ComposerCover,
+  ComposerCoverProvider,
   ComposerFeedBlur,
-  GlassCoverProvider,
   composerOverlap,
   useGlassBarSpace,
   useGlassComposer,
@@ -140,12 +139,12 @@ function OverlapContent(props: OverlapPaneProps): React.JSX.Element {
   return (
     <SessionFillProvider value={fill}>
       <KeyboardAvoidingContent inset={android ? 0 : props.bottom}>
-        <ComposerCover.Provider value={composerOverlap}>
+        <ComposerCoverProvider cover={composerOverlap}>
           <OverlapPane
             {...props}
             bottom={android && keyboardOpen ? 0 : props.bottom}
           />
-        </ComposerCover.Provider>
+        </ComposerCoverProvider>
         {props.panel}
       </KeyboardAvoidingContent>
     </SessionFillProvider>
@@ -279,7 +278,7 @@ function GlassComposerStage(
       onLayout={() => measure()}
       className="relative min-h-0 flex-1"
     >
-      <GlassCoverProvider cover={props.glass.cover}>
+      <ComposerCoverProvider cover={props.glass.cover}>
         <ComposerFeedBlur.Provider
           value={
             ios && props.composer != null ? (
@@ -311,7 +310,7 @@ function GlassComposerStage(
             {props.composer}
           </GlassComposer>
         </ComposerFeedBlur.Provider>
-      </GlassCoverProvider>
+      </ComposerCoverProvider>
     </View>
   );
 }

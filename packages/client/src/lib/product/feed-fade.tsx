@@ -23,9 +23,8 @@ const bottomFade = (sessionFade: boolean): ScrollFadeEdge =>
 // Glass uses its card's blur. Other Composers use a surface-coloured fade.
 export function useFeedFade(atEnd: boolean): ScrollFadeOptions {
   const wide = useWide();
-  const defaultFade = useComposerFade(atEnd);
+  const { inset, depth, gradual } = useComposerFade(atEnd);
   const sessionFade = useContext(ComposerFeedFade);
-  const { inset, depth, gradual } = sessionFade ?? defaultFade;
 
   return {
     edges: {
