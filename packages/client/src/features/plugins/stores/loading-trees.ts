@@ -1,62 +1,46 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WireNode } from '@repo/contracts/plugins/wire';
+import type { experimental_createQueryPersister } from '@tanstack/query-persist-client-core';
 import {
+  hashKey,
   type DataTag,
   type QueryClient,
-  queryOptions,
   type UnusedSkipTokenOptions,
+  queryOptions,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { useServerScope } from '#lib/product/server-scope';
+import { loadingTreeKeyPrefix } from '../../../query-cache';
 import { loadingTree } from '../utils/loading-tree';
 
-/*
- * The tree each Plugin page draws under its Skeleton while it loads, kept on this Device from the page's last
- * drawing, so a page opened again after a restart loads in its own rows' places. It is kept by Server, Plugin,
- * Project and Page path: one Project's rows never draw as another's, while a page opened in a new Session of the
- * same Project still has them.
- */
 export interface LoadingPage {
   pluginId: string;
   path: string;
   projectId?: string;
 }
 
-// One Server's page, as both its storage and its query are keyed.
-interface KeptAt {
-  serverId: string;
-  page: LoadingPage;
-}
-
 // What a loading page draws under: its kept tree, null when it has none, or `reading` while this Device looks.
 export type LoadingTreeRead = WireNode | null | 'reading';
 
-// A loading tree larger than this, in characters, is a page with more than rows in it, and not worth a Device's storage.
-const largestLoadingTree = 65_536;
+// The Skeleton's first rows, kept apart by Plugin, Project and Page, in one Server's QueryClient.
+const keyOf = ({ pluginId, path, projectId }: LoadingPage) =>
+  [...loadingTreeKeyPrefix, pluginId, projectId ?? null, path] as const;
 
-const storageKey = ({ serverId, page }: KeptAt): string =>
-  `${serverId}:plugin-loading-tree:${page.pluginId}:${page.projectId ?? ''}:${page.path}`;
+type LoadingTreePersister = Pick<
+  ReturnType<typeof experimental_createQueryPersister>,
+  'retrieveQuery' | 'persistQueryByKey'
+>;
 
-type TreeKey = readonly ['plugin-loading-tree', string];
+const persisters = new WeakMap<QueryClient, LoadingTreePersister>();
 
-// Anything kept that does not read as a tree is as if nothing were kept.
-function keptTree(saved: string | null): WireNode | null {
-  if (saved === null) return null;
-
-  try {
-    return WireNode.parse(JSON.parse(saved));
-  } catch {
-    return null;
-  }
+export function keepLoadingTrees(
+  client: QueryClient,
+  persister: LoadingTreePersister,
+): void {
+  persisters.set(client, persister);
 }
 
-const readFailed = (cause: unknown): null => {
-  console.error('Could not read a Plugin page loading tree', cause);
-
-  return null;
-};
+type TreeKey = ReturnType<typeof keyOf>;
 
 type TreeQuery = UnusedSkipTokenOptions<
   WireNode | null,
@@ -65,12 +49,18 @@ type TreeQuery = UnusedSkipTokenOptions<
   TreeKey
 > & { queryKey: DataTag<TreeKey, WireNode | null, Error> };
 
-function loadingTreeQuery(at: KeptAt): TreeQuery {
-  const key = storageKey(at);
-
+export function loadingTreeQuery(page: LoadingPage): TreeQuery {
   return queryOptions({
-    queryKey: ['plugin-loading-tree', key] as const,
-    queryFn: () => AsyncStorage.getItem(key).then(keptTree).catch(readFailed),
+    queryKey: keyOf(page),
+    queryFn: async ({ client, queryKey }): Promise<WireNode | null> => {
+      const saved = await persisters
+        .get(client)
+        ?.retrieveQuery(hashKey(queryKey));
+
+      const parsed = WireNode.safeParse(saved);
+
+      return client.getQueryData<WireNode>(queryKey) ?? parsed.data ?? null;
+    },
     staleTime: Infinity,
     // This Device's storage answers while the Server is unreachable.
     networkMode: 'always',
@@ -78,47 +68,37 @@ function loadingTreeQuery(at: KeptAt): TreeQuery {
 }
 
 export function useLoadingTree(page: LoadingPage): LoadingTreeRead {
-  const { id } = useServerScope();
-
-  const { data, isPending } = useQuery(
-    loadingTreeQuery({ serverId: id, page }),
-  );
+  const { data, isPending } = useQuery(loadingTreeQuery(page));
 
   return isPending ? 'reading' : (data ?? null);
 }
 
-const keepFailed = (cause: unknown): void => {
-  console.error('Could not keep a Plugin page loading tree', cause);
-};
+// A loading tree larger than this, in characters, is a page with more than rows in it.
+const largestLoadingTree = 65_536;
 
-/*
- * The text last kept for each page this run, so a page that redraws with the same first rows is compared as one
- * string and written to storage only when they change.
- */
-const lastKept = new Map<string, string>();
-
-export function keep(client: QueryClient, at: KeptAt, root: WireNode): void {
+export function keep(
+  client: QueryClient,
+  page: LoadingPage,
+  root: WireNode,
+): void {
   const tree = loadingTree(root);
-  const text = JSON.stringify(tree);
-  const key = storageKey(at);
 
-  if (text.length > largestLoadingTree || lastKept.get(key) === text) return;
+  if (JSON.stringify(tree).length > largestLoadingTree) return;
 
-  lastKept.set(key, text);
-  client.setQueryData(loadingTreeQuery(at).queryKey, tree);
-  AsyncStorage.setItem(key, text).catch(keepFailed);
+  const queryKey = keyOf(page);
+  client.setQueryData(queryKey, tree);
+  const persister = persisters.get(client);
+
+  void persister?.persistQueryByKey(queryKey, client).catch(() => {});
 }
 
-// Keeps the page's loading tree from each tree it draws, writing only when its first rows changed.
 export function useKeepLoadingTree(
   { pluginId, path, projectId }: LoadingPage,
   root: WireNode | null,
 ): void {
-  const { id } = useServerScope();
   const client = useQueryClient();
 
   useEffect(() => {
-    if (root)
-      keep(client, { serverId: id, page: { pluginId, path, projectId } }, root);
-  }, [client, id, pluginId, path, projectId, root]);
+    if (root) keep(client, { pluginId, path, projectId }, root);
+  }, [client, pluginId, path, projectId, root]);
 }

@@ -22,7 +22,9 @@ import {
 } from './features/feed/api/feed-query';
 import { keptOnDevice } from './features/feed/api/restore-feed';
 import { keepNewestRows } from './features/feed/view/feed-state';
+import { keepLoadingTrees } from './features/plugins/stores/loading-trees';
 import {
+  expireLegacyLoadingTrees,
   serverCacheStorage,
   serverQueryPersister,
 } from './features/servers/server-cache-store';
@@ -145,6 +147,8 @@ export function restoreFromDevice(
 ): void {
   const persister = persisterOf(cache);
 
+  keepLoadingTrees(queryClient, persister);
+
   for (const key of keptKeys(trpc)) {
     const defaults = queryClient.getQueryDefaults(key);
 
@@ -160,6 +164,7 @@ export function restoreFromDevice(
 
 // Drops the copies on the Device that are past their age, then the Feeds beyond the newest ones.
 export async function trimDevice(cache: DeviceCache): Promise<void> {
+  await expireLegacyLoadingTrees();
   await persisterOf(cache).persisterGc();
   await keepNewestFeeds(cache);
 }
