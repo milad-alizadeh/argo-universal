@@ -7,6 +7,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { projectHeadingId } from '../sessions-list-entries';
+import type { SessionsListProps } from './sessions-list-props';
 
 export interface CollapsedProjects {
   collapsed: ReadonlySet<string>;
@@ -47,50 +49,72 @@ function useLater(): (callback: () => void, milliseconds: number) => void {
   }, []);
 }
 
-interface IdSetters {
-  setCollapsed: SetIds;
-  setClosing: SetIds;
-}
+type SetProjectCollapsed = (id: string, collapsed: boolean) => void;
 
-// A Project whose fade is done leaves closing and becomes collapsed.
-const finishClosing = (
-  { setCollapsed, setClosing }: IdSetters,
-  id: string,
-): void => {
-  setCollapsed((current) => withId(current, id));
-  setClosing((current) => withoutId(current, id));
-};
-
-// Starts a Project's fade.
-function useClosing(setters: IdSetters): (id: string) => void {
+function useClosing(
+  setClosing: SetIds,
+  setProjectCollapsed: SetProjectCollapsed,
+): (id: string) => void {
   const later = useLater();
-  const { setClosing } = setters;
 
   return useCallback(
     (id: string) => {
       setClosing((current) => withId(current, id));
-      later(() => finishClosing(setters, id), closeMilliseconds);
+      later(() => {
+        setProjectCollapsed(id, true);
+        setClosing((current) => withoutId(current, id));
+      }, closeMilliseconds);
     },
-    [later, setClosing, setters],
+    [later, setClosing, setProjectCollapsed],
   );
 }
 
-// Which Project headings are collapsed, and the toggle for one: a collapse lets the rows fade out first.
-export function useCollapsedProjects(): CollapsedProjects {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+type ProjectSessions = Pick<SessionsListProps, 'projects' | 'sessions'>;
+
+type CollapseChoices = ReadonlyMap<string, boolean>;
+
+function collapsedProjectHeadings(
+  { projects, sessions }: ProjectSessions,
+  choices: CollapseChoices,
+): ReadonlySet<string> {
+  const populated = new Set(sessions.map((session) => session.projectId));
+  const collapsed = new Set<string>();
+
+  for (const project of projects) {
+    const id = projectHeadingId(project.id);
+
+    if (choices.get(id) ?? !populated.has(project.id)) collapsed.add(id);
+  }
+
+  return collapsed;
+}
+
+export function useCollapsedProjects({
+  projects,
+  sessions,
+}: ProjectSessions): CollapsedProjects {
+  const [choices, setChoices] = useState<CollapseChoices>(new Map());
   const [closing, setClosing] = useState<ReadonlySet<string>>(new Set());
 
-  const setters = useMemo(() => ({ setCollapsed, setClosing }), []);
-  const close = useClosing(setters);
+  const collapsed = useMemo(
+    () => collapsedProjectHeadings({ projects, sessions }, choices),
+    [projects, sessions, choices],
+  );
+
+  const setProjectCollapsed = useCallback<SetProjectCollapsed>((id, value) => {
+    setChoices((current) => new Map(current).set(id, value));
+  }, []);
+
+  const close = useClosing(setClosing, setProjectCollapsed);
 
   const toggleProject = useCallback(
     (id: string) => {
       if (closing.has(id)) return;
 
-      if (collapsed.has(id)) setCollapsed((current) => withoutId(current, id));
+      if (collapsed.has(id)) setProjectCollapsed(id, false);
       else close(id);
     },
-    [collapsed, closing, close],
+    [collapsed, closing, close, setProjectCollapsed],
   );
 
   return { collapsed, closing, toggleProject };

@@ -168,10 +168,12 @@ export const ShowsAProjectAddedElsewhereWithItsSession: Story = {
       createdAt: row.createdAt + 60_000,
     });
 
-    await expect(await canvas.findByText('Added Elsewhere')).toBeVisible();
-    await expect(
-      await canvas.findByText('Work in the added Project'),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByText('Added Elsewhere')).toBeVisible(),
+    );
+    await waitFor(() =>
+      expect(canvas.getByText('Work in the added Project')).toBeVisible(),
+    );
   },
 };
 
