@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { useServerScope } from '#lib/product/server-scope';
 import type { FeedState } from '../view/feed-state';
 import { feedKey, snapshotKey } from './feed-query';
 
@@ -63,7 +64,8 @@ function restoreQuery(
  */
 export function useRestoreFeed(cacheId: string, held: boolean): boolean {
   const queryClient = useQueryClient();
-  const retrieve = retrieveFor(queryClient, feedKey(cacheId));
+  const serverId = useServerScope().id;
+  const retrieve = retrieveFor(queryClient, feedKey(serverId, cacheId));
   const [restored, setRestored] = useState<string | null>(null);
 
   useEffect(() => {
@@ -71,8 +73,8 @@ export function useRestoreFeed(cacheId: string, held: boolean): boolean {
 
     if (retrieve && cacheId !== '' && !held)
       void Promise.all(
-        [feedKey(cacheId), snapshotKey(cacheId)].map((key) =>
-          restoreQuery(retrieve, queryClient, key),
+        [feedKey(serverId, cacheId), snapshotKey(serverId, cacheId)].map(
+          (key) => restoreQuery(retrieve, queryClient, key),
         ),
       ).then(() => {
         if (live) setRestored(cacheId);
@@ -81,7 +83,7 @@ export function useRestoreFeed(cacheId: string, held: boolean): boolean {
     return (): void => {
       live = false;
     };
-  }, [retrieve, queryClient, cacheId, held]);
+  }, [retrieve, queryClient, serverId, cacheId, held]);
 
   return (
     retrieve !== undefined && cacheId !== '' && !held && restored !== cacheId

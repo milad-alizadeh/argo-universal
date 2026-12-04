@@ -20,6 +20,7 @@ import {
   TRPCProvider,
 } from '#features/connection';
 import { composerStatus } from '#features/sessions';
+import { ownServerId } from '#lib/product/server-scope';
 import { createQueryClient } from '../../src/query-cache';
 import { SessionNewView } from '../../src/screens/sessions/$id/session-new-view';
 import { readyNewSession } from '../../src/screens/sessions/$id/session-new-view.mocks';
@@ -126,7 +127,7 @@ export function usageLimitsFixture(
     );
 
   const link: TRPCLink<AppRouter> = () => forward;
-  const queryClient = createQueryClient();
+  const queryClient = createQueryClient(ownServerId);
 
   return {
     queryClient,
@@ -181,6 +182,7 @@ export function NewSessionUsagePreview({
         <TRPCProvider
           trpcClient={fixture.client}
           queryClient={fixture.queryClient}
+          keyPrefix={ownServerId}
         >
           <NewSessionWithUsage />
         </TRPCProvider>

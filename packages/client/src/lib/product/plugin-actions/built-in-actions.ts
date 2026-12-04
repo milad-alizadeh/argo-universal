@@ -18,7 +18,7 @@ type Actions = { [Each in Action as Each['action']]: Each };
 
 type Name = keyof Actions;
 
-type Owner = { openPage: OpenPluginPage; pluginId?: string };
+type Owner = { openPage: OpenPluginPage; pluginId?: string; serverId: string };
 
 type Runners = {
   [Each in Name]: (action: Actions[Each], owner: Owner) => Promise<void> | void;
@@ -30,7 +30,8 @@ const runners: Runners = {
   navigate: ({ path }, { openPage }) => openPage(path),
   newSession: ({ projectId, draft }) =>
     router.navigate(newSessionHref(projectId, draft, pageShown())),
-  openSession: ({ sessionId }) => router.navigate(sessionHref(sessionId)),
+  openSession: ({ sessionId }, { serverId }) =>
+    router.navigate(sessionHref(sessionId, serverId)),
   openPluginSettings: (_action, { pluginId }) => {
     if (pluginId)
       router.navigate({
@@ -65,11 +66,6 @@ async function dispatch<Each extends Name>(
 }
 
 // The built-in Actions run here, in the App, with no round trip to the Server.
-export async function runAction(
-  action: Action,
-  openPage: OpenPluginPage,
-  pluginId?: string,
-): Promise<void> {
-  if (mayRun(action))
-    await dispatch(action.action, action, { openPage, pluginId });
+export async function runAction(action: Action, owner: Owner): Promise<void> {
+  if (mayRun(action)) await dispatch(action.action, action, owner);
 }

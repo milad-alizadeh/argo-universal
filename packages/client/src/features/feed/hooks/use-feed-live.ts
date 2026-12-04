@@ -16,6 +16,7 @@ import {
   useResubscribeOnReconnect,
   useTRPC,
 } from '#features/connection';
+import { useServerScope } from '#lib/product/server-scope';
 import { applyFeedEvents } from '../api/apply-feed-events';
 import { feedKey } from '../api/feed-query';
 import { closedFeedError } from '../utils/closed-feed-error';
@@ -60,6 +61,7 @@ function useFrames(
 ): (event: Changes) => void {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const serverId = useServerScope().id;
   const batch = useRef<Changes[]>([]);
   const frame = useRef<(() => void) | null>(null);
 
@@ -83,7 +85,7 @@ function useFrames(
     frame.current = null;
     const events = batch.current;
     batch.current = [];
-    applyFeedEvents({ queryClient, cacheId, fetchRow }, events);
+    applyFeedEvents({ queryClient, serverId, cacheId, fetchRow }, events);
 
     // A rebuilt Feed has no rows until its tail comes again: a new open brings it.
     if (events.some((event) => event.type === 'reset')) onReset();
@@ -103,13 +105,13 @@ type Opening = Pick<LiveOptions, 'shown'> & {
 // Where a subscription opening now resumes: after the newest revision the cache holds.
 function pointToOpen(
   queryClient: QueryClient,
-  cacheId: string,
+  key: readonly unknown[],
   { shown, rows }: Opening,
 ): string | undefined {
   if (!shown || rows === false) return;
 
   const point = syncPointOf(
-    queryClient.getQueryData<FeedState>(feedKey(cacheId)) ?? emptyFeed,
+    queryClient.getQueryData<FeedState>(key) ?? emptyFeed,
   );
 
   return point ? feedEventId(point) : undefined;
@@ -134,21 +136,23 @@ interface ResumePoint {
 // The id the subscription opens with, read when it opens (on showing the Session), not on every row, and read again for a reopen. No id is a cold open: the subscription brings the tail itself. From then on tRPC's client sends the id of the last event it received when its socket reconnects.
 function useResumePoint(cacheId: string, opening: Opening): ResumePoint {
   const queryClient = useQueryClient();
+  const serverId = useServerScope().id;
   const [reopened, setReopened] = useState<Reopened | null>(null);
 
   const opened = useMemo(
     () =>
-      pointToOpen(queryClient, cacheId, {
+      pointToOpen(queryClient, feedKey(serverId, cacheId), {
         shown: opening.shown,
         rows: opening.rows,
       }),
-    [queryClient, cacheId, opening.shown, opening.rows],
+    [queryClient, serverId, cacheId, opening.shown, opening.rows],
   );
 
   return {
     lastEventId:
       reopened !== null && reopened.opening === opened ? reopened.id : opened,
-    read: (): string | undefined => pointToOpen(queryClient, cacheId, opening),
+    read: (): string | undefined =>
+      pointToOpen(queryClient, feedKey(serverId, cacheId), opening),
     reopenAt: (id): void => setReopened({ opening: opened, id }),
     reopenCold: (): void => setReopened({ opening: opened, id: undefined }),
   };

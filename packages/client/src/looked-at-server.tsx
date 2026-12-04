@@ -75,6 +75,7 @@ export function AnotherServer({
       <TRPCProvider
         trpcClient={held.connection.client}
         queryClient={queryClient}
+        keyPrefix={serverId}
       >
         <ServerContexts {...held}>{children}</ServerContexts>
       </TRPCProvider>
@@ -140,6 +141,7 @@ function ConnectionProviders({
       <TRPCProvider
         trpcClient={props.connection.client}
         queryClient={queryClient}
+        keyPrefix={props.server.id}
       >
         <ServerProviders {...props} />
       </TRPCProvider>

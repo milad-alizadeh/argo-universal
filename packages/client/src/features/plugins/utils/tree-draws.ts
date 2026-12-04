@@ -4,7 +4,7 @@ import type {
   DrawAnswer,
   DrawRequest,
 } from '@repo/contracts/plugins/page-draw';
-import { hashKey, type QueryClient } from '@tanstack/react-query';
+import { hashKey } from '@tanstack/react-query';
 import type { DrawTracking } from './draw-tracking';
 import {
   keptAfter,
@@ -13,7 +13,7 @@ import {
   type Kept,
   type KeptPage,
 } from './page-answer';
-import { treeKey } from './page-keys';
+import { type ServerCache, treeKey } from './page-keys';
 
 // The one call the cache makes: a draw of an address, naming what it keeps. tRPC in the App, a function in tests.
 export type DrawPage = (request: DrawRequest) => Promise<DrawAnswer>;
@@ -32,7 +32,7 @@ const requestOf = (
 // The draws of the Page addresses' trees, those the query makes and those a load more or pull makes beside it.
 export class TreeDraws {
   public constructor(
-    private readonly client: QueryClient,
+    private readonly cache: ServerCache,
     private readonly draw: DrawPage,
     private readonly tracking: DrawTracking,
   ) {}
@@ -42,13 +42,15 @@ export class TreeDraws {
    * so the tree kept stands instead of the shorter one this draw would shrink it to.
    */
   public async refreshed(address: PageAddress): Promise<KeptPage> {
-    const key = hashKey(treeKey(address));
+    const key = hashKey(treeKey(this.cache.serverId, address));
     const epoch = this.tracking.epochOf(key);
     const answer = await this.redraw(address);
 
     return this.tracking.epochOf(key) === epoch
       ? answer
-      : (this.client.getQueryData<KeptPage>(treeKey(address)) ?? answer);
+      : (this.cache.client.getQueryData<KeptPage>(
+          treeKey(this.cache.serverId, address),
+        ) ?? answer);
   }
 
   /*
@@ -56,7 +58,7 @@ export class TreeDraws {
    * while it draws marks the tree again when it lands, and an optimistic patch made meanwhile is not painted over.
    */
   public async pages(address: PageAddress, how: DrawOptions): Promise<void> {
-    const queryKey = treeKey(address);
+    const queryKey = treeKey(this.cache.serverId, address);
     const key = hashKey(queryKey);
 
     this.tracking.begin(key);
@@ -68,7 +70,7 @@ export class TreeDraws {
     }
 
     if (this.tracking.takeMarked(key))
-      void this.client.invalidateQueries(
+      void this.cache.client.invalidateQueries(
         { queryKey, exact: true },
         { cancelRefetch: false },
       );
@@ -76,14 +78,14 @@ export class TreeDraws {
 
   // The tree drawn, unless an optimistic patch or other pages landed meanwhile.
   private async paint(address: PageAddress, how: DrawOptions): Promise<void> {
-    const queryKey = treeKey(address);
+    const queryKey = treeKey(this.cache.serverId, address);
     const key = hashKey(queryKey);
     const epoch = this.tracking.epochOf(key);
     const answer = await this.redraw(address, how);
 
     if (this.tracking.epochOf(key) !== epoch) return;
 
-    this.client.setQueryData(queryKey, answer);
+    this.cache.client.setQueryData(queryKey, answer);
     this.tracking.touch(key);
   }
 
@@ -92,7 +94,10 @@ export class TreeDraws {
     address: PageAddress,
     how: DrawOptions = {},
   ): Promise<KeptPage> {
-    const before = this.client.getQueryData<KeptPage>(treeKey(address));
+    const before = this.cache.client.getQueryData<KeptPage>(
+      treeKey(this.cache.serverId, address),
+    );
+
     const answer = await this.draw(requestOf(address, keptOf(before), how));
 
     return keptAfter(before, answer);

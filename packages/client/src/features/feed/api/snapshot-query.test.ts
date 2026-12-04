@@ -10,15 +10,21 @@ import {
 // A Turn keeps its drawing while the Subagents list is the object it was drawn with, so a snapshot that changes something else must hand back the same list.
 it('keeps the Subagents list when a later snapshot does not change it', () => {
   const queryClient = new QueryClient();
-  queryClient.setQueryDefaults(snapshotKeyPrefix, snapshotQueryDefaults);
-  queryClient.setQueryData(snapshotKey('session'), subagentSnapshot);
+  queryClient.setQueryDefaults(
+    snapshotKeyPrefix('server-1'),
+    snapshotQueryDefaults,
+  );
+  queryClient.setQueryData(
+    snapshotKey('server-1', 'session'),
+    subagentSnapshot,
+  );
 
   const held = queryClient.getQueryData<typeof subagentSnapshot>(
-    snapshotKey('session'),
+    snapshotKey('server-1', 'session'),
   );
 
   queryClient.setQueryData(
-    snapshotKey('session'),
+    snapshotKey('server-1', 'session'),
     structuredClone({
       ...subagentSnapshot,
       maxRevision: subagentSnapshot.maxRevision + 1,
@@ -26,7 +32,7 @@ it('keeps the Subagents list when a later snapshot does not change it', () => {
   );
 
   const next = queryClient.getQueryData<typeof subagentSnapshot>(
-    snapshotKey('session'),
+    snapshotKey('server-1', 'session'),
   );
 
   expect(next?.maxRevision).toBe(subagentSnapshot.maxRevision + 1);

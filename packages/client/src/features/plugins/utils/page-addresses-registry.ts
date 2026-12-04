@@ -31,13 +31,18 @@ const registry = new WeakMap<
 
 function addressesOver(
   queryClient: QueryClient,
+  serverId: string,
   { plugins: { draw, live } }: PagePluginsClient,
 ): PageAddresses {
-  return new PageAddresses(queryClient, draw.query, (request, onAnswer) => {
-    const subscription = live.subscribe(request, { onData: onAnswer });
+  return new PageAddresses(
+    { client: queryClient, serverId },
+    draw.query,
+    (request, onAnswer) => {
+      const subscription = live.subscribe(request, { onData: onAnswer });
 
-    return () => subscription.unsubscribe();
-  });
+      return () => subscription.unsubscribe();
+    },
+  );
 }
 
 function connectionsOf(
@@ -57,6 +62,7 @@ function connectionsOf(
 // The App's one PageAddresses for the connected Server, so a stale mark reaches the draws every Page has in flight.
 export function pageAddressesFor(
   queryClient: QueryClient,
+  serverId: string,
   client: PagePluginsClient,
 ): PageAddresses {
   const connections = connectionsOf(queryClient);
@@ -64,7 +70,7 @@ export function pageAddressesFor(
 
   if (known) return known;
 
-  const created = addressesOver(queryClient, client);
+  const created = addressesOver(queryClient, serverId, client);
 
   connections.set(client, created);
 

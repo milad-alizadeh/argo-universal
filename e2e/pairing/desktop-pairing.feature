@@ -26,15 +26,21 @@ Feature: Desktop pairing
     And I can pair with a second Server by address after a connection failure
     Then I can choose each Server's Project after switching Servers in New Session
 
-  Scenario: Opening Sessions on two Servers in turn shows each one's own Feed
+  Scenario Outline: Opening Sessions on two Servers preserves the Feed across <action>
     Given a Session named "Plan the release"
     And a second Server with a Session named "Check the Mac mini"
     When I pair with the second Server from the desktop Servers page
     And I show This computer's Sessions from its Server page
     And I open the Session "Plan the release"
+    And the Session URL names This computer
     And I watch for errors while I switch Servers
     And I open the Session "Check the Mac mini" in the second Server's tab
     Then the Feed shows "Check the Mac mini" instead of "Plan the release"
+    And no Session failed to open and nothing was thrown
+    And the Session URL names the second Server
+    When I <action> in the desktop window
+    Then the Feed shows "<shown>" instead of "<hidden>"
+    And the Session URL names <server>
     And no Session failed to open and nothing was thrown
     When I open the Session "Plan the release" in This computer's tab
     Then the Feed shows "Plan the release" instead of "Check the Mac mini"
@@ -43,3 +49,8 @@ Feature: Desktop pairing
     Then the Feed shows "Check the Mac mini" instead of "Plan the release"
     And no Session failed to open and nothing was thrown
     And the App has handled each navigation action
+
+    Examples:
+      | action | shown              | hidden             | server            |
+      | go Back | Plan the release   | Check the Mac mini | This computer     |
+      | reload  | Check the Mac mini | Plan the release   | the second Server |
