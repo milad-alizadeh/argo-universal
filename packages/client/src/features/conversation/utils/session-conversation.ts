@@ -107,7 +107,9 @@ function composerOf(
 
   if (here) return hereSlotOf(here, input);
 
-  if (call.sessionId !== input.sessionId) return elsewhereOf(call, input);
+  return call.sessionId === input.sessionId
+    ? undefined
+    : elsewhereOf(call, input);
 }
 
 // What New Session needs for its slot: there is no Session yet, so nothing runs here and nothing is muted.
