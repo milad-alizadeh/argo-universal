@@ -93,7 +93,7 @@ export function requireOperationId(id: string): OperationId {
 // An implementation's typed result still passes its registry result before it leaves the Server.
 export function parseResult<Id extends OperationId>(
   id: Id,
-  result: OperationResult<Id>,
+  result: unknown,
 ): Promise<OperationResult<Id>> {
   return schemas[id].result.parseAsync(result);
 }

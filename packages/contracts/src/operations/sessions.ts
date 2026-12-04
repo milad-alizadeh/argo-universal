@@ -18,6 +18,7 @@ import {
   SessionSetConfigOptionOutput,
 } from '../sessions/set-config-option';
 import type { OperationDefinition } from './index';
+import { ServerTarget } from './paired-servers';
 import { scheduleOperations } from './schedules';
 import { sessionAgentOperations } from './session-agent-operations';
 import { queueOperations } from './session-queue-operations';
@@ -33,7 +34,7 @@ export const sessionOperations = {
     icon: 'new-session',
     description:
       'Start a Session with an optional first Prompt. A Session may pass the `starter` Checkout to run the new Session in its own working tree, uncommitted changes included. A worktree Checkout can name its branch. If that branch is held by a clean unowned linked worktree, the conflict reports its path and offers a retry with checkout.takenBranch.',
-    params: SessionNewParams,
+    params: SessionNewParams.extend({ server: ServerTarget }),
     result: SessionNewOutput,
     tier: 'act',
     policy: 'allow',
@@ -57,7 +58,7 @@ export const sessionOperations = {
     icon: 'message',
     description:
       'Send a prompt to a Session. An idle Session starts a Turn; a busy one takes it into its running Turn when its Agent supports steering, and otherwise queues it. The result says which: started, steered or queued.',
-    params: SessionPromptInput,
+    params: SessionPromptInput.extend({ server: ServerTarget }),
     result: SessionPromptOutput,
     tier: 'act',
     policy: 'allow',
