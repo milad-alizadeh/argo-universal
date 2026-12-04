@@ -10,6 +10,7 @@ import {
 import {
   forgetServerCache,
   rememberServerCache,
+  serverCacheStorage,
 } from './features/servers/server-cache-store';
 import { keptForMs } from './kept-for';
 import { createServerQueryClient, trimDevice } from './server-cache';
@@ -154,11 +155,16 @@ it('wipes only the removed Server’s Skeletons including its write already in f
   const other = 'server-10';
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
+  const finished = Promise.withResolvers<void>();
   const write = AsyncStorage.setItem.bind(AsyncStorage);
   vi.spyOn(AsyncStorage, 'setItem').mockImplementation(async (key, value) => {
     if (key.startsWith('query-cache:server-1:')) {
       started.resolve();
       await release.promise;
+      await write(key, value);
+      finished.resolve();
+
+      return;
     }
 
     await write(key, value);
@@ -171,8 +177,13 @@ it('wipes only the removed Server’s Skeletons including its write already in f
 
   const wiped = forgetServerCache(serverId);
   release.resolve();
-  await wiped;
+  await Promise.all([finished.promise, wiped]);
 
+  const keys = await pluginKeys();
+
+  expect(keys).not.toContainEqual(
+    expect.stringMatching(/^query-cache:server-1:/),
+  );
   expect(await restart(serverId, address)).toBeNull();
   await vi.waitFor(async () =>
     expect(await restart(other, address)).toEqual(text('Still paired')),
@@ -183,12 +194,14 @@ it('leaves only the new pairing’s Skeleton when writes overlap removal and re-
   const address = page('shared');
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
+  const finished = Promise.withResolvers<void>();
   const write = AsyncStorage.setItem.bind(AsyncStorage);
   vi.spyOn(AsyncStorage, 'setItem').mockImplementationOnce(
     async (key, value) => {
       started.resolve();
       await release.promise;
       await write(key, value);
+      finished.resolve();
     },
   );
   const oldClient = createServerQueryClient(serverId);
@@ -199,10 +212,15 @@ it('leaves only the new pairing’s Skeleton when writes overlap removal and re-
   rememberServerCache(serverId);
   keep(createServerQueryClient(serverId), address, text('New pairing'));
   keep(oldClient, address, text('Late old pairing'));
-  release.resolve();
-  await wiped;
+  // Let the persister hand off both writes before using the Server's storage queue as a barrier.
+  await Promise.resolve();
 
-  await vi.waitFor(async () =>
-    expect(await restart(serverId, address)).toEqual(text('New pairing')),
+  const settled = serverCacheStorage(serverId).removeItem(
+    'query-cache:server-1:-unused',
   );
+
+  release.resolve();
+  await Promise.all([finished.promise, wiped, settled]);
+
+  expect(await restart(serverId, address)).toEqual(text('New pairing'));
 });
