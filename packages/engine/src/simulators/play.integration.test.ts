@@ -67,7 +67,6 @@ it('builds the first time, keeps the build by its fingerprint, and opens the app
     `claim ${iphone.udid} /checkout`,
     `boot ${iphone.udid}`,
     `connect ${iphone.udid}`,
-    'refresh expo',
     `build ${iphone.udid} ${expoTarget.root}`,
     `keep ${firstKey}`,
     runStart,
@@ -155,23 +154,6 @@ it('names the steps it goes through, leaving the native build out when the build
   expect(fake.calls).toContain(runStart);
 });
 
-it('starts a stopped Metro Run on Play, though the toggle alone only leads to it', async () => {
-  const { fake, simulators } = setup(false);
-
-  await simulators.select(checkout, { udid: iphone.udid });
-
-  await expect(phaseOf(simulators)).resolves.toEqual({
-    kind: 'metro-stopped',
-    runName: 'expo',
-  });
-  expect(fake.calls).toEqual([]);
-
-  await simulators.play(checkout, { udid: iphone.udid });
-
-  expect(fake.calls).toContain(runStart);
-  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
-});
-
 it('fails at the Metro step with the Run to read when Metro will not start', async () => {
   const { fake, simulators } = setup(false);
   fake.play.metroResult = {
@@ -242,33 +224,69 @@ it('does not take a device whose app another Checkout is running', async () => {
   await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
 });
 
-it('asks which app when discovery finds more than one, and runs the one chosen', async () => {
-  const second = {
-    ...expoTarget,
-    id: 'shop',
-    label: 'shop · Expo',
-    source: 'script' as const,
-    run: { ...expoTarget.run, name: 'shop', saved: false },
-  };
+const shopTarget = {
+  ...expoTarget,
+  id: 'run:shop',
+  bundleId: 'dev.argo.shop',
+  run: { ...expoTarget.run, name: 'shop' },
+};
 
-  const { fake, simulators } = setup(false, [expoTarget, second]);
+it('opens the Simulator without choosing between two stopped apps', async () => {
+  const { fake, simulators } = setup(false, [expoTarget, shopTarget]);
 
-  await simulators.play(checkout, { udid: iphone.udid });
+  await simulators.select(checkout, { udid: iphone.udid });
 
-  await expect(phaseOf(simulators)).resolves.toMatchObject({
-    kind: 'choose',
-    candidates: [{ id: 'expo' }, { id: 'shop' }],
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+  expect(fake.calls).toEqual([`boot ${iphone.udid}`, `connect ${iphone.udid}`]);
+});
+
+it('plays the Run named by the caller when two apps are configured', async () => {
+  const { fake, simulators } = setup(false, [expoTarget, shopTarget]);
+
+  await simulators.play(checkout, {
+    udid: iphone.udid,
+    candidateId: 'run:shop',
   });
-  expect(fake.calls).toEqual([]);
 
-  await simulators.play(checkout, { udid: iphone.udid, candidateId: 'shop' });
-
-  expect(fake.calls).toContain('save shop');
   expect(fake.calls).toContain('run.start shop');
+  expect(fake.calls).not.toContain(runStart);
   await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
 });
 
-it('shows a Run action without a chooser when one unsaved target fits', async () => {
+it('starts the single configured Run when opening the Simulator', async () => {
+  const { fake, simulators } = setup(false);
+
+  await simulators.select(checkout, { udid: iphone.udid });
+
+  expect(fake.calls).toContain(runStart);
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});
+
+it('opens on Metro already serving the Checkout without starting the configured Run', async () => {
+  const { fake, simulators } = setup(false);
+  fake.play.existingPort = metroPort;
+
+  await simulators.select(checkout, { udid: iphone.udid });
+
+  expect(fake.calls).not.toContain(runStart);
+  expect(fake.calls).toContain(`open ${iphone.udid} ${url}`);
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});
+
+it('attaches to an existing Expo server even when the Checkout has no mobile Run', async () => {
+  const target = { ...expoTarget, run: { ...expoTarget.run, saved: false } };
+  const { fake, simulators } = setup(false, [target]);
+  fake.play.existingPort = metroPort;
+
+  await simulators.select(checkout, { udid: iphone.udid });
+
+  expect(fake.calls).not.toContain(runStart);
+  expect(fake.play.saved).toEqual([]);
+  expect(fake.calls).toContain(`open ${iphone.udid} ${url}`);
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});
+
+it('opens the device without saving a Run when only an inferred target exists', async () => {
   const target = {
     ...expoTarget,
     run: { ...expoTarget.run, saved: false },
@@ -278,16 +296,8 @@ it('shows a Run action without a chooser when one unsaved target fits', async ()
 
   await simulators.select(checkout, { udid: iphone.udid });
 
-  await expect(phaseOf(simulators)).resolves.toMatchObject({
-    kind: 'metro-stopped',
-    unsaved: true,
-  });
-  expect(fake.calls).toEqual([]);
-
-  await simulators.play(checkout, { udid: iphone.udid });
-
-  expect(fake.calls).toContain(runStart);
   await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+  expect(fake.calls).toEqual([`boot ${iphone.udid}`, `connect ${iphone.udid}`]);
 });
 
 it('only brings an app to the front when it is already connected to this Metro', async () => {
@@ -416,18 +426,19 @@ it('builds again on Try again after a build failure, even when a cached build fi
   expect(builds(fake.calls)).toHaveLength(2);
 });
 
-it('re-trusts the Metro Run from the current file before the build command runs', async () => {
-  const { fake, simulators } = setup();
+it('keeps a running Metro when the custom build command has changed', async () => {
+  const target = { ...expoTarget, buildCommand: 'pnpm build:ios' };
+  const { fake, simulators } = setup(true, [target]);
   fake.play.runStale = true;
 
   await simulators.play(checkout, { udid: iphone.udid });
 
-  const order = fake.calls.filter((call) => /^(restart|build) /u.test(call));
-
-  expect(order).toEqual([
-    'restart expo',
-    `build ${iphone.udid} ${expoTarget.root}`,
-  ]);
+  expect(builds(fake.calls)).toEqual([]);
+  expect(fake.calls).not.toContain(runStart);
+  await expect(phaseOf(simulators)).resolves.toMatchObject({
+    kind: 'failed',
+    reason: 'Restart expo from Runs',
+  });
 });
 
 it('opens a bare React Native app by launching it with this Checkout’s Metro address, not from a URL', async () => {
@@ -441,7 +452,6 @@ it('opens a bare React Native app by launching it with this Checkout’s Metro a
     `claim ${iphone.udid} /checkout`,
     `boot ${iphone.udid}`,
     `connect ${iphone.udid}`,
-    'refresh metro',
     `build ${iphone.udid} ${bareTarget.root}`,
     // The build launched the app on the default Metro; it ends before it can stay attached there.
     `terminate ${iphone.udid} ${bareTarget.bundleId}`,

@@ -152,31 +152,6 @@ export const oneApp: SimulatorStatus = {
   phase: { kind: 'metro-stopped', runName: 'universal-app-ios', unsaved: true },
 };
 
-export const chooseApp: SimulatorStatus = {
-  ...live,
-  phase: {
-    kind: 'choose',
-    candidates: [
-      {
-        id: 'script:apps/universal-app:ios',
-        label: 'ios · universal-app · Expo',
-        kind: 'expo',
-        source: 'script',
-        detail:
-          'apps/universal-app · expo run:ios --port ${ARGO_EXPO_PORT:-8337}',
-      },
-      {
-        id: 'script:apps/universal-app:start',
-        label: 'start · universal-app · Expo',
-        kind: 'expo',
-        source: 'script',
-        detail:
-          'apps/universal-app · expo start --port ${ARGO_EXPO_PORT:-8337}',
-      },
-    ],
-  },
-};
-
 // A stand-in for the device chrome the Server draws from Xcode, whose artwork is never committed: a plain grey phone body. Its screen numbers are the public iPhone 17 Pro point sizes, not artwork.
 const placeholderBody =
   "<svg xmlns='http://www.w3.org/2000/svg' width='454' height='908'><rect x='9' y='0' width='436' height='908' rx='80' fill='#555'/></svg>";

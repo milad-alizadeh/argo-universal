@@ -1,7 +1,6 @@
 import type { SimulatorPhase } from '@repo/contracts';
 import type { ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
-import { AppChooser } from './simulator-chooser';
 import { SimulatorSkinFrame } from './simulator-skin-frame';
 import {
   MetroStopped,
@@ -84,15 +83,6 @@ function Screen({
 
   if (hasPicture(phase)) return simulator.renderScreen();
 
-  if (phase?.kind === 'choose')
-    return (
-      <AppChooser
-        candidates={phase.candidates}
-        compact={compact}
-        onChoose={simulator.onChoose}
-      />
-    );
-
   return (
     <View
       className={`flex-1 items-center justify-center bg-scrim/90 ${compact ? '' : 'rounded-2xl'}`}
@@ -112,17 +102,8 @@ export function SimulatorStage({
 }): ReactElement {
   const { status } = simulator;
   const open = status.devices.find(({ udid }) => udid === status.selected);
-  const choosing = status.phase?.kind === 'choose';
   const fullBleed = compact && !hasPicture(status.phase);
   const frame = bezel[open?.family ?? 'iphone'];
-
-  // The list takes the place the device will have, with no frame round it.
-  if (choosing)
-    return (
-      <View className="min-h-0 flex-1">
-        <Screen simulator={simulator} compact />
-      </View>
-    );
 
   if (fullBleed)
     return (

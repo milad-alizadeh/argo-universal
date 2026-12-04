@@ -10,6 +10,7 @@ import { ListItem } from '@repo/kit/primitives/lists/list-item';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
 import { useClock } from '@repo/kit/use-clock';
 import type { ReactElement, ReactNode } from 'react';
+import { View } from 'react-native';
 import {
   runGroupState,
   runIsActive,
@@ -33,6 +34,7 @@ export interface WorkbenchRunsProps {
   defaultGroup?: RunGroupControls;
   now?: number;
   selectedRun?: string;
+  simulatorRuns?: readonly string[];
   shells?: WorkbenchShells;
 }
 
@@ -65,7 +67,7 @@ export type SessionRuns = Omit<
 
 type RowProps = Pick<
   WorkbenchRunsProps,
-  'onOpen' | 'onStart' | 'onStop' | 'selectedRun'
+  'onOpen' | 'onStart' | 'onStop' | 'selectedRun' | 'simulatorRuns'
 > & {
   run: RunConfigurationRow;
   now: number;
@@ -79,6 +81,7 @@ function RunRow({
   onStart,
   onStop,
   selectedRun,
+  simulatorRuns,
 }: RowProps): ReactElement {
   const { name, port, status } = run;
   const active = runIsActive(run);
@@ -99,12 +102,23 @@ function RunRow({
       accessibilityLabel={`Open ${name} Terminal, ${detail}`}
       onPress={() => onOpen(name)}
       trailingAccessories={
-        <RunAction
-          name={name}
-          active={active}
-          onStart={() => onStart(name)}
-          onStop={() => onStop(name)}
-        />
+        <View className="flex-row">
+          {active && simulatorRuns?.includes(name) && (
+            <IconButton
+              accessibilityLabel={`Play ${name} in Simulator`}
+              icon="play"
+              variant="ghost"
+              size="sm"
+              onPress={() => onStart(name)}
+            />
+          )}
+          <RunAction
+            name={name}
+            active={active}
+            onStart={() => onStart(name)}
+            onStop={() => onStop(name)}
+          />
+        </View>
       }
     />
   );

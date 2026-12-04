@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { listenerPortsIn } from '@repo/process/tcp';
 import { TRPCError } from '@trpc/server';
 import { applyEdits, modify, parse, type ParseError } from 'jsonc-parser';
 import { z } from 'zod';
@@ -100,6 +101,42 @@ export const inspectorMetroLink: MetroLink = {
     return false;
   },
 };
+
+// Expo identifies the Checkout it serves in the status response. Probe only listeners in the same app folder.
+async function servesApp(port: number, root: string): Promise<boolean> {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/status`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(lookMs),
+    });
+
+    const matches =
+      response.ok &&
+      response.headers.get('X-React-Native-Project-Root') === encodeURI(root);
+
+    if (matches) return (await response.text()) === 'packager-status:running';
+
+    await response.body?.cancel();
+
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export async function existingExpoMetro(
+  root: string,
+): Promise<number | undefined> {
+  const ports = await listenerPortsIn(root);
+
+  const matches = await Promise.all(
+    [...ports].map(async (port) =>
+      (await servesApp(port, root)) ? port : undefined,
+    ),
+  );
+
+  return matches.find((port) => port !== undefined);
+}
 
 const formatting = { insertSpaces: true, tabSize: 2 };
 

@@ -56,6 +56,8 @@ const deviceKey = ({ udid, bundleId }: BuildOnDevice): string =>
  * state a test sets.
  */
 export class FakePlay {
+  public existingPort?: number;
+
   // The native inputs' hash now; undefined when they cannot be read.
   public fingerprint: string | undefined = 'hash-1';
   public connects = true;
@@ -151,10 +153,9 @@ export class FakePlay {
       },
     },
     runs: {
-      refresh: async (_checkout, name) => {
-        this.calls.push(`refresh ${name}`);
-
-        if (this.runStale) this.calls.push(`restart ${name}`);
+      existing: async () => this.existingPort,
+      checkCurrent: async (_checkout, name) => {
+        if (this.runStale) throw new Error(`Restart ${name} from Runs`);
       },
       start: async (_checkout, name) => {
         this.calls.push(`run.start ${name}`);

@@ -1,7 +1,11 @@
 import type { RunCheckout, Runs } from '../runs';
 import { FolderBuildStore } from './build-store';
 import { CheckoutAppFinder } from './checkout-apps';
-import { inspectorMetroLink, runFileSaver } from './expo-runs';
+import {
+  existingExpoMetro,
+  inspectorMetroLink,
+  runFileSaver,
+} from './expo-runs';
 import { IdbCompanions } from './idb-companion';
 import { nativeToolchain } from './native-toolchain';
 import { simctlBuildHost, simctlHost } from './simctl-host';
@@ -14,20 +18,6 @@ export { Simulators } from './simulators';
 
 // What a test substitutes: the devices, their companions and the Checkout's app.
 export type SimulatorPorts = Partial<SimulatorsInput>;
-
-// Restarts the Run through the manual-start path when it lives from an older file, which records the person's start of this one.
-async function refreshRun(
-  runs: Runs,
-  checkout: RunCheckout,
-  name: string,
-): Promise<void> {
-  if (await runs.view.isCurrent(checkout, name)) return;
-
-  const result = await runs.restart({ ...checkout, manual: true }, name);
-
-  if (!result.ready)
-    throw new Error(`${name} did not restart: ${result.tail.trim()}`);
-}
 
 // Another Checkout holds the app while its Metro is ready and lists the app on that device.
 async function holdsApp(
@@ -52,7 +42,27 @@ async function holdsApp(
       : [],
   );
 
-  return (await Promise.all(looks)).some(Boolean);
+  if ((await Promise.all(looks)).some(Boolean)) return true;
+
+  const app = await new CheckoutAppFinder(runs).find(holder);
+
+  const expo = app?.targets?.find(
+    ({ target }) => target.bundleId === bundleId && target.kind === 'expo',
+  )?.target;
+
+  if (!expo) return false;
+
+  const port = await existingExpoMetro(expo.root);
+
+  return (
+    port !== undefined &&
+    inspectorMetroLink.connected({
+      port,
+      bundleId,
+      deviceName,
+      timeoutMs: 0,
+    })
+  );
 }
 
 // The Simulators of this Server Device, over its own Xcode and Homebrew's idb_companion unless told otherwise.
@@ -72,7 +82,29 @@ export const createSimulators = (
       runs: {
         start: (checkout, name) =>
           runs.start({ ...checkout, manual: true }, name),
-        refresh: (checkout, name) => refreshRun(runs, checkout, name),
+        existing: async (checkout, target) => {
+          const running =
+            target.run.saved &&
+            runs.view.waitForExisting(checkout, target.run.name);
+
+          if (running) {
+            const result = await running;
+
+            if (result.ready) return result.port;
+
+            throw new Error(result.tail);
+          }
+
+          return target.kind === 'expo'
+            ? existingExpoMetro(target.root)
+            : undefined;
+        },
+        checkCurrent: async (checkout, name) => {
+          if (!(await runs.view.isCurrent(checkout, name)))
+            throw new Error(
+              `Restart ${name} from Runs to use the updated build command.`,
+            );
+        },
       },
       saver: runFileSaver,
       host: simctlBuildHost,

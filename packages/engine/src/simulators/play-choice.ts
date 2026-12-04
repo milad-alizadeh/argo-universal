@@ -1,62 +1,72 @@
-import type { AppCandidate, SimulatorPhase } from '@repo/contracts';
+import type { SimulatorStatus } from '@repo/contracts';
 import type { PlayTarget } from './play-ports';
 import type { CheckoutApp } from './simulator-ports';
 
-export type Targets = NonNullable<CheckoutApp['targets']>;
+type Targets = NonNullable<CheckoutApp['targets']>;
 
-interface Picked {
+// Reuse a live Run when it identifies one app. Otherwise open the sole eligible app, if there is one.
+export function targetFor(
+  targets: Targets,
+  { chosen, play }: { chosen?: string | null; play: boolean },
+): PlayTarget | undefined {
+  if (chosen) return targets.find(({ target }) => target.id === chosen)?.target;
+
+  const eligible = play
+    ? targets
+    : targets.filter(({ target }) => target.run.saved);
+
+  const active = eligible.filter(({ ready, starting }) => ready || starting);
+  const ordered = active.length > 0 ? active : eligible;
+  const first = ordered[0];
+
+  if (
+    !first ||
+    ordered.some(({ target }) => target.bundleId !== first.target.bundleId)
+  )
+    return undefined;
+
+  return (ordered.find(({ ready }) => ready) ?? first).target;
+}
+
+export interface DevelopmentTarget {
   target: PlayTarget;
-  ready: boolean;
+  servingPort?: number;
 }
 
-// An explicit choice wins. A single compatible target needs no chooser.
-function pickTarget(
+export async function developmentTarget(
   targets: Targets,
-  chosen: string | null | undefined,
-): Picked | undefined {
-  return (
-    targets.find(({ target }) => target.id === chosen) ??
-    (targets.length === 1 ? targets[0] : undefined)
+  options: { chosen?: string | null; play: boolean },
+  findPort: (target: PlayTarget) => Promise<number | undefined>,
+): Promise<DevelopmentTarget | undefined> {
+  const target = targetFor(targets, options);
+
+  if (target) return { target };
+
+  if (
+    options.play ||
+    targets.some(({ target: candidate }) => candidate.run.saved)
+  )
+    return undefined;
+
+  const inferred = targetFor(targets, { play: true });
+
+  if (inferred?.kind !== 'expo') return undefined;
+
+  const servingPort = await findPort(inferred);
+
+  return servingPort === undefined
+    ? undefined
+    : { target: inferred, servingPort };
+}
+
+export function appRunsOf(
+  targets: Targets | undefined,
+): SimulatorStatus['appRuns'] {
+  const runs = targets?.flatMap(({ target }) =>
+    target.run.saved ? [{ name: target.run.name, candidateId: target.id }] : [],
   );
-}
 
-const candidatesOf = (targets: Targets): AppCandidate[] =>
-  targets.map(({ target: { id, label, kind, source, detail } }) => ({
-    id,
-    label,
-    kind,
-    source,
-    detail,
-  }));
-
-// Either a phase to show instead of starting, or the app to start.
-export type Decision = { show: SimulatorPhase } | { target: PlayTarget };
-
-/*
- * What a request to open the app comes to: the chooser when more than one way was found, the Run's Play when the toggle meets
- * a Metro that is stopped, else the app to start.
- */
-export function decideTarget(
-  targets: Targets,
-  request: { chosen: string | null | undefined; play: boolean },
-): Decision {
-  const picked = pickTarget(targets, request.chosen);
-
-  if (!picked)
-    return { show: { kind: 'choose', candidates: candidatesOf(targets) } };
-
-  if (!picked.ready && !request.play) {
-    const show: Extract<SimulatorPhase, { kind: 'metro-stopped' }> = {
-      kind: 'metro-stopped',
-      runName: picked.target.run.name,
-    };
-
-    if (!picked.target.run.saved) show.unsaved = true;
-
-    return { show };
-  }
-
-  return { target: picked.target };
+  return runs && runs.length > 1 ? runs : undefined;
 }
 
 const ownerKey = (device: string, bundleId: string): string =>
