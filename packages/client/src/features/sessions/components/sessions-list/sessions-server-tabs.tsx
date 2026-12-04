@@ -1,3 +1,4 @@
+import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
 import { useSidebarGutterHeld } from '@repo/kit/sidebar-gutter';
@@ -87,7 +88,7 @@ function moveTab(event: KeyDownEvent): void {
 
 /*
  * A tab's own 10px inset puts its Server dot left of the list's icons. This padding brings the dot to the icons' edge:
- * the list's side padding plus a row's 12px inset, less the tab's 10px. A sidebar column already holds the side padding.
+ * the list's side padding plus a row's 12px inset, less the tab's 10px. The desktop sidebar's column insets its list 8px, which the bar does not get, so there it is 8px plus the row's 12px, less the tab's 10px.
  */
 function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
   const held = useSidebarGutterHeld();
@@ -96,7 +97,7 @@ function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
     <View onKeyDown={moveTab}>
       <View className="border-b border-border wide:mb-2">
         {/* Below the wide breakpoint the list sits 35px under the bar already; wide starts flush, so the bar keeps its own 8px. */}
-        <View className={held ? 'pl-0.5' : 'pl-2 wide:pl-1.5'}>
+        <View className={held ? 'pl-2.5' : 'pl-2 wide:pl-1.5'}>
           <LinkingContext value={tabLinks}>
             <MaterialTopTabBar {...props} />
           </LinkingContext>
@@ -125,6 +126,7 @@ function tabOptions(
     tabBarLabel: ({ focused }) => (
       <View className="max-w-48 flex-row items-center gap-2">
         <StatusDot tone={serverStateTone(state)} />
+        <Icon name="computer" tone={focused ? 'neutral' : 'muted'} />
         <Text
           role="body"
           tone={focused ? 'neutral' : 'muted'}

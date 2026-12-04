@@ -1,8 +1,12 @@
 import { Screen } from '@repo/kit/primitives/scaffolds/screen';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import { action } from 'storybook/actions';
 import { SessionsPreviewMock } from '../../../../mocks/sessions-preview-mock';
+import {
+  TwoServerSessionListPreview,
+  twoServerFixture,
+} from '../../../../mocks/sessions/two-server-session-list.mocks';
 import { pluginSectionId } from '../../../lib/product/navigation/sections';
 import { PluginDetailView } from '../../../screens/plugins/$path/plugin-detail-view';
 import { issueFilters } from '../../../screens/plugins/$path/plugin-detail-view-fixtures';
@@ -60,6 +64,17 @@ export const Sessions: Story = {
       />
     ),
   },
+};
+
+function TwoServerSessions(): ReactElement {
+  const [fixture] = useState(twoServerFixture);
+
+  return <TwoServerSessionListPreview fixture={fixture} />;
+}
+
+// The Sessions list of an App holding two Servers: a tab for each, in the sidebar column's own side padding.
+export const SessionsOnTwoServers: Story = {
+  args: { selectedSection: 'sessions', list: <TwoServerSessions /> },
 };
 
 // The Scheduled list: New Schedule in the heading, and Active and Paused as sidebar sections.
