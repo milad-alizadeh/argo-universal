@@ -9,8 +9,6 @@ export interface ServerSessions {
   serverId: string;
   remoteServerName?: string;
   sessions: SessionListViewProps['sessions'];
-  // The Server has older pages the App has not read yet.
-  hasMore: boolean;
   progress: QueryProgress;
   // Undefined until the Server lists them; they group its rows.
   projects: SessionListViewProps['projects'] | undefined;
