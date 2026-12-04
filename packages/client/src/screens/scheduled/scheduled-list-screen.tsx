@@ -3,18 +3,15 @@ import {
   type InfiniteData,
   type UseInfiniteQueryResult,
   useInfiniteQuery,
-  useQuery,
 } from '@tanstack/react-query';
 import { useLocalSearchParams, usePathname } from 'expo-router';
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { loadedAgents, useInstalledAgents } from '#features/agents';
 import { type ClientError, useTRPC, useTRPCClient } from '#features/connection';
 import { useProjectSchedules } from '#features/project-schedules';
 import { useSessionListUpdates } from '#features/sessions';
 import { sessionHref, useNavigate } from '#lib/product/navigation/navigation';
-import { useServerScope } from '#lib/product/server-scope';
 import { ScheduleDialog } from './schedule-dialog';
-import type { ScheduleContext } from './schedule-form-screen';
 import { scheduleHref } from './schedule-href';
 import {
   ScheduledListView,
@@ -22,45 +19,12 @@ import {
 } from './scheduled-list-view';
 import { useScheduleManagement } from './scheduled-management';
 
-export function useScheduleContext(
-  sessionId?: string,
-): ScheduleContext | undefined {
-  const { id: serverId } = useServerScope();
-  const snapshots = useTRPC().session.get;
-
-  const { data } = useQuery(
-    snapshots.queryOptions(
-      { sessionId: sessionId ?? '' },
-      { enabled: Boolean(sessionId) },
-    ),
-  );
-
-  const [context, setContext] = useState<
-    ScheduleContext & { serverId: string }
-  >();
-
-  const projectId = data?.projectId;
-  const agent = data?.agent;
-
-  if (
-    projectId &&
-    agent &&
-    (context?.projectId !== projectId ||
-      context.agent !== agent ||
-      context.serverId !== serverId)
-  ) {
-    setContext({ projectId, agent, serverId });
-  }
-
-  return context?.serverId === serverId ? context : undefined;
-}
-
 export function ScheduledListScreen({
   selectedId,
-  context,
+  sessionId,
 }: {
   selectedId?: string;
-  context?: ScheduleContext;
+  sessionId?: string;
 }): ReactElement {
   const path = usePathname();
   const enabled = path === '/scheduled' || path.startsWith('/scheduled/');
@@ -96,7 +60,11 @@ export function ScheduledListScreen({
         onAction={management.onAction}
         onOpen={navigation.onOpen}
       />
-      <ScheduleDialog context={selected ?? context} management={management} />
+      <ScheduleDialog
+        context={selected}
+        sessionId={sessionId}
+        management={management}
+      />
     </>
   );
 }
