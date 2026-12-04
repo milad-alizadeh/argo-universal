@@ -11,6 +11,7 @@ import { type ClientError, useTRPC, useTRPCClient } from '#features/connection';
 import { useProjectSchedules } from '#features/project-schedules';
 import { useSessionListUpdates } from '#features/sessions';
 import { sessionHref, useNavigate } from '#lib/product/navigation/navigation';
+import { useServerScope } from '#lib/product/server-scope';
 import { ScheduleDialog } from './schedule-dialog';
 import { scheduleHref } from './schedule-href';
 import {
