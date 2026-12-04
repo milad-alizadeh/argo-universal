@@ -21,16 +21,12 @@ export async function assertDefaultEffort(
     overlay.queryByRole('switch', { name: 'Fast mode' }),
   ).not.toBeInTheDocument();
 
-  if (segmented instanceof HTMLInputElement)
-    await expect(segmented).toHaveAttribute(
-      'aria-valuetext',
-      recorded.selected.name,
-    );
-  else if (segmented.getAttribute('role') === 'group')
-    await expect(
-      within(segmented).getByRole('button', { pressed: true }),
-    ).toHaveTextContent(recorded.selected.name);
-  else await expect(segmented).toHaveTextContent(recorded.selected.name);
+  const selected =
+    segmented.getAttribute('role') === 'group'
+      ? within(segmented).getByRole('button', { pressed: true })
+      : segmented;
+
+  await expect(selected).toHaveTextContent(recorded.selected.name);
   await assertDefaultEffortCommit(onConfigChange, recorded);
 }
 

@@ -8,6 +8,7 @@ import {
   ContextNearlyFull,
   NewSessionSheet,
   EffortMenu,
+  ShortEffortLabels,
   WiderEffortLabels,
 } from './composer-configuration-fixtures';
 import { DefaultEffort } from './composer-configuration.stories';
@@ -135,26 +136,52 @@ export const LongLabelsFitWithoutTruncation: Story = {
   },
 };
 
-export const EffortFallsBackToMenu: Story = {
-  args: EffortMenu,
+function effortFallsBackToMenu(width: number): Story {
+  return {
+    args: EffortMenu,
+    play: async (step) => {
+      await settleLayout(width);
+      const overlay = await openSheet(step, sheetName);
+      const effort = await overlay.findByRole('button', { name: 'Effort' });
+      await settleOverlays(effort);
+      await step.userEvent.click(effort);
+
+      const choice = await within(document.body).findByRole('option', {
+        name: /Extended reasoning/,
+      });
+
+      choice.scrollIntoView({ block: 'nearest' });
+      await settleOverlays(choice);
+      await step.userEvent.click(choice);
+      await waitFor(() =>
+        expect(effort).toHaveTextContent('Extended reasoning'),
+      );
+      await expect(
+        overlay.queryByRole('group', { name: 'Effort' }),
+      ).not.toBeInTheDocument();
+    },
+  };
+}
+
+export const EffortFallsBackToMenu = effortFallsBackToMenu(375);
+
+export const WideEffortFallsBackToMenu = effortFallsBackToMenu(
+  layoutWidths.wide,
+);
+
+export const WideEffortFitsAsSegments: Story = {
+  args: ShortEffortLabels,
   play: async (step) => {
-    await settleLayout(375);
-    const sheet = await openSheet(step, sheetName);
-    const effort = await sheet.findByRole('button', { name: 'Effort' });
-    await settleOverlays(effort);
-    await step.userEvent.click(effort);
+    await settleLayout(layoutWidths.wide);
+    const overlay = await openSheet(step, sheetName);
+    const effort = await overlay.findByRole('group', { name: 'Effort' });
+    const high = within(effort).getByRole('button', { name: 'High' });
+    const low = within(effort).getByRole('button', { name: 'Low' });
 
-    const choice = await within(document.body).findByRole('option', {
-      name: /Extended reasoning/,
-    });
-
-    choice.scrollIntoView({ block: 'nearest' });
-    await settleOverlays(choice);
-    await step.userEvent.click(choice);
-    await waitFor(() => expect(effort).toHaveTextContent('Extended reasoning'));
-    await expect(
-      sheet.queryByRole('group', { name: 'Effort' }),
-    ).not.toBeInTheDocument();
+    await expect(high).toHaveAttribute('aria-pressed', 'true');
+    await step.userEvent.click(low);
+    await expect(low).toHaveAttribute('aria-pressed', 'true');
+    await expect(overlay.queryByRole('slider')).not.toBeInTheDocument();
   },
 };
 

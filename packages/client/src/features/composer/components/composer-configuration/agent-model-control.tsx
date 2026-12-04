@@ -1,5 +1,7 @@
+import { menuInsetClassName } from '@repo/kit/menu-surface';
 import { buttonInteractionProps } from '@repo/kit/primitives/actions/pressable';
 import { Icon } from '@repo/kit/primitives/content/icon';
+import { glassMaterialClass } from '@repo/kit/primitives/content/liquid-glass';
 import { Text } from '@repo/kit/primitives/content/text';
 import {
   MenuTrigger,
@@ -105,6 +107,11 @@ function AgentModelPopover(props: TriggerProps): React.JSX.Element {
     <ComposerPopover
       listContent
       label="Agent and model"
+      contentClassName={cn(
+        'composer-popover overflow-hidden dark:border-0',
+        menuInsetClassName,
+        glassMaterialClass,
+      )}
       {...agentModelPopoverLayout}
       trigger={agentModelTrigger(props)}
     >

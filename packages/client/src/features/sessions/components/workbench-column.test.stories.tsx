@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import { expect, waitFor } from 'storybook/test';
+import { cdp } from 'vitest/browser';
 import { WorkbenchColumn } from './workbench-column';
 import { oneCard, threeCards } from './workbench-column-fixtures';
 
@@ -166,8 +167,15 @@ function enterCard(card: HTMLElement, pointerType: 'mouse' | 'touch'): void {
   );
 }
 
-// Give both pointer types the same enter event, independent of the mouse left by another story.
+// Move the browser's mouse off the cards before they mount so it cannot hover them during the touch test.
 export const ATouchOverACardShowsNoHandle: Story = {
+  beforeEach: async (): Promise<void> => {
+    await cdp().send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: 0,
+      y: 0,
+    });
+  },
   play: async ({ canvas }) => {
     const card = canvas.getByText('One line.');
     const handle = handleOf(canvas, 'First');

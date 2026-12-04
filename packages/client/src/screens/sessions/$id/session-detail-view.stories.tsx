@@ -23,6 +23,7 @@ import {
   elicitationSession,
 } from './session-detail-view-elicitation.mocks';
 import {
+  ConfigurationOverFeed as configurationOverFeed,
   estimatedContext,
   estimateSources,
 } from './session-detail-view-fixtures';
@@ -88,6 +89,25 @@ export const LongFeed: Story = { args: { state: 'open', ...longSession } };
 export const LongFeedInFrame: Story = {
   args: { state: 'open', ...longSession },
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
+};
+
+export const ConfigurationOverFeed: Story = {
+  args: {
+    ...configurationOverFeed,
+    composer: {
+      ...configurationOverFeed.composer,
+      configuration: {
+        ...configurationOverFeed.composer.configuration,
+        onConfigChange: fn(),
+      },
+    },
+  },
+  render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Agent and model' }),
+    );
+  },
 };
 
 // The Plugins' Session bar lines: a Workbench card each on a wide window; under the header on a narrow one, the first Plugin shown and two more behind "+2".

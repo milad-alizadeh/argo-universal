@@ -6,7 +6,7 @@ import { newSessionCatalogs } from '@repo/mocks/app';
 import {
   effortFallback,
   heldChoiceRange,
-  sliderSteps,
+  effortStepsBetween,
   unsupportedSelection,
   type HeldAgent,
   type HeldChoiceRange,
@@ -41,7 +41,7 @@ function requiredSteps(
   );
 
   const target = range.offered.indexOf(selected);
-  const steps = sliderSteps(range.offered, current, target);
+  const steps = effortStepsBetween(range.offered, current, target);
 
   if (current < 0 || steps.length === 0)
     throw new Error(missingHeldRangeMessage);
