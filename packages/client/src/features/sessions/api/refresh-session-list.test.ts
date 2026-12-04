@@ -1,5 +1,6 @@
+import { experimental_createQueryPersister } from '@tanstack/query-persist-client-core';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { refreshSessionList } from './refresh-session-list';
 
 const liveTitle = 'Check the live list';
@@ -7,6 +8,18 @@ const liveTitle = 'Check the live list';
 const listKey = ['session', 'list'] as const;
 
 const listFilter = { queryKey: listKey };
+
+const neverTooOld = Number.POSITIVE_INFINITY;
+
+// The Server answers after the refresh has had its turn; a turn past that lets a stray rejection surface.
+const serverAnswersMs = 50;
+
+const settleMs = 100;
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise<void>((resolve): void => {
+    setTimeout(resolve, ms);
+  });
 
 // Enough turns for a cancelled fetch, the fetch that replaces it and its answer.
 const settleRounds = 20;
@@ -94,5 +107,66 @@ describe('refreshing the Sessions list for a live update', () => {
     await refreshed;
 
     expect(listedTitles(held.client)).toStrictEqual([liveTitle]);
+  });
+
+  it('leaves nothing uncaught when it cancels the fetch a restore from the Device started', async () => {
+    const stored = new Map<string, string>();
+
+    stored.set(
+      ['kept', JSON.stringify(listKey)].join('-'),
+      JSON.stringify({
+        queryKey: listKey,
+        queryHash: JSON.stringify(listKey),
+        buster: '',
+        state: { data: ['kept on the Device'], dataUpdatedAt: 1 },
+      }),
+    );
+
+    const persister = experimental_createQueryPersister({
+      prefix: 'kept',
+      maxAge: neverTooOld,
+      storage: {
+        getItem: async (key): Promise<string | null> => stored.get(key) ?? null,
+        setItem: async (key, value): Promise<void> =>
+          void stored.set(key, value),
+        removeItem: async (key): Promise<void> => void stored.delete(key),
+      },
+    });
+
+    const held = heldSessionList();
+
+    new QueryObserver(held.client, {
+      queryKey: listKey,
+      queryFn: ({ signal }): Promise<string[]> =>
+        new Promise<string[]>((resolve, reject): void => {
+          signal.addEventListener('abort', (): void => reject(signal.reason));
+          setTimeout((): void => resolve([liveTitle]), serverAnswersMs);
+        }),
+      persister: persister.persisterFn,
+      staleTime: 0,
+    }).subscribe((): void => {});
+
+    const uncaught: Error[] = [];
+
+    const remember = (reason: Error): void => {
+      uncaught.push(reason);
+    };
+
+    process.on('unhandledRejection', remember);
+
+    try {
+      await vi.waitFor((): void => {
+        expect(held.client.getQueryState(listKey)?.fetchStatus).toBe(
+          'fetching',
+        );
+        expect(listedTitles(held.client)).toStrictEqual(['kept on the Device']);
+      });
+      await refreshSessionList(held.client, listFilter);
+      await sleep(settleMs);
+    } finally {
+      process.off('unhandledRejection', remember);
+    }
+
+    expect(uncaught).toStrictEqual([]);
   });
 });
