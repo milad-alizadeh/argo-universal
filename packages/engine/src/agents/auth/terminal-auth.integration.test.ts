@@ -11,6 +11,8 @@ import {
   terminalStartup,
 } from '#mocks/auth-terminal';
 import { requireScriptedProcessAt } from '#mocks/scripted-agent';
+import { vendorRegistryIds } from '../vendor';
+import { AuthTerminal } from './terminal-auth';
 
 it(
   'shares a real sign-in PTY across callers, accepts input and succeeds on exit 0',
@@ -107,13 +109,15 @@ it(
 // The vendor table keys these patterns by Agent id; the first fixture Registry id is the one it lists.
 const claudeAgent = String(fixtureRegistryIds[0]);
 
+const claudeLogin = 'claude-login';
+
 it.each(['Login successful', 'Type your message'])(
   'claude-login succeeds on %s and kills the still-running PTY',
   terminalStartup,
   async (pattern) => {
     const host = await startTerminalAuth(
       {
-        id: 'claude-login',
+        id: claudeLogin,
         args: ['--auth-pattern', pattern],
         env: { ARGO_AUTH_VALUE: 'method-env' },
       },
@@ -124,7 +128,7 @@ it.each(['Login successful', 'Type your message'])(
       await host.caller.agents.authenticate({
         ...subject,
         agent: claudeAgent,
-        methodId: 'claude-login',
+        methodId: claudeLogin,
       }),
     ).toEqual({ status: 'ok' });
     expect(await readTerminal(host, claudeAgent)).toMatchObject({
@@ -133,3 +137,29 @@ it.each(['Login successful', 'Type your message'])(
     });
   },
 );
+
+it('reports the real terminal exit when a sign-in prints success immediately before failing', async () => {
+  const terminal = new AuthTerminal();
+
+  await expect(
+    terminal.run({
+      launch: {
+        projectId: 'project',
+        agentId: vendorRegistryIds.claude,
+        executable: '/bin/sh',
+        version: '1.0.0',
+        args: ['-c', "printf '%s\\n' 'Login successful'; exit 4"],
+        cwd: '/',
+        env: {},
+        authContext: 'context',
+      },
+      methodId: claudeLogin,
+      signal: new AbortController().signal,
+    }),
+  ).rejects.toThrow('Login command failed with exit code: 4');
+  expect(terminal.read(0)).toMatchObject({
+    closed: true,
+    exitCode: 4,
+    output: expect.stringContaining('Login successful'),
+  });
+});

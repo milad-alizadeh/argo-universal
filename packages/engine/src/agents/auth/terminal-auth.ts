@@ -3,6 +3,7 @@ import {
   type AgentAuthTerminalFrame,
   type AgentAuthTerminalInput,
 } from '@repo/contracts';
+import { waitForTerminalExit } from '../../lib/terminal-match';
 import type {
   AgentLaunch,
   LaunchLoginTerminal,
@@ -22,8 +23,6 @@ type TerminalRun = {
   signal: AbortSignal;
 };
 
-const patternPollMs = 1000;
-
 export class AuthTerminal {
   private output = '';
   private child?: LoginTerminalProcess;
@@ -31,7 +30,7 @@ export class AuthTerminal {
   private closed = false;
   private finishing = false;
   private exitCode?: number;
-  private timer?: ReturnType<typeof setInterval>;
+  private checkOutput?: () => void;
   private readonly overflow = Promise.withResolvers<never>();
   public constructor(
     private readonly launcher: LaunchLoginTerminal = launchLoginTerminal,
@@ -48,7 +47,7 @@ export class AuthTerminal {
     } finally {
       this.started.reject(new Error('Sign-in terminal did not start'));
       this.finishing = true;
-      clearInterval(this.timer);
+      this.checkOutput = undefined;
       await this.child?.close();
       this.closed = true;
     }
@@ -75,6 +74,7 @@ export class AuthTerminal {
     }
 
     this.output += text;
+    this.checkOutput?.();
   }
   private async wait(run: TerminalRun): Promise<void> {
     const { signal } = run;
@@ -103,20 +103,34 @@ export class AuthTerminal {
   private waitForResult({
     launch,
     methodId,
+    signal,
   }: TerminalRun): Promise<TerminalResult> {
+    const settled = new AbortController();
+    const pending = AbortSignal.any([signal, settled.signal]);
+    const matched = this.matchOutput(terminalSuccessPatterns(launch, methodId));
+
     return Promise.race([
       this.requireChild().exited,
-      this.matchOutput(terminalSuccessPatterns(launch, methodId)),
+      matched.then(async (): Promise<'matched'> => {
+        await waitForTerminalExit(pending);
+
+        return 'matched';
+      }),
       this.overflow.promise,
-    ]);
+    ]).finally(() => settled.abort());
   }
-  private matchOutput(patterns: readonly string[]): Promise<'matched'> {
+  private matchOutput(patterns: readonly string[]): Promise<void> {
     return new Promise((resolve) => {
-      if (patterns.length)
-        this.timer = setInterval(() => {
-          if (patterns.some((pattern) => this.output.includes(pattern)))
-            resolve('matched');
-        }, patternPollMs);
+      if (!patterns.length) return;
+
+      this.checkOutput = (): void => {
+        if (!patterns.some((pattern) => this.output.includes(pattern))) return;
+
+        this.checkOutput = undefined;
+        resolve();
+      };
+
+      this.checkOutput();
     });
   }
   private finish(result: TerminalResult): void {
