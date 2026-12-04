@@ -9,7 +9,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import {
   SessionBandClaim,
   useSessionPanels,
@@ -19,6 +19,7 @@ import { WindowBandProvider } from '#lib/product/window-band';
 import { LayoutListMock } from '../components/layout-list.mocks';
 import { Scaffold } from '../scaffold/scaffold';
 import { useFrameState } from './frame';
+import { holdInspectorWidthStorage } from './kept-inspector-width.test.mocks';
 
 const showInspectorLabel = 'Show Inspector';
 
@@ -225,5 +226,47 @@ export const InspectorExpansionPerSession: Story = {
     await expect(
       canvas.getByRole('button', { name: 'Restore Inspector' }),
     ).toHaveAttribute(expanded, 'true');
+  },
+};
+
+const dividerWidth = 'aria-valuenow';
+
+let storedWidth: ReturnType<typeof holdInspectorWidthStorage>;
+
+export const InspectorWidthBeatsALateRestore: Story = {
+  args: {
+    content: <SessionPage title="Release checklist" />,
+  },
+  beforeEach: () => {
+    storedWidth = holdInspectorWidthStorage();
+
+    return storedWidth.close;
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: openChanges }),
+    );
+
+    const divider = canvas.getByRole('separator', { name: 'Resize Inspector' });
+    const initial = Number(divider.getAttribute(dividerWidth));
+    await userEvent.type(divider, '{ArrowLeft}');
+    await waitFor(() => expect(storedWidth.writes).toHaveLength(1));
+    const first = Number(divider.getAttribute(dividerWidth));
+    await expect(first).toBeGreaterThan(initial);
+    await userEvent.type(divider, '{ArrowLeft}');
+    const latest = Number(divider.getAttribute(dividerWidth));
+    await expect(latest).toBeGreaterThan(first);
+    await expect(storedWidth.writes).toHaveLength(1);
+    await expect(storedWidth.reads).toBe(1);
+
+    storedWidth.read.resolve('{"width":432}');
+    await storedWidth.read.promise;
+    storedWidth.firstWrite.resolve();
+
+    await waitFor(() => expect(storedWidth.writes).toHaveLength(2));
+    await expect(divider).toHaveAttribute(dividerWidth, String(latest));
+    await expect(
+      storedWidth.writes.map((value) => JSON.parse(value).width),
+    ).toEqual([first, latest]);
   },
 };

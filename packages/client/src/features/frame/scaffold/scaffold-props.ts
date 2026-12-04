@@ -28,4 +28,5 @@ export interface ScaffoldProps {
   // The Inspector's dragged width, when the caller keeps it beyond this Scaffold; otherwise the Scaffold holds it.
   inspectorWidth?: InspectorWidth;
   onInspectorWidthChange?: (width: InspectorWidth) => void;
+  onInspectorWidthDragChange?: (dragging: boolean) => void;
 }
