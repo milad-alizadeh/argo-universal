@@ -78,48 +78,60 @@ it('refuses pairing and Permission answers authenticated only by a control token
   ).rejects.toMatchObject(refusal);
 }, 30_000);
 
-it.each(['undo', 'expire', 'expire with Git-ignored work'])(
-  'archives a dirty Checkout without permission and preserves its work on %s',
-  async (action) => {
-    const { host, session, target } = await permissionJourney();
-    const operations = session.caller.operations;
-    const { checkout } = await host.caller.session.get(target);
-    assert(checkout.path);
-    const file = join(checkout.path, 'uncommitted.txt');
-    if (action === 'expire with Git-ignored work')
-      ignoreWorkFile(checkout.path);
-    writeFileSync(file, 'uncommitted work');
+it('undoes an Agent archive with the same Checkout and uncommitted work', async () => {
+  const { host, session, target, checkout, file } = await archiveWithWork();
 
-    await beginHeldTurn(host, session.sessionId);
-    await expect(
-      runOperation(operations, { id: archiveId, params: target }),
-    ).resolves.toEqual({});
+  await expect(
+    runOperation(session.caller.operations, {
+      id: 'session.unarchive',
+      params: target,
+    }),
+  ).resolves.toEqual({});
+  expect(await host.caller.session.get(target)).toMatchObject({
+    archivedAt: null,
+    checkout,
+  });
+  expect(readFileSync(file, 'utf8')).toBe('uncommitted work');
+}, 30_000);
+
+it.each(['untracked', 'ignored'] as const)(
+  'retains %s work after the Undo window for an Agent archive',
+  async (work) => {
+    const { host, target, file } = await archiveWithWork(work);
+
+    await closeTestSession(host, target);
+
     expect((await host.caller.session.get(target)).archivedAt).not.toBeNull();
-    const snapshot = await waitForAcpSnapshot(
-      host,
-      session.sessionId,
-      () => true,
-    );
-    expect(snapshot.pendingPermission).toBeNull();
-    expect(readFileSync(file, 'utf8')).toBe('uncommitted work');
-
-    if (action === 'undo') {
-      await expect(
-        runOperation(operations, { id: 'session.unarchive', params: target }),
-      ).resolves.toEqual({});
-      expect(await host.caller.session.get(target)).toMatchObject({
-        archivedAt: null,
-        checkout,
-      });
-    } else {
-      await closeTestSession(host, target);
-      expect((await host.caller.session.get(target)).archivedAt).not.toBeNull();
-    }
-
     expect(readFileSync(file, 'utf8')).toBe('uncommitted work');
   },
   30_000,
 );
+
+async function archiveWithWork(work: 'untracked' | 'ignored' = 'untracked') {
+  const journey = await permissionJourney();
+  const { host, session, target } = journey;
+  const { checkout } = await host.caller.session.get(target);
+  assert(checkout.path);
+  const file = join(checkout.path, 'uncommitted.txt');
+
+  if (work === 'ignored') ignoreWorkFile(checkout.path);
+  writeFileSync(file, 'uncommitted work');
+
+  await beginHeldTurn(host, session.sessionId);
+  await expect(
+    runOperation(session.caller.operations, { id: archiveId, params: target }),
+  ).resolves.toEqual({});
+  expect((await host.caller.session.get(target)).archivedAt).not.toBeNull();
+  const snapshot = await waitForAcpSnapshot(
+    host,
+    session.sessionId,
+    () => true,
+  );
+  expect(snapshot.pendingPermission).toBeNull();
+  expect(readFileSync(file, 'utf8')).toBe('uncommitted work');
+
+  return { host, session, target, checkout, file };
+}
 
 function ignoreWorkFile(checkoutPath: string): void {
   const excludeFile = execFileSync(

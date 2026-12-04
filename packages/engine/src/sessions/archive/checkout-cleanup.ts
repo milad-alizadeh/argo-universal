@@ -105,15 +105,7 @@ async function attemptCleanup(
   if (canRemove(risk, approval)) {
     const removal = { signal: options.signal, force: risk.kind === 'loss' };
 
-    const remove = (): Promise<void> =>
-      removeArchivedCheckout(projectPath, data.checkout, removal);
-
-    return options.terminals
-      ? options.terminals.removeCheckout(
-          { projectId: data.projectId, checkoutPath: data.checkout.path },
-          remove,
-        )
-      : remove();
+    return removeArchivedCheckout(projectPath, data.checkout, removal);
   }
 
   const target = { sessionId: data.sessionId, reason: keepReason(risk) };
@@ -128,7 +120,16 @@ export async function removeSessionCheckout(
 ): Promise<void> {
   if (!mayCleanUp(database, data.sessionId)) return;
 
-  await attemptCleanup(database, data, options).catch((cause: unknown) =>
+  const cleanup = (): Promise<void> => attemptCleanup(database, data, options);
+  const target = {
+    projectId: data.projectId,
+    checkoutPath: data.checkout.path,
+  };
+  const attempt = options.terminals
+    ? options.terminals.removeCheckout(target, cleanup)
+    : cleanup();
+
+  await attempt.catch((cause: unknown) =>
     cleanupFailed(database, cause, { ...options, sessionId: data.sessionId }),
   );
 }

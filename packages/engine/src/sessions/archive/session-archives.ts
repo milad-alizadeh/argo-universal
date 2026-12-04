@@ -1,8 +1,11 @@
 import type { SessionArchiveOutput } from '@repo/contracts';
 import type { CheckoutCleanupRisk } from '@repo/git';
-import { TRPCError } from '@trpc/server';
 import type { SessionHandlerSources } from '../session-sources';
-import { archiveSession, requireArchivable } from './archive-commands';
+import {
+  archiveSession,
+  requireArchivable,
+  requireIdle,
+} from './archive-commands';
 import { inspectArchiveCleanup } from './checkout-cleanup';
 import { OwnSessionArchive } from './own-archive';
 
@@ -15,7 +18,7 @@ export class SessionArchives {
   public inspect(sessionId: string): Promise<CheckoutCleanupRisk> {
     requireArchivable(this.sources, sessionId);
 
-    this.requireIdle(sessionId);
+    requireIdle(this.sources, sessionId);
 
     const { projectId, checkout } = this.sources.readSession(sessionId);
 
@@ -35,15 +38,5 @@ export class SessionArchives {
 
   public archiveOwn(sessionId: string): Promise<SessionArchiveOutput> {
     return this.own.request(sessionId);
-  }
-
-  private requireIdle(sessionId: string): void {
-    const live = this.sources.open.session(sessionId);
-
-    if (live && !live.getSnapshot().can({ type: 'session.archive' }))
-      throw new TRPCError({
-        code: 'CONFLICT',
-        message: 'Only an idle Session can be archived',
-      });
   }
 }

@@ -36,7 +36,7 @@ export class OperationArchive {
     sessionId: string,
   ): (input: SessionArchiveInput) => Promise<SessionArchiveOutput> {
     return (input) => {
-      requireAgentArchiveInput(input);
+      requireNonAppArchiveInput(input);
 
       return input.sessionId === sessionId
         ? this.sessions.archiveOwn(sessionId)
@@ -45,7 +45,7 @@ export class OperationArchive {
   }
 }
 
-export function requireAgentArchiveInput(input: SessionArchiveInput): void {
+export function requireNonAppArchiveInput(input: SessionArchiveInput): void {
   if (input.inspectCheckout || input.checkoutApproval)
     throw new TRPCError({
       code: 'FORBIDDEN',

@@ -31,7 +31,7 @@ import {
   type StartedWork,
 } from './native-start';
 import {
-  requireAgentArchiveInput,
+  requireNonAppArchiveInput,
   type OperationArchive,
 } from './operation-archive';
 import {
@@ -101,7 +101,7 @@ export class OperationRunner {
   }
   private async runUser(run: UserRun): Promise<OperationRunResult> {
     const { id, params, admission } = run;
-    this.requireCliPermission(run);
+    this.requireCliAdmission(run);
 
     if (!isNativeStartOperation(id))
       return answer(await this.invoke(id, params));
@@ -110,12 +110,12 @@ export class OperationRunner {
       this.begin(id, params, { ...userOrigin, signal }),
     );
   }
-  private requireCliPermission({ id, params }: UserRun): void {
+  private requireCliAdmission({ id, params }: UserRun): void {
     if (operationPermission(operations[id].policy, false) === 'ask')
       requirePermissionTurn();
 
     if (id === 'session.archive')
-      requireAgentArchiveInput(validateParams(id, params));
+      requireNonAppArchiveInput(validateParams(id, params));
   }
   private async runSession({
     call,

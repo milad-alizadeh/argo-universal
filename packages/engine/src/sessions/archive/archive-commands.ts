@@ -39,6 +39,16 @@ export function requireArchivable(
     });
 }
 
+export function requireIdle(sources: ArchiveSources, sessionId: string): void {
+  const live = sources.open.session(sessionId);
+
+  if (live && !live.getSnapshot().can({ type: 'session.archive' }))
+    throw new TRPCError({
+      code: 'CONFLICT',
+      message: 'Only an idle Session can be archived',
+    });
+}
+
 function startArchive(
   sources: ArchiveSources,
   sessionId: string,
@@ -74,6 +84,7 @@ async function prepareArchive(
 ): Promise<SessionActorRef> {
   sources.open.admit();
   requireArchivable(sources, sessionId);
+  requireIdle(sources, sessionId);
   await closeBorrowers(sources, sessionId);
   requireArchivable(sources, sessionId);
 
