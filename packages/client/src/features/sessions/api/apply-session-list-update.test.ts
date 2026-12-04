@@ -2,13 +2,33 @@ import type {
   SessionInfo,
   SessionListInput,
   SessionListOutput,
+  SessionListUpdate,
 } from '@repo/contracts';
+import type { AppRouter } from '@repo/engine/router';
 import { sessionRows } from '@repo/mocks/app';
-import { type InfiniteData, QueryClient } from '@tanstack/react-query';
-import { describe, expect, it } from 'vitest';
-import { applySessionListUpdate } from './apply-session-list-update';
+import {
+  type InfiniteData,
+  InfiniteQueryObserver,
+  QueryClient,
+  type QueryFilters,
+  QueryObserver,
+} from '@tanstack/react-query';
+import { createTRPCClient } from '@trpc/client';
+import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import type { TRPC } from '#features/connection';
+import {
+  applySessionListUpdate as affectedQueries,
+  createSessionListUpdater,
+} from './apply-session-list-update';
 
 const list = { queryKey: [['session', 'list']] };
+
+const applySessionListUpdate = (
+  client: QueryClient,
+  filters: QueryFilters,
+  update: SessionListUpdate,
+): boolean => affectedQueries(client, filters, update).length > 0;
 
 const keyFor = (input: SessionListInput): unknown[] => [
   ['session', 'list'],
@@ -74,6 +94,28 @@ describe('applying a live update to the loaded Sessions list', () => {
     expect(client.getQueryData(queryKey)).toBe(ordinary);
   });
 
+  it('does not ask again for an unrelated Plugin Session row', () => {
+    const client = new QueryClient();
+
+    const trpc = createTRPCOptionsProxy<AppRouter>({
+      client: createTRPCClient<AppRouter>({ links: [] }),
+      queryClient: client,
+    });
+
+    const key = trpc.session.list.queryKey({ sessionId: 'b' });
+    const unrelated = { sessions: [session('b', 2)], nextCursor: null };
+
+    client.setQueryData(key, unrelated);
+
+    expect(
+      applySessionListUpdate(client, trpc.session.list.pathFilter(), {
+        type: 'changed',
+        session: session('a', 1, { title: 'Renamed' }),
+      }),
+    ).toBe(false);
+    expect(client.getQueryData(key)).toBe(unrelated);
+  });
+
   it('replaces a changed row where it sits and asks nothing', () => {
     const client = listWith([session('b', 2), session('a', 1)], null);
 
@@ -135,5 +177,132 @@ describe('applying a live update to the loaded Sessions list', () => {
         session: session('old', 3),
       }),
     ).toBe(false);
+  });
+});
+
+const page = (...sessions: SessionInfo[]): SessionListOutput => ({
+  sessions,
+  nextCursor: null,
+});
+
+interface WatchedLists {
+  client: QueryClient;
+  list: TRPC['session']['list'];
+  update: (update: SessionListUpdate) => void;
+}
+
+function watchedLists(): WatchedLists {
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity } },
+  });
+
+  const {
+    session: { list },
+  } = createTRPCOptionsProxy<AppRouter>({
+    client: createTRPCClient<AppRouter>({ links: [] }),
+    queryClient: client,
+  });
+
+  return {
+    client,
+    list,
+    update: createSessionListUpdater(client, list.pathFilter()),
+  };
+}
+
+it('refreshes active membership and marks inactive membership stale without fetching unrelated rows', async () => {
+  const { client, list, update } = watchedLists();
+  const archived = session('a', 1, { archivedAt: 5 });
+
+  const related = {
+    ...list.queryOptions({ sessionId: 'a', archived: false }),
+    initialData: page(session('a', 1)),
+    queryFn: vi.fn<() => Promise<SessionListOutput>>(async () => page()),
+  };
+
+  const unrelated = {
+    ...list.queryOptions({ sessionId: 'b' }),
+    initialData: page(session('b', 2)),
+    queryFn: vi.fn<() => Promise<SessionListOutput>>(async () =>
+      page(session('b', 2)),
+    ),
+  };
+
+  let archivedPage = page(archived);
+
+  const inactive = {
+    ...list.queryOptions({ sessionId: 'a', archived: true }),
+    initialData: page(),
+    queryFn: vi.fn<() => Promise<SessionListOutput>>(async () => archivedPage),
+  };
+
+  const archivedRow = new QueryObserver(client, inactive);
+
+  onTestFinished(new QueryObserver(client, related).subscribe(() => {}));
+  onTestFinished(new QueryObserver(client, unrelated).subscribe(() => {}));
+
+  update({ type: 'changed', session: archived });
+  await vi.waitFor(() => {
+    expect(client.getQueryData(related.queryKey)).toEqual(page());
+    expect(client.getQueryState(inactive.queryKey)?.isInvalidated).toBe(true);
+  });
+  expect(related.queryFn).toHaveBeenCalledTimes(1);
+  expect(unrelated.queryFn).not.toHaveBeenCalled();
+  expect(inactive.queryFn).not.toHaveBeenCalled();
+  expect(client.getQueryData(unrelated.queryKey)).toBe(unrelated.initialData);
+
+  onTestFinished(archivedRow.subscribe(() => {}));
+  await vi.waitFor(() =>
+    expect(client.getQueryData(inactive.queryKey)).toEqual(page(archived)),
+  );
+  expect(inactive.queryFn).toHaveBeenCalledTimes(1);
+
+  archivedPage = page();
+  update({ type: 'removed', sessionId: 'a' });
+  await vi.waitFor(() =>
+    expect(client.getQueryData(inactive.queryKey)).toEqual(page()),
+  );
+  expect(inactive.queryFn).toHaveBeenCalledTimes(2);
+  expect(related.queryFn).toHaveBeenCalledTimes(1);
+  expect(unrelated.queryFn).not.toHaveBeenCalled();
+});
+
+it('keeps the live row while replacing an older in-flight page reply', async () => {
+  const { client, list, update } = watchedLists();
+  const old = page(session('a', 1));
+  const renamed = session('a', 1, { title: 'Renamed' });
+  const live = page(renamed);
+  const oldReply = Promise.withResolvers<SessionListOutput>();
+  const freshReply = Promise.withResolvers<SessionListOutput>();
+
+  const asks = vi
+    .fn<() => Promise<SessionListOutput>>()
+    .mockReturnValueOnce(oldReply.promise)
+    .mockReturnValueOnce(freshReply.promise);
+
+  const options = {
+    ...list.infiniteQueryOptions({}, { getNextPageParam: () => null }),
+    initialData: { pages: [old], pageParams: [null] },
+    queryFn: (): Promise<SessionListOutput> => asks(),
+  };
+
+  const listObserver = new InfiniteQueryObserver(client, options);
+
+  onTestFinished(listObserver.subscribe(() => {}));
+  void listObserver.refetch();
+  expect(asks).toHaveBeenCalledTimes(1);
+
+  update({ type: 'changed', session: renamed });
+  expect(listObserver.getCurrentResult().data?.pages).toEqual([live]);
+  await vi.waitFor(() => expect(asks).toHaveBeenCalledTimes(2));
+  expect(listObserver.getCurrentResult().data?.pages).toEqual([live]);
+
+  oldReply.resolve(old);
+  freshReply.resolve(live);
+  await vi.waitFor(() => {
+    const result = listObserver.getCurrentResult();
+
+    expect(result.fetchStatus).toBe('idle');
+    expect(result.data?.pages).toEqual([live]);
   });
 });

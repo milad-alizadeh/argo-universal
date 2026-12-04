@@ -5,9 +5,7 @@ import { useSubscription } from '@trpc/tanstack-react-query';
 import { useMemo, useRef, useState } from 'react';
 import type { ClientError } from '#features/connection';
 import { useResubscribeOnReconnect, useTRPC } from '#features/connection';
-import { applySessionListUpdate } from '../api/apply-session-list-update';
-import { createCoalescedRefetch } from '../api/coalesced-refetch';
-import { refreshSessionList } from '../api/refresh-session-list';
+import { createSessionListUpdater } from '../api/apply-session-list-update';
 import { useResubscribeOnFocus } from './use-resubscribe-on-focus';
 
 type SessionListSubscription = TRPCSubscriptionResult<
@@ -28,10 +26,6 @@ function useSessionListRefresh(): SessionListRefresh {
 
   return useMemo((): SessionListRefresh => {
     const list = trpc.session.list.pathFilter();
-
-    const refetch = createCoalescedRefetch(() =>
-      refreshSessionList(queryClient, list),
-    );
 
     /*
      * The first start after mount rides a read made during this mount, so one that landed or is in flight is not asked again; a read kept from an earlier visit may predate changes, so it is.
@@ -54,9 +48,7 @@ function useSessionListRefresh(): SessionListRefresh {
     };
 
     // A row the list shows changes where it sits; only what the loaded pages cannot place asks the Server again.
-    const apply = (update: SessionListUpdate): void => {
-      if (applySessionListUpdate(queryClient, list, update)) refetch();
-    };
+    const apply = createSessionListUpdater(queryClient, list);
 
     return { catchUp, apply };
   }, [queryClient, trpc, started, mountedAt]);
