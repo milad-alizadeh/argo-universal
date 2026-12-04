@@ -191,6 +191,9 @@ export function liveSessionListFixture(
   const queryClient = createQueryClient();
   const client = createTRPCClient<AppRouter>({ links: [serverLink(state)] });
 
+  // The on-device preview uses an in-memory link even if the App's Server is offline.
+  queryClient.setDefaultOptions({ queries: { networkMode: 'always' } });
+
   // The App's own lists and their 30 s freshness.
   const trpc = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
   keepServerLists(queryClient, trpc);
