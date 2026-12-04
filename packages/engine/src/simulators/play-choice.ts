@@ -5,7 +5,7 @@ import type { CheckoutApp } from './simulator-ports';
 type Targets = NonNullable<CheckoutApp['targets']>;
 
 // Reuse a live Run when it identifies one app. Otherwise open the sole eligible app, if there is one.
-export function targetFor(
+function targetFor(
   targets: Targets,
   { chosen, play }: { chosen?: string | null; play: boolean },
 ): PlayTarget | undefined {
