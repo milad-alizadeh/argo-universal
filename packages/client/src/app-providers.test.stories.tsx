@@ -12,7 +12,11 @@ import {
   mockSessionRowRequests,
   SessionRowProvidersMock,
 } from './app-providers-row-items.mocks';
-import { ConnectionMock, NoServerMock } from './app-providers.mocks';
+import {
+  ConnectionMock,
+  FollowUpDismissalMock,
+  NoServerMock,
+} from './app-providers.mocks';
 import {
   mockWebSocket,
   pairedComputerName,
@@ -258,3 +262,58 @@ function unavailablePreview(kind: 'null' | 'error'): Story {
 export const NullPreviewKeepsTheUrl = unavailablePreview('null');
 
 export const FailedPreviewKeepsTheUrl = unavailablePreview('error');
+
+export const DismissalBelongsToItsServer: Story = {
+  beforeEach: keepPairedServer,
+  render: () => <FollowUpDismissalMock />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      await canvas.findByText('Looking at: server-device'),
+    ).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Dismiss the suggestion' }),
+    );
+    await expect(canvas.getByText('Dismissed')).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Switch to studio-key' }),
+    );
+    await expect(
+      await canvas.findByText('Looking at: studio-key'),
+    ).toBeVisible();
+    await expect(canvas.getByText('Offered')).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Switch to server-device' }),
+    );
+    await expect(
+      await canvas.findByText('Looking at: server-device'),
+    ).toBeVisible();
+    await expect(canvas.getByText('Dismissed')).toBeVisible();
+  },
+};
+
+export const ForgetsTheOldestDismissal: Story = {
+  render: () => <FollowUpDismissalMock />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      await canvas.findByText('Looking at: server-device'),
+    ).toBeVisible();
+    const dismiss = canvas.getByRole('button', {
+      name: 'Dismiss the suggestion',
+    });
+    const next = canvas.getByRole('button', { name: 'Visit next Session' });
+
+    await userEvent.click(dismiss);
+    for (let index = 0; index < 20; index += 1) {
+      await userEvent.click(next);
+      await expect(canvas.getByText('Offered')).toBeVisible();
+      await userEvent.click(dismiss);
+    }
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Return to first Session' }),
+    );
+    await expect(canvas.getByText('Offered')).toBeVisible();
+  },
+};

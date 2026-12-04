@@ -3,6 +3,7 @@ import type * as React from 'react';
 import { StrictMode, useEffect, useState, useSyncExternalStore } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppProviders } from './app-providers';
+import { useFollowUpDismissal } from './features/composer';
 import {
   isPaired,
   openConnection,
@@ -227,5 +228,49 @@ export function NoServerMock(): React.JSX.Element {
         <Text>Pairing</Text>
       </DesktopConversationProvider>
     </AppProviders>
+  );
+}
+
+export function FollowUpDismissalMock(): React.JSX.Element {
+  return (
+    <AppProviders
+      serverUrl="ws://127.0.0.1:7337"
+      openServer={openOverMockSocket}
+    >
+      <DismissalOnServer />
+    </AppProviders>
+  );
+}
+
+function DismissalOnServer(): React.JSX.Element {
+  const { look, lookingAt, servers } = useAppServers();
+  const [session, setSession] = useState(0);
+  const dismissal = useFollowUpDismissal(`session-${session}`);
+  const turn = 'matching-turn';
+
+  return (
+    <>
+      <Text>{`Looking at: ${lookingAt}`}</Text>
+      <Text>{dismissal.turnId === turn ? 'Dismissed' : 'Offered'}</Text>
+      <ButtonMock
+        label="Visit next Session"
+        onPress={() => setSession(session + 1)}
+      />
+      <ButtonMock
+        label="Return to first Session"
+        onPress={() => setSession(0)}
+      />
+      <ButtonMock
+        label="Dismiss the suggestion"
+        onPress={() => dismissal.dismiss(turn)}
+      />
+      {servers.map(({ id }) => (
+        <ButtonMock
+          key={id}
+          label={`Switch to ${id}`}
+          onPress={() => look(id)}
+        />
+      ))}
+    </>
   );
 }
