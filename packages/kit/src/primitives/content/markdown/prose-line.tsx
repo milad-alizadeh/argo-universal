@@ -13,6 +13,7 @@ export interface ProseLineProps {
   // A copy of the block over itself is not text to select, and draws no box behind its code.
   selectable?: false;
   codeClassName?: string;
+  wrapInline?: (children: React.ReactNode) => React.ReactNode;
 }
 
 /*
@@ -31,8 +32,17 @@ export function ProseLine({
   headingLevel,
   arriving,
   codeClassName,
+  wrapInline,
   ...text
 }: ProseLineProps): React.JSX.Element {
+  const inline = (
+    <InlineTokens
+      tokens={tokens}
+      arriving={arriving}
+      codeClassName={codeClassName}
+    />
+  );
+
   return (
     <ClampText
       role={proseRole(headingLevel)}
@@ -42,11 +52,7 @@ export function ProseLine({
       className="min-w-0 max-w-full wrap-anywhere"
       {...text}
     >
-      <InlineTokens
-        tokens={tokens}
-        arriving={arriving}
-        codeClassName={codeClassName}
-      />
+      {wrapInline ? wrapInline(inline) : inline}
     </ClampText>
   );
 }

@@ -419,6 +419,9 @@ catalogs:
     diff:
       specifier: 9.0.0
       version: 9.0.0
+    distortion-waves:
+      specifier: 0.1.0
+      version: 0.1.0
     drizzle-kit:
       specifier: 1.0.0-rc.4
       version: 1.0.0-rc.4
@@ -1372,6 +1375,9 @@ importers:
       diff:
         specifier: 'catalog:'
         version: 9.0.0
+      distortion-waves:
+        specifier: 'catalog:'
+        version: 0.1.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       expo:
         specifier: 'catalog:'
         version: 58.1.0(ce7851107aa9745a8bdb7259f8af45e2)
@@ -1838,6 +1844,9 @@ importers:
       clsx:
         specifier: 'catalog:'
         version: 2.1.1
+      distortion-waves:
+        specifier: 'catalog:'
+        version: 0.1.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       expo:
         specifier: 'catalog:'
         version: 58.1.0(ce7851107aa9745a8bdb7259f8af45e2)
@@ -7042,6 +7051,12 @@ packages:
   diff@9.0.0:
     resolution: {integrity: sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==}
     engines: {node: '>=0.3.1'}
+
+  distortion-waves@0.1.0:
+    resolution: {integrity: sha512-Y+UgvTq+KtvPOp26piB940ikKKWIf3MOMA8PoaFrSwOskbCDjNSwWW8vo0x6UvB2a9IjNGLBgu+f9+ORm0/sYg==}
+    peerDependencies:
+      react: '>=18.0.0'
+      react-dom: '>=18.0.0'
 
   dns-packet@5.6.1:
     resolution: {integrity: sha512-l4gcSouhcgIKRvyy99RNVOgxXiicE+2jZoNmaNmZ6JXiGajBOJAesk1OBlJuM5k2c+eudGdLxDqXuPCKIj6kpw==}
@@ -15352,6 +15367,11 @@ snapshots:
   detect-node-es@1.1.0: {}
 
   diff@9.0.0: {}
+
+  distortion-waves@0.1.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
+    dependencies:
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
 
   dns-packet@5.6.1:
     dependencies:

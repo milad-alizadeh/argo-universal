@@ -21,12 +21,13 @@ import {
 } from './composer-cover';
 import { ComposerCardBlur, useComposerCardBounds } from './composer-feed-blur';
 import { type DroppedFiles, FileDropPane } from './file-drop/file-drop-pane';
+import { InFrameBackdrop } from './frame-backdrop';
 import { GlassComposer } from './glass-composer';
 import { KeyboardAvoidingContent, Screen } from './screen/screen';
 import { ComposerColumn, sessionSurface } from './session-column';
 import {
   SessionFeed,
-  useGlassSessionFade,
+  glassSessionFade,
   useOverlapSessionFade,
 } from './session-feed-fade';
 import {
@@ -60,11 +61,9 @@ export function SessionLayout(props: SessionLayoutProps): React.JSX.Element {
   );
 }
 
-const drawsGlowOverFeed = Platform.OS === 'ios';
+const usesComposerCardBlur = Platform.OS === 'ios';
 
 const android = Platform.OS === 'android';
-
-const anchorsGlowToComposer = drawsGlowOverFeed || android;
 
 type ComposerLayoutProps = SessionLayoutProps & { showGlow: boolean };
 
@@ -89,21 +88,23 @@ function useGlowVisible(active: boolean): boolean {
 
 type SessionGlowProps = Pick<SessionLayoutProps, 'conversation'> & {
   cover: number;
-  bottomExtension?: number;
 };
 
 function SessionGlow({
   conversation,
   cover,
-  bottomExtension,
 }: SessionGlowProps): React.JSX.Element {
   return (
-    <VoiceGlow
-      active={conversation !== undefined}
-      {...(Platform.OS === 'web' && { level: conversation?.level })}
-      bottomCover={cover}
-      bottomExtension={bottomExtension}
-    />
+    <InFrameBackdrop
+      conversation={{
+        active: conversation !== undefined,
+        level: conversation?.level,
+      }}
+    >
+      {Platform.OS !== 'web' && (
+        <VoiceGlow active={conversation !== undefined} bottomCover={cover} />
+      )}
+    </InFrameBackdrop>
   );
 }
 
@@ -129,7 +130,7 @@ function OverlapComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
       className={overlapSurface}
       background={
         props.showGlow &&
-        !anchorsGlowToComposer && (
+        !android && (
           <SessionGlow
             conversation={props.conversation}
             cover={composerHeight + bottom}
@@ -192,11 +193,10 @@ function OverlapPane(props: OverlapPaneProps): React.JSX.Element {
       hideFeed={filled}
       onDropFiles={props.onDropFiles}
     >
-      {anchorsGlowToComposer && props.showGlow && (
+      {android && props.showGlow && (
         <SessionGlow
           conversation={props.conversation}
           cover={props.composerHeight}
-          bottomExtension={android ? 0 : props.bottom}
         />
       )}
       <OverlapComposer
@@ -242,7 +242,7 @@ function OverlapComposer(props: {
   );
 }
 
-// The Feed runs to the screen's bottom edge behind the glass Composer, which keeps the stock glass bars' space below it until the keyboard opens.
+// The glow reaches the screen edge while keyboard-controller resizes the Feed and Composer above it.
 function GlassComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
   const top = useFloatingHeaderHeight();
   const glass = useGlassCover(useGlassBarSpace());
@@ -253,7 +253,6 @@ function GlassComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
       edges={[]}
       className={sessionSurface}
       background={
-        !drawsGlowOverFeed &&
         props.showGlow && (
           <SessionGlow conversation={props.conversation} cover={glass.cover} />
         )
@@ -289,11 +288,7 @@ function GlassComposerStage(
   const { bounds, attachStage, measure, attach, reportComposer } =
     useComposerCardBounds(props.glass.onComposerLayout);
 
-  const { fade, bottomExtension } = useGlassSessionFade(
-    bounds,
-    props.conversation !== undefined,
-    props.panel != null,
-  );
+  const fade = glassSessionFade(bounds, props.conversation !== undefined);
 
   return (
     <View
@@ -304,7 +299,7 @@ function GlassComposerStage(
       <GlassCoverProvider cover={props.glass.cover}>
         <ComposerFeedBlur.Provider
           value={
-            drawsGlowOverFeed && props.composer != null ? (
+            usesComposerCardBlur && props.composer != null ? (
               <ComposerCardBlur
                 ref={attach}
                 measure={measure}
@@ -316,13 +311,6 @@ function GlassComposerStage(
           }
         >
           <SessionFeed fade={fade}>{props.feed}</SessionFeed>
-          {drawsGlowOverFeed && props.showGlow && (
-            <SessionGlow
-              conversation={props.conversation}
-              cover={props.glass.cover}
-              bottomExtension={bottomExtension}
-            />
-          )}
           <GlassComposer
             top={props.top}
             measure={props.glass.measureComposer}

@@ -1,8 +1,6 @@
 import { useSpacing } from '@repo/kit/use-spacing';
 import type { JSX, ReactNode } from 'react';
-import { Dimensions, Platform, View } from 'react-native';
-import { useKeyboardState } from 'react-native-keyboard-controller';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, View } from 'react-native';
 import {
   ComposerFeedFade,
   composerOverlap,
@@ -12,7 +10,6 @@ import {
 interface CardBounds {
   height: number;
   below: number;
-  stageBottom: number;
 }
 
 const gradualDepth = 0.65;
@@ -43,34 +40,15 @@ export function useOverlapSessionFade(
   return conversationFade(height, composerOverlap - height);
 }
 
-interface GlassSessionFade {
-  fade: ComposerFade | undefined;
-  bottomExtension: number;
-}
-
-export function useGlassSessionFade(
+export function glassSessionFade(
   bounds: CardBounds | undefined,
   conversation: boolean,
-  panel: boolean,
-): GlassSessionFade {
-  const { bottom } = useSafeAreaInsets();
-  const keyboardOpen = useKeyboardState((state) => state.isVisible);
+): ComposerFade | undefined {
+  if (!bounds) return undefined;
 
-  if (!bounds) return { fade: undefined, bottomExtension: 0 };
-
-  const fade = conversation
+  return conversation
     ? conversationFade(bounds.height, bounds.below)
     : { depth: bounds.height / 2, inset: bounds.below };
-
-  const bottomExtension =
-    keyboardOpen || panel
-      ? 0
-      : Math.min(
-          bottom,
-          Math.max(0, Dimensions.get('screen').height - bounds.stageBottom),
-        );
-
-  return { fade, bottomExtension };
 }
 
 export function SessionFeed({
@@ -82,7 +60,6 @@ export function SessionFeed({
 }): JSX.Element {
   return (
     <ComposerFeedFade.Provider value={fade}>
-      {/* Keep the Feed's surface fade below the sibling native glow in Fabric. */}
       <View collapsable={false} className="min-h-0 flex-1">
         {children}
       </View>

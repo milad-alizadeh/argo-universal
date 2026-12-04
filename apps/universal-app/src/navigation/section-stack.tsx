@@ -4,7 +4,7 @@ import { type NativeStackNavigationOptions, Stack } from 'expo-router';
 import type * as React from 'react';
 import type { ComponentProps, PropsWithChildren } from 'react';
 import { useCSSVariable } from 'uniwind';
-import { screenLayout } from './screen-layout';
+import { screenLayout, sessionsScreenLayout } from './screen-layout';
 
 type StackProps = ComponentProps<typeof Stack>;
 
@@ -43,13 +43,23 @@ export function SectionStack({
   section,
   children,
 }: SectionStackProps): React.JSX.Element {
-  return <ScreenStack title={sections[section].title}>{children}</ScreenStack>;
+  return (
+    <ScreenStack
+      title={sections[section].title}
+      screenLayout={
+        section === 'sessions' ? sessionsScreenLayout : screenLayout
+      }
+    >
+      {children}
+    </ScreenStack>
+  );
 }
 
 interface ScreenStackProps extends PropsWithChildren {
   // The root's title until its Screen mounts, so the web header never shows the route's name.
   title: string;
   rootName?: string;
+  screenLayout?: StackProps['screenLayout'];
   fullScreenGestureEnabled?: boolean;
   singular?: ComponentProps<typeof Stack.Screen>['dangerouslySingular'];
 }
@@ -66,7 +76,10 @@ export function ScreenStack(props: ScreenStackProps): React.JSX.Element {
   };
 
   return (
-    <Stack screenOptions={screenOptions} screenLayout={screenLayout}>
+    <Stack
+      screenOptions={screenOptions}
+      screenLayout={props.screenLayout ?? screenLayout}
+    >
       <Stack.Screen {...rootScreen(props, wide)} />
       {props.children}
     </Stack>

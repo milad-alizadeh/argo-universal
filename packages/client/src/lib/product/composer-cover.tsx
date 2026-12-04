@@ -9,7 +9,11 @@ import {
   useEffect,
   useState,
 } from 'react';
-import type { LayoutChangeEvent, ViewInstance } from 'react-native';
+import {
+  type LayoutChangeEvent,
+  Platform,
+  type ViewInstance,
+} from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useContentWide } from './content-layout';
@@ -68,9 +72,13 @@ export function useFeedEndClearance(): FeedEndClearance {
   const lift = useContext(ComposerPillLift);
   const gap = useSpacing(feedEndGap);
   const fade = useContext(ComposerFeedFade);
+  const endSpace =
+    fade?.gradual && Platform.OS !== 'web'
+      ? fade.inset + fade.depth
+      : cover + gap;
 
   return {
-    endSpace: (fade?.gradual ? fade.inset + fade.depth : cover + gap) + lift,
+    endSpace: endSpace + lift,
     composerTop: cover,
     floatingBottom: cover + lift + overlayGap,
     pillBottom: cover + overlayGap,

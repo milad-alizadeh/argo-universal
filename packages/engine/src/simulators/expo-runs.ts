@@ -111,6 +111,7 @@ const withRun = (
   source: string,
   run: MetroRun,
   kind: PlayTarget['kind'],
+  buildCommand?: string,
 ): string => {
   const errors: ParseError[] = [];
 
@@ -141,7 +142,7 @@ const withRun = (
     name: run.name,
     command: run.draft.command,
     cwd: run.draft.cwd,
-    app: { kind },
+    app: { kind, build: buildCommand },
   };
 
   if (!existing.success)
@@ -167,7 +168,7 @@ const missing = (error: NodeJS.ErrnoException): boolean =>
  * not valid is left exactly as it is.
  */
 export const runFileSaver: RunSaver = {
-  save: async ({ checkoutPath }, run, kind) => {
+  save: async ({ checkoutPath }, run, kind, buildCommand) => {
     const source = await readFile(
       join(checkoutPath, runConfigurationsFile),
       'utf8',
@@ -178,7 +179,7 @@ export const runFileSaver: RunSaver = {
 
     await writeRunDraft(
       checkoutPath,
-      withRun(source, run, kind),
+      withRun(source, run, kind, buildCommand),
       source !== '',
     );
   },

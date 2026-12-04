@@ -159,15 +159,15 @@ const targetOf = (
   rest: Omit<
     PlayTarget,
     'root' | 'bundleId' | 'scheme' | 'kind' | 'detail' | 'label'
-  > & { how: string },
+  > & { how: string; name?: string },
 ): PlayTarget => {
-  const { how, ...target } = rest;
+  const { how, name, ...target } = rest;
   const folder = where(checkoutPath, app.folder);
 
   const built: PlayTarget = {
     ...target,
     kind: app.kind,
-    label: `${basename(app.folder)} · ${app.kind === 'expo' ? 'Expo' : 'React Native'}`,
+    label: `${name ? `${name} · ` : ''}${basename(app.folder)} · ${app.kind === 'expo' ? 'Expo' : 'React Native'}`,
     detail: `${folder} · ${how}`,
     root: app.folder,
     bundleId: app.bundleId,
@@ -194,6 +194,8 @@ const commandKind = (command: string): MobileApp['kind'] | undefined => {
 // A Run Configuration that serves a development build: it says so in `app`, or it starts Metro from an app's folder.
 function explicit({ checkoutPath, apps, file, rows }: TargetSources): Found[] {
   return file.configurations.flatMap((configuration) => {
+    if (!configuration.app && otherPlatform.test(configuration.command))
+      return [];
     const root = resolve(
       checkoutPath,
       configuration.app?.root ?? configuration.cwd,
@@ -230,7 +232,8 @@ function explicit({ checkoutPath, apps, file, rows }: TargetSources): Found[] {
           {
             id: `run:${configuration.name}`,
             source: 'run-configuration',
-            how: 'Run Configuration',
+            name: configuration.name,
+            how: configuration.command,
             run: {
               name: configuration.name,
               saved: true,
@@ -267,37 +270,83 @@ const devScripts: Record<MobileApp['kind'], RegExp> = {
   [reactNative]: /\b(?:react-native|rnx-cli)\b.*\bstart\b/u,
 };
 
-// A project script that starts Metro for its app, which Play runs as a Run once it is saved.
+const otherPlatform =
+  /(?:^|\s)--(?:android|web)(?=\s|=|$)|\b(?:run:android|run-android)\b/u;
+
+const expoIosBuild = /^(?:npx\s+)?expo\s+run:ios(?:\s|$)/u;
+
+const scriptRank = (script: string): number =>
+  script === 'ios' ? 0 : script === 'start' ? 1 : 2;
+
+// A build script installs on the selected Simulator. Its Run serves Metro separately.
+function appScripts(
+  app: MobileApp,
+  checkoutPath: string,
+  taken: Set<string>,
+): Found[] {
+  const seen = new Set<string>();
+  const cwd = where(checkoutPath, app.folder);
+  const entries = Object.entries(app.scripts).sort(
+    ([left], [right]) => scriptRank(left) - scriptRank(right),
+  );
+
+  return entries.flatMap(([script, command]) => {
+    const build = app.kind === 'expo' && expoIosBuild.test(command);
+
+    if (
+      !/^[\w][\w.:-]*$/u.test(script) ||
+      /^(?:android|web)(?:$|[:-])/u.test(script) ||
+      otherPlatform.test(command) ||
+      (!build && !devScripts[app.kind].test(command)) ||
+      seen.has(command)
+    )
+      return [];
+
+    seen.add(command);
+    const invoke = `npm run ${script} --`;
+
+    return [
+      {
+        ready: false,
+        target: targetOf(
+          app,
+          { checkoutPath },
+          {
+            id: `script:${cwd}:${script}`,
+            source: 'script',
+            name: script,
+            how: command,
+            buildCommand: build
+              ? `${invoke} --no-bundler --device "$ARGO_DEVICE_UDID"`
+              : undefined,
+            run: {
+              name: freeName(taken, `${basename(app.folder)}-${script}`),
+              saved: false,
+              draft: {
+                command: build
+                  ? discoveredCommands[app.kind]
+                  : `${invoke} --port $PORT`,
+                cwd,
+                env: {},
+              },
+            },
+          },
+        ),
+      },
+    ];
+  });
+}
+
 function scripts({ checkoutPath, apps, file }: TargetSources): Found[] {
   const taken = new Set(file.configurations.map(({ name }) => name));
 
-  return apps.flatMap((app) =>
-    app.devClient
-      ? Object.entries(app.scripts)
-          .filter(([, command]) => devScripts[app.kind].test(command))
-          .map(([script]) => ({
-            ready: false,
-            target: targetOf(
-              app,
-              { checkoutPath },
-              {
-                id: `script:${where(checkoutPath, app.folder)}:${script}`,
-                source: 'script',
-                how: 'package.json script',
-                run: {
-                  name: freeName(taken, `${basename(app.folder)}-${script}`),
-                  saved: false,
-                  draft: {
-                    command: `npm run ${script} -- --port $PORT`,
-                    cwd: where(checkoutPath, app.folder),
-                    env: {},
-                  },
-                },
-              },
-            ),
-          }))
-      : [],
-  );
+  return apps
+    .filter(({ devClient }) => devClient)
+    .flatMap((app) => appScripts(app, checkoutPath, taken))
+    .sort(
+      ({ target: left }, { target: right }) =>
+        Number(right.id.endsWith(':ios')) - Number(left.id.endsWith(':ios')),
+    );
 }
 
 const discoveredCommands: Record<MobileApp['kind'], string> = {
@@ -320,7 +369,7 @@ function discovered({ checkoutPath, apps, file }: TargetSources): Found[] {
         {
           id: `found:${where(checkoutPath, app.folder)}`,
           source: 'discovered',
-          how: 'found by looking, not run before',
+          how: discoveredCommands[app.kind],
           run: {
             name: freeName(
               taken,

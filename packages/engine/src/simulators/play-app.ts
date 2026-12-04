@@ -253,7 +253,12 @@ class AppPlay {
     const { checkout, target } = this.start;
 
     if (!target.run.saved)
-      await this.ports.saver.save(checkout, target.run, target.kind);
+      await this.ports.saver.save(
+        checkout,
+        target.run,
+        target.kind,
+        target.buildCommand,
+      );
 
     const result = await this.ports.runs.start(checkout, target.run.name);
 

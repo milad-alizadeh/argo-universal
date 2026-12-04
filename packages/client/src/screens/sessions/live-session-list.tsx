@@ -214,6 +214,8 @@ export const LiveSessionList = memo(function LiveSessionList(
 
   return (
     <>
+      {/* iOS finds the scroll view through the first native child. The Server sources mount alert anchors. */}
+      <SessionListView {...listView} />
       <ServerSessionsSource serverId={lookingAt} {...sources} />
       {AnotherServer &&
         others.map(({ id }) => (
@@ -221,7 +223,6 @@ export const LiveSessionList = memo(function LiveSessionList(
             <ServerSessionsSource serverId={id} {...sources} />
           </AnotherServer>
         ))}
-      <SessionListView {...listView} />
     </>
   );
 });

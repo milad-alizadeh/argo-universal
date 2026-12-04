@@ -8,6 +8,7 @@ import {
   AppScreen,
   agentDriving,
   chooseApp,
+  oneApp,
   installedBuild,
   metroFailed,
   metroStopped,
@@ -91,6 +92,8 @@ export const ReconnectingLong: Story = {
 };
 
 export const ChooseApp: Story = { args: withStatus(chooseApp) };
+
+export const OneApp: Story = { args: withStatus(oneApp) };
 
 export const MetroStopped: Story = { args: withStatus(metroStopped) };
 

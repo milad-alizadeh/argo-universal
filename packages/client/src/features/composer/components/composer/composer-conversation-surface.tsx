@@ -6,20 +6,27 @@ import { useContext, type ComponentProps, type JSX } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { ComposerFeedBlur } from '#lib/product/composer-cover';
-import { ComposerAgentModelControl } from '../composer-configuration/agent-model-control';
+import {
+  ComposerAgentModelControl,
+  ComposerModeControl,
+} from '../composer-configuration/composer-configuration';
 import { ComposerStatusControls } from '../composer-status/composer-status';
 import { ComposerActionsSheet } from './composer-actions-sheet';
 import { ComposerAndroidCallSlot } from './composer-android-call-slot';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
 import { conversationHasDraft } from './composer-conditions';
-import { composerFieldControlSize } from './composer-control-sizes';
+import {
+  composerFieldControlSize,
+  conversationControlGap,
+} from './composer-control-sizes';
 import { ComposerCallPointer } from './composer-conversation-pointer';
 import { ComposerDraftScroll } from './composer-draft-scroll';
 import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
-import { microphoneOf } from './composer-mute-buttons';
+import { microphoneOf, speakerOf } from './composer-mute-buttons';
 import { sendButtonAction } from './composer-primary-action';
+import { ComposerAttachmentOrCancel } from './composer-queue-cancel';
 import type { ComposerConversation } from './composer-types';
 
 interface ConversationSurfaceProps {
@@ -32,16 +39,14 @@ interface ConversationSurfaceProps {
 
 const fadeDuration = 150;
 
-const startDiameter = 32;
-
 const enter = FadeIn.duration(fadeDuration).reduceMotion(ReduceMotion.Never);
 
 const geometry = {
   ios: {
     padding: 'pl-0.5 pr-px',
     gap: 'gap-1.5',
-    gapWidth: 6,
-    call: 46,
+    gapWidth: conversationControlGap,
+    call: composerFieldControlSize.hitSize,
   },
   android: {
     padding: 'pl-0.5 pr-0.5',
@@ -63,9 +68,10 @@ export function ConversationComposerSurface(
       layout.sendState !== 'conversation' &&
       !layout.callPointer);
 
-  const trailingWidth =
-    size.call +
-    (conversation?.kind === 'connected' ? size.call + size.gapWidth : 0);
+  const muteCount = platform === 'ios' && layout.wide ? 2 : 1;
+  const trailingSlots = conversation?.kind === 'connected' ? muteCount : 0;
+
+  const trailingWidth = size.call + trailingSlots * (size.call + size.gapWidth);
 
   return (
     <View
@@ -86,7 +92,7 @@ export function ConversationComposerSurface(
         </ComposerAndroidCallSlot>
       ) : (
         !composing &&
-        (props.ownsPrimary ? (
+        (props.ownsPrimary && !layout.callPointer ? (
           <View pointerEvents="none" style={{ width: trailingWidth }} />
         ) : (
           <CallButtons {...props} />
@@ -101,6 +107,9 @@ type DraftProps = ConversationSurfaceProps & { composing: boolean };
 function ConversationField(props: DraftProps): JSX.Element {
   const blur = useContext(ComposerFeedBlur);
 
+  const expanded =
+    props.platform === 'ios' && props.layout.props.draft.attachments.length > 0;
+
   const content = (
     <>
       {blur}
@@ -111,14 +120,15 @@ function ConversationField(props: DraftProps): JSX.Element {
   return (
     <View
       className={cn(
-        'min-h-0 min-w-0 flex-1 shrink overflow-hidden rounded-full',
+        'min-h-0 min-w-0 flex-1 shrink overflow-hidden',
+        expanded ? 'rounded-sheet' : 'rounded-full',
         props.platform === 'android' && 'border border-border',
         props.platform === 'android' &&
           (props.composing ? 'bg-card/80' : 'bg-card'),
       )}
     >
       {props.platform === 'ios' && !props.ownsPrimary ? (
-        <LiquidGlass corners="pill" clear>
+        <LiquidGlass corners={expanded ? 'sheet' : 'pill'} clear>
           {content}
         </LiquidGlass>
       ) : (
@@ -128,12 +138,8 @@ function ConversationField(props: DraftProps): JSX.Element {
   );
 }
 
-function ConversationDraft({
-  platform,
-  layout,
-  field,
-  composing,
-}: DraftProps): JSX.Element {
+function ConversationDraft(props: DraftProps): JSX.Element {
+  const { platform, layout, field, composing } = props;
   const { draft } = layout.props;
   const size = geometry[platform];
   const hasAttachments = draft.attachments.length > 0;
@@ -146,13 +152,16 @@ function ConversationDraft({
         className={cn('min-w-0 flex-row items-center', size.padding)}
         style={{ minHeight: size.call }}
       >
-        <ComposerActionsSheet {...layout} conversation />
+        {layout.props.queueEdit ? (
+          <ComposerAttachmentOrCancel {...layout} />
+        ) : (
+          <ComposerActionsSheet {...layout} conversation />
+        )}
         <View className="min-w-0 flex-1 py-2">
           <RichTextarea
             {...field}
             // Reveal the first native glyph in the commit that removes the call controls.
             hideNativeText={platform === 'android' && !composing}
-            strongPlaceholder={platform === 'ios'}
             scrollWithParent={hasAttachments}
           />
         </View>
@@ -162,6 +171,12 @@ function ConversationDraft({
           onAccept={layout.field.insertWord}
         />
         <ConversationAgentControl {...layout} />
+        {layout.props.queueEdit && layout.props.configuration && (
+          <ComposerModeControl
+            configuration={layout.props.configuration}
+            disabled={layout.inactive}
+          />
+        )}
         {(platform === 'android' || composing) && (
           <ConversationSend
             platform={platform}
@@ -234,8 +249,13 @@ function CallButtons({
   layout,
 }: ConversationSurfaceProps): JSX.Element {
   const size = geometry[platform];
-  const action = sendButtonAction(layout, false);
-  const diameter = conversation?.kind === 'start' ? startDiameter : size.call;
+  const compact = platform === 'ios' || conversation?.kind === 'start';
+
+  const insetCircle = {
+    diameter: compact ? composerFieldControlSize.diameter : size.call,
+    hitSize: size.call,
+    material: platform === 'ios' ? 'clear' : 'solid',
+  } as const;
 
   return (
     <Animated.View
@@ -244,50 +264,60 @@ function CallButtons({
       className={cn('shrink-0 flex-row items-center', size.gap)}
     >
       {conversation?.kind === 'connected' && (
-        <ConversationMicrophone
+        <ConversationMute
           platform={platform}
-          conversation={conversation}
+          control={microphoneOf(conversation.mutes)}
         />
       )}
+      {platform === 'ios' &&
+        layout.wide &&
+        conversation?.kind === 'connected' && (
+          <ConversationMute
+            platform={platform}
+            control={speakerOf(conversation.mutes)}
+          />
+        )}
       {layout.callPointer ? (
-        <ComposerCallPointer elsewhere={layout.callPointer} inset />
+        <ComposerCallPointer
+          elsewhere={layout.callPointer}
+          inset
+          insetCircle={insetCircle}
+        />
       ) : (
         <IconButton
-          {...action}
+          {...sendButtonAction(layout, false)}
           size={platform === 'ios' ? 'sm' : 'md'}
-          insetCircle={{
-            diameter,
-            hitSize: size.call,
-            material: platform === 'ios' ? 'dark-glass' : 'solid',
-          }}
+          insetCircle={insetCircle}
         />
       )}
     </Animated.View>
   );
 }
 
-function ConversationMicrophone({
+function ConversationMute({
   platform,
-  conversation,
+  control,
 }: {
   platform: ConversationSurfaceProps['platform'];
-  conversation: Extract<ComposerConversation, { kind: 'connected' }>;
+  control: ReturnType<typeof microphoneOf>;
 }): JSX.Element {
-  const mic = microphoneOf(conversation.mutes);
   const glass = platform === 'ios';
-  const androidMaterial = mic.muted ? 'solid-danger' : 'tonal';
+  const androidMaterial = control.muted ? 'solid-danger' : 'tonal';
 
   return (
     <IconButton
-      accessibilityLabel={mic.label}
-      accessibilityState={{ selected: mic.muted }}
-      testID={mic.id}
-      icon={mic.icon}
+      accessibilityLabel={control.label}
+      accessibilityState={{ selected: control.muted }}
+      testID={control.id}
+      icon={control.icon}
       size={glass ? 'sm' : 'md'}
-      danger={glass && mic.muted}
-      onPress={mic.onPress}
+      danger={glass && control.muted}
+      onPress={control.onPress}
       insetCircle={{
-        diameter: geometry[platform].call,
+        diameter: glass
+          ? composerFieldControlSize.diameter
+          : geometry.android.call,
+        hitSize: geometry[platform].call,
         material: glass ? 'clear' : androidMaterial,
       }}
     />

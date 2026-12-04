@@ -3,6 +3,7 @@ import {
   runningCompactionStatus,
   type ToolCallUpdate,
 } from '@repo/contracts';
+import { recordedFeedMocks } from '@repo/mocks/app';
 import { describe, expect, it } from 'vitest';
 import { compactionStates } from '../../../../mocks/feed-paper';
 import type { FeedViewItem } from './feed-view';
@@ -172,5 +173,31 @@ describe('shownLiveHeader', () => {
 
       expect(shownLiveHeader([item, steered], other)).toBe(other);
     });
+  });
+});
+
+// A streaming answer already shows the Agent at work; Working would only be pushed down below it line by line.
+describe('shownLiveHeader below a streaming answer', () => {
+  const answer = recordedFeedMocks
+    .flatMap((mock) => mock.rows)
+    .find((row) => row.sessionUpdate === 'agent_message');
+
+  if (!answer) throw new Error('Recording needs an answer');
+
+  const streaming: FeedViewItem = {
+    type: 'row',
+    row: { ...answer, state: 'open' },
+  };
+
+  it('hides Working while the answer streams', () => {
+    expect(shownLiveHeader([streaming], header({ type: 'working' }))).toBe(
+      null,
+    );
+  });
+
+  it('keeps a retry, which names something else', () => {
+    const retry = header({ type: 'retry' }, 'Retrying in 5s');
+
+    expect(shownLiveHeader([streaming], retry)).toBe(retry);
   });
 });

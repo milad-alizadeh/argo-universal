@@ -1,16 +1,10 @@
+import { useAnimatedStyle } from '@repo/kit/animated-hooks';
 import { useCollapsibleHovered } from '@repo/kit/primitives/layout/collapsible';
 import type { ReactNode } from 'react';
 import type * as React from 'react';
 import { Platform, Text } from 'react-native';
-import Animated from 'react-native-reanimated';
-import {
-  piecesOf,
-  shimmered,
-  shimmerOpacity,
-  useBandSweep,
-  useShimmerHeld,
-  useShimmerStyle,
-} from './shimmer-sweep';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
+import { ShimmerSweep, shimmerOpacity, useSweep } from './shimmer-sweep';
 import { ShimmerText } from './shimmer-text';
 
 interface TitleProps {
@@ -18,88 +12,59 @@ interface TitleProps {
   chevron: ReactNode;
 }
 
-interface TitleSweep {
-  hovered: boolean;
-  held: boolean;
-  sweep: ReturnType<typeof useBandSweep>;
-}
+const labelClass = 'min-w-0 shrink type-body text-foreground';
 
-function useTitleSweep(text: string): TitleSweep {
+function WebShimmerDisclosureTitle({
+  text,
+  chevron,
+}: TitleProps): React.JSX.Element {
   const hovered = useCollapsibleHovered();
-  const held = useShimmerHeld();
-  const sweep = useBandSweep(held, text.length + 2);
+  const paused = useReducedMotion();
+  const progress = useSweep(paused);
+  const opacity = shimmerOpacity[hovered ? 'emphasized' : 'plain'];
+  const length = text.length;
 
-  return { hovered, held, sweep };
-}
+  const style = useAnimatedStyle(() => {
+    const bandHalfWidth = 8;
 
-interface LabelProps {
-  text: string;
-  state: TitleSweep;
-}
+    const position =
+      progress.get() * (length + 2 + bandHalfWidth * 2) - bandHalfWidth;
 
-function shimmerContent({ text, state }: LabelProps): React.ReactNode {
-  if (state.held) return text;
+    const share = Math.max(
+      0,
+      1 - Math.abs(length + 1 - position) / bandHalfWidth,
+    );
 
-  return shimmered({
-    pieces: piecesOf(text),
-    sweep: state.sweep,
-    emphasized: state.hovered,
-  });
-}
-
-function ShimmerLabel(props: LabelProps): React.JSX.Element {
-  if (Platform.OS === 'web') return <WebShimmerLabel {...props} />;
-
-  return <NativeShimmerLabel {...props} />;
-}
-
-function WebShimmerLabel(props: LabelProps): React.JSX.Element {
-  return (
-    <ShimmerText
-      text={props.text}
-      emphasized={props.state.hovered}
-      className="min-w-0 shrink type-body text-foreground"
-    />
-  );
-}
-
-function NativeShimmerLabel(props: LabelProps): React.JSX.Element {
-  return (
-    <Text
-      numberOfLines={1}
-      selectable={false}
-      className="min-w-0 shrink type-body text-foreground"
-    >
-      {shimmerContent(props)}
-    </Text>
-  );
-}
-
-function ShimmerChevron(
-  props: TitleProps & { state: TitleSweep },
-): React.JSX.Element {
-  const { text, chevron, state } = props;
-
-  const style = useShimmerStyle({
-    centre: text.length + 1,
-    sweep: state.sweep,
-    opacity: shimmerOpacity[state.hovered ? 'emphasized' : 'plain'],
-  });
-
-  return (
-    <Animated.View style={state.held ? undefined : style}>
-      {chevron}
-    </Animated.View>
-  );
-}
-
-export function ShimmerDisclosureTitle(props: TitleProps): React.JSX.Element {
-  const state = useTitleSweep(props.text);
+    return { opacity: opacity.resting + opacity.highlight * share };
+  }, [progress, length, opacity]);
 
   return (
     <>
-      <ShimmerLabel text={props.text} state={state} />
-      <ShimmerChevron {...props} state={state} />
+      <ShimmerText text={text} emphasized={hovered} className={labelClass} />
+      <Animated.View style={paused ? undefined : style}>
+        {chevron}
+      </Animated.View>
     </>
   );
 }
+
+function NativeShimmerDisclosureTitle({
+  text,
+  chevron,
+}: TitleProps): React.JSX.Element {
+  const hovered = useCollapsibleHovered();
+
+  return (
+    <ShimmerSweep emphasized={hovered} className="flex-row items-center gap-1">
+      <Text numberOfLines={1} selectable={false} className={labelClass}>
+        {text}
+      </Text>
+      {chevron}
+    </ShimmerSweep>
+  );
+}
+
+export const ShimmerDisclosureTitle =
+  Platform.OS === 'web'
+    ? WebShimmerDisclosureTitle
+    : NativeShimmerDisclosureTitle;

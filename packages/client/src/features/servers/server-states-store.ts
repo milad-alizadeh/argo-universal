@@ -3,6 +3,9 @@ import type { HeldServer } from './open-server-connections';
 
 export type ServerStates = ReadonlyMap<string, AppServerState>;
 
+export const hasConnectedServer = (states: ServerStates): boolean =>
+  [...states.values()].includes('connected');
+
 type HeldServers = ReadonlyMap<string, HeldServer>;
 
 const statesOf = (connections: HeldServers): ServerStates =>

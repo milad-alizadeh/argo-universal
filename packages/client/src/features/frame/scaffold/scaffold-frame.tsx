@@ -14,6 +14,7 @@ import {
   type InspectorBox,
   inspectorSurface,
 } from './inspector-glass';
+import { FrameBackdrop } from '../../../lib/product/frame-backdrop';
 import { isFramed } from './is-framed';
 import { ScaffoldBand } from './scaffold-band';
 import { InspectorTitleBar } from './scaffold-band-controls';
@@ -256,9 +257,11 @@ export function ScaffoldFrame({
 
   return (
     <View {...frameViewProps(parts)}>
-      {before}
-      <View className="min-w-0 flex-1">{children}</View>
-      {after}
+      <FrameBackdrop>
+        {before}
+        <View className="min-w-0 flex-1">{children}</View>
+        {after}
+      </FrameBackdrop>
     </View>
   );
 }

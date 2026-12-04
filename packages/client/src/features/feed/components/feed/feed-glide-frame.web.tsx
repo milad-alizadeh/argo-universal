@@ -38,9 +38,20 @@ function useMayGlide(follows: boolean): RefObject<boolean> {
   return may;
 }
 
-// A Feed shorter than its view grows downwards and moves nothing, so there is no jump to smooth.
-const hasScrolled = (list: FeedGlideFrameProps['list']): boolean =>
-  (list.current?.getState().scroll ?? 0) > 0;
+function glideDistance(
+  list: FeedGlideFrameProps['list'],
+  grown: number,
+): number {
+  const state = list.current?.getState();
+  if (!state || state.scrollLength <= 0) return 0;
+  if (state.scroll > 0) return grown;
+
+  // On the first overflow, only the part below the viewport makes the list scroll.
+  return Math.min(
+    grown,
+    Math.max(0, state.contentLength + grown - state.scrollLength),
+  );
+}
 
 /*
  * The frame around the Feed's list, which glides while the Feed follows text being written (ADR-0069). The list
@@ -61,8 +72,10 @@ export function FeedGlideFrame({
     (grown: number) => {
       const element = frame.current;
 
-      if (may.current && hasScrolled(list) && element instanceof HTMLElement)
-        element.animate(glideFrames(grown), timing);
+      if (!may.current || !(element instanceof HTMLElement)) return;
+
+      const distance = glideDistance(list, grown);
+      if (distance > 0) element.animate(glideFrames(distance), timing);
     },
     [list, may],
   );

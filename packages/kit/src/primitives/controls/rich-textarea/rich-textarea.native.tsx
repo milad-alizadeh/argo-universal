@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { useImperativeHandle, useRef } from 'react';
 import {
-  Text,
+  Platform,
   TextInput,
   useWindowDimensions,
   View,
@@ -50,7 +50,6 @@ const textFieldProps = ({
   disabled: _disabled,
   fieldClassName: _fieldClassName,
   autoFocus: _autoFocus,
-  strongPlaceholder: _strongPlaceholder,
   hideNativeText: _hideNativeText,
   references: _references,
   suggestions: _suggestions,
@@ -63,9 +62,10 @@ const textFieldProps = ({
 const plainFieldProps = (props: RichTextareaProps): TextInputProps => ({
   ...textFieldProps(props),
   editable: props.disabled !== true,
-  placeholderTextColorClassName: props.strongPlaceholder
-    ? 'accent-transparent'
-    : 'accent-muted-foreground/70 dark:accent-muted-foreground',
+  placeholderTextColorClassName:
+    Platform.OS === 'ios'
+      ? 'accent-placeholder/85'
+      : 'accent-muted-foreground/70 dark:accent-muted-foreground',
 });
 
 const fieldClassName = (props: RichTextareaProps): string =>
@@ -103,34 +103,8 @@ function PlainField({
   inputRef,
   fieldProps,
 }: PlainFieldProps): React.JSX.Element {
-  const input = (
+  return (
     <TextInput ref={inputRef} {...usePlainFieldProps(props)} {...fieldProps} />
-  );
-
-  if (!props.strongPlaceholder) return input;
-
-  return (
-    <View className="relative min-h-0 shrink">
-      {input}
-      {!props.value && <CenteredPlaceholder {...props} />}
-    </View>
-  );
-}
-
-function CenteredPlaceholder({
-  inlineSuggestion,
-  placeholder,
-}: RichTextareaProps): React.JSX.Element {
-  return (
-    <View
-      pointerEvents="none"
-      accessibilityElementsHidden
-      className="absolute inset-0 justify-center"
-    >
-      <Text className="type-control text-foreground" numberOfLines={1}>
-        {inlineSuggestion?.text ?? placeholder}
-      </Text>
-    </View>
   );
 }
 

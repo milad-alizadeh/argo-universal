@@ -268,6 +268,27 @@ it('asks which app when discovery finds more than one, and runs the one chosen',
   await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
 });
 
+it('shows a Run action without a chooser when one unsaved target fits', async () => {
+  const target = {
+    ...expoTarget,
+    run: { ...expoTarget.run, saved: false },
+  };
+  const { fake, simulators } = setup(false, [target]);
+
+  await simulators.select(checkout, { udid: iphone.udid });
+
+  await expect(phaseOf(simulators)).resolves.toMatchObject({
+    kind: 'metro-stopped',
+    unsaved: true,
+  });
+  expect(fake.calls).toEqual([]);
+
+  await simulators.play(checkout, { udid: iphone.udid });
+
+  expect(fake.calls).toContain(runStart);
+  await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
+});
+
 it('only brings an app to the front when it is already connected to this Metro', async () => {
   const { fake, simulators } = setup();
   fake.play.appConnected = true;

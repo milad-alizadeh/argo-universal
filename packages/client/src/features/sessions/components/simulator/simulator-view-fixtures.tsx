@@ -147,31 +147,31 @@ export const metroStopped: SimulatorStatus = {
   phase: { kind: 'metro-stopped', runName: 'expo' },
 };
 
+export const oneApp: SimulatorStatus = {
+  ...live,
+  phase: { kind: 'metro-stopped', runName: 'universal-app-ios', unsaved: true },
+};
+
 export const chooseApp: SimulatorStatus = {
   ...live,
   phase: {
     kind: 'choose',
     candidates: [
       {
-        id: 'run:mobile',
-        label: 'mobile · Expo',
-        kind: 'expo',
-        source: 'run-configuration',
-        detail: 'apps/mobile · Run Configuration',
-      },
-      {
-        id: 'script:ios',
-        label: 'ios script',
+        id: 'script:apps/universal-app:ios',
+        label: 'ios · universal-app · Expo',
         kind: 'expo',
         source: 'script',
-        detail: 'apps/mobile · package.json script',
+        detail:
+          'apps/universal-app · expo run:ios --port ${ARGO_EXPO_PORT:-8337}',
       },
       {
-        id: 'found:shop',
-        label: 'shop · Expo',
+        id: 'script:apps/universal-app:start',
+        label: 'start · universal-app · Expo',
         kind: 'expo',
-        source: 'discovered',
-        detail: 'apps/shop · found by looking, not run before',
+        source: 'script',
+        detail:
+          'apps/universal-app · expo start --port ${ARGO_EXPO_PORT:-8337}',
       },
     ],
   },

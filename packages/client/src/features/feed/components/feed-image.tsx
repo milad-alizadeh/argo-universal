@@ -44,8 +44,8 @@ interface ThumbnailProps extends ImageSourceProps {
 const thumbnailClassNames: Record<FeedImageSize, string> = {
   feed: 'h-21 w-30 rounded-lg',
   grid: 'h-21 w-full rounded-lg',
-  row: 'size-6 rounded-sm',
-  stack: 'size-5.5 rounded-sm border-2 border-card',
+  row: 'size-7.5 rounded-sm',
+  stack: 'size-7 rounded-sm border-2 border-card',
 };
 
 // Every image thumbnail draws a hairline over its edge, so a white image still shows where it ends.

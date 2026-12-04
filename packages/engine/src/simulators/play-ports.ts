@@ -104,6 +104,7 @@ export interface RunSaver {
     checkout: RunCheckout,
     run: MetroRun,
     kind: PlayTarget['kind'],
+    buildCommand?: string,
   ) => Promise<void>;
 }
 

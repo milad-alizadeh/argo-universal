@@ -15,7 +15,7 @@ export {
   useServerHistory,
 } from './server-history';
 
-export { type ServerStates } from './server-states-store';
+export { hasConnectedServer, type ServerStates } from './server-states-store';
 
 export { useAppServerStates } from './server-states';
 

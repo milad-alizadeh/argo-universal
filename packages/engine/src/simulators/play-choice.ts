@@ -9,26 +9,17 @@ interface Picked {
   ready: boolean;
 }
 
-/*
- * The app to open: the one chosen, else the only one found. A lone command not yet saved is asked about, unless Play was
- * pressed, since pressing Play is the person's say.
- */
+// An explicit choice wins. A single compatible target needs no chooser.
 function pickTarget(
   targets: Targets,
-  { chosen, play }: { chosen: string | null | undefined; play: boolean },
+  chosen: string | null | undefined,
 ): Picked | undefined {
-  const named = targets.find(({ target }) => target.id === chosen);
-
-  if (named) return named;
-
-  const [only] = targets;
-
-  return targets.length === 1 && only && (only.target.run.saved || play)
-    ? only
-    : void 0;
+  return (
+    targets.find(({ target }) => target.id === chosen) ??
+    (targets.length === 1 ? targets[0] : undefined)
+  );
 }
 
-// What the chooser lists: where each came from, never the command or paths of the Server Device.
 const candidatesOf = (targets: Targets): AppCandidate[] =>
   targets.map(({ target: { id, label, kind, source, detail } }) => ({
     id,
@@ -49,14 +40,18 @@ export function decideTarget(
   targets: Targets,
   request: { chosen: string | null | undefined; play: boolean },
 ): Decision {
-  const picked = pickTarget(targets, request);
+  const picked = pickTarget(targets, request.chosen);
 
   if (!picked)
     return { show: { kind: 'choose', candidates: candidatesOf(targets) } };
 
   if (!picked.ready && !request.play)
     return {
-      show: { kind: 'metro-stopped', runName: picked.target.run.name },
+      show: {
+        kind: 'metro-stopped',
+        runName: picked.target.run.name,
+        ...(picked.target.run.saved ? {} : { unsaved: true }),
+      },
     };
 
   return { target: picked.target };

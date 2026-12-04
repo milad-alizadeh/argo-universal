@@ -1,5 +1,4 @@
 import { Text } from '@repo/kit/primitives/content/text';
-import { PhonePill } from '@repo/kit/primitives/status/pill';
 import type * as React from 'react';
 import { Platform, View } from 'react-native';
 import {
@@ -37,17 +36,17 @@ export function ConversationEdge(
     );
   }
 
+  // The clock is a label, not a control, so it draws as plain text with no pill. Even-width digits in a fixed minimum keep the controls beside it still as it ticks.
   return (
-    <PhonePill
+    <Text
       testID="conversation-edge"
       accessible
-      focusable
-      role="group"
       accessibilityLabel={caption}
+      role="control"
+      tone={tone}
+      className="min-w-12 text-center tabular-nums"
     >
-      <Text role="control" tone={tone} aria-hidden>
-        {caption}
-      </Text>
-    </PhonePill>
+      {caption}
+    </Text>
   );
 }

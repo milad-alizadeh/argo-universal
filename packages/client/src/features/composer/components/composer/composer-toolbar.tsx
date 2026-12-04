@@ -1,8 +1,10 @@
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
+import { useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import { ConversationStartWave } from '../../../../lib/product/frame-backdrop';
 import {
   ComposerAgentModelControl,
   ComposerModeControl,
@@ -155,10 +157,31 @@ function PrimaryButton(layout: SendLayout): React.JSX.Element {
 
 function FadingButton(layout: SendLayout): React.JSX.Element {
   const fade = useCallGlyphFade(layout.sendState);
+  const [source, setSource] = useState<DOMRectReadOnly>();
+  const host = useRef<React.ComponentRef<typeof View>>(null);
+  const button = sendButtonProps(layout, false);
+
+  const start = (): void => {
+    if (host.current instanceof Element) {
+      setSource(host.current.getBoundingClientRect());
+    }
+    button.onPress?.();
+  };
 
   return (
-    <Animated.View style={fade}>
-      <IconButton {...sendButtonProps(layout, false)} />
+    <Animated.View ref={host} style={fade}>
+      <IconButton
+        {...button}
+        onPress={
+          web && layout.sendState === 'conversation' ? start : button.onPress
+        }
+      />
+      {source && (
+        <ConversationStartWave
+          source={source}
+          onFinish={() => setSource(undefined)}
+        />
+      )}
     </Animated.View>
   );
 }
@@ -170,10 +193,22 @@ function sendButtonProps(
   return {
     ...sendButtonAction(layout, phone),
     ...filledSendProps,
+    // Start and End are see-through glass like the mic and speaker beside them, not a solid white circle.
+    ...(web && callGlass(layout.sendState) && callEndProps),
     inset: usesPhoneComposer(layout.wide),
     'aria-busy': layout.sendState === 'sending',
   };
 }
+
+const inCall = (state: SendLayout['sendState']): boolean =>
+  state === 'end' || state === 'connecting';
+
+const web = Platform.OS === 'web';
+
+const callGlass = (state: SendLayout['sendState']): boolean =>
+  inCall(state) || state === 'conversation';
+
+const callEndProps = { variant: 'secondary', glass: true } as const;
 
 const filledSendProps = {
   variant: 'primary',

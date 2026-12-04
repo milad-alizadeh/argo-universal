@@ -8,7 +8,6 @@ import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
 import { ConversationComposerSurface } from './composer-conversation-surface';
 import { ComposerDraftScroll } from './composer-draft-scroll';
-import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
 import {
   NativeConversationActions,
@@ -73,27 +72,11 @@ export const ConversationComposerPreview = createContext<
 export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
   const preview = useContext(ConversationComposerPreview);
   const platform = preview ?? Platform.OS;
-  const conversation = props.layout.props.conversation;
-
-  const nativePhone =
-    props.phone &&
-    (platform === 'android' ||
-      (platform === 'ios' &&
-        (preview || (Platform.OS === 'ios' && !Platform.isPad)))) &&
-    !props.layout.props.queueEdit;
-
-  const compactVoice =
-    nativePhone &&
-    (platform === 'android' ||
-      conversationIsOpenHere(conversation) ||
-      conversation?.kind === 'start');
-
   const nativeGlass = useNativeConversationActionsAvailable();
+  const nativeActions = platform === 'ios' && !preview && nativeGlass;
 
-  const nativeActions =
-    nativePhone && platform === 'ios' && !preview && nativeGlass;
-
-  if (!compactVoice) return <StandardComposerSurface {...props} />;
+  if (platform !== 'ios' && platform !== 'android')
+    return <StandardComposerSurface {...props} />;
 
   return (
     <View className="relative w-full min-h-0 shrink">
@@ -101,7 +84,7 @@ export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
       <ConversationComposerSurface
         {...props}
         platform={platform}
-        conversation={conversation}
+        conversation={props.layout.props.conversation}
         ownsPrimary={nativeActions}
       />
     </View>

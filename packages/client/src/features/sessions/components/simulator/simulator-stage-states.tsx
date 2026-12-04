@@ -119,7 +119,21 @@ export function StartupFailure({
 }
 
 // A development build with no Metro: the Run to Play is named, and the Workbench leads to it.
-export function MetroStopped({ runName }: { runName: string }): ReactElement {
+export function MetroStopped({
+  runName,
+  onPlay,
+}: {
+  runName: string;
+  onPlay?: () => void;
+}): ReactElement {
+  if (onPlay)
+    return (
+      <View className="items-center gap-3 px-4">
+        <OnDark heading>{runName}</OnDark>
+        <Button label="Run" size="sm" onPress={onPlay} />
+      </View>
+    );
+
   return (
     <OnDark ink="quiet" heading>
       {`${runName} is stopped`}

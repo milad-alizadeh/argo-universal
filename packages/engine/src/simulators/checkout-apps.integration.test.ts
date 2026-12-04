@@ -142,8 +142,8 @@ it('finds an app in a monorepo and leads its development build to the Run that s
         ready: false,
         target: {
           source: 'run-configuration',
-          label: mobileLabel,
-          detail: 'apps/mobile · Run Configuration',
+          label: 'expo · mobile · Expo',
+          detail: 'apps/mobile · pnpm expo start --dev-client',
           scheme: 'exp+mobile',
           run: { name: 'expo', saved: true },
         },
@@ -188,7 +188,7 @@ it('offers a project script before looking, and a looked-for command last, each 
     {
       target: {
         source: 'script',
-        detail: 'apps/mobile · package.json script',
+        detail: 'apps/mobile · expo start --dev-client',
         run: { saved: false, draft: { cwd: mobileFolder } },
       },
     },
@@ -206,6 +206,27 @@ it('offers a project script before looking, and a looked-for command last, each 
   ]);
   // Nothing saved means no Run leads the toggle.
   expect(found?.metro).toBeUndefined();
+});
+
+it('offers distinct iOS Simulator scripts with ios first', async () => {
+  const path = await folder();
+
+  await mobileApp(path, {
+    dev: 'expo start --dev-client',
+    start: 'expo start --dev-client',
+    web: 'expo start --web',
+    android: 'expo start --android',
+    ios: 'expo run:ios',
+  });
+
+  const app = await finder().find(checkout(path));
+
+  expect(
+    app?.targets?.map(({ target }) => [target.label, target.detail]),
+  ).toEqual([
+    ['ios · mobile · Expo', 'apps/mobile · expo run:ios'],
+    ['start · mobile · Expo', 'apps/mobile · expo start --dev-client'],
+  ]);
 });
 
 it('lists every app found in the same source, so Argo asks rather than guesses', async () => {
@@ -351,7 +372,8 @@ it('finds the app in a monorepo’s workspace folders, whatever they are called'
     {
       target: {
         bundleId: 'dev.example.phone',
-        detail: 'clients/phone · found by looking, not run before',
+        detail:
+          'clients/phone · npx --no-install react-native start --port $PORT',
         run: { draft: { cwd: 'clients/phone' } },
       },
     },

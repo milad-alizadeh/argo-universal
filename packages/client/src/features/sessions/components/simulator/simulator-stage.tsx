@@ -58,7 +58,12 @@ function Message({
         />
       );
     case 'metro-stopped':
-      return <MetroStopped runName={phase.runName} />;
+      return (
+        <MetroStopped
+          runName={phase.runName}
+          onPlay={phase.unsaved ? onPlay : undefined}
+        />
+      );
     default:
       return null;
   }
