@@ -3,6 +3,7 @@ import {
   type AgentAuthTerminalFrame,
   type AgentAuthTerminalInput,
 } from '@repo/contracts';
+import { waitForTerminalExit } from '../../lib/terminal-match';
 import type {
   AgentLaunch,
   LaunchLoginTerminal,
@@ -102,14 +103,23 @@ export class AuthTerminal {
   private waitForResult({
     launch,
     methodId,
+    signal,
   }: TerminalRun): Promise<TerminalResult> {
+    const settled = new AbortController();
+    const pending = AbortSignal.any([signal, settled.signal]);
+    const matched = this.matchOutput(terminalSuccessPatterns(launch, methodId));
+
     return Promise.race([
       this.requireChild().exited,
-      this.matchOutput(terminalSuccessPatterns(launch, methodId)),
+      matched.then(async (): Promise<'matched'> => {
+        await waitForTerminalExit(pending);
+
+        return 'matched';
+      }),
       this.overflow.promise,
-    ]);
+    ]).finally(() => settled.abort());
   }
-  private matchOutput(patterns: readonly string[]): Promise<'matched'> {
+  private matchOutput(patterns: readonly string[]): Promise<void> {
     return new Promise((resolve) => {
       if (!patterns.length) return;
 
@@ -117,8 +127,7 @@ export class AuthTerminal {
         if (!patterns.some((pattern) => this.output.includes(pattern))) return;
 
         this.checkOutput = undefined;
-        // A program that exits with its final output is judged by that exit.
-        queueMicrotask(() => resolve('matched'));
+        resolve();
       };
 
       this.checkOutput();

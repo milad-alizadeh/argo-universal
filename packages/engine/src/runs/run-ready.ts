@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { RunConfigurationStatus, RunStartResult } from '@repo/contracts';
+import { waitForTerminalExit } from '../lib/terminal-match';
 import type { LiveRun } from './live-run';
 import { readRunOutputTail } from './run-output';
 import { portListening } from './run-ports';
@@ -52,7 +53,12 @@ export async function watchReadiness(
   const matched = run.whenOutputMatches();
 
   if (matched) {
-    await Promise.race([matched, run.whenEnded()]);
+    const settled = new AbortController();
+
+    await Promise.race([
+      matched.then(() => waitForTerminalExit(settled.signal)),
+      run.whenEnded(),
+    ]).finally(() => settled.abort());
 
     if (current() && !run.whenReleased()) await markReady();
 

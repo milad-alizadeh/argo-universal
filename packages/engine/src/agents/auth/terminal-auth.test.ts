@@ -1,4 +1,7 @@
-import { setImmediate as nextTurn } from 'node:timers/promises';
+import {
+  setTimeout as delay,
+  setImmediate as nextTurn,
+} from 'node:timers/promises';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import type {
   AgentLaunch,
@@ -102,7 +105,7 @@ it.each([
   { phase: 'during launch', early: true },
   { phase: 'after launch', early: false },
 ])(
-  'completes sign-in from split output $phase without waiting for a timer',
+  'completes sign-in from split output $phase without waiting for the polling interval',
   async ({ early }) => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     onTestFinished(() => void vi.useRealTimers());
@@ -127,7 +130,7 @@ it.each([
 
     const completed = await Promise.race([
       run.then(() => true),
-      nextTurn(false),
+      delay(500, false, { ref: false }),
     ]);
 
     // Let the old polling implementation exit too, so a failing assertion leaves no terminal running.
