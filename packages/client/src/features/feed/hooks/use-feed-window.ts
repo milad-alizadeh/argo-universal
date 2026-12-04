@@ -14,6 +14,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import { useTRPCClient } from '#features/connection';
+import { useServerScope } from '#lib/product/server-scope';
 import {
   feedKey,
   feedPageSize,
@@ -83,15 +84,17 @@ export function useFeedWindow(
   { cacheId = '', readPage, readsPage = true }: FeedWindowOptions,
 ): FeedWindow {
   const queryClient = useQueryClient();
+  const serverId = useServerScope().id;
 
   const query = useQuery<FeedState>({
     ...feedQueryDefaults,
-    queryKey: feedKey(cacheId),
+    queryKey: feedKey(serverId, cacheId),
     queryFn: async (): Promise<FeedState> => {
       const page = await readPage({ direction: 'tail' });
 
       return mergeNewestPage(
-        queryClient.getQueryData<FeedState>(feedKey(cacheId)) ?? emptyFeed,
+        queryClient.getQueryData<FeedState>(feedKey(serverId, cacheId)) ??
+          emptyFeed,
         page,
       );
     },
@@ -100,7 +103,7 @@ export function useFeedWindow(
 
   const { data: snapshot = null } = useQuery<SessionSnapshot | null>({
     ...snapshotQueryDefaults,
-    queryKey: snapshotKey(cacheId),
+    queryKey: snapshotKey(serverId, cacheId),
     queryFn: skipToken,
   });
 
@@ -118,11 +121,13 @@ export function useOlderHistory(
   readPage: FeedPageReader,
 ): UseMutationResult<void, Error, void> {
   const queryClient = useQueryClient();
+  const serverId = useServerScope().id;
 
   return useMutation({
     mutationFn: async (): Promise<void> => {
       const { epoch, hasOlder, startCursor } =
-        queryClient.getQueryData<FeedState>(feedKey(cacheId)) ?? emptyFeed;
+        queryClient.getQueryData<FeedState>(feedKey(serverId, cacheId)) ??
+        emptyFeed;
 
       if (epoch === null || !hasOlder || startCursor === null) return;
 
@@ -133,7 +138,7 @@ export function useOlderHistory(
       });
 
       queryClient.setQueryData<FeedState>(
-        feedKey(cacheId),
+        feedKey(serverId, cacheId),
         (held = emptyFeed) => mergeOlderPage(held, page),
       );
     },

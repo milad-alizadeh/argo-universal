@@ -1,5 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  type UseQueryOptions,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useServerScope } from '#lib/product/server-scope';
+import { serverKey } from '../../../lib/product/server-key';
 
 const storageKey = 'follow-up-suggestions';
 
@@ -25,12 +32,15 @@ export function saveFollowUpSuggestions(enabled: boolean): void {
     );
 }
 
-const preference = queryOptions({
-  queryKey: ['follow-up-suggestions'],
-  queryFn: loadFollowUpSuggestions,
-  staleTime: Infinity,
-  networkMode: 'always',
-});
+const preference = (
+  serverId: string,
+): UseQueryOptions<boolean, Error, boolean, readonly unknown[]> =>
+  queryOptions({
+    queryKey: serverKey(serverId, 'follow-up-suggestions'),
+    queryFn: loadFollowUpSuggestions,
+    staleTime: Infinity,
+    networkMode: 'always',
+  });
 
 type FollowUpPreference = {
   enabled: boolean | undefined;
@@ -39,12 +49,13 @@ type FollowUpPreference = {
 
 export function useFollowUpSuggestionsPreference(): FollowUpPreference {
   const client = useQueryClient();
-  const { data } = useQuery(preference);
+  const options = preference(useServerScope().id);
+  const { data } = useQuery(options);
 
   return {
     enabled: data,
     choose: (enabled) => {
-      client.setQueryData(preference.queryKey, enabled);
+      client.setQueryData(options.queryKey, enabled);
       saveFollowUpSuggestions(enabled);
     },
   };

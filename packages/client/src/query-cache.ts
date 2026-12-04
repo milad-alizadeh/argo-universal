@@ -6,6 +6,7 @@ import {
   snapshotKeyPrefix,
   snapshotQueryDefaults,
 } from './features/feed/api/feed-query';
+import { treesKey } from './features/plugins/utils/page-keys';
 import { keptForMs } from './kept-for';
 
 const minuteMs = 60_000,
@@ -44,14 +45,15 @@ export function keepServerLists(queryClient: QueryClient, trpc: TRPC): void {
     });
 }
 
-export function createQueryClient(): QueryClient {
+// The App's cache for one Server: every default is named by that Server's keys.
+export function createQueryClient(serverId: string): QueryClient {
   const client = new QueryClient();
 
-  client.setQueryDefaults(['pluginPageTree'], { gcTime: pageTreesKeptFor });
+  client.setQueryDefaults(treesKey(serverId), { gcTime: pageTreesKeptFor });
 
   // A Feed is kept current by its subscription, so it is never stale on a clock.
-  client.setQueryDefaults(feedKeyPrefix, feedQueryDefaults);
-  client.setQueryDefaults(snapshotKeyPrefix, snapshotQueryDefaults);
+  client.setQueryDefaults(feedKeyPrefix(serverId), feedQueryDefaults);
+  client.setQueryDefaults(snapshotKeyPrefix(serverId), snapshotQueryDefaults);
 
   return client;
 }
