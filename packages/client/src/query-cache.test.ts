@@ -45,6 +45,18 @@ it('keeps a Plugin page tree in memory far longer than the default five minutes 
   expect(kept.gcTime).toBeGreaterThanOrEqual(60 * minuteMs);
 });
 
+const pluginReads = [
+  [
+    'Plugin catalog',
+    (trpc: Procedures): ScreenQuery => trpc.plugin.list.queryOptions(),
+  ],
+  [
+    'Plugin declarations',
+    (trpc: Procedures): ScreenQuery =>
+      trpc.plugins.declared.queryOptions({ slotId: sessionHeaderSlotId }),
+  ],
+] as const;
+
 describe('a kept Server list', () => {
   // Each list is read as its screen reads it, so the times are those the screen's own query gets.
   const kept = [
@@ -69,6 +81,7 @@ describe('a kept Server list', () => {
       'System info',
       (trpc: Procedures): ScreenQuery => trpc.system.info.queryOptions(),
     ],
+    ...pluginReads,
   ] as const;
 
   it.each(kept)(
@@ -100,26 +113,13 @@ describe('a kept Server list', () => {
   });
 });
 
-const pluginReads = [
-  [
-    'Plugin catalog',
-    (trpc: TRPC): QueryKey => trpc.plugin.list.queryOptions().queryKey,
-  ],
-  [
-    'Plugin declarations',
-    (trpc: TRPC): QueryKey =>
-      trpc.plugins.declared.queryOptions({ slotId: sessionHeaderSlotId })
-        .queryKey,
-  ],
-] as const;
-
 type PluginScreenQuery = {
   client: QueryClient;
   trpc: TRPC;
   options: { queryKey: QueryKey; queryFn: Mock<() => Promise<string>> };
 };
 
-describe.each(pluginReads)('%s', (_name, keyOf) => {
+describe.each(pluginReads)('%s', (_name, read) => {
   function screenQuery(): PluginScreenQuery {
     const client = createQueryClient();
     const trpc = procedures(client);
@@ -127,7 +127,7 @@ describe.each(pluginReads)('%s', (_name, keyOf) => {
     onTestFinished(() => client.clear());
 
     const queryFn = vi.fn<() => Promise<string>>(async () => 'original');
-    const options = { queryKey: keyOf(trpc), queryFn };
+    const options = { queryKey: read(trpc).queryKey, queryFn };
 
     return { client, trpc, options };
   }
