@@ -78,6 +78,67 @@ export const PagesOlderRows: Story = {
   },
 };
 
+async function expectDrawnRows(scroll: HTMLElement): Promise<void> {
+  const viewport = scroll.getBoundingClientRect();
+
+  const rows = within(scroll)
+    .queryAllByTestId('feed-column')
+    .map((row) => row.getBoundingClientRect())
+    .filter(
+      (row) =>
+        row.height > 0 &&
+        row.top < viewport.bottom &&
+        row.bottom > viewport.top,
+    )
+    .sort((a, b) => a.top - b.top);
+
+  await expect(rows.length).toBeGreaterThan(0);
+  await expect(
+    rows.every(
+      (row, index) => (rows[index - 1]?.bottom ?? row.top) - row.top < 1,
+    ),
+  ).toBe(true);
+}
+
+export const KeepsRowsDrawnDuringFastReversals: Story = {
+  render: (args) => (
+    <PagedFeed {...args} rows={longRows} pageLength={longRows.length} />
+  ),
+  play: async ({ canvas }) => {
+    await settleLayout('phone');
+    const scroll = await canvas.findByTestId(feedScrollId);
+    await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true));
+
+    let highestOffset = scroll.scrollTop;
+    let lowestOffset = scroll.scrollTop;
+    let movedDown = false;
+
+    for (const fraction of [0.8, 0.2, 0.65, 0.3, 0.9, 0.4, 1]) {
+      const start = scroll.scrollTop;
+
+      scroll.scrollTo({
+        top: scroll.scrollHeight * fraction,
+        behavior: 'smooth',
+      });
+
+      // Sample each reversal, including frames before the scroll finishes.
+      for (let sample = 0; sample < 16; sample += 1) {
+        await afterTwoFrames();
+        await expectDrawnRows(scroll);
+
+        highestOffset = Math.max(highestOffset, scroll.scrollTop);
+        lowestOffset = Math.min(lowestOffset, scroll.scrollTop);
+        movedDown ||= scroll.scrollTop - start > scroll.clientHeight;
+      }
+    }
+
+    await expect(highestOffset - lowestOffset).toBeGreaterThan(
+      scroll.clientHeight,
+    );
+    await expect(movedDown).toBe(true);
+  },
+};
+
 export const KeepsPlaceWhenOlderRowsLoad: Story = {
   render: (args) => <PagedFeed {...args} rows={longRows} holdOlderPages />,
   play: async ({ canvas }) => {

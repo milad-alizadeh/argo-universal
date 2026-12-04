@@ -137,10 +137,22 @@ export const emptySession = openSessionProps(
 // Every recording in turn, so the Feed scrolls.
 export const longSession = openSessionProps({
   ...editAndCommand,
-  rows: recordedFeedMocks.flatMap((mock, copy) =>
-    mock.rows.map((row) => copiedRow(row, copy)),
+  rows: copyRecordings(recordedFeedMocks),
+});
+
+// Several screens in either direction for fast fling and reversal checks.
+export const fastFlingSession = openSessionProps({
+  ...editAndCommand,
+  rows: copyRecordings(
+    Array.from({ length: 7 }, () => recordedFeedMocks).flat(),
   ),
 });
+
+function copyRecordings(recordings: typeof recordedFeedMocks): SessionUpdate[] {
+  return recordings.flatMap((mock, copy) =>
+    mock.rows.map((row) => copiedRow(row, copy)),
+  );
+}
 
 // One recording's row as its `copy`th copy, with ids and positions after the copies before it.
 function copiedRow(row: SessionUpdate, copy: number): SessionUpdate {
