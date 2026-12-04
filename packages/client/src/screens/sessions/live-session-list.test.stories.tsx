@@ -224,12 +224,25 @@ export const SameProjectOnTwoPairedServers: Story = {
 
 const selectedAttribute = 'aria-selected';
 
+export const HidesTabsWithOneServer: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const canvas = await openedList(
+      mount,
+      canvasElement,
+      liveSessionListFixture(),
+    );
+
+    await expect(canvas.queryByRole('tablist', { name: 'Servers' })).toBeNull();
+  },
+};
+
 export const FiltersSessionsByServer: Story = {
   play: async ({ mount, canvasElement }) => {
     await mount(<TwoServerSessionListPreview fixture={twoServerFixture()} />);
     const canvas = within(canvasElement);
     const all = await canvas.findByRole('tab', { name: /^All$/ });
     const mini = await canvas.findByRole('tab', { name: /^Mac mini/ });
+    const local = await canvas.findByRole('tab', { name: /^This computer/ });
 
     const remoteRow = await canvas.findByRole('button', {
       name: /Research · GPT-Live voice accent, Mac mini/,
@@ -254,6 +267,13 @@ export const FiltersSessionsByServer: Story = {
     await expect(await canvas.findByText(miniSession.title)).toBeVisible();
     await waitFor(() =>
       expect(canvas.queryAllByText(firstTitle)).toHaveLength(0),
+    );
+
+    await userEvent.click(local);
+    await expect(local).toHaveAttribute(selectedAttribute, 'true');
+    await expect(await canvas.findAllByText(firstTitle)).not.toHaveLength(0);
+    await waitFor(() =>
+      expect(canvas.queryByText(miniSession.title)).toBeNull(),
     );
 
     await userEvent.keyboard('{Home}');

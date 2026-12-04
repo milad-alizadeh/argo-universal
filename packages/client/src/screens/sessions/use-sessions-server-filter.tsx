@@ -7,7 +7,7 @@ import {
   useAppServerStates,
 } from '#features/servers';
 import { SessionsServerTabs } from '#features/sessions';
-import { useServerScope } from '#lib/product/server-scope';
+import { ownServerName, useServerScope } from '#lib/product/server-scope';
 
 function useTabConnectionStates(serverId: string): ServerStates {
   const states = useAppServerStates();
@@ -21,7 +21,7 @@ function useTabConnectionStates(serverId: string): ServerStates {
 
 interface SessionsServerFilter {
   selected: string | null;
-  header: ReactElement;
+  header?: ReactElement;
 }
 
 export function useSessionsServerFilter(): SessionsServerFilter {
@@ -31,21 +31,29 @@ export function useSessionsServerFilter(): SessionsServerFilter {
   const [selected, select] = useState<string | null>(null);
 
   const servers = useMemo(
-    () => (catalog ?? [scope]).filter((server) => !server.serverDevice),
+    () =>
+      (catalog ?? [scope]).map(({ id, name, serverDevice }) => ({
+        id,
+        name: serverDevice ? ownServerName : name,
+      })),
     [catalog, scope],
   );
 
-  if (selected !== null && !servers.some(({ id }) => id === selected)) {
+  if (
+    selected !== null &&
+    (servers.length < 2 || !servers.some(({ id }) => id === selected))
+  ) {
     select(null);
   }
 
   const header = useMemo(
-    () => (
-      <SessionsServerTabs
-        {...{ servers, states, selected }}
-        onSelect={select}
-      />
-    ),
+    () =>
+      servers.length < 2 ? undefined : (
+        <SessionsServerTabs
+          {...{ servers, states, selected }}
+          onSelect={select}
+        />
+      ),
     [servers, states, selected],
   );
 

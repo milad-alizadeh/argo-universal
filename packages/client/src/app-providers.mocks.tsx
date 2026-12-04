@@ -114,10 +114,20 @@ function ProvidersMock(props: ProvidersMockProps): React.JSX.Element | null {
 
 // Looks at the Server this Device paired with, as the Servers page does.
 function LookAtKeptServerMock(): React.JSX.Element {
-  const { look } = useAppServers();
+  const { look, servers } = useAppServers();
 
   return (
-    <ButtonMock label="Look at Studio" onPress={() => look('studio-key')} />
+    <>
+      {servers
+        .filter((server) => !server.serverDevice)
+        .map(({ id, name }) => (
+          <ButtonMock
+            key={id}
+            label={`Look at ${name}`}
+            onPress={() => look(id)}
+          />
+        ))}
+    </>
   );
 }
 

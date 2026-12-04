@@ -14,6 +14,7 @@ import {
   useServerConnections,
 } from '#features/servers';
 import { PairedOperationRelay } from './features/servers/paired-operation-relay';
+import { usePairedServerNames } from './features/servers/paired-server-names';
 import { AnotherServer, LookedAtServer } from './looked-at-server';
 import { serversStoreHooks } from './servers-store-hooks';
 
@@ -65,6 +66,7 @@ function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
   const connections = useServerConnections(servers.servers, props.openServer);
 
   useRememberConnected(connections);
+  usePairedServerNames(connections, store.reportName);
 
   return (
     <ServersContext.Provider value={{ ...servers, ...serversActions(store) }}>

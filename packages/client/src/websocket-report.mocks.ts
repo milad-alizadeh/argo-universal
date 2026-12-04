@@ -1,4 +1,17 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
+
+export const pairedIp = '127.0.0.1';
+
+export const pairedPort = 7339;
+
+export const pairedComputerName = "Milad's Mac mini";
+
+const SystemInfoRequest = z.object({
+  id: z.number(),
+  method: z.literal('query'),
+  params: z.object({ path: z.literal('system.info') }),
+});
 
 export interface ConnectionReport {
   serverUrl: string;
@@ -67,7 +80,7 @@ export function subscribe(listener: () => void) {
   return (): boolean => listeners.delete(listener);
 }
 
-// Stands in for the Server's end of each WebSocket: it opens at once, answers PING, and never answers a request.
+// The mock at the typed address also serves its own name.
 class WebSocketMock extends EventTarget implements WebSocket {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
@@ -129,10 +142,35 @@ class WebSocketMock extends EventTarget implements WebSocket {
   }
 
   send(data: Parameters<WebSocket['send']>[0]): void {
+    if (
+      new URL(this.url).port === String(pairedPort) &&
+      typeof data === 'string' &&
+      data !== 'PING'
+    ) {
+      this.respondToSystemInfo(data);
+    }
+
     if (data !== 'PING') return;
     setTimeout(() => {
       if (this.readyState !== WebSocketMock.OPEN) return;
       this.dispatchEvent(new MessageEvent('message', { data: 'PONG' }));
+    });
+  }
+
+  private respondToSystemInfo(data: string): void {
+    const request = SystemInfoRequest.safeParse(JSON.parse(data));
+
+    if (!request.success) return;
+
+    const response = {
+      id: request.data.id,
+      result: { data: { name: pairedComputerName } },
+    };
+
+    queueMicrotask(() => {
+      this.dispatchEvent(
+        new MessageEvent('message', { data: JSON.stringify(response) }),
+      );
     });
   }
 

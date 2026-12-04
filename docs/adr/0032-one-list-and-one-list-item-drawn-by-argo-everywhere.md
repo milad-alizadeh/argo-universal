@@ -104,10 +104,12 @@ Owner amendment, 2026-11-25 (#2681). The iPad Sessions sidebar uses the shared d
 
 ## Proposed Sessions amendment
 
-Pending Milad's approval. The Sessions list opens on **All**, with one
-additional tab for each remote Server the App knows. Each Server tab shows the
-Connection state and filters Sessions to that Server. The active indicator
-moves between tabs using the kit's motion tokens on iOS, Android and desktop.
+Pending Milad's approval. The Sessions list shows tabs when the App knows more
+than one Server. **All** is selected by default. The App names its own Server
+**This computer** and uses the reported names of paired Servers. Each Server
+tab shows its Connection state and filters the list to that Server. Selecting
+a tab leaves the App looking at the same Server. The active indicator moves
+between tabs using the kit's motion tokens on iOS, Android and desktop.
 
 The tabs show Server names in place of labels on individual rows. A remote
 Session still includes its Server name in the row's accessibility label. Local
