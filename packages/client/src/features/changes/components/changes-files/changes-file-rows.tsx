@@ -64,6 +64,8 @@ export function ChangesRow({
   switch (item.kind) {
     case 'separator':
       return <SeparatorRow />;
+    case 'end':
+      return <View />;
     case 'header':
       return (
         <HeaderRow
