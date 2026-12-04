@@ -49,6 +49,15 @@ async function expectMatchingFieldControls(
   }
 }
 
+async function expectCallControlsVisible(
+  canvas: Parameters<NonNullable<Story['play']>>[0]['canvas'],
+): Promise<void> {
+  await waitFor(async () => {
+    await expect(canvas.getByTestId(endButtonId)).toBeVisible();
+    await expect(canvas.getByTestId(microphoneButtonId)).toBeVisible();
+  });
+}
+
 const typingTransition: NonNullable<Story['play']> = async ({
   canvas,
   userEvent,
@@ -70,8 +79,7 @@ const typingTransition: NonNullable<Story['play']> = async ({
 
   await userEvent.click(input);
   await expect(input).toHaveFocus();
-  await expect(mute).toBeVisible();
-  await expect(end).toBeVisible();
+  await expectCallControlsVisible(canvas);
   await expect(field.getBoundingClientRect().width).toBe(width);
 
   await userEvent.type(input, 'Y');
@@ -87,19 +95,12 @@ const typingTransition: NonNullable<Story['play']> = async ({
     expect(field.getBoundingClientRect().width).toBeGreaterThan(width),
   );
 
-  const callControlsAreVisible = async (): Promise<void> => {
-    await waitFor(async () => {
-      await expect(canvas.getByTestId(endButtonId)).toBeVisible();
-      await expect(canvas.getByTestId(microphoneButtonId)).toBeVisible();
-    });
-  };
-
   await userEvent.clear(input);
-  await callControlsAreVisible();
+  await expectCallControlsVisible(canvas);
 
   await userEvent.type(input, 'Send this');
   await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
-  await callControlsAreVisible();
+  await expectCallControlsVisible(canvas);
 };
 
 export const IosFieldWidensWhileTyping: Story = {

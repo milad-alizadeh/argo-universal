@@ -36,7 +36,7 @@ const edgeId = 'conversation-edge';
 export const StatusStaysInTheComposer: Story = {
   play: async ({ canvas }) => {
     await settleLayout(1440);
-    const edge = await canvas.findByRole('group', { name: '4:12' });
+    const edge = await canvas.findByLabelText('4:12');
     const column = canvas.getByTestId(composerColumnId);
 
     await expect(column).toContainElement(edge);
@@ -64,8 +64,8 @@ async function startAndEnd(canvas: Canvas): Promise<void> {
   await userEvent.click(
     await canvas.findByRole('button', { name: 'Start Conversation' }),
   );
-  await canvas.findByRole('group', { name: 'Connecting…' });
-  await canvas.findByRole('group', { name: /^\d+:\d\d$/ }, settled);
+  await canvas.findByLabelText('Connecting…');
+  await canvas.findByLabelText(/^\d+:\d\d$/, undefined, settled);
 
   const microphone = await canvas.findByRole('button', {
     name: 'Mute microphone',

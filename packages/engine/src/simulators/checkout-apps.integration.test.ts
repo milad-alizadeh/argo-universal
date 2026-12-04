@@ -210,7 +210,7 @@ it('offers a project script before looking, and a looked-for command last, each 
   expect(found?.metro).toBeUndefined();
 });
 
-it('offers distinct iOS Simulator scripts with ios first', async () => {
+it('offers distinct iOS Simulator scripts with the iOS build first', async () => {
   const path = await folder();
 
   await mobileApp(path, {
@@ -218,7 +218,11 @@ it('offers distinct iOS Simulator scripts with ios first', async () => {
     start: startDevClient,
     web: 'expo start --web',
     android: 'expo start --android',
-    ios: 'expo run:ios',
+    auto: 'expo start --ios',
+    help: 'echo "expo start"',
+    export: 'expo export --output-dir start',
+    device: 'expo run:ios --device "My iPhone"',
+    'build:simulator': 'pnpm exec expo run:ios',
   });
 
   const app = await finder().find(checkout(path));
@@ -226,7 +230,7 @@ it('offers distinct iOS Simulator scripts with ios first', async () => {
   expect(
     app?.targets?.map(({ target }) => [target.label, target.detail]),
   ).toEqual([
-    ['ios · mobile · Expo', 'apps/mobile · expo run:ios'],
+    ['build:simulator · mobile · Expo', 'apps/mobile · pnpm exec expo run:ios'],
     ['start · mobile · Expo', 'apps/mobile · expo start --dev-client'],
   ]);
 });

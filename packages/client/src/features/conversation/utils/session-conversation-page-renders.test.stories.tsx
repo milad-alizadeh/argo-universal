@@ -1,6 +1,5 @@
 import { nextFrames } from '@repo/kit/mocks/next-frames';
 import { renderCounter } from '@repo/kit/mocks/render-counts';
-import { phoneInset } from '@repo/kit/mocks/story-layout';
 import { Text } from '@repo/kit/primitives/content/text';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
@@ -76,15 +75,13 @@ export const GlowDoesNotRenderWhileTheSessionUpdates: Story = {
   render: (args) => <TickingSession {...args} />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     await canvas.findByText('Feed after 0 s');
-    const composer = canvas.getByTestId('composer-column');
+    const pane = canvas.getByTestId('session-layout');
+    const rimSelector = '[data-conversation-rim]';
 
-    await waitFor(async () => {
-      const beam = canvasElement.querySelector('[data-voice-beam]');
+    await waitFor(() => expect(pane.querySelector(rimSelector)).toBeVisible());
 
-      await expect(
-        beam?.parentElement?.getBoundingClientRect().height,
-      ).toBeCloseTo(composer.getBoundingClientRect().height + phoneInset());
-    });
+    const rim = pane.querySelector(rimSelector);
+
     await nextFrames();
 
     const counts = await renders.during(canvasElement, async () => {
@@ -97,6 +94,7 @@ export const GlowDoesNotRenderWhileTheSessionUpdates: Story = {
     });
 
     await expect(counts.SessionLayout?.updates).toHaveLength(ticks);
-    await expect(counts.VoiceGlow).toBeUndefined();
+    await expect(counts.ConversationRim?.updates ?? []).toHaveLength(0);
+    await expect(pane.querySelector(rimSelector)).toBe(rim);
   },
 };

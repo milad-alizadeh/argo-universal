@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { expect, waitFor } from 'storybook/test';
+import { expect, spyOn, waitFor } from 'storybook/test';
 import { Markdown } from './index';
 
 const sendId = 'send';
@@ -53,11 +53,14 @@ export const NewTextFadesInAndReadTextDoesNot: Story = {
     await canvas.findByText('Hello');
     await expect(masks(canvasElement)).toEqual([]);
 
+    using animate = spyOn(Element.prototype, 'animate');
+
     await userEvent.click(send);
     const bright = await canvas.findByText('bright');
     const paragraph = bright.closest(streamingProse);
-    await expect(masks(canvasElement)).toEqual([paragraph]);
-    await expect(paragraph?.getAnimations()).toHaveLength(1);
+    await expect(
+      animate.mock.contexts.filter((element) => element === paragraph),
+    ).toEqual([paragraph]);
     await expect(canvas.queryAllByTestId('arriving-text')).toHaveLength(0);
 
     await userEvent.click(send);

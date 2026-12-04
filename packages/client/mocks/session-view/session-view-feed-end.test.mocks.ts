@@ -16,14 +16,14 @@ function bottomEdgeClear(row: HTMLElement): boolean {
 const aboveTheFade = (row: HTMLElement, scroll: HTMLElement): boolean =>
   row.getBoundingClientRect().bottom <= bottomFadeStart(scroll) + 1;
 
-// At the Feed's end, its last line, the running Turn's status, rests whole above the Composer and the fade over it.
+// At the Feed's end, its last line, the running Turn's status, rests whole above the Composer and any fade over it.
 export const lastRowRestsAboveTheComposer: Story = {
   play: async ({ canvas }) =>
     eachLayout(async () => {
       const scroll = await canvas.findByTestId(feedScrollTestId);
       await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true));
       const status = within(scroll).getByRole('status');
-      await waitFor(() => expect(fadedEdges(scroll).bottom).toBe(true));
+      await waitFor(() => expect(fadedEdges(scroll).bottom).toBe(false));
       await waitFor(() => expect(bottomEdgeClear(status)).toBe(true));
       await waitFor(() => expect(aboveTheFade(status, scroll)).toBe(true));
     }),

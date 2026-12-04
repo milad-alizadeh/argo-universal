@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { expect, waitFor } from 'storybook/test';
+import { expect, spyOn, waitFor } from 'storybook/test';
 import { feedItemKey, type FeedViewItem } from '../view/feed-view';
 import { withPartialTranscripts } from '../view/with-partial-transcripts';
 import { FeedItem } from './feed-item';
@@ -22,36 +22,7 @@ type Story = StoryObj<typeof meta>;
 
 const noImage = (): string => '';
 
-const arrivingId = 'arriving-text';
-
-const arrivingIn = (node: Node): HTMLElement[] => {
-  if (!(node instanceof HTMLElement)) return [];
-
-  const inside = [
-    ...node.querySelectorAll<HTMLElement>(`[data-testid="${arrivingId}"]`),
-  ];
-
-  return node.dataset.testid === arrivingId ? [node, ...inside] : inside;
-};
-
-// Every piece of text drawn as arriving, in the order it was drawn.
-interface Noted {
-  texts: string[];
-  stop: () => void;
-}
-
-function noteArriving(root: HTMLElement): Noted {
-  const texts: string[] = [];
-
-  const observer = new MutationObserver((records) => {
-    for (const node of records.flatMap((record) => [...record.addedNodes]))
-      texts.push(...arrivingIn(node).map((piece) => piece.textContent));
-  });
-
-  observer.observe(root, { childList: true, subtree: true });
-
-  return { texts, stop: (): void => observer.disconnect() };
-}
+const sweepSelector = '.streaming-prose';
 
 // How the words of one utterance reach the Feed: growing while said, then stored as the final row.
 const spoken = {
@@ -119,31 +90,36 @@ const fadeEndsWithin = { timeout: 3000 };
  */
 async function expectFadeThenOneRow({
   canvas,
-  canvasElement,
   userEvent,
 }: Parameters<NonNullable<Story['play']>>[0]): Promise<void> {
   const next = await canvas.findByRole('button', { name: 'Next' });
   const row = await canvas.findByTestId('spoken');
-  await expect(canvas.queryAllByTestId(arrivingId)).toEqual([]);
+  using animate = spyOn(Element.prototype, 'animate');
 
-  const growing = noteArriving(canvasElement);
+  const sweeps = (): Element[] =>
+    animate.mock.contexts.filter(
+      (element): element is Element =>
+        element instanceof Element && element.matches(sweepSelector),
+    );
+
   await userEvent.click(next);
-  await waitFor(() => expect(growing.texts.join('')).toContain('switches'));
-  growing.stop();
-
+  await waitFor(() =>
+    expect(sweeps().map((element) => element.textContent)).toEqual([
+      spoken.grown,
+    ]),
+  );
   await waitFor(
-    () => expect(canvas.queryAllByTestId(arrivingId)).toEqual([]),
+    () => expect(row.querySelector(sweepSelector)?.getAnimations()).toEqual([]),
     fadeEndsWithin,
   );
 
-  const final = noteArriving(canvasElement);
+  animate.mockClear();
   await userEvent.click(next);
   await canvas.findByTestId('final');
-  final.stop();
 
   await expect(canvas.getAllByTestId('spoken')).toEqual([row]);
   await expect(row.isConnected).toBe(true);
-  await expect(final.texts).toEqual([]);
+  await expect(sweeps()).toEqual([]);
 }
 
 export const ConversationWordsFadeInAndStayOneRowWhenFinal: Story = {
