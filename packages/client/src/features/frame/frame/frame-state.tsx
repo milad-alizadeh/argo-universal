@@ -38,6 +38,7 @@ interface HeldScaffoldProps {
   inspector: (expanded: boolean) => ReactNode;
   inspectorWidth: InspectorWidth;
   onInspectorWidthChange: (width: InspectorWidth) => void;
+  onInspectorWidthDragChange: (dragging: boolean) => void;
 }
 
 type ShownInspector = Pick<
@@ -134,18 +135,8 @@ function useFrameScaffold(
     sidebarShown,
     onSidebarShownChange,
     ...inspector,
-    ...useInspectorWidth(),
+    ...useKeptInspectorWidth(),
   };
-}
-
-// The width the person last dragged the Inspector to, the same in every Session.
-function useInspectorWidth(): Pick<
-  HeldScaffoldProps,
-  'inspectorWidth' | 'onInspectorWidthChange'
-> {
-  const [inspectorWidth, onInspectorWidthChange] = useKeptInspectorWidth();
-
-  return { inspectorWidth, onInspectorWidthChange };
 }
 
 const workbenchMemory = new SessionMemory<WorkbenchIntent>('auto');
