@@ -1,6 +1,7 @@
 import { createRunner } from './create-runner';
 import { OperationInstructions } from './instructions';
 import { Operations, type OperationsDeps } from './operations';
+import { PairedServerRelay } from './paired-servers';
 import { createOperationsRouter } from './router';
 import { generatedOperations } from './router.gen';
 
@@ -16,12 +17,15 @@ type OperationProcedures = ReturnType<typeof generatedOperations> & {
 export function createOperationProcedures(
   deps: OperationsDeps,
 ): OperationProcedures {
-  const runner = createRunner(deps);
+  const relay = new PairedServerRelay();
+  const runner = createRunner(deps, relay);
 
   return {
     ...generatedOperations(runner),
     operations: createOperationsRouter({
       operations: new Operations(deps, runner),
+      relay,
+      runner,
       instructions: new OperationInstructions(deps, deps.plugins.plugins),
     }),
   };

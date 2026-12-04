@@ -13,6 +13,7 @@ import {
   useRememberConnected,
   useServerConnections,
 } from '#features/servers';
+import { PairedOperationRelay } from './features/servers/paired-operation-relay';
 import { AnotherServer, LookedAtServer } from './looked-at-server';
 import { serversStoreHooks } from './servers-store-hooks';
 
@@ -68,6 +69,10 @@ function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
   return (
     <ServersContext.Provider value={{ ...servers, ...serversActions(store) }}>
       <ServerConnectionsContext.Provider value={connections}>
+        <PairedOperationRelay
+          servers={servers.servers}
+          connections={connections}
+        />
         <AnotherServerContext.Provider value={AnotherServer}>
           {servers.read ? shown({ servers, connections, ...props }) : null}
         </AnotherServerContext.Provider>

@@ -19,6 +19,7 @@ import {
   SessionSubagentsOutput,
 } from '../sessions/subagent';
 import type { OperationDefinition } from './index';
+import { ServerTarget } from './paired-servers';
 
 export const readerOperations = {
   'session.diff': {
@@ -51,7 +52,7 @@ export const readerOperations = {
     icon: 'message',
     description:
       'Read recent Agent messages, with older pages by cursor; excludes thoughts, prompts and Tool calls.',
-    params: SessionFeedInput,
+    params: SessionFeedInput.extend({ server: ServerTarget }),
     result: SessionFeedOutput,
     tier: 'read',
     policy: 'allow',
@@ -75,7 +76,7 @@ export const readerOperations = {
     icon: 'sessions',
     description:
       'List Sessions in a Project, ordered by most recent activity, with filters and paging.',
-    params: SessionListInput,
+    params: SessionListInput.extend({ server: ServerTarget }),
     result: SessionListOutput,
     tier: 'read',
     policy: 'allow',

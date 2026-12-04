@@ -6,6 +6,7 @@ import {
   SuggestionModelChoice,
 } from '../agents/servers';
 import type { OperationDefinition } from './index';
+import { ServerTarget } from './paired-servers';
 import { InstalledAgentResult, RegistryResult } from './registry-results';
 
 export const registryOperations = {
@@ -50,7 +51,7 @@ export const registryOperations = {
     label: 'List Installed Agents',
     icon: 'agent',
     description: 'List Installed Agents and their saved launch environment.',
-    params: z.strictObject({}).default({}),
+    params: z.strictObject({ server: ServerTarget }).default({}),
     result: z.array(InstalledAgentResult),
     tier: 'read',
     policy: 'allow',

@@ -9,6 +9,7 @@ import { createConversationOperations } from './conversation';
 import { createDiagramOperations } from './diagram';
 import type { NativeStartId, StartedWork } from './native-start';
 import type { OperationsDeps } from './operations';
+import type { PairedServerRelay } from './paired-servers';
 import { createPluginOperations } from './plugins';
 import { createProjectOperations } from './projects';
 import { createRegistryOperations } from './registry';
@@ -76,10 +77,12 @@ export type CallerImplementations<Args extends unknown[] = []> = {
 
 export function createImplementations(
   deps: OperationsDeps,
+  relay: PairedServerRelay,
 ): OperationImplementations {
   return {
     ...createAgentAccessOperations(deps),
     ...createAppOperations(deps),
+    'server.listPaired': () => relay.list(),
     ...createDiagramOperations(),
     ...createChartOperations(deps.chartPreview),
     ...sessionImplementations(deps.sessions),

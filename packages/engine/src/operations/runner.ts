@@ -1,5 +1,10 @@
 import { operations, type OperationId } from '@repo/contracts/operations';
+import {
+  ForwardedOperationId,
+  type ForwardedOperation,
+} from '@repo/contracts/operations/paired-servers';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
+import { TRPCError } from '@trpc/server';
 import type { ScreenSight } from '../screen-sight';
 import {
   userOrigin,
@@ -35,6 +40,7 @@ import {
   operationPermission,
   requirePermissionTurn,
 } from './operation-permission';
+import type { PairedServerRelay } from './paired-servers';
 import { parseResult, validateParams } from './params';
 import type { createRunStarts } from './runs';
 import { sessionOnly } from './session-only';
@@ -42,6 +48,7 @@ import type { SessionScope } from './session-scope';
 import type { SessionCaller } from './session-tokens';
 import type { createSimulatorInput } from './simulators';
 import { sessionStarts } from './start-from-session';
+import { wireJson } from './wire-json';
 
 export type { AppRun, UserRun, SessionRun } from './implementations';
 
@@ -49,6 +56,7 @@ type SessionContext = { caller: SessionCaller; call: SessionOperationCall };
 
 type RunnerPorts = {
   archive: OperationArchive;
+  relay: PairedServerRelay;
   appRunStarts: ReturnType<typeof createRunStarts>;
   // The App's taps are a person's.
   appSimulatorInput: ReturnType<typeof createSimulatorInput>;
@@ -87,9 +95,77 @@ export class OperationRunner {
   ): Promise<OperationResult<Id> | OperationRunResult> {
     requireAppCaller(run);
 
-    if (run.kind === 'app') return this.runApp(run);
+    if (run.kind === 'app') {
+      if (run.id === 'server.listPaired')
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Use an Agent or CLI token to list paired Servers',
+        });
+
+      if ('server' in run.params && run.params.server !== undefined)
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Use operations.run to select a paired Server',
+        });
+
+      return this.runApp(run);
+    }
+
+    const remote = this.remote(run);
+
+    if (remote) return remote;
 
     return run.kind === 'user' ? this.runUser(run) : this.runSession(run);
+  }
+  private remote(
+    run: UserRun | SessionRun,
+  ): Promise<OperationRunResult> | undefined {
+    const id = ForwardedOperationId.safeParse(run.id);
+
+    if (!id.success || !hasServer(run.params)) return;
+
+    const { server, ...params } = validateParams(id.data, run.params);
+
+    if (!server) return;
+
+    const operation = {
+      id: id.data,
+      params: wireJson(params),
+      caller: run.kind,
+    };
+
+    requireForwarded(operation);
+
+    return this.ports.relay
+      .request({ type: 'run', server, operation })
+      .then((result) => parseResult(id.data, result))
+      .then(answer);
+  }
+  public async runForwarded(operation: ForwardedOperation): Promise<Json> {
+    const { id, params, caller } = operation;
+
+    requireForwarded(operation);
+
+    if (!isNativeStartOperation(id))
+      return wireJson(await this.invoke(id, params));
+
+    const origin: NativeStartRequest =
+      caller === 'session'
+        ? {
+            startedBySessionId: null,
+            sender: {
+              type: 'remote-agent',
+              title: 'Agent on a paired Server',
+            },
+          }
+        : userOrigin;
+
+    const started = await this.begin(id, params, origin);
+
+    if (id === 'session.new')
+      return wireJson(await parseResult(id, { sessionId: started.sessionId }));
+
+    return wireJson((await started.accepted()).result);
   }
   private runApp<Id extends OperationId>(
     run: AppRun<Id>,
@@ -161,4 +237,44 @@ export class OperationRunner {
       this.native[id](validateParams(id, params), request),
     );
   }
+}
+
+const hasServer = (params: Json): boolean =>
+  params !== null && typeof params === 'object' && 'server' in params;
+
+function requireForwarded({ id, params }: ForwardedOperation): void {
+  if (operationPermission(operations[id].policy, false, true) !== 'allow')
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: 'Operation cannot run on a paired Server',
+    });
+
+  const input = validateParams(id, params);
+
+  if (input.server !== undefined)
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'A forwarded Operation cannot select another Server',
+    });
+
+  if ('followThrough' in input && input.followThrough)
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Follow-through requires Sessions on one Server',
+    });
+
+  if ('checkout' in input && input.checkout?.type === 'starter')
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'The starter Checkout requires Sessions on one Server',
+    });
+
+  if (
+    (id === 'session.list' || id === 'session.new') &&
+    (!('projectId' in input) || !input.projectId)
+  )
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Pass the destination Server’s projectId',
+    });
 }

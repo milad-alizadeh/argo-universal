@@ -771,6 +771,19 @@ export function generatedOperations(runner: OperationRunner) {
           }),
         ),
     }),
+    server: router({
+      listPaired: publicProcedure
+        .input(operations['server.listPaired'].params)
+        .output(operations['server.listPaired'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'server.listPaired',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
+    }),
     registry: router({
       get: publicProcedure
         .input(operations['registry.get'].params)
