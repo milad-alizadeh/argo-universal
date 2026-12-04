@@ -8,6 +8,12 @@ import type { UsageLimits } from './usage-limits';
 
 const refreshIntervalMs = 30_000;
 
+// A reading this young answers a question without another read.
+const reuseMs = 60_000;
+
+// Reaching the Agent's program, which may first install it, takes longer than the read itself.
+const onDemandDeadlineMs = 60_000;
+
 type Request = {
   launch: AgentLaunch;
   signal: AbortSignal;
@@ -42,9 +48,63 @@ function shouldSkipOpen(wait: number, reason: Request['reason']): boolean {
   return wait > 0 && reason === 'open';
 }
 
+type OnDemand = {
+  agent: string;
+  // The Agent's own launch environment: an on-demand read has no Session or Project.
+  launch: (signal: AbortSignal) => Promise<AgentLaunch>;
+};
+
+function isFresh(limits: readonly UsageLimit[], now: number): boolean {
+  const taken = limits.flatMap((limit) =>
+    limit.observed === 'snapshot' ? [Date.parse(limit.observedAt)] : [],
+  );
+
+  return taken.length > 0 && now - Math.max(...taken) < reuseMs;
+}
+
 export class AccountUsageRefresh {
   private readonly latest = new Map<string, Refresh>();
+  private readonly onDemand = new Map<string, Promise<void>>();
   public constructor(private readonly limits: UsageLimits) {}
+
+  // Settles when the Agent's reading is stored; callers of one Agent share one read, and a reading under a minute old is reused.
+  public refreshNow(request: OnDemand): Promise<void> {
+    const shared = this.onDemand.get(request.agent);
+
+    if (shared) return shared;
+    const subject = { agent: request.agent };
+
+    if (isFresh(this.limits.read(subject).limits, Date.now()))
+      return Promise.resolve();
+
+    const read = this.readOnDemand(subject, request.launch)
+      .catch(() => {
+        // A failed read leaves the stored reading to answer.
+      })
+      .finally(() => this.onDemand.delete(request.agent));
+
+    this.onDemand.set(request.agent, read);
+
+    return read;
+  }
+  private async readOnDemand(
+    subject: UsageLimitsSubject,
+    resolve: OnDemand['launch'],
+  ): Promise<void> {
+    const signal = AbortSignal.timeout(onDemandDeadlineMs);
+    const launch = await resolve(signal);
+
+    try {
+      const reader = accountUsageOf(launch);
+
+      const readings =
+        reader && (await readAccountUsage(launch, reader, signal));
+
+      if (readings) await this.limits.publishAccount(subject, readings);
+    } finally {
+      launch.release?.();
+    }
+  }
 
   public request(request: Request): void {
     const { launch, signal } = request;
@@ -91,6 +151,6 @@ export class AccountUsageRefresh {
     subject: UsageLimitsSubject,
     readings: UsageLimit[] | undefined,
   ): void {
-    if (readings) this.limits.publishAccount(subject, readings);
+    if (readings) void this.limits.publishAccount(subject, readings);
   }
 }

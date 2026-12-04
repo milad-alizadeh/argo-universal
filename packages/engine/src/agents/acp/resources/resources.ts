@@ -19,13 +19,15 @@ import type {
 class EngineAcpResources implements AcpResources {
   public readonly authChanges = new AuthChanges();
   public readonly usageLimits: UsageLimits;
+  public readonly accountUsage: AccountUsageRefresh;
   private readonly connections: AcpConnections;
   public constructor(input: AcpResourceInput) {
     this.usageLimits = new UsageLimits(input.usageStorage);
+    this.accountUsage = new AccountUsageRefresh(this.usageLimits);
     this.connections = new AcpConnections(input, {
       authChanges: this.authChanges,
       usageLimits: this.usageLimits,
-      accountUsage: new AccountUsageRefresh(this.usageLimits),
+      accountUsage: this.accountUsage,
     });
   }
   public async open(input: AcpOpenInput): Promise<AcpSessionLease> {

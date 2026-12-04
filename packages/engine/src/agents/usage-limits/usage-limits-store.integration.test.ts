@@ -96,8 +96,8 @@ it('drops omitted account windows and keeps limits received from ACP', async () 
   const weekly = limit('seven_day', 0.5);
   const extra = limit('monthly_extra_usage', 0.2);
   limits.publish(subject, [limit('seven_day', 0.6)]);
-  limits.publishAccount(subject, [weekly, extra]);
-  limits.publishAccount(subject, []);
+  void limits.publishAccount(subject, [weekly, extra]);
+  void limits.publishAccount(subject, []);
 
   await expect
     .poll(() => seen.at(-1))
@@ -110,7 +110,7 @@ it('keeps an account percentage when a later ACP update has no usage figure', ()
   const limits = openLimits();
   const weekly = limit('seven_day', 0.5);
 
-  limits.publishAccount(subject, [weekly]);
+  void limits.publishAccount(subject, [weekly]);
   limits.publish(subject, [
     {
       ...weekly,

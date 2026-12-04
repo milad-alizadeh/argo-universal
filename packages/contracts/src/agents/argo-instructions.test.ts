@@ -177,3 +177,13 @@ it("asks the Agent to look up the target repository's Slash commands and begin a
 
   expect(argoInstructionsMarkdown()).not.toContain('session.offerSkill');
 });
+
+// A voice Agent had nothing to read when asked how much of a weekly limit was left (#2905).
+it('names agent.getUsage for usage questions and before choosing a model or starting long work', () => {
+  const usage = argoInstructions.find(({ name }) => name === 'Usage limits');
+
+  expect(usage?.text).toContain('agent.getUsage');
+  expect(usage?.text).toContain('before you choose a model');
+  expect(usage?.text).toContain('observedAt');
+  expect(argoInstructionsMarkdown()).toContain('## Usage limits');
+});

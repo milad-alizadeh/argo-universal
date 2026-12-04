@@ -133,7 +133,7 @@ export class UsageLimits {
     readings: readonly UsageLimit[],
   ): void {
     if (readings.length === 0) return;
-    this.write(agent, ({ acp, account }) => {
+    void this.write(agent, ({ acp, account }) => {
       const limits = new Map(acp);
 
       for (const reading of readings) limits.set(limitKey(reading), reading);
@@ -141,22 +141,23 @@ export class UsageLimits {
       return { acp: limits, account };
     });
   }
+  // Settles once the reading is stored, so a caller that waited for it reads it back.
   public publishAccount(
     { agent }: UsageLimitsSubject,
     readings: readonly UsageLimit[],
-  ): void {
-    this.write(agent, ({ acp }) => ({
+  ): Promise<void> {
+    return this.write(agent, ({ acp }) => ({
       acp,
       account: new Map(readings.map((reading) => [limitKey(reading), reading])),
     }));
   }
-  private write(agent: string, update: Update): void {
+  private write(agent: string, update: Update): Promise<void> {
     const { storage } = this;
 
-    if (!storage) return;
+    if (!storage) return Promise.resolve();
     const job = new PublishJob(agent, update);
 
-    void storage
+    return storage
       .write(job)
       .then((): void => this.emitChange(agent, job))
       .catch(() => {

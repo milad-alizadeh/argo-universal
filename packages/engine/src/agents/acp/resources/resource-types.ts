@@ -15,6 +15,7 @@ import type { LaunchLoginTerminal } from '../..';
 import type { AuthChanges } from '../../auth/auth-changes';
 import type { ConnectionAuthentication } from '../../auth/authenticate';
 import type { UsageLimits, UsageLimitsStorage } from '../../usage-limits';
+import type { AccountUsageRefresh } from '../../usage-limits/account-refresh';
 import type { AsyncTaskUpdate } from '../connection/async-tasks';
 import type { TerminalRequests } from '../connection/terminal-requests';
 
@@ -122,6 +123,7 @@ export type AcpResources = {
   ) => Promise<ConnectionAuthentication> | undefined;
   authChanges: Pick<AuthChanges, 'watch'>;
   usageLimits: Pick<UsageLimits, 'read' | 'watch'>;
+  accountUsage: Pick<AccountUsageRefresh, 'refreshNow'>;
   dropAgentConnections: (agentId: string) => void;
   isDirectoryInUse: (directory: string) => boolean;
   open: (input: AcpOpenInput) => Promise<AcpSessionLease>;
