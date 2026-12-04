@@ -147,7 +147,8 @@ Feature: Plugin navigation
     Given a Session named "Read the live Workbench card"
     When the Frame becomes a phone Frame
     And I open the phone Workbench
-    And I open the live Counter summary in the Workbench sheet
+    Then the phone Workbench gives each Counter row its own frame and separator
+    When I open the live Counter summary in the Workbench sheet
     Then the phone Workbench shows the full Counter card
 
   Scenario: A Plugin's Workbench card is drawn only while its page has something to show

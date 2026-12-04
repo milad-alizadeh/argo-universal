@@ -42,6 +42,10 @@ const nextSessionId = (): string => {
 
 const other = { ...notes, path: '/other' };
 
+const blank = { ...notes, path: '/blank' };
+
+const blankKey = pluginCardKey('notes', 'blank');
+
 const otherText = 'Unrelated note';
 
 const updatedText = 'Updated note';
@@ -71,6 +75,8 @@ class CardServer {
   readonly draw = ({ path, known }: DrawRequest): Promise<DrawAnswer> => {
     if (path === other.path)
       return Promise.resolve(drawnText(otherText, known));
+
+    if (path === blank.path) return Promise.resolve(drawn(emptyPage(), known));
 
     return this.answer === 'waiting'
       ? new Promise((resolve) =>
@@ -102,7 +108,12 @@ const drawn = (root: WireNode, known: string | undefined): DrawAnswer => ({
 const drawnText = (children: string, known: string | undefined): DrawAnswer =>
   drawn({ ...text, props: { children } }, known);
 
-type CardsProps = { sessionId: string; answer: Answer; twoCards?: boolean };
+type CardsProps = {
+  sessionId: string;
+  answer: Answer;
+  twoCards?: boolean;
+  declared?: boolean;
+};
 
 // A new mount reads through a fresh cache, as a Session page does once its previous cache expires.
 function MountedCards(props: CardsProps): ReactElement {
@@ -122,12 +133,14 @@ function MountedCards(props: CardsProps): ReactElement {
 function ReadCards({
   sessionId,
   answer,
+  declared,
   server,
 }: CardsProps & { server: CardServer }): ReactElement {
   const addresses = useMockPageAddresses();
 
   const { filled } = useWorkbenchCardPages(sessionId, [
-    { key: cardKey, opening: { ...notes, sessionId } },
+    ...(declared ? [{ key: cardKey, opening: { ...notes, sessionId } }] : []),
+    { key: blankKey, opening: { ...blank, sessionId } },
   ]);
 
   useEffect(() => {
@@ -135,7 +148,7 @@ function ReadCards({
     addresses.markStale({ pluginId: notes.pluginId });
   }, [addresses, answer, server]);
 
-  return <Text>{filled.includes(cardKey) ? cardDrawn : noCard}</Text>;
+  return <Text>{filled.length > 0 ? cardDrawn : noCard}</Text>;
 }
 
 const button = (label: string, onPress: () => void): ReactElement => (
@@ -149,14 +162,25 @@ function Harness(): ReactElement {
   const [sessionId] = useState(nextSessionId);
   const [answer, setAnswer] = useState<Answer>('waiting');
   const [generation, setGeneration] = useState(0);
-  const panels = useSessionPanels([cardKey], sessionId);
+  const [declared, setDeclared] = useState(true);
+  const panels = useSessionPanels(declared ? [cardKey] : [], sessionId);
 
   return (
     <>
-      <MountedCards key={generation} sessionId={sessionId} answer={answer} />
+      <MountedCards
+        key={generation}
+        sessionId={sessionId}
+        answer={answer}
+        declared={declared}
+      />
       <Text>{panels.state.tabs.includes(cardKey) ? tabOpen : tabClosed}</Text>
       {button(fill, () => setAnswer('filled'))}
       {button('Empty', () => setAnswer('empty'))}
+      {button('Wait and remount', () => {
+        setAnswer('waiting');
+        setGeneration((count) => count + 1);
+      })}
+      {button('Remove declaration', () => setDeclared(false))}
       {button('Open tab', () => panels.select(cardKey))}
       {button('Remount', () => setGeneration((count) => count + 1))}
       {button('Empty and remount', () => {
@@ -246,6 +270,28 @@ export const ACardStillWaitingKeepsItsTab: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Remount' }));
     await expect(canvas.getByText(noCard)).toBeVisible();
     await expect(canvas.getByText(tabOpen)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: fill }));
+    await expect(await canvas.findByText(cardDrawn)).toBeVisible();
+    await expect(canvas.getByText(tabOpen)).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Wait and remount' }),
+    );
+    await expect(canvas.getByText(noCard)).toBeVisible();
+    await expect(canvas.getByText(tabOpen)).toBeVisible();
+  },
+};
+
+export const ARemovedDeclarationTakesItsCardOutOfTheWorkbench: Story = {
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: fill }));
+    await expect(await canvas.findByText(cardDrawn)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Open tab' }));
+    await expect(canvas.getByText(tabOpen)).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Remove declaration' }),
+    );
+    await expect(await canvas.findByText(noCard)).toBeVisible();
+    await expect(canvas.getByText(tabClosed)).toBeVisible();
   },
 };
 
@@ -266,6 +312,7 @@ export const OnlyTheChangedCardRendersAgain: Story = {
       await expect(await canvas.findByText(updatedText)).toBeVisible();
     });
 
+    await expect(canvas.getByText(otherText)).toBeVisible();
     await expect(counts.CardText?.updates).toEqual([
       { opening: { ...notes, sessionId: 'two-cards' } },
     ]);

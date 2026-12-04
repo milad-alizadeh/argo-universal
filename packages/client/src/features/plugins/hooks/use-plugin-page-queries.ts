@@ -7,6 +7,7 @@ import {
   useQuery,
   type UseQueryResult,
 } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { useScreenFocused } from '#lib/product/navigation/navigation';
 import type { KeptPage, PageOpening } from '../utils/page-addresses';
 import { isLive } from '../utils/page-answer';
@@ -40,18 +41,26 @@ const availabilityOf = (
 const statesOf = (results: readonly UseQueryResult<PageState>[]): PageState[] =>
   results.map(({ data }) => data ?? noState);
 
+function usePluginPageStates(
+  openings: readonly PageOpening[],
+  subscribed: boolean,
+): readonly PageState[] {
+  const addresses = usePageAddresses();
+
+  return useQueries({
+    queries: openings.map((opening) => addresses.state(opening)),
+    combine: statesOf,
+    subscribed,
+  });
+}
+
 // Observe which Pages have content, keeping the combined result while only the trees change.
 export function usePluginPageAvailability(
   openings: readonly PageOpening[],
 ): readonly PageAvailability[] {
   const addresses = usePageAddresses();
   const subscribed = useScreenFocused();
-
-  const states = useQueries({
-    queries: openings.map((opening) => addresses.state(opening)),
-    combine: statesOf,
-    subscribed,
-  });
+  const states = usePluginPageStates(openings, subscribed);
 
   return useQueries({
     queries: openings.map((opening, at) =>
@@ -62,7 +71,43 @@ export function usePluginPageAvailability(
   });
 }
 
-// The visible card or sheet rows each read only their own root. The Workbench owns the live follow.
+// Each Page observer selects its own rows. Reuse the selected rows of other Pages when one tree changes.
+export function usePluginPageSelections<Selection>(
+  openings: readonly PageOpening[],
+  select: (root: WireNode | null) => Selection,
+): readonly Selection[] {
+  const addresses = usePageAddresses();
+  const subscribed = useScreenFocused();
+  const states = usePluginPageStates(openings, subscribed);
+
+  const selectTree = useCallback(
+    ({ root }: KeptPage) => ({ value: select(root) }),
+    [select],
+  );
+
+  const combine = useCallback(
+    (results: readonly UseQueryResult<{ value: Selection }>[]) =>
+      results.map(
+        ({ data, isError }) => data?.value ?? select(rootOnError(isError)),
+      ),
+    [select],
+  );
+
+  return useQueries({
+    queries: openings.map((opening, at) => ({
+      ...addresses.tree(opening, states[at] ?? noState),
+      select: selectTree,
+      enabled: false,
+    })),
+    combine,
+    subscribed,
+  });
+}
+
+const rootOnError = (isError: boolean): WireNode | null =>
+  isError ? pluginPageFallback : null;
+
+// The visible wide card reads only its own root. The Workbench owns the live follow.
 export function usePluginPageRoot(opening: PageOpening): WireNode | null {
   const addresses = usePageAddresses();
   const { data: pageState } = useQuery(addresses.state(opening));
@@ -74,7 +119,7 @@ export function usePluginPageRoot(opening: PageOpening): WireNode | null {
     subscribed: useScreenFocused(),
   });
 
-  return data ?? (isError ? pluginPageFallback : null);
+  return data ?? rootOnError(isError);
 }
 
 // Only mounted for a Page whose last draw reports a live Loader.

@@ -6,6 +6,11 @@ import {
   type SheetScreenProps,
 } from '@repo/kit/primitives/overlays/sheet';
 import type { ComponentProps, ReactElement } from 'react';
+import { type PageOpening, usePluginPageSelections } from '#features/plugins';
+import {
+  pluginCardLines,
+  type PluginCardLine,
+} from './sections/plugin-card-rows';
 
 type RowAppearance = Pick<
   ComponentProps<typeof FieldGroup.Link>,
@@ -38,7 +43,10 @@ export interface WorkbenchGroup {
   key: string;
   title?: string;
   rows: readonly WorkbenchRow[];
-  renderRows?: (draw: (row: WorkbenchRow) => ReactElement) => ReactElement;
+  pageRows?: {
+    opening: PageOpening;
+    rows: (lines: readonly PluginCardLine[]) => readonly WorkbenchRow[];
+  };
 }
 
 // The row naming how many of a section's items wait behind the page it opens.
@@ -78,8 +86,46 @@ export function WorkbenchOverview({
 }: OverviewProps): ReactElement {
   const open = useOpenRow(onVisit);
 
+  const pages = groups.flatMap(({ key, pageRows }) =>
+    pageRows ? [{ key, ...pageRows }] : [],
+  );
+
+  return pages.length > 0 ? (
+    <LiveOverview groups={groups} pages={pages} open={open} />
+  ) : (
+    <FieldGroup>
+      {groups.map((group) => fieldSection(group, group.rows, open))}
+    </FieldGroup>
+  );
+}
+
+interface LiveOverviewProps {
+  groups: readonly WorkbenchGroup[];
+  pages: readonly ({ key: string } & NonNullable<WorkbenchGroup['pageRows']>)[];
+  open: (row: WorkbenchRow) => void;
+}
+
+// Keep every selected row an immediate Section child so the kit supplies its frame and divider.
+function LiveOverview({
+  groups,
+  pages,
+  open,
+}: LiveOverviewProps): ReactElement {
+  const lines = usePluginPageSelections(
+    pages.map(({ opening }) => opening),
+    pluginCardLines,
+  );
+
+  const rows = new Map(
+    pages.map(({ key, rows }, at) => [key, rows(lines[at] ?? [])]),
+  );
+
   return (
-    <FieldGroup>{groups.map((group) => fieldSection(group, open))}</FieldGroup>
+    <FieldGroup>
+      {groups.map((group) =>
+        fieldSection(group, rows.get(group.key) ?? group.rows, open),
+      )}
+    </FieldGroup>
   );
 }
 
@@ -87,13 +133,12 @@ const shown = (rows: readonly WorkbenchRow[]): WorkbenchRow[] =>
   rows.filter((row) => !row.hidden);
 
 const fieldSection = (
-  { key, title, rows, renderRows }: WorkbenchGroup,
+  { key, title }: WorkbenchGroup,
+  rows: readonly WorkbenchRow[],
   open: (row: WorkbenchRow) => void,
 ): ReactElement => (
   <FieldGroup.Section key={key} title={title}>
-    {renderRows
-      ? renderRows((row) => fieldRow(row, open))
-      : shown(rows).map((row) => fieldRow(row, open))}
+    {shown(rows).map((row) => fieldRow(row, open))}
   </FieldGroup.Section>
 );
 

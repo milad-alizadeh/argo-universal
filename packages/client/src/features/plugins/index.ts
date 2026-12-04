@@ -38,6 +38,7 @@ export {
   PluginPageFollow,
   usePluginPageAvailability,
   usePluginPageRoot,
+  usePluginPageSelections,
 } from './hooks/use-plugin-page-queries';
 
 export { type LoadingTreeRead, useLoadingTree } from './stores/loading-trees';
