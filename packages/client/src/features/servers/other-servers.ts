@@ -20,7 +20,7 @@ import { ServersContext } from './servers-context';
 
 export interface ServerScopeProps {
   serverId: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 // AppProviders supplies the scope for connected screens that read several Servers.
@@ -108,6 +108,7 @@ const linkIdQuery = (
 export interface OtherServerLinks {
   // By the id each other Server gives its Screen links; undefined until each has answered or failed to.
   known: ReadonlyMap<string, string> | undefined;
+  resolved: ReadonlyMap<string, string>;
   // Asks every other Server that has not answered yet, for a link that has to be judged now.
   learn: () => Promise<ReadonlyMap<string, string>>;
 }
@@ -126,13 +127,19 @@ export function useOtherServersByLinkId(): OtherServerLinks {
     [others, connections],
   );
 
-  const known = useQueries({
+  const { known, resolved } = useQueries({
     queries,
     combine: useCallback(
-      (results: readonly (LinkIdResult & { isPending: boolean })[]) =>
-        results.some(({ isPending }) => isPending)
-          ? undefined
-          : byLinkId(others, results),
+      (results: readonly (LinkIdResult & { isPending: boolean })[]) => {
+        const resolved = byLinkId(others, results);
+
+        return {
+          resolved,
+          known: results.some(({ isPending }) => isPending)
+            ? undefined
+            : resolved,
+        };
+      },
       [others],
     ),
   });
@@ -150,5 +157,5 @@ export function useOtherServersByLinkId(): OtherServerLinks {
     );
   }, [queries, queryClient, others]);
 
-  return useMemo(() => ({ known, learn }), [known, learn]);
+  return useMemo(() => ({ known, resolved, learn }), [known, resolved, learn]);
 }

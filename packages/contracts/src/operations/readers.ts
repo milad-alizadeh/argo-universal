@@ -63,8 +63,8 @@ export const readerOperations = {
     label: 'Read Session',
     icon: 'message',
     description:
-      'Read a Session snapshot, including its current Turn and pending input, without opening its Agent.',
-    params: SessionGetInput,
+      'Read a Session snapshot, including its current Turn and pending input, without opening its Agent. With no Server specified, look on the local Server first, then reachable paired Servers.',
+    params: SessionGetInput.extend({ server: ServerTarget }),
     result: SessionGetOutput,
     tier: 'read',
     policy: 'allow',

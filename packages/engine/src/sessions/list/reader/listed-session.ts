@@ -22,7 +22,9 @@ const whenListed = (
 
 // A Session lists before its first Turn only when an Agent started it or it already holds a prompt.
 const listsBeforeTurn = (row: SessionRecord, prompt: ContentBlock[]): boolean =>
-  row.startedBySessionId !== null || prompt.length > 0;
+  row.startedBySessionId !== null ||
+  row.remoteStarterSessionId != null ||
+  prompt.length > 0;
 
 const hasTurn = (row: SessionRecord, turns: Turns): boolean =>
   Boolean(latestTurnOf(turns, row.id));

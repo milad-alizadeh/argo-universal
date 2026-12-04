@@ -7,6 +7,7 @@ export type SessionCreationInput = SessionNewInput & {
   projectPath: string;
   turnId: string;
   startedBySessionId?: string;
+  remoteStarterSessionId?: string;
   rememberCheckout?: boolean;
   // Keeps the Session with no first Prompt: a task Schedule's Session waits for its first occurrence (ADR-0067).
   keep?: boolean;

@@ -54,3 +54,13 @@ Feature: Desktop pairing
       | action | shown              | hidden             | server            |
       | go Back | Plan the release   | Check the Mac mini | This computer     |
       | reload  | Check the Mac mini | Plan the release   | the second Server |
+
+  Scenario: Opening a Started Session from the Feed reaches its paired Server
+    Given Agent 1 delegates to a paired Server
+    When I pair with the second Server from the desktop Servers page
+    And I show This computer's Sessions from its Server page
+    And I watch for errors while I switch Servers
+    And a Session named "Delegate to the paired Server"
+    And I open the started Session "Review delegated work" from the Feed
+    Then the Session URL names the second Server
+    And no Session failed to open and nothing was thrown
