@@ -19,7 +19,7 @@ export type AccountLaunch = (
   signal: AbortSignal,
 ) => Promise<AgentLaunch>;
 
-type Poll = { turns: number; timer: NodeJS.Timeout };
+type Poll = { turns: number; timer: ReturnType<typeof setInterval> };
 
 function isFresh(limits: readonly UsageLimit[], now: number): boolean {
   const taken = limits.flatMap((limit) =>
@@ -106,8 +106,6 @@ export class AccountUsageRefresh {
     const timer = setInterval(() => {
       void this.refreshNow(agent);
     }, turnPollMs);
-
-    timer.unref();
 
     const poll = { turns: 0, timer };
 

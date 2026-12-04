@@ -31,7 +31,7 @@ export const agentUsageOperations = {
     label: 'Read Usage limits',
     icon: 'agent',
     description:
-      "Read every Installed Agent's Usage limits, or one Agent's with agent. Use it to answer usage questions and before choosing a model or starting long work. A reading older than a minute is refreshed first, for up to 10 seconds; each limit's observedAt says when it was read, and the Agent's observedAt is the newest of them.",
+      "Read each Agent's Usage limits. Pass agent for one Installed Agent. Use it for usage questions and before choosing a model or long work. A reading over a minute old is refreshed first, for up to 10 seconds; each limit's observedAt says when it was read.",
     params: z.strictObject({ agent: z.string().min(1).optional() }).default({}),
     result: z.array(AgentUsage),
     tier: 'read',
