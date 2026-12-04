@@ -1,9 +1,10 @@
-import type { Page, WebSocketRoute } from '@playwright/test';
+import type { Locator, Page, WebSocketRoute } from '@playwright/test';
 import { z } from 'zod';
 import { expect } from '../fixtures';
 import { Given, Then, When } from './fixtures';
 
-const workbench = (page: Page) => page.getByTestId('session-workbench');
+const workbench = (page: Page): Locator =>
+  page.getByTestId('session-workbench');
 
 const Outgoing = z.object({
   id: z.number(),
@@ -42,6 +43,7 @@ function relayRunReplies(app: WebSocketRoute, status: RunReplies): void {
 
       if (request?.params?.path === 'run.watchStatus')
         status.active.add(request.id);
+
       if (request?.method === 'subscription.stop')
         status.active.delete(request.id);
     }

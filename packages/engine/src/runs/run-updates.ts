@@ -41,11 +41,24 @@ async function* updatedStatuses(
   }
 }
 
+// Every reader of a Checkout shares the file watch and the read for its current change.
+type CheckoutWatch = {
+  readers: number;
+  stop: () => void;
+  status?: Promise<RunStatusResult>;
+};
+
 export class RunUpdates {
   private readonly events = new EventEmitter().setMaxListeners(0);
 
+  private readonly checkouts = new Map<string, CheckoutWatch>();
+
   public changed(checkout: RunCheckout): void {
-    this.events.emit(checkoutKey(checkout));
+    const key = checkoutKey(checkout);
+    const watch = this.checkouts.get(key);
+
+    if (watch) watch.status = undefined;
+    this.events.emit(key);
   }
 
   public outputChanged(checkout: RunCheckout, name: string): void {
@@ -75,16 +88,38 @@ export class RunUpdates {
     signal: AbortSignal,
   ): AsyncGenerator<RunStatusResult> {
     if (signal.aborted) return;
-    const changes = on(this.events, checkoutKey(checkout), { signal });
-    const unwatch = watchConfigurations(checkout, () => this.changed(checkout));
+    const key = checkoutKey(checkout);
+    const changes = on(this.events, key, { signal });
+    const watch = this.keepCheckout(key, checkout);
 
     try {
-      yield* updatedStatuses(changes, read);
+      yield* updatedStatuses(changes, () => (watch.status ??= read()));
     } catch (error) {
       if (!signal.aborted) throw error;
     } finally {
-      unwatch();
+      this.releaseCheckout(key, watch);
       await changes.return?.();
     }
+  }
+
+  private keepCheckout(key: string, checkout: RunCheckout): CheckoutWatch {
+    const watch = this.checkouts.get(key) ?? {
+      readers: 0,
+      stop: watchConfigurations(checkout, () => this.changed(checkout)),
+    };
+
+    watch.readers += 1;
+    this.checkouts.set(key, watch);
+
+    return watch;
+  }
+
+  private releaseCheckout(key: string, watch: CheckoutWatch): void {
+    watch.readers -= 1;
+
+    if (watch.readers > 0) return;
+
+    watch.stop();
+    this.checkouts.delete(key);
   }
 }
