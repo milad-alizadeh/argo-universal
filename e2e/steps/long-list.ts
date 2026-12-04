@@ -64,11 +64,21 @@ Given(
 );
 
 When(
-  'I scroll the Sessions list to the end',
+  'I fling the Sessions list to the end',
   async ({ page }): Promise<void> => {
     const list = page.getByTestId('sessions-scroll');
     // The first page holds the newest Sessions, so the oldest is not loaded yet.
     await expect(row(page, 1)).toHaveCount(0);
+
+    await list.evaluate(async (element) => {
+      for (const fraction of [0.3, 0.6, 1]) {
+        element.scrollTop = element.scrollHeight * fraction;
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => resolve()),
+        );
+      }
+    });
+
     await expect
       .poll(async () => {
         await list.evaluate((element) => {
