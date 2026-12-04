@@ -173,6 +173,7 @@ export const FeedAndHoverShareTheVideoPreview: Story = {
     await expect(linkPreviewReads()).toBe(1);
 
     await userEvent.hover(canvas.getByRole('link', { name: 'the video' }));
+
     const preview = await within(document.body).findByRole('dialog', {
       name: 'Link preview',
     });
