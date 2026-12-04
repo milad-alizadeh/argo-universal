@@ -1,6 +1,13 @@
 import type * as React from 'react';
-import { type ReactNode, useMemo, useSyncExternalStore } from 'react';
 import {
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  type AppServers as AppServersValue,
   AnotherServerContext,
   createServersStore,
   type OpenServerConnection,
@@ -22,8 +29,12 @@ export interface AppProvidersProps {
   serverUrl?: string;
   // How a Connection to a Server is opened; a story stands in for the network here.
   openServer?: OpenServerConnection;
+  // Opens Sessions once the routed tree for the shown Server has mounted.
+  onShowSessions?: (reason: ServerLanding) => void;
   children: ReactNode;
 }
+
+type ServerLanding = 'switched' | 'paired-again';
 
 /*
  * The App's Servers: a Connection to each one it holds (ADR-0022), and the Sessions, Projects and Feed of the one it
@@ -36,7 +47,11 @@ export function AppProviders(props: AppProvidersProps): React.JSX.Element {
   );
 
   return (
-    <AppServers store={store} openServer={props.openServer}>
+    <AppServers
+      store={store}
+      openServer={props.openServer}
+      onShowSessions={props.onShowSessions}
+    >
       {props.children}
     </AppServers>
   );
@@ -48,26 +63,54 @@ const useServers = (store: ServersStore): ServersSnapshot =>
 interface AppServersProps {
   store: ServersStore;
   openServer?: OpenServerConnection;
+  onShowSessions?: AppProvidersProps['onShowSessions'];
   children: ReactNode;
 }
 
-const serversActions = (
+function serversActions(
   store: ServersStore,
-): Pick<ServersStore, 'look' | 'add' | 'remove'> => ({
-  look: store.look,
-  add: store.add,
-  remove: store.remove,
-});
+  land: (reason: ServerLanding) => void,
+): Pick<AppServersValue, 'look' | 'add' | 'remove'> {
+  const lookingAt = (): string => store.getSnapshot().lookingAt;
+
+  return {
+    look: (id, options) => {
+      const previous = lookingAt();
+      store.look(id);
+      if (previous !== lookingAt() && !options?.keepPage) land('switched');
+    },
+    add: (server) => {
+      const previous = lookingAt();
+      store.add(server);
+      land(previous === lookingAt() ? 'paired-again' : 'switched');
+    },
+    remove: (id, onSameServer) => {
+      const previous = lookingAt();
+      store.remove(id);
+      if (previous === lookingAt()) onSameServer?.();
+      else if (lookingAt()) land('switched');
+    },
+  };
+}
 
 // Every Server the App holds, each with its own Connection, and the one it is looking at.
 function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
   const servers = useServers(store);
+  const [landing, land] = useState<ServerLanding>();
+  const actions = useMemo(() => serversActions(store, land), [store]);
   const connections = useServerConnections(servers.servers, props.openServer);
 
   useRememberConnected(connections);
 
+  useEffect(() => {
+    if (!landing || !connections.has(servers.lookingAt)) return;
+
+    props.onShowSessions?.(landing);
+    land(undefined);
+  }, [connections, landing, props.onShowSessions, servers.lookingAt]);
+
   return (
-    <ServersContext.Provider value={{ ...servers, ...serversActions(store) }}>
+    <ServersContext.Provider value={{ ...servers, ...actions }}>
       <ServerConnectionsContext.Provider value={connections}>
         <PairedOperationRelay
           servers={servers.servers}

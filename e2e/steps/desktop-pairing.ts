@@ -49,13 +49,9 @@ interface PairingInput {
   address: string;
 }
 
-async function submit(
-  page: Page,
-  { ticket, address }: PairingInput,
-): Promise<void> {
-  await page.getByLabel('Code', { exact: true }).fill(ticket);
-  await page.getByLabel('Address', { exact: true }).fill(address);
-  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+async function submit(page: Page, input: PairingInput): Promise<void> {
+  await submitCode(page, input);
+  const { address } = input;
   await expect(
     page.getByText('Could not connect', { exact: true }),
   ).toBeVisible();
@@ -66,13 +62,23 @@ async function submit(
   ).toBeVisible();
 }
 
-async function approveRetry(owner: Owner, retry: Locator): Promise<void> {
-  await owner.client.network.setLocalAccess.mutate({ enabled: true });
+async function submitCode(
+  page: Page,
+  { ticket, address }: PairingInput,
+): Promise<void> {
+  await page.getByLabel('Code', { exact: true }).fill(ticket);
+  await page.getByLabel('Address', { exact: true }).fill(address);
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+}
 
+async function approvePairing(
+  owner: Owner,
+  ask: () => Promise<void>,
+): Promise<void> {
   const asking = await watchForDevice(owner);
 
   try {
-    await retry.click();
+    await ask();
 
     const registration = await asking.first;
 
@@ -92,19 +98,77 @@ Then(
       {},
     );
 
+    const unhandled: string[] = [];
+    page.on('console', (message) => {
+      if (message.text().includes('was not handled by any navigator'))
+        unhandled.push(message.text());
+    });
     const owner = connectOwner(server.serverUrl);
 
     try {
       const retry = await submitToUnavailableServer(page, owner, server.port);
 
-      await approveRetry(owner, retry);
+      await owner.client.network.setLocalAccess.mutate({ enabled: true });
+      await approvePairing(owner, () => retry.click());
       await expect(page).toHaveURL('app://app/sessions');
-      await expect(owner.client.devices.list.query()).resolves.toContainEqual(
-        expect.objectContaining({ platform: 'macos', serverDevice: false }),
-      );
+      expect(unhandled).toEqual([]);
+      await pairAgain(page, owner, server.port);
+      await showAndUnpair(page, owner);
+      expect(unhandled).toEqual([]);
     } finally {
       owner.close();
       await server.stop();
     }
   },
 );
+
+async function pairAgain(
+  page: Page,
+  owner: Owner,
+  port: number,
+): Promise<void> {
+  const device = (await owner.client.devices.list.query()).find(
+    ({ serverDevice }) => !serverDevice,
+  );
+  expect(device?.platform).toBe('macos');
+  if (!device) throw new Error('The Server did not register the desktop App');
+
+  const { invite } = await owner.client.pairing.mint.mutate();
+  await owner.client.devices.unpair.mutate({ deviceId: device.id });
+
+  const detail = `app://app/settings/servers/${invite.key}`;
+  await page.goto(detail);
+  await page.getByRole('button', { name: 'Pair again', exact: true }).click();
+  const host = await addressBeyondLoopback(port);
+  await approvePairing(owner, () =>
+    submitCode(page, { address: `${host}:${port}`, ticket: invite.ticket }),
+  );
+
+  await expect(page).toHaveURL('app://app/sessions');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page).toHaveURL('app://app/settings/accounts');
+}
+
+async function showAndUnpair(page: Page, owner: Owner): Promise<void> {
+  const { publicKey } = await owner.client.devices.serverKey.query();
+  const detail = `app://app/settings/servers/${publicKey}`;
+
+  await showServer(page, 'app://app/settings/servers/server-device');
+  await showServer(page, detail);
+
+  await page.goto(detail);
+  await page.getByRole('button', { name: 'Unpair', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: /^Unpair/ })
+    .getByRole('button', { name: 'Unpair', exact: true })
+    .click();
+  await expect(page).toHaveURL('app://app/sessions');
+}
+
+async function showServer(page: Page, detail: string): Promise<void> {
+  await page.goto(detail);
+  await page
+    .getByRole('button', { name: 'Show its Sessions', exact: true })
+    .click();
+  await expect(page).toHaveURL('app://app/sessions');
+}

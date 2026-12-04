@@ -35,11 +35,12 @@ export const useAnotherServer = (): ComponentType<AnotherServerProps> | null =>
 
 const noServers: readonly AppServer[] = [];
 
-const lookNowhere = (): void => {};
+// Changes Server for a caller that already has a destination, such as a Screen link.
+export function useLookAt(): (serverId: string) => void {
+  const look = useContext(ServersContext)?.look;
 
-// Moves the App to another Server it holds, so the screens read that Server; nothing where no Servers are held.
-export const useLookAt = (): ((serverId: string) => void) =>
-  useContext(ServersContext)?.look ?? lookNowhere;
+  return useCallback((id) => look?.(id, { keepPage: true }), [look]);
+}
 
 // The Servers the App holds a Connection to besides the one it is looking at, in the App's own order.
 export function useOtherServers(): readonly AppServer[] {

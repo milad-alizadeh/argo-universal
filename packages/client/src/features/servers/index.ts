@@ -20,6 +20,7 @@ export { hasConnectedServer, type ServerStates } from './server-states-store';
 export { useAppServerStates } from './server-states';
 
 export {
+  type AppServers,
   ServersContext,
   useAppServers,
   useShowsServer,

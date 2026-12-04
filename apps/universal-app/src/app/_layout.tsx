@@ -101,7 +101,7 @@ function RestoredApp(): React.JSX.Element | null {
   if (!useRestoredThemeChoice()) return null;
 
   return (
-    <AppProviders serverUrl={serverUrl}>
+    <AppProviders serverUrl={serverUrl} onShowSessions={openServerSessions}>
       <DesktopConversationProvider
         desktop={globalThis.window?.argo !== undefined}
       >
@@ -111,6 +111,15 @@ function RestoredApp(): React.JSX.Element | null {
     </AppProviders>
   );
 }
+
+// Pair again keeps the current Server's Settings stack, so clear it before leaving for Sessions.
+const openServerSessions: NonNullable<
+  React.ComponentProps<typeof AppProviders>['onShowSessions']
+> = (reason) => {
+  if (reason === 'paired-again' && router.canDismiss()) router.dismissAll();
+
+  router.replace('/sessions');
+};
 
 function ThemedApp(): React.JSX.Element {
   const { theme } = useUniwind();

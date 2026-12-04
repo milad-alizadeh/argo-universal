@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect } from '../fixtures';
 import { Given, When, Then } from './fixtures';
-import { compactFrame, phone, reloadApp } from './frame';
+import { compactFrame, phone, reloadApp, serveOnePage } from './frame';
 
 // The Server's own Project is the test repository it was started with, named after its folder.
 const projectName = 'project';
@@ -75,5 +75,32 @@ Then(
   'the phone Frame shows the Issues list with a clean address',
   async ({ page }): Promise<void> => {
     await expectCleanAddress(page, '/plugins/lists/issues/issues');
+  },
+);
+
+When('I press Back in the band', async ({ page }): Promise<void> => {
+  await page
+    .getByTestId('window-band')
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+});
+
+When('I go Back in the browser', async ({ page }): Promise<void> => {
+  await page.goBack();
+});
+
+Then(
+  'the browser has returned to {string}',
+  async ({ page }, path: string): Promise<void> => {
+    await expect.poll(() => new URL(page.url()).pathname).toBe(path);
+  },
+);
+
+When(
+  'I open the Plugin row {string} by address',
+  async ({ page }, name: string): Promise<void> => {
+    await serveOnePage(page);
+    await page.goto('/plugins/lists/issues/issues/418');
+    await expect(page.getByRole('heading', { name })).toBeVisible();
   },
 );
