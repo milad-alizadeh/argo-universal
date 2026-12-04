@@ -62,7 +62,9 @@ function inspectorTakesTheDetailAreaAndRestoresIt(
           'false',
         ),
       );
-      await expect(canvas.getByTestId(inspectorContentId)).toBeVisible();
+      await waitFor(() =>
+        expect(canvas.getByTestId(inspectorContentId)).toBeVisible(),
+      );
       await expect(canvas.getByTestId(detailContentId)).toBeVisible();
       await waitFor(() =>
         expect(
@@ -76,7 +78,9 @@ function inspectorTakesTheDetailAreaAndRestoresIt(
       await expect(canvas.getByTestId(detailContentId)).toBeVisible();
       await settleLayout(width());
       await expect(canvas.getByTestId(detailContentId)).toBeVisible();
-      await expect(canvas.getByTestId(inspectorContentId)).toBeVisible();
+      await waitFor(() =>
+        expect(canvas.getByTestId(inspectorContentId)).toBeVisible(),
+      );
       await expect(
         canvas.getByRole('button', { name: expandInspectorLabel }),
       ).toBeEnabled();
