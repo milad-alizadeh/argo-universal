@@ -241,3 +241,22 @@ Then('Agents is open in the Settings modal', async ({ page }) => {
 
   await expect(search).toBeVisible();
 });
+
+When('I press Forward in the band', async ({ page }): Promise<void> => {
+  await page.getByRole('button', { name: 'Forward', exact: true }).click();
+});
+
+Then(
+  'the App reported no unhandled navigation reset',
+  async ({ page }): Promise<void> => {
+    const messages = await page.consoleMessages();
+
+    const unhandled = messages
+      .map((message) => message.text())
+      .filter((message) =>
+        /The action 'RESET'.*was not handled by any navigator/s.test(message),
+      );
+
+    expect(unhandled).toEqual([]);
+  },
+);
