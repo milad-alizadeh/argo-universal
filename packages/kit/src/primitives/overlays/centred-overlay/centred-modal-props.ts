@@ -4,7 +4,7 @@ import type { OpenState } from '#primitives/overlays/open-state';
 export type CentredModalRootProps = OpenState & { children: ReactNode };
 
 export type CentredModalFrameProps = {
-  solid?: boolean;
+  glass?: boolean;
   // The card's own classes.
   className?: string;
   accessibilityLabel?: string;

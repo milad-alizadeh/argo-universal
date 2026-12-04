@@ -61,7 +61,7 @@ Owner amendment, 2026-10-15: interaction fills have separate `hover`, `selected`
 
 Owner amendment, 2026-12-03: The Android Composer may use frosted glass during a Conversation if Release measurements show smooth frame times with VoiceGlow active. Keep the tonal surface when the platform lacks hardware blur or the measurements fail. Across two Android emulator runs per surface, tonal p95 ranged from 263 to 316 ms. The Expo RenderNode trial ranged from 321 to 349 ms and logged 99.2% janky frames. Android keeps the tonal surface.
 
-Proposed amendment, 2026-12-04 (pending Milad's approval). Popovers, menus and secondary surfaces drawn by Argo share the sidebar's glass material. The material uses system Liquid Glass where available and the sidebar's shared web treatment in the renderer. Settings keeps a solid background. Bottom sheets keep their existing materials. Android keeps its tonal fallback, and native menus keep their system appearance where the OS draws the surface.
+Proposed amendment, 2026-12-04 (pending Milad's approval). Popovers, menus and secondary surfaces drawn by Argo share the sidebar's glass material. The material uses system Liquid Glass where available and the sidebar's shared web treatment in the renderer. Settings keeps a solid background. Bottom sheets and diagram viewers keep their existing materials. Android keeps its tonal fallback, and native menus keep their system appearance where the OS draws the surface.
 
 ## Size classes
 

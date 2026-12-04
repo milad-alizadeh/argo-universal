@@ -1,5 +1,5 @@
 import { use, type ReactElement } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { cn } from '#kit/utils';
 import { InspectorActions } from './inspector-actions';
 
@@ -170,7 +170,9 @@ export function InspectorPane(props: InspectorPaneProps): ReactElement {
       {fittedSheet ? props.sheetHeader : <InspectorHeader {...props} />}
       <InspectorBody
         {...props}
-        surface={props.inSheet ? surface : 'bg-transparent'}
+        surface={
+          props.inSheet || Platform.OS !== 'web' ? surface : 'bg-transparent'
+        }
         fitContent={fittedSheet}
       />
     </View>
@@ -192,5 +194,7 @@ function InspectorControls(props: InspectorPaneProps): ReactElement | null {
 function usePaneSurface(props: InspectorPaneProps): string {
   if (use(InspectorControlsContext)) return 'bg-transparent';
 
-  return props.inSheet ? 'bg-content' : glassMaterialClass;
+  if (props.inSheet) return 'bg-content';
+
+  return Platform.OS === 'web' ? glassMaterialClass : 'bg-tint';
 }

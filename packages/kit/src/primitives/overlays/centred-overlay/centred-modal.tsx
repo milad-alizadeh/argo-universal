@@ -68,11 +68,11 @@ const scrimMaterial = 'bg-scrim/60 web:backdrop-blur-md';
 export function CentredModal(props: CentredModalFrameProps): ReactElement {
   return (
     <RadixDialog.Portal>
-      <Scrim dismissible={props.dismissible} solid={props.solid}>
+      <Scrim dismissible={props.dismissible} glass={props.glass}>
         <CentredOverlayScope>
           <CentredModalFrame
             {...props}
-            className={cn(!props.solid && glassMaterialClass, props.className)}
+            className={cn(props.glass && glassMaterialClass, props.className)}
           />
         </CentredOverlayScope>
       </Scrim>
@@ -83,18 +83,18 @@ export function CentredModal(props: CentredModalFrameProps): ReactElement {
 // A press on the bare scrim closes the modal, as Escape does, while it may be dismissed.
 function Scrim(props: {
   dismissible?: boolean;
-  solid?: boolean;
+  glass?: boolean;
   children: ReactNode;
 }): ReactElement {
   const press = useScrimPress(props.dismissible);
 
   return (
     <RadixDialog.Overlay
-      className={cn(scrimClass, props.solid && scrimMaterial)}
+      className={cn(scrimClass, !props.glass && scrimMaterial)}
     >
       {/* A click that crosses the card edge targets the endpoints' common ancestor. */}
       <Pressable
-        className={cn('absolute inset-0', !props.solid && scrimMaterial)}
+        className={cn('absolute inset-0', props.glass && scrimMaterial)}
         {...press}
       />
       {props.children}

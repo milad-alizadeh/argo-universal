@@ -4,7 +4,7 @@ import { glassMaterialClass } from '#primitives/content/liquid-glass';
  * Desktop and web menus and popovers take the sidebar's material. Paper's Configure popover sets
  * the row spacing and group separators below. Phone sheets keep their grouped list.
  */
-export const menuSurfaceClassName = `${glassMaterialClass} rounded-2xl`;
+export const menuSurfaceClassName = `${glassMaterialClass} rounded-2xl native:dark:border native:dark:border-border`;
 
 // The card's own inset around its rows.
 export const menuInsetClassName = 'p-1';

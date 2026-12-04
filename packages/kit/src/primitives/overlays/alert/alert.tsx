@@ -36,7 +36,7 @@ export function Alert(input: AlertProps): React.JSX.Element {
 
 function AlertCard(props: AnsweredAlertProps): React.JSX.Element {
   return (
-    <CentredModal className={contentClassName}>
+    <CentredModal glass className={contentClassName}>
       <AlertHeading {...props} />
       <AlertButtons {...props} />
     </CentredModal>

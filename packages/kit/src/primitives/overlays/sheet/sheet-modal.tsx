@@ -21,7 +21,6 @@ export function ModalSheet(props: PresentationProps): ReactElement {
     <CentredModalRoot open={props.open} onOpenChange={openChange(props)}>
       <CentredModalTrigger>{props.trigger}</CentredModalTrigger>
       <CentredModal
-        solid
         label={props.label}
         dismissible={props.dismissible}
         // Radix calls it once the closed modal has left the tree.

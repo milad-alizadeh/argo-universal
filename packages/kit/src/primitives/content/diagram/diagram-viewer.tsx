@@ -68,7 +68,7 @@ function ViewerCanvas(props: CanvasProps): React.JSX.Element {
   );
 }
 
-const cardClassName = 'overflow-hidden rounded-2xl';
+const cardClassName = 'overflow-hidden rounded-2xl bg-card';
 
 // The centred modal's scrim pads the card by 8 on each side.
 const scrimInset = 8;

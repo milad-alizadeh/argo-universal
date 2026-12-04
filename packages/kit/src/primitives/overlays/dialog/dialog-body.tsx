@@ -38,7 +38,7 @@ function ContentClose(): React.JSX.Element {
 // The centred card of a dialog, with its close button.
 export function DialogBody(props: ContentProps): React.JSX.Element {
   return (
-    <CentredModal {...modalProps(props)}>
+    <CentredModal {...modalProps(props)} glass>
       <ListPlaceContext value="page">{props.children}</ListPlaceContext>
       {props.showClose === false ? null : <ContentClose />}
     </CentredModal>

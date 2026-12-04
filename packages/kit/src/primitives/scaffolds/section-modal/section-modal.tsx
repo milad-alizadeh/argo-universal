@@ -32,7 +32,6 @@ export function SectionModal(props: SectionModalProps): ReactElement {
       }}
     >
       <SectionModalOverlay
-        solid
         label={props.label}
         scrimDismissLabel={`Dismiss ${props.label}`}
         onCloseAutoFocus={props.onCloseAutoFocus}
