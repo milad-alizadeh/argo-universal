@@ -201,6 +201,27 @@ Feature: Plugin navigation
     When I press the Plugin item "Counter item" on the Session row "Check the live list"
     Then the Plugin page shows Counter
 
+  @web-only
+  Scenario: A revisited Session row draws its cached Plugin item until the Server clears it
+    Given a wide Frame with delayable Session row answers
+    And a Session row named "Check the live list" on a wide Frame
+    Then the Session row "Check the live list" shows the Plugin item "Counter item"
+    When I open Scheduled
+    And I return to Sessions while the row answer is held
+    Then the revisited Session row "Check the live list" already shows "Counter item"
+    When the Server replies with no Session row items
+    Then the Session row "Check the live list" no longer shows the Plugin item "Counter item"
+
+  @web-only
+  Scenario: Disabling a Plugin hides its Session row item before the next row reply
+    Given a wide Frame with delayable Session row answers
+    And a Session row named "Check the live list" on a wide Frame
+    Then the Session row "Check the live list" shows the Plugin item "Counter item"
+    When I hold the Session row answers
+    And the Counter Plugin is turned off on the Server
+    Then the Server has sent a held Session row answer
+    And the Session row "Check the live list" no longer shows the Plugin item "Counter item"
+
   Scenario: Back from a Plugin ListDetail row on a phone Frame returns to its list
     Given a phone Frame
     When I open the Issues Plugin

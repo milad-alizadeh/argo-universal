@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect } from 'storybook/test';
+import {
+  clearLocalRowItems,
+  mockSessionRowRequests,
+  SessionRowProvidersMock,
+} from './app-providers-row-items.mocks';
 import { ConnectionMock, NoServerMock } from './app-providers.mocks';
 import { mockWebSocket } from './websocket-report.mocks';
 
@@ -31,8 +36,11 @@ export const ClosesItsConnectionOnUnmount: Story = {
 
 const keptServersKey = 'known-servers';
 
+const lookedAtServerKey = 'looking-at-server';
+
 // A Server this Device has paired with, as Pairing kept it; the App only reads the list.
 const keepPairedServer = (): (() => void) => {
+  window.localStorage.removeItem(lookedAtServerKey);
   window.localStorage.setItem(
     keptServersKey,
     JSON.stringify([
@@ -44,7 +52,10 @@ const keepPairedServer = (): (() => void) => {
     ]),
   );
 
-  return () => window.localStorage.removeItem(keptServersKey);
+  return () => {
+    window.localStorage.removeItem(keptServersKey);
+    window.localStorage.removeItem(lookedAtServerKey);
+  };
 };
 
 /*
@@ -127,5 +138,20 @@ export const DrawsItsScreensWhenNoServerIsPaired: Story = {
   render: () => <NoServerMock />,
   play: async ({ canvas }) => {
     await expect(await canvas.findByText('Pairing')).toBeVisible();
+  },
+};
+
+export const KeepsSessionRowAnswersWithTheirServer: Story = {
+  beforeEach: [keepPairedServer, mockSessionRowRequests],
+  render: () => <SessionRowProvidersMock />,
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText('Laptop issue')).toBeVisible();
+    await expect(await canvas.findByText('Studio issue')).toBeVisible();
+
+    clearLocalRowItems();
+
+    await expect(await canvas.findByText('No local issue')).toBeVisible();
+    await expect(canvas.queryByText('Laptop issue')).not.toBeInTheDocument();
+    await expect(canvas.getByText('Studio issue')).toBeVisible();
   },
 };
