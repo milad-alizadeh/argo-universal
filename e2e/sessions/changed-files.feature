@@ -44,6 +44,9 @@ Feature: Changed files on live data
     And the Agent edits the greeting
     Then the changed-files entry shows 1 file while the Turn runs
     When I open the changed files
+    And I scroll and resize while the next diff page is pending
     Then both greeting diff pages appear
-    When I revisit the Changes Inspector
-    Then both greeting diff pages appear
+    When I close the Changes Inspector and hold fresh diff replies
+    And I stop the Turn
+    And I open the changed files
+    Then both cached greeting diff pages appear before the refresh answers

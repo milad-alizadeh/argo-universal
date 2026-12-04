@@ -23,7 +23,9 @@ const marked = refreshed(markedViewed(initialChangesState, pathA, true), [
 
 describe('picking a comparison', () => {
   it('starts the Viewed marks and folds over for a different one', () => {
-    expect(compared(marked, { kind: 'uncommitted' })).toEqual({
+    const folded = setOpen(marked, pathA, false);
+
+    expect(compared(folded, { kind: 'uncommitted' })).toEqual({
       comparison: { kind: 'uncommitted' },
       viewed: {},
       folded: [],

@@ -3,6 +3,28 @@ import { z } from 'zod';
 
 const cursor = 17;
 
+type Relay = {
+  continuationReads: number;
+  held: (() => void)[];
+  hold: 'continuation' | 'refresh' | undefined;
+};
+
+const relays = new WeakMap<Page, Relay>();
+
+export function greetingDiffRelay(page: Page): Relay {
+  const relay = relays.get(page);
+
+  if (!relay) throw new Error('The greeting diff relay is not installed');
+
+  return relay;
+}
+
+export function releaseGreetingDiffs(relay: Relay): void {
+  relay.hold = undefined;
+
+  for (const reply of relay.held.splice(0)) reply();
+}
+
 const DiffRequest = z.object({
   id: z.number(),
   params: z.object({
@@ -37,9 +59,11 @@ function readMessage<Result>(
   return schema.safeParse(JSON.parse(message)).data;
 }
 
-// The Server may return a shorter page. Give the first reply a continuation that differs from the requested limit.
-function withContinuation(app: WebSocketRoute): void {
-  const server = app.connectToServer();
+function relayRequests(
+  app: WebSocketRoute,
+  server: WebSocketRoute,
+  relay: Relay,
+): Map<number, number> {
   const reads = new Map<number, number>();
 
   app.onMessage((message) => {
@@ -48,11 +72,25 @@ function withContinuation(app: WebSocketRoute): void {
     for (const request of Array.isArray(requests) ? requests : [requests]) {
       const { data } = DiffRequest.safeParse(request);
 
-      if (data) reads.set(data.id, data.params.input.cursor ?? 0);
+      if (!data) continue;
+
+      const requested = data.params.input.cursor ?? 0;
+      reads.set(data.id, requested);
+
+      if (requested === cursor) relay.continuationReads += 1;
     }
 
     server.send(message);
   });
+
+  return reads;
+}
+
+// The Server may return a shorter page. Give the first reply a continuation that differs from the requested limit.
+function withContinuation(app: WebSocketRoute, relay: Relay): void {
+  const server = app.connectToServer();
+  const reads = relayRequests(app, server, relay);
+
   server.onMessage((message) => {
     const reply = readMessage(DiffReply, message);
 
@@ -75,7 +113,14 @@ function withContinuation(app: WebSocketRoute): void {
       ].join('\n');
     }
 
-    app.send(JSON.stringify(reply));
+    const send = (): void => app.send(JSON.stringify(reply));
+
+    if (
+      relay.hold === 'refresh' ||
+      (relay.hold === 'continuation' && requested === cursor)
+    )
+      relay.held.push(send);
+    else send();
   });
 }
 
@@ -83,8 +128,11 @@ export async function giveGreetingAContinuation(
   page: Page,
   httpUrl: string,
 ): Promise<void> {
+  const relay: Relay = { continuationReads: 0, held: [], hold: 'continuation' };
+  relays.set(page, relay);
+
   await page.routeWebSocket(
     (url) => url.host === new URL(httpUrl).host,
-    withContinuation,
+    (socket) => withContinuation(socket, relay),
   );
 }
