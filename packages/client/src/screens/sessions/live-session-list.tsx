@@ -15,7 +15,7 @@ import {
 import { useOpenPluginPage } from '#features/plugins';
 import {
   useAnotherServer,
-  useLookAt,
+  useLookAtForNavigation,
   useOtherServers,
 } from '#features/servers';
 import {
@@ -62,7 +62,7 @@ function useSessionsNavigation({
 > {
   const navigate = useNavigateFromShown();
   const lookingAt = useServerScope().id;
-  const look = useLookAt();
+  const look = useLookAtForNavigation();
   const latest = useRef({ serverOf, originalIdOf, projectOf });
 
   useLayoutEffect(() => {

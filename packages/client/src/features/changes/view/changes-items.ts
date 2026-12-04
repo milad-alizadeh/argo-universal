@@ -7,10 +7,12 @@ import { idle, settled } from './diff-pages-state';
  * a header per file, a separator between files, and under an opened file one row of every loaded page of its diff, so
  * the whole file scrolls sideways as one, then a status row when the load failed or the file has no lines to show. A
  * drawn `more` row, where a file's next page would go, asks for that page: the list draws rows only near the viewport.
- * Headers are always drawn, so they ask for nothing.
+ * Headers are always drawn, so they ask for nothing. An opened file ends with an empty `end` row, where its header
+ * stops sticking.
  */
 export type ChangesItem =
   | { kind: 'separator'; key: string }
+  | { kind: 'end'; key: string }
   | { kind: 'header'; key: string; file: ChangedFile }
   | {
       kind: 'lines';
@@ -37,10 +39,10 @@ export const isDiffItem = (item: ChangesItem): item is DiffItem =>
 
 export interface ChangesItems {
   items: ChangesItem[];
-  // The headers' places in `items`.
+  // The places in `items` of the opened files' headers and ends.
   sticky: number[];
-  // The headers' keys.
-  headers: string[];
+  // The rows the list keeps drawn, wherever it is scrolled: every header and every opened file's end.
+  drawn: string[];
 }
 
 type Diffs = Readonly<Record<string, FileDiffPages>>;
@@ -110,13 +112,22 @@ const drawsImage = (path: string, lines: ReadonlySet<string>): boolean =>
 const imageItems = (file: ChangedFile, diff?: FileDiffPages): ChangesItem[] =>
   diff ? [{ kind: 'image', key: `image:${file.path}`, file, diff }] : [];
 
+// Where an opened file's header is pushed off and stops sticking, so it never hangs over the folded files below.
+const endItem = (file: ChangedFile): ChangesItem => ({
+  kind: 'end',
+  key: `end:${file.path}`,
+});
+
 function openedItems(file: ChangedFile, lists: Lists): ChangesItem[] {
   if (lists.folded.has(file.path)) return [];
   const diff = lists.diffs[file.path];
 
-  return drawsImage(file.path, lists.lines)
-    ? imageItems(file, diff)
-    : diffItems(file, diff);
+  return [
+    ...(drawsImage(file.path, lists.lines)
+      ? imageItems(file, diff)
+      : diffItems(file, diff)),
+    endItem(file),
+  ];
 }
 
 // Open files enter the list with their first diff page or its error.
@@ -154,8 +165,8 @@ export function changesItems(
 
   return {
     items,
-    sticky: headerIndices(items),
-    headers: ready.map((file) => headerKey(file.path)),
+    sticky: stickyIndices(items, lists.folded),
+    drawn: items.flatMap((item) => (alwaysDrawn(item) ? [item.key] : [])),
   };
 }
 
@@ -184,8 +195,24 @@ export function itemKeeper(): (items: ChangesItem[]) => ChangesItem[] {
   };
 }
 
-const headerIndices = (items: readonly ChangesItem[]): number[] =>
-  items.flatMap((item, index) => (item.kind === 'header' ? [index] : []));
+// The list makes only a drawn row stick or push, and a row scrolled back to in one jump may not be drawn yet (#1895).
+const alwaysDrawn = (item: ChangesItem): boolean =>
+  item.kind === 'header' || item.kind === 'end';
+
+const sticks = (item: ChangesItem, folded: ReadonlySet<string>): boolean =>
+  item.kind === 'end' ||
+  (item.kind === 'header' && !folded.has(item.file.path));
+
+/*
+ * A folded file has nothing under its header to stick over, so its header stays in its place. On the web each handoff
+ * between stuck headers is pushed by script a frame behind the browser's scroll, so a run of folded headers that each
+ * stuck would jitter on every row (#2903).
+ */
+const stickyIndices = (
+  items: readonly ChangesItem[],
+  folded: ReadonlySet<string>,
+): number[] =>
+  items.flatMap((item, index) => (sticks(item, folded) ? [index] : []));
 
 /*
  * Some open file's diff has a page on its way: the list says so once, at its end. A folded file draws no rows, so

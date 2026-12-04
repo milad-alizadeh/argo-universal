@@ -1,5 +1,5 @@
 import { useCallback, type ReactElement } from 'react';
-import { useLookAt } from '#features/servers';
+import { useLookAtForNavigation } from '#features/servers';
 import type { SessionsViewState } from '#features/sessions';
 import {
   newSessionHref,
@@ -22,7 +22,7 @@ export function SessionsSectionList({
   const serverFilter = useSessionsServerFilter();
   const { selected } = serverFilter;
   const lookingAt = useServerScope().id;
-  const look = useLookAt();
+  const look = useLookAtForNavigation();
 
   const onNewSession = useCallback(() => {
     if (selected !== null && selected !== lookingAt) look(selected);

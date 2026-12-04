@@ -6,9 +6,9 @@ import { showsServer } from './servers-store';
 export interface AppServers {
   servers: readonly AppServer[];
   lookingAt: string;
-  look: (id: string) => void;
+  look: (id: string, options?: { keepPage?: boolean }) => void;
   add: (server: KnownServer) => void;
-  remove: (id: string) => void;
+  remove: (id: string, onSameServer?: () => void) => void;
 }
 
 export const ServersContext = createContext<AppServers | null>(null);
