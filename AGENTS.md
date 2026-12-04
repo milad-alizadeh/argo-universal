@@ -36,7 +36,7 @@ Single-context: the root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.
 
 - One round of agent reviews per PR; another only when the user explicitly asks. Follow-up fixes, conflict resolution and CI failures do not start one.
 - Run the `code-review` skill before you open a PR. If you have not run it yet, run it first, fix the real findings, then raise the PR.
-- For UI changes, include before and after screenshots of each changed state. For animations, flow changes, or new UI a still cannot show, include an end-to-end screen recording on each affected platform, in place of or alongside screenshots.
+- For UI changes, include before and after screenshots of each changed state. For animations, flow changes, or new UI a still cannot show, include an end-to-end screen recording on each affected platform, in place of or alongside screenshots. Start recording only once the dev server and screen have fully loaded, so no start-up or loading time is in the video.
 - Follow the [screenshot](docs/agents/storybook.md#screenshots-for-a-pr) and [screen recording](docs/agents/storybook.md#screen-recordings-for-a-pr) capture instructions. If a capture fails, stop and tell the user before opening the PR.
 - Put all evidence in the PR body. Upload screenshots and recordings with `gh pr create --attach` or `gh pr edit --attach`. Never commit them.
 
