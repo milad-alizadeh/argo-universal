@@ -73,7 +73,7 @@ function applyToPages(
     // An older in-flight read could otherwise replace the pages before the reconciliation runs.
     void client.cancelQueries(
       { queryKey: query.queryKey, exact: true },
-      { revert: true, silent: true },
+      { revert: true },
     );
     client.setQueryData(query.queryKey, inserted(data, session));
   }
