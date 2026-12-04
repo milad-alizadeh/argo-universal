@@ -59,6 +59,7 @@ type SliderRowProps = {
 // A percentage the Server keeps: it moves under the pointer and is sent once the drag rests.
 export function HeldSliderRow(props: SliderRowProps): ReactElement {
   const [value, setValue] = useHeld(props.value);
+
   const [settled] = useState(
     () =>
       new LiteDebouncer(

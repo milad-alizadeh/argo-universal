@@ -42,6 +42,8 @@ const microphone = { name: /^Microphone/ };
 
 const speaker = { name: /^Speaker/ };
 
+const gainSlider = { name: 'Microphone gain' };
+
 const systemDefault = 'System default';
 
 const audioFooter =
@@ -163,7 +165,7 @@ export const DesktopsShowTheMicrophoneAndSpeaker: Story = {
         'During a Conversation',
         'Microphone and speaker',
         'Microphone',
-        'Microphone gain',
+        gainSlider.name,
         'Speaker',
         'Volume',
         audioFooter,
@@ -186,20 +188,18 @@ export const PhonesShowNoMicrophoneAndSpeaker: Story = {
     await expect(canvas.queryByRole('button', microphone)).toBeNull();
     await expect(canvas.queryByRole('button', speaker)).toBeNull();
     await expect(canvas.queryByText('Volume')).toBeNull();
-    await expect(canvas.queryByText('Microphone gain')).toBeNull();
+    await expect(canvas.queryByText(gainSlider.name)).toBeNull();
     await expect(canvas.queryByTestId('field-picker-meter')).toBeNull();
   },
 };
-
-const gainSlider = { name: 'Microphone gain' };
 
 export const SavesTheLastGainAfterTheDragRests: Story = {
   args: { onConversationOptionsChange: fn() },
   play: async ({ canvas, args }) => {
     const slider = canvas.getByRole('slider', gainSlider);
 
-    fireEvent.change(slider, { target: { value: '130' } });
-    fireEvent.change(slider, { target: { value: '140' } });
+    await fireEvent.change(slider, { target: { value: '130' } });
+    await fireEvent.change(slider, { target: { value: '140' } });
 
     await waitFor(() =>
       expect(args.onConversationOptionsChange).toHaveBeenCalledWith({
@@ -230,11 +230,12 @@ export const SavesTheLastGainWhenTheScreenCloses: Story = {
   render: (args) => <ClosableConversation {...args} />,
   play: async ({ canvas, args }) => {
     const slider = canvas.getByRole('slider', gainSlider);
+
     const close = canvas.getByRole('button', {
       name: 'Close Conversation settings',
     });
 
-    fireEvent.change(slider, { target: { value: '145' } });
+    await fireEvent.change(slider, { target: { value: '145' } });
     flushSync(() => {
       close.click();
     });

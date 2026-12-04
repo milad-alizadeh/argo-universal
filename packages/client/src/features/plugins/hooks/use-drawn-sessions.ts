@@ -14,6 +14,7 @@ interface DrawnSessions {
 // The Sessions whose rows the list draws, once they stop changing.
 export function useDrawnSessions(): DrawnSessions {
   const [drawn, setDrawn] = useState(noSessions);
+
   const [settle] = useState(
     () =>
       new LiteDebouncer(
