@@ -2,18 +2,21 @@ import type { Page } from '@playwright/test';
 import { z } from 'zod';
 import { expect } from '../fixtures';
 import { Given, Then, When } from './fixtures';
+import { framesMatching } from './web-socket-frames';
 
 const videoHref = 'https://youtu.be/testing1234';
 
 const guideHref = 'https://example.com/guide';
 
-const PreviewQuery = z.object({
+const PreviewQuery = z.looseObject({
   id: z.number(),
-  params: z.object({
+  params: z.looseObject({
     path: z.literal('linkPreview.get'),
     input: z.object({ href: z.string() }),
   }),
 });
+
+const Response = z.object({ id: z.number() });
 
 const PreviewFailure = z.enum(['null', 'error']);
 
@@ -47,33 +50,41 @@ async function mockPreview(
     (url) => url.host === new URL(server.httpUrl).host,
     (app) => {
       const upstream = app.connectToServer();
+      const replies = new Set<number>();
 
       app.onMessage((message) => {
-        const text = message.toString();
+        const queries = framesMatching(message, PreviewQuery).filter(
+          (query) => query.params.input.href === href,
+        );
 
-        if (!text.startsWith('{') && !text.startsWith('[')) {
-          upstream.send(message);
+        if (!queries.length) return upstream.send(message);
 
-          return;
-        }
-
-        const frame: unknown = JSON.parse(text);
+        const frame: unknown = JSON.parse(message.toString());
         const batch = Array.isArray(frame);
+        const substituted = (batch ? frame : [frame]).map((request) => {
+          const query = PreviewQuery.safeParse(request).data;
 
-        const remaining = (batch ? frame : [frame]).filter((request) => {
-          const parsed = PreviewQuery.safeParse(request);
+          if (!query || query.params.input.href !== href) return request;
 
-          if (!parsed.success || parsed.data.params.input.href !== href)
-            return true;
-
+          replies.add(query.id);
           previewReads.set(page, (previewReads.get(page) ?? 0) + 1);
-          app.send(JSON.stringify({ id: parsed.data.id, ...answer }));
 
-          return false;
+          // Use a local RPC to get the production reply envelope without reaching the video site.
+          return {
+            ...query,
+            params: { ...query.params, path: 'project.list', input: {} },
+          };
         });
 
-        if (remaining.length)
-          upstream.send(batch ? JSON.stringify(remaining) : message);
+        upstream.send(JSON.stringify(batch ? substituted : substituted[0]));
+      });
+
+      upstream.onMessage((message) => {
+        const reply = framesMatching(message, Response).find(({ id }) =>
+          replies.delete(id),
+        );
+
+        app.send(reply ? JSON.stringify({ ...reply, ...answer }) : message);
       });
     },
   );
@@ -81,8 +92,8 @@ async function mockPreview(
 
 Given(
   'the Server returns a video preview with the title {string}',
-  async (served, title: string) =>
-    mockPreview(served, videoHref, {
+  async ({ page, server }, title: string) =>
+    mockPreview({ page, server }, videoHref, {
       result: {
         type: 'data',
         data: { kind: 'web', title, domain: 'youtu.be' },
@@ -90,20 +101,22 @@ Given(
     }),
 );
 
-Given('the Server returns a preview {string}', async (served, answer: string) =>
-  mockPreview(
-    served,
-    guideHref,
-    PreviewFailure.parse(answer) === 'null'
-      ? { result: { type: 'data', data: null } }
-      : {
-          error: {
-            message: 'The preview could not be loaded',
-            code: -32603,
-            data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500 },
+Given(
+  'the Server returns a preview {string}',
+  async ({ page, server }, answer: string) =>
+    mockPreview(
+      { page, server },
+      guideHref,
+      PreviewFailure.parse(answer) === 'null'
+        ? { result: { type: 'data', data: null } }
+        : {
+            error: {
+              message: 'The preview could not be loaded',
+              code: -32603,
+              data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500 },
+            },
           },
-        },
-  ),
+    ),
 );
 
 Then(

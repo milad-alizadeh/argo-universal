@@ -75,7 +75,6 @@ function DelayedPreview({
 }: {
   canChange?: boolean;
 }): ReactElement {
-  const [target, setTarget] = useState(href);
   const [requested, setRequested] = useState<string | null>(null);
   const [ready, setReady] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -86,14 +85,17 @@ function DelayedPreview({
     <delayed.Provider value={{ request: setRequested, ready }}>
       <LinkPreviewContext value={waiting}>
         <p>
-          See <Link href={target} label="the guide" /> for details.
+          See <Link href={href} label="the guide" /> for details.
         </p>
         <button disabled={!requested} onClick={() => finish(href)}>
           {finishLoading}
         </button>
         {canChange && (
           <>
-            <button onClick={() => setTarget(finalHref)}>Change link</button>
+            <p>
+              See <Link href={finalHref} label="the next guide" /> for more
+              details.
+            </p>
             <button
               disabled={requested !== finalHref}
               onClick={() => finish(finalHref)}
@@ -325,11 +327,14 @@ export const AFormerReplyDoesNotReplaceTheCurrentLinkWide: Story = {
   play: async ({ canvas, userEvent }) => {
     await settleLayout('wide');
     const page = within(document.body);
-    await userEvent.hover(canvas.getByRole('link'));
+    const first = canvas.getByRole('link', { name: 'the guide' });
+    await userEvent.hover(first);
     await expect(await page.findByRole('tooltip')).toHaveTextContent(href);
-    await userEvent.unhover(canvas.getByRole('link'));
-    canvas.getByRole('button', { name: 'Change link' }).click();
-    await userEvent.hover(canvas.getByRole('link'));
+    await userEvent.unhover(first);
+    await waitFor(() =>
+      expect(page.queryByRole('tooltip')).not.toBeInTheDocument(),
+    );
+    await userEvent.hover(canvas.getByRole('link', { name: 'the next guide' }));
     await expect(await page.findByRole('tooltip')).toHaveTextContent(finalHref);
 
     const finishNext = canvas.getByRole('button', { name: finishNextLink });
