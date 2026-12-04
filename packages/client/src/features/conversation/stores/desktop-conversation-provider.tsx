@@ -14,6 +14,7 @@ import { useShowsServer } from '#features/servers';
 import { useConversationDiagnostics } from '../hooks/use-conversation-diagnostics';
 import { useStartCall } from '../hooks/use-conversation-reads';
 import { useServerConversationStatus } from '../hooks/use-conversation-status';
+import { useEndsUnreached } from '../hooks/use-ends-unreached';
 import { useReportedConversationDevices } from '../hooks/use-reported-conversation-devices';
 import {
   toggleMicrophone,
@@ -65,6 +66,8 @@ interface HostProps {
   reopen?: ReturnType<typeof useStartCall>;
   online?: boolean;
   onHangUp?: (conversation: Conversation) => void;
+  // Ends the Server's call as failed, with this as the Notice, when its voice never connected.
+  onUnreached?: (conversation: Conversation, failure: string) => void;
   children: ReactNode;
 }
 
@@ -78,6 +81,7 @@ export function ConversationConnectionHost({
   reopen,
   online = true,
   onHangUp,
+  onUnreached,
   children,
 }: HostProps): JSX.Element {
   const active = useSyncExternalStore(
@@ -93,6 +97,13 @@ export function ConversationConnectionHost({
     connection.failedConversationId,
     connection.failedConversationId,
   );
+
+  useEndsUnreached({
+    connection,
+    follower,
+    call: status.conversation,
+    onUnreached,
+  });
 
   useEffect(
     () =>
@@ -213,6 +224,9 @@ function ServerConversationHost({
       reopen={reopen}
       onHangUp={({ sessionId, conversationId }) =>
         hangUp.mutate({ sessionId, conversationId })
+      }
+      onUnreached={({ sessionId, conversationId }, failure) =>
+        hangUp.mutate({ sessionId, conversationId, failure })
       }
     >
       {children}

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  ConversationAppEndInput,
   ConversationAvailability,
   ConversationDiagnostics,
   ConversationEndOutput,
@@ -151,19 +152,25 @@ export class Conversations implements ConversationsPort {
     });
   }
 
-  public end(
-    sessionId?: string,
-    conversationId?: string,
-  ): ConversationEndOutput {
-    if (
-      conversationId &&
-      this.snapshot().context.call?.conversationId !== conversationId
-    )
+  public end({
+    sessionId,
+    conversationId,
+    failure,
+  }: ConversationAppEndInput): ConversationEndOutput {
+    const { call } = this.snapshot().context;
+
+    if (conversationId && call?.conversationId !== conversationId)
       return { ended: false };
 
-    return {
-      ended: this.ends({ type: 'call.end', reason: 'person', sessionId }),
-    };
+    if (failure === undefined)
+      return {
+        ended: this.ends({ type: 'call.end', reason: 'person', sessionId }),
+      };
+
+    if (!conversationId || !call || (sessionId && call.sessionId !== sessionId))
+      return { ended: false };
+
+    return { ended: this.ends({ type: 'call.failed', message: failure }) };
   }
 
   public hangUp(sessionId?: string): ConversationEndOutput {
@@ -174,7 +181,9 @@ export class Conversations implements ConversationsPort {
   }
 
   // Sends the end and answers whether the machine ended a call for it.
-  private ends(end: Extract<ConversationEvent, { type: 'call.end' }>): boolean {
+  private ends(
+    end: Extract<ConversationEvent, { type: 'call.end' | 'call.failed' }>,
+  ): boolean {
     const before = this.snapshot();
     this.actor.send(end);
 

@@ -1,4 +1,5 @@
 import type {
+  ConversationAppEndInput,
   ConversationDiagnostics,
   ConversationEndOutput,
   ConversationStartInput,
@@ -19,7 +20,7 @@ export interface ConversationsPort {
     input: ConversationStartInput,
     connection?: AbortSignal,
   ) => Promise<ConversationStartOutput>;
-  end: (sessionId?: string, conversationId?: string) => ConversationEndOutput;
+  end: (input: ConversationAppEndInput) => ConversationEndOutput;
   // An Agent ends its Session's call; refused when the Session has no call.
   hangUp: (sessionId?: string) => ConversationEndOutput;
   watch: (

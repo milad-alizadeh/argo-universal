@@ -78,6 +78,7 @@ class FakePeer implements VoicePeer {
   public replaced = 0;
   private listener: ((stream: MediaStream) => void) | undefined;
   private failed: (() => void) | undefined;
+  private connected: (() => void) | undefined;
 
   public onFailure(listener: () => void): void {
     this.failed = listener;
@@ -85,6 +86,15 @@ class FakePeer implements VoicePeer {
 
   public fail(): void {
     this.failed?.();
+  }
+
+  public onConnected(listener: () => void): void {
+    this.connected = listener;
+  }
+
+  // Media reaches the provider.
+  public connect(): void {
+    this.connected?.();
   }
 
   public offer(microphone: Microphone): Promise<string> {

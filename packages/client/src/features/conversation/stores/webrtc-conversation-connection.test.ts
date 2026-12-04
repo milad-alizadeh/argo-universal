@@ -1,5 +1,5 @@
 import type { SharedValue } from 'react-native-reanimated';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
 import {
   spectrumBands,
@@ -187,5 +187,81 @@ describe('WebRTC voice connection', () => {
     await connection.createOffer();
     expect(environment.microphone.muted).toBe(false);
     expect(connection.mutes()).toEqual({ microphone: false, speaker: false });
+  });
+});
+
+describe('a voice that never connects', () => {
+  const limitMs = 1000;
+
+  async function answered(): Promise<{
+    environment: FakeEnvironment;
+    connection: ReturnType<typeof createWebRtcConversationConnection>;
+    changes: () => number;
+  }> {
+    vi.useFakeTimers();
+    const environment = new FakeEnvironment(false);
+    const connection = createWebRtcConversationConnection(environment, limitMs);
+    let count = 0;
+    connection.subscribe(() => {
+      count += 1;
+    });
+    await connection.createOffer();
+    await connection.accept('answer', 'c1');
+
+    return { environment, connection, changes: () => count };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reports the call unreached once the limit passes without media', async () => {
+    const { connection, changes } = await answered();
+    const before = changes();
+
+    vi.advanceTimersByTime(limitMs - 1);
+    expect(connection.unreachedConversationId()).toBeUndefined();
+
+    vi.advanceTimersByTime(1);
+    expect(connection.unreachedConversationId()).toBe('c1');
+    expect(connection.failedConversationId()).toBeUndefined();
+    expect(changes()).toBeGreaterThan(before);
+  });
+
+  it('holds a call whose media connected to no limit', async () => {
+    const { environment, connection } = await answered();
+
+    environment.peer.connect();
+    vi.advanceTimersByTime(limitMs * 2);
+
+    expect(connection.unreachedConversationId()).toBeUndefined();
+  });
+
+  it('reports a peer that fails before connecting as unreached, not for a new offer', async () => {
+    const { environment, connection } = await answered();
+
+    environment.peer.fail();
+
+    expect(connection.unreachedConversationId()).toBe('c1');
+    expect(connection.failedConversationId()).toBeUndefined();
+  });
+
+  it('reports a peer that fails after connecting as failed, for a new offer', async () => {
+    const { environment, connection } = await answered();
+
+    environment.peer.connect();
+    environment.peer.fail();
+
+    expect(connection.failedConversationId()).toBe('c1');
+    expect(connection.unreachedConversationId()).toBeUndefined();
+  });
+
+  it('forgets the limit once closed', async () => {
+    const { connection } = await answered();
+
+    connection.close();
+    vi.advanceTimersByTime(limitMs);
+
+    expect(connection.unreachedConversationId()).toBeUndefined();
   });
 });
