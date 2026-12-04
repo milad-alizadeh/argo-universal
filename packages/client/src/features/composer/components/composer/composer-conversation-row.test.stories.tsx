@@ -1,7 +1,12 @@
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { useState, type JSX } from 'react';
-import { expect, waitFor } from 'storybook/test';
+import { useState, type JSX, type ReactNode } from 'react';
+import {
+  KeyboardContext,
+  useKeyboardContext,
+} from 'react-native-keyboard-controller';
+import { useSharedValue } from 'react-native-reanimated';
+import { expect, fireEvent, waitFor } from 'storybook/test';
 import { Composer, type ComposerProps } from './composer';
 import { edgeConnectedComposer } from './composer-conversation-edge-fixtures';
 import { conversationComposer } from './composer-conversation-fixtures';
@@ -208,3 +213,72 @@ export const AndroidKeepsTheEditorAcrossStartAndEnd: Story = {
   render: (props) => <StartableConversation platform="android" props={props} />,
   play: keepsEditorAcrossStartAndEnd,
 };
+
+function WithKeyboardProgress({
+  children,
+}: {
+  children: ReactNode;
+}): JSX.Element {
+  const keyboard = useKeyboardContext();
+  const progress = useSharedValue(0);
+
+  return (
+    <KeyboardContext
+      value={{ ...keyboard, reanimated: { ...keyboard.reanimated, progress } }}
+    >
+      <button type="button" onClick={() => progress.set((value) => 1 - value)}>
+        Toggle keyboard progress
+      </button>
+      {children}
+    </KeyboardContext>
+  );
+}
+
+function keyboardKeepsTheEditor(phone: Story): Story {
+  const render = phone.render;
+
+  if (!render)
+    throw new Error('The phone Conversation story needs a render function.');
+
+  return {
+    ...phone,
+    render: (args, context) => (
+      <WithKeyboardProgress>{render(args, context)}</WithKeyboardProgress>
+    ),
+    play: async ({ canvas, userEvent }) => {
+      await settleLayout('phone');
+
+      const editor = canvas.getByRole('textbox', messageLabel);
+      const attach = canvas.getByRole('button', { name: 'Attach' });
+
+      const toggle = canvas.getByRole('button', {
+        name: 'Toggle keyboard progress',
+      });
+
+      await userEvent.click(editor);
+      await userEvent.type(editor, 'Keep this draft');
+
+      const controlsBelowEditor = (): boolean =>
+        attach.getBoundingClientRect().top >=
+        editor.getBoundingClientRect().bottom;
+
+      await waitFor(() => expect(controlsBelowEditor()).toBe(false));
+      await fireEvent.click(toggle);
+      await waitFor(() => expect(controlsBelowEditor()).toBe(true));
+      await expect(editor).toHaveFocus();
+      await expect(editor).toHaveTextContent('Keep this draft');
+
+      await fireEvent.click(toggle);
+      await waitFor(() => expect(controlsBelowEditor()).toBe(false));
+      await expect(canvas.getByRole('textbox', messageLabel)).toBe(editor);
+      await expect(editor).toHaveFocus();
+    },
+  };
+}
+
+export const IosKeyboardKeepsTheEditor =
+  keyboardKeepsTheEditor(IosConversationIdle);
+
+export const AndroidKeyboardKeepsTheEditor = keyboardKeepsTheEditor(
+  AndroidConversationIdle,
+);

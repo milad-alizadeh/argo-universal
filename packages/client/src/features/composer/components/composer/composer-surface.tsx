@@ -98,7 +98,9 @@ function MobileComposerSurface(
   const [fieldHeight, setFieldHeight] = useState<number>(
     composerFieldControlSize.hitSize,
   );
+
   const keyboardOpen = useKeyboardState((state) => state.isVisible);
+
   const measure = (event: LayoutChangeEvent): void =>
     setFieldHeight(event.nativeEvent.layout.height);
 

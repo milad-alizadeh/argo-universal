@@ -58,6 +58,7 @@ export function KeyboardAvoidingContent(
   props: KeyboardAvoidingContentProps,
 ): React.JSX.Element {
   const clearance = useKeyboardClearance(props.inset);
+
   const space = useAnimatedStyle<ViewStyle>(() => ({
     paddingBottom: clearance.get(),
   }));

@@ -108,6 +108,7 @@ function PlainField({
     Platform.OS === 'ios' && !props.value
       ? props.inlineSuggestion?.text
       : undefined;
+
   const plain = usePlainFieldProps(props);
 
   return (

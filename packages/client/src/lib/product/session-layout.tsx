@@ -1,22 +1,10 @@
-import { useAnimatedStyle } from '@repo/kit/animated-hooks';
 import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
-import {
-  VoiceGlow,
-  type VoiceGlowProps,
-} from '@repo/kit/primitives/status/voice-glow';
+import { type VoiceGlowProps } from '@repo/kit/primitives/status/voice-glow';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import {
-  Dimensions,
-  type LayoutChangeEvent,
-  Platform,
-  StyleSheet,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { type LayoutChangeEvent, Platform, View } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
-import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   type GlassCover,
@@ -30,13 +18,8 @@ import {
 } from './composer-cover';
 import { ComposerCardBlur, useComposerCardBounds } from './composer-feed-blur';
 import { type DroppedFiles, FileDropPane } from './file-drop/file-drop-pane';
-import { InFrameBackdrop } from './frame-backdrop';
 import { GlassComposer } from './glass-composer';
-import {
-  KeyboardAvoidingContent,
-  Screen,
-  useKeyboardClearance,
-} from './screen/screen';
+import { KeyboardAvoidingContent, Screen } from './screen/screen';
 import { ComposerColumn, sessionSurface } from './session-column';
 import {
   SessionFeed,
@@ -48,6 +31,7 @@ import {
   SessionFillProvider,
   useSessionFill,
 } from './session-fill';
+import { IosSessionGlow, SessionGlow } from './session-voice-glow';
 
 export interface SessionLayoutProps {
   // Draws nothing itself: the Session's Screen header is the band's on a wide window and the stack's on a phone, and what this holds only claims the band's Workbench.
@@ -97,57 +81,6 @@ function useGlowVisible(active: boolean): boolean {
   }, [active, held]);
 
   return active || held;
-}
-
-type SessionGlowProps = Pick<SessionLayoutProps, 'conversation'> & {
-  cover: number;
-};
-
-function SessionGlow({
-  conversation,
-  cover,
-}: SessionGlowProps): React.JSX.Element {
-  return (
-    <InFrameBackdrop
-      conversation={{
-        active: conversation !== undefined,
-        level: conversation?.level,
-      }}
-    >
-      {Platform.OS !== 'web' && (
-        <VoiceGlow active={conversation !== undefined} bottomCover={cover} />
-      )}
-    </InFrameBackdrop>
-  );
-}
-
-// Draw above the Feed's native surface. Counter the keyboard padding so the glow stays at the screen edge.
-function IosSessionGlow({
-  conversation,
-  cover,
-  bottomExtension,
-  keyboardInset,
-}: SessionGlowProps & {
-  bottomExtension: number;
-  keyboardInset?: number;
-}): React.JSX.Element {
-  const clearance = useKeyboardClearance(keyboardInset);
-  const placement = useAnimatedStyle<ViewStyle>(() => ({
-    transform: [{ translateY: clearance.get() }],
-  }));
-
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[StyleSheet.absoluteFill, placement]}
-    >
-      <VoiceGlow
-        active={conversation !== undefined}
-        bottomCover={cover}
-        bottomExtension={bottomExtension}
-      />
-    </Animated.View>
-  );
 }
 
 const overlapComposerStyle = { marginTop: -composerOverlap };
@@ -239,7 +172,6 @@ function OverlapPane(props: OverlapPaneProps): React.JSX.Element {
         <IosSessionGlow
           conversation={props.conversation}
           cover={props.composerHeight}
-          bottomExtension={props.bottom}
           keyboardInset={props.bottom}
         />
       )}
@@ -340,14 +272,6 @@ function GlassComposerStage(
     useComposerCardBounds(props.glass.onComposerLayout);
 
   const fade = glassSessionFade(bounds, props.conversation !== undefined);
-  const { bottom } = useSafeAreaInsets();
-  const bottomExtension =
-    bounds && props.panel == null
-      ? Math.min(
-          bottom,
-          Math.max(0, Dimensions.get('screen').height - bounds.stageBottom),
-        )
-      : 0;
 
   return (
     <View
@@ -374,7 +298,9 @@ function GlassComposerStage(
             <IosSessionGlow
               conversation={props.conversation}
               cover={props.glass.cover}
-              bottomExtension={bottomExtension}
+              stageBottom={
+                props.panel == null ? bounds?.stageBottom : undefined
+              }
             />
           )}
           <GlassComposer

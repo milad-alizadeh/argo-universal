@@ -13,19 +13,19 @@ import {
 import { ComposerStatusControls } from '../composer-status/composer-status';
 import { ComposerActionsSheet } from './composer-actions-sheet';
 import { ComposerAndroidCallSlot } from './composer-android-call-slot';
+import { CallButtons } from './composer-call-buttons';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
 import { conversationHasDraft } from './composer-conditions';
 import {
   composerFieldControlSize,
   conversationControlGap,
+  conversationControlFadeDuration,
 } from './composer-control-sizes';
-import { ComposerCallPointer } from './composer-conversation-pointer';
 import { ComposerDraftScroll } from './composer-draft-scroll';
 import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
 import { ComposerKeyboardField } from './composer-keyboard-field';
-import { microphoneOf, speakerOf } from './composer-mute-buttons';
 import { sendButtonAction } from './composer-primary-action';
 import { ComposerAttachmentOrCancel } from './composer-queue-cancel';
 import type { ComposerConversation } from './composer-types';
@@ -41,9 +41,9 @@ interface ConversationSurfaceProps {
   conversation: ComposerConversation | undefined;
 }
 
-const fadeDuration = 150;
-
-const enter = FadeIn.duration(fadeDuration).reduceMotion(ReduceMotion.Never);
+const enter = FadeIn.duration(conversationControlFadeDuration).reduceMotion(
+  ReduceMotion.Never,
+);
 
 const geometry = {
   ios: {
@@ -72,6 +72,7 @@ export function ConversationComposerSurface(
   const trailingSlots = conversation?.kind === 'connected' ? muteCount : 0;
 
   const callDiameter = platform === 'ios' ? props.callDiameter : size.call;
+
   const trailingWidth =
     callDiameter + trailingSlots * (callDiameter + size.gapWidth);
 
@@ -86,16 +87,16 @@ export function ConversationComposerSurface(
         <ComposerAndroidCallSlot
           composing={composing}
           width={trailingWidth + size.gapWidth}
-          duration={fadeDuration}
+          duration={conversationControlFadeDuration}
         >
-          <CallButtons {...props} />
+          <CallButtons {...props} diameter={callDiameter} gap={size.gapWidth} />
         </ComposerAndroidCallSlot>
       ) : (
         !composing &&
         (props.ownsPrimary && !layout.callPointer ? (
           <View pointerEvents="none" style={{ width: trailingWidth }} />
         ) : (
-          <CallButtons {...props} />
+          <CallButtons {...props} diameter={callDiameter} gap={size.gapWidth} />
         ))
       )}
     </View>
@@ -106,6 +107,7 @@ type DraftProps = ConversationSurfaceProps & { composing: boolean };
 
 function ConversationField(props: DraftProps): JSX.Element {
   const blur = useContext(ComposerFeedBlur);
+
   const expanded =
     props.keyboardOpen ||
     (props.platform === 'ios' &&
@@ -142,6 +144,7 @@ function ConversationField(props: DraftProps): JSX.Element {
 function ConversationDraft(props: DraftProps): JSX.Element {
   const { platform, layout, field, composing } = props;
   const hasAttachments = layout.props.draft.attachments.length > 0;
+
   const measure =
     platform === 'ios' && !composing ? props.onFieldLayout : undefined;
 
@@ -253,93 +256,5 @@ function ConversationSend({
         }}
       />
     </Animated.View>
-  );
-}
-
-function CallButtons({
-  platform,
-  conversation,
-  layout,
-  callDiameter,
-}: ConversationSurfaceProps): JSX.Element {
-  const size = geometry[platform];
-  const diameter = platform === 'ios' ? callDiameter : size.call;
-
-  const insetCircle = {
-    diameter:
-      platform === 'android' && conversation?.kind === 'start'
-        ? composerFieldControlSize.diameter
-        : diameter,
-    hitSize: diameter,
-    material: platform === 'ios' ? 'clear' : 'solid',
-  } as const;
-
-  return (
-    <Animated.View
-      entering={enter}
-      pointerEvents="box-none"
-      className="shrink-0 flex-row items-center"
-      style={{ columnGap: size.gapWidth }}
-    >
-      {conversation?.kind === 'connected' && (
-        <ConversationMute
-          platform={platform}
-          diameter={diameter}
-          control={microphoneOf(conversation.mutes)}
-        />
-      )}
-      {platform === 'ios' &&
-        layout.wide &&
-        conversation?.kind === 'connected' && (
-          <ConversationMute
-            platform={platform}
-            diameter={diameter}
-            control={speakerOf(conversation.mutes)}
-          />
-        )}
-      {layout.callPointer ? (
-        <ComposerCallPointer
-          elsewhere={layout.callPointer}
-          inset
-          insetCircle={insetCircle}
-        />
-      ) : (
-        <IconButton
-          {...sendButtonAction(layout, false)}
-          size={platform === 'ios' ? 'sm' : 'md'}
-          insetCircle={insetCircle}
-        />
-      )}
-    </Animated.View>
-  );
-}
-
-function ConversationMute({
-  platform,
-  diameter,
-  control,
-}: {
-  platform: ConversationSurfaceProps['platform'];
-  diameter: number;
-  control: ReturnType<typeof microphoneOf>;
-}): JSX.Element {
-  const glass = platform === 'ios';
-  const androidMaterial = control.muted ? 'solid-danger' : 'tonal';
-
-  return (
-    <IconButton
-      accessibilityLabel={control.label}
-      accessibilityState={{ selected: control.muted }}
-      testID={control.id}
-      icon={control.icon}
-      size={glass ? 'sm' : 'md'}
-      danger={glass && control.muted}
-      onPress={control.onPress}
-      insetCircle={{
-        diameter,
-        hitSize: diameter,
-        material: glass ? 'clear' : androidMaterial,
-      }}
-    />
   );
 }

@@ -173,6 +173,16 @@ const glassRowFrame = frame({
   alignment: 'bottomTrailing',
 });
 
+interface ConversationGlassRowProps {
+  namespace: string;
+  phase: number;
+  diameter: number;
+  expanded: boolean;
+  primary?: Action;
+  mutes: readonly Action[];
+  pointerSlot: boolean;
+}
+
 function ConversationGlassRow({
   namespace,
   phase,
@@ -181,15 +191,7 @@ function ConversationGlassRow({
   primary,
   mutes,
   pointerSlot,
-}: {
-  namespace: string;
-  phase: number;
-  diameter: number;
-  expanded: boolean;
-  primary?: Action;
-  mutes: readonly Action[];
-  pointerSlot: boolean;
-}): JSX.Element {
+}: ConversationGlassRowProps): JSX.Element {
   return (
     <GlassEffectContainer
       spacing={conversationControlGap}

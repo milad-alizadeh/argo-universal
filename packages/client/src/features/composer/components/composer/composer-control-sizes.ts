@@ -4,3 +4,5 @@ export const composerFieldControlSize = {
 } as const;
 
 export const conversationControlGap = 6;
+
+export const conversationControlFadeDuration = 150;
