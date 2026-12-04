@@ -1,11 +1,13 @@
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { RichTextarea } from '@repo/kit/primitives/controls/rich-textarea';
 import type * as React from 'react';
-import { createContext, useContext } from 'react';
-import { Platform, View } from 'react-native';
+import { createContext, useContext, useState } from 'react';
+import { Platform, View, type LayoutChangeEvent } from 'react-native';
+import { useKeyboardState } from 'react-native-keyboard-controller';
 import { ComposerFeedBlur } from '#lib/product/composer-cover';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
+import { composerFieldControlSize } from './composer-control-sizes';
 import { ConversationComposerSurface } from './composer-conversation-surface';
 import { ComposerDraftScroll } from './composer-draft-scroll';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
@@ -79,13 +81,47 @@ export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
     return <StandardComposerSurface {...props} />;
 
   return (
+    <MobileComposerSurface
+      {...props}
+      platform={platform}
+      nativeActions={nativeActions}
+    />
+  );
+}
+
+function MobileComposerSurface(
+  props: SurfaceProps & {
+    platform: 'ios' | 'android';
+    nativeActions: boolean;
+  },
+): React.JSX.Element {
+  const [fieldHeight, setFieldHeight] = useState<number>(
+    composerFieldControlSize.hitSize,
+  );
+
+  const keyboardOpen = useKeyboardState((state) => state.isVisible);
+
+  const measure = (event: LayoutChangeEvent): void =>
+    setFieldHeight(event.nativeEvent.layout.height);
+
+  return (
     <View className="relative w-full min-h-0 shrink">
-      {nativeActions && <NativeConversationActions layout={props.layout} />}
+      {props.nativeActions && (
+        <NativeConversationActions
+          layout={props.layout}
+          diameter={fieldHeight}
+          expanded={
+            keyboardOpen || props.layout.props.draft.attachments.length > 0
+          }
+        />
+      )}
       <ConversationComposerSurface
         {...props}
-        platform={platform}
+        keyboardOpen={keyboardOpen}
+        callDiameter={fieldHeight}
+        onFieldLayout={measure}
         conversation={props.layout.props.conversation}
-        ownsPrimary={nativeActions}
+        ownsPrimary={props.nativeActions}
       />
     </View>
   );

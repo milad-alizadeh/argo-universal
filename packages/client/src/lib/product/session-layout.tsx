@@ -1,8 +1,5 @@
 import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
-import {
-  VoiceGlow,
-  type VoiceGlowProps,
-} from '@repo/kit/primitives/status/voice-glow';
+import { type VoiceGlowProps } from '@repo/kit/primitives/status/voice-glow';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -21,7 +18,6 @@ import {
 } from './composer-cover';
 import { ComposerCardBlur, useComposerCardBounds } from './composer-feed-blur';
 import { type DroppedFiles, FileDropPane } from './file-drop/file-drop-pane';
-import { InFrameBackdrop } from './frame-backdrop';
 import { GlassComposer } from './glass-composer';
 import { KeyboardAvoidingContent, Screen } from './screen/screen';
 import { ComposerColumn, sessionSurface } from './session-column';
@@ -35,6 +31,7 @@ import {
   SessionFillProvider,
   useSessionFill,
 } from './session-fill';
+import { IosSessionGlow, SessionGlow } from './session-voice-glow';
 
 export interface SessionLayoutProps {
   // Draws nothing itself: the Session's Screen header is the band's on a wide window and the stack's on a phone, and what this holds only claims the band's Workbench.
@@ -61,7 +58,7 @@ export function SessionLayout(props: SessionLayoutProps): React.JSX.Element {
   );
 }
 
-const usesComposerCardBlur = Platform.OS === 'ios';
+const ios = Platform.OS === 'ios';
 
 const android = Platform.OS === 'android';
 
@@ -86,28 +83,6 @@ function useGlowVisible(active: boolean): boolean {
   return active || held;
 }
 
-type SessionGlowProps = Pick<SessionLayoutProps, 'conversation'> & {
-  cover: number;
-};
-
-function SessionGlow({
-  conversation,
-  cover,
-}: SessionGlowProps): React.JSX.Element {
-  return (
-    <InFrameBackdrop
-      conversation={{
-        active: conversation !== undefined,
-        level: conversation?.level,
-      }}
-    >
-      {Platform.OS !== 'web' && (
-        <VoiceGlow active={conversation !== undefined} bottomCover={cover} />
-      )}
-    </InFrameBackdrop>
-  );
-}
-
 const overlapComposerStyle = { marginTop: -composerOverlap };
 
 // Wide, the Frame already paints this surface, so the container lets it show.
@@ -130,7 +105,7 @@ function OverlapComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
       className={overlapSurface}
       background={
         props.showGlow &&
-        !android && (
+        Platform.OS === 'web' && (
           <SessionGlow
             conversation={props.conversation}
             cover={composerHeight + bottom}
@@ -193,6 +168,13 @@ function OverlapPane(props: OverlapPaneProps): React.JSX.Element {
       hideFeed={filled}
       onDropFiles={props.onDropFiles}
     >
+      {ios && props.showGlow && (
+        <IosSessionGlow
+          conversation={props.conversation}
+          cover={props.composerHeight}
+          keyboardInset={props.bottom}
+        />
+      )}
       {android && props.showGlow && (
         <SessionGlow
           conversation={props.conversation}
@@ -253,6 +235,7 @@ function GlassComposerLayout(props: ComposerLayoutProps): React.JSX.Element {
       edges={[]}
       className={sessionSurface}
       background={
+        !ios &&
         props.showGlow && (
           <SessionGlow conversation={props.conversation} cover={glass.cover} />
         )
@@ -299,7 +282,7 @@ function GlassComposerStage(
       <GlassCoverProvider cover={props.glass.cover}>
         <ComposerFeedBlur.Provider
           value={
-            usesComposerCardBlur && props.composer != null ? (
+            ios && props.composer != null ? (
               <ComposerCardBlur
                 ref={attach}
                 measure={measure}
@@ -311,6 +294,15 @@ function GlassComposerStage(
           }
         >
           <SessionFeed fade={fade}>{props.feed}</SessionFeed>
+          {ios && props.showGlow && (
+            <IosSessionGlow
+              conversation={props.conversation}
+              cover={props.glass.cover}
+              stageBottom={
+                props.panel == null ? bounds?.stageBottom : undefined
+              }
+            />
+          )}
           <GlassComposer
             top={props.top}
             measure={props.glass.measureComposer}

@@ -29,10 +29,7 @@ import { useId, type JSX } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useCSSVariable } from 'uniwind';
 import { conversationHasDraft } from './composer-conditions';
-import {
-  composerFieldControlSize,
-  conversationControlGap,
-} from './composer-control-sizes';
+import { conversationControlGap } from './composer-control-sizes';
 import { conversationIsOpenHere } from './composer-edge';
 import { microphoneOf, speakerOf } from './composer-mute-buttons';
 import type { NativeConversationActionsProps } from './composer-native-conversation-actions';
@@ -44,8 +41,6 @@ export function useNativeConversationActionsAvailable(): boolean {
 }
 
 const startSymbol = 'voice-bars';
-
-const { diameter, hitSize } = composerFieldControlSize;
 
 const morph = Animation.spring({ duration: 0.32 });
 
@@ -160,7 +155,8 @@ export function NativeConversationActions(
           <ConversationGlassRow
             namespace={namespace}
             phase={phase}
-            hasAttachments={props.layout.props.draft.attachments.length > 0}
+            diameter={props.diameter}
+            expanded={props.expanded}
             primary={primary}
             mutes={muteActions(props, primary)}
             pointerSlot={props.layout.callPointer !== undefined}
@@ -177,44 +173,58 @@ const glassRowFrame = frame({
   alignment: 'bottomTrailing',
 });
 
-function ConversationGlassRow({
-  namespace,
-  phase,
-  hasAttachments,
-  primary,
-  mutes,
-  pointerSlot,
-}: {
+interface ConversationGlassRowProps {
   namespace: string;
   phase: number;
-  hasAttachments: boolean;
+  diameter: number;
+  expanded: boolean;
   primary?: Action;
   mutes: readonly Action[];
   pointerSlot: boolean;
-}): JSX.Element {
+}
+
+function ConversationGlassRow({
+  namespace,
+  phase,
+  diameter,
+  expanded,
+  primary,
+  mutes,
+  pointerSlot,
+}: ConversationGlassRowProps): JSX.Element {
   return (
     <GlassEffectContainer
       spacing={conversationControlGap}
-      modifiers={[animation(morph, phase)]}
+      modifiers={[animation(morph, phase), animation(morph, expanded)]}
     >
       <HStack
         spacing={conversationControlGap}
         alignment="bottom"
         modifiers={[glassRowFrame]}
       >
-        <GlassField namespace={namespace} hasAttachments={hasAttachments} />
+        <GlassField namespace={namespace} expanded={expanded} />
         {mutes.map((mute) => (
-          <GlassAction key={mute.id} namespace={namespace} action={mute} />
+          <GlassAction
+            key={mute.id}
+            namespace={namespace}
+            action={mute}
+            diameter={diameter}
+          />
         ))}
         {primary && (
-          <GlassAction key="primary" namespace={namespace} action={primary} />
+          <GlassAction
+            key="primary"
+            namespace={namespace}
+            action={primary}
+            diameter={diameter}
+          />
         )}
         {pointerSlot && (
           <Rectangle
             modifiers={[
               foregroundStyle('transparent'),
               accessibilityHidden(),
-              frame({ width: hitSize, height: hitSize }),
+              frame({ width: diameter, height: diameter }),
             ]}
           />
         )}
@@ -225,10 +235,10 @@ function ConversationGlassRow({
 
 function GlassField({
   namespace,
-  hasAttachments,
+  expanded,
 }: {
   namespace: string;
-  hasAttachments: boolean;
+  expanded: boolean;
 }): JSX.Element {
   const sheetRadius = useCSSVariable('--radius-sheet');
 
@@ -243,7 +253,7 @@ function GlassField({
         foregroundStyle('transparent'),
         accessibilityHidden(),
         glassEffect({
-          ['shape']: hasAttachments ? 'roundedRectangle' : 'capsule',
+          ['shape']: expanded ? 'roundedRectangle' : 'capsule',
           cornerRadius: radius,
           glass: { variant: 'regular' },
         }),
@@ -256,9 +266,11 @@ function GlassField({
 function GlassAction({
   action,
   namespace,
+  diameter,
 }: {
   action: Action;
   namespace: string;
+  diameter: number;
 }): JSX.Element {
   const { colors } = useNativeTheme();
 
@@ -278,7 +290,6 @@ function GlassAction({
           glass: { variant: 'regular', interactive: true },
         }),
         glassEffectId(action.id, namespace),
-        frame({ width: hitSize, height: hitSize }),
       ]}
     >
       <ZStack

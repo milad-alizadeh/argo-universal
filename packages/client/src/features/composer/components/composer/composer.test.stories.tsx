@@ -80,6 +80,30 @@ export const Empty: Story = {
   },
 };
 
+const placeholder = 'Message the Agent';
+
+function placeholderColor(mode: 'light' | 'dark'): Story {
+  return {
+    globals: { mode },
+    args: { placeholder },
+    play: async ({ canvas }) => {
+      await settleLayout('wide');
+      const hint = await canvas.findByText(placeholder);
+      const editor = canvas.getByRole('textbox', { name: 'Message' });
+
+      const hintColor = getComputedStyle(hint).color;
+      await browserUserEvent.type(editor, 'Draft text');
+      const value = await canvas.findByText('Draft text', { exact: true });
+
+      await expect(hintColor).not.toBe(getComputedStyle(value).color);
+    },
+  };
+}
+
+export const PlaceholderDiffersFromDraftInLightMode = placeholderColor('light');
+
+export const PlaceholderDiffersFromDraftInDarkMode = placeholderColor('dark');
+
 export const TypingWebAtPhoneWidth = typing(layoutWidths.phone);
 
 export const TypingWide = typing(layoutWidths.wide);

@@ -28,6 +28,11 @@ const emptyDraft = { text: '', attachments: [] };
 // Nothing written yet: Send is blocked.
 export const emptyComposer = { draft: emptyDraft } satisfies ComposerFixture;
 
+export const placeholderAndDraftComposer = {
+  ...emptyComposer,
+  placeholder: 'Message the Agent',
+} satisfies ComposerFixture;
+
 // A prompt with something in it: Send is ready.
 export const readyComposer = {
   draft: { text: prompt, attachments: [] },

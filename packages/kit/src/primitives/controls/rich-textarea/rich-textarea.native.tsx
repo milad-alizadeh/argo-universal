@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useResolveClassNames } from 'uniwind';
 import { cn } from '#kit/utils';
+import { Text } from '#primitives/content/text';
 import {
   useNativeSuggestions,
   type NativeSuggestions,
@@ -103,8 +104,41 @@ function PlainField({
   inputRef,
   fieldProps,
 }: PlainFieldProps): React.JSX.Element {
+  const suggestion =
+    Platform.OS === 'ios' && !props.value
+      ? props.inlineSuggestion?.text
+      : undefined;
+
+  const plain = usePlainFieldProps(props);
+
   return (
-    <TextInput ref={inputRef} {...usePlainFieldProps(props)} {...fieldProps} />
+    <View className="relative">
+      <TextInput
+        ref={inputRef}
+        {...plain}
+        {...fieldProps}
+        placeholder={suggestion ? undefined : plain.placeholder}
+      />
+      {suggestion && (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          className="absolute inset-0 justify-center"
+        >
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            className={cn(
+              plainFieldClassName,
+              props.fieldClassName,
+              'text-placeholder/85!',
+            )}
+          >
+            {suggestion}
+          </Text>
+        </View>
+      )}
+    </View>
   );
 }
 
