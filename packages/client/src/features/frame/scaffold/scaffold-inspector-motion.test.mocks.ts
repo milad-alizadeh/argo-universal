@@ -39,60 +39,6 @@ export function isInside(inner: Box, outer: Box, slack = 1): boolean {
   );
 }
 
-// One inset of a computed `inset()` clip, in pixels of the clipped element's `size`.
-function insetLength(value: string, size: number): number {
-  if (!value.startsWith('calc(')) return Number.parseFloat(value);
-  const [share = '', sign = '', shift = ''] = value.slice(5, -1).split(' ');
-  const offset = Number.parseFloat(shift) * (sign === '-' ? -1 : 1);
-
-  return (size * Number.parseFloat(share)) / 100 + offset;
-}
-
-// The words of a CSS value, a `calc()` kept whole.
-function topLevelWords(value: string): string[] {
-  const words: string[] = [];
-  let depth = 0;
-  let word = '';
-
-  for (const character of value) {
-    depth += Number(character === '(') - Number(character === ')');
-
-    if (character === ' ' && depth === 0) {
-      words.push(word);
-      word = '';
-    } else {
-      word += character;
-    }
-  }
-
-  return [...words, word];
-}
-
-// The box a clip draws in: the computed `inset()` the browser reports for the `xywh()` the Inspector sets.
-export function clipBox(element: Element): Box {
-  const { clipPath } = getComputedStyle(element);
-  const origin = element.getBoundingClientRect();
-
-  const insets = topLevelWords(clipPath.slice('inset('.length)).slice(0, 4);
-
-  if (!clipPath.startsWith('inset(') || insets.length < 4)
-    throw new Error(`Expected an inset clip, got ${clipPath}.`);
-
-  const [top, right, bottom, left] = [
-    insetLength(insets[0] ?? '', origin.height),
-    insetLength(insets[1] ?? '', origin.width),
-    insetLength(insets[2] ?? '', origin.height),
-    insetLength(insets[3] ?? '', origin.width),
-  ];
-
-  return {
-    left: origin.left + left,
-    top: origin.top + top,
-    right: origin.left + origin.width - right,
-    bottom: origin.top + origin.height - bottom,
-  };
-}
-
 export function ancestorsOf(element: Element): HTMLElement[] {
   const ancestors: HTMLElement[] = [];
 

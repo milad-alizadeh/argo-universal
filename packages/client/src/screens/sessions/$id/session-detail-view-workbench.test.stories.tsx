@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { userEvent as browserUser } from 'vitest/browser';
+import { sampleWorkbenchSlide } from '../../../features/frame/scaffold/scaffold-workbench-motion.test.mocks';
 import { fewChanges, useMemoryChanges } from './session-changes.test.mocks';
 import type { SessionDetailViewProps } from './session-detail-view';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
@@ -89,7 +90,7 @@ export const CardsAutoHideBelowTheIndependentBoundary: Story = {
 };
 
 export const InspectorAndNavigationKeepCardsOutsideTheConversation: Story = {
-  beforeEach: (): Promise<void> => settleLayout(2224),
+  beforeEach: (): Promise<void> => settleLayout(2400),
   play: async ({ canvas, userEvent }) => {
     await expectSeparateCards(canvas);
     await userEvent.click(await canvas.findByRole('button', inspectorToggle));
@@ -122,9 +123,9 @@ export const InspectorAndNavigationKeepCardsOutsideTheConversation: Story = {
 
 export const ChecksStayWithTheChangesSummary: Story = {
   play: async ({ canvas }) => {
-    await expect(
-      await canvas.findByLabelText('CI Checks 3/5, 2 running'),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByLabelText('CI Checks 3/5, 2 running')).toBeVisible(),
+    );
     await expect(canvas.getByTestId('session-workbench')).toBeVisible();
   },
 };
@@ -217,43 +218,21 @@ export const ShownCardsFloatOverTheCentredConversation: Story = {
 };
 
 // A translucent ancestor stops a glass Surface blurring the page under it, so the cards slide in without fading and nothing above them is translucent.
-const frostedInside = (element: HTMLElement): HTMLElement[] =>
-  [...element.querySelectorAll<HTMLElement>('*')].filter(
-    (node) => getComputedStyle(node).backdropFilter !== 'none',
-  );
-
-// Shown and part way through its slide, so the check runs while the cards are coming in.
-const sliding = (element: HTMLElement): boolean => {
-  const style = getComputedStyle(element);
-
-  return new DOMMatrix(style.transform).m41 > 0 && Number(style.opacity) > 0;
-};
-
-function translucentAncestors(element: HTMLElement): HTMLElement[] {
-  const found: HTMLElement[] = [];
-
-  for (let node = element.parentElement; node; node = node.parentElement)
-    if (Number(getComputedStyle(node).opacity) < 1) found.push(node);
-
-  return found;
-}
-
 export const CardsKeepTheirFrostWhileTheySlideIn: Story = {
   beforeEach: (): Promise<void> => settleLayout(1500),
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas }) => {
     await canvas.findByTestId(composerId);
-    await userEvent.click(
-      canvas.getByRole('button', { name: toggleWorkbench }),
+    const button = canvas.getByRole('button', { name: toggleWorkbench });
+    const workbench = canvas.getByTestId(workbenchId);
+
+    const { backdropSafe, positions } = await sampleWorkbenchSlide(
+      workbench,
+      () => button.click(),
+      0,
     );
 
-    const workbench = canvas.getByTestId(workbenchId);
-    const frosted = frostedInside(workbench);
-
-    await expect(frosted.length).toBeGreaterThan(0);
-    await waitFor(() => expect(sliding(workbench)).toBe(true));
-
-    for (const glass of frosted)
-      await expect(translucentAncestors(glass)).toEqual([]);
+    await expect(new Set(positions).size).toBeGreaterThan(2);
+    await expect(backdropSafe).toBe(true);
   },
 };
 
@@ -262,7 +241,10 @@ export const PullRequestsStayOutOfInspector: Story = {
   render: ({ view }): JSX.Element => <WithChangedFiles {...view} />,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', inspectorToggle));
-    const panel = within(canvas.getByRole('tabpanel', { name: 'Changes' }));
+
+    const panel = within(
+      await canvas.findByRole('tabpanel', { name: 'Changes' }),
+    );
 
     await waitFor(() =>
       expect(

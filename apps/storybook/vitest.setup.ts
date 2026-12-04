@@ -1,3 +1,4 @@
+import { allowMotion } from '@repo/kit/mocks/reduced-motion';
 import { afterAll, beforeEach } from 'vitest';
 import { cdp, page, server } from 'vitest/browser';
 import { installShardProbe } from './shard-probe';
@@ -28,6 +29,9 @@ async function restoreViewport(): Promise<void> {
 beforeEach(async ({ task, onTestFailed }) => {
   if (matchMedia('(pointer: coarse)').matches)
     await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: false });
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches)
+    await allowMotion();
 
   await restoreViewport();
   // Vitest's own failure screenshot finds an unmounted page here, so take it while the story is still up.

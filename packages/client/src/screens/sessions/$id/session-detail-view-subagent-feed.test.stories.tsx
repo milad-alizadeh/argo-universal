@@ -71,15 +71,19 @@ async function assertFeedShown(
 ): Promise<void> {
   const page = wide ? canvas : within(document.body);
 
-  await expect(
-    await page.findByRole('heading', { name: runningSubagent.title }),
-  ).toBeVisible();
+  await waitFor(() =>
+    expect(
+      page.getByRole('heading', { name: runningSubagent.title }),
+    ).toBeVisible(),
+  );
   await expect(await page.findAllByText(incomingMessage)).not.toHaveLength(0);
 
   if (wide)
-    await expect(
-      canvas.getByRole('button', { name: 'Back to Agents' }),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        canvas.getByRole('button', { name: 'Back to Agents' }),
+      ).toBeVisible(),
+    );
 }
 
 const incomingMessage = /^Use apply_patch to change beta to gamma/;

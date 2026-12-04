@@ -80,7 +80,9 @@ export const BoundedPreview: Story = {
     return (): void => consoleErrors.mockRestore();
   },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole('button', firstChange)).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByRole('button', firstChange)).toBeVisible(),
+    );
     await expect(canvas.getByRole('button', rowOf(44))).toBeVisible();
     await expect(canvas.getByRole('button', rowOf(43))).toBeVisible();
 
@@ -114,6 +116,10 @@ export const ShowMoreRevealsEveryChange: Story = {
       await workbench(canvas).findByRole('button', showMore),
     );
 
+    await waitFor(() =>
+      expect(canvas.getByRole('button', firstChange)).toBeVisible(),
+    );
+
     for (const number of [45, 44, 43, ...hiddenRows]) {
       await expect(canvas.getByRole('button', rowOf(number))).toBeVisible();
     }
@@ -132,7 +138,9 @@ export const ShowLessGoesBackToThree: Story = {
       await workbench(canvas).findByRole('button', showLess),
     );
 
-    await expect(canvas.getByRole('button', firstChange)).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByRole('button', firstChange)).toBeVisible(),
+    );
 
     for (const number of hiddenRows) {
       await expect(canvas.queryByRole('button', rowOf(number))).toBeNull();
@@ -150,7 +158,9 @@ export const FewChangesNeedNoShowMore: Story = {
     },
   },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole('button', firstChange)).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByRole('button', firstChange)).toBeVisible(),
+    );
     await expect(workbench(canvas).queryByRole('button', showMore)).toBeNull();
   },
 };
@@ -167,7 +177,9 @@ export const DisclosureKeepsInspectorClosed: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Expand Changes' }),
     );
-    await expect(canvas.getByRole('button', firstChange)).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByRole('button', firstChange)).toBeVisible(),
+    );
   },
 };
 
@@ -300,7 +312,9 @@ export const NoCreatePullRequestWithAnAttachedPullRequest: Story = {
     },
   },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole('button', firstChange)).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByRole('button', firstChange)).toBeVisible(),
+    );
     await expect(workbench(canvas).queryByRole('button', createPR)).toBeNull();
   },
 };
