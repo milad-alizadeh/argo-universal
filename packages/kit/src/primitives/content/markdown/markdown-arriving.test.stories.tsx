@@ -3,6 +3,7 @@ import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { expect, spyOn, waitFor } from 'storybook/test';
+import { cdp } from 'vitest/browser';
 import { Markdown } from './index';
 
 const sendId = 'send';
@@ -12,6 +13,26 @@ const streamingProse = '.streaming-prose';
 const meta = {
   title: 'Tests/Design System/Primitives/Content/Markdown/Arriving',
   parameters: { screenPreview: true },
+  beforeEach: async () => {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-motion', value: 'no-preference' },
+        { name: 'forced-colors', value: 'none' },
+      ],
+    });
+
+    await waitFor(() =>
+      expect(
+        matchMedia(
+          '(prefers-reduced-motion: no-preference) and (forced-colors: none)',
+        ).matches,
+      ).toBe(true),
+    );
+
+    return async () => {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    };
+  },
 } satisfies Meta;
 
 export default meta;
