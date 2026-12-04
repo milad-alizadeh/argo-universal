@@ -22,7 +22,9 @@ import {
   createSessionListUpdater,
 } from './apply-session-list-update';
 
-const list = { queryKey: [['session', 'list']] };
+const serverId = 'test-server';
+
+const list = { queryKey: [[serverId], ['session', 'list']] };
 
 const applySessionListUpdate = (
   client: QueryClient,
@@ -31,7 +33,7 @@ const applySessionListUpdate = (
 ): boolean => affectedQueries(client, filters, update).length > 0;
 
 const keyFor = (input: SessionListInput): unknown[] => [
-  ['session', 'list'],
+  ...list.queryKey,
   { input, type: 'infinite' },
 ];
 
@@ -75,7 +77,7 @@ const shown = (client: QueryClient): SessionInfo[] =>
 describe('applying a live update to the loaded Sessions list', () => {
   it('refreshes ordinary query results while updating infinite rows', () => {
     const client = listWith([session('a', 1)], null);
-    const queryKey = [['session', 'list'], { input: {}, type: 'query' }];
+    const queryKey = [...list.queryKey, { input: {}, type: 'query' }];
 
     const ordinary: SessionListOutput = {
       sessions: [session('a', 1)],
@@ -97,9 +99,10 @@ describe('applying a live update to the loaded Sessions list', () => {
   it('does not ask again for an unrelated Plugin Session row', () => {
     const client = new QueryClient();
 
-    const trpc = createTRPCOptionsProxy<AppRouter>({
+    const trpc = createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
       client: createTRPCClient<AppRouter>({ links: [] }),
       queryClient: client,
+      keyPrefix: serverId,
     });
 
     const key = trpc.session.list.queryKey({ sessionId: 'b' });
@@ -198,9 +201,10 @@ function watchedLists(): WatchedLists {
 
   const {
     session: { list },
-  } = createTRPCOptionsProxy<AppRouter>({
+  } = createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
     client: createTRPCClient<AppRouter>({ links: [] }),
     queryClient: client,
+    keyPrefix: serverId,
   });
 
   return {

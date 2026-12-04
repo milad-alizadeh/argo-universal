@@ -9,9 +9,14 @@ import {
 } from '@trpc/tanstack-react-query';
 import type { ClientError } from './create-trpc-client';
 
-// Screens take tRPC from context, so a story can swap the client (ADR 0009).
-export const { TRPCProvider, useTRPC, useTRPCClient } =
-  createTRPCContext<AppRouter>();
+/*
+ * Screens take tRPC from context, so a story can swap the client (ADR 0009). Every key starts with the Server's id
+ * (`<TRPCProvider keyPrefix={serverId}>`), so two Servers' keys never partial-match one another.
+ */
+export const { TRPCProvider, useTRPC, useTRPCClient } = createTRPCContext<
+  AppRouter,
+  { keyPrefix: true }
+>();
 
 export type { ClientError } from './create-trpc-client';
 

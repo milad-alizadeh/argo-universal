@@ -76,7 +76,7 @@ function applyToQuery(
   query: Query,
   update: SessionListUpdate,
 ): Outcome {
-  const input = keyedInput.safeParse(query.queryKey[1]).data?.input ?? {};
+  const input = keyedInput.safeParse(query.queryKey.at(-1)).data?.input ?? {};
 
   const sessionId =
     update.type === 'removed' ? update.sessionId : update.session.sessionId;
@@ -144,7 +144,7 @@ function applyToPages(
     // An older in-flight read could otherwise replace the pages before the reconciliation runs.
     void client.cancelQueries(
       { queryKey: query.queryKey, exact: true },
-      { revert: true, silent: true },
+      { revert: true },
     );
     client.setQueryData(query.queryKey, inserted(data, session));
   }

@@ -54,6 +54,7 @@ afterEach(() => {
 });
 
 interface StartedApp {
+  serverId: string;
   queryClient: QueryClient;
   trpc: TRPC;
   // The App closes: what was still waiting to be written is written.
@@ -69,9 +70,10 @@ interface StartedApp {
 function startApp(serverId: string): StartedApp {
   const queryClient = createServerQueryClient(serverId);
 
-  const trpc = createTRPCOptionsProxy<AppRouter>({
+  const trpc = createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
     client: createTRPCClient<AppRouter>({ links: [] }),
     queryClient,
+    keyPrefix: serverId,
   });
 
   void trimDevice({ serverId });
@@ -79,6 +81,7 @@ function startApp(serverId: string): StartedApp {
   let reads = 0;
 
   return {
+    serverId,
     queryClient,
     trpc,
     quit: async () => {
@@ -139,17 +142,31 @@ const revised = (by: number): FeedState => ({
 it('draws the Session list, a Feed and a Plugin page tree after a restart, with no read of the Server', async () => {
   const first = startApp('studio');
   first.queryClient.setQueryData(sessionListKey(first), sessions);
-  first.queryClient.setQueryData(feedKey('session-1'), heldFeed);
-  first.queryClient.setQueryData(snapshotKey('session-1'), snapshot);
-  first.queryClient.setQueryData(treeKey(tree), { type: 'tree' });
+  first.queryClient.setQueryData(
+    feedKey(first.serverId, 'session-1'),
+    heldFeed,
+  );
+  first.queryClient.setQueryData(
+    snapshotKey(first.serverId, 'session-1'),
+    snapshot,
+  );
+  first.queryClient.setQueryData(treeKey(first.serverId, tree), {
+    type: 'tree',
+  });
   await first.quit();
 
   const second = startApp('studio');
 
   expect(await second.read(sessionListKey(second))).toEqual(sessions);
-  expect(await second.read(feedKey('session-1'))).toEqual(heldFeed);
-  expect(await second.read(snapshotKey('session-1'))).toEqual(snapshot);
-  expect(await second.read(treeKey(tree))).toEqual({ type: 'tree' });
+  expect(await second.read(feedKey(second.serverId, 'session-1'))).toEqual(
+    heldFeed,
+  );
+  expect(await second.read(snapshotKey(second.serverId, 'session-1'))).toEqual(
+    snapshot,
+  );
+  expect(await second.read(treeKey(second.serverId, tree))).toEqual({
+    type: 'tree',
+  });
   expect(second.serverReads()).toBe(0);
 });
 
@@ -159,7 +176,10 @@ it('keeps nothing else, such as a Project branch list', async () => {
     first.trpc.project.listBranches.queryOptions({ projectId: 'p' }).queryKey,
     { branches: ['main'], currentBranch: 'main' },
   );
-  first.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  first.queryClient.setQueryData(
+    feedKey(first.serverId, 'session-1'),
+    heldFeed,
+  );
   await first.quit();
 
   expect(await keysOf('studio')).toHaveLength(1);
@@ -167,20 +187,28 @@ it('keeps nothing else, such as a Project branch list', async () => {
 
 it('keeps each Server its own cache', async () => {
   const studio = startApp('studio');
-  studio.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  studio.queryClient.setQueryData(
+    feedKey(studio.serverId, 'session-1'),
+    heldFeed,
+  );
   await studio.quit();
 
   const laptop = startApp('laptop');
 
-  await expect(laptop.read(feedKey('session-1'))).rejects.toThrow(serverAsked);
+  await expect(
+    laptop.read(feedKey(laptop.serverId, 'session-1')),
+  ).rejects.toThrow(serverAsked);
 });
 
 it('does not mix a Server with one whose id starts with its own', async () => {
   const short = startApp('a');
-  short.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  short.queryClient.setQueryData(
+    feedKey(short.serverId, 'session-1'),
+    heldFeed,
+  );
   await short.quit();
   const long = startApp('a-b');
-  long.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  long.queryClient.setQueryData(feedKey(long.serverId, 'session-1'), heldFeed);
   await long.quit();
 
   await forgetServerCache('a');
@@ -203,11 +231,17 @@ it('draws from the Device with the Server unreachable', async () => {
 
 it('holds a restored Feed at the revision it was kept at, which is where its subscription resumes', async () => {
   const first = startApp('studio');
-  first.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  first.queryClient.setQueryData(
+    feedKey(first.serverId, 'session-1'),
+    heldFeed,
+  );
   await first.quit();
 
   const second = startApp('studio');
-  const restored = await second.read<FeedState>(feedKey('session-1'));
+
+  const restored = await second.read<FeedState>(
+    feedKey(second.serverId, 'session-1'),
+  );
 
   expect(heldFeed.revision).toBeGreaterThan(0);
   expect(restored.revision).toBe(heldFeed.revision);
@@ -215,13 +249,20 @@ it('holds a restored Feed at the revision it was kept at, which is where its sub
 
 it('drops the stored Feed of a Session the Server rebuilt, keeping the rest', async () => {
   const first = startApp('studio');
-  first.queryClient.setQueryData(feedKey('session-1'), heldFeed);
-  first.queryClient.setQueryData(feedKey('session-2'), heldFeed);
+  first.queryClient.setQueryData(
+    feedKey(first.serverId, 'session-1'),
+    heldFeed,
+  );
+  first.queryClient.setQueryData(
+    feedKey(first.serverId, 'session-2'),
+    heldFeed,
+  );
   first.queryClient.setQueryData(sessionListKey(first), sessions);
 
   applyFeedEvents(
     {
       queryClient: first.queryClient,
+      serverId: first.serverId,
       cacheId: 'session-1',
       fetchRow: () => new Promise(() => {}),
     },
@@ -231,22 +272,26 @@ it('drops the stored Feed of a Session the Server rebuilt, keeping the rest', as
 
   const second = startApp('studio');
 
-  expect(await second.read<FeedState>(feedKey('session-1'))).toMatchObject({
+  expect(
+    await second.read<FeedState>(feedKey(second.serverId, 'session-1')),
+  ).toMatchObject({
     epoch: 1,
     rows: [],
   });
-  expect(await second.read(feedKey('session-2'))).toEqual(heldFeed);
+  expect(await second.read(feedKey(second.serverId, 'session-2'))).toEqual(
+    heldFeed,
+  );
   expect(await second.read(sessionListKey(second))).toEqual(sessions);
 });
 
 it('writes only the query that changed', async () => {
   const app = startApp('studio');
-  app.queryClient.setQueryData(feedKey('session-1'), heldFeed);
-  app.queryClient.setQueryData(feedKey('session-2'), heldFeed);
+  app.queryClient.setQueryData(feedKey(app.serverId, 'session-1'), heldFeed);
+  app.queryClient.setQueryData(feedKey(app.serverId, 'session-2'), heldFeed);
   await vi.advanceTimersByTimeAsync(writeWindowMs);
   const written = vi.spyOn(AsyncStorage, 'setItem');
 
-  app.queryClient.setQueryData(feedKey('session-1'), revised(1));
+  app.queryClient.setQueryData(feedKey(app.serverId, 'session-1'), revised(1));
   await vi.advanceTimersByTimeAsync(writeWindowMs);
 
   expect(written).toHaveBeenCalledOnce();
@@ -255,7 +300,7 @@ it('writes only the query that changed', async () => {
 
 it('restores the latest saved Feed after reopening an evicted Feed', async () => {
   const app = startApp('studio');
-  const key = feedKey('session-1');
+  const key = feedKey(app.serverId, 'session-1');
   app.queryClient.setQueryData(key, heldFeed);
   await vi.advanceTimersByTimeAsync(writeWindowMs);
 
@@ -271,7 +316,7 @@ it('restores the latest saved Feed after reopening an evicted Feed', async () =>
 
 it('leaves the saved Feed copy when an evicted query has a write queued', async () => {
   const app = startApp('studio');
-  const key = feedKey('session-1');
+  const key = feedKey(app.serverId, 'session-1');
   app.queryClient.setQueryData(key, heldFeed);
   await vi.advanceTimersByTimeAsync(writeWindowMs);
 
@@ -288,7 +333,7 @@ it('writes what is waiting when the App goes to the background, which may be the
   const app = startApp('studio');
   const written = vi.spyOn(AsyncStorage, 'setItem');
 
-  app.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  app.queryClient.setQueryData(feedKey(app.serverId, 'session-1'), heldFeed);
   app.background();
   await vi.advanceTimersByTimeAsync(0);
 
@@ -302,7 +347,7 @@ it('carries on when the Device refuses a write, rather than leaving a rejection 
     .spyOn(AsyncStorage, 'setItem')
     .mockRejectedValue(new Error('disk full'));
 
-  app.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  app.queryClient.setQueryData(feedKey(app.serverId, 'session-1'), heldFeed);
   await vi.advanceTimersByTimeAsync(writeWindowMs);
 
   expect(refused).toHaveBeenCalled();
@@ -310,12 +355,15 @@ it('carries on when the Device refuses a write, rather than leaving a rejection 
 
 it('writes a Feed streaming rows once per window, not once per row', async () => {
   const app = startApp('studio');
-  app.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  app.queryClient.setQueryData(feedKey(app.serverId, 'session-1'), heldFeed);
   await vi.advanceTimersByTimeAsync(writeWindowMs);
   const written = vi.spyOn(AsyncStorage, 'setItem');
 
   for (let step = 1; step <= 20; step += 1)
-    app.queryClient.setQueryData(feedKey('session-1'), revised(step));
+    app.queryClient.setQueryData(
+      feedKey(app.serverId, 'session-1'),
+      revised(step),
+    );
   await vi.advanceTimersByTimeAsync(writeWindowMs);
 
   expect(written.mock.calls.length).toBeLessThanOrEqual(2);
@@ -323,7 +371,10 @@ it('writes a Feed streaming rows once per window, not once per row', async () =>
 
 it('drops a copy older than a day', async () => {
   const first = startApp('studio');
-  first.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  first.queryClient.setQueryData(
+    feedKey(first.serverId, 'session-1'),
+    heldFeed,
+  );
   await first.quit();
 
   await vi.advanceTimersByTimeAsync(25 * hourMs);
@@ -331,17 +382,22 @@ it('drops a copy older than a day', async () => {
   await vi.advanceTimersByTimeAsync(writeWindowMs);
 
   expect(await keysOf('studio')).toEqual([]);
-  await expect(second.read(feedKey('session-1'))).rejects.toThrow(serverAsked);
+  await expect(
+    second.read(feedKey(second.serverId, 'session-1')),
+  ).rejects.toThrow(serverAsked);
 });
 
 it('does not make a copy younger by restoring it', async () => {
   const first = startApp('studio');
-  first.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  first.queryClient.setQueryData(
+    feedKey(first.serverId, 'session-1'),
+    heldFeed,
+  );
   await first.quit();
 
   await vi.advanceTimersByTimeAsync(23 * hourMs);
   const second = startApp('studio');
-  await second.read(feedKey('session-1'));
+  await second.read(feedKey(second.serverId, 'session-1'));
   // The persister sets the age the copy had a moment after it restores it.
   await vi.advanceTimersByTimeAsync(10);
   await second.quit();
@@ -350,17 +406,19 @@ it('does not make a copy younger by restoring it', async () => {
   const third = startApp('studio');
   await vi.advanceTimersByTimeAsync(writeWindowMs);
 
-  await expect(third.read(feedKey('session-1'))).rejects.toThrow(serverAsked);
+  await expect(
+    third.read(feedKey(third.serverId, 'session-1')),
+  ).rejects.toThrow(serverAsked);
 });
 
 it('restores a long Feed window as its newest rows, with older history to page in', async () => {
   const long = longFeed(400);
   const first = startApp('studio');
-  first.queryClient.setQueryData(feedKey('session-1'), long);
+  first.queryClient.setQueryData(feedKey(first.serverId, 'session-1'), long);
   await first.quit();
 
   const restored = await startApp('studio').read<FeedState>(
-    feedKey('session-1'),
+    feedKey('studio', 'session-1'),
   );
 
   expect(restored.rows).toEqual(long.rows.slice(-feedPageSize));
@@ -376,7 +434,10 @@ it('keeps only the most recently written Feeds of a Server', async () => {
   const app = startApp('studio');
 
   for (let session = 0; session < feedsKept + 5; session += 1) {
-    app.queryClient.setQueryData(feedKey(`session-${session}`), heldFeed);
+    app.queryClient.setQueryData(
+      feedKey(app.serverId, `session-${session}`),
+      heldFeed,
+    );
     await vi.advanceTimersByTimeAsync(writeWindowMs);
   }
 
@@ -384,35 +445,56 @@ it('keeps only the most recently written Feeds of a Server', async () => {
   const restarted = startApp('studio');
   await vi.advanceTimersByTimeAsync(writeWindowMs);
 
-  await expect(restarted.read(feedKey('session-0'))).rejects.toThrow(
-    serverAsked,
-  );
-  expect(await restarted.read(feedKey('session-5'))).toEqual(heldFeed);
-  expect(await restarted.read(feedKey(`session-${feedsKept + 4}`))).toEqual(
-    heldFeed,
-  );
+  await expect(
+    restarted.read(feedKey(restarted.serverId, 'session-0')),
+  ).rejects.toThrow(serverAsked);
+  expect(
+    await restarted.read(feedKey(restarted.serverId, 'session-5')),
+  ).toEqual(heldFeed);
+  expect(
+    await restarted.read(
+      feedKey(restarted.serverId, `session-${feedsKept + 4}`),
+    ),
+  ).toEqual(heldFeed);
 });
 
 it('reads storage that fails as nothing kept', async () => {
   const first = startApp('studio');
-  first.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  first.queryClient.setQueryData(
+    feedKey(first.serverId, 'session-1'),
+    heldFeed,
+  );
   await first.quit();
 
   vi.spyOn(AsyncStorage, 'getItem').mockRejectedValue(new Error('unreadable'));
   const second = startApp('studio');
 
-  await expect(second.read(feedKey('session-1'))).rejects.toThrow(serverAsked);
+  await expect(
+    second.read(feedKey(second.serverId, 'session-1')),
+  ).rejects.toThrow(serverAsked);
 });
 
 it('wipes one Server when the Device is unpaired from it, though a write was queued, and no other', async () => {
   const studio = startApp('studio');
-  studio.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  studio.queryClient.setQueryData(
+    feedKey(studio.serverId, 'session-1'),
+    heldFeed,
+  );
   await vi.advanceTimersByTimeAsync(writeWindowMs);
   // The next changes wait in the throttle for their window.
-  studio.queryClient.setQueryData(feedKey('session-1'), revised(1));
-  studio.queryClient.setQueryData(feedKey('session-1'), revised(2));
+  studio.queryClient.setQueryData(
+    feedKey(studio.serverId, 'session-1'),
+    revised(1),
+  );
+  studio.queryClient.setQueryData(
+    feedKey(studio.serverId, 'session-1'),
+    revised(2),
+  );
   const laptop = startApp('laptop');
-  laptop.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  laptop.queryClient.setQueryData(
+    feedKey(laptop.serverId, 'session-1'),
+    heldFeed,
+  );
   await vi.advanceTimersByTimeAsync(0);
 
   await forgetServerCache('studio');
@@ -427,7 +509,7 @@ it('writes again once the Server is paired again', async () => {
   rememberServerCache('studio');
 
   const app = startApp('studio');
-  app.queryClient.setQueryData(feedKey('session-1'), heldFeed);
+  app.queryClient.setQueryData(feedKey(app.serverId, 'session-1'), heldFeed);
   await app.quit();
 
   expect(await keysOf('studio')).toHaveLength(1);

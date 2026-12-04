@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as React from 'react';
 import { Text } from 'react-native';
 import { TRPCProvider } from '#features/connection';
+import { ownServerId } from '#lib/product/server-scope';
 import { routeOpening } from '../utils/plugin-page-route';
 import { server, type Server } from './prefetch-pages-server';
 import {
@@ -17,7 +18,11 @@ function Providers(props: {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TRPCProvider trpcClient={props.host.client} queryClient={queryClient}>
+      <TRPCProvider
+        trpcClient={props.host.client}
+        queryClient={queryClient}
+        keyPrefix={ownServerId}
+      >
         {props.children}
       </TRPCProvider>
     </QueryClientProvider>

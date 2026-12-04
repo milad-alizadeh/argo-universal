@@ -16,6 +16,7 @@ import {
 import { useSlotChoices } from '#features/settings';
 import { sessionHref } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
+import { useServerScope } from '#lib/product/server-scope';
 import { usePluginLookup } from '../hooks/use-plugin-names';
 import { useSentRowItems } from '../hooks/use-session-row-answers';
 import { sentDrawing } from '../utils/session-row-drawing';
@@ -67,8 +68,9 @@ function useRowPress(
   onPress: (() => void) | undefined,
 ): (sessionId: string) => void {
   const navigate = useNavigateFromShown();
+  const { id: serverId } = useServerScope();
 
-  return onPress ?? ((id: string) => navigate(sessionHref(id)));
+  return onPress ?? ((id: string) => navigate(sessionHref(id, serverId)));
 }
 
 // The page a Plugin item on the row opens: the App's opener, handed in by the screen that draws the Plugin's tree.

@@ -12,10 +12,12 @@ import {
 import { usePreventRemove } from 'expo-router/react-navigation';
 import type * as React from 'react';
 import { createContext, type ReactNode, use, useEffect } from 'react';
+import { useServerScope } from '../server-scope';
 import { backOrUp } from './back-or-up';
 import { newSessionId } from './new-session';
 import { returnParams } from './return-to';
 import { isPage, sectionOf } from './sections';
+import { sessionRoute } from './session-href';
 import { pageShown, pathShown } from './shown-page';
 import { upFrom } from './up';
 
@@ -46,13 +48,7 @@ export function newSessionHref(
   return { pathname: sessionRoute, params };
 }
 
-const sessionRoute = '/sessions/[id]';
-
-// A Session's page.
-export const sessionHref = (id: string): Href => ({
-  pathname: sessionRoute,
-  params: { id },
-});
+export { sessionHref } from './session-href';
 
 // The Agents page in Settings; Back from it returns to the page shown when that is in another section, such as New Session.
 export const agentsHref = (): Href => ({
@@ -101,6 +97,7 @@ interface Place {
   // The path of the page shown.
   shown: string;
   wide: boolean;
+  serverId: string;
 }
 
 const samePageSection = (shown: string, next: string): boolean =>
@@ -150,9 +147,11 @@ const setSessionParams = (href: Exclude<Href, string>): void =>
 
 // Exported for a caller that reads the page shown itself, at the press.
 export function go(href: Href, place: Place, options: NavigateOptions): void {
-  if (canReuseSession(place, options) && isSessionHref(href))
-    setSessionParams(href);
-  else goToOtherPage(href, place, options);
+  if (canReuseSession(place, options) && isSessionHref(href)) {
+    // Back must be able to recover the previous Session's Server as well as its id.
+    if (href.params?.server === place.serverId) setSessionParams(href);
+    else router.push(href);
+  } else goToOtherPage(href, place, options);
 }
 
 // Back to the page below the shown one, as the header's Back goes; up to its section's list when nothing is below.
@@ -162,7 +161,11 @@ export function goBack(): void {
 
 // Opens a page: pushed over the shown one on a narrow window, beside the list on a wide one.
 export function useNavigate(): Navigate {
-  const place = { shown: usePathname(), wide: useWide() };
+  const place = {
+    shown: usePathname(),
+    wide: useWide(),
+    serverId: useServerScope().id,
+  };
 
   return (href, options) => go(href, place, options ?? {});
 }

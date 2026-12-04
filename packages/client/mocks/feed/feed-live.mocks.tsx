@@ -22,6 +22,7 @@ import {
   type Connection,
   type ConnectionState,
 } from '#features/connection';
+import { ownServerId } from '#lib/product/server-scope';
 import { feedKey, snapshotKey } from '../../src/features/feed/api/feed-query';
 import { useSessionFeed } from '../../src/features/feed/hooks/use-session-feed';
 import {
@@ -239,7 +240,7 @@ function countWrites(
     if (
       event.type === 'updated' &&
       event.action.type === 'success' &&
-      event.query.queryHash === JSON.stringify(feedKey(sessionId))
+      event.query.queryHash === JSON.stringify(feedKey(ownServerId, sessionId))
     )
       writes += 1;
   });
@@ -249,10 +250,13 @@ function countWrites(
 
 function seed(queryClient: ReturnType<typeof createQueryClient>): void {
   queryClient.setQueryData(
-    feedKey(sessionId),
+    feedKey(ownServerId, sessionId),
     mergeNewestPage(emptyFeed, page([], 0)),
   );
-  queryClient.setQueryData(snapshotKey(sessionId), streamed.snapshot);
+  queryClient.setQueryData(
+    snapshotKey(ownServerId, sessionId),
+    streamed.snapshot,
+  );
 }
 
 const newServer = (tail: Promise<FeedPageOutput>, old: boolean): Server => ({
@@ -272,7 +276,7 @@ export function feedLiveFixture({
   seeded = true,
   oldServer = false,
 }: { seeded?: boolean; oldServer?: boolean } = {}): FeedLiveFixture {
-  const queryClient = createQueryClient();
+  const queryClient = createQueryClient(ownServerId);
   const link: Link = { state: 'open', listeners: new Set() };
   const answer = Promise.withResolvers<FeedPageOutput>();
 
@@ -305,7 +309,7 @@ export function feedLiveFixture({
       if (feed.openError) drawnErrors.push(new Error(feed.openError.message));
       held = feed;
     },
-    window: () => queryClient.getQueryData(feedKey(sessionId)),
+    window: () => queryClient.getQueryData(feedKey(ownServerId, sessionId)),
     answerTail: (tail = page([], 0)) => answer.resolve(tail),
   };
 }
@@ -342,6 +346,7 @@ export function FeedLivePreview({
         <TRPCProvider
           trpcClient={fixture.client}
           queryClient={fixture.queryClient}
+          keyPrefix={ownServerId}
         >
           <Screen fixture={fixture} shown={shown} />
         </TRPCProvider>

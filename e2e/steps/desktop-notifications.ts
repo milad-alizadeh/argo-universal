@@ -82,7 +82,9 @@ Then(
     );
 
     if (!notice?.tag) throw new Error('Expected a Session notification');
-    await expect(page).toHaveURL(new RegExp(`/sessions/${notice.tag}$`));
+    await expect(page).toHaveURL(
+      (url) => url.pathname === `/sessions/${notice.tag}`,
+    );
     await expect
       .poll(() => windowState(desktopApplication(app)))
       .toEqual({ focused: true, visible: true, minimized: false });

@@ -1,0 +1,45 @@
+import { EmptyState } from '@repo/kit/primitives/status/empty-state';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import type * as React from 'react';
+import { useEffect } from 'react';
+import { showsServer, useAppServers } from '#features/servers';
+import { Screen } from '#lib/product/screen/screen';
+import { newSessionId } from '../../../lib/product/navigation/new-session';
+import { SessionDetailScreen } from './session-detail-screen';
+
+export function SessionRoute(): React.JSX.Element | null {
+  const { id, projectId, draft, server } = useLocalSearchParams<{
+    id: string;
+    projectId?: string;
+    draft?: string;
+    server?: string;
+  }>();
+
+  const { look, lookingAt, servers } = useAppServers();
+  const focused = useIsFocused();
+  const switching = server !== undefined && server !== lookingAt;
+  const available = server === undefined || showsServer(servers, server);
+
+  useEffect(() => {
+    if (!focused) return;
+
+    if (server === undefined && id !== newSessionId) {
+      // Give older URLs a Server before Back can revisit them from another one.
+      router.setParams({ server: lookingAt });
+    } else if (server !== undefined && switching && available) {
+      look(server, { keepPage: true });
+    }
+  }, [focused, id, server, lookingAt, switching, available, look]);
+
+  if (!available)
+    return (
+      <Screen edges={['bottom']}>
+        <EmptyState title="This Session's Server is unavailable" />
+      </Screen>
+    );
+
+  // The retained navigator can draw this route before the target Server owns its reads.
+  if (switching) return null;
+
+  return <SessionDetailScreen id={id} projectId={projectId} draft={draft} />;
+}
