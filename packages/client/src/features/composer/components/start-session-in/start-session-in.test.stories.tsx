@@ -61,6 +61,9 @@ const meta = {
   args: {
     serverName: serverInfo.name,
     serverConnected: true,
+    servers: [],
+    serverId: 'server-device',
+    onServerChange: fn(),
     projects: newSessionProjects,
     projectId: exampleProject.id,
     onProjectChange: fn(),

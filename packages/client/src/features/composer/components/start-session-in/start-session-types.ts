@@ -4,6 +4,10 @@ import type { ComposerConfigurationProps } from '../composer-configuration/compo
 export interface StartSessionInProps {
   serverName: string;
   serverConnected: boolean;
+  // Every Server New Session can start on; the choice shows only where there is more than one.
+  servers: { value: string; label: string }[];
+  serverId: string;
+  onServerChange: (serverId: string) => void;
   projects: ProjectInfo[];
   projectId: string;
   onProjectChange: (projectId: string) => void;

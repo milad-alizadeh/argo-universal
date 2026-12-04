@@ -22,6 +22,9 @@ export const exampleProject = firstProject;
 export const readyNewSession: ReadySessionNewViewProps = {
   serverName: serverInfo.name,
   connected: true,
+  servers: [],
+  serverId: 'server-device',
+  onServerChange: fn(),
   projects: newSessionProjects,
   projectId: exampleProject.id,
   onProjectChange: fn(),

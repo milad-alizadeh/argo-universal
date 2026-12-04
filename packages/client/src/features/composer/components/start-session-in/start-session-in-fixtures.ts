@@ -12,6 +12,9 @@ if (!firstProject) throw new Error('New Session mocks need a Project.');
 export const connectedServer = {
   serverName: serverInfo.name,
   serverConnected: true,
+  servers: [],
+  serverId: 'server-device',
+  onServerChange: (): void => {},
   projects: newSessionProjects,
   projectId: firstProject.id,
   checkout: { branch: 'main', newWorktree: false },
@@ -21,4 +24,14 @@ export const connectedServer = {
 export const reconnectingServer = {
   ...connectedServer,
   serverConnected: false,
+} satisfies StartSessionInFixture;
+
+// The App holds a paired Server too: a Server choice sits before the Project, and the Session runs on the one chosen.
+export const severalServers = {
+  ...connectedServer,
+  servers: [
+    { value: 'server-device', label: 'This computer' },
+    { value: 'mini-key', label: 'Mac mini' },
+  ],
+  serverId: 'mini-key',
 } satisfies StartSessionInFixture;
