@@ -23,7 +23,7 @@ export function ServerDetailScreen({
   return (
     <ServerDetailView
       server={useServerDetail(serverId)}
-      onShow={useShow(serverId, goBack)}
+      onShow={useShow(serverId)}
       onTryAgain={useTryAgain(serverId)}
       onPairAgain={usePairAgain()}
       onUnpair={useUnpairServer(serverId, goBack)}
@@ -38,13 +38,10 @@ function usePairAgain(): () => void {
   return () => router.push('/settings/servers/add');
 }
 
-function useShow(serverId: string, done: () => void): () => void {
+function useShow(serverId: string): () => void {
   const { look } = useAppServers();
 
-  return () => {
-    look(serverId);
-    done();
-  };
+  return () => look(serverId);
 }
 
 function useTryAgain(serverId: string): () => void {

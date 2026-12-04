@@ -43,7 +43,7 @@ const expectPermissionBeforeOutcome = async (
   );
 };
 
-type AskedOperation = {
+export type AskedOperation = {
   request: PendingPermission;
   outcome: Promise<PromiseSettledResult<unknown>[]>;
 };

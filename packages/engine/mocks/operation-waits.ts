@@ -3,7 +3,7 @@ import { waitForAcpSnapshot } from './acp-feed';
 import { fixtureRegistry } from './agent-fixtures';
 import {
   permissionJourney,
-  protectArchiveTarget,
+  changeAgentAccess,
   answerPermission,
   type PermissionJourney,
 } from './native-permission';
@@ -16,7 +16,7 @@ import { publishControlAddress } from './operations';
 type PermissionWaitHost = {
   home: string;
   token: string;
-  target: { sessionId: string };
+  operation: typeof changeAgentAccess;
   permission: () => Promise<void>;
   advance: (milliseconds: number) => void;
   waitStarted: () => Promise<void>;
@@ -26,7 +26,6 @@ type PermissionWaitHost = {
 export async function startPermissionWaitHost(): Promise<PermissionWaitHost> {
   const clock = new TestOperationWaitClock();
   const journey = await permissionJourney(clock);
-  await protectArchiveTarget(journey);
   await beginHeldTurn(journey.host, journey.session.sessionId);
   publishControlAddress(journey.host);
 
@@ -43,7 +42,7 @@ const permissionWaitHost = (
   return {
     home: journey.host.home,
     token: journey.session.token,
-    target: journey.target,
+    operation: changeAgentAccess,
     ...permissionWaitActions(journey, clock, pending),
   };
 };

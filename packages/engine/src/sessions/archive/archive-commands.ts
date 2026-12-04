@@ -4,7 +4,7 @@ import type {
 } from '@repo/contracts';
 import { TRPCError } from '@trpc/server';
 import { resumableArchiveSchedules } from '../schedule-state';
-import { sendSessionCommand } from '../session-command';
+import { requireSessionCommand, sendSessionCommand } from '../session-command';
 import type { SessionActorRef } from '../session-machine';
 import type { HandlerSources } from '../session-sources';
 import { closeBorrowers } from './archive-borrowers';
@@ -25,6 +25,8 @@ type ArchiveSources = HandlerSources<
  */
 const archiveSettleLimitMs = 30_000;
 
+const archiveCommandType = 'session.archive';
+
 // Only an active, top-level Session archives: a child is archived with its parent.
 export function requireArchivable(
   sources: ArchiveSources,
@@ -39,6 +41,16 @@ export function requireArchivable(
     });
 }
 
+export function requireIdle(sources: ArchiveSources, sessionId: string): void {
+  const live = sources.open.session(sessionId);
+
+  if (live && !live.getSnapshot().can({ type: archiveCommandType }))
+    throw new TRPCError({
+      code: 'CONFLICT',
+      message: 'Only an idle Session can be archived',
+    });
+}
+
 function startArchive(
   sources: ArchiveSources,
   sessionId: string,
@@ -48,7 +60,7 @@ function startArchive(
   if (!live) return openArchiving(sources, sessionId);
 
   sendSessionCommand(live, {
-    type: 'session.archive',
+    type: archiveCommandType,
     terminals: sources.archiveTerminals,
   });
 
@@ -74,6 +86,10 @@ async function prepareArchive(
 ): Promise<SessionActorRef> {
   sources.open.admit();
   requireArchivable(sources, sessionId);
+
+  const live = sources.open.session(sessionId);
+
+  if (live) requireSessionCommand(live, { type: archiveCommandType });
   await closeBorrowers(sources, sessionId);
   requireArchivable(sources, sessionId);
 
