@@ -9,15 +9,9 @@ import {
 
 export type { IssueLink } from './issue-sessions-store';
 
-// A page's last loaded data in a Project, by the page's own name: shown at once while it loads again.
-type CacheKey = { projectId: string; view: string };
-
 export type TrackerStorage = {
   selectedTracker: (projectId: string) => Promise<string | null>;
   chooseTracker: (projectId: string, id: string | null) => Promise<void>;
-  // Only this Plugin writes the cache, so a read trusts what it stored.
-  readCache: <Value>(key: CacheKey) => Promise<Value | null>;
-  writeCache: <Value>(key: CacheKey, value: Value) => Promise<void>;
   // Connecting a Session to an Issue again leaves the first time it was attached.
   attachSession: (link: IssueLink) => Promise<void>;
   detachSession: (link: IssueLink) => Promise<void>;
@@ -50,8 +44,6 @@ export function createTrackerStorage(
   return {
     selectedTracker: (projectId) => selectedTracker(store, projectId),
     chooseTracker: (projectId, id) => chooseTracker(store, projectId, id),
-    readCache: (key) => readCache(store, key),
-    writeCache: (key, value) => writeCache(store, key, value),
     ...sessionMethods(store),
   };
 }
@@ -59,7 +51,6 @@ export function createTrackerStorage(
 const tableStatements = [
   'CREATE TABLE IF NOT EXISTS tracker_preferences (project_id TEXT PRIMARY KEY, tracker_id TEXT NOT NULL)',
   'DROP TABLE IF EXISTS issue_cache',
-  'CREATE TABLE IF NOT EXISTS view_cache (project_id TEXT NOT NULL, view TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (project_id, view))',
   issueSessionsTable,
   issueDetachedTable,
 ];
@@ -135,51 +126,10 @@ async function persistSelection(
   });
 }
 
-async function readCache<Value>(
-  store: Store,
-  { projectId, view }: CacheKey,
-): Promise<Value | null> {
-  await store.ensureTables();
-
-  const result = await store.argo.storage.execute({
-    sql: 'SELECT value FROM view_cache WHERE project_id = ? AND view = ?',
-    params: [projectId, view],
-    method: 'get',
-  });
-
-  return decodeValue(result);
-}
-
-async function writeCache<Value>(
-  store: Store,
-  { projectId, view }: CacheKey,
-  value: Value,
-): Promise<void> {
-  await store.ensureTables();
-
-  await store.argo.storage.execute({
-    sql: 'INSERT INTO view_cache (project_id, view, value) VALUES (?, ?, ?) ON CONFLICT(project_id, view) DO UPDATE SET value = excluded.value',
-    params: [projectId, view, JSON.stringify(value)],
-    method: 'run',
-  });
-}
-
 async function removeSelection(argo: Argo, projectId: string): Promise<void> {
   await argo.storage.execute({
     sql: 'DELETE FROM tracker_preferences WHERE project_id = ?',
     params: [projectId],
     method: 'run',
   });
-}
-
-function decodeValue<Value>({
-  rows: [serialized],
-}: StorageResult): Value | null {
-  if (typeof serialized !== 'string') return null;
-
-  try {
-    return JSON.parse(serialized);
-  } catch {
-    return null;
-  }
 }
