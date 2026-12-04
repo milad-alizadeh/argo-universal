@@ -20,7 +20,7 @@ import { useFixedSizeChrome } from './fixed-size-chrome';
 import type { IconButtonProps } from './icon-button';
 import { sizeOf, variantOf } from './icon-button-defaults';
 import { iconButtonGlyph } from './icon-button-glyph';
-import { InsetIconButton } from './icon-button-inset.ios';
+import { InsetIconButton } from './icon-button-inset';
 import { pressOf } from './icon-button-press';
 
 type SwiftProps = ComponentProps<typeof SwiftButton>;
@@ -64,7 +64,7 @@ const styles = liquidGlassAvailable ? glassStyles : borderedStyles;
  * with no SF Symbol is the Button's own label view, and VoiceOver names the Button from the spoken name.
  */
 export function IconButton(props: IconButtonProps): ReactElement {
-  return props.inset ? (
+  return props.inset || props.insetCircle ? (
     <InsetIconButton {...props} />
   ) : (
     <SystemIconButton {...props} />

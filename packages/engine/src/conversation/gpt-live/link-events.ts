@@ -30,9 +30,10 @@ const utteranceOf = ({ turn }: TurnFields): Utterance => ({
 
 // A new turn settles the turns still open, and shows its own words so far.
 const turnOpened =
-  (speaker: Speaker, ...after: ConversationProviderEvent[]) =>
+  (speaker: Speaker) =>
   (fields: TurnFields): Step =>
-  (turns) => [...turns.opened(speaker, utteranceOf(fields)), ...after];
+  (turns) =>
+    turns.opened(speaker, utteranceOf(fields));
 
 const turnGrew =
   ({ turn_id: turnId, delta }: { turn_id: string; delta: string }): Step =>
@@ -40,10 +41,10 @@ const turnGrew =
     turns.grew(turnId, delta);
 
 // A done turn's transcript is the whole utterance.
-const turnDone =
-  (speaker: Speaker, ...after: ConversationProviderEvent[]) =>
+const voiceDone =
   (fields: TurnFields): Step =>
-  (turns) => [...turns.done(speaker, utteranceOf(fields)), ...after];
+  (turns) =>
+    turns.done('voice', utteranceOf(fields));
 
 const personDone =
   (fields: TurnFields): Step =>
@@ -114,7 +115,7 @@ const reported = z.union([
     .transform(turnOpened('person')),
   z
     .looseObject({ type: z.literal('turn.created'), ...assistantTurn })
-    .transform(turnOpened('voice', { type: 'speaking', speaking: true })),
+    .transform(turnOpened('voice')),
   z
     .looseObject({
       type: z.literal('turn.delta'),
@@ -127,7 +128,7 @@ const reported = z.union([
     .transform(personDone),
   z
     .looseObject({ type: z.literal('turn.done'), ...assistantTurn })
-    .transform(turnDone('voice', { type: 'speaking', speaking: false })),
+    .transform(voiceDone),
   delegation.transform(requested),
   usageUpdated.transform((limits) => report(...limits)),
   z

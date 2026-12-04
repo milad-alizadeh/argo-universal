@@ -20,6 +20,7 @@ import { useReducedMotionNow } from '../../../use-reduced-motion-now';
 import type { IconButtonProps } from './icon-button';
 import { androidGlyphOf, androidModifiersOf } from './icon-button-android-size';
 import { sizeOf, variantOf } from './icon-button-defaults';
+import { InsetIconButton } from './icon-button-inset';
 import { pressOf } from './icon-button-press';
 
 type Variant = NonNullable<IconButtonProps['variant']>;
@@ -34,6 +35,9 @@ const controls = {
 
 // Compose's own icon buttons: a circle of exactly the size modifier, which a Compose Button's padding and minimum width cannot give.
 export function IconButton(props: IconButtonProps): ReactElement {
+  if (props.insetCircle || (props.inset && props.insetGlyph))
+    return <InsetIconButton {...props} />;
+
   return (
     <Host seed="primary" matchContents>
       <ComposeControl {...props} />

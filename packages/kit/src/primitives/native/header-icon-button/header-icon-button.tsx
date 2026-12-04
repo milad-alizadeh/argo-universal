@@ -11,7 +11,7 @@ import { ButtonIcon } from '#primitives/native/button-icon';
 // What a header icon button draws and runs; a menu's opens its menu, and the overflow's icon is a symbol pair.
 export type HeaderIconButtonProps = Pick<
   PressActionProps,
-  'label' | 'disabled' | 'onPress'
+  'label' | 'disabled' | 'onPress' | 'selected'
 > & { icon: IconSymbol };
 
 // The Compose IconButton alone, for a Host or a DropdownMenu trigger that already holds it; its icon takes the button's content colour.
@@ -25,7 +25,7 @@ export function HeaderIconButton(props: HeaderIconButtonProps): ReactElement {
         onPress={props.onPress}
         disabled={props.disabled}
       >
-        <Icon name={props.icon} size="md" />
+        <Icon name={props.icon} size="md" filled={props.selected ?? false} />
       </ButtonIcon>
     </IconButton>
   );

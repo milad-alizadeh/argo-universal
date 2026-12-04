@@ -69,6 +69,7 @@ export {
 export {
   closeSessionPanel,
   type SessionPanels,
+  type SessionPanelsState,
   useSessionPanels,
 } from './stores/session-panels';
 
@@ -180,7 +181,13 @@ export { type SessionConfigChange } from './hooks/use-session-config-change';
 export { liveUpdatesStopped } from './utils/live-updates-stopped';
 
 export {
+  mergeServerSessions,
+  serverListKey,
+} from './utils/merged-server-sessions';
+
+export {
   type QueryProgress,
+  serversLoadState,
   sessionsLoadState,
 } from './utils/sessions-load-state';
 
@@ -318,23 +325,23 @@ export { RunTerminal } from './components/run-terminal';
 export type { RunOutputSource } from './components/run-terminal-props';
 
 export {
+  runsIcon,
   WorkbenchRuns,
   type SessionRuns,
 } from './components/session-workbench-runs';
+
+export {
+  SimulatorScreen,
+  type SimulatorScreenProps,
+  SimulatorView,
+  type SessionSimulator,
+} from './components/simulator';
 
 export { ShellTerminalInspector } from './components/shell-terminal-inspector';
 
 export { SessionListRow } from './components/sessions-list/sessions-list-rows';
 
-export {
-  nestedSessionEntries,
-  visibleSessionEntries,
-} from './components/sessions-list/sessions-list-nesting';
-
-export {
-  sessionTree,
-  useSessionNesting,
-} from './components/sessions-list/sessions-list-tree';
+export { nestedSessionEntries } from './components/sessions-list/sessions-list-nesting';
 
 export {
   nativeRowStatus,

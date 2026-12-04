@@ -106,6 +106,14 @@ Owner spec, 2026-11-19. An Agent and the voice can see the person's whole screen
 - **The picture is never stored and never drawn in the Feed.** An Agent's Tool call settles as `captured` without the image; the image reaches the Agent as an image through its MCP result, and reaches the voice through `look`. The Feed gets one Notice that a capture was taken, and by whom.
 - **GPT-Live reports that it cannot send an image** until a still frame is sent on a live call and the voice describes it (`docs/research/voice-mode.md`, section 15). Until then this ships as the Operation alone for Agents.
 
+### Screen sight on a Paired Device
+
+Owner amendment, 2026-12-03. An Agent can pass an explicit Paired Device ID to `app.screenshot` to see the foreground Argo window on iOS or Android. Calls without a Device ID still reach the desktop App on the Server Device. The voice keeps its desktop capture path.
+
+- The Server sends the request to one listening App Connection for the authenticated Device ID. Only that Connection can answer. The mobile App listens on the Connection to the Server it is showing. A missing or disconnected App answers `not_opened`. A capture that times out or cannot read an active Argo window answers `not_available`.
+- The existing Screen sharing switch under Settings → Agent access is off by default on the Device. The App checks it at capture time. Each Agent attempt leaves one Notice in the requesting Session's Feed.
+- The App captures its own active window and sends one bounded JPEG in memory over the Connection. The image is returned as an MCP image and kept out of the Feed, Tool call history, and Blob storage.
+
 ## The voice watches the Sessions its Session started
 
 Owner amendment, 2026-11-20 (#2506, #2507). A Session started during a Conversation stopped on an Elicitation, and the voice never said so: the decision above left watching other Sessions to the Session's Agent, and an Agent only looks when it is asked. Codex desktop pushes a child's final status and last message into its parent's context without starting a Turn, and sends a child's approvals to the person, not to the parent's model ([research](../research/codex-subagent-notifications.md)). Argo does the same for the voice.
@@ -143,6 +151,15 @@ Owner amendment, 2026-12-01 (#2811). The voice spoke a Started Session's hand-ba
 
 - **News waits while the person speaks.** From the person's first words until their turn ends and about a second of silence follows, what the voice would be told waits. It is then told in the order it came, spoken and background alike. A turn that never ends releases it after three seconds with no word from the person.
 - **Urgent words never wait.** The answer to the person's own request, a Permission request, a picture of the screen, a failed Turn, a failed Started Session, and a Session or Agent waiting on the person are told at once.
-- **Only the person's speech holds it.** The voice's own speech does not.
+- **Only the person's speech holds it.** The voice's own speech does not. (amended below)
 - **A Conversation that ends drops what waits.** The Agent's messages are in the Feed.
 - **A held result is still a Read-out.** The Read-out starts when the voice is handed the result, so a result that waited is not stored when the voice says it.
+
+## Unsolicited results wait for the voice to finish speaking
+
+Owner amendment, 2026-12-03. GPT-Live folded a Schedule's update into a voice turn that was already under way. It spoke only part of the update.
+
+- An active voice turn also holds news. Once that turn ends and the person is quiet under the rule above, the Engine hands over each held result in full and in arrival order.
+- Proposed, pending the owner's approval: a voice turn that never ends releases held news after three seconds with no word from the voice, as a person's turn does.
+- This includes results from Schedules, delegated results, and other Turns the person did not prompt by voice.
+- Answers to the person's voice Prompts still go straight to the voice, including a final answer picked up at Turn end. The other urgent words above also go straight to the voice.

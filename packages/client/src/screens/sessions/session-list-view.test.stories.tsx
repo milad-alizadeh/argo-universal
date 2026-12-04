@@ -1,5 +1,6 @@
 import { allToasts, findToast } from '@repo/kit/mocks/find-toast';
 import { pressTarget } from '@repo/kit/mocks/press-target';
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import {
   eachLayout,
   type LayoutName,
@@ -77,10 +78,14 @@ export const EmptyListKeepsProjects: Story = {
   args: { sessions: [] },
   play: async ({ canvas }) =>
     eachLayout(async () => {
-      await expect(await canvas.findByText(/yet/)).toBeVisible();
+      const project = await canvas.findByRole('button', {
+        name: exampleProjectName,
+      });
+
+      await expect(project).toHaveAttribute('aria-expanded', 'false');
       await expect(
-        canvas.getByRole('button', { name: exampleProjectName }),
-      ).toBeVisible();
+        canvas.queryByText(/No Sessions yet/),
+      ).not.toBeInTheDocument();
     }),
 };
 
@@ -173,9 +178,13 @@ export const PhonePageFiltersTheView: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: /^Filter Sessions/ }),
     );
-    await userEvent.click(
-      await screen.findByRole('menuitemradio', { name: 'Compact' }),
-    );
+
+    const oneList = await screen.findByRole('menuitemradio', {
+      name: 'One list',
+    });
+
+    await settleOverlays(oneList);
+    await userEvent.click(oneList);
     await expect(
       await canvas.findByRole('button', { name: 'Filter Sessions, Changed' }),
     ).toBeVisible();
@@ -183,7 +192,7 @@ export const PhonePageFiltersTheView: Story = {
       canvas.getByRole('button', { name: 'Filter Sessions, Changed' }),
     );
     await expect(
-      await screen.findByRole('menuitemradio', { name: 'Compact' }),
+      await screen.findByRole('menuitemradio', { name: 'One list' }),
     ).toHaveAttribute('aria-checked', 'true');
   },
 };

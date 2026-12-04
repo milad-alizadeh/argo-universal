@@ -161,5 +161,6 @@ export function memoryChanges(catalog: MemoryCatalog): ChangesSource {
     useFiles: (query) => useMemoryFiles(catalog, query),
     useDiffPages: (query, keys) => useMemoryDiffPages(catalog, query, keys),
     useRefresh: ignore,
+    useFileImages: (_query, path) => catalog.images?.[path] ?? null,
   };
 }

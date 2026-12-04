@@ -1,8 +1,10 @@
+import { useDiffContentHeight } from '@repo/kit/primitives/content/code';
 import { List, type ListProps } from '@repo/kit/primitives/lists/list';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { oldSideLabel } from '../../view/changes-images';
 import {
   type ChangesItem,
   type ChangesItems,
@@ -10,12 +12,20 @@ import {
   diffsLoading,
   isDiffItem,
   itemKeeper,
+  noLines,
 } from '../../view/changes-items';
 import type {
   ChangedFile,
   ChangesViewProps,
 } from '../../view/changes-view-props';
-import { ChangesRow, type RowContext } from './changes-file-rows';
+import { fileHunks } from '../../view/file-hunks';
+import {
+  ChangesRow,
+  diffPageViewability,
+  pageBoundaryHeight,
+  type RowContext,
+  type ShownLines,
+} from './changes-file-rows';
 import { type FoldScroll, useFoldScroll } from './use-fold-scroll';
 import { useOpenFiles } from './use-open-files';
 
@@ -46,6 +56,7 @@ const identity = {
   accessibilityLabel: changedFilesLabel,
   keyExtractor: itemKey,
   getItemType: itemType,
+  viewabilityConfig: diffPageViewability,
   edges: { top: 'never' },
 } satisfies Partial<ListProps<ChangesItem>>;
 
@@ -56,6 +67,17 @@ const identity = {
  */
 export function FileList(props: FileListProps): React.JSX.Element {
   const { folded, ...rows } = useRows(props);
+  const diffHeight = useDiffContentHeight();
+
+  // A long scrolled file must never stand in for the height of the unmeasured diffs above it.
+  const getFixedItemSize = (item: ChangesItem): number | undefined => {
+    if (item.kind === 'separator' || item.kind === 'more')
+      return pageBoundaryHeight;
+
+    return item.kind === 'lines'
+      ? diffHeight(fileHunks(item.pages))
+      : undefined;
+  };
 
   useFirstDiffPages(props, folded);
 
@@ -65,6 +87,9 @@ export function FileList(props: FileListProps): React.JSX.Element {
       {...identity}
       {...listEnd(props, folded)}
       header={props.header}
+      getFixedItemSize={getFixedItemSize}
+      // Legend List invalidates fixed sizes from extraData when pages or spacing change.
+      extraData={{ context: rows.extraData, diffs: props.diffs, diffHeight }}
     />
   );
 }
@@ -103,11 +128,50 @@ const useRowContext = ({
   onLoadDiff,
   folded,
   setOpen,
+  lines,
+  setLines,
+  oldLabel,
 }: RowContext): RowContext =>
   useMemo(
-    () => ({ viewed, onViewedChange, onLoadDiff, folded, setOpen }),
-    [viewed, onViewedChange, onLoadDiff, folded, setOpen],
+    () => ({
+      viewed,
+      onViewedChange,
+      onLoadDiff,
+      folded,
+      setOpen,
+      lines,
+      setLines,
+      oldLabel,
+    }),
+    [
+      viewed,
+      onViewedChange,
+      onLoadDiff,
+      folded,
+      setOpen,
+      lines,
+      setLines,
+      oldLabel,
+    ],
   );
+
+// SVGs start drawn; the choice of lines lasts while the list does.
+function useShownLines(): ShownLines {
+  const [lines, update] = useState(noLines);
+
+  const setLines = useCallback<ShownLines['setLines']>((path, shown) => {
+    update((last) => {
+      const next = new Set(last);
+
+      if (shown) next.add(path);
+      else next.delete(path);
+
+      return next;
+    });
+  }, []);
+
+  return { lines, setLines };
+}
 
 const useRenderItem = (context: RowContext): Rows['renderItem'] =>
   useCallback(
@@ -117,9 +181,18 @@ const useRenderItem = (context: RowContext): Rows['renderItem'] =>
 
 function useRows(props: FileListProps): Rows {
   const open = useOpenFiles(props);
+  const shown = useShownLines();
   const { ref, setOpen } = useFoldScroll(open.setOpen);
-  const lists = useListItems(props, open.folded);
-  const context = useRowContext({ ...props, folded: open.folded, setOpen });
+
+  const lists = useListItems(props, open.folded, shown.lines);
+
+  const context = useRowContext({
+    ...props,
+    ...shown,
+    folded: open.folded,
+    setOpen,
+    oldLabel: oldSideLabel(props.comparison, props.mainBranch),
+  });
 
   return {
     folded: open.folded,
@@ -135,14 +208,19 @@ function useRows(props: FileListProps): Rows {
 function useListItems(
   props: Pick<FileListProps, 'files' | 'diffs'>,
   folded: ReadonlySet<string>,
+  lines: ReadonlySet<string>,
 ): ChangesItems {
   const [keep] = useState(itemKeeper);
 
   return useMemo(() => {
-    const lists = changesItems(props.files, folded, props.diffs);
+    const lists = changesItems(props.files, {
+      folded,
+      diffs: props.diffs,
+      lines,
+    });
 
     return { ...lists, items: keep(lists.items) };
-  }, [keep, props.files, folded, props.diffs]);
+  }, [keep, props.files, folded, props.diffs, lines]);
 }
 
 type EndProps = Pick<FileListProps, 'moreFiles' | 'onLoadMoreFiles' | 'diffs'>;

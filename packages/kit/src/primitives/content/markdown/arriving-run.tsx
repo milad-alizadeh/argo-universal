@@ -1,11 +1,19 @@
+import type * as React from 'react';
+import { Text as Span } from 'react-native';
 import type { ArrivingRunProps } from './arriving-run-props';
 
 /*
- * Arriving text shows at once on iOS and Android, as it does under reduced motion. A fade here had to set React state
- * on every frame for every run, since a run is text inside a paragraph and not a view: each step rendered the block,
- * committed it and laid the paragraph out again, and stepped only as fast as a busy JS thread let it
- * (docs/research/phone-performance.md). The web fades in CSS (arriving-run.web.tsx).
+ * As good as unseen (`--color-unseen`, one part in 255). Android's text draws a wholly transparent colour as no
+ * colour at all, in the colour of the text around it, so the run would show at once under its fading copy. A link's
+ * underline has a colour of its own, so it is hidden with the words.
  */
-export function ArrivingRun({ children }: ArrivingRunProps): string {
-  return children;
+const unseen = 'text-unseen decoration-unseen';
+
+/*
+ * On iOS and Android a run that is fading in holds its place unseen, and a copy of its block fades it in over
+ * that place (stacked-prose.tsx). A run is text inside a paragraph and not a view: fading it here drew the paragraph
+ * again on every frame (docs/research/phone-performance.md). The web fades it in CSS (arriving-run.web.tsx).
+ */
+export function ArrivingRun({ children }: ArrivingRunProps): React.JSX.Element {
+  return <Span className={unseen}>{children}</Span>;
 }

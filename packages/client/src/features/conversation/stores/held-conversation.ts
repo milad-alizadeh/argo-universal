@@ -75,6 +75,7 @@ export class HeldConversation<Stream = MediaStream> {
   public setMicrophoneMuted(muted: boolean): void {
     this.microphoneMuted = muted;
     this.microphone.setMuted(muted);
+    this.peer.setMicrophoneMuted?.(muted);
   }
 
   // Moves the running call to the devices just chosen, live.
@@ -119,17 +120,17 @@ export class HeldConversation<Stream = MediaStream> {
 
   public levels(): VoiceLevels {
     return {
-      input: this.microphone.level(),
-      output: this.playback?.level() ?? 0,
+      input: this.microphone.level?.() ?? 0,
+      output: this.playback?.level?.() ?? 0,
     };
   }
 
-  // Fills the spectrum from the microphone and the voice; the voice's is silent until it arrives.
   public spectrum(into: VoiceSpectrum): void {
-    this.microphone.spectrum(into.input);
+    into.input.fill(0);
+    into.output.fill(0);
+    this.microphone.spectrum?.(into.input);
 
-    if (this.playback) this.playback.spectrum(into.output);
-    else into.output.fill(0);
+    this.playback?.spectrum?.(into.output);
   }
 
   public release(): void {

@@ -1,6 +1,9 @@
 import { type DrawMore, FittedRow } from '@repo/kit/fitted-row/fitted-row';
+import { ListItemInert } from '@repo/kit/primitives/lists/list-item';
 import { useSpacing } from '@repo/kit/use-spacing';
 import type * as React from 'react';
+import { View } from 'react-native';
+import { type CalledRowProps, sessionRowCallDetail } from './session-row-call';
 import { SessionRowItem } from './session-row-item';
 import { argoMetaParts, type MetaPart } from './session-row-metadata';
 import {
@@ -10,7 +13,6 @@ import {
   pluginEntry,
   SessionRowMore,
 } from './session-row-more';
-import { PluginAccessories } from './session-row-plugin-items';
 import type { SessionRowProps } from './session-row-props';
 
 // The Plugins' items after Argo's own, in the Plugins' order; each keeps its own press.
@@ -58,34 +60,42 @@ const drawMore =
     );
 
 /*
- * A Regular row's meta line: Argo's parts, then the Plugins' items, as many as fit whole; "+N" is always last and lists
+ * After any Conversation timer, the meta line shows Argo's parts, then the Plugins' items, as many as fit whole; "+N" is always last and lists
  * every one that did not fit, wherever it came from. None when the row has nothing to show.
  */
 export function sessionMetaLine(
-  props: SessionRowProps,
+  props: SessionRowProps & CalledRowProps,
   sidebar: boolean,
 ): React.ReactNode {
   const line = metaLine(props);
 
-  // Keep the web press layer in place when Plugin items arrive during a press.
-  if (!line.parts.length && !line.held.length)
-    return sidebar ? null : undefined;
+  const hasItems = line.parts.length > 0 || line.held.length > 0;
+  const callDetail = sessionRowCallDetail(props.call);
 
-  return <FittedMetaLine {...line} />;
+  // Keep the web press layer in place when Plugin items arrive during a press.
+  if (!callDetail && !hasItems) return sidebar ? null : undefined;
+
+  return (
+    <View
+      pointerEvents="box-none"
+      className="min-w-0 shrink flex-row items-center gap-3"
+    >
+      {callDetail && <ListItemInert>{callDetail}</ListItemInert>}
+      {hasItems && <FittedMetaLine {...line} />}
+    </View>
+  );
 }
 
 function FittedMetaLine({ parts, held }: MetaLine): React.JSX.Element {
   const gap = useSpacing('--spacing-3');
 
   return (
-    <PluginAccessories className="min-w-0 shrink flex-row items-center">
-      <FittedRow
-        gap={gap}
-        hiddenElsewhere={held.length}
-        more={drawMore({ parts, held })}
-      >
-        {parts.map((part) => part.line)}
-      </FittedRow>
-    </PluginAccessories>
+    <FittedRow
+      gap={gap}
+      hiddenElsewhere={held.length}
+      more={drawMore({ parts, held })}
+    >
+      {parts.map((part) => part.line)}
+    </FittedRow>
   );
 }

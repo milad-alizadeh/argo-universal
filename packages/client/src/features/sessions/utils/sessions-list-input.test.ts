@@ -5,13 +5,11 @@ import { sessionsListInput, showsUnderStatus } from './sessions-list-input';
 const defaults: SessionsView = {
   group: 'project',
   status: 'active',
-  layout: 'regular',
 };
 
 const chosen: SessionsView = {
   group: 'none',
   status: 'all',
-  layout: 'compact',
 };
 
 describe('what session.list is asked for the view', () => {

@@ -16,17 +16,21 @@ export function SheetTitleRow(props: TitleRowProps): ReactElement {
   return (
     <Host matchContents={{ vertical: true }}>
       <TopAppBar windowInsets={{}} colors={barColors}>
-        <TopAppBar.NavigationIcon>
-          <LeadingButton {...props} />
-        </TopAppBar.NavigationIcon>
+        {props.backLabel && (
+          <TopAppBar.NavigationIcon>
+            <HeaderIconButton
+              icon="arrow-left"
+              label={props.backLabel}
+              onPress={props.onBack}
+            />
+          </TopAppBar.NavigationIcon>
+        )}
         <TopAppBar.Title>
-          <Title title={props.title} />
+          <Title title={props.title} backLabel={props.backLabel} />
         </TopAppBar.Title>
         <TopAppBar.Actions>
           {trailing(props.action)}
-          {props.closeLabel && props.onClose && (
-            <TextAction label={props.closeLabel} onPress={props.onClose} />
-          )}
+          <CloseAction label={props.closeLabel} onClose={props.onClose} />
         </TopAppBar.Actions>
       </TopAppBar>
     </Host>
@@ -43,29 +47,32 @@ const titleStep = 16;
 
 const stackTitleKeyline = [padding(titleStep, 0, 0, 0)];
 
-function Title(props: Pick<TitleRowProps, 'title'>): ReactElement {
+function Title(
+  props: Pick<TitleRowProps, 'title' | 'backLabel'>,
+): ReactElement {
   return (
-    <Text style={{ typography: 'titleLarge' }} modifiers={stackTitleKeyline}>
+    <Text
+      style={{ typography: 'titleLarge' }}
+      modifiers={props.backLabel ? stackTitleKeyline : undefined}
+    >
       {props.title}
     </Text>
   );
 }
 
-// Back on a pushed page, the sheet's close on the root, and nothing on a page that is given neither.
-function LeadingButton(props: TitleRowProps): ReactElement | null {
-  if (props.backLabel)
-    return (
-      <HeaderIconButton
-        icon="arrow-left"
-        label={props.backLabel}
-        onPress={props.onBack}
-      />
-    );
+function CloseAction({
+  label,
+  onClose,
+}: {
+  label?: string;
+  onClose?: () => void;
+}): ReactElement | null {
+  if (!onClose) return null;
 
-  if (!props.onClose || props.closeLabel) return null;
-
-  return (
-    <HeaderIconButton icon="close" label="Close" onPress={props.onClose} />
+  return label ? (
+    <TextAction label={label} onPress={onClose} />
+  ) : (
+    <HeaderIconButton icon="close" label="Close" onPress={onClose} />
   );
 }
 

@@ -89,6 +89,14 @@ const glassSurface = (props: SystemGlassProps): string =>
 const interactiveEffect = (props: SystemGlassProps): boolean =>
   Boolean(props.interactive) && !props.withoutEffect;
 
+function nativeGlassStyle(
+  props: SystemGlassProps,
+): 'none' | 'clear' | 'regular' {
+  if (props.withoutEffect) return 'none';
+
+  return props.clear ? 'clear' : 'regular';
+}
+
 function useGlassViewProps(
   props: SystemGlassProps,
 ): React.ComponentProps<NativeGlassPlatform['GlassView']> {
@@ -96,7 +104,7 @@ function useGlassViewProps(
   const darkTint = useCSSVariable('--color-neutral-900');
 
   const surface: React.ComponentProps<NativeGlassPlatform['GlassView']> = {
-    glassEffectStyle: props.withoutEffect ? 'none' : 'regular',
+    glassEffectStyle: nativeGlassStyle(props),
     isInteractive: interactiveEffect(props),
     colorScheme,
     className: cn(glassLayout(props), glassSurface(props)),

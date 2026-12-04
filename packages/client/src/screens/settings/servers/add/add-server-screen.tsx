@@ -16,6 +16,7 @@ type Pairing = ReturnType<typeof usePairServer>;
  * Add a Server (ADR-0045): read the code on the other computer's screen, wait while its owner allows this Device, and land on the new Server's Sessions. The Server lists and shows itself the moment it is paired, so there is no step between.
  */
 export interface AddServerScreenProps {
+  onBack?: () => void;
   // A code that arrived in a link rather than through the camera, with where to knock when nothing announces the Server. Only a build made for proving pairing on a phone passes it.
   link?: { invite: string; address?: ServerAddress };
 }
@@ -27,21 +28,33 @@ export function AddServerScreen(
 
   useLink(props.link, pairing.read);
 
-  return <Page pairing={pairing} />;
+  return <Page pairing={pairing} onBack={props.onBack} />;
 }
 
 // A phone starts on the camera; the code is typed only once the owner chose to (#1502).
-function Page({ pairing }: { pairing: Pairing }): React.JSX.Element {
+function Page({
+  pairing,
+  onBack,
+}: {
+  pairing: Pairing;
+  onBack?: () => void;
+}): React.JSX.Element {
   const [typing, setTyping] = useState(typesTheCode);
 
   return shown(pairing.state) ? (
     <PairOutcome
       pairing={pairing}
+      onBack={onBack}
       state={pairing.state}
       way={typing ? 'type' : 'scan'}
     />
   ) : (
-    <Entry pairing={pairing} typing={typing} onTyping={setTyping} />
+    <Entry
+      pairing={pairing}
+      onBack={onBack}
+      typing={typing}
+      onTyping={setTyping}
+    />
   );
 }
 
@@ -50,6 +63,7 @@ const typesTheCode = Platform.OS === 'web';
 
 interface EntryProps {
   pairing: Pairing;
+  onBack?: () => void;
   typing: boolean;
   onTyping: (typing: boolean) => void;
 }
@@ -67,9 +81,10 @@ function Entry(props: EntryProps): React.JSX.Element {
 }
 
 // A phone that chose to type can go back to its camera; a browser has none to go back to.
-function Typing({ pairing, onTyping }: EntryProps): React.JSX.Element {
+function Typing({ pairing, onBack, onTyping }: EntryProps): React.JSX.Element {
   return (
     <TypeCodeView
+      onBack={onBack}
       looking={pairing.state.phase === 'looking'}
       onSubmit={pairing.type}
       onScan={typesTheCode ? undefined : () => onTyping(false)}

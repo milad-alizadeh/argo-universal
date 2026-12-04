@@ -10,6 +10,7 @@ import { FeedItem } from '../feed-item';
 import { FeedRowVisibility } from '../feed-row-visibility';
 import { type FeedEntry, entryKey } from './feed-entry';
 import { LiveHeaderRow } from './live-header-row';
+import { useGrowthGlide } from './use-growth-glide';
 
 export interface EntryDrawing {
   imageUrl: ImageUrl;
@@ -75,10 +76,15 @@ export const FeedRow = memo(function FeedRow(props: FeedRowProps) {
   const { entry, spaceBelow } = props;
   const layoutSync = useLayoutSync();
   const inset = useContext(FeedTrayInset) && feedTrayInsetClass;
+  const row = useGrowthGlide(entryKey(entry), props.streaming);
 
   return (
     <CollapsibleLayoutSyncContext.Provider value={layoutSync}>
-      <SessionColumn testID="feed-column" className={cn(spaceBelow, inset)}>
+      <SessionColumn
+        ref={row}
+        testID="feed-column"
+        className={cn(spaceBelow, inset)}
+      >
         {groupGap(props)}
         <FeedRowVisibility>
           <EntryContent key={contentKey(entry)} {...props} />

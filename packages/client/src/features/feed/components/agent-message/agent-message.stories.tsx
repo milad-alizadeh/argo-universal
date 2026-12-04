@@ -4,6 +4,7 @@ import { AgentMessage } from './agent-message';
 import {
   answeredMessage,
   chartAnswer,
+  imageAnswer,
   invalidChart,
   mediaAnswer,
   pairedCharts,
@@ -41,6 +42,8 @@ const feedWidth: Story['decorators'] = [
     </View>
   ),
 ];
+
+export const ImageAnswer: Story = { args: imageAnswer, decorators: feedWidth };
 
 export const ChartAnswer: Story = { args: chartAnswer, decorators: feedWidth };
 

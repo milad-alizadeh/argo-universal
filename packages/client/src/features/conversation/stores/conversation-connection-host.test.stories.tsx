@@ -4,19 +4,37 @@ import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import { expect, waitFor } from 'storybook/test';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
+import { unreachedFailure } from '../hooks/use-ends-unreached';
 import { callIn, statusOf } from '../utils/session-conversation.test.mocks';
 import { ConversationConnectionHost } from './desktop-conversation-provider';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
-// Each story gets its own browser stand-in and connection, so nothing leaks from one run into the next.
-const app = {
+// A short limit, so a story waits moments for a voice that never connects.
+const connectLimitMs = 50;
+
+type Unreached = { conversationId: string; failure: string };
+
+// Each story's browser stand-in and connection, and the calls its host ended as failed with the failure each was given.
+interface StoryApp {
+  environment: FakeEnvironment;
+  connection: ReturnType<typeof createWebRtcConversationConnection>;
+  unreached: Unreached[];
+}
+
+// Each story gets its own, so nothing leaks from one run into the next.
+const app: StoryApp = {
   environment: new FakeEnvironment(),
   connection: createWebRtcConversationConnection(new FakeEnvironment()),
+  unreached: [],
 };
 
 const freshApp = (): void => {
   app.environment = new FakeEnvironment();
-  app.connection = createWebRtcConversationConnection(app.environment);
+  app.connection = createWebRtcConversationConnection(
+    app.environment,
+    connectLimitMs,
+  );
+  app.unreached = [];
 };
 
 const endLabel = 'End the call on the Server';
@@ -26,7 +44,13 @@ function AppOnSettings(): React.JSX.Element {
   const [status, setStatus] = useState(statusOf(callIn('s1')));
 
   return (
-    <ConversationConnectionHost connection={app.connection} status={status}>
+    <ConversationConnectionHost
+      connection={app.connection}
+      status={status}
+      onUnreached={({ conversationId }, failure) =>
+        app.unreached.push({ conversationId, failure })
+      }
+    >
       <Text>Settings</Text>
       <Pressable
         accessibilityRole="button"
@@ -57,6 +81,23 @@ export const ReleasesTheMicrophoneOffASessionPage: Story = {
     await userEvent.click(canvas.getByRole('button', { name: endLabel }));
 
     await waitFor(() => expect(app.environment.microphone.stopped).toBe(true));
+    await expect(app.environment.peer.closed).toBe(true);
+  },
+};
+
+// A voice that never reaches the provider ends the call as failed, saying why, instead of leaving the person waiting.
+export const EndsACallWhoseVoiceNeverConnects: Story = {
+  play: async () => {
+    const call = callIn('s1');
+    await app.connection.createOffer();
+    await app.connection.accept('answer', call.conversationId);
+
+    await waitFor(() =>
+      expect(app.unreached).toEqual([
+        { conversationId: call.conversationId, failure: unreachedFailure },
+      ]),
+    );
+    await expect(app.environment.microphone.stopped).toBe(true);
     await expect(app.environment.peer.closed).toBe(true);
   },
 };

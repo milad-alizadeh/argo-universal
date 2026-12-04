@@ -5,6 +5,7 @@ import { Text, TextClassContext } from '@repo/kit/primitives/content/text';
 import { Tooltip } from '@repo/kit/primitives/overlays/tooltip';
 import { Chevron } from '@repo/kit/primitives/status/chevron';
 import { SizeClass } from '@repo/kit/size-class/size-class';
+import { cn } from '@repo/kit/utils';
 import * as React from 'react';
 import { View } from 'react-native';
 import type { FileDiff } from '../../view/file-diff';
@@ -19,6 +20,8 @@ export interface FileHeaderProps {
   onOpenChange: (open: boolean) => void;
   viewed?: boolean;
   onViewedChange?: (viewed: boolean) => void;
+  // A control for how the file's body draws, after its counts, such as an SVG's choice of image or lines.
+  accessory?: React.ReactNode;
 }
 
 const toggleClassName = contentActionClass({
@@ -89,13 +92,22 @@ const movedFrom = (file: FileHeaderProps['file']): string | undefined =>
 // The toggle owns the tooltip; one around the path would nest a button in it.
 const noTip = { showTooltip: false } as const;
 
+// The header's own surface, which a scrolling path fades into at its edges.
+const headerSurface = 'bg-muted';
+
 function OldPathParts(props: {
   path: string;
   scroll?: boolean;
 }): React.JSX.Element {
   return (
     <>
-      <PathText path={props.path} quiet scroll={props.scroll} {...noTip} />
+      <PathText
+        path={props.path}
+        quiet
+        scroll={props.scroll}
+        surfaceClassName={headerSurface}
+        {...noTip}
+      />
       <Text selectable={false} aria-hidden>
         →
       </Text>
@@ -126,7 +138,11 @@ function PathToggle(
   return props.scroll ? (
     <FileHeaderToggle {...toggle}>
       {oldPath !== undefined && <OldPathArrow path={oldPath} scroll />}
-      <PathText path={props.file.path} scroll />
+      <PathText
+        path={props.file.path}
+        scroll
+        surfaceClassName={headerSurface}
+      />
     </FileHeaderToggle>
   ) : (
     <WidePathToggle {...props} />
@@ -154,15 +170,18 @@ function WidePathToggle(props: FileHeaderProps): React.JSX.Element {
 type RowProps = FileHeaderProps & { compact?: boolean };
 
 /*
- * One row at every width: the path (scrolling sideways on a phone), a Deleted Pill, the counts and the Viewed mark, 16 in from each
+ * One row at every width: the path (scrolling sideways on a phone), a Deleted Pill, the counts, any accessory and the Viewed mark, 16 in from each
  * side. A phone draws the mark as a bare circle; a wider window adds its "Viewed" label and a tooltip.
  */
 function FileHeaderRow(props: RowProps): React.JSX.Element {
   return (
-    <View className="flex-row items-center gap-2 bg-muted px-4 py-2">
+    <View
+      className={cn('flex-row items-center gap-2 px-4 py-2', headerSurface)}
+    >
       <PathToggle {...props} scroll={props.compact} />
       <DeletedPill file={props.file} />
       <ChangeCounts file={props.file} />
+      {props.accessory}
       <ViewedMark {...props} compact={props.compact} />
     </View>
   );

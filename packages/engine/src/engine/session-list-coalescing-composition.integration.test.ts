@@ -1,9 +1,17 @@
 import { expect, it, vi } from 'vitest';
+import { storedMessage } from '#mocks/feed';
 import { finishSubscription } from '#mocks/list-observation';
 import { startListReaders } from '#mocks/list-readers';
+import { FeedRowsJob } from '../feed';
 import { SessionRowUpdateJob } from '../sessions';
 
 const writerWriteEvent = 'writer.write';
+
+const answer = new FeedRowsJob({
+  sessionId: 'session-1',
+  rows: [storedMessage(0, 50)],
+  maxRevision: 50,
+});
 
 it('shares one coalesced list read for three subscribers across fifty changes', async (): Promise<void> => {
   const { writer, counted, first, second, counts } = await startListReaders();
@@ -26,13 +34,14 @@ it('shares one coalesced list read for three subscribers across fifty changes', 
   const firstChange = first.next();
   const secondChange = second.next();
   const nextCounts = counts.next();
+  writer.send({ type: writerWriteEvent, job: answer });
 
   for (let index = 1; index <= 50; index += 1)
     writer.send({
       type: writerWriteEvent,
       job: new SessionRowUpdateJob({
         id: 'session-1',
-        set: { title: `Change ${index}`, maxRevision: index },
+        set: { title: `Change ${index}` },
       }),
     });
   await vi.advanceTimersByTimeAsync(99);
@@ -60,10 +69,7 @@ it('keeps shared list readers active after one subscriber disconnects', async ()
   await second.next();
   await counts.next();
   await vi.advanceTimersByTimeAsync(100);
-  writer.send({
-    type: writerWriteEvent,
-    job: new SessionRowUpdateJob({ id: 'session-1', set: { maxRevision: 50 } }),
-  });
+  writer.send({ type: writerWriteEvent, job: answer });
   await vi.advanceTimersByTimeAsync(100);
   await first.next();
   await second.next();

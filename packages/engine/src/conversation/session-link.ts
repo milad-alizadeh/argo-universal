@@ -10,7 +10,13 @@ import type { SpokenRequest } from './relay-words';
 // What happened in the Session that the voice is told about.
 export type SessionHappening =
   // An Agent message settled; its text is as stored, marks included. `turnless` is one said outside any Turn, which no Turn end follows.
-  | { type: 'agent.message'; id: string; text: string; turnless: boolean }
+  | {
+      type: 'agent.message';
+      id: string;
+      text: string;
+      turnless: boolean;
+      voicePrompted?: true;
+    }
   // The person typed a Prompt to the Session.
   | { type: 'person.typed'; text: string }
   // A Permission request is waiting for the person's answer, described in plain words: never the request itself.

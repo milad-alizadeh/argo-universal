@@ -23,7 +23,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const history = longTail.slice(-8);
+// The whole recorded Feed, so it fills any screen and follows its end as the answer is written.
+const history = longTail;
 
 const last = history.at(-1);
 

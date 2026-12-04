@@ -1,0 +1,189 @@
+import type {
+  SimulatorDevice,
+  SimulatorSkin,
+  SimulatorStatus,
+} from '@repo/contracts';
+import { Text } from '@repo/kit/primitives/content/text';
+import type { ReactElement } from 'react';
+import { View } from 'react-native';
+
+const iphone17Pro: SimulatorDevice = {
+  udid: 'iphone-17-pro',
+  name: 'Checkout QA',
+  modelName: 'iPhone 17 Pro',
+  family: 'iphone',
+  booted: true,
+  iosVersion: '27.2',
+};
+
+const iphone17: SimulatorDevice = {
+  udid: 'iphone-17',
+  name: 'iPhone 17',
+  modelName: 'iPhone 17',
+  family: 'iphone',
+  booted: true,
+  iosVersion: '27.1',
+};
+
+const iphone17ProMax: SimulatorDevice = {
+  udid: 'iphone-17-pro-max',
+  name: 'iPhone 17 Pro Max',
+  family: 'iphone',
+  booted: false,
+  iosVersion: '27.2',
+};
+
+const ipadPro13: SimulatorDevice = {
+  udid: 'ipad-pro-13',
+  name: 'iPad Pro 13-inch',
+  family: 'ipad',
+  booted: false,
+  iosVersion: '27.2',
+};
+
+const ipadMini: SimulatorDevice = {
+  udid: 'ipad-mini',
+  name: 'iPad mini',
+  family: 'ipad',
+  booted: false,
+  iosVersion: '27.2',
+};
+
+const devices = [iphone17Pro, iphone17, iphone17ProMax, ipadPro13, ipadMini];
+
+// The app on the device, drawn as a still: the preview's live picture is a slot.
+export function AppScreen(): ReactElement {
+  return (
+    <View className="flex-1 justify-end gap-2 bg-card p-5">
+      <Text role="title">Find quiet trails near you</Text>
+      <Text tone="muted">
+        Save routes offline and see who else is out today.
+      </Text>
+    </View>
+  );
+}
+
+const live: SimulatorStatus = {
+  available: true,
+  devices,
+  selected: iphone17Pro.udid,
+  build: 'metro',
+  appRun: 'expo',
+  phase: { kind: 'live' },
+  control: 'agent',
+};
+
+export const agentDriving: SimulatorStatus = live;
+
+export const personInControl: SimulatorStatus = { ...live, control: 'person' };
+
+export const installedBuild: SimulatorStatus = { ...live, build: 'installed' };
+
+export const tablet: SimulatorStatus = {
+  ...live,
+  selected: ipadPro13.udid,
+  build: 'installed',
+};
+
+// Mid-build, shown with the clock fixed by the story.
+export const startingNative: SimulatorStatus = {
+  ...live,
+  phase: {
+    kind: 'starting',
+    steps: [
+      { step: 'boot', state: 'done', startedAt: null },
+      { step: 'build', state: 'current', startedAt: 0 },
+      { step: 'metro', state: 'waiting', startedAt: null },
+      { step: 'javascript', state: 'waiting', startedAt: null },
+    ],
+  },
+};
+
+// A cached or installed build leaves the native build out.
+export const startingCached: SimulatorStatus = {
+  ...live,
+  phase: {
+    kind: 'starting',
+    steps: [
+      { step: 'boot', state: 'done', startedAt: null },
+      { step: 'metro', state: 'current', startedAt: 0 },
+      { step: 'javascript', state: 'waiting', startedAt: null },
+    ],
+  },
+};
+
+export const metroFailed: SimulatorStatus = {
+  ...live,
+  phase: {
+    kind: 'failed',
+    step: 'metro',
+    reason: 'Port 8081 is in use.',
+    runName: 'expo',
+  },
+};
+
+export const buildFailed: SimulatorStatus = {
+  ...live,
+  phase: {
+    kind: 'failed',
+    step: 'build',
+    reason: 'The native build failed.',
+    runName: null,
+  },
+};
+
+export const reconnecting: SimulatorStatus = {
+  ...live,
+  phase: { kind: 'reconnecting', attempts: 1 },
+};
+
+export const reconnectingLong: SimulatorStatus = {
+  ...live,
+  phase: { kind: 'reconnecting', attempts: 4 },
+};
+
+export const metroStopped: SimulatorStatus = {
+  ...live,
+  phase: { kind: 'metro-stopped', runName: 'expo' },
+};
+
+export const chooseApp: SimulatorStatus = {
+  ...live,
+  phase: {
+    kind: 'choose',
+    candidates: [
+      {
+        id: 'run:mobile',
+        label: 'mobile · Expo',
+        kind: 'expo',
+        source: 'run-configuration',
+        detail: 'apps/mobile · Run Configuration',
+      },
+      {
+        id: 'script:ios',
+        label: 'ios script',
+        kind: 'expo',
+        source: 'script',
+        detail: 'apps/mobile · package.json script',
+      },
+      {
+        id: 'found:shop',
+        label: 'shop · Expo',
+        kind: 'expo',
+        source: 'discovered',
+        detail: 'apps/shop · found by looking, not run before',
+      },
+    ],
+  },
+};
+
+// A stand-in for the device chrome the Server draws from Xcode, whose artwork is never committed: a plain grey phone body. Its screen numbers are the public iPhone 17 Pro point sizes, not artwork.
+const placeholderBody =
+  "<svg xmlns='http://www.w3.org/2000/svg' width='454' height='908'><rect x='9' y='0' width='436' height='908' rx='80' fill='#555'/></svg>";
+
+export const placeholderSkin: SimulatorSkin = {
+  image: `data:image/svg+xml;utf8,${encodeURIComponent(placeholderBody)}`,
+  width: 454,
+  height: 908,
+  screen: { x: 26, y: 17, width: 402, height: 874, cornerRadius: 63 },
+};

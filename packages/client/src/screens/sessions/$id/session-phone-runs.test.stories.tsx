@@ -16,6 +16,8 @@ import { idleSession } from './session-detail-view.mocks';
 import { recordRun } from './session-run-inspector-fixtures';
 import { openWorkbench } from './session-workbench-sheet.test.mocks';
 
+const webPicker = 'Terminal, web';
+
 const start = fn<(name: string) => void>();
 
 const stop = fn<(name: string) => void>();
@@ -56,7 +58,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const ControlsRunsAndOpensTheTerminalInTheSheet: Story = {
+export const ControlsRunsAndOpensTheTerminalFullScreen: Story = {
   play: async (context) => {
     const sheet = await openPhoneRuns(context);
 
@@ -72,18 +74,21 @@ export const ControlsRunsAndOpensTheTerminalInTheSheet: Story = {
     await expect(stop).toHaveBeenCalledWith('web');
 
     await context.userEvent.click(
-      sheet.getByRole('button', { name: 'Open web Terminal' }),
+      sheet.getByRole('button', { name: /^Open web Terminal,/ }),
     );
 
+    // The Terminal takes the Feed's place; the sheet leaves it in view.
     await expect(
-      await sheet.findByRole('heading', { name: 'web' }),
+      await context.canvas.findByRole('button', { name: webPicker }),
     ).toBeVisible();
-    await expect(sheet.getByText('http://localhost:3100')).toBeVisible();
     await expect(
-      sheet.queryByRole('link', { name: 'http://localhost:3100' }),
+      context.canvas.getByText('http://localhost:3100'),
+    ).toBeVisible();
+    await expect(
+      context.canvas.queryByRole('link', { name: 'http://localhost:3100' }),
     ).toBeNull();
 
-    await sendTerminalKeys(sheet, context.userEvent);
+    await sendTerminalKeys(context.canvas, context.userEvent);
   },
 };
 
@@ -112,11 +117,37 @@ export const ListsEachRunAndOpensItsTerminal: Story = {
     await context.userEvent.click(web);
 
     await expect(
-      await sheet.findByRole('heading', { name: webRun.name }),
+      await context.canvas.findByRole('button', {
+        name: `Terminal, ${webRun.name}`,
+      }),
+    ).toBeVisible();
+  },
+};
+
+// Hiding the Terminal leaves the Run running, and a Run's Terminal has no Close that stops it (ADR-0063).
+export const HidesARunTerminalWithoutStoppingIt: Story = {
+  play: async (context) => {
+    stop.mockClear();
+
+    const sheet = await openPhoneRuns(context);
+
+    await context.userEvent.click(
+      sheet.getByRole('button', { name: /^Open web Terminal,/ }),
+    );
+    await expect(
+      await context.canvas.findByRole('button', { name: webPicker }),
     ).toBeVisible();
     await expect(
-      sheet.getByRole('button', { name: 'Back to Workbench' }),
-    ).toBeVisible();
+      context.canvas.queryByRole('button', { name: /^Close$/ }),
+    ).toBeNull();
+
+    await context.userEvent.click(
+      context.canvas.getByRole('button', { name: 'Hide Terminal' }),
+    );
+    await expect(
+      context.canvas.queryByRole('button', { name: webPicker }),
+    ).toBeNull();
+    await expect(stop).not.toHaveBeenCalled();
   },
 };
 
@@ -204,9 +235,12 @@ type Inside = ReturnType<typeof within>;
 
 type User = Parameters<NonNullable<Story['play']>>[0]['userEvent'];
 
-async function sendTerminalKeys(sheet: Inside, userEvent: User): Promise<void> {
+async function sendTerminalKeys(
+  canvas: Inside,
+  userEvent: User,
+): Promise<void> {
   const region = within(
-    await sheet.findByRole('region', { name: 'web Terminal' }),
+    await canvas.findByRole('region', { name: 'web Terminal' }),
   );
 
   const keys = within(region.getByRole('toolbar', { name: 'Terminal keys' }));
@@ -217,7 +251,6 @@ async function sendTerminalKeys(sheet: Inside, userEvent: User): Promise<void> {
   pressed.mockImplementationOnce(() => firstSend.promise);
 
   try {
-    await settleOverlays(escape);
     await userEvent.click(escape);
     await waitFor(() => expect(pressed).toHaveBeenCalledWith('\u001b'));
     await userEvent.keyboard('a');

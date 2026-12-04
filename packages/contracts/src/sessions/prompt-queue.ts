@@ -84,3 +84,10 @@ export const SessionQueueInput = z.strictObject({
 });
 
 export type SessionQueueInput = z.infer<typeof SessionQueueInput>;
+
+// Input of `session.resumeQueue`: the Session whose paused Prompt queue runs again.
+export const SessionResumeQueueInput = z.strictObject({
+  sessionId: SessionPromptInput.shape.sessionId,
+});
+
+export type SessionResumeQueueInput = z.infer<typeof SessionResumeQueueInput>;

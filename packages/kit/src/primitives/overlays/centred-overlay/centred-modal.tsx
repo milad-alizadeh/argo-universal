@@ -17,7 +17,10 @@ import type {
 import { CentredModalProvider } from './centred-modal-provider';
 import { useCentredModalState } from './centred-modal-state';
 import { CentredModalTitle } from './centred-modal-text';
-import { CentredOverlayScope } from './centred-overlay';
+import {
+  centredModalContentAttribute,
+  CentredOverlayScope,
+} from './centred-overlay';
 import {
   beginsOnBackdrop,
   dismissesOnBackdropPress,
@@ -132,6 +135,7 @@ export function CentredModalFrame(props: CentredModalFrameProps): ReactElement {
   return (
     <RadixDialog.Content
       {...contentHandlers(props)}
+      {...{ [centredModalContentAttribute]: '' }}
       className={
         scrimLabel
           ? 'absolute inset-0 isolate grid place-items-center outline-none'

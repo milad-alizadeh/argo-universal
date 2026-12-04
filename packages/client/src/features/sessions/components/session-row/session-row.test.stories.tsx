@@ -17,10 +17,8 @@ import {
   coverageItem,
   issueItem,
   lintItem,
-  longPluginItemsCompactSession,
   moreIssue,
   moreIssueItem,
-  pluginItemsCompactSession,
   pluginItemsSession,
   previewItem,
   rowIssue,
@@ -217,39 +215,6 @@ export const MorePluginItemsPhone = moreItems(layoutWidths.phone);
 
 export const MorePluginItemsWide = moreItems(layoutWidths.wide);
 
-// A Compact row draws one item; the rest join "+N".
-export const PluginItemsCompact: Story = {
-  args: { ...pluginItemsCompactSession, onOpenPluginPage: fn() },
-  play: async ({ canvas, userEvent, args }) => {
-    await settleLayout('wide');
-    await expect(canvas.getByRole('link', issueLink)).toBeVisible();
-    await expect(
-      canvas.queryByText(previewItem.item.text),
-    ).not.toBeInTheDocument();
-    await expect(canvas.getByRole('button', morePluginItems)).toBeVisible();
-    await userEvent.click(canvas.getByRole('link', issueLink));
-    await expect(args.onOpenPluginPage).toHaveBeenCalledWith(
-      issueItem.pluginId,
-      issueItem.item.action.path,
-    );
-    await expect(args.onSelect).not.toHaveBeenCalled();
-  },
-};
-
-// Long items never squeeze a Compact row's title: it stays whole while the item truncates.
-export const LongPluginItemsCompact: Story = {
-  args: longPluginItemsCompactSession,
-  play: async ({ canvas, userEvent, args }) => {
-    const { session } = longPluginItemsCompactSession;
-
-    await settleLayout('phone');
-    await expect(canvas.getByText(session.title)).toBeVisible();
-    await expect(canvas.getByRole('button', morePluginItems)).toBeVisible();
-    await userEvent.click(pressTarget(canvas.getByText(session.title)));
-    await expect(args.onSelect).toHaveBeenCalledWith(session.sessionId);
-  },
-};
-
 export const Metadata = metadata;
 
 export const PullRequestWithoutOtherMetadata: Story = {
@@ -270,7 +235,7 @@ export const PullRequestWithoutOtherMetadata: Story = {
 export const StatusParity = statusParity;
 
 // A quiet Session's time ends its title line; a dot ends every row but an idle one's.
-export const StatusDots = statusDots('regular');
+export const StatusDots = statusDots();
 
 export const PlanAndSubagents: Story = {
   args: {

@@ -80,13 +80,6 @@ export const drawsSidebar = (
   look: Pick<ListLook, 'sidebar' | 'menu'>,
 ): boolean => look.sidebar && !look.menu;
 
-// A row that asks for the sidebar's drawing is one line at every width.
-export function useCompactRows(sidebar?: boolean): boolean {
-  const { compact, compactSidebarRows } = useListLook();
-
-  return sidebar === true ? compactSidebarRows : compact;
-}
-
 // How far a Screen heading over grouped cards moves in, so a narrow web heading starts on the cards' rows' text.
 export function useCardHeadingInset(grouped: boolean): number {
   const where = useWhere();

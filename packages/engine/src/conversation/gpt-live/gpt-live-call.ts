@@ -81,7 +81,7 @@ export class GptLiveCall implements ConversationProviderCall {
       {
         frame: (frame): void => this.onFrame(frame),
         event: (event): void => this.emit(event),
-        note: (note): void => this.note(note),
+        note: (note, closure): void => this.note(note, closure),
         ended: (): boolean => this.ended,
       },
       options,
@@ -157,10 +157,10 @@ export class GptLiveCall implements ConversationProviderCall {
   }
 
   // A note repeated back to back, as each refused join is, is kept once.
-  private note(note: string): void {
+  private note(note: string, closure?: true): void {
     if (note === this.lastNote) return;
     this.lastNote = note;
-    this.emit({ type: 'trail', note });
+    this.emit({ type: 'trail', note, ...(closure && { closure }) });
   }
 
   private finish(): void {
@@ -173,7 +173,8 @@ export class GptLiveCall implements ConversationProviderCall {
   }
 
   private onFrame(frame: string): void {
-    for (const note of this.trail.read(frame)) this.note(note);
+    for (const { note, closure } of this.trail.read(frame))
+      this.note(note, closure);
 
     for (const event of this.reader.read(frame)) this.emit(this.timed(event));
   }

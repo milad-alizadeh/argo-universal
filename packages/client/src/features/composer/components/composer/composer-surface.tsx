@@ -1,26 +1,25 @@
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { RichTextarea } from '@repo/kit/primitives/controls/rich-textarea';
-import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import { Platform, Pressable, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { createContext, useContext } from 'react';
+import { Platform, View } from 'react-native';
+import { ComposerFeedBlur } from '#lib/product/composer-cover';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
+import { ConversationComposerSurface } from './composer-conversation-surface';
 import { ComposerDraftScroll } from './composer-draft-scroll';
-import { edgeOf } from './composer-edge';
-import { useComposerEdgeMotion } from './composer-edge-motion';
-import { EdgeTypography } from './composer-edge-typography';
+import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
+import {
+  NativeConversationActions,
+  useNativeConversationActionsAvailable,
+} from './composer-native-conversation-actions';
 import { ComposerToolbar } from './composer-toolbar';
 import { ComposerTypography } from './composer-typography';
 
 type MessageField = React.ComponentProps<typeof RichTextarea>;
 
 type SurfaceProps = { layout: CardLayout; field: MessageField; phone: boolean };
-
-type DraftProps = SurfaceProps & {
-  insetStyle?: ReturnType<typeof useComposerEdgeMotion>['insetStyle'];
-};
 
 const cardGlass = {
   // The web's card shares its trays' and the glass sidebar's radius; a phone keeps its sheet's.
@@ -33,21 +32,10 @@ const cardGlass = {
  * The Follow-up suggestion is the empty field's placeholder on every platform. The web accepts it with Tab; a
  * phone has no Tab, so its key sits at the end of the text row.
  */
-function ComposerText(props: DraftProps): React.JSX.Element {
+function ComposerText(props: SurfaceProps): React.JSX.Element {
   return (
     <View className="w-full min-h-0 shrink flex-row items-start">
       <View className="min-h-0 min-w-0 flex-1 shrink">
-        {props.insetStyle && (
-          <Animated.View style={props.insetStyle} className="shrink-0">
-            <Pressable
-              className="absolute inset-0"
-              accessible={false}
-              importantForAccessibility="no"
-              disabled={props.field.disabled}
-              onPress={props.layout.field.focus}
-            />
-          </Animated.View>
-        )}
         <RichTextarea {...props.field} />
       </View>
       <FollowUpAcceptance {...acceptanceProps(props)} />
@@ -65,33 +53,8 @@ const acceptanceProps = ({
   onAccept: layout.field.insertWord,
 });
 
-function AnimatedComposerEdge({
-  open,
-  motion,
-}: {
-  open: boolean;
-  motion: ReturnType<typeof useComposerEdgeMotion>;
-}): React.JSX.Element {
-  return (
-    <Animated.View
-      className="shrink-0 overflow-hidden"
-      style={motion.bandStyle}
-      aria-hidden={!open}
-      accessibilityElementsHidden={!open}
-      importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-      pointerEvents={open ? 'auto' : 'none'}
-    >
-      {motion.edge && (
-        <View className="absolute inset-x-0 top-0" onLayout={motion.measure}>
-          <EdgeTypography>{motion.edge}</EdgeTypography>
-        </View>
-      )}
-    </Animated.View>
-  );
-}
-
 // Keep the editor mounted across widths so crossing the breakpoint preserves keyboard focus.
-function ComposerDraftBody(props: DraftProps): React.JSX.Element {
+function ComposerDraftBody(props: SurfaceProps): React.JSX.Element {
   const scrollWithParent =
     props.phone && props.layout.props.draft.attachments.length > 0;
 
@@ -103,31 +66,58 @@ function ComposerDraftBody(props: DraftProps): React.JSX.Element {
   );
 }
 
-export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
-  const edge = edgeOf(props.layout.props);
-  const animated = props.phone && Platform.OS !== 'web';
-  const motion = useComposerEdgeMotion(edge, animated);
+export const ConversationComposerPreview = createContext<
+  'ios' | 'android' | 'web' | undefined
+>(undefined);
 
+export function ComposerSurface(props: SurfaceProps): React.JSX.Element {
+  const preview = useContext(ConversationComposerPreview);
+  const platform = preview ?? Platform.OS;
+  const conversation = props.layout.props.conversation;
+
+  const nativePhone =
+    props.phone &&
+    (platform === 'android' ||
+      (platform === 'ios' &&
+        (preview || (Platform.OS === 'ios' && !Platform.isPad)))) &&
+    !props.layout.props.queueEdit;
+
+  const compactVoice =
+    nativePhone &&
+    (platform === 'android' ||
+      conversationIsOpenHere(conversation) ||
+      conversation?.kind === 'start');
+
+  const nativeGlass = useNativeConversationActionsAvailable();
+
+  const nativeActions =
+    nativePhone && platform === 'ios' && !preview && nativeGlass;
+
+  if (!compactVoice) return <StandardComposerSurface {...props} />;
+
+  return (
+    <View className="relative w-full min-h-0 shrink">
+      {nativeActions && <NativeConversationActions layout={props.layout} />}
+      <ConversationComposerSurface
+        {...props}
+        platform={platform}
+        conversation={conversation}
+        ownsPrimary={nativeActions}
+      />
+    </View>
+  );
+}
+
+function StandardComposerSurface(props: SurfaceProps): React.JSX.Element {
   const field = {
     ...props.field,
-    fieldClassName: cn(
-      'px-4 wide:px-4.75 pb-2 type-body',
-      animated || edge ? 'pt-1.5' : 'pt-3',
-    ),
+    fieldClassName: 'px-4 wide:px-4.75 pb-2 pt-3 type-body',
   };
 
   return (
-    <LiquidGlass {...cardGlass}>
-      {animated ? (
-        <AnimatedComposerEdge open={Boolean(edge)} motion={motion} />
-      ) : (
-        edge && <EdgeTypography>{edge}</EdgeTypography>
-      )}
-      <ComposerDraftBody
-        {...props}
-        field={field}
-        insetStyle={animated ? motion.insetStyle : undefined}
-      />
+    <LiquidGlass {...cardGlass} clear={props.phone}>
+      {useContext(ComposerFeedBlur)}
+      <ComposerDraftBody {...props} field={field} />
       <ComposerTypography compact={props.phone}>
         <ComposerToolbar {...props.layout} />
       </ComposerTypography>

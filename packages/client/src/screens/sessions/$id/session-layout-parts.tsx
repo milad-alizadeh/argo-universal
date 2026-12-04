@@ -1,9 +1,9 @@
 import type * as React from 'react';
+import { conversationIsOpenHere } from '#features/composer';
 import {
   ArchivedBanner,
   SessionBandClaim,
   TerminalSignIn,
-  type SessionBarProps,
   type SessionPanels,
 } from '#features/sessions';
 import type { SessionLayout } from '#lib/product/session-layout';
@@ -17,13 +17,20 @@ export const sessionParts = (
   props: OpenSessionViewProps,
   panels: SessionPanels,
   wide: boolean,
-): React.ComponentProps<typeof SessionLayout> => ({
-  header: bandClaim(props, panels),
-  feed: sessionFeed(props, panels, wide),
-  composer: sessionBottom(props, phoneChangesPill(props, panels, wide)),
-  panel: props.signInTerminal && <TerminalSignIn {...props.signInTerminal} />,
-  onDropFiles: hasDraft(props) ? props.onDropFiles : undefined,
-});
+): React.ComponentProps<typeof SessionLayout> => {
+  const conversation = props.composer.conversation;
+  const draft = hasDraft(props);
+
+  return {
+    header: bandClaim(props, panels),
+    feed: sessionFeed(props, panels, wide),
+    composer: sessionBottom(props, phoneChangesPill(props, panels, wide)),
+    conversation:
+      draft && conversationIsOpenHere(conversation) ? conversation : undefined,
+    panel: props.signInTerminal && <TerminalSignIn {...props.signInTerminal} />,
+    onDropFiles: draft ? props.onDropFiles : undefined,
+  };
+};
 
 const bandClaim = (
   props: OpenSessionViewProps,
@@ -31,23 +38,16 @@ const bandClaim = (
 ): React.JSX.Element => (
   <SessionBandClaim
     {...props.header}
-    workbench={sessionWorkbench(props, panels, barForWorkbench(props))}
+    workbench={sessionWorkbench(props, panels, props.bar)}
   />
 );
 
-const barForWorkbench = (
-  props: OpenSessionViewProps,
-): SessionBarProps | undefined => (props.preview ? undefined : props.bar);
-
-const hasDraft = (props: OpenSessionViewProps): boolean =>
-  !props.preview && !props.archived;
+const hasDraft = (props: OpenSessionViewProps): boolean => !props.archived;
 
 function sessionBottom(
   props: OpenSessionViewProps,
   phonePill: React.ReactNode,
 ): React.ReactNode {
-  if (props.preview) return null;
-
   if (props.archived) return <ArchivedBanner />;
 
   return <SessionComposer {...props} phonePill={phonePill} />;

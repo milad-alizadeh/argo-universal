@@ -44,7 +44,7 @@ final class ChannelSocket: NSObject, URLSessionWebSocketDelegate {
 
   func send(_ data: Data) {
     task?.send(.data(data)) { [weak self] error in
-      if let error { self?.finish(code: 1006, reason: "", error: error.localizedDescription) }
+      if let error { self?.fail(error) }
     }
   }
 
@@ -67,9 +67,15 @@ final class ChannelSocket: NSObject, URLSessionWebSocketDelegate {
       case .success:
         self?.receive()
       case .failure(let error):
-        self?.finish(code: 1006, reason: "", error: error.localizedDescription)
+        self?.fail(error)
       }
     }
+  }
+
+  private func fail(_ error: Error) {
+    let cause = error as NSError
+    // Report the domain and code, without URLSession's request metadata.
+    finish(code: 1006, reason: "\(cause.domain) \(cause.code)", error: error.localizedDescription)
   }
 
   private func settleOpening(_ error: Error?) {
@@ -110,6 +116,7 @@ final class ChannelSocket: NSObject, URLSessionWebSocketDelegate {
 
   func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
     settleOpening(error ?? URLError(.cannotConnectToHost))
-    finish(code: 1006, reason: "", error: error?.localizedDescription)
+    if let error { fail(error) }
+    else { finish(code: 1006, reason: "", error: nil) }
   }
 }

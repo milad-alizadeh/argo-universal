@@ -34,6 +34,10 @@ const onCall =
     </SessionRowCallProvider>
   );
 
+const callMarkId = 'session-call';
+
+const liveTime = '2:43';
+
 const speech = silentSpeech();
 
 const speechCall = {
@@ -64,12 +68,21 @@ export const LiveVoice: Story = {
   },
 };
 
-// A live call ends the row on its running time, and the row's name ends on the call.
+// A live call shows its timer beneath the title and its waveform in the status slot.
 export const LiveCall: Story = {
   decorators: [onCall(liveConversation)],
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
-    await expect(canvas.getByText('2:43')).toBeVisible();
+    const timer = canvas.getByText(liveTime);
+    const title = canvas.getByText(idleSession.session.title);
+    const mark = canvas.getByTestId(callMarkId);
+
+    await expect(timer).toBeVisible();
+    await expect(mark).toBeVisible();
+    await expect(mark).not.toContainElement(timer);
+    await expect(timer.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      title.getBoundingClientRect().bottom,
+    );
     await expect(
       canvas.getByRole('button', { name: /, in a Conversation$/ }),
     ).toBeVisible();
@@ -82,7 +95,7 @@ export const MutedCall: Story = {
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
     await expect(canvas.getByText('Muted')).toBeVisible();
-    await expect(canvas.queryByText('2:43')).toBeNull();
+    await expect(canvas.queryByText(liveTime)).toBeNull();
     await expect(
       canvas.getByRole('button', { name: /, in a Conversation, mic muted$/ }),
     ).toBeVisible();
@@ -94,7 +107,7 @@ export const ConnectingCall: Story = {
   decorators: [onCall(connectingConversation)],
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
-    await expect(canvas.getByTestId('session-call')).toBeVisible();
+    await expect(canvas.getByTestId(callMarkId)).toBeVisible();
     await expect(canvas.queryByText('0:00')).toBeNull();
   },
 };
@@ -104,7 +117,7 @@ export const CallElsewhere: Story = {
   decorators: [onCall({ ...liveConversation, sessionId: 'another-session' })],
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
-    await expect(canvas.queryByTestId('session-call')).toBeNull();
+    await expect(canvas.queryByTestId(callMarkId)).toBeNull();
     await expect(
       canvas.queryByRole('button', { name: /Conversation/ }),
     ).toBeNull();

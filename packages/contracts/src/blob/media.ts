@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { BlobRef } from '../feed/content-block';
+import { FeedRowInput } from '../feed/row';
+import { SessionComparison } from '../sessions/changes';
 
 // The type a file is served as when nothing names its own.
 export const unknownMime = 'application/octet-stream';
@@ -22,6 +24,12 @@ export const LocalMedia = z.strictObject({ blob: BlobRef }).nullable();
 
 export type LocalMedia = z.infer<typeof LocalMedia>;
 
+export const MessageImageInput = FeedRowInput.extend({
+  href: z.string().min(1),
+});
+
+export type MessageImageInput = z.infer<typeof MessageImageInput>;
+
 export const VideoPosterInput = z.strictObject({
   blobId: BlobRef.shape.blobId,
 });
@@ -32,3 +40,23 @@ export type VideoPosterInput = z.infer<typeof VideoPosterInput>;
 export const VideoPoster = BlobRef.nullable();
 
 export type VideoPoster = z.infer<typeof VideoPoster>;
+
+export const DiffImagesInput = z.strictObject({
+  sessionId: z.string().min(1),
+  // The changed file's path in the Checkout, as `session.changes` names it.
+  path: z.string().min(1),
+  comparison: SessionComparison.optional(),
+});
+
+export type DiffImagesInput = z.infer<typeof DiffImagesInput>;
+
+/*
+ * A changed image's two sides as Blobs: the old from the comparison commit, the new from the Checkout. A side is null when the
+ * file has none (a new or deleted file), or when it is too large or its bytes are not an image the Server recognises.
+ */
+export const DiffImages = z.strictObject({
+  old: BlobRef.nullable(),
+  new: BlobRef.nullable(),
+});
+
+export type DiffImages = z.infer<typeof DiffImages>;

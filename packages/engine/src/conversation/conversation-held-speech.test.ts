@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createActor, fromCallback, type Actor } from 'xstate';
 import type { ConversationEvent } from './conversation-types';
 import type { ConnectionWatch, SessionWatch } from './conversation-watchers';
@@ -31,6 +31,7 @@ let voice: Actor<typeof machine> | undefined;
 afterEach(() => {
   voice?.stop();
   voice = undefined;
+  vi.useRealTimers();
 });
 
 type Call = {
@@ -41,13 +42,14 @@ type Call = {
 };
 
 // A connected call whose Session reports what a test makes happen.
-async function connected(): Promise<Call> {
+async function connected(prompt = detachedSessions.prompt): Promise<Call> {
   const provider = new FakeConversationProvider({ connect: 'manual' });
   const listeners: ((happening: SessionHappening) => void)[] = [];
   const log: string[] = [];
 
   const sessions: ConversationSessions = {
     ...detachedSessions,
+    prompt,
     watch: (_sessionId, listener) => {
       listeners.push(listener);
 
@@ -102,6 +104,8 @@ const builtWords = relayWords.startedFinished(
   'Dashboard built',
 );
 
+const agentMessage = 'agent.message';
+
 const checkInWords = 'Check-in: CI is green.';
 
 const notificationWords = 'The background task finished.';
@@ -109,7 +113,7 @@ const notificationWords = 'The background task finished.';
 // A Schedule's Prompt started a Turn, and its Agent answered.
 function checkIn(call: Call): void {
   call.happen({
-    type: 'agent.message',
+    type: agentMessage,
     id: 'm1',
     text: `[COMPLETE] ${checkInWords}`,
     turnless: false,
@@ -123,7 +127,7 @@ const opening = 'So what I want next is';
 const finished = 'So what I want next is a chart.';
 
 const notification: SessionHappening = {
-  type: 'agent.message',
+  type: agentMessage,
   id: 'm2',
   text: `[COMPLETE] ${notificationWords}`,
   turnless: true,
@@ -143,6 +147,59 @@ it('holds news while the person is mid-sentence, and says it in order once they 
   await expect
     .poll(call.spoken, released)
     .toEqual([builtWords, checkInWords, notificationWords]);
+});
+
+it('holds a scheduled update through the voice filler and releases it before later news', async () => {
+  const call = await connected();
+  const provider = call.provider.call;
+
+  vi.useFakeTimers();
+  provider.personSays('When is the next update?');
+  provider.emit({ type: 'speaking', speaking: true });
+  checkIn(call);
+  call.happen(notification);
+
+  vi.advanceTimersByTime(heldSpeechTiming.silenceMs);
+  expect(call.spoken()).toEqual([]);
+
+  call.happen({
+    type: agentMessage,
+    id: 'm3',
+    text: '[COMPLETE] The next update is at 12:19.',
+    turnless: false,
+    voicePrompted: true,
+  });
+  expect(call.spoken()).toEqual(['The next update is at 12:19.']);
+
+  provider.voiceSays('Checking quickly.');
+  provider.emit({ type: 'speaking', speaking: false });
+  expect(call.spoken()).toEqual([
+    'The next update is at 12:19.',
+    checkInWords,
+    notificationWords,
+  ]);
+});
+
+it('accepts a short answer to a held question only after handing it over', async () => {
+  const prompt = vi.fn<ConversationSessions['prompt']>(detachedSessions.prompt);
+  const call = await connected(prompt);
+  const provider = call.provider.call;
+  vi.useFakeTimers();
+  provider.emit({ type: 'speaking', speaking: true });
+  call.happen({
+    ...notification,
+    text: '[COMPLETE] Should I run the checks?',
+  });
+
+  provider.emit({ type: 'person.turn.completed', id: 'first', text: 'Okay' });
+  expect(prompt).not.toHaveBeenCalled();
+
+  provider.emit({ type: 'speaking', speaking: false });
+  vi.advanceTimersByTime(heldSpeechTiming.silenceMs);
+  expect(call.spoken()).toEqual(['Should I run the checks?']);
+
+  provider.emit({ type: 'person.turn.completed', id: 'second', text: 'Yes' });
+  expect(prompt).toHaveBeenCalledOnce();
 });
 
 it('says a Permission request while the person is speaking', async () => {

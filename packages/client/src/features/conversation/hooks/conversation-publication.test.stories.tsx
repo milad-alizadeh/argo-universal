@@ -22,7 +22,7 @@ export const ShowsConversationWhileStatusReadIsPending: StoryObj<typeof meta> =
 
       await publication.reading;
       await expect(
-        canvas.queryByTestId('conversation-band'),
+        canvas.queryByTestId('conversation-edge'),
       ).not.toBeInTheDocument();
       await expect(
         canvas.queryByTestId('listed-conversation'),
@@ -30,7 +30,9 @@ export const ShowsConversationWhileStatusReadIsPending: StoryObj<typeof meta> =
 
       publication.publish();
 
-      await expect(await canvas.findByText('Connecting…')).toBeVisible();
+      await expect(
+        await canvas.findByRole('group', { name: 'Connecting…' }),
+      ).toBeVisible();
       await expect(
         await canvas.findByTestId('listed-conversation'),
       ).toBeVisible();

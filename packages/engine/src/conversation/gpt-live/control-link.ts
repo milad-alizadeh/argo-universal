@@ -21,7 +21,7 @@ export type ControlLinkOptions = {
 export interface LinkHost {
   frame: (frame: string) => void;
   event: (event: ConversationProviderEvent) => void;
-  note: (note: string) => void;
+  note: (note: string, closure?: true) => void;
   ended: () => boolean;
 }
 
@@ -102,7 +102,7 @@ export class ControlLink {
 
   private onClose(link: WebSocket, note: string): void {
     if (!this.holds(link)) return;
-    this.host.note(note);
+    this.host.note(note, true);
     this.host.event({ type: 'status', status: 'disconnected' });
     this.lostTimer ??= setTimeout(() => this.late(), this.options.lostLinkMs);
     this.rejoin();

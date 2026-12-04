@@ -4,7 +4,7 @@ import type { ConversationProviderEvent } from './provider';
 export const heldSpeechTiming = {
   // How long the person must stay quiet after their turn before held speech is said.
   silenceMs: 1000,
-  // How long an open turn may go with no word from the person before held speech is said anyway, so a lost turn end holds nothing for ever.
+  // How long an open turn may go with no word, from the person or the voice, before held speech is said anyway, so a lost turn end holds nothing for ever.
   stallMs: 3000,
 };
 
@@ -16,6 +16,7 @@ const isUrgent = (say: VoiceSay): boolean => {
     case 'image':
       return true;
     case 'tell':
+    case 'result':
       return say.urgent === true;
     default:
       return false;
@@ -23,46 +24,93 @@ const isUrgent = (say: VoiceSay): boolean => {
 };
 
 /*
- * Holds what the voice is told while the person is speaking (#2811). GPT-Live takes turns itself and speaks what it is
- * given at once, so news sent mid-sentence is said over the person. From the person's first words until their turn ends
- * and a short silence follows, news waits; it is then said in the order it came. Urgent words never wait.
+ * Holds news until the voice finishes its turn and the person is quiet (ADR-0064).
+ * GPT-Live can fold news into a turn already under way. Urgent words never wait.
  */
 export class HeldSpeech {
-  private readonly held: VoiceSay[] = [];
+  private readonly held: (() => void)[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
+  // Set while a voice turn is open; it ends the turn when the voice goes the stall cap without a word.
+  private voiceStall: ReturnType<typeof setTimeout> | undefined;
 
   public constructor(private readonly speak: (say: VoiceSay) => void) {}
 
-  public say(say: VoiceSay): void {
-    if (this.timer === undefined || isUrgent(say)) this.speak(say);
-    else this.held.push(say);
+  public say(say: VoiceSay, handedOver?: () => void): void {
+    const deliver = (): void => {
+      handedOver?.();
+      this.speak(say);
+    };
+
+    if (!this.isHolding() || isUrgent(say)) deliver();
+    else this.held.push(deliver);
   }
 
-  // The person's words keep speech held: an open turn up to the stall cap, a finished one for the silence after it.
+  /*
+   * The person's words keep speech held: an open turn up to the stall cap, a finished one for the silence after it.
+   * The voice's turn keeps it held until the turn ends, or until the voice goes the stall cap without a word.
+   */
   public heard(event: ConversationProviderEvent): void {
-    if (event.type === 'person.transcript')
-      this.holdFor(
-        event.final ? heldSpeechTiming.silenceMs : heldSpeechTiming.stallMs,
-      );
-    else if (event.type === 'person.turn.completed')
-      this.holdFor(heldSpeechTiming.silenceMs);
+    switch (event.type) {
+      case 'person.transcript':
+        this.holdFor(
+          event.final ? heldSpeechTiming.silenceMs : heldSpeechTiming.stallMs,
+        );
+        break;
+      case 'person.turn.completed':
+        this.holdFor(heldSpeechTiming.silenceMs);
+        break;
+      case 'voice.transcript':
+        if (this.voiceStall !== undefined) this.watchVoiceStall();
+        break;
+      case 'speaking':
+        if (event.interrupted) this.holdFor(heldSpeechTiming.stallMs);
+
+        if (event.speaking) this.watchVoiceStall();
+        else this.endVoiceTurn();
+        break;
+      default:
+        break;
+    }
   }
 
   // The Conversation ended: nothing held is said. The Agent's words are in the Feed.
   public close(): void {
     clearTimeout(this.timer);
+    clearTimeout(this.voiceStall);
     this.timer = undefined;
+    this.voiceStall = undefined;
     this.held.length = 0;
+  }
+
+  private watchVoiceStall(): void {
+    clearTimeout(this.voiceStall);
+    this.voiceStall = setTimeout(
+      () => this.endVoiceTurn(),
+      heldSpeechTiming.stallMs,
+    );
+  }
+
+  private endVoiceTurn(): void {
+    clearTimeout(this.voiceStall);
+    this.voiceStall = undefined;
+    this.release();
   }
 
   private holdFor(ms: number): void {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.release(), ms);
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.release();
+    }, ms);
+  }
+
+  private isHolding(): boolean {
+    return this.voiceStall !== undefined || this.timer !== undefined;
   }
 
   private release(): void {
-    this.timer = undefined;
+    if (this.isHolding()) return;
 
-    for (const say of this.held.splice(0)) this.speak(say);
+    for (const deliver of this.held.splice(0)) deliver();
   }
 }

@@ -12,6 +12,8 @@ export * from './sessions';
 
 export * from './runs';
 
+export * from './simulators';
+
 export * from './conversation';
 
 export * from './voice';

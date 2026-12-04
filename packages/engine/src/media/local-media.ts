@@ -5,8 +5,18 @@ import { attachmentLimitBytes, type BlobRef } from '@repo/contracts';
 import type { Database } from '@repo/db';
 import { session } from '@repo/db/schema';
 import { eq } from 'drizzle-orm';
-import { type BlobUploadDeps, saveMetadata, sniffImageMime } from '../blob';
-import { BlobTooLarge, type OutputBlob, writeBlobStream } from '../feed';
+import {
+  type BlobUploadDeps,
+  imageSniffBytes,
+  saveMetadata,
+  sniffImageMime,
+} from '../blob';
+import {
+  BlobTooLarge,
+  type OutputBlob,
+  writeBlobFile,
+  writeBlobStream,
+} from '../feed';
 import {
   allowedRoots,
   isInside,
@@ -31,8 +41,6 @@ export type LocalImageDeps = Pick<
   LocalMediaDeps,
   'database' | 'temporaryFolders' | 'limitBytes'
 >;
-
-const sniffedBytes = 12;
 
 // A link in the last step is not followed, and a pipe swapped in after the check does not wait for a writer.
 const openFlags =
@@ -68,6 +76,20 @@ export async function copyLocalMedia(
   return real ? storeMedia(deps, real, kind) : null;
 }
 
+// The caller has already checked that a settled Agent message posts this exact image.
+export async function copyPostedImage(
+  deps: LocalMediaDeps,
+  path: string,
+): Promise<BlobRef | null> {
+  const real = await realPathOf(path);
+
+  if (!real || !(await stat(real)).isFile()) return null;
+
+  const image = await withCheckedFile(real, (file) => readImage(deps, file));
+
+  return image ? storeImageBlob(deps, image) : null;
+}
+
 /*
  * Reads an image file an Agent named, under the rules `copyLocalMedia` follows, so a Feed row can store it as a Blob with itself.
  * A file that is not an image by its name and its bytes, or weighs more than an image may, reads as nothing.
@@ -85,6 +107,11 @@ export async function readLocalImage(
   return real ? withCheckedFile(real, (file) => readImage(deps, file)) : null;
 }
 
+const imageLimit = (
+  deps: Pick<LocalImageDeps, 'limitBytes'>,
+  mime: string,
+): number => (deps.limitBytes ?? attachmentLimitBytes)(mime);
+
 async function readImage(
   deps: LocalImageDeps,
   file: FileHandle,
@@ -92,17 +119,53 @@ async function readImage(
   const mime = await confirmedMime(file, { type: 'image' });
 
   if (!mime) return null;
-  const limit = (deps.limitBytes ?? attachmentLimitBytes)(mime);
   const opened = await file.stat();
 
-  if (!opened.isFile() || opened.size > limit) return null;
-  const data = await file.readFile();
+  if (!opened.isFile() || opened.size > imageLimit(deps, mime)) return null;
 
-  if (data.length > limit) return null;
+  const chunks: Buffer[] = [];
+
+  for await (const bytes of file.createReadStream({
+    start: 0,
+    end: opened.size,
+    autoClose: false,
+  }))
+    chunks.push(bytes);
+
+  const bytes = Buffer.concat(chunks);
+
+  // A file that changed size while being read is not a stable image.
+  return bytes.length === opened.size ? imageBlob(deps, bytes) : null;
+}
+
+/*
+ * The bytes as an image Blob, when they start as an image does and weigh no more than one may; read from somewhere other than
+ * a file on disk, such as a commit.
+ */
+export function imageBlob(
+  deps: Pick<LocalImageDeps, 'limitBytes'>,
+  data: Buffer,
+): OutputBlob | null {
+  const mime = sniffImageMime(data.subarray(0, imageSniffBytes));
+
+  if (!mime || data.length > imageLimit(deps, mime)) return null;
 
   const blobId = createHash('sha256').update(data).digest('hex');
 
   return { blob: { blobId, mime, bytes: data.length }, data };
+}
+
+export async function storeImageBlob(
+  deps: BlobUploadDeps,
+  { blob, data }: OutputBlob,
+): Promise<BlobRef> {
+  await writeBlobFile(deps.blobsFolder, blob.blobId, data);
+
+  return saveMetadata(deps.databaseWriter, {
+    id: blob.blobId,
+    mime: blob.mime,
+    bytes: blob.bytes,
+  });
 }
 
 async function readablePath(
@@ -211,8 +274,8 @@ async function confirmedMime(
   kind: KnownKind,
 ): Promise<string | undefined> {
   if (kind.type === 'video') return kind.mime;
-  const head = Buffer.alloc(sniffedBytes);
-  const { bytesRead } = await file.read(head, 0, sniffedBytes, 0);
+  const head = Buffer.alloc(imageSniffBytes);
+  const { bytesRead } = await file.read(head, 0, imageSniffBytes, 0);
 
   return sniffImageMime(head.subarray(0, bytesRead));
 }

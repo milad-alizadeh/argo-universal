@@ -3,6 +3,7 @@ import { ToolCallRow } from './tool-call-row';
 import {
   commandWithoutOutput,
   completedToolCall,
+  mcpDetails,
   rawToolCall,
   runningToolCall,
 } from './tool-call-row-fixtures';
@@ -40,3 +41,5 @@ export const RunningCommand: Story = {
 
 // An MCP call with no content blocks: its raw input and output, in one tray.
 export const RawInputAndOutput: Story = { args: rawToolCall };
+
+export const McpDetails: Story = { args: mcpDetails };

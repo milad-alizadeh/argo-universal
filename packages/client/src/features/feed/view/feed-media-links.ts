@@ -23,23 +23,34 @@ export type FeedVideoSource =
     }
   | { kind: 'direct'; href: string; name: string };
 
+const localImageKind = 'local-image';
+
+const webImageKind = 'web-image';
+
 // An image an Agent named by its path on the Server Device, which a phone cannot open by that path (#2792).
 interface LocalImageSource {
-  kind: 'local-image';
+  kind: typeof localImageKind;
   path: string;
   name: string;
+  posted?: true;
 }
 
 // An image on the web, which the Device loads itself, as a browser would.
 interface WebImageSource {
-  kind: 'web-image';
+  kind: typeof webImageKind;
   href: string;
   name: string;
+  posted?: true;
 }
 
 export type FeedImageSource = LocalImageSource | WebImageSource;
 
 export type FeedMediaSource = FeedVideoSource | FeedImageSource;
+
+export const isFeedImage = (
+  source: FeedMediaSource,
+): source is FeedImageSource =>
+  source.kind === localImageKind || source.kind === webImageKind;
 
 const videoExtensions = new Set(['mp4', 'm4v', 'mov', 'webm']);
 
@@ -196,7 +207,7 @@ function localMedia(path: string): FeedMediaSource | null {
     return { kind: 'local', path, name: nameOf(path) };
 
   return imageExtensions.has(extension)
-    ? { kind: 'local-image', path, name: nameOf(path) }
+    ? { kind: localImageKind, path, name: nameOf(path) }
     : null;
 }
 
@@ -211,7 +222,7 @@ function webMedia(url: URL): FeedMediaSource | null {
     return { kind: 'direct', href: url.href, name };
 
   return imageExtensions.has(extension)
-    ? { kind: 'web-image', href: url.href, name }
+    ? { kind: webImageKind, href: url.href, name }
     : null;
 }
 
@@ -227,20 +238,31 @@ export function mediaOfHref(href: string): FeedMediaSource | null {
 
 // Markdown's image syntax names an image whatever its address ends in; its alt text names it.
 function mediaOfImage(href: string, alt: string): FeedMediaSource | null {
-  const source = mediaOfHref(href);
-  const url = source ? null : parsedUrl(href);
+  const existing = mediaOfHref(href);
+  const path = localPath(href);
   const named = alt.trim();
 
-  if (url)
-    return {
-      kind: 'web-image',
-      href: url.href,
-      name: named || nameOf(url.pathname),
-    };
+  // A recording can also be posted with image syntax.
+  if (existing?.kind === 'local' || existing?.kind === 'direct')
+    return named ? { ...existing, name: named } : existing;
 
-  return source && 'name' in source && named !== ''
-    ? { ...source, name: named }
-    : source;
+  if (path)
+    return {
+      kind: localImageKind,
+      path,
+      name: named || nameOf(path),
+      posted: true,
+    };
+  const url = parsedUrl(href);
+
+  return url
+    ? {
+        kind: webImageKind,
+        href: url.href,
+        name: named || nameOf(url.pathname),
+        posted: true,
+      }
+    : null;
 }
 
 // A token's own children: inline tokens, and a list's items.
@@ -273,16 +295,20 @@ function namedBy(token: Token): FeedMediaSource[] | null {
 
 // The media a text's links, images and inline-code paths name, in reading order.
 const mediaOf = (tokens: readonly Token[]): FeedMediaSource[] =>
-  tokens.flatMap(
-    (token): FeedMediaSource[] => namedBy(token) ?? mediaOf(childTokens(token)),
-  );
+  tokens.flatMap((token): FeedMediaSource[] => {
+    const own = namedBy(token);
+
+    return token.type === 'link'
+      ? [...(own ?? []), ...mediaOf(childTokens(token))]
+      : (own ?? mediaOf(childTokens(token)));
+  });
 
 const sourceKey = (source: FeedMediaSource): string => {
   if (source.kind === 'blob') return `blob:${source.blob.blobId}`;
 
   if (source.kind === 'hosted') return `hosted:${source.embedUrl}`;
 
-  return source.kind === 'direct' || source.kind === 'web-image'
+  return source.kind === 'direct' || source.kind === webImageKind
     ? `${source.kind}:${source.href}`
     : `${source.kind}:${source.path}`;
 };
@@ -291,16 +317,17 @@ const sourceKey = (source: FeedMediaSource): string => {
 export function uniqueMedia(
   sources: readonly FeedMediaSource[],
 ): FeedMediaSource[] {
-  const seen = new Set<string>();
+  const ordered = new Map<string, FeedMediaSource>();
 
-  return sources.filter((source) => {
+  for (const source of sources) {
     const key = sourceKey(source);
+    const previous = ordered.get(key);
 
-    if (seen.has(key)) return false;
-    seen.add(key);
+    if (!previous || ('posted' in source && !('posted' in previous)))
+      ordered.set(key, source);
+  }
 
-    return true;
-  });
+  return [...ordered.values()];
 }
 
 // The videos and images a Markdown text names.

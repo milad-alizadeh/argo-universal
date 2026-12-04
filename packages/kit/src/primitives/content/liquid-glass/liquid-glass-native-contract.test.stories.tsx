@@ -61,8 +61,15 @@ export const NestedControlInheritsTheMaterial: Story = {
 };
 
 export const ReduceTransparencyChangesToFallback: Story = {
+  render: (): ReactElement => (
+    <LiquidGlassPlatform value={native.platform}>
+      <LiquidGlass corners="sheet" clear>
+        <Text>Native material content</Text>
+      </LiquidGlass>
+    </LiquidGlassPlatform>
+  ),
   play: async ({ canvas }) => {
-    await canvas.findByRole('group', { name: nativeMaterialLabel });
+    await canvas.findByRole('group', { name: 'System glass clear light' });
     native.change(true);
     await expect(
       await canvas.findByRole('group', { name: opaqueMaterialLabel }),

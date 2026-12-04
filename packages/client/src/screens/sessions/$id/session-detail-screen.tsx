@@ -1,8 +1,5 @@
 import { SizeClass } from '@repo/kit/size-class/size-class';
-import {
-  RetainedPageVisibility,
-  usePageFocused,
-} from '@repo/kit/use-shown-page';
+import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import { useIsPreview } from 'expo-router';
 import { memo, useDeferredValue, useState } from 'react';
 import type * as React from 'react';
@@ -152,7 +149,12 @@ function SessionPageBody({
 }: SessionPage & { opened: OpenedSession }): React.JSX.Element {
   const menu = useSessionPageMenu(sessionId, opened.props);
 
-  if (preview) return <SessionDetailView {...previewed(menu.props)} />;
+  if (preview)
+    return (
+      <View className="min-h-0 flex-1 overflow-hidden bg-content">
+        <SessionDetailView {...previewed(menu.props)} />
+      </View>
+    );
 
   return headed(sessionId, opened.cards, menu);
 }
@@ -195,20 +197,10 @@ function DelegatedSessionView({
   drawHeader: (page: SessionDetailViewProps) => React.JSX.Element;
 }): React.JSX.Element {
   const delegated = useDelegatedAttention(sessionId);
-  const shown = usePageFocused();
 
-  const feed = delegated.items.length
-    ? { ...props.feed, items: [...props.feed.items, ...delegated.items] }
+  const feed = delegated.length
+    ? { ...props.feed, items: [...props.feed.items, ...delegated] }
     : props.feed;
 
-  return (
-    <SessionDetailView
-      {...props}
-      feed={feed}
-      elicitation={
-        props.elicitation ?? (shown ? delegated.elicitation : undefined)
-      }
-      drawHeader={drawHeader}
-    />
-  );
+  return <SessionDetailView {...props} feed={feed} drawHeader={drawHeader} />;
 }

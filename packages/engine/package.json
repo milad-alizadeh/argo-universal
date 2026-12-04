@@ -16,6 +16,9 @@
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "catalog:",
+    "@expo/fingerprint": "catalog:",
+    "@grpc/grpc-js": "catalog:",
+    "@grpc/proto-loader": "catalog:",
     "@jridgewell/trace-mapping": "catalog:",
     "@napi-rs/keyring": "catalog:",
     "@repo/contracts": "workspace:*",
@@ -32,6 +35,7 @@
     "esbuild": "catalog:",
     "fflate": "catalog:",
     "jsonc-parser": "catalog:",
+    "marked": "catalog:",
     "minisearch": "catalog:",
     "multicast-dns": "catalog:",
     "node-pty": "catalog:",
@@ -62,6 +66,7 @@
     "./compose": "./src/engine/compose.ts",
     "./router": "./src/engine/router.ts",
     "./mocks": "./mocks/engine.ts",
+    "./mocks/session-access": "./mocks/session-access.ts",
     "./mocks/operation-waits": "./mocks/operation-waits.ts",
     "./mocks/chart-preview-app": "./mocks/chart-preview-app.ts",
     "./mocks/screen-sight-app": "./mocks/screen-sight-app.ts",
@@ -84,6 +89,7 @@
     "./pairing-vector": "./src/pairing/noise-vector-fixtures.ts",
     "./mocks/acp-engine": "./mocks/acp-engine.ts",
     "./mocks/acp-feed": "./mocks/acp-feed.ts",
+    "./mocks/conversation-work": "./mocks/conversation-work.ts",
     "./voice-prompt": "./src/feed/conversation-markers.ts"
   }
 }

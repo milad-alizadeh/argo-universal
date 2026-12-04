@@ -10,11 +10,7 @@ import {
   loadingSections,
   useConfigurationRows,
 } from './configuration-skeleton';
-import {
-  effortControl,
-  effortSegments,
-  switchOptions,
-} from './configuration-tuning';
+import { effortSegments, switchOptions } from './configuration-tuning';
 import type { ComposerConfigurationProps } from './configuration-types';
 import {
   currentEffort,
@@ -55,7 +51,12 @@ export function AgentModelMenu(props: ContentsProps): ReactElement {
   const { context, close } = props;
 
   return (
-    <View className="native:flex-1 bg-content web:wide:bg-card" {...layout}>
+    <View
+      className={
+        props.wide ? undefined : 'native:flex-1 bg-content web:wide:bg-card'
+      }
+      {...layout}
+    >
       <PopoverHoverGroup>
         <FieldGroup>
           {context && close && (
@@ -93,9 +94,17 @@ function menuSections(props: SectionProps): ReactNode[] {
     return loadingSections({
       rows: props.rows,
       agent: agentRow(props.configuration, props.picking),
+      wide: props.wide,
     });
 
-  return [choicesSection(props), tuningSection(props)];
+  const tuning = tuningRows(props.configuration);
+
+  return [
+    choicesSection(props, props.wide ? tuning : null),
+    !props.wide && tuning && (
+      <FieldGroup.Section key="tuning">{tuning}</FieldGroup.Section>
+    ),
+  ];
 }
 
 function ConfigurationStatus({ configuration }: MenuProps): ReactNode {
@@ -109,7 +118,7 @@ function hasTuning(configuration: ComposerConfigurationProps): boolean {
   );
 }
 
-function choicesSection(props: SectionProps): ReactElement {
+function choicesSection(props: SectionProps, tuning: ReactNode): ReactElement {
   const { configuration } = props;
 
   return (
@@ -119,6 +128,7 @@ function choicesSection(props: SectionProps): ReactElement {
       {otherSelections(configuration).map((option) =>
         configurationPicker({ configuration, option, title: option.name }),
       )}
+      {tuning}
     </FieldGroup.Section>
   );
 }
@@ -140,20 +150,16 @@ function modelRow(
 }
 
 // Effort first and the Agent's switches after it, Fast mode last, on every platform (owner, 2026-10-24).
-function tuningSection(props: ContentsProps): ReactElement | null {
-  const { configuration } = props;
-
+function tuningRows(
+  configuration: ComposerConfigurationProps,
+): ReactElement | null {
   if (!hasTuning(configuration)) return null;
 
-  const switchRows = switchOptions({ configuration });
-  const drawEffort = props.wide ? effortControl : effortSegments;
-  const effort = drawEffort({ configuration });
-
   return (
-    <FieldGroup.Section key="tuning">
-      {effort}
-      {switchRows}
-    </FieldGroup.Section>
+    <>
+      {effortSegments({ configuration })}
+      {switchOptions({ configuration })}
+    </>
   );
 }
 

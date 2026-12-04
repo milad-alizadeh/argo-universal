@@ -54,6 +54,9 @@ export function itemSurface(drawing: ItemDrawing, state: SurfaceState): string {
       menuGaps[drawing.position],
     );
 
+  if (drawing.look.place === 'workbench')
+    return 'relative overflow-hidden rounded-control';
+
   return ownTile(drawing, state) ?? rowSurface(drawing, state);
 }
 

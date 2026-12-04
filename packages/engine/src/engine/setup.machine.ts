@@ -29,6 +29,7 @@ import {
   openSessionsId,
   type OpenSessionsActorRef,
 } from '../sessions';
+import type { SimulatorPorts } from '../simulators';
 import {
   databaseWriterId,
   type WriterActorRef,
@@ -110,6 +111,8 @@ export interface EngineInput extends Pick<
   discoveryName?: string;
   // How a Run's terminal starts; the real one unless a test says otherwise.
   terminalSpawner?: TerminalSpawner;
+  // The Simulator's devices, companions and apps; the Server Device's own unless a test says otherwise.
+  simulatorPorts?: SimulatorPorts;
 }
 
 export interface EngineContext extends EngineInput {

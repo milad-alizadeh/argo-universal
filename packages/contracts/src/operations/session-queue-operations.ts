@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { SessionSubmitInput, SessionQueueInput } from '../sessions';
+import {
+  SessionSubmitInput,
+  SessionQueueInput,
+  SessionResumeQueueInput,
+} from '../sessions';
 import type { OperationDefinition } from './index';
 
 export const queueOperations = {
@@ -25,5 +29,17 @@ export const queueOperations = {
     tier: 'act',
     policy: 'person-only',
     keywords: ['queue', 'prompt'],
+  },
+  'session.resumeQueue': {
+    id: 'session.resumeQueue',
+    label: 'Resume Prompt queue',
+    icon: 'play',
+    description:
+      'Resume a Session’s paused Prompt queue, as the person’s Resume button does. A Server restart pauses a queue holding delegated results or input, such as Resume delegated results.',
+    params: SessionResumeQueueInput,
+    result: z.strictObject({}),
+    tier: 'act',
+    policy: 'allow',
+    keywords: ['queue', 'resume', 'paused', 'unpause', 'delegated results'],
   },
 } as const satisfies Record<string, OperationDefinition>;

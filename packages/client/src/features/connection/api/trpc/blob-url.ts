@@ -16,6 +16,7 @@ import { serverHttpUrl } from './create-trpc-client';
 export interface BlobUrl {
   (blob: BlobRef): string;
   watch?: (blobId: string, changed: () => void) => () => void;
+  failed?: (blobId: string) => boolean;
   preload?: (blob: BlobRef) => void;
 }
 
@@ -99,6 +100,7 @@ export function useChannelUrls(
         {
           watch: (blobId: string, changed: () => void) =>
             media.watch(blobPath(blobId), changed),
+          failed: (blobId: string) => media.failedFor(blobPath(blobId)),
           preload: (blob: BlobRef) => media.preload(blobPath(blob.blobId)),
         },
       ),

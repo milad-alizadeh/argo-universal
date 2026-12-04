@@ -9,7 +9,7 @@ export interface ConversationPlacement {
 
 /*
  * The call the person has just asked for, before the Server has it. Opening the microphone, making the offer and the
- * Server's start take a moment, and the Conversation's band shows from the press, so the App holds the Session it is placing
+ * Server's start take a moment, and the Conversation's status and glow shows from the press, so the App holds the Session it is placing
  * the call in until the Server's own call takes over or the start fails. One Conversation runs per App, so one is held.
  */
 class PlacedConversation {
@@ -62,7 +62,7 @@ export const usePlacedConversation = (): string | null =>
     placedConversation.read,
   );
 
-// What a placed call looks like until the Server has it: connecting, with nothing to show on the band yet.
+// What a placed call looks like until the Server has it: connecting, with no elapsed time yet.
 const placingIn = (sessionId: string): Conversation => ({
   conversationId: 'placing',
   sessionId,
@@ -72,7 +72,7 @@ const placingIn = (sessionId: string): Conversation => ({
   startedAt: null,
 });
 
-// The Server's call when it has one; otherwise the call being placed, so the band and End show from the press.
+// The Server's call when it has one; otherwise the call being placed, so the status, glow and End show from the press.
 export const withPlacedConversation = (
   status: ConversationStatus,
   placed: string | null,

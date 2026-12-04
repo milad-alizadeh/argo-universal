@@ -1,11 +1,11 @@
 import { listenerSet } from '@repo/kit/listener-set';
 import {
   silentSpectrum,
+  type VoiceSpectrum,
   type ConversationConnection,
   type VoiceLevels,
   type ConversationMutes,
   type VoiceSound,
-  type VoiceSpectrum,
 } from '../types/conversation-connection';
 import type {
   Microphone,
@@ -27,6 +27,9 @@ const noLevels: VoiceLevels = { input: 0, output: 0 };
 
 const percent = 100;
 
+// Media normally reaches the provider within two seconds of the answer. Past this, the network is blocking it.
+const voiceConnectLimitMs = 10_000;
+
 const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
   volume: volume / percent,
   gain: microphoneGain / percent,
@@ -40,6 +43,10 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   private offerSequence = 0;
   private answeredId: string | undefined;
   private failed = false;
+  // The answered call's voice never reached the provider, by failure or by the limit.
+  private unreached = false;
+  private connected = false;
+  private connectLimit: ReturnType<typeof setTimeout> | undefined;
   private readonly mediaChanges = listenerSet();
   private held: HeldConversation<Stream> | undefined;
   private readonly previews = new ConnectionPreview();
@@ -47,12 +54,12 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   private devices = systemDevices;
   // The volume and gain the person chose; every call starts with them.
   private sound: HeldSound = { volume: 1, gain: 1 };
-  private readonly store = new ConversationMuteStore();
-  // Refilled on every read, so the band reading each frame makes no garbage.
   private readonly buffers = silentSpectrum();
+  private readonly store = new ConversationMuteStore();
 
   public constructor(
     private readonly environment: ConversationEnvironment<Stream>,
+    private readonly connectLimitMs = voiceConnectLimitMs,
   ) {}
 
   public async createOffer(): Promise<string> {
@@ -84,12 +91,49 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
 
   private watchPeer(held: HeldConversation<Stream>): void {
     this.held = held;
+    held.peer.onConnected(() => {
+      if (this.held !== held) return;
+
+      this.connected = true;
+      this.stopConnectLimit();
+    });
     held.peer.onFailure?.(() => {
       if (this.held !== held) return;
 
-      this.failed = true;
+      // A peer that never connected would fail the same way again on this network.
+      if (this.connected) this.failed = true;
+      else this.markUnreached();
       this.mediaChanges.notify();
     });
+  }
+
+  private markUnreached(): void {
+    this.stopConnectLimit();
+    this.unreached = true;
+  }
+
+  private startConnectLimit(held: HeldConversation<Stream>): void {
+    if (this.connected) return;
+
+    this.connectLimit = setTimeout(() => {
+      if (this.held !== held || this.connected) return;
+
+      this.markUnreached();
+      this.mediaChanges.notify();
+    }, this.connectLimitMs);
+  }
+
+  // A new call starts with no news of its media.
+  private forgetMedia(): void {
+    this.failed = false;
+    this.unreached = false;
+    this.connected = false;
+    this.stopConnectLimit();
+  }
+
+  private stopConnectLimit(): void {
+    clearTimeout(this.connectLimit);
+    this.connectLimit = undefined;
   }
 
   // A voice's sample in place of any preview, on the chosen speaker at the chosen volume.
@@ -126,6 +170,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
 
     if (this.held === held) {
       this.answeredId = conversationId;
+      this.startConnectLimit(held);
 
       this.mediaChanges.notify();
     }
@@ -133,8 +178,18 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
 
   public conversationId = (): string | undefined => this.answeredId;
 
+  public observeDiagnostics: NonNullable<
+    ConversationConnection['observeDiagnostics']
+  > = (record) => this.held?.peer.observeDiagnostics?.(record);
+
+  public packetCounts: NonNullable<ConversationConnection['packetCounts']> =
+    async () => this.held?.peer.packetCounts?.();
+
   public failedConversationId = (): string | undefined =>
     this.failed ? this.answeredId : undefined;
+
+  public unreachedConversationId = (): string | undefined =>
+    this.unreached ? this.answeredId : undefined;
 
   public setMicrophoneMuted(muted: boolean): void {
     if (!this.held) return;
@@ -195,7 +250,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     this.offerSequence += 1;
     this.held = undefined;
     this.answeredId = undefined;
-    this.failed = false;
+    this.forgetMedia();
     this.mediaChanges.notify();
     this.store.reset();
     held?.release();
@@ -204,4 +259,6 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
 
 export const createWebRtcConversationConnection = <Stream>(
   environment: ConversationEnvironment<Stream>,
-): ConversationConnection => new WebRtcConversationConnection(environment);
+  connectLimitMs?: number,
+): ConversationConnection =>
+  new WebRtcConversationConnection(environment, connectLimitMs);

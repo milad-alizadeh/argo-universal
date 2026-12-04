@@ -82,6 +82,7 @@ function FadeLayer({
   const className = cn(
     'scroll-fade',
     options.horizontal && 'scroll-fade-inline',
+    options.gradual?.bottom && 'scroll-fade-gradual',
   );
 
   return (

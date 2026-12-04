@@ -1,10 +1,10 @@
-import { bandsOf, peakOf } from '../utils/analyser-bands';
+import { bandsOf } from '../utils/analyser-bands';
+import { peakOf } from '../utils/analyser-peak';
 
 const fftSize = 512;
 
 /*
- * Reads how loud a stream is, from 0 to 1, from an AnalyserNode on its track: as the loudest frequency's strength, and
- * band by band across speech. The levels stay in the App: they only move the band.
+ * Reads how loud a stream is, from 0 to 1, from an AnalyserNode on its track: as the loudest frequency's strength, and stay in the App to drive the Composer glow.
  */
 export class LevelMeter {
   private readonly context = new AudioContext();

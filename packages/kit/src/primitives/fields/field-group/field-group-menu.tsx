@@ -1,6 +1,7 @@
 import { Children, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { flattenedChildren } from '#kit/flattened-children';
+import { menuRowsClassName } from '#kit/menu-surface';
 import { cn } from '#kit/utils';
 import { NativeText } from '#primitives/content/native-text';
 import { expandInlinePickers } from '#primitives/fields/field-picker';
@@ -27,7 +28,7 @@ export function MenuSection(props: FieldGroupSectionProps): ReactElement {
   return (
     <View>
       <MenuCaption inset="pb-1" text={props.title} role={titleRole} />
-      {menuRows(props.children)}
+      <View className={menuRowsClassName}>{menuRows(props.children)}</View>
       <MenuCaption inset="pt-2" text={props.footer} role="secondary" />
     </View>
   );

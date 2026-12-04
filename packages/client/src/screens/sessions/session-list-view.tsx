@@ -30,7 +30,7 @@ export interface SessionListViewProps {
   query: string;
   // The phone's header search and a wide window's title row set it.
   onQueryChange: (query: string) => void;
-  // How the list orders, groups, filters and lays out its rows.
+  // How the list groups and filters its rows.
   view: SessionsView;
   selectedSessionId?: string;
   // What the Plugins add to each row under this Device's choices, and the page an item opens.
@@ -44,7 +44,7 @@ export interface SessionListViewProps {
   onArchive?: (sessionId: string) => void;
   onNewSession: () => void;
   onNewSessionInProject: (projectId: string) => void;
-  onProjectSettings: (projectName: string) => void;
+  onProjectSettings: (projectName: string, projectId: string) => void;
   onLoadMore: () => void;
   onRefresh?: () => Promise<void>;
   // Desktop and the web: the Sessions chosen in selection mode; a phone has no selection mode.

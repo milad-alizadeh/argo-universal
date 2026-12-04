@@ -24,28 +24,27 @@ private class WebRTCModuleMissingException :
 /** The peer connection being read and how to stop its timer. */
 private class Reading(val peer: Int, val stop: () -> Unit)
 
-/**
- * Reads a Conversation's levels with no JavaScript thread in the loop: a native timer asks the peer connection for its stats, and a worklet on the
- * UI runtime takes the microphone's and the voice's level. The iOS twin is `ios/ArgoConversationLevelsModule.swift`.
- */
+private data class Snapshot(val levels: ConversationLevels, val microphoneMuted: Boolean)
+
+/** Reads a Conversation's levels from the native peer connection for VoiceGlow. */
 class ArgoConversationLevelsModule : Module() {
   // Every call on the poll happens on this one thread.
   private val thread = Executors.newSingleThreadScheduledExecutor()
 
-  // The Compose glow reads the same samples as the Band, on the main thread.
+  // The Compose glow reads this snapshot on the main thread.
   @Volatile
-  private var latestLevels = ConversationLevels.silent
+  private var latest = Snapshot(ConversationLevels.silent, false)
 
-  fun readLevels(): ConversationLevels = latestLevels
+  fun readGlowLevel(): Float {
+    val snapshot = latest
+    val input = if (snapshot.microphoneMuted) 0.0 else snapshot.levels.input
+    return maxOf(input, snapshot.levels.output).toFloat()
+  }
 
   // One Conversation's levels at a time.
   private var reading: Reading? = null
 
-  /*
-   * The UI runtime runs on the main thread. expo-modules-core 58's `Worklet.schedule` with arguments keeps a reference to a stack variable
-   * (`scheduleWithArgs` in its `Worklet.cpp`) and crashes when the worklet runs later, so each reading is posted to the main thread and run
-   * there with `execute`, as `@expo/ui` runs its worklets.
-   */
+  // Run the callback on the UI runtime without Worklet.schedule's asynchronous argument lifetime issue.
   private val main = Handler(Looper.getMainLooper())
 
   private fun benchmarkMode(): String? =
@@ -69,22 +68,21 @@ class ArgoConversationLevelsModule : Module() {
       Trace.endSection()
     }
 
-    // `peerConnectionId` is the id react-native-webrtc keeps the connection under; `onLevels(input, output)` runs on the UI runtime.
-    Function("start") { peerConnectionId: Int, onLevels: Worklet ->
+    // `peerConnectionId` is the id react-native-webrtc keeps the connection under.
+    Function("start") { peerConnectionId: Int, microphoneMuted: Boolean ->
+      start(peerConnectionId, microphoneMuted)
+    }
+
+    Function("startWithBands") { peerConnectionId: Int, microphoneMuted: Boolean, onLevels: Worklet ->
       val runtime = appContext.uiRuntime
-      val emit: (ConversationLevels) -> Unit = { levels ->
-        latestLevels = levels
-        main.post { onLevels.execute(runtime, levels.input, levels.output) }
+      start(peerConnectionId, microphoneMuted) { input, output ->
+        main.post { onLevels.execute(runtime, input, output) }
       }
-      if (peerConnectionId == BENCHMARK_PEER) {
-        val mode = benchmarkMode()
-        if (mode == "silent" || mode == "speaking") {
-          thread.execute { startBenchmark(mode == "speaking", emit) }
-        }
-      } else {
-        val react = appContext.reactContext as? ReactContext
-        val webRTC = react?.getNativeModule(WebRTCModule::class.java) ?: throw WebRTCModuleMissingException()
-        thread.execute { startReading(peerConnectionId, webRTC, emit) }
+    }
+
+    Function("setMicrophoneMuted") { peerConnectionId: Int, muted: Boolean ->
+      thread.execute {
+        if (reading?.peer == peerConnectionId) latest = latest.copy(microphoneMuted = muted)
       }
     }
 
@@ -96,6 +94,33 @@ class ArgoConversationLevelsModule : Module() {
     OnDestroy {
       thread.execute { stopReading() }
       thread.shutdown()
+    }
+  }
+
+  private fun start(
+    peerConnectionId: Int,
+    microphoneMuted: Boolean,
+    publish: ((Double, Double) -> Unit)? = null,
+  ) {
+    val emit: (ConversationLevels) -> Unit = { levels ->
+      latest = latest.copy(levels = levels)
+      publish?.invoke(if (latest.microphoneMuted) 0.0 else levels.input, levels.output)
+    }
+    if (peerConnectionId == BENCHMARK_PEER) {
+      val mode = benchmarkMode()
+      if (mode == "silent" || mode == "speaking") {
+        thread.execute {
+          latest = latest.copy(microphoneMuted = microphoneMuted)
+          startBenchmark(mode == "speaking", emit)
+        }
+      }
+    } else {
+      val react = appContext.reactContext as? ReactContext
+      val webRTC = react?.getNativeModule(WebRTCModule::class.java) ?: throw WebRTCModuleMissingException()
+      thread.execute {
+        latest = latest.copy(microphoneMuted = microphoneMuted)
+        startReading(peerConnectionId, webRTC, emit)
+      }
     }
   }
 

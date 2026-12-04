@@ -153,17 +153,30 @@ it('releases after the stall cap when the person’s turn never completes', () =
   expect(said).toEqual([result('News')]);
 });
 
-it('ignores what the voice says', () => {
+it('keeps holding after the voice finishes if the person is still speaking', () => {
   const { held, said } = holding();
 
-  held.heard({
-    type: 'voice.transcript',
-    id: 'v1',
-    text: 'Sure',
-    final: false,
-  });
+  held.heard({ type: 'speaking', speaking: true });
   held.say(result('News'));
+  held.heard(partial('Hang on'));
+  held.heard({ type: 'speaking', speaking: false });
+  expect(said).toEqual([]);
 
+  held.heard(completed('Hang on.'));
+  vi.advanceTimersByTime(silenceMs);
+  expect(said).toEqual([result('News')]);
+});
+
+it('holds through an interruption before the first words arrive', () => {
+  const { held, said } = holding();
+
+  held.heard({ type: 'speaking', speaking: true });
+  held.say(result('News'));
+  held.heard({ type: 'speaking', speaking: false, interrupted: true });
+  expect(said).toEqual([]);
+
+  held.heard(completed('Wait a moment.'));
+  vi.advanceTimersByTime(silenceMs);
   expect(said).toEqual([result('News')]);
 });
 
@@ -171,6 +184,65 @@ it('drops held speech when the call ends', () => {
   const { held, said } = holding();
 
   held.heard(partial('Wait'));
+  held.say(result('News'));
+  held.close();
+  vi.advanceTimersByTime(stallMs);
+
+  expect(said).toEqual([]);
+});
+
+const voiceWords = (text: string): ConversationProviderEvent => ({
+  type: 'voice.transcript',
+  id: 'voice-1',
+  text,
+  final: false,
+});
+
+it('releases after the stall cap when the voice turn never ends', () => {
+  const { held, said } = holding();
+
+  held.heard({ type: 'speaking', speaking: true });
+  held.say(result('News'));
+  vi.advanceTimersByTime(stallMs - 1);
+  expect(said).toEqual([]);
+
+  vi.advanceTimersByTime(1);
+  expect(said).toEqual([result('News')]);
+});
+
+it('keeps holding while the voice is still saying words', () => {
+  const { held, said } = holding();
+
+  held.heard({ type: 'speaking', speaking: true });
+  held.say(result('News'));
+  vi.advanceTimersByTime(stallMs - 1);
+  held.heard(voiceWords('Let me check'));
+  vi.advanceTimersByTime(stallMs - 1);
+  expect(said).toEqual([]);
+
+  vi.advanceTimersByTime(1);
+  expect(said).toEqual([result('News')]);
+});
+
+it('waits for the person’s silence when the voice turn stalls during their turn', () => {
+  const { held, said } = holding();
+
+  held.heard({ type: 'speaking', speaking: true });
+  held.say(result('News'));
+  vi.advanceTimersByTime(stallMs - 1);
+  held.heard(partial('Hang on'));
+  vi.advanceTimersByTime(1);
+  expect(said).toEqual([]);
+
+  held.heard(completed('Hang on.'));
+  vi.advanceTimersByTime(silenceMs);
+  expect(said).toEqual([result('News')]);
+});
+
+it('drops held speech when the call ends during a voice turn', () => {
+  const { held, said } = holding();
+
+  held.heard({ type: 'speaking', speaking: true });
   held.say(result('News'));
   held.close();
   vi.advanceTimersByTime(stallMs);

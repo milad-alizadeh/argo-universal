@@ -18,6 +18,7 @@ export function WorkbenchSheetPreview({
       content={content}
       bar={bar}
       open={open}
+      onOpenTerminal={(): void => {}}
       onOpenChange={setOpen}
     />
   );

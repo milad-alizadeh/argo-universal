@@ -18,7 +18,10 @@ import {
   writeDatabaseJobAndWaitForCommit,
 } from '../storage';
 import { BlobMetadataUpsertJob, storedBlobIds } from './blob-storage';
+import { sniffImageMime } from './image-mime';
 import { noQueuedBlobReference } from './queued-blob-reference';
+
+export { imageSniffBytes, sniffImageMime } from './image-mime';
 
 export const unusedBlobAge = 86_400_000;
 
@@ -30,36 +33,6 @@ const unlessMissing =
     if (error.code === 'ENOENT') return fallback;
     throw error;
   };
-
-const hasBytesAt = (bytes: Buffer, offset: number, expected: Buffer): boolean =>
-  bytes.subarray(offset, offset + expected.length).equals(expected);
-
-const webpFormatOffset = 8;
-
-const imageSignatures: [mime: string, matches: (bytes: Buffer) => boolean][] = [
-  [
-    'image/png',
-    (bytes): boolean => hasBytesAt(bytes, 0, Buffer.from('89504e47', 'hex')),
-  ],
-  [
-    'image/jpeg',
-    (bytes): boolean => hasBytesAt(bytes, 0, Buffer.from('ffd8ff', 'hex')),
-  ],
-  [
-    'image/gif',
-    (bytes): boolean => hasBytesAt(bytes, 0, Buffer.from('GIF8', 'latin1')),
-  ],
-  [
-    'image/webp',
-    (bytes): boolean =>
-      hasBytesAt(bytes, 0, Buffer.from('RIFF', 'latin1')) &&
-      hasBytesAt(bytes, webpFormatOffset, Buffer.from('WEBP', 'latin1')),
-  ],
-];
-
-// The image type the first bytes of a file name, or nothing when they match none of the four formats.
-export const sniffImageMime = (bytes: Buffer): string | undefined =>
-  imageSignatures.find(([, matches]): boolean => matches(bytes))?.[0];
 
 const mimeOf = (bytes: Buffer, declared: string): string =>
   sniffImageMime(bytes) ?? declaredMime(declared);

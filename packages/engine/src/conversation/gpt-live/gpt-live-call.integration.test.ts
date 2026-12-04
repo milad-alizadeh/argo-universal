@@ -151,7 +151,7 @@ describe('GPT-Live call events', () => {
     await expect
       .poll(() => events)
       .toEqual([
-        { type: 'trail', note: 'session.closed {}' },
+        { type: 'trail', note: 'session.closed {}', closure: true },
         {
           type: 'closed',
           reason: 'ended',

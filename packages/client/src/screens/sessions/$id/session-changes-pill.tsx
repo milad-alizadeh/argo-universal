@@ -6,10 +6,6 @@ import { ComposerPillLayer } from '#lib/product/composer-pill-layer';
 import { summaryOf } from './sections/changes-facts';
 import type { OpenSessionViewProps } from './session-detail-view';
 
-// A preview has no Composer to sit above, and an archived Session takes no more turns.
-const hasComposer = (props: OpenSessionViewProps): boolean =>
-  !props.preview && !props.archived;
-
 // Nothing without a Composer, or while the Checkout has no changes.
 const changesPill = (
   props: OpenSessionViewProps,
@@ -17,7 +13,7 @@ const changesPill = (
 ): React.ReactNode => {
   const summary = summaryOf(props);
 
-  if (!hasComposer(props) || !hasChanges(summary)) return null;
+  if (props.archived || !hasChanges(summary)) return null;
 
   return (
     <ChangesPill summary={summary} onPress={() => panels.select('changes')} />

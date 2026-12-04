@@ -116,6 +116,40 @@ export const accountVoices: ConversationSettings = {
   instructions: 'Call me Sam. Keep answers under two sentences.',
 };
 
+// A full account catalog exercises the picker beyond the rows that fit at first.
+const moreVoices = [
+  'Arbor',
+  'Vale',
+  'Ember',
+  'Bubbie',
+  'Breeze',
+  'Spruce',
+  'Viola',
+  'Rio',
+  'Aube',
+  'Rivage',
+  'Sonna',
+  'Miko',
+  'Leher',
+  'Neer',
+  'Himari',
+  'Rindō',
+  'Haetsal',
+  'Hanul',
+  'Tinta',
+  'Arrullo',
+  'Marin',
+  'Selva',
+];
+
+export const longVoiceCatalog: ConversationSettings = {
+  ...accountVoices,
+  voices: [
+    ...describedVoices,
+    ...moreVoices.map((label) => ({ id: label.toLowerCase(), label })),
+  ],
+};
+
 // A level that holds still, so a story draws the same glyph every time.
 const heldAt = (level: number): DeviceMetersState['microphone'] => ({
   level: () => level,

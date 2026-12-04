@@ -1,6 +1,7 @@
 import type { ChangesSummary } from '@repo/contracts';
 import type { FileDiff } from '#features/feed';
 import type { ChangesComparison } from './changes-comparison';
+import type { ChangesImages } from './changes-images';
 
 // The branches Compare Against offers.
 export interface ChangesBranches {
@@ -50,4 +51,6 @@ export interface ChangesViewProps {
   // The paths folded away, kept with the Session; without them the list keeps its own folds.
   folded?: readonly string[];
   onOpenChange?: (path: string, open: boolean) => void;
+  // How a changed image is read; without it, an image shows the row a binary file does.
+  images?: ChangesImages;
 }

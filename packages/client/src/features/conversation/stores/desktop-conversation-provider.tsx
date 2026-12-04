@@ -11,10 +11,15 @@ import {
 import { AppState, Platform } from 'react-native';
 import { useConnectionState, useTRPC } from '#features/connection';
 import { useShowsServer } from '#features/servers';
+import { useConversationDiagnostics } from '../hooks/use-conversation-diagnostics';
 import { useStartCall } from '../hooks/use-conversation-reads';
 import { useServerConversationStatus } from '../hooks/use-conversation-status';
+import { useEndsUnreached } from '../hooks/use-ends-unreached';
 import { useReportedConversationDevices } from '../hooks/use-reported-conversation-devices';
-import type { ConversationConnection } from '../types/conversation-connection';
+import {
+  toggleMicrophone,
+  type ConversationConnection,
+} from '../types/conversation-connection';
 import { followConversation } from '../utils/follow-conversation';
 import {
   browserCarriesAudio,
@@ -22,7 +27,10 @@ import {
 } from './browser-conversation-environment';
 import { ConversationConnectionProvider } from './conversation-connection-context';
 import { useConversationDeviceChoice } from './conversation-device-choice';
-import { ConversationLiveActivity } from './conversation-live-activity';
+import {
+  ConversationLiveActivity,
+  type ConversationLiveActivityProps,
+} from './conversation-live-activity';
 import { phoneConversationEnvironment } from './phone-conversation-environment';
 import { placedConversation } from './placed-conversation';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
@@ -58,6 +66,8 @@ interface HostProps {
   reopen?: ReturnType<typeof useStartCall>;
   online?: boolean;
   onHangUp?: (conversation: Conversation) => void;
+  // Ends the Server's call as failed, with this as the Notice, when its voice never connected.
+  onUnreached?: (conversation: Conversation, failure: string) => void;
   children: ReactNode;
 }
 
@@ -71,6 +81,7 @@ export function ConversationConnectionHost({
   reopen,
   online = true,
   onHangUp,
+  onUnreached,
   children,
 }: HostProps): JSX.Element {
   const active = useSyncExternalStore(
@@ -86,6 +97,13 @@ export function ConversationConnectionHost({
     connection.failedConversationId,
     connection.failedConversationId,
   );
+
+  useEndsUnreached({
+    connection,
+    follower,
+    call: status.conversation,
+    onUnreached,
+  });
 
   useEffect(
     () =>
@@ -109,6 +127,31 @@ export function ConversationConnectionHost({
       />
       {children}
     </ConversationConnectionProvider>
+  );
+}
+
+type CallLiveActivityProps = Pick<
+  ConversationLiveActivityProps,
+  'active' | 'conversationId' | 'end'
+> & { connection: ConversationConnection };
+
+// The call's Live Activity, drawing the mute the connection holds and flipping it when its mic button is pressed.
+function CallLiveActivity({
+  connection,
+  ...call
+}: CallLiveActivityProps): JSX.Element {
+  const mutes = useSyncExternalStore(
+    connection.subscribe,
+    connection.mutes,
+    connection.mutes,
+  );
+
+  return (
+    <ConversationLiveActivity
+      {...call}
+      microphoneMuted={mutes.microphone}
+      toggleMicrophone={() => toggleMicrophone(connection)}
+    />
   );
 }
 
@@ -152,7 +195,8 @@ function ConversationSystemControls({
     <>
       {keepScreenAwake ? <KeepConversationScreenAwake /> : null}
       {onHangUp && (
-        <ConversationLiveActivity
+        <CallLiveActivity
+          connection={connection}
           active={active}
           conversationId={owned?.conversationId}
           end={end}
@@ -165,19 +209,24 @@ function ConversationSystemControls({
 // The host, following the Server's call from the root of the App.
 function ServerConversationHost({
   connection,
+  status,
   children,
-}: Pick<HostProps, 'connection' | 'children'>): JSX.Element {
+}: Pick<HostProps, 'connection' | 'status' | 'children'>): JSX.Element {
   const reopen = useStartCall(connection);
+  useConversationDiagnostics(connection);
   const hangUp = useMutation(useTRPC().conversation.end.mutationOptions());
 
   return (
     <ConversationConnectionHost
       connection={connection}
-      status={useServerConversationStatus()}
+      status={status}
       online={useConnectionState() === 'open'}
       reopen={reopen}
       onHangUp={({ sessionId, conversationId }) =>
         hangUp.mutate({ sessionId, conversationId })
+      }
+      onUnreached={({ sessionId, conversationId }, failure) =>
+        hangUp.mutate({ sessionId, conversationId, failure })
       }
     >
       {children}
@@ -201,17 +250,18 @@ function FollowsDeviceChoice({
 
 type Props = { desktop: boolean; children: ReactNode };
 
-function Hosted(props: {
-  connection: ConversationConnection;
-  desktop: boolean;
-  children: ReactNode;
-}): JSX.Element {
+function Hosted({
+  connection,
+  desktop,
+  children,
+}: Props & { connection: ConversationConnection }): JSX.Element {
   return (
-    <ServerConversationHost connection={props.connection}>
-      {props.desktop ? (
-        <FollowsDeviceChoice connection={props.connection} />
-      ) : null}
-      {props.children}
+    <ServerConversationHost
+      connection={connection}
+      status={useServerConversationStatus()}
+    >
+      {desktop && <FollowsDeviceChoice connection={connection} />}
+      {children}
     </ServerConversationHost>
   );
 }

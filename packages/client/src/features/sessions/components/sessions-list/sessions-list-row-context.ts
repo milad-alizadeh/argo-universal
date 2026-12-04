@@ -1,7 +1,6 @@
 import type { AgentServer } from '@repo/contracts';
 import { useClock } from '@repo/kit/use-clock';
 import { useMemo } from 'react';
-import type { SessionsLayout } from '../../stores/sessions-view';
 import type { SessionsListEntry } from '../sessions-list-entries';
 import { sessionAge } from './session-age';
 import type {
@@ -12,7 +11,6 @@ import type { SessionListRowProps } from './sessions-list-rows';
 
 export interface SessionRowContext {
   agentLogos: Map<string, string>;
-  layout: SessionsLayout;
   selectedSessionId?: string;
   // The time each row's age counts to.
   ageFrom: number;
@@ -66,10 +64,9 @@ function useRowAge(): Pick<SessionRowContext, 'ageFrom'> {
   return useMemo(() => ({ ageFrom }), [ageFrom]);
 }
 
-// What every row draws from the list's props: the Agents, the layout, the open Session and the Plugins' content.
+// What every row draws from the list's props: the Agents, the open Session and the Plugins' content.
 export interface ListRowData {
   agents: AgentServer[];
-  layout: SessionsLayout;
   selectedSessionId?: string;
   plugins?: SessionsListPlugins;
 }
@@ -77,18 +74,14 @@ export interface ListRowData {
 // One memo for the list's redraws and the rows' context, so a change to any of these redraws the rows once.
 export function useListRowData(props: SessionsListProps): ListRowData {
   const { agents, selectedSessionId, plugins } = props;
-  const { layout } = props.view;
 
   return useMemo(
-    () => ({ agents, layout, selectedSessionId, plugins }),
-    [agents, layout, selectedSessionId, plugins],
+    () => ({ agents, selectedSessionId, plugins }),
+    [agents, selectedSessionId, plugins],
   );
 }
 
-type RowData = Pick<
-  RowInputs,
-  'agentLogos' | 'layout' | 'selectedSessionId' | 'plugins'
->;
+type RowData = Pick<RowInputs, 'agentLogos' | 'selectedSessionId' | 'plugins'>;
 
 const rowData = (
   { agents: _agents, ...drawing }: ListRowData,
@@ -158,7 +151,6 @@ export function sessionRowProps(
     logo: context.agentLogos.get(item.session.agent) ?? '',
     selected: context.selectedSessionId === item.id,
     age: sessionAge(item.session, context.ageFrom),
-    layout: context.layout,
     ...rowPlugins(item.session.sessionId, context.plugins),
     ...rowMotion(item.session.projectId, context),
     ...rowActions(context),

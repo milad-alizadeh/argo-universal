@@ -5,11 +5,7 @@ import {
   type Story,
 } from '../../../../../mocks/sessions-list/sessions-list-story-context.test.mocks';
 import { sessionRowLabel } from '../session-row/session-row-props';
-import {
-  compactStatusSessions,
-  flatSessions,
-  statusSessions,
-} from './sessions-list-spacing-fixtures';
+import { flatSessions, statusSessions } from './sessions-list-spacing-fixtures';
 
 const meta = {
   ...sessionsMeta,
@@ -93,7 +89,3 @@ export const FlatRowsWide = flatRows(1440);
 export const StatusRowsWide = rowsAt(statusSessions, 1440);
 
 export const StatusRowsPhone = rowsAt(statusSessions, 390);
-
-export const CompactRowsWide = rowsAt(compactStatusSessions, 1440);
-
-export const CompactRowsPhone = rowsAt(compactStatusSessions, 390);

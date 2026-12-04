@@ -7,10 +7,10 @@ export const rules: {
   expected: unknown;
 }[] = [
   {
-    rule: 'activityAt comes from the Feed actor when its revision is ahead',
+    rule: 'a Feed change without an Agent message updates activityAt without marking the Session Unread',
     input: { ...idle, feed: { maxRevision: 2, activityAt: 300 } },
     expected: {
-      information: { ...information, status: 'unread', activityAt: 300 },
+      information: { ...information, activityAt: 300 },
       running: false,
     },
   },

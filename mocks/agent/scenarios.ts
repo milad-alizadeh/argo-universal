@@ -89,6 +89,7 @@ export const scenarios = {
   'feed-work': scenario(feedWorkReplySteps),
   'completed-tool-held-turn': scenario([...feedWorkSteps, { type: 'hold' }]),
   'feed-interrupted': scenario([...unfinishedFeedWorkSteps, { type: 'hold' }]),
+  'reply-after-release': scenario([{ type: 'wait-for-release' }, reply]),
   'terminal-login': { ...scenario([reply]), ...terminalLogin },
   image: scenario([message(imageReply)]),
   file: scenario([message(fileReply)]),

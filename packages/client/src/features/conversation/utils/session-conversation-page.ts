@@ -1,5 +1,5 @@
 import type { ComposerConversation } from '#features/composer';
-import type { ConversationBandProps } from '../components/conversation-band/conversation-band';
+import type { ConversationEdgeProps } from '../components/conversation-edge/conversation-edge';
 import type { ConversationConnection } from '../types/conversation-connection';
 import type { SessionConversation } from './session-conversation';
 
@@ -9,18 +9,27 @@ export type SessionPageConversation = Pick<SessionConversation, 'partials'> & {
   conversation: ComposerConversation | undefined;
 };
 
-// Puts the band along the Conversation slot's top edge while a call here connects or runs.
+// Puts the status along the Conversation slot's top edge while a call here connects or runs.
 export type DrawEdge = (
   slot: ComposerConversation | undefined,
-  band: ConversationBandProps | undefined,
+  status: ConversationEdgeProps | undefined,
+  level: (() => number) | undefined,
 ) => ComposerConversation | undefined;
 
-// An App with no audio connection offers no slot at all; one with it gets the slot, with the band on a call here.
+/*
+ * An App with no audio connection offers no slot at all; one with it gets the slot, with the status on a call here.
+ * `level` reads the glow's audio level where the App draws it from here; the caller keeps one getter per connection,
+ * so the glow is not drawn again each time the page is.
+ */
 export const sessionPageConversation = (
   connection: ConversationConnection | null,
   view: SessionConversation,
-  drawEdge: DrawEdge,
-): SessionPageConversation => ({
-  partials: view.partials,
-  conversation: connection ? drawEdge(view.composer, view.band) : undefined,
-});
+  { drawEdge, level }: { drawEdge: DrawEdge; level?: () => number },
+): SessionPageConversation => {
+  if (!connection) return { partials: view.partials, conversation: undefined };
+
+  return {
+    partials: view.partials,
+    conversation: drawEdge(view.composer, view.edge, level),
+  };
+};

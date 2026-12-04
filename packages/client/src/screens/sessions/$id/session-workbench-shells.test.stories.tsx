@@ -14,6 +14,12 @@ import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { idleSession } from './session-detail-view.mocks';
 import { openWorkbench } from './session-workbench-sheet.test.mocks';
 
+type Canvas = Parameters<NonNullable<Story['play']>>[0]['canvas'];
+
+type User = Parameters<NonNullable<Story['play']>>[0]['userEvent'];
+
+const stopRun = fn<(name: string) => void>();
+
 type Props = {
   closed: (id: string) => void;
   draft?: () => void;
@@ -46,7 +52,7 @@ function ShellPreview({ closed, draft }: Props): ReactElement {
               onStop: fn(),
             },
         onStart: fn(),
-        onStop: fn(),
+        onStop: stopRun,
         onRestart: fn(),
         renderTerminal: () => null,
         renderShell: () => null,
@@ -87,23 +93,48 @@ type Story = StoryObj<typeof meta>;
 
 const newTerminal = 'New Terminal';
 
+const terminalIcon = 'Terminal';
+
+const hideTerminal = 'Hide Terminal';
+
+const showTerminal = 'Show Terminal';
+
+// With no Terminal open the header's icon offers the Session's Terminals, and New Terminal after them.
+async function openNewTerminalFromHeader(
+  canvas: Canvas,
+  userEvent: User,
+): Promise<void> {
+  const icon = await canvas.findByRole('button', { name: terminalIcon });
+
+  await settleOverlays(icon);
+  await userEvent.click(icon);
+
+  const item = await within(document.body).findByRole('menuitem', {
+    name: 'New Terminal',
+  });
+
+  await settleOverlays(item);
+  await userEvent.click(item);
+}
+
 const firstShell = 'Shell 1';
 
-const reopenFirstShell = 'Open Shell 1 shell';
+const reopenFirstShell = 'Open Shell 1';
 
 export const OpensFromHeaderAndInspectorAndClosesEachShellIndependently: Story =
   {
     play: async ({ args, canvas, userEvent }) => {
-      await userEvent.click(
-        await canvas.findByRole('button', { name: newTerminal }),
-      );
+      await openNewTerminalFromHeader(canvas, userEvent);
       await expect(
         await canvas.findByRole('tabpanel', { name: firstShell }),
       ).toBeVisible();
-      await userEvent.click(
-        canvas.getByRole('button', { name: 'Hide Inspector' }),
-      );
+
+      // The icon hides the Terminal view and leaves the shell running.
+      await userEvent.click(canvas.getByRole('button', { name: hideTerminal }));
       await expect(args.closed).not.toHaveBeenCalled();
+      await expect(
+        canvas.queryByRole('tabpanel', { name: firstShell }),
+      ).toBeNull();
       await userEvent.click(
         canvas.getByRole('button', { name: reopenFirstShell }),
       );
@@ -151,9 +182,7 @@ export const OpensFromHeaderAndInspectorAndClosesEachShellIndependently: Story =
 export const ClosesDesktopShellFromTheHeader: Story = {
   args: { closed: fn() },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(
-      await canvas.findByRole('button', { name: newTerminal }),
-    );
+    await openNewTerminalFromHeader(canvas, userEvent);
 
     const terminal = within(
       await canvas.findByRole('tabpanel', { name: firstShell }),
@@ -168,12 +197,53 @@ export const ClosesDesktopShellFromTheHeader: Story = {
   },
 };
 
+export const ClosingARunTabNeverStopsItOrClosesAShell: Story = {
+  play: async ({ args, canvas, userEvent }) => {
+    stopRun.mockClear();
+
+    const icon = await canvas.findByRole('button', { name: terminalIcon });
+
+    await settleOverlays(icon);
+    await userEvent.click(icon);
+
+    const run = await within(document.body).findByRole('menuitem', {
+      name: 'web',
+    });
+
+    await settleOverlays(run);
+    await userEvent.click(run);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Close web' }),
+    );
+    await expect(args.closed).not.toHaveBeenCalled();
+    await expect(stopRun).not.toHaveBeenCalled();
+  },
+};
+
+export const ShowsTheLastTerminalFromTheHeader: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await openNewTerminalFromHeader(canvas, userEvent);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: hideTerminal }),
+    );
+    await userEvent.click(
+      await canvas.findByRole('button', { name: showTerminal }),
+    );
+    await expect(
+      await canvas.findByRole('tabpanel', { name: firstShell }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: hideTerminal }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  },
+};
+
 const phone = {
   decorators: [withStack()],
   beforeEach: (): Promise<void> => settleLayout('phone'),
 } satisfies Partial<Story>;
 
-export const OpensInThePhoneRunsSheet: Story = {
+export const OpensFullScreenFromThePhoneRunsSheet: Story = {
   ...phone,
   args: { closed: fn() },
   play: async (context) => {
@@ -182,33 +252,68 @@ export const OpensInThePhoneRunsSheet: Story = {
 
     await settleOverlays(row);
     await context.userEvent.click(row);
+    await expect(await sheet.findByText(newTerminal)).toBeVisible();
     await context.userEvent.click(
       await sheet.findByRole('button', { name: newTerminal }),
     );
-    await expect(
-      await sheet.findByRole('heading', { name: firstShell }),
-    ).toBeVisible();
 
-    await context.userEvent.click(
-      sheet.getByRole('button', { name: 'Back to Runs' }),
-    );
-    await expect(context.args.closed).not.toHaveBeenCalled();
-
-    const shell = await sheet.findByRole('button', {
-      name: reopenFirstShell,
+    // The Terminal takes the Feed's place, and the sheet leaves it in view.
+    const picker = await context.canvas.findByRole('button', {
+      name: new RegExp(firstShell),
     });
 
-    await settleOverlays(shell);
-    await context.userEvent.click(shell);
+    await expect(picker).toBeVisible();
+    await expect(
+      screen.queryByRole('dialog', { name: 'Workbench' }),
+    ).toBeNull();
+    await expect(context.args.closed).not.toHaveBeenCalled();
+
     await context.userEvent.click(
-      await sheet.findByRole('button', { name: /^Close$/ }),
+      context.canvas.getByRole('button', { name: /^Close$/ }),
     );
     await expect(context.args.closed).toHaveBeenCalledWith('shell-1');
     await expect(
-      await sheet.findByRole('heading', { name: 'Runs' }),
+      context.canvas.queryByRole('button', { name: new RegExp(firstShell) }),
+    ).toBeNull();
+
+    // The Runs list and group stay as they were.
+    const again = await openWorkbench(context);
+    const manage = again.getByRole('link', { name: /^Manage Runs/ });
+
+    await settleOverlays(manage);
+    await context.userEvent.click(manage);
+    await expect(
+      await again.findByRole('button', { name: 'Stop dev group' }),
     ).toBeVisible();
     await expect(
-      sheet.getByRole('button', { name: 'Stop dev group' }),
+      again.getByRole('button', { name: /^Open web Terminal,/ }),
+    ).toBeVisible();
+  },
+};
+
+export const ReopensAHiddenPhoneShellFromItsRow: Story = {
+  ...phone,
+  play: async (context) => {
+    await openNewTerminalFromHeader(context.canvas, context.userEvent);
+    await context.userEvent.click(
+      await context.canvas.findByRole('button', { name: hideTerminal }),
+    );
+    await expect(context.args.closed).not.toHaveBeenCalled();
+
+    const sheet = await openWorkbench(context);
+    const manage = sheet.getByRole('link', { name: /^Manage Runs/ });
+
+    await settleOverlays(manage);
+    await context.userEvent.click(manage);
+
+    const row = await sheet.findByRole('button', { name: reopenFirstShell });
+
+    await settleOverlays(row);
+    await context.userEvent.click(row);
+    await expect(
+      await context.canvas.findByRole('button', {
+        name: new RegExp(firstShell),
+      }),
     ).toBeVisible();
   },
 };
@@ -216,20 +321,45 @@ export const OpensInThePhoneRunsSheet: Story = {
 export const OpensThePhoneTerminalFromTheHeader: Story = {
   ...phone,
   play: async ({ canvas, userEvent }) => {
-    const item = await canvas.findByRole('button', { name: newTerminal });
-
-    await settleOverlays(item);
-    await userEvent.click(item);
-
-    const sheet = within(
-      await screen.findByRole('dialog', { name: 'Workbench' }),
-    );
-
+    await openNewTerminalFromHeader(canvas, userEvent);
     await expect(
-      await sheet.findByRole('heading', { name: firstShell }),
+      await canvas.findByRole('button', { name: new RegExp(firstShell) }),
     ).toBeVisible();
     await expect(
-      sheet.getByRole('button', { name: 'Back to Runs' }),
+      canvas.getByRole('button', { name: hideTerminal }),
+    ).toBeVisible();
+  },
+};
+
+export const SwitchesTerminalsFromThePhonePicker: Story = {
+  ...phone,
+  play: async ({ canvas, userEvent }) => {
+    await openNewTerminalFromHeader(canvas, userEvent);
+
+    const picker = await canvas.findByRole('button', {
+      name: new RegExp(firstShell),
+    });
+
+    await settleOverlays(picker);
+    await userEvent.click(picker);
+
+    const run = await within(document.body).findByRole('menuitemradio', {
+      name: 'web',
+    });
+
+    await settleOverlays(run);
+    await userEvent.click(run);
+    await expect(
+      await canvas.findByRole('button', { name: /^Terminal, web/ }),
+    ).toBeVisible();
+
+    // Hiding the Terminal leaves the Run running and the shell open.
+    await userEvent.click(canvas.getByRole('button', { name: hideTerminal }));
+    await expect(
+      canvas.queryByRole('button', { name: /^Terminal, / }),
+    ).toBeNull();
+    await expect(
+      await canvas.findByRole('button', { name: showTerminal }),
     ).toBeVisible();
   },
 };

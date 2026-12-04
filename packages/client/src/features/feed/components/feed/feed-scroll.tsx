@@ -4,6 +4,7 @@ import {
   type LegendListRef,
   type LegendListRenderItemProps,
 } from '@legendapp/list/react-native';
+import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
 import { listTestIdProps } from '@repo/kit/list-test-id';
 import {
   ScrollFadeFrame,
@@ -17,6 +18,7 @@ import { useFeedEndClearance } from '#lib/product/composer-cover';
 import { useFeedFade } from '#lib/product/feed-fade';
 import { feedRowViewability } from '../feed-row-visibility';
 import type { FeedEntry } from './feed-entry';
+import { FeedGlideFrame } from './feed-glide-frame';
 import type { FeedOpening } from './feed-opening';
 import { type EntryDrawing, FeedRow } from './feed-row';
 import {
@@ -39,8 +41,11 @@ const endThreshold = 0.02;
  */
 const inFlow = { style: { flex: 1, minWidth: '100%' } } as const;
 
-// In screens from the top: older rows load this far ahead of the reader.
-const startThreshold = 2;
+/*
+ * In screens from the top: older rows load this far ahead of the reader. Reading back at two screens a second on a
+ * phone, a page that takes 400 ms lands with about 2.3 screens still above the reader; at 2 it landed with 1.3.
+ */
+const startThreshold = 3;
 
 /*
  * What a row that has not been measured is worth. The recorded Feeds average 138px a row on a phone and
@@ -89,7 +94,8 @@ const platformProps = Platform.select({
  * Every prop here is Legend List's own. The list holds the Feed's position itself, the same way whatever the reader
  * or the Turn is doing: it follows its end at once while the reader is there (`maintainScrollAtEnd`), and keeps the
  * reader's place as rows above them page in or measure (`maintainVisibleContentPosition`). The Feed corrects
- * nothing, and scrolls only when the reader presses Jump to latest.
+ * nothing, and scrolls only when the reader presses Jump to latest. The glide while text is written is drawn by
+ * the frame around the list (feed-glide-frame.tsx), never by the list.
  */
 const feedListProps = {
   ...listTestIdProps('feed-scroll'),
@@ -99,8 +105,6 @@ const feedListProps = {
   // Legend List's `isNearEnd` is within this of the end, which is what Jump to latest reads.
   onEndReachedThreshold: endThreshold,
   maintainVisibleContentPosition: true,
-  // A short Feed starts at the top of the view.
-  alignItemsAtEnd: false,
   // Page in older rows before the reader reaches the start.
   onStartReachedThreshold: startThreshold,
   ...platformProps,
@@ -162,39 +166,52 @@ export interface FeedScrollProps extends EntryDrawing {
   atEnd: boolean;
   // The Feed does not follow its end, for a Feed read without a Composer.
   opensAtStart?: boolean;
+  alignItemsAtEnd?: boolean;
   sessionId?: string;
 }
 
 function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
+  const headerHeight = useFloatingHeaderHeight();
+
+  const topInset =
+    props.opensAtStart || props.alignItemsAtEnd ? 0 : headerHeight;
+
   return {
     ...feedListProps,
     ...props.opening,
     ...(props.opensAtStart ? inFlow : null),
+    ...(topInset > 0 ? { contentInsetAdjustmentBehavior: 'never' } : null),
     data: useFeedRowData(props.entries),
     renderItem: useRenderRow(props),
     getFixedItemSize: useFeedRowSize(),
     maintainScrollAtEnd: !props.opensAtStart,
+    alignItemsAtEnd: props.alignItemsAtEnd ?? false,
     onStartReached: props.onStartReached,
     onScroll: useFeedOnScroll(props.sessionId, props.list),
-    contentContainerStyle: contentStyle,
+    // Legend List includes content padding in both its opening offset and its saved reading place.
+    contentContainerStyle:
+      topInset > 0 ? { ...contentStyle, paddingTop: topInset } : contentStyle,
     ListHeaderComponent: <FeedStart loading={props.loadingOlder} />,
     ListFooterComponent: feedEnd,
   };
 }
 
-// The Feed draws Legend List itself, inside the frame that fades its edges.
+// The Feed draws Legend List itself, inside the frame that fades its edges and the frame that glides as text is written.
 export function FeedScroll(props: FeedScrollProps): React.JSX.Element {
   const { list } = props;
   const listProps = useFeedList(props);
   const fadeOptions = useFeedFade(props.atEnd);
   const fade = useScrollFadeList(list, { ...listProps, ...fadeOptions });
 
-  // On a wide window `feed-scrollbar` keeps the web scrollbar drawn while the Feed can scroll, rather than only while it moves.
   return (
-    <View className="feed-scrollbar min-h-0 flex-1">
+    <FeedGlideFrame
+      list={list}
+      follows={props.atEnd && !props.opensAtStart}
+      scroll={fade.frame.tracking.metrics?.offset}
+    >
       <ScrollFadeFrame {...fade.frame}>
         <LegendList ref={list} {...fade.list} />
       </ScrollFadeFrame>
-    </View>
+    </FeedGlideFrame>
   );
 }

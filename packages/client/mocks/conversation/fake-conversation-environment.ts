@@ -30,11 +30,11 @@ class FakeMicrophone implements Microphone {
   }
 
   public level(): number {
-    return 0.4;
+    return this.muted ? 0 : 0.4;
   }
 
   public spectrum(into: Float32Array): void {
-    into.fill(this.muted ? 0 : 0.4);
+    into.fill(this.level());
   }
 }
 
@@ -64,19 +64,21 @@ class FakePlayback implements VoicePlayback {
   }
 
   public spectrum(into: Float32Array): void {
-    into.fill(this.voiceLevel);
+    into.fill(this.level());
   }
 }
 
 class FakePeer implements VoicePeer {
   public answered: string | undefined;
   public closed = false;
+  public microphoneMuted = false;
   // The microphone whose sound goes up now.
   public sending: Microphone | undefined;
   // How often the sound sent up was replaced without a new offer.
   public replaced = 0;
   private listener: ((stream: MediaStream) => void) | undefined;
   private failed: (() => void) | undefined;
+  private connected: (() => void) | undefined;
 
   public onFailure(listener: () => void): void {
     this.failed = listener;
@@ -84,6 +86,15 @@ class FakePeer implements VoicePeer {
 
   public fail(): void {
     this.failed?.();
+  }
+
+  public onConnected(listener: () => void): void {
+    this.connected = listener;
+  }
+
+  // Media reaches the provider.
+  public connect(): void {
+    this.connected?.();
   }
 
   public offer(microphone: Microphone): Promise<string> {
@@ -97,6 +108,10 @@ class FakePeer implements VoicePeer {
     this.replaced += 1;
 
     return Promise.resolve();
+  }
+
+  public setMicrophoneMuted(muted: boolean): void {
+    this.microphoneMuted = muted;
   }
 
   public accept(answer: string): Promise<void> {

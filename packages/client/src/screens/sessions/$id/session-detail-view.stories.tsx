@@ -3,8 +3,10 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { fn } from 'storybook/test';
 import type { FeedDelegated } from '#features/feed';
-import type { ElicitationFormProps } from '#features/requests';
-import { composerTodos } from '../../../../mocks/composer-mock';
+import {
+  composerTodos,
+  composerTodosDone,
+} from '../../../../mocks/composer-mock';
 import {
   elicitationProps,
   longQuestionRequest,
@@ -21,6 +23,7 @@ import {
   elicitationSession,
 } from './session-detail-view-elicitation.mocks';
 import {
+  ConfigurationOverFeed as configurationOverFeed,
   estimatedContext,
   estimateSources,
 } from './session-detail-view-fixtures';
@@ -39,7 +42,6 @@ import {
   phonePluginActions,
   pluginActionsSession,
 } from './session-header-actions.mocks';
-import { skillOfferElicitation } from './skill-offer-elicitation';
 
 const meta = {
   title: 'Screens/Sessions/Session',
@@ -87,6 +89,25 @@ export const LongFeed: Story = { args: { state: 'open', ...longSession } };
 export const LongFeedInFrame: Story = {
   args: { state: 'open', ...longSession },
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
+};
+
+export const ConfigurationOverFeed: Story = {
+  args: {
+    ...configurationOverFeed,
+    composer: {
+      ...configurationOverFeed.composer,
+      configuration: {
+        ...configurationOverFeed.composer.configuration,
+        onConfigChange: fn(),
+      },
+    },
+  },
+  render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Agent and model' }),
+    );
+  },
 };
 
 // The Plugins' Session bar lines: a Workbench card each on a wide window; under the header on a narrow one, the first Plugin shown and two more behind "+2".
@@ -217,14 +238,31 @@ export const ChangesAndTodos: Story = {
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
 };
 
-const delegatedStory = (
-  items: FeedDelegated[],
-  elicitation?: ElicitationFormProps,
-): Story => ({
+// A long Feed scrolled under a wide window's two trays, so their glass shows the Feed through it as the card's does.
+export const TraysOverFeed: Story = {
+  args: {
+    state: 'open',
+    ...longSession,
+    composer: {
+      ...longSession.composer,
+      status: {
+        plan: composerTodosDone,
+        usage: {
+          limits: [
+            { label: '5-hour limit', usedPercent: 95, resets: 'Resets in 1h' },
+          ],
+        },
+        context: { used: 110_000, size: 1_000_000, onCompact: fn() },
+      },
+    },
+  },
+  render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
+};
+
+const delegatedStory = (items: FeedDelegated[]): Story => ({
   args: {
     state: 'open',
     ...runningSession,
-    elicitation,
     feed: {
       ...runningSession.feed,
       items: [...runningSession.feed.items, ...items],
@@ -250,27 +288,3 @@ export const DelegatedInput = delegatedStory([
     onOpen: fn(),
   },
 ]);
-
-const delegatedSkillStory = (args: string): Story =>
-  delegatedStory(
-    [
-      {
-        type: 'delegated',
-        id: 'offer',
-        sourceSessionId: 'starter',
-        title: 'the starter Session',
-        kind: 'offered_skill',
-        onOpen: fn(),
-      },
-    ],
-    skillOfferElicitation(
-      { id: 'offer', name: 'implement', arguments: args },
-      fn(),
-    ),
-  );
-
-export const DelegatedSkill = delegatedSkillStory('#12345');
-
-export const DelegatedSkillLong = delegatedSkillStory(
-  '#12345 Review changes in the destination Checkout and run the verification requested in the original Session.',
-);

@@ -1,12 +1,10 @@
 import type { ConversationDeviceChoice } from '../../src/features/conversation/stores/conversation-device-choice';
 import { ConversationMuteStore } from '../../src/features/conversation/stores/conversation-mute-store';
 import {
-  silentSpectrum,
   type ConversationConnection,
   type VoiceLevels,
   type ConversationMutes,
   type VoiceSound,
-  type VoiceSpectrum,
 } from '../../src/features/conversation/types/conversation-connection';
 
 /*
@@ -45,6 +43,10 @@ export class FakeConversationConnection implements ConversationConnection {
     return undefined;
   }
 
+  public unreachedConversationId(): undefined {
+    return undefined;
+  }
+
   public setMicrophoneMuted(muted: boolean): void {
     this.asked.push(`microphone:${muted}`);
     this.store.change({ microphone: muted });
@@ -72,15 +74,6 @@ export class FakeConversationConnection implements ConversationConnection {
 
   public levels(): VoiceLevels {
     return { input: this.input, output: this.output };
-  }
-
-  // Every band as loud as the level a test sets.
-  public spectrum(): VoiceSpectrum {
-    const spectrum = silentSpectrum();
-    spectrum.input.fill(this.input);
-    spectrum.output.fill(this.output);
-
-    return spectrum;
   }
 
   // Every sample played, oldest first.

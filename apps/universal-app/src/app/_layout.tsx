@@ -23,6 +23,7 @@ import { AppState, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useUniwind, withUniwind } from 'uniwind';
+import { DevScreenAwake } from '@/lib/dev-screen-awake';
 import { watchFontScale } from '@/lib/font-scale-watch';
 import { holdPhonesInPortrait } from '@/lib/phone-orientation';
 import { useNavigationTheme } from '@/lib/theme';
@@ -82,6 +83,9 @@ export default function RootLayout(): React.JSX.Element {
   return (
     // The phone drawer's gestures need this root; it sits on the content surface, as the window does.
     <RootView className="flex-1 bg-content">
+      {__DEV__ && (Platform.OS === 'ios' || Platform.OS === 'android') && (
+        <DevScreenAwake />
+      )}
       {/* Screens follow the keyboard frame by frame through this. */}
       <KeyboardProvider>
         <SymbolImagesProvider render={renderSymbolImage}>

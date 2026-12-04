@@ -79,7 +79,19 @@ export function readPreviewUrl(
 ): Promise<PreviewResponse> {
   return follow(
     previewUrl(href),
-    { signal: AbortSignal.timeout(deadlineMs), resolve },
+    { signal: AbortSignal.timeout(deadlineMs), resolve, limit: byteLimit },
+    0,
+  );
+}
+
+// A posted image uses the same address checks as previews, with the Blob size limit.
+export function readPublicImageUrl(
+  href: string,
+  limit: number,
+): Promise<PreviewResponse> {
+  return follow(
+    previewUrl(href),
+    { signal: AbortSignal.timeout(deadlineMs), resolve: lookup, limit },
     0,
   );
 }
@@ -95,7 +107,7 @@ async function follow(
     if (redirectStatuses.has(response.statusCode ?? 0))
       return follow(nextUrl(response, url, redirects), network, redirects + 1);
 
-    return await readResponse(response, url);
+    return await readResponse(response, url, network.limit);
   } finally {
     response.destroy();
   }
@@ -114,6 +126,7 @@ function nextUrl(response: IncomingMessage, url: URL, redirects: number): URL {
 async function readResponse(
   response: IncomingMessage,
   url: URL,
+  limit: number,
 ): Promise<PreviewResponse> {
   if (response.statusCode !== ok)
     throw new PreviewUnavailable('Preview fetch failed');
@@ -121,11 +134,15 @@ async function readResponse(
   return {
     url: url.href,
     type: response.headers['content-type'] ?? '',
-    bytes: await readBytes(response),
+    bytes: await readBytes(response, limit),
   };
 }
 
-type PreviewNetwork = { signal: AbortSignal; resolve: LookupFunction };
+type PreviewNetwork = {
+  signal: AbortSignal;
+  resolve: LookupFunction;
+  limit: number;
+};
 
 function requestOptions({ signal, resolve }: PreviewNetwork): RequestOptions {
   return {
@@ -149,15 +166,21 @@ function send(url: URL, network: PreviewNetwork): Promise<IncomingMessage> {
   });
 }
 
-async function readBytes(response: IncomingMessage): Promise<Buffer> {
+async function readBytes(
+  response: IncomingMessage,
+  limit: number,
+): Promise<Buffer> {
   try {
-    return Buffer.concat(await collect(response));
+    return Buffer.concat(await collect(response, limit));
   } catch (cause) {
     throw unavailable(cause);
   }
 }
 
-async function collect(response: IncomingMessage): Promise<Buffer[]> {
+async function collect(
+  response: IncomingMessage,
+  limit: number,
+): Promise<Buffer[]> {
   const chunks: Buffer[] = [];
   let size = 0;
 
@@ -165,7 +188,7 @@ async function collect(response: IncomingMessage): Promise<Buffer[]> {
     const bytes = Buffer.from(chunk);
     size += bytes.length;
 
-    if (size > byteLimit)
+    if (size > limit)
       throw new PreviewUnavailable('Preview exceeds byte limit');
     chunks.push(bytes);
   }

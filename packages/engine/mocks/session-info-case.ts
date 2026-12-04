@@ -21,8 +21,10 @@ export interface SessionInfoFixture {
   row: SessionRecord;
   turns: readonly Turn[];
   message: AgentMessage | undefined;
+  hasUnreadAgentMessage: boolean;
   plan: PlanUpdate | undefined;
   live: LiveSession | null;
+  liveRunning: boolean;
   feed: { maxRevision: number; activityAt: number } | null;
   liveHeader: LiveHeader | null;
   activeTurnId: string | null;

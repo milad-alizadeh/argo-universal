@@ -13,6 +13,12 @@ export const easingCurve = {
   decelerate: { x1: 0.22, y1: 1, x2: 0.36, y2: 1 },
   // The ease iOS uses when a transparent header gains its scroll edge.
   standard: { x1: 0.25, y1: 0.1, x2: 0.25, y2: 1 },
+  /*
+   * The VoiceGlow's rise, `(1 - e^-3t) / (1 - e^-3)` (VoiceGlowEngine `shape`), as a Bézier: quick to show and long
+   * to settle. Text fading in as it streams eases on it, so it arrives as the glow behind the Composer rises. The
+   * web's `ease-streaming-text` is the same curve (tooling/uniwind/theme.css).
+   */
+  glow: { x1: 0.19, y1: 0.6, x2: 0.36, y2: 0.9 },
 };
 
 export type CubicBezier = (typeof easingCurve)[keyof typeof easingCurve];

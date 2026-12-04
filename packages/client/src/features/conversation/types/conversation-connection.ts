@@ -1,4 +1,4 @@
-import type { ConversationStatus } from '@repo/contracts';
+import type { AppDiagnostic, ConversationStatus } from '@repo/contracts';
 import type { SharedValue } from 'react-native-reanimated';
 import type { ConversationDeviceChoice } from '../stores/conversation-device-choice';
 
@@ -7,6 +7,12 @@ import type { ConversationDeviceChoice } from '../stores/conversation-device-cho
  * The Server only relays the offer and the answer, so this is all the audio the App needs.
  */
 export interface ConversationConnection {
+  observeDiagnostics?: (
+    record: (event: AppDiagnostic, at?: number) => void,
+  ) => (() => void) | undefined;
+  packetCounts?: () => Promise<
+    Extract<AppDiagnostic, { kind: 'rtp' }> | undefined
+  >;
   // Opens the connection and returns the offer the Conversation provider answers.
   createOffer: () => Promise<string>;
   // Completes the connection with the provider's answer.
@@ -14,6 +20,8 @@ export interface ConversationConnection {
   // The Server's Conversation this App has answered with its own media peer.
   conversationId: () => string | undefined;
   failedConversationId: () => string | undefined;
+  // The answered Conversation whose voice never connected: no route to the provider from this network.
+  unreachedConversationId: () => string | undefined;
   // Stops the microphone sending sound without ending the call. A connection with no call running ignores it.
   setMicrophoneMuted: (muted: boolean) => void;
   // Sets the voice's output volume to zero, or back, without ending the call. A connection with no call running ignores it.
@@ -29,7 +37,7 @@ export interface ConversationConnection {
   // How loud the microphone and the voice are right now, from 0 to 1. Levels stay in the App and never reach the Server.
   levels: () => VoiceLevels;
   // How loud each band of speech is right now, for the microphone and the voice; the same buffers each read, refilled.
-  spectrum: () => VoiceSpectrum;
+  spectrum?: () => VoiceSpectrum;
   // On a phone, both voices' bands as native code writes them on the UI thread. The Band reads this in place of `spectrum`.
   bands?: SharedValue<VoiceBands>;
   // Hangs up and releases the microphone. A preview plays on.
@@ -52,6 +60,20 @@ export interface VoiceLevels {
   input: number;
   output: number;
 }
+
+// The glow responds to the louder of the microphone and the voice.
+export const conversationLevel = (
+  connection: Pick<ConversationConnection, 'levels'> | null,
+): number => {
+  const levels = connection?.levels();
+
+  return levels ? Math.max(levels.input, levels.output) : 0;
+};
+
+// Flips the microphone's mute from what the connection holds, for a press made outside the App's pages.
+export const toggleMicrophone = (
+  connection: Pick<ConversationConnection, 'mutes' | 'setMicrophoneMuted'>,
+): void => connection.setMicrophoneMuted(!connection.mutes().microphone);
 
 // How many bands of speech a spectrum holds, low to high.
 export const spectrumBands = 16;

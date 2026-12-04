@@ -1,10 +1,8 @@
-import type { ShellTerminal } from '@repo/contracts';
 import type { WireNode } from '@repo/contracts/plugins/wire';
-import { Sheet, useSheet } from '@repo/kit/primitives/overlays/sheet';
+import { Sheet } from '@repo/kit/primitives/overlays/sheet';
 import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import {
   useCallback,
-  useEffect,
   useState,
   useSyncExternalStore,
   type ComponentProps,
@@ -17,8 +15,7 @@ import type { SessionInspectorContent } from './session-inspector-content';
 import { workbenchBarGroups } from './session-workbench-bar';
 import { type CardLines, workbenchGroups } from './session-workbench-groups';
 import {
-  workbenchRunPages,
-  workbenchRunsKey,
+  type OpenTerminal,
   workbenchRunsPage,
 } from './session-workbench-run-pages';
 import {
@@ -26,16 +23,12 @@ import {
   type WorkbenchGroup,
   type WorkbenchRow,
 } from './session-workbench-sheet-rows';
-import {
-  workbenchShellPage,
-  WorkbenchShellRuntime,
-} from './session-workbench-shell-page';
 
 interface WorkbenchSheetProps {
   content: SessionInspectorContent;
   bar?: SessionBarProps;
   open: boolean;
-  initialShell?: ShellTerminal;
+  onOpenTerminal: OpenTerminal;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -54,43 +47,30 @@ const sheetFrame = {
 export function SessionWorkbenchSheet({
   content,
   bar,
-  initialShell,
+  onOpenTerminal,
   ...presentation
 }: WorkbenchSheetProps): ReactElement {
   const [visited, setVisited] = useState<WorkbenchRow>();
   const cardLines = usePluginCardLines(content.pluginCards ?? noCards);
 
   const groups = [
-    ...workbenchGroups(content, { cardLines, onVisit: setVisited }),
+    ...workbenchGroups(content, {
+      cardLines,
+      onVisit: setVisited,
+      onOpenTerminal,
+    }),
     ...workbenchBarGroups(bar, setVisited),
   ];
 
   return (
-    <WorkbenchShellRuntime value={content.runs}>
-      <Sheet {...sheetFrame} {...presentation}>
-        <Sheet.Screen name="workbench" title="Workbench">
-          <WorkbenchOverview groups={groups} onVisit={setVisited} />
-          {presentation.open && initialShell && (
-            <OpenWorkbenchShell shell={initialShell} />
-          )}
-        </Sheet.Screen>
-        {workbenchDetails(groups, visited)}
-        {workbenchRunsPage(content.runs)}
-        {workbenchRunPages(content.runs)}
-      </Sheet>
-    </WorkbenchShellRuntime>
+    <Sheet {...sheetFrame} {...presentation}>
+      <Sheet.Screen name="workbench" title="Workbench">
+        <WorkbenchOverview groups={groups} onVisit={setVisited} />
+      </Sheet.Screen>
+      {workbenchDetails(groups, visited)}
+      {workbenchRunsPage(content.runs, onOpenTerminal)}
+    </Sheet>
   );
-}
-
-function OpenWorkbenchShell({ shell }: { shell: ShellTerminal }): null {
-  const { push } = useSheet();
-
-  useEffect(() => {
-    push(workbenchRunsKey);
-    push(workbenchShellPage(shell));
-  }, [push, shell]);
-
-  return null;
 }
 
 // A live item can disappear while its detail is open, for example after detaching a pull request.

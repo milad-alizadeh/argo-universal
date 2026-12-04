@@ -1,22 +1,25 @@
 import type { SessionInfo } from '@repo/contracts';
 import type { SessionRowItem } from '@repo/contracts/plugins/wire';
 import { sessionStatusLabels } from '../../session-status-dot';
-import type { SessionsLayout } from '../../stores/sessions-view';
 import type { ChangeStageProps } from '../change-stage/change-stage';
 
+export type ListedSessionInfo = SessionInfo & {
+  originalSessionId?: string;
+  listedServerId?: string;
+  remoteServerName?: string;
+};
+
 export interface SessionRowProps {
-  session: SessionInfo;
+  session: ListedSessionInfo;
   logo: string;
   selected?: boolean;
   pullRequest?: ChangeStageProps;
-  // How long ago the Session was last active: it ends a quiet Session's title line, or a Compact row that has no PR.
+  // How long ago the Session was last active: it ends a quiet Session's title line.
   age?: string;
   // What the Plugins add to the row: meta-line items after Argo's own, the rest behind "+N".
   plugins?: SessionRowPlugins;
   // Opens a Plugin's page, when one of its items is pressed.
   onOpenPluginPage?: OpenPluginItemPage;
-  // Regular: the title, metadata, and a progress pie for its status while plan steps are left. Compact: one line.
-  layout?: SessionsLayout;
   onSelect: (sessionId: string) => void;
   onRename?: (sessionId: string) => void;
   onArchive?: (sessionId: string) => void;
@@ -50,9 +53,10 @@ export const quietAge = ({
  * What a screen reader says for the row: its press target is named by this label and reads no text from its lanes, so
  * the Archived pill that the meta line draws is said here too.
  */
-export const sessionRowLabel = (session: SessionInfo): string =>
+export const sessionRowLabel = (session: ListedSessionInfo): string =>
   [
     session.title,
+    session.remoteServerName,
     sessionStatusLabels[session.status],
     session.archivedAt === null ? undefined : 'Archived',
   ]

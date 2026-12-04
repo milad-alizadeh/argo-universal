@@ -17,8 +17,10 @@ export interface SessionInfoInput {
   row: SessionRecord;
   turns: readonly Turn[];
   message: AgentMessage | undefined;
+  hasUnreadAgentMessage: boolean;
   plan: PlanUpdate | undefined;
   live: (LiveSession & { failure: string | null }) | null;
+  liveRunning: boolean;
   feed: { maxRevision: number; activityAt: number } | null;
   liveHeader: LiveHeader | null;
   // The Live header reader's active Turn.

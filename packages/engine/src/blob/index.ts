@@ -3,6 +3,7 @@ export {
   blobsFolderIn,
   removeUnusedBlobs,
   saveMetadata,
+  imageSniffBytes,
   sniffImageMime,
   uploadBlob,
 } from './blob';

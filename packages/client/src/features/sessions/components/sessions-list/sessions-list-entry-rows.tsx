@@ -5,6 +5,7 @@ import {
   type CollapsedProjects,
   useCollapsedProjects,
 } from './sessions-list-collapsed';
+import { useListEntries } from './sessions-list-entries-state';
 import type { SessionsListProps } from './sessions-list-props';
 import { useAnimateReorder } from './sessions-list-reorder';
 import {
@@ -20,12 +21,6 @@ import {
   type ProjectListHeadingProps,
   SessionListRow,
 } from './sessions-list-rows';
-import {
-  sessionTree,
-  useSessionNesting,
-  useNestedEntries,
-  type SessionNesting,
-} from './sessions-list-tree';
 
 type HeadingContext = Pick<
   ProjectListHeadingProps,
@@ -68,12 +63,11 @@ function projectHeading(
 type EntryContext = {
   sessionContext: SessionRowContext;
   headingContext: HeadingContext;
-  nesting: SessionNesting;
 };
 
 function renderEntry(
   item: SessionsListEntry,
-  { sessionContext, headingContext, nesting }: EntryContext,
+  { sessionContext, headingContext }: EntryContext,
 ): React.JSX.Element {
   if (item.kind === 'empty') return <NoSessionsYet />;
 
@@ -81,7 +75,7 @@ function renderEntry(
     return (
       <SessionListRow
         {...sessionRowProps(item, sessionContext)}
-        tree={sessionTree(item, nesting)}
+        tree={item.tree}
       />
     );
 
@@ -114,12 +108,11 @@ interface RenderInputs {
   rows: ListRowData;
   collapsedProjects: CollapsedProjects;
   animating: boolean;
-  nesting: SessionNesting;
 }
 
 function useRenderItem(
   props: SessionsListProps,
-  { rows, collapsedProjects, animating, nesting }: RenderInputs,
+  { rows, collapsedProjects, animating }: RenderInputs,
 ): ListRows['renderItem'] {
   const { closing } = collapsedProjects;
   const motion = { animating, closing };
@@ -128,28 +121,24 @@ function useRenderItem(
 
   return useCallback(
     (item: SessionsListEntry) =>
-      renderEntry(item, { sessionContext, headingContext, nesting }),
-    [sessionContext, headingContext, nesting],
+      renderEntry(item, { sessionContext, headingContext }),
+    [sessionContext, headingContext],
   );
 }
 
 type RowInputs = RenderInputs & { entries: SessionsListEntry[] };
 
-function useRowInputs(props: SessionsListProps, treeDrawn: boolean): RowInputs {
-  const collapsedProjects = useCollapsedProjects();
-  const nesting = useSessionNesting(treeDrawn);
-  const entries = useNestedEntries(props, collapsedProjects.collapsed, nesting);
+function useRowInputs(props: SessionsListProps): RowInputs {
+  const collapsedProjects = useCollapsedProjects(props);
+  const entries = useListEntries(props, collapsedProjects.collapsed);
   const animating = useAnimateReorder(entries);
   const rows = useListRowData(props);
 
-  return { collapsedProjects, nesting, entries, animating, rows };
+  return { collapsedProjects, entries, animating, rows };
 }
 
-export function useListRows(
-  props: SessionsListProps,
-  treeDrawn: boolean,
-): ListRows {
-  const input = useRowInputs(props, treeDrawn);
+export function useListRows(props: SessionsListProps): ListRows {
+  const input = useRowInputs(props);
 
   return {
     animating: input.animating,

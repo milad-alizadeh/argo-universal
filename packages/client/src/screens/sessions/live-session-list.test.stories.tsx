@@ -9,6 +9,11 @@ import {
   liveSessionListFixture,
   restoreWindowFocus,
 } from '../../../mocks/sessions/live-session-list.mocks';
+import {
+  miniSession,
+  TwoServerSessionListPreview,
+  twoServerFixture,
+} from '../../../mocks/sessions/two-server-session-list.mocks';
 
 const meta = {
   title: 'Tests/Screens/Sessions/LiveSessionList',
@@ -163,9 +168,56 @@ export const ShowsAProjectAddedElsewhereWithItsSession: Story = {
       createdAt: row.createdAt + 60_000,
     });
 
-    await expect(await canvas.findByText('Added Elsewhere')).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByText('Added Elsewhere')).toBeVisible(),
+    );
+    await waitFor(() =>
+      expect(canvas.getByText('Work in the added Project')).toBeVisible(),
+    );
+  },
+};
+
+// The App holds a Connection to two Macs, so the list draws both Macs' Sessions together, newest first (ADR-0022).
+export const ListsEveryServersSessionsTogether: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const fixture = twoServerFixture();
+
+    await mount(<TwoServerSessionListPreview fixture={fixture} />);
+    const canvas = within(canvasElement);
+
     await expect(
-      await canvas.findByText('Work in the added Project'),
-    ).toBeVisible();
+      await canvas.findAllByText(miniSession.title),
+    ).not.toHaveLength(0);
+    await expect(await canvas.findAllByText(firstTitle)).not.toHaveLength(0);
+    await expect(fixture.macMini.listReads()).toBe(1);
+  },
+};
+
+export const SameProjectOnTwoPairedServers: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const fixture = twoServerFixture(true);
+
+    await mount(<TwoServerSessionListPreview fixture={fixture} pairedPhone />);
+    const canvas = within(canvasElement);
+
+    await waitFor(async () => {
+      const list = within(canvas.getByTestId('sessions-scroll'));
+
+      await expect(
+        list.getByRole('button', {
+          name: (name) => name.startsWith(`${firstTitle}, MacBook Pro,`),
+        }),
+      ).toBeVisible();
+      await expect(
+        list.getByRole('button', {
+          name: /Research · GPT-Live voice accent, Mac mini/,
+        }),
+      ).toBeVisible();
+      await expect(
+        list.getAllByRole('button', { name: projectsList[0]?.name }),
+      ).toHaveLength(2);
+    });
+    await expect(fixture.macBookPro.listReads()).toBe(1);
+    await expect(fixture.macMini.listReads()).toBe(1);
   },
 };

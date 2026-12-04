@@ -1,6 +1,5 @@
 import type * as React from 'react';
 import { Platform, type PressableProps } from 'react-native';
-import { cn } from '#kit/utils';
 import { Pressable, contentActionClass } from '#primitives/actions/pressable';
 import { Icon } from '#primitives/content/icon';
 import { Text } from '#primitives/content/text';
@@ -13,7 +12,7 @@ interface CheckButtonProps {
   labelled?: boolean;
 }
 
-// Paper / FileDiff: the phone's circular check, with a full touch target around its visible mark.
+// A circular check: the bare mark on a phone, with a full touch target around it, and the mark with its label wider.
 export function CheckButton(props: CheckButtonProps): React.JSX.Element {
   return (
     <Pressable
@@ -27,7 +26,7 @@ export function CheckButton(props: CheckButtonProps): React.JSX.Element {
   );
 }
 
-// The phone's mark reaches past its visible circle; the labelled look is already a full-size target.
+// The bare mark reaches past its visible circle; the labelled look is already a full-size target.
 const markSlop = 11;
 
 function look(
@@ -38,8 +37,8 @@ function look(
 
   return {
     hitSlop: markSlop,
-    className: markClass(props.value),
-    children: <Check {...props} />,
+    className: markClass,
+    children: <Mark value={props.value} />,
   };
 }
 
@@ -56,21 +55,17 @@ function spaceKey(props: CheckButtonProps): Pick<PressableProps, 'onKeyDown'> {
   };
 }
 
-function Check({
-  value,
-}: Pick<CheckButtonProps, 'value'>): React.JSX.Element | null {
-  return value ? (
-    <Icon name="check" className="text-primary-foreground" />
-  ) : null;
+// An empty circle until checked, then a checked one, so the two states read apart at a glance.
+function Mark(props: Pick<CheckButtonProps, 'value'>): React.JSX.Element {
+  return <Icon name={props.value ? 'passed' : 'pending'} />;
 }
 
-// An empty circle until checked, then a checked one, so the two states read apart at a glance.
 function LabelledCheck(
   props: Pick<CheckButtonProps, 'label' | 'value'>,
 ): React.JSX.Element {
   return (
     <>
-      <Icon name={props.value ? 'passed' : 'pending'} />
+      <Mark value={props.value} />
       <Text role="control" tone={props.value ? undefined : 'muted'}>
         {props.label}
       </Text>
@@ -83,8 +78,5 @@ const labelledClass = contentActionClass({
   className: 'h-7 gap-1.5 px-2 web:sm:px-0',
 });
 
-const markClass = (viewed: boolean): string =>
-  cn(
-    'size-5.5 shrink-0 items-center justify-center rounded-full border border-border bg-card',
-    viewed && 'border-primary bg-primary',
-  );
+// A 22-point box around the icon, which the slop widens to a 44-point touch target.
+const markClass = 'size-5.5 shrink-0 items-center justify-center';

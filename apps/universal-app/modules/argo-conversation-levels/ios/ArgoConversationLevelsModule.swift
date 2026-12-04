@@ -17,21 +17,31 @@ private let benchmarkMode: String? = {
   return ["resting", "silent", "speaking"].contains(mode) ? mode : nil
 }()
 
-/// Reads a Conversation's levels with no JavaScript thread in the loop: a native timer asks the peer connection for its stats, and a worklet on the UI runtime takes the microphone's and the voice's level.
+/// Reads a Conversation's levels from the native peer connection for VoiceGlow.
 public final class ArgoConversationLevelsModule: Module {
   private let queue = DispatchQueue(label: "dev.argo.conversation-levels")
   // The peer connection being read and its poll: one Conversation's levels at a time.
   private var reading: (peer: Int, stop: () -> Void)?
+  private var diagnosticEvents: ConversationDiagnosticEvents?
 
-  private let latest = OSAllocatedUnfairLock(initialState: ConversationLevels.silent)
+  private let latest = OSAllocatedUnfairLock(initialState: (levels: ConversationLevels.silent, muted: false))
 
   /// The most recent native reading, or silence while the source is stopped.
   public var latestLevels: (input: Double, output: Double) {
-    latest.withLock { ($0.input, $0.output) }
+    latest.withLock { ($0.muted ? 0 : $0.levels.input, $0.levels.output) }
   }
 
   public func definition() -> ModuleDefinition {
     Name("ArgoConversationLevels")
+
+    Events("conversationDiagnostic")
+    Function("supportsDiagnostics") { true }
+    OnStartObserving("conversationDiagnostic") {
+      self.diagnosticEvents = ConversationDiagnosticEvents { [weak self] event in
+        self?.sendEvent("conversationDiagnostic", event)
+      }
+    }
+    OnStopObserving("conversationDiagnostic") { self.diagnosticEvents = nil }
 
     Function("benchmarkMode") { benchmarkMode }
 
@@ -43,9 +53,26 @@ public final class ArgoConversationLevelsModule: Module {
       os_signpost(.event, log: benchmarkLog, name: "ArgoVoiceGlowMount")
     }
 
-    // `peerConnectionId` is the id react-native-webrtc keeps the connection under; `onLevels(input, output)` runs on the UI runtime.
-    Function("start") { (peerConnectionId: Int, onLevels: Worklet) in
-      try self.start(peerConnectionId, onLevels)
+    // `peerConnectionId` is the id react-native-webrtc keeps the connection under.
+    Function("start") { (peerConnectionId: Int, microphoneMuted: Bool) in
+      try self.start(peerConnectionId, microphoneMuted: microphoneMuted)
+    }
+
+    Function("startWithBands") { (peerConnectionId: Int, microphoneMuted: Bool, onLevels: Worklet) in
+      guard let runtime = self.appContext?._uiRuntime as? WorkletRuntime else {
+        throw UIRuntimeMissingException()
+      }
+      try self.start(peerConnectionId, microphoneMuted: microphoneMuted) { input, output in
+        onLevels.schedule(on: runtime, arguments: [input, output])
+      }
+    }
+
+    Function("setMicrophoneMuted") { (peerConnectionId: Int, muted: Bool) in
+      self.queue.sync {
+        if self.reading?.peer == peerConnectionId {
+          self.latest.withLock { $0.muted = muted }
+        }
+      }
     }
 
     // A stop for a connection that is not the one being read leaves the reading alone.
@@ -56,28 +83,39 @@ public final class ArgoConversationLevelsModule: Module {
     }
 
     OnDestroy {
+      self.diagnosticEvents = nil
       self.queue.sync { self.stopReading() }
     }
   }
 
-  private func start(_ peer: Int, _ onLevels: Worklet) throws {
-    guard let runtime = appContext?._uiRuntime as? WorkletRuntime else {
-      throw UIRuntimeMissingException()
-    }
+  private func start(
+    _ peer: Int,
+    microphoneMuted: Bool,
+    publish: ((Double, Double) -> Void)? = nil
+  ) throws {
     let emit: (ConversationLevels) -> Void = { [latest] levels in
-      latest.withLock { $0 = levels }
-      onLevels.schedule(on: runtime, arguments: [levels.input, levels.output])
+      let input = latest.withLock { snapshot in
+        snapshot.levels = levels
+        return snapshot.muted ? 0 : levels.input
+      }
+      publish?(input, levels.output)
     }
     if peer == benchmarkPeer {
       if let mode = benchmarkMode, mode != "resting" {
-        queue.sync { self.startBenchmark(speaking: mode == "speaking", emit: emit) }
+        queue.sync {
+          self.latest.withLock { $0.muted = microphoneMuted }
+          self.startBenchmark(speaking: mode == "speaking", emit: emit)
+        }
       }
       return
     }
     guard let webRTC: NSObject = appContext?.nativeModule(named: "WebRTCModule") else {
       throw WebRTCModuleMissingException()
     }
-    queue.sync { self.startReading(peer, in: webRTC, emit: emit) }
+    queue.sync {
+      self.latest.withLock { $0.muted = microphoneMuted }
+      self.startReading(peer, in: webRTC, emit: emit)
+    }
   }
 
   private func startBenchmark(speaking: Bool, emit: @escaping (ConversationLevels) -> Void) {
@@ -128,14 +166,14 @@ public final class ArgoConversationLevelsModule: Module {
   }
 }
 
-internal final class UIRuntimeMissingException: Exception, @unchecked Sendable {
-  override var reason: String {
-    "The UI worklet runtime is not installed; call `installOnUIRuntime` before starting the levels."
-  }
-}
-
 internal final class WebRTCModuleMissingException: Exception, @unchecked Sendable {
   override var reason: String {
     "react-native-webrtc's module was not found, so there is no peer connection to read."
+  }
+}
+
+internal final class UIRuntimeMissingException: Exception, @unchecked Sendable {
+  override var reason: String {
+    "The UI worklet runtime is not installed; call `installOnUIRuntime` before starting the levels."
   }
 }

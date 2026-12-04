@@ -1,24 +1,16 @@
 import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { Text } from '@repo/kit/primitives/content/text';
 import { VoiceGlow } from '@repo/kit/primitives/status/voice-glow';
-import { installOnUIRuntime, requireOptionalNativeModule } from 'expo';
+import { requireOptionalNativeModule } from 'expo';
 import { useEffect, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
-import {
-  createSerializable,
-  getUIRuntimeHolder,
-  type SerializableRef,
-} from 'react-native-worklets';
 import type { VoiceGlowBenchmarkMode } from './voice-glow-benchmark';
 
 interface LevelsNative {
   benchmarkMode?: () => VoiceGlowBenchmarkMode | null;
   benchmarkColdMount?: () => boolean;
   benchmarkMountRequested?: () => void;
-  start: (
-    id: number,
-    onLevels: SerializableRef<(input: number, output: number) => void>,
-  ) => void;
+  start: (id: number, microphoneMuted: boolean) => void;
   stop: (id: number) => void;
 }
 
@@ -59,15 +51,7 @@ export function VoiceGlowBenchmark({
 
   useEffect(() => {
     if (!active || !levels) return;
-    installOnUIRuntime(getUIRuntimeHolder());
-
-    // Each renderer reads its native snapshot. The worklet callback keeps the shared start API.
-    levels.start(
-      benchmarkPeer,
-      createSerializable((): void => {
-        'worklet';
-      }),
-    );
+    levels.start(benchmarkPeer, false);
 
     return (): void => levels.stop(benchmarkPeer);
   }, [active]);

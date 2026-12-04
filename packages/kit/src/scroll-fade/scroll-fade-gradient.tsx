@@ -22,12 +22,15 @@ export interface ScrollFadeGradientProps {
   height: number;
   // How far something covers the list at this edge: the gradient ends there, and the surface fills the rest.
   inset?: number;
+  gradual?: boolean;
   // Its opacity, which a scroll view's frame drives on the UI thread.
   style?: StyleProp<AnimatedStyle<ViewStyle>>;
 }
 
 // Halfway through the gradient, the surface already nearly hides the content.
 const midOpacity = 0.85;
+
+const gradualMidOpacity = 0.5;
 
 // Each stop's offset and opacity, from the edge's surface out to the content.
 const fromEdge = [
@@ -110,19 +113,30 @@ const overlayProps = (
 interface FillProps {
   edge: ScrollFadeEdgeName;
   color: ColorValue | undefined;
+  gradual?: boolean;
 }
 
 function EdgeGradient({
   id,
   edge,
   color,
+  gradual,
 }: FillProps & { id: string }): React.JSX.Element {
   const { stops, x2, y2 } = gradients[edge];
 
   return (
     <LinearGradient id={id} x1="0" y1="0" x2={x2} y2={y2}>
       {stops.map((stop) => (
-        <Stop key={stop.offset} {...stop} stopColor={color} />
+        <Stop
+          key={stop.offset}
+          {...stop}
+          stopOpacity={
+            gradual && stop.offset === '0.5'
+              ? gradualMidOpacity
+              : stop.stopOpacity
+          }
+          stopColor={color}
+        />
       ))}
     </LinearGradient>
   );
@@ -165,7 +179,12 @@ export function ScrollFadeGradient(
 
   return (
     <Animated.View {...overlayProps(edge, size, style)}>
-      <GradientFill edge={edge} color={backgroundColor} depth={size.depth} />
+      <GradientFill
+        edge={edge}
+        color={backgroundColor}
+        depth={size.depth}
+        gradual={props.gradual}
+      />
       <View style={[across(edge, size.inset), { backgroundColor }]} />
     </Animated.View>
   );

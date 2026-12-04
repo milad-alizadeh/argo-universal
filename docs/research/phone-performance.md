@@ -232,7 +232,8 @@ Measured results are in "After the fixes on this branch"; the gains below for wo
 
 Follow-ups for the animations removed in 2 and 3, once the rest is smooth:
 
-- **Fade:** fade a newly arrived block as one view (opacity on the UI thread), not each run inside a paragraph.
+- **Fade:** done. Each arriving run fades as one view on the UI thread: the block holds the run's place unseen and a copy of the block, laid over it, fades the run in (`kit/.../markdown/stacked-prose.tsx`). No render, commit or layout while a fade plays; at most four copies of the block being written exist.
+- **Smooth follow:** done. The frame around the Feed's list glides while the Feed follows text being written: one transform on the UI thread, started in the turn the list's scroll position jumps, with no render, commit or layout ([ADR-0069](../adr/0069-the-feed-draws-legend-list-with-only-its-own-props.md), `client/.../feed/feed-glide-frame.tsx`). It needs Reanimated's synchronous UI props flags; without them a glide could land a frame after the follow.
 - **Shimmer:** one masked gradient moved with a transform over the line, or a whole-line opacity pulse; either is one view and no layout.
 
 ## Open questions

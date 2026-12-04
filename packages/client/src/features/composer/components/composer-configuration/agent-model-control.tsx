@@ -1,5 +1,7 @@
+import { menuInsetClassName } from '@repo/kit/menu-surface';
 import { buttonInteractionProps } from '@repo/kit/primitives/actions/pressable';
 import { Icon } from '@repo/kit/primitives/content/icon';
+import { glassMaterialClass } from '@repo/kit/primitives/content/liquid-glass';
 import { Text } from '@repo/kit/primitives/content/text';
 import {
   MenuTrigger,
@@ -30,6 +32,7 @@ interface ControlProps {
   configuration: ComposerConfigurationProps;
   disabled: boolean;
   context?: ComposerContext;
+  iconOnly?: boolean;
 }
 
 interface TriggerProps extends ControlProps {
@@ -66,12 +69,12 @@ function nothingToConfigure(
 
 // Desktop opens the menu as a popover; everything else opens the Sheet.
 function AgentModelOverlay(props: TriggerProps): React.JSX.Element {
-  if (Platform.OS !== 'web' || !props.wide)
+  if (props.iconOnly || Platform.OS !== 'web' || !props.wide)
     return (
       <AgentModelSheet
         {...props}
-        trigger={agentModelTrigger(props)}
-        showRing={!props.wide && showsRing(props)}
+        trigger={props.iconOnly ? undefined : agentModelTrigger(props)}
+        showRing={props.iconOnly || (!props.wide && showsRing(props))}
       />
     );
 
@@ -104,6 +107,11 @@ function AgentModelPopover(props: TriggerProps): React.JSX.Element {
     <ComposerPopover
       listContent
       label="Agent and model"
+      contentClassName={cn(
+        'composer-popover overflow-hidden dark:border-0',
+        menuInsetClassName,
+        glassMaterialClass,
+      )}
       {...agentModelPopoverLayout}
       trigger={agentModelTrigger(props)}
     >
@@ -143,16 +151,22 @@ function ModelNameButton({
       accessibilityLabel="Agent and model"
       accessibilityValue={{ text: label }}
       className={cn(
-        'min-h-11 min-w-0 shrink flex-row items-center gap-0.5 rounded-md px-1 web:hover:bg-hover active:bg-pressed',
+        'min-h-11 min-w-0 shrink flex-row items-center gap-0.5 rounded-md pr-1 web:pl-1 web:hover:bg-hover active:bg-pressed',
         disabled && 'opacity-35',
       )}
     >
       <View className="min-w-0 shrink">
-        <Text role="control" tone="muted" numberOfLines={1}>
+        <Text
+          role="control"
+          tone={Platform.OS === 'web' ? 'muted' : 'neutral'}
+          numberOfLines={1}
+        >
           {label}
         </Text>
       </View>
-      <Icon name="chevron-up-down" size="sm" tone="muted" />
+      {Platform.OS === 'web' && (
+        <Icon name="chevron-up-down" size="sm" tone="muted" />
+      )}
       <AgentModelTrailing configuration={configuration} wide={false} />
     </Pressable>
   );

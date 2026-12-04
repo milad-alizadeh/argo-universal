@@ -120,6 +120,8 @@ Milad decided these on 2026-12-01 (#2794):
 4. Hosted video ships in the first build. It needs a new development build for `react-native-webview`. The phone loads the hosted player lazily (an ADR-0017 exception), so a build without it still plays local video.
 5. Images follow the same rules. A Markdown image or image link on the web draws from its address on the Device, and a local path goes through the same allow-list. Both open in the image lightbox.
 
+Milad amended the image policy on 2026-12-03. An image named in a settled Agent message can refer to a regular file anywhere the Server can read. The Server checks that the message names the destination in Markdown image syntax, a link, or an inline-code path. It identifies the image from its bytes and applies the 20 MiB image limit before serving the Blob through the App's Connection. Other local media references retain the folder rule above. For an online image, the App tries the address first. If that fails, the Server can fetch the public address with the same network checks as link previews and store the verified image as a Blob.
+
 ## Sources
 
 - expo-video: https://docs.expo.dev/versions/latest/sdk/video/

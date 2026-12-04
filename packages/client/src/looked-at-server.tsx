@@ -5,13 +5,19 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type * as React from 'react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import type { Connection, OpenConnection } from '#features/connection';
 import { ConnectionContext, holdCacheOnline } from '#features/connection';
 import { TRPCProvider, useTRPC } from '#features/connection';
 import { FullToolOutputProvider } from '#features/feed';
-import type { AppServer, ServerConnections } from '#features/servers';
+import {
+  type AnotherServerProps,
+  type AppServer,
+  type ServerConnections,
+  ServerConnectionsContext,
+  useAppServers,
+} from '#features/servers';
 import { ServerScopeProvider } from '#lib/product/server-scope';
 import {
   createServerQueryClient,
@@ -48,6 +54,41 @@ export function LookedAtServer(
       {props.children}
     </ConnectionProviders>
   );
+}
+
+/*
+ * Another Server the App holds, read beside the one it is looking at, as the Sessions list reads every Server's
+ * Sessions (ADR-0022). Its own query client keeps its answers apart from the looked-at Server's. The looked-at Server
+ * alone drives the cache's online flag and writes the Device copy, so this one touches neither.
+ */
+export function AnotherServer({
+  serverId,
+  children,
+}: AnotherServerProps): React.JSX.Element | null {
+  const [queryClient] = useState(() => createServerQueryClient(serverId));
+  const held = useHeldServer(serverId);
+
+  if (!held) return null;
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TRPCProvider
+        trpcClient={held.connection.client}
+        queryClient={queryClient}
+      >
+        <ServerContexts {...held}>{children}</ServerContexts>
+      </TRPCProvider>
+    </QueryClientProvider>
+  );
+}
+
+// A Server the App holds and the Connection it opened to it; none once the App lets it go.
+function useHeldServer(serverId: string): LookedAtConnection | undefined {
+  const { servers } = useAppServers();
+  const connection = useContext(ServerConnectionsContext).get(serverId);
+  const server = servers.find(({ id }) => id === serverId);
+
+  return server && connection ? { server, connection } : undefined;
 }
 
 // TanStack's React Native recipe: a phone has no tab focus, so the App's foreground state stands in for it.

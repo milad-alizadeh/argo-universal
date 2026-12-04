@@ -1,4 +1,5 @@
 import { Icon } from '@repo/kit/primitives/content/icon';
+import { Text } from '@repo/kit/primitives/content/text';
 import { ListItemInert } from '@repo/kit/primitives/lists/list-item';
 import { Pill } from '@repo/kit/primitives/status/pill';
 import type * as React from 'react';
@@ -16,7 +17,7 @@ import type { MoreEntry } from './session-row-more';
 
 export type { SessionRowMetadataProps } from './session-row-metadata-props';
 
-// One part of a Regular row's meta line: how the line draws it, and how "+N" lists it once it no longer fits.
+// One part of a Session row's meta line: how the line draws it, and how "+N" lists it once it no longer fits.
 export interface MetaPart {
   line: React.ReactElement;
   entry: MoreEntry;
@@ -132,9 +133,28 @@ function runningParts(props: SessionRowMetadataProps): MetaPart[] {
   ];
 }
 
+function serverPart({ session }: SessionRowMetadataProps): MetaPart[] {
+  const text = session.remoteServerName;
+
+  if (!text) return [];
+
+  const leading = <Icon name="computer" />;
+
+  return [
+    inertPart(
+      { key: 'server-device', text, leading },
+      <View className="flex-row items-center gap-1">
+        {leading}
+        <Text tone="muted">{text}</Text>
+      </View>,
+    ),
+  ];
+}
+
 // The Change, or else the Checkout's totals, leads the active Background Task and Agent counts; the Plugins' items follow them on the line.
 export function argoMetaParts(props: SessionRowMetadataProps): MetaPart[] {
   return [
+    ...serverPart(props),
     ...pullRequestPart(props),
     ...changesPart(props),
     ...runningParts(props),

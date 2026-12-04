@@ -5,17 +5,19 @@ import type {
 } from '@repo/contracts';
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { Icon } from '@repo/kit/primitives/content/icon';
-import { Text } from '@repo/kit/primitives/content/text';
+import { List, phonesGrouped } from '@repo/kit/primitives/lists/list';
+import { ListItem } from '@repo/kit/primitives/lists/list-item';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
 import { useClock } from '@repo/kit/use-clock';
 import type { ReactElement, ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
 import {
   runGroupState,
   runIsActive,
   runStatusLabel,
   runStatusTone,
 } from './run-status';
+
+export const runsIcon = 'terminal';
 
 type RunGroupControls = {
   status: RunDefaultGroup;
@@ -30,8 +32,8 @@ export interface WorkbenchRunsProps {
   onStop: (name: string) => void;
   defaultGroup?: RunGroupControls;
   now?: number;
+  selectedRun?: string;
   shells?: WorkbenchShells;
-  compact?: boolean;
 }
 
 type WorkbenchShells = {
@@ -40,7 +42,10 @@ type WorkbenchShells = {
   onNew?: () => void;
 };
 
-export type SessionRuns = Omit<WorkbenchRunsProps, 'onOpen' | 'shells'> & {
+export type SessionRuns = Omit<
+  WorkbenchRunsProps,
+  'onOpen' | 'selectedRun' | 'shells'
+> & {
   draft?: { pending: boolean; onPress: () => void };
   shells?: readonly ShellTerminal[];
   openShell?: (opened: (shell: ShellTerminal) => void) => void;
@@ -60,7 +65,7 @@ export type SessionRuns = Omit<WorkbenchRunsProps, 'onOpen' | 'shells'> & {
 
 type RowProps = Pick<
   WorkbenchRunsProps,
-  'onOpen' | 'onStart' | 'onStop' | 'compact'
+  'onOpen' | 'onStart' | 'onStop' | 'selectedRun'
 > & {
   run: RunConfigurationRow;
   now: number;
@@ -70,53 +75,44 @@ type RowProps = Pick<
 function RunRow({
   run,
   now,
-  compact,
   onOpen,
   onStart,
   onStop,
+  selectedRun,
 }: RowProps): ReactElement {
   const { name, port, status } = run;
   const active = runIsActive(run);
   const label = runStatusLabel(run, now, status === 'starting');
+  const detail = port === null ? label : `${label} · :${port}`;
 
   return (
-    <View className="flex-row items-center gap-1">
-      <Pressable
-        role="button"
-        accessibilityLabel={`Open ${name} Terminal`}
-        accessibilityHint={label}
-        onPress={() => onOpen(name)}
-        className="min-w-0 flex-1 flex-row items-center gap-2 rounded-control px-1 py-2 web:hover:bg-hover"
-      >
-        <StatusDot tone={runStatusTone[status]} size="sm" />
-        <View className="min-w-0 shrink">
-          <Text numberOfLines={1}>{name}</Text>
-        </View>
-        <Text role="secondary" tone="muted" numberOfLines={1}>
-          {port === null ? label : `${label} · :${port}`}
-        </Text>
-      </Pressable>
-      <RunAction
-        name={name}
-        active={active}
-        compact={compact}
-        onStart={() => onStart(name)}
-        onStop={() => onStop(name)}
-      />
-    </View>
+    <ListItem
+      title={name}
+      subtitle={detail}
+      leading={<Icon name={runsIcon} tone="muted" />}
+      selected={selectedRun === undefined ? undefined : selectedRun === name}
+      accessibilityLabel={`Open ${name} Terminal, ${detail}`}
+      onPress={() => onOpen(name)}
+      trailingAccessories={
+        <RunAction
+          name={name}
+          active={active}
+          onStart={() => onStart(name)}
+          onStop={() => onStop(name)}
+        />
+      }
+    />
   );
 }
 
 function RunAction({
   name,
   active,
-  compact,
   onStart,
   onStop,
 }: {
   name: string;
   active: boolean;
-  compact?: boolean;
   onStart: () => void;
   onStop: () => void;
 }): ReactElement {
@@ -124,8 +120,8 @@ function RunAction({
     <IconButton
       accessibilityLabel={active ? `Stop ${name}` : `Start ${name}`}
       icon={active ? 'stop' : 'play'}
-      variant={active ? 'ghost' : 'primary'}
-      size={compact ? 'lg' : 'sm'}
+      variant="ghost"
+      size="sm"
       onPress={active ? onStop : onStart}
     />
   );
@@ -134,72 +130,29 @@ function RunAction({
 function GroupRow({
   status,
   runs,
-  compact,
   onStart,
   onStop,
 }: RunGroupControls & {
   runs: readonly RunConfigurationRow[];
-  compact?: boolean;
 }): ReactElement {
   const { name, members, readyCount, url } = status;
 
   const { active, status: state } = runGroupState(status, runs);
 
-  return (
-    <View className="flex-row items-center gap-1">
-      <View className="min-w-0 flex-1 gap-1 px-1 py-2">
-        <View className="min-w-0 flex-row items-center gap-2">
-          <StatusDot tone={runStatusTone[state]} size="sm" />
-          <View className="min-w-0 shrink">
-            <Text numberOfLines={1}>{name}</Text>
-          </View>
-          <Text role="secondary" tone="muted" numberOfLines={1}>
-            {readyCount} of {members.length} ready
-          </Text>
-        </View>
-        {url && (
-          <Text role="secondary" tone="muted" numberOfLines={1}>
-            {url}
-          </Text>
-        )}
-      </View>
-      <RunAction
-        name={`${name} group`}
-        {...{ active, compact, onStart, onStop }}
-      />
-    </View>
-  );
-}
+  const progress = `${readyCount} of ${members.length} ready`;
+  const detail = url ? `${progress} · ${url}` : progress;
 
-function ShellRows({ rows, onOpen, onNew }: WorkbenchShells): ReactElement {
   return (
-    <>
-      {rows.map((shell) => (
-        <Pressable
-          key={shell.id}
-          role="button"
-          accessibilityLabel={`Open ${shell.name} shell`}
-          onPress={() => onOpen(shell)}
-          className="min-w-0 flex-row items-center gap-2 rounded-control px-1 py-2 web:hover:bg-hover"
-        >
-          <Icon name="terminal" tone="muted" />
-          <Text numberOfLines={1}>{shell.name}</Text>
-          <View className="min-w-0 flex-1">
-            <Text role="secondary" tone="muted" numberOfLines={1}>
-              {shell.cwd}
-            </Text>
-          </View>
-        </Pressable>
-      ))}
-      {onNew && (
-        <IconButton
-          accessibilityLabel="New Terminal"
-          icon="terminal"
-          onPress={onNew}
-          variant="ghost"
-        />
-      )}
-    </>
+    <ListItem
+      title={name}
+      subtitle={detail}
+      multiline
+      accessibilityLabel={`${name}, ${detail}`}
+      leading={<StatusDot tone={runStatusTone[state]} />}
+      trailingAccessories={
+        <RunAction name={`${name} group`} {...{ active, onStart, onStop }} />
+      }
+    />
   );
 }
 
@@ -216,14 +169,30 @@ export function WorkbenchRuns({
   );
 
   return (
-    <View className={actions.compact ? 'px-2' : undefined}>
+    <List appearance="plain" onPhones={phonesGrouped} fit>
       {defaultGroup && defaultGroup.status.members.length > 0 && (
-        <GroupRow {...defaultGroup} runs={runs} compact={actions.compact} />
+        <GroupRow {...defaultGroup} runs={runs} />
       )}
       {runs.map((run) => (
         <RunRow key={run.name} run={run} now={clock} {...actions} />
       ))}
-      {shells && <ShellRows {...shells} />}
-    </View>
+      {shells?.rows.map((shell) => (
+        <ListItem
+          key={shell.id}
+          title={shell.name}
+          subtitle={shell.cwd}
+          leading={<Icon name="terminal" tone="muted" />}
+          accessibilityLabel={`Open ${shell.name}`}
+          onPress={() => shells.onOpen(shell)}
+        />
+      ))}
+      {shells?.onNew && (
+        <ListItem
+          title="New Terminal"
+          leading={<Icon name="terminal" />}
+          onPress={shells.onNew}
+        />
+      )}
+    </List>
   );
 }

@@ -26,6 +26,7 @@ import {
   readSessionChanges,
   type SessionSources,
 } from '../sessions';
+import type { Simulators } from '../simulators';
 import type { SystemDeps } from '../system';
 import {
   createFeedSources,
@@ -53,6 +54,7 @@ export type AppRouterDeps = SessionSources &
     plugins: PluginsRouterDeps;
     conversation: ConversationsPort;
     runs: Runs;
+    simulators: Simulators;
     chartPreview: ChartPreview;
     operationWaitClock?: OperationWaitClock;
   };

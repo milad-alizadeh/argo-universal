@@ -164,9 +164,9 @@ Then('Back returns to the Sessions list', async ({ page }): Promise<void> => {
     // A phone shows the list as the page, a wide Frame in its sidebar.
     page.getByRole('heading', { name: 'Sessions', exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('No Sessions yet.', { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByTestId('sessions-scroll').getByTestId('session-row-surface'),
+  ).toBeVisible();
 });
 
 Given(

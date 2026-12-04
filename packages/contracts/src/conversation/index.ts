@@ -7,6 +7,8 @@ export * from './options';
 
 export * from './devices';
 
+export * from './diagnostics';
+
 // How far a running Conversation has come: the Conversation provider has the App's offer and answered, then reports the Conversation joined.
 export const ConversationPhase = z.enum(['connecting', 'connected']);
 
@@ -165,10 +167,23 @@ export const ConversationEndInput = z.strictObject({
 
 export type ConversationEndInput = z.infer<typeof ConversationEndInput>;
 
+// The longest reason an App gives for a call that never connected.
+const failureLimit = 500;
+
 // If the App is discarding a late answer, only the Conversation that sent it should end.
 export const ConversationAppEndInput = ConversationEndInput.extend({
   conversationId: z.string().min(1).optional(),
+  failure: z
+    .string()
+    .min(1)
+    .max(failureLimit)
+    .optional()
+    .describe(
+      "Why the App's voice could not connect; ends the Conversation as failed with this as its Notice.",
+    ),
 });
+
+export type ConversationAppEndInput = z.infer<typeof ConversationAppEndInput>;
 
 export const ConversationEndOutput = z.strictObject({ ended: z.boolean() });
 

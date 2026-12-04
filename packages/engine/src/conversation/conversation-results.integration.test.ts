@@ -45,6 +45,21 @@ const askAndWaitForEnd = async (work: ConversationWork): Promise<void> => {
 const afterSilence = { timeout: heldSpeechTiming.silenceMs + 2000 };
 
 describe('what the Agent says goes back to the voice', () => {
+  it.each(['[COMPLETE] All green', 'All green'])(
+    'sends the answer to a voice Prompt while the voice turn is still open (%s)',
+    async (message) => {
+      const work = await startConversationWork([
+        { prompt: job, messages: [message] },
+      ]);
+
+      await work.start();
+      work.provider.call.emit({ type: 'speaking', speaking: true });
+      work.provider.call.requestWork('r1', job);
+
+      await expect.poll(() => spoken(work)).toContain('All green');
+    },
+  );
+
   it('advances an interview on transcribed short answers, even when the voice skips the hand-over', async () => {
     const work = await startConversationWork([
       {

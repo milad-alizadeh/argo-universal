@@ -15,7 +15,6 @@ import {
   type UserRun,
   type SessionRun,
   type NativeStartImplementations,
-  type NewSessionId,
   type OperationImplementations,
   type OperationResult,
   type OperationRunResult,
@@ -39,8 +38,9 @@ import {
 import { parseResult, validateParams } from './params';
 import type { createRunStarts } from './runs';
 import { sessionOnly } from './session-only';
-import type { PromptChains, SessionScope } from './session-scope';
+import type { SessionScope } from './session-scope';
 import type { SessionCaller } from './session-tokens';
+import type { createSimulatorInput } from './simulators';
 import { sessionStarts } from './start-from-session';
 
 export type { AppRun, UserRun, SessionRun } from './implementations';
@@ -50,10 +50,11 @@ type SessionContext = { caller: SessionCaller; call: SessionOperationCall };
 type RunnerPorts = {
   archive: OperationArchive;
   appRunStarts: ReturnType<typeof createRunStarts>;
+  // The App's taps are a person's.
+  appSimulatorInput: ReturnType<typeof createSimulatorInput>;
   requireClearTarget: (sessionId: string) => void;
   scope: SessionScope;
   directory: SessionDirectory;
-  chains: PromptChains;
   screenSight: ScreenSight;
 };
 
@@ -70,6 +71,7 @@ export class OperationRunner {
     this.app = {
       ...implementations,
       ...this.ports.appRunStarts,
+      ...this.ports.appSimulatorInput,
       'session.archive': this.ports.archive.app,
       ...eachNativeStart((id, params) =>
         acceptedResult(this.native[id](params, userOrigin)),
@@ -92,14 +94,11 @@ export class OperationRunner {
   private runApp<Id extends OperationId>(
     run: AppRun<Id>,
   ): Promise<OperationResult<Id>> {
-    this.ports.chains.clearedByUser(run);
-
     return this.app[run.id](run.params, run.connectionSignal);
   }
   private async runUser(run: UserRun): Promise<OperationRunResult> {
     const { id, params, admission } = run;
     await this.requireCliPermission(run);
-    this.ports.chains.clearedByUser(run);
 
     if (!isNativeStartOperation(id))
       return answer(await this.invoke(id, params));
@@ -133,7 +132,7 @@ export class OperationRunner {
     return answer(result);
   }
   private invokeSession(context: SessionContext): SessionInvoke {
-    const implementations: CallerImplementations<[NewSessionId]> = {
+    const implementations: CallerImplementations = {
       ...this.plain,
       ...sessionOnly(this.ports.screenSight, context.caller),
       'session.archive': this.ports.archive.forSession(
@@ -143,8 +142,8 @@ export class OperationRunner {
       ...sessionStarts(context, this.ports.directory, this.native),
     };
 
-    return async ({ id, params }, start = {}) =>
-      parseResult(id, await implementations[id](params, start));
+    return async ({ id, params }) =>
+      parseResult(id, await implementations[id](params));
   }
   private async invoke<Id extends PlainOperationId>(
     id: Id,

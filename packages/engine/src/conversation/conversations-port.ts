@@ -1,4 +1,6 @@
 import type {
+  ConversationAppEndInput,
+  ConversationDiagnostics,
   ConversationEndOutput,
   ConversationStartInput,
   ConversationStartOutput,
@@ -12,12 +14,13 @@ import type { VoiceChoicesPort } from './voice-choices';
 
 // What the App and Operations ask of the Conversation: start it, end it, read it, watch it.
 export interface ConversationsPort {
+  diagnostics: (input: ConversationDiagnostics, signal: AbortSignal) => void;
   status: () => Promise<ConversationStatus>;
   start: (
     input: ConversationStartInput,
     connection?: AbortSignal,
   ) => Promise<ConversationStartOutput>;
-  end: (sessionId?: string, conversationId?: string) => ConversationEndOutput;
+  end: (input: ConversationAppEndInput) => ConversationEndOutput;
   // An Agent ends its Session's call; refused when the Session has no call.
   hangUp: (sessionId?: string) => ConversationEndOutput;
   watch: (

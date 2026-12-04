@@ -11,12 +11,11 @@ import type { z } from 'zod';
 import { createAgentMessageReader } from '../feed';
 import { archiveSession, unarchiveSession } from './archive/archive-commands';
 import { readSessionChanges, readSessionDiff } from './change-readers';
-import { applySessionConfig } from './configuration';
+import { applySessionConfig, listSlashCommands } from './configuration';
 import type { SessionList } from './list/session-list';
 import { namedParam } from './named-param';
 import type { OpenSessions } from './open-sessions';
 import { closeFollowThrough } from './orchestration/result-store';
-import { confirmSkill, offerSkill } from './orchestration/skill';
 import { managePromptQueue, submitAppPrompt } from './queue-commands';
 import { createSessionAgentReader, listSessionBranches } from './readers';
 import { restartSession } from './restart/restart-session';
@@ -76,8 +75,6 @@ const actImplementations = (
 ): Pick<SessionOperationImplementations, Exclude<ActId, ScheduleId>> => ({
   ...queueImplementations(sources),
   'session.handoff': ({ sessionId }) => handoffSession(sources, sessionId),
-  'session.offerSkill': (input) => offerSkill(sources, input),
-  'session.confirmSkill': (input) => confirmSkill(sources, input),
   'session.closeFollowThrough': async ({ sessionId }) => {
     sources.open.admit();
 
@@ -153,6 +150,8 @@ const rowReads = (
   'session.diff': (input) => readSessionDiff(sources, input),
   'session.changes': (input) => readSessionChanges(sources, input),
   'session.listBranches': (input) => listSessionBranches(sources, input),
+  'session.listSlashCommands': (input, connectionSignal) =>
+    listSlashCommands(sources, input, connectionSignal),
 });
 
 // A thin Session handler (ADR-0016 §10): the Session configuration module checks and applies the choice.
@@ -171,10 +170,15 @@ async function configureSession(
 
 function queueImplementations(
   sources: SessionHandlerSources,
-): Pick<SessionOperationImplementations, 'session.queue' | 'session.submit'> {
+): Pick<
+  SessionOperationImplementations,
+  'session.queue' | 'session.submit' | 'session.resumeQueue'
+> {
   return {
     'session.queue': (input, connectionSignal) =>
       managePromptQueue(sources, input, connectionSignal),
+    'session.resumeQueue': ({ sessionId }) =>
+      managePromptQueue(sources, { sessionId, command: { action: 'resume' } }),
     'session.submit': (input) => submitAppPrompt(sources, input),
   };
 }

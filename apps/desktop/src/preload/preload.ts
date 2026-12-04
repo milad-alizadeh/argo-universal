@@ -12,6 +12,7 @@ import { productCompatibility } from '@repo/contracts/product-identity';
  * https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
  */
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
+import { pairingChannel } from './pairing-channel';
 
 // Page zoom resizes the CSS viewport, while native traffic lights keep their size.
 function reportBandHeight(): void {
@@ -81,6 +82,7 @@ ipcRenderer.on('links:open', (_event, link: string): void => {
 // ADR-0002 permits native sharing of text and URLs alongside window controls and system symbols.
 const desktopBridge = {
   serverUrl,
+  pairing: pairingChannel,
   chooseProjectFolder:
     process.platform === 'darwin'
       ? (): Promise<string | null> =>

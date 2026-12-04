@@ -36,8 +36,8 @@ function entryKind(entry: SessionsListEntry): SessionsListEntry['kind'] {
 
 const fillStyle = { minHeight: 0 };
 
-// A Regular row and the 8 below it; a Compact row is one line.
-const estimatedItemSize = { regular: 80, compact: 38 } as const;
+// A Session row and its spacing below.
+const estimatedItemSize = 80;
 
 const listBehaviour = {
   testID: 'sessions-scroll',
@@ -89,7 +89,7 @@ interface ListChrome {
 function listChrome(props: SessionsListProps): ListChrome {
   return {
     empty: <EmptySessionsList query={props.query} view={props.view} />,
-    estimatedItemSize: estimatedItemSize[props.view.layout],
+    estimatedItemSize,
   };
 }
 
@@ -110,12 +110,7 @@ function sessionListSection(
 
 type SessionListOptions = Pick<
   React.ComponentProps<typeof List<SessionsListEntry>>,
-  | 'appearance'
-  | 'density'
-  | 'getSectionKey'
-  | 'onPhones'
-  | 'padding'
-  | 'paddingTop'
+  'appearance' | 'getSectionKey' | 'onPhones' | 'padding' | 'paddingTop'
 >;
 
 function sessionListOptions(
@@ -124,7 +119,7 @@ function sessionListOptions(
   sidebar: boolean,
 ): SessionListOptions {
   return {
-    ...sessionsListLook(props.view.layout, held ? 'inset' : 'padded'),
+    ...sessionsListLook(held ? 'inset' : 'padded'),
     ...(sidebar && { onPhones: undefined }),
     getSectionKey: sessionListSection(props),
     paddingTop: searchesAsOneList(props)
@@ -155,11 +150,11 @@ function listRows({
   return rows;
 }
 
-type TreeListProps = SessionsListProps & { treeDrawn: boolean };
-
-export function SessionsListContent(props: TreeListProps): React.JSX.Element {
+export function SessionsListContent(
+  props: SessionsListProps,
+): React.JSX.Element {
   const scrolling = useScrolling();
-  const rows = useListRows(props, props.treeDrawn);
+  const rows = useListRows(props);
   const selection = useSessionsSelection(props);
 
   return (

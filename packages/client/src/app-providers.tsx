@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { type ReactNode, useMemo, useSyncExternalStore } from 'react';
 import {
+  AnotherServerContext,
   createServersStore,
   type OpenServerConnection,
   type ServerConnections,
@@ -12,7 +13,7 @@ import {
   useRememberConnected,
   useServerConnections,
 } from '#features/servers';
-import { LookedAtServer } from './looked-at-server';
+import { AnotherServer, LookedAtServer } from './looked-at-server';
 import { serversStoreHooks } from './servers-store-hooks';
 
 export interface AppProvidersProps {
@@ -67,7 +68,9 @@ function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
   return (
     <ServersContext.Provider value={{ ...servers, ...serversActions(store) }}>
       <ServerConnectionsContext.Provider value={connections}>
-        {servers.read ? shown({ servers, connections, ...props }) : null}
+        <AnotherServerContext.Provider value={AnotherServer}>
+          {servers.read ? shown({ servers, connections, ...props }) : null}
+        </AnotherServerContext.Provider>
       </ServerConnectionsContext.Provider>
     </ServersContext.Provider>
   );

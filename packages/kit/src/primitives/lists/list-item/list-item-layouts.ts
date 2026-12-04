@@ -12,6 +12,7 @@ const sidebarPressLayouts = {
  * (list-item-tree-lanes.ts).
  */
 export const pressLayouts = {
+  workbench: 'w-full flex-row items-start gap-2 px-2 py-2',
   row: 'w-full flex-row items-start gap-4 px-4 py-4 wide:px-5',
   // A compact List's row (Paper "Issue row"): one 36-tall line, 10 in from its edges, its lanes 8 apart.
   compact: 'w-full min-h-9 flex-row items-center gap-2 px-2.5',
@@ -26,6 +27,7 @@ export type PressLayout = keyof typeof pressLayouts;
 const controlLine = 'flex-wrap gap-y-2';
 
 export const controlLines = {
+  workbench: controlLine,
   row: controlLine,
   compact: controlLine,
   tray: controlLine,

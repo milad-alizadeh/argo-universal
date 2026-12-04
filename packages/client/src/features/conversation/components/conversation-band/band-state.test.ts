@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandLookOf } from './band-state';
+import { bandStateOf } from './band-state';
 
 const call = {
   state: 'listening',
@@ -7,41 +7,23 @@ const call = {
   microphoneMuted: false,
 } as const;
 
-describe('what the band shows of a call', () => {
-  it('says each state in its own word, with the timer once the call is up', () => {
-    expect(bandLookOf(call)).toMatchObject({
-      state: 'listening',
-      label: 'Listening',
-      timer: true,
-    });
-    expect(bandLookOf({ ...call, state: 'talking' })).toMatchObject({
-      state: 'talking',
-      label: 'Talking',
-    });
-    expect(bandLookOf({ ...call, state: 'thinking' })).toMatchObject({
-      state: 'thinking',
-      label: 'Thinking',
-    });
-    expect(bandLookOf({ ...call, state: 'none' })).toMatchObject({
-      state: 'connecting',
-      label: 'Connecting…',
-      timer: false,
-    });
+describe('what the row waveform shows of a Conversation', () => {
+  it('draws each state with its own motion', () => {
+    expect(bandStateOf(call)).toBe('listening');
+    expect(bandStateOf({ ...call, state: 'talking' })).toBe('talking');
+    expect(bandStateOf({ ...call, state: 'thinking' })).toBe('thinking');
+    expect(bandStateOf({ ...call, state: 'none' })).toBe('connecting');
   });
 
   it('puts a muted microphone before what the call is doing, and trouble before both', () => {
     expect(
-      bandLookOf({ ...call, state: 'talking', microphoneMuted: true }),
-    ).toMatchObject({ state: 'muted', label: 'Mic off', tone: 'danger' });
+      bandStateOf({ ...call, state: 'talking', microphoneMuted: true }),
+    ).toBe('muted');
     expect(
-      bandLookOf({ ...call, microphoneMuted: true, trouble: 'reconnecting' }),
-    ).toMatchObject({
-      state: 'reconnecting',
-      label: 'Reconnecting…',
-      timer: true,
-    });
-    expect(
-      bandLookOf({ ...call, trouble: 'microphone-blocked' }),
-    ).toMatchObject({ state: 'blocked', label: 'Mic blocked', tone: 'danger' });
+      bandStateOf({ ...call, microphoneMuted: true, trouble: 'reconnecting' }),
+    ).toBe('reconnecting');
+    expect(bandStateOf({ ...call, trouble: 'microphone-blocked' })).toBe(
+      'blocked',
+    );
   });
 });

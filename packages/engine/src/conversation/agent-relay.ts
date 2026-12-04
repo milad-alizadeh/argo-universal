@@ -1,7 +1,9 @@
 import { withVoiceInstruction } from '../feed';
 import { AgentWords } from './agent-words';
 import type { RelayCall, VoiceSay } from './conversation-types';
+import { HeldSpeech } from './held-speech';
 import { PersonTurns, type PersonWords } from './person-turns';
+import type { ConversationProviderEvent } from './provider';
 import { relayWords } from './relay-words';
 import { SentPrompts, type SentPrompt } from './sent-prompts';
 import type {
@@ -67,6 +69,7 @@ export class AgentRelay {
   private readonly prompts = new SentPrompts();
   private readonly permission = new WaitingPermission();
   private readonly words: AgentWords;
+  private readonly held: HeldSpeech;
   private readonly spoken: SpokenConsent;
   private readonly turns = new PersonTurns();
   private closed = false;
@@ -78,7 +81,10 @@ export class AgentRelay {
     private readonly call: RelayCall,
     private readonly reports: RelayReports,
   ) {
-    this.words = new AgentWords(reports.speak);
+    this.held = new HeldSpeech(reports.speak);
+    this.words = new AgentWords((say, handedOver) =>
+      this.held.say(say, handedOver),
+    );
     this.spoken = new SpokenConsent({
       sessions,
       sessionId: call.sessionId,
@@ -151,6 +157,14 @@ export class AgentRelay {
     return ordered;
   }
 
+  public hearSpeech(event: ConversationProviderEvent): void {
+    this.held.heard(event);
+  }
+
+  public say(say: VoiceSay): void {
+    this.held.say(say);
+  }
+
   public personSaid(words: PersonWords): void {
     this.turns.heard(words);
   }
@@ -190,6 +204,7 @@ export class AgentRelay {
   public close(): void {
     this.closed = true;
     this.spoken.close();
+    this.held.close();
   }
 
   // Sends the Agent a Prompt and answers with what the voice is told of where it landed.

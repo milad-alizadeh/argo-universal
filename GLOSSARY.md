@@ -88,10 +88,6 @@ _Avoid_: Actor, principal, user (for an Agent)
 An Operation's read or write classification. Its permission policy determines whether a caller can run it, must ask, or must use an authenticated App action.
 _Avoid_: Permission level, risk level
 
-**Prompt chain**:
-How many Prompts stand behind the one a Session is serving: the user's Prompt is 0, and a Prompt an Agent sends from its Turn is one more than the Prompt that started that Turn. Sessions in one Project prompt each other without asking, and past ten the call is `confirm`, so no cascade runs on forever with no user in it.
-_Avoid_: Prompt depth, delegation depth (the cap on which Sessions exist), Hook chain
-
 **Screen link**:
 A typed link to a Screen on one Server, such as `argo://open/<Server id>/session/<Session id>`, or `/open/...` on the web's own origin. It names a destination by stable ids, never by an address of the App's routes, and only navigates: it never prompts, pairs, grants access or runs an Operation. The `app.open` Operation sends a destination to the one desktop App on the Server Device and answers `delivered` or `not_opened`; `delivered` never claims the Screen opened.
 _Avoid_: Deep link (for the typed form), URL scheme, route
@@ -335,6 +331,10 @@ _Avoid_: Dev server, process, job, Background Task
 An interactive terminal that runs in a Checkout on the Server Device: a Run's own, or a shell a person opened. Each one is an Inspector tab.
 _Avoid_: Shell (that was the old name for a Background Task), console, PTY
 
+**Simulator**:
+A device Argo's Server Device runs for a Checkout's app, shown as an Inspector tab or a phone's full-screen view: an iOS Simulator today, iPhone or iPad. Shutting a Simulator down is never a Run's Stop. A person's touch takes input from the Agent until they hand it back.
+_Avoid_: Emulator, preview pane, device (alone), simulator toggle
+
 **Change**:
 One line of work in a Session, named by its branch, at one of five stages: Working, Branch, Open, Merged or Closed. A Session can have several at once.
 _Avoid_: PR, pull request, diff, branch (for the work)
@@ -412,7 +412,7 @@ A Session configuration choice made while a Turn runs, held and sent to the Agen
 _Avoid_: Pending option, queued config
 
 **Slash command**:
-A command or skill the Agent offers, named in a prompt as `/name` with optional arguments. Argo has two of its own, `/clear` and `/reload`, which act on the Session's Agent session and never reach the Agent; the Agent's own wins a name both have.
+A command or skill the Agent offers, named in a prompt as `/name` with optional arguments. Argo has two of its own, `/clear` and `/reload`, which act on the Session's Agent session and never reach the Agent; the Agent's own wins a name both have. An Agent may begin its own Prompt to a Session with one, which runs as the person's would (ADR-0012); `session.listSlashCommands` lists them, the repository's skills among them.
 _Avoid_: Command (alone), shortcut, action
 
 **Composer suggestion**:
@@ -468,7 +468,7 @@ A service or local model that runs a Conversation.
 _Avoid_: Voice provider, realtime provider, voice backend
 
 **Screen sight**:
-Letting an Agent or the voice of a Voice call see the person's whole screen as one still picture, taken by the desktop App when asked. Nothing asks the person before a capture. Off until the person turns it on for the Device, shown to the person as one Notice, and never stored. The person reads it as "Screen sharing", the label of its switch on the Agent access page; "Screen sight" is the term in code and docs.
+Letting an Agent or the voice of a Voice call see the Server Device’s whole screen as one still picture, taken by the desktop App when asked. An Agent can also ask for one picture of the foreground Argo window on a selected iOS or Android Paired Device. Nothing asks the person before a capture. Off until the person turns it on for the Device, shown to the person as one Notice, and never stored. The person reads it as "Screen sharing", the label of its switch on the Agent access page; "Screen sight" is the term in code and docs.
 _Avoid_: Screen share, screen capture, screenshot (for the feature; `app.screenshot` is the Operation); "Screen sight" in any text the person reads
 
 **Stored Turn**:
@@ -577,7 +577,7 @@ A point where the Agent condensed the Session history so that the Session can co
 _Avoid_: Summarisation, context reset
 
 **Unread**:
-A Session whose Feed changed after anyone last saw its end, on any App.
+An idle Session with an Agent message that nobody has seen in its Feed on any App.
 _Avoid_: New, unseen
 
 **Live header**:

@@ -16,6 +16,7 @@ const asked = {
   'session.rename': ['rename session', 'change the session title'],
   'session.archive': ['archive this session', 'archve sesison'],
   'session.unarchive': ['restore an archived session'],
+  'session.resumeQueue': ['resume delegated results', 'unpause the queue'],
   'session.list': ['list sessions', 'sesion list', 'listsessions'],
   'session.diff': ['show the diff'],
   'session.changes': ['which files changed'],

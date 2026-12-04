@@ -16,7 +16,9 @@ interface TrailState {
 }
 
 // What one frame does to the trail: the notes it adds.
-type Reading = (state: TrailState) => string[];
+type TrailNote = { note: string; closure?: true };
+
+type Reading = (state: TrailState) => TrailNote[];
 
 const started =
   ({ session }: { session: { expires_at: number } }): Reading =>
@@ -33,12 +35,17 @@ const usageLimit =
     if (limit.status === state.limitStatus) return [];
     state.limitStatus = limit.status;
 
-    return [`usage limit ${JSON.stringify(limit)}`];
+    return [{ note: `usage limit ${JSON.stringify(limit)}` }];
   };
 
 const asSent =
   ({ type, ...rest }: { type: string }): Reading =>
-  () => [`${type} ${JSON.stringify(rest)}`];
+  () => [
+    {
+      note: `${type} ${JSON.stringify(rest)}`,
+      ...(type === 'session.closed' && { closure: true }),
+    },
+  ];
 
 const readings = z.union([
   z
@@ -74,7 +81,7 @@ export class LinkTrail {
   };
 
   // The notes one text frame adds; most frames add none.
-  public read(frame: string): string[] {
+  public read(frame: string): TrailNote[] {
     return readingOf(frame)?.(this.state) ?? [];
   }
 

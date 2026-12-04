@@ -37,10 +37,9 @@ export function ItemProgress({
 }: Required<Pick<ListItemProps, 'progress'>> &
   Pick<ListItemProps, 'sidebar'> & { inset: InsetLane }): ReactElement {
   const tree = useTreeRow();
-  const { treeDrawn, compactSidebarRows } = useListLook();
+  const { treeDrawn, compact } = useListLook();
 
-  const depth =
-    sidebar && treeDrawn && !compactSidebarRows ? (tree?.depth ?? 0) : 0;
+  const depth = sidebar && treeDrawn && !compact ? (tree?.depth ?? 0) : 0;
 
   const place = barPlace(sidebar, progress.steps, inset);
 

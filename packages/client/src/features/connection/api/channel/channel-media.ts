@@ -28,6 +28,7 @@ export class ChannelMedia {
   // Paths read a part at a time, such as videos, whatever else watches them.
   private readonly inParts = new Set<string>();
   private readonly preloaded = new Set<string>();
+  private readonly failed = new Set<string>();
   private readonly listeners = new Map<string, Set<() => void>>();
 
   public constructor(
@@ -70,7 +71,13 @@ export class ChannelMedia {
     return this.store.find(path) ?? '';
   }
 
+  public failedFor(path: string): boolean {
+    return this.failed.has(path);
+  }
+
   private abandon(path: string): void {
+    this.failed.delete(path);
+
     if (this.preloaded.has(path)) return;
     this.reading.get(path)?.abort();
     this.reading.delete(path);
@@ -87,14 +94,26 @@ export class ChannelMedia {
     try {
       await this.fetchAndKeep(path, reading.signal);
       this.reading.delete(path);
+      this.failed.delete(path);
       this.heard(path);
     } catch (cause) {
-      // Forgotten, so the next watcher reads again. A read stopped on purpose is not an error.
-      if (this.reading.get(path) === reading) this.reading.delete(path);
-
-      if (!reading.signal.aborted)
-        console.error(`Could not read ${path} from the Server`, cause);
+      this.reportReadFailure(path, reading, cause);
     }
+  }
+
+  private reportReadFailure(
+    path: string,
+    reading: AbortController,
+    cause: unknown,
+  ): void {
+    // Forgotten, so the next watcher reads again. A read stopped on purpose is not an error.
+    if (this.reading.get(path) === reading) this.reading.delete(path);
+
+    if (reading.signal.aborted) return;
+
+    if (this.listeners.get(path)?.size) this.failed.add(path);
+    this.heard(path);
+    console.error(`Could not read ${path} from the Server`, cause);
   }
 
   private heard(path: string): void {

@@ -38,7 +38,7 @@ export const offeredWith =
   (
     cards: readonly SessionPluginCard[],
     followUpsAvailable = false,
-    terminals?: Pick<SessionItems, 'runNames' | 'terminalIds'>,
+    terminals?: Pick<SessionItems, 'runNames' | 'terminalIds' | 'simulator'>,
   ) =>
   (work: SessionItems): string[] =>
     offeredSections({ ...work, followUpsAvailable, ...terminals }, cards);

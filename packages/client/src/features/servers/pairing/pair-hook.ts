@@ -8,7 +8,7 @@ import {
   type ServerAddress,
 } from '#features/connection';
 import type { PairDeps, PairFailure } from './pair-with-invite';
-import type { TypedOutcome } from './pair-with-typed-code';
+import type { ConnectionFailure, TypedOutcome } from './typed-verdict';
 
 // Where the Add a Server pages are: reading a code, waiting on the owner, or told how it went.
 export type PairPhase =
@@ -16,7 +16,12 @@ export type PairPhase =
   // The Server is being looked for on the network. A scanned code names it already; a typed code does not, which takes a moment before any Server can be named.
   | { phase: 'looking'; serverName?: string }
   | { phase: 'waiting'; serverName: string }
-  | { phase: 'failed'; serverName: string; outcome: PairFailure; typed?: true };
+  | {
+      phase: 'failed';
+      serverName: string;
+      outcome: PairFailure | ConnectionFailure;
+      typed?: true;
+    };
 
 export interface Read {
   scanned: string;
@@ -87,7 +92,9 @@ const toasts = {
 } as const;
 
 // The endings that have a page of their own are everything the toasts above and a success do not cover.
-const hasPage = (outcome: TypedOutcome): outcome is PairFailure =>
+const hasPage = (
+  outcome: TypedOutcome,
+): outcome is PairFailure | ConnectionFailure =>
   outcome.kind !== 'paired' && !(outcome.kind in toasts);
 
 // Where the page that ended an attempt names its Server, and whether the code was typed.

@@ -24,6 +24,7 @@ import {
 } from '../../../../../mocks/sessions-list/sessions-list-story-context.test.mocks';
 import { SidebarFrame } from '../../../../../mocks/sessions-list/sidebar-frame.test.mocks';
 import { SessionsList } from './sessions-list';
+import { projectWithoutSessions } from './sessions-list-fixtures';
 import { NoSessionsYet } from './sessions-list-rows';
 import { largeSessions, sessionsListProps } from './sessions-list.mocks';
 
@@ -59,7 +60,10 @@ export const ProjectActions: Story = {
     await expect(settings).toBeVisible();
     await expect(newSession).toBeVisible();
     await userEvent.click(settings);
-    await expect(onProjectSettings).toHaveBeenCalledWith(exampleProjectName);
+    await expect(onProjectSettings).toHaveBeenCalledWith(
+      exampleProjectName,
+      sessionsListProps.projects[0]?.id,
+    );
     await userEvent.click(newSession);
     await expect(onNewSession).toHaveBeenCalledWith(
       sessionsListProps.projects[0]?.id,
@@ -71,6 +75,52 @@ export const ProjectActions: Story = {
     await browserUser.hover(heading);
     await userEvent.click(newSession);
     await expect(heading).toHaveAttribute(expandedAttribute, 'false');
+  },
+};
+
+const emptyProjectButton = { name: 'Empty Project' };
+
+const emptyMessage = /No Sessions yet/;
+
+export const EmptyProjectsStartCollapsed: Story = {
+  args: projectWithoutSessions,
+  play: async ({ canvas }) => {
+    const emptyProject = await canvas.findByRole('button', emptyProjectButton);
+
+    const populatedProject = canvas.getByRole('button', {
+      name: exampleProjectName,
+    });
+
+    await expect(populatedProject).toHaveAttribute(expandedAttribute, 'true');
+    await expect(emptyProject).toHaveAttribute(expandedAttribute, 'false');
+    await expect(canvas.queryByText(emptyMessage)).not.toBeInTheDocument();
+  },
+};
+
+export const ExpandEmptyProject: Story = {
+  args: projectWithoutSessions,
+  play: async ({ canvas, userEvent }) => {
+    const emptyProject = await canvas.findByRole('button', emptyProjectButton);
+
+    await userEvent.click(emptyProject);
+    await expect(emptyProject).toHaveAttribute(expandedAttribute, 'true');
+    await expect(await canvas.findByText(emptyMessage)).toBeVisible();
+  },
+};
+
+export const CollapseEmptyProject: Story = {
+  args: projectWithoutSessions,
+  play: async ({ canvas, userEvent }) => {
+    const emptyProject = await canvas.findByRole('button', emptyProjectButton);
+
+    await userEvent.click(emptyProject);
+    await canvas.findByText(emptyMessage);
+
+    await userEvent.click(emptyProject);
+    await expect(emptyProject).toHaveAttribute(expandedAttribute, 'false');
+    await waitFor(() =>
+      expect(canvas.queryByText(emptyMessage)).not.toBeInTheDocument(),
+    );
   },
 };
 

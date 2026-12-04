@@ -26,7 +26,7 @@ export function ImageFrame(props: FrameProps): React.JSX.Element {
   return (
     <View {...state.frame}>
       <LoadedImage {...state.picture} />
-      <ImageError failed={state.failed} />
+      {state.failed && <ImageUnavailable />}
     </View>
   );
 }
@@ -100,9 +100,7 @@ function imageRadius(
   return radii[radius];
 }
 
-function ImageError({ failed }: { failed: boolean }): React.ReactNode {
-  if (!failed) return null;
-
+export function ImageUnavailable(): React.JSX.Element {
   return (
     <View className="absolute inset-0 items-center justify-center">
       <Icon name={brokenImage} tone="muted" />

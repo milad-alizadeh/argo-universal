@@ -1,9 +1,22 @@
 import type { DesktopShare } from './desktop-share';
+import type { DevicePlatform } from './devices/device';
 import type { ScreenCaptureAnswer } from './operations';
 import type { ChartPreviewAnswer, ChartPreviewDraft } from './operations/chart';
 
 export interface DesktopBridge {
   serverUrl: string | null;
+  pairing?: {
+    platform: DevicePlatform;
+    deviceKey(): Promise<string>;
+    connect(
+      address: { host: string; port: number },
+      events: {
+        open(): void;
+        data(bytes: Uint8Array): void;
+        close(message?: string): void;
+      },
+    ): { write(bytes: Uint8Array): void; close(): void };
+  };
   // Native directory selection only; the Server still registers the Project. Cancel returns null.
   chooseProjectFolder?: () => Promise<string | null>;
   share?: (content: DesktopShare) => Promise<void>;

@@ -38,6 +38,13 @@ export interface ComposerConversationElsewhere {
   onOpen: () => void;
 }
 
+interface ComposerConversationEdge {
+  edge?: ReactNode;
+  announcement?: ReactNode;
+  // Reads the current audio level when the web glow draws a frame.
+  level?: () => number;
+}
+
 /*
  * The Composer's voice slot, already resolved by the voice module: the voice button while no call runs and one can
  * start, End while a call connects or runs here, with the mutes once it is connected, or the pointer to a call in
@@ -45,14 +52,12 @@ export interface ComposerConversationElsewhere {
  */
 export type ComposerConversation =
   | { kind: 'start'; onStart: () => void }
-  | { kind: 'connecting'; onEnd: () => void; edge?: ReactNode }
-  | {
+  | (ComposerConversationEdge & { kind: 'connecting'; onEnd: () => void })
+  | (ComposerConversationEdge & {
       kind: 'connected';
       onEnd: () => void;
       mutes: ComposerConversationMutes;
-      // A drawing of the call along the card's top edge, above the text box.
-      edge?: ReactNode;
-    }
+    })
   | ComposerConversationElsewhere;
 
 export type SendState =

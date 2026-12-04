@@ -40,7 +40,9 @@ function sidebarCompactLayout(press: PressDrawing): PressLayout {
 function rowLayout(press: PressDrawing): PressLayout {
   if (press.compact) return compactLayout(press);
 
-  return press.sidebar ? 'sidebar' : 'row';
+  if (press.sidebar) return 'sidebar';
+
+  return press.look.place === 'workbench' ? 'workbench' : 'row';
 }
 
 const layoutOf = (press: PressDrawing): PressLayout =>

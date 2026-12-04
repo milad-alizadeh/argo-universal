@@ -27,6 +27,7 @@ export interface FeedListProps extends EntryDrawing {
   onAtEndChange?: (atEnd: boolean) => void;
   // The Feed opens on the first row and pins no prompt, for a Feed read without a Composer.
   opensAtStart?: boolean;
+  alignItemsAtEnd?: boolean;
 }
 
 // The running Turn's Orb moves between the live header's row and a Tool call group's header; one drawing for the Feed keeps it going across them.

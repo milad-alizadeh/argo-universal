@@ -1,4 +1,8 @@
 import {
+  SessionSlashCommandsInput,
+  SessionSlashCommandsOutput,
+} from '../sessions/agent-options';
+import {
   SessionBranchesInput,
   SessionBranchesOutput,
   SessionChangesInput,
@@ -112,5 +116,17 @@ export const readerOperations = {
     tier: 'read',
     policy: 'allow',
     keywords: ['git', 'compare', 'diff'],
+  },
+  'session.listSlashCommands': {
+    id: 'session.listSlashCommands',
+    label: 'List Slash commands',
+    icon: 'sparkle',
+    description:
+      "List the Slash commands, the repository's skills among them, that a Session's Agent or an Agent in a Project offers. Send `/name args` as a Prompt to run one as the person would type it.",
+    params: SessionSlashCommandsInput,
+    result: SessionSlashCommandsOutput,
+    tier: 'read',
+    policy: 'allow',
+    keywords: ['skills', 'commands', 'workflow', 'delegate', 'prompt'],
   },
 } as const satisfies Record<string, OperationDefinition>;

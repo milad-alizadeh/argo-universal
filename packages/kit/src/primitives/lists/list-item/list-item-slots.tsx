@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { TextClassContext } from '#primitives/content/text';
 import { Svg } from '#primitives/visual';
 import { ListTileContext } from '../../../list-context';
-import { useCompactRows } from '../../../list-look-context';
+import { useListLook } from '../../../list-look-context';
 import { hasBadge, ItemBadge } from '../../../row-badge';
 import { StatusMarkHidden } from '../../../status-mark-context';
 import { cn } from '../../../utils';
@@ -30,7 +30,7 @@ export function ItemContentSlots(props: DrawingProps): ReactElement {
 }
 
 function RowContentSlots(props: DrawingProps): ReactElement {
-  const compact = useCompactRows(props.sidebar);
+  const compact = useListLook().compact;
 
   return (
     <TextClassContext value={undefined}>

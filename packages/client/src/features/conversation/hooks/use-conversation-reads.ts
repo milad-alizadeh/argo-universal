@@ -118,7 +118,7 @@ function usePlacing(resumeFeed: () => void): Placing {
 }
 
 /*
- * Starting a call in a Session: the call is placed at once, so its band and End show on the frame the person
+ * Starting a call in a Session: the call is placed at once, so its status, glow and End show on the frame the person
  * pressed, and the microphone, the offer and the Server's start follow; then the page's Feed resumes (see `startConversation`).
  */
 export function useStartCall(

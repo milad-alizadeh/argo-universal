@@ -6,14 +6,36 @@ import {
   openTestDatabase,
 } from '#mocks/database';
 import { startEngineTestHost } from '#mocks/engine';
+import { storedMessage } from '#mocks/feed';
 import { finishSubscription } from '#mocks/list-observation';
 import { watchEngineList } from '#mocks/list-observation';
 import { scriptedEngineInput } from '#mocks/scripted-engine';
+import { FeedRowsJob } from '../feed';
 import { SessionRowUpdateJob } from '../sessions';
 
 const writerWriteEvent = 'writer.write';
 
 const changedAloneTitle = 'Changed alone';
+
+function publishAnswerAndTitle(
+  writer: Awaited<ReturnType<typeof startEngineTestHost>>['databaseWriter'],
+): void {
+  writer.send({
+    type: writerWriteEvent,
+    job: new FeedRowsJob({
+      sessionId: 'session-1',
+      rows: [storedMessage(0)],
+      maxRevision: 1,
+    }),
+  });
+  writer.send({
+    type: writerWriteEvent,
+    job: new SessionRowUpdateJob({
+      id: 'session-1',
+      set: { title: changedAloneTitle },
+    }),
+  });
+}
 
 function seedCachedSessions(
   database: Parameters<typeof insertEndedTurn>[0],
@@ -53,13 +75,7 @@ it('reads only the changed Session and pages the shared cache', async (): Promis
     counted.metrics.queries = 0;
     counted.metrics.rows = 0;
     const changed = updates.next();
-    writer.send({
-      type: writerWriteEvent,
-      job: new SessionRowUpdateJob({
-        id: 'session-1',
-        set: { title: changedAloneTitle, maxRevision: 1 },
-      }),
-    });
+    publishAnswerAndTitle(writer);
     await vi.advanceTimersByTimeAsync(100);
     expect((await changed).value).toMatchObject({
       type: 'changed',

@@ -1,3 +1,7 @@
+import {
+  NativeConversationDiagnostic,
+  type AppDiagnostic,
+} from '@repo/contracts';
 import { installOnUIRuntime, requireOptionalNativeModule } from 'expo';
 import { setAudioModeAsync } from 'expo-audio';
 import { Platform } from 'react-native';
@@ -9,6 +13,7 @@ import {
   type MediaStream as PhoneStream,
 } from 'react-native-webrtc';
 import { createSerializable, getUIRuntimeHolder } from 'react-native-worklets';
+import { z } from 'zod';
 import type { VoiceBands } from '../types/conversation-connection';
 import type {
   ConversationEnvironment,
@@ -20,45 +25,72 @@ import {
   firstVoiceStream,
   microphoneReplacer,
   offerWithCandidates,
-  watchPeerFailure,
+  peerStateWatchers,
 } from './peer-media';
 import {
   configureConversationAudio,
   openPhoneCapture,
 } from './phone-conversation-audio';
-import { phoneBandsOf, type LevelsNative } from './phone-levels';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
 
-// Reads the peer's levels natively; null on a build made before the module, where the Band rests.
-const native = requireOptionalNativeModule<LevelsNative>(
+interface LevelsNative {
+  addListener: (
+    event: 'conversationDiagnostic',
+    listener: (event: z.input<typeof NativeConversationDiagnostic>) => void,
+  ) => { remove: () => void };
+  start: (peerConnectionId: number, microphoneMuted: boolean) => void;
+  startWithBands?: (
+    peerConnectionId: number,
+    microphoneMuted: boolean,
+    publish: typeof onLevels,
+  ) => void;
+  setMicrophoneMuted: (peerConnectionId: number, muted: boolean) => void;
+  stop: (peerConnectionId: number) => void;
+  supportsDiagnostics?: () => boolean;
+}
+
+const levels = requireOptionalNativeModule<LevelsNative>(
   'ArgoConversationLevels',
 );
 
-const silent: VoiceBands = { user: [0], agent: [0] };
+const RtpReport = z.object({
+  type: z.enum(['outbound-rtp', 'inbound-rtp']),
+  kind: z.string().optional(),
+  mediaType: z.string().optional(),
+  packetsSent: z.number().int().nonnegative().optional(),
+  packetsReceived: z.number().int().nonnegative().optional(),
+});
 
-/*
- * Both voices' bands, written on the UI thread by `onLevels` and read there by the Band's step. A phone has no
- * AnalyserNode, so the band is moved by these, and the JS thread takes no part in a reading.
- */
-const bands = makeMutable(silent);
+function recordNativeDiagnostic(
+  event: z.input<typeof NativeConversationDiagnostic>,
+  record: (event: AppDiagnostic, at: number) => void,
+): void {
+  const parsed = NativeConversationDiagnostic.safeParse(event);
 
-// The peer's stats still carry a muted microphone's level, so `onLevels` silences it.
-const microphoneMuted = makeMutable(false);
+  if (!parsed.success) {
+    console.error('Ignored an invalid native Conversation diagnostic');
 
-// Expo calls a worklet on the UI runtime once it is installed there.
-if (native) installOnUIRuntime(getUIRuntimeHolder());
+    return;
+  }
 
-// What `ArgoConversationLevels` calls on the UI runtime with each reading.
+  const { kind, state, at } = parsed.data;
+  record({ kind, state }, at);
+}
+
+const silentBands: VoiceBands = { user: [0], agent: [0] };
+
+const bands = makeMutable(silentBands);
+
+if (levels?.startWithBands) installOnUIRuntime(getUIRuntimeHolder());
+
 const onLevels = createSerializable((input: number, output: number): void => {
   'worklet';
 
-  bands.set(phoneBandsOf({ input, output }, microphoneMuted.get()));
+  bands.set({ user: [input], agent: [output] });
 });
 
 class PhoneMicrophone implements Microphone {
-  public constructor(public readonly stream: PhoneStream) {
-    microphoneMuted.set(false);
-  }
+  public constructor(public readonly stream: PhoneStream) {}
 
   public stop(): void {
     for (const track of this.stream.getTracks()) track.stop();
@@ -66,21 +98,11 @@ class PhoneMicrophone implements Microphone {
   }
 
   public setMuted(muted: boolean): void {
-    microphoneMuted.set(muted);
-
     for (const track of this.stream.getAudioTracks()) track.enabled = !muted;
   }
 
   // The microphone is sent as the phone gives it.
   public setGain(): void {}
-
-  public level(): number {
-    return bands.get().user[0] ?? 0;
-  }
-
-  public spectrum(into: Float32Array): void {
-    into.fill(this.level());
-  }
 }
 
 const streamOf = (microphone: Microphone): PhoneStream => {
@@ -92,6 +114,43 @@ const streamOf = (microphone: Microphone): PhoneStream => {
 
 class PhonePeer implements VoicePeer<PhoneStream> {
   private readonly connection = new RTCPeerConnection();
+  private closed = false;
+  private microphoneMuted = false;
+
+  public observeDiagnostics(
+    record: (event: AppDiagnostic, at?: number) => void,
+  ): () => void {
+    const { connection } = this;
+
+    const peer = (): void =>
+      record({ kind: 'peer', state: connection.connectionState });
+
+    const ice = (): void =>
+      record({ kind: 'ice', state: connection.iceConnectionState });
+
+    connection.addEventListener('connectionstatechange', peer);
+    connection.addEventListener('iceconnectionstatechange', ice);
+    peer();
+    ice();
+
+    const native = levels?.supportsDiagnostics?.()
+      ? levels.addListener('conversationDiagnostic', (event) =>
+          recordNativeDiagnostic(event, record),
+        )
+      : undefined;
+
+    return () => {
+      connection.removeEventListener('connectionstatechange', peer);
+      connection.removeEventListener('iceconnectionstatechange', ice);
+      native?.remove();
+    };
+  }
+
+  public async packetCounts(): Promise<
+    Extract<AppDiagnostic, { kind: 'rtp' }> | undefined
+  > {
+    return countAudioPackets((await this.connection.getStats()).values());
+  }
 
   public async offer(microphone: Microphone): Promise<string> {
     const stream = streamOf(microphone);
@@ -101,13 +160,30 @@ class PhonePeer implements VoicePeer<PhoneStream> {
 
     const offer = await offerWithCandidates(this.connection);
 
-    // `_pcId` is the id react-native-webrtc keeps this connection under. If it closed during the offer, the reading ends at once.
-    native?.start(this.connection._pcId, onLevels);
+    // `_pcId` is the id react-native-webrtc keeps this connection under. A closed peer must not start a reading.
+    if (!this.closed) {
+      bands.set(silentBands);
+
+      if (levels?.startWithBands) {
+        levels.startWithBands(
+          this.connection._pcId,
+          this.microphoneMuted,
+          onLevels,
+        );
+      } else {
+        levels?.start(this.connection._pcId, this.microphoneMuted);
+      }
+    }
 
     return offer;
   }
 
   public replaceMicrophone = microphoneReplacer(this.connection, streamOf);
+
+  public setMicrophoneMuted(muted: boolean): void {
+    this.microphoneMuted = muted;
+    levels?.setMicrophoneMuted(this.connection._pcId, muted);
+  }
 
   public async accept(answer: string): Promise<void> {
     await this.connection.setRemoteDescription(
@@ -115,18 +191,42 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     );
   }
 
-  public onFailure(listener: () => void): void {
-    watchPeerFailure(this.connection, listener);
-  }
+  private readonly watchers = peerStateWatchers(this.connection);
+  public onFailure = this.watchers.onFailure;
+  public onConnected = this.watchers.onConnected;
 
   public onVoice(listener: (stream: PhoneStream) => void): void {
     this.connection.addEventListener('track', firstVoiceStream(listener));
   }
 
   public close(): void {
-    native?.stop(this.connection._pcId);
+    this.closed = true;
+    levels?.stop(this.connection._pcId);
     this.connection.close();
   }
+}
+
+function countAudioPackets(
+  reports: Iterable<z.input<typeof RtpReport>>,
+): Extract<AppDiagnostic, { kind: 'rtp' }> | undefined {
+  const counts = { kind: 'rtp' as const, sent: 0, received: 0 };
+  let found = false;
+
+  for (const value of reports) {
+    const parsed = RtpReport.safeParse(value);
+
+    if (!parsed.success || !isAudioRtp(parsed.data)) continue;
+    const { type, packetsSent, packetsReceived } = parsed.data;
+    counts.sent += type === 'outbound-rtp' ? (packetsSent ?? 0) : 0;
+    counts.received += type === 'inbound-rtp' ? (packetsReceived ?? 0) : 0;
+    found ||= packetsSent !== undefined || packetsReceived !== undefined;
+  }
+
+  return found ? counts : undefined;
+}
+
+function isAudioRtp({ kind, mediaType }: z.infer<typeof RtpReport>): boolean {
+  return kind === 'audio' || mediaType === 'audio';
 }
 
 /*
@@ -150,14 +250,6 @@ class PhonePlayback implements VoicePlayback {
   // The phone's own route decides.
   public setSpeaker(): void {}
 
-  public level(): number {
-    return bands.get().agent[0] ?? 0;
-  }
-
-  public spectrum(into: Float32Array): void {
-    into.fill(this.level());
-  }
-
   public stop(): void {
     this.cancelSpeakerRoute?.();
   }
@@ -168,8 +260,6 @@ const noPlayback: VoicePlayback = {
   stop: () => {},
   setVolume: () => {},
   setSpeaker: () => {},
-  level: () => 0,
-  spectrum: (into) => void into.fill(0),
 };
 
 const capturePhoneMicrophone = (): Promise<PhoneStream> =>

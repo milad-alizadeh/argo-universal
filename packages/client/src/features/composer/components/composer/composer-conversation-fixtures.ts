@@ -27,7 +27,7 @@ export const conversationReadyComposer = {
   conversation: { kind: 'start', onStart: noop },
 } satisfies ComposerFixture;
 
-// The call is connecting: End shows at once with its ring turning inside the circle, and the field says so.
+// The call is connecting: End shows at once, and the field says so.
 export const conversationConnectingComposer = {
   ...startedSessionComposer,
   placeholder: 'Connecting…',

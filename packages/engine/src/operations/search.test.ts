@@ -7,7 +7,6 @@ const appOnly = new Set([
   'session.handoff',
   'session.submit',
   'session.queue',
-  'session.confirmSkill',
   'conversation.status',
   'conversation.start',
   'conversation.end',
@@ -20,6 +19,11 @@ const appOnly = new Set([
   'run.updateSettings',
   'agent.listGrants',
   'agent.revokeGrant',
+  'simulator.select',
+  'simulator.shutdown',
+  'simulator.takeControl',
+  'simulator.handBack',
+  'simulator.rebuildNative',
 ]);
 
 it('lists every Operation but the App-only ones with its description, enabled', () => {
