@@ -101,3 +101,19 @@ A Composer queue tray is a compact web List at every window width (owner, 2026-1
 Owner amendments, 2026-11-23 and 2026-11-24 (#2681). On iPadOS 26 and later, iPadOS draws the split view and Inspector. The sidebar uses a SwiftUI sidebar List with system selection and collapsible sections. The large section title opens the section menu. The App supplies the rows and actions from its existing data. See [ADR-0026](0026-the-ui-kit-names-its-tokens-by-role.md) for the width and platform rules.
 
 Owner amendment, 2026-11-25 (#2681). The iPad Sessions sidebar uses the shared desktop Sessions list and its Session rows. This exception covers Sessions. The native split view, Inspector, Title menu and SwiftUI lists for the other sections retain their existing presentation.
+
+## Proposed Sessions amendment
+
+Pending Milad's approval. The Sessions list shows tabs when the App knows more
+than one Server. **All** is selected by default. The App names its own Server
+**This computer** and uses the reported names of paired Servers. Each Server
+tab shows its Connection state and opens a page of that Server's Sessions within
+the list pane. Expo Router's Material Top Tabs draw the bar and animate its active
+indicator on iOS, Android and desktop. Selecting a tab leaves the App looking at
+the same Server. **New Session** in a Server tab switches to that Server before
+opening the form. Individual Sessions open in the Sessions stack.
+
+The tabs show Server names in place of labels on individual rows. A remote
+Session still includes its Server name in the row's accessibility label. Local
+Sessions omit it, as in #2867. The Conversation timer stays on one line with
+tabular digits and a minimum width.

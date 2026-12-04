@@ -64,6 +64,7 @@
     "react-native-safe-area-context": "catalog:",
     "react-native-screens": "catalog:",
     "react-native-svg": "catalog:",
+    "react-native-tab-view": "catalog:",
     "react-native-webrtc": "catalog:",
     "react-native-webview": "catalog:",
     "react-native-worklets": "catalog:",

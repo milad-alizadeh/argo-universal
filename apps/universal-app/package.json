@@ -63,6 +63,7 @@
     "react-native-gesture-handler": "catalog:",
     "react-native-keyboard-controller": "catalog:",
     "react-native-nitro-modules": "catalog:",
+    "react-native-pager-view": "catalog:",
     "react-native-quick-base64": "catalog:",
     "react-native-quick-crypto": "catalog:",
     "react-native-reanimated": "catalog:",

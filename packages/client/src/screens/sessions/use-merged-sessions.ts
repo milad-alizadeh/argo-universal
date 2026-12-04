@@ -158,7 +158,10 @@ function idsByServer(
   return grouped;
 }
 
-type Latest = MergedList & { servers: readonly ServerSessions[] };
+type Latest = MergedList & {
+  servers: readonly ServerSessions[];
+  allServers: readonly ServerSessions[];
+};
 
 // Archives each Server's share of the ids on that Server.
 function archiveOnServers(ids: readonly string[], latest: Latest): void {
@@ -171,10 +174,9 @@ function loadMoreOnServers({ servers }: Latest): void {
 }
 
 function rowsDrawnOnServers(ids: readonly string[], latest: Latest): void {
-  const { servers } = latest;
   const grouped = idsByServer(ids, latest);
 
-  for (const server of servers)
+  for (const server of latest.allServers)
     server.plugins.onRowsDrawn?.(grouped.get(server) ?? []);
 }
 
@@ -221,13 +223,14 @@ function useServerActions(latest: RefObject<Latest>): ServerActions {
  */
 export function useMergedSessions(
   servers: readonly ServerSessions[],
+  allServers = servers,
 ): MergedSessions & ServerActions & Pick<ServerSessions, 'plugins'> {
   const list = useMemo(() => merged(servers), [servers]);
 
-  const latest = useRef<Latest>({ ...list, servers });
+  const latest = useRef<Latest>({ ...list, servers, allServers });
 
   useLayoutEffect(() => {
-    latest.current = { ...list, servers };
+    latest.current = { ...list, servers, allServers };
   });
 
   const actions = useServerActions(latest);

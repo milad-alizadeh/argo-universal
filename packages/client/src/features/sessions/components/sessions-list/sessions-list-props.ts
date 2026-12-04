@@ -25,6 +25,7 @@ export interface SessionsListProps {
   agents: AgentServer[];
   sessions: SessionInfo[];
   query: string;
+  serverUnavailable?: boolean;
   // How the list groups, filters and lays out its rows.
   view: SessionsView;
   selectedSessionId?: string;

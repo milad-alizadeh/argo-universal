@@ -1,5 +1,4 @@
 import { usePathname } from 'expo-router';
-import type * as React from 'react';
 import { useState } from 'react';
 import type { SectionList, SectionLists } from '#features/frame';
 import {
@@ -8,7 +7,7 @@ import {
 } from '#features/sessions';
 import {
   type FirstPage,
-  newSessionHref,
+  type Navigate,
   useNavigate,
 } from '#lib/product/navigation/navigation';
 import { newSessionId } from '../lib/product/navigation/new-session';
@@ -16,8 +15,7 @@ import {
   ScheduledListScreen,
   useScheduleContext,
 } from './scheduled/scheduled-list-screen';
-import { LiveSessionList } from './sessions/live-session-list';
-import { SessionsRootScreen } from './sessions/sessions-root-screen';
+import { SessionsSectionList } from './sessions/sessions-section-list';
 import {
   SettingsListScreen,
   type SettingsListScreenProps,
@@ -34,29 +32,17 @@ function shownSessionId(path: string): string | undefined {
 function sessionsList(
   sessions: SessionsViewState,
   path: string,
-  onNewSession: () => void,
+  navigate: Navigate,
 ): SectionList {
   const list = (
-    <SessionsRootScreen {...sessions} onNewSession={onNewSession}>
-      {sessionsListBody(sessions, path)}
-    </SessionsRootScreen>
+    <SessionsSectionList
+      {...{ sessions, navigate }}
+      selectedSessionId={shownSessionId(path)}
+    />
   );
 
   return { list, emptyPage: noSessionShown };
 }
-
-// The list takes only what it draws from, and is memoised on it: the Frame's other redraws pass it by.
-const sessionsListBody = (
-  { query, onQueryChange, view }: SessionsViewState,
-  path: string,
-): React.JSX.Element => (
-  <LiveSessionList
-    query={query}
-    onQueryChange={onQueryChange}
-    view={view}
-    selectedSessionId={shownSessionId(path)}
-  />
-);
 
 const noSessionShown = {
   title: 'Select a Session',
@@ -86,7 +72,7 @@ export function useSectionLists(backdropPath?: string): SectionLists {
   const [query, onQueryChange] = useState('');
 
   return {
-    sessions: sessionsList(sessions, path, () => navigate(newSessionHref())),
+    sessions: sessionsList(sessions, path, navigate),
     scheduled: {
       list: (
         <ScheduledListScreen

@@ -1,4 +1,8 @@
-export { type AppServer, type AppServerState } from './app-server';
+export {
+  type AppServer,
+  type AppServerState,
+  serverStateOf,
+} from './app-server';
 
 export type { ServersStoreHooks } from './servers-store';
 
@@ -46,6 +50,8 @@ export {
 export type { PairPhase } from './pairing/pair-hook';
 
 export { type PairServer, usePairServer } from './pairing/use-pair-server';
+
+export { serverStateLabel, serverStateTone } from './server-state-presentation';
 
 export {
   startServerOptions,
