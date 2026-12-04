@@ -90,11 +90,11 @@ export const sessionOperations = {
     label: 'Archive Session',
     icon: 'archive',
     description:
-      'Archive a Session and remove its Checkout after the Undo window when safe. Work that would be lost needs approval.',
+      'Archive a Session. Undo restores it during the Undo window. Cleanup keeps Checkouts with uncommitted work unless the person approves removal in the App.',
     params: SessionArchiveInput,
     result: SessionArchiveOutput,
     tier: 'act',
-    policy: 'archive',
+    policy: 'allow',
     keywords: ['archive', 'remove', 'checkout'],
   },
   'session.unarchive': {

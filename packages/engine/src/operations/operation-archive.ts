@@ -2,25 +2,11 @@ import type {
   SessionArchiveInput,
   SessionArchiveOutput,
 } from '@repo/contracts';
-import { operations } from '@repo/contracts/operations';
 import { TRPCError } from '@trpc/server';
-import type { OperationCard, OperationConsent, Sessions } from '../sessions';
-import { requirePermissionTurn } from './operation-permission';
-
-type ArchiveCaller = {
-  sessionId: string;
-  confirm: (card: OperationCard) => Promise<OperationConsent>;
-};
+import type { Sessions } from '../sessions';
 
 export class OperationArchive {
   public constructor(private readonly sessions: Sessions['archives']) {}
-
-  public async requireSafeForCli(input: SessionArchiveInput): Promise<void> {
-    requireAgentArchiveInput(input);
-    const risk = await this.sessions.inspect(input.sessionId, false);
-
-    if (risk.kind === 'loss') requirePermissionTurn();
-  }
 
   public readonly app = async (
     input: SessionArchiveInput,
@@ -37,7 +23,7 @@ export class OperationArchive {
   private async checkoutConfirmation(
     input: SessionArchiveInput,
   ): Promise<SessionArchiveOutput['checkoutConfirmation']> {
-    const risk = await this.sessions.inspect(input.sessionId, false);
+    const risk = await this.sessions.inspect(input.sessionId);
 
     if (risk.kind !== 'loss') return undefined;
 
@@ -48,51 +34,18 @@ export class OperationArchive {
 
   public forSession(
     sessionId: string,
-    call: Pick<ArchiveCaller, 'confirm'>,
   ): (input: SessionArchiveInput) => Promise<SessionArchiveOutput> {
-    return (input) =>
-      this.fromSession(input, {
-        sessionId,
-        confirm: (card) => call.confirm(card),
-      });
-  }
+    return (input) => {
+      requireAgentArchiveInput(input);
 
-  private async fromSession(
-    input: SessionArchiveInput,
-    caller: ArchiveCaller,
-  ): Promise<SessionArchiveOutput> {
-    requireAgentArchiveInput(input);
-    const own = input.sessionId === caller.sessionId;
-
-    const fingerprint = await this.approvedFingerprint(
-      input.sessionId,
-      own,
-      caller,
-    );
-
-    return own
-      ? this.sessions.archiveOwn(input.sessionId, fingerprint)
-      : this.sessions.archive(input.sessionId, fingerprint);
-  }
-
-  private async approvedFingerprint(
-    sessionId: string,
-    own: boolean,
-    caller: ArchiveCaller,
-  ): Promise<string | undefined> {
-    const risk = await this.sessions.inspect(sessionId, own);
-
-    if (risk.kind !== 'loss') return undefined;
-    await caller.confirm({
-      title: operations['session.archive'].label,
-      description: risk.reason,
-    });
-
-    return risk.fingerprint;
+      return input.sessionId === sessionId
+        ? this.sessions.archiveOwn(sessionId)
+        : this.sessions.archive(input.sessionId);
+    };
   }
 }
 
-function requireAgentArchiveInput(input: SessionArchiveInput): void {
+export function requireAgentArchiveInput(input: SessionArchiveInput): void {
   if (input.inspectCheckout || input.checkoutApproval)
     throw new TRPCError({
       code: 'FORBIDDEN',

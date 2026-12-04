@@ -4,7 +4,7 @@ import { waitForAcpSnapshot } from '#mocks/acp-feed';
 import { closeTestSession } from '#mocks/close-session';
 import {
   permissionJourney,
-  protectArchiveTarget,
+  changeAgentAccess,
   answerPermission,
 } from '#mocks/native-permission';
 import { beginHeldTurn } from '#mocks/operation-race';
@@ -12,19 +12,15 @@ import { TestOperationWaitClock } from '#mocks/operation-wait-clock';
 import { operationCaller, runOperation } from '#mocks/operations';
 import { openAccessSession } from '#mocks/session-access';
 
-const archiveOperation = 'session.archive';
-
 it('returns a native waiting id at ninety seconds and resumes the same Permission call', async () => {
   const clock = new TestOperationWaitClock();
   const journey = await permissionJourney(clock);
-  await protectArchiveTarget(journey);
   await beginHeldTurn(journey.host, journey.session.sessionId);
   let settled = false;
 
   const run = journey.session.caller.operations.run
     .mutate({
-      id: archiveOperation,
-      params: journey.target,
+      ...changeAgentAccess,
       wait: true,
     })
     .then((result) => {
@@ -62,20 +58,18 @@ it('returns a native waiting id at ninety seconds and resumes the same Permissio
   expect(result).toMatchObject({
     id: pending.id,
     status: 'settled',
-    result: {},
+    result: { enabled: false },
   });
 }, 30_000);
 
 it('detaches a disconnected wait without cancelling the Permission or retaining its deadline', async () => {
   const clock = new TestOperationWaitClock();
   const journey = await permissionJourney(clock);
-  await protectArchiveTarget(journey);
   await beginHeldTurn(journey.host, journey.session.sessionId);
 
   const pending = OperationExecution.parse(
     await runOperation(journey.session.caller.operations, {
-      id: archiveOperation,
-      params: journey.target,
+      ...changeAgentAccess,
     }),
   );
 
@@ -104,18 +98,20 @@ it('detaches a disconnected wait without cancelling the Permission or retaining 
   await answerPermission(journey, snapshot.pendingPermission, 'allow_once');
   expect(
     await journey.session.caller.operations.wait.mutate({ id: pending.id }),
-  ).toMatchObject({ id: pending.id, status: 'settled', result: {} });
+  ).toMatchObject({
+    id: pending.id,
+    status: 'settled',
+    result: { enabled: false },
+  });
 }, 30_000);
 
 it('returns at the Permission request without wait and refuses borrowed or tampered ids', async () => {
   const journey = await permissionJourney();
-  await protectArchiveTarget(journey);
   await beginHeldTurn(journey.host, journey.session.sessionId);
 
   const pending = OperationExecution.parse(
     await runOperation(journey.session.caller.operations, {
-      id: archiveOperation,
-      params: journey.target,
+      ...changeAgentAccess,
     }),
   );
 

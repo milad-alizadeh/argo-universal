@@ -12,13 +12,10 @@ export class SessionArchives {
     this.own = new OwnSessionArchive(sources);
   }
 
-  public inspect(
-    sessionId: string,
-    own: boolean,
-  ): Promise<CheckoutCleanupRisk> {
+  public inspect(sessionId: string): Promise<CheckoutCleanupRisk> {
     requireArchivable(this.sources, sessionId);
 
-    if (!own) this.requireIdle(sessionId);
+    this.requireIdle(sessionId);
 
     const { projectId, checkout } = this.sources.readSession(sessionId);
 
@@ -36,11 +33,8 @@ export class SessionArchives {
     return archiveSession(this.sources, sessionId, { fingerprint });
   }
 
-  public archiveOwn(
-    sessionId: string,
-    fingerprint?: string,
-  ): Promise<SessionArchiveOutput> {
-    return this.own.request(sessionId, fingerprint);
+  public archiveOwn(sessionId: string): Promise<SessionArchiveOutput> {
+    return this.own.request(sessionId);
   }
 
   private requireIdle(sessionId: string): void {

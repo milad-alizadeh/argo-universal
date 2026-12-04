@@ -22,7 +22,12 @@ it('returns exit75 without --wait, caps a resumed wait with exit75, and reports 
 
   const run = await runCli(
     host.home,
-    ['run', 'session.archive', '--params', JSON.stringify(host.target)],
+    [
+      'run',
+      host.operation.id,
+      '--params',
+      JSON.stringify(host.operation.params),
+    ],
     host.token,
   );
 
@@ -71,9 +76,9 @@ it('caps run --wait at ninety seconds with exit75, then waits on the same native
     host.home,
     [
       'run',
-      'session.archive',
+      host.operation.id,
       '--params',
-      JSON.stringify(host.target),
+      JSON.stringify(host.operation.params),
       '--wait',
     ],
     host.token,
@@ -98,7 +103,7 @@ it('caps run --wait at ninety seconds with exit75, then waits on the same native
   expect(JSON.parse(settled.stdout)).toMatchObject({
     id: pending.id,
     status: 'settled',
-    result: {},
+    result: { enabled: false },
   });
 }, 30_000);
 

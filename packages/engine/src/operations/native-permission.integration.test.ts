@@ -2,20 +2,20 @@ import { expect, it } from 'vitest';
 import { waitForAcpSnapshot } from '#mocks/acp-feed';
 import {
   answerPermission,
-  askArchive,
+  askAccessChange,
   permissionJourney,
-  protectArchiveTarget,
+  changeAgentAccess,
   permissionRow,
 } from '#mocks/native-permission';
 import { probeAutoAllow } from '#mocks/native-permission-probe';
 import { runOperation } from '#mocks/operations';
 
-it('asks despite bypass mode and an auto-allow Plugin, then archives through the same Operation Tool call', async () => {
+it('asks despite bypass mode and an auto-allow Plugin, then changes Agent access through the same Operation Tool call', async () => {
   const journey = await permissionJourney();
-  const { request, outcome } = await askArchive(journey);
+  const { request, outcome } = await askAccessChange(journey);
   expect(request).toMatchObject({
-    title: 'Archive Session',
-    operation: { id: 'session.archive' },
+    title: 'Change Agent access',
+    operation: { id: changeAgentAccess.id },
   });
   const row = await permissionRow(journey, request);
   expect(row).toMatchObject({
@@ -29,7 +29,9 @@ it('asks despite bypass mode and an auto-allow Plugin, then archives through the
   expect(probe.answers).toEqual([
     { outcome: { outcome: 'selected', optionId: 'allow_once' } },
   ]);
-  expect(await outcome).toEqual([{ status: 'fulfilled', value: {} }]);
+  expect(await outcome).toEqual([
+    { status: 'fulfilled', value: { enabled: false } },
+  ]);
   expect(await permissionRow(journey, request)).toMatchObject({
     id: row.id,
     status: 'completed',
@@ -39,15 +41,14 @@ it('asks despite bypass mode and an auto-allow Plugin, then archives through the
       },
     },
   });
-  const archived = await journey.host.caller.session.list({ archived: true });
-  expect(archived.sessions).toContainEqual(
-    expect.objectContaining(journey.target),
-  );
+  expect(await journey.host.caller.agent.getAccess()).toEqual({
+    enabled: false,
+  });
 }, 30_000);
 
-it('denies with the exact refusal and records it without archiving the target', async () => {
+it('denies with the exact refusal and records it without changing Agent access', async () => {
   const journey = await permissionJourney();
-  const { request, outcome } = await askArchive(journey);
+  const { request, outcome } = await askAccessChange(journey);
   await answerPermission(journey, request, 'reject_once');
   expect(await outcome).toMatchObject([
     { status: 'rejected', reason: { message: 'The user refused' } },
@@ -61,18 +62,16 @@ it('denies with the exact refusal and records it without archiving the target', 
       },
     },
   });
-  expect(
-    (await journey.host.caller.session.list({ archived: false })).sessions,
-  ).toContainEqual(expect.objectContaining(journey.target));
+  expect(await journey.host.caller.agent.getAccess()).toEqual({
+    enabled: true,
+  });
 }, 30_000);
 
 it('refuses confirmation without an active Turn instead of leaving a waiting call', async () => {
   const journey = await permissionJourney();
-  await protectArchiveTarget(journey);
   await expect(
     runOperation(journey.session.caller.operations, {
-      id: 'session.archive',
-      params: journey.target,
+      ...changeAgentAccess,
     }),
   ).rejects.toMatchObject({
     message: 'A Permission request requires an active Turn',

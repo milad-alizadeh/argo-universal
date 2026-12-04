@@ -12,38 +12,30 @@ type Sources = Parameters<typeof archiveSession>[0] &
 export class OwnSessionArchive {
   private readonly pending = new WeakSet<SessionActorRef>();
   public constructor(private readonly sources: Sources) {}
-  public async request(
-    sessionId: string,
-    fingerprint?: string,
-  ): Promise<SessionArchiveOutput> {
+  public async request(sessionId: string): Promise<SessionArchiveOutput> {
     this.sources.open.admit();
     requireArchivable(this.sources, sessionId);
     const actor = this.sources.open.session(sessionId);
 
-    if (!actor) return archiveSession(this.sources, sessionId, { fingerprint });
-    this.schedule(actor, sessionId, fingerprint);
+    if (!actor) return archiveSession(this.sources, sessionId);
+    this.schedule(actor, sessionId);
 
     return { scheduled: true };
   }
-  private schedule(
-    actor: SessionActorRef,
-    sessionId: string,
-    fingerprint?: string,
-  ): void {
+  private schedule(actor: SessionActorRef, sessionId: string): void {
     if (this.pending.has(actor)) return;
     this.pending.add(actor);
-    void this.whenIdle(actor, sessionId, fingerprint)
+    void this.whenIdle(actor, sessionId)
       .catch((cause: unknown) => this.failed(sessionId, cause))
       .finally(() => this.pending.delete(actor));
   }
   private async whenIdle(
     actor: SessionActorRef,
     sessionId: string,
-    fingerprint?: string,
   ): Promise<void> {
     const idle = await whenArchivable(actor);
 
-    if (idle) await archiveSession(this.sources, sessionId, { fingerprint });
+    if (idle) await archiveSession(this.sources, sessionId);
   }
 
   private failed(sessionId: string, cause: unknown): void {
