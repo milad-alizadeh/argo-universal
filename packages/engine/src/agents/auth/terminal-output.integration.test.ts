@@ -1,12 +1,11 @@
 import type { AgentAuthTerminalFrame } from '@repo/contracts';
 import { terminalLogin } from '@repo/mocks/agent/terminal-login';
-import { createTRPCClient, createWSClient, wsLink } from '@trpc/client';
 import { expect, it, onTestFinished } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
-import { AppPageSocket } from '#mocks/app-socket';
 import {
   type Host,
   methodId,
+  openTerminalApp,
   readTerminal,
   subject,
 } from '#mocks/auth-terminal';
@@ -14,6 +13,8 @@ import type {
   LaunchLoginTerminal,
   LoginTerminalProcess,
 } from '../agent-launch';
+
+const browserPrompt = ' in your browser';
 
 type TerminalStream = Awaited<
   ReturnType<Host['caller']['agents']['authTerminalOutput']>
@@ -23,9 +24,7 @@ interface SignIn {
   host: Host;
   result: ReturnType<Host['caller']['agents']['authenticate']>;
   print: Parameters<LaunchLoginTerminal>[1];
-  open: (
-    lastEventId?: string,
-  ) => Promise<{
+  open: (lastEventId?: string) => Promise<{
     abort: AbortController;
     frames: ReturnType<TerminalStream[typeof Symbol.asyncIterator]>;
   }>;
@@ -91,14 +90,15 @@ it('streams output in order, resumes from the last tracked cursor and leaves pol
 
   first.abort.abort();
   await expect(idle).resolves.toMatchObject({ done: true });
-  print(' in your browser');
+
+  print(browserPrompt);
   const resumed = await open('7');
 
   await expect(resumed.frames.next()).resolves.toMatchObject({
     done: false,
     value: expect.arrayContaining([
       '23',
-      { cursor: 23, output: ' in your browser', closed: false },
+      { cursor: 23, output: browserPrompt, closed: false },
     ]),
   });
   expect(await readTerminal(host)).toEqual({
@@ -133,15 +133,10 @@ it('streams output in order, resumes from the last tracked cursor and leaves pol
 
 it('replays only new output on the same subscription after its WebSocket reconnects', async () => {
   const { host, result, print } = await signIn();
-  const socket = createWSClient({
-    WebSocket: AppPageSocket,
-    url: host.url.replace(/^http/u, 'ws'),
-  });
-  const client = createTRPCClient<AppRouter>({
-    links: [wsLink({ client: socket })],
-  });
+  const { client, socket } = openTerminalApp(host);
   const frames: AgentAuthTerminalFrame[] = [];
   const errors: unknown[] = [];
+
   const subscription = client.agents.authTerminalOutput.subscribe(
     { ...subject, cursor: 0 },
     {
@@ -149,10 +144,8 @@ it('replays only new output on the same subscription after its WebSocket reconne
       onError: (error) => errors.push(error),
     },
   );
-  onTestFinished(async () => {
-    subscription.unsubscribe();
-    await socket.close();
-  });
+
+  onTestFinished(() => subscription.unsubscribe());
 
   print('Continue');
   await expect
@@ -162,10 +155,10 @@ it('replays only new output on the same subscription after its WebSocket reconne
 
   expect(previous).toBeDefined();
   previous?.close();
-  print(' in your browser');
+  print(browserPrompt);
   await expect
     .poll(() => frames.map(({ output }) => output))
-    .toEqual(['Continue', ' in your browser']);
+    .toEqual(['Continue', browserPrompt]);
   expect(socket.connection?.ws).not.toBe(previous);
   expect(errors).toEqual([]);
 

@@ -1,6 +1,6 @@
 import type { Locator, Page, WebSocket } from '@playwright/test';
 import { z } from 'zod';
-import { expect } from '../fixtures';
+import { expect, test } from '../fixtures';
 import { Given, Then, When } from './fixtures';
 import { framesMatching } from './web-socket-frames';
 
@@ -62,6 +62,13 @@ Then(
   'the sign-in terminal shows {string}',
   async ({ page }, prompt: string) => {
     await expect(terminal(page).getByText(prompt).first()).toBeVisible();
+
+    const path = test.info().outputPath('sign-in-terminal.png');
+
+    await page.screenshot({ path });
+    await test
+      .info()
+      .attach('Sign-in terminal', { path, contentType: 'image/png' });
   },
 );
 

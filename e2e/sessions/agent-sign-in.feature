@@ -15,8 +15,8 @@ Feature: Agent sign-in
     When I send the prompt "Only Send creates my Session"
     Then the Agent replies "The shared fixture completed this Turn."
 
-  Scenario: Terminal output streams while the sign-in waits for input @web-only
-    Given a wide Frame
+  Scenario Outline: Terminal output streams while the sign-in waits for input @web-only
+    Given a <frame> Frame
     And Agent 1 signs in through a terminal
     And sign-in terminal requests are observed
     When I open a New Session
@@ -29,3 +29,8 @@ Feature: Agent sign-in
     Then the sign-in callout is gone
     And the Composer shows Agent options
     And no sign-in terminal subscription remains open
+
+    Examples:
+      | frame |
+      | wide  |
+      | phone |
