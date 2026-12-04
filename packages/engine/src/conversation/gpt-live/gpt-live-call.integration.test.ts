@@ -79,11 +79,13 @@ describe('GPT-Live call events', () => {
       personTurnDone,
     );
 
-    await expect.poll(() => events.length).toBe(4);
+    await expect.poll(() => events.length).toBe(6);
     expect(events).toEqual([
       person(personTurnId, 'Hi, please', false),
+      { type: 'person.speaking', speaking: true },
       person(personTurnId, 'Hi, please list', false),
       person(personTurnId, personSaid, true),
+      { type: 'person.speaking', speaking: false },
       { type: 'person.turn.completed', id: personTurnId, text: personSaid },
     ]);
   });
