@@ -1,4 +1,5 @@
 import { millisecondsPerSecond } from '@repo/kit/format-elapsed';
+
 export const dustLimit = 64;
 
 export const rippleCount = 44;
