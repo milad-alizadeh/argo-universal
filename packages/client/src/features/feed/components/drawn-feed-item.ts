@@ -13,6 +13,7 @@ const drawnItemTypes: Record<
   group: true,
   exploration: true,
   subagent: true,
+  started_sessions: true,
   delegated: true,
   tool_call: true,
   thought: false,

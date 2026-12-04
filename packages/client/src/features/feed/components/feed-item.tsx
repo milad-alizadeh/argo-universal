@@ -17,6 +17,7 @@ import { FeedImageUrlContext } from './feed-image';
 import { renderRow } from './feed-message-row';
 import { FeedNotice } from './feed-notice/feed-notice';
 import { renderToolCallSlot } from './replaceable-feed-item';
+import { StartedSessionRows } from './started-sessions/started-session-rows';
 import { SubagentRow } from './subagent-row/subagent-row';
 import { ToolCallGroup } from './tool-call-group/tool-call-group';
 import { ToolCallRow } from './tool-call-row/tool-call-row';
@@ -156,6 +157,9 @@ function renderRemaining(
   if (item.type === 'subagent')
     return <SubagentRow item={item} onOpen={drawing.onOpenSubagent} />;
 
+  if (item.type === 'started_sessions')
+    return <StartedSessionRows item={item} />;
+
   return renderActivityItem(item, drawing.now);
 }
 
@@ -179,6 +183,7 @@ function renderActivityItem(
         | 'turn_end'
         | 'row'
         | 'subagent'
+        | 'started_sessions'
         | 'child_reply'
         | 'parent_result'
         | 'delegated';

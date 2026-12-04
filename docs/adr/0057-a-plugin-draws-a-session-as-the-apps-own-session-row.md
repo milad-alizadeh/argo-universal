@@ -13,3 +13,11 @@ This extends [ADR-0025](0025-plugins-run-on-the-server-and-draw-argo-components.
 
 - The Issue tracker's attached Sessions use `SessionRow` in place of its hand-built row.
 - A Replaceable Slot's tree does not get the context yet, and the Server drops a `SessionRow` there whatever the Plugin holds, so it draws nothing.
+
+## Proposed: the Feed draws started Sessions through `SessionRow`
+
+Status: proposed, pending the owner's approval.
+
+- The Feed draws the Sessions its Agent started (`session.new`) through the same `SessionRow`. The Session screen fills the context around its Feed.
+- There, unlike in a Plugin's tree, an archived Started Session keeps its row with the list's Archived pill, since the Feed records what was started. A Plugin's rows still draw active Sessions only.
+- A Feed with no context, such as a Subagent's, draws the `session.new` calls as Tool calls.
