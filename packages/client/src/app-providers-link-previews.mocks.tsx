@@ -1,9 +1,11 @@
 import type { LinkPreviewData } from '@repo/contracts';
 import { Link } from '@repo/kit/primitives/content/link';
-import type { ReactElement } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSyncExternalStore, type ReactElement } from 'react';
 import { z } from 'zod';
 import { AppProviders } from './app-providers';
 import { openOverMockSocket } from './app-providers.mocks';
+import { useTRPC } from './features/connection';
 import { FeedMediaProvider } from './features/feed';
 import { FeedVideo } from './features/feed/components/feed-media/feed-video';
 import { mockWebSocketRequests } from './websocket-report.mocks';
@@ -99,8 +101,31 @@ export function LinkPreviewProvidersMock({
           <Link href={videoHref} label="the video" />
         </FeedMediaProvider>
       ) : (
-        <Link href={guideHref} label="the guide" />
+        <>
+          <Link href={guideHref} label="the guide" />
+          <GuideReplyMock />
+        </>
       )}
     </AppProviders>
   );
+}
+
+// Observe the real hover query without starting a second read.
+function GuideReplyMock(): ReactElement {
+  const cache = useQueryClient();
+  const trpc = useTRPC();
+  const key = trpc.linkPreview.get.queryKey({ href: guideHref });
+  const outcome = useSyncExternalStore(
+    (changed) => cache.getQueryCache().subscribe(changed),
+    () => {
+      const state = cache.getQueryState(key);
+
+      if (state?.status === 'success' && state.data === null) return 'empty';
+      if (state?.status === 'error') return 'error';
+
+      return 'waiting';
+    },
+  );
+
+  return <span>Guide reply: {outcome}</span>;
 }

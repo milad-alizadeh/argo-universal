@@ -190,6 +190,12 @@ function unavailablePreview(kind: 'null' | 'error'): Story {
     play: async ({ canvas, userEvent }) => {
       await userEvent.hover(canvas.getByRole('link', { name: 'the guide' }));
       await waitFor(() => expect(linkPreviewReads()).toBe(1));
+      await expect(
+        await canvas.findByText(
+          kind === 'null' ? 'Guide reply: empty' : 'Guide reply: error',
+        ),
+      ).toBeVisible();
+
       const page = within(document.body);
 
       await expect(await page.findByRole('tooltip')).toHaveTextContent(
