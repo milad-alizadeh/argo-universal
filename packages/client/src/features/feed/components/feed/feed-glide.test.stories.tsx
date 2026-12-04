@@ -232,27 +232,34 @@ export const TheTextAboveAGrowingAnswerOnlyMovesUpAndInSteps: Story = {
   },
 };
 
+const measurementHeight = 80;
+const spaceBeforeOverflow = 14;
+
 export const TheFirstOverflowGlides: Story = {
   render: () => (
-    <div data-testid="short-feed" style={{ height: '100%', display: 'flex' }}>
+    <div
+      data-testid="short-feed"
+      style={{ height: measurementHeight, display: 'flex' }}
+    >
       <StreamingFeed withHistory={false} />
     </div>
   ),
   play: async ({ canvas, canvasElement }) => {
     const { scroll } = await openAtEnd(canvas, canvasElement);
     const firstParagraph = await canvas.findByText(paragraph(0));
-    await afterTwoFrames();
 
-    // Measure the content with the Feed constrained, then leave less room than the next paragraph needs.
-    const frame = canvas.getByTestId('short-feed');
-    const measurementHeight = 80;
-    const spaceBeforeOverflow = 14;
-    frame.style.height = `${measurementHeight}px`;
+    // Measure in the already-constrained Feed before resizing it to fit the first paragraph.
+    await waitFor(() =>
+      expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight),
+    );
+    const fittedHeight = scroll.scrollHeight + spaceBeforeOverflow;
+    canvas.getByTestId('short-feed').style.height = `${fittedHeight}px`;
+
+    await waitFor(() => {
+      expect(scroll.clientHeight).toBe(fittedHeight);
+      expect(scroll.scrollTop).toBe(0);
+    });
     await afterTwoFrames();
-    await expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
-    frame.style.height = `${scroll.scrollHeight + spaceBeforeOverflow}px`;
-    await afterTwoFrames();
-    await expect(scroll.scrollTop).toBe(0);
 
     const moves = await movesDuring(firstParagraph, () => stream.send?.());
 
