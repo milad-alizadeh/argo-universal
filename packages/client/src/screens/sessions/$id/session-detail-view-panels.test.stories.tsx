@@ -122,7 +122,9 @@ export const CloseTabs: Story = {
     const { canvas, userEvent } = context;
 
     await openBoth(context);
-    await userEvent.click(canvas.getByRole('button', { name: 'Close Agents' }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Close Agents' }),
+    );
     await expect(
       canvas.queryByRole('tab', subagentsTab),
     ).not.toBeInTheDocument();
@@ -130,7 +132,7 @@ export const CloseTabs: Story = {
       ...selected,
     );
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Close Changes' }),
+      await canvas.findByRole('button', { name: 'Close Changes' }),
     );
     await expect(canvas.queryByRole('tab')).not.toBeInTheDocument();
     await expect(canvas.getByRole('button', showInspector)).toHaveAttribute(
