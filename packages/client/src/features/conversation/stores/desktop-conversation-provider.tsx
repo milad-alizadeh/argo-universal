@@ -161,6 +161,7 @@ export function ConversationConnectionHost({
     status.conversation,
     failed,
   );
+
   const frame = useFrameSignal(carried !== null, connection);
 
   return (
