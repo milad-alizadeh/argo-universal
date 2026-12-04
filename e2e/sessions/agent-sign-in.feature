@@ -29,6 +29,7 @@ Feature: Agent sign-in
     Then the sign-in callout is gone
     And the Composer shows Agent options
     And no sign-in terminal subscription remains open
+    And the configuration shows model "Large" and effort "High"
 
     Examples:
       | frame |
