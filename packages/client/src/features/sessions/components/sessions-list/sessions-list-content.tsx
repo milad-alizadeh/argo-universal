@@ -88,7 +88,13 @@ interface ListChrome {
 
 function listChrome(props: SessionsListProps): ListChrome {
   return {
-    empty: <EmptySessionsList query={props.query} view={props.view} />,
+    empty: (
+      <EmptySessionsList
+        query={props.query}
+        view={props.view}
+        serverUnavailable={props.serverUnavailable}
+      />
+    ),
     estimatedItemSize,
   };
 }
@@ -136,6 +142,8 @@ function SessionsLegendList(props: SessionsLegendListProps): React.JSX.Element {
       {...sessionListOptions(props, useSidebarGutterHeld(), useSidebarRows())}
       {...sessionsListBehaviours(props)}
       onScroll={props.onScroll}
+      header={props.header}
+      headerBleeds={props.header !== undefined}
       {...listRows(props.rows)}
       {...listChrome(props)}
     />

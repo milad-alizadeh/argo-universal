@@ -37,6 +37,7 @@ import {
 } from './session-list-view';
 import { type MergedSessions, useMergedSessions } from './use-merged-sessions';
 import { useSessionsLogoMotion } from './use-sessions-logo-motion';
+import { useSessionsServerFilter } from './use-sessions-server-filter';
 
 export interface LiveSessionListProps {
   query: string;
@@ -165,8 +166,17 @@ function useServerSessionsBySource(
 function useSessionsViewProps(
   props: LiveSessionListProps,
   servers: readonly ServerSessions[],
+  selected: string | null,
 ): SessionListViewProps {
-  const merged = useMergedSessions(servers);
+  const filtered = useMemo(
+    () =>
+      selected === null
+        ? servers
+        : servers.filter(({ serverId }) => serverId === selected),
+    [selected, servers],
+  );
+
+  const merged = useMergedSessions(filtered, servers);
   const { plugins, serverOf, originalIdOf, projectOf, ...list } = merged;
   const { id: serverId } = useServerScope();
 
@@ -205,19 +215,29 @@ export const LiveSessionList = memo(function LiveSessionList(
 
   const { servers, onSessions, onGone } = useServerSessionsBySource(order);
 
-  const search = useMemo(
-    () => ({ view: props.view, query: props.query }),
-    [props.view, props.query],
+  const { selected, header } = useSessionsServerFilter();
+  const listView = useSessionsViewProps(props, servers, selected);
+
+  const sources = useMemo(
+    () => ({
+      search: { view: props.view, query: props.query },
+      onSessions,
+      onGone,
+    }),
+    [props.view, props.query, onSessions, onGone],
   );
 
-  const sources = { search, onSessions, onGone };
-
-  const listView = useSessionsViewProps(props, servers);
+  const serverUnavailable = selected !== null && !order.includes(selected);
 
   return (
     <>
       {/* iOS finds the scroll view through the first native child. The Server sources mount alert anchors. */}
-      <SessionListView {...listView} />
+      <SessionListView
+        {...listView}
+        header={header}
+        serverUnavailable={serverUnavailable}
+        loadState={serverUnavailable ? 'ready' : listView.loadState}
+      />
       <ServerSessionsSource serverId={lookingAt} {...sources} />
       {AnotherServer &&
         others.map(({ id }) => (

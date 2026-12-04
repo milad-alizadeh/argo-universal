@@ -3,6 +3,7 @@ import type {
   ProjectsListOutput,
   SessionInfo,
 } from '@repo/contracts';
+import type { ReactNode } from 'react';
 import type { SessionsView } from '../../stores/sessions-view';
 import type {
   OpenPluginItemPage,
@@ -25,6 +26,8 @@ export interface SessionsListProps {
   agents: AgentServer[];
   sessions: SessionInfo[];
   query: string;
+  header?: ReactNode;
+  serverUnavailable?: boolean;
   // How the list groups, filters and lays out its rows.
   view: SessionsView;
   selectedSessionId?: string;

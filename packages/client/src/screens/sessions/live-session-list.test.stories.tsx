@@ -2,7 +2,7 @@ import { renderCounter } from '@repo/kit/mocks/render-counts';
 import { activeSessions, projectsList } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Profiler } from 'react';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   type LiveSessionListFixture,
   LiveSessionListPreview,
@@ -219,5 +219,46 @@ export const SameProjectOnTwoPairedServers: Story = {
     });
     await expect(fixture.macBookPro.listReads()).toBe(1);
     await expect(fixture.macMini.listReads()).toBe(1);
+  },
+};
+
+const selectedAttribute = 'aria-selected';
+
+export const FiltersSessionsByServer: Story = {
+  play: async ({ mount, canvasElement }) => {
+    await mount(<TwoServerSessionListPreview fixture={twoServerFixture()} />);
+    const canvas = within(canvasElement);
+    const all = await canvas.findByRole('tab', { name: /^All$/ });
+    const mini = await canvas.findByRole('tab', { name: /^Mac mini/ });
+
+    const remoteRow = await canvas.findByRole('button', {
+      name: /Research · GPT-Live voice accent, Mac mini/,
+    });
+
+    const [localRow] = await canvas.findAllByRole('button', {
+      name: (name) => name.startsWith(firstTitle),
+    });
+
+    if (!localRow) throw new Error('Recorded catalog needs a local Session');
+
+    await expect(all).toHaveAttribute(selectedAttribute, 'true');
+    await expect(
+      canvas.queryByRole('tab', { name: /^MacBook Pro/ }),
+    ).toBeNull();
+    await expect(within(remoteRow).queryByText('Mac mini')).toBeNull();
+    await expect(within(localRow).queryByText('MacBook Pro')).toBeNull();
+    await expect(localRow).not.toHaveAccessibleName(/MacBook Pro/);
+
+    await userEvent.click(mini);
+    await expect(mini).toHaveAttribute(selectedAttribute, 'true');
+    await expect(await canvas.findByText(miniSession.title)).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.queryAllByText(firstTitle)).toHaveLength(0),
+    );
+
+    await userEvent.keyboard('{Home}');
+    await expect(all).toHaveFocus();
+    await expect(all).toHaveAttribute(selectedAttribute, 'true');
+    await expect(await canvas.findAllByText(firstTitle)).not.toHaveLength(0);
   },
 };

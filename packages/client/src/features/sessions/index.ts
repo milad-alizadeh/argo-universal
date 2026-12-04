@@ -351,3 +351,5 @@ export {
 export { rowStatusDot } from './components/session-row/session-row-status';
 
 export { sessionStatusLabels } from './session-status-dot';
+
+export { SessionsServerTabs } from './components/sessions-list/sessions-server-tabs';

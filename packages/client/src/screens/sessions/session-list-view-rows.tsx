@@ -12,6 +12,8 @@ type ListData = Pick<
   | 'agents'
   | 'sessions'
   | 'query'
+  | 'header'
+  | 'serverUnavailable'
   | 'view'
   | 'selectedSessionId'
   | 'plugins'
@@ -24,6 +26,8 @@ function listData(props: SessionListViewProps): ListData {
     agents: props.agents,
     sessions: props.sessions,
     query: props.query,
+    header: props.header,
+    serverUnavailable: props.serverUnavailable,
     view: props.view,
     selectedSessionId: props.selectedSessionId,
     plugins: props.plugins,
