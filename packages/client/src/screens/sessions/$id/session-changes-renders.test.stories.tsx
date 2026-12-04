@@ -3,6 +3,8 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { type JSX, Profiler } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { DiffPageStory } from './session-changes-page.test.mocks';
+import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
   drawnRows,
   fewChanges,
@@ -13,7 +15,6 @@ import {
   largeFile,
   longPatchChanges,
   longPatchPath,
-  MemoryChangesInspector,
   scrollUntil,
   shortFile,
 } from './session-changes.test.mocks';
@@ -23,14 +24,14 @@ const renders = renderCounter();
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesRenders',
   globals: { mode: 'light' },
-  args: { catalog: { ...fewChanges, linesPerPage: 20 } },
+  args: { changes: fewChanges },
   render: (args): JSX.Element => (
     <Profiler id={renders.id} onRender={renders.onRender}>
-      <MemoryChangesInspector {...args} />
+      <ChangesInspectorStory {...args} />
     </Profiler>
   ),
   beforeEach: (): Promise<void> => settleLayout('wide'),
-} satisfies Meta<typeof MemoryChangesInspector>;
+} satisfies Meta<typeof ChangesInspectorStory>;
 
 export default meta;
 
@@ -45,6 +46,11 @@ const updatesOf = (count?: RenderCount): object[] => count?.updates ?? [];
 
 // Another page of the long file draws that page; the rows already drawn, and every other file's, stay as they were.
 export const DiffPageDrawsOnlyItsOwnRows: Story = {
+  render: ({ changes }) => (
+    <Profiler id={renders.id} onRender={renders.onRender}>
+      <DiffPageStory changes={changes} />
+    </Profiler>
+  ),
   play: async ({ canvasElement }) => {
     await findFileHeader(largeFile);
     await waitFor(() => expect(diffLines().length).toBeGreaterThan(0));
@@ -139,7 +145,7 @@ export const MarkingOneFileViewedDrawsOnlyItsHeader: Story = {
 
 // Among 120 files, folding the first draws its header alone; the other files' headers and diffs stay as drawn.
 export const FoldingOneOfManyFilesDrawsOnlyItsHeader: Story = {
-  args: { catalog: hundredsOfChanges },
+  args: { changes: hundredsOfChanges },
   play: async ({ canvasElement }) => {
     await findFileHeader(hundredsFirstFile);
     await waitFor(
@@ -168,7 +174,7 @@ export const FoldingOneOfManyFilesDrawsOnlyItsHeader: Story = {
 
 // Opening a long patch only mounts the code lines near the reader.
 export const ReopeningALongPatchBoundsLineMounts: Story = {
-  args: { catalog: longPatchChanges },
+  args: { changes: longPatchChanges },
   beforeEach: () => settleLayout('phone'),
   play: async ({ canvasElement }) => {
     const header = await findFileHeader(longPatchPath);

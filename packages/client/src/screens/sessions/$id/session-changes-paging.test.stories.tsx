@@ -1,14 +1,16 @@
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import type { JSX } from 'react';
+import { type JSX, useEffect, useState } from 'react';
 import { expect, screen, waitFor } from 'storybook/test';
+import { DiffPageStory } from './session-changes-page.test.mocks';
+import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
   drawnRows,
   fewChanges,
+  firstDiff,
   fileHeader,
   findFileHeader,
   largeFile,
-  MemoryChangesInspector,
   pagedChanges,
   scrollUntil,
   shortFile,
@@ -17,10 +19,10 @@ import {
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesPaging',
   globals: { mode: 'light' },
-  args: { catalog: pagedChanges },
-  render: (args): JSX.Element => <MemoryChangesInspector {...args} />,
+  args: { changes: pagedChanges },
+  render: (args): JSX.Element => <ChangesInspectorStory {...args} />,
   beforeEach: (): Promise<void> => settleLayout('wide'),
-} satisfies Meta<typeof MemoryChangesInspector>;
+} satisfies Meta<typeof ChangesInspectorStory>;
 
 export default meta;
 
@@ -44,8 +46,37 @@ function largeFileLines(): HTMLElement[] {
   );
 }
 
+function FilePageStory(): JSX.Element {
+  const [rest, setRest] = useState(false);
+  const changes = rest
+    ? pagedChanges
+    : {
+        ...pagedChanges,
+        files: pagedChanges.files?.slice(0, 20),
+        moreFiles: true,
+        onLoadMoreFiles: () => setRest(true),
+      };
+
+  return <ChangesInspectorStory changes={changes} />;
+}
+
+const firstPageArrived = new EventTarget();
+
+function FirstDiffStory(): JSX.Element {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const arrive = (): void => setReady(true);
+    firstPageArrived.addEventListener('load', arrive);
+
+    return (): void => firstPageArrived.removeEventListener('load', arrive);
+  }, []);
+
+  return <ChangesInspectorStory changes={ready ? fewChanges : firstDiff} />;
+}
+
 // The toolbar counts the whole comparison while the files arrive twenty at a time, until the last.
 export const FilesArriveInPages: Story = {
+  render: () => <FilePageStory />,
   play: async () => {
     await findFileHeader(largeFile);
     await expect(screen.getByText('0/64 viewed')).toBeVisible();
@@ -69,7 +100,7 @@ export const FilesArriveInPages: Story = {
 
 // The first diff page appears with its file header after the loading spinner.
 export const HeaderArrivesWithFirstDiffPage: Story = {
-  args: { catalog: fewChanges },
+  render: () => <FirstDiffStory />,
   play: async () => {
     const spinners = await screen.findAllByRole('progressbar');
 
@@ -80,6 +111,7 @@ export const HeaderArrivesWithFirstDiffPage: Story = {
     await expect(
       screen.queryByRole('button', { name: `Diff for ${largeFile}` }),
     ).toBeNull();
+    firstPageArrived.dispatchEvent(new Event('load'));
     await findFileHeader(largeFile);
     await expect(largeFileLines().length).toBeGreaterThan(0);
     await waitFor(() =>
@@ -90,6 +122,7 @@ export const HeaderArrivesWithFirstDiffPage: Story = {
 
 // An open diff shows its first page of lines, then the next as its end scrolls into view, down to its last line.
 export const DiffArrivesInPages: Story = {
+  render: () => <DiffPageStory changes={pagedChanges} />,
   play: async () => {
     await findFileHeader(largeFile);
     await waitFor(() => expect(diffLines().length).toBeGreaterThan(0));

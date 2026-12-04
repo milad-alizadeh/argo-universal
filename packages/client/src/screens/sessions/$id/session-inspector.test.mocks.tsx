@@ -13,7 +13,8 @@ import {
   runningSubagent,
   subagentNow,
 } from '../../../features/sessions/components/subagent-list/subagent-list.mocks';
-import { manyChanges, useMemoryChanges } from './session-changes.test.mocks';
+import { useChangesStory } from './session-changes-props.mocks';
+import { manyChanges } from './session-changes.test.mocks';
 import { SessionInspector } from './session-inspector';
 
 // Long real entry shapes with distinct identities exercise each section's scroll independently.
@@ -38,7 +39,7 @@ const inspectorShells = [
 export function OverflowingInspector(): JSX.Element {
   const panels = useSessionPanels(['changes', 'shells', 'subagents']);
   const [opened, setOpened] = useState(false);
-  const changes = useMemoryChanges(manyChanges);
+  const changes = useChangesStory(manyChanges);
   const [open, setOpen] = useState<string>();
 
   if (!opened) {

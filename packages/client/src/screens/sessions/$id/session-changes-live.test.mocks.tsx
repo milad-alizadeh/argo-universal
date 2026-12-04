@@ -1,16 +1,9 @@
 import type { ChangesSummary } from '@repo/contracts';
-import { recordedFeedMocks } from '@repo/mocks/app';
-import { type JSX, useState, useSyncExternalStore } from 'react';
-import type { ChangesSource } from '#features/changes';
+import { type JSX, useSyncExternalStore } from 'react';
 import type { FileDiff } from '#features/feed';
-import {
-  type MemoryCatalog,
-  memoryChanges,
-} from '../../../features/changes/source/memory-changes.mocks';
-import type { SessionDetailViewProps } from './session-detail-view';
+import { changesProps, useChangesStory } from './session-changes-props.mocks';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { idleSession } from './session-detail-view.mocks';
-import { useChangedSession } from './use-session-changes';
 
 // A file the Turn has edited, with the line counts every Changes surface must report for it.
 const edited = (path: string, added: number, removed: number): FileDiff => ({
@@ -25,10 +18,10 @@ const edited = (path: string, added: number, removed: number): FileDiff => ({
  * What the Checkout holds as the Turn opens, and what it holds once the Agent has edited more. The second reading
  * is the one the Inspector refetches and the snapshot the Feed carries does not (#1480).
  */
-const firstReading: readonly FileDiff[] = [edited('/repo/src/feed.ts', 3, 1)];
+const firstFiles = [edited('/repo/src/feed.ts', 3, 1)];
 
-const laterReading: readonly FileDiff[] = [
-  ...firstReading,
+const laterFiles = [
+  ...firstFiles,
   edited('/repo/src/changes.ts', 10, 2),
   edited('/repo/src/workbench.ts', 4, 0),
 ];
@@ -62,16 +55,19 @@ const holds = (files: readonly FileDiff[], totals: ChangesSummary): boolean => {
   );
 };
 
-if (!holds(firstReading, firstTotals) || !holds(laterReading, laterTotals))
+if (!holds(firstFiles, firstTotals) || !holds(laterFiles, laterTotals))
   throw new Error('Recorded catalog needs the totals the assertions name');
 
-// The Checkout as the Server would read it now, and the tests that move the Turn on.
+const firstReading = changesProps(firstFiles);
+
+const laterReading = changesProps(laterFiles);
+
 let reading = firstReading;
 
 const readers = new Set<() => void>();
 
-const recordReading = (files: readonly FileDiff[]): void => {
-  reading = files;
+const recordReading = (changes: typeof firstReading): void => {
+  reading = changes;
 
   for (const redraw of readers) redraw();
 };
@@ -86,59 +82,20 @@ const watchReading = (redraw: () => void): (() => void) => {
   return (): void => void readers.delete(redraw);
 };
 
-const catalog: MemoryCatalog = {
-  files: () => reading,
-  mainBranch: 'main',
-  branches: ['main'],
-};
-
-/*
- * A Server that answers only what the page asks for. The shared in-memory source hands over a comparison's first
- * page whether the Changes are open or not, which would hide whether the page asked for them at all.
- */
-const answersOnlyOpenQueries = (source: ChangesSource): ChangesSource => ({
-  ...source,
-  useFiles: (query) => {
-    const files = source.useFiles(query);
-
-    return query.open ? files : { more: false, loadMore: (): void => {} };
-  },
-});
-
-const openSession: SessionDetailViewProps = { state: 'open', ...idleSession };
-
-const recorded = recordedFeedMocks.find(
-  (mock) => mock.agent === 'agent-2' && mock.recording === 'markdown-answer',
-);
-
-if (!recorded)
-  throw new Error('Recorded catalog needs agent-2/markdown-answer');
-
-// The snapshot a running Turn leaves behind: its totals are the Checkout as the Turn found it, and they stay there.
-const staleFeed = {
-  snapshot: { ...recorded.snapshot, changes: firstTotals },
-  workRevision: 1,
-};
-
-/*
- * The Session page over an in-memory Server, through the real `useChangedSession`: the Checkout changes under a
- * Turn whose snapshot keeps the totals it started with.
- */
+// The header retains the snapshot totals while the visible Checkout reading changes.
 export function LiveChangedSession(): JSX.Element {
-  useSyncExternalStore(watchReading, () => reading);
-
-  const [source] = useState(() =>
-    answersOnlyOpenQueries(memoryChanges(catalog)),
-  );
+  const current = useSyncExternalStore(watchReading, () => reading);
+  const changes = useChangesStory(current);
 
   return (
     <FramedSessionPreview
-      {...useChangedSession({
-        sessionId: 'memory-session',
-        props: openSession,
-        feed: staleFeed,
-        source,
-      })}
+      {...idleSession}
+      state="open"
+      changes={changes}
+      header={{
+        ...idleSession.header,
+        changes: { open: false, onOpenChange: () => {}, summary: firstTotals },
+      }}
     />
   );
 }

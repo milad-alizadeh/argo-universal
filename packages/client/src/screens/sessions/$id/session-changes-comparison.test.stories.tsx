@@ -2,13 +2,13 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
 import { expect, screen, waitFor, within } from 'storybook/test';
+import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
   allChanges,
   changesOnMain,
   findFileHeader,
   largeFile,
   manyChanges,
-  MemoryChangesInspector,
   picker,
   scrollToFile,
 } from './session-changes.test.mocks';
@@ -16,9 +16,9 @@ import {
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesComparison',
   globals: { mode: 'light' },
-  args: { catalog: changesOnMain },
-  render: (args): JSX.Element => <MemoryChangesInspector {...args} />,
-} satisfies Meta<typeof MemoryChangesInspector>;
+  args: { changes: changesOnMain },
+  render: (args): JSX.Element => <ChangesInspectorStory {...args} />,
+} satisfies Meta<typeof ChangesInspectorStory>;
 
 export default meta;
 
@@ -102,7 +102,7 @@ export const SearchesBranchesInAPopover: Story = {
 
 // The phone sheet keeps its title above the scrolling files.
 export const PhoneKeepsTheChangesTitle: Story = {
-  args: { catalog: manyChanges },
+  args: { changes: manyChanges },
   play: async () => {
     await settleLayout('phone');
     await expect(

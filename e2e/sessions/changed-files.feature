@@ -44,12 +44,26 @@ Feature: Changed files on live data
     And the Agent edits the greeting
     Then the changed-files entry shows 1 file while the Turn runs
     When I open the changed files
-    And I scroll and resize while the next diff page is pending
+    Then the header waits for the first greeting diff
+    When I scroll and resize while the next diff page is pending
     Then both greeting diff pages appear
     When I close the Changes Inspector and hold fresh diff replies
     And I stop the Turn
     And I open the changed files
     Then both cached greeting diff pages appear before the refresh answers
+
+  Scenario: The Changes Inspector reads the remaining files while retaining the comparison total
+    Given a wide Frame
+    And the Project has a committed greeting
+    And Agent 1 edits a file and keeps its Turn running
+    And a New Session with Agent 1
+    When I send the prompt "Update the greeting"
+    And 64 files are added to the Checkout
+    And the Agent edits the greeting
+    Then the changed-files entry shows 65 files while the Turn runs
+    When I open the Changes Inspector for 65 files
+    Then the last changed file appears only after scrolling to the next page
+    When I stop the Turn
 
   Scenario: A Prompt and Plan do not reread the Checkout
     Given the Checkout reads are recorded

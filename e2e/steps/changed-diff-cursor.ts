@@ -6,7 +6,7 @@ const cursor = 17;
 type Relay = {
   continuationReads: number;
   held: (() => void)[];
-  hold: 'continuation' | 'refresh' | undefined;
+  hold: 'first' | 'continuation' | 'refresh' | undefined;
 };
 
 const relays = new WeakMap<Page, Relay>();
@@ -20,7 +20,7 @@ export function greetingDiffRelay(page: Page): Relay {
 }
 
 export function releaseGreetingDiffs(relay: Relay): void {
-  relay.hold = undefined;
+  relay.hold = relay.hold === 'first' ? 'continuation' : undefined;
 
   for (const reply of relay.held.splice(0)) reply();
 }
@@ -117,6 +117,7 @@ function withContinuation(app: WebSocketRoute, relay: Relay): void {
 
     if (
       relay.hold === 'refresh' ||
+      (relay.hold === 'first' && requested === 0) ||
       (relay.hold === 'continuation' && requested === cursor)
     )
       relay.held.push(send);
@@ -128,7 +129,7 @@ export async function giveGreetingAContinuation(
   page: Page,
   httpUrl: string,
 ): Promise<void> {
-  const relay: Relay = { continuationReads: 0, held: [], hold: 'continuation' };
+  const relay: Relay = { continuationReads: 0, held: [], hold: 'first' };
   relays.set(page, relay);
 
   await page.routeWebSocket(
