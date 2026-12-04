@@ -1,5 +1,11 @@
-import { expect, it, vi } from 'vitest';
-import type { AgentLaunch, LoginTerminalProcess } from '../agent-launch';
+import { setImmediate as nextTurn } from 'node:timers/promises';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import type {
+  AgentLaunch,
+  LaunchLoginTerminal,
+  LoginTerminalProcess,
+} from '../agent-launch';
+import { vendorRegistryIds } from '../vendor';
 import { AuthTerminal } from './terminal-auth';
 
 const launch: AgentLaunch = {
@@ -82,4 +88,81 @@ it('drops input sent while the sign-in program starts when it fails to start, an
 
   await expect(run).rejects.toThrow('Launch failed');
   expect(program.write).not.toHaveBeenCalled();
+});
+
+const claudeLogin = {
+  ...terminalRun,
+  launch: { ...launch, agentId: vendorRegistryIds.claude },
+  methodId: 'claude-login',
+};
+
+it.each([
+  { phase: 'during launch', early: true },
+  { phase: 'after launch', early: false },
+])(
+  'completes sign-in from split output $phase without waiting for a timer',
+  async ({ early }) => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    onTestFinished(() => void vi.useRealTimers());
+    const { program, exited } = startingProgram();
+    let print: Parameters<LaunchLoginTerminal>[1] = () => {};
+    const terminal = new AuthTerminal((_launch, onData) => {
+      print = onData;
+      print('Login ');
+
+      if (early) print('successful');
+
+      return Promise.resolve(program);
+    });
+
+    const run = terminal.run(claudeLogin);
+
+    if (!early) {
+      await nextTurn();
+      print('successful');
+    }
+
+    const completed = await Promise.race([
+      run.then(() => true),
+      nextTurn(false),
+    ]);
+
+    // Let the old polling implementation exit too, so a failing assertion leaves no terminal running.
+    exited.resolve({ exitCode: 0 });
+    await run;
+    expect(completed).toBe(true);
+  },
+);
+
+it('reports a failed sign-in when the program exits with its final output', async () => {
+  const { program, exited } = startingProgram();
+  let print: Parameters<LaunchLoginTerminal>[1] = () => {};
+  const terminal = new AuthTerminal((_launch, onData) => {
+    print = onData;
+
+    return Promise.resolve(program);
+  });
+
+  const run = terminal.run(claudeLogin);
+  await nextTurn();
+  print('Login successful');
+  exited.resolve({ exitCode: 4 });
+
+  await expect(run).rejects.toThrow('Login command failed with exit code: 4');
+  expect(terminal.read(0)).toMatchObject({ closed: true, exitCode: 4 });
+});
+
+it('reports cancellation when a silent sign-in terminal closes because it was aborted', async () => {
+  const { program, launcher, started } = startingProgram();
+  const terminal = new AuthTerminal(launcher);
+  const cancellation = new Error('Sign-in cancelled');
+  const controller = new AbortController();
+
+  const run = terminal.run({ ...claudeLogin, signal: controller.signal });
+  started.resolve(program);
+  await nextTurn();
+  controller.abort(cancellation);
+
+  await expect(run).rejects.toBe(cancellation);
+  expect(terminal.read(0)).toEqual({ cursor: 0, output: '', closed: true });
 });
