@@ -29,6 +29,21 @@ Then(
   },
 );
 
+Then(
+  'the Session row {string} keeps {string} during a Server restart',
+  async ({ app, page }, title: string, text: string): Promise<void> => {
+    await app.restartEngine(async () => {
+      await expect(
+        page
+          .getByText(/^(Reconnecting…|Can't reach .+)$/)
+          .filter({ visible: true })
+          .first(),
+      ).toBeVisible({ timeout: 20_000 });
+      await expect(sessionRowItem(page, title, text)).toBeVisible();
+    });
+  },
+);
+
 When(
   'I press the Plugin item {string} on the Session row {string}',
   async ({ page }, text: string, title: string): Promise<void> => {

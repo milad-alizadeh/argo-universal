@@ -1,6 +1,6 @@
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import { ScreenStackHeader } from '@repo/kit/primitives/scaffolds/screen';
-import { Redirect, router, usePathname } from 'expo-router';
+import { Redirect, router, useCanGoBack } from 'expo-router';
 import type * as React from 'react';
 import { useKeepSidebarWhileOpening } from '#features/frame';
 import {
@@ -86,10 +86,9 @@ function PluginPageDetail(props: PluginPageDetailProps): React.JSX.Element {
  * always reversible and no Plugin declares navigation. The root is a rail section's root, which draws none.
  */
 function usePushedBack(root: boolean): (() => void) | null {
-  // The path is what changes as the stack moves, so reading it keeps this answer current.
-  usePathname();
+  const canGoBack = useCanGoBack();
 
-  return showsBack(root, router.canGoBack()) ? () => router.back() : null;
+  return showsBack(root, canGoBack) ? () => router.back() : null;
 }
 
 function PluginUnavailable(): React.JSX.Element {

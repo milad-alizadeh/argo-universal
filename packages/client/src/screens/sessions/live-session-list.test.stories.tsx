@@ -1,7 +1,9 @@
 import { renderCounter } from '@repo/kit/mocks/render-counts';
+import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { activeSessions, projectsList } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Profiler } from 'react';
+import { View } from 'react-native';
 import { expect, waitFor, within } from 'storybook/test';
 import {
   type LiveSessionListFixture,
@@ -10,6 +12,8 @@ import {
   restoreWindowFocus,
 } from '../../../mocks/sessions/live-session-list.mocks';
 import {
+  addNewRowsOnBothServers,
+  largeTwoServerFixture,
   miniSession,
   TwoServerSessionListPreview,
   twoServerFixture,
@@ -219,5 +223,70 @@ export const SameProjectOnTwoPairedServers: Story = {
     });
     await expect(fixture.macBookPro.listReads()).toBe(1);
     await expect(fixture.macMini.listReads()).toBe(1);
+  },
+};
+
+export const ReorderedRowsAskTheirOwnServers: Story = {
+  play: async ({ mount, canvasElement }) => {
+    await settleLayout('wide');
+
+    const fixture = largeTwoServerFixture();
+
+    await mount(
+      <View style={{ height: 300 }}>
+        <TwoServerSessionListPreview
+          fixture={fixture}
+          view={{ group: 'none', status: 'active' }}
+        />
+      </View>,
+    );
+
+    const canvas = within(canvasElement);
+    const projectId = projectsList[0]?.id;
+
+    await waitFor(async () => {
+      await expect(fixture.macBookPro.rowContexts()).toContainEqual({
+        sessionId: 'book-50',
+        projectId,
+      });
+      await expect(fixture.macMini.rowContexts()).toContainEqual({
+        sessionId: 'mini-50',
+        projectId,
+      });
+    });
+
+    addNewRowsOnBothServers(fixture);
+
+    await expect(await canvas.findByText('Book Session 58')).toBeVisible();
+    await expect(await canvas.findByText('Mini Session 58')).toBeVisible();
+
+    await waitFor(async () => {
+      const bookRows = fixture.macBookPro.rowContexts();
+      const miniRows = fixture.macMini.rowContexts();
+
+      await expect(bookRows).toContainEqual({
+        sessionId: 'book-58',
+        projectId,
+      });
+      await expect(miniRows).toContainEqual({
+        sessionId: 'mini-58',
+        projectId,
+      });
+      await expect(bookRows).not.toContainEqual({
+        sessionId: 'book-50',
+        projectId,
+      });
+      await expect(miniRows).not.toContainEqual({
+        sessionId: 'mini-50',
+        projectId,
+      });
+
+      await expect(bookRows.map(({ sessionId }) => sessionId)).toEqual(
+        bookRows.map(() => expect.stringMatching(/^book-\d+$/)),
+      );
+      await expect(miniRows.map(({ sessionId }) => sessionId)).toEqual(
+        miniRows.map(() => expect.stringMatching(/^mini-\d+$/)),
+      );
+    });
   },
 };
