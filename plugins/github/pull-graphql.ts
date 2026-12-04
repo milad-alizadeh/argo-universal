@@ -33,10 +33,15 @@ const errorsOf = (reply: Json): Json[] => {
   return Array.isArray(errors) ? errors : [];
 };
 
+// GitHub's refusals name the type and then the object, and for a pull request both come out as "Pull request".
+const doubledPullRequest = /^Pull request Pull request\b/;
+
 const messageOf = (error: Json, invalid: string): string => {
   const message = valueAt(error, ['message']);
 
-  return typeof message === 'string' ? message : invalid;
+  return typeof message === 'string'
+    ? message.replace(doubledPullRequest, 'Pull request')
+    : invalid;
 };
 
 // The message of GraphQL's first refusal, or nothing when it did not refuse.
