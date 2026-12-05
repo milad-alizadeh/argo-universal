@@ -60,7 +60,7 @@ function StickyLegendList<T>({
  * scroll event: folding a file leaves headers at their old offsets, blank bands and all, until the finger
  * moves. Its Reanimated build positions them in a worklet that runs again when the geometry changes.
  */
-export function MeasuredLegendList<T>(props: ListProps<T>): ReactNode {
+export function LegendListWithStickyHeaders<T>(props: ListProps<T>): ReactNode {
   return props.stickyHeaderIndices?.length ? (
     <StickyLegendList {...props} />
   ) : (

@@ -138,7 +138,6 @@
 [role="dialog"]:has(> .popover-content) {
   animation-duration: 200ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  transform-origin: var(--radix-popover-content-transform-origin);
   animation-name: popover-in;
 }
 [role="dialog"][data-state="closed"]:has(> .popover-content) {
@@ -157,22 +156,21 @@
     opacity: 1;
   }
 }
-/* The outer node only scales: an ancestor's opacity below 1 hides what's behind the glass, so the blur would snap on at
-   the end. The surface fades itself, and its backdrop blur fades in with it. */
+/* Translation leaves row measurements intact. The inner surface fades so the glass can blur its own backdrop. */
 @keyframes popover-in {
   from {
-    transform: scale(0.95);
+    transform: translateY(calc(-1 * var(--spacing)));
   }
   to {
-    transform: scale(1);
+    transform: translateY(0);
   }
 }
 @keyframes popover-out {
   from {
-    transform: scale(1);
+    transform: translateY(0);
   }
   to {
-    transform: scale(0.95);
+    transform: translateY(calc(-1 * var(--spacing)));
   }
 }
 [role="dialog"]:has(> .popover-content) > .popover-content {
