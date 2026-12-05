@@ -14,6 +14,7 @@ import {
   readWindowState,
   saveWindowState,
   windowBounds,
+  windowStartUrl,
   type WindowState,
 } from './window-state';
 
@@ -128,35 +129,20 @@ function bindNavigation(window: BrowserWindow, origin: string): void {
   );
 }
 
-// Expo Router restores navigation from the initial URL on web. Persist only
-// an open Session and its Server, since other routes can carry transient input.
-function sessionRouteFromUrl(url: string, origin: string): string | undefined {
-  const target = URL.parse(url, `${origin}/`);
-  if (!target || originOf(target.href) !== origin) return undefined;
-
-  const { pathname, searchParams } = target;
-  const server = searchParams.get('server');
-  if (
-    !server ||
-    !/^\/sessions\/[^/]+$/.test(pathname) ||
-    pathname === '/sessions/new'
-  )
-    return undefined;
-
-  return `${pathname}?${new URLSearchParams({ server })}`;
-}
-
 function saveOnClose(
   window: BrowserWindow,
   stateFile: string,
   origin: string,
 ): void {
   window.on('close', () => {
-    saveWindowState(stateFile, {
-      bounds: window.getNormalBounds(),
-      maximized: window.isMaximized(),
-      sessionRoute: sessionRouteFromUrl(window.webContents.getURL(), origin),
-    });
+    saveWindowState(
+      stateFile,
+      {
+        bounds: window.getNormalBounds(),
+        maximized: window.isMaximized(),
+      },
+      { url: window.webContents.getURL(), origin },
+    );
   });
 }
 
@@ -170,9 +156,9 @@ export function createWindow(url: string, options: WindowOptions): void {
   reportWindowMinimized(window);
   alignTrafficLights(window);
   bindNavigation(window, options.origin);
-  const startUrl = options.developmentUrl ?? `${appOrigin}/`;
-  const route = sessionRouteFromUrl(saved?.sessionRoute ?? '', options.origin);
-  void window.loadURL(route ? new URL(route, startUrl).href : startUrl);
+  void window.loadURL(
+    windowStartUrl(options.developmentUrl ?? `${appOrigin}/`, saved),
+  );
 }
 
 function restoreMaximized(

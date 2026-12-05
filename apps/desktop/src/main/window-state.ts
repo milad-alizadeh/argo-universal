@@ -13,7 +13,7 @@ const rectangle = z.object({
 const windowState = z.object({
   bounds: rectangle,
   maximized: z.boolean(),
-  sessionRoute: z.string().optional().catch(undefined),
+  sessionRoute: z.string().nullish().catch(null),
 });
 
 export type WindowState = z.infer<typeof windowState>;
@@ -43,15 +43,57 @@ function isMissingFile(error: { code: string } | undefined): boolean {
   return error?.code === 'ENOENT';
 }
 
-export function saveWindowState(file: string, state: WindowState): void {
+type WindowLocation = { url: string; origin: string };
+
+export function saveWindowState(
+  file: string,
+  state: Omit<WindowState, 'sessionRoute'>,
+  location?: WindowLocation,
+): void {
   try {
     mkdirSync(dirname(file), { recursive: true });
     const temporary = `${file}.tmp`;
-    writeFileSync(temporary, JSON.stringify(state));
+
+    const sessionRoute =
+      location && sessionRouteFromUrl(location.url, location.origin);
+
+    writeFileSync(temporary, JSON.stringify({ ...state, sessionRoute }));
     renameSync(temporary, file);
   } catch (error) {
     console.error('Could not save window bounds', error);
   }
+}
+
+/*
+ * Expo Router restores navigation from the initial URL on web. Persist only
+ * an open Session and its Server, since other routes can carry transient input.
+ */
+function sessionRouteFromUrl(url: string, origin: string): string | undefined {
+  const target = URL.parse(url, `${origin}/`);
+
+  if (!target || `${target.protocol}//${target.host}` !== origin)
+    return undefined;
+
+  const { pathname, searchParams } = target;
+  const server = searchParams.get('server');
+
+  if (
+    !server ||
+    !/^\/sessions\/[^/]+$/.test(pathname) ||
+    pathname === '/sessions/new'
+  )
+    return undefined;
+
+  return `${pathname}?${new URLSearchParams({ server })}`;
+}
+
+export function windowStartUrl(startUrl: string, saved?: WindowState): string {
+  if (!saved?.sessionRoute) return startUrl;
+
+  const { protocol, host } = new URL(startUrl);
+  const route = sessionRouteFromUrl(saved.sessionRoute, `${protocol}//${host}`);
+
+  return route ? new URL(route, startUrl).href : startUrl;
 }
 
 // Keep the title bar reachable when a monitor was removed or its resolution changed.
