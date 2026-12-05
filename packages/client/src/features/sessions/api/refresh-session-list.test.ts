@@ -1,3 +1,4 @@
+import type { AppRouter } from '@repo/engine/router';
 import { experimental_createQueryPersister } from '@tanstack/query-persist-client-core';
 import {
   type InfiniteData,
@@ -5,14 +6,22 @@ import {
   QueryClient,
   QueryObserver,
 } from '@tanstack/react-query';
+import { createTRPCClient } from '@trpc/client';
+import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { refreshSessionList } from './refresh-session-list';
 
 const liveTitle = 'Check the live list';
 
-const listKey = ['session', 'list'] as const;
+const { list } = createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
+  client: createTRPCClient<AppRouter>({ links: [] }),
+  queryClient: new QueryClient(),
+  keyPrefix: 'server-device',
+}).session;
 
-const listFilter = { queryKey: listKey };
+const listKey = list.queryKey({ archived: false });
+const pagedListKey = list.infiniteQueryKey({ archived: false });
+const listFilter = list.pathFilter();
 
 const neverTooOld = Number.POSITIVE_INFINITY;
 
@@ -140,7 +149,7 @@ async function refreshWhileRestoring(
   // The Sessions list reads in pages, as `session.list` does, here with nothing on the Device; the others read one answer.
   if (paged)
     new InfiniteQueryObserver(held.client, {
-      queryKey: listKey,
+      queryKey: pagedListKey,
       queryFn: answer,
       initialPageParam: null,
       getNextPageParam: (): null => null,
@@ -165,7 +174,9 @@ async function refreshWhileRestoring(
 
   try {
     await vi.waitFor((): void => {
-      expect(held.client.getQueryState(listKey)?.fetchStatus).toBe('fetching');
+      expect(
+        held.client.getQueryState(paged ? pagedListKey : listKey)?.fetchStatus,
+      ).toBe('fetching');
     });
     // The update arrives once the restore has had its turn, while the Server's answer is still on its way.
     await sleep(restoredMs);
@@ -234,13 +245,13 @@ describe('refreshing the Sessions list for a live update', () => {
     expect(listedTitles(held.client)).toStrictEqual([liveTitle]);
   });
 
-  // The Sessions list a Server switch opens is paged and has no rows on its new client yet.
+  // The Sessions list a Server switch opens is paged and has no rows cached for that Server yet.
   it('leaves nothing uncaught when it replaces the first page of a paged list', async () => {
     const { held, uncaught } = await refreshWhileRestoring(new Map(), true);
 
     expect(uncaught).toStrictEqual([]);
     expect(
-      held.client.getQueryData<InfiniteData<string[]>>(listKey)?.pages,
+      held.client.getQueryData<InfiniteData<string[]>>(pagedListKey)?.pages,
     ).toStrictEqual([[liveTitle]]);
   });
 });

@@ -10,14 +10,12 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
 import { AppState, Platform } from 'react-native';
 import { holdCacheOnline } from '#features/connection';
 import {
-  type AppServers as AppServersValue,
   ServerScopeContext,
   createServersStore,
   type OpenServerConnection,
@@ -41,12 +39,8 @@ export interface AppProvidersProps {
   serverUrl?: string;
   // How a Connection to a Server is opened; a story stands in for the network here.
   openServer?: OpenServerConnection;
-  // Opens Sessions once the routed tree for the shown Server has mounted.
-  onShowSessions?: (reason: ServerLanding) => void;
   children: ReactNode;
 }
-
-type ServerLanding = 'switched' | 'paired-again';
 
 /*
  * The App's Servers: a Connection to each one it holds (ADR-0022), and the Sessions, Projects and Feed of the one it
@@ -64,11 +58,7 @@ export function AppProviders(props: AppProvidersProps): React.JSX.Element {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppServers
-        store={store}
-        openServer={props.openServer}
-        onShowSessions={props.onShowSessions}
-      >
+      <AppServers store={store} openServer={props.openServer}>
         {props.children}
       </AppServers>
     </QueryClientProvider>
@@ -109,75 +99,12 @@ const useServers = (store: ServersStore): ServersSnapshot =>
 interface AppServersProps {
   store: ServersStore;
   openServer?: OpenServerConnection;
-  onShowSessions?: AppProvidersProps['onShowSessions'];
   children: ReactNode;
 }
 
-// What the App does once a Server it moved to has mounted its screens.
-type LandingAsked =
-  | { reason: ServerLanding }
-  | { reason: 'open'; open: () => void };
-
-type Landing = LandingAsked & { serverId: string };
-
-function serversActions(
-  store: Pick<ServersStore, 'getSnapshot' | 'look' | 'add' | 'remove'>,
-  land: (landing: LandingAsked) => void,
-): Pick<AppServersValue, 'look' | 'add' | 'remove'> {
-  const lookingAt = (): string => store.getSnapshot().lookingAt;
-
-  return {
-    look: (id, options) => {
-      const previous = lookingAt();
-
-      store.look(id);
-
-      const switched = previous !== lookingAt();
-
-      // A switch remounts the screens, which would drop a navigation sent now, so it waits for the new ones.
-      if (options?.open && !switched) options.open();
-      else if (options?.open) land({ reason: 'open', open: options.open });
-      else if (switched && !options?.keepPage) land({ reason: 'switched' });
-    },
-    add: (server) => {
-      const previous = lookingAt();
-
-      store.add(server);
-
-      land({
-        reason: previous === lookingAt() ? 'paired-again' : 'switched',
-      });
-    },
-    remove: (id, onSameServer) => {
-      const previous = lookingAt();
-
-      store.remove(id);
-
-      if (previous === lookingAt()) onSameServer?.();
-      else if (lookingAt()) land({ reason: 'switched' });
-    },
-  };
-}
-
 // Every Server the App holds, each with its own Connection, and the one it is looking at.
-function AppServers({
-  store,
-  onShowSessions,
-  ...props
-}: AppServersProps): React.JSX.Element {
+function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
   const servers = useServers(store);
-
-  const [landing, setLanding] = useState<Landing>();
-
-  const handled = useRef<typeof landing | null>(null);
-
-  const actions = useMemo(
-    () =>
-      serversActions(store, (next) =>
-        setLanding({ ...next, serverId: store.getSnapshot().lookingAt }),
-      ),
-    [store],
-  );
 
   const connections = useAppServerConnections(
     servers,
@@ -185,30 +112,22 @@ function AppServers({
     store.reportName,
   );
 
-  useEffect(() => {
-    if (
-      !connections.has(servers.lookingAt) ||
-      !landing ||
-      landing.serverId !== servers.lookingAt ||
-      handled.current === landing
-    )
-      return;
-
-    handled.current = landing;
-
-    if (landing.reason === 'open') landing.open();
-    else onShowSessions?.(landing.reason);
-  }, [connections, landing, onShowSessions, servers.lookingAt]);
-
   return (
-    <ServersContext.Provider value={{ ...servers, ...actions }}>
+    <ServersContext.Provider
+      value={{
+        ...servers,
+        look: store.look,
+        add: store.add,
+        remove: store.remove,
+      }}
+    >
       <ServerConnectionsContext.Provider value={connections}>
         <PairedOperationRelay
           servers={servers.servers}
           connections={connections}
         />
         <ServerScopeContext.Provider value={ServerScope}>
-          {servers.read ? shown(servers, props.children) : null}
+          {servers.read ? shown(servers, connections, props.children) : null}
         </ServerScopeContext.Provider>
       </ServerConnectionsContext.Provider>
     </ServersContext.Provider>
@@ -243,12 +162,17 @@ function useAppServerConnections(
   return connections;
 }
 
-// With no Server the phone can show Pairing. A Server switch still remounts the routed tree.
-const shown = (servers: ServersSnapshot, children: ReactNode): ReactNode =>
-  showsServer(servers.servers, servers.lookingAt) ? (
-    <ServerScope key={servers.lookingAt} serverId={servers.lookingAt}>
-      {children}
-    </ServerScope>
-  ) : (
-    children
-  );
+// Pairing a Server publishes it before its Connection. Keep drawing through a held Server until then.
+function shown(
+  { servers, lookingAt }: ServersSnapshot,
+  connections: ServerConnections,
+  children: ReactNode,
+): ReactNode {
+  if (!showsServer(servers, lookingAt)) return children;
+
+  const serverId = connections.has(lookingAt)
+    ? lookingAt
+    : (servers.find(({ id }) => connections.has(id))?.id ?? lookingAt);
+
+  return <ServerScope serverId={serverId}>{children}</ServerScope>;
+}

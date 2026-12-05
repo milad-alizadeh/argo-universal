@@ -23,7 +23,10 @@ export function useSessionsServerFilter(): SessionsServerFilter {
   const scope = useServerScope();
   const catalog = useContext(ServersContext)?.servers;
   const states = useTabConnectionStates(scope.id);
-  const [picked, select] = useState<string>();
+  const [tab, setTab] = useState({ scope: scope.id, picked: scope.id });
+
+  // A local tab choice lasts until navigation changes the Frame's Server.
+  if (tab.scope !== scope.id) setTab({ scope: scope.id, picked: scope.id });
 
   const servers = useMemo(
     () =>
@@ -34,10 +37,7 @@ export function useSessionsServerFilter(): SessionsServerFilter {
     [catalog, scope],
   );
 
-  /*
-   * The tab picked, else the Server the App looks at: This computer's unless a Session on another Server moved it,
-   * which remounts the list, so the list stays on the Server whose Session is open. A Server that goes away is not kept.
-   */
+  const picked = tab.scope === scope.id ? tab.picked : scope.id;
   const selected =
     servers.find(({ id }) => id === picked)?.id ??
     servers.find(({ id }) => id === scope.id)?.id ??
@@ -46,7 +46,12 @@ export function useSessionsServerFilter(): SessionsServerFilter {
     scope.id;
 
   return useMemo(
-    () => ({ servers, states, selected, select }),
-    [servers, states, selected],
+    () => ({
+      servers,
+      states,
+      selected,
+      select: (picked: string) => setTab({ scope: scope.id, picked }),
+    }),
+    [servers, states, selected, scope.id],
   );
 }

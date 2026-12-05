@@ -1,3 +1,4 @@
+import { useWide } from '@repo/client/size-class';
 import { Stack } from 'expo-router';
 import { ThemeProvider, useTheme } from 'expo-router/react-navigation';
 import type * as React from 'react';
@@ -10,10 +11,20 @@ export const unstable_settings = { anchor: 'index' };
 
 export default function SessionsLayout(): React.JSX.Element {
   const theme = useTheme();
+  const keepPreviousPageLaidOut = useWide() && Platform.OS === 'web';
 
   const stack = (
     <SectionStack section="sessions">
-      <Stack.Screen name="[id]" listeners={useNewSessionListeners()} />
+      <Stack.Screen
+        name="[id]"
+        listeners={useNewSessionListeners()}
+        // On desktop, a Session pushed for another Server keeps the previous Feed laid out for Back.
+        options={
+          keepPreviousPageLaidOut
+            ? { presentation: 'transparentModal' }
+            : undefined
+        }
+      />
     </SectionStack>
   );
 

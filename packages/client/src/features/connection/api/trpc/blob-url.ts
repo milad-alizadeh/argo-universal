@@ -84,42 +84,43 @@ export interface ServerUrls {
  * What arrives is kept on the Device under `serverId`, apart from every other Server's, until that Server is removed.
  */
 export function useChannelUrls(
-  read: typeof fetch,
+  read: typeof fetch | undefined,
   serverId: string,
-): ServerUrls {
+): ServerUrls | undefined {
   const media = useMemo(
-    () => new ChannelMedia(read, createMediaStore(serverId)),
+    () => read && new ChannelMedia(read, createMediaStore(serverId)),
     [read, serverId],
   );
 
   // Stable, so an arriving image does not hand every reader new functions; each reader watches its own path.
   return useMemo(
-    () => ({
-      blobUrl: Object.assign(
-        (blob: BlobRef) => media.urlFor(blobPath(blob.blobId)),
-        {
-          watch: (blobId: string, changed: () => void) =>
-            media.watch(blobPath(blobId), changed),
-          failed: (blobId: string) => media.failedFor(blobPath(blobId)),
-          preload: (blob: BlobRef) => media.preload(blobPath(blob.blobId)),
-        },
-      ),
-      videoUrl: Object.assign(
-        (blob: BlobRef) => media.urlFor(blobPath(blob.blobId)),
-        {
-          watch: (blobId: string, changed: () => void) =>
-            media.watchInParts(blobPath(blobId), changed),
-        },
-      ),
-      mediaUrl: Object.assign(
-        (asset: MediaAsset) => media.urlFor(pluginAssetPath(asset)),
-        {
-          keyOf: (asset: MediaAsset) => pluginAssetPath(asset),
-          watch: (path: string, changed: () => void) =>
-            media.watch(path, changed),
-        },
-      ),
-    }),
+    () =>
+      media && {
+        blobUrl: Object.assign(
+          (blob: BlobRef) => media.urlFor(blobPath(blob.blobId)),
+          {
+            watch: (blobId: string, changed: () => void) =>
+              media.watch(blobPath(blobId), changed),
+            failed: (blobId: string) => media.failedFor(blobPath(blobId)),
+            preload: (blob: BlobRef) => media.preload(blobPath(blob.blobId)),
+          },
+        ),
+        videoUrl: Object.assign(
+          (blob: BlobRef) => media.urlFor(blobPath(blob.blobId)),
+          {
+            watch: (blobId: string, changed: () => void) =>
+              media.watchInParts(blobPath(blobId), changed),
+          },
+        ),
+        mediaUrl: Object.assign(
+          (asset: MediaAsset) => media.urlFor(pluginAssetPath(asset)),
+          {
+            keyOf: (asset: MediaAsset) => pluginAssetPath(asset),
+            watch: (path: string, changed: () => void) =>
+              media.watch(path, changed),
+          },
+        ),
+      },
     [media],
   );
 }

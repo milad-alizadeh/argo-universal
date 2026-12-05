@@ -1,10 +1,10 @@
 import { ScreenBesideList, PhoneConnectionBanner } from '@repo/client';
 import { useWide } from '@repo/client/size-class';
-import type { Stack } from 'expo-router';
+import { type Stack, useIsFocused } from 'expo-router';
 import { useAnimatedHeaderHeight } from 'expo-router/native-stack';
 import type * as React from 'react';
 import type { ComponentProps } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { RepairDeepLinkStack } from './repair-deep-link-stack';
 import { ReturnToOrigin } from './return-destination';
 
@@ -66,5 +66,24 @@ function layout(
 
 export const screenLayout: ScreenLayout = (props) => layout(props, false);
 
-export const sessionsScreenLayout: ScreenLayout = (props) =>
-  layout(props, props.route.name === 'index');
+function SessionPageVisibility({
+  children,
+}: React.PropsWithChildren): React.JSX.Element {
+  const focused = useIsFocused();
+
+  return (
+    <View className={focused ? 'flex-1' : 'flex-1 web:invisible'}>
+      {children}
+    </View>
+  );
+}
+
+export const sessionsScreenLayout: ScreenLayout = (props) => {
+  const screen = layout(props, props.route.name === 'index');
+
+  return Platform.OS === 'web' ? (
+    <SessionPageVisibility>{screen}</SessionPageVisibility>
+  ) : (
+    screen
+  );
+};
