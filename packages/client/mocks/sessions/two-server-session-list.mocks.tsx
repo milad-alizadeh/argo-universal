@@ -239,6 +239,7 @@ export function TwoServerSessionListPreview({
   pairedPhone = false,
   pairedServerName = macMini.name,
   pairedServerNeedsAttention = false,
+  everyServerNeedsAttention = false,
   look = noop,
   navigate,
 }: {
@@ -247,6 +248,7 @@ export function TwoServerSessionListPreview({
   pairedPhone?: boolean;
   pairedServerName?: string;
   pairedServerNeedsAttention?: boolean;
+  everyServerNeedsAttention?: boolean;
   look?: (id: string) => void;
   navigate?: Navigate;
 }): JSX.Element {
@@ -272,6 +274,7 @@ export function TwoServerSessionListPreview({
                 <StandaloneList
                   view={view}
                   pairedServerNeedsAttention={pairedServerNeedsAttention}
+                  everyServerNeedsAttention={everyServerNeedsAttention}
                 />
               )}
             </ServerScope>
@@ -285,9 +288,11 @@ export function TwoServerSessionListPreview({
 function StandaloneList({
   view,
   pairedServerNeedsAttention,
+  everyServerNeedsAttention,
 }: {
   view: SessionsView;
   pairedServerNeedsAttention: boolean;
+  everyServerNeedsAttention: boolean;
 }): JSX.Element {
   const filter = useSessionsServerFilter();
 
@@ -295,7 +300,9 @@ function StandaloneList({
     ...filter,
     servers: filter.servers.map((server) => ({
       ...server,
-      needsAttention: server.id === macMini.id && pairedServerNeedsAttention,
+      needsAttention:
+        everyServerNeedsAttention ||
+        (server.id === macMini.id && pairedServerNeedsAttention),
     })),
   };
 

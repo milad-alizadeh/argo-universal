@@ -398,7 +398,7 @@ export const ScrolledBackRowsKeepTheirPluginItems: Story = {
 
 const selectedAttribute = 'aria-selected';
 
-export const ScrollsToTheFullServerName: Story = {
+export const TruncatesALongServerNameAndKeepsEveryDot: Story = {
   play: async ({ mount, canvasElement }) => {
     await settleLayout('phone');
     await mount(
@@ -407,6 +407,7 @@ export const ScrollsToTheFullServerName: Story = {
           fixture={twoServerFixture()}
           pairedPhone
           pairedServerName={longPairedServerName}
+          everyServerNeedsAttention
         />
       </View>,
     );
@@ -418,7 +419,7 @@ export const ScrollsToTheFullServerName: Story = {
     const local = await canvas.findByRole('tab', { name: /^MacBook Pro/ });
 
     const paired = await canvas.findByRole('tab', {
-      name: `${longPairedServerName}, Connected`,
+      name: `${longPairedServerName}, Connected, Needs attention`,
     });
 
     const [label] = within(paired).getAllByText(longPairedServerName);
@@ -429,22 +430,30 @@ export const ScrollsToTheFullServerName: Story = {
     name.selectNodeContents(label);
 
     await waitFor(async () => {
+      const strip = tabs.getBoundingClientRect();
+
       await expect(name.getClientRects()).toHaveLength(1);
-      await expect(label.scrollWidth).toBeLessThanOrEqual(
-        label.clientWidth + 1,
+      await expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+      await expect(tabs.scrollWidth).toBeLessThanOrEqual(tabs.clientWidth + 1);
+      await expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(
+        strip.right,
       );
-      await expect(tabs.clientWidth).toBeLessThanOrEqual(layoutWidths.phone);
-      await expect(tabs.scrollWidth).toBeGreaterThan(tabs.clientWidth);
+
+      for (const dot of canvas.getAllByTestId('server-tab-status')) {
+        const box = dot.getBoundingClientRect();
+
+        await expect(box.width).toBeGreaterThan(0);
+        await expect(box.left).toBeGreaterThanOrEqual(strip.left);
+        await expect(box.right).toBeLessThanOrEqual(strip.right);
+      }
     });
 
     local.focus();
     await userEvent.keyboard('{End}');
     await expect(paired).toHaveAttribute(selectedAttribute, 'true');
-    await waitFor(() => expect(tabs.scrollLeft).toBeGreaterThan(0));
 
     await userEvent.keyboard('{Home}');
     await expect(local).toHaveAttribute(selectedAttribute, 'true');
-    await waitFor(() => expect(tabs.scrollLeft).toBe(0));
   },
 };
 
