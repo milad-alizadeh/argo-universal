@@ -13,6 +13,7 @@ const rectangle = z.object({
 const windowState = z.object({
   bounds: rectangle,
   maximized: z.boolean(),
+  sessionRoute: z.string().optional().catch(undefined),
 });
 
 export type WindowState = z.infer<typeof windowState>;
