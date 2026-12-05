@@ -17,8 +17,8 @@ import {
 } from '#features/connection';
 import { useSchedules } from '#features/sessions';
 import { ownServerId } from '#lib/product/server-scope';
-import { createQueryClient } from '../../src/query-cache';
 import { keyedTrpc } from '../keyed-trpc.mocks';
+import { createQueryClient } from '../query-client';
 
 const noop = (): void => {};
 

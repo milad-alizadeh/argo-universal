@@ -1,22 +1,19 @@
 import type { SessionInfo } from '@repo/contracts';
 import { activeSessions, projectsList, sessionRows } from '@repo/mocks/app';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { type JSX, type ReactNode, useMemo } from 'react';
-import { ConnectionContext, TRPCProvider } from '#features/connection';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { type JSX, useMemo } from 'react';
 import {
-  type AnotherServerProps,
-  AnotherServerContext,
+  ServerScopeContext,
   type AppServer,
   ServerConnectionsContext,
   ServersContext,
 } from '#features/servers';
 import { defaultSessionsView, type SessionsView } from '#features/sessions';
 import type { Navigate } from '#lib/product/navigation/navigation';
-import { ServerScopeProvider } from '#lib/product/server-scope';
-import { AnotherServer } from '../../src/looked-at-server';
 import { LiveSessionList } from '../../src/screens/sessions/live-session-list';
 import { SessionsSectionList } from '../../src/screens/sessions/sessions-section-list';
 import { useSessionsServerFilter } from '../../src/screens/sessions/use-sessions-server-filter';
+import { ServerScope } from '../../src/server-scope';
 import {
   type LiveSessionListFixture,
   liveSessionListFixture,
@@ -28,6 +25,7 @@ const macBookPro: AppServer = {
   id: 'macbook-pro',
   name: 'MacBook Pro',
   serverDevice: true,
+  url: 'ws://127.0.0.1:1',
 };
 
 const macMini: AppServer = {
@@ -82,71 +80,52 @@ export function twoServerFixture(sharedProject = false): TwoServerFixture {
 
   if (!project) throw new Error('The fixture lists no Project');
 
+  const queryClient = new QueryClient();
+
+  const ownListing = sharedProject
+    ? {
+        projects: [project],
+        sessions: {
+          sessions: activeSessions.sessions
+            .slice(0, 1)
+            .map((row) => ({ ...row, projectId: project.id })),
+          nextCursor: null,
+        },
+      }
+    : undefined;
+
   return {
-    macBookPro: sharedProject
-      ? liveSessionListFixture({
-          projects: [project],
-          sessions: {
-            sessions: activeSessions.sessions
-              .slice(0, 1)
-              .map((row) => ({ ...row, projectId: project.id })),
-            nextCursor: null,
-          },
-        })
-      : liveSessionListFixture(),
-    macMini: liveSessionListFixture({
-      sessions: {
-        sessions: sharedProject
-          ? miniSessions.map((row) => ({ ...row, projectId: project.id }))
-          : miniSessions,
-        nextCursor: null,
+    macBookPro: liveSessionListFixture(ownListing, macBookPro.id, queryClient),
+    macMini: liveSessionListFixture(
+      {
+        sessions: {
+          sessions: sharedProject
+            ? miniSessions.map((row) => ({ ...row, projectId: project.id }))
+            : miniSessions,
+          nextCursor: null,
+        },
+        projects: sharedProject
+          ? [project]
+          : [{ ...project, id: miniProjectId, name: 'argo-universal' }],
       },
-      projects: sharedProject
-        ? [project]
-        : [{ ...project, id: miniProjectId, name: 'argo-universal' }],
-    }),
+      macMini.id,
+      queryClient,
+    ),
   };
-}
-
-interface ServerProps {
-  server: AppServer;
-  fixture: LiveSessionListFixture;
-  children: ReactNode;
-}
-
-// One Server's providers as the App builds them: its Connection, its query client and its tRPC client.
-function ServerProviders({
-  server,
-  fixture,
-  children,
-}: ServerProps): JSX.Element {
-  return (
-    <ConnectionContext.Provider value={fixture.connection}>
-      <QueryClientProvider client={fixture.queryClient}>
-        <TRPCProvider
-          trpcClient={fixture.client}
-          queryClient={fixture.queryClient}
-          keyPrefix={server.id}
-        >
-          <ServerScopeProvider server={server}>{children}</ServerScopeProvider>
-        </TRPCProvider>
-      </QueryClientProvider>
-    </ConnectionContext.Provider>
-  );
 }
 
 function useHeldServers(
   fixture: TwoServerFixture,
   look: (id: string) => void,
+  pairedPhone: boolean,
 ): {
   servers: React.ContextType<typeof ServersContext>;
   connections: React.ContextType<typeof ServerConnectionsContext>;
-  anotherServer: (props: AnotherServerProps) => JSX.Element;
 } {
   return useMemo(
     () => ({
       servers: {
-        servers: [macBookPro, macMini],
+        servers: [{ ...macBookPro, serverDevice: !pairedPhone }, macMini],
         lookingAt: macBookPro.id,
         // The App stays on the MacBook Pro here, so a page asked for after a switch opens at once.
         look: (id, options) => {
@@ -156,23 +135,23 @@ function useHeldServers(
         add: noop,
         remove: noop,
       },
-      connections: new Map([
-        [
-          macMini.id,
+      connections: new Map(
+        (
+          [
+            [macBookPro.id, fixture.macBookPro],
+            [macMini.id, fixture.macMini],
+          ] as const
+        ).map(([id, source]) => [
+          id,
           {
-            client: fixture.macMini.client,
-            connection: fixture.macMini.connection,
+            client: source.client,
+            connection: source.connection,
             close: () => Promise.resolve(),
           },
-        ],
-      ]),
-      anotherServer: ({ children }: AnotherServerProps) => (
-        <ServerProviders server={macMini} fixture={fixture.macMini}>
-          {children}
-        </ServerProviders>
+        ]),
       ),
     }),
-    [fixture, look],
+    [fixture, look, pairedPhone],
   );
 }
 
@@ -190,34 +169,30 @@ export function TwoServerSessionListPreview({
   look?: (id: string) => void;
   navigate?: Navigate;
 }): JSX.Element {
-  const held = useHeldServers(fixture, look);
-
-  const lookedAt = pairedPhone
-    ? { ...macBookPro, serverDevice: false }
-    : macBookPro;
+  const held = useHeldServers(fixture, look, pairedPhone);
 
   return (
     <ServersContext.Provider value={held.servers}>
       <ServerConnectionsContext.Provider value={held.connections}>
-        <AnotherServerContext.Provider
-          value={pairedPhone ? AnotherServer : held.anotherServer}
-        >
-          <ServerProviders server={lookedAt} fixture={fixture.macBookPro}>
-            {navigate ? (
-              <SessionsSectionList
-                sessions={{
-                  query: '',
-                  onQueryChange: noop,
-                  view,
-                  onViewChange: noop,
-                }}
-                navigate={navigate}
-              />
-            ) : (
-              <StandaloneList view={view} />
-            )}
-          </ServerProviders>
-        </AnotherServerContext.Provider>
+        <ServerScopeContext.Provider value={ServerScope}>
+          <QueryClientProvider client={fixture.macBookPro.queryClient}>
+            <ServerScope serverId={macBookPro.id}>
+              {navigate ? (
+                <SessionsSectionList
+                  sessions={{
+                    query: '',
+                    onQueryChange: noop,
+                    view,
+                    onViewChange: noop,
+                  }}
+                  navigate={navigate}
+                />
+              ) : (
+                <StandaloneList view={view} />
+              )}
+            </ServerScope>
+          </QueryClientProvider>
+        </ServerScopeContext.Provider>
       </ServerConnectionsContext.Provider>
     </ServersContext.Provider>
   );

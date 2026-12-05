@@ -24,10 +24,11 @@ import {
 } from '#features/connection';
 import { defaultSessionsView } from '#features/sessions';
 import { ownServerId } from '#lib/product/server-scope';
-import { createQueryClient, keepServerLists } from '../../src/query-cache';
+import { keepServerLists } from '../../src/query-cache';
 import { LiveSessionList } from '../../src/screens/sessions/live-session-list';
 import { useSessionsServerFilter } from '../../src/screens/sessions/use-sessions-server-filter';
 import { keyedTrpc } from '../keyed-trpc.mocks';
+import { createQueryClient } from '../query-client';
 
 const noop = (): void => {};
 
@@ -178,6 +179,8 @@ const exampleListing: ServerListing = {
 // A Server whose answers a fake link gives, counting the reads that reach it.
 export function liveSessionListFixture(
   listing: ServerListing = exampleListing,
+  serverId = ownServerId,
+  queryClient = createQueryClient(serverId),
 ): LiveSessionListFixture {
   const link: Link = { state: 'open', listeners: new Set() };
 
@@ -190,14 +193,13 @@ export function liveSessionListFixture(
     ...listing,
   };
 
-  const queryClient = createQueryClient(ownServerId);
   const client = createTRPCClient<AppRouter>({ links: [serverLink(state)] });
 
   // The on-device preview uses an in-memory link even if the App's Server is offline.
   queryClient.setDefaultOptions({ queries: { networkMode: 'always' } });
 
   // The App's own lists and their 30 s freshness.
-  const trpc = keyedTrpc(client, queryClient);
+  const trpc = keyedTrpc(client, queryClient, serverId);
 
   keepServerLists(queryClient, trpc);
 

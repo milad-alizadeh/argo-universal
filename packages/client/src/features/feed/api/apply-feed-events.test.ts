@@ -9,7 +9,7 @@ import {
   streamed,
   upsert,
 } from '../../../../mocks/feed-state.mocks';
-import { createQueryClient } from '../../../query-cache';
+import { createQueryClient } from '../../../../mocks/query-client';
 import { emptyFeed, mergeNewestPage, type FeedState } from '../view/feed-state';
 import { applyFeedEvents } from './apply-feed-events';
 import { feedKey, snapshotKey } from './feed-query';

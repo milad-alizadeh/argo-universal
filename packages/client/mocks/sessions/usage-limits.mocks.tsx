@@ -21,9 +21,9 @@ import {
 } from '#features/connection';
 import { composerStatus } from '#features/sessions';
 import { ownServerId } from '#lib/product/server-scope';
-import { createQueryClient } from '../../src/query-cache';
 import { SessionNewView } from '../../src/screens/sessions/$id/session-new-view';
 import { readyNewSession } from '../../src/screens/sessions/$id/session-new-view.mocks';
+import { createQueryClient } from '../query-client';
 
 const noop = (): void => {};
 

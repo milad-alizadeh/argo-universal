@@ -3,6 +3,7 @@ import { partialMatchKey } from '@tanstack/react-query';
 import { createTRPCClient } from '@trpc/client';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import { expect, it } from 'vitest';
+import { createQueryClient } from '../mocks/query-client';
 import { blobTextQuery } from './features/feed/api/blob-text-query';
 import {
   feedKey,
@@ -18,7 +19,6 @@ import {
   treesKey,
 } from './features/plugins/utils/page-keys';
 import { serverIdOf, serverKey } from './lib/product/server-key';
-import { createQueryClient } from './query-cache';
 
 // Only the keys are read, so no Server is reached.
 const trpcKeys = (serverId: string): readonly (readonly unknown[])[] => {

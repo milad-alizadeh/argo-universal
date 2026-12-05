@@ -31,10 +31,10 @@ export {
 } from './servers-context';
 
 export {
-  AnotherServerContext,
-  type AnotherServerProps,
+  ServerScopeContext,
+  type ServerScopeProps,
   type OtherServerLinks,
-  useAnotherServer,
+  useServerScopeComponent,
   useLookAtForNavigation,
   useOtherServers,
   useOtherServersByLinkId,

@@ -9,9 +9,10 @@ import { ownServerId } from '#lib/product/server-scope';
 export const keyedTrpc = (
   client: TRPCClient<AppRouter>,
   queryClient: QueryClient,
+  serverId = ownServerId,
 ): TRPC =>
   createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
     client,
     queryClient,
-    keyPrefix: ownServerId,
+    keyPrefix: serverId,
   });
