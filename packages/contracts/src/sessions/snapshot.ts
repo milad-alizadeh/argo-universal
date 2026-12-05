@@ -125,6 +125,8 @@ export const SessionSnapshot = z.strictObject({
   pendingElicitation: PendingElicitation.nullable(),
   configOptions: z.array(SessionConfigOption),
   changes: ChangesSummary,
+  // Live Checkout refresh signal. Older Servers omit it.
+  checkoutRevision: z.int().nonnegative().optional(),
   shells: z.array(Shell).default([]),
   subagents: z.array(Subagent),
   workflows: z.array(Workflow).default([]),

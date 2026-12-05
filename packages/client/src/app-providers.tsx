@@ -29,6 +29,8 @@ import {
   useRememberConnected,
   useServerConnections,
 } from '#features/servers';
+import { FrameSessionMemoryProvider } from '#lib/product/frame-session-memory';
+import { FollowUpDismissalProvider } from './features/composer/stores/follow-up-dismissal';
 import { PairedOperationRelay } from './features/servers/paired-operation-relay';
 import { usePairedServerNames } from './features/servers/paired-server-names';
 import { keepServer } from './server-cache';
@@ -60,13 +62,17 @@ export function AppProviders(props: AppProvidersProps): React.JSX.Element {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppServers
-        store={store}
-        openServer={props.openServer}
-        conversation={props.conversation}
-      >
-        {props.children}
-      </AppServers>
+      <FollowUpDismissalProvider>
+        <FrameSessionMemoryProvider>
+          <AppServers
+            store={store}
+            openServer={props.openServer}
+            conversation={props.conversation}
+          >
+            {props.children}
+          </AppServers>
+        </FrameSessionMemoryProvider>
+      </FollowUpDismissalProvider>
     </QueryClientProvider>
   );
 }

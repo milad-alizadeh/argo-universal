@@ -10,6 +10,7 @@ import {
   subagentNow,
   subagentStates,
 } from '../../../features/sessions/components/subagent-list/subagent-list.mocks';
+import { pluginCardLines } from './sections/plugin-card-rows';
 import type { SessionPluginCard } from './sections/plugin-card-section';
 import { detachableIssuesBar } from './session-detail-view-bar.mocks';
 import type { SessionInspectorContent } from './session-inspector-content';
@@ -77,7 +78,7 @@ const issueCard: SessionPluginCard = {
   },
   page: <Text>{`${issueRow.title} · ${issueRow.value}`}</Text>,
   tab: <Text>{issueFullView}</Text>,
-  tree: { subscribe: () => noop, read: () => issueTree },
+  lines: pluginCardLines(issueTree),
 };
 
 // A Session with every Workbench card: pull requests and changed files, Agents, Background Tasks, Runs, Follow-ups and a Plugin's card.

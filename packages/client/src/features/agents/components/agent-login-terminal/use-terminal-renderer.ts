@@ -2,7 +2,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import { useEffect, useRef, type RefObject } from 'react';
 import { useControlModifier } from '../../../../lib/terminal/use-control-modifier';
-import type { LoginTerminalProps } from './terminal-props';
+import type { TerminalReaderProps } from './terminal-props';
 import { TerminalRuntime, type TerminalRuntimeInput } from './terminal-runtime';
 
 const terminalOptions = {
@@ -22,7 +22,7 @@ type Renderer = {
   toggleControl: () => void;
 };
 
-export function useTerminalRenderer(props: LoginTerminalProps): Renderer {
+export function useTerminalRenderer(props: TerminalReaderProps): Renderer {
   const viewport = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   useEffect(() => {
@@ -39,12 +39,12 @@ export function useTerminalRenderer(props: LoginTerminalProps): Renderer {
 
 function useTerminalMount(
   viewport: RefObject<HTMLDivElement | null>,
-  props: RefObject<LoginTerminalProps>,
+  props: RefObject<TerminalReaderProps>,
   control: (text: string) => string,
 ): RefObject<TerminalRuntime | null> {
   const runtime = useRef<TerminalRuntime>(null);
   useEffect(() => {
-    const read = (): LoginTerminalProps => props.current;
+    const read = (): TerminalReaderProps => props.current;
 
     return mountTerminalRef(viewport, runtime, { props: read, control });
   }, [viewport, props, control]);

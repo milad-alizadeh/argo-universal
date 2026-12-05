@@ -22,8 +22,3 @@ export function materialFilledImage(
 ): ImageSourcePropType | undefined {
   return filledImages.get(name);
 }
-
-// A Material name's drawing, where the type has already proved there is one, as a header toolbar's items need.
-export const namedMaterialImage = (
-  name: DrawnMaterialName,
-): ImageSourcePropType => materialImages[name];

@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppProviders } from './app-providers';
+import { useFollowUpDismissal } from './features/composer';
 import {
   isPaired,
   openConnection,
@@ -32,7 +33,7 @@ import {
 } from './websocket-report.mocks';
 
 // A paired Server is reached inside an encrypted channel, which a story has no network for; it is opened over the mock socket instead, since what these stories show is how many Connections the App holds.
-const openOverMockSocket = (endpoint: ServerEndpoint): OpenConnection => {
+export function openOverMockSocket(endpoint: ServerEndpoint): OpenConnection {
   const open = openConnection(
     isPaired(endpoint)
       ? { url: `ws://${endpoint.host}:${endpoint.port}` }
@@ -42,7 +43,7 @@ const openOverMockSocket = (endpoint: ServerEndpoint): OpenConnection => {
   return isPaired(endpoint)
     ? { ...open, fetch: async () => new Response() }
     : open;
-};
+}
 
 export interface ConnectionMockProps {
   strictMode?: boolean;
@@ -240,5 +241,62 @@ export function NoServerMock(): React.JSX.Element {
     <AppProviders conversation={{ desktop: true }}>
       <Text>Pairing</Text>
     </AppProviders>
+  );
+}
+
+export function FollowUpDismissalMock({
+  observeOther,
+}: {
+  observeOther?: boolean;
+}): React.JSX.Element {
+  return (
+    <AppProviders
+      serverUrl="ws://127.0.0.1:7337"
+      openServer={openOverMockSocket}
+    >
+      <DismissalOnServer />
+      {observeOther ? <OtherSessionDismissal /> : null}
+    </AppProviders>
+  );
+}
+
+function DismissalOnServer(): React.JSX.Element {
+  const { look, lookingAt, servers } = useAppServers();
+  const [session, setSession] = useState(0);
+  const dismissal = useFollowUpDismissal(`session-${session}`);
+  const turn = 'matching-turn';
+
+  return (
+    <>
+      <Text>{`Looking at: ${lookingAt}`}</Text>
+      <Text>{dismissal.turnId === turn ? 'Dismissed' : 'Offered'}</Text>
+      <ButtonMock
+        label="Visit next Session"
+        onPress={() => setSession(session + 1)}
+      />
+      <ButtonMock
+        label="Return to first Session"
+        onPress={() => setSession(0)}
+      />
+      <ButtonMock
+        label="Dismiss the suggestion"
+        onPress={() => dismissal.dismiss(turn)}
+      />
+      {servers.map(({ id }) => (
+        <ButtonMock
+          key={id}
+          label={`Switch to ${id}`}
+          onPress={() => look(id)}
+        />
+      ))}
+    </>
+  );
+}
+
+function OtherSessionDismissal(): React.JSX.Element {
+  const dismissal = useFollowUpDismissal('other-session');
+
+  return (
+    <Text>{dismissal.turnId ?? 'Other Session offers its suggestion'}</Text>
   );
 }

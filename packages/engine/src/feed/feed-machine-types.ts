@@ -58,6 +58,7 @@ export interface FeedContext
   outputBlobs: OutputBlob[];
   changes: ChangesSummary;
   changesRequest: number;
+  checkoutRevision: number;
   unaddressedPlan?: { acpSessionId: string; rowId: string };
 }
 

@@ -134,12 +134,22 @@ Feature: Plugin navigation
     Given a wide Frame
     And a Session named "Check the live list"
     Then the Session Workbench shows the Plugin card "Counter card"
+    And the Counter card shows its live summary
     When I press the Plugin card "Counter card"
     Then the Inspector tab "Counter card" shows "Counter card in full"
     When I press "Toggle Counter card" in the Session header menu
     Then the Session Workbench has no Plugin card "Counter card"
     When I press "Toggle Counter card" in the Session header menu
     Then the Session Workbench shows the Plugin card "Counter card"
+
+  @web-only
+  Scenario: The phone Workbench opens a live Plugin card's full view
+    Given a Session named "Read the live Workbench card"
+    When the Frame becomes a phone Frame
+    And I open the phone Workbench
+    Then the phone Workbench gives each Counter row its own frame and separator
+    When I open the live Counter summary in the Workbench sheet
+    Then the phone Workbench shows the full Counter card
 
   Scenario: A Plugin's Workbench card is drawn only while its page has something to show
     Given a wide Frame
@@ -190,6 +200,34 @@ Feature: Plugin navigation
     Then the Session row "Check the live list" shows the Plugin item "Counter item"
     When I press the Plugin item "Counter item" on the Session row "Check the live list"
     Then the Plugin page shows Counter
+
+  @web-only
+  Scenario: A visible Session row keeps its Plugin item while the Server restarts
+    Given a Session row named "Check the live list" on a wide Frame
+    Then the Session row "Check the live list" shows the Plugin item "Counter item"
+    And the Session row "Check the live list" keeps "Counter item" during a Server restart
+    And the Session row "Check the live list" shows the Plugin item "Counter item"
+
+  @web-only
+  Scenario: A revisited Session row draws its cached Plugin item until the Server clears it
+    Given a wide Frame with delayable Session row answers
+    And a Session row named "Check the live list" on a wide Frame
+    Then the Session row "Check the live list" shows the Plugin item "Counter item"
+    When I open Scheduled
+    And I return to Sessions while the row answer is held
+    Then the revisited Session row "Check the live list" already shows "Counter item"
+    When the Server replies with no Session row items
+    Then the Session row "Check the live list" no longer shows the Plugin item "Counter item"
+
+  @web-only
+  Scenario: Disabling a Plugin hides its Session row item before the next row reply
+    Given a wide Frame with delayable Session row answers
+    And a Session row named "Check the live list" on a wide Frame
+    Then the Session row "Check the live list" shows the Plugin item "Counter item"
+    When I hold the Session row answers
+    And the Counter Plugin is turned off on the Server
+    Then the Server has sent a held Session row answer
+    And the Session row "Check the live list" no longer shows the Plugin item "Counter item"
 
   Scenario: Back from a Plugin ListDetail row on a phone Frame returns to its list
     Given a phone Frame

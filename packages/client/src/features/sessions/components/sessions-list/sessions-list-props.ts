@@ -16,7 +16,7 @@ export interface SessionsListPlugins {
   rows: ReadonlyMap<string, SessionRowPlugins>;
   // Opens a Plugin's page from one of its row items.
   openPage?: OpenPluginItemPage;
-  // Told which Sessions' rows are drawn, on screen or just past it, so the Plugins are asked about those alone.
+  // Told which Sessions' rows are on screen, so the Plugins are asked about those alone.
   onRowsDrawn?: (sessionIds: readonly string[]) => void;
 }
 

@@ -2,26 +2,24 @@ import {
   type BlobRef,
   type SessionBranchesOutput,
   type SessionChangesOutput,
-  type SessionDiffInput,
-  type SessionDiffOutput,
 } from '@repo/contracts';
 import {
   useInfiniteQuery,
-  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
-import { type ClientError, useBlobUrl, useTRPC } from '#features/connection';
-import { toFileDiffs, useBlobRefUri } from '#features/feed';
+import {
+  type ClientError,
+  useBlobUrl,
+  useConnectionState,
+  useTRPC,
+} from '#features/connection';
+import { useBlobRefUri } from '#features/feed';
 import type { FileImages, ImageSide } from '../view/changes-images';
 import {
   type ChangesQuery,
   type ChangesScope,
-  type ChangesSource,
-  type DiffPage,
-  type DiffPageKey,
-  diffLinesPerPage,
   type FilesPages,
   type Loaded,
 } from './changes-source';
@@ -39,7 +37,9 @@ const loaded = <Data>(read: Read<Data>): Loaded<Data> => ({
   error: read.error?.message,
 });
 
-function useServerBranches(scope: ChangesScope): Loaded<SessionBranchesOutput> {
+export function useServerBranches(
+  scope: ChangesScope,
+): Loaded<SessionBranchesOutput> {
   const trpc = useTRPC();
 
   return loaded(
@@ -69,7 +69,7 @@ const pagesOf = (files: PagesRead): FilesPages => ({
 });
 
 // A page holds the Server's page of files; the list asks for the next as its end comes into view.
-function useServerFiles(query: ChangesQuery): FilesPages {
+export function useServerFiles(query: ChangesQuery): FilesPages {
   const trpc = useTRPC();
 
   return pagesOf(
@@ -85,45 +85,6 @@ function useServerFiles(query: ChangesQuery): FilesPages {
   );
 }
 
-function toDiffPage(output: SessionDiffOutput): DiffPage {
-  const { operation, path, oldPath } = output.file;
-
-  const [file] = toFileDiffs({
-    type: 'diff',
-    changes: [{ operation, path, oldPath }],
-    patch: output.patch,
-  });
-
-  return { hunks: file?.hunks ?? [], nextCursor: output.nextCursor };
-}
-
-const pageInput = (
-  query: ChangesQuery,
-  { path, index }: DiffPageKey,
-): SessionDiffInput => ({
-  sessionId: query.sessionId,
-  comparison: query.comparison,
-  path,
-  cursor: index * diffLinesPerPage,
-  limit: diffLinesPerPage,
-});
-
-function useServerDiffPages(
-  query: ChangesQuery,
-  keys: readonly DiffPageKey[],
-): Loaded<DiffPage>[] {
-  const trpc = useTRPC();
-
-  return useQueries({
-    queries: keys.map((key) =>
-      trpc.session.diff.queryOptions(pageInput(query, key), {
-        enabled: query.open,
-        select: toDiffPage,
-      }),
-    ),
-  }).map(loaded);
-}
-
 type QueryClient = ReturnType<typeof useQueryClient>;
 
 type TRPC = ReturnType<typeof useTRPC>;
@@ -132,15 +93,16 @@ type TRPC = ReturnType<typeof useTRPC>;
 const changesReload =
   (queryClient: QueryClient, trpc: TRPC, sessionId: string) =>
   async (): Promise<void> => {
-    // A reload already on its way is left to finish: it is answered by the pacer's next one.
+    // Files and images already on their way are left to finish.
     const whole = { cancelRefetch: false };
     const files = trpc.session.changes.infiniteQueryFilter({ sessionId });
-    const diffs = trpc.session.diff.queryFilter({ sessionId });
+    const diffs = trpc.session.diff.infiniteQueryFilter({ sessionId });
     const images = trpc.media.diffImages.queryFilter({ sessionId });
 
     await Promise.all([
       queryClient.invalidateQueries(files, whole),
-      queryClient.invalidateQueries(diffs, whole),
+      // A diff refresh supersedes a pending next page so the first page also reflects the edit.
+      queryClient.invalidateQueries(diffs),
       queryClient.invalidateQueries(images, whole),
     ]);
   };
@@ -160,12 +122,22 @@ function useReloadPacer(sessionId: string): ReloadPacer {
   return pacer;
 }
 
-function useServerRefresh({ sessionId, open, revision }: ChangesScope): void {
+export function useServerRefresh({
+  sessionId,
+  open,
+  revision,
+}: ChangesScope): void {
   const pacer = useReloadPacer(sessionId);
+  const connected = useConnectionState() === 'open';
+  const watching = open && connected;
 
   useEffect(() => {
-    if (open) pacer.request();
-  }, [pacer, open, revision]);
+    if (!watching) pacer.stop();
+  }, [pacer, watching]);
+
+  useEffect(() => {
+    if (watching) pacer.request();
+  }, [pacer, watching, revision]);
 }
 
 // A side's address on this Device: undefined until a paired Server's copy arrives, null for a side the file lacks.
@@ -180,7 +152,7 @@ function useImageSide(
 }
 
 // The Server stores each side as a Blob named by its bytes; the Changes reload asks again when the Checkout changes.
-function useServerFileImages(
+export function useServerFileImages(
   query: ChangesQuery,
   path: string,
 ): FileImages | null | undefined {
@@ -203,12 +175,3 @@ function useServerFileImages(
 
   return { old, new: current };
 }
-
-// The Server's Changes over tRPC: the files a page at a time, each opened file's diff a page of lines at a time.
-export const serverChanges: ChangesSource = {
-  useBranches: useServerBranches,
-  useFiles: useServerFiles,
-  useDiffPages: useServerDiffPages,
-  useRefresh: useServerRefresh,
-  useFileImages: useServerFileImages,
-};

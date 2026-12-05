@@ -35,6 +35,7 @@
     "esbuild": "catalog:",
     "fflate": "catalog:",
     "jsonc-parser": "catalog:",
+    "lru-cache": "catalog:",
     "marked": "catalog:",
     "minisearch": "catalog:",
     "multicast-dns": "catalog:",

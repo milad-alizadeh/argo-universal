@@ -161,6 +161,12 @@ export class ConnectionAuthentication {
       this.terminal?.read(cursor) ?? { cursor: 0, output: '', closed: true }
     );
   }
+  public watchTerminal(
+    cursor: number,
+    signal: AbortSignal,
+  ): AsyncIterable<AgentAuthTerminalFrame> | undefined {
+    return this.terminal?.watch(cursor, signal);
+  }
   public inputTerminal(input: AgentAuthTerminalInput): void {
     if (!this.terminal) throw new Error('Sign-in terminal is not running');
     this.terminal.input(input);

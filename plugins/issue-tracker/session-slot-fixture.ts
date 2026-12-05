@@ -88,8 +88,8 @@ export async function until(
   }
 }
 
-// How long after a failed first read the Issue tracker asks its Slots again.
-const firstRetryMs = 15_000;
+// Each clock step lets the Engine finish the first backoff for a failed Query.
+const retryStepMs = 5_000;
 
 // Moves the Plugin clock a retry at a time until an answer is the one wanted, as a failed read may land after a move.
 export async function advancedUntil(
@@ -101,8 +101,8 @@ export async function advancedUntil(
   const waiting = until(answers, wanted).finally(() => (moved.landed = true));
 
   while (!moved.landed) {
-    await test.clock.advance(firstRetryMs);
-    moved.ms += firstRetryMs;
+    await test.clock.advance(retryStepMs);
+    moved.ms += retryStepMs;
     await test.settled();
   }
 

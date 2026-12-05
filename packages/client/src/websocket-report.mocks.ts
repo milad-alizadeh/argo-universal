@@ -32,6 +32,12 @@ export interface ConnectionReport {
   cachesScreensSaw: number;
 }
 
+type Send = (data: string) => void;
+
+type OnRequest = (url: URL, data: string, reply: Send) => void;
+
+let onRequest: OnRequest | undefined;
+
 const sockets: WebSocketMock[] = [];
 
 const statesScreensSaw = new Set<string>();
@@ -96,7 +102,7 @@ export function subscribe(listener: () => void) {
   return (): boolean => listeners.delete(listener);
 }
 
-// The mock at the typed address also serves its own name.
+// Stands in for the Server's end of each WebSocket: it opens at once, answers PING and hands requests to the scenario.
 class WebSocketMock extends EventTarget implements WebSocket {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
@@ -158,25 +164,32 @@ class WebSocketMock extends EventTarget implements WebSocket {
   }
 
   send(data: Parameters<WebSocket['send']>[0]): void {
-    if (
-      new URL(this.url).port === String(pairedPort) &&
-      typeof data === 'string' &&
-      data !== 'PING'
-    ) {
-      this.respondToSystemInfo(data);
-    }
-
     if (data !== 'PING') {
-      if (typeof data === 'string' && /^[{[]/.test(data))
+      if (typeof data !== 'string') return;
+
+      const address = new URL(this.url);
+
+      if (address.port === String(pairedPort)) this.respondToSystemInfo(data);
+
+      if (data.startsWith('{') || data.startsWith('['))
         this.recordConversationSubscriptions(data);
+
+      onRequest?.(address, data, (reply) =>
+        queueMicrotask(() => this.receive(reply)),
+      );
 
       return;
     }
 
     setTimeout(() => {
-      if (this.readyState !== WebSocketMock.OPEN) return;
-      this.dispatchEvent(new MessageEvent('message', { data: 'PONG' }));
+      this.receive('PONG');
     });
+  }
+
+  private receive(data: string): void {
+    if (this.readyState !== WebSocketMock.OPEN) return;
+
+    this.dispatchEvent(new MessageEvent('message', { data }));
   }
 
   private recordConversationSubscriptions(data: string): void {
@@ -201,9 +214,7 @@ class WebSocketMock extends EventTarget implements WebSocket {
     };
 
     queueMicrotask(() => {
-      this.dispatchEvent(
-        new MessageEvent('message', { data: JSON.stringify(response) }),
-      );
+      this.receive(JSON.stringify(response));
     });
   }
 
@@ -228,9 +239,7 @@ class WebSocketMock extends EventTarget implements WebSocket {
   }
 }
 
-// Swaps the browser's WebSocket for WebSocketMock; the returned function swaps it back.
-export function mockWebSocket(): () => void {
-  const browserWebSocket = globalThis.WebSocket;
+function resetReport(): void {
   sockets.splice(0);
   conversationSubscriptions.splice(0);
   screenSubscriptions = 0;
@@ -238,9 +247,22 @@ export function mockWebSocket(): () => void {
   cachesScreensSaw.clear();
   answersScreensSaw.clear();
   changed();
+}
+
+// Swaps the browser's WebSocket for WebSocketMock; the returned function swaps it back.
+export function mockWebSocket(): () => void {
+  return mockWebSocketRequests();
+}
+
+export function mockWebSocketRequests(respond?: OnRequest): () => void {
+  const browserWebSocket = globalThis.WebSocket;
+
+  onRequest = respond;
+  resetReport();
   globalThis.WebSocket = WebSocketMock;
 
   return (): void => {
+    onRequest = undefined;
     globalThis.WebSocket = browserWebSocket;
   };
 }

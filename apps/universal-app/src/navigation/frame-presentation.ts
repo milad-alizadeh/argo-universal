@@ -52,6 +52,9 @@ export interface FramePresentation {
   sizeClass: SizeClass;
 }
 
+// Marks the section the Frame keeps drawn under Settings.
+export const SectionBackdropVisibility = createContext(false);
+
 export const FramePresentationContext = createContext<FramePresentation | null>(
   null,
 );

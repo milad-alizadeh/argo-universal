@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { TRPC } from '#features/connection';
 import {
   feedKeyPrefix,
@@ -7,12 +7,20 @@ import {
   snapshotQueryDefaults,
 } from './features/feed/api/feed-query';
 import { treesKey } from './features/plugins/utils/page-keys';
+import { rowAnswerPrefix } from './features/plugins/utils/session-row-cache';
 import { keptForMs } from './kept-for';
+import { serverKey } from './lib/product/server-key';
+
+export const loadingTreesKey = (serverId: string): QueryKey =>
+  serverKey(serverId, 'plugin-loading-tree');
 
 const minuteMs = 60_000,
-  minutesKept = 30;
+  minutesKept = 30,
+  rowAnswerMinutesKept = 5;
 
 const keptFor = minutesKept * minuteMs;
+
+const rowAnswersKeptFor = rowAnswerMinutesKept * minuteMs;
 
 // A Plugin page's tree is asked for again behind the kept one on every visit, so keeping it costs one stale draw and saves the first draw from waiting on a Plugin start and its Loader's reads.
 const pageTreesKeptFor = keptForMs;
@@ -29,7 +37,7 @@ const listsFreshFor = 30_000;
 
 /*
  * Each kept list is named through the real tRPC proxy, so a renamed procedure cannot leave its key dead (finding 8 of #2685).
- * A kept list is still asked for again on every visit; what it keeps is what the reader sees meanwhile.
+ * A list draws its kept answer while an invalidation or a later visit refreshes it.
  */
 export function keepServerLists(queryClient: QueryClient, trpc: TRPC): void {
   for (const key of [
@@ -38,6 +46,8 @@ export function keepServerLists(queryClient: QueryClient, trpc: TRPC): void {
     trpc.project.list.pathKey(),
     trpc.session.list.pathKey(),
     trpc.system.info.pathKey(),
+    trpc.plugin.list.pathKey(),
+    trpc.plugins.declared.pathKey(),
   ])
     queryClient.setQueryDefaults(key, {
       gcTime: keptFor,
@@ -47,6 +57,9 @@ export function keepServerLists(queryClient: QueryClient, trpc: TRPC): void {
 
 export function keepServerQueries(client: QueryClient, serverId: string): void {
   client.setQueryDefaults(treesKey(serverId), { gcTime: pageTreesKeptFor });
+  client.setQueryDefaults(rowAnswerPrefix(serverId), {
+    gcTime: rowAnswersKeptFor,
+  });
 
   // A Feed is kept current by its subscription, so it is never stale on a clock.
   client.setQueryDefaults(feedKeyPrefix(serverId), feedQueryDefaults);

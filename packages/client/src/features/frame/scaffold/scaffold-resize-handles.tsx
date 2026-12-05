@@ -19,7 +19,11 @@ type ListHandleReads = PartReads<
 >;
 
 type InspectorHandleReads = PartReads<
-  'inspectorState' | 'onInspectorStateChange' | 'band' | 'inspectorAvailable',
+  | 'inspectorState'
+  | 'onInspectorStateChange'
+  | 'band'
+  | 'inspectorAvailable'
+  | 'onInspectorWidthDragChange',
   'handles' | 'inspector' | 'setInspectorWidth' | 'setResizing'
 >;
 
@@ -95,6 +99,10 @@ function inspectorHandleProps({
     label: 'Resize Inspector',
     edge: 'left',
     direction: -1,
+    onDragStateChange: (active) => {
+      layout.setResizing(active);
+      scaffold.onInspectorWidthDragChange?.(active);
+    },
     onChange: (width) =>
       resizeInspector(resizeOutcome(handle, width), scaffold, layout),
   };

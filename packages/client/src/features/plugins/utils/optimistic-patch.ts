@@ -1,6 +1,6 @@
 import type { TreePatch } from '@repo/contracts/plugins/optimistic-tree';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import { pacing, type KeptPage, type Kept } from './page-answer';
+import { type KeptPage } from './page-answer';
 
 /*
  * A kept tree with a patch applied, as an Operation call's optimistic props are. A tree the patch leaves as
@@ -9,14 +9,12 @@ import { pacing, type KeptPage, type Kept } from './page-answer';
 export const patchedAnswer =
   (patch: TreePatch) =>
   (answer: KeptPage | undefined): KeptPage | undefined =>
-    answer?.ok ? patchedKept(answer, patch) : answer;
+    answer && patchedKept(answer, patch);
 
-function patchedKept(kept: Kept, patch: TreePatch): KeptPage {
+function patchedKept(kept: KeptPage, patch: TreePatch): KeptPage {
   const root = patch(kept.root);
 
-  return root === kept.root
-    ? kept
-    : { ok: true, root, pages: kept.pages, ...pacing(kept) };
+  return root === kept.root ? kept : { ...kept, root, hash: undefined };
 }
 
 type Cached = { client: QueryClient; queryKey: QueryKey };

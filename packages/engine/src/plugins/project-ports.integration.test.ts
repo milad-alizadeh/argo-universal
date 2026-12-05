@@ -28,6 +28,7 @@ type StartedSession = {
   ports: ReturnType<typeof projectPorts>;
   git: Git;
   checkoutPath: string;
+  stored: ReturnType<typeof openTestDatabase>;
 };
 
 const gitIn =
@@ -64,7 +65,7 @@ async function sessionOnItsBranch(now?: () => number): Promise<StartedSession> {
     now,
   });
 
-  return { ports, git: gitIn(checkoutPath), checkoutPath };
+  return { ports, git: gitIn(checkoutPath), checkoutPath, stored };
 }
 
 // The GitHub Plugin finds a Session's pull request by this branch, so a branch switched to mid-Session must reach it.
@@ -206,4 +207,39 @@ it('tells a Plugin a Session is not idle while its queue is paused', async () =>
   });
 
   expect((await ports.sessionInfo?.('session-1'))?.idleFor).toBeNull();
+});
+
+it('uses a new Checkout and reads Session facts freshly while the branch is warm', async () => {
+  const { ports, stored } = await sessionOnItsBranch();
+  const replacement = await checkoutOnItsBranch();
+  const git = gitIn(replacement);
+
+  expect(await ports.sessionInfo?.(firstSession)).toMatchObject({
+    branch: startedOn,
+  });
+
+  await git('switch', '-q', '-c', laterBranch);
+  stored.database
+    .update(session)
+    .set({ checkoutPath: replacement })
+    .where(eq(session.id, firstSession))
+    .run();
+
+  expect(await ports.sessionInfo?.(firstSession)).toMatchObject({
+    branch: laterBranch,
+  });
+
+  await git('switch', '-q', startedOn);
+  stored.database
+    .update(session)
+    .set({ title: 'Renamed', activityAt: now })
+    .where(eq(session.id, firstSession))
+    .run();
+  addTurn(stored, { status: 'running', startedAt: now });
+
+  expect(await ports.sessionInfo?.(firstSession)).toMatchObject({
+    branch: laterBranch,
+    title: 'Renamed',
+    idleFor: null,
+  });
 });
