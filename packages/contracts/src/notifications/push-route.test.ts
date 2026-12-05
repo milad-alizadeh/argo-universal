@@ -1,15 +1,24 @@
 import { expect, it } from 'vitest';
 import { notificationTapRoute, NotificationPushRoute } from './index';
 
+const serverHandle =
+  'MCowBQYDK2VuAyEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
 it('accepts only routing references in a push payload', () => {
   const route = {
-    argoServerId: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    argoServerId: serverHandle,
     argoSessionId: 'session-id',
     argoRequestId: 'request-id',
     argoNotificationId: 'session-id:permission:request-id',
   };
 
   expect(NotificationPushRoute.parse(route)).toEqual(route);
+  expect(
+    NotificationPushRoute.safeParse({
+      ...route,
+      argoServerId: serverHandle.slice(16),
+    }).success,
+  ).toBe(false);
   expect(
     NotificationPushRoute.safeParse({
       ...route,
@@ -28,7 +37,7 @@ it('accepts only routing references in a push payload', () => {
 });
 
 it('routes a tap only to a paired Server and accepts old data only from a legacy local alert', () => {
-  const server = { id: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' };
+  const server = { id: serverHandle };
   const legacy = { argoServerId: server.id, argoSessionId: 'session-id' };
   const remote = {
     ...legacy,

@@ -1,3 +1,4 @@
+import { NotificationPushRoute } from '@repo/contracts';
 import { scenarios } from '@repo/mocks/agent/scenarios';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
@@ -45,7 +46,8 @@ it('delivers a generic, routable Input request to an opted-in paired iPhone with
 
   await expect.poll(() => send).toHaveBeenCalledTimes(1);
   const [, request] = send.mock.calls[0] ?? [];
-  expect(JSON.parse(String(request?.body))).toMatchObject({
+  const payload: unknown = JSON.parse(String(request?.body));
+  expect(payload).toMatchObject({
     to: testToken,
     title: 'Needs your input',
     data: {
@@ -55,6 +57,11 @@ it('delivers a generic, routable Input request to an opted-in paired iPhone with
     },
     sound: 'default',
   });
+  expect(
+    NotificationPushRoute.safeParse(
+      z.object({ data: z.unknown() }).parse(payload).data,
+    ).success,
+  ).toBe(true);
   expect(String(request?.body)).not.toContain('Private QA prompt');
 });
 
