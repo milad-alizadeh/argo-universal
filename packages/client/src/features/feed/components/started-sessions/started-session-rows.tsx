@@ -2,9 +2,13 @@ import { Surface } from '@repo/kit/primitives/layout/surface';
 import { SessionRow } from '@repo/kit/primitives/lists/session-row';
 import { SessionRowDrawingContext } from '@repo/kit/session-row-drawing';
 import type * as React from 'react';
-import { Fragment, memo, useContext } from 'react';
+import { createElement, Fragment, memo, useContext } from 'react';
 import { View } from 'react-native';
-import type { FeedStartedSessions } from '../../view/feed-view';
+import {
+  useServerScopeComponent,
+  useOtherServersByLinkId,
+} from '#features/servers';
+import type { FeedStartedSessions, StartedSession } from '../../view/feed-view';
 import { ToolCallRow } from '../tool-call-row/tool-call-row';
 
 export interface StartedSessionRowsProps {
@@ -15,13 +19,34 @@ export interface StartedSessionRowsProps {
 function SessionRows({ sessions }: FeedStartedSessions): React.JSX.Element {
   return (
     <>
-      {sessions.map(({ sessionId }, index) => (
-        <Fragment key={sessionId}>
+      {sessions.map((started, index) => (
+        <Fragment key={started.row.id}>
           {index > 0 && <View className="h-px bg-hairline" />}
-          <SessionRow sessionId={sessionId} />
+          {started.serverId ? (
+            <RemoteSessionRow {...started} serverId={started.serverId} />
+          ) : (
+            <SessionRow sessionId={started.sessionId} />
+          )}
         </Fragment>
       ))}
     </>
+  );
+}
+
+function RemoteSessionRow({
+  sessionId,
+  serverId,
+  row,
+}: StartedSession & { serverId: string }): React.JSX.Element {
+  const scope = useOtherServersByLinkId().resolved.get(serverId);
+  const ServerScope = useServerScopeComponent();
+
+  if (!scope || !ServerScope) return <ToolCallRow row={row} />;
+
+  return createElement(
+    ServerScope,
+    { serverId: scope },
+    <SessionRow sessionId={sessionId} />,
   );
 }
 

@@ -22,7 +22,7 @@ export type StoredSnapshot = Pick<
   | 'subagents'
   | 'workflows'
   | 'shells'
->;
+> & { remoteStarterSessionId?: string | null };
 
 type SessionDisplayContext = Pick<
   SessionState['context'],
@@ -84,7 +84,8 @@ export function toSessionSnapshot(
 function storedFields(stored: StoredSnapshot): StoredFields {
   return {
     projectId: stored.projectId,
-    startedBySessionId: stored.startedBySessionId,
+    startedBySessionId:
+      stored.startedBySessionId ?? stored.remoteStarterSessionId ?? null,
     agent: stored.agent,
     title: stored.title,
     titleSource: stored.titleSource,

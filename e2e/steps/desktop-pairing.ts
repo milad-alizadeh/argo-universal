@@ -65,7 +65,7 @@ function attachAppErrors(testInfo: TestInfo, thrown: string[]): Promise<void> {
 
 const { Given, Then, When } = createBdd(test);
 
-const sessionsUrl = 'app://app/sessions';
+export const sessionsUrl = 'app://app/sessions';
 
 const addServer = (page: Page): Locator =>
   page.getByRole('button', { name: 'Add a Server', exact: true });

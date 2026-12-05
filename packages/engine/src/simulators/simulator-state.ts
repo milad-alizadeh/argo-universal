@@ -1,7 +1,9 @@
+import { isDeepStrictEqual } from 'node:util';
 import type {
   SimulatorControl,
   SimulatorDevice,
   SimulatorPhase,
+  SimulatorStatus,
 } from '@repo/contracts';
 import { TRPCError } from '@trpc/server';
 import type { RunCheckout } from '../runs';
@@ -10,6 +12,7 @@ import {
   blamedRun,
   StartFailure,
   type StartStep,
+  type OpeningProgress,
   stepsAt,
 } from './simulator-start';
 
@@ -19,6 +22,23 @@ export interface PlayRequest {
 }
 
 export const defaultSwipeMs = 300;
+
+export async function* changedStatuses(
+  status: () => Promise<SimulatorStatus>,
+  changes: AsyncIterable<unknown>,
+): AsyncGenerator<SimulatorStatus> {
+  let previous = await status();
+  yield previous;
+
+  for await (const _ of changes) {
+    const next = await status();
+
+    if (isDeepStrictEqual(previous, next)) continue;
+
+    previous = next;
+    yield next;
+  }
+}
 
 export const checkoutKey = ({ projectId, checkoutPath }: RunCheckout): string =>
   JSON.stringify([projectId, checkoutPath]);
@@ -30,6 +50,8 @@ export interface CheckoutSimulator {
   phase: SimulatorPhase | null;
   control: SimulatorControl;
   connection: DeviceConnection | undefined;
+  linkGeneration: number;
+  reconnectAttempts?: number;
   // The target last opened through Play, used by retry and Rebuild Native.
   candidateId: string | null;
   // Ends a native build still running for this viewer when it moves on or the Server closes.
@@ -67,7 +89,7 @@ export const startingAt = (
 export const failureOf = (
   error: StartFailure,
   runName: string | null,
-): SimulatorPhase => ({
+): Extract<SimulatorPhase, { kind: 'failed' }> => ({
   kind: 'failed',
   step: error.step,
   reason: error.message,
@@ -79,9 +101,7 @@ export interface Opening {
   device: string;
   runName: string | null;
   generation: number;
-  open: (
-    began: (step: StartStep, plan?: readonly StartStep[]) => void,
-  ) => Promise<DeviceConnection>;
+  open: (progress: OpeningProgress) => Promise<void>;
 }
 
 // A request to open an app on a device, once the device and the start it replaces are settled.
@@ -99,19 +119,23 @@ export const isShowing = (
 ): boolean =>
   state?.selected === device &&
   state.phase !== null &&
-  state.phase.kind !== 'failed';
+  (state.phase.kind !== 'failed' ||
+    state.connection !== undefined ||
+    state.reconnectAttempts !== undefined);
 
 export const isUsingDevice = (
   state: CheckoutSimulator,
   device: string,
 ): boolean =>
   state.selected === device &&
-  (state.phase?.kind === 'starting' ||
+  (state.connection !== undefined ||
+    state.reconnectAttempts !== undefined ||
+    state.phase?.kind === 'starting' ||
     state.phase?.kind === 'live' ||
     state.phase?.kind === 'reconnecting');
 
 // Shown when another Checkout's app holds the device; nothing was started, so no Run is to blame.
-export const takenDevice: SimulatorPhase = failureOf(
+export const takenDevice = failureOf(
   new StartFailure(
     'boot',
     new Error(
@@ -127,6 +151,7 @@ export const newCheckoutSimulator = (): CheckoutSimulator => ({
   phase: null,
   control: 'agent',
   connection: undefined,
+  linkGeneration: 0,
   candidateId: null,
   cancel: new AbortController(),
   generation: 0,

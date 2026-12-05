@@ -13,32 +13,27 @@ import {
   useMemo,
 } from 'react';
 import type { OpenConnection } from '#features/connection';
+import { serverKey } from '../../lib/product/server-key';
 import type { AppServer } from './app-server';
 import { ServerConnectionsContext } from './server-connections';
 import { ServersContext } from './servers-context';
 
-export interface AnotherServerProps {
+export interface ServerScopeProps {
   serverId: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
-/*
- * Reads one more Server the App holds, beside the one it is looking at: its children query that Server through its own
- * Connection and a query client of its own (ADR-0022). AppProviders gives it, since only it builds a Server's client.
- */
-export const AnotherServerContext =
-  createContext<ComponentType<AnotherServerProps> | null>(null);
+// AppProviders supplies the scope for connected screens that read several Servers.
+export const ServerScopeContext =
+  createContext<ComponentType<ServerScopeProps> | null>(null);
 
 // How another Server is read, or none where nothing holds Servers, such as a story drawing one screen.
-export const useAnotherServer = (): ComponentType<AnotherServerProps> | null =>
-  useContext(AnotherServerContext);
+export const useServerScopeComponent =
+  (): ComponentType<ServerScopeProps> | null => useContext(ServerScopeContext);
 
 const noServers: readonly AppServer[] = [];
 
-/*
- * Changes Server for a caller that already has a destination, such as a Screen link or a Session row, and goes there
- * once that Server's screens have mounted: the screens a switch replaces would drop a navigation sent with it.
- */
+// Changes Server and navigates in the same action.
 export function useLookAtForNavigation(): (
   serverId: string,
   go?: () => void,
@@ -47,8 +42,8 @@ export function useLookAtForNavigation(): (
 
   return useCallback(
     (id, go) => {
-      if (look) look(id, go ? { open: go } : { keepPage: true });
-      else go?.();
+      look?.(id);
+      go?.();
     },
     [look],
   );
@@ -69,8 +64,6 @@ export function useOtherServers(): readonly AppServer[] {
 }
 
 type LinkId = { serverId: string };
-
-type LinkIdKey = readonly ['otherServerLinkId', string];
 
 type LinkIdResult = { data?: LinkId };
 
@@ -102,9 +95,9 @@ async function linkIdOf(
 const linkIdQuery = (
   server: AppServer,
   connections: ReadonlyMap<string, OpenConnection>,
-): UseQueryOptions<LinkId, Error, LinkId, LinkIdKey> =>
+): UseQueryOptions<LinkId> =>
   queryOptions({
-    queryKey: ['otherServerLinkId', server.id] as const,
+    queryKey: serverKey(server.id, 'otherServerLinkId'),
     queryFn: () => linkIdOf(connections, server.id),
     staleTime: Number.POSITIVE_INFINITY,
   });
@@ -112,6 +105,7 @@ const linkIdQuery = (
 export interface OtherServerLinks {
   // By the id each other Server gives its Screen links; undefined until each has answered or failed to.
   known: ReadonlyMap<string, string> | undefined;
+  resolved: ReadonlyMap<string, string>;
   // Asks every other Server that has not answered yet, for a link that has to be judged now.
   learn: () => Promise<ReadonlyMap<string, string>>;
 }
@@ -130,13 +124,19 @@ export function useOtherServersByLinkId(): OtherServerLinks {
     [others, connections],
   );
 
-  const known = useQueries({
+  const { known, resolved } = useQueries({
     queries,
     combine: useCallback(
-      (results: readonly (LinkIdResult & { isPending: boolean })[]) =>
-        results.some(({ isPending }) => isPending)
-          ? undefined
-          : byLinkId(others, results),
+      (results: readonly (LinkIdResult & { isPending: boolean })[]) => {
+        const resolved = byLinkId(others, results);
+
+        return {
+          resolved,
+          known: results.some(({ isPending }) => isPending)
+            ? undefined
+            : resolved,
+        };
+      },
       [others],
     ),
   });
@@ -154,5 +154,5 @@ export function useOtherServersByLinkId(): OtherServerLinks {
     );
   }, [queries, queryClient, others]);
 
-  return useMemo(() => ({ known, learn }), [known, learn]);
+  return useMemo(() => ({ known, resolved, learn }), [known, resolved, learn]);
 }

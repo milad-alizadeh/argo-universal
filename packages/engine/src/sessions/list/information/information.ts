@@ -110,7 +110,8 @@ function sessionIdentity(row: SessionRecord): SessionIdentity {
     projectId: row.projectId,
     agent: row.agent,
     parentSessionId: row.parentSessionId,
-    startedBySessionId: row.startedBySessionId,
+    startedBySessionId:
+      row.startedBySessionId ?? row.remoteStarterSessionId ?? null,
     cwd: row.checkoutPath,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -124,7 +125,9 @@ function sessionIdentity(row: SessionRecord): SessionIdentity {
  * Every other untitled row keeps its empty title: the App's own New Session draft is named by its first prompt.
  */
 function listedTitle(row: SessionRecord): string {
-  return row.startedBySessionId !== null && row.title === ''
+  return (row.startedBySessionId !== null ||
+    row.remoteStarterSessionId != null) &&
+    row.title === ''
     ? 'New Session'
     : row.title;
 }

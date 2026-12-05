@@ -1,8 +1,12 @@
+import { renderCounter } from '@repo/kit/mocks/render-counts';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { Profiler } from 'react';
 import { expect, waitFor } from 'storybook/test';
+import { ownServerId } from '#lib/product/server-scope';
 import { ConnectionMock, NoServerMock } from './app-providers.mocks';
 import {
   mockWebSocket,
+  ownComputerName,
   pairedComputerName,
   pairedIp,
   pairedPort,
@@ -89,45 +93,42 @@ export const HoldsAConnectionToEachServer: Story = {
   },
 };
 
-/*
- * Looking at another Server gives its screens a cache of their own, so no answer from one Server is ever shown for
- * another, and the Connections to both stay open while it happens (ADR-0022).
- */
-export const GivesEachServerItsOwnCache: Story = {
+const renders = renderCounter();
+
+export const SharesOneCacheAndKeepsServerAnswersApart: Story = {
+  args: { readServerAnswer: true },
   beforeEach: keepPairedServer,
-  play: async ({ canvas, userEvent }) => {
+  render: (args) => (
+    <Profiler id={renders.id} onRender={renders.onRender}>
+      <ConnectionMock {...args} />
+    </Profiler>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
     await expect(
-      await canvas.findByText('Caches the screens saw: 1'),
+      await canvas.findByText(`Answer: ${ownComputerName}`),
     ).toBeVisible();
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Look at Studio' }),
-    );
+    const counts = await renders.during(canvasElement, async () => {
+      await userEvent.click(
+        await canvas.findByRole('button', {
+          name: `Look at ${pairedComputerName}`,
+        }),
+      );
+      await expect(
+        await canvas.findByText(`Answer: ${pairedComputerName}`),
+      ).toBeVisible();
+    });
 
+    await expect(counts.ScreenAnswerMock?.mounts).toBe(0);
+    await expect(canvas.getByText('Caches the screens saw: 1')).toBeVisible();
     await expect(
-      await canvas.findByText('Caches the screens saw: 2'),
+      await canvas.findByText(
+        `Answers the screens saw: ${ownServerId}=${ownComputerName}, studio-key=${pairedComputerName}`,
+      ),
     ).toBeVisible();
     await expect(canvas.getByText('Open Connections: 2')).toBeVisible();
     await expect(canvas.getByText(noClosedConnections)).toBeVisible();
-  },
-};
-
-/*
- * A page opened on another Server, such as a Session row on the Mac mini, opens once that Server's screens have
- * mounted: a navigation sent while the switch remounts the screens is lost to the ones going away.
- */
-export const OpensAPageOnceAnotherServersScreensHaveMounted: Story = {
-  beforeEach: keepPairedServer,
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
-    await userEvent.click(
-      await canvas.findByRole('button', { name: 'Open a page on Studio' }),
-    );
-
-    await expect(
-      await canvas.findByText('Opened on: studio-key'),
-    ).toBeVisible();
   },
 };
 

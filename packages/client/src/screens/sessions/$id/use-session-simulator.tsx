@@ -203,7 +203,9 @@ export function useSessionSimulator(
     onOpenTerminal: () => {},
     renderScreen: useScreen(
       sessionId,
-      status.phase?.kind === 'live' ? status.selected : null,
+      (status.streaming ?? status.phase?.kind === 'live')
+        ? status.selected
+        : null,
     ),
   };
 }

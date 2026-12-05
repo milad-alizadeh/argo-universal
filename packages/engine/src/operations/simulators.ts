@@ -1,5 +1,6 @@
 import type { SimulatorControl } from '@repo/contracts';
 import type { simulatorOperations } from '@repo/contracts/operations';
+import { TRPCError } from '@trpc/server';
 import type { Runs } from '../runs';
 import type { Simulators } from '../simulators';
 import type { OperationImplementations } from './operations';
@@ -9,7 +10,10 @@ type SimulatorImplementations = Pick<
   keyof typeof simulatorOperations
 >;
 
-type SimulatorSources = { runs: Runs; simulators: Simulators };
+type SimulatorSources = {
+  runs: { sessions: Pick<Runs['sessions'], 'checkout'> };
+  simulators: Simulators;
+};
 
 // Taps and swipes as one actor makes them. An Agent's are refused while a person holds input; a person's take it.
 export function createSimulatorInput(
@@ -42,10 +46,13 @@ export function createSimulatorOperations(
       return {};
     },
     'simulator.play': async ({ sessionId, udid, candidateId }) => {
-      await simulators.play(runs.sessions.checkout(sessionId), {
+      const failure = await simulators.play(runs.sessions.checkout(sessionId), {
         udid,
         candidateId,
       });
+
+      if (failure !== undefined)
+        throw new TRPCError({ code: 'CONFLICT', message: failure });
 
       return {};
     },

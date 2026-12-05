@@ -105,8 +105,12 @@ type InspectorTarget = {
   deviceName?: string;
 };
 
-const metroAnswering = async (targets: InspectorTarget[]): Promise<number> => {
+const metroAnswering = async (
+  targets: InspectorTarget[],
+  statusCode = 200,
+): Promise<number> => {
   const server = createServer((_request, response) => {
+    response.statusCode = statusCode;
     response.end(JSON.stringify(targets));
   });
 
@@ -162,6 +166,20 @@ it('sees the app connected once Metro lists it, on the port it was given', async
   ).resolves.toBe(true);
 });
 
+it('reports the wrong port without waiting for the app to connect', async () => {
+  const port = await metroAnswering([], 404);
+
+  await expect(
+    inspectorMetroLink.connected({
+      port,
+      bundleId: fixtureBundle,
+      timeoutMs: 600,
+    }),
+  ).rejects.toThrow(
+    `Metro is not serving its inspector on port ${port} (HTTP 404).`,
+  );
+});
+
 it('does not take another app on this Metro for the one Play opened', async () => {
   const port = await metroAnswering([{ description: 'dev.someone.else' }]);
 
@@ -172,6 +190,21 @@ it('does not take another app on this Metro for the one Play opened', async () =
   });
 
   await expect(connected).resolves.toBe(false);
+});
+
+it('reports the device prompt while Metro is ready and waiting for the app', async () => {
+  const port = await metroAnswering([]);
+
+  await expect(
+    inspectorMetroLink.connected({
+      port,
+      bundleId: fixtureBundle,
+      timeoutMs: 600,
+      openPrompt: async () => 'Open in “Argo”?',
+    }),
+  ).rejects.toThrow(
+    'Open in “Argo”? is waiting for confirmation in the Simulator.',
+  );
 });
 
 it('keeps nothing it cannot find, and remembers what each device holds', async () => {

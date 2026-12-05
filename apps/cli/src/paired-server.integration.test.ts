@@ -73,7 +73,7 @@ it('starts an Agent’s Session on the destination Server through the paired Con
         ...emptySessionInput,
         agent: destinationAgent,
         server: serverId,
-        prompt: [{ type: 'text', text: 'Started through MCP' }],
+        prompt: [],
       },
     }),
   );
@@ -86,6 +86,7 @@ it('starts an Agent’s Session on the destination Server through the paired Con
       }),
     )
     .toMatchObject({ sessions: [{ sessionId, agent: destinationAgent }] });
+  await expectPairedStart(local, remote, { sessionId, serverId, run });
   expect(openings).toEqual([
     expect.objectContaining({ cwd: destinationProject?.path }),
   ]);
@@ -183,6 +184,45 @@ it('returns the destination Session ID while its Agent is still opening', async 
 
   await prompted.promise;
 }, 30_000);
+
+type Started = {
+  sessionId: string;
+  serverId: string;
+  run: (input: Record<string, Json>) => Promise<Json>;
+};
+
+async function expectPairedStart(
+  {
+    host,
+    caller: { sessionId: starterId },
+  }: Awaited<ReturnType<typeof delegationJourney>>,
+  destination: EngineFixture,
+  { sessionId, serverId, run }: Started,
+): Promise<void> {
+  expect(await destination.caller.session.get({ sessionId })).toMatchObject({
+    startedBySessionId: starterId,
+  });
+  await expect(
+    run({ id: 'session.get', params: { sessionId } }),
+  ).resolves.toMatchObject({ startedBySessionId: starterId });
+  await expect(
+    run({ id: 'session.get', params: { sessionId, server: serverId } }),
+  ).resolves.toMatchObject({ startedBySessionId: starterId });
+
+  const feed = await host.caller.feed.page({
+    sessionId: starterId,
+    direction: 'tail',
+  });
+
+  expect(feed.rows).toContainEqual(
+    expect.objectContaining({
+      sessionUpdate: 'tool_call_update',
+      name: sessionNewOperation,
+      rawInput: expect.objectContaining({ server: serverId }),
+      rawOutput: { sessionId },
+    }),
+  );
+}
 
 type EngineFixture = Awaited<ReturnType<typeof startAcpEngine>>;
 

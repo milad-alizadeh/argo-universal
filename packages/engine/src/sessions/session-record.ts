@@ -52,6 +52,7 @@ const sessionFieldColumns = {
   agent: session.agent,
   parentSessionId: session.parentSessionId,
   startedBySessionId: session.startedBySessionId,
+  remoteStarterSessionId: session.remoteStarterSessionId,
   promptQueue: session.promptQueue,
   epoch: session.epoch,
   maxRevision: session.maxRevision,

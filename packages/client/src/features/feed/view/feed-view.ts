@@ -105,6 +105,7 @@ export interface ParentResult {
 // One Session this Session's Agent started, with the finished `session.new` call that started it.
 export interface StartedSession {
   sessionId: string;
+  serverId?: string;
   // Drawn instead of the Session's row where the App draws no Session rows.
   row: ToolCallUpdate;
 }

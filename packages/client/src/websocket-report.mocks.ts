@@ -5,6 +5,8 @@ export const pairedIp = '127.0.0.1';
 
 export const pairedPort = 7339;
 
+export const ownComputerName = 'This Mac';
+
 export const pairedComputerName = "Milad's Mac mini";
 
 const SystemInfoRequest = z.object({
@@ -19,13 +21,15 @@ export interface ConnectionReport {
   closed: number;
   screenSubscriptions: number;
   statesScreensSaw: string[];
-  // How many caches the screens have been given: one per Server the App has looked at.
+  answersScreensSaw: string[];
   cachesScreensSaw: number;
 }
 
 const sockets: WebSocketMock[] = [];
 
 const statesScreensSaw = new Set<string>();
+
+const answersScreensSaw = new Set<string>();
 
 const cachesScreensSaw = new Set<QueryClient>();
 
@@ -47,7 +51,11 @@ export function recordScreenState(state: string): void {
   changed();
 }
 
-// The cache a screen reads through, so a Server switch is seen to give the screens a cache of its own.
+export function recordScreenAnswer(serverId: string, name: string): void {
+  answersScreensSaw.add(`${serverId}=${name}`);
+  changed();
+}
+
 export function recordScreenCache(cache: QueryClient): void {
   cachesScreensSaw.add(cache);
   changed();
@@ -64,6 +72,7 @@ function buildReport(): ConnectionReport {
     closed,
     screenSubscriptions,
     statesScreensSaw: [...statesScreensSaw],
+    answersScreensSaw: [...answersScreensSaw],
     cachesScreensSaw: cachesScreensSaw.size,
   };
 }
@@ -202,6 +211,7 @@ export function mockWebSocket(): () => void {
   screenSubscriptions = 0;
   statesScreensSaw.clear();
   cachesScreensSaw.clear();
+  answersScreensSaw.clear();
   changed();
   globalThis.WebSocket = WebSocketMock;
 

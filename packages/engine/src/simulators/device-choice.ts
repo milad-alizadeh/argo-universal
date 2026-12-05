@@ -1,18 +1,13 @@
 import type { RunCheckout } from '../runs';
 import { holderKey } from './simulator-pool-plan';
-import type { DevicePool, SimulatorHost } from './simulator-ports';
+import type { DevicePool, SimulatorsInput } from './simulator-ports';
 import { deviceToOpen, refusal } from './simulator-state';
 
 interface Choice {
-  host: SimulatorHost;
-  pool?: DevicePool;
-  checkout: RunCheckout;
   // The device the request names, if any.
   named?: string;
   // The device this Checkout shows or last showed since the Server started.
   selected: string | null;
-  // The device this Checkout's build last claimed, which a Server restart does not forget. Without a pool only.
-  claimed: () => Promise<string | undefined>;
 }
 
 // Whether another Checkout leases the device.
@@ -44,20 +39,18 @@ async function stillMine(
  * already shows, unless that is a pool device it no longer leases; otherwise the pool lends one, which is the one it leases when
  * it has one. Without a pool, the first booted iPhone opens, as before the pool.
  */
-export async function chooseDevice({
-  host,
-  pool,
-  checkout,
-  named,
-  selected,
-  claimed,
-}: Choice): Promise<string> {
+export async function chooseDevice(
+  { host, pool, play }: Pick<SimulatorsInput, 'host' | 'pool' | 'play'>,
+  checkout: RunCheckout,
+  { named, selected }: Choice,
+): Promise<string> {
   const listed = await host.list();
 
+  // Without a pool, the device this Checkout's build last claimed is remembered across a Server restart.
   if (!pool)
     return deviceToOpen(listed, {
       named,
-      remembered: selected ?? (await claimed()),
+      remembered: selected ?? (await play?.store.claimedBy(checkout)),
     });
 
   if (named !== undefined) {

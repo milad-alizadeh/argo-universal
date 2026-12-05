@@ -3,9 +3,10 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { createTRPCClient } from '@trpc/client';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { TRPC } from '#features/connection';
 import { memoryStorage } from '../mocks/memory-storage';
 import { serverQueryPersister } from './features/servers/server-cache-store';
-import { createServerQueryClient } from './server-cache';
+import { keepServer } from './server-cache';
 
 const serverId = 'mac-mini';
 
@@ -31,12 +32,12 @@ const answeredList = {
   nextCursor: null,
 };
 
-const proxyOf = (
-  queryClient: QueryClient,
-): ReturnType<typeof createTRPCOptionsProxy<AppRouter>> =>
-  createTRPCOptionsProxy<AppRouter>({
+// The Mac mini's keys, as its client names them (ADR-0073).
+const proxyOf = (queryClient: QueryClient): TRPC =>
+  createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
     client: createTRPCClient<AppRouter>({ links: [] }),
     queryClient,
+    keyPrefix: serverId,
   });
 
 const listKeyOf = (queryClient: QueryClient): readonly unknown[] =>
@@ -82,7 +83,7 @@ afterEach(() => {
 });
 
 /*
- * Moving to the Mac mini gives its screens a new client, whose list restores from the Device and is asked again as
+ * Moving to the Mac mini opens its list, which restores from the Device and is asked again as
  * stale. Another read of the list starts before that ask, as a second view mounting does, and then the Connection
  * drops and comes back, and the list catches up by replacing the read in flight. No cancelled read is left rejected
  * with no one to handle it.
@@ -90,7 +91,8 @@ afterEach(() => {
 it('leaves no CancelledError uncaught after a Server switch and a Connection drop', async () => {
   await keepListOnDevice();
 
-  const switched = createServerQueryClient(serverId);
+  const switched = new QueryClient();
+  const device = keepServer(switched, serverId);
   const queryKey = listKeyOf(switched);
   const list = { queryKey };
 
@@ -106,6 +108,7 @@ it('leaves no CancelledError uncaught after a Server switch and a Connection dro
   await switched.refetchQueries(list, { cancelRefetch: true });
   await sleep(settleMs);
 
+  device.stop();
   expect(uncaught).toStrictEqual([]);
   expect(switched.getQueryData(queryKey)).toStrictEqual(answeredList);
 });
@@ -114,7 +117,8 @@ it('leaves no CancelledError uncaught after a Server switch and a Connection dro
 it('asks the Server again for a list restored stale from the Device', async () => {
   await keepListOnDevice();
 
-  const switched = createServerQueryClient(serverId);
+  const switched = new QueryClient();
+  const device = keepServer(switched, serverId);
   const queryKey = listKeyOf(switched);
 
   new QueryObserver(switched, { queryKey, queryFn: serverAnswer }).subscribe(
@@ -127,5 +131,6 @@ it('asks the Server again for a list restored stale from the Device', async () =
   await vi.waitFor((): void => {
     expect(switched.getQueryData(queryKey)).toStrictEqual(answeredList);
   });
+  device.stop();
   expect(uncaught).toStrictEqual([]);
 });

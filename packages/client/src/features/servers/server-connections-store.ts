@@ -11,6 +11,7 @@ import {
 interface HeldConnection<Held extends HeldServer> {
   at: string;
   open: Held;
+  stopKeeping?: () => void;
 }
 
 // A Connection the Server refused is opened again whenever the list is held again, which is how pairing again reaches it.
@@ -29,10 +30,15 @@ export class ServerConnectionsStore<Held extends HeldServer> {
   private readonly held = new Map<string, HeldConnection<Held>>();
   private readonly listeners = new Set<() => void>();
   private readonly open: OpenServerConnection<Held>;
+  private readonly keepServer?: (serverId: string) => () => void;
   private snapshot: ReadonlyMap<string, Held> = new Map();
 
-  public constructor(open: OpenServerConnection<Held>) {
+  public constructor(
+    open: OpenServerConnection<Held>,
+    keepServer?: (serverId: string) => () => void,
+  ) {
     this.open = open;
+    this.keepServer = keepServer;
   }
 
   public readonly getSnapshot = (): ReadonlyMap<string, Held> => this.snapshot;
@@ -83,6 +89,7 @@ export class ServerConnectionsStore<Held extends HeldServer> {
       this.held.set(id, {
         at: endpointKey(endpoint),
         open: this.open(endpoint),
+        stopKeeping: this.keepServer?.(id),
       });
 
     return missing.length > 0;
@@ -91,6 +98,7 @@ export class ServerConnectionsStore<Held extends HeldServer> {
   private closeHeld(id: string): void {
     const held = this.held.get(id);
     this.held.delete(id);
+    held?.stopKeeping?.();
     void held?.open.close();
   }
 

@@ -101,6 +101,8 @@ export const SimulatorStatus = z.strictObject({
     .array(z.strictObject({ name: z.string(), candidateId: z.string() }))
     .optional(),
   phase: SimulatorPhase.nullable(),
+  // Video and input can be ready while a Play is still opening the app.
+  streaming: z.boolean().optional(),
   control: SimulatorControl,
 });
 

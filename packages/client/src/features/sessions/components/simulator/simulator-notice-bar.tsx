@@ -6,6 +6,30 @@ import { View } from 'react-native';
 
 const barClass = 'flex-row items-center gap-2 px-3 py-2';
 
+export function MetroRunNote({
+  status,
+  onStart,
+  onOpenTerminal,
+}: {
+  status: 'stopped' | 'crashed';
+  onStart: () => void;
+  onOpenTerminal: () => void;
+}): ReactElement {
+  return (
+    <View className="mx-3 mb-3 flex-row items-center justify-between gap-2 rounded-control border border-border bg-card px-2 py-1">
+      <Text role="secondary" tone="muted">
+        {status === 'stopped' ? 'Metro stopped' : 'Metro crashed'}
+      </Text>
+      <Button
+        label={status === 'stopped' ? 'Start Run' : 'Open Terminal'}
+        variant="text"
+        size="xs"
+        onPress={status === 'stopped' ? onStart : onOpenTerminal}
+      />
+    </View>
+  );
+}
+
 // The link dropped. The Run and the device keep going, and the last frame stays under this strip; Retry shows once it takes long.
 export function ReconnectingStrip({
   deviceName,

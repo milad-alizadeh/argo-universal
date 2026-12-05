@@ -20,6 +20,8 @@ const feedRow = (page: Page, title: string): Locator =>
 
 Given('Agent {int} delegates work through the argo CLI', expectListedAgent);
 
+Given('Agent {int} delegates to a paired Server', expectListedAgent);
+
 // The fixture replies only after the supplied CLI has returned a successful settled result.
 const expectDelegationReply = async (page: Page): Promise<void> => {
   await expect(
@@ -106,5 +108,15 @@ Then(
       /^Delegate the investigation,/,
     );
     await expect(rows.nth(1)).toHaveAccessibleName(/^Review delegated work,/);
+  },
+);
+
+When(
+  'I open the started Session {string} from the Feed',
+  async ({ page }, title: string) => {
+    await feedRow(page, title).click();
+    await expect(
+      page.getByRole('heading', { name: title, exact: true }),
+    ).toBeVisible();
   },
 );

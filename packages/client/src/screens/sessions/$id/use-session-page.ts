@@ -163,9 +163,19 @@ function useCheckoutWork(
     shown.feed.ready &&
     shown.feed.snapshot?.archivedAt === null;
 
+  const runs = useSessionRuns(sessionId, active);
+  const simulator = useSessionSimulator(sessionId, active);
+  const metro = runs.runs.find(({ name }) => name === simulator.status.appRun);
+
   return {
-    runs: useSessionRuns(sessionId, active),
-    simulator: useSessionSimulator(sessionId, active),
+    runs,
+    simulator: {
+      ...simulator,
+      metroRun: metro && {
+        status: metro.status,
+        onStart: () => runs.onStart(metro.name),
+      },
+    },
   };
 }
 

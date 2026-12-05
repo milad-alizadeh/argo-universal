@@ -40,6 +40,7 @@ const createSessionCreationInput = (
   followUpSuggestions: event.followUpSuggestions,
   turnId: event.turnId,
   startedBySessionId: event.startedBySessionId,
+  remoteStarterSessionId: event.remoteStarterSessionId,
   rememberCheckout: event.rememberCheckout,
   keep: event.keep,
 });

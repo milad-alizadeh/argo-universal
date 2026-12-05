@@ -1,13 +1,12 @@
-import type { SimulatorPhase } from '@repo/contracts';
 import type { DeviceConnection, SimulatorsInput } from './simulator-ports';
-import type { CheckoutSimulator } from './simulator-state';
+import type { CheckoutSimulator, Opening } from './simulator-state';
 
 const defaultRetryMs = 2_000;
 
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
-export interface LinkWatch {
+interface LinkWatch {
   device: string;
   companions: SimulatorsInput['companions'];
   retryMs?: number;
@@ -56,32 +55,46 @@ async function keepLinked(
   }
 }
 
-// Keeps the viewer's link to its device, showing it reconnecting and live again, for as long as the viewer stays on it.
-export const keepShown =
-  (
+export function keepSimulatorLinked(
+  {
+    input,
+    state,
+    device,
+    onChange,
+  }: {
+    input: SimulatorsInput;
+    state: CheckoutSimulator;
+    device: Opening['device'];
+    onChange: () => void;
+  },
+  link: DeviceConnection,
+): Promise<void> {
+  const generation = state.linkGeneration;
+
+  return keepLinked(
     {
       device,
-      companions,
-      retryMs,
-    }: Pick<LinkWatch, 'device' | 'companions' | 'retryMs'>,
-    { state, generation }: { state: CheckoutSimulator; generation: number },
-    show: (phase: SimulatorPhase) => void,
-  ) =>
-  (link: DeviceConnection): Promise<void> =>
-    keepLinked(
-      {
-        device,
-        companions,
-        retryMs,
-        current: () => state.generation === generation,
-        lost: (attempts) => {
-          state.connection = undefined;
-          show({ kind: 'reconnecting', attempts });
-        },
-        regained: (next) => {
-          state.connection = next;
-          show({ kind: 'live' });
-        },
+      companions: input.companions,
+      retryMs: input.retryMs,
+      current: () => state.linkGeneration === generation,
+      lost: (attempts) => {
+        state.connection = undefined;
+        state.reconnectAttempts = attempts;
+        onChange();
       },
-      link,
-    );
+      regained: (next) => {
+        state.connection = next;
+        state.reconnectAttempts = undefined;
+        onChange();
+      },
+    },
+    link,
+  );
+}
+
+export function stopWatchingLink(state: CheckoutSimulator): void {
+  state.linkGeneration += 1;
+  state.connection?.close();
+  state.connection = undefined;
+  state.reconnectAttempts = undefined;
+}

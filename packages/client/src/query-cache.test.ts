@@ -4,9 +4,10 @@ import { createTRPCClient } from '@trpc/client';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import { describe, expect, it } from 'vitest';
 import type { TRPC } from '#features/connection';
+import { createQueryClient } from '../mocks/query-client';
 import { feedKey, snapshotKey } from './features/feed/api/feed-query';
 import { treeKey } from './features/plugins/utils/page-keys';
-import { createQueryClient, keepServerLists } from './query-cache';
+import { keepServerLists } from './query-cache';
 
 const minuteMs = 60_000;
 

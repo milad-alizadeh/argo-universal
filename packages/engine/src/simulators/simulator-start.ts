@@ -10,6 +10,26 @@ const startSteps: SimulatorStepName[] = ['boot', 'javascript'];
 
 export type StartStep = SimulatorStepName;
 
+export interface OpeningProgress {
+  connection?: DeviceConnection;
+  began: (step: StartStep, plan?: readonly StartStep[]) => void;
+  linked: (link: DeviceConnection) => void;
+}
+
+export async function openingFailure(
+  open: () => Promise<void>,
+): Promise<StartFailure | undefined> {
+  try {
+    await open();
+
+    return undefined;
+  } catch (error) {
+    if (error instanceof StartFailure) return error;
+
+    throw error;
+  }
+}
+
 const stepState = (
   plan: readonly StartStep[],
   { step, current }: { step: StartStep; current: StartStep },
@@ -70,32 +90,26 @@ async function atStep<Done>(
   }
 }
 
-/*
- * Boots the device, links its companion and opens the app, naming each step as it begins. A link left over from a start
- * that failed is closed; the device keeps whatever state it reached.
- */
+// Boots and hands over the device before opening its app.
 export async function startApp(
   { host, companions }: Devices,
   { device, app }: DeviceStart,
-  began: (step: StartStep, plan: StartStep[]) => void,
-): Promise<DeviceConnection> {
+  { began, linked, connection }: OpeningProgress,
+): Promise<void> {
   const plan = app ? startSteps : ['boot' as const];
   const begin = (step: StartStep): void => began(step, plan);
 
-  const link = await atStep('boot', begin, async () => {
-    await host.boot(device);
+  if (!connection)
+    linked(
+      await atStep('boot', begin, async () => {
+        await host.boot(device);
 
-    return companions.connect(device);
-  });
+        return companions.connect(device);
+      }),
+    );
 
-  if (!app) return link;
-
-  await atStep('javascript', begin, () =>
-    host.launchApp(device, app.bundleId),
-  ).catch((error: Error) => {
-    link.close();
-    throw error;
-  });
-
-  return link;
+  if (app)
+    await atStep('javascript', begin, () =>
+      host.launchApp(device, app.bundleId),
+    );
 }

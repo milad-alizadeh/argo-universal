@@ -31,8 +31,16 @@ export const createAppNavigationRouter = routerFactory(
   (deps: AppNavigationDeps) =>
     router({
       server: publicProcedure
-        .output(z.strictObject({ serverId: z.string().min(1) }))
-        .query(() => ({ serverId: deps.appNavigation.serverId })),
+        .output(
+          z.strictObject({
+            serverId: z.string().min(1),
+            remoteStarter: z.boolean().optional(),
+          }),
+        )
+        .query(() => ({
+          serverId: deps.appNavigation.serverId,
+          remoteStarter: true,
+        })),
       requests: publicProcedure
         .output(zAsyncIterable({ yield: NavigationStreamEvent }))
         .subscription(async function* ({ ctx, signal }) {

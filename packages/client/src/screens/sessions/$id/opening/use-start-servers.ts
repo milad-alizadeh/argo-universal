@@ -4,12 +4,9 @@ import {
   startServerOptions,
   useAppServers,
 } from '#features/servers';
-import { newSessionHref } from '#lib/product/navigation/navigation';
 import type { NewSessionWiring } from './new-session-wiring';
 
-export function useStartServers(
-  navigate: NewSessionWiring['navigate'],
-): NewSessionWiring['servers'] {
+export function useStartServers(): NewSessionWiring['servers'] {
   const { servers, lookingAt, look } = useAppServers();
   const connections = useContext(ServerConnectionsContext);
 
@@ -21,11 +18,8 @@ export function useStartServers(
         connectedIds: new Set(connections.keys()),
       }),
       serverId: lookingAt,
-      // The App remounts on the chosen Server, so its own Projects and Agents load and the Session starts there.
-      onServerChange: (chosen: string): void => {
-        look(chosen, { open: () => navigate(newSessionHref()) });
-      },
+      onServerChange: look,
     }),
-    [servers, lookingAt, connections, look, navigate],
+    [servers, lookingAt, connections, look],
   );
 }

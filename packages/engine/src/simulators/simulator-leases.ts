@@ -10,8 +10,11 @@ import {
 // Long enough that a short-lived Server, such as a test's, ends before it sweeps.
 const firstSweepMs = 30_000;
 
-// Closes a Checkout's viewer and forgets its device.
-type CloseViewer = (checkout: RunCheckout, state: CheckoutSimulator) => void;
+// How the Simulators end a Checkout's viewer: its link and start end, and it is redrawn.
+interface Viewer {
+  moveOn: (state: CheckoutSimulator) => void;
+  changed: (checkout: RunCheckout) => void;
+}
 
 type LeaseInput = Pick<SimulatorsInput, 'pool' | 'sweepMs' | 'apps' | 'host'>;
 
@@ -26,7 +29,7 @@ export class SimulatorLeases {
   public constructor(
     private readonly input: LeaseInput,
     private readonly viewers: ReadonlyMap<string, CheckoutSimulator>,
-    private readonly closeViewer: CloseViewer,
+    private readonly viewer: Viewer,
   ) {
     const { pool, sweepMs } = input;
 
@@ -67,7 +70,11 @@ export class SimulatorLeases {
 
     const state = this.viewers.get(checkoutKey(checkout));
 
-    if (state?.selected === leased) this.closeViewer(checkout, state);
+    if (state?.selected === leased) {
+      this.viewer.moveOn(state);
+      Object.assign(state, { selected: null, phase: null });
+      this.viewer.changed(checkout);
+    }
 
     // A failed release keeps the lease, which the next sweep ends.
     await pool.release(checkout).catch(() => void 0);

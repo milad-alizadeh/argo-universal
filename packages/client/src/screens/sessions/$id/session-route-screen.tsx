@@ -1,8 +1,12 @@
 import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import type * as React from 'react';
-import { useEffect } from 'react';
-import { showsServer, useAppServers } from '#features/servers';
+import { createElement, useEffect } from 'react';
+import {
+  showsServer,
+  useAppServers,
+  useServerScopeComponent,
+} from '#features/servers';
 import { Screen } from '#lib/product/screen/screen';
 import { newSessionId } from '../../../lib/product/navigation/new-session';
 import { SessionDetailScreen } from './session-detail-screen';
@@ -16,6 +20,7 @@ export function SessionRoute(): React.JSX.Element | null {
   }>();
 
   const { look, lookingAt, servers } = useAppServers();
+  const ServerScope = useServerScopeComponent();
   const focused = useIsFocused();
   const switching = server !== undefined && server !== lookingAt;
   const available = server === undefined || showsServer(servers, server);
@@ -27,7 +32,7 @@ export function SessionRoute(): React.JSX.Element | null {
       // Give older URLs a Server before Back can revisit them from another one.
       router.setParams({ server: lookingAt });
     } else if (server !== undefined && switching && available) {
-      look(server, { keepPage: true });
+      look(server);
     }
   }, [focused, id, server, lookingAt, switching, available, look]);
 
@@ -38,8 +43,11 @@ export function SessionRoute(): React.JSX.Element | null {
       </Screen>
     );
 
-  // The retained navigator can draw this route before the target Server owns its reads.
-  if (switching) return null;
+  const detail = (
+    <SessionDetailScreen id={id} projectId={projectId} draft={draft} />
+  );
 
-  return <SessionDetailScreen id={id} projectId={projectId} draft={draft} />;
+  return ServerScope
+    ? createElement(ServerScope, { serverId: server ?? lookingAt }, detail)
+    : detail;
 }

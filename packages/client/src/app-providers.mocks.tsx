@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type * as React from 'react';
 import { StrictMode, useEffect, useState, useSyncExternalStore } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -9,12 +9,15 @@ import {
   type OpenConnection,
   type ServerEndpoint,
 } from './features/connection';
-import { useTRPCClient } from './features/connection/api/trpc/context';
+import { useTRPC, useTRPCClient } from './features/connection/api/trpc/context';
 import { DesktopConversationProvider } from './features/conversation';
 import { useAppServers } from './features/servers';
-import { useServerScope } from './lib/product/server-scope';
+import { ownServerId, useServerScope } from './lib/product/server-scope';
 import {
   currentReport,
+  ownComputerName,
+  pairedComputerName,
+  recordScreenAnswer,
   recordScreenCache,
   recordScreenState,
   recordScreenSubscription,
@@ -36,20 +39,25 @@ const openOverMockSocket = (endpoint: ServerEndpoint): OpenConnection => {
 
 export interface ConnectionMockProps {
   strictMode?: boolean;
+  readServerAnswer?: boolean;
 }
 
 // Shows AppProviders' Connections over WebSocketMock; it starts unmounted, so StrictMode's double effects reach AppProviders.
 export function ConnectionMock({
   strictMode,
+  readServerAnswer,
 }: ConnectionMockProps): React.JSX.Element {
   const controls = useConnectionControls();
 
   return (
     <View>
       <ControlButtonsMock {...controls} />
-      <ProvidersMock {...controls} strictMode={strictMode} />
+      <ProvidersMock
+        {...controls}
+        strictMode={strictMode}
+        readServerAnswer={readServerAnswer}
+      />
       <ConnectionReportMock />
-      <OpenedOnMock />
     </View>
   );
 }
@@ -104,7 +112,7 @@ function ProvidersMock(props: ProvidersMockProps): React.JSX.Element | null {
     <AppProviders serverUrl={props.serverUrl} openServer={openOverMockSocket}>
       <LookAtKeptServerMock />
       <ScreenMock />
-      <ScreenServerMock />
+      {props.readServerAnswer && <ScreenAnswerMock />}
     </AppProviders>
   ) : null;
 
@@ -115,47 +123,6 @@ function ProvidersMock(props: ProvidersMockProps): React.JSX.Element | null {
   );
 }
 
-// The Server whose screens are mounted now, as a page that a navigation opens would read it.
-let mountedScreensServer: string | undefined;
-
-// Where the page opened, kept outside AppProviders, whose screens a Server switch remounts.
-let openedOn: string | undefined;
-
-const openedListeners = new Set<() => void>();
-
-const subscribeOpened = (listener: () => void): (() => void) => {
-  openedListeners.add(listener);
-
-  return () => openedListeners.delete(listener);
-};
-
-const recordOpened = (): void => {
-  openedOn = mountedScreensServer;
-
-  for (const listener of openedListeners) listener();
-};
-
-function OpenedOnMock(): React.JSX.Element | null {
-  const server = useSyncExternalStore(subscribeOpened, () => openedOn);
-
-  return server === undefined ? null : <Text>{`Opened on: ${server}`}</Text>;
-}
-
-function ScreenServerMock(): null {
-  const { id } = useServerScope();
-
-  useEffect(() => {
-    mountedScreensServer = id;
-    openedOn = undefined;
-  }, [id]);
-
-  return null;
-}
-
-/*
- * Looks at the Server this Device paired with, as the Servers page does, and opens a page there as a Session row
- * does: the page must open on that Server's screens, not on the ones the switch is replacing.
- */
 function LookAtKeptServerMock(): React.JSX.Element {
   const { look, servers } = useAppServers();
 
@@ -164,18 +131,11 @@ function LookAtKeptServerMock(): React.JSX.Element {
       {servers
         .filter((server) => !server.serverDevice)
         .map(({ id, name }) => (
-          <View key={id}>
-            <ButtonMock label={`Look at ${name}`} onPress={() => look(id)} />
-            <ButtonMock
-              label={`Open a page on ${name}`}
-              onPress={() =>
-                look(id, {
-                  keepPage: true,
-                  open: recordOpened,
-                })
-              }
-            />
-          </View>
+          <ButtonMock
+            key={id}
+            label={`Look at ${name}`}
+            onPress={() => look(id)}
+          />
         ))}
     </>
   );
@@ -194,8 +154,26 @@ function ConnectionReportMock(): React.JSX.Element {
         {`Connection states the screens saw: ${current.statesScreensSaw.join(', ')}`}
       </Text>
       <Text>{`Caches the screens saw: ${current.cachesScreensSaw}`}</Text>
+      <Text>{`Answers the screens saw: ${current.answersScreensSaw.join(', ')}`}</Text>
     </>
   );
+}
+
+function ScreenAnswerMock(): React.JSX.Element | null {
+  const trpc = useTRPC();
+  const { id } = useServerScope();
+
+  const { data } = useQuery({
+    queryKey: trpc.system.info.queryKey(),
+    queryFn: async () =>
+      id === ownServerId ? ownComputerName : pairedComputerName,
+  });
+
+  useEffect(() => {
+    if (data) recordScreenAnswer(id, data);
+  }, [id, data]);
+
+  return data ? <Text>{`Answer: ${data}`}</Text> : null;
 }
 
 // Stands in for a screen: subscribes over the Connection from context and records its states; a closed one reads idle.

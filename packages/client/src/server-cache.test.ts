@@ -1,6 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { SessionListOutput } from '@repo/contracts';
 import type { AppRouter } from '@repo/engine/router';
-import { onlineManager, type QueryClient } from '@tanstack/react-query';
+import { sessionRows } from '@repo/mocks/app';
+import {
+  type InfiniteData,
+  onlineManager,
+  QueryClient,
+} from '@tanstack/react-query';
 import { createTRPCClient } from '@trpc/client';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -23,11 +29,13 @@ import {
   forgetServerCache,
   rememberServerCache,
 } from './features/servers/server-cache-store';
+import { applySessionListUpdate } from './features/sessions/api/apply-session-list-update';
+import { dropSessionListRows } from './features/sessions/api/drop-session-list-rows';
 import {
-  createServerQueryClient,
-  trimDevice,
-  writeToDevice,
-} from './server-cache';
+  type ArchivePort,
+  archiveSessions,
+} from './screens/sessions/archive-session-mutations';
+import { keepServer } from './server-cache';
 
 const { rows, snapshot } = streamed;
 
@@ -67,17 +75,17 @@ interface StartedApp {
 }
 
 // The App as it starts: a client with its defaults, the kept lists named, and the cache of one Server.
-function startApp(serverId: string): StartedApp {
-  const queryClient = createServerQueryClient(serverId);
-
+function startApp(
+  serverId: string,
+  queryClient = new QueryClient(),
+): StartedApp {
   const trpc = createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
     client: createTRPCClient<AppRouter>({ links: [] }),
     queryClient,
     keyPrefix: serverId,
   });
 
-  void trimDevice({ serverId });
-  const device = writeToDevice(queryClient, trpc, { serverId });
+  const device = keepServer(queryClient, serverId);
   let reads = 0;
 
   return {
@@ -139,6 +147,87 @@ const revised = (by: number): FeedState => ({
   revision: heldFeed.revision + by,
 });
 
+it('keeps a Session archived by a live update out of the active list after restart', async () => {
+  const first = startApp('studio');
+  const input = { archived: false };
+  const key = first.trpc.session.list.infiniteQueryKey(input);
+  const row = sessionRows.idle;
+
+  const active: InfiniteData<SessionListOutput, string | null> = {
+    pages: [{ sessions: [row], nextCursor: null }],
+    pageParams: [null],
+  };
+
+  first.queryClient.setQueryData(key, active);
+  applySessionListUpdate(
+    first.queryClient,
+    first.trpc.session.list.pathFilter(),
+    {
+      type: 'changed',
+      session: { ...row, archivedAt: row.updatedAt },
+    },
+  );
+
+  const visible = first.queryClient.getQueryData<typeof active>(key);
+  await first.quit();
+
+  const second = startApp('studio');
+  const restored = await second.read<typeof active>(key);
+
+  expect(visible?.pages[0]?.sessions).toEqual([]);
+  expect(restored.pages[0]?.sessions).toEqual([]);
+});
+
+it('keeps an optimistically archived Session out through the Server event and restart', async () => {
+  const first = startApp('studio');
+  const key = first.trpc.session.list.infiniteQueryKey({ archived: false });
+  const list = first.trpc.session.list.pathFilter();
+  const row = sessionRows.idle;
+
+  const active: InfiniteData<SessionListOutput, string | null> = {
+    pages: [{ sessions: [row], nextCursor: null }],
+    pageParams: [null],
+  };
+
+  first.queryClient.setQueryData(key, active);
+
+  const visible = (): SessionListOutput['sessions'] | undefined =>
+    first.queryClient.getQueryData<typeof active>(key)?.pages[0]?.sessions;
+
+  const confirmed = vi.fn<() => void>();
+  const fail = vi.fn<ArchivePort['fail']>();
+
+  archiveSessions(
+    {
+      dropRows: (ids) => dropSessionListRows(first.queryClient, list, ids),
+      archive: async () => {
+        await Promise.resolve();
+        applySessionListUpdate(first.queryClient, list, {
+          type: 'changed',
+          session: { ...row, archivedAt: row.updatedAt },
+        });
+      },
+      unarchive: vi.fn<ArchivePort['unarchive']>(),
+      resume: vi.fn<ArchivePort['resume']>(),
+      offerResume: vi.fn<ArchivePort['offerResume']>(),
+      refresh: () => first.queryClient.invalidateQueries(list),
+      announce: vi.fn<ArchivePort['announce']>(),
+      fail,
+    },
+    [row.sessionId],
+    { offerUndo: false, onArchived: confirmed },
+  );
+
+  expect(visible()).toEqual([]);
+  await first.quit();
+  expect(confirmed).toHaveBeenCalledOnce();
+  expect(fail).not.toHaveBeenCalled();
+  expect(visible()).toEqual([]);
+
+  const restored = await startApp('studio').read<typeof active>(key);
+  expect(restored.pages[0]?.sessions).toEqual([]);
+});
+
 it('draws the Session list, a Feed and a Plugin page tree after a restart, with no read of the Server', async () => {
   const first = startApp('studio');
   first.queryClient.setQueryData(sessionListKey(first), sessions);
@@ -185,19 +274,30 @@ it('keeps nothing else, such as a Project branch list', async () => {
   expect(await keysOf('studio')).toHaveLength(1);
 });
 
-it('keeps each Server its own cache', async () => {
-  const studio = startApp('studio');
-  studio.queryClient.setQueryData(
-    feedKey(studio.serverId, 'session-1'),
-    heldFeed,
-  );
-  await studio.quit();
+it('writes and restores each Server separately with one QueryClient', async () => {
+  const writing = new QueryClient();
+  const studio = startApp('studio', writing);
+  const laptop = startApp('laptop', writing);
 
-  const laptop = startApp('laptop');
+  writing.setQueryData(feedKey('studio', 'session-1'), heldFeed);
+  await studio.quit();
+  await laptop.quit();
+
+  expect(await keysOf('studio')).toHaveLength(1);
+  expect(await keysOf('laptop')).toEqual([]);
+
+  const restoring = new QueryClient();
+  const reopenedStudio = startApp('studio', restoring);
+  const reopenedLaptop = startApp('laptop', restoring);
 
   await expect(
-    laptop.read(feedKey(laptop.serverId, 'session-1')),
+    reopenedStudio.read(feedKey('studio', 'session-1')),
+  ).resolves.toEqual(heldFeed);
+  await expect(
+    reopenedLaptop.read(feedKey('laptop', 'session-1')),
   ).rejects.toThrow(serverAsked);
+  await reopenedStudio.quit();
+  await reopenedLaptop.quit();
 });
 
 it('does not mix a Server with one whose id starts with its own', async () => {
@@ -227,6 +327,20 @@ it('draws from the Device with the Server unreachable', async () => {
 
   expect(await second.read(sessionListKey(second))).toEqual(sessions);
   expect(second.serverReads()).toBe(0);
+});
+
+it('waits for the Connection before asking for a query the Device does not keep', async () => {
+  onlineManager.setOnline(false);
+  const app = startApp('studio');
+  const queryKey = app.trpc.project.list.queryKey();
+  const pending = app.read(queryKey).catch(() => null);
+
+  expect(app.queryClient.getQueryState(queryKey)?.fetchStatus).toBe('paused');
+  expect(app.serverReads()).toBe(0);
+
+  await app.queryClient.cancelQueries({ queryKey });
+  await pending;
+  await app.quit();
 });
 
 it('holds a restored Feed at the revision it was kept at, which is where its subscription resumes', async () => {

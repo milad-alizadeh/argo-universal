@@ -14,7 +14,7 @@ import {
 } from '#features/conversation';
 import { useOpenPluginPage } from '#features/plugins';
 import {
-  useAnotherServer,
+  useServerScopeComponent,
   useLookAtForNavigation,
   useOtherServers,
 } from '#features/servers';
@@ -228,7 +228,7 @@ export const LiveSessionList = memo(function LiveSessionList(
 ): React.JSX.Element {
   const lookingAt = useServerScope().id;
   const others = useOtherServers();
-  const AnotherServer = useAnotherServer();
+  const ServerScope = useServerScopeComponent();
 
   const order = useMemo(
     () => [...new Set([lookingAt, ...others.map(({ id }) => id)])],
@@ -266,13 +266,15 @@ export const LiveSessionList = memo(function LiveSessionList(
       ) : (
         <ServerSessionsScene {...{ props, servers }} selected={undefined} />
       )}
-      <ServerSessionsSource serverId={lookingAt} {...sources} />
-      {AnotherServer &&
-        others.map(({ id }) => (
-          <AnotherServer key={id} serverId={id}>
+      {ServerScope ? (
+        [...order].sort().map((id) => (
+          <ServerScope key={id} serverId={id}>
             <ServerSessionsSource serverId={id} {...sources} />
-          </AnotherServer>
-        ))}
+          </ServerScope>
+        ))
+      ) : (
+        <ServerSessionsSource serverId={lookingAt} {...sources} />
+      )}
     </>
   );
 });
