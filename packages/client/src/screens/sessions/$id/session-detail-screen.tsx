@@ -1,7 +1,13 @@
 import { SizeClass } from '@repo/kit/size-class/size-class';
 import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import { useIsPreview } from 'expo-router';
-import { memo, useDeferredValue, useState } from 'react';
+import {
+  createElement,
+  memo,
+  useDeferredValue,
+  useMemo,
+  useState,
+} from 'react';
 import type * as React from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { FeedMediaProvider } from '#features/feed';
@@ -11,8 +17,15 @@ import {
   LinkMarksProvider,
   useOpenPluginPage,
 } from '#features/plugins';
+import { useServerScopeComponent } from '#features/servers';
+import { useServerScope } from '#lib/product/server-scope';
 import { newSessionId } from '../../../lib/product/navigation/new-session';
-import { sessionsInDrawOrder, retainSession } from './retained-sessions';
+import {
+  sessionsInDrawOrder,
+  retainSession,
+  sessionAddress,
+  type RetainedSessionAddress,
+} from './retained-sessions';
 import {
   SessionDetailView,
   type SessionDetailViewProps,
@@ -42,20 +55,31 @@ export function SessionDetailScreen({
   projectId,
   draft,
 }: SessionDetailScreenProps): React.ReactNode {
+  const { id: serverId } = useServerScope();
+
   if (id === newSessionId)
-    return <SessionNewScreen projectId={projectId} draft={draft} />;
+    return (
+      <SessionNewScreen key={serverId} projectId={projectId} draft={draft} />
+    );
 
   return (
     <SizeClass
       wide={<RetainedSessions sessionId={id} />}
-      compact={<ConnectedSession key={id} sessionId={id} />}
+      compact={
+        <ConnectedSession
+          key={sessionAddress(serverId, id).key}
+          sessionId={id}
+        />
+      }
     />
   );
 }
 
-function useRecentSessions(sessionId: string): string[] {
-  const [recent, setRecent] = useState([sessionId]);
-  const next = retainSession(recent, sessionId);
+function useRecentSessions(
+  address: RetainedSessionAddress,
+): RetainedSessionAddress[] {
+  const [recent, setRecent] = useState([address]);
+  const next = retainSession(recent, address);
 
   if (next !== recent) setRecent(next);
 
@@ -72,13 +96,24 @@ function RetainedSessions({
 }: {
   sessionId: string;
 }): React.JSX.Element {
-  const shown = useDeferredValue(sessionId);
+  const { id: serverId } = useServerScope();
+
+  const address = useMemo(
+    () => sessionAddress(serverId, sessionId),
+    [serverId, sessionId],
+  );
+
+  const shown = useDeferredValue(address);
   const recent = useRecentSessions(shown);
 
   return (
     <View style={{ flex: 1 }}>
-      {sessionsInDrawOrder(recent).map((id) => (
-        <RetainedSession key={id} sessionId={id} visible={id === shown} />
+      {sessionsInDrawOrder(recent).map((address) => (
+        <RetainedSession
+          key={address.key}
+          address={address}
+          visible={address.key === shown.key}
+        />
       ))}
     </View>
   );
@@ -108,16 +143,21 @@ function retainedProps(visible: boolean): React.ComponentProps<typeof View> {
 
 // Memoised, so a page redraws from its own state and not with the navigator above it.
 const RetainedSession = memo(function RetainedSession({
-  sessionId,
+  address,
   visible,
 }: {
-  sessionId: string;
+  address: RetainedSessionAddress;
   visible: boolean;
 }): React.JSX.Element {
+  const ServerScope = useServerScopeComponent();
+  const page = <ConnectedSession sessionId={address.sessionId} />;
+
   return (
     <RetainedPageVisibility value={visible}>
       <View {...retainedProps(visible)}>
-        <ConnectedSession sessionId={sessionId} />
+        {ServerScope
+          ? createElement(ServerScope, { serverId: address.serverId }, page)
+          : page}
       </View>
     </RetainedPageVisibility>
   );

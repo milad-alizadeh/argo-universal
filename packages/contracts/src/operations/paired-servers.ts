@@ -8,6 +8,7 @@ export const ForwardedOperationId = z.enum([
   'session.new',
   'session.prompt',
   'session.feed',
+  'session.get',
 ]);
 
 export const ServerTarget = z.string().min(1).optional();
@@ -20,6 +21,7 @@ export const ForwardedOperation = z.strictObject({
   id: ForwardedOperationId,
   params: z.json(),
   caller: z.enum(['session', 'user']),
+  starterSessionId: z.string().min(1).optional(),
 });
 
 export const PairedServerRequest = z.discriminatedUnion('type', [
@@ -67,7 +69,7 @@ export const pairedServerOperations = {
     id: 'server.listPaired',
     label: 'List paired Servers',
     description:
-      'List paired Servers. Pass an id as server to agent.list, project.list, session.list, session.new, session.prompt or session.feed.',
+      'List paired Servers. Pass an id as server to agent.list, project.list, session.list, session.new, session.prompt, session.feed or session.get.',
     icon: 'app-window',
     params: z.strictObject({}).default({}),
     result: PairedServers,

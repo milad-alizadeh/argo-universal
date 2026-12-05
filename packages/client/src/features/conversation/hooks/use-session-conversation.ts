@@ -11,7 +11,7 @@ import { useConversationConnection } from '../stores/conversation-connection-con
 import {
   placedConversation,
   placingConversationId,
-  usePlacedConversation,
+  usePlacedSession,
   withPlacedConversation,
 } from '../stores/placed-conversation';
 import type { ConversationConnection } from '../types/conversation-connection';
@@ -60,15 +60,15 @@ function useActions(
     start: useStartHere(page, connection),
     end: (conversationId) => {
       if (conversationId === placingConversationId) {
-        if (!placedConversation.holds(page.sessionId)) return;
-        placedConversation.release(page.sessionId);
+        if (!placedConversation.holds(serverId, page.sessionId)) return;
+        placedConversation.release(serverId, page.sessionId);
         connection?.close();
 
         return;
       }
 
       if (connection?.conversationId() !== conversationId) return;
-      placedConversation.release(page.sessionId);
+      placedConversation.release(serverId, page.sessionId);
       connection.close();
       end.mutate({ sessionId: page.sessionId, conversationId });
     },
@@ -111,7 +111,7 @@ function useInput(
     noAnswer,
   );
 
-  const placing = usePlacedConversation();
+  const placing = usePlacedSession(useServerScope().id);
   const serverCall = serverStatus.conversation;
 
   const awaitingAnswer =

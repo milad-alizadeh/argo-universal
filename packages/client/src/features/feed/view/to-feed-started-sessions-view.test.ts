@@ -150,3 +150,18 @@ it('draws a start between Tool calls outside their group, keeping both calls', (
   expect(startedIds(rows)).toEqual([['started-2']]);
   expect(toolCallIds(rows)).toEqual(['read-1', 'read-3']);
 });
+
+it('carries the destination Server on a Session started through a paired Connection', () => {
+  const remote = { ...startCall(2, 'completed'), rawInput: { server: 'mini' } };
+  const items = toFeedView([startCall(1, 'completed'), remote], snapshot).items;
+
+  expect(items).toMatchObject([
+    {
+      type: 'started_sessions',
+      sessions: [
+        { sessionId: 'started-1' },
+        { sessionId: 'started-2', serverId: 'mini' },
+      ],
+    },
+  ]);
+});

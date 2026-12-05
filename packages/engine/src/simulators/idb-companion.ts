@@ -131,6 +131,7 @@ function linkOf(
   return {
     size,
     closed,
+    openPrompt: client.openPrompt,
     frames: (signal) => client.video(signal),
     tap: (point) => client.tap(inPoints(point, size)),
     swipe: (from, to, durationMs) =>

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./session-relaunch": "./src/lib/product/navigation/session-relaunch.ts",
     "./storybook": "./src/preview-config.ts",
     "./size-class": "./src/size-class.ts"
   },

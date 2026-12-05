@@ -1,14 +1,11 @@
 import { ScreenBesideList, PhoneConnectionBanner } from '@repo/client';
 import { useWide } from '@repo/client/size-class';
-import {
-  ModalBackdropPage,
-  useStackBackdropPage,
-} from '@repo/kit/use-shown-page';
+import { ModalBackdropPage, useStackTopPage } from '@repo/kit/use-shown-page';
 import type { Stack } from 'expo-router';
 import { useAnimatedHeaderHeight } from 'expo-router/native-stack';
 import type * as React from 'react';
 import { use, type ComponentProps, type PropsWithChildren } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SectionBackdropVisibility } from './frame-presentation';
 import { RepairDeepLinkStack } from './repair-deep-link-stack';
 import { ReturnToOrigin } from './return-destination';
@@ -49,40 +46,50 @@ function NarrowReturn(): React.JSX.Element | null {
   return useWide() ? null : <ReturnToOrigin />;
 }
 
-// Select the top route from this stack, even when its parent drawer has switched to Settings.
-function BackdropPage({
+// The stack's local top stays drawn when Settings blurs its parent drawer.
+function PageVisibility({
   routeKey,
+  hideOlderPages,
   children,
-}: PropsWithChildren<{ routeKey: string }>): React.JSX.Element {
+}: PropsWithChildren<{
+  routeKey: string;
+  hideOlderPages: boolean;
+}>): React.JSX.Element {
   const backdrop = use(SectionBackdropVisibility);
-  const shown = useStackBackdropPage(routeKey, backdrop);
+  const top = useStackTopPage(routeKey);
 
-  return <ModalBackdropPage value={shown}>{children}</ModalBackdropPage>;
+  return (
+    <View
+      className={hideOlderPages && !top ? 'flex-1 web:invisible' : 'flex-1'}
+    >
+      <ModalBackdropPage value={backdrop && top}>{children}</ModalBackdropPage>
+    </View>
+  );
 }
 
 // The screen keeps its place in the tree at every width.
 function layout(
   { children, options, route }: Parameters<ScreenLayout>[0],
   allServers: boolean,
+  hideOlderPages: boolean,
 ): React.JSX.Element {
   return (
-    <View className="flex-1">
-      <BackdropPage routeKey={route.key}>
-        <ScreenBesideList value={!nestedScreen(route)}>
-          {children}
-        </ScreenBesideList>
-      </BackdropPage>
+    <PageVisibility routeKey={route.key} hideOlderPages={hideOlderPages}>
+      <ScreenBesideList value={!nestedScreen(route)}>
+        {children}
+      </ScreenBesideList>
       <NarrowBanner
         overHeader={options.headerTransparent === true}
         allServers={allServers}
       />
       <NarrowReturn />
       <RepairDeepLinkStack />
-    </View>
+    </PageVisibility>
   );
 }
 
-export const screenLayout: ScreenLayout = (props) => layout(props, false);
+export const screenLayout: ScreenLayout = (props) =>
+  layout(props, false, false);
 
 export const sessionsScreenLayout: ScreenLayout = (props) =>
-  layout(props, props.route.name === 'index');
+  layout(props, props.route.name === 'index', Platform.OS === 'web');

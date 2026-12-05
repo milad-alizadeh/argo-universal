@@ -7,8 +7,9 @@ import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
 import { useMemo } from 'react';
 import { useResubscribeOnReconnect, useTRPC } from '#features/connection';
+import { useServerScope } from '#lib/product/server-scope';
 import {
-  usePlacedConversation,
+  usePlacedSession,
   withPlacedConversation,
 } from '../stores/placed-conversation';
 
@@ -71,7 +72,7 @@ export function useServerConversationStatus(): ConversationStatus {
 
 export function useConversationStatus(): ConversationStatus {
   const status = useServerConversationStatus();
-  const placed = usePlacedConversation();
+  const placed = usePlacedSession(useServerScope().id);
 
   return useMemo(
     () => withPlacedConversation(status, placed),

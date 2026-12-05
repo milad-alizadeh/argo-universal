@@ -10,10 +10,12 @@ export const unreachedFailure =
 // Retrying from the same network would fail the same way, so the call ends with a Notice saying why.
 export function useEndsUnreached({
   connection,
+  serverId,
   follower,
   call,
   onUnreached,
 }: {
+  serverId: string;
   connection: Pick<
     ConversationConnection,
     'subscribe' | 'unreachedConversationId'
@@ -33,8 +35,8 @@ export function useEndsUnreached({
   useEffect(() => {
     if (!call || call.conversationId !== unreached) return;
 
-    placedConversation.release(call.sessionId);
+    placedConversation.release(serverId, call.sessionId);
     follower.hangUp();
     onUnreached?.(call, unreachedFailure);
-  }, [follower, call, unreached, onUnreached]);
+  }, [follower, call, unreached, onUnreached, serverId]);
 }

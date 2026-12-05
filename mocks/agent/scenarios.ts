@@ -11,7 +11,10 @@ import {
   successiveGreetingSteps,
 } from './changed-files-scenario.ts';
 import { contextUsageScenarios } from './context-usage.ts';
-import { delegationSteps } from './delegation-scenario.ts';
+import {
+  delegationSteps,
+  pairedDelegationSteps,
+} from './delegation-scenario.ts';
 import { feedHistoryScenario } from './feed-history-scenario.ts';
 import {
   feedWorkSteps,
@@ -82,6 +85,7 @@ const scenario = (steps: ScriptedStep[]): ScriptedScenario => ({
 export const scenarios = {
   reply: scenario([reply]),
   'session-delegation': scenario(delegationSteps),
+  'paired-session-delegation': scenario(pairedDelegationSteps),
   'schedule-grant': scenario(scheduleGrantSteps),
   ...cancellableScenarios(scenario, reply),
   ...notificationScenarios,

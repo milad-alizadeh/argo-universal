@@ -1,25 +1,23 @@
 import {
   AppProviders,
+  AppServerListeners,
   ChartPreviewDocument,
   isChartPreviewDocument,
-  DesktopConversationProvider,
   PortalProvider,
   NavigationProvider,
   type DesktopBridge,
   SymbolImagesProvider,
   Toaster,
-  useConnection,
   useRestoredThemeChoice,
-  useShowsServer,
 } from '@repo/client';
 import '../../global.css';
 import { registerDevMenuItems } from 'expo-dev-client';
-import { router } from 'expo-router';
+import { router, useUnstableGlobalHref } from 'expo-router';
 import { ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import type * as React from 'react';
 import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useUniwind, withUniwind } from 'uniwind';
@@ -32,8 +30,9 @@ import {
   voiceGlowBenchmarkMode,
 } from '@/lib/voice-glow-benchmark';
 import { useWindowBackground } from '@/lib/window-background';
-import { useOpenServerSessions } from '@/navigation/open-server-sessions';
+import { usePhoneNotifications } from '@/navigation/phone-notifications';
 import { RootNavigationHost } from '@/navigation/root-navigation-host';
+import { sessionRelaunch } from '@/navigation/session-relaunch';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -99,18 +98,14 @@ export default function RootLayout(): React.JSX.Element {
 
 // The first screen waits for the theme chosen in Settings › Appearance, so it never flashes the system one.
 function RestoredApp(): React.JSX.Element | null {
-  const openServerSessions = useOpenServerSessions();
-
   if (!useRestoredThemeChoice()) return null;
 
   return (
-    <AppProviders serverUrl={serverUrl} onShowSessions={openServerSessions}>
-      <DesktopConversationProvider
-        desktop={globalThis.window?.argo !== undefined}
-      >
-        <ShownServerSignal />
-        <ThemedApp />
-      </DesktopConversationProvider>
+    <AppProviders
+      serverUrl={serverUrl}
+      conversation={{ desktop: globalThis.window?.argo !== undefined }}
+    >
+      <ThemedApp />
     </AppProviders>
   );
 }
@@ -131,27 +126,22 @@ function ThemedApp(): React.JSX.Element {
 }
 
 function RootNavigator(): React.JSX.Element {
+  const presentOnPhone = usePhoneNotifications();
+
   return (
     <NavigationProvider>
       <RootNavigationHost />
+      {Platform.OS === 'ios' && <SessionRelaunchRecorder />}
+      <AppServerListeners presentOnPhone={presentOnPhone} />
     </NavigationProvider>
   );
 }
 
-function ShownServerSignal(): React.JSX.Element | null {
-  return useShowsServer() ? <ForegroundSignal /> : null;
-}
-
-// Coming to the foreground lets a waiting reconnect attempt go at once.
-function ForegroundSignal(): null {
-  const connection = useConnection();
+function SessionRelaunchRecorder(): null {
+  const href = useUnstableGlobalHref();
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') connection.foreground();
-    });
-
-    return (): void => subscription.remove();
-  }, [connection]);
+    if (href) void sessionRelaunch.remember(href).catch(() => {});
+  }, [href]);
 
   return null;
 }

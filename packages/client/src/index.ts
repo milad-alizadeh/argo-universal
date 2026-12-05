@@ -1,3 +1,5 @@
+export type { PhoneNotificationPresenter } from './features/notifications';
+
 export type { DesktopBridge } from '@repo/contracts';
 
 export { useConnection } from '#features/connection';
@@ -62,7 +64,7 @@ export { ProjectListScreen } from './screens/settings/projects/project-list-scre
 
 export { OpenLinkScreen } from './screens/open/open-link-screen';
 
-export { useDesktopNavigation } from './features/app-navigation';
+export { AppServerListeners } from './app-server-listeners';
 
 export { useScreenSight, useScreenSightEnabled } from './features/screen-sight';
 
@@ -96,6 +98,7 @@ export { Toaster } from '@repo/kit/primitives/overlays/toast';
 export {
   type FirstPage,
   NavigationProvider,
+  sessionHref,
 } from '#lib/product/navigation/navigation';
 
 export {
@@ -114,10 +117,6 @@ export { useRememberShownPage } from './lib/product/navigation/shown-page';
 export { AppProviders } from './app-providers';
 
 export { PortalProvider } from '@repo/kit/primitives/overlays/portal';
-
-export { useNotifications } from './features/notifications';
-
-export { DesktopConversationProvider } from './features/conversation';
 
 export { PluginDetailScreen } from './screens/plugins/$path/plugin-detail-screen';
 

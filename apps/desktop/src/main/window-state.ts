@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { Rectangle } from 'electron';
+import { sessionRelaunchPath } from '@repo/contracts/session-route';
+import type { Event, Rectangle } from 'electron';
 import { z } from 'zod';
 
 const rectangle = z.object({
@@ -13,6 +14,7 @@ const rectangle = z.object({
 const windowState = z.object({
   bounds: rectangle,
   maximized: z.boolean(),
+  sessionRoute: z.string().nullish().catch(null),
 });
 
 export type WindowState = z.infer<typeof windowState>;
@@ -42,15 +44,91 @@ function isMissingFile(error: { code: string } | undefined): boolean {
   return error?.code === 'ENOENT';
 }
 
-export function saveWindowState(file: string, state: WindowState): void {
+type WindowLocation = { url: string; origin: string };
+
+export function saveWindowState(
+  file: string,
+  state: Omit<WindowState, 'sessionRoute'>,
+  location?: WindowLocation,
+): void {
   try {
     mkdirSync(dirname(file), { recursive: true });
     const temporary = `${file}.tmp`;
-    writeFileSync(temporary, JSON.stringify(state));
+
+    const sessionRoute =
+      location && sessionRouteFromUrl(location.url, location.origin);
+
+    writeFileSync(temporary, JSON.stringify({ ...state, sessionRoute }));
     renameSync(temporary, file);
   } catch (error) {
     console.error('Could not save window bounds', error);
   }
+}
+
+/*
+ * Expo Router restores navigation from the initial URL on web. Persist only
+ * an open Session and its Server, since other routes can carry transient input.
+ */
+function sessionRouteFromUrl(url: string, origin: string): string | undefined {
+  const target = URL.parse(url, `${origin}/`);
+
+  if (!target || `${target.protocol}//${target.host}` !== origin)
+    return undefined;
+
+  return sessionRelaunchPath(
+    target.pathname,
+    target.searchParams.get('server'),
+  );
+}
+
+type StateWindow = {
+  getNormalBounds(): Rectangle;
+  isMaximized(): boolean;
+  on(event: 'close', listener: () => void): void;
+  webContents: {
+    getURL(): string;
+    on(
+      event: 'did-navigate',
+      listener: (event: Event, url: string) => void,
+    ): void;
+    on(
+      event: 'did-navigate-in-page',
+      listener: (event: Event, url: string, isMainFrame: boolean) => void,
+    ): void;
+  };
+};
+
+export function trackWindowState(
+  window: StateWindow,
+  stateFile: string,
+  origin: string,
+): void {
+  const save = (url: string): void => {
+    saveWindowState(
+      stateFile,
+      {
+        bounds: window.getNormalBounds(),
+        maximized: window.isMaximized(),
+      },
+      { url, origin },
+    );
+  };
+
+  window.on('close', () => save(window.webContents.getURL()));
+  window.webContents.on('did-navigate', (_event, url) => save(url));
+  // Expo Router changes the web URL through browser history.
+  window.webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+    if (isMainFrame) save(url);
+  });
+}
+
+export function windowStartUrl(startUrl: string, saved?: WindowState): string {
+  if (!saved?.sessionRoute) return startUrl;
+
+  const { protocol, host } = new URL(startUrl);
+  const route = sessionRouteFromUrl(saved.sessionRoute, `${protocol}//${host}`);
+
+  return route ? new URL(route, startUrl).href : startUrl;
 }
 
 // Keep the title bar reachable when a monitor was removed or its resolution changed.

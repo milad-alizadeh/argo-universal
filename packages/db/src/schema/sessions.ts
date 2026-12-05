@@ -54,6 +54,8 @@ export const session = snakeCase.table(
     startedBySessionId: text().references((): AnySQLiteColumn => session.id, {
       onDelete: 'set null',
     }),
+    // A paired Server reports provenance without creating a local Session relationship.
+    remoteStarterSessionId: text(),
     checkoutPath: text().notNull(),
     checkoutBranch: text(),
     checkoutType: text({ enum: ['worktree', 'main', 'starter'] }),

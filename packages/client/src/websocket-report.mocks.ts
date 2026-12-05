@@ -15,6 +15,13 @@ const SystemInfoRequest = z.object({
   params: z.object({ path: z.literal('system.info') }),
 });
 
+const ConversationUpdatesRequest = z.object({
+  method: z.literal('subscription'),
+  params: z.object({ path: z.literal('conversation.updates') }),
+});
+
+export const conversationSubscriptions: string[] = [];
+
 export interface ConnectionReport {
   serverUrl: string;
   open: number;
@@ -164,6 +171,9 @@ class WebSocketMock extends EventTarget implements WebSocket {
 
       if (address.port === String(pairedPort)) this.respondToSystemInfo(data);
 
+      if (data.startsWith('{') || data.startsWith('['))
+        this.recordConversationSubscriptions(data);
+
       onRequest?.(address, data, (reply) =>
         queueMicrotask(() => this.receive(reply)),
       );
@@ -180,6 +190,17 @@ class WebSocketMock extends EventTarget implements WebSocket {
     if (this.readyState !== WebSocketMock.OPEN) return;
 
     this.dispatchEvent(new MessageEvent('message', { data }));
+  }
+
+  private recordConversationSubscriptions(data: string): void {
+    const decoded: unknown = JSON.parse(data);
+
+    const requests = Array.isArray(decoded) ? decoded : [decoded];
+
+    for (const request of requests) {
+      if (ConversationUpdatesRequest.safeParse(request).success)
+        conversationSubscriptions.push(new URL(this.url).port);
+    }
   }
 
   private respondToSystemInfo(data: string): void {
@@ -218,6 +239,16 @@ class WebSocketMock extends EventTarget implements WebSocket {
   }
 }
 
+function resetReport(): void {
+  sockets.splice(0);
+  conversationSubscriptions.splice(0);
+  screenSubscriptions = 0;
+  statesScreensSaw.clear();
+  cachesScreensSaw.clear();
+  answersScreensSaw.clear();
+  changed();
+}
+
 // Swaps the browser's WebSocket for WebSocketMock; the returned function swaps it back.
 export function mockWebSocket(): () => void {
   return mockWebSocketRequests();
@@ -227,12 +258,7 @@ export function mockWebSocketRequests(respond?: OnRequest): () => void {
   const browserWebSocket = globalThis.WebSocket;
 
   onRequest = respond;
-  sockets.splice(0);
-  screenSubscriptions = 0;
-  statesScreensSaw.clear();
-  cachesScreensSaw.clear();
-  answersScreensSaw.clear();
-  changed();
+  resetReport();
   globalThis.WebSocket = WebSocketMock;
 
   return (): void => {

@@ -6,21 +6,10 @@ import {
   useTRPCClient,
   useConnectionState,
 } from '#features/connection';
+import type { Navigate } from '#lib/product/navigation/navigation';
 import { NotificationConsumer } from './notification-consumer';
-import { notificationSessionAt } from './session-at-path';
-import { supportsDesktopNotifications } from './show-desktop-notification';
+import type { PhoneNotificationPresenter } from './notification-delivery';
 import { useNotificationDelivery } from './use-delivery';
-import { useNotificationForeground } from './use-foreground';
-
-function useConsumer(): NotificationConsumer {
-  const client = useTRPCClient();
-  const deliver = useNotificationDelivery();
-
-  return useMemo(
-    () => new NotificationConsumer(client, deliver),
-    [client, deliver],
-  );
-}
 
 function useConsumerLifetime(consumer: NotificationConsumer): void {
   useEffect(() => {
@@ -30,16 +19,23 @@ function useConsumerLifetime(consumer: NotificationConsumer): void {
   }, [consumer]);
 }
 
-export function useNotifications(path: string): void {
-  const consumer = useConsumer();
-  const foreground = useNotificationForeground();
+export function useNotifications(
+  sessionId: string | null,
+  navigate: Navigate,
+  presentOnPhone?: PhoneNotificationPresenter,
+): void {
+  const client = useTRPCClient();
+  const { show, supported } = useNotificationDelivery(navigate, presentOnPhone);
+
+  const consumer = useMemo(
+    () => new NotificationConsumer(client, show),
+    [client, show],
+  );
+
   useConsumerLifetime(consumer);
   useConnectionLifetime(consumer);
-  useReportedAttention(
-    consumer,
-    foreground ? notificationSessionAt(path) : null,
-  );
-  useNotificationEvents(consumer);
+  useReportedAttention(consumer, sessionId);
+  useNotificationEvents(consumer, supported);
 }
 
 function useConnectionLifetime(consumer: NotificationConsumer): void {
@@ -56,12 +52,15 @@ function useReportedAttention(
   useEffect(() => consumer.attention(sessionId), [consumer, sessionId]);
 }
 
-function useNotificationEvents(consumer: NotificationConsumer): void {
+function useNotificationEvents(
+  consumer: NotificationConsumer,
+  deliver: boolean,
+): void {
   const trpc = useTRPC();
 
   const subscription = useSubscription({
     ...trpc.notifications.events.subscriptionOptions({
-      deliver: supportsDesktopNotifications(),
+      deliver,
     }),
     onData: (event) => consumer.receive(event),
   });

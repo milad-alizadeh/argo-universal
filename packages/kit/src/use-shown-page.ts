@@ -12,13 +12,10 @@ export const PageFocusHook = createContext<() => boolean>(() => true);
 export const ModalBackdropPage = createContext(false);
 
 // A stack's local top is still the page it draws when its parent navigator loses focus.
-export function useStackBackdropPage(
-  routeKey: string,
-  backdrop: boolean,
-): boolean {
-  const top = useNavigationState((state) => state.routes[state.index]?.key);
-
-  return backdrop && routeKey === top;
+export function useStackTopPage(routeKey: string): boolean {
+  return useNavigationState(
+    (state) => state.routes[state.index]?.key === routeKey,
+  );
 }
 
 // A page behind a modal is still drawn, but it no longer has navigation focus.

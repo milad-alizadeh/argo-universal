@@ -36,6 +36,7 @@ const statusKeptFor = 300_000;
 
 interface WatchedSimulator {
   status: SimulatorStatus;
+  frameDevice: string | null;
   inputReady: boolean;
   autoOpenReady: boolean;
 }
@@ -80,6 +81,13 @@ function useSimulatorStatus(
 
   return {
     status: status ?? unavailable,
+    // Play can change the phase while the current device still sends frames.
+    frameDevice:
+      live &&
+      (live.streaming ?? live.phase?.kind === 'live') &&
+      live.selected === status?.selected
+        ? live.selected
+        : null,
     // A kept empty status does not say that the Server still needs to open a device.
     autoOpenReady:
       live?.available === true && live.phase === null && live.selected === null,
@@ -135,7 +143,8 @@ function keepWatchedStatus(
 // The picture of the open device: its frames from the Server's stream, and the person's touches back.
 function useScreen(
   sessionId: string,
-  liveDevice: string | null,
+  frameDevice: string | null,
+  inputReady: boolean,
 ): SessionSimulator['renderScreen'] {
   const client = useTRPCClient();
   const trpc = useTRPC();
@@ -146,7 +155,7 @@ function useScreen(
 
   const listen = useCallback<SimulatorScreenProps['listen']>(
     (receive) => {
-      if (!liveDevice) return (): void => {};
+      if (!frameDevice) return (): void => {};
 
       const subscription = client.simulator.frames.subscribe(
         { sessionId },
@@ -155,17 +164,17 @@ function useScreen(
 
       return (): void => subscription.unsubscribe();
     },
-    [client, sessionId, liveDevice],
+    [client, sessionId, frameDevice],
   );
 
   return () => (
     <SimulatorScreen
       listen={listen}
       onTap={({ x, y }) => {
-        if (liveDevice) tap.mutate({ sessionId, x, y });
+        if (inputReady) tap.mutate({ sessionId, x, y });
       }}
       onSwipe={(from, to, durationMs) => {
-        if (liveDevice) swipe.mutate({ sessionId, from, to, durationMs });
+        if (inputReady) swipe.mutate({ sessionId, from, to, durationMs });
       }}
     />
   );
@@ -251,7 +260,7 @@ export function useSessionSimulator(
   sessionId: string,
   active: boolean,
 ): SessionSimulator {
-  const { status, inputReady, autoOpenReady } = useSimulatorStatus(
+  const { status, frameDevice, inputReady, autoOpenReady } = useSimulatorStatus(
     sessionId,
     active,
   );
@@ -300,6 +309,6 @@ export function useSessionSimulator(
     },
     onReconnect: () => udid && launch.onSelect(udid),
     onOpenTerminal: () => {},
-    renderScreen: useScreen(sessionId, inputReady ? status.selected : null),
+    renderScreen: useScreen(sessionId, frameDevice, inputReady),
   };
 }

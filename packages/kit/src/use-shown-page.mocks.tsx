@@ -26,7 +26,7 @@ import {
   PageFocusHook,
   useDrawnPage,
   usePageFocused,
-  useStackBackdropPage,
+  useStackTopPage,
 } from './use-shown-page';
 
 const SectionBackdrop = createContext(false);
@@ -64,9 +64,11 @@ function Backdrop({
   children,
 }: PropsWithChildren<{ routeKey: string }>): ReactElement {
   const backdrop = use(SectionBackdrop);
-  const drawn = useStackBackdropPage(routeKey, backdrop);
+  const top = useStackTopPage(routeKey);
 
-  return <ModalBackdropPage value={drawn}>{children}</ModalBackdropPage>;
+  return (
+    <ModalBackdropPage value={backdrop && top}>{children}</ModalBackdropPage>
+  );
 }
 
 const screenLayout: ScreenLayout = ({ children, route }) => (

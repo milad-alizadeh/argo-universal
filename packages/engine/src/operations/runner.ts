@@ -118,7 +118,45 @@ export class OperationRunner {
 
     if (remote) return remote;
 
-    return run.kind === 'user' ? this.runUser(run) : this.runSession(run);
+    const local =
+      run.kind === 'user' ? this.runUser(run) : this.runSession(run);
+
+    return run.id === getSession ? this.getAcrossServers(local, run) : local;
+  }
+  private async getAcrossServers(
+    local: Promise<OperationRunResult>,
+    run: UserRun | SessionRun,
+  ): Promise<OperationRunResult> {
+    try {
+      return await local;
+    } catch (error) {
+      if (!(error instanceof TRPCError) || error.code !== 'NOT_FOUND')
+        throw error;
+
+      return this.findPairedSession(run, error);
+    }
+  }
+  private async findPairedSession(
+    { kind: caller, params }: UserRun | SessionRun,
+    missing: TRPCError,
+  ): Promise<OperationRunResult> {
+    try {
+      const servers = await this.ports.relay.list();
+
+      return await Promise.any(
+        servers.map(async ({ id: server }) => {
+          const result = await this.ports.relay.request({
+            type: 'run',
+            server,
+            operation: { id: getSession, caller, params },
+          });
+
+          return answer(await parseResult(getSession, result));
+        }),
+      );
+    } catch {
+      throw missing;
+    }
   }
   private remote(
     run: UserRun | SessionRun,
@@ -131,11 +169,14 @@ export class OperationRunner {
 
     if (!server) return;
 
-    const operation = {
+    const operation: ForwardedOperation = {
       id: id.data,
       params: wireJson(params),
       caller: run.kind,
     };
+
+    if (operation.id === newSession && run.kind === 'session')
+      operation.starterSessionId = run.sessionId;
 
     requireForwarded(operation);
 
@@ -156,6 +197,8 @@ export class OperationRunner {
       caller === 'session'
         ? {
             startedBySessionId: null,
+            remoteStarterSessionId:
+              id === newSession ? operation.starterSessionId : undefined,
             sender: {
               type: 'remote-agent',
               title: 'Agent on a paired Server',
@@ -165,7 +208,7 @@ export class OperationRunner {
 
     const started = await this.begin(id, params, origin);
 
-    if (id === 'session.new')
+    if (id === newSession)
       return wireJson(await parseResult(id, { sessionId: started.sessionId }));
 
     return wireJson((await started.accepted()).result);
@@ -241,6 +284,10 @@ export class OperationRunner {
   }
 }
 
+const getSession = 'session.get';
+
+const newSession = 'session.new';
+
 const hasServer = (params: Json): boolean =>
   params !== null && typeof params === 'object' && 'server' in params;
 
@@ -272,7 +319,7 @@ function requireForwarded({ id, params }: ForwardedOperation): void {
     });
 
   if (
-    (id === 'session.list' || id === 'session.new') &&
+    (id === 'session.list' || id === newSession) &&
     (!('projectId' in input) || !input.projectId)
   )
     throw new TRPCError({

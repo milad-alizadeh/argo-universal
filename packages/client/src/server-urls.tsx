@@ -27,73 +27,37 @@ export function ServerUrls({
   read,
   children,
 }: ServerUrlsProps): React.JSX.Element {
-  return read ? (
-    <ChannelServerUrls read={read} serverId={server.id}>
-      {children}
-    </ChannelServerUrls>
-  ) : (
-    <LoopbackServerUrls serverUrl={server.url}>{children}</LoopbackServerUrls>
-  );
+  const channel = useChannelUrls(read, server.id);
+  const loopback = useLoopbackUrls(server.url);
+
+  if (channel && read)
+    return (
+      <UrlProviders {...channel} read={read}>
+        {children}
+      </UrlProviders>
+    );
+
+  if (!loopback) throw new Error('A Server with no URL needs a channel');
+
+  return <UrlProviders {...loopback}>{children}</UrlProviders>;
 }
 
-function ChannelServerUrls({
-  read,
-  serverId,
-  children,
-}: {
-  read: typeof fetch;
-  serverId: string;
-  children: ReactNode;
-}): React.JSX.Element {
-  const { blobUrl, videoUrl, mediaUrl } = useChannelUrls(read, serverId);
+function useLoopbackUrls(
+  serverUrl: string | undefined,
+): LoopbackUrls | undefined {
+  return useMemo(() => {
+    if (serverUrl === undefined) return;
 
-  return (
-    <UrlProviders
-      blobUrl={blobUrl}
-      videoUrl={videoUrl}
-      mediaUrl={mediaUrl}
-      read={read}
-    >
-      {children}
-    </UrlProviders>
-  );
-}
+    const blobUrl = createServerBlobUrl(serverUrl);
 
-function useLoopbackUrls(serverUrl: string | undefined): LoopbackUrls {
-  if (serverUrl === undefined)
-    throw new Error('A Server with no URL needs a channel');
-
-  return useMemo(
-    () => ({
-      blobUrl: createServerBlobUrl(serverUrl),
+    return {
+      blobUrl,
       // The loopback route serves ranges, so the player reads and seeks the Blob itself.
-      videoUrl: createServerBlobUrl(serverUrl),
+      videoUrl: blobUrl,
       mediaUrl: createServerMediaUrl(serverUrl),
       read: createServerBlobRead(serverUrl),
-    }),
-    [serverUrl],
-  );
-}
-
-function LoopbackServerUrls({
-  serverUrl,
-  children,
-}: {
-  serverUrl: string | undefined;
-  children: ReactNode;
-}): React.JSX.Element {
-  const { blobUrl, videoUrl, mediaUrl, read } = useLoopbackUrls(serverUrl);
-
-  return (
-    <UrlProviders
-      blobUrl={blobUrl}
-      videoUrl={videoUrl}
-      mediaUrl={mediaUrl}
-      read={read}
-    >
-      {children}
-    </UrlProviders>
-  );
+    };
+  }, [serverUrl]);
 }
 
 function UrlProviders({

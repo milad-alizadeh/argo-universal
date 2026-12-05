@@ -73,7 +73,8 @@ function moreActions({
   const open = status.devices.find((device) => device.udid === udid);
 
   return [
-    ...(status.phase?.kind === 'live' && status.control === 'person'
+    ...((status.streaming ?? status.phase?.kind === 'live') &&
+    status.control === 'person'
       ? [
           {
             label: 'Hand back to Agent',
@@ -127,7 +128,8 @@ export function SimulatorToolbar({
           </Text>
         )}
       </View>
-      {simulator.status.phase?.kind === 'live' &&
+      {(simulator.status.streaming ??
+        simulator.status.phase?.kind === 'live') &&
         simulator.status.control === 'agent' && (
           <Button
             label="Take control"

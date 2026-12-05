@@ -21,6 +21,7 @@ export interface DeviceFrame {
 // A live link to one booted device through its companion.
 export interface DeviceConnection {
   size: { width: number; height: number };
+  openPrompt?: () => Promise<string | undefined>;
   // Video for one viewer: its first frame is a keyframe that carries the parameter sets.
   frames: (signal: AbortSignal) => AsyncIterable<DeviceFrame>;
   // Points are fractions of the screen, 0 to 1.

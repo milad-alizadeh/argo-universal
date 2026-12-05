@@ -1,5 +1,7 @@
+import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
+import { useSidebarGutterHeld } from '@repo/kit/sidebar-gutter';
 import { DarkTheme, DefaultTheme } from 'expo-router';
 import {
   MaterialTopTabBar,
@@ -26,6 +28,7 @@ import {
   serverStateLabel,
   serverStateTone,
 } from '#features/servers';
+import { ServerTabArea, ServerTabScene } from './sessions-server-tab-layout';
 
 interface SessionServerTab {
   id: string;
@@ -84,15 +87,62 @@ function moveTab(event: KeyDownEvent): void {
   tabs[target]?.click();
 }
 
-function serverTabBar(props: MaterialTopTabBarProps): ReactElement {
+/*
+ * A tab's own 10px inset puts its Server dot left of the list's icons. This padding brings the dot to the icons' edge:
+ * the list's side padding plus a row's 12px inset, less the tab's 10px. The desktop sidebar's column insets its list 8px, which the bar does not get, so there it is 8px plus the row's 12px, less the tab's 10px.
+ */
+const sidebarTabInset = 10;
+
+function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
+  const held = useSidebarGutterHeld();
+  const { routes, index } = props.state;
+  const active = routes[index];
+  const descriptor = active && props.descriptors[active.key];
+
+  // Keep intrinsic tab widths in the sidebar, with room for both tabs at rest.
+  const descriptors =
+    held &&
+    routes.length === 2 &&
+    active &&
+    descriptor &&
+    props.layout.width > sidebarTabInset
+      ? {
+          ...props.descriptors,
+          [active.key]: {
+            ...descriptor,
+            options: {
+              ...descriptor.options,
+              tabBarItemStyle: {
+                width: 'auto' as const,
+                alignItems: 'stretch' as const,
+                maxWidth:
+                  (props.layout.width - sidebarTabInset) / routes.length,
+              },
+            },
+          },
+        }
+      : props.descriptors;
+
   return (
-    <View onKeyDown={moveTab} className="border-b border-border">
-      <LinkingContext value={tabLinks}>
-        <MaterialTopTabBar {...props} />
-      </LinkingContext>
+    <View onKeyDown={moveTab}>
+      <View className="border-b border-border wide:mb-2">
+        {/* Below the wide breakpoint the list sits 35px under the bar already; wide starts flush, so the bar keeps its own 8px. */}
+        <View
+          className={held ? undefined : 'pl-2 wide:pl-1.5'}
+          style={held ? { paddingLeft: sidebarTabInset } : undefined}
+        >
+          <LinkingContext value={tabLinks}>
+            <MaterialTopTabBar {...props} descriptors={descriptors} />
+          </LinkingContext>
+        </View>
+      </View>
     </View>
   );
 }
+
+const serverTabBar = (props: MaterialTopTabBarProps): ReactElement => (
+  <ServerTabBar {...props} />
+);
 
 function tabOptions(
   name: string,
@@ -101,6 +151,8 @@ function tabOptions(
   return {
     title: name,
     swipeEnabled: false,
+    // A press replaces the Server's list without sliding rows through the pane.
+    animationEnabled: false,
     tabBarScrollEnabled: true,
     tabBarItemStyle: { width: 'auto' },
     tabBarStyle: { backgroundColor: 'transparent', elevation: 0 },
@@ -109,13 +161,16 @@ function tabOptions(
     tabBarLabel: ({ focused }) => (
       <View className="max-w-48 flex-row items-center gap-2">
         <StatusDot tone={serverStateTone(state)} />
-        <Text
-          role="body"
-          tone={focused ? 'neutral' : 'muted'}
-          numberOfLines={1}
-        >
-          {name}
-        </Text>
+        <Icon name="computer" tone={focused ? 'neutral' : 'muted'} />
+        <View className="min-w-0 shrink">
+          <Text
+            role="body"
+            tone={focused ? 'neutral' : 'muted'}
+            numberOfLines={1}
+          >
+            {name}
+          </Text>
+        </View>
       </View>
     ),
   };
@@ -130,6 +185,7 @@ function tabDescriptors({
   servers,
   states,
   renderServer,
+  selected,
 }: ServerTabsProps): ServerTabNavigation {
   const pages = servers.map(({ id, name }) => ({
     key: routeKey(id),
@@ -148,7 +204,11 @@ function tabDescriptors({
       {
         route: { key: undefined, name: key },
         options: tabOptions(name, state),
-        render: (): ReactElement => renderServer(id),
+        render: (): ReactElement => (
+          <ServerTabScene selected={selected === id}>
+            {renderServer(id)}
+          </ServerTabScene>
+        ),
       },
     ]),
   ) as MaterialTopTabBarProps['descriptors'];
@@ -181,15 +241,17 @@ export function SessionsServerTabs(props: ServerTabsProps): ReactElement {
       <LocaleDirContext
         value={direction ?? (I18nManager.isRTL ? 'rtl' : 'ltr')}
       >
-        <MaterialTopTabView
-          state={{ routes, index }}
-          descriptors={descriptors}
-          emitter={emitter}
-          navigateToTab={select}
-          navigateToTabSync={select}
-          tabBar={serverTabBar}
-          safeAreaInsets={{ left: 0, right: 0 }}
-        />
+        <ServerTabArea>
+          <MaterialTopTabView
+            state={{ routes, index }}
+            descriptors={descriptors}
+            emitter={emitter}
+            navigateToTab={select}
+            navigateToTabSync={select}
+            tabBar={serverTabBar}
+            safeAreaInsets={{ left: 0, right: 0 }}
+          />
+        </ServerTabArea>
       </LocaleDirContext>
     </ThemeProvider>
   );

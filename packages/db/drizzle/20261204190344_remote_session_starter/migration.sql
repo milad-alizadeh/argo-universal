@@ -1,0 +1,1 @@
+ALTER TABLE `session` ADD `remote_starter_session_id` text;

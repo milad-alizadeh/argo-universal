@@ -1,7 +1,7 @@
 import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
 import { useEffect, type ReactElement } from 'react';
 import { View } from 'react-native';
-import { ReconnectingStrip } from './simulator-notice-bar';
+import { MetroRunNote, ReconnectingStrip } from './simulator-notice-bar';
 import { SimulatorStage } from './simulator-stage';
 import { SimulatorToolbar } from './simulator-toolbar';
 import type { SessionSimulator } from './simulator-types';
@@ -15,7 +15,7 @@ export function SimulatorView({
   compact?: boolean;
 }): ReactElement {
   const headerHeight = useFloatingHeaderHeight();
-  const { onOpen, onSelect, status } = simulator;
+  const { onOpen, onSelect, status, metroRun } = simulator;
   const { phase, selected } = status;
   const open = status.devices.find(({ udid }) => udid === selected);
 
@@ -47,6 +47,17 @@ export function SimulatorView({
         </View>
       )}
       <SimulatorStage simulator={simulator} compact={compact} />
+      {status.streaming &&
+        status.appRun &&
+        (metroRun?.status === 'stopped' || metroRun?.status === 'crashed') && (
+          <MetroRunNote
+            status={metroRun.status}
+            onStart={metroRun.onStart}
+            onOpenTerminal={() =>
+              status.appRun && simulator.onOpenTerminal(status.appRun)
+            }
+          />
+        )}
     </View>
   );
 }

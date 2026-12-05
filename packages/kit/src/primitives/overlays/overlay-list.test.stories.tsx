@@ -6,7 +6,7 @@ import { settleLayout } from '#mocks/story-layout';
 import { OverlayListPreview } from './overlay-list.mocks';
 
 const meta = {
-  title: 'Tests/Design System/Primitives/Overlays/List',
+  title: 'Tests/OverlayList',
   component: OverlayListPreview,
   beforeEach: (): Promise<void> => settleLayout('wide'),
 } satisfies Meta<typeof OverlayListPreview>;

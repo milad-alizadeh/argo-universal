@@ -22,6 +22,7 @@ import {
 } from './app-providers.mocks';
 import { RetainedSessionPanelsMock } from './frame-session-panels.mocks';
 import {
+  conversationSubscriptions,
   mockWebSocket,
   ownComputerName,
   pairedComputerName,
@@ -116,24 +117,34 @@ export const HoldsAConnectionToEachServer: Story = {
   },
 };
 
+const renders = renderCounter();
+
 export const SharesOneCacheAndKeepsServerAnswersApart: Story = {
   args: { readServerAnswer: true },
   beforeEach: keepPairedServer,
-  play: async ({ canvas, userEvent }) => {
+  render: (args) => (
+    <Profiler id={renders.id} onRender={renders.onRender}>
+      <ConnectionMock {...args} />
+    </Profiler>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
     await expect(
       await canvas.findByText(`Answer: ${ownComputerName}`),
     ).toBeVisible();
 
-    await userEvent.click(
-      await canvas.findByRole('button', {
-        name: `Look at ${pairedComputerName}`,
-      }),
-    );
+    const counts = await renders.during(canvasElement, async () => {
+      await userEvent.click(
+        await canvas.findByRole('button', {
+          name: `Look at ${pairedComputerName}`,
+        }),
+      );
+      await expect(
+        await canvas.findByText(`Answer: ${pairedComputerName}`),
+      ).toBeVisible();
+    });
 
-    await expect(
-      await canvas.findByText(`Answer: ${pairedComputerName}`),
-    ).toBeVisible();
+    await expect(counts.ScreenAnswerMock?.mounts).toBe(0);
     await expect(canvas.getByText('Caches the screens saw: 1')).toBeVisible();
     await expect(
       await canvas.findByText(
@@ -142,24 +153,6 @@ export const SharesOneCacheAndKeepsServerAnswersApart: Story = {
     ).toBeVisible();
     await expect(canvas.getByText('Open Connections: 2')).toBeVisible();
     await expect(canvas.getByText(noClosedConnections)).toBeVisible();
-  },
-};
-
-/*
- * A page opened on another Server, such as a Session row on the Mac mini, opens once that Server's screens have
- * mounted: a navigation sent while the switch remounts the screens is lost to the ones going away.
- */
-export const OpensAPageOnceAnotherServersScreensHaveMounted: Story = {
-  beforeEach: keepPairedServer,
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
-    await userEvent.click(
-      await canvas.findByRole('button', { name: 'Open a page on Studio' }),
-    );
-
-    await expect(
-      await canvas.findByText('Opened on: studio-key'),
-    ).toBeVisible();
   },
 };
 
@@ -382,5 +375,37 @@ export const SessionPanelsBelongToTheirServer: Story = {
     await userEvent.click(canvas.getByRole('button', { name: switchToLocal }));
     await expect(await canvas.findByText(localServerScope)).toBeVisible();
     await expect(canvas.getByText(pluginTabOpen)).toBeVisible();
+  },
+};
+
+export const KeepsTheConversationOnItsServerWhenTheFrameSwitches: Story = {
+  args: { carryConversation: true, readServerAnswer: true },
+  beforeEach: () => {
+    const forgetPaired = keepPairedServer();
+    const key = 'looking-at-server';
+    window.localStorage.setItem(key, ownServerId);
+
+    return () => {
+      forgetPaired();
+      window.localStorage.removeItem(key);
+    };
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Place Conversation' }),
+    );
+
+    await waitFor(() => expect(conversationSubscriptions).toEqual(['7337']));
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: `Look at ${pairedComputerName}`,
+      }),
+    );
+
+    await expect(
+      await canvas.findByText(`Answer: ${pairedComputerName}`),
+    ).toBeVisible();
+    await expect(conversationSubscriptions).toEqual(['7337']);
   },
 };

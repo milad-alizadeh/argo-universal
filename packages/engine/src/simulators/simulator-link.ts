@@ -1,11 +1,12 @@
 import type { DeviceConnection, SimulatorsInput } from './simulator-ports';
+import type { CheckoutSimulator, Opening } from './simulator-state';
 
 const defaultRetryMs = 2_000;
 
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
-export interface LinkWatch {
+interface LinkWatch {
   device: string;
   companions: SimulatorsInput['companions'];
   retryMs?: number;
@@ -37,7 +38,7 @@ async function relink(watch: LinkWatch): Promise<DeviceConnection | null> {
  * Watches a link. When it drops, the device and its Run are left alone: the same device is linked again until it answers or
  * the viewer moves on.
  */
-export async function keepLinked(
+async function keepLinked(
   watch: LinkWatch,
   first: DeviceConnection,
 ): Promise<void> {
@@ -52,4 +53,48 @@ export async function keepLinked(
     link = next;
     watch.regained(next);
   }
+}
+
+export function keepSimulatorLinked(
+  {
+    input,
+    state,
+    device,
+    onChange,
+  }: {
+    input: SimulatorsInput;
+    state: CheckoutSimulator;
+    device: Opening['device'];
+    onChange: () => void;
+  },
+  link: DeviceConnection,
+): Promise<void> {
+  const generation = state.linkGeneration;
+
+  return keepLinked(
+    {
+      device,
+      companions: input.companions,
+      retryMs: input.retryMs,
+      current: () => state.linkGeneration === generation,
+      lost: (attempts) => {
+        state.connection = undefined;
+        state.reconnectAttempts = attempts;
+        onChange();
+      },
+      regained: (next) => {
+        state.connection = next;
+        state.reconnectAttempts = undefined;
+        onChange();
+      },
+    },
+    link,
+  );
+}
+
+export function stopWatchingLink(state: CheckoutSimulator): void {
+  state.linkGeneration += 1;
+  state.connection?.close();
+  state.connection = undefined;
+  state.reconnectAttempts = undefined;
 }

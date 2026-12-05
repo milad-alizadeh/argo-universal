@@ -1,10 +1,13 @@
 import { SessionNewOutput, type SessionUpdate } from '@repo/contracts';
+import { z } from 'zod';
 import type {
   FeedStartedSessions,
   FeedViewItem,
   StartedSession,
 } from './feed-view';
 import { calledOperation } from './operation-call';
+
+const RemoteStart = z.object({ server: z.string().min(1) });
 
 // The Session a finished `session.new` call started; a call still running, failed or stopped names none.
 export function startedSession(row: SessionUpdate): StartedSession | undefined {
@@ -15,7 +18,11 @@ export function startedSession(row: SessionUpdate): StartedSession | undefined {
 
   const output = SessionNewOutput.safeParse(row.rawOutput).data;
 
-  return output && { sessionId: output.sessionId, row };
+  if (!output) return undefined;
+
+  const serverId = RemoteStart.safeParse(row.rawInput).data?.server;
+
+  return { sessionId: output.sessionId, row, serverId };
 }
 
 export const startedSessionsItem = (

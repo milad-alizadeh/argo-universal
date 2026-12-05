@@ -113,6 +113,51 @@ describe('NotificationConsumer attention', () => {
 });
 
 describe('NotificationConsumer delivery', () => {
+  const secondServer = 'second-server';
+
+  it('waits for iOS to schedule a finished Turn and schedules it once when the Server retries', async () => {
+    const scheduled = Promise.withResolvers<boolean>();
+    const deliver = vi.fn<() => Promise<boolean>>(() => scheduled.promise);
+    const phone = new NotificationConsumer(server.client, deliver);
+    phone.start();
+
+    try {
+      phone.receive(turnEnded('n1', secondServer));
+      phone.receive(turnEnded('n1', secondServer));
+
+      expect(server.acknowledged).toEqual([]);
+      expect(deliver).toHaveBeenCalledTimes(1);
+
+      scheduled.resolve(true);
+      await scheduled.promise;
+      expect(server.acknowledged).toEqual(['n1']);
+    } finally {
+      phone.stop();
+    }
+  });
+
+  it('tries again after the phone scheduler rejects', async () => {
+    const schedule = vi
+      .fn<() => Promise<boolean>>()
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce(true);
+
+    const phone = new NotificationConsumer(server.client, schedule);
+    phone.start();
+
+    try {
+      phone.receive(turnEnded('n1', secondServer));
+      await Promise.resolve();
+      expect(server.acknowledged).toEqual([]);
+
+      phone.receive(turnEnded('n1', secondServer));
+      await Promise.resolve();
+      expect(server.acknowledged).toEqual(['n1']);
+    } finally {
+      phone.stop();
+    }
+  });
+
   it('acknowledges a Notification it showed', () => {
     consumer.receive(turnEnded('n1'));
 

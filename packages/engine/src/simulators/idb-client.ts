@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import * as grpc from '@grpc/grpc-js';
 import { loadSync } from '@grpc/proto-loader';
+import { z } from 'zod';
 import { isKeyframe } from './h264';
 import type { DeviceFrame, DevicePoint } from './simulator-ports';
 
@@ -38,6 +39,7 @@ interface ScreenDimensions {
 // The few calls Argo makes of idb_companion, over loopback to the one companion for one device.
 export interface IdbClient {
   screen: () => Promise<ScreenDimensions>;
+  openPrompt?: () => Promise<string | undefined>;
   // Points on the screen, not fractions.
   tap: (point: DevicePoint) => Promise<void>;
   swipe: (from: DevicePoint, to: DevicePoint, seconds: number) => Promise<void>;
@@ -84,6 +86,11 @@ interface Description {
 
 // idb's generated client carries no types; this is the corner of it Argo uses.
 interface Service {
+  accessibility_info: (
+    request: { format: 'NESTED' },
+    options: { deadline: number },
+    done: (error: Error | null, response: { json: string }) => void,
+  ) => void;
   describe: (
     request: Record<string, never>,
     done: (error: Error | null, response: Description) => void,
@@ -141,6 +148,68 @@ const describeScreen = (service: Service): Promise<ScreenDimensions> =>
     ),
   );
 
+const promptReadMs = 750;
+
+const AccessibilityNode = z.object({
+  type: z.string().optional(),
+  AXLabel: z.string().nullish(),
+  get children() {
+    return z.array(AccessibilityNode).optional();
+  },
+});
+
+type AccessibilityNode = z.infer<typeof AccessibilityNode>;
+
+const openPromptLabel = /^Open in “[^”]+”\?$/u;
+
+function findOpenPrompt(nodes: AccessibilityNode[]): string | undefined {
+  const buttons = new Set(
+    nodes.flatMap((node) => (node.type === 'Button' ? [node.AXLabel] : [])),
+  );
+
+  if (buttons.has('Open') && buttons.has('Cancel'))
+    return (
+      nodes.find(
+        (node) =>
+          node.type === 'StaticText' &&
+          openPromptLabel.test(node.AXLabel ?? ''),
+      )?.AXLabel ?? undefined
+    );
+
+  return nodes
+    .flatMap(({ children }) => (children ? [findOpenPrompt(children)] : []))
+    .find(Boolean);
+}
+
+export function openPromptIn(json: string): string | undefined {
+  const parsed = z
+    .string()
+    .transform((text, ctx) => {
+      try {
+        return z.array(AccessibilityNode).safeParse(JSON.parse(text)).data;
+      } catch {
+        ctx.addIssue({ code: 'custom', message: 'Invalid accessibility JSON' });
+
+        return z.NEVER;
+      }
+    })
+    .safeParse(json);
+
+  return parsed.success && parsed.data
+    ? findOpenPrompt(parsed.data)
+    : undefined;
+}
+
+const readOpenPrompt = (service: Service): Promise<string | undefined> =>
+  new Promise((resolve) =>
+    service.accessibility_info(
+      { format: 'NESTED' },
+      { deadline: Date.now() + promptReadMs },
+      (error, response) =>
+        resolve(error ? undefined : openPromptIn(response.json)),
+    ),
+  );
+
 async function* videoOf(
   service: Service,
   signal: AbortSignal,
@@ -177,6 +246,7 @@ export function connectIdb(address: string): IdbClient {
 
   return {
     screen: () => describeScreen(service),
+    openPrompt: () => readOpenPrompt(service),
     tap: (point) =>
       sendEvents(service, [press(point, 'DOWN'), press(point, 'UP')]),
     swipe: (start, end, duration) =>

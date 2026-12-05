@@ -4,6 +4,7 @@ import type { SentPromptSender, PromptSender } from '@repo/contracts';
 export type SessionOrigin = {
   startedBySessionId: string | null;
   sender: PromptSender;
+  remoteStarterSessionId?: string;
 };
 
 // A caller's origin, with the signal that stops its admission.

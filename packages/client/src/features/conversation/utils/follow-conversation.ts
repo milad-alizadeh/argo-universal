@@ -45,7 +45,7 @@ function canReopen(
  * a new one with the Session's briefing. Keep intent across another outage while the replacement offer is in flight.
  */
 class ConversationFollower {
-  private previous: Conversation | null | undefined;
+  private previous: Conversation | null = null;
   private pending: Recovery | undefined;
   private status: ConversationStatus | undefined;
   private reopen: Reopen | undefined;
@@ -75,6 +75,8 @@ class ConversationFollower {
     this.connection.setSound(status);
     this.observeCall(status.conversation, status.ended, failed);
   };
+
+  public recovering = (): boolean => this.pending !== undefined;
 
   public hangUp(): void {
     this.pending = undefined;
