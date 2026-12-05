@@ -13,7 +13,7 @@ import { archiveSessionFromPlugin } from './archive/plugin-archive';
 import { SessionArchives } from './archive/session-archives';
 import { ConversationSessionWork } from './conversation-session-work';
 import { startSessionCreation } from './creation/session-creation';
-import { createSessionList } from './list/session-list';
+import { createSessionList, type SessionList } from './list/session-list';
 import { OpenSessions } from './open-sessions';
 import {
   beginOperationCall,
@@ -60,9 +60,11 @@ export class Sessions {
   public readonly conversation: ConversationSessionWork;
   // The Session procedures that are not Operations.
   public readonly router: ReturnType<typeof createSessionRouter>;
+  public readonly counts: SessionList['counts'];
   private readonly sources: SessionHandlerSources;
   public constructor(sources: SessionSources) {
     const list = createSessionList(sources);
+    this.counts = list.counts;
 
     this.sources = handlerSources(sources);
     this.schedules = new Schedules(this.sources, sources.sessionCommandSignal);

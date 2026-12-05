@@ -96,6 +96,7 @@ const createOperationRouters = routerFactory((deps: AppRouterDeps) => {
 
   attachSessionActs(deps, sessions);
   attachConversation(deps, sessions);
+  deps.notifications.observeSessionBadges(sessions.counts);
 
   const operations = createOperationProcedures({ ...deps, sessions });
 

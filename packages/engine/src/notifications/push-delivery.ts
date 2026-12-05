@@ -8,9 +8,16 @@ import { ExpoPush, type ExpoMessage } from './expo-push';
 import { notificationQueueLimit } from './options';
 import type { PushRegistrations } from './push-registrations';
 
+type BadgeUpdate = {
+  kind: 'badge';
+  token: string;
+  count: number;
+  occurredAt: number;
+};
+
 type PendingPush = {
   deviceId: string;
-  event: NotificationEvent;
+  event: NotificationEvent | BadgeUpdate;
   attempt: number;
   dueAt: number;
 };
@@ -21,6 +28,10 @@ const pushLifetimeMs = 60_000;
 const sendAttempts = 3;
 const receiptDelayMs = 15 * 60_000;
 const receiptLimit = 256;
+const badgeCollapseId = 'argo-session-badge';
+
+const badgeKey = (deviceId: string): string =>
+  JSON.stringify([deviceId, 'badge']);
 
 const deliveryKey = (event: NotificationEvent): string =>
   event.kind === 'turn_ended' ? `${event.sessionId}:completion` : event.id;
@@ -57,6 +68,7 @@ function eventMessage(
 
 export class PushDelivery {
   private readonly pending = new Map<string, PendingPush>();
+  private readonly badges = new Map<string, BadgeUpdate>();
   private readonly receipts = new Set<ReturnType<typeof setTimeout>>();
   private readonly stop = new AbortController();
   private readonly expo = new ExpoPush();
@@ -80,9 +92,10 @@ export class PushDelivery {
   public enqueue(event: NotificationEvent): void {
     for (const deviceId of this.registrations.list()) {
       if (!this.eligible(deviceId, event)) continue;
-      const key = JSON.stringify([deviceId, deliveryKey(event)]);
+      const key = JSON.stringify([deviceId, 'alert', deliveryKey(event)]);
       const previous = this.pending.get(key);
-      if (previous?.event.id === event.id) continue;
+      if (previous?.event.kind === event.kind && previous.event.id === event.id)
+        continue;
       if (!previous) this.makeRoom();
       this.pending.set(key, {
         deviceId,
@@ -97,10 +110,38 @@ export class PushDelivery {
     this.schedule();
   }
 
+  public enqueueBadge(deviceId: string, token: string, count: number): void {
+    const key = badgeKey(deviceId);
+    const previous = this.badges.get(deviceId);
+    if (previous?.token === token && previous.count === count) return;
+
+    const event: BadgeUpdate = {
+      kind: 'badge',
+      token,
+      count,
+      occurredAt: Date.now(),
+    };
+    this.badges.set(deviceId, event);
+    if (!this.pending.has(key)) this.makeRoom();
+    this.pending.set(key, {
+      deviceId,
+      event,
+      attempt: 0,
+      dueAt: event.occurredAt + dispatchDelayMs,
+    });
+    this.schedule();
+  }
+
+  public cancelBadge(deviceId: string): void {
+    this.badges.delete(deviceId);
+    this.pending.delete(badgeKey(deviceId));
+  }
+
   public suppress(deviceId: string, sessionId: string): void {
     for (const [key, delivery] of this.pending)
       if (
         delivery.deviceId === deviceId &&
+        delivery.event.kind !== 'badge' &&
         delivery.event.sessionId === sessionId
       )
         this.pending.delete(key);
@@ -112,6 +153,7 @@ export class PushDelivery {
     for (const receipt of this.receipts) clearTimeout(receipt);
     this.receipts.clear();
     this.pending.clear();
+    this.badges.clear();
   }
 
   private makeRoom(): void {
@@ -155,40 +197,54 @@ export class PushDelivery {
   private async deliver(key: string, delivery: PendingPush): Promise<void> {
     const { deviceId, event, attempt } = delivery;
     const now = Date.now();
+    if (this.stop.signal.aborted || event.occurredAt + pushLifetimeMs <= now)
+      return;
+
+    const registration = this.registrations.registration(deviceId);
+    if (!registration) return;
+    const { token, badgeEnabled } = registration;
+    const badge = event.kind === 'badge';
     if (
-      this.stop.signal.aborted ||
-      event.occurredAt + pushLifetimeMs <= now ||
-      !this.eligible(deviceId, event)
+      badge
+        ? !badgeEnabled ||
+          token !== event.token ||
+          this.badges.get(deviceId) !== event
+        : !this.eligible(deviceId, event)
     )
       return;
 
-    const token = this.registrations.token(deviceId);
-    if (!token) return;
+    const eventId = badge ? badgeCollapseId : event.id;
+    const message = badge
+      ? {
+          to: token,
+          badge: event.count,
+          collapseId: badgeCollapseId,
+          ttl: pushLifetimeMs / 1000,
+        }
+      : eventMessage(this.serverPublicKey, event, token);
     this.nextSend = now + sendIntervalMs;
 
-    const ticket = await this.expo.send(
-      eventMessage(this.serverPublicKey, event, token),
-      this.stop.signal,
-    );
+    const ticket = await this.expo.send(message, this.stop.signal);
     if (this.stop.signal.aborted) return;
 
     if (ticket.kind === 'unregistered') {
       await this.registrations.invalidate(deviceId, token);
     } else if (ticket.kind === 'accepted') {
       console.info(
-        `Expo accepted Session notification ${event.id} for Device ${deviceId}`,
+        `Expo accepted Session notification ${eventId} for Device ${deviceId}`,
       );
       this.checkReceipt({
         receiptId: ticket.receiptId,
         deviceId,
         token,
-        eventId: event.id,
+        eventId,
         attempt: 0,
       });
     } else if (
       ticket.kind === 'retry' &&
       attempt + 1 < sendAttempts &&
-      !this.pending.has(key)
+      !this.pending.has(key) &&
+      (!badge || this.badges.get(deviceId) === event)
     ) {
       this.makeRoom();
       this.pending.set(key, {

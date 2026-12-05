@@ -42,7 +42,7 @@ class LastSeenJob implements WriterJob {
   }
 }
 
-class UnpairJob implements WriterJob {
+export class UnpairDeviceJob implements WriterJob {
   public constructor(private readonly id: string) {}
 
   public describe(): string {
@@ -107,4 +107,5 @@ export const followLastSeen = (
 export const unpairDevice = (
   writer: WriterActorRef,
   id: string,
-): Promise<void> => writeDatabaseJobAndWaitForCommit(writer, new UnpairJob(id));
+): Promise<void> =>
+  writeDatabaseJobAndWaitForCommit(writer, new UnpairDeviceJob(id));

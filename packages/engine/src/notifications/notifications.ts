@@ -4,6 +4,7 @@ import type {
 } from '@repo/contracts';
 import type { ConversationsPort } from '../conversation';
 import type { RpcConnection } from '../rpc';
+import type { SessionList } from '../sessions/list/session-list';
 import { NotificationAttention } from './attention';
 import { completionIsUnread } from './completion';
 import { NotificationDelivery } from './delivery';
@@ -17,6 +18,7 @@ import {
 import { PushDelivery } from './push-delivery';
 import { PushRegistrations } from './push-registrations';
 import { NotificationReadOuts, notificationDevice } from './read-outs';
+import { SessionBadgeUpdates } from './session-badges';
 import {
   NotificationSourcesObserver,
   type NotificationSources,
@@ -45,6 +47,7 @@ export class Notifications {
   private readonly registrations: PushRegistrations;
   private readonly readOuts: NotificationReadOuts;
   private readonly stopSources: () => void;
+  private badges?: SessionBadgeUpdates;
 
   public constructor(private readonly input: NotificationsInput) {
     this.options = notificationOptions(input.notificationOptions);
@@ -81,8 +84,17 @@ export class Notifications {
   public setPushRegistration(
     deviceId: string,
     token: string | null,
+    badgeEnabled: boolean,
   ): Promise<void> {
-    return this.registrations.set(deviceId, token);
+    return this.registrations.set(deviceId, token, badgeEnabled);
+  }
+
+  public observeSessionBadges(counts: SessionList['counts']): void {
+    this.badges = new SessionBadgeUpdates(
+      counts,
+      this.registrations,
+      this.push,
+    );
   }
 
   public acknowledge(connection: RpcConnection, id: string): boolean {
@@ -119,6 +131,7 @@ export class Notifications {
 
   public close(): void {
     this.stopSources();
+    this.badges?.close();
     this.push.close();
     this.readOuts.close();
 

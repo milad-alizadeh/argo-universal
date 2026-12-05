@@ -89,9 +89,14 @@ interface PermissionState {
 function usePushToken(
   enabled: boolean | undefined,
   setPermission: PermissionState['setPermission'],
-): { pushToken: string | null | undefined; pushUnavailable: boolean } {
+): {
+  pushToken: string | null | undefined;
+  pushUnavailable: boolean;
+  pushBadgeAllowed: boolean;
+} {
   const [token, setToken] = useState<string | null>();
   const [pushUnavailable, setPushUnavailable] = useState(false);
+  const [allowsBadge, setAllowsBadge] = useState(false);
   const generation = useRef(0);
 
   useEffect(() => {
@@ -105,6 +110,9 @@ function usePushToken(
         () => undefined,
       );
       if (started !== generation.current) return;
+      setAllowsBadge(
+        Platform.OS === 'ios' && permission?.ios?.allowsBadge === true,
+      );
       if (!permission) {
         setPermission('Unavailable');
         return;
@@ -159,7 +167,11 @@ function usePushToken(
     };
   }, [enabled, setPermission]);
 
-  return { pushToken: enabled === false ? null : token, pushUnavailable };
+  return {
+    pushToken: enabled === false ? null : token,
+    pushUnavailable,
+    pushBadgeAllowed: enabled === true && allowsBadge,
+  };
 }
 
 export function useAppNotifications(): DeviceNotifications {

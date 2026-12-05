@@ -15,6 +15,7 @@ export interface DeviceNotifications {
   openSystemSettings?: () => void;
   desktopDelivery: boolean;
   pushUnavailable?: boolean;
+  pushBadgeAllowed?: boolean;
   // Undefined while loading or on desktop; null revokes the live Server registration.
   pushToken?: string | null;
 }

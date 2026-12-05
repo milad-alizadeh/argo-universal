@@ -37,5 +37,6 @@ export const devicePushRegistration = snakeCase.table(
       .primaryKey()
       .references(() => device.id, { onDelete: 'cascade' }),
     token: text().notNull(),
+    badgeEnabled: integer({ mode: 'boolean' }).notNull().default(false),
   },
 );

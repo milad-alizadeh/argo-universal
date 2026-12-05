@@ -69,6 +69,94 @@ it('delivers a generic, routable Input request to an opted-in paired iPhone with
   expect(String(request?.body)).not.toContain('Private QA prompt');
 });
 
+function badgeOnlyMessages(send: ReturnType<typeof observeExpo>) {
+  const badgeMessage = z
+    .object({ badge: z.int(), to: z.string() })
+    .passthrough();
+
+  return send.mock.calls.flatMap(([, init]) => {
+    const message = badgeMessage.safeParse(JSON.parse(String(init?.body)));
+    return message.success ? [message.data] : [];
+  });
+}
+
+it('sends silent absolute badge updates including zero to a closed iPhone with one Server', async () => {
+  const host = await startAcpEngine(scenarios.reply);
+  const phone = await pairPhone(host);
+  const viewing = await pairPhone(host);
+  const send = observeExpo();
+  const registration = { token: testToken, badgeEnabled: true };
+  await phone.caller.notifications.setPushRegistration.mutate(registration);
+
+  await host.caller.session.prompt({
+    sessionId: 'session-1',
+    prompt: [{ type: 'text', text: 'Complete work for the badge' }],
+  });
+
+  await expect
+    .poll(() => badgeOnlyMessages(send).at(-1))
+    .toMatchObject({
+      badge: 1,
+      to: testToken,
+    });
+  const positive = badgeOnlyMessages(send).at(-1);
+  expect(positive).not.toHaveProperty('title');
+  expect(positive).not.toHaveProperty('sound');
+  expect(positive).not.toHaveProperty('data');
+
+  const { rows } = await viewing.caller.feed.page.query({
+    sessionId: 'session-1',
+    direction: 'tail',
+  });
+  const reply = rows.findLast((row) => row.sessionUpdate === 'agent_message');
+  if (!reply) throw new Error('Expected a committed Agent reply');
+  await viewing.caller.session.markSeen.mutate({
+    sessionId: 'session-1',
+    revision: reply.revision,
+  });
+  await expect
+    .poll(() => badgeOnlyMessages(send).at(-1))
+    .toMatchObject({
+      badge: 0,
+      to: testToken,
+    });
+});
+
+it('drops a badge retry after the iPhone switches to multiple Servers but keeps alerts', async () => {
+  const host = await startAcpEngine(scenarios.reply);
+  const phone = await pairPhone(host);
+  const send = observeExpo((init) => {
+    if (String(init?.body).includes('"badge":1'))
+      return new Response(undefined, { status: 503 });
+    return Response.json({ data: { status: 'ok', id: 'expo-ticket' } });
+  });
+  const oneServer = { token: testToken, badgeEnabled: true };
+  await phone.caller.notifications.setPushRegistration.mutate(oneServer);
+  await host.caller.session.prompt({
+    sessionId: 'session-1',
+    prompt: [{ type: 'text', text: 'Read later on a single Server' }],
+  });
+  await expect.poll(() => badgeOnlyMessages(send).at(-1)?.badge).toBe(1);
+  const badgeAttemptsBeforePairing = badgeOnlyMessages(send);
+  const severalServers = { token: testToken, badgeEnabled: false };
+  await phone.caller.notifications.setPushRegistration.mutate(severalServers);
+
+  await host.caller.session.prompt({
+    sessionId: 'session-1',
+    prompt: [{ type: 'text', text: 'Read later across Servers' }],
+  });
+  await expect
+    .poll(() =>
+      send.mock.calls.filter(([, init]) =>
+        String(init?.body).includes('Session finished'),
+      ),
+    )
+    .toHaveLength(2);
+  // Observe past the first retry's one-second backoff.
+  await new Promise<void>((resolve) => setTimeout(resolve, 1150));
+  expect(badgeOnlyMessages(send)).toEqual(badgeAttemptsBeforePairing);
+});
+
 it('delivers a silent completion for an Unread Turn to a closed opted-in phone', async () => {
   const host = await startAcpEngine(scenarios.reply);
   const phone = await pairPhone(host);

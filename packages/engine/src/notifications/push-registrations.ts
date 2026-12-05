@@ -2,6 +2,7 @@ import type { Database } from '@repo/db';
 import { device, devicePushRegistration } from '@repo/db/schema';
 import { TRPCError } from '@trpc/server';
 import { and, eq } from 'drizzle-orm';
+import { UnpairDeviceJob } from '../devices/paired-device';
 import {
   writeDatabaseJobAndWaitForCommit,
   type StorageTransaction,
@@ -13,6 +14,7 @@ interface RegistrationChange {
   deviceId: string;
   token: string | null;
   previousToken?: string;
+  badgeEnabled?: boolean;
 }
 
 class WritePushRegistration implements WriterJob {
@@ -51,12 +53,14 @@ class WritePushRegistration implements WriterJob {
       .get();
     if (paired?.platform !== 'ios' && paired?.platform !== 'android') return;
 
+    const badgeEnabled =
+      paired.platform === 'ios' && this.change.badgeEnabled === true;
     transaction
       .insert(devicePushRegistration)
-      .values({ deviceId, token })
+      .values({ deviceId, token, badgeEnabled })
       .onConflictDoUpdate({
         target: devicePushRegistration.deviceId,
-        set: { token },
+        set: { token, badgeEnabled },
       })
       .run();
   }
@@ -76,15 +80,52 @@ export class PushRegistrations {
       .map(({ id }) => id);
   }
 
-  public token(deviceId: string): string | undefined {
+  public registration(deviceId: string) {
     return this.database
-      .select({ token: devicePushRegistration.token })
+      .select({
+        token: devicePushRegistration.token,
+        badgeEnabled: devicePushRegistration.badgeEnabled,
+      })
       .from(devicePushRegistration)
       .where(eq(devicePushRegistration.deviceId, deviceId))
-      .get()?.token;
+      .get();
   }
 
-  public async set(deviceId: string, token: string | null): Promise<void> {
+  public observeBadgeDevices(
+    report: (devices: ReadonlyMap<string, string>) => void,
+  ): () => void {
+    const read = (): void => {
+      const badges = this.database
+        .select({
+          id: devicePushRegistration.deviceId,
+          token: devicePushRegistration.token,
+        })
+        .from(devicePushRegistration)
+        .where(eq(devicePushRegistration.badgeEnabled, true))
+        .all();
+      report(new Map(badges.map(({ id, token }) => [id, token])));
+    };
+
+    const commits = this.writer.on('writer.committed', ({ jobs }) => {
+      if (
+        jobs.some(
+          (job) =>
+            job instanceof WritePushRegistration ||
+            job instanceof UnpairDeviceJob,
+        )
+      )
+        read();
+    });
+    read();
+
+    return () => commits.unsubscribe();
+  }
+
+  public async set(
+    deviceId: string,
+    token: string | null,
+    badgeEnabled: boolean,
+  ): Promise<void> {
     const paired = this.database
       .select({ platform: device.platform })
       .from(device)
@@ -97,7 +138,7 @@ export class PushRegistrations {
         message: 'Push registration requires a paired phone or tablet',
       });
 
-    await this.write({ deviceId, token });
+    await this.write({ deviceId, token, badgeEnabled });
   }
 
   public invalidate(deviceId: string, previousToken: string): Promise<void> {

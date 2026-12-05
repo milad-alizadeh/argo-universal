@@ -9,7 +9,7 @@ import {
   useServerAttention,
   useNotifications,
 } from './features/notifications';
-import { ServerConnectionsContext } from './features/servers';
+import { ServerConnectionsContext, useAppServers } from './features/servers';
 import {
   type Navigate,
   useNavigate,
@@ -96,7 +96,10 @@ function Notifications({
   navigate: Navigate;
 }): null {
   const device = useDeviceNotifications();
-  usePushRegistration(device?.pushToken);
+  const { servers } = useAppServers();
+  const badgeEnabled =
+    device?.pushBadgeAllowed === true && servers.length === 1;
+  usePushRegistration(device?.pushToken, badgeEnabled);
   useNotifications(sessionId, navigate, device?.desktopDelivery ?? false);
 
   return null;
