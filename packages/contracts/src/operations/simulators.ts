@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   SimulatorInputResult,
+  SimulatorLease,
   SimulatorPlayParams,
   SimulatorSelectParams,
   SimulatorSessionParams,
@@ -88,6 +89,18 @@ export const simulatorOperations = {
     tier: 'act',
     policy: personOnly,
     keywords: [...deviceWords, 'input', 'driving'],
+  },
+  'simulator.lease': {
+    id: 'simulator.lease',
+    label: 'Lease Simulator device',
+    icon: 'phone',
+    description:
+      'Leased Simulator UDID. Use it for simctl, xcodebuild or recording instead of creating a device. Lease again before each use: archive, the app Run stopping or two idle hours end it.',
+    params: SimulatorSessionParams,
+    result: SimulatorLease,
+    tier: 'act',
+    policy: 'allow',
+    keywords: [...deviceWords, 'simulator', 'udid', 'simctl', 'qa', 'lease'],
   },
   'simulator.status': {
     id: 'simulator.status',

@@ -27,10 +27,9 @@ A static dev export doesn't work here: its page stays empty.
 
 Use React Native DevTools on a real build. #1844 tracks it. What an iOS Simulator run of #2685 found:
 
-**Build a Release app for your own simulator** (never a dev build for timings):
+**Build a Release app for your Session's leased simulator** (never a dev build for timings). Get the device with the `simulator.lease` Operation, which returns its `udid`; never `simctl create` one ([ADR-0074](../adr/0074-the-engine-lends-simulators-from-a-pool-and-takes-them-back.md)). Lease again before each use: Argo clears the device when the lease ends.
 
 ```sh
-xcrun simctl create "Argo Perf" com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-2
 cd apps/universal-app
 EXPO_PUBLIC_ARGO_PAIR_LINK=1 CI=1 pnpm exec expo prebuild --platform ios --no-install
 (cd ios && pod install)   # picks up react-native-quick-crypto and modules/argo-channel

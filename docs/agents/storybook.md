@@ -14,10 +14,10 @@ EXPO_PUBLIC_STORYBOOK_WS_PORT=7011 pnpm --filter @repo/universal-app exec expo s
 EXPO_PUBLIC_STORYBOOK_WS_PORT=7011 EXPO_PUBLIC_STORYBOOK_ANDROID_WS_HOST=10.0.2.2 pnpm --filter @repo/universal-app exec expo start --port 8082
 ```
 
-Copy the development-client URL printed by Expo and open it on a disposable device you selected by UDID or serial. After the bundle loads, open the Storybook route on that same device:
+Copy the development-client URL printed by Expo and open it on your own device: on iOS, the UDID the `simulator.lease` Operation returns (never `simctl create` one, [ADR-0074](../adr/0074-the-engine-lends-simulators-from-a-pool-and-takes-them-back.md)); on Android, an emulator serial. After the bundle loads, open the Storybook route on that same device:
 
 ```sh
-# iOS Simulator: set OWNED_UDID and EXPO_DEV_URL to the selected device and Expo's printed URL.
+# iOS Simulator: set OWNED_UDID to the leased device and EXPO_DEV_URL to Expo's printed URL.
 xcrun simctl openurl "$OWNED_UDID" "$EXPO_DEV_URL"
 xcrun simctl openurl "$OWNED_UDID" argo://storybook
 
