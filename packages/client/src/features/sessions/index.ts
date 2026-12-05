@@ -71,7 +71,6 @@ export {
 export {
   closePanel,
   type SessionPanelState,
-  sessionPanelActions,
   useSessionPanelState,
   type SessionPanels,
   type SessionPanelsState,
