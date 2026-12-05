@@ -111,7 +111,10 @@ export class SimulatorLeases {
     );
   }
 
-  public close(): void {
+  // Stops the sweeps and shuts down the free devices the pool booted; the leased ones keep running.
+  public async close(): Promise<void> {
     for (const timer of this.timers) clearTimeout(timer);
+
+    await this.input.pool?.close?.().catch(() => void 0);
   }
 }

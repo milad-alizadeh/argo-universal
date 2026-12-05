@@ -24,9 +24,12 @@ let unrecognisedAddresses = 0;
 let lastUnrecognisedText: string | null = null;
 
 // The Server and desktop share the ARGO_HOME boundary, including an empty override.
+export const defaultRuntimeDirectory = (): string =>
+  join(homedir(), productCompatibility.directory);
+
 export const resolveRuntimeDirectory = (): string =>
   process.env[productCompatibility.environment.home] ??
-  join(homedir(), productCompatibility.directory);
+  defaultRuntimeDirectory();
 
 // The user token's file, which the Server makes on its first start (ADR-0044).
 export const controlTokenPath = (home: string): string =>

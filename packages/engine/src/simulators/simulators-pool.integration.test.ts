@@ -14,12 +14,13 @@ const mine = { projectId: 'project', checkoutPath: '/mine' };
 
 const theirs = { projectId: 'project', checkoutPath: '/theirs' };
 
-type StubPool = DevicePool & { released: string[] };
+type StubPool = DevicePool & { released: string[]; closed: number };
 
 // A pool whose devices are the second iPhone and the iPad; the first iPhone, booted, is the person's own.
 function stubPool(): StubPool {
   const leases = new Map<string, { checkout: RunCheckout; udid: string }>();
   const released: string[] = [];
+  let closed = 0;
   const pooled = [secondIphone.udid, ipad.udid];
 
   const lease = async (checkout: RunCheckout): Promise<string> => {
@@ -36,6 +37,12 @@ function stubPool(): StubPool {
 
   return {
     released,
+    get closed() {
+      return closed;
+    },
+    close: async () => {
+      closed += 1;
+    },
     lease,
     leased: async (checkout) => leases.get(holderKey(checkout))?.udid,
     holder: async (udid) =>
@@ -146,4 +153,12 @@ it('boots a leased device before it hands out its UDID', async () => {
   await simulators.leases.lease(mine);
 
   expect(fake.calls).toContain(`boot ${secondIphone.udid}`);
+});
+
+it('asks the pool to shut down its free devices when the Server closes', async () => {
+  const { pool, simulators } = setup();
+
+  await simulators.close();
+
+  expect(pool.closed).toBe(1);
 });
