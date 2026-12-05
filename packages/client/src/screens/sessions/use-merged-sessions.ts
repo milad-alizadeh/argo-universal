@@ -201,8 +201,15 @@ async function refreshServers({ servers }: Latest): Promise<void> {
 // The actions read the Servers as they are when called, so they keep one identity however often the Servers change.
 function useServerActions(
   latest: RefObject<Latest>,
-  drawnRows: RefObject<readonly string[]>,
+  reportsRows: boolean,
 ): ServerActions {
+  const drawnRows = useRef<readonly string[]>([]);
+
+  // The tab keeps its List mounted. Replay its last visible rows when selected again.
+  useLayoutEffect(() => {
+    if (reportsRows) rowsDrawnOnServers(drawnRows.current, latest.current);
+  }, [latest, reportsRows]);
+
   return useMemo(
     () => ({
       onLoadMore: () => loadMoreOnServers(latest.current),
@@ -216,6 +223,7 @@ function useServerActions(
       onArchiveMany: (ids) => archiveOnServers(ids, latest.current),
       onRowsDrawn: (ids) => {
         drawnRows.current = ids;
+
         if (latest.current.reportsRows) rowsDrawnOnServers(ids, latest.current);
       },
     }),
@@ -236,18 +244,12 @@ export function useMergedSessions(
   const list = useMemo(() => merged(servers), [servers]);
 
   const latest = useRef<Latest>({ ...list, servers, allServers, reportsRows });
-  const drawnRows = useRef<readonly string[]>([]);
 
   useLayoutEffect(() => {
     latest.current = { ...list, servers, allServers, reportsRows };
   });
 
-  // The tab keeps its List mounted. Replay its last visible rows when selected again.
-  useLayoutEffect(() => {
-    if (reportsRows) rowsDrawnOnServers(drawnRows.current, latest.current);
-  }, [reportsRows]);
-
-  const actions = useServerActions(latest, drawnRows);
+  const actions = useServerActions(latest, reportsRows);
 
   const projects = usePartsMemo(
     servers,

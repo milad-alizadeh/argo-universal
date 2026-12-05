@@ -421,15 +421,19 @@ export const ShowsMergedPullRequestAttachedWhilePairedServerIsOpen: Story = {
     const canvas = within(canvasElement);
     const mini = await canvas.findByRole('tab', { name: /^Mac mini/ });
     const local = await canvas.findByRole('tab', { name: /^This computer/ });
-    const number = '#2980';
-    const pane = () => within(canvas.getByRole('tabpanel'));
+    const number = `#${2980}`;
     const remoteSession = { name: new RegExp(miniSession.title) };
-    const remoteRow = () => {
+
+    const pane = (): ReturnType<typeof within> =>
+      within(canvas.getByRole('tabpanel'));
+
+    const remoteRow = (): ReturnType<typeof within> => {
       const surface = pane()
         .getByRole('button', remoteSession)
         .closest<HTMLElement>('[data-testid="session-row-surface"]');
 
       if (!surface) throw new Error('The paired Session row has no surface');
+
       return within(surface);
     };
 
@@ -443,7 +447,9 @@ export const ShowsMergedPullRequestAttachedWhilePairedServerIsOpen: Story = {
     await expect(remoteRow().queryByText(number)).toBeNull();
 
     const [listedLocally] = activeSessions.sessions;
+
     if (!listedLocally) throw new Error('The fixture lists no local Session');
+
     const title = 'New row on the inactive Server';
     fixture.macBookPro.sendSession({
       ...listedLocally,

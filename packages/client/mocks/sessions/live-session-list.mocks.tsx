@@ -181,6 +181,7 @@ function serverLink(state: ServerState): TRPCLink<AppRouter> {
 
         default:
       }
+
       return undefined;
     });
 
@@ -196,10 +197,17 @@ function releaseAgents(state: ServerState): void {
 // What changes on the Server without the App asking: a Project registered elsewhere, and a Session it lists and sends.
 function serverChanges(
   state: ServerState,
-): Pick<LiveSessionListFixture, 'registerProject' | 'sendSession'> {
+): Pick<
+  LiveSessionListFixture,
+  'registerProject' | 'sendSession' | 'sendRowItems'
+> {
   return {
     registerProject: (project) => {
       state.projects = [...state.projects, project];
+    },
+    sendRowItems: (items) => {
+      state.rowItems = items;
+      state.rowWire?.next({ result: { type: 'data', data: items } });
     },
     sendSession: (session) => {
       state.sessions = {
@@ -262,10 +270,6 @@ export function liveSessionListFixture(
     connection: connectionOf(link),
     listReads: () => state.listReads,
     rowContexts: () => state.rowContexts,
-    sendRowItems: (items) => {
-      state.rowItems = items;
-      state.rowWire?.next({ result: { type: 'data', data: items } });
-    },
     listFetching: () => queryClient.isFetching(trpc.session.list.pathFilter()),
     listUpdatesStarted: () => state.updatesStarted,
     dropListUpdates: () =>

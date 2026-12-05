@@ -170,6 +170,7 @@ it(
     );
     const controller = new AbortController();
     onTestFinished(() => controller.abort());
+
     const updates = run.test.slotItems(
       { slotId: rowSlot, contexts: [caller] },
       { signal: controller.signal },

@@ -179,6 +179,7 @@ function useSessionsViewProps(
   // Hidden tabs can still receive Session updates and report new viewable rows.
   const reportsRows =
     selected === undefined || props.serverFilter?.selected === selected;
+
   const merged = useMergedSessions(filtered, servers, reportsRows);
   const { plugins, serverOf, originalIdOf, projectOf, ...list } = merged;
   const { id: serverId } = useServerScope();
