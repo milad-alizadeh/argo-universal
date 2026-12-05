@@ -14,6 +14,7 @@ import { handleChartPreview } from './handle-chart-preview';
 import { handleExternalLinks } from './handle-external-links';
 import { handleScreenCapture } from './handle-screen-capture';
 import { answerAppPermissionRequests } from './microphone-permission';
+import { handleNotificationSettings } from './notification-settings';
 import { handlePairingChannel } from './pairing-channel';
 import { handleProjectFolder } from './project-folder';
 import { reportUnexpectedFailure } from './report-unexpected-failure';
@@ -90,6 +91,8 @@ const showAppWindow = (url: string): void =>
 handleWindowControls(windowOrigin);
 
 handleWindowShow(windowOrigin);
+
+handleNotificationSettings(windowOrigin);
 
 handleWindowMinimized(windowOrigin);
 

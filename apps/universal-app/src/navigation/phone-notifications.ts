@@ -17,7 +17,9 @@ export function useAppNotifications(): DeviceNotifications | null {
   const [enabled, setEnabled] = useNotificationPreference();
   const [permission, setPermission] = useState(notificationPermission);
   const [busy, setBusy] = useState(false);
-  const desktop = globalThis.window?.argo !== undefined;
+  const bridge = globalThis.window?.argo;
+  const desktop = bridge !== undefined;
+  const openSystemSettings = bridge?.openNotificationSettings;
 
   useEffect(() => {
     if (!desktop) return;
@@ -43,10 +45,19 @@ export function useAppNotifications(): DeviceNotifications | null {
   };
 
   return {
-    settings: { enabled, permission, busy, choose },
+    settings: {
+      enabled,
+      permission,
+      busy,
+      choose,
+      openSystemSettings,
+    },
     delivery:
-      enabled === true && permission === 'Allowed'
-        ? { kind: 'desktop' }
-        : { kind: 'idle' },
+      permission === 'Blocked' && openSystemSettings
+        ? { kind: 'desktop-unavailable' }
+        : {
+            kind:
+              enabled === true && permission === 'Allowed' ? 'desktop' : 'idle',
+          },
   };
 }

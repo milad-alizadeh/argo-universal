@@ -36,6 +36,7 @@ export interface DesktopBridge {
     onMinimizedChange(listener: (minimized: boolean) => void): () => void;
   };
   setSessionBadge?: (attention: number) => void;
+  openNotificationSettings?: () => void;
   // Screen links the system opens in this app (`argo://`), which the desktop app has already checked for shape.
   links: {
     // Calls the listener with each link, the ones that arrived before the page could listen first; returns the unsubscribe.

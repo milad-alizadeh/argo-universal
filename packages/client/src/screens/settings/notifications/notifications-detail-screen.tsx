@@ -6,6 +6,7 @@ import { useDeviceNotifications } from '#features/notifications';
 export function NotificationsDetailScreen(): React.JSX.Element {
   const device = useDeviceNotifications();
   const settings = device?.settings;
+  const delivery = device?.delivery.kind;
 
   return (
     <Screen title="Notifications">
@@ -23,8 +24,16 @@ export function NotificationsDetailScreen(): React.JSX.Element {
             title="System permission"
             value={settings?.permission ?? 'Unavailable'}
           />
-          {device?.delivery.kind === 'push-unavailable' && (
-            <FieldGroup.Value title="Push delivery" value="Unavailable" />
+          {(delivery === 'push-unavailable' ||
+            delivery === 'desktop-unavailable') && (
+            <FieldGroup.Value
+              title={
+                delivery === 'push-unavailable'
+                  ? 'Push delivery'
+                  : 'Desktop delivery'
+              }
+              value="Unavailable"
+            />
           )}
           {settings?.openSystemSettings &&
           (settings.permission === 'Blocked' ||

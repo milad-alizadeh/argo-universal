@@ -22,6 +22,7 @@ export type NotificationDelivery =
   // Nothing to deliver or register: still reading, desktop with delivery off, or no system support.
   | { kind: 'idle' }
   | { kind: 'desktop' }
+  | { kind: 'desktop-unavailable' }
   // A null token revokes this Device's live Server registration; badge is the system's badge permission.
   | { kind: 'push'; token: string | null; badge: boolean }
   // Push is on and allowed but Expo supplied no token; the Server registration stays as it is.
