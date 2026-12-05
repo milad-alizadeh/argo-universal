@@ -1055,6 +1055,9 @@ importers:
       '@repo/client':
         specifier: workspace:*
         version: link:../../packages/client
+      '@repo/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@repo/kit':
         specifier: workspace:*
         version: link:../../packages/kit

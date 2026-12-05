@@ -40,6 +40,7 @@
     "#contract-columns": "./src/columns.ts"
   },
   "exports": {
+    "./session-route": "./src/sessions/session-route.ts",
     ".": "./src/index.ts",
     "./app-web-socket": "./src/app-web-socket.ts",
     "./product-identity": "./src/product-identity.ts",

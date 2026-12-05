@@ -1,27 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { sessionRelaunchPath } from '@repo/contracts/session-route';
 
 const storageKey = 'last-session-route';
 
-// Keep the Server-bearing URL that Expo Router produced from sessionHref(id, serverId).
-function sessionPath(href: string): string | undefined {
-  const [path = '', search] = href.split('?');
-  if (!/^\/sessions\/[^/#]+$/.test(path) || path === '/sessions/new')
-    return undefined;
-
-  const server = new URLSearchParams(search).get('server');
-
-  return server ? `${path}?${new URLSearchParams({ server })}` : undefined;
+function restorablePath(href: string): string | undefined {
+  const [path = '', query] = href.split('?');
+  return sessionRelaunchPath(path, new URLSearchParams(query).get('server'));
 }
 
 export async function rememberSessionRoute(href: string): Promise<void> {
-  const path = sessionPath(href);
+  const saved = restorablePath(href);
 
-  if (path) await AsyncStorage.setItem(storageKey, path);
+  if (saved) await AsyncStorage.setItem(storageKey, saved);
   else await AsyncStorage.removeItem(storageKey);
 }
 
 export async function readSessionRoute(): Promise<string | undefined> {
   const kept = await AsyncStorage.getItem(storageKey).catch(() => null);
 
-  return kept ? sessionPath(kept) : undefined;
+  return kept ? restorablePath(kept) : undefined;
 }

@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { sessionRelaunchPath } from '@repo/contracts/session-route';
 import type { Rectangle } from 'electron';
 import { z } from 'zod';
 
@@ -74,17 +75,10 @@ function sessionRouteFromUrl(url: string, origin: string): string | undefined {
   if (!target || `${target.protocol}//${target.host}` !== origin)
     return undefined;
 
-  const { pathname, searchParams } = target;
-  const server = searchParams.get('server');
-
-  if (
-    !server ||
-    !/^\/sessions\/[^/]+$/.test(pathname) ||
-    pathname === '/sessions/new'
-  )
-    return undefined;
-
-  return `${pathname}?${new URLSearchParams({ server })}`;
+  return sessionRelaunchPath(
+    target.pathname,
+    target.searchParams.get('server'),
+  );
 }
 
 export function windowStartUrl(startUrl: string, saved?: WindowState): string {

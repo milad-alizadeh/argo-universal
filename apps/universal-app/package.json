@@ -24,6 +24,7 @@
     "@react-native-community/datetimepicker": "catalog:",
     "@react-native-community/slider": "catalog:",
     "@repo/client": "workspace:*",
+    "@repo/contracts": "workspace:*",
     "@repo/kit": "workspace:*",
     "@repo/uniwind": "workspace:*",
     "@shopify/react-native-skia": "catalog:",
