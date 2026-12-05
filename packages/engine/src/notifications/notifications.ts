@@ -6,7 +6,7 @@ import type { RpcConnection } from '../rpc';
 import { hasUnreadTurnResult, type Sessions } from '../sessions';
 import { NotificationAttention } from './attention';
 import { NotificationDelivery } from './delivery';
-import type { ExpoPush } from './expo-push';
+import { ExpoPush } from './expo-push';
 import { type NotificationFact, notificationId } from './facts';
 import { inputRequestKey, pendingNotificationInputs } from './input-source';
 import {
@@ -38,7 +38,6 @@ export interface NotificationsInput extends NotificationSources {
   serverId: string;
   serverPublicKey: string;
   conversation?: NotificationReadOutSource;
-  expoPush: ExpoPush;
   logNotification: (message: string) => void;
   notificationOptions?: NotificationOptions;
 }
@@ -48,6 +47,7 @@ export class Notifications {
   private readonly recent = new Set<string>();
   private readonly options: Required<NotificationOptions>;
   private readonly attention: NotificationAttention;
+  private readonly outbox: ExpoPush;
   private readonly push: PushDelivery;
   private readonly registrations: PushRegistrations;
   private readonly readOuts: NotificationReadOuts;
@@ -65,11 +65,14 @@ export class Notifications {
       input.database,
       input.databaseWriter,
     );
+    this.outbox = new ExpoPush({
+      registrations: this.registrations,
+      log: input.logNotification,
+    });
     this.push = new PushDelivery({
       serverPublicKey: input.serverPublicKey,
       registrations: this.registrations,
-      expo: input.expoPush,
-      log: input.logNotification,
+      outbox: this.outbox,
       eligible: (deviceId, event): boolean => this.eligible(deviceId, event),
       hold: (deviceId, event): boolean => this.isSpeaking(deviceId, event),
       deliveryDelay: (deviceId, event): number =>
@@ -103,7 +106,7 @@ export class Notifications {
     this.badges = new SessionBadgeUpdates(
       counts,
       this.registrations,
-      this.push,
+      this.outbox,
     );
   }
 
@@ -143,6 +146,7 @@ export class Notifications {
     this.stopSources();
     this.badges?.close();
     this.push.close();
+    this.outbox.close();
     this.readOuts.close();
 
     for (const destination of this.destinations.values())

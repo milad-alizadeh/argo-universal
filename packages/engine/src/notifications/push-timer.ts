@@ -1,14 +1,10 @@
-import { setTimeout as delay } from 'node:timers/promises';
-
+/** Runs `callback` once after `milliseconds` without keeping the process alive. */
 export function schedulePush(
   callback: () => void,
   milliseconds: number,
 ): () => void {
-  const controller = new AbortController();
-  void delay(milliseconds, undefined, {
-    ref: false,
-    signal: controller.signal,
-  }).then(callback, () => {});
+  const timer = setTimeout(callback, Math.max(0, milliseconds));
+  timer.unref();
 
-  return (): void => controller.abort();
+  return (): void => clearTimeout(timer);
 }

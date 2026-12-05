@@ -18,6 +18,9 @@ const defaultReadOutGraceMs = 3500;
 
 export const notificationQueueLimit = 64;
 
+// How long a phone push stays worth sending.
+export const pushLifetimeMs = 60_000;
+
 export const recentNotificationLimit = 2048;
 
 export function notificationOptions(

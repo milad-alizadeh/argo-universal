@@ -5,7 +5,7 @@ import { ensureServerIdentity } from '../devices';
 import { DeviceAdmission } from '../devices/admit-device';
 import { OpenChannels } from '../devices/open-channels';
 import { listeningAddresses, LocalNetworkAccess } from '../network-access';
-import { ExpoPush, Notifications } from '../notifications';
+import { Notifications } from '../notifications';
 import { ensureControlToken } from '../operations';
 import { PairingRegistrations } from '../pairing/registrations';
 import { PairingTickets } from '../pairing/tickets';
@@ -157,7 +157,6 @@ async function prepareHttpSetup(
       ...options,
       serverId,
       serverPublicKey,
-      expoPush: new ExpoPush(),
       logNotification: (line): void =>
         writeLog({ home: options.home, label: 'notifications', line }),
     }),

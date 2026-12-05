@@ -4,47 +4,20 @@ import {
   type NotificationEvent,
   turnCompletionsNotificationChannel,
 } from '@repo/contracts';
-import type { ExpoMessage, ExpoPush, PushTicket } from './expo-push';
-import { notificationQueueLimit } from './options';
+import type { ExpoPush, OutboxMessage } from './expo-push';
+import { notificationQueueLimit, pushLifetimeMs } from './options';
 import type { PushRegistrations } from './push-registrations';
 import { schedulePush } from './push-timer';
 
-type BadgeUpdate = {
-  kind: 'badge';
-  token: string;
-  count: number;
-  occurredAt: number;
-};
-
-type PendingPush = {
+type PendingAlert = {
   deviceId: string;
-  event: NotificationEvent | BadgeUpdate;
-  attempt: number;
+  event: NotificationEvent;
   dueAt: number;
 };
 
 const dispatchDelayMs = 300;
 
-const sendIntervalMs = 40;
-
-const pushLifetimeMs = 60_000;
-
 const speakingCheckMs = 150;
-
-const sendAttempts = 3;
-
-const millisecondsPerSecond = 1000;
-
-const pushTtlSeconds = pushLifetimeMs / millisecondsPerSecond;
-
-const receiptDelayMs = 900_000;
-
-const receiptLimit = 256;
-
-const badgeCollapseId = 'argo-session-badge';
-
-const badgeKey = (deviceId: string): string =>
-  JSON.stringify([deviceId, 'badge']);
 
 const deliveryKey = (event: NotificationEvent): string =>
   event.kind === 'turn_ended' ? `${event.sessionId}:completion` : event.id;
@@ -53,14 +26,14 @@ function eventMessage(
   serverPublicKey: string,
   event: NotificationEvent,
   token: string,
-): ExpoMessage {
+): OutboxMessage {
   const eventKey = createHash('sha256')
     .update(`${event.serverId}:${deliveryKey(event)}`)
     .digest('base64url');
 
   const input = event.kind === 'input_requested';
 
-  const data: NonNullable<ExpoMessage['data']> = {
+  const data: NonNullable<OutboxMessage['data']> = {
     argoServerId: serverPublicKey,
     argoSessionId: event.sessionId,
     argoNotificationId: event.id,
@@ -68,7 +41,7 @@ function eventMessage(
 
   if (input) data.argoRequestId = event.requestId;
 
-  const message: ExpoMessage = {
+  const message: OutboxMessage = {
     to: token,
     title: input ? 'Needs your input' : 'Session finished',
     channelId: input
@@ -77,7 +50,6 @@ function eventMessage(
     collapseId: eventKey,
     tag: eventKey,
     threadId: `${event.serverId}:${event.sessionId}`,
-    ttl: pushTtlSeconds,
     data,
   };
 
@@ -88,29 +60,29 @@ function eventMessage(
 
 interface PushDeliveryInput {
   serverPublicKey: string;
-  registrations: PushRegistrations;
-  expo: Pick<ExpoPush, 'send' | 'receipt'>;
-  log: (line: string) => void;
+  registrations: Pick<PushRegistrations, 'list' | 'registration'>;
+  outbox: ExpoPush;
   eligible: (deviceId: string, event: NotificationEvent) => boolean;
   hold: (deviceId: string, event: NotificationEvent) => boolean;
   deliveryDelay: (deviceId: string, event: NotificationEvent) => number;
 }
 
+/**
+ * Decides when a Session notification becomes a phone alert: after its
+ * delivery delay, never while its Read-out plays, and only while it stays
+ * eligible. The Expo outbox sends it.
+ */
 export class PushDelivery {
-  private readonly pending = new Map<string, PendingPush>();
-  private readonly badges = new Map<string, BadgeUpdate>();
-  private readonly receipts = new Set<() => void>();
-  private readonly stop = new AbortController();
-  private cancelDispatch?: () => void;
-  private dispatching = false;
-  private nextSend = 0;
+  private readonly pending = new Map<string, PendingAlert>();
+  private cancelRelease?: () => void;
+  private closed = false;
 
   public constructor(private readonly input: PushDeliveryInput) {}
 
   public enqueue(event: NotificationEvent): void {
     for (const deviceId of this.input.registrations.list()) {
       if (!this.input.eligible(deviceId, event)) continue;
-      const key = JSON.stringify([deviceId, 'alert', deliveryKey(event)]);
+      const key = alertKey(deviceId, event);
       const previous = this.pending.get(key);
 
       if (previous?.event.kind === event.kind && previous.event.id === event.id)
@@ -120,7 +92,6 @@ export class PushDelivery {
       this.pending.set(key, {
         deviceId,
         event,
-        attempt: 0,
         dueAt:
           Date.now() +
           Math.max(dispatchDelayMs, this.input.deliveryDelay(deviceId, event)),
@@ -130,54 +101,16 @@ export class PushDelivery {
     this.schedule();
   }
 
-  public enqueueBadge(deviceId: string, token: string, count: number): void {
-    const key = badgeKey(deviceId);
-    const previous = this.badges.get(deviceId);
-
-    if (previous?.token === token && previous.count === count) return;
-
-    const event: BadgeUpdate = {
-      kind: 'badge',
-      token,
-      count,
-      occurredAt: Date.now(),
-    };
-
-    this.badges.set(deviceId, event);
-
-    if (!this.pending.has(key)) this.makeRoom();
-    this.pending.set(key, {
-      deviceId,
-      event,
-      attempt: 0,
-      dueAt: event.occurredAt + dispatchDelayMs,
-    });
-    this.schedule();
-  }
-
-  public cancelBadge(deviceId: string): void {
-    this.badges.delete(deviceId);
-    this.pending.delete(badgeKey(deviceId));
-  }
-
   public suppress(deviceId: string, sessionId: string): void {
-    for (const [key, delivery] of this.pending)
-      if (
-        delivery.deviceId === deviceId &&
-        delivery.event.kind !== 'badge' &&
-        delivery.event.sessionId === sessionId
-      )
+    for (const [key, alert] of this.pending)
+      if (alert.deviceId === deviceId && alert.event.sessionId === sessionId)
         this.pending.delete(key);
   }
 
   public close(): void {
-    this.stop.abort();
-    this.cancelDispatch?.();
-
-    for (const cancelReceipt of this.receipts) cancelReceipt();
-    this.receipts.clear();
+    this.closed = true;
+    this.cancelRelease?.();
     this.pending.clear();
-    this.badges.clear();
   }
 
   private makeRoom(): void {
@@ -188,190 +121,63 @@ export class PushDelivery {
   }
 
   private schedule(): void {
-    this.cancelDispatch?.();
+    this.cancelRelease?.();
 
-    if (this.dispatching || this.stop.signal.aborted || this.pending.size === 0)
-      return;
+    if (this.closed || this.pending.size === 0) return;
 
     const dueAt = Math.min(
-      ...Array.from(this.pending.values(), (entry) => entry.dueAt),
+      ...Array.from(this.pending.values(), (alert) => alert.dueAt),
     );
 
-    this.cancelDispatch = schedulePush(
-      () => this.dispatch(),
-      Math.max(dueAt, this.nextSend) - Date.now(),
-    );
+    this.cancelRelease = schedulePush(() => this.release(), dueAt - Date.now());
   }
 
-  private dispatch(): void {
-    const next = [...this.pending].find(
-      ([, delivery]) => delivery.dueAt <= Date.now(),
-    );
+  private release(): void {
+    const now = Date.now();
 
-    if (!next) return this.schedule();
-    const [key, delivery] = next;
+    for (const [key, alert] of this.pending)
+      if (alert.dueAt <= now) this.releaseAlert(key, alert);
+
+    this.schedule();
+  }
+
+  private releaseAlert(key: string, alert: PendingAlert): void {
     this.pending.delete(key);
-    this.dispatching = true;
-
-    void this.deliver(key, delivery)
-      .catch(reportPushFailure)
-      .finally(() => {
-        this.dispatching = false;
-        this.schedule();
-      });
-  }
-
-  private async deliver(key: string, delivery: PendingPush): Promise<void> {
-    if (
-      this.stop.signal.aborted ||
-      delivery.event.occurredAt + pushLifetimeMs <= Date.now()
-    )
-      return;
-
-    const message = this.messageFor(delivery);
-
-    if (!message || this.retainWhileSpeaking(key, delivery)) return;
-
-    this.nextSend = Date.now() + sendIntervalMs;
-    const ticket = await this.input.expo.send(message, this.stop.signal);
-
-    if (this.stop.signal.aborted) return;
-
-    await this.recordTicket(key, delivery, { token: message.to, ticket });
-  }
-
-  private retainWhileSpeaking(key: string, delivery: PendingPush): boolean {
-    const { deviceId, event } = delivery;
-
-    if (event.kind === 'badge' || !this.input.hold(deviceId, event))
-      return false;
-
-    this.pending.set(key, {
-      ...delivery,
-      dueAt: Math.min(
-        Date.now() + speakingCheckMs,
-        event.occurredAt + pushLifetimeMs,
-      ),
+    this.input.outbox.send(key, {
+      deviceId: alert.deviceId,
+      message: () => this.message(key, alert),
+      until: alert.event.occurredAt + pushLifetimeMs,
     });
-
-    return true;
   }
 
-  private messageFor({
-    deviceId,
-    event,
-  }: PendingPush): ExpoMessage | undefined {
+  /** Read before every Expo attempt, so a retry rechecks the alert too. */
+  private message(key: string, alert: PendingAlert): OutboxMessage | undefined {
+    const { deviceId, event } = alert;
     const registration = this.input.registrations.registration(deviceId);
 
-    if (!registration) return undefined;
-
-    if (event.kind !== 'badge')
-      return this.input.eligible(deviceId, event)
-        ? eventMessage(this.input.serverPublicKey, event, registration.token)
-        : undefined;
-
-    if (
-      !registration.badgeEnabled ||
-      registration.token !== event.token ||
-      this.badges.get(deviceId) !== event
-    )
+    if (!registration || !this.input.eligible(deviceId, event))
       return undefined;
 
-    return {
-      to: registration.token,
-      badge: event.count,
-      collapseId: badgeCollapseId,
-      ttl: pushTtlSeconds,
-    };
+    if (this.input.hold(deviceId, event)) return this.retain(key, alert);
+
+    return eventMessage(this.input.serverPublicKey, event, registration.token);
   }
 
-  private async recordTicket(
-    key: string,
-    delivery: PendingPush,
-    { token, ticket }: { token: string; ticket: PushTicket },
-  ): Promise<void> {
-    const { deviceId, event } = delivery;
-
-    if (ticket.kind === 'unregistered')
-      return this.input.registrations.invalidate(deviceId, token);
-
-    if (ticket.kind === 'retry') return this.retry(key, delivery);
-
-    if (ticket.kind !== 'accepted') return;
-
-    this.acceptTicket({
-      receiptId: ticket.receiptId,
-      deviceId,
-      token,
-      eventId: event.kind === 'badge' ? badgeCollapseId : event.id,
-      attempt: 0,
-    });
-  }
-
-  private acceptTicket(check: ReceiptCheck): void {
-    this.input.log(
-      `Expo accepted Session notification ${check.eventId} for Device ${check.deviceId}`,
-    );
-    this.checkReceipt(check);
-  }
-
-  private retry(key: string, delivery: PendingPush): void {
-    const { attempt, deviceId, event } = delivery;
-
-    if (attempt + 1 >= sendAttempts || this.pending.has(key)) return;
-
-    if (event.kind === 'badge' && this.badges.get(deviceId) !== event) return;
-
-    this.makeRoom();
+  // Check again shortly while the matching Read-out plays on this Device.
+  private retain(key: string, alert: PendingAlert): undefined {
+    if (this.closed || this.pending.has(key)) return undefined;
     this.pending.set(key, {
-      ...delivery,
-      attempt: attempt + 1,
-      dueAt: Date.now() + millisecondsPerSecond * 2 ** attempt,
+      ...alert,
+      dueAt: Math.min(
+        Date.now() + speakingCheckMs,
+        alert.event.occurredAt + pushLifetimeMs,
+      ),
     });
-  }
+    this.schedule();
 
-  private checkReceipt(check: ReceiptCheck): void {
-    if (this.receipts.size >= receiptLimit || this.stop.signal.aborted) return;
-
-    const cancelReceipt = schedulePush(() => {
-      this.receipts.delete(cancelReceipt);
-      void this.readReceipt(check).catch(reportPushFailure);
-    }, receiptDelayMs);
-
-    this.receipts.add(cancelReceipt);
-  }
-
-  private async readReceipt(check: ReceiptCheck): Promise<void> {
-    const outcome = await this.input.expo.receipt(
-      check.receiptId,
-      this.stop.signal,
-    );
-
-    if (this.stop.signal.aborted) return;
-
-    if (outcome === 'unregistered') {
-      await this.input.registrations.invalidate(check.deviceId, check.token);
-    } else if (
-      (outcome === 'pending' || outcome === 'retry') &&
-      check.attempt < 2
-    ) {
-      this.checkReceipt({ ...check, attempt: check.attempt + 1 });
-    } else {
-      this.input.log(
-        `Expo receipt for Session notification ${check.eventId} on Device ${check.deviceId}: ${outcome}`,
-      );
-    }
+    return undefined;
   }
 }
 
-interface ReceiptCheck {
-  receiptId: string;
-  eventId: string;
-  deviceId: string;
-  token: string;
-  attempt: number;
-}
-
-function reportPushFailure(): void {
-  console.error('A Session push notification could not be processed');
-}
+const alertKey = (deviceId: string, event: NotificationEvent): string =>
+  `alert:${deviceId}:${deliveryKey(event)}`;

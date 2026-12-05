@@ -1,7 +1,17 @@
 import type { Sessions } from '../sessions';
-import type { PushDelivery } from './push-delivery';
+import type { ExpoPush } from './expo-push';
+import { pushLifetimeMs } from './options';
 import type { PushRegistrations } from './push-registrations';
 
+const badgeCollapseId = 'argo-session-badge';
+
+// Let a burst of count changes settle into one badge.
+const badgeDelayMs = 300;
+
+// One key per Device, so the outbox sends only its latest Session badge.
+const badgeKey = (deviceId: string): string => `badge:${deviceId}`;
+
+/** Sends each badge-enabled phone the Session badge count as it changes. */
 export class SessionBadgeUpdates {
   private devices: ReadonlyMap<string, string> = new Map();
   private watcher?: AbortController;
@@ -11,7 +21,7 @@ export class SessionBadgeUpdates {
   public constructor(
     private readonly counts: Sessions['counts'],
     registrations: PushRegistrations,
-    private readonly push: PushDelivery,
+    private readonly outbox: ExpoPush,
   ) {
     this.stopRegistrations = registrations.observeBadgeDevices((devices) =>
       this.registrationsChanged(devices),
@@ -28,7 +38,7 @@ export class SessionBadgeUpdates {
     this.devices = devices;
 
     for (const id of previous.keys()) {
-      if (!devices.has(id)) this.push.cancelBadge(id);
+      if (!devices.has(id)) this.outbox.cancel(badgeKey(id));
     }
 
     if (devices.size === 0) {
@@ -43,8 +53,7 @@ export class SessionBadgeUpdates {
       });
     } else if (this.latest !== undefined) {
       for (const [id, token] of devices)
-        if (previous.get(id) !== token)
-          this.push.enqueueBadge(id, token, this.latest);
+        if (previous.get(id) !== token) this.send(id, token, this.latest);
     }
   }
 
@@ -54,9 +63,20 @@ export class SessionBadgeUpdates {
       this.latest = attention;
 
       for (const [id, token] of this.devices) {
-        this.push.enqueueBadge(id, token, attention);
+        this.send(id, token, attention);
       }
     }
+  }
+
+  private send(deviceId: string, token: string, count: number): void {
+    const message = { to: token, badge: count, collapseId: badgeCollapseId };
+
+    this.outbox.send(badgeKey(deviceId), {
+      deviceId,
+      message: () => message,
+      notBefore: Date.now() + badgeDelayMs,
+      until: Date.now() + pushLifetimeMs,
+    });
   }
 
   private stopCounts(): void {
