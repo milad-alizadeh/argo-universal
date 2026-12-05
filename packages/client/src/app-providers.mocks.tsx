@@ -231,13 +231,18 @@ export function NoServerMock(): React.JSX.Element {
   );
 }
 
-export function FollowUpDismissalMock(): React.JSX.Element {
+export function FollowUpDismissalMock({
+  observeOther,
+}: {
+  observeOther?: boolean;
+}): React.JSX.Element {
   return (
     <AppProviders
       serverUrl="ws://127.0.0.1:7337"
       openServer={openOverMockSocket}
     >
       <DismissalOnServer />
+      {observeOther ? <OtherSessionDismissal /> : null}
     </AppProviders>
   );
 }
@@ -272,5 +277,13 @@ function DismissalOnServer(): React.JSX.Element {
         />
       ))}
     </>
+  );
+}
+
+function OtherSessionDismissal(): React.JSX.Element {
+  const dismissal = useFollowUpDismissal('other-session');
+
+  return (
+    <Text>{dismissal.turnId ?? 'Other Session offers its suggestion'}</Text>
   );
 }
