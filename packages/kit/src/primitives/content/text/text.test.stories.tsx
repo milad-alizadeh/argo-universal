@@ -26,7 +26,7 @@ const LocalizedText = memo(function LocalizedText(): ReactElement {
 
 function LocaleWithStreamingText(): ReactElement {
   const [appended, setAppended] = useState(false);
-  const [locale, setLocale] = useState('en-US');
+  const [locale, setLocale] = useState<string>();
   const language = { lang: locale };
 
   return (
