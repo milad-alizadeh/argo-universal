@@ -28,6 +28,7 @@ import {
   serverStateLabel,
   serverStateTone,
 } from '#features/servers';
+import { ServerTabArea, ServerTabScene } from './sessions-server-tab-layout';
 
 interface SessionServerTab {
   id: string;
@@ -148,6 +149,7 @@ function tabDescriptors({
   servers,
   states,
   renderServer,
+  selected,
 }: ServerTabsProps): ServerTabNavigation {
   const pages = servers.map(({ id, name }) => ({
     key: routeKey(id),
@@ -166,7 +168,11 @@ function tabDescriptors({
       {
         route: { key: undefined, name: key },
         options: tabOptions(name, state),
-        render: (): ReactElement => renderServer(id),
+        render: (): ReactElement => (
+          <ServerTabScene selected={selected === id}>
+            {renderServer(id)}
+          </ServerTabScene>
+        ),
       },
     ]),
   ) as MaterialTopTabBarProps['descriptors'];
@@ -199,15 +205,17 @@ export function SessionsServerTabs(props: ServerTabsProps): ReactElement {
       <LocaleDirContext
         value={direction ?? (I18nManager.isRTL ? 'rtl' : 'ltr')}
       >
-        <MaterialTopTabView
-          state={{ routes, index }}
-          descriptors={descriptors}
-          emitter={emitter}
-          navigateToTab={select}
-          navigateToTabSync={select}
-          tabBar={serverTabBar}
-          safeAreaInsets={{ left: 0, right: 0 }}
-        />
+        <ServerTabArea>
+          <MaterialTopTabView
+            state={{ routes, index }}
+            descriptors={descriptors}
+            emitter={emitter}
+            navigateToTab={select}
+            navigateToTabSync={select}
+            tabBar={serverTabBar}
+            safeAreaInsets={{ left: 0, right: 0 }}
+          />
+        </ServerTabArea>
       </LocaleDirContext>
     </ThemeProvider>
   );
