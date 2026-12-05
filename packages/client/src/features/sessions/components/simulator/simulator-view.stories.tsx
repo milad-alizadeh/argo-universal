@@ -13,7 +13,6 @@ import {
   metroStopped,
   liveMetroStopped,
   liveMetroCrashed,
-  liveOpeningApp,
   personInControl,
   reconnecting,
   reconnectingLong,
@@ -103,8 +102,6 @@ export const LiveMetroStopped: Story = {
 export const LiveMetroCrashed: Story = {
   args: { simulator: { ...simulator, ...liveMetroCrashed } },
 };
-
-export const LiveOpeningApp: Story = { args: withStatus(liveOpeningApp) };
 
 export const PhoneAgentDriving: Story = { args: { compact: true } };
 
