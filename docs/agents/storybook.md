@@ -93,6 +93,8 @@ Run `pnpm new:story <component-path>`, then edit what it wrote to match [storybo
 
 ## Screenshots for a PR
 
+What to capture and how to lay it out is in [PR evidence](pr-evidence.md); this section is how to shoot it.
+
 Capture the before first, while the tree still draws the old look. If the change is already made, capture the before from a worktree at the merge base.
 
 Other checkouts serve Storybooks on this Mac, so pick a port nothing listens on (`lsof -nP -iTCP:<port> -sTCP:LISTEN` prints nothing) and shoot the story's iframe, which draws the story without Storybook's chrome:
@@ -110,10 +112,12 @@ pnpm --filter @repo/storybook exec playwright screenshot --viewport-size "1280,8
 - The two waits hold the shot until the story has drawn; without them it is Storybook's loading spinner. Open each image and check it shows the story.
 - `<story-id>` is the `id` in `http://localhost:<port>/index.json`.
 - Shoot the story that shows the changed state at the width where it changes: 390 wide for a phone, 1280 for a wide window. When no story shows the state, write one first.
-- Save images outside the checkout. Place the before above the after in the PR body.
+- Save images outside the checkout.
 - Stop your Storybook by the PID listening on your port (`lsof -nP -t -iTCP:<port> -sTCP:LISTEN`), since a `pkill` by name can end another checkout's.
 
 ## Screen recordings for a PR
+
+What to record and how to embed it is in [PR evidence](pr-evidence.md); this section is how to record it.
 
 Start the dev server, App or Storybook first and wait until the screen you will record has fully loaded: no bundling, splash or loading spinner. Then start recording just before the first action, and stop after the final visible result. Never record dev server start-up or load times; trim them if they slip in. Use the running App when the flow depends on App wiring. Play back each recording to check that it shows the full interaction.
 
