@@ -20,7 +20,8 @@ type LeaseInput = Pick<SimulatorsInput, 'pool' | 'sweepMs' | 'apps' | 'host'>;
  * Run stops or it sits idle, and swept on a timer. Without a pool there is nothing to lease or end.
  */
 export class SimulatorLeases {
-  private readonly timers: NodeJS.Timeout[] = [];
+  // Cleared when the Server closes.
+  private readonly timers: ReturnType<typeof setTimeout>[] = [];
 
   public constructor(
     private readonly input: LeaseInput,
@@ -33,8 +34,8 @@ export class SimulatorLeases {
 
     // The first sweep, soon after the Server starts, clears what earlier Servers and hand-made devices left.
     this.timers.push(
-      setTimeout(() => void this.sweep(), firstSweepMs).unref(),
-      setInterval(() => void this.sweep(), sweepMs).unref(),
+      setTimeout(() => void this.sweep(), firstSweepMs),
+      setInterval(() => void this.sweep(), sweepMs),
     );
   }
 
