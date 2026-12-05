@@ -14,6 +14,7 @@ export interface ProseLineProps {
   selectable?: false;
   codeClassName?: string;
   wrapInline?: (children: React.ReactNode) => React.ReactNode;
+  keepLocaleOnAppend?: boolean;
 }
 
 /*

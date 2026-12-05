@@ -7,6 +7,7 @@ import { cn } from '#kit/utils';
 import { useSkeletonLoading } from '#primitives/status/skeleton';
 import { isPerSizeClass } from '../../../use-size-class/size-class-value';
 import { useSizeClassValue } from '../../../use-size-class/use-size-class-value';
+import { TextElement } from './text-element';
 import type { TextProps, TextRole } from './text-props';
 import { skeletonWords } from './text-skeleton';
 import { toneClass } from './text-tone';
@@ -48,7 +49,7 @@ const secondaryClass = (
 
 type RoleTextProps = Omit<TextProps, 'role'> & { role?: TextRole };
 
-type RNTextProps = React.ComponentProps<typeof RNText> & {
+type DrawnTextProps = React.ComponentProps<typeof TextElement> & {
   key?: React.Key | null;
 };
 
@@ -115,9 +116,16 @@ const useInheritedClasses = (): [string | undefined, string | undefined] => [
   React.useContext(SecondaryTextClassContext),
 ];
 
-function useDrawnProps(options: RoleTextProps): RNTextProps {
-  const { className, role, tone, dimmed, accessibilityRole, ...props } =
-    options;
+function useDrawnProps(options: RoleTextProps): DrawnTextProps {
+  const {
+    className,
+    role,
+    tone,
+    dimmed,
+    accessibilityRole,
+    keepLocaleOnAppend: _keepLocaleOnAppend,
+    ...props
+  } = options;
 
   const key = useNativeTextKey();
   const inherited = useInheritedClasses();
@@ -133,8 +141,9 @@ function useDrawnProps(options: RoleTextProps): RNTextProps {
 function RoleText(options: RoleTextProps): ReactElement {
   // The words come last, so a line standing in for itself draws its placeholder instead of nothing.
   const words = useWords(options.role, options.children);
+  const element = options.keepLocaleOnAppend ? TextElement : RNText;
 
-  return React.createElement(RNText, useDrawnProps(options), words);
+  return React.createElement(element, useDrawnProps(options), words);
 }
 
 function SizeClassText(options: TextProps): ReactElement {

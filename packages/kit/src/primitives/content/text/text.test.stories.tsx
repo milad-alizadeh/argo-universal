@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { memo, Profiler, useState, type ReactElement } from 'react';
-import { unstable_createElement, useLocaleContext } from 'react-native-web';
+import { useLocaleContext } from 'react-native-web';
 import { expect } from 'storybook/test';
 import { renderCounter } from '#mocks/render-counts';
 import { Text } from './text';
@@ -26,20 +26,17 @@ const LocalizedText = memo(function LocalizedText(): ReactElement {
 
 function LocaleWithStreamingText(): ReactElement {
   const [appended, setAppended] = useState(false);
-  const [locale, setLocale] = useState('en-US');
+  const [locale, setLocale] = useState<string>();
+  const language = { lang: locale };
 
   return (
     <Profiler id={localeRenders.id} onRender={localeRenders.onRender}>
       <button onClick={() => setAppended(true)}>Append text</button>
       <button onClick={() => setLocale('ar')}>Change locale</button>
-      {unstable_createElement('div', {
-        dir: 'auto',
-        lang: locale,
-        children: [
-          <LocalizedText key="locale" />,
-          <Text key="reply">{appended ? 'First second' : 'First'}</Text>,
-        ],
-      })}
+      <Text {...language} keepLocaleOnAppend>
+        <LocalizedText />
+        {appended ? 'First second' : 'First'}
+      </Text>
     </Profiler>
   );
 }
