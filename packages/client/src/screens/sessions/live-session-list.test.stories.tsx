@@ -321,17 +321,18 @@ const nextFrame = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
 // The number in a row's title, read from the title alone so the age beside it is not taken for digits.
-const sessionNumber = (row: Element): string | undefined =>
+const titleNumber = (row: Element): string | undefined =>
   [...row.querySelectorAll('*')]
     .map((element) => /^Book Session (\d+)$/.exec(element.textContent)?.[1])
     .find(Boolean);
 
-// The rows on screen at each of the next frames that draw without the item their Session was answered with.
+// Over the next frames: how many on-screen rows were read, and which drew without the item their Session was answered with.
 async function bareRowsOverFrames(
   scroller: HTMLElement,
   frames: number,
-): Promise<string[]> {
+): Promise<{ checked: number; bare: string[] }> {
   const bare: string[] = [];
+  let checked = 0;
 
   for (let frame = 0; frame < frames; frame += 1) {
     await nextFrame();
@@ -342,15 +343,19 @@ async function bareRowsOverFrames(
       '[data-testid="session-row-surface"]',
     )) {
       const box = row.getBoundingClientRect();
-      const number = sessionNumber(row);
+      const number = titleNumber(row);
       const onScreen = box.bottom > view.top && box.top < view.bottom;
 
-      if (number && onScreen && !row.textContent.includes(`#${number}`))
+      if (!number || !onScreen) continue;
+
+      checked += 1;
+
+      if (!row.textContent.includes(`#${number}`))
         bare.push(`frame ${frame}: Book Session ${number}`);
     }
   }
 
-  return bare;
+  return { checked, bare };
 }
 
 // A row scrolled back into view draws the Plugin item its Session was already answered with, from its first frame.
@@ -383,7 +388,10 @@ export const ScrolledBackRowsKeepTheirPluginItems: Story = {
 
     scroller.scrollTop = 0;
 
-    await expect(await bareRowsOverFrames(scroller, 10)).toEqual([]);
+    const { checked, bare } = await bareRowsOverFrames(scroller, 10);
+
+    await expect(checked).toBeGreaterThan(0);
+    await expect(bare).toEqual([]);
   },
 };
 
