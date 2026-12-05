@@ -1,0 +1,113 @@
+import type { Database } from '@repo/db';
+import { device, devicePushRegistration } from '@repo/db/schema';
+import { TRPCError } from '@trpc/server';
+import { and, eq } from 'drizzle-orm';
+import {
+  writeDatabaseJobAndWaitForCommit,
+  type StorageTransaction,
+  type WriterActorRef,
+  type WriterJob,
+} from '../storage';
+
+interface RegistrationChange {
+  deviceId: string;
+  token: string | null;
+  previousToken?: string;
+}
+
+class WritePushRegistration implements WriterJob {
+  public constructor(private readonly change: RegistrationChange) {}
+
+  public describe(): string {
+    return 'update a Device push registration';
+  }
+
+  public commit(transaction: StorageTransaction): void {
+    try {
+      this.write(transaction);
+    } catch {
+      // Drizzle error messages can include bound values. The Writer may log the failure.
+      throw new Error('Could not store a Device push registration');
+    }
+  }
+
+  private write(transaction: StorageTransaction): void {
+    const { deviceId, token, previousToken } = this.change;
+    const named = eq(devicePushRegistration.deviceId, deviceId);
+
+    if (token === null) {
+      const expected =
+        previousToken === undefined
+          ? named
+          : and(named, eq(devicePushRegistration.token, previousToken));
+      transaction.delete(devicePushRegistration).where(expected).run();
+      return;
+    }
+
+    const paired = transaction
+      .select({ platform: device.platform })
+      .from(device)
+      .where(eq(device.id, deviceId))
+      .get();
+    if (paired?.platform !== 'ios' && paired?.platform !== 'android') return;
+
+    transaction
+      .insert(devicePushRegistration)
+      .values({ deviceId, token })
+      .onConflictDoUpdate({
+        target: devicePushRegistration.deviceId,
+        set: { token },
+      })
+      .run();
+  }
+}
+
+export class PushRegistrations {
+  public constructor(
+    private readonly database: Database,
+    private readonly writer: WriterActorRef,
+  ) {}
+
+  public list(): string[] {
+    return this.database
+      .select({ id: devicePushRegistration.deviceId })
+      .from(devicePushRegistration)
+      .all()
+      .map(({ id }) => id);
+  }
+
+  public token(deviceId: string): string | undefined {
+    return this.database
+      .select({ token: devicePushRegistration.token })
+      .from(devicePushRegistration)
+      .where(eq(devicePushRegistration.deviceId, deviceId))
+      .get()?.token;
+  }
+
+  public async set(deviceId: string, token: string | null): Promise<void> {
+    const paired = this.database
+      .select({ platform: device.platform })
+      .from(device)
+      .where(eq(device.id, deviceId))
+      .get();
+
+    if (paired?.platform !== 'ios' && paired?.platform !== 'android')
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'Push registration requires a paired phone or tablet',
+      });
+
+    await this.write({ deviceId, token });
+  }
+
+  public invalidate(deviceId: string, previousToken: string): Promise<void> {
+    return this.write({ deviceId, token: null, previousToken });
+  }
+
+  private write(change: RegistrationChange): Promise<void> {
+    return writeDatabaseJobAndWaitForCommit(
+      this.writer,
+      new WritePushRegistration(change),
+    );
+  }
+}

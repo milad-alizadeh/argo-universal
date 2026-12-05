@@ -3,7 +3,8 @@ import { type JSX, useContext, useEffect, useEffectEvent } from 'react';
 import { DesktopNavigationListener } from './features/app-navigation';
 import {
   notificationSessionAt,
-  type PhoneNotificationPresenter,
+  useDeviceNotifications,
+  usePushRegistration,
   useNotificationForeground,
   useServerAttention,
   useNotifications,
@@ -16,11 +17,7 @@ import {
 import { ownServerId, useServerScope } from './lib/product/server-scope';
 import { ServerScope } from './server-scope';
 
-type NotificationProps = { presentOnPhone?: PhoneNotificationPresenter };
-
-export function AppServerListeners(
-  props: NotificationProps,
-): JSX.Element | null {
+export function AppServerListeners(): JSX.Element | null {
   const connections = useContext(ServerConnectionsContext);
 
   const foreground = useNotificationForeground();
@@ -38,9 +35,7 @@ export function AppServerListeners(
   return (
     <>
       <DesktopSessionBadge />
-      {connections.size > 0 && (
-        <ConnectedListeners foreground={foreground} {...props} />
-      )}
+      {connections.size > 0 && <ConnectedListeners foreground={foreground} />}
     </>
   );
 }
@@ -62,8 +57,7 @@ function DesktopSessionBadge(): null {
 
 function ConnectedListeners({
   foreground,
-  presentOnPhone,
-}: NotificationProps & {
+}: {
   foreground: boolean;
 }): JSX.Element {
   const connections = useContext(ServerConnectionsContext);
@@ -87,7 +81,6 @@ function ConnectedListeners({
                 : null
             }
             navigate={navigate}
-            presentOnPhone={presentOnPhone}
           />
         </ServerScope>
       ))}
@@ -98,12 +91,13 @@ function ConnectedListeners({
 function Notifications({
   sessionId,
   navigate,
-  presentOnPhone,
-}: NotificationProps & {
+}: {
   sessionId: string | null;
   navigate: Navigate;
 }): null {
-  useNotifications(sessionId, navigate, presentOnPhone);
+  const device = useDeviceNotifications();
+  usePushRegistration(device?.pushToken);
+  useNotifications(sessionId, navigate, device?.desktopDelivery ?? false);
 
   return null;
 }

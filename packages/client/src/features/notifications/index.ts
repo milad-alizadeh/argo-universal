@@ -4,11 +4,17 @@ export { notificationSessionAt } from './session-at-path';
 
 export { useNotificationForeground } from './use-foreground';
 
-export { type PhoneNotificationPresenter } from './notification-delivery';
-
 export {
   type SessionAttention,
   SessionAttentionProvider,
   useAttentionCounts,
   useServerAttention,
 } from './session-attention';
+
+export {
+  type DeviceNotifications,
+  DeviceNotificationsContext,
+  type SystemNotificationPermission,
+  useDeviceNotifications,
+} from './device-notifications';
+export { usePushRegistration } from './use-push-registration';

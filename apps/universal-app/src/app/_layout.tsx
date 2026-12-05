@@ -6,6 +6,7 @@ import {
   PortalProvider,
   NavigationProvider,
   type DesktopBridge,
+  DeviceNotificationsContext,
   SymbolImagesProvider,
   Toaster,
   useRestoredThemeChoice,
@@ -30,7 +31,7 @@ import {
   voiceGlowBenchmarkMode,
 } from '@/lib/voice-glow-benchmark';
 import { useWindowBackground } from '@/lib/window-background';
-import { usePhoneNotifications } from '@/navigation/phone-notifications';
+import { useAppNotifications } from '@/navigation/phone-notifications';
 import { RootNavigationHost } from '@/navigation/root-navigation-host';
 import { sessionRelaunch } from '@/navigation/session-relaunch';
 import { useSessionIconBadge } from '@/navigation/use-session-icon-badge';
@@ -127,14 +128,16 @@ function ThemedApp(): React.JSX.Element {
 }
 
 function RootNavigator(): React.JSX.Element {
-  const presentOnPhone = usePhoneNotifications();
+  const notifications = useAppNotifications();
   useSessionIconBadge();
 
   return (
     <NavigationProvider>
-      <RootNavigationHost />
-      {Platform.OS === 'ios' && <SessionRelaunchRecorder />}
-      <AppServerListeners presentOnPhone={presentOnPhone} />
+      <DeviceNotificationsContext value={notifications}>
+        <RootNavigationHost />
+        {Platform.OS === 'ios' && <SessionRelaunchRecorder />}
+        <AppServerListeners />
+      </DeviceNotificationsContext>
     </NavigationProvider>
   );
 }

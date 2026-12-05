@@ -1,9 +1,14 @@
+import { showToast } from '@repo/kit/primitives/overlays/toast';
+import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
+import { use, useEffect, useRef } from 'react';
 import { permissionDetails, type useSessionFeed } from '#features/feed';
 import {
   useSessionElicitation,
   useSessionPermission,
   useSessionPlanActions,
 } from '#features/sessions';
+import { notificationRequestKind } from './notification-request';
 import type { SessionDetailViewSources } from './session-detail-view-props';
 
 type FeedRequests = Pick<
@@ -30,17 +35,51 @@ const pending = <Key extends PendingKey>(
 });
 
 // The Agent's open Permission request and Elicitation, each answered through the Server.
-export const useFeedRequests = (
+export function useFeedRequests(
   sessionId: string,
   feed: SessionFeed,
-): FeedRequests => ({
-  elicitation: useSessionElicitation({
+): FeedRequests {
+  const review = useNotificationReview(sessionId, feed);
+  const elicitation = useSessionElicitation({
     sessionId,
     ...pending(feed, 'pendingElicitation'),
     resumeAfterCommand: feed.resumeAfterCommand,
-  }),
-  permission: usePermissionWithPlan(sessionId, feed),
-});
+  });
+  const permission = usePermissionWithPlan(sessionId, feed);
+
+  return {
+    elicitation: review === 'permission' ? undefined : elicitation,
+    permission: review === 'elicitation' ? undefined : permission,
+  };
+}
+
+function useNotificationReview(
+  sessionId: string,
+  feed: SessionFeed,
+): ReturnType<typeof notificationRequestKind> {
+  const { id, request } = useLocalSearchParams<{
+    id?: string;
+    request?: string;
+  }>();
+  const focused = useIsFocused();
+  const shown = use(RetainedPageVisibility);
+  const input = id === sessionId && focused && shown ? request : undefined;
+  const review = notificationRequestKind(feed.snapshot, input);
+  const handled = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!input || !feed.ready || handled.current === input) return;
+    handled.current = input;
+
+    if (!review)
+      showToast({
+        title: 'This Input request is no longer pending',
+        tone: 'danger',
+      });
+  }, [input, feed.ready, review]);
+
+  return review;
+}
 
 // A request to leave plan mode can also save its plan or build it in a new Session.
 function usePermissionWithPlan(

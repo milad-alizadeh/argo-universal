@@ -50,3 +50,22 @@ export const NotificationStreamEvent = z.discriminatedUnion('type', [
 ]);
 
 export type NotificationStreamEvent = z.infer<typeof NotificationStreamEvent>;
+
+// The provider carries routing references and generic copy only.
+export const NotificationPushRoute = z.strictObject({
+  argoServerId: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  argoSessionId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+  argoRequestId: z.string().min(1).max(256).optional(),
+  argoNotificationId: z.string().min(1).max(512),
+});
+
+export type NotificationPushRoute = z.infer<typeof NotificationPushRoute>;
+
+export const NotificationPushRegistration = z.strictObject({
+  token: z
+    .string()
+    .regex(/^(?:Expo|Exponent)PushToken\[[A-Za-z0-9_-]{1,256}\]$/)
+    .nullable(),
+});
+
+export const needsInputNotificationChannel = 'needs-input';

@@ -1,11 +1,17 @@
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import type { ReactElement } from 'react';
 import { themeChoices } from '#features/settings';
+import { matchesSearch, notificationsRow } from './settings-list-data';
 import type { SettingsListViewProps } from './settings-list-props';
 
 type ThemeProps = Pick<
   SettingsListViewProps,
-  'theme' | 'onThemeChange' | 'paired'
+  | 'theme'
+  | 'onThemeChange'
+  | 'paired'
+  | 'notificationsState'
+  | 'onSelect'
+  | 'query'
 >;
 
 const options = themeChoices.map(({ value, label }) => ({ value, label }));
@@ -16,9 +22,25 @@ const options = themeChoices.map(({ value, label }) => ({ value, label }));
  */
 export const themeSection = (props: ThemeProps): ReactElement => (
   <FieldGroup.Section title={props.paired ? 'This Device' : 'Theme'}>
-    {appearanceRow(props)}
+    {matchesSearch('Appearance', props.query) ? appearanceRow(props) : null}
+    {props.paired && matchesSearch('Notifications', props.query)
+      ? notificationLink(props)
+      : null}
   </FieldGroup.Section>
 );
+
+function notificationLink(props: ThemeProps): ReactElement {
+  const row = notificationsRow(props);
+
+  return (
+    <FieldGroup.Link
+      title={row.label}
+      leading="notifications"
+      value={row.value}
+      onPress={() => props.onSelect(row.href)}
+    />
+  );
+}
 
 const appearanceRow = (props: ThemeProps): ReactElement => (
   <FieldGroup.Picker

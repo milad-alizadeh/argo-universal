@@ -1,11 +1,14 @@
 import {
   NotificationAcknowledgement,
   NotificationAttention,
+  NotificationPushRegistration,
   NotificationStreamEvent,
   NotificationSubscription,
 } from '@repo/contracts';
+import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import {
+  authenticatedAppProcedure,
   liveConnection,
   mergeRouters,
   publicProcedure,
@@ -62,11 +65,32 @@ const acknowledgementRouter = routerFactory((deps: NotificationsDeps) =>
   }),
 );
 
+const pushRouter = routerFactory((deps: NotificationsDeps) =>
+  router({
+    setPushRegistration: authenticatedAppProcedure
+      .input(NotificationPushRegistration)
+      .output(z.void())
+      .mutation(({ input, ctx }) => {
+        if (ctx.identity.serverDevice)
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Push registration requires a paired Device',
+          });
+
+        return deps.notifications.setPushRegistration(
+          ctx.identity.deviceId,
+          input.token,
+        );
+      }),
+  }),
+);
+
 export const createNotificationsRouter = routerFactory(
   (deps: NotificationsDeps) =>
     mergeRouters(
       streamRouter(deps),
       attentionRouter(deps),
       acknowledgementRouter(deps),
+      pushRouter(deps),
     ),
 );

@@ -17,10 +17,13 @@ export const supportsDesktopNotifications = (): boolean =>
 function createNotification(event: NotificationEvent): Notification | null {
   if (Notification.permission === 'denied') return null;
 
+  const thread = `${event.serverId}:${event.sessionId}`;
+  const tag =
+    event.kind === 'input_requested' ? `${thread}:${event.requestId}` : thread;
   try {
     return new Notification(event.title, {
       body: notificationBody(event.kind),
-      tag: `${event.serverId}:${event.sessionId}`,
+      tag,
     });
   } catch {
     return null;

@@ -8,7 +8,6 @@ import {
 } from '#features/connection';
 import type { Navigate } from '#lib/product/navigation/navigation';
 import { NotificationConsumer } from './notification-consumer';
-import type { PhoneNotificationPresenter } from './notification-delivery';
 import { useNotificationDelivery } from './use-delivery';
 
 function useConsumerLifetime(consumer: NotificationConsumer): void {
@@ -22,10 +21,10 @@ function useConsumerLifetime(consumer: NotificationConsumer): void {
 export function useNotifications(
   sessionId: string | null,
   navigate: Navigate,
-  presentOnPhone?: PhoneNotificationPresenter,
+  deliver: boolean,
 ): void {
   const client = useTRPCClient();
-  const { show, supported } = useNotificationDelivery(navigate, presentOnPhone);
+  const { show, supported } = useNotificationDelivery(navigate);
 
   const consumer = useMemo(
     () => new NotificationConsumer(client, show),
@@ -35,7 +34,7 @@ export function useNotifications(
   useConsumerLifetime(consumer);
   useConnectionLifetime(consumer);
   useReportedAttention(consumer, sessionId);
-  useNotificationEvents(consumer, supported);
+  useNotificationEvents(consumer, deliver && supported);
 }
 
 function useConnectionLifetime(consumer: NotificationConsumer): void {

@@ -1,9 +1,17 @@
 export {
-  type PhoneNotificationPresenter,
+  type DeviceNotifications,
+  DeviceNotificationsContext,
+  type SystemNotificationPermission,
+  notificationSessionAt,
   useAttentionCounts,
 } from './features/notifications';
 
 export type { DesktopBridge } from '@repo/contracts';
+
+export {
+  needsInputNotificationChannel,
+  NotificationPushRoute,
+} from '@repo/contracts';
 
 export { useConnection } from '#features/connection';
 

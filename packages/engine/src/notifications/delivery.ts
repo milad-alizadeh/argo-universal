@@ -1,6 +1,5 @@
 import { EventEmitter, on } from 'node:events';
 import type { NotificationEvent } from '@repo/contracts';
-import type { NotificationAttention } from './attention';
 import { notificationQueueLimit, type NotificationOptions } from './options';
 
 interface PendingNotification {
@@ -16,12 +15,12 @@ export class NotificationDelivery {
 
   public constructor(
     private readonly options: Required<NotificationOptions>,
-    private readonly attention: NotificationAttention,
+    private readonly eligible: (event: NotificationEvent) => boolean,
     private readonly enabled: boolean,
   ) {}
 
   public enqueue(notification: NotificationEvent): void {
-    if (!this.enabled) return;
+    if (!this.enabled || !this.eligible(notification)) return;
     this.trim();
     this.pending.set(notification.id, {
       notification,
@@ -90,7 +89,7 @@ export class NotificationDelivery {
   private discarded(entry: PendingNotification): boolean {
     const discard =
       entry.expiresAt <= this.options.now() ||
-      this.attention.includes(entry.notification.sessionId);
+      !this.eligible(entry.notification);
 
     if (discard) this.pending.delete(entry.notification.id);
 

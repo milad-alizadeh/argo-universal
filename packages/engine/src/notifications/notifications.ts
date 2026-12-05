@@ -6,11 +6,14 @@ import type { RpcConnection } from '../rpc';
 import { NotificationAttention } from './attention';
 import { NotificationDelivery } from './delivery';
 import { type NotificationFact, notificationId } from './facts';
+import { pendingNotificationInput } from './input-source';
 import {
   type NotificationOptions,
   notificationOptions,
   recentNotificationLimit,
 } from './options';
+import { PushDelivery } from './push-delivery';
+import { PushRegistrations } from './push-registrations';
 import {
   NotificationSourcesObserver,
   type NotificationSources,
@@ -18,12 +21,19 @@ import {
 
 interface Destination {
   connection: RpcConnection;
+  deviceId: string;
   delivery: NotificationDelivery;
   disconnect: () => void;
 }
 
+const reportingDevice = (connection: RpcConnection): string =>
+  connection.identity?.serverDevice === false
+    ? connection.identity.deviceId
+    : 'server-device';
+
 export interface NotificationsInput extends NotificationSources {
   serverId: string;
+  serverPublicKey: string;
   notificationOptions?: NotificationOptions;
 }
 
@@ -32,6 +42,8 @@ export class Notifications {
   private readonly recent = new Set<string>();
   private readonly options: Required<NotificationOptions>;
   private readonly attention: NotificationAttention;
+  private readonly push: PushDelivery;
+  private readonly registrations: PushRegistrations;
   private readonly stopSources: () => void;
 
   public constructor(private readonly input: NotificationsInput) {
@@ -40,18 +52,35 @@ export class Notifications {
       this.options.attentionLeaseMs,
       this.options.now,
     );
+    this.registrations = new PushRegistrations(
+      input.database,
+      input.databaseWriter,
+    );
+    this.push = new PushDelivery(
+      input.serverPublicKey,
+      this.registrations,
+      (deviceId, event) => this.eligible(deviceId, event),
+    );
     this.stopSources = new NotificationSourcesObserver(input, (fact) =>
       this.publish(fact),
     ).start();
   }
 
   public report(connection: RpcConnection, sessionId: string | null): boolean {
-    if (!this.destinations.has(connection.id)) return false;
-    this.attention.report(connection.id, sessionId);
+    const destination = this.destinations.get(connection.id);
+    if (!destination) return false;
+    this.attention.report(connection.id, destination.deviceId, sessionId);
 
-    if (sessionId) this.suppress(sessionId);
+    if (sessionId) this.suppress(destination.deviceId, sessionId);
 
     return true;
+  }
+
+  public setPushRegistration(
+    deviceId: string,
+    token: string | null,
+  ): Promise<void> {
+    return this.registrations.set(deviceId, token);
   }
 
   public acknowledge(connection: RpcConnection, id: string): boolean {
@@ -88,6 +117,7 @@ export class Notifications {
 
   public close(): void {
     this.stopSources();
+    this.push.close();
 
     for (const destination of this.destinations.values())
       this.disconnect(destination);
@@ -98,21 +128,24 @@ export class Notifications {
 
     if (previous) this.disconnect(previous);
 
+    const deviceId = reportingDevice(connection);
     const delivery = new NotificationDelivery(
       this.options,
-      this.attention,
+      (event) => this.eligible(deviceId, event),
       deliver,
     );
 
-    return this.track(connection, delivery);
+    return this.track(connection, deviceId, delivery);
   }
 
   private track(
     connection: RpcConnection,
+    deviceId: string,
     delivery: NotificationDelivery,
   ): Destination {
     const destination: Destination = {
       connection,
+      deviceId,
       delivery,
       disconnect: () => this.disconnect(destination),
     };
@@ -141,7 +174,6 @@ export class Notifications {
     if (this.recent.has(id)) return;
     this.remember(id);
 
-    if (this.attention.includes(fact.sessionId)) return;
     this.deliver({
       ...fact,
       id,
@@ -150,14 +182,35 @@ export class Notifications {
     });
   }
 
+  private eligible(deviceId: string, notification: NotificationEvent): boolean {
+    if (this.attention.includes(deviceId, notification.sessionId)) return false;
+    if (notification.kind !== 'input_requested') return true;
+
+    const session =
+      this.input.sessions.getSnapshot().context.sessions[
+        notification.sessionId
+      ];
+    const current = session && pendingNotificationInput(session);
+
+    return (
+      current?.requestId === notification.requestId &&
+      current.requestKind === notification.requestKind &&
+      current.turnId === notification.turnId
+    );
+  }
+
   private deliver(notification: NotificationEvent): void {
+    if (notification.kind === 'input_requested')
+      this.push.enqueue(notification);
     for (const destination of this.destinations.values())
       destination.delivery.enqueue(notification);
   }
 
-  private suppress(sessionId: string): void {
+  private suppress(deviceId: string, sessionId: string): void {
+    this.push.suppress(deviceId, sessionId);
     for (const destination of this.destinations.values())
-      destination.delivery.suppress(sessionId);
+      if (destination.deviceId === deviceId)
+        destination.delivery.suppress(sessionId);
   }
 
   private remember(id: string): void {

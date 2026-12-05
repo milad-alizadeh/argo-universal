@@ -23,6 +23,9 @@ Given(
         true,
       );
     });
+    await page.addInitScript(() =>
+      localStorage.setItem('device-system-notifications', 'true'),
+    );
     await page.addInitScript(installNotificationStub);
     await page.reload();
     const nativeFocus = await page.context().newCDPSession(page);
@@ -52,7 +55,9 @@ Then(
         {
           title,
           body,
-          tag: sessionId(page),
+          tag: expect.stringMatching(
+            new RegExp(`^[^:]+:${sessionId(page)}(?::.+)?$`),
+          ),
           closed: false,
         },
       ]);
@@ -81,9 +86,10 @@ Then(
       () => globalThis.notificationProbe.records,
     );
 
-    if (!notice?.tag) throw new Error('Expected a Session notification');
+    const notifiedSession = notice?.tag?.split(':')[1];
+    if (!notifiedSession) throw new Error('Expected a Session notification');
     await expect(page).toHaveURL(
-      (url) => url.pathname === `/sessions/${notice.tag}`,
+      (url) => url.pathname === `/sessions/${notifiedSession}`,
     );
     await expect
       .poll(() => windowState(desktopApplication(app)))

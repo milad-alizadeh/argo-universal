@@ -6,14 +6,26 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * Everything else comes from app.json. The name is set in Info.plist so the Xcode project stays `Argo`.
  */
 export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
-  if (process.env.APP_VARIANT !== 'release') return config;
+  const googleServicesFile = process.env.ARGO_ANDROID_GOOGLE_SERVICES_FILE;
+  const app = {
+    ...config,
+    android: {
+      ...config.android,
+      ...(googleServicesFile && { googleServicesFile }),
+    },
+  };
+  if (process.env.APP_VARIANT !== 'release') return app;
 
   return {
-    ...config,
+    ...app,
     scheme: 'argo-release',
     ios: {
       ...config.ios,
       bundleIdentifier: 'dev.argo.app.release',
+      entitlements: {
+        ...config.ios?.entitlements,
+        'aps-environment': 'production',
+      },
       infoPlist: {
         ...config.ios?.infoPlist,
         CFBundleDisplayName: 'Argo Release',
