@@ -45,6 +45,7 @@ export interface OpenedSession {
   props: SessionDetailViewProps;
   cards: WorkbenchCards;
   session: CardSession;
+  seenRevision: number;
 }
 
 // Everything one Session page reads, with the Plugin cards it has open folded into its props (ADR-0035).
@@ -67,15 +68,24 @@ export function useSessionPage(page: SessionPage): OpenedSession {
   );
 
   const cards = useWorkbenchCards(session, closeCardTab);
+  const seen = useMarkSeen(sources.feed.revision, page.preview);
 
   return {
-    props: useSessionViewProps({ ...page, panels }, cards.open, sources),
+    props: useSessionViewProps(
+      { ...page, panels, onAtEndChange: seen.onAtEndChange },
+      cards.open,
+      sources,
+    ),
     cards,
     session,
+    seenRevision: seen.revision,
   };
 }
 
-type SessionPageState = SessionPage & { panels: SessionPanelState };
+type SessionPageState = SessionPage & {
+  panels: SessionPanelState;
+  onAtEndChange: SessionDetailViewSources['onAtEndChange'];
+};
 
 type SessionSurroundings =
   | 'agents'
@@ -90,7 +100,7 @@ type SessionSurroundings =
   | 'inspectorPanels';
 
 function useSessionSurroundings(
-  { sessionId, preview, panels }: SessionPageState,
+  { sessionId, panels, onAtEndChange }: SessionPageState,
   offered: ReturnType<typeof offeredWith>,
   { feed }: ConnectedFeed,
 ): Pick<SessionDetailViewSources, SessionSurroundings> {
@@ -104,7 +114,7 @@ function useSessionSurroundings(
     navigate: useNavigateFromShown(),
     imageUrl: useBlobUrl(),
     ...useSessionLink({ sessionId, resumeFeed: feed.resumeAfterCommand }),
-    onAtEndChange: useMarkSeen(sessionId, feed.revision, preview),
+    onAtEndChange,
   };
 }
 
