@@ -37,6 +37,7 @@ const statusKeptFor = 300_000;
 interface WatchedSimulator {
   status: SimulatorStatus;
   inputReady: boolean;
+  autoOpenReady: boolean;
 }
 
 function useSimulatorStatus(
@@ -79,6 +80,9 @@ function useSimulatorStatus(
 
   return {
     status: status ?? unavailable,
+    // A kept empty status does not say that the Server still needs to open a device.
+    autoOpenReady:
+      live?.available === true && live.phase === null && live.selected === null,
     inputReady:
       live?.phase?.kind === 'live' &&
       status?.phase?.kind === 'live' &&
@@ -207,14 +211,17 @@ function useSimulatorLaunch(
   const openingFromRun = useRef(false);
 
   const udid = status.selected ?? undefined;
+  const { mutate: selectDevice } = select;
+
+  const open = useCallback(() => {
+    if (!openingFromRun.current) selectDevice({ sessionId });
+  }, [selectDevice, sessionId]);
 
   return {
     select,
     play,
     onSelect: (device) => select.mutate({ sessionId, udid: device }),
-    onOpen: () => {
-      if (!openingFromRun.current) select.mutate({ sessionId });
-    },
+    onOpen: open,
     onPlay: (runName) => {
       openingFromRun.current = true;
       play.mutate(
@@ -234,6 +241,8 @@ function useSimulatorLaunch(
   };
 }
 
+const waitToOpen = (): void => {};
+
 /*
  * The Checkout's Simulator. It watches the Server while the Session is shown. The page supplies `onOpenTerminal`, since it
  * holds the panels a Run's Terminal opens in.
@@ -242,7 +251,11 @@ export function useSessionSimulator(
   sessionId: string,
   active: boolean,
 ): SessionSimulator {
-  const { status, inputReady } = useSimulatorStatus(sessionId, active);
+  const { status, inputReady, autoOpenReady } = useSimulatorStatus(
+    sessionId,
+    active,
+  );
+
   const launch = useSimulatorLaunch(sessionId, status);
 
   const rebuild = useMutation(
@@ -271,7 +284,7 @@ export function useSessionSimulator(
   return {
     status,
     skin: useSimulatorSkin(udid),
-    onOpen: launch.onOpen,
+    onOpen: autoOpenReady ? launch.onOpen : waitToOpen,
     onPlay: launch.onPlay,
     onSelect: launch.onSelect,
     onRebuildNative:

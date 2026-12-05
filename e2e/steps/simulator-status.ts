@@ -48,10 +48,12 @@ const Request = z.object({
 });
 
 interface Fixture {
+  initial: SimulatorStatus;
   watch?: (status: SimulatorStatus) => void;
   watchCount: number;
   hold: boolean;
   inputs: number;
+  opens: number;
 }
 
 const fixtures = new WeakMap<Page, Fixture>();
@@ -86,7 +88,7 @@ function observeRequest(
       fixture.watch = (status): void => reply('data', status);
       reply('started');
 
-      if (!fixture.hold) fixture.watch(initial);
+      if (!fixture.hold) fixture.watch(fixture.initial);
 
       return true;
     case 'simulator.frames':
@@ -96,6 +98,10 @@ function observeRequest(
       return true;
     case 'simulator.skin':
       reply('data', skin);
+
+      return true;
+    case 'simulator.select':
+      fixture.opens += 1;
 
       return true;
     case 'simulator.tap':
@@ -144,12 +150,35 @@ function connect(route: WebSocketRoute, fixture: Fixture): void {
   });
 }
 
-Given('the Simulator can delay its status', async ({ page }) => {
-  const fixture: Fixture = { watchCount: 0, hold: false, inputs: 0 };
+async function prepareSimulator(
+  page: Page,
+  status: SimulatorStatus,
+): Promise<void> {
+  const fixture: Fixture = {
+    initial: status,
+    watchCount: 0,
+    hold: false,
+    inputs: 0,
+    opens: 0,
+  };
 
   fixtures.set(page, fixture);
   await page.routeWebSocket(/ws:\/\//, (route) => connect(route, fixture));
   await reloadApp(page);
+}
+
+Given('the Simulator can delay its status', async ({ page }) => {
+  await prepareSimulator(page, initial);
+});
+
+Given('an empty Simulator can delay its status', async ({ page }) => {
+  await prepareSimulator(page, {
+    ...initial,
+    selected: null,
+    build: null,
+    phase: null,
+    control: 'agent',
+  });
 });
 
 async function capture(page: Page, name: string): Promise<void> {
@@ -173,20 +202,34 @@ Then('the Simulator shows its selected device and skin', async ({ page }) => {
   ).toBeVisible();
 });
 
+async function revisitWithStatusHeld(page: Page, title: string): Promise<void> {
+  const fixture = prepared(page);
+  const { watchCount: visits, watch: previousWatch } = fixture;
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/sessions$/);
+  fixture.hold = true;
+  await openSession(page, title);
+  await expect.poll(() => fixture.watchCount).toBeGreaterThan(visits);
+  previousWatch?.(fixture.initial);
+  await capture(page, 'Session while Simulator status is held');
+}
+
 When(
   'I revisit {string} with the Simulator status held',
   async ({ page }, title: string) => {
-    const fixture = prepared(page);
-    const { watchCount: visits, watch: previousWatch } = fixture;
-
     await page.getByRole('button', { name: 'Hide Simulator' }).click();
-    await page.goBack();
-    await expect(page).toHaveURL(/\/sessions$/);
-    fixture.hold = true;
-    await openSession(page, title);
-    await expect.poll(() => fixture.watchCount).toBeGreaterThan(visits);
-    previousWatch?.(initial);
-    await capture(page, 'Session while Simulator status is held');
+    await revisitWithStatusHeld(page, title);
+  },
+);
+
+When(
+  'I reopen {string} from the Feed with Simulator status held',
+  async ({ page }, title: string) => {
+    await expect(
+      page.getByRole('button', { name: 'Show Simulator' }),
+    ).toBeVisible();
+    await revisitWithStatusHeld(page, title);
   },
 );
 
@@ -232,3 +275,28 @@ Then(
     await capture(page, 'Simulator after the person takes input');
   },
 );
+
+Then('the Simulator has made one automatic open request', async ({ page }) => {
+  await expect.poll(() => prepared(page).opens).toBe(1);
+});
+
+Then('the held empty Simulator does not open a device', async ({ page }) => {
+  await expect(
+    page.getByText('Choose a device', { exact: true }),
+  ).toBeVisible();
+  expect(prepared(page).opens).toBe(0);
+});
+
+When('the current Simulator reports an already open device', ({ page }) => {
+  prepared(page).watch?.(initial);
+});
+
+Then('the Simulator has made no open requests', ({ page }) => {
+  expect(prepared(page).opens).toBe(0);
+});
+
+When('the current Simulator reports that no device is open', ({ page }) => {
+  const fixture = prepared(page);
+
+  fixture.watch?.(fixture.initial);
+});
