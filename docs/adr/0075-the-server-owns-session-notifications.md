@@ -10,6 +10,8 @@ The Server that owns a Session decides which Session events qualify for notifica
 
 The Session badge counts each Session that is Unread or has a pending Input request once. By default, a new Input request or a Turn ending that leaves the Session Unread can trigger a system notification.
 
+The Sessions rail shows the total across Servers. Each Server tab shows a trailing attention dot when its own count is positive, even while another Server is selected. The dot is separate from connection status and has no number. See [the specification](https://github.com/milad-alizadeh/argo-universal/issues/2996) for the approved design and the two-Server acceptance checks.
+
 The rules apply across platforms. Each platform uses its available delivery and badge surfaces, including closed-App badge updates where supported. A notification opens the Session on its own Server and shows that destination's unavailable state if it cannot load.
 
 The Server shares the Session's read position across the owner's Apps. A delivery acknowledgement or dismissal leaves that position alone. An Input request continues to count until resolved. The Device displaying the affected Feed uses its in-app indicator and suppresses its own system alert. Each Device opts in to system notifications, and the Server respects that choice when the App is closed. The Session badge and in-app indicators remain available independently of system permission, subject to each platform's badge permissions.
