@@ -1,7 +1,7 @@
 import { ListDetail } from '@repo/kit/primitives/scaffolds/list-detail';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState, type ReactElement } from 'react';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { SessionDetailView } from '../sessions/$id/session-detail-view';
 import { idleSession } from '../sessions/$id/session-detail-view.mocks';
 import { SessionPageHeader } from '../sessions/$id/session-page-header';
@@ -84,9 +84,11 @@ export const OpensTheSessionUnderScheduled: Story = {
 
     await userEvent.click(latest);
     await expect(latest).toHaveAttribute(selected, 'true');
-    await expect(
-      await canvas.findByRole('heading', { name: recordedReply }),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        canvas.getByRole('heading', { name: recordedReply }),
+      ).toBeVisible(),
+    );
     await expect(open).toHaveReturnedWith({
       pathname: '/scheduled/[id]',
       params: { id: 'review-changes' },
