@@ -3,10 +3,10 @@ import { type JSX, useContext, useEffect, useEffectEvent } from 'react';
 import { DesktopNavigationListener } from './features/app-navigation';
 import {
   notificationSessionAt,
+  type PhoneNotificationPresenter,
   useNotificationForeground,
   useNotifications,
 } from './features/notifications';
-import type { PhoneNotificationPresenter } from './features/notifications/use-delivery';
 import { ServerConnectionsContext } from './features/servers';
 import {
   type Navigate,

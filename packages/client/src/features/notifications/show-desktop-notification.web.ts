@@ -1,4 +1,5 @@
 import type { DesktopBridge, NotificationEvent } from '@repo/contracts';
+import { notificationBody } from './notification-body';
 
 declare global {
   interface Window {
@@ -12,9 +13,6 @@ const hasDesktopWindow = (bridge: DesktopBridge | undefined): boolean =>
 export const supportsDesktopNotifications = (): boolean =>
   hasDesktopWindow(globalThis.window?.argo) &&
   typeof Notification !== 'undefined';
-
-const notificationBody = (event: NotificationEvent): string =>
-  event.kind === 'turn_ended' ? 'Turn ended' : 'Needs your input';
 
 function createNotification(event: NotificationEvent): Notification | null {
   if (Notification.permission === 'denied') return null;

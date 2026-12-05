@@ -32,14 +32,18 @@ function allowed(): Promise<boolean> {
   return permission;
 }
 
-const presentOnPhone: PhoneNotificationPresenter = async (event, serverId) => {
+const presentOnPhone: PhoneNotificationPresenter = async (
+  event,
+  serverId,
+  body,
+) => {
   if (!(await allowed())) return false;
 
   await Notifications.scheduleNotificationAsync({
     identifier: `${serverId}:${event.id}`,
     content: {
       title: event.title,
-      body: event.kind === 'turn_ended' ? 'Turn ended' : 'Needs your input',
+      body,
       data: { argoSessionId: event.sessionId, argoServerId: serverId },
     },
     trigger: null,
