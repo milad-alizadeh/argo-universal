@@ -1,4 +1,4 @@
-import { rejectResponse } from '../reject-response';
+import { rejectResponse, reportResponse } from '../reject-response';
 import {
   capture,
   countsFor,
@@ -115,10 +115,15 @@ export function untrackedPaths(status: string): string[] {
   return paths;
 }
 
+// Git can answer a numstat with nothing, e.g. for a symlink to a directory. Keep the file, skip its line counts.
 export function untrackedFile(path: string, stat: string): CheckoutFile {
-  const match =
-    /^(\d+|-)\t(\d+|-)\t/s.exec(stat) ??
-    rejectResponse('untracked numstat', stat);
+  const match = /^(\d+|-)\t(\d+|-)\t/s.exec(stat);
+
+  if (!match) {
+    reportResponse('untracked numstat', { path, stat });
+
+    return { operation: 'add', path, additions: null, deletions: null };
+  }
 
   return {
     operation: 'add',
