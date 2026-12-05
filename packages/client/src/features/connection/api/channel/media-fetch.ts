@@ -128,17 +128,14 @@ function laneOn(
   gone: () => void,
 ): Lane {
   const inFlight: Job[] = [];
-  let ended = false;
+  let closeError: Error | undefined;
 
   const end = (error?: Error): void => {
-    if (ended) return;
-    ended = true;
+    if (closeError) return;
+    closeError = error ?? new Error('The Server closed the channel');
     gone();
     stream.close();
-    events.ended(
-      inFlight.splice(0),
-      error ?? new Error('The Server closed the channel'),
-    );
+    events.ended(inFlight.splice(0), closeError);
   };
 
   const read = responseReader(
@@ -159,6 +156,14 @@ function laneOn(
   return {
     send: (job): void => {
       job.sent += 1;
+
+      // A stream may close before its caller receives the lane.
+      if (closeError) {
+        events.ended([job], closeError);
+
+        return;
+      }
+
       inFlight.push(job);
       stream.write(requestBytes(job.request, 'HTTP/1.1'));
     },

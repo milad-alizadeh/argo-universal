@@ -50,14 +50,16 @@ interface StoredVideoProps {
 function StoredVideo({ blob, name }: StoredVideoProps): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const media = useFeedMedia();
-  const poster = media.useImageUri(media.useVideoPoster(blob) ?? undefined);
+  const posterBlob = media.useVideoPoster(blob);
+  const poster = media.useImageSource(posterBlob ?? undefined);
 
   return (
     <>
       <VideoThumbnail
         name={name}
         poster={poster}
-        onPress={() => setOpen(true)}
+        unavailable={posterBlob === null}
+        onPress={blob ? () => setOpen(true) : undefined}
       />
       <OpenStoredVideo
         open={open}
@@ -83,7 +85,7 @@ function LocalVideo({
   const local = useFeedMedia().useLocalMedia(path);
 
   return local === null ? (
-    <VideoThumbnail name={name} />
+    <VideoThumbnail name={name} unavailable />
   ) : (
     <StoredVideo blob={local?.blob} name={name} />
   );
@@ -91,7 +93,7 @@ function LocalVideo({
 
 interface OpenableVideoProps {
   name: string;
-  poster?: string;
+  poster?: string | null;
   caption?: string;
   video: PlayableVideo;
 }
@@ -124,7 +126,7 @@ type HostedSource = Extract<FeedVideoSource, { kind: 'hosted' }>;
 function HostedVideo({ source }: { source: HostedSource }): React.JSX.Element {
   const media = useFeedMedia();
   const preview = media.useHostedPreview(source.href);
-  const poster = media.useImageUri(preview?.image);
+  const poster = media.useImageSource(preview?.image);
   const provider = providerNames[source.provider];
 
   return (

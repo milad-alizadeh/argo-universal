@@ -15,7 +15,7 @@ import {
   useConnectionState,
   useTRPC,
 } from '#features/connection';
-import { useBlobRefUri } from '#features/feed';
+import { useBlobRefSource } from '#features/feed';
 import type { FileImages, ImageSide } from '../view/changes-images';
 import {
   type ChangesQuery,
@@ -144,9 +144,9 @@ export function useServerRefresh({
 function useImageSide(
   blob: BlobRef | null | undefined,
 ): ImageSide | null | undefined {
-  const uri = useBlobRefUri(useBlobUrl(), blob ?? undefined);
+  const uri = useBlobRefSource(useBlobUrl(), blob ?? undefined);
 
-  if (!blob) return null;
+  if (!blob || uri === null) return null;
 
   return uri === '' ? undefined : { uri, bytes: blob.bytes };
 }

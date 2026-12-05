@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { bytesText, concatBytes, textBytes } from './bytes';
+import { ChannelMedia } from './channel-media';
 import {
   maxConcurrentDownloads,
   mediaFetch,
@@ -73,6 +74,37 @@ function mediaOver(
 
 const paths = (requests: string[]): (string | undefined)[] =>
   requests.map((request) => request.split(' ')[1]);
+
+it('loads an existing thumbnail when the first media channel closes before the read is sent', async (): Promise<void> => {
+  const closing = fakeChannel();
+  const listen = closing.channel.stream.listen;
+
+  closing.channel.stream.listen = (listener): void => {
+    listen(listener);
+    closing.hangUp();
+  };
+
+  const live = fakeChannel();
+  const { read } = mediaOver([closing, live]);
+  const path = '/blobs/thumbnail';
+  const media = new ChannelMedia(read);
+  const stop = media.watch(path, () => {});
+
+  try {
+    await vi.waitFor(
+      () =>
+        expect(paths([...closing.requests, ...live.requests])).toContain(path),
+      { timeout: 300 },
+    );
+    // Only the live channel can still deliver bytes from the Server.
+    live.answer('thumbnail bytes');
+    await vi.waitFor(() => expect(media.urlFor(path)).toMatch(/^blob:/), {
+      timeout: 300,
+    });
+  } finally {
+    stop();
+  }
+});
 
 it('opens one channel for several images and answers each with its own bytes', async () => {
   const server = fakeChannel();

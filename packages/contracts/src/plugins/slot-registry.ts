@@ -164,6 +164,7 @@ export const addOnlySlots = [
     key: 'sessionId',
     item: SessionBarItem,
     limit: { phone: 1, desktop: 1, perPlugin: null },
+    refreshMs: sessionChangesSlot.refreshMs,
   }),
   // A Session's Changes, such as the PRs a Plugin attached (ADR-0052); Argo's Changes card and Inspector draw them.
   itemsSlotEntry(sessionChangesSlotId, SessionRowContext, {

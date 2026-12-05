@@ -3,14 +3,18 @@ import { useWide } from '@repo/client/size-class';
 import { ModalBackdropPage, useStackTopPage } from '@repo/kit/use-shown-page';
 import type { Stack } from 'expo-router';
 import { useAnimatedHeaderHeight } from 'expo-router/native-stack';
+import { useNavigationState } from 'expo-router/react-navigation';
 import type * as React from 'react';
 import { use, type ComponentProps, type PropsWithChildren } from 'react';
 import { Platform, View } from 'react-native';
 import { SectionBackdropVisibility } from './frame-presentation';
 import { RepairDeepLinkStack } from './repair-deep-link-stack';
 import { ReturnToOrigin } from './return-destination';
+import { keepsSessionPage } from './session-page-kept';
 
 type ScreenLayout = NonNullable<ComponentProps<typeof Stack>['screenLayout']>;
+
+type ScreenLayoutProps = Parameters<ScreenLayout>[0];
 
 interface BannerProps {
   overHeader: boolean;
@@ -50,31 +54,48 @@ function NarrowReturn(): React.JSX.Element | null {
 function PageVisibility({
   routeKey,
   hideOlderPages,
+  bounded,
   children,
 }: PropsWithChildren<{
   routeKey: string;
   hideOlderPages: boolean;
+  bounded: boolean;
 }>): React.JSX.Element {
   const backdrop = use(SectionBackdropVisibility);
   const top = useStackTopPage(routeKey);
+
+  const kept = useNavigationState((state) =>
+    keepsSessionPage(state.routes, routeKey),
+  );
 
   return (
     <View
       className={hideOlderPages && !top ? 'flex-1 web:invisible' : 'flex-1'}
     >
-      <ModalBackdropPage value={backdrop && top}>{children}</ModalBackdropPage>
+      <ModalBackdropPage value={backdrop && top}>
+        {kept || !bounded ? children : null}
+      </ModalBackdropPage>
     </View>
   );
 }
 
+interface PagePolicy {
+  allServers: boolean;
+  hideOlderPages: boolean;
+  bounded: boolean;
+}
+
 // The screen keeps its place in the tree at every width.
 function layout(
-  { children, options, route }: Parameters<ScreenLayout>[0],
-  allServers: boolean,
-  hideOlderPages: boolean,
+  { children, options, route }: ScreenLayoutProps,
+  { allServers, hideOlderPages, bounded }: PagePolicy,
 ): React.JSX.Element {
   return (
-    <PageVisibility routeKey={route.key} hideOlderPages={hideOlderPages}>
+    <PageVisibility
+      routeKey={route.key}
+      hideOlderPages={hideOlderPages}
+      bounded={bounded}
+    >
       <ScreenBesideList value={!nestedScreen(route)}>
         {children}
       </ScreenBesideList>
@@ -89,7 +110,26 @@ function layout(
 }
 
 export const screenLayout: ScreenLayout = (props) =>
-  layout(props, false, false);
+  layout(props, { allServers: false, hideOlderPages: false, bounded: false });
+
+// A wide window draws only the shown Sessions page and the one Back returns to; deeper pages remount when reached.
+function SessionsScreen(props: ScreenLayoutProps): React.JSX.Element {
+  const bounded = useWide() && props.route.name === '[id]';
+
+  return layout(props, {
+    allServers: props.route.name === 'index',
+    hideOlderPages: true,
+    bounded,
+  });
+}
 
 export const sessionsScreenLayout: ScreenLayout = (props) =>
-  layout(props, props.route.name === 'index', Platform.OS === 'web');
+  Platform.OS === 'web' ? (
+    <SessionsScreen {...props} />
+  ) : (
+    layout(props, {
+      allServers: props.route.name === 'index',
+      hideOlderPages: false,
+      bounded: false,
+    })
+  );
