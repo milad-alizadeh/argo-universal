@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
+import { View } from 'react-native';
 import { recordedImageUrl } from '../../../../lib/product/feed-message.mocks';
 import { FeedImageUrlContext } from '../feed-image';
 import {
+  claudeOperations,
   parallelOperations,
   runningOperations,
   settledOperations,
@@ -87,4 +89,15 @@ export const SettledOperations: Story = {
 
 export const ParallelOperations: Story = {
   args: parallelOperations,
+};
+
+export const ClaudeOperations: Story = {
+  args: claudeOperations,
+  decorators: [
+    (Story): React.JSX.Element => (
+      <View className="w-full max-w-160">
+        <Story />
+      </View>
+    ),
+  ],
 };

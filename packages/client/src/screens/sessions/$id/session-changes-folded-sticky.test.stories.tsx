@@ -1,10 +1,8 @@
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { type JSX, useState } from 'react';
-import { View } from 'react-native';
+import type { JSX } from 'react';
 import { expect } from 'storybook/test';
-import { useSessionPanels } from '#features/sessions';
-import type { MemoryCatalog } from '../../../features/changes/source/memory-changes.mocks';
+import type { ChangesStoryFixture } from '../../../features/changes/view/changes-story.mocks';
 import {
   atEnd,
   boxesOnScreen,
@@ -14,47 +12,33 @@ import {
   headerBox,
   overlaps,
 } from './session-changes-scroll.test.mocks';
+import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
   findFileHeader,
   hundredsFirstFile,
   hundredsOfChanges,
-  useMemoryChanges,
 } from './session-changes.test.mocks';
-import { SessionInspector } from './session-inspector';
 
 interface FoldedProps {
-  catalog: MemoryCatalog;
+  changes: ChangesStoryFixture;
   // How many files at the top stay open; the rest are folded.
   open?: number;
 }
 
 // The Changes tab with files folded, as when each one is marked Viewed: past the open ones, the list is only headers.
 function FoldedChangesInspector({
-  catalog,
+  changes,
   open = 0,
 }: FoldedProps): JSX.Element {
-  const panels = useSessionPanels(['changes']);
-  const [shown, setShown] = useState(false);
-
-  if (!shown) {
-    panels.select('changes');
-    setShown(true);
-  }
-
-  const changes = useMemoryChanges(catalog, panels.state.shown === 'changes');
   const folded = (changes.files ?? []).slice(open).map((file) => file.path);
 
-  return (
-    <View className="h-175 w-full flex-row">
-      <SessionInspector panels={panels} changes={{ ...changes, folded }} />
-    </View>
-  );
+  return <ChangesInspectorStory changes={changes} folded={folded} />;
 }
 
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesFoldedSticky',
   globals: { mode: 'light' },
-  args: { catalog: hundredsOfChanges },
+  args: { changes: hundredsOfChanges },
   render: (args): JSX.Element => <FoldedChangesInspector {...args} />,
   beforeEach: (): Promise<void> => settleLayout('wide'),
 } satisfies Meta<typeof FoldedChangesInspector>;

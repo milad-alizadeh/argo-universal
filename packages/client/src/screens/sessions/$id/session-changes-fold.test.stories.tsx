@@ -6,7 +6,10 @@ import type { JSX } from 'react';
 import { expect, screen, waitFor, within } from 'storybook/test';
 import { userEvent as browserUser } from 'vitest/browser';
 import { settleChanges } from './session-changes-settle.test.mocks';
-import { longChangedFiles } from './session-changes-sheet.mocks';
+import {
+  ChangesInspectorStory,
+  longChangedFiles,
+} from './session-changes-sheet.mocks';
 import {
   fewChanges,
   fileHeader,
@@ -14,7 +17,6 @@ import {
   findFileHeader,
   largeFile,
   longFileInMiddle,
-  MemoryChangesInspector,
   scrollToFile,
   shortFile,
 } from './session-changes.test.mocks';
@@ -22,9 +24,9 @@ import {
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesFold',
   globals: { mode: 'light' },
-  args: { catalog: fewChanges },
-  render: (args): JSX.Element => <MemoryChangesInspector {...args} />,
-} satisfies Meta<typeof MemoryChangesInspector>;
+  args: { changes: fewChanges },
+  render: (args): JSX.Element => <ChangesInspectorStory {...args} />,
+} satisfies Meta<typeof ChangesInspectorStory>;
 
 export default meta;
 
@@ -190,7 +192,7 @@ function foldReturnsToHeader(
   foldWith: typeof foldByChevron,
 ): Story {
   return {
-    args: { catalog: longFileInMiddle },
+    args: { changes: longFileInMiddle },
     play: async ({ userEvent }) => {
       await settleChanges(width);
 
@@ -288,7 +290,7 @@ const travelling = (frames: Frame[], from: number, to: number): Frame[] =>
  * folds the file only once it is there.
  */
 export const FoldByMarkReturnsToHeaderWithoutAnimation: Story = {
-  args: { catalog: longFileInMiddle },
+  args: { changes: longFileInMiddle },
   play: async ({ userEvent }) => {
     await settleChanges(layoutWidths.phone);
     await scrollIntoLargeFile();
@@ -312,7 +314,7 @@ const pagedFile =
   '/repo/packages/client/src/features/inspector/settings/section-4/inspector-settings-section-4.ts';
 
 export const ViewedKeepsPagedHeaderWide: Story = {
-  args: { catalog: longChangedFiles },
+  args: { changes: longChangedFiles },
   play: async () => {
     await settleChanges(layoutWidths.wide);
     const header = await findFileHeader(pagedFile);

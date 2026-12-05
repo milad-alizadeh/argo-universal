@@ -10,7 +10,7 @@ import { osSecretStore, type SecretStore } from '../services/secret-store';
 import { PluginStorage } from '../services/storage';
 import type { PluginLocation } from './plugin-location';
 import { PluginRuntime } from './plugin-runtime';
-import { buildsWithDefaults } from './runtime-setup';
+import { buildsWithDefaults, type PluginBuilds } from './runtime-setup';
 import { runtimeClockSource } from './test-control';
 
 export type PluginRuntimeOptions = Omit<
@@ -23,7 +23,7 @@ export type PluginRuntimeOptions = Omit<
   // Where an account provider is found, so a sign-in can wake it; without it, it must already run.
   locate?: (pluginId: string) => Promise<PluginLocation>;
   // Told whenever a Plugin's dev build lands.
-  rebuilt?: () => void;
+  rebuilt?: PluginBuilds['rebuilt'];
   // Whether a Plugin's build watches its sources, as a dev Server's does; otherwise it builds once.
   watch?: boolean;
 };

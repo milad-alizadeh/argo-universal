@@ -5,9 +5,15 @@ import {
   slotVisibility,
   type SlotVisibility,
 } from '#features/settings';
-import type { DrawFromSent } from './session-row-cache';
 import { sessionRowPlugins } from './session-row-plugins';
-import { itemsSlotEntry, type PluginLookup, readSlotItems } from './slot-items';
+import {
+  itemsSlotEntry,
+  type PluginLookup,
+  readSlotItems,
+  type SentItems,
+} from './slot-items';
+
+type DrawFromSent = (items: SentItems) => SessionRowPlugins | undefined;
 
 const rowSlot = itemsSlotEntry(sessionRowSlotId);
 
@@ -15,7 +21,7 @@ const rowSlot = itemsSlotEntry(sessionRowSlotId);
 export function rowDrawing(
   visibility: SlotVisibility,
   lookup: PluginLookup,
-): DrawFromSent<SessionRowPlugins> {
+): DrawFromSent {
   const reader = { visibility, lookup };
 
   return (items) => sessionRowPlugins(readSlotItems(rowSlot, items, reader));
@@ -25,5 +31,4 @@ export function rowDrawing(
 export const sentDrawing = (
   choices: SlotChoices,
   lookup: PluginLookup,
-): DrawFromSent<SessionRowPlugins> =>
-  rowDrawing(slotVisibility(choices), lookup);
+): DrawFromSent => rowDrawing(slotVisibility(choices), lookup);

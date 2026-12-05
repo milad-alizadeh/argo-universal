@@ -8,7 +8,9 @@ import type {
 } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { openDevelopmentBuild, type BuildSurface } from './development-build';
+import { chooseDevice } from './device-choice';
 import { appRunsOf, DeviceOwners } from './play-choice';
+import { SimulatorLeases } from './simulator-leases';
 import { keepSimulatorLinked, stopWatchingLink } from './simulator-link';
 import type {
   DeviceConnection,
@@ -22,7 +24,6 @@ import {
   type CheckoutSimulator,
   checkoutKey,
   defaultSwipeMs,
-  deviceToOpen,
   failureOf,
   isUsingDevice,
   newCheckoutSimulator,
@@ -44,8 +45,14 @@ export class Simulators {
   private readonly checkouts = new Map<string, CheckoutSimulator>();
   // Which Checkout last opened an app on a device, so another never takes or overwrites it while it shows.
   private readonly owners = new DeviceOwners();
+  public readonly leases: SimulatorLeases;
 
-  public constructor(private readonly input: SimulatorsInput) {}
+  public constructor(private readonly input: SimulatorsInput) {
+    this.leases = new SimulatorLeases(input, this.checkouts, {
+      moveOn: (state): number => this.moveOn(state),
+      changed: (checkout): void => this.changed(checkout),
+    });
+  }
 
   // What the development build's opening needs of this class: its state, its owners and the two ways to draw and start.
   private get surface(): BuildSurface {
@@ -149,6 +156,8 @@ export class Simulators {
 
   // The Server is closing: every companion ends. The devices keep running.
   public close(): void {
+    this.leases.close();
+
     for (const state of this.checkouts.values()) {
       state.generation += 1;
       state.cancel.abort();
@@ -280,10 +289,9 @@ export class Simulators {
 
     if (!app) throw refusal('No app in this Checkout can open in a Simulator.');
 
-    const device = deviceToOpen(await this.input.host.list(), {
-      remembered:
-        state.selected ?? (await this.input.play?.store.claimedBy(checkout)),
+    const device = await chooseDevice(this.input, checkout, {
       named: request.udid,
+      selected: state.selected,
     });
 
     const generation = this.moveOn(

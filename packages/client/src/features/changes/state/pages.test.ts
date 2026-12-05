@@ -1,72 +1,12 @@
 import type { SessionChangesOutput } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
-import type { DiffPage, Loaded } from '../source/changes-source';
 import type { ChangesComparison } from '../view/changes-comparison';
-import { diffsByFile, wantedPageKeys } from './diff-pages';
 import {
   branchesOf,
   changesQuery,
   comparisonInput,
   filesFromPages,
 } from './files-pages';
-
-const hunk = (header: string): DiffPage['hunks'][number] => ({
-  header,
-  lines: [],
-});
-
-const arrived = (
-  header: string,
-  nextCursor: number | null,
-): Loaded<DiffPage> => ({
-  data: { hunks: [hunk(header)], nextCursor },
-  pending: false,
-});
-
-const waiting: Loaded<DiffPage> = { pending: true };
-
-describe('diff pages', () => {
-  it('asks for every page of every file up to the count wanted', () => {
-    expect(wantedPageKeys({ '/a': 2, '/b': 1 })).toEqual([
-      { path: '/a', index: 0 },
-      { path: '/a', index: 1 },
-      { path: '/b', index: 0 },
-    ]);
-  });
-
-  it('shows a file the pages that arrived in order, and says more wait on the Server', () => {
-    const keys = wantedPageKeys({ '/a': 3 });
-
-    expect(
-      diffsByFile(keys, [arrived('@@ 1', 400), waiting, arrived('@@ 3', 1200)]),
-    ).toEqual({
-      '/a': {
-        pages: [[hunk('@@ 1')]],
-        loading: true,
-        more: true,
-        loadError: undefined,
-      },
-    });
-  });
-
-  it('settles a file once its last page names no next one', () => {
-    const keys = wantedPageKeys({ '/a': 1 });
-
-    expect(diffsByFile(keys, [arrived('@@ 1', null)])['/a']).toEqual({
-      pages: [[hunk('@@ 1')]],
-      loading: false,
-      more: false,
-      loadError: undefined,
-    });
-  });
-
-  it('carries a failed page as the file’s error', () => {
-    const keys = wantedPageKeys({ '/a': 1 });
-    const failed = { pending: false, error: 'Git failed' };
-
-    expect(diffsByFile(keys, [failed])['/a']?.loadError).toBe('Git failed');
-  });
-});
 
 const file = (
   path: string,

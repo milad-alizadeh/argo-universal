@@ -1,7 +1,9 @@
 import { renderCounter } from '@repo/kit/mocks/render-counts';
+import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { activeSessions, projectsList } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Profiler } from 'react';
+import { View } from 'react-native';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   type LiveSessionListFixture,
@@ -10,6 +12,8 @@ import {
   restoreWindowFocus,
 } from '../../../mocks/sessions/live-session-list.mocks';
 import {
+  addNewRows,
+  largeTwoServerFixture,
   miniSession,
   TwoServerSessionListPreview,
   twoServerFixture,
@@ -230,6 +234,70 @@ export const SameProjectOnTwoPairedServers: Story = {
   },
 };
 
+export const ReorderedRowsAskTheirOwnServers: Story = {
+  play: async ({ mount, canvasElement }) => {
+    await settleLayout('wide');
+
+    const fixture = largeTwoServerFixture();
+
+    await mount(
+      <View style={{ height: 300 }}>
+        <TwoServerSessionListPreview
+          fixture={fixture}
+          view={{ group: 'none', status: 'active' }}
+        />
+      </View>,
+    );
+
+    const canvas = within(canvasElement);
+    await expectOriginalRow(fixture.macBookPro, 'book-50');
+    addNewRows(fixture.macBookPro, 'Book');
+    await expect(await canvas.findByText('Book Session 58')).toBeVisible();
+    await expectReorderedRows(fixture.macBookPro, 'book');
+
+    const mini = await canvas.findByRole('tab', { name: /^Mac mini/ });
+
+    await userEvent.click(mini);
+    await expectOriginalRow(fixture.macMini, 'mini-50');
+
+    addNewRows(fixture.macMini, 'Mini');
+    await expect(await canvas.findByText('Mini Session 58')).toBeVisible();
+    await expectReorderedRows(fixture.macMini, 'mini');
+  },
+};
+
+async function expectOriginalRow(
+  server: LiveSessionListFixture,
+  sessionId: string,
+): Promise<void> {
+  await waitFor(() =>
+    expect(server.rowContexts()).toContainEqual({
+      sessionId,
+      projectId: projectsList[0]?.id,
+    }),
+  );
+}
+
+async function expectReorderedRows(
+  server: LiveSessionListFixture,
+  prefix: 'book' | 'mini',
+): Promise<void> {
+  const projectId = projectsList[0]?.id;
+
+  await waitFor(async () => {
+    const rows = server.rowContexts();
+
+    await expect(rows).toContainEqual({ sessionId: `${prefix}-58`, projectId });
+    await expect(rows).not.toContainEqual({
+      sessionId: `${prefix}-50`,
+      projectId,
+    });
+    await expect(rows.map(({ sessionId }) => sessionId)).toEqual(
+      rows.map(() => expect.stringMatching(new RegExp(`^${prefix}-\\d+$`))),
+    );
+  });
+}
+
 const selectedAttribute = 'aria-selected';
 
 export const HidesTabsWithOneServer: Story = {
@@ -292,6 +360,8 @@ export const FiltersSessionsByServer: Story = {
 
     // Each Server has one tab and the list opens on this computer's.
     await expect(local).toHaveAttribute(selectedAttribute, 'true');
+    await expect(within(localRow).queryByText('MacBook Pro')).toBeNull();
+    await expect(localRow).not.toHaveAccessibleName(/MacBook Pro/);
     await expect(
       canvas.queryByRole('tab', { name: /^MacBook Pro/ }),
     ).toBeNull();
@@ -301,11 +371,13 @@ export const FiltersSessionsByServer: Story = {
 
     await userEvent.click(mini);
     await expect(mini).toHaveAttribute(selectedAttribute, 'true');
-    await expect(
-      await canvas.findByRole('button', {
-        name: new RegExp(miniSession.title),
-      }),
-    ).toBeVisible();
+
+    const remoteRow = await canvas.findByRole('button', {
+      name: new RegExp(miniSession.title),
+    });
+
+    await expect(remoteRow).toBeVisible();
+    await expect(within(remoteRow).queryByText('Mac mini')).toBeNull();
     await waitFor(() =>
       expect(
         canvas.queryAllByRole('button', { name: new RegExp(firstTitle) }),
@@ -326,5 +398,94 @@ export const FiltersSessionsByServer: Story = {
     await userEvent.keyboard('{End}');
     await expect(mini).toHaveFocus();
     await expect(mini).toHaveAttribute(selectedAttribute, 'true');
+
+    await userEvent.keyboard('{Home}');
+    await expect(local).toHaveFocus();
+    await expect(local).toHaveAttribute(selectedAttribute, 'true');
+    await expect(
+      await canvas.findAllByRole('button', { name: new RegExp(firstTitle) }),
+    ).not.toHaveLength(0);
+  },
+};
+
+export const ShowsMergedPullRequestAttachedWhilePairedServerIsOpen: Story = {
+  play: async ({ mount, canvasElement }) => {
+    await settleLayout('wide');
+
+    const fixture = twoServerFixture(true);
+    await mount(
+      <View style={{ width: 500, height: 700 }}>
+        <TwoServerSessionListPreview fixture={fixture} />
+      </View>,
+    );
+    const canvas = within(canvasElement);
+    const mini = await canvas.findByRole('tab', { name: /^Mac mini/ });
+    const local = await canvas.findByRole('tab', { name: /^This computer/ });
+    const number = `#${2980}`;
+    const remoteSession = { name: new RegExp(miniSession.title) };
+
+    const pane = (): ReturnType<typeof within> =>
+      within(canvas.getByRole('tabpanel'));
+
+    const remoteRow = (): ReturnType<typeof within> => {
+      const surface = pane()
+        .getByRole('button', remoteSession)
+        .closest('[data-testid="session-row-surface"]');
+
+      if (!(surface instanceof HTMLElement))
+        throw new Error('The paired Session row has no surface');
+
+      return within(surface);
+    };
+
+    await userEvent.click(mini);
+    await expect(
+      await canvas.findByRole('button', {
+        name: new RegExp(miniSession.title),
+      }),
+    ).toBeVisible();
+    await expectOriginalRow(fixture.macMini, miniSession.sessionId);
+    await expect(remoteRow().queryByText(number)).toBeNull();
+
+    const [listedLocally] = activeSessions.sessions;
+
+    if (!listedLocally) throw new Error('The fixture lists no local Session');
+
+    const title = 'New row on the inactive Server';
+    fixture.macBookPro.sendSession({
+      ...listedLocally,
+      title,
+      sessionId: 'inactive-new-row',
+      activityAt: listedLocally.activityAt + 60_000,
+    });
+    await canvas.findByText(title);
+    // Let the inactive List's changed viewability pass through the row-read debounce.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await expectOriginalRow(fixture.macMini, miniSession.sessionId);
+
+    fixture.macMini.sendRowItems({
+      [miniSession.sessionId]: {
+        items: [
+          {
+            pluginId: 'github',
+            item: {
+              text: number,
+              tone: 'done',
+              tooltip: 'Keep Sessions Server tabs below the iOS title · Merged',
+              change: { stage: 'merged' },
+            },
+          },
+        ],
+        overflow: [],
+      },
+    });
+
+    await waitFor(() => expect(remoteRow().getByText(number)).toBeVisible());
+    await userEvent.click(local);
+    await expect(local).toHaveAttribute(selectedAttribute, 'true');
+    await waitFor(() => expect(pane().queryByText(number)).toBeNull());
+    await userEvent.click(mini);
+    await expect(mini).toHaveAttribute(selectedAttribute, 'true');
+    await waitFor(() => expect(remoteRow().getByText(number)).toBeVisible());
   },
 };

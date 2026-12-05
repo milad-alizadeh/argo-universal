@@ -9,11 +9,11 @@ import {
   waitFor,
 } from 'storybook/test';
 import { pullRequestMocks } from '../../../features/sessions/components/session-pull-request.mocks';
+import { ChangesInspectorStory } from './session-changes-sheet.mocks';
 import {
   fewChanges,
   findFileHeader,
   largeFile,
-  MemoryChangesInspector,
   noChanges,
 } from './session-changes.test.mocks';
 import { withPullRequests } from './session-detail-view-pull-request.mocks';
@@ -29,20 +29,20 @@ const [first, second] = [
 
 const session = (
   pullRequests: Parameters<typeof withPullRequests>[1],
-): NonNullable<Parameters<typeof MemoryChangesInspector>[0]['header']> =>
+): NonNullable<Parameters<typeof ChangesInspectorStory>[0]['header']> =>
   withPullRequests(idleSession, pullRequests).header;
 
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesPullRequests',
   globals: { mode: 'light' },
-  args: { catalog: fewChanges, header: session([first, second]) },
-  render: (args): JSX.Element => <MemoryChangesInspector {...args} />,
+  args: { changes: fewChanges, header: session([first, second]) },
+  render: (args): JSX.Element => <ChangesInspectorStory {...args} />,
   beforeEach: (): (() => void) => {
     opened = spyOn(window, 'open').mockReturnValue(null);
 
     return (): void => opened.mockRestore();
   },
-} satisfies Meta<typeof MemoryChangesInspector>;
+} satisfies Meta<typeof ChangesInspectorStory>;
 
 export default meta;
 
@@ -98,7 +98,7 @@ export const HoldsNoRowsWithoutPullRequests: Story = {
 
 // With nothing changed in the Checkout the sheet still shows the PRs, and no Checkout totals.
 export const ShowsPullRequestsWithNoCheckoutChanges: Story = {
-  args: { catalog: noChanges },
+  args: { changes: noChanges },
   play: async () => {
     await settleLayout('phone');
     await expect(

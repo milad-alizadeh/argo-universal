@@ -36,10 +36,10 @@ const readAgain = async (test: PluginTest): Promise<void> => {
   });
 };
 
-// GitHub's slow answer takes real time; the Slot's 1.5 s budget runs on the Plugin clock, so the test moves it past.
-const slowGithubMs = 2_000;
+// GitHub's slow answer takes real time; the Engine's Slot budget runs on the test clock.
+const slowGithubMs = 2_600;
 
-const pastSlotBudgetMs = 1_600;
+const pastSlotBudgetMs = 2_001;
 
 // Real time for the slow answer to land and the Slot to draw again.
 const landedMs = slowGithubMs + 1_000;

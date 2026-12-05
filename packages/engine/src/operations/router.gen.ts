@@ -1176,6 +1176,17 @@ export function generatedOperations(runner: OperationRunner) {
             connectionSignal: ctx.connection.signal,
           }),
         ),
+      lease: authenticatedAppProcedure
+        .input(operations['simulator.lease'].params)
+        .output(operations['simulator.lease'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.lease',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+          }),
+        ),
       status: publicProcedure
         .input(operations['simulator.status'].params)
         .output(operations['simulator.status'].result)

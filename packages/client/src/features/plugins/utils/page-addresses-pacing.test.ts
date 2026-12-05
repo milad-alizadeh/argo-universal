@@ -59,7 +59,7 @@ it('draws a tree again on the interval its answer names while on screen, naming 
   expect(cache.server.requests).toHaveLength(2);
 });
 
-it('keeps the clock through a failed draw', async () => {
+it('keeps the last tree and the clock through a failed background draw and revisit', async () => {
   fakeIntervals();
 
   const cache = cacheOverMemory();
@@ -69,18 +69,25 @@ it('keeps the clock through a failed draw', async () => {
   const screen = onScreen(cache, issues);
 
   await settled();
+  const first = screen.answer();
   cache.server.failing = 'GitHub refused the read';
   await after(interval);
-  expect(screen.answer()).toEqual({
-    ok: false,
-    error: 'GitHub refused the read',
-    every: interval,
-  });
-  cache.server.failing = undefined;
-  await after(interval);
-  expect(kept(screen.answer()).every).toBe(interval);
-  expect(cache.server.requests).toHaveLength(3);
+  expect(screen.error()?.message).toBe('GitHub refused the read');
+  expect(screen.answer()).toBe(first);
   screen.leave();
+
+  cache.server.hold();
+  const revisit = onScreen(cache, issues);
+  expect(revisit.answer()).toBe(first);
+  cache.server.release();
+  await settled();
+
+  cache.server.failing = undefined;
+  cache.server.write();
+  await after(interval);
+  expect(rowsOf(revisit.answer())[0]?.props.edition).toBe(1);
+  expect(cache.server.requests).toHaveLength(4);
+  revisit.leave();
 });
 
 it('draws a live tree only from its subscription, which builds on the tree kept', async () => {
@@ -152,9 +159,11 @@ it('keeps why a live page failed and draws it again, so a Plugin that ran again 
   const screen = onScreen(cache, issues);
 
   await settled();
+  const first = kept(screen.answer());
   cache.addresses.followLive(issues, () => null);
   cache.live.send({ kind: 'failed', error: 'Plugin stopped' });
-  expect(screen.answer()).toEqual({ ok: false, error: 'Plugin stopped' });
+  expect(kept(screen.answer()).root).toBe(first.root);
+  expect(screen.answer()?.liveFailure).toBe('Plugin stopped');
   await settled();
   expect(cache.server.requests).toHaveLength(2);
   expect(kept(screen.answer()).live).toBe(true);

@@ -3,7 +3,7 @@ set -euo pipefail
 
 source_dir=$(cd "$(dirname "$0")" && pwd)
 : "${ARGO_IOS_APP:?Set ARGO_IOS_APP to a Debug simulator build of Argo.app}"
-: "${ARGO_IOS_SIMULATOR:?Set ARGO_IOS_SIMULATOR to the UDID of a dedicated simulator}"
+: "${ARGO_IOS_SIMULATOR:?Set ARGO_IOS_SIMULATOR to the UDID simulator.lease returns}"
 : "${ARGO_METRO_URL:?Set ARGO_METRO_URL to the Expo Run URL}"
 test -d "$ARGO_IOS_APP"
 

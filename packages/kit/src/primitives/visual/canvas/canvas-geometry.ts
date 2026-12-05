@@ -5,8 +5,6 @@ export const drawingOrigin = (props: { x?: number; y?: number }): Point => ({
   y: props.y ?? 0,
 });
 
-export const emptyBounds: Bounds = { x: 0, y: 0, width: 0, height: 0 };
-
 export const rectCorners = ({
   width,
   height,

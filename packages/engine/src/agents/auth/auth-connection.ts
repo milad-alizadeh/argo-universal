@@ -4,7 +4,9 @@ import type {
   AgentAuthSubject,
   AgentAuthTerminalFrame,
   AgentAuthTerminalInput,
+  AgentAuthTerminalSubscribe,
 } from '@repo/contracts';
+import { tracked, type TrackedEnvelope } from '@trpc/server';
 import type { AgentsRouterDeps } from '../router';
 import {
   authenticationLaunch,
@@ -95,6 +97,23 @@ export const readAuthTerminal = async (
 ): Promise<AgentAuthTerminalFrame> =>
   (await existingAuthentication(deps, subject))?.readTerminal(cursor) ??
   closedTerminal;
+
+export async function* watchAuthTerminal(
+  deps: AgentsRouterDeps,
+  input: AgentAuthTerminalSubscribe,
+  signal: AbortSignal,
+): AsyncGenerator<TrackedEnvelope<AgentAuthTerminalFrame>> {
+  const auth = await existingAuthentication(deps, input);
+
+  if (signal.aborted) return;
+
+  const frames = auth?.watchTerminal(
+    input.lastEventId ?? input.cursor,
+    signal,
+  ) ?? [closedTerminal];
+
+  for await (const frame of frames) yield tracked(String(frame.cursor), frame);
+}
 
 export const writeAuthTerminal = async (
   deps: AgentsRouterDeps,

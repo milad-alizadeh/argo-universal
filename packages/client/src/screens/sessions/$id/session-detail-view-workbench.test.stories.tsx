@@ -3,8 +3,9 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { userEvent as browserUser } from 'vitest/browser';
+import { useChangesStory } from '../../../features/changes/view/changes-story.mocks';
 import { sampleWorkbenchSlide } from '../../../features/frame/scaffold/scaffold-workbench-motion.test.mocks';
-import { fewChanges, useMemoryChanges } from './session-changes.test.mocks';
+import { fewChanges } from './session-changes.test.mocks';
 import type { SessionDetailViewProps } from './session-detail-view';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import {
@@ -257,9 +258,9 @@ export const PullRequestsStayOutOfInspector: Story = {
   },
 };
 
-// The Session page with its changed files read from an in-memory Server.
+// The Session page with its changed files supplied as view props.
 function WithChangedFiles(view: SessionDetailViewProps): JSX.Element {
-  const changes = useMemoryChanges(fewChanges);
+  const changes = useChangesStory(fewChanges);
 
   return (
     <FramedSessionPreview

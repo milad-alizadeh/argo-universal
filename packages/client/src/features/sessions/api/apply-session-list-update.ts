@@ -12,79 +12,134 @@ import type {
   QueryFilters,
 } from '@tanstack/react-query';
 import { z } from 'zod';
+import { createCoalescedRefetch } from './coalesced-refetch';
 import { withoutSessionRows } from './drop-session-list-rows';
+import { refreshSessionList } from './refresh-session-list';
 
 type ListPages = InfiniteData<SessionListOutput, unknown>;
 
 type Outcome = 'asks' | 'placed' | 'unaffected';
 
-const keyedInput = z.object({ input: SessionListInput.default({}) });
+type ListContext = {
+  query: Query;
+  input: SessionListInput;
+  shown: boolean;
+  fetching: boolean;
+};
+
+const keyedInput = z.object({ input: SessionListInput.optional() });
+
+// A burst retains the affected queries until the next refresh, without expanding it to the entire procedure.
+export function createSessionListUpdater(
+  client: QueryClient,
+  list: QueryFilters,
+): (update: SessionListUpdate) => void {
+  const pending = new Set<Query>();
+
+  const refetch = createCoalescedRefetch(() => {
+    const batch = new Set(pending);
+
+    pending.clear();
+
+    return refreshSessionList(client, {
+      ...list,
+      predicate: (query) => batch.has(query),
+    });
+  });
+
+  return (update) => {
+    for (const query of applySessionListUpdate(client, list, update))
+      pending.add(query);
+
+    if (pending.size) refetch();
+  };
+}
 
 /*
  * Applies a live update to the pages the list already holds, and says whether the Server must be asked again.
  * A changed row the list already shows is replaced where it sits, so a Session streaming for a minute costs no request.
  * A matching new row inside the loaded range also appears immediately. A fresh read reconciles page boundaries, removals and filter changes.
- * Pages order by creation, which no update changes, so a row older than the last loaded page is not in the list yet and asks nothing.
+ * Pages order by creation, which no update changes, so an older row asks nothing unless a pending read might bring it in.
  */
 export function applySessionListUpdate(
   client: QueryClient,
   list: QueryFilters,
   update: SessionListUpdate,
-): boolean {
-  if (update.type === 'removed') return true;
-
+): Query[] {
   return client
     .getQueryCache()
     .findAll(list)
-    .map((query): Outcome => applyToQuery(client, query, update.session))
-    .includes('asks');
+    .filter((query) => applyToQuery(client, query, update) === 'asks');
 }
 
 function applyToQuery(
   client: QueryClient,
   query: Query,
-  session: SessionInfo,
+  update: SessionListUpdate,
 ): Outcome {
+  const input = keyedInput.safeParse(query.queryKey.at(-1)).data?.input ?? {};
+
+  const sessionId =
+    update.type === 'removed' ? update.sessionId : update.session.sessionId;
+
+  if (input.sessionId !== undefined && input.sessionId !== sessionId)
+    return 'unaffected';
+
   const data = client.getQueryData<ListPages | SessionListOutput>(
     query.queryKey,
   );
 
-  if (!data) return 'unaffected';
+  const pages = data && ('pages' in data ? data.pages : [data]);
 
-  // tRPC puts the input descriptor last, after the Server prefix and procedure path.
-  const input = keyedInput.safeParse(query.queryKey.at(-1)).data?.input;
+  const context = {
+    query,
+    input,
+    shown:
+      pages?.some((page) =>
+        page.sessions.some((row) => row.sessionId === sessionId),
+      ) ?? false,
+    fetching: query.state.fetchStatus !== 'idle',
+  };
 
-  if (!input) return 'asks';
+  if (update.type === 'removed') {
+    // An unloaded removal can still change the last page's next cursor.
+    return context.shown || context.fetching || pages?.at(-1)?.nextCursor
+      ? 'asks'
+      : 'unaffected';
+  }
 
-  // A Plugin row asks for one Session. Events for other Sessions cannot affect it.
-  if (!('pages' in data))
-    return input.sessionId !== undefined &&
-      input.sessionId !== session.sessionId
-      ? 'unaffected'
-      : 'asks';
+  return data && 'pages' in data
+    ? applyToPages(client, { ...context, data }, update.session)
+    : ordinaryOutcome(context, update.session, data !== undefined);
+}
 
-  return applyToPages(client, { query, data, input }, session);
+function ordinaryOutcome(
+  { input, shown, fetching }: ListContext,
+  session: SessionInfo,
+  loaded: boolean,
+): Outcome {
+  // A slow answer may have been read while the row still matched a filter.
+  return shown ||
+    (loaded && matches(session, input)) ||
+    (fetching && matchesListScope(session, input))
+    ? 'asks'
+    : 'unaffected';
 }
 
 function applyToPages(
   client: QueryClient,
-  {
-    query,
-    data,
-    input,
-  }: { query: Query; data: ListPages; input: SessionListInput },
+  { query, data, input, shown, fetching }: ListContext & { data: ListPages },
   session: SessionInfo,
 ): Outcome {
-  const shown = isShown(data, session);
-  const belongs = matches(session, input);
+  const matching = matches(session, input);
 
-  if (!belongs && !shown) return 'unaffected';
+  // A pending page may bring in a row that matched before the update.
+  if (!matching && !shown)
+    return fetching && matchesListScope(session, input) ? 'asks' : 'unaffected';
 
-  const outcome = belongs ? matchedOutcome(data, session, shown) : 'asks';
+  const outcome = matching ? matchedOutcome(data, session, shown) : 'asks';
 
-  if (outcome === 'placed') {
-    client.setQueryData(query.queryKey, replaced(data, session));
-  } else if (outcome === 'asks' && (!belongs || input.cursor === undefined)) {
+  if (outcome === 'asks' && (!matching || input.cursor === undefined)) {
     // An older in-flight read could otherwise replace the pages before the reconciliation runs.
     void client.cancelQueries(
       { queryKey: query.queryKey, exact: true },
@@ -92,11 +147,15 @@ function applyToPages(
     );
     client.setQueryData(
       query.queryKey,
-      belongs ? inserted(data, session) : removed(data, session.sessionId),
+      matching ? inserted(data, session) : removed(data, session.sessionId),
     );
   }
 
-  return outcome;
+  if (outcome === 'placed')
+    client.setQueryData(query.queryKey, replaced(data, session));
+
+  // Even for an older row, a pending page may answer from before the update.
+  return fetching ? 'asks' : outcome;
 }
 
 function removed(data: ListPages, sessionId: string): ListPages {
@@ -116,12 +175,6 @@ function matchedOutcome(
   if (shown) return 'placed';
 
   return isLoaded(data, session) ? 'asks' : 'unaffected';
-}
-
-function isShown(data: ListPages, session: SessionInfo): boolean {
-  return data.pages.some((page): boolean =>
-    page.sessions.some((row): boolean => row.sessionId === session.sessionId),
-  );
 }
 
 function replaced(data: ListPages, session: SessionInfo): ListPages {
@@ -184,13 +237,19 @@ function creationOrder(session: SessionInfo, end: SessionInfo): number {
 
 type Filter = (session: SessionInfo, input: SessionListInput) => boolean;
 
-// The Server's own filters, which the list applies to a row before it pages.
+// The Server filters a list to its Project and task scope before applying mutable row filters.
+function matchesListScope(
+  session: SessionInfo,
+  input: SessionListInput,
+): boolean {
+  return (
+    (input.projectId === undefined || session.projectId === input.projectId) &&
+    matchesTaskSessions(session, input)
+  );
+}
+
 const filters: readonly Filter[] = [
-  matchesTaskSessions,
-  (session, { projectId }): boolean =>
-    projectId === undefined || session.projectId === projectId,
-  (session, { sessionId }): boolean =>
-    sessionId === undefined || session.sessionId === sessionId,
+  matchesListScope,
   (session, { archived }): boolean =>
     archived === undefined || (session.archivedAt !== null) === archived,
   (session, { query }): boolean =>

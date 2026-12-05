@@ -32,12 +32,18 @@ export class RuntimePlugin {
   private buildEvents(
     input: Pick<RuntimePluginInput, 'rebuilt'>,
   ): BundleCallbacks {
+    let initial = true;
+
     return {
       loaded: (source, version) => {
-        input.rebuilt?.();
+        input.rebuilt?.(initial);
+        initial = false;
         this.actor.send({ type: 'build.loaded', source, version });
       },
-      failed: (error) => this.actor.send({ type: 'build.failed', error }),
+      failed: (error) => {
+        initial = false;
+        this.actor.send({ type: 'build.failed', error });
+      },
     };
   }
 

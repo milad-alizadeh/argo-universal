@@ -9,6 +9,7 @@ import {
   type HostedPreview,
 } from './feed-media-context';
 import { useBlobRefSource, useBlobRefUri } from './use-blob-uri';
+import { useLinkPreviewQuery } from './use-link-preview-query';
 
 // The Session whose Checkout a named file is read from.
 const MediaSessionContext = createContext('');
@@ -60,20 +61,10 @@ function useMessageImage(
   return query.isError ? null : query.data;
 }
 
-// How long a video site's title and poster stand before the Server is asked again.
-const previewStaleMs = 300_000;
-
 function useHostedPreview(href: string | undefined): HostedPreview | undefined {
-  const trpc = useTRPC();
+  const { data, loading } = useLinkPreviewQuery(href);
 
-  const query = useQuery({
-    ...trpc.linkPreview.get.queryOptions(href ? { href } : skipToken),
-    staleTime: previewStaleMs,
-    retry: false,
-  });
-
-  if (query.isPending && query.fetchStatus !== 'idle') return undefined;
-  const data = query.data;
+  if (loading) return undefined;
 
   return data?.kind === 'web' ? { title: data.title, image: data.image } : {};
 }

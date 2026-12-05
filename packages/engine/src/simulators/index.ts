@@ -9,6 +9,7 @@ import {
 import { IdbCompanions } from './idb-companion';
 import { nativeToolchain } from './native-toolchain';
 import { simctlBuildHost, simctlHost } from './simctl-host';
+import { localPool } from './simctl-pool-host';
 import type { SimulatorsInput } from './simulator-ports';
 import { Simulators } from './simulators';
 
@@ -66,10 +67,10 @@ async function holdsApp(
 }
 
 // The Simulators of this Server Device, over its own Xcode and Homebrew's idb_companion unless told otherwise.
-export const createSimulators = (
+const simulatorsOf = (
   runs: Runs,
   home: string,
-  ports: SimulatorPorts = {},
+  ports: SimulatorPorts,
 ): Simulators =>
   new Simulators({
     host: simctlHost,
@@ -112,3 +113,21 @@ export const createSimulators = (
     },
     ...ports,
   });
+
+/*
+ * The Simulator Pool (ADR-0074) is this Mac's own unless a test gives its own devices, so a fake device list never meets a
+ * real pool.
+ */
+export function createSimulators(
+  runs: Runs,
+  home: string,
+  ports: SimulatorPorts = {},
+): Simulators {
+  const pooled = ports.host === undefined && !('pool' in ports);
+
+  return simulatorsOf(
+    runs,
+    home,
+    pooled ? { ...localPool(home), ...ports } : ports,
+  );
+}

@@ -103,7 +103,8 @@ export class RuntimePlugins {
       entry: location.entry,
       host,
       log,
-      ...builds,
+      watch: builds.watch,
+      rebuilt: (initial) => builds.rebuilt(location.entry.pluginId, initial),
       clockStart,
       deferReload: () => this.turnsRunning,
       grant: (plugin, generation) =>

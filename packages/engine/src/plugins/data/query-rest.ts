@@ -46,6 +46,11 @@ export class QueryRest {
     return this.services.now() < this.until;
   }
 
+  // A reader can arrive during a rest that started without anyone waiting.
+  wakeWhenRested(): void {
+    if (this.resting && !this.cancelTimer) this.wake(true);
+  }
+
   // A read begins: a limit it runs into is one that was touched from now on.
   began(): void {
     this.since = this.services.now();

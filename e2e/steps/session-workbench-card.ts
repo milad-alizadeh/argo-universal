@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect } from '../fixtures';
 import { requests } from './agent-requests';
 import { Given, Then, When } from './fixtures';
+import { openPhoneWorkbench } from './frame';
 import { openHeaderMenu } from './session-header-menu';
 
 // The fixture Plugins' cards in the Workbench column, keyed by the Plugin and the card each declares.
@@ -110,5 +111,81 @@ Then(
           requests(app.requestLogPath, 'session/prompt').at(-1)?.params?.prompt,
       )
       .toEqual(expect.arrayContaining([createPullRequestPrompt]));
+  },
+);
+
+const workbenchSheet = (page: Page): Locator =>
+  page.getByRole('dialog', { name: 'Workbench', exact: true });
+
+When('I open the phone Workbench', async ({ page }): Promise<void> => {
+  await openPhoneWorkbench(page);
+});
+
+const liveCounterSummary = 'Live Counter summary';
+
+Then(
+  'the Counter card shows its live summary',
+  async ({ page }): Promise<void> => {
+    await expect(
+      cardOf(page, 'Counter card').getByText(liveCounterSummary, {
+        exact: true,
+      }),
+    ).toBeVisible();
+  },
+);
+
+// The kit's section draws a visible divider between each separately framed row.
+async function counterRowsAreSeparated(sheet: Locator): Promise<boolean> {
+  const summary = await sheet
+    .getByRole('link', { name: liveCounterSummary })
+    .boundingBox();
+
+  const context = await sheet
+    .getByRole('link', { name: /^Card for Session / })
+    .boundingBox();
+
+  if (!summary || !context) return false;
+
+  return sheet.getByRole('separator').evaluateAll(
+    (separators, [first, second]) =>
+      first.height === second.height &&
+      separators.some((separator) => {
+        const divider = separator.getBoundingClientRect();
+
+        return (
+          divider.top >= first.y + first.height && divider.bottom <= second.y
+        );
+      }),
+    [summary, context] as const,
+  );
+}
+
+Then(
+  'the phone Workbench gives each Counter row its own frame and separator',
+  async ({ page }): Promise<void> => {
+    const sheet = workbenchSheet(page);
+
+    await expect(
+      sheet.getByRole('link', { name: /^Card for Session / }),
+    ).toBeVisible();
+    await expect.poll(() => counterRowsAreSeparated(sheet)).toBe(true);
+  },
+);
+
+When(
+  'I open the live Counter summary in the Workbench sheet',
+  async ({ page }): Promise<void> => {
+    await workbenchSheet(page)
+      .getByRole('link', { name: liveCounterSummary, exact: true })
+      .click();
+  },
+);
+
+Then(
+  'the phone Workbench shows the full Counter card',
+  async ({ page }): Promise<void> => {
+    await expect(
+      page.getByText('Counter card in full', { exact: true }),
+    ).toBeVisible();
   },
 );

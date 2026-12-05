@@ -62,6 +62,16 @@ export interface CheckoutApps {
   find: (checkout: RunCheckout) => Promise<CheckoutApp | undefined>;
 }
 
+// The Simulator Pool as the Simulators use it (ADR-0074).
+export interface DevicePool {
+  lease: (checkout: RunCheckout) => Promise<string>;
+  leased: (checkout: RunCheckout) => Promise<string | undefined>;
+  holder: (udid: string) => Promise<RunCheckout | undefined>;
+  owns: (udid: string) => Promise<boolean>;
+  release: (checkout: RunCheckout) => Promise<string | undefined>;
+  sweep: (busy: (checkout: RunCheckout) => boolean) => Promise<void>;
+}
+
 export interface SimulatorsInput {
   host: SimulatorHost;
   companions: DeviceCompanions;
@@ -70,4 +80,8 @@ export interface SimulatorsInput {
   retryMs?: number;
   // The toolchain Play builds and opens a development build with; without it a development build only opens.
   play?: PlayPorts;
+  // Lends a device to a Checkout that names none; without it the first booted iPhone opens, as before the pool.
+  pool?: DevicePool;
+  // How often the pool is swept; the first sweep runs this long after the Simulators start. None without a pool.
+  sweepMs?: number;
 }

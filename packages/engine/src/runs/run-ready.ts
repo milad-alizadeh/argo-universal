@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { RunConfigurationStatus, RunStartResult } from '@repo/contracts';
+import { waitForTerminalExit } from '../lib/terminal-match';
 import type { LiveRun } from './live-run';
-import type { RunConfiguration } from './run-configurations';
 import { readRunOutputTail } from './run-output';
 import { portListening } from './run-ports';
 
@@ -12,11 +12,13 @@ export async function awaitReady(
   run: LiveRun,
   timeoutMs: number,
 ): Promise<RunStartResult> {
+  const deadline = new AbortController();
+
   const outcome = await Promise.race([
     run.whenReady().then((): 'ready' => 'ready'),
     run.whenEnded().then((): 'ended' => 'ended'),
-    delay(timeoutMs).then((): 'timeout' => 'timeout'),
-  ]);
+    delay(timeoutMs, 'timeout' as const, { signal: deadline.signal }),
+  ]).finally(() => deadline.abort());
 
   const { record } = run;
 
@@ -43,21 +45,29 @@ export async function awaitReady(
 
 const readyPollMs = 100;
 
-// A Run Configuration with no `ready` is ready once its port listens.
-const readyPattern = ({ ready }: RunConfiguration): RegExp | undefined =>
-  ready && 'pattern' in ready ? new RegExp(ready.pattern, 'u') : undefined;
-
 export async function watchReadiness(
   run: LiveRun,
   current: () => boolean,
   markReady: () => Promise<void>,
 ): Promise<void> {
-  const pattern = readyPattern(run.configuration);
+  const matched = run.whenOutputMatches();
 
+  if (matched) {
+    const settled = new AbortController();
+
+    await Promise.race([
+      matched.then(() => waitForTerminalExit(settled.signal)),
+      run.whenEnded(),
+    ]).finally(() => settled.abort());
+
+    if (current() && !run.whenReleased()) await markReady();
+
+    return;
+  }
+
+  // A Run Configuration with no output pattern is ready once its port listens.
   while (current() && !run.whenReleased()) {
-    const ready = pattern
-      ? run.matches(pattern)
-      : await portListening(run.record.port);
+    const ready = await portListening(run.record.port);
 
     if (ready && current() && !run.whenReleased()) return markReady();
     await delay(readyPollMs);

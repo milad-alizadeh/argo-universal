@@ -12,6 +12,7 @@ import {
 } from './github-fixture-data';
 import { childNumber, parentNumber } from './github-issue-nodes';
 import { githubOutage, type GitHubOutage } from './github-outage';
+import { parseJson, pick } from './json';
 
 const slowRefusalMs = 1000;
 
@@ -35,6 +36,7 @@ export type GitHubFixture = FixtureServices & {
   accepted: Set<string>;
   graphqlCalls: () => FixtureRequest[];
   closeIssue: (number: number) => void;
+  keepIssueEdits: () => void;
   delayIssues: (ms: number) => void;
   down: GitHubOutage['down'];
 };
@@ -42,9 +44,15 @@ export type GitHubFixture = FixtureServices & {
 const sleep = (ms: number): Promise<void> =>
   new Promise((done) => setTimeout(done, ms));
 
-async function patch(request: FixtureRequest): Promise<FixtureAnswer> {
-  if (!request.path.endsWith(`/issues/${childNumber}`))
+async function patch(
+  request: FixtureRequest,
+  state: State,
+): Promise<FixtureAnswer> {
+  if (!request.path.endsWith(`/issues/${childNumber}`)) {
+    if (state.keepIssueEdits) saveIssueStatus(state, request.body);
+
     return answer(JSON.stringify({ number: parentNumber }));
+  }
 
   // Slow enough for the App to draw the new status before it rolls back.
   await sleep(slowRefusalMs);
@@ -53,6 +61,14 @@ async function patch(request: FixtureRequest): Promise<FixtureAnswer> {
     JSON.stringify({ message: 'Could not close the issue.' }),
     unprocessable,
   );
+}
+
+function saveIssueStatus(state: State, body: string): void {
+  const status = pick(parseJson(body), 'state');
+
+  if (status === 'closed') state.closedIssues.add(parentNumber);
+
+  if (status === 'open') state.closedIssues.delete(parentNumber);
 }
 
 // Who a token signs in: the second token is another person.
@@ -65,16 +81,22 @@ const userAnswer = (request: FixtureRequest): FixtureAnswer =>
 
 function api(
   request: FixtureRequest,
-  closedIssues: ReadonlySet<number>,
+  state: State,
 ): FixtureAnswer | Promise<FixtureAnswer> {
   if (request.path === '/user') return userAnswer(request);
 
-  if (request.method === 'PATCH') return patch(request);
+  if (request.method === 'PATCH') return patch(request, state);
 
-  return answer(graphqlAnswer(request, closedIssues));
+  return answer(graphqlAnswer(request, state.closedIssues));
 }
 
-type State = { replies: PollReply[]; polled: number; issueDelay: number };
+type State = {
+  replies: PollReply[];
+  polled: number;
+  issueDelay: number;
+  closedIssues: Set<number>;
+  keepIssueEdits: boolean;
+};
 
 const deviceCode = (): FixtureAnswer =>
   answer(
@@ -109,24 +131,24 @@ const missingUserAgent = (): FixtureAnswer =>
 const apiWithToken = (
   accepted: Set<string>,
   request: FixtureRequest,
-  closedIssues: ReadonlySet<number>,
+  state: State,
 ): FixtureAnswer | Promise<FixtureAnswer> => {
   // GitHub's API refuses a request with no User-Agent before it looks at the token.
   if (!request.headers['user-agent']) return missingUserAgent();
 
   return accepted.has(tokenOf(request))
-    ? api(request, closedIssues)
+    ? api(request, state)
     : answer(JSON.stringify({ message: 'Bad credentials' }), unauthorized);
 };
 
 const handle =
-  (state: State, accepted: Set<string>, closedIssues: ReadonlySet<number>) =>
+  (state: State, accepted: Set<string>) =>
   async (request: FixtureRequest): Promise<FixtureAnswer> => {
     if (request.body.includes('issue(number:')) await sleep(state.issueDelay);
 
     return request.host === 'github.com'
       ? githubCom(state, request)
-      : apiWithToken(accepted, request, closedIssues);
+      : apiWithToken(accepted, request, state);
   };
 
 /*
@@ -138,35 +160,38 @@ export async function githubFixture(): Promise<GitHubFixture> {
     replies: [{ access_token: 'token-1' }],
     polled: 0,
     issueDelay: 0,
+    closedIssues: new Set(),
+    keepIssueEdits: false,
   };
 
   const accepted = new Set(['token-1', 'token-2']);
-  const closedIssues = new Set<number>();
 
   const outage = githubOutage();
-  const handler = outage.around(handle(state, accepted, closedIssues));
+  const handler = outage.around(handle(state, accepted));
   const services = await fixtureServices(handler);
 
-  return fixtureControls({ services, state, accepted, closedIssues, outage });
+  return fixtureControls({ services, state, accepted, outage });
 }
 
 type FixtureState = {
   services: FixtureServices;
   state: State;
   accepted: Set<string>;
-  closedIssues: Set<number>;
   outage: GitHubOutage;
 };
 
 function fixtureControls(input: FixtureState): GitHubFixture {
-  const { services, state, accepted, closedIssues, outage } = input;
+  const { services, state, accepted, outage } = input;
 
   return {
     ...services,
     script: scripted(state),
     accepted,
     delayIssues: delaying(state),
-    closeIssue: (number) => void closedIssues.add(number),
+    closeIssue: (number) => void state.closedIssues.add(number),
+    keepIssueEdits: () => {
+      state.keepIssueEdits = true;
+    },
     down: outage.down,
     graphqlCalls: () =>
       services.requests.filter(({ path }) => path === '/graphql'),

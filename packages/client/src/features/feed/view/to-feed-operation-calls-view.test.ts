@@ -11,6 +11,7 @@ import { recordedAcpContent } from '../../../lib/product/acp-feed-content.mocks'
 import { call } from './feed-row-facts.mocks';
 import { mcpToolIdentity } from './mcp-tool-call';
 import type { OperationParams } from './operation-call';
+import { recordedClaudeOperationIdentity } from './operation-call.mocks';
 import { toFeedView } from './to-feed-view';
 
 const { snapshot } = recordedAcpContent('agent-1');
@@ -101,6 +102,19 @@ it.each([
       engineCall(2, second, 5),
     ]),
   ).toEqual([engineIds]);
+});
+
+it('pairs the stored Claude MCP name with the Engine Operation', () => {
+  const params = { ...first, server: 'remote-server' };
+
+  const agent = {
+    ...agentCall(1, params, 1),
+    ...recordedClaudeOperationIdentity,
+  };
+
+  const engine = engineCall(1, params, 2);
+
+  expect(calledRowIds([agent, engine])).toEqual([[engine.id]]);
 });
 
 it('matches params whatever their key order', () => {

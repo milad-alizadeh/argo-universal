@@ -89,6 +89,16 @@ const runs: ArgoInstruction = {
     'Background commands remain fine for one-off work such as builds and test runs.',
 };
 
+// Agents made a Simulator per task with `simctl create` and never deleted it: 281 GB on one Mac (ADR-0074).
+const simulators: ArgoInstruction = {
+  name: 'Simulators',
+  text:
+    "Never create, clone or delete an iOS Simulator device yourself. To get one, run simulator.lease through the operation_run tool of the Argo MCP server with this Session's sessionId; " +
+    'it returns the UDID of a device Argo lends this Checkout, the same one each time, and you use that UDID for simctl, xcodebuild and recordings. ' +
+    'Run it again before each use. Argo clears the device and takes it back when the Session is archived, its app Run stops, or it sits idle, so never keep anything on it you need later. ' +
+    'To open the app on it, use simulator.play.',
+};
+
 // `gh pr create` leaves a pull request unattached, so the Agent attaches it itself.
 const pullRequests: ArgoInstruction = {
   name: 'Pull requests',
@@ -120,6 +130,7 @@ export const argoInstructions: readonly ArgoInstruction[] = [
   diagrams,
   charts,
   runs,
+  simulators,
   pullRequests,
   usageLimits,
 ];

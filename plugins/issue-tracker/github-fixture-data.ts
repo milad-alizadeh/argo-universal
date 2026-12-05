@@ -1,5 +1,10 @@
 import type { FixtureAnswer, FixtureRequest } from '@argo/plugin-kit/testing';
-import { childIssue, childNumber, parentIssue } from './github-issue-nodes';
+import {
+  childIssue,
+  childNumber,
+  parentIssue,
+  parentNumber,
+} from './github-issue-nodes';
 import { tiedSearch } from './github-paging-fixture';
 import { isObject, parseJson, pick, type Json, type JsonObject } from './json';
 
@@ -97,20 +102,27 @@ const issuesData = (
   });
 
 // A search names the second person's Issues as the single read does, so a list's rows seed the same title.
-const searchData = (variables: JsonObject, token: string): string => {
+const searchData = (
+  variables: JsonObject,
+  token: string,
+  closedIssues: ReadonlySet<number>,
+): string => {
   const query = textOf(variables.query);
 
   if (query.includes('assignee:@me')) return tiedSearch(variables.after);
 
-  const closed = query.includes('is:closed');
+  const state = query.includes('is:closed') ? 'CLOSED' : 'OPEN';
 
-  const nodes = [parentIssue(), childIssue()].map((node) =>
-    titledFor(node, token),
-  );
+  const nodes = [parentNumber, childNumber]
+    .values()
+    .map((number) => issueNode(number, closedIssues))
+    .filter((node) => node.state === state)
+    .map((node) => titledFor(node, token))
+    .toArray();
 
   return JSON.stringify({
     search: {
-      nodes: closed ? [] : nodes,
+      nodes,
       pageInfo: { hasNextPage: false, endCursor: null },
     },
   });
@@ -143,7 +155,7 @@ function dataOf(
 
   return (
     issuesAnswer(request, closedIssues) ??
-    searchData(variables, tokenOf(request))
+    searchData(variables, tokenOf(request), closedIssues)
   );
 }
 
