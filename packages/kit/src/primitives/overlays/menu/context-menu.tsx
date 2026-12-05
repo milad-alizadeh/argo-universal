@@ -74,7 +74,7 @@ function ContextMenuTrigger(props: ContextMenuProps): ReactElement {
 const contentClassName = cn(
   menuContentClassName,
   'min-w-65',
-  'web:animate-in web:fade-in-0 web:zoom-in-95 web:max-h-(--radix-context-menu-content-available-height) web:overflow-y-auto web:origin-(--radix-context-menu-content-transform-origin) web:cursor-default',
+  'web:animate-in web:fade-in-0 web:slide-in-from-top-1 web:max-h-(--radix-context-menu-content-available-height) web:overflow-y-auto web:origin-(--radix-context-menu-content-transform-origin) web:cursor-default',
 );
 
 interface ChosenAction {
