@@ -76,7 +76,7 @@ export interface DevicePool {
 }
 
 // How a Checkout that leases a device is named in the device list.
-export interface HolderName {
+interface HolderName {
   project: string;
   // The Checkout's latest open Session, if it has a title.
   session: string | null;

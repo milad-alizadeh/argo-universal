@@ -12,7 +12,7 @@ export function deviceTitle({
 }
 
 // The dot's look: solid for the device this Checkout leases, a ring for another Checkout's, none for the rest.
-export type DeviceMark = 'current' | 'other' | 'none';
+type DeviceMark = 'current' | 'other' | 'none';
 
 export interface DeviceRow {
   // The menu keys its rows by this, so it is the UDID: two devices can share a title.
