@@ -1,3 +1,4 @@
+export type { PhoneNotificationPresenter } from './features/notifications/use-delivery';
 export type { DesktopBridge } from '@repo/contracts';
 
 export { useConnection } from '#features/connection';
@@ -96,6 +97,7 @@ export { Toaster } from '@repo/kit/primitives/overlays/toast';
 export {
   type FirstPage,
   NavigationProvider,
+  sessionHref,
 } from '#lib/product/navigation/navigation';
 
 export {

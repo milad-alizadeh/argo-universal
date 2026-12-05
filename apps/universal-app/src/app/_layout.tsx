@@ -30,6 +30,7 @@ import {
   voiceGlowBenchmarkMode,
 } from '@/lib/voice-glow-benchmark';
 import { useWindowBackground } from '@/lib/window-background';
+import { usePhoneNotifications } from '@/navigation/phone-notifications';
 import { RootNavigationHost } from '@/navigation/root-navigation-host';
 import { sessionRelaunch } from '@/navigation/session-relaunch';
 
@@ -125,11 +126,13 @@ function ThemedApp(): React.JSX.Element {
 }
 
 function RootNavigator(): React.JSX.Element {
+  const presentOnPhone = usePhoneNotifications();
+
   return (
     <NavigationProvider>
       <RootNavigationHost />
       {Platform.OS === 'ios' && <SessionRelaunchRecorder />}
-      <AppServerListeners />
+      <AppServerListeners presentOnPhone={presentOnPhone} />
     </NavigationProvider>
   );
 }

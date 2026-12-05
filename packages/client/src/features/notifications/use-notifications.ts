@@ -9,11 +9,17 @@ import {
 import type { Navigate } from '#lib/product/navigation/navigation';
 import { NotificationConsumer } from './notification-consumer';
 import { supportsDesktopNotifications } from './show-desktop-notification';
-import { useNotificationDelivery } from './use-delivery';
+import {
+  type PhoneNotificationPresenter,
+  useNotificationDelivery,
+} from './use-delivery';
 
-function useConsumer(navigate: Navigate): NotificationConsumer {
+function useConsumer(
+  navigate: Navigate,
+  presentOnPhone?: PhoneNotificationPresenter,
+): NotificationConsumer {
   const client = useTRPCClient();
-  const deliver = useNotificationDelivery(navigate);
+  const deliver = useNotificationDelivery(navigate, presentOnPhone);
 
   return useMemo(
     () => new NotificationConsumer(client, deliver),
@@ -32,12 +38,16 @@ function useConsumerLifetime(consumer: NotificationConsumer): void {
 export function useNotifications(
   sessionId: string | null,
   navigate: Navigate,
+  presentOnPhone?: PhoneNotificationPresenter,
 ): void {
-  const consumer = useConsumer(navigate);
+  const consumer = useConsumer(navigate, presentOnPhone);
   useConsumerLifetime(consumer);
   useConnectionLifetime(consumer);
   useReportedAttention(consumer, sessionId);
-  useNotificationEvents(consumer);
+  useNotificationEvents(
+    consumer,
+    presentOnPhone !== undefined || supportsDesktopNotifications(),
+  );
 }
 
 function useConnectionLifetime(consumer: NotificationConsumer): void {
@@ -54,12 +64,15 @@ function useReportedAttention(
   useEffect(() => consumer.attention(sessionId), [consumer, sessionId]);
 }
 
-function useNotificationEvents(consumer: NotificationConsumer): void {
+function useNotificationEvents(
+  consumer: NotificationConsumer,
+  deliver: boolean,
+): void {
   const trpc = useTRPC();
 
   const subscription = useSubscription({
     ...trpc.notifications.events.subscriptionOptions({
-      deliver: supportsDesktopNotifications(),
+      deliver,
     }),
     onData: (event) => consumer.receive(event),
   });

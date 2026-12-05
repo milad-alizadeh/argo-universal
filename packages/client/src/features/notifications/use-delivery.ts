@@ -4,9 +4,15 @@ import { type Navigate, sessionHref } from '#lib/product/navigation/navigation';
 import { useServerScope } from '#lib/product/server-scope';
 import { showDesktopNotification } from './show-desktop-notification';
 
+export type PhoneNotificationPresenter = (
+  event: NotificationEvent,
+  serverId: string,
+) => Promise<boolean>;
+
 export function useNotificationDelivery(
   navigate: Navigate,
-): (event: NotificationEvent) => boolean {
+  presentOnPhone?: PhoneNotificationPresenter,
+): (event: NotificationEvent) => boolean | Promise<boolean> {
   const { id: serverId } = useServerScope();
   const open = useRef(navigate);
   useEffect(() => {
@@ -15,9 +21,10 @@ export function useNotificationDelivery(
 
   return useCallback(
     (event) =>
+      presentOnPhone?.(event, serverId) ??
       showDesktopNotification(event, (id) =>
         open.current(sessionHref(id, serverId)),
       ),
-    [serverId],
+    [presentOnPhone, serverId],
   );
 }
