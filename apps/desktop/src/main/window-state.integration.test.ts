@@ -8,6 +8,7 @@ import {
   readWindowState,
   saveWindowState,
   windowBounds,
+  windowStartUrl,
 } from './window-state';
 
 it('restores saved normal bounds and maximization from disk', () => {
@@ -64,3 +65,48 @@ it('keeps a window from a disconnected monitor visible on a smaller screen', () 
     ),
   ).toEqual({ x: 0, y: 25, width: 1280, height: 775 });
 });
+
+const startUrl = 'app://app/';
+
+it.each([
+  {
+    name: 'Paired Session',
+    location: 'app://app/sessions/paired-session?server=paired-server%2Bkey%3D',
+    initialUrl:
+      'app://app/sessions/paired-session?server=paired-server%2Bkey%3D',
+  },
+  {
+    name: 'Own Session',
+    location: 'app://app/sessions/own-session?server=server-device',
+    initialUrl: 'app://app/sessions/own-session?server=server-device',
+  },
+  {
+    name: 'new Session draft',
+    location: 'app://app/sessions/new?server=server-device&draft=private',
+    initialUrl: startUrl,
+  },
+  {
+    name: 'foreign URL',
+    location:
+      'https://other.example/sessions/paired-session?server=paired-server',
+    initialUrl: startUrl,
+  },
+])(
+  'starts Expo Router at $initialUrl after quitting on $name',
+  ({ location, initialUrl }) => {
+    const directory = mkdtempSync(join(tmpdir(), 'argo-window-relaunch-'));
+    const file = join(directory, 'window-state.json');
+
+    try {
+      saveWindowState(
+        file,
+        { bounds: { x: 0, y: 0, width: 1400, height: 900 }, maximized: false },
+        { origin: 'app://app', url: location },
+      );
+
+      expect(windowStartUrl(startUrl, readWindowState(file))).toBe(initialUrl);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);
