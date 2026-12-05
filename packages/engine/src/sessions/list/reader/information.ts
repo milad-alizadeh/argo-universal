@@ -7,6 +7,7 @@ import {
 } from '@repo/contracts';
 import { newestRows, readFeedMemory, readQueuedRows } from '../../../feed';
 import type { SessionActorRef } from '../../session-machine';
+import { isSessionWorking } from '../../session-working';
 import { latestTurnOf } from '../../stored-turn';
 import { toSessionInfo, type SessionInfoInput } from '../information';
 import type { SessionListState } from '../state';
@@ -117,7 +118,7 @@ class SessionInformationRead {
   private liveInput(): Pick<SessionInfoInput, 'live' | 'liveRunning' | 'feed'> {
     return {
       live: this.live ? this.live.context : null,
-      liveRunning: this.live?.hasTag('running') ?? false,
+      liveRunning: this.live ? isSessionWorking(this.live) : false,
       feed: this.feed() ?? null,
     };
   }

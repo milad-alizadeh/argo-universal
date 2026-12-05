@@ -4,6 +4,7 @@ import { committedTurnEndings, type CommittedTurnEnding } from '../feed';
 import { createSessionReader, type OpenSessionsActorRef } from '../sessions';
 import type { WriterActorRef, WriterJob } from '../storage';
 import type { NotificationFact } from './facts';
+import { SessionEndings } from './session-endings';
 import { SessionInputNotifications } from './session-inputs';
 
 export interface NotificationSources {
@@ -22,12 +23,16 @@ const excluded = (session: NotificationSession): boolean =>
 export class NotificationSourcesObserver {
   private readonly readSession: ReturnType<typeof createSessionReader>;
   private readonly inputs: SessionInputNotifications;
+  public readonly endings: SessionEndings;
 
   public constructor(
     private readonly sources: NotificationSources,
     private readonly publish: (fact: NotificationFact) => void,
   ) {
     this.readSession = createSessionReader(sources.database);
+    this.endings = new SessionEndings(sources.sessions, (ending) =>
+      this.ending(ending),
+    );
     this.inputs = new SessionInputNotifications(
       sources.sessions,
       (sessionId, input) => this.emit({ ...input, sessionId, title: '' }),
@@ -45,11 +50,12 @@ export class NotificationSourcesObserver {
     return () => {
       stopInputs();
       writer.unsubscribe();
+      this.endings.stop();
     };
   }
 
   private committed(jobs: readonly WriterJob[]): void {
-    for (const ending of committedTurnEndings(jobs)) this.ending(ending);
+    for (const ending of committedTurnEndings(jobs)) this.endings.ended(ending);
   }
 
   private ending({ sessionId, turnId }: CommittedTurnEnding): void {

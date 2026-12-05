@@ -50,6 +50,7 @@ export class Notifications {
   private readonly outbox: ExpoPush;
   private readonly registrations: PushRegistrations;
   private readonly stopSources: () => void;
+  private readonly sources: NotificationSourcesObserver;
   private badges?: SessionBadgeUpdates;
 
   public constructor(private readonly input: NotificationsInput) {
@@ -74,9 +75,10 @@ export class Notifications {
         outbox: this.outbox,
       }),
     );
-    this.stopSources = new NotificationSourcesObserver(input, (fact) =>
+    this.sources = new NotificationSourcesObserver(input, (fact) =>
       this.publish(fact),
-    ).start();
+    );
+    this.stopSources = this.sources.start();
   }
 
   public report(connection: RpcConnection, sessionId: string | null): boolean {
@@ -210,7 +212,7 @@ export class Notifications {
   /** Whether the Session still owes the person this Notification. */
   private stillApplies(notification: NotificationEvent): boolean {
     if (notification.kind === 'turn_ended')
-      return hasUnreadTurnResult(this.input.database, notification);
+      return this.completionApplies(notification);
 
     const session =
       this.input.sessions.getSnapshot().context.sessions[
@@ -225,6 +227,20 @@ export class Notifications {
         (input) => inputRequestKey(input) === key,
       )
     );
+  }
+
+  // A Session that started working again owes its ending once it is idle, unless a newer Turn ends first.
+  private completionApplies(
+    notification: Extract<NotificationEvent, { kind: 'turn_ended' }>,
+  ): boolean {
+    const { sessionId, turnId } = notification;
+
+    if (!this.sources.endings.working(sessionId))
+      return hasUnreadTurnResult(this.input.database, notification);
+    this.recent.delete(notification.id);
+    this.sources.endings.ended({ sessionId, turnId });
+
+    return false;
   }
 
   private remember(id: string): void {

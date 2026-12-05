@@ -484,6 +484,14 @@ const sessionSetup = setup({
 
       return { shells: withShell(context.shells, event.shell) };
     }),
+    endBackgroundGrace: ({ context }): void => {
+      context.acpLifetime.turnStarted();
+    },
+    rememberBackgroundWork: assign(({ event }) => {
+      assertEvent(event, 'agent.backgroundWorkChanged');
+
+      return { backgroundWork: event.ids };
+    }),
     cancelArchiveRequest: assign({ archiveRequested: false }),
     requestArchive: assign(({ event }) => {
       assertEvent(event, 'session.archive');
@@ -1186,6 +1194,7 @@ export const sessionMachine = sessionSetup.createMachine({
     'agent.shellChanged': {
       actions: 'rememberShell',
     },
+    'agent.backgroundWorkChanged': { actions: 'rememberBackgroundWork' },
     // A declared role waits for the next spawn, whatever the Session is doing.
     'session.declareSubagentRole': { actions: 'declareSubagentRole' },
   },
@@ -1545,6 +1554,7 @@ export const sessionMachine = sessionSetup.createMachine({
               tags: ['ready', 'running'],
               entry: [
                 'forgetPromptFailure',
+                'endBackgroundGrace',
                 { type: 'persistTurn', params: toPromptTurn },
               ],
               invoke: {
