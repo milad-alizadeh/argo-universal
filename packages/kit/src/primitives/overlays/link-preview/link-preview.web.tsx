@@ -1,6 +1,7 @@
 import * as WebPopover from '@radix-ui/react-popover';
 import {
   useContext,
+  useRef,
   type FocusEvent,
   type PointerEvent,
   type ReactElement,
@@ -33,29 +34,21 @@ export function LinkPreview(props: LinkPreviewProps): ReactElement {
 function Preview({ href, children }: LinkPreviewProps): ReactElement {
   const state = useLinkPreview();
   const mark = useLinkMark(href);
+  const anchor = useRef<HTMLSpanElement>(null);
 
   return (
-    <Popover open={state.open} onOpenChange={state.setOpen} inline>
-      <PreviewAnchor state={state}>
+    <span>
+      <span ref={anchor} {...anchorHandlers(state)}>
         <LinkMarkGlyph mark={mark} />
         <LinkToneContext value={mark?.tone ?? null}>{children}</LinkToneContext>
-      </PreviewAnchor>
-      {state.open && <PreviewContent href={href} state={state} />}
-    </Popover>
-  );
-}
-
-function PreviewAnchor({
-  state,
-  children,
-}: {
-  state: PreviewState;
-  children: ReactNode;
-}): ReactElement {
-  return (
-    <WebPopover.Anchor asChild>
-      <span {...anchorHandlers(state)}>{children}</span>
-    </WebPopover.Anchor>
+      </span>
+      {state.open && (
+        <Popover open onOpenChange={state.setOpen} frameless>
+          <WebPopover.Anchor virtualRef={anchor} />
+          <PreviewContent href={href} state={state} />
+        </Popover>
+      )}
+    </span>
   );
 }
 
