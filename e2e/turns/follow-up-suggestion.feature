@@ -17,7 +17,7 @@ Feature: Follow-up suggestions
     And I open the Session "Other Session"
     And I open the Session "Fix the failing test"
     Then the Composer hides the suggestion "Run the smoke suite"
-    When I send the prompt "Check the corrected test"
+    When I send a follow-up prompt "Check the corrected test"
     Then the Composer offers the suggestion "Run the smoke suite"
 
   Scenario: Returning to a Session on a phone keeps the dismissal
