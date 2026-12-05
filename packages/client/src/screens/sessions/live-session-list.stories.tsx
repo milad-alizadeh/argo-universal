@@ -29,3 +29,20 @@ export const BothMacs: Story = { render: () => <TwoServers /> };
 export const BothMacsInOneList: Story = {
   render: () => <TwoServers view={{ group: 'none', status: 'active' }} />,
 };
+
+function ServerNeedsAttention(): ReactElement {
+  const [fixture] = useState(twoServerFixture);
+
+  return (
+    <TwoServerSessionListPreview
+      fixture={fixture}
+      pairedPhone
+      pairedServerName="Paired MacBook Pro"
+      pairedServerNeedsAttention
+    />
+  );
+}
+
+export const PairedServerNeedsAttention: Story = {
+  render: () => <ServerNeedsAttention />,
+};

@@ -164,7 +164,10 @@ function tabOptions(
     ].join(', '),
     tabBarLabel: ({ focused }) => (
       <View className="max-w-48 flex-row items-center gap-2">
-        <StatusDot tone={serverStateTone(state)} />
+        <StatusDot
+          tone={needsAttention ? 'info' : serverStateTone(state)}
+          testID="server-tab-status"
+        />
         <Icon name="computer" tone={focused ? 'neutral' : 'muted'} />
         <View className="min-w-0 shrink">
           <Text
@@ -175,12 +178,6 @@ function tabOptions(
             {name}
           </Text>
         </View>
-        {needsAttention && (
-          <View
-            testID="server-tab-attention"
-            className="size-2 shrink-0 rounded-full bg-session-attention"
-          />
-        )}
       </View>
     ),
   };

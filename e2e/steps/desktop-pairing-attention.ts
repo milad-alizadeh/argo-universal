@@ -51,10 +51,8 @@ Then(
     await expect(own).toHaveAttribute(selected, 'true');
     await expect(own).toHaveAccessibleName('This computer, Connected');
     await expect(paired).toHaveAccessibleName(/, Connected, Needs attention$/);
-    await expect(
-      paired.getByTestId('server-tab-attention').first(),
-    ).toBeVisible();
-    await expect(own.getByTestId('server-tab-attention')).toHaveCount(0);
+    await expect(paired.getByTestId('server-tab-status').first()).toBeVisible();
+    await expect(own.getByTestId('server-tab-status').first()).toBeVisible();
   },
 );
 

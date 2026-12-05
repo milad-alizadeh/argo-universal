@@ -300,6 +300,31 @@ async function expectReorderedRows(
 
 const selectedAttribute = 'aria-selected';
 
+export const ReportsAttentionInTheServerStatus: Story = {
+  play: async ({ mount, canvasElement }) => {
+    await mount(
+      <TwoServerSessionListPreview
+        fixture={twoServerFixture()}
+        pairedServerNeedsAttention
+      />,
+    );
+
+    const canvas = within(canvasElement);
+    const paired = await canvas.findByRole('tab', {
+      name: 'Mac mini, Connected, Needs attention',
+    });
+    const local = await canvas.findByRole('tab', {
+      name: 'This computer, Connected',
+    });
+
+    const tab = within(paired);
+
+    await expect(local).toHaveAttribute(selectedAttribute, 'true');
+    await expect(tab.queryAllByTestId('server-tab-attention')).toHaveLength(0);
+    await expect(tab.getAllByTestId('server-tab-status')[0]).toBeVisible();
+  },
+};
+
 export const HidesTabsWithOneServer: Story = {
   play: async ({ mount, canvasElement }) => {
     const canvas = await openedList(
