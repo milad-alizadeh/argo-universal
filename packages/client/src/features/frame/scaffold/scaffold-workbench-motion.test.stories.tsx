@@ -40,9 +40,11 @@ async function assertSliding(
   {
     busy = 0,
     visible = action !== showInspector,
-  }: { busy?: number; visible?: boolean } = {},
+    part = workbenchId,
+  }: { busy?: number; visible?: boolean; part?: string } = {},
 ): Promise<void> {
-  const workbench = await canvas.findByTestId(workbenchId);
+  // What slides: the Workbench, or the clip at the Inspector's edge that sweeps over it.
+  const workbench = await canvas.findByTestId(part);
   const button = canvas.getByRole('button', { name: action });
   const left = (): number => Math.round(workbench.getBoundingClientRect().left);
   const start = left();
@@ -64,10 +66,13 @@ async function assertSliding(
   await expect(positions[0]).toBe(start);
   await expect(end).not.toBe(start);
   await expect(new Set(between).size).toBeGreaterThan(busy === 0 ? 0 : 4);
-  await expect(canvas.getByTestId(workbenchId)).toBe(workbench);
+  await expect(canvas.getByTestId(part)).toBe(workbench);
 
-  const visibility = expect(workbench);
-  await (visible ? visibility : visibility.not).toBeVisible();
+  // The Workbench keeps showing while it moves and takes its resting visibility once the motion ends.
+  await waitFor(async () => {
+    const visibility = expect(canvas.getByTestId(workbenchId));
+    await (visible ? visibility : visibility.not).toBeVisible();
+  });
 }
 
 function closesAt(width: number): Story {
@@ -148,12 +153,16 @@ export const WorkbenchSlidesAfterAHeavyInspectorClose: Story = {
     assertSliding(canvas, hideInspector, { busy: heavyCommit }),
 };
 
-export const WorkbenchSlidesOutAfterAHeavyInspectorOpen: Story = {
+// The Workbench gives way where the opening Inspector's edge sweeps over it, and that edge keeps pace after a heavy commit.
+export const InspectorEdgeSweepsTheWorkbenchAfterAHeavyInspectorOpen: Story = {
   args: { inspectorOpen: false, initialWorkbenchIntent: 'shown' },
   beforeEach: (): Promise<void> => settleLayout(1856),
   play: async ({ canvas }) => {
     await waitFor(() => expect(canvas.getByTestId(workbenchId)).toBeVisible());
-    await assertSliding(canvas, showInspector, { busy: heavyCommit });
+    await assertSliding(canvas, showInspector, {
+      busy: heavyCommit,
+      part: 'workbench-clip',
+    });
   },
 };
 

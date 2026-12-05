@@ -8,149 +8,132 @@ import {
   useCancelOnUnmount,
 } from './use-frame-transition.web';
 
-interface PanelMotion {
-  box: HTMLElement | null;
-  content: HTMLElement | null;
-}
-
+/*
+ * Each panel has a holder, laid out once at its resting place, and a mover inside it that only translates, so the
+ * compositor plays the whole motion and nothing lays out while it runs. The holders keep their resting visibility,
+ * held visible while the panels move by an animation of their own: a `visibility` keyframe beside a transform would
+ * take the transform off the compositor.
+ */
 export interface TrailingPanelRefs {
   inspector: RefObject<HTMLDivElement | null>;
+  inspectorMover: RefObject<HTMLDivElement | null>;
+  edge: RefObject<HTMLDivElement | null>;
   workbench: RefObject<HTMLDivElement | null>;
+  workbenchMover: RefObject<HTMLDivElement | null>;
   capsule: RefObject<HTMLDivElement | null>;
-  inspectorContent: RefObject<HTMLDivElement | null>;
-  cardContent: RefObject<HTMLElement | null>;
 }
 
-interface PanelLayout {
+// Where the panels rest: the Inspector's box, where its glass's leading edge shows, and the Workbench's box.
+export interface TrailingRest {
   inspector: PaneSpan;
+  inspectorOpen: boolean;
+  // The glass's leading edge: the open Inspector's, or past the window's edge once it has slid away.
+  edge: number;
   workbench: PaneSpan;
+  workbenchShown: boolean;
 }
 
-function runningStyle(
-  element: HTMLElement | null,
-): CSSStyleDeclaration | undefined {
-  const running = element
-    ?.getAnimations()
-    .some(
-      ({ playState, pending }) =>
-        playState === 'running' || playState === 'paused' || pending,
-    );
+// The mover's resting translation: none while open, and off the window's edge while closed.
+export const inspectorShift = (rest: TrailingRest): number =>
+  rest.edge - rest.inspector.offset;
 
-  return running && element ? getComputedStyle(element) : undefined;
+function translation(element: HTMLElement | null): number {
+  if (!element) return 0;
+
+  const { transform } = getComputedStyle(element);
+
+  return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41;
 }
 
-const shown = ({ width }: PaneSpan): boolean => width > 0;
-
-const panelFrame = ({ offset, width }: PaneSpan): Keyframe => ({
-  left: `${offset}px`,
-  width: `${width}px`,
-  visibility: width > 0 ? 'visible' : 'hidden',
-});
-
-interface PanelChange {
-  from: PaneSpan;
-  to: PaneSpan;
-}
-
-function boundsFrames(
-  current: CSSStyleDeclaration | undefined,
-  { from, to }: PanelChange,
-): Keyframe[] {
-  return [
-    current
-      ? {
-          left: current.left,
-          width: current.width,
-          visibility: current.visibility,
-        }
-      : panelFrame(from),
-    panelFrame(to),
-  ];
-}
-
-interface ContentSpan {
-  startWidth: number;
-  endWidth: number;
-}
-
-function contentFrames(
-  element: HTMLElement,
-  { startWidth, endWidth }: ContentSpan,
-): Keyframe[] {
-  /* The contents keep their open layout and follow the panel's width without rewrapping rows mid-motion. */
-  const width = Math.max(1, element.offsetWidth);
-
-  const start = Number(
-    runningStyle(element)?.opacity ?? Number(startWidth > 0),
+const moving = (elements: readonly (HTMLElement | null)[]): boolean =>
+  elements.some((element) =>
+    element
+      ?.getAnimations()
+      .some(
+        ({ playState }) => playState === 'running' || playState === 'paused',
+      ),
   );
 
-  return [
-    {
-      transformOrigin: 'left center',
-      transform: `scaleX(${startWidth / width})`,
-      opacity: start,
-    },
-    {
-      transformOrigin: 'left center',
-      transform: `scaleX(${endWidth / width})`,
-      opacity: Number(endWidth > 0),
-    },
+// Where each part shows now, on screen: a running motion's place, or the last resting place.
+interface ShownPlaces {
+  inspector: number;
+  edge: number;
+  workbench: number;
+  capsuleOpacity: number;
+}
+
+function shownPlaces(refs: TrailingPanelRefs, last: TrailingRest): ShownPlaces {
+  const movers = [
+    refs.inspectorMover.current,
+    refs.edge.current,
+    refs.workbenchMover.current,
+    refs.capsule.current,
   ];
-}
 
-const sameSpan = (from: PaneSpan, to: PaneSpan): boolean =>
-  from.offset === to.offset && from.width === to.width;
+  if (!moving(movers))
+    return {
+      inspector: last.edge,
+      edge: last.edge,
+      workbench: last.workbench.offset,
+      capsuleOpacity: Number(!last.inspectorOpen),
+    };
 
-function panelFrames(
-  { box, content }: PanelMotion,
-  change: PanelChange,
-): ElementFrame[] {
-  const current = runningStyle(box);
-  const bounds: ElementFrame = [box, boundsFrames(current, change)];
-
-  if (!content) return [bounds];
-
-  const span = {
-    startWidth: current ? Number.parseFloat(current.width) : change.from.width,
-    endWidth: change.to.width,
-  };
-
-  return [bounds, [content, contentFrames(content, span)]];
-}
-
-interface LayoutChange {
-  from: PanelLayout;
-  to: PanelLayout;
-}
-
-function trailingFrames(
-  refs: TrailingPanelRefs,
-  { from, to }: LayoutChange,
-): ElementFrame[] {
+  const edgeShift = translation(refs.edge.current);
   const capsule = refs.capsule.current;
 
-  const capsuleOpacity =
-    runningStyle(capsule)?.opacity ?? Number(!shown(from.inspector));
+  return {
+    inspector: last.inspector.offset + translation(refs.inspectorMover.current),
+    edge: last.edge + edgeShift,
+    workbench:
+      last.workbench.offset +
+      edgeShift +
+      translation(refs.workbenchMover.current),
+    capsuleOpacity: capsule ? Number(getComputedStyle(capsule).opacity) : 0,
+  };
+}
+
+const slide = (from: number, to: number): Keyframe[] => [
+  { transform: `translateX(${from}px)` },
+  { transform: `translateX(${to}px)` },
+];
+
+const holdVisible: Keyframe[] = [
+  { visibility: 'visible' },
+  { visibility: 'visible' },
+];
+
+/*
+ * FLIP on the compositor: every part already rests at its new place; its mover starts translated back to where it
+ * showed. The Workbench rides inside the edge's clip, so its own mover takes the edge's translation back out.
+ */
+function trailingFrames(
+  refs: TrailingPanelRefs,
+  shown: ShownPlaces,
+  next: TrailingRest,
+): ElementFrame[] {
+  const edgeFrom = shown.edge - next.edge;
+  const inspectorShown = shown.inspector < next.edge || next.inspectorOpen;
+  const workbenchShown = shown.workbench < shown.edge || next.workbenchShown;
 
   return [
-    ...panelFrames(
-      { box: refs.inspector.current, content: refs.inspectorContent.current },
-      {
-        from: from.inspector,
-        to: to.inspector,
-      },
-    ),
-    ...panelFrames(
-      { box: refs.workbench.current, content: refs.cardContent.current },
-      {
-        from: from.workbench,
-        to: to.workbench,
-      },
-    ),
     [
-      capsule,
-      [{ opacity: capsuleOpacity }, { opacity: Number(!shown(to.inspector)) }],
+      refs.inspectorMover.current,
+      slide(shown.inspector - next.inspector.offset, inspectorShift(next)),
     ],
+    [refs.edge.current, slide(edgeFrom, 0)],
+    [
+      refs.workbenchMover.current,
+      slide(shown.workbench - next.workbench.offset - edgeFrom, 0),
+    ],
+    [
+      refs.capsule.current,
+      [
+        { opacity: shown.capsuleOpacity },
+        { opacity: Number(!next.inspectorOpen) },
+      ],
+    ],
+    ...(inspectorShown ? [[refs.inspector.current, holdVisible] as const] : []),
+    ...(workbenchShown ? [[refs.workbench.current, holdVisible] as const] : []),
   ];
 }
 
@@ -172,32 +155,23 @@ function useReducedMotion(animations: RefObject<Animation[]>): void {
 }
 
 interface TrailingMotion extends FrameMotion {
-  layout: PanelLayout;
+  rest: TrailingRest;
   windowWidth: number;
 }
 
-interface PriorLayout {
-  layout: PanelLayout;
-  key: string;
-  windowWidth: number;
-}
-
-function nextFrames(
-  refs: TrailingPanelRefs,
-  from: PriorLayout,
-  to: TrailingMotion,
-): ElementFrame[] {
-  if (from.key === to.transitionKey || motionPreference().matches) return [];
-
-  return trailingFrames(refs, { from: from.layout, to: to.layout });
-}
+const sameRest = (a: TrailingRest, b: TrailingRest): boolean =>
+  a.edge === b.edge &&
+  a.inspector.offset === b.inspector.offset &&
+  a.workbench.offset === b.workbench.offset &&
+  a.inspectorOpen === b.inspectorOpen &&
+  a.workbenchShown === b.workbenchShown;
 
 export function useTrailingPanelMotion(
   refs: TrailingPanelRefs,
   motion: TrailingMotion,
 ): void {
-  const { layout, transitionKey, windowWidth } = motion;
-  const previous = useRef({ layout, key: transitionKey, windowWidth });
+  const { rest, transitionKey, windowWidth } = motion;
+  const previous = useRef({ rest, key: transitionKey, windowWidth });
   const animations = useRef<Animation[]>([]);
 
   useCancelOnUnmount(animations);
@@ -205,23 +179,27 @@ export function useTrailingPanelMotion(
 
   useLayoutEffect(() => {
     const from = previous.current;
-    previous.current = { layout, key: transitionKey, windowWidth };
+    previous.current = { rest, key: transitionKey, windowWidth };
 
-    if (!motion.animate || from.windowWidth !== windowWidth) {
-      cancelMotion(animations.current);
+    if (sameRest(from.rest, rest)) return;
 
-      return;
-    }
+    // Read where the parts show before the motion that holds them there is cancelled.
+    const shown = shownPlaces(refs, from.rest);
+    cancelMotion(animations.current);
+    animations.current = [];
 
+    // A resize, a drag or a reduced-motion preference moves the panels at once.
     if (
-      sameSpan(from.layout.inspector, layout.inspector) &&
-      sameSpan(from.layout.workbench, layout.workbench)
+      !motion.animate ||
+      from.windowWidth !== windowWidth ||
+      from.key === transitionKey ||
+      motionPreference().matches
     )
       return;
 
-    const frames = nextFrames(refs, from, motion);
-
-    cancelMotion(animations.current);
-    animations.current = playFrames(frames, motion.timing);
+    animations.current = playFrames(
+      trailingFrames(refs, shown, rest),
+      motion.timing,
+    );
   });
 }

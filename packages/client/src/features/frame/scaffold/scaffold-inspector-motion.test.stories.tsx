@@ -57,6 +57,7 @@ async function assertNothingOverTheGlass(
   action: string,
 ): Promise<void> {
   const { workbench, glass, content } = parts(canvas);
+  const frame = canvas.getByTestId('wide-frame');
 
   // Whatever hides the Workbench must not make an ancestor a backdrop root, which would flatten its glass.
   await expect(ancestorsOf(workbench).filter(isBackdropRoot)).toEqual([]);
@@ -82,11 +83,12 @@ async function assertNothingOverTheGlass(
       const shown = shownBox(workbench);
       const over = shown && intersection(shown, boxOf(glass));
 
-      if (shown) {
-        const bounds = boxOf(workbench);
+      // The Workbench is cut only where the glass's leading edge, or the window's, passes over it.
+      if (shown && boxOf(workbench).right - shown.right > 1) {
+        const edges = [boxOf(glass).left, boxOf(frame).right];
         await expect(
-          Math.abs(shown.right - bounds.right),
-          `Workbench clipped at step ${frames}`,
+          Math.min(...edges.map((edge) => Math.abs(shown.right - edge))),
+          `Workbench clipped away from the glass's edge at step ${frames}`,
         ).toBeLessThanOrEqual(1);
       }
 
