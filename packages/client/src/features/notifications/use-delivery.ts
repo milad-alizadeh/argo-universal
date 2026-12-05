@@ -5,12 +5,10 @@ import {
   presentNotification,
   supportsNotificationDelivery,
   type NotificationDelivery,
-  type PhoneNotificationPresenter,
 } from './notification-delivery';
 
 export function useNotificationDelivery(
   navigate: Navigate,
-  presentOnPhone?: PhoneNotificationPresenter,
 ): NotificationDelivery {
   const { id: serverHandle } = useServerScope();
   const open = useRef(navigate);
@@ -25,10 +23,9 @@ export function useNotificationDelivery(
         event,
         serverHandle,
         navigate: (href) => open.current(href),
-        presentOnPhone,
       }),
-    [presentOnPhone, serverHandle],
+    [serverHandle],
   );
 
-  return { supported: supportsNotificationDelivery(presentOnPhone), show };
+  return { supported: supportsNotificationDelivery(), show };
 }

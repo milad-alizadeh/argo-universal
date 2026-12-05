@@ -21,7 +21,7 @@ const selectedAttribute = 'aria-selected';
 
 const sidebarLayout = (): Promise<void> => settleLayout(1420, 940);
 
-export const KeepsBothServerTabsInView: Story = {
+export const ScrollsTheSelectedServerTabIntoView: Story = {
   ...SessionsOnTwoServers,
   play: async ({ canvas }) => {
     await sidebarLayout();
@@ -29,16 +29,23 @@ export const KeepsBothServerTabsInView: Story = {
     const paired = canvas.getByRole('tab', { name: pairedName });
     const strip = canvas.getByRole('tablist');
 
-    // Start with the Own Server selected, then bring the Paired Server into view.
+    await expect(own).toHaveAttribute(selectedAttribute, 'true');
+    await expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
+
     await page.getByRole('tab', { name: pairedName }).click();
-    await waitFor(() =>
-      expect(paired).toHaveAttribute(selectedAttribute, 'true'),
-    );
-    await expect(strip.scrollWidth).toBe(strip.clientWidth);
-    await expect(strip.scrollLeft).toBe(0);
-    await expect(own.getBoundingClientRect().left).toBeGreaterThanOrEqual(
-      strip.getBoundingClientRect().left,
-    );
+    await waitFor(async () => {
+      await expect(paired).toHaveAttribute(selectedAttribute, 'true');
+      await expect(strip.scrollLeft).toBeGreaterThan(0);
+      await expect(paired.getBoundingClientRect().right).toBeLessThanOrEqual(
+        strip.getBoundingClientRect().right + 1,
+      );
+    });
+
+    await page.getByRole('tab', { name: ownName }).click();
+    await waitFor(async () => {
+      await expect(own).toHaveAttribute(selectedAttribute, 'true');
+      await expect(strip.scrollLeft).toBe(0);
+    });
   },
 };
 

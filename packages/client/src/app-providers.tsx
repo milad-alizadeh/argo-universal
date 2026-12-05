@@ -16,6 +16,7 @@ import {
 import { AppState, Platform } from 'react-native';
 import { holdCacheOnline } from '#features/connection';
 import { DesktopConversationProvider } from '#features/conversation';
+import { SessionAttentionProvider } from '#features/notifications';
 import {
   ServerScopeContext,
   createServersStore,
@@ -144,16 +145,18 @@ function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
           connections={connections}
         />
         <ServerScopeContext.Provider value={ServerScope}>
-          {props.conversation ? (
-            <DesktopConversationProvider
-              desktop={props.conversation.desktop}
-              ServerScope={ServerScope}
-            >
-              {frame}
-            </DesktopConversationProvider>
-          ) : (
-            frame
-          )}
+          <SessionAttentionProvider>
+            {props.conversation ? (
+              <DesktopConversationProvider
+                desktop={props.conversation.desktop}
+                ServerScope={ServerScope}
+              >
+                {frame}
+              </DesktopConversationProvider>
+            ) : (
+              frame
+            )}
+          </SessionAttentionProvider>
         </ServerScopeContext.Provider>
       </ServerConnectionsContext.Provider>
     </ServersContext.Provider>

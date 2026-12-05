@@ -36,29 +36,25 @@ function answer(text: string): SlotItems {
 }
 
 export function mockSessionRowRequests(): () => void {
-  const restore = mockWebSocketRequests((url, data, reply) => {
-    const parsed: unknown = JSON.parse(data);
+  const restore = mockWebSocketRequests((url, message, reply) => {
+    const request = RowRequest.safeParse(message).data;
 
-    for (const message of Array.isArray(parsed) ? parsed : [parsed]) {
-      const request = RowRequest.safeParse(message).data;
+    if (!request) return;
 
-      if (!request) continue;
+    const send = (items: SlotItems): void =>
+      reply(
+        JSON.stringify({
+          id: request.id,
+          result: { type: 'data', data: items },
+        }),
+      );
 
-      const send = (items: SlotItems): void =>
-        reply(
-          JSON.stringify({
-            id: request.id,
-            result: { type: 'data', data: items },
-          }),
-        );
+    reply(JSON.stringify({ id: request.id, result: { type: 'started' } }));
 
-      reply(JSON.stringify({ id: request.id, result: { type: 'started' } }));
-
-      if (url.hostname === 'studio.local') send(answer('Studio issue'));
-      else {
-        sendLocal = send;
-        send(answer('Laptop issue'));
-      }
+    if (url.hostname === 'studio.local') send(answer('Studio issue'));
+    else {
+      sendLocal = send;
+      send(answer('Laptop issue'));
     }
   });
 

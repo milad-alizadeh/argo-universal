@@ -1,11 +1,13 @@
 import {
   NotificationAcknowledgement,
   NotificationAttention,
+  NotificationPushRegistration,
   NotificationStreamEvent,
   NotificationSubscription,
 } from '@repo/contracts';
 import { z } from 'zod';
 import {
+  pairedAppProcedure,
   liveConnection,
   mergeRouters,
   publicProcedure,
@@ -62,11 +64,27 @@ const acknowledgementRouter = routerFactory((deps: NotificationsDeps) =>
   }),
 );
 
+const pushRouter = routerFactory((deps: NotificationsDeps) =>
+  router({
+    setPushRegistration: pairedAppProcedure
+      .input(NotificationPushRegistration)
+      .output(z.void())
+      .mutation(({ input, ctx }) =>
+        deps.notifications.setPushRegistration(
+          ctx.identity.deviceId,
+          input.token,
+          input.badgeEnabled,
+        ),
+      ),
+  }),
+);
+
 export const createNotificationsRouter = routerFactory(
   (deps: NotificationsDeps) =>
     mergeRouters(
       streamRouter(deps),
       attentionRouter(deps),
       acknowledgementRouter(deps),
+      pushRouter(deps),
     ),
 );

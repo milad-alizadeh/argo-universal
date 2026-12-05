@@ -1,25 +1,17 @@
 import { expect, it } from 'vitest';
 import { waitFor } from 'xstate';
-import { startEngineTestHost } from '#mocks/engine';
 import {
-  type NotificationApp,
   connectNotificationApp,
+  startNotificationEngine,
 } from '#mocks/notification-app';
-
-const queueLimit = 64;
-
-async function endTurn(app: NotificationApp, text: string): Promise<void> {
-  const before = app.notifications.length;
-  await app.client.session.prompt.mutate({
-    sessionId: 'session-1',
-    prompt: [{ type: 'text', text }],
-  });
-  await expect.poll(() => app.notifications.length).toBe(before + 1);
-}
 
 it('retries the same event until its actual recipient acknowledges it', async () => {
   const retryMs = 40;
-  const host = await startEngineTestHost({ notificationOptions: { retryMs } });
+
+  const host = await startNotificationEngine({
+    notificationOptions: { retryMs },
+  });
+
   const app = connectNotificationApp(host.url);
   await app.ready;
   await app.client.session.prompt.mutate({
@@ -41,7 +33,7 @@ it('retries the same event until its actual recipient acknowledges it', async ()
 });
 
 it('announces Turn endings only after the real Writer commits their transaction', async () => {
-  const host = await startEngineTestHost();
+  const host = await startNotificationEngine();
   const app = connectNotificationApp(host.url);
   await app.ready;
   host.database.$client.exec(
@@ -61,7 +53,7 @@ it('announces Turn endings only after the real Writer commits their transaction'
 });
 
 it('discards pending delivery everywhere as soon as an App views its Session', async () => {
-  const host = await startEngineTestHost();
+  const host = await startNotificationEngine();
   const receiving = connectNotificationApp(host.url);
   const viewing = connectNotificationApp(host.url, false);
   await Promise.all([receiving.ready, viewing.ready]);
@@ -88,26 +80,4 @@ it('discards pending delivery everywhere as soon as an App views its Session', a
   expect(new Set(receiving.notifications.map((entry) => entry.id)).size).toBe(
     2,
   );
-});
-
-it('expires the oldest event when a recipient queue holds 64 unacknowledged events', async () => {
-  const host = await startEngineTestHost({
-    notificationOptions: { now: () => 1_000_000 },
-  });
-
-  const app = connectNotificationApp(host.url);
-  await app.ready;
-
-  for (let turn = 0; turn <= queueLimit; turn += 1)
-    await endTurn(app, `Turn ${turn}`);
-  const ids = app.notifications.map((event) => event.id);
-  const kept = [ids[1], ids[queueLimit]];
-
-  const results = await Promise.all(
-    [ids[0], ...kept].map((id) =>
-      app.client.notifications.acknowledge.mutate({ id: id ?? '' }),
-    ),
-  );
-
-  expect(results).toEqual([false, true, true]);
 });

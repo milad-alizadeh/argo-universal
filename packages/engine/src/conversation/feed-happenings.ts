@@ -34,6 +34,8 @@ const happeningOf = (
     turnless: turnId === null,
   };
 
+  if (turnId !== null) message.turnId = turnId;
+
   if (turnId !== null && turnId === voiceTurnId) message.voicePrompted = true;
 
   return message;

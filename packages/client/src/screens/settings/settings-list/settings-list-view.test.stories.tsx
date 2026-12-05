@@ -123,6 +123,15 @@ export const APairedServerHasNoDevicesAndNamesThisDevice: Story = {
     );
     await expect(canvas.queryByRole('link', { name: /^Devices/ })).toBeNull();
     await expect(
+      await canvas.findByRole('heading', { name: 'This Device' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Appearance' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('link', { name: /^Notifications(?:,|$)/ }),
+    ).toBeVisible();
+    await expect(
       canvas.getAllByRole('heading').map((heading) => heading.textContent),
     ).toEqual(['Workspace', 'Account', 'Connection', 'This Device']);
   },

@@ -21,11 +21,15 @@ const report =
   () =>
     events;
 
-type TurnFields = { turn: { id: string; transcript: string } };
+type TurnFields = {
+  turn: { id: string; transcript: string; start_ms?: number; end_ms?: number };
+};
 
 const utteranceOf = ({ turn }: TurnFields): Utterance => ({
   id: turn.id,
   text: turn.transcript,
+  startMs: turn.start_ms,
+  endMs: turn.end_ms,
 });
 
 // A new turn settles the turns still open, and shows its own words so far.
@@ -84,7 +88,14 @@ const requested = ({ item }: { item: DelegationItem }): Step =>
     ...turnOf(item),
   });
 
-const turnFields = { id: z.string(), transcript: z.string().default('') };
+const timestamp = z.number().nonnegative().optional();
+
+const turnFields = {
+  id: z.string(),
+  transcript: z.string().default(''),
+  start_ms: timestamp,
+  end_ms: timestamp,
+};
 
 const userTurn = {
   turn: z.looseObject({ ...turnFields, role: z.literal('user') }),
@@ -129,6 +140,16 @@ const reported = z.union([
   z
     .looseObject({ type: z.literal('turn.done'), ...assistantTurn })
     .transform(voiceDone),
+  z
+    .looseObject({
+      type: z.literal('input_transcript.added'),
+      start_ms: z.number().nonnegative(),
+    })
+    .transform(({ start_ms: startMs }): Step => (turns) => {
+      turns.heardPerson(startMs);
+
+      return [];
+    }),
   delegation.transform(requested),
   usageUpdated.transform((limits) => report(...limits)),
   z

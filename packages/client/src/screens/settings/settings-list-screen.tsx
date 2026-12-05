@@ -6,6 +6,7 @@ import type * as React from 'react';
 import { Platform } from 'react-native';
 import { useInstalledAgents } from '#features/agents';
 import { useConnectionState } from '#features/connection';
+import { useDeviceNotifications } from '#features/notifications';
 import { usePluginEntries } from '#features/plugins';
 import { useProjects, useThemeChoice } from '#features/settings';
 import { useNavigate } from '#lib/product/navigation/navigation';
@@ -45,6 +46,8 @@ function useAgentCount(): number | undefined {
 function useSettingsList(query?: string): SettingsListViewProps {
   const navigate = useNavigate();
   const theme = useThemeChoice();
+  const notifications = useDeviceNotifications();
+  const deliverySetting = notifications?.settings.enabled ? 'On' : 'Off';
 
   return {
     ...useServerCounts(),
@@ -53,6 +56,7 @@ function useSettingsList(query?: string): SettingsListViewProps {
     onSelect: (href) => navigate(href),
     status: connectionStatus(useConnectionState()),
     theme: theme.choice,
+    notificationsState: notifications ? deliverySetting : 'Unavailable',
     onThemeChange: theme.choose,
     ...lookedAtServer(useServerScope()),
   };

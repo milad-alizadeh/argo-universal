@@ -16,9 +16,14 @@ describe('the voice speaking, as the control link reports it', () => {
       type: 'speaking',
       speaking: true,
     });
-    expect(reader.read(voiceTurnDone)).toContainEqual({
+    const completed = reader.read(voiceTurnDone);
+    expect(completed).toContainEqual({
       type: 'speaking',
       speaking: false,
+    });
+    expect(completed).toContainEqual({
+      type: 'voice.turn.completed',
+      id: 'turn_ElnYpcwGda0vchfrIUvO2',
     });
   });
 
@@ -42,6 +47,9 @@ describe('the voice speaking, as the control link reports it', () => {
       speaking: false,
       interrupted: true,
     });
+    expect(reader.read(voiceTurnDone)).not.toContainEqual(
+      expect.objectContaining({ type: 'voice.turn.completed' }),
+    );
   });
 });
 

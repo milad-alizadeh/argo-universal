@@ -1,4 +1,5 @@
 interface SessionAttention {
+  deviceId: string;
   sessionId: string | null;
   expiresAt: number;
 }
@@ -11,8 +12,13 @@ export class NotificationAttention {
     private readonly now: () => number,
   ) {}
 
-  public report(connectionId: string, sessionId: string | null): void {
+  public report(
+    connectionId: string,
+    deviceId: string,
+    sessionId: string | null,
+  ): void {
     this.connections.set(connectionId, {
+      deviceId,
       sessionId,
       expiresAt: this.now() + this.leaseMs,
     });
@@ -22,9 +28,12 @@ export class NotificationAttention {
     this.connections.delete(connectionId);
   }
 
-  public includes(sessionId: string): boolean {
-    for (const [id, attention] of this.connections)
-      if (this.active(id, attention) === sessionId) return true;
+  public includes(deviceId: string, sessionId: string): boolean {
+    for (const [id, attention] of this.connections) {
+      const active = this.active(id, attention);
+
+      if (attention.deviceId === deviceId && active === sessionId) return true;
+    }
 
     return false;
   }

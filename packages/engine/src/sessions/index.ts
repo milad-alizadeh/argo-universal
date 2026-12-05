@@ -36,8 +36,6 @@ export {
 
 export { type SessionActorRef, sessionMachine } from './session-machine';
 
-export { pendingInputRequest } from './pending-input';
-
 export { createSessionSnapshotWatcher } from './snapshot';
 
 export { watchTurnActivity, watchTurnEnds } from './turn-activity';
@@ -110,3 +108,5 @@ export { OpenSessions } from './open-sessions';
 export { closeSession } from './session-closure';
 
 export { namedParam } from './named-param';
+
+export { hasUnreadTurnResult } from './unread-turn-result';

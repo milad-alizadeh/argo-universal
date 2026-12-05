@@ -37,6 +37,7 @@ export type VoiceSay =
       kind: 'result';
       text: string;
       delivery: VoiceDelivery;
+      turnId?: string;
       urgent?: boolean;
     }
   | {
@@ -87,6 +88,13 @@ export type ConversationEvent =
   | { type: 'sessions.attach'; sessions: ConversationSessions };
 
 export type SendBack = (event: ConversationEvent) => void;
+
+export type ConfirmedReadOut = {
+  type: 'readOut.confirmed';
+  sessionId: string;
+  turnId: string;
+  connection: AbortSignal;
+};
 
 export const sessionGone = (reason: SessionGoneReason): ConversationEvent => ({
   type: 'call.sessionGone',

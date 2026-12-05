@@ -1,13 +1,13 @@
 import { expect, it } from 'vitest';
 import { waitFor } from 'xstate';
-import { startEngineTestHost } from '#mocks/engine';
 import {
   type NotificationApp,
   connectNotificationApp,
+  startNotificationEngine,
 } from '#mocks/notification-app';
 
 it('suppresses a Session viewed on any real Connection', async () => {
-  const host = await startEngineTestHost();
+  const host = await startNotificationEngine();
   const first = connectNotificationApp(host.url);
   const second = connectNotificationApp(host.url);
   await Promise.all([first.ready, second.ready]);
@@ -33,7 +33,7 @@ it('suppresses a Session viewed on any real Connection', async () => {
 });
 
 it('notifies every real Connection while another page is active', async () => {
-  const host = await startEngineTestHost();
+  const host = await startNotificationEngine();
   const first = connectNotificationApp(host.url);
   const second = connectNotificationApp(host.url);
   await Promise.all([first.ready, second.ready]);
@@ -69,7 +69,7 @@ const attentionLoss = [
 it.each(attentionLoss)(
   'releases Session attention after $loss',
   async ({ release }) => {
-    const host = await startEngineTestHost();
+    const host = await startNotificationEngine();
 
     const viewing = connectNotificationApp(host.url, false);
     const receiving = connectNotificationApp(host.url);

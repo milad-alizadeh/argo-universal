@@ -240,21 +240,37 @@ async function showServer(page: Page, detail: string): Promise<void> {
   await expect(page).toHaveURL(sessionsUrl);
 }
 
-// A Session the second Server's owner started there, before this App pairs with it.
+export async function startServerSession(
+  owner: Owner,
+  title: string,
+  agent = 1,
+): Promise<string> {
+  const [project] = await owner.client.project.list.query({});
+
+  if (!project) throw new Error('The Server has no Project');
+
+  const { sessionId } = await owner.client.session.new.mutate({
+    projectId: project.id,
+    agent: agentId(agent),
+    checkout: { type: 'main' },
+    configOptions: [],
+    prompt: [{ type: 'text', text: title }],
+  });
+
+  return sessionId;
+}
+
 Given(
   'a second Server with a Session named {string}',
   async ({ pairingTarget: { owner } }, title: string) => {
-    const [project] = await owner.client.project.list.query({});
+    await startServerSession(owner, title);
+  },
+);
 
-    if (!project) throw new Error('The second Server has no Project');
-
-    await owner.client.session.new.mutate({
-      projectId: project.id,
-      agent: agentId(1),
-      checkout: { type: 'main' },
-      configOptions: [],
-      prompt: [{ type: 'text', text: title }],
-    });
+When(
+  'Agent {int} starts {string} on the second Server',
+  async ({ pairingTarget: { owner } }, agent: number, title: string) => {
+    await startServerSession(owner, title, agent);
   },
 );
 
@@ -278,7 +294,7 @@ When(
 const thisComputer = /^This computer/;
 
 // Both Servers run on this Mac, so the second one reports the same computer name; its tab is the one that is not This computer's.
-const serverTab = (page: Page, own: boolean): Locator =>
+export const serverTab = (page: Page, own: boolean): Locator =>
   own
     ? page.getByRole('tab', { name: thisComputer })
     : page.getByRole('tab').filter({ hasNotText: thisComputer });
@@ -321,14 +337,6 @@ Then(
     );
   },
 );
-
-When('I go Back in the desktop window', async ({ page }) => {
-  await page.goBack();
-});
-
-When('I reload in the desktop window', async ({ page }) => {
-  await page.reload();
-});
 
 When(
   'I watch for errors while I switch Servers',

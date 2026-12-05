@@ -30,6 +30,7 @@
     "@storybook/addon-ondevice-actions": "catalog:",
     "@storybook/addon-ondevice-controls": "catalog:",
     "@storybook/react-native": "catalog:",
+    "@tanstack/react-query": "catalog:",
     "burnt": "catalog:",
     "expo": "catalog:",
     "expo-asset": "catalog:",

@@ -2,8 +2,8 @@ import type { PluginBadge } from '@repo/contracts/plugins/runtime';
 import { useSubscription } from '@trpc/tanstack-react-query';
 import { useResubscribeOnReconnect } from '#features/connection';
 import { useTRPC } from '#features/connection';
+import { useAttentionCounts } from '#features/notifications';
 import type { SectionBadgeCounts } from '../utils/section-badge';
-import { useAttentionCounts } from './use-attention-counts';
 
 const noBadges: readonly PluginBadge[] = [];
 

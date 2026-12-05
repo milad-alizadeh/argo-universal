@@ -19,7 +19,9 @@ import {
 const wideOnly = (wide: boolean, row: SettingsRow): SettingsRow[] =>
   wide ? [row] : [];
 
-const notificationsRow = (props: SettingsListViewProps): SettingsRow => ({
+export const notificationsRow = (
+  props: SettingsListViewProps,
+): SettingsRow => ({
   label: 'Notifications',
   icon: 'notifications',
   href: '/settings/notifications',
@@ -37,10 +39,13 @@ const connectionRows = (
   serversRow(props),
   connectionRow(props),
   ...wideOnly(wide && !props.paired, devicesRow(props)),
-  ...wideOnly(wide, notificationsRow(props)),
+  ...wideOnly(
+    !props.paired && (wide || props.notificationsState !== undefined),
+    notificationsRow(props),
+  ),
 ];
 
-// The pages in three groups; a phone leaves out Devices and Notifications.
+// The pages in three groups; a phone leaves out Devices.
 function pageGroups(
   props: SettingsListViewProps,
   wide: boolean,

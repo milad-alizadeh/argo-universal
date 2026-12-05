@@ -33,6 +33,7 @@ import { ServerTabArea, ServerTabScene } from './sessions-server-tab-layout';
 interface SessionServerTab {
   id: string;
   name: string;
+  needsAttention?: boolean;
 }
 
 export interface SessionsServerFilter {
@@ -95,33 +96,6 @@ const sidebarTabInset = 10;
 
 function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
   const held = useSidebarGutterHeld();
-  const { routes, index } = props.state;
-  const active = routes[index];
-  const descriptor = active && props.descriptors[active.key];
-
-  // Keep intrinsic tab widths in the sidebar, with room for both tabs at rest.
-  const descriptors =
-    held &&
-    routes.length === 2 &&
-    active &&
-    descriptor &&
-    props.layout.width > sidebarTabInset
-      ? {
-          ...props.descriptors,
-          [active.key]: {
-            ...descriptor,
-            options: {
-              ...descriptor.options,
-              tabBarItemStyle: {
-                width: 'auto' as const,
-                alignItems: 'stretch' as const,
-                maxWidth:
-                  (props.layout.width - sidebarTabInset) / routes.length,
-              },
-            },
-          },
-        }
-      : props.descriptors;
 
   return (
     <View onKeyDown={moveTab}>
@@ -132,7 +106,7 @@ function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
           style={held ? { paddingLeft: sidebarTabInset } : undefined}
         >
           <LinkingContext value={tabLinks}>
-            <MaterialTopTabBar {...props} descriptors={descriptors} />
+            <MaterialTopTabBar {...props} />
           </LinkingContext>
         </View>
       </View>
@@ -147,6 +121,7 @@ const serverTabBar = (props: MaterialTopTabBarProps): ReactElement => (
 function tabOptions(
   name: string,
   state: AppServerState,
+  needsAttention: boolean,
 ): MaterialTopTabNavigationOptions {
   return {
     title: name,
@@ -157,20 +132,21 @@ function tabOptions(
     tabBarItemStyle: { width: 'auto' },
     tabBarStyle: { backgroundColor: 'transparent', elevation: 0 },
     sceneStyle: { backgroundColor: 'transparent' },
-    tabBarAccessibilityLabel: `${name}, ${serverStateLabel(state)}`,
+    tabBarAccessibilityLabel: [
+      name,
+      serverStateLabel(state),
+      ...(needsAttention ? ['Needs attention'] : []),
+    ].join(', '),
     tabBarLabel: ({ focused }) => (
-      <View className="max-w-48 flex-row items-center gap-2">
-        <StatusDot tone={serverStateTone(state)} />
+      <View className="shrink-0 flex-row items-center gap-2">
+        <StatusDot
+          tone={needsAttention ? 'info' : serverStateTone(state)}
+          testID="server-tab-status"
+        />
         <Icon name="computer" tone={focused ? 'neutral' : 'muted'} />
-        <View className="min-w-0 shrink">
-          <Text
-            role="body"
-            tone={focused ? 'neutral' : 'muted'}
-            numberOfLines={1}
-          >
-            {name}
-          </Text>
-        </View>
+        <Text role="body" tone={focused ? 'neutral' : 'muted'}>
+          {name}
+        </Text>
       </View>
     ),
   };
@@ -187,10 +163,11 @@ function tabDescriptors({
   renderServer,
   selected,
 }: ServerTabsProps): ServerTabNavigation {
-  const pages = servers.map(({ id, name }) => ({
+  const pages = servers.map(({ id, name, needsAttention = false }) => ({
     key: routeKey(id),
     id,
     name,
+    needsAttention,
     state: states.get(id) ?? 'unreachable',
   }));
 
@@ -199,11 +176,11 @@ function tabDescriptors({
   /* SAFETY: Expo's tab view and bar read only route, options and render from each descriptor. */
   // oxlint-disable-next-line typescript/consistent-type-assertions
   const descriptors = Object.fromEntries(
-    pages.map(({ key, id, name, state }) => [
+    pages.map(({ key, id, name, state, needsAttention }) => [
       key,
       {
         route: { key: undefined, name: key },
-        options: tabOptions(name, state),
+        options: tabOptions(name, state, needsAttention),
         render: (): ReactElement => (
           <ServerTabScene selected={selected === id}>
             {renderServer(id)}

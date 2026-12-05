@@ -12,6 +12,7 @@ export type SessionHappening =
   // An Agent message settled; its text is as stored, marks included. `turnless` is one said outside any Turn, which no Turn end follows.
   | {
       type: 'agent.message';
+      turnId?: string;
       id: string;
       text: string;
       turnless: boolean;

@@ -1,0 +1,1 @@
+ALTER TABLE `device_push_registration` ADD `badge_enabled` integer DEFAULT false NOT NULL;

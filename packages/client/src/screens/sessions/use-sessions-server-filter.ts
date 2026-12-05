@@ -1,5 +1,6 @@
 import { useContext, useMemo, useState } from 'react';
 import { useConnectionState } from '#features/connection';
+import { useServerAttention } from '#features/notifications';
 import {
   type ServerStates,
   ServersContext,
@@ -23,6 +24,7 @@ export function useSessionsServerFilter(): SessionsServerFilter {
   const scope = useServerScope();
   const catalog = useContext(ServersContext)?.servers;
   const states = useTabConnectionStates(scope.id);
+  const attention = useServerAttention();
   const [tab, setTab] = useState({ scope: scope.id, picked: scope.id });
 
   // A local tab choice lasts until navigation changes the Frame's Server.
@@ -33,8 +35,9 @@ export function useSessionsServerFilter(): SessionsServerFilter {
       (catalog ?? [scope]).map(({ id, name, serverDevice }) => ({
         id,
         name: serverDevice ? ownServerName : name,
+        needsAttention: (attention.get(id)?.attention ?? 0) > 0,
       })),
-    [catalog, scope],
+    [attention, catalog, scope],
   );
 
   const picked = tab.scope === scope.id ? tab.picked : scope.id;

@@ -9,12 +9,20 @@ import type {
 } from '@repo/contracts';
 import type { RpcConnection } from '../rpc';
 import type { ConversationDevices } from './conversation-devices';
+import type { ConfirmedReadOut } from './conversation-types';
 import type { ConversationSessions } from './session-link';
 import type { VoiceChoicesPort } from './voice-choices';
 
 // What the App and Operations ask of the Conversation: start it, end it, read it, watch it.
 export interface ConversationsPort {
   diagnostics: (input: ConversationDiagnostics, signal: AbortSignal) => void;
+  onConfirmedReadOut: (
+    handler: (event: ConfirmedReadOut) => void,
+  ) => () => void;
+  readOutConnection: (
+    sessionId: string,
+    speakingTurnId?: string,
+  ) => AbortSignal | undefined;
   status: () => Promise<ConversationStatus>;
   start: (
     input: ConversationStartInput,

@@ -1,32 +1,40 @@
 import { isStockIconName } from '@repo/contracts/kit-symbols';
-import type { ReactElement, ReactNode } from 'react';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { flattenedChildren } from '#kit/flattened-children';
 import { Icon } from '#primitives/content/icon';
 import { isFieldGroupSection } from '#primitives/fields/field-group';
+import { FieldLink } from '#primitives/fields/field-link';
 import {
   isFieldPicker,
   type FieldPickerSingle,
 } from '#primitives/fields/field-picker';
+import { RowFrame } from '#primitives/fields/field-row';
 import { ListSection } from '#primitives/lists/list';
 import { ListItem } from '#primitives/lists/list-item';
 import { Menu } from '#primitives/overlays/menu';
 
 /*
- * The wide web sidebar draws a last section of single-choice Pickers as one more group of its rows: each row shows its
- * choice and opens the menu of options, so Theme reads as part of the list above it. Any other last section is undefined.
+ * The wide web sidebar keeps single-choice Pickers and page Links in one titled group, so Theme and This Device read
+ * as part of the list above them. Other last sections use the list footer.
  */
 function sidebarChoice(section: ReactNode): ReactElement | undefined {
   if (!isFieldGroupSection(section)) return undefined;
 
   const rows = flattenedChildren(section.props.children);
 
-  if (!rows.every(isSinglePicker)) return undefined;
+  if (!rows.every(isSidebarRow)) return undefined;
 
   return (
     <ListSection key={section.key} title={section.props.title}>
-      {rows.map((row) => (
-        <ChoiceRow key={row.key} {...row.props} />
-      ))}
+      {rows.map((row) =>
+        isSinglePicker(row) ? (
+          <ChoiceRow key={row.key} {...row.props} />
+        ) : (
+          <RowFrame key={row.key} flush>
+            {row}
+          </RowFrame>
+        ),
+      )}
     </ListSection>
   );
 }
@@ -35,6 +43,9 @@ const isSinglePicker = (
   node: ReactNode,
 ): node is ReactElement<FieldPickerSingle> =>
   isFieldPicker(node) && node.props.multiple !== true;
+
+const isSidebarRow = (node: ReactNode): node is ReactElement =>
+  isSinglePicker(node) || (isValidElement(node) && node.type === FieldLink);
 
 const ChoiceRow = (props: FieldPickerSingle): ReactElement => (
   <Menu

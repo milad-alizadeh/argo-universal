@@ -51,6 +51,7 @@
     "plugins": [
       "expo-router",
       "expo-dev-client",
+      "expo-notifications",
       "expo-widgets",
       [
         "expo-camera",

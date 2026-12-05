@@ -1,6 +1,7 @@
 export {
   authenticatedAppProcedure,
   mergeRouters,
+  pairedAppProcedure,
   publicProcedure,
   router,
   routerFactory,
@@ -14,6 +15,7 @@ export {
   appOfConnection,
   connectionCloseReport,
   createRpcContext,
+  identityOfConnection,
   liveConnection,
   reportConnectionClose,
   type RpcConnection,

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { type ReactElement, useState } from 'react';
 import type { SessionsView } from '#features/sessions';
 import {
+  longPairedServerName,
   TwoServerSessionListPreview,
   twoServerFixture,
 } from '../../../mocks/sessions/two-server-session-list.mocks';
@@ -28,4 +29,21 @@ export const BothMacs: Story = { render: () => <TwoServers /> };
 // Both Macs' Sessions as one list, the newest first whichever Mac it runs on.
 export const BothMacsInOneList: Story = {
   render: () => <TwoServers view={{ group: 'none', status: 'active' }} />,
+};
+
+function ServerNeedsAttention(): ReactElement {
+  const [fixture] = useState(twoServerFixture);
+
+  return (
+    <TwoServerSessionListPreview
+      fixture={fixture}
+      pairedPhone
+      pairedServerName={longPairedServerName}
+      pairedServerNeedsAttention
+    />
+  );
+}
+
+export const PairedServerNeedsAttention: Story = {
+  render: () => <ServerNeedsAttention />,
 };

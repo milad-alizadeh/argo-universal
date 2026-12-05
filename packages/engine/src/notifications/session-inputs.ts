@@ -1,15 +1,15 @@
 import type { Subscription } from 'xstate';
 import type { OpenSessionsActorRef, SessionActorRef } from '../sessions';
 import {
-  inputRequestId,
-  pendingNotificationInput,
+  inputRequestKey,
+  pendingNotificationInputs,
   type InputNotification,
 } from './input-source';
 
 interface InputWatch {
   actor: SessionActorRef;
   subscription: Subscription;
-  requestId: string | null;
+  requests: Set<string>;
 }
 
 type LiveSessions = Record<string, SessionActorRef>;
@@ -58,12 +58,12 @@ export class SessionInputNotifications {
     if (this.currentActor(id) === actor) return;
     this.removePrevious(id);
 
-    const requestId = baseline
-      ? inputRequestId(pendingNotificationInput(actor))
-      : null;
+    const requests = new Set(
+      baseline ? pendingNotificationInputs(actor).map(inputRequestKey) : [],
+    );
 
     const subscription = actor.subscribe(() => this.input(id));
-    this.watches.set(id, { actor, subscription, requestId });
+    this.watches.set(id, { actor, subscription, requests });
     this.input(id);
   }
 
@@ -81,18 +81,11 @@ export class SessionInputNotifications {
     const watch = this.watches.get(id);
 
     if (!watch) return;
-    const input = this.changedInput(watch);
+    const before = watch.requests;
+    const inputs = pendingNotificationInputs(watch.actor);
+    watch.requests = new Set(inputs.map(inputRequestKey));
 
-    if (input) this.publish(id, input);
-  }
-
-  private changedInput(watch: InputWatch): InputNotification | null {
-    const input = pendingNotificationInput(watch.actor);
-    const requestId = inputRequestId(input);
-
-    if (requestId === watch.requestId) return null;
-    watch.requestId = requestId;
-
-    return input;
+    for (const input of inputs)
+      if (!before.has(inputRequestKey(input))) this.publish(id, input);
   }
 }

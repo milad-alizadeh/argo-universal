@@ -29,7 +29,7 @@ export type { SettingsListViewProps } from './settings-list-props';
 /*
  * Settings: the pages in Workspace, Account and Connection groups, then Theme, whose Appearance row chooses in place;
  * narrowed by the search. The Frame places the list, beside the page shown on a wide window. A phone leaves out
- * Devices and Notifications.
+ * Devices.
  */
 export function SettingsListView(
   props: SettingsListViewProps,
@@ -76,7 +76,10 @@ export function SettingsListView(
 
 // The Theme group, unless the search leaves out its one row.
 const shownTheme = (props: SettingsListViewProps): ReactNode =>
-  matchesSearch('Appearance', props.query) ? themeSection(props) : undefined;
+  matchesSearch('Appearance', props.query) ||
+  (props.paired && matchesSearch('Notifications', props.query))
+    ? themeSection(props)
+    : undefined;
 
 const sectionsOf = (groups: SettingsGroup[]): SettingsLayoutSections =>
   groups.map((group) => ({
@@ -92,7 +95,7 @@ function settingsPagesProps(
 
   return {
     /*
-     * Only a phone leaves out Devices and Notifications, and a phone is always compact. A tablet in portrait is medium,
+     * Only a phone leaves out Devices, and a phone is always compact. A tablet in portrait is medium,
      * and it keeps both, as it does in landscape: medium takes the wide list (#1705; the 600 to 1099 range is #927).
      */
     sections: {

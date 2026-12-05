@@ -110,6 +110,14 @@ const desktopBridge = {
       };
     },
   },
+  openNotificationSettings:
+    process.platform === 'darwin'
+      ? (): void => ipcRenderer.send('notifications:open-system-settings')
+      : undefined,
+  setSessionBadge:
+    process.platform === 'darwin'
+      ? (attention): void => ipcRenderer.send('badge:sessions', attention)
+      : undefined,
   links: {
     onOpen: (listener): (() => void) => {
       linkListeners.add(listener);

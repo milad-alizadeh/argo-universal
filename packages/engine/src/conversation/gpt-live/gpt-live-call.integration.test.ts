@@ -96,14 +96,16 @@ describe('GPT-Live call events', () => {
     send(voiceWords, voiceMoreWords, voiceTurnOpens, voiceTurnGrows);
     send(voiceTurnDone);
 
-    await expect.poll(() => events.length).toBe(5);
-    expect(events).toEqual([
-      voice(voiceTurnId, 'Okay', false),
-      { type: 'speaking', speaking: true },
-      voice(voiceTurnId, 'Okay,', false),
-      voice(voiceTurnId, voiceSaid, true),
-      { type: 'speaking', speaking: false },
-    ]);
+    await expect
+      .poll(() => events)
+      .toEqual([
+        voice(voiceTurnId, 'Okay', false),
+        { type: 'speaking', speaking: true },
+        voice(voiceTurnId, 'Okay,', false),
+        voice(voiceTurnId, voiceSaid, true),
+        { type: 'voice.turn.completed', id: voiceTurnId },
+        { type: 'speaking', speaking: false },
+      ]);
   });
 
   it('shows no words before their turn opens, and none after it is done', async () => {

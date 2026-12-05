@@ -37,6 +37,9 @@ const macMini: AppServer = {
 
 const miniProjectId = 'mini-project';
 
+export const longPairedServerName =
+  'Mac mini in the downstairs studio and workshop';
+
 const newestOnMacBookPro = Math.max(
   ...activeSessions.sessions.flatMap((s) => [s.activityAt, s.createdAt]),
 );
@@ -235,6 +238,7 @@ export function TwoServerSessionListPreview({
   view = defaultSessionsView,
   pairedPhone = false,
   pairedServerName = macMini.name,
+  pairedServerNeedsAttention = false,
   look = noop,
   navigate,
 }: {
@@ -242,6 +246,7 @@ export function TwoServerSessionListPreview({
   view?: SessionsView;
   pairedPhone?: boolean;
   pairedServerName?: string;
+  pairedServerNeedsAttention?: boolean;
   look?: (id: string) => void;
   navigate?: Navigate;
 }): JSX.Element {
@@ -264,7 +269,10 @@ export function TwoServerSessionListPreview({
                   navigate={navigate}
                 />
               ) : (
-                <StandaloneList view={view} />
+                <StandaloneList
+                  view={view}
+                  pairedServerNeedsAttention={pairedServerNeedsAttention}
+                />
               )}
             </ServerScope>
           </QueryClientProvider>
@@ -274,8 +282,22 @@ export function TwoServerSessionListPreview({
   );
 }
 
-function StandaloneList({ view }: { view: SessionsView }): JSX.Element {
-  const serverFilter = useSessionsServerFilter();
+function StandaloneList({
+  view,
+  pairedServerNeedsAttention,
+}: {
+  view: SessionsView;
+  pairedServerNeedsAttention: boolean;
+}): JSX.Element {
+  const filter = useSessionsServerFilter();
+
+  const serverFilter = {
+    ...filter,
+    servers: filter.servers.map((server) => ({
+      ...server,
+      needsAttention: server.id === macMini.id && pairedServerNeedsAttention,
+    })),
+  };
 
   return (
     <LiveSessionList

@@ -64,17 +64,13 @@ export function mockLinkPreviewRequests(kind: PreviewReply): () => void {
   reads = 0;
   const href = kind === 'video' ? videoHref : guideHref;
 
-  return mockWebSocketRequests((_url, frame, reply) => {
-    const parsed: unknown = JSON.parse(frame);
+  return mockWebSocketRequests((_url, message, reply) => {
+    const request = PreviewRequest.safeParse(message).data;
 
-    for (const message of Array.isArray(parsed) ? parsed : [parsed]) {
-      const request = PreviewRequest.safeParse(message).data;
+    if (!request || request.params.input.href !== href) return;
 
-      if (!request || request.params.input.href !== href) continue;
-
-      reads += 1;
-      reply(JSON.stringify({ id: request.id, ...answer(kind) }));
-    }
+    reads += 1;
+    reply(JSON.stringify({ id: request.id, ...answer(kind) }));
   });
 }
 

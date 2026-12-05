@@ -13,7 +13,7 @@ import { archiveSessionFromPlugin } from './archive/plugin-archive';
 import { SessionArchives } from './archive/session-archives';
 import { ConversationSessionWork } from './conversation-session-work';
 import { startSessionCreation } from './creation/session-creation';
-import { createSessionList } from './list/session-list';
+import { createSessionList, type SessionList } from './list/session-list';
 import { OpenSessions } from './open-sessions';
 import {
   beginOperationCall,
@@ -60,9 +60,10 @@ export class Sessions {
   public readonly conversation: ConversationSessionWork;
   // The Session procedures that are not Operations.
   public readonly router: ReturnType<typeof createSessionRouter>;
+  private readonly list: SessionList;
   private readonly sources: SessionHandlerSources;
   public constructor(sources: SessionSources) {
-    const list = createSessionList(sources);
+    this.list = createSessionList(sources);
 
     this.sources = handlerSources(sources);
     this.schedules = new Schedules(this.sources, sources.sessionCommandSignal);
@@ -73,14 +74,14 @@ export class Sessions {
     );
     this.implementations = sessionOperationImplementations(
       this.sources,
-      list,
+      this.list,
       this.schedules,
     );
     this.directory = createSessionDirectory(this.sources);
     this.work = createSessionWorkSource(this.sources);
     this.router = createSessionRouter({
       sources: this.sources,
-      list,
+      list: this.list,
       schedules: this.schedules,
     });
     this.archives = new SessionArchives(this.sources);
@@ -89,6 +90,10 @@ export class Sessions {
       this.implementations,
     );
   }
+  public get counts(): SessionList['counts'] {
+    return this.list.counts;
+  }
+
   public startDelegatedResults(
     signal: AbortSignal,
     log: (message: string) => void,

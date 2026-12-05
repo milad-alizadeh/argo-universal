@@ -87,6 +87,55 @@ Feature: Desktop pairing
     When I go Back in the desktop window
     Then the Feed shows "Plan the release" instead of "Check the Mac mini"
 
+  Scenario: A connected Server tab shows attention while another tab is selected
+    Given a second Server with an Unread Session named "Remote completion"
+    When I pair with the second Server from the desktop Servers page
+    And I show This computer's Sessions from its Server page
+    Then This computer is selected and only the second Server tab shows attention
+    And the Sessions rail totals 1 across Servers
+
+  Scenario: The Sessions rail totals Unread Sessions on both Servers
+    Given a second Server with an Unread Session named "Remote completion"
+    And an Unread Session named "Local completion" on This computer
+    When I pair with the second Server from the desktop Servers page
+    Then the Sessions rail totals 2 across Servers with either tab selected
+    And the Dock badge is "2"
+    When I reload in the desktop window
+    Then the Sessions rail totals 2 across Servers with either tab selected
+    And the Dock badge is "2"
+
+  Scenario: The Dock follows Unread and pending Permission on a paired Server
+    Given a wide Frame
+    And Agent 2 asks permission to edit README.md
+    And a second Server with an Unread Session named "Remote completion"
+    When I pair with the second Server from the desktop Servers page
+    And I show This computer's Sessions from its Server page
+    Then the Dock badge is "1"
+    When Agent 2 starts "Remote permission" on the second Server
+    Then the Dock badge is "2"
+    When I open the Session "Remote permission" in the second Server's tab
+    Then the Permission request "Edit README.md" opens over the Composer
+    And the Dock badge is "2"
+    When I answer the Permission request with "Reject"
+    Then the Dock badge is "1"
+    When I open the Session "Remote completion" in the second Server's tab
+    Then the Dock badge is ""
+
+  @needs-focus
+  Scenario: An Input notification opens the exact request on the paired Server
+    Given a wide Frame
+    And Agent 2 asks permission to edit README.md
+    And the desktop Notification API is recorded
+    When I pair with the second Server from the desktop Servers page
+    And I show This computer's Sessions from its Server page
+    And Agent 2 starts "Remote permission notification" on the second Server
+    Then the desktop records 1 notifications saying "Needs your input"
+    When I click the foreground desktop notification
+    Then the desktop notification opens its Session in the foreground
+    And the Session URL names the second Server
+    And the Session URL names the notification's Input request
+    And the Permission request "Edit README.md" opens over the Composer
+
   Scenario: Opening a Started Session from the Feed reaches its paired Server
     Given Agent 1 delegates to a paired Server
     When I pair with the second Server from the desktop Servers page

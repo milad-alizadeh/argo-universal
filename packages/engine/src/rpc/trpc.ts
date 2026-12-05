@@ -56,6 +56,20 @@ export const authenticatedAppProcedure = publicProcedure.use(
   },
 );
 
+export const pairedAppProcedure = authenticatedAppProcedure.use(
+  async ({ ctx, next }) => {
+    const { identity } = ctx;
+
+    if (identity.serverDevice)
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'This action requires a paired Device',
+      });
+
+    return next({ ctx: { identity } });
+  },
+);
+
 /*
  * The actions that are the Server Device's alone (ADR-0022, ADR-0045): pairing a Device, unpairing another one, the Local network access switch, keeping the Server running after the desktop app quits, and the Devices list, which a Paired Device never sees.
  * The Server decides this itself, from the identity the handshake proved rather than from the address a Connection came from, because hiding a row in the App is not the check. The refusal is a `FORBIDDEN` the App draws, the same shape as every other refusal it renders.

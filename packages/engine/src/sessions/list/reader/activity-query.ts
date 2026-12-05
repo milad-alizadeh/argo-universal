@@ -1,7 +1,11 @@
 import type { SessionRecord, SessionUpdate } from '@repo/contracts';
 import { feedRow } from '@repo/db/schema';
 import { and, desc, eq, gt, sql, type SQL } from 'drizzle-orm';
-import { readStoredFeedRow, storedFeedColumns } from '../../../feed';
+import {
+  readStoredFeedRow,
+  storedAgentMessageRevision,
+  storedFeedColumns,
+} from '../../../feed';
 import type { ListReadInput } from './input';
 
 type ActivitySession = Pick<
@@ -88,12 +92,6 @@ function activityOrder({
     : feedRow.position;
 }
 
-const settlementRevision = sql`json_extract(${feedRow.payload}, '$._meta.argo.settlement.revision')`;
-
-const settledContentRevision = sql`json_extract(${feedRow.payload}, '$._meta.argo.settlement.contentRevision')`;
-
-const messageRevision = sql<number>`case when ${settlementRevision} = ${feedRow.revision} then ${settledContentRevision} else ${feedRow.revision} end`;
-
 function activityFilter({
   sessionId,
   kind,
@@ -107,7 +105,7 @@ function activityFilter({
       : gt(feedRow.revision, afterRevision),
     afterRevision === undefined
       ? undefined
-      : gt(messageRevision, afterRevision),
+      : gt(storedAgentMessageRevision, afterRevision),
   );
 }
 

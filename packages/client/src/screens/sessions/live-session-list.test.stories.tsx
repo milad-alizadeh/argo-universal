@@ -1,5 +1,5 @@
 import { renderCounter } from '@repo/kit/mocks/render-counts';
-import { settleLayout } from '@repo/kit/mocks/story-layout';
+import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import { activeSessions, projectsList } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Profiler } from 'react';
@@ -14,6 +14,7 @@ import {
 import {
   addNewRows,
   largeTwoServerFixture,
+  longPairedServerName,
   miniSession,
   TwoServerSessionListPreview,
   twoServerFixture,
@@ -396,6 +397,83 @@ export const ScrolledBackRowsKeepTheirPluginItems: Story = {
 };
 
 const selectedAttribute = 'aria-selected';
+
+export const ScrollsToTheFullServerName: Story = {
+  play: async ({ mount, canvasElement }) => {
+    await settleLayout('phone');
+    await mount(
+      <View style={{ width: layoutWidths.phone, height: 700 }}>
+        <TwoServerSessionListPreview
+          fixture={twoServerFixture()}
+          pairedPhone
+          pairedServerName={longPairedServerName}
+        />
+      </View>,
+    );
+
+    const canvas = within(canvasElement);
+
+    const tabs = await canvas.findByRole('tablist');
+
+    const local = await canvas.findByRole('tab', { name: /^MacBook Pro/ });
+
+    const paired = await canvas.findByRole('tab', {
+      name: `${longPairedServerName}, Connected`,
+    });
+
+    const [label] = within(paired).getAllByText(longPairedServerName);
+
+    if (!label) throw new Error('The paired Server tab has no visible label');
+
+    const name = label.ownerDocument.createRange();
+    name.selectNodeContents(label);
+
+    await waitFor(async () => {
+      await expect(name.getClientRects()).toHaveLength(1);
+      await expect(label.scrollWidth).toBeLessThanOrEqual(
+        label.clientWidth + 1,
+      );
+      await expect(tabs.clientWidth).toBeLessThanOrEqual(layoutWidths.phone);
+      await expect(tabs.scrollWidth).toBeGreaterThan(tabs.clientWidth);
+    });
+
+    local.focus();
+    await userEvent.keyboard('{End}');
+    await expect(paired).toHaveAttribute(selectedAttribute, 'true');
+    await waitFor(() => expect(tabs.scrollLeft).toBeGreaterThan(0));
+
+    await userEvent.keyboard('{Home}');
+    await expect(local).toHaveAttribute(selectedAttribute, 'true');
+    await waitFor(() => expect(tabs.scrollLeft).toBe(0));
+  },
+};
+
+export const ReportsAttentionInTheServerStatus: Story = {
+  play: async ({ mount, canvasElement }) => {
+    await mount(
+      <TwoServerSessionListPreview
+        fixture={twoServerFixture()}
+        pairedServerNeedsAttention
+      />,
+    );
+
+    const canvas = within(canvasElement);
+
+    const paired = await canvas.findByRole('tab', {
+      name: 'Mac mini, Connected, Needs attention',
+    });
+
+    const local = await canvas.findByRole('tab', {
+      name: 'This computer, Connected',
+    });
+
+    const tab = within(paired);
+
+    await expect(local).toHaveAttribute(selectedAttribute, 'true');
+    await expect(tab.queryAllByTestId('server-tab-attention')).toHaveLength(0);
+    await expect(tab.getAllByTestId('server-tab-status')[0]).toBeVisible();
+  },
+};
 
 export const HidesTabsWithOneServer: Story = {
   play: async ({ mount, canvasElement }) => {

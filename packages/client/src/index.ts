@@ -1,10 +1,26 @@
-export type { PhoneNotificationPresenter } from './features/notifications';
+export {
+  type DeviceNotifications,
+  DeviceNotificationsContext,
+  SessionBadge,
+  type NotificationDelivery,
+  type NotificationSettings,
+  type SystemNotificationPermission,
+  notificationSessionAt,
+} from './features/notifications';
 
 export type { DesktopBridge } from '@repo/contracts';
 
+export {
+  needsInputNotificationChannel,
+  turnCompletionsNotificationChannel,
+  NotificationPushRoute,
+  classifyNotificationPush,
+  notificationTapRoute,
+} from '@repo/contracts';
+
 export { useConnection } from '#features/connection';
 
-export { useShowsServer } from '#features/servers';
+export { useAppServers, useShowsServer } from '#features/servers';
 
 export {
   Frame,
