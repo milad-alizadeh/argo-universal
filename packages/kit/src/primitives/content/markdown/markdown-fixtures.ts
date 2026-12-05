@@ -52,3 +52,31 @@ export const startingParagraphMarkdown = {
   text: 'A paragraph is already on screen.\n\n *',
   streaming: true,
 } satisfies MarkdownProps;
+
+const placeholderSentences = [
+  'A short line of placeholder text that fits on one row.',
+  'A longer line of placeholder text that runs on far enough to wrap onto a second row at most widths of the column.',
+  'Another short line.',
+];
+
+// Twelve numbered items, so the numbers cross from one digit to two.
+export const numberedListMarkdown = {
+  text: Array.from(
+    { length: 12 },
+    (_, index) =>
+      `${index + 1}. ${placeholderSentences[index % placeholderSentences.length]}`,
+  ).join('\n'),
+} satisfies MarkdownProps;
+
+export const nestedListMarkdown = {
+  text: '- A first point\n- A second point with points under it\n  - A nested point\n  - Another nested point\n    - A point nested twice\n- A third point\n\n1. A first step\n2. A second step\n   - A detail of the second step\n3. A third step',
+} satisfies MarkdownProps;
+
+// A long numbered answer, as an Agent writes one.
+export const arrivingListMarkdown = {
+  text: `Here is the list you asked for:\n\n${Array.from(
+    { length: 32 },
+    (_, index) =>
+      `${index + 1}. ${placeholderSentences[index % placeholderSentences.length]}`,
+  ).join('\n')}`,
+} satisfies MarkdownProps;

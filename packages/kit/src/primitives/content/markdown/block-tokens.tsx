@@ -33,8 +33,10 @@ import { MarkdownFencePairing, MarkdownTone } from './markdown-tone';
 import { TableToken } from './table-token';
 
 interface ListItemProps {
-  marker: string;
-  ordered: boolean;
+  // An ordered item's number, as `3.`; an unordered item has a bullet.
+  number: string | undefined;
+  // How many lists hold this item's list.
+  depth: number;
   // The marker column's width, wide enough for the list's longest number.
   markerWidth: string;
   tokens: Token[];
@@ -46,13 +48,17 @@ interface BlocksProps {
   streaming: boolean;
 }
 
-// How many lists hold this one: a nested list's bullet changes, as a browser's disc, circle and square do.
 const ListDepth = createContext(0);
 
-const bullets = ['•', '◦', '▪'] as const;
+// A browser's disc, circle and square, by how deep the list is. Drawn as shapes, they are one size on every platform.
+const bulletsByDepth = [
+  'rounded-full',
+  'rounded-full border bg-transparent',
+  'rounded-none',
+] as const;
 
 const bulletAt = (depth: number): string =>
-  bullets[Math.min(depth, bullets.length - 1)] ?? '•';
+  bulletsByDepth[Math.min(depth, bulletsByDepth.length - 1)] ?? 'rounded-full';
 
 const firstNumber = (list: Tokens.List): number =>
   typeof list.start === 'number' ? list.start : 1;
@@ -78,43 +84,56 @@ function listItems(
 
   return keyedTokens(list.items, () => 'item').map(({ token, key }, index) => ({
     key,
-    marker: list.ordered ? `${start + index}.` : bulletAt(depth),
-    ordered: list.ordered,
+    number: list.ordered ? `${start + index}.` : undefined,
+    depth,
     markerWidth: width,
     tokens: token.tokens,
     streaming: streaming && index === last,
   }));
 }
 
-function ListMarker({
-  ordered,
+function NumberMarker({
   width,
   children,
 }: {
-  ordered: boolean;
   width: string;
   children: string;
 }): ReactElement {
-  const tone = useContext(MarkdownTone);
-
   return (
     <ClampText
       role="body"
-      tone={tone}
-      className={cn(
-        'font-sans text-right',
-        width,
-        ordered && 'font-semibold tabular-nums',
-      )}
+      tone={useContext(MarkdownTone)}
+      className={cn('font-sans font-semibold tabular-nums text-right', width)}
     >
       {children}
     </ClampText>
   );
 }
 
+// A bullet centred on the item's first line: an empty line of body text sets the height it centres in.
+function BulletMarker({ depth }: { depth: number }): ReactElement {
+  const tone = useContext(MarkdownTone);
+
+  const ink =
+    tone === 'muted'
+      ? 'bg-muted-foreground border-muted-foreground'
+      : 'bg-foreground border-foreground';
+
+  return (
+    <View className="min-w-5">
+      <ClampText role="body" tone={tone} aria-hidden>
+        {'\u200B'}
+      </ClampText>
+      <View className="absolute inset-0 items-end justify-center">
+        <View className={cn('size-1.5', ink, bulletAt(depth))} />
+      </View>
+    </View>
+  );
+}
+
 function ListItem({
-  marker,
-  ordered,
+  number,
+  depth,
   markerWidth: width,
   tokens,
   streaming,
@@ -125,9 +144,11 @@ function ListItem({
   return (
     <View className="flex-row w-full gap-1.5">
       <ArrivingMarker arriving={arriving}>
-        <ListMarker ordered={ordered} width={width}>
-          {marker}
-        </ListMarker>
+        {number ? (
+          <NumberMarker width={width}>{number}</NumberMarker>
+        ) : (
+          <BulletMarker depth={depth} />
+        )}
       </ArrivingMarker>
       <View className="min-w-0 shrink grow gap-1">
         <Blocks tokens={tokens} streaming={streaming} />
