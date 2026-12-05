@@ -34,7 +34,7 @@ export const deliveryBadge = (delivery: NotificationDelivery): boolean =>
   delivery.badge;
 
 // The phone's own icon badge, which the Server drives only on iOS with one paired Server.
-export interface SessionBadgeSurface {
+interface SessionBadgeSurface {
   platform: 'ios' | 'android';
   present: (count: number) => () => void;
 }
