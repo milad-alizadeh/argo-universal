@@ -178,6 +178,7 @@ When(
   async ({ page }, title: string) => {
     const fixture = prepared(page);
     const visits = fixture.watchCount;
+    const previousWatch = fixture.watch;
 
     await page.getByRole('button', { name: 'Hide Simulator' }).click();
     await page.goBack();
@@ -185,6 +186,7 @@ When(
     fixture.hold = true;
     await openSession(page, title);
     await expect.poll(() => fixture.watchCount).toBeGreaterThan(visits);
+    previousWatch?.(initial);
     await capture(page, 'Session while Simulator status is held');
   },
 );

@@ -1,6 +1,7 @@
 import type { SimulatorSkin, SimulatorStatus } from '@repo/contracts';
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import {
+  type QueryClient,
   skipToken,
   useMutation,
   useQuery,
@@ -9,6 +10,7 @@ import {
 import { useSubscription } from '@trpc/tanstack-react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  type TRPC,
   useResubscribeOnReconnect,
   useTRPC,
   useTRPCClient,
@@ -56,23 +58,11 @@ function useSimulatorStatus(
     { enabled: active },
   );
 
-  const stream = useSubscription({
-    ...options,
-    // Write to the Server and Session that opened this watch, even if the page has switched.
-    subscribe: (callbacks) =>
-      options.subscribe({
-        ...callbacks,
-        onStarted: () => {
-          setAnswered(undefined);
-          callbacks.onStarted?.();
-        },
-        onData: (status) => {
-          cache.setQueryData(options.queryKey, status);
-          setAnswered(watch);
-          callbacks.onData?.(status);
-        },
-      }),
-  });
+  const stream = useSubscription(
+    keepWatchedStatus(options, cache, (ready) => {
+      setAnswered(ready ? watch : undefined);
+    }),
+  );
 
   const status = useQuery<SimulatorStatus>({
     queryKey: options.queryKey,
@@ -82,14 +72,59 @@ function useSimulatorStatus(
 
   useResubscribeOnReconnect(stream);
 
+  const live =
+    active && answered === watch && stream.status === 'pending'
+      ? stream.data
+      : undefined;
+
   return {
     status: status ?? unavailable,
     inputReady:
-      active &&
-      answered === watch &&
-      stream.status === 'pending' &&
+      live?.phase?.kind === 'live' &&
       status?.phase?.kind === 'live' &&
-      status.selected !== null,
+      live.selected !== null &&
+      live.selected === status.selected &&
+      live.control === status.control,
+  };
+}
+
+type WatchOptions = ReturnType<
+  TRPC['simulator']['watch']['subscriptionOptions']
+>;
+
+// Each reply belongs to the Server and Session that opened this subscription.
+function keepWatchedStatus(
+  options: WatchOptions,
+  cache: QueryClient,
+  markReady: (ready: boolean) => void,
+): WatchOptions {
+  return {
+    ...options,
+    subscribe: (callbacks) => {
+      let subscribed = true;
+
+      const subscription = options.subscribe({
+        ...callbacks,
+        onStarted: () => {
+          if (!subscribed) return;
+          markReady(false);
+          callbacks.onStarted?.();
+        },
+        onData: (status) => {
+          if (!subscribed) return;
+          cache.setQueryData(options.queryKey, status);
+          markReady(true);
+          callbacks.onData?.(status);
+        },
+      });
+
+      return {
+        unsubscribe: (): void => {
+          subscribed = false;
+          subscription.unsubscribe();
+        },
+      };
+    },
   };
 }
 
