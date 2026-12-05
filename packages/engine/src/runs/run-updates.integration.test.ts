@@ -69,3 +69,54 @@ it('reads an atomic configuration replacement once for two Checkout watchers', a
   ]);
   expect(read).toHaveBeenCalledTimes(2);
 });
+
+it('does not yield a held snapshot after another watcher reads the newer status', async () => {
+  const checkoutPath = await mkdtemp(join(tmpdir(), 'run-updates-'));
+  const checkout = { projectId: 'project', checkoutPath };
+  const abort = new AbortController();
+  const updates = new RunUpdates();
+
+  const old = Promise.withResolvers<RunStatusResult>();
+
+  const read = vi
+    .fn<() => Promise<RunStatusResult>>()
+    .mockReturnValueOnce(old.promise)
+    .mockResolvedValue(status('new'));
+
+  const first = updates.watch(checkout, read, abort.signal);
+  const second = updates.watch(checkout, read, abort.signal);
+
+  onTestFinished(async () => {
+    old.resolve(status('old'));
+    abort.abort();
+    await Promise.all([first.return(null), second.return(null)]);
+    await rm(checkoutPath, { recursive: true, force: true });
+  });
+
+  const held = first.next();
+  expect(read).toHaveBeenCalledTimes(1);
+  updates.changed(checkout);
+
+  await expect(second.next()).resolves.toEqual({
+    done: false,
+    value: status('new'),
+  });
+  old.resolve(status('old'));
+
+  await expect(held).resolves.toEqual({
+    done: false,
+    value: status('new'),
+  });
+  expect(read).toHaveBeenCalledTimes(2);
+
+  const next = first.next();
+
+  read.mockResolvedValue(status('later'));
+  updates.changed(checkout);
+
+  await expect(next).resolves.toEqual({
+    done: false,
+    value: status('later'),
+  });
+  expect(read).toHaveBeenCalledTimes(3);
+});

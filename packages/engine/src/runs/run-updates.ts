@@ -25,28 +25,59 @@ function watchConfigurations(
   return (): void => unwatchFile(path, changed);
 }
 
-async function* updatedStatuses(
-  changes: ReturnType<typeof on>,
-  read: () => Promise<RunStatusResult>,
-): AsyncGenerator<RunStatusResult> {
-  let previous = await read();
-  yield previous;
-
-  for await (const _ of changes) {
-    const status = await read();
-
-    if (isDeepStrictEqual(previous, status)) continue;
-    previous = status;
-    yield status;
-  }
-}
-
 // Every reader of a Checkout shares the file watch and the read for its current change.
 type CheckoutWatch = {
   readers: number;
   stop: () => void;
   status?: Promise<RunStatusResult>;
 };
+
+async function readAvailable(
+  watch: CheckoutWatch,
+  pending: Promise<RunStatusResult>,
+): Promise<RunStatusResult | undefined> {
+  try {
+    return await pending;
+  } catch (error) {
+    if (watch.status === pending) throw error;
+
+    return undefined;
+  }
+}
+
+async function* updatedStatuses(
+  changes: ReturnType<typeof on>,
+  {
+    watch,
+    read,
+    signal,
+  }: {
+    watch: CheckoutWatch;
+    read: () => Promise<RunStatusResult>;
+    signal: AbortSignal;
+  },
+): AsyncGenerator<RunStatusResult> {
+  let previous: RunStatusResult | undefined;
+
+  do {
+    signal.throwIfAborted();
+
+    const pending = (watch.status ??= read());
+    const status = await readAvailable(watch, pending);
+
+    signal.throwIfAborted();
+
+    // Another watcher can deliver the newer read while this one is still pending.
+    if (
+      watch.status !== pending ||
+      !status ||
+      isDeepStrictEqual(previous, status)
+    )
+      continue;
+    previous = status;
+    yield status;
+  } while (!(await changes.next()).done);
+}
 
 export class RunUpdates {
   private readonly events = new EventEmitter().setMaxListeners(0);
@@ -93,7 +124,7 @@ export class RunUpdates {
     const watch = this.keepCheckout(key, checkout);
 
     try {
-      yield* updatedStatuses(changes, () => (watch.status ??= read()));
+      yield* updatedStatuses(changes, { watch, read, signal });
     } catch (error) {
       if (!signal.aborted) throw error;
     } finally {
