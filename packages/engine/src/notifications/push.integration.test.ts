@@ -22,6 +22,9 @@ type Host = Awaited<ReturnType<typeof startAcpEngine>>;
 
 type ExpoObserver = ReturnType<typeof vi.fn<typeof globalThis.fetch>>;
 
+const pushBody = (request: RequestInit | undefined): string =>
+  z.string().parse(request?.body);
+
 const sharedReply = 'The shared fixture completed this Turn.';
 
 const providerUnavailable = 503;
@@ -64,7 +67,7 @@ it('delivers a generic, routable Input request to an opted-in paired iPhone with
 
   await expect.poll(() => send).toHaveBeenCalledTimes(1);
   const [, request] = send.mock.calls[0] ?? [];
-  const payload: unknown = JSON.parse(String(request?.body));
+  const payload: unknown = JSON.parse(pushBody(request));
   expect(payload).toMatchObject({
     to: testToken,
     title: 'Needs your input',
@@ -80,14 +83,14 @@ it('delivers a generic, routable Input request to an opted-in paired iPhone with
       z.object({ data: z.unknown() }).parse(payload).data,
     ).success,
   ).toBe(true);
-  expect(String(request?.body)).not.toContain('Private QA prompt');
+  expect(pushBody(request)).not.toContain('Private QA prompt');
 });
 
 const BadgeMessage = z.looseObject({ badge: z.int(), to: z.string() });
 
 function badgeOnlyMessages(send: ExpoObserver): z.infer<typeof BadgeMessage>[] {
   return send.mock.calls.flatMap(([, init]) => {
-    const message = BadgeMessage.safeParse(JSON.parse(String(init?.body)));
+    const message = BadgeMessage.safeParse(JSON.parse(pushBody(init)));
 
     return message.success ? [message.data] : [];
   });
@@ -142,7 +145,7 @@ it('drops a badge retry after the iPhone switches to multiple Servers but keeps 
   const phone = await pairPhone(host);
 
   const send = observeExpo((init) => {
-    if (String(init?.body).includes('"badge":1'))
+    if (pushBody(init).includes('"badge":1'))
       return new Response(undefined, { status: providerUnavailable });
 
     return Response.json({ data: { status: 'ok', id: 'expo-ticket' } });
@@ -166,7 +169,7 @@ it('drops a badge retry after the iPhone switches to multiple Servers but keeps 
   await expect
     .poll(() =>
       send.mock.calls.filter(([, init]) =>
-        String(init?.body).includes('Session finished'),
+        pushBody(init).includes('Session finished'),
       ),
     )
     .toHaveLength(2);
@@ -190,7 +193,7 @@ it('delivers a silent completion for an Unread Turn to a closed opted-in phone',
 
   await expect.poll(() => send).toHaveBeenCalledOnce();
   const [, init] = send.mock.calls[0] ?? [];
-  const payload: unknown = JSON.parse(String(init?.body));
+  const payload: unknown = JSON.parse(pushBody(init));
   expect(payload).toMatchObject({
     to: testToken,
     title: 'Session finished',
@@ -202,7 +205,7 @@ it('delivers a silent completion for an Unread Turn to a closed opted-in phone',
   });
   expect(payload).not.toHaveProperty('sound');
   expect(payload).not.toHaveProperty('data.argoRequestId');
-  expect(String(init?.body)).not.toContain('Private completion prompt');
+  expect(pushBody(init)).not.toContain('Private completion prompt');
 });
 
 it('keeps completions for the same Session id on two Servers separate', async () => {
@@ -224,7 +227,7 @@ it('keeps completions for the same Session id on two Servers separate', async ()
     ([, init]) =>
       z
         .object({ data: NotificationPushRoute })
-        .parse(JSON.parse(String(init?.body))).data,
+        .parse(JSON.parse(pushBody(init))).data,
   );
 
   expect(routes.map(({ argoSessionId }) => argoSessionId)).toEqual([
@@ -285,7 +288,7 @@ it('delivers only the newest pending completion when a Conversation read-out is 
 
   const route = z
     .object({ data: NotificationPushRoute })
-    .parse(JSON.parse(String(init?.body))).data;
+    .parse(JSON.parse(pushBody(init))).data;
 
   expect(route.argoNotificationId).toBe(`session-1:turn:${latest?.turnId}`);
 });
@@ -436,7 +439,7 @@ it('keeps the Device showing a Feed quiet and alerts another opted-in Device', a
 
   await expect.poll(() => send).toHaveBeenCalledOnce();
   const [, init] = send.mock.calls[0] ?? [];
-  expect(JSON.parse(String(init?.body))).toMatchObject({
+  expect(JSON.parse(pushBody(init))).toMatchObject({
     to: otherToken,
   });
 });
@@ -501,7 +504,7 @@ it('drops a transient delivery retry when another Device resolves the exact requ
   await new Promise<void>((resolve) => setTimeout(resolve, 1150));
   expect(
     send.mock.calls.filter(([, init]) =>
-      String(init?.body).includes('argoRequestId'),
+      pushBody(init).includes('argoRequestId'),
     ),
   ).toHaveLength(1);
 });
@@ -534,12 +537,12 @@ const SentPush = z.object({
 });
 
 const sentPush = (init: RequestInit | undefined): z.infer<typeof SentPush> =>
-  SentPush.parse(JSON.parse(String(init?.body)));
+  SentPush.parse(JSON.parse(pushBody(init)));
 
 const recipients = (send: ReturnType<typeof observeExpo>): string[] =>
   send.mock.calls.map(
     ([, init]) =>
-      z.object({ to: z.string() }).parse(JSON.parse(String(init?.body))).to,
+      z.object({ to: z.string() }).parse(JSON.parse(pushBody(init))).to,
   );
 
 it.each(['refreshes', 'opts out', 'unpairs'] as const)(
@@ -690,9 +693,8 @@ it.each(['confirmed', 'interrupted'] as const)(
           send.mock.calls
             .map(
               ([, init]) =>
-                z
-                  .object({ to: z.string() })
-                  .parse(JSON.parse(String(init?.body))).to,
+                z.object({ to: z.string() }).parse(JSON.parse(pushBody(init)))
+                  .to,
             )
             .sort(),
         { timeout: 5000 },

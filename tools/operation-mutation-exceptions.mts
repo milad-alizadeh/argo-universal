@@ -11,7 +11,11 @@ const retained = new Map<string, readonly string[]>([
   ['plugins/accounts/router.ts', ['choose', 'grant', 'signOut']],
   // A Loader page's tap runs the Plugin's declared Operation through the registry's own checks (ADR-0050); only the App's transport to it is hand-written, as an App's report of a Replaceable Slot it failed to draw is.
   ['plugins/router.ts', ['renderFailed', 'run']],
-  ['notifications/router.ts', ['attention', 'acknowledge']],
+  // The Paired App syncs its provider credential and delivery mode after Device opt-in (ADR-0044, ADR-0075).
+  [
+    'notifications/router.ts',
+    ['attention', 'acknowledge', 'setPushRegistration'],
+  ],
   // A desktop App answers the capture request the Server sent it over its own Connection: App plumbing, and only the Connection that was asked can answer.
   ['screen-sight/router.ts', ['answer']],
   ['chart-preview/router.ts', ['answer']],

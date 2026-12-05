@@ -25,7 +25,7 @@ export const ResendsBadgeModeWhenTheOldServerReconnects: Story = {
       await canvas.findByRole('button', { name: 'Pair second Server' }),
     );
     await expect(canvas.getByText('Multiple Servers')).toBeVisible();
-    expect(fixture.calls).toHaveLength(1);
+    await expect(fixture.calls).toHaveLength(1);
 
     await fixture.watch.connect('open');
     await waitFor(() =>

@@ -7,6 +7,7 @@ import {
 import type { ExpoMessage, ExpoPush, PushTicket } from './expo-push';
 import { notificationQueueLimit } from './options';
 import type { PushRegistrations } from './push-registrations';
+import { schedulePush } from './push-timer';
 
 type BadgeUpdate = {
   kind: 'badge';
@@ -98,9 +99,9 @@ interface PushDeliveryInput {
 export class PushDelivery {
   private readonly pending = new Map<string, PendingPush>();
   private readonly badges = new Map<string, BadgeUpdate>();
-  private readonly receipts = new Set<ReturnType<typeof setTimeout>>();
+  private readonly receipts = new Set<() => void>();
   private readonly stop = new AbortController();
-  private timer?: ReturnType<typeof setTimeout>;
+  private cancelDispatch?: () => void;
   private dispatching = false;
   private nextSend = 0;
 
@@ -171,9 +172,9 @@ export class PushDelivery {
 
   public close(): void {
     this.stop.abort();
-    clearTimeout(this.timer);
+    this.cancelDispatch?.();
 
-    for (const receipt of this.receipts) clearTimeout(receipt);
+    for (const cancelReceipt of this.receipts) cancelReceipt();
     this.receipts.clear();
     this.pending.clear();
     this.badges.clear();
@@ -187,7 +188,7 @@ export class PushDelivery {
   }
 
   private schedule(): void {
-    clearTimeout(this.timer);
+    this.cancelDispatch?.();
 
     if (this.dispatching || this.stop.signal.aborted || this.pending.size === 0)
       return;
@@ -196,11 +197,10 @@ export class PushDelivery {
       ...Array.from(this.pending.values(), (entry) => entry.dueAt),
     );
 
-    this.timer = setTimeout(
+    this.cancelDispatch = schedulePush(
       () => this.dispatch(),
       Math.max(dueAt, this.nextSend) - Date.now(),
     );
-    this.timer.unref();
   }
 
   private dispatch(): void {
@@ -222,11 +222,9 @@ export class PushDelivery {
   }
 
   private async deliver(key: string, delivery: PendingPush): Promise<void> {
-    const now = Date.now();
-
     if (
       this.stop.signal.aborted ||
-      delivery.event.occurredAt + pushLifetimeMs <= now
+      delivery.event.occurredAt + pushLifetimeMs <= Date.now()
     )
       return;
 
@@ -234,7 +232,7 @@ export class PushDelivery {
 
     if (!message || this.retainWhileSpeaking(key, delivery)) return;
 
-    this.nextSend = now + sendIntervalMs;
+    this.nextSend = Date.now() + sendIntervalMs;
     const ticket = await this.input.expo.send(message, this.stop.signal);
 
     if (this.stop.signal.aborted) return;
@@ -335,13 +333,12 @@ export class PushDelivery {
   private checkReceipt(check: ReceiptCheck): void {
     if (this.receipts.size >= receiptLimit || this.stop.signal.aborted) return;
 
-    const timer = setTimeout(() => {
-      this.receipts.delete(timer);
+    const cancelReceipt = schedulePush(() => {
+      this.receipts.delete(cancelReceipt);
       void this.readReceipt(check).catch(reportPushFailure);
     }, receiptDelayMs);
 
-    timer.unref();
-    this.receipts.add(timer);
+    this.receipts.add(cancelReceipt);
   }
 
   private async readReceipt(check: ReceiptCheck): Promise<void> {
