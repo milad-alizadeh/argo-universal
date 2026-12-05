@@ -1,11 +1,8 @@
 import { useSpacing } from '@repo/kit/use-spacing';
 import type { JSX, ReactNode } from 'react';
 import { Platform, View } from 'react-native';
-import {
-  ComposerFeedFade,
-  composerOverlap,
-  type ComposerFade,
-} from './composer-cover';
+import { ComposerFeedFade, composerOverlap } from './composer-cover';
+import type { ComposerFade } from './composer-fade';
 
 interface CardBounds {
   height: number;

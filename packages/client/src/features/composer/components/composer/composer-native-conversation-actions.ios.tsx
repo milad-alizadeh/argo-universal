@@ -41,44 +41,29 @@ export function useNativeConversationActionsAvailable(): boolean {
   return liquidGlassAvailable && !reduced;
 }
 
-const startSymbol = 'voice-bars';
-
 const morph = Animation.spring({ duration: 0.32 });
 
+// Without a call the field is the row's one glass; End and the microphone come out of it as the call starts.
 const glassPhase = {
-  ready: 0,
+  field: 0,
   connecting: 1,
   connected: 2,
-  typing: 3,
 };
 
 type Action = {
   id: 'primary' | 'microphone' | 'speaker';
   label: string;
-  symbol:
-    | typeof startSymbol
-    | 'close'
-    | 'voice'
-    | 'voice-off'
-    | 'speaker'
-    | 'speaker-off';
+  symbol: 'close' | 'voice' | 'voice-off' | 'speaker' | 'speaker-off';
   onPress: () => void;
 };
 
+// End, while a call is open here and nothing is written; the field holds every other primary control.
 function primaryOf({
   layout,
 }: NativeConversationActionsProps): Action | undefined {
   const { conversation, draft } = layout.props;
 
   if (conversationHasDraft(draft)) return undefined;
-
-  if (conversation?.kind === 'start' && layout.sendState === 'conversation')
-    return {
-      id: 'primary',
-      label: 'Start Conversation',
-      symbol: startSymbol,
-      onPress: conversation.onStart,
-    };
 
   if (conversationIsOpenHere(conversation))
     return {
@@ -127,9 +112,7 @@ function phaseOf(
   props: NativeConversationActionsProps,
   primary: Action | undefined,
 ): number {
-  if (!primary) return glassPhase.typing;
-
-  if (primary.symbol === startSymbol) return glassPhase.ready;
+  if (!primary) return glassPhase.field;
 
   return props.layout.sendState === 'connecting'
     ? glassPhase.connecting
@@ -160,7 +143,6 @@ export function NativeConversationActions(
             expanded={props.expanded}
             primary={primary}
             mutes={muteActions(props, primary)}
-            pointerSlot={props.layout.callPointer !== undefined}
           />
         </Namespace>
       </Host>
@@ -181,7 +163,6 @@ interface ConversationGlassRowProps {
   expanded: boolean;
   primary?: Action;
   mutes: readonly Action[];
-  pointerSlot: boolean;
 }
 
 function ConversationGlassRow({
@@ -191,7 +172,6 @@ function ConversationGlassRow({
   expanded,
   primary,
   mutes,
-  pointerSlot,
 }: ConversationGlassRowProps): JSX.Element {
   return (
     <GlassEffectContainer
@@ -219,15 +199,6 @@ function ConversationGlassRow({
             action={primary}
             diameter={diameter}
             breathing={phase === glassPhase.connecting}
-          />
-        )}
-        {pointerSlot && (
-          <Rectangle
-            modifiers={[
-              foregroundStyle('transparent'),
-              accessibilityHidden(),
-              frame({ width: diameter, height: diameter }),
-            ]}
           />
         )}
       </HStack>
