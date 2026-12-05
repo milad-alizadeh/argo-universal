@@ -147,6 +147,7 @@ export function extraTransitionWitnesses(
 
   return [
     { state: initial, event: suggestion },
+    { state: initial, event: backgroundWorkChanged },
     ...creationWitnesses(states),
     ...openingWitnesses(states),
     ...permissionWitnesses(states),
@@ -155,6 +156,12 @@ export function extraTransitionWitnesses(
     ...queueTransitionWitnesses(initial),
   ];
 }
+
+// The Agent's async task updates reach the Session through BackgroundWork, which the paths never drive.
+const backgroundWorkChanged: SessionEvent = {
+  type: 'agent.backgroundWorkChanged',
+  working: true,
+};
 
 const suggestion: SessionEvent = {
   type: 'acp.suggestion',
