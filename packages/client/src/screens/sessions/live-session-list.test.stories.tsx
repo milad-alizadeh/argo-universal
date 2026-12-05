@@ -407,3 +407,78 @@ export const FiltersSessionsByServer: Story = {
     ).not.toHaveLength(0);
   },
 };
+
+export const ShowsMergedPullRequestAttachedWhilePairedServerIsOpen: Story = {
+  play: async ({ mount, canvasElement }) => {
+    await settleLayout('wide');
+
+    const fixture = twoServerFixture(true);
+    await mount(
+      <View style={{ width: 500, height: 700 }}>
+        <TwoServerSessionListPreview fixture={fixture} />
+      </View>,
+    );
+    const canvas = within(canvasElement);
+    const mini = await canvas.findByRole('tab', { name: /^Mac mini/ });
+    const local = await canvas.findByRole('tab', { name: /^This computer/ });
+    const number = '#2980';
+    const pane = () => within(canvas.getByRole('tabpanel'));
+    const remoteSession = { name: new RegExp(miniSession.title) };
+    const remoteRow = () => {
+      const surface = pane()
+        .getByRole('button', remoteSession)
+        .closest<HTMLElement>('[data-testid="session-row-surface"]');
+
+      if (!surface) throw new Error('The paired Session row has no surface');
+      return within(surface);
+    };
+
+    await userEvent.click(mini);
+    await expect(
+      await canvas.findByRole('button', {
+        name: new RegExp(miniSession.title),
+      }),
+    ).toBeVisible();
+    await expectOriginalRow(fixture.macMini, miniSession.sessionId);
+    await expect(remoteRow().queryByText(number)).toBeNull();
+
+    const [listedLocally] = activeSessions.sessions;
+    if (!listedLocally) throw new Error('The fixture lists no local Session');
+    const title = 'New row on the inactive Server';
+    fixture.macBookPro.sendSession({
+      ...listedLocally,
+      title,
+      sessionId: 'inactive-new-row',
+      activityAt: listedLocally.activityAt + 60_000,
+    });
+    await canvas.findByText(title);
+    // Let the inactive List's changed viewability pass through the row-read debounce.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await expectOriginalRow(fixture.macMini, miniSession.sessionId);
+
+    fixture.macMini.sendRowItems({
+      [miniSession.sessionId]: {
+        items: [
+          {
+            pluginId: 'github',
+            item: {
+              text: number,
+              tone: 'done',
+              tooltip: 'Keep Sessions Server tabs below the iOS title · Merged',
+              change: { stage: 'merged' },
+            },
+          },
+        ],
+        overflow: [],
+      },
+    });
+
+    await waitFor(() => expect(remoteRow().getByText(number)).toBeVisible());
+    await userEvent.click(local);
+    await expect(local).toHaveAttribute(selectedAttribute, 'true');
+    await waitFor(() => expect(pane().queryByText(number)).toBeNull());
+    await userEvent.click(mini);
+    await expect(mini).toHaveAttribute(selectedAttribute, 'true');
+    await waitFor(() => expect(remoteRow().getByText(number)).toBeVisible());
+  },
+};

@@ -6,6 +6,7 @@ import type {
 } from '@repo/contracts';
 import {
   sessionRowSlotId,
+  type SlotItems,
   SlotItemsInput,
   type SlotContextOf,
 } from '@repo/contracts/plugins/wire';
@@ -96,6 +97,7 @@ export interface LiveSessionListFixture {
   listReads: () => number;
   // The original Session and Project ids in the latest row subscription at this Server's wire.
   rowContexts: () => readonly RowContext[];
+  sendRowItems: (items: SlotItems) => void;
   // How many `session.list` reads are on their way.
   listFetching: () => number;
   // How many `session.listUpdates` subscriptions started.
@@ -118,6 +120,8 @@ export interface LiveSessionListFixture {
 interface ServerState {
   listReads: number;
   rowContexts: readonly RowContext[];
+  rowWire: Wire | undefined;
+  rowItems: SlotItems;
   updatesStarted: number;
   updatesWire: Wire | undefined;
   agentsHeld: boolean;
@@ -133,12 +137,12 @@ const answer = (wire: Wire, data: Answer): void => {
   wire.complete();
 };
 
-// The link answers the lists and their updates. Plugin requests stay pending, so their contexts can be inspected without an answer.
+// The link answers the lists and their updates. The test controls Plugin updates.
 function serverLink(state: ServerState): TRPCLink<AppRouter> {
   const forward: OperationLink<AppRouter> = ({
     op,
   }): ReturnType<OperationLink<AppRouter>> =>
-    observable((wire: Wire): void => {
+    observable((wire: Wire): (() => void) | undefined => {
       switch (op.path) {
         case 'session.listUpdates':
           state.updatesStarted += 1;
@@ -159,14 +163,25 @@ function serverLink(state: ServerState): TRPCLink<AppRouter> {
         case 'plugins.slotItems': {
           const input = SlotItemsInput.safeParse(op.input).data;
 
-          if (input?.slotId === sessionRowSlotId)
+          if (input?.slotId === sessionRowSlotId) {
             state.rowContexts = input.contexts;
+            state.rowWire = wire;
+            wire.next({ result: { type: 'started' } });
+            wire.next({ result: { type: 'data', data: state.rowItems } });
+
+            return () => {
+              if (state.rowWire !== wire) return;
+              state.rowWire = undefined;
+              state.rowContexts = [];
+            };
+          }
 
           break;
         }
 
         default:
       }
+      return undefined;
     });
 
   return () => forward;
@@ -220,6 +235,8 @@ export function liveSessionListFixture(
   const state: ServerState = {
     listReads: 0,
     rowContexts: [],
+    rowWire: undefined,
+    rowItems: {},
     updatesStarted: 0,
     updatesWire: undefined,
     agentsHeld: false,
@@ -245,6 +262,10 @@ export function liveSessionListFixture(
     connection: connectionOf(link),
     listReads: () => state.listReads,
     rowContexts: () => state.rowContexts,
+    sendRowItems: (items) => {
+      state.rowItems = items;
+      state.rowWire?.next({ result: { type: 'data', data: items } });
+    },
     listFetching: () => queryClient.isFetching(trpc.session.list.pathFilter()),
     listUpdatesStarted: () => state.updatesStarted,
     dropListUpdates: () =>
