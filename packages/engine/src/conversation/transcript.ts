@@ -30,10 +30,10 @@ const kinds = {
 const rowIdOf = (conversationId: string, event: TranscriptEvent): string =>
   `${conversationId}:${speakerOf(event)}:${event.id}`;
 
-// What is being said now, one entry per speaker: a partial replaces its speaker's, a final clears it. A read-out is never drawn.
+// What is being said now, one entry per speaker: a partial replaces its speaker's, a final clears it. A read-out is drawn like any other voice words.
 export function withTranscript(
   partials: ConversationPartial[],
-  call: { conversationId: string; readOut: ReadOut | null },
+  call: { conversationId: string },
   event: TranscriptEvent,
 ): ConversationPartial[] {
   const speaker = speakerOf(event);
@@ -44,7 +44,6 @@ export function withTranscript(
       (partial) => partial.speaker !== speaker || partial.id !== event.id,
     );
 
-  if (isReadOut(call.readOut, event)) return others;
   const { id, text } = event;
   const rowId = rowIdOf(call.conversationId, event);
 
@@ -86,9 +85,8 @@ const feedOf = (
   system.get(sessionActorId(sessionId))?.getSnapshot().children.feed;
 
 /*
- * The voice reading an Agent's result aloud (ADR-0064), from the hand-over until the person speaks again. The Agent's
- * answer is the record and the read-out only says it again, so its words are neither stored nor drawn. The voice turn
- * already under way at the hand-over, such as the filler line, is the voice's own and is kept.
+ * The voice reading an Agent's result aloud (ADR-0064), from the hand-over until the person speaks again. Its words are
+ * stored and drawn like the voice's own; the read-out is tracked so the Server can log it and confirm the result was said.
  */
 export type ReadOut = {
   spared: string | null;
@@ -180,25 +178,21 @@ export function readOutLogLine(
     : null;
 }
 
-// A running call as its transcript is kept: where it is stored, and whether the voice is reading out a result.
+// A running call as its transcript is kept: where it is stored.
 export type HearingCall = {
   conversationId: string;
   sessionId: string;
-  readOut: ReadOut | null;
   log: (line: string) => void;
 };
 
-// Final words are kept; words still changing are live state, and a read-out is never kept.
-const kept = (call: HearingCall, event: TranscriptEvent): boolean =>
-  event.final && !isReadOut(call.readOut, event);
-
-// Stores a final transcript in the Session's Feed, unless it is a read-out. A Session that is gone keeps nothing.
+// Stores a final transcript in the Session's Feed. A Session that is gone keeps nothing.
 export function storeTranscript(
   system: ActorLookup,
   call: HearingCall,
   event: TranscriptEvent,
 ): void {
-  if (!kept(call, event)) return;
+  // Final words are kept; words still changing are live state.
+  if (!event.final) return;
 
   const rowId = rowIdOf(call.conversationId, event);
 

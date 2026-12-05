@@ -44,7 +44,7 @@ A person can talk to a Session instead of typing. A Conversation is attached to 
 
 Owner amendment, 2026-11-19. On live Conversations the Agent's answer showed twice: once as the Agent's message, and again as the voice saying it in its own words, first as live words at the Feed's tail and then as a stored row. Silent analysis also showed in the Agent's message, and the voice was told it.
 
-- **A Read-out is never a Feed row.** When the Engine hands the voice an Agent's result to speak, what the voice says next, until the person speaks again, is a Read-out: it is neither stored nor drawn as live words. The Agent's message is the record and the Read-out only repeats it. The person's words, the voice's own replies, and the voice turn already under way at the hand-over, such as its filler line, stay rows.
+- **A Read-out is never a Feed row** (superseded by the proposal at the end of this ADR). When the Engine hands the voice an Agent's result to speak, what the voice says next, until the person speaks again, is a Read-out: it is neither stored nor drawn as live words. The Agent's message is the record and the Read-out only repeats it. The person's words, the voice's own replies, and the voice turn already under way at the hand-over, such as its filler line, stay rows.
 - **Silent analysis is dropped whole.** A section marked as analysis, up to the next mark, is left out of the Agent's message wherever it is read, and the voice is never told it. The instruction already says analysis must stay silent; telling the voice in the background broke that.
 - **Hanging up keeps what was said.** Words the voice or the person had said when the Conversation ended are stored like any others, unless they are a Read-out.
 
@@ -153,7 +153,7 @@ Owner amendment, 2026-12-01 (#2811). The voice spoke a Started Session's hand-ba
 - **Urgent words never wait.** The answer to the person's own request, a Permission request, a picture of the screen, a failed Turn, a failed Started Session, and a Session or Agent waiting on the person are told at once.
 - **Only the person's speech holds it.** The voice's own speech does not. (amended below)
 - **A Conversation that ends drops what waits.** The Agent's messages are in the Feed.
-- **A held result is still a Read-out.** The Read-out starts when the voice is handed the result, so a result that waited is not stored when the voice says it.
+- **A held result is still a Read-out** (stored as voice rows if the proposal at the end is approved). The Read-out starts when the voice is handed the result, so a result that waited is not stored when the voice says it.
 
 ## Unsolicited results wait for the voice to finish speaking
 
@@ -163,3 +163,19 @@ Owner amendment, 2026-12-03. GPT-Live folded a Schedule's update into a voice tu
 - Proposed, pending the owner's approval: a voice turn that never ends releases held news after three seconds with no word from the voice, as a person's turn does.
 - This includes results from Schedules, delegated results, and other Turns the person did not prompt by voice.
 - Answers to the person's voice Prompts still go straight to the voice, including a final answer picked up at Turn end. The other urgent words above also go straight to the voice.
+
+## Proposed: a Read-out is stored as voice rows
+
+Proposed 2026-12-05, pending Milad's approval. It would reverse "A Read-out is never a Feed row" in the amendment of 2026-11-19. Words the voice said as a Read-out went missing from the Feed, so the transcript looked incomplete.
+
+- **Everything the voice says is a Feed row.** The person's words, the voice's own replies and its Read-outs are all stored and drawn as transcript rows, in the order spoken.
+- **A Read-out is still tracked.** The Server still logs it and confirms the result was said; it is no longer left out of the Feed.
+- **The Agent's message stays.** The Feed may show a result as the Agent's message and again as the voice's words.
+
+## Proposed: the voice is sent the start of a long Agent message
+
+Proposed 2026-12-05, pending Milad's approval. It would change "nothing is dropped" in the pieces the voice is sent. Live probe against GPT-Live: with about 40 pieces of 500 bytes queued as `speakable` updates, the voice never heard the person's next question; with 8 it did. A real 85-minute Conversation was handed 95 results and 105 updates, and the voice took 9 to 85 s to begin some read-outs.
+
+- **The voice gets at most two pieces of one Agent message.** The second ends with "The rest is in the Feed." when the message was cut. The Feed keeps the whole message.
+- **It still applies to results, progress and typed Prompts alike.**
+- **Not covered:** many short messages in a row still queue. A limit on the queue as a whole is a separate decision.

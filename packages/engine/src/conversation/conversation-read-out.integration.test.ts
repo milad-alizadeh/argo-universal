@@ -7,8 +7,8 @@ import {
 } from '#mocks/conversation-feed-rows';
 
 /*
- * The voice reading out an Agent's result (ADR-0064): from the hand-over until the person speaks again, what the voice
- * says is neither stored nor drawn, since the Agent's answer is already the record.
+ * The voice reading out an Agent's result (ADR-0064, proposed amendment): from the hand-over until the person speaks
+ * again, what the voice says is stored and drawn like any other voice words.
  */
 
 const answer = 'It is Thursday.';
@@ -16,7 +16,7 @@ const answer = 'It is Thursday.';
 const request = 'what day is it';
 
 describe('the voice reading out an Agent result', () => {
-  it('is not drawn as a live row below the answer', async () => {
+  it('is drawn as live words', async () => {
     const work = await callAnswering('what day', answer);
     const { call } = work.provider;
 
@@ -28,7 +28,7 @@ describe('the voice reading out an Agent result', () => {
       text: 'It is Thursday, November 19th',
       final: false,
     });
-    // The person starts to speak after it, so the read-out was heard before their words show.
+    // The person starts to speak after it; both are being said, so both are live.
     call.emit({
       type: 'person.transcript',
       id: 'p2',
@@ -44,10 +44,10 @@ describe('the voice reading out an Agent result', () => {
 
     const { partials } = await work.host.caller.conversation.status();
 
-    expect(partials.map(({ speaker }) => speaker)).toEqual(['person']);
+    expect(partials.map(({ speaker }) => speaker)).toEqual(['person', 'voice']);
   });
 
-  it("ends when the person speaks again, so the voice's reply is a row", async () => {
+  it('is stored as a voice row, and so is the reply after the person speaks again', async () => {
     const work = await callAnswering('what day', answer);
     const { call } = work.provider;
 
@@ -56,17 +56,18 @@ describe('the voice reading out an Agent result', () => {
     call.voiceSays("It's Thursday.", 'v-readout');
     call.personSays('Thanks.', 'p2');
     call.voiceSays("You're welcome.", 'v2');
-    await rowsDrawn(work, 4);
+    await rowsDrawn(work, 5);
 
     expect(await messageRows(work)).toEqual([
       'person_transcript: What day is it?',
       `agent_message: ${answer}`,
+      "voice_transcript: It's Thursday.",
       'person_transcript: Thanks.',
       "voice_transcript: You're welcome.",
     ]);
   });
 
-  it('spares the voice turn already under way at the hand-over', async () => {
+  it('keeps the voice turn already under way at the hand-over', async () => {
     const work = await callAnswering('what day', answer);
     const { call } = work.provider;
 

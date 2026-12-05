@@ -114,7 +114,7 @@ describe('what the Agent says goes back to the voice', () => {
     );
   });
 
-  it('sends a long message in pieces of at most 500 bytes, losing nothing', async () => {
+  it('sends the voice the first pieces of a long message, and says the rest is in the Feed', async () => {
     const words = Array.from({ length: 300 }, (_, index) => `word${index}`);
     const long = words.join(' ');
 
@@ -125,15 +125,16 @@ describe('what the Agent says goes back to the voice', () => {
     await askAndWaitForEnd(work);
 
     const pieces = spoken(work).filter((text) => text.startsWith('word'));
-    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces).toHaveLength(2);
 
     for (const piece of pieces)
       expect(Buffer.byteLength(piece)).toBeLessThanOrEqual(500);
 
-    expect(pieces.join(' ')).toBe(long);
+    expect(pieces.join(' ')).toContain('word0 word1');
+    expect(pieces.at(-1)).toMatch(/ The rest is in the Feed\.$/u);
   });
 
-  it('sends a long progress message in pieces of at most 500 bytes as background', async () => {
+  it('sends the voice the first pieces of a long progress message as background', async () => {
     const long = Array.from({ length: 300 }, (_, i) => `step${i}`).join(' ');
 
     const work = await startConversationWork([
@@ -143,12 +144,12 @@ describe('what the Agent says goes back to the voice', () => {
     await askAndWaitForEnd(work);
 
     const pieces = background(work).filter((text) => text.startsWith('step'));
-    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces).toHaveLength(2);
 
     for (const piece of pieces)
       expect(Buffer.byteLength(piece)).toBeLessThanOrEqual(500);
 
-    expect(pieces.join(' ')).toBe(long);
+    expect(pieces.at(-1)).toMatch(/ The rest is in the Feed\.$/u);
     expect(spoken(work).some((text) => text.startsWith('step'))).toBe(false);
   });
 
