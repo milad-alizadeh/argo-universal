@@ -310,9 +310,11 @@ export const ReportsAttentionInTheServerStatus: Story = {
     );
 
     const canvas = within(canvasElement);
+
     const paired = await canvas.findByRole('tab', {
       name: 'Mac mini, Connected, Needs attention',
     });
+
     const local = await canvas.findByRole('tab', {
       name: 'This computer, Connected',
     });
