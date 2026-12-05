@@ -187,3 +187,18 @@ it('names agent.getUsage for usage questions and before choosing a model or star
   expect(usage?.text).toContain('Each limit has its own observedAt');
   expect(argoInstructionsMarkdown()).toContain('## Usage limits');
 });
+
+// Sessions in arena-mobile followed its native-lane skill, booted their own devices and warm spares, and drove load to 150-400.
+it('overrides repository simulator tooling and tells the Agent to lease', () => {
+  const simulators = argoInstructions.find(
+    ({ name }) => name === 'Simulators',
+  )?.text;
+
+  expect(simulators).toContain('overrides');
+  expect(simulators).toContain('Native Lane');
+  expect(simulators).toContain('lane up');
+  expect(simulators).toContain('xcrun simctl boot');
+  expect(simulators).toContain('simulator.lease');
+  expect(simulators).toContain('simulator.play');
+  expect(simulators).toContain('second device');
+});

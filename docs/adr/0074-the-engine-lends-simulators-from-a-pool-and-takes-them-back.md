@@ -34,3 +34,4 @@ ADR-0070 says the Server never touches a device it did not open for the Checkout
 - Opening the Simulator with nothing named now shows a pool device rather than the first booted iPhone. A person who wants their own device picks it in the device list, as before.
 - Two booted spares cost memory while the pool is in use; they are shut down after an hour without a lease.
 - A device a Session made by hand and still has booted is left alone until it is shut down and a day old.
+- **Proposed:** every Session that runs in Argo uses the pool for any Project, even when the repository has its own device tooling. The Argo instruction Simulators says so and overrides repository skills, scripts and tools that boot, create or pool Simulators, such as arena-mobile's Native Lane and `lane up`; those are for Agents running outside Argo. Sessions in arena-mobile followed its native-lane skill, booted their own devices and warm spares, and drove load to 150–400.

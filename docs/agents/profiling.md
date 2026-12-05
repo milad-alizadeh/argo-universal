@@ -27,7 +27,7 @@ A static dev export doesn't work here: its page stays empty.
 
 Use React Native DevTools on a real build. #1844 tracks it. What an iOS Simulator run of #2685 found:
 
-**Build a Release app for your Session's leased simulator** (never a dev build for timings). Get the device with the `simulator.lease` Operation, which returns its `udid`; never `simctl create` one ([ADR-0074](../adr/0074-the-engine-lends-simulators-from-a-pool-and-takes-them-back.md)). Lease again before each use: Argo clears the device when the lease ends.
+**Build a Release app for your Session's leased simulator** (never a dev build for timings). Get the device with the `simulator.lease` Operation, which returns its `udid`; never `simctl create` one, and never use a repository's own Simulator tooling such as Native Lane ([ADR-0074](../adr/0074-the-engine-lends-simulators-from-a-pool-and-takes-them-back.md)). Lease again before each use: Argo clears the device when the lease ends.
 
 ```sh
 cd apps/universal-app
