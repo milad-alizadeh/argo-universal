@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { useContext, useLayoutEffect, useRef } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { fadeMilliseconds } from './arriving-text';
 import { ArrivalsContext } from './markdown-arrivals';
 import { ProseLine, type ProseLineProps } from './prose-line';
@@ -194,6 +194,8 @@ export function ProseFade({
   ...line
 }: ProseLineProps): React.JSX.Element {
   const arrivals = useContext(ArrivalsContext);
+  // Keep the same text host when the reveal ends. History starts without a trail.
+  const [keepLocaleOnAppend] = useState(arriving !== undefined);
   const span = useRef<HTMLSpanElement>(null);
   const last = useRef<Drawing>(null);
 
@@ -208,7 +210,7 @@ export function ProseFade({
   return (
     <ProseLine
       {...line}
-      keepLocaleOnAppend
+      keepLocaleOnAppend={keepLocaleOnAppend}
       wrapInline={(children) => (
         <span ref={span} className="streaming-prose">
           {children}
