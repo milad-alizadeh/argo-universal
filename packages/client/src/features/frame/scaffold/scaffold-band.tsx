@@ -148,7 +148,7 @@ function BandRow({ children }: { children: ReactNode }): ReactElement {
 
 // Touches between the controls reach the panes under the title bar, such as the Inspector's own top row.
 export function ScaffoldBand(parts: ScaffoldPartProps): ReactElement {
-  const refs = useBandMotion(parts.layout.motion);
+  const refs = useBandMotion(parts.layout.motion, bandGeometryInput(parts));
 
   return (
     <FixedSizeChrome>
