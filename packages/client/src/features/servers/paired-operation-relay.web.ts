@@ -1,95 +1,206 @@
 import type {
+  ForwardedOperation,
   PairedServerAnswer,
   PairedServerRequest,
 } from '@repo/contracts/operations/paired-servers';
+import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import { useEffect, useEffectEvent } from 'react';
-import type { OpenConnection } from '#features/connection';
+import type { ConnectionState, OpenConnection } from '#features/connection';
 import { ownServerId } from '#lib/product/server-scope';
 import type { ServerConnections } from './server-connections';
 import type { AppServers } from './servers-context';
 
 const discoveryTimeoutMs = 3_000;
 
+// A busy Device can answer late; one retry gets this long.
+const retryTimeoutMs = 10_000;
+
 const forwardingTimeoutMs = 25_000;
 
-type RelayProps = {
-  servers: AppServers['servers'];
-  connections: ServerConnections;
-};
+// What the relay needs of the App's Connection to one paired Server.
+export interface PairedPeer {
+  state: () => ConnectionState;
+  discover: (
+    timeoutMs: number,
+  ) => Promise<{ serverId: string; remoteStarter?: boolean }>;
+  forward: (operation: ForwardedOperation, timeoutMs: number) => Promise<Json>;
+}
+
+type Peers = ReadonlyMap<string, PairedPeer>;
+
+type Servers = AppServers['servers'];
+
+type RelayProps = { servers: Servers; connections: ServerConnections };
+
+type Held = Servers[number];
 
 type Destination = {
   id: string;
   name: string;
-  connection: OpenConnection;
+  peer: PairedPeer;
   remoteStarter?: boolean;
 };
 
-async function destinations({
-  servers,
-  connections,
-}: RelayProps): Promise<Destination[]> {
-  const found = await Promise.allSettled(
-    servers.flatMap(({ id, name, serverDevice }) => {
-      const connection = connections.get(id);
+type Probe = { destination: Destination } | { failure: string };
 
-      if (
-        serverDevice ||
-        !connection ||
-        connection.connection.state() !== 'open'
-      )
-        return [];
+const unavailable = (reason: string): PairedServerAnswer => ({
+  ok: false,
+  message: `Paired Server is unavailable: ${reason}`,
+});
 
-      return [
-        connection.client.navigation.server
-          .query(undefined, {
-            signal: AbortSignal.timeout(discoveryTimeoutMs),
-          })
-          .then(({ serverId, remoteStarter }) => ({
-            id: serverId,
-            name,
-            connection,
-            remoteStarter,
-          })),
-      ];
+const peerOf = ({ client, connection }: OpenConnection): PairedPeer => ({
+  state: () => connection.state(),
+  discover: (timeoutMs) =>
+    client.navigation.server.query(undefined, {
+      signal: AbortSignal.timeout(timeoutMs),
     }),
-  );
+  forward: (operation, timeoutMs) =>
+    client.operations.runForwarded.mutate(operation, {
+      signal: AbortSignal.timeout(timeoutMs),
+    }),
+});
 
-  return found.flatMap((entry) =>
-    entry.status === 'fulfilled' ? [entry.value] : [],
-  );
+async function probe(
+  held: Held,
+  peer: PairedPeer,
+  timeoutMs: number,
+): Promise<Probe> {
+  try {
+    const { serverId, remoteStarter } = await peer.discover(timeoutMs);
+
+    return {
+      destination: { id: serverId, name: held.name, peer, remoteStarter },
+    };
+  } catch {
+    return {
+      failure: `${held.name} did not answer the App in time; the App’s Device may be busy`,
+    };
+  }
 }
 
-async function answerRequest(
+function connectionFailure(
+  held: Held,
+  peer: PairedPeer | undefined,
+): string | undefined {
+  if (!peer) return `the App holds no Connection to ${held.name}`;
+  const state = peer.state();
+
+  return state === 'open'
+    ? undefined
+    : `the App’s Connection to ${held.name} is ${state}`;
+}
+
+async function probeHeld(
+  held: Held,
+  peer: PairedPeer | undefined,
+  timeoutMs: number,
+): Promise<Probe> {
+  const failure = connectionFailure(held, peer);
+
+  return failure || !peer
+    ? { failure: failure ?? '' }
+    : probe(held, peer, timeoutMs);
+}
+
+// Each paired Server the App can reach, or why it cannot.
+async function discover(
+  servers: Servers,
+  peers: Peers,
+): Promise<Map<string, Probe>> {
+  const probes = new Map<string, Probe>();
+
+  await Promise.all(
+    servers
+      .filter((held) => !held.serverDevice)
+      .map(async (held) => {
+        probes.set(
+          held.id,
+          await probeHeld(held, peers.get(held.id), discoveryTimeoutMs),
+        );
+      }),
+  );
+
+  return probes;
+}
+
+const reachable = (probes: ReadonlyMap<string, Probe>): Destination[] =>
+  [...probes.values()].flatMap((entry) =>
+    'destination' in entry ? [entry.destination] : [],
+  );
+
+// A Server that is connected but slow is asked once more; nothing has run yet, so this is safe.
+async function retrySlow(
+  held: Held,
+  peers: Peers,
+  probes: Map<string, Probe>,
+): Promise<void> {
+  const peer = peers.get(held.id);
+  const first = probes.get(held.id);
+
+  if (!peer || !first || 'destination' in first) return;
+
+  if (connectionFailure(held, peer)) return;
+  probes.set(held.id, await probe(held, peer, retryTimeoutMs));
+}
+
+function whyNone(
+  held: Held | undefined,
+  probes: ReadonlyMap<string, Probe>,
+  target: string,
+): string {
+  if (!held) return `this App has no paired Server with the id ${target}`;
+  const entry = probes.get(held.id);
+
+  if (!entry)
+    return `${held.name} is this Device’s own Server, not a paired one`;
+
+  return 'failure' in entry
+    ? entry.failure
+    : `no Connection answers to ${target}`;
+}
+
+async function runOn(
+  request: Extract<PairedServerRequest, { type: 'run' }>,
+  { servers, peers }: { servers: Servers; peers: Peers },
+): Promise<PairedServerAnswer> {
+  const probes = await discover(servers, peers);
+  const held = servers.find(({ id }) => id === request.server);
+
+  if (held && !reachable(probes).some(({ id }) => id === request.server))
+    await retrySlow(held, peers, probes);
+  const matches = reachable(probes).filter(({ id }) => id === request.server);
+  const [destination] = matches;
+
+  if (matches.length > 1)
+    return unavailable(
+      `${matches.length} Connections answer to the Server id ${request.server}`,
+    );
+
+  if (!destination) return unavailable(whyNone(held, probes, request.server));
+
+  const operation = { ...request.operation };
+
+  // Older Servers validate the forwarded envelope strictly.
+  if (!destination.remoteStarter) delete operation.starterSessionId;
+
+  return {
+    ok: true,
+    result: await destination.peer.forward(operation, forwardingTimeoutMs),
+  };
+}
+
+export async function answerRequest(
   request: PairedServerRequest,
-  props: RelayProps,
+  props: { servers: Servers; peers: Peers },
 ): Promise<PairedServerAnswer> {
   try {
-    const reachable = await destinations(props);
+    if (request.type === 'run') return await runOn(request, props);
 
-    if (request.type === 'list')
-      return {
-        ok: true,
-        result: reachable.map(({ id, name }) => ({ id, name })),
-      };
-
-    const matches = reachable.filter(({ id }) => id === request.server);
-    const [destination] = matches;
-
-    if (matches.length !== 1 || !destination)
-      return { ok: false, message: 'Paired Server is unavailable' };
-
-    const operation = { ...request.operation };
-
-    // Older Servers validate the forwarded envelope strictly.
-    if (!destination.remoteStarter) delete operation.starterSessionId;
+    const probes = await discover(props.servers, props.peers);
 
     return {
       ok: true,
-      result:
-        await destination.connection.client.operations.runForwarded.mutate(
-          operation,
-          { signal: AbortSignal.timeout(forwardingTimeoutMs) },
-        ),
+      result: reachable(probes).map(({ id, name }) => ({ id, name })),
     };
   } catch (cause) {
     return {
@@ -107,7 +218,12 @@ export function PairedOperationRelay(props: RelayProps): null {
   const local = props.connections.get(ownServerId);
 
   const reply = useEffectEvent((request: PairedServerRequest) =>
-    answerRequest(request, props),
+    answerRequest(request, {
+      servers: props.servers,
+      peers: new Map(
+        [...props.connections].map(([id, open]) => [id, peerOf(open)]),
+      ),
+    }),
   );
 
   useEffect(() => {

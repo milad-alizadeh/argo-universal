@@ -11,10 +11,43 @@ import { TRPCError } from '@trpc/server';
 import { LocalDesktopRequests, PendingReplies } from '../local-desktop';
 import type { RpcConnection } from '../rpc';
 
-const unavailable = {
+const appGraceMs = 5_000;
+
+const answerDeadlineMs = 30_000;
+
+const msPerSecond = 1_000;
+
+const unavailable = (reason: string): PairedServerAnswer => ({
   ok: false,
-  message: 'Paired Server is unavailable',
-} as const;
+  message: `Paired Server is unavailable: ${reason}`,
+});
+
+const notConnected = unavailable(
+  'the Argo App on this Server’s Device is not connected to it',
+);
+
+const tooSlow = unavailable(
+  `the Argo App did not answer within ${answerDeadlineMs / msPerSecond} seconds; the Device may be busy`,
+);
+
+// A read can be asked again; a write may already have run.
+const readIds: ReadonlySet<string> = new Set([
+  'agent.list',
+  'project.list',
+  'session.list',
+  'session.get',
+  'session.feed',
+]);
+
+const repeatable = (request: PairedServerRequest): boolean =>
+  request.type === 'list' || readIds.has(request.operation.id);
+
+const dropped = (request: PairedServerRequest): PairedServerAnswer =>
+  unavailable(
+    repeatable(request)
+      ? 'the Argo App’s connection dropped before it answered'
+      : 'the Argo App’s connection dropped before it answered, so the Operation may or may not have run',
+  );
 
 export class PairedServerRelay {
   private readonly receivers = new LocalDesktopRequests<PairedServerEvent>();
@@ -40,18 +73,12 @@ export class PairedServerRelay {
   }
 
   public async request(request: PairedServerRequest): Promise<Json> {
-    const receiver = this.receivers.latest();
+    const lost = dropped(request);
+    let answer = await this.ask(request, lost, false);
 
-    const answer = receiver
-      ? await this.replies.ask({
-          connection: receiver.connection,
-          signal: receiver.signal,
-          disconnected: unavailable,
-          deadline: { milliseconds: 30_000, answer: unavailable },
-          send: (requestId) =>
-            receiver.send({ type: 'request', requestId, request }),
-        })
-      : unavailable;
+    // The App reconnects within moments after a hiccup; only a read is safe to ask twice.
+    if (answer === lost && repeatable(request))
+      answer = await this.ask(request, lost, true);
 
     if (!answer.ok)
       throw new TRPCError({
@@ -60,5 +87,24 @@ export class PairedServerRelay {
       });
 
     return answer.result;
+  }
+
+  private async ask(
+    request: PairedServerRequest,
+    lost: PairedServerAnswer,
+    reconnecting: boolean,
+  ): Promise<PairedServerAnswer> {
+    const receiver = await this.receivers.wait(appGraceMs, reconnecting);
+
+    if (!receiver) return notConnected;
+
+    return this.replies.ask({
+      connection: receiver.connection,
+      signal: receiver.signal,
+      disconnected: lost,
+      deadline: { milliseconds: answerDeadlineMs, answer: tooSlow },
+      send: (requestId) =>
+        receiver.send({ type: 'request', requestId, request }),
+    });
   }
 }
