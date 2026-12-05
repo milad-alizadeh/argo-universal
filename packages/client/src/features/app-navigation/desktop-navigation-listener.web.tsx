@@ -1,6 +1,6 @@
 import type { DesktopBridge } from '@repo/contracts';
 import { useSubscription } from '@trpc/tanstack-react-query';
-import { type JSX, useEffect } from 'react';
+import { createElement, type JSX, useEffect } from 'react';
 import { useResubscribeOnReconnect, useTRPC } from '#features/connection';
 import { useServerScopeComponent } from '#features/servers';
 import { type Navigate, useNavigate } from '#lib/product/navigation/navigation';
@@ -38,11 +38,13 @@ function DesktopLinks(): JSX.Element | null {
   const ServerScope = useServerScopeComponent();
   useBridgeLinks(open);
 
-  return ServerScope ? (
-    <ServerScope serverId={ownServerId}>
-      <OwnServerRequests navigate={navigate} />
-    </ServerScope>
-  ) : null;
+  return ServerScope
+    ? createElement(
+        ServerScope,
+        { serverId: ownServerId },
+        <OwnServerRequests navigate={navigate} />,
+      )
+    : null;
 }
 
 type Open = ReturnType<typeof useOpenScreenLink>;
