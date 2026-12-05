@@ -67,8 +67,27 @@ Feature: Desktop pairing
     And an Unread Session named "Local completion" on This computer
     When I pair with the second Server from the desktop Servers page
     Then the Sessions rail totals 2 across Servers with either tab selected
+    And the Dock badge is "2"
     When I reload in the desktop window
     Then the Sessions rail totals 2 across Servers with either tab selected
+    And the Dock badge is "2"
+
+  Scenario: The Dock follows Unread and pending Permission on a paired Server
+    Given a wide Frame
+    And Agent 2 asks permission to edit README.md
+    And a second Server with an Unread Session named "Remote completion"
+    When I pair with the second Server from the desktop Servers page
+    And I show This computer's Sessions from its Server page
+    Then the Dock badge is "1"
+    When Agent 2 starts "Remote permission" on the second Server
+    Then the Dock badge is "2"
+    When I open the Session "Remote permission" in the second Server's tab
+    Then the Permission request "Edit README.md" opens over the Composer
+    And the Dock badge is "2"
+    When I answer the Permission request with "Reject"
+    Then the Dock badge is "1"
+    When I open the Session "Remote completion" in the second Server's tab
+    Then the Dock badge is ""
 
   Scenario: Opening a Started Session from the Feed reaches its paired Server
     Given Agent 1 delegates to a paired Server

@@ -5,6 +5,7 @@ import {
   notificationSessionAt,
   type PhoneNotificationPresenter,
   useNotificationForeground,
+  useServerAttention,
   useNotifications,
 } from './features/notifications';
 import { ServerConnectionsContext } from './features/servers';
@@ -12,7 +13,7 @@ import {
   type Navigate,
   useNavigate,
 } from './lib/product/navigation/navigation';
-import { useServerScope } from './lib/product/server-scope';
+import { ownServerId, useServerScope } from './lib/product/server-scope';
 import { ServerScope } from './server-scope';
 
 type NotificationProps = { presentOnPhone?: PhoneNotificationPresenter };
@@ -34,9 +35,29 @@ export function AppServerListeners(
     if (foreground) signalForeground();
   }, [foreground]);
 
-  return connections.size > 0 ? (
-    <ConnectedListeners foreground={foreground} {...props} />
-  ) : null;
+  return (
+    <>
+      <DesktopSessionBadge />
+      {connections.size > 0 && (
+        <ConnectedListeners foreground={foreground} {...props} />
+      )}
+    </>
+  );
+}
+
+function DesktopSessionBadge(): null {
+  const counts = useServerAttention();
+  let pairedAttention = 0;
+
+  for (const [id, count] of counts) {
+    if (id !== ownServerId) pairedAttention += count.attention;
+  }
+
+  useEffect(() => {
+    globalThis.window?.argo?.setPairedSessionBadge?.(pairedAttention);
+  }, [pairedAttention]);
+
+  return null;
 }
 
 function ConnectedListeners({

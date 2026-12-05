@@ -243,6 +243,7 @@ async function showServer(page: Page, detail: string): Promise<void> {
 async function startServerSession(
   owner: Owner,
   title: string,
+  agent = 1,
 ): Promise<string> {
   const [project] = await owner.client.project.list.query({});
 
@@ -250,7 +251,7 @@ async function startServerSession(
 
   const { sessionId } = await owner.client.session.new.mutate({
     projectId: project.id,
-    agent: agentId(1),
+    agent: agentId(agent),
     checkout: { type: 'main' },
     configOptions: [],
     prompt: [{ type: 'text', text: title }],
@@ -297,6 +298,13 @@ Given(
     } finally {
       owner.close();
     }
+  },
+);
+
+When(
+  'Agent {int} starts {string} on the second Server',
+  async ({ pairingTarget: { owner } }, agent: number, title: string) => {
+    await startServerSession(owner, title, agent);
   },
 );
 

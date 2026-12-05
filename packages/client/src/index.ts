@@ -1,10 +1,13 @@
-export type { PhoneNotificationPresenter } from './features/notifications';
+export {
+  type PhoneNotificationPresenter,
+  useAttentionCounts,
+} from './features/notifications';
 
 export type { DesktopBridge } from '@repo/contracts';
 
 export { useConnection } from '#features/connection';
 
-export { useShowsServer } from '#features/servers';
+export { useAppServers, useShowsServer } from '#features/servers';
 
 export {
   Frame,

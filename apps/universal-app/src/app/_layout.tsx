@@ -33,6 +33,7 @@ import { useWindowBackground } from '@/lib/window-background';
 import { usePhoneNotifications } from '@/navigation/phone-notifications';
 import { RootNavigationHost } from '@/navigation/root-navigation-host';
 import { sessionRelaunch } from '@/navigation/session-relaunch';
+import { useSessionIconBadge } from '@/navigation/use-session-icon-badge';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -127,6 +128,7 @@ function ThemedApp(): React.JSX.Element {
 
 function RootNavigator(): React.JSX.Element {
   const presentOnPhone = usePhoneNotifications();
+  useSessionIconBadge();
 
   return (
     <NavigationProvider>

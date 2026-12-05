@@ -110,6 +110,11 @@ const desktopBridge = {
       };
     },
   },
+  setPairedSessionBadge:
+    process.platform === 'darwin'
+      ? (attention): void =>
+          ipcRenderer.send('badge:paired-sessions', attention)
+      : undefined,
   links: {
     onOpen: (listener): (() => void) => {
       linkListeners.add(listener);

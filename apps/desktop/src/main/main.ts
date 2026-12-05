@@ -9,6 +9,7 @@ import {
 } from './app-protocol';
 import { createWindow, originOf } from './app-window';
 import { applicationMenu } from './application-menu';
+import { handleDockBadge } from './dock-badge';
 import { handleChartPreview } from './handle-chart-preview';
 import { handleExternalLinks } from './handle-external-links';
 import { handleScreenCapture } from './handle-screen-capture';
@@ -129,9 +130,11 @@ function serverReady(address: ServerAddress): void {
 }
 
 function listenToServer(): void {
+  const setOwnSessionBadge = handleDockBadge(windowOrigin);
+
   server.on('server.ready', ({ address }): void => serverReady(address));
   server.on('badge.changed', ({ attention }): void => {
-    app.dock?.setBadge(attention > 0 ? String(attention) : '');
+    setOwnSessionBadge(attention);
   });
   server.on('server.failed', ({ failure }): void =>
     reportFailure(failure, retryServer),
