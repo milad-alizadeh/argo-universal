@@ -67,6 +67,50 @@ const masks = (root: HTMLElement): HTMLElement[] => [
   ),
 ];
 
+const burstParagraphs = Array.from(
+  { length: 24 },
+  (_, index) =>
+    `Paragraph ${index + 1} arrives while earlier paragraphs are still being revealed.`,
+);
+
+function ParagraphBurst(): React.JSX.Element {
+  const [sent, setSent] = useState(false);
+
+  return (
+    <Pressable testID={sendId} onPress={() => setSent(true)}>
+      <View>
+        <Markdown
+          text={sent ? ['Hello', ...burstParagraphs].join('\n\n') : 'Hello'}
+          streaming
+        />
+      </View>
+    </Pressable>
+  );
+}
+
+export const ParagraphBurstKeepsRevealWithinTwoSeconds: Story = {
+  render: () => <ParagraphBurst />,
+  play: async ({ canvas, userEvent }) => {
+    const send = await canvas.findByTestId(sendId);
+
+    await canvas.findByText('Hello');
+
+    await userEvent.click(send);
+    const paragraphs = await canvas.findAllByText(/^Paragraph \d+ arrives/);
+
+    const effects = paragraphs.flatMap((paragraph) =>
+      paragraph
+        .getAnimations({ subtree: true })
+        .flatMap(({ effect }) =>
+          effect ? [effect.getComputedTiming().endTime] : [],
+        ),
+    );
+
+    await expect(effects.length).toBeGreaterThan(0);
+    await expect(Math.max(...effects)).toBeLessThanOrEqual(2000);
+  },
+};
+
 export const NewTextFadesInAndReadTextDoesNot: Story = {
   render: () => <Answer streaming />,
   play: async ({ canvas, canvasElement, userEvent }) => {

@@ -1,5 +1,6 @@
 import type * as React from 'react';
 import { useContext, useLayoutEffect, useRef } from 'react';
+import { fadeMilliseconds } from './arriving-text';
 import { ArrivalsContext } from './markdown-arrivals';
 import { ProseLine, type ProseLineProps } from './prose-line';
 
@@ -85,7 +86,12 @@ function sweepMask(
     sweepPacing.edgeEm * Number.parseFloat(getComputedStyle(element).fontSize);
 
   const to = width + edge;
-  const duration = sweepDuration(Math.max(0, to - from), line);
+
+  const duration = Math.min(
+    sweepPacing.millisecondsPerLine,
+    sweepDuration(Math.max(0, to - from), line),
+  );
+
   const startsAt = performance.now() + delay;
 
   setMask(element, to, prefix);
@@ -159,13 +165,20 @@ function nextDrawing(
   if (!appended || width === 0) return { text, width };
 
   const now = performance.now();
-  const after = active?.startsAt ?? (before ? now : arrivals.revealEnd());
+
+  const delay = Math.max(
+    0,
+    (active?.startsAt ?? (before ? now : arrivals.revealEnd())) - now,
+  );
+
+  // Reveal a burst's excess text immediately instead of starting a wave of overlapping sweeps.
+  if (delay > fadeMilliseconds) return { text, width };
 
   const sweep = sweepMask(element, {
     width,
     from,
     prefix: active?.prefix ?? from,
-    delay: Math.max(0, after - now),
+    delay,
   });
 
   arrivals.setRevealEnd(
