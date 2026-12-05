@@ -47,10 +47,10 @@ interface ConversationSurfaceProps {
   conversation: ComposerConversation | undefined;
 }
 
-// Send, Stop, the voice button and the pointer sit on the field's own glass, with no fill of their own.
+// Send, Stop, the voice button and the pointer are round and see-through, so the field's glass shows through them.
 const fieldControl = {
   ...composerFieldControlSize,
-  material: 'plain',
+  material: 'outline',
 } as const;
 
 const enter = FadeIn.duration(conversationControlFadeDuration).reduceMotion(
