@@ -177,8 +177,7 @@ When(
   'I revisit {string} with the Simulator status held',
   async ({ page }, title: string) => {
     const fixture = prepared(page);
-    const visits = fixture.watchCount;
-    const previousWatch = fixture.watch;
+    const { watchCount: visits, watch: previousWatch } = fixture;
 
     await page.getByRole('button', { name: 'Hide Simulator' }).click();
     await page.goBack();
