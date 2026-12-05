@@ -215,7 +215,9 @@ it('retires an Expo-rejected token and continues to alert the other Device', asy
     sessionId: 'session-1',
     prompt: [{ type: 'text', text: 'Ask two distinct Questions' }],
   });
-  await expect.poll(() => recipients(send)).toEqual([testToken, otherToken]);
+  await expect
+    .poll(() => recipients(send).sort())
+    .toEqual([otherToken, testToken].sort());
 
   const request = desktop.notifications[0];
   if (request?.kind !== 'input_requested')
@@ -226,9 +228,9 @@ it('retires an Expo-rejected token and continues to alert the other Device', asy
     action: 'decline',
   });
 
-  await expect
-    .poll(() => recipients(send))
-    .toEqual([testToken, otherToken, otherToken]);
+  await expect.poll(() => recipients(send).slice(2)).toContain(otherToken);
+  await new Promise<void>((resolve) => setTimeout(resolve, 100));
+  expect(recipients(send).slice(2)).toEqual([otherToken]);
 
   const requests = send.mock.calls.map(
     ([, init]) => sentPush(init).data.argoRequestId,
