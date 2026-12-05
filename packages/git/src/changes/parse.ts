@@ -1,4 +1,4 @@
-import { rejectResponse } from '../reject-response';
+import { rejectResponse, reportResponse } from '../reject-response';
 import {
   capture,
   countsFor,
@@ -115,7 +115,21 @@ export function untrackedPaths(status: string): string[] {
   return paths;
 }
 
+const uncountedFile = (path: string): CheckoutFile => ({
+  operation: 'add',
+  path,
+  additions: null,
+  deletions: null,
+});
+
+// Git prints no numstat for an untracked symlink to a directory.
 export function untrackedFile(path: string, stat: string): CheckoutFile {
+  if (stat === '') {
+    reportResponse('untracked numstat', { path });
+
+    return uncountedFile(path);
+  }
+
   const match =
     /^(\d+|-)\t(\d+|-)\t/s.exec(stat) ??
     rejectResponse('untracked numstat', stat);
