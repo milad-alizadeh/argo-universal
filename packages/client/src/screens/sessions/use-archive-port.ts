@@ -1,48 +1,15 @@
-import type { SessionArchiveOutput, SessionListOutput } from '@repo/contracts';
+import type { SessionArchiveOutput } from '@repo/contracts';
 import { errorToast } from '@repo/kit/error-toast';
 import { showToast } from '@repo/kit/primitives/overlays/toast';
-import {
-  type InfiniteData,
-  type QueryClient,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useTRPC, useTRPCClient, type TRPC } from '#features/connection';
-import { archivedToast, resumeSchedulesToast } from '#features/sessions';
+import {
+  archivedToast,
+  dropSessionListRows,
+  resumeSchedulesToast,
+} from '#features/sessions';
 import type { ArchivePort } from './archive-session-mutations';
-
-type SessionListData = SessionListOutput | InfiniteData<SessionListOutput>;
-
-// One list page, or every page of a scrolled list, without the archived Sessions.
-function withoutSessions(
-  data: SessionListData | undefined,
-  gone: ReadonlySet<string>,
-): SessionListData | undefined {
-  const keep = (page: SessionListOutput): SessionListOutput => ({
-    ...page,
-    sessions: page.sessions.filter((session) => !gone.has(session.sessionId)),
-  });
-
-  if (!data) return data;
-
-  return 'pages' in data
-    ? { ...data, pages: data.pages.map(keep) }
-    : keep(data);
-}
-
-function dropRows(
-  queryClient: QueryClient,
-  trpc: TRPC,
-  ids: readonly string[],
-): void {
-  const lists = trpc.session.list.pathFilter();
-  const gone = new Set(ids);
-
-  void queryClient.cancelQueries(lists);
-  queryClient.setQueriesData<SessionListData>(lists, (data) =>
-    withoutSessions(data, gone),
-  );
-}
 
 function showFailure(title: string, cause: unknown): void {
   const toast = errorToast(title, cause);
@@ -63,7 +30,8 @@ function listCalls(
   trpc: TRPC,
 ): Pick<ArchivePort, 'dropRows' | 'refresh'> {
   return {
-    dropRows: (ids) => dropRows(queryClient, trpc, ids),
+    dropRows: (ids) =>
+      dropSessionListRows(queryClient, trpc.session.list.pathFilter(), ids),
     refresh: () =>
       queryClient.invalidateQueries(trpc.session.list.pathFilter()),
   };

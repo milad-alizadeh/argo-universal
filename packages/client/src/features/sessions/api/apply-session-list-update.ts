@@ -12,12 +12,13 @@ import type {
   QueryFilters,
 } from '@tanstack/react-query';
 import { z } from 'zod';
+import { withoutSessionRows } from './drop-session-list-rows';
 
 type ListPages = InfiniteData<SessionListOutput, unknown>;
 
 type Outcome = 'asks' | 'placed' | 'unaffected';
 
-const keyedInput = z.object({ input: SessionListInput });
+const keyedInput = z.object({ input: SessionListInput.default({}) });
 
 /*
  * Applies a live update to the pages the list already holds, and says whether the Server must be asked again.
@@ -50,59 +51,61 @@ function applyToQuery(
 
   if (!data) return 'unaffected';
 
-  // Plugin Session rows also read this procedure, as an ordinary query without pages.
-  if (!('pages' in data)) return 'asks';
+  // tRPC puts the input descriptor last, after the Server prefix and procedure path.
+  const input = keyedInput.safeParse(query.queryKey.at(-1)).data?.input;
 
-  return applyToPages(client, { query, data }, session);
+  if (!input) return 'asks';
+
+  // A Plugin row asks for one Session. Events for other Sessions cannot affect it.
+  if (!('pages' in data))
+    return input.sessionId !== undefined &&
+      input.sessionId !== session.sessionId
+      ? 'unaffected'
+      : 'asks';
+
+  return applyToPages(client, { query, data, input }, session);
 }
 
 function applyToPages(
   client: QueryClient,
-  { query, data }: { query: Query; data: ListPages },
+  {
+    query,
+    data,
+    input,
+  }: { query: Query; data: ListPages; input: SessionListInput },
   session: SessionInfo,
 ): Outcome {
-  const input = inputOf(query);
+  const shown = isShown(data, session);
+  const belongs = matches(session, input);
 
-  const outcome = outcomeFor(data, session, input);
+  if (!belongs && !shown) return 'unaffected';
 
-  if (
-    outcome === 'asks' &&
-    matches(session, input) &&
-    input.cursor === undefined
-  ) {
+  const outcome = belongs ? matchedOutcome(data, session, shown) : 'asks';
+
+  if (outcome === 'placed') {
+    client.setQueryData(query.queryKey, replaced(data, session));
+  } else if (outcome === 'asks' && (!belongs || input.cursor === undefined)) {
     // An older in-flight read could otherwise replace the pages before the reconciliation runs.
     void client.cancelQueries(
       { queryKey: query.queryKey, exact: true },
       { revert: true },
     );
-    client.setQueryData(query.queryKey, inserted(data, session));
+    client.setQueryData(
+      query.queryKey,
+      belongs ? inserted(data, session) : removed(data, session.sessionId),
+    );
   }
-
-  if (outcome === 'placed')
-    client.setQueryData(query.queryKey, replaced(data, session));
 
   return outcome;
 }
 
-function inputOf(query: Query): SessionListInput {
-  return keyedInput.safeParse(query.queryKey[1]).data?.input ?? {};
-}
+function removed(data: ListPages, sessionId: string): ListPages {
+  const gone = new Set([sessionId]);
 
-function outcomeFor(
-  data: ListPages,
-  session: SessionInfo,
-  input: SessionListInput,
-): Outcome {
-  const shown = isShown(data, session);
-
-  return matches(session, input)
-    ? matchedOutcome(data, session, shown)
-    : leftOutcome(shown);
-}
-
-// A row the list's filters no longer let in leaves it, which only a fresh read can say where.
-function leftOutcome(shown: boolean): Outcome {
-  return shown ? 'asks' : 'unaffected';
+  return {
+    ...data,
+    pages: data.pages.map((page) => withoutSessionRows(page, gone)),
+  };
 }
 
 function matchedOutcome(
