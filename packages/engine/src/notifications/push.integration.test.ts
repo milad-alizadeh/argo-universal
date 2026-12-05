@@ -239,6 +239,34 @@ it.each(['shown reply', 'older revision'] as const)(
   },
 );
 
+it('cancels an Expo completion retry after a different Device confirms reading the reply', async () => {
+  const host = await startAcpEngine(scenarios.reply);
+  await optedInPhone(host, testToken);
+  const viewing = await pairPhone(host);
+  const send = observeExpo(() => new Response(undefined, { status: 503 }));
+
+  await host.caller.session.prompt({
+    sessionId: 'session-1',
+    prompt: [{ type: 'text', text: 'Read this after the first Expo attempt' }],
+  });
+  await expect.poll(() => send).toHaveBeenCalledOnce();
+
+  const { rows } = await viewing.caller.feed.page.query({
+    sessionId: 'session-1',
+    direction: 'tail',
+  });
+  const reply = rows.findLast((row) => row.sessionUpdate === 'agent_message');
+  if (!reply) throw new Error('Expected a committed Agent reply');
+  await viewing.caller.session.markSeen.mutate({
+    sessionId: 'session-1',
+    revision: reply.revision,
+  });
+
+  // Observe past Expo's first retry interval after confirming the read.
+  await new Promise<void>((resolve) => setTimeout(resolve, 1150));
+  expect(send).toHaveBeenCalledOnce();
+});
+
 it('keeps the Device showing a Feed quiet and alerts another opted-in Device', async () => {
   const host = await startAcpEngine(scenarios.elicitation);
   const viewing = await keepDeviceApp(await pairPhone(host));
