@@ -5,6 +5,7 @@ import { expect, waitFor } from 'storybook/test';
 import { ownServerId } from '#lib/product/server-scope';
 import { ConnectionMock, NoServerMock } from './app-providers.mocks';
 import {
+  conversationSubscriptions,
   mockWebSocket,
   ownComputerName,
   pairedComputerName,
@@ -175,5 +176,37 @@ export const DrawsItsScreensWhenNoServerIsPaired: Story = {
   render: () => <NoServerMock />,
   play: async ({ canvas }) => {
     await expect(await canvas.findByText('Pairing')).toBeVisible();
+  },
+};
+
+export const KeepsTheConversationOnItsServerWhenTheFrameSwitches: Story = {
+  args: { carryConversation: true, readServerAnswer: true },
+  beforeEach: () => {
+    const forgetPaired = keepPairedServer();
+    const key = 'looking-at-server';
+    window.localStorage.setItem(key, ownServerId);
+
+    return () => {
+      forgetPaired();
+      window.localStorage.removeItem(key);
+    };
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Place Conversation' }),
+    );
+
+    await waitFor(() => expect(conversationSubscriptions).toEqual(['7337']));
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: `Look at ${pairedComputerName}`,
+      }),
+    );
+
+    await expect(
+      await canvas.findByText(`Answer: ${pairedComputerName}`),
+    ).toBeVisible();
+    await expect(conversationSubscriptions).toEqual(['7337']);
   },
 };

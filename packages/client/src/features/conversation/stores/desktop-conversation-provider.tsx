@@ -2,6 +2,8 @@ import type { Conversation, ConversationStatus } from '@repo/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { useKeepAwake } from 'expo-keep-awake';
 import {
+  useCallback,
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -11,8 +13,13 @@ import {
 } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useConnectionState, useTRPC } from '#features/connection';
-import { useShowsServer } from '#features/servers';
+import {
+  ServerConnectionsContext,
+  useAppServers,
+  useServerScopeComponent,
+} from '#features/servers';
 import { ConversationFrameContext } from '#lib/product/conversation-frame-context';
+import { useServerScope } from '#lib/product/server-scope';
 import { useConversationDiagnostics } from '../hooks/use-conversation-diagnostics';
 import { useStartCall } from '../hooks/use-conversation-reads';
 import { useServerConversationStatus } from '../hooks/use-conversation-status';
@@ -24,11 +31,15 @@ import {
   type ConversationConnection,
 } from '../types/conversation-connection';
 import { followConversation } from '../utils/follow-conversation';
+import { appConversation } from './app-conversation';
 import {
   browserCarriesAudio,
   browserConversationEnvironment,
 } from './browser-conversation-environment';
-import { ConversationConnectionProvider } from './conversation-connection-context';
+import {
+  ConversationConnectionProvider,
+  PinConversationServerContext,
+} from './conversation-connection-context';
 import { useConversationDeviceChoice } from './conversation-device-choice';
 import {
   ConversationLiveActivity,
@@ -38,6 +49,7 @@ import { phoneConversationEnvironment } from './phone-conversation-environment';
 import {
   placedConversation,
   usePlacedConversation,
+  usePlacedSession,
 } from './placed-conversation';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
@@ -71,22 +83,24 @@ interface HostProps {
   status: ConversationStatus;
   reopen?: ReturnType<typeof useStartCall>;
   online?: boolean;
+  onIdle?: (serverId: string) => void;
   onHangUp?: (conversation: Conversation) => void;
   // Ends the Server's call as failed, with this as the Notice, when its voice never connected.
   onUnreached?: (conversation: Conversation, failure: string) => void;
-  children: ReactNode;
 }
 
 function useAppActive(): boolean {
   return useSyncExternalStore(observeAppState, appIsActive, appIsActive);
 }
 
-function useFrameSignal(
-  carrying: boolean,
-  connection: ConversationConnection,
-): { active: boolean; level: () => number } {
+function useFrameSignal(connection: ConversationConnection): {
+  active: boolean;
+  level: () => number;
+} {
   const placing = usePlacedConversation();
-  const active = carrying || placing !== null;
+  const failed = useFailedConversation(connection);
+  const answered = useAnsweredConversation(connection);
+  const active = (answered !== undefined && !failed) || placing !== null;
 
   return useMemo(
     () => ({ active, level: (): number => conversationLevel(connection) }),
@@ -104,25 +118,18 @@ function useFailedConversation(
   );
 }
 
-function useCarriedConversation(
+function useAnsweredConversation(
   connection: ConversationConnection,
-  conversation: Conversation | null,
-  failed: string | undefined,
-): Conversation | null {
-  const answered = useSyncExternalStore(
+): string | undefined {
+  return useSyncExternalStore(
     connection.subscribe,
     connection.conversationId,
     connection.conversationId,
   );
-
-  return conversation && conversation.conversationId === answered && !failed
-    ? conversation
-    : null;
 }
 
 /*
- * The App's voice connection, given to every screen and closed when the Server's call ends, whatever screen is shown.
- * Pages read it; none decides its lifetime.
+ * Follows and ends the call through its Server, regardless of the screen shown.
  */
 export function ConversationConnectionHost({
   connection,
@@ -130,10 +137,11 @@ export function ConversationConnectionHost({
   reopen,
   online = true,
   onHangUp,
+  onIdle,
   onUnreached,
-  children,
 }: HostProps): JSX.Element {
   const active = useAppActive();
+  const { id: serverId } = useServerScope();
 
   const follower = useMemo(() => followConversation(connection), [connection]);
 
@@ -141,6 +149,7 @@ export function ConversationConnectionHost({
 
   useEndsUnreached({
     connection,
+    serverId,
     follower,
     call: status.conversation,
     onUnreached,
@@ -156,27 +165,39 @@ export function ConversationConnectionHost({
     [follower, status, reopen, online, active, failed],
   );
 
-  const carried = useCarriedConversation(
-    connection,
-    status.conversation,
-    failed,
-  );
+  const call = status.conversation;
+  const answered = useAnsweredConversation(connection);
+  const owned = call?.conversationId === answered && !failed ? call : null;
+  const placing = usePlacedSession(serverId);
 
-  const frame = useFrameSignal(carried !== null, connection);
+  useEffect(() => {
+    if (!answered && !placing && !follower.recovering()) onIdle?.(serverId);
+  }, [answered, placing, follower, onIdle, serverId, status]);
 
   return (
-    <ConversationConnectionProvider value={connection}>
-      <ConversationFrameContext value={frame}>
-        <ConversationSystemControls
-          connection={connection}
-          owned={carried}
-          active={active}
-          hangUp={() => follower.hangUp()}
-          onHangUp={onHangUp}
-        />
-        {children}
-      </ConversationFrameContext>
-    </ConversationConnectionProvider>
+    <ConversationSystemControls
+      connection={connection}
+      owned={owned}
+      active={active}
+      hangUp={() => follower.hangUp()}
+      onHangUp={onHangUp}
+    />
+  );
+}
+
+export function ConversationFrame({
+  connection,
+  children,
+}: {
+  connection: ConversationConnection;
+  children: ReactNode;
+}): JSX.Element {
+  const frame = useFrameSignal(connection);
+
+  return (
+    <ConversationFrameContext value={frame}>
+      {children}
+    </ConversationFrameContext>
   );
 }
 
@@ -218,12 +239,13 @@ function ConversationSystemControls({
   hangUp: () => void;
   onHangUp?: HostProps['onHangUp'];
 }): JSX.Element {
+  const { id: serverId } = useServerScope();
   const keepScreenAwake = Platform.OS === 'ios' && active && owned;
 
   const end = (): void => {
     if (!owned || connection.conversationId() !== owned.conversationId) return;
 
-    placedConversation.release(owned.sessionId);
+    placedConversation.release(serverId, owned.sessionId);
     hangUp();
     onHangUp?.(owned);
   };
@@ -246,28 +268,38 @@ function ConversationSystemControls({
 // The host, following the Server's call from the root of the App.
 function ServerConversationHost({
   connection,
-  status,
-  children,
-}: Pick<HostProps, 'connection' | 'status' | 'children'>): JSX.Element {
+  desktop,
+  onIdle,
+}: {
+  connection: ConversationConnection;
+  desktop: boolean;
+  onIdle: NonNullable<HostProps['onIdle']>;
+}): JSX.Element {
+  const status = useServerConversationStatus();
+  const online = useConnectionState() === 'open';
   const reopen = useStartCall(connection);
   useConversationDiagnostics(connection);
-  const hangUp = useMutation(useTRPC().conversation.end.mutationOptions());
+  const hangUp = useMutation(
+    useTRPC().conversation.end.mutationOptions({ networkMode: 'always' }),
+  );
 
   return (
-    <ConversationConnectionHost
-      connection={connection}
-      status={status}
-      online={useConnectionState() === 'open'}
-      reopen={reopen}
-      onHangUp={({ sessionId, conversationId }) =>
-        hangUp.mutate({ sessionId, conversationId })
-      }
-      onUnreached={({ sessionId, conversationId }, failure) =>
-        hangUp.mutate({ sessionId, conversationId, failure })
-      }
-    >
-      {children}
-    </ConversationConnectionHost>
+    <>
+      <ConversationConnectionHost
+        connection={connection}
+        status={status}
+        online={online}
+        reopen={reopen}
+        onIdle={onIdle}
+        onHangUp={({ sessionId, conversationId }) =>
+          hangUp.mutate({ sessionId, conversationId })
+        }
+        onUnreached={({ sessionId, conversationId }, failure) =>
+          hangUp.mutate({ sessionId, conversationId, failure })
+        }
+      />
+      {desktop && <FollowsDeviceChoice connection={connection} />}
+    </>
   );
 }
 
@@ -287,38 +319,56 @@ function FollowsDeviceChoice({
 
 type Props = { desktop: boolean; children: ReactNode };
 
-function Hosted({
-  connection,
-  desktop,
-  children,
-}: Props & { connection: ConversationConnection }): JSX.Element {
-  return (
-    <ServerConversationHost
-      connection={connection}
-      status={useServerConversationStatus()}
-    >
-      {desktop && <FollowsDeviceChoice connection={connection} />}
-      {children}
-    </ServerConversationHost>
-  );
-}
-
 export function DesktopConversationProvider({
   desktop,
   children,
 }: Props): JSX.Element {
-  // Keep the peer for the lifetime of the App, including Fast Refresh during a call.
   const [connection] = useState(() => connectionFor(desktop));
-  // The Server's call is read over a Server's Connection; a Device holding none, as a clean install is, has no call to follow.
-  const showsServer = useShowsServer();
+  const [pinnedServer, pinServer] = useState<string>();
+  const { servers, lookingAt } = useAppServers();
+  const connections = useContext(ServerConnectionsContext);
+  const Scope = useServerScopeComponent();
+  const pinned = servers.some(({ id }) => id === pinnedServer);
+  const serverId = pinned ? pinnedServer : lookingAt;
+  const releasePin = useCallback((id: string) => {
+    pinServer((current) => (current === id ? undefined : current));
+  }, []);
 
-  return connection && showsServer ? (
-    <Hosted connection={connection} desktop={desktop}>
-      {children}
-    </Hosted>
-  ) : (
-    <ConversationConnectionProvider value={null}>
-      {children}
-    </ConversationConnectionProvider>
+  useEffect(() => {
+    if (pinned || pinnedServer === undefined) return;
+
+    const placement = placedConversation.read();
+    if (placement?.serverId === pinnedServer)
+      placedConversation.release(pinnedServer, placement.sessionId);
+
+    if (connection) {
+      appConversation.forgetConnection(connection);
+      connection.close();
+    }
+
+    releasePin(pinnedServer);
+  }, [connection, pinned, pinnedServer, releasePin]);
+
+  return (
+    <PinConversationServerContext value={pinServer}>
+      <ConversationConnectionProvider value={connection}>
+        {connection && Scope && serverId && connections.has(serverId) && (
+          <Scope serverId={serverId} key={serverId}>
+            <ServerConversationHost
+              connection={connection}
+              desktop={desktop}
+              onIdle={releasePin}
+            />
+          </Scope>
+        )}
+        {connection ? (
+          <ConversationFrame connection={connection}>
+            {children}
+          </ConversationFrame>
+        ) : (
+          children
+        )}
+      </ConversationConnectionProvider>
+    </PinConversationServerContext>
   );
 }

@@ -2,7 +2,6 @@ import {
   AppProviders,
   ChartPreviewDocument,
   isChartPreviewDocument,
-  DesktopConversationProvider,
   PortalProvider,
   NavigationProvider,
   type DesktopBridge,
@@ -101,13 +100,12 @@ function RestoredApp(): React.JSX.Element | null {
   if (!useRestoredThemeChoice()) return null;
 
   return (
-    <AppProviders serverUrl={serverUrl}>
-      <DesktopConversationProvider
-        desktop={globalThis.window?.argo !== undefined}
-      >
-        <ShownServerSignal />
-        <ThemedApp />
-      </DesktopConversationProvider>
+    <AppProviders
+      serverUrl={serverUrl}
+      conversation={{ desktop: globalThis.window?.argo !== undefined }}
+    >
+      <ShownServerSignal />
+      <ThemedApp />
     </AppProviders>
   );
 }

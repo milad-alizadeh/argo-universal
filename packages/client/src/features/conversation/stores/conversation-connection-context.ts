@@ -22,3 +22,8 @@ export function usePageConversationConnection(): ConversationConnection | null {
 
   return Platform.OS === 'web' ? connection : null;
 }
+
+// Starting or recovering a call chooses the Server the App follows for that call.
+export const PinConversationServerContext = createContext<
+  (serverId: string) => void
+>(() => {});
