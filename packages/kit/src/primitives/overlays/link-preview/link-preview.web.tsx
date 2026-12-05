@@ -114,16 +114,13 @@ function PreviewBody({
 function contentClassName(data: ReactNode): string {
   return data
     ? 'w-80 max-w-full overflow-hidden p-0'
-    : 'w-auto max-w-64 rounded-sm border-0 bg-primary px-2 py-1 shadow-control';
+    : 'w-auto max-w-64 rounded-sm border-0 px-2 py-1 shadow-control';
 }
 
 function UrlTooltip({ href }: { href: string }): ReactElement {
   return (
     <div role="tooltip">
-      <Text
-        role="secondary"
-        className="text-primary-foreground whitespace-normal"
-      >
+      <Text role="secondary" className="text-foreground! whitespace-normal">
         {href}
       </Text>
     </div>
