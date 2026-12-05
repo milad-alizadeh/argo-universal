@@ -8,7 +8,7 @@ export type IssueSummary = Pick<Issue, 'title' | 'status' | 'closedAs'>;
 
 export type Source = Pick<IssueDeps, 'storage' | 'reads' | 'readQuery'>;
 
-export type Target = Pick<IssueLink, 'projectId' | 'number'>;
+type Target = Pick<IssueLink, 'projectId' | 'number'>;
 
 // Each Issue's shared Query answer, in the order asked.
 export type Together = (

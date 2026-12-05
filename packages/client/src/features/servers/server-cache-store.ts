@@ -14,8 +14,8 @@ import { loadingTreesKey } from '../../query-cache';
  * its own under the Server's prefix, so one write is one query and a wipe is every key under the prefix.
  */
 
-// Raised when the shape of a kept query changes, so an older copy is dropped rather than misread. 2: every key starts with its Server's id.
-const buster = '2';
+// 3 drops copies written while live updates could put Sessions in lists whose filters excluded them.
+const buster = '3';
 
 // A Server's keys, whatever its id holds; the colon ends the id, so no Server's prefix starts another's.
 const prefixOf = (serverId: string): string =>

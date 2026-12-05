@@ -16,7 +16,11 @@ Given(
   async ({ page }) => {
     await page.addInitScript(
       ({ storageKey, savedWidth }) => {
-        const original = Storage.prototype.setItem;
+        const original: Storage['setItem'] | undefined =
+          Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')?.value;
+
+        if (typeof original !== 'function')
+          throw new Error('The browser has no Storage.setItem method');
 
         if (localStorage.getItem(storageKey) === null)
           localStorage.setItem(

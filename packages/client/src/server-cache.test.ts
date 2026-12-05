@@ -1,6 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { SessionListOutput } from '@repo/contracts';
 import type { AppRouter } from '@repo/engine/router';
-import { onlineManager, type QueryClient } from '@tanstack/react-query';
+import { sessionRows } from '@repo/mocks/app';
+import {
+  type InfiniteData,
+  onlineManager,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { createTRPCClient } from '@trpc/client';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -23,6 +29,12 @@ import {
   forgetServerCache,
   rememberServerCache,
 } from './features/servers/server-cache-store';
+import { applySessionListUpdate } from './features/sessions/api/apply-session-list-update';
+import { dropSessionListRows } from './features/sessions/api/drop-session-list-rows';
+import {
+  type ArchivePort,
+  archiveSessions,
+} from './screens/sessions/archive-session-mutations';
 import {
   createServerQueryClient,
   trimDevice,
@@ -137,6 +149,87 @@ function longFeed(size: number): FeedState {
 const revised = (by: number): FeedState => ({
   ...heldFeed,
   revision: heldFeed.revision + by,
+});
+
+it('keeps a Session archived by a live update out of the active list after restart', async () => {
+  const first = startApp('studio');
+  const input = { archived: false };
+  const key = first.trpc.session.list.infiniteQueryKey(input);
+  const row = sessionRows.idle;
+
+  const active: InfiniteData<SessionListOutput, string | null> = {
+    pages: [{ sessions: [row], nextCursor: null }],
+    pageParams: [null],
+  };
+
+  first.queryClient.setQueryData(key, active);
+  applySessionListUpdate(
+    first.queryClient,
+    first.trpc.session.list.pathFilter(),
+    {
+      type: 'changed',
+      session: { ...row, archivedAt: row.updatedAt },
+    },
+  );
+
+  const visible = first.queryClient.getQueryData<typeof active>(key);
+  await first.quit();
+
+  const second = startApp('studio');
+  const restored = await second.read<typeof active>(key);
+
+  expect(visible?.pages[0]?.sessions).toEqual([]);
+  expect(restored.pages[0]?.sessions).toEqual([]);
+});
+
+it('keeps an optimistically archived Session out through the Server event and restart', async () => {
+  const first = startApp('studio');
+  const key = first.trpc.session.list.infiniteQueryKey({ archived: false });
+  const list = first.trpc.session.list.pathFilter();
+  const row = sessionRows.idle;
+
+  const active: InfiniteData<SessionListOutput, string | null> = {
+    pages: [{ sessions: [row], nextCursor: null }],
+    pageParams: [null],
+  };
+
+  first.queryClient.setQueryData(key, active);
+
+  const visible = (): SessionListOutput['sessions'] | undefined =>
+    first.queryClient.getQueryData<typeof active>(key)?.pages[0]?.sessions;
+
+  const confirmed = vi.fn<() => void>();
+  const fail = vi.fn<ArchivePort['fail']>();
+
+  archiveSessions(
+    {
+      dropRows: (ids) => dropSessionListRows(first.queryClient, list, ids),
+      archive: async () => {
+        await Promise.resolve();
+        applySessionListUpdate(first.queryClient, list, {
+          type: 'changed',
+          session: { ...row, archivedAt: row.updatedAt },
+        });
+      },
+      unarchive: vi.fn<ArchivePort['unarchive']>(),
+      resume: vi.fn<ArchivePort['resume']>(),
+      offerResume: vi.fn<ArchivePort['offerResume']>(),
+      refresh: () => first.queryClient.invalidateQueries(list),
+      announce: vi.fn<ArchivePort['announce']>(),
+      fail,
+    },
+    [row.sessionId],
+    { offerUndo: false, onArchived: confirmed },
+  );
+
+  expect(visible()).toEqual([]);
+  await first.quit();
+  expect(confirmed).toHaveBeenCalledOnce();
+  expect(fail).not.toHaveBeenCalled();
+  expect(visible()).toEqual([]);
+
+  const restored = await startApp('studio').read<typeof active>(key);
+  expect(restored.pages[0]?.sessions).toEqual([]);
 });
 
 it('draws the Session list, a Feed and a Plugin page tree after a restart, with no read of the Server', async () => {
