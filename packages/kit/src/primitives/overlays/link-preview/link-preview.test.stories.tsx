@@ -70,13 +70,13 @@ export const InactiveLinksDoNotMountPopovers: Story = {
       const tooltip = await within(document.body).findByRole('tooltip');
 
       await expect(tooltip).toHaveTextContent(href);
-      await waitFor(() => {
+      await waitFor(async () => {
         const label = link.getBoundingClientRect();
         const preview = tooltip.getBoundingClientRect();
 
-        expect(preview.top).toBeGreaterThanOrEqual(label.bottom);
-        expect(preview.left).toBeLessThan(label.right);
-        expect(preview.right).toBeGreaterThan(label.left);
+        await expect(preview.top).toBeGreaterThanOrEqual(label.bottom);
+        await expect(preview.left).toBeLessThan(label.right);
+        await expect(preview.right).toBeGreaterThan(label.left);
       });
     });
 
