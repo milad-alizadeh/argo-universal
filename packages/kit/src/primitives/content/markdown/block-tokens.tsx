@@ -1,15 +1,18 @@
 import type { Token, Tokens } from 'marked';
 import {
   type ComponentType,
+  createContext,
   createElement,
   memo,
   type ReactElement,
   type ReactNode,
   useContext,
+  useState,
 } from 'react';
 import { View } from 'react-native';
 import { markdownBlockClassNames } from '#kit/markdown-marks';
 import { cn } from '#kit/utils';
+import { ArrivingMarker } from './arriving-marker';
 import { type KeyedToken, keyedBlocks, keyedTokens } from './block-keys';
 import { ClampText } from './clamp-text';
 import { FenceRow } from './fence-row';
@@ -24,12 +27,16 @@ import {
   ParagraphToken,
   TextToken,
 } from './leaf-block-tokens';
+import { ArrivalsContext } from './markdown-arrivals';
 import { type BlockTokenProps, byType } from './markdown-tokens';
 import { MarkdownFencePairing, MarkdownTone } from './markdown-tone';
 import { TableToken } from './table-token';
 
 interface ListItemProps {
   marker: string;
+  ordered: boolean;
+  // The marker column's width, wide enough for the list's longest number.
+  markerWidth: string;
   tokens: Token[];
   streaming: boolean;
 }
@@ -39,44 +46,89 @@ interface BlocksProps {
   streaming: boolean;
 }
 
-function listMarker(list: Tokens.List, index: number): string {
-  const start = typeof list.start === 'number' ? list.start : 1;
+// How many lists hold this one: a nested list's bullet changes, as a browser's disc, circle and square do.
+const ListDepth = createContext(0);
 
-  return list.ordered ? `${start + index}.` : '•';
+const bullets = ['•', '◦', '▪'] as const;
+
+const bulletAt = (depth: number): string =>
+  bullets[Math.min(depth, bullets.length - 1)] ?? '•';
+
+const firstNumber = (list: Tokens.List): number =>
+  typeof list.start === 'number' ? list.start : 1;
+
+// Numbers are right-aligned in one column per list, so their dots line up and every item's text starts at one x.
+function markerWidth(list: Tokens.List): string {
+  if (!list.ordered) return 'min-w-5';
+
+  const digits = String(firstNumber(list) + list.items.length - 1).length;
+
+  if (digits <= 1) return 'min-w-5';
+
+  return digits === 2 ? 'min-w-7' : 'min-w-10';
 }
 
 function listItems(
   list: Tokens.List,
-  streaming: boolean,
+  { streaming, depth }: { streaming: boolean; depth: number },
 ): (ListItemProps & { key: string })[] {
   const last = list.items.length - 1;
+  const width = markerWidth(list);
+  const start = firstNumber(list);
 
   return keyedTokens(list.items, () => 'item').map(({ token, key }, index) => ({
     key,
-    marker: listMarker(list, index),
+    marker: list.ordered ? `${start + index}.` : bulletAt(depth),
+    ordered: list.ordered,
+    markerWidth: width,
     tokens: token.tokens,
     streaming: streaming && index === last,
   }));
 }
 
-function ListMarker({ children }: { children: string }): ReactElement {
+function ListMarker({
+  ordered,
+  width,
+  children,
+}: {
+  ordered: boolean;
+  width: string;
+  children: string;
+}): ReactElement {
   const tone = useContext(MarkdownTone);
 
   return (
     <ClampText
       role="body"
       tone={tone}
-      className="min-w-4 shrink-0 font-sans text-muted-foreground"
+      className={cn(
+        'font-sans text-right',
+        width,
+        ordered && 'font-semibold tabular-nums',
+      )}
     >
       {children}
     </ClampText>
   );
 }
 
-function ListItem({ marker, tokens, streaming }: ListItemProps): ReactElement {
+function ListItem({
+  marker,
+  ordered,
+  markerWidth: width,
+  tokens,
+  streaming,
+}: ListItemProps): ReactElement {
+  // Read once as the item mounts: an item that arrives while its message streams fades its marker in with its words.
+  const [arriving] = useState(useContext(ArrivalsContext).began);
+
   return (
-    <View className="flex-row w-full gap-2">
-      <ListMarker>{marker}</ListMarker>
+    <View className="flex-row w-full gap-1.5">
+      <ArrivingMarker arriving={arriving}>
+        <ListMarker ordered={ordered} width={width}>
+          {marker}
+        </ListMarker>
+      </ArrivingMarker>
       <View className="min-w-0 shrink grow gap-1">
         <Blocks tokens={tokens} streaming={streaming} />
       </View>
@@ -88,11 +140,19 @@ function ListToken({
   token,
   streaming,
 }: BlockTokenProps<Tokens.List>): ReactElement {
+  const depth = useContext(ListDepth);
+
   return (
-    <View className="gap-1">
-      {listItems(token, streaming).map(({ key, ...item }) => (
-        <ListItem key={key} {...item} />
-      ))}
+    <View
+      className={
+        token.loose ? 'gap-paragraph wide-type:gap-paragraph-wide' : 'gap-1'
+      }
+    >
+      <ListDepth value={depth + 1}>
+        {listItems(token, { streaming, depth }).map(({ key, ...item }) => (
+          <ListItem key={key} {...item} />
+        ))}
+      </ListDepth>
     </View>
   );
 }

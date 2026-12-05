@@ -3,8 +3,6 @@ import { createContext, useEffect, useState } from 'react';
 // Whether a Markdown was already on screen and streaming when a block of it is first drawn: such a block is new text, and fades in whole.
 export interface Arrivals {
   began: () => boolean;
-  revealEnd: () => number;
-  setRevealEnd: (end: number) => void;
 }
 
 interface ArrivalsSwitch extends Arrivals {
@@ -12,24 +10,15 @@ interface ArrivalsSwitch extends Arrivals {
 }
 
 // A message drawn outside a Markdown that streams has no arrivals.
-const none: Arrivals = {
-  began: () => false,
-  revealEnd: () => 0,
-  setRevealEnd: (): void => {},
-};
+const none: Arrivals = { began: () => false };
 
 export const ArrivalsContext = createContext<Arrivals>(none);
 
 function makeArrivals(): ArrivalsSwitch {
   let streamed = false;
-  let revealEnd = 0;
 
   return {
     began: () => streamed,
-    revealEnd: () => revealEnd,
-    setRevealEnd: (end): void => {
-      revealEnd = end;
-    },
     set: (streaming): void => {
       streamed = streaming;
     },
