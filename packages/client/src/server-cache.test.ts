@@ -157,7 +157,7 @@ it('keeps a Session archived by a live update out of the active list after resta
   const key = first.trpc.session.list.infiniteQueryKey(input);
   const row = sessionRows.idle;
 
-  const active: InfiniteData<SessionListOutput> = {
+  const active: InfiniteData<SessionListOutput, string | null> = {
     pages: [{ sessions: [row], nextCursor: null }],
     pageParams: [null],
   };
@@ -188,7 +188,7 @@ it('keeps an optimistically archived Session out through the Server event and re
   const list = first.trpc.session.list.pathFilter();
   const row = sessionRows.idle;
 
-  const active: InfiniteData<SessionListOutput> = {
+  const active: InfiniteData<SessionListOutput, string | null> = {
     pages: [{ sessions: [row], nextCursor: null }],
     pageParams: [null],
   };
