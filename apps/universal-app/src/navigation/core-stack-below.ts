@@ -35,8 +35,12 @@ export function repairedCoreRoutes(
   if (!belowsAPage(routes, pageKey)) return undefined;
 
   const [root, page] = routes;
+  const list = listBelow(stack, page);
 
-  return [{ name: root.name, key: root.key }, ...listBelow(stack, page), page];
+  if (Object.keys(root.params ?? {}).length === 0 && list.length === 0)
+    return undefined;
+
+  return [{ name: root.name, key: root.key }, ...list, page];
 }
 
 // The list a dynamic page belongs to, such as `projects/index` for `projects/[name]`, when the stack has it.
