@@ -17,8 +17,8 @@ export interface PushSystem {
   prepareChannels: () => Promise<void>;
   readPermission: () => Promise<PermissionReading>;
   requestPermission: () => Promise<void>;
-  // A rotated device token is exchanged for the Expo token; rejects when Expo supplies none.
-  readExpoToken: (deviceToken?: string) => Promise<string>;
+  // Always the current device token's Expo token; rejects when Expo supplies none.
+  readExpoToken: () => Promise<string>;
 }
 
 export interface PushAvailability {
@@ -37,6 +37,13 @@ export async function askNotificationPermission(
     await system.requestPermission();
 }
 
+// Revokes this Device's live Server registration.
+export const revoked: NotificationDelivery = {
+  kind: 'push',
+  token: null,
+  badge: false,
+};
+
 function permissionLabel(
   permission: PermissionReading,
 ): SystemNotificationPermission {
@@ -45,14 +52,11 @@ function permissionLabel(
   return permission.status === 'undetermined' ? 'Not requested' : 'Blocked';
 }
 
-async function expoToken(
-  system: PushSystem,
-  deviceToken: string | undefined,
-): Promise<string | null> {
+async function expoToken(system: PushSystem): Promise<string | null> {
   try {
     await system.prepareChannels();
 
-    return await system.readExpoToken(deviceToken);
+    return await system.readExpoToken();
   } catch {
     return null;
   }
@@ -61,7 +65,6 @@ async function expoToken(
 async function readPushAvailability(
   system: PushSystem,
   enabled: boolean,
-  deviceToken: string | undefined,
 ): Promise<PushAvailability> {
   const permission = await system.readPermission().catch(() => null);
 
@@ -73,10 +76,10 @@ async function readPushAvailability(
   if (!enabled || !permission.granted)
     return {
       permission: label,
-      delivery: { kind: 'push', token: null, badge: false },
+      delivery: revoked,
     };
 
-  const token = await expoToken(system, deviceToken);
+  const token = await expoToken(system);
   const badge = system.platform === 'ios' && permission.allowsBadge;
 
   return {
@@ -97,7 +100,6 @@ export const pushAvailabilityKey = ['push-availability'] as const;
 export const pushAvailability = (
   system: PushSystem,
   enabled: boolean,
-  deviceToken?: string,
 ): UseQueryOptions<
   PushAvailability,
   Error,
@@ -106,7 +108,7 @@ export const pushAvailability = (
 > =>
   queryOptions({
     queryKey: ['push-availability', enabled],
-    queryFn: () => readPushAvailability(system, enabled, deviceToken),
+    queryFn: () => readPushAvailability(system, enabled),
     staleTime: 0,
     networkMode: 'always',
   });

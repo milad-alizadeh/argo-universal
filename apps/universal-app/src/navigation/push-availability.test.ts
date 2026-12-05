@@ -36,7 +36,7 @@ interface FakeSystem extends PushSystem {
   platform: 'ios' | 'android';
   permission: PermissionReading | Error;
   expoToken: string | Error;
-  tokenRequests: (string | undefined)[];
+  tokenRequests: number;
   channelsPrepared: number;
   permissionRequests: number;
 }
@@ -46,7 +46,7 @@ function fakeSystem(overrides: Partial<FakeSystem> = {}): FakeSystem {
     platform: 'ios',
     permission: granted,
     expoToken: defaultToken,
-    tokenRequests: [],
+    tokenRequests: 0,
     channelsPrepared: 0,
     permissionRequests: 0,
     prepareChannels() {
@@ -64,8 +64,8 @@ function fakeSystem(overrides: Partial<FakeSystem> = {}): FakeSystem {
 
       return Promise.resolve();
     },
-    readExpoToken(deviceToken) {
-      system.tokenRequests.push(deviceToken);
+    readExpoToken() {
+      system.tokenRequests += 1;
 
       return system.expoToken instanceof Error
         ? Promise.reject(system.expoToken)
@@ -80,9 +80,8 @@ function fakeSystem(overrides: Partial<FakeSystem> = {}): FakeSystem {
 const read = (
   system: PushSystem,
   enabled: boolean,
-  deviceToken?: string,
 ): Promise<PushAvailability> =>
-  new QueryClient().fetchQuery(pushAvailability(system, enabled, deviceToken));
+  new QueryClient().fetchQuery(pushAvailability(system, enabled));
 
 test('an allowed Device that opted in delivers push with the Expo token and the badge permission', async () => {
   expect(await read(fakeSystem(), true)).toEqual({
@@ -111,7 +110,7 @@ test('a Device that opted out revokes its registration without asking for a toke
     permission: 'Allowed',
     delivery: { kind: 'push', token: null, badge: false },
   });
-  expect(system.tokenRequests).toEqual([]);
+  expect(system.tokenRequests).toBe(0);
 });
 
 test('system permission that is not granted revokes the registration and says why', async () => {
@@ -141,14 +140,6 @@ test('an unreadable permission leaves the registration alone', async () => {
     permission: 'Unavailable',
     delivery: { kind: 'idle' },
   });
-});
-
-test('a rotated device token is exchanged for its Expo token', async () => {
-  const system = fakeSystem();
-
-  await read(system, true, 'apns-rotated');
-
-  expect(system.tokenRequests).toEqual(['apns-rotated']);
 });
 
 test('asking prepares channels first and requests only when the system can still ask', async () => {

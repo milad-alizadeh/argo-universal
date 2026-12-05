@@ -1,4 +1,4 @@
-import type { DeviceNotifications } from '@repo/client';
+import type { DeviceNotifications, NotificationDelivery } from '@repo/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
@@ -10,12 +10,24 @@ import {
   askNotificationPermission,
   pushAvailability,
   pushAvailabilityKey,
+  type PushAvailability,
+  revoked,
 } from './push-availability';
 import { presentSessionBadge } from './session-badge.native';
 
 const openSystemSettings = (): void => {
   void Linking.openSettings().catch(() => {});
 };
+
+// Opting out revokes the registration at once, without waiting for a permission reading.
+function deliveryOf(
+  enabled: boolean | undefined,
+  reading: PushAvailability | undefined,
+): NotificationDelivery {
+  if (enabled === false) return revoked;
+
+  return reading?.delivery ?? { kind: 'idle' };
+}
 
 export function useAppNotifications(): DeviceNotifications {
   const client = useQueryClient();
@@ -26,15 +38,18 @@ export function useAppNotifications(): DeviceNotifications {
     enabled: enabled !== undefined,
   });
 
-  const choose = useMutation({
-    mutationFn: async (next: boolean): Promise<boolean> => {
-      if (next) await askNotificationPermission(expoPushSystem);
-
-      return next;
-    },
-    onSuccess: (next) => {
-      setEnabled(next);
+  const ask = useMutation({
+    mutationFn: () => askNotificationPermission(expoPushSystem),
+    onSuccess: () => {
+      setEnabled(true);
       void client.invalidateQueries({ queryKey: pushAvailabilityKey });
+    },
+    // Shown until the next reading of the system permission replaces it.
+    onError: () => {
+      client.setQueryData(pushAvailability(expoPushSystem, false).queryKey, {
+        permission: 'Unavailable',
+        delivery: { kind: 'idle' },
+      });
     },
   });
 
@@ -42,28 +57,34 @@ export function useAppNotifications(): DeviceNotifications {
   useEffect(() => {
     if (enabled !== true) return;
 
-    const subscription = Notifications.addPushTokenListener((token) => {
-      void client.fetchQuery(
-        pushAvailability(expoPushSystem, true, token.data),
-      );
+    const subscription = Notifications.addPushTokenListener(() => {
+      void client.invalidateQueries({ queryKey: pushAvailabilityKey });
     });
 
     return (): void => subscription.remove();
   }, [client, enabled]);
+
+  const choose = (next: boolean): void => {
+    if (next) {
+      ask.mutate();
+
+      return;
+    }
+
+    setEnabled(false);
+  };
 
   useNotificationResponses(enabled === true);
 
   return {
     settings: {
       enabled,
-      permission: choose.isError
-        ? 'Unavailable'
-        : (availability.data?.permission ?? 'Checking'),
-      busy: choose.isPending,
-      choose: choose.mutate,
+      permission: availability.data?.permission ?? 'Checking',
+      busy: ask.isPending,
+      choose,
       openSystemSettings,
     },
-    delivery: availability.data?.delivery ?? { kind: 'idle' },
+    delivery: deliveryOf(enabled, availability.data),
     sessionBadge: {
       platform: expoPushSystem.platform,
       present: presentSessionBadge,

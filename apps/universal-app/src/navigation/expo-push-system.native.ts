@@ -49,7 +49,7 @@ export const expoPushSystem: PushSystem = {
       ios: { allowAlert: true, allowBadge: true, allowSound: true },
     });
   },
-  async readExpoToken(deviceToken) {
+  async readExpoToken() {
     const projectId =
       process.env.EXPO_PUBLIC_ARGO_EXPO_PROJECT_ID ??
       Constants.easConfig?.projectId;
@@ -57,9 +57,6 @@ export const expoPushSystem: PushSystem = {
     if (!projectId) throw new Error('No Expo project id');
 
     const expo = await Notifications.getExpoPushTokenAsync({
-      devicePushToken: deviceToken
-        ? { type: platform, data: deviceToken }
-        : undefined,
       projectId,
     });
 
