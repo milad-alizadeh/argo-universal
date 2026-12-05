@@ -7,7 +7,10 @@ import { ConversationFrameContext } from '#lib/product/conversation-frame-contex
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
 import { unreachedFailure } from '../hooks/use-ends-unreached';
 import { callIn, statusOf } from '../utils/session-conversation.test.mocks';
-import { ConversationConnectionHost } from './desktop-conversation-provider';
+import {
+  ConversationConnectionHost,
+  ConversationFrame,
+} from './conversation-connection-host';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
 // A short limit, so a story waits moments for a voice that never connects.
@@ -53,13 +56,14 @@ function AppOnSettings(): React.JSX.Element {
   const [status, setStatus] = useState(statusOf(callIn('s1')));
 
   return (
-    <ConversationConnectionHost
-      connection={app.connection}
-      status={status}
-      onUnreached={({ conversationId }, failure) =>
-        app.unreached.push({ conversationId, failure })
-      }
-    >
+    <ConversationFrame connection={app.connection}>
+      <ConversationConnectionHost
+        connection={app.connection}
+        status={status}
+        onUnreached={({ conversationId }, failure) =>
+          app.unreached.push({ conversationId, failure })
+        }
+      />
       <FrameSignal />
       <Text>Settings</Text>
       <Pressable
@@ -68,7 +72,7 @@ function AppOnSettings(): React.JSX.Element {
       >
         <Text>{endLabel}</Text>
       </Pressable>
-    </ConversationConnectionHost>
+    </ConversationFrame>
   );
 }
 

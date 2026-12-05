@@ -3,8 +3,11 @@ import type {
   ConversationStartOutput,
 } from '@repo/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useContext } from 'react';
 import { useTRPC, useTRPCClient } from '#features/connection';
+import { useServerScope } from '#lib/product/server-scope';
 import { appConversation } from '../stores/app-conversation';
+import { PinConversationServerContext } from '../stores/conversation-connection-context';
 import {
   placedConversation,
   type ConversationPlacement,
@@ -43,6 +46,7 @@ interface Placing {
   // Reads the Server's status again, so it carries the call before the placed one gives way.
   refresh: () => Promise<void>;
   resumeFeed: () => void;
+  followServer: () => void;
 }
 
 // The placed call gives way once the status has been read again: to the Server's call, or to nothing if it failed.
@@ -73,6 +77,7 @@ async function placeCall(
       });
     },
     resumeFeed: placing.resumeFeed,
+    followServer: placing.followServer,
     refresh: placing.refresh,
     signal: placement.signal,
   });
@@ -83,7 +88,8 @@ async function placeCall(
 
 const endTimeoutMs = 10_000;
 
-function usePlacing(resumeFeed: () => void): Placing {
+function usePlacing(serverId: string, resumeFeed: () => void): Placing {
+  const pinServer = useContext(PinConversationServerContext);
   const trpc = useTRPC();
   const cache = useQueryClient();
   const client = useTRPCClient();
@@ -106,6 +112,7 @@ function usePlacing(resumeFeed: () => void): Placing {
     },
     refresh: () => cache.invalidateQueries({ queryKey }),
     resumeFeed,
+    followServer: () => pinServer(serverId),
   };
 }
 
@@ -121,10 +128,13 @@ export function useStartCall(
   mutes?: ConversationMutes,
   replaceConversationId?: string,
 ) => Promise<boolean> {
-  const placing = usePlacing(resumeFeed);
+  const { id: serverId } = useServerScope();
+  const placing = usePlacing(serverId, resumeFeed);
 
   return (sessionId, mutes, replaceConversationId) => {
-    const placement = placedConversation.place(sessionId);
+    if (!connection) return Promise.resolve(false);
+
+    const placement = placedConversation.place(serverId, sessionId);
 
     return placeCall(placement, connection, {
       ...placing,

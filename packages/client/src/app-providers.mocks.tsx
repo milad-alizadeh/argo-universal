@@ -1,6 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type * as React from 'react';
-import { StrictMode, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  StrictMode,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppProviders } from './app-providers';
 import {
@@ -10,7 +16,8 @@ import {
   type ServerEndpoint,
 } from './features/connection';
 import { useTRPC, useTRPCClient } from './features/connection/api/trpc/context';
-import { DesktopConversationProvider } from './features/conversation';
+import { PinConversationServerContext } from './features/conversation/stores/conversation-connection-context';
+import { placedConversation } from './features/conversation/stores/placed-conversation';
 import { useAppServers } from './features/servers';
 import { ownServerId, useServerScope } from './lib/product/server-scope';
 import {
@@ -40,12 +47,14 @@ const openOverMockSocket = (endpoint: ServerEndpoint): OpenConnection => {
 export interface ConnectionMockProps {
   strictMode?: boolean;
   readServerAnswer?: boolean;
+  carryConversation?: boolean;
 }
 
 // Shows AppProviders' Connections over WebSocketMock; it starts unmounted, so StrictMode's double effects reach AppProviders.
 export function ConnectionMock({
   strictMode,
   readServerAnswer,
+  carryConversation,
 }: ConnectionMockProps): React.JSX.Element {
   const controls = useConnectionControls();
 
@@ -56,6 +65,7 @@ export function ConnectionMock({
         {...controls}
         strictMode={strictMode}
         readServerAnswer={readServerAnswer}
+        carryConversation={carryConversation}
       />
       <ConnectionReportMock />
     </View>
@@ -109,7 +119,12 @@ type ProvidersMockProps = ConnectionMockProps &
 
 function ProvidersMock(props: ProvidersMockProps): React.JSX.Element | null {
   const providers = props.mounted ? (
-    <AppProviders serverUrl={props.serverUrl} openServer={openOverMockSocket}>
+    <AppProviders
+      serverUrl={props.serverUrl}
+      openServer={openOverMockSocket}
+      conversation={props.carryConversation ? { desktop: true } : undefined}
+    >
+      {props.carryConversation && <PlaceConversationMock />}
       <LookAtKeptServerMock />
       <ScreenMock />
       {props.readServerAnswer && <ScreenAnswerMock />}
@@ -120,6 +135,28 @@ function ProvidersMock(props: ProvidersMockProps): React.JSX.Element | null {
     <StrictMode>{providers}</StrictMode>
   ) : (
     providers
+  );
+}
+
+const mockCallSession = 'conversation-session';
+
+function PlaceConversationMock(): React.JSX.Element {
+  const { id } = useServerScope();
+  const pin = useContext(PinConversationServerContext);
+
+  useEffect(
+    () => (): void => placedConversation.release(ownServerId, mockCallSession),
+    [],
+  );
+
+  return (
+    <ButtonMock
+      label="Place Conversation"
+      onPress={() => {
+        placedConversation.place(id, mockCallSession);
+        pin(id);
+      }}
+    />
   );
 }
 
@@ -200,10 +237,8 @@ function ScreenMock(): null {
 // A Device that holds no Server, as a clean install of the phone App is: the call's host is drawn over screens that have no Connection.
 export function NoServerMock(): React.JSX.Element {
   return (
-    <AppProviders>
-      <DesktopConversationProvider desktop>
-        <Text>Pairing</Text>
-      </DesktopConversationProvider>
+    <AppProviders conversation={{ desktop: true }}>
+      <Text>Pairing</Text>
     </AppProviders>
   );
 }

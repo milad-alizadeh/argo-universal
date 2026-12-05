@@ -14,7 +14,7 @@ const idle = statusOf(null);
 
 const serverCall = callIn('session-1');
 
-afterEach(() => placedConversation.release('session-1'));
+afterEach(() => placedConversation.release('server-1', 'session-1'));
 
 describe('a call placed before the Server has it', () => {
   it('shows as connecting in its Session from the press', () => {
@@ -46,22 +46,24 @@ describe('a call placed before the Server has it', () => {
   });
 
   it('is let go only by its own Session', () => {
-    placedConversation.place('session-1');
-    placedConversation.release('session-2');
-    expect(placedConversation.holds('session-1')).toBe(true);
+    placedConversation.place('server-1', 'session-1');
+    placedConversation.release('server-1', 'session-2');
+    placedConversation.release('server-2', 'session-1');
+    expect(placedConversation.holds('server-2', 'session-1')).toBe(false);
+    expect(placedConversation.holds('server-1', 'session-1')).toBe(true);
 
-    placedConversation.release('session-1');
+    placedConversation.release('server-1', 'session-1');
     expect(placedConversation.read()).toBeNull();
   });
   it('keeps a newer placement when a canceled offer in the same Session finishes', () => {
-    const older = placedConversation.place('session-1');
-    placedConversation.release('session-1');
-    const newer = placedConversation.place('session-1');
+    const older = placedConversation.place('server-1', 'session-1');
+    placedConversation.release('server-1', 'session-1');
+    const newer = placedConversation.place('server-1', 'session-1');
 
     placedConversation.finish(older);
 
     expect(older.signal.aborted).toBe(true);
     expect(newer.signal.aborted).toBe(false);
-    expect(placedConversation.holds(newer.sessionId)).toBe(true);
+    expect(placedConversation.holds('server-1', newer.sessionId)).toBe(true);
   });
 });

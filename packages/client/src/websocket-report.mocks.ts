@@ -15,6 +15,13 @@ const SystemInfoRequest = z.object({
   params: z.object({ path: z.literal('system.info') }),
 });
 
+const ConversationUpdatesRequest = z.object({
+  method: z.literal('subscription'),
+  params: z.object({ path: z.literal('conversation.updates') }),
+});
+
+export const conversationSubscriptions: string[] = [];
+
 export interface ConnectionReport {
   serverUrl: string;
   open: number;
@@ -159,11 +166,28 @@ class WebSocketMock extends EventTarget implements WebSocket {
       this.respondToSystemInfo(data);
     }
 
-    if (data !== 'PING') return;
+    if (data !== 'PING') {
+      if (typeof data === 'string' && /^[{[]/.test(data))
+        this.recordConversationSubscriptions(data);
+
+      return;
+    }
+
     setTimeout(() => {
       if (this.readyState !== WebSocketMock.OPEN) return;
       this.dispatchEvent(new MessageEvent('message', { data: 'PONG' }));
     });
+  }
+
+  private recordConversationSubscriptions(data: string): void {
+    const decoded: unknown = JSON.parse(data);
+
+    const requests = Array.isArray(decoded) ? decoded : [decoded];
+
+    for (const request of requests) {
+      if (ConversationUpdatesRequest.safeParse(request).success)
+        conversationSubscriptions.push(new URL(this.url).port);
+    }
   }
 
   private respondToSystemInfo(data: string): void {
@@ -208,6 +232,7 @@ class WebSocketMock extends EventTarget implements WebSocket {
 export function mockWebSocket(): () => void {
   const browserWebSocket = globalThis.WebSocket;
   sockets.splice(0);
+  conversationSubscriptions.splice(0);
   screenSubscriptions = 0;
   statesScreensSaw.clear();
   cachesScreensSaw.clear();

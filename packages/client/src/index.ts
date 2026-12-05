@@ -117,8 +117,6 @@ export { PortalProvider } from '@repo/kit/primitives/overlays/portal';
 
 export { useNotifications } from './features/notifications';
 
-export { DesktopConversationProvider } from './features/conversation';
-
 export { PluginDetailScreen } from './screens/plugins/$path/plugin-detail-screen';
 
 export {

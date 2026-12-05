@@ -176,9 +176,11 @@ it('waits for the previous Server to acknowledge the end before creating another
 
   const second = new FakeConversationConnection();
   const send = vi.fn<typeof answered>(answered);
+  const followServer = vi.fn<() => void>();
 
   const next = app.start(second, {
     send,
+    followServer,
     end: noEnd,
     resumeFeed: noFeed,
   });
@@ -186,11 +188,13 @@ it('waits for the previous Server to acknowledge the end before creating another
   await endRequested.promise;
 
   expect(first.closed).toBe(true);
+  expect(followServer).not.toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
 
   ended.resolve();
   await next;
 
+  expect(followServer).toHaveBeenCalledOnce();
   expect(second.accepted).toEqual([answerSdp]);
 });
 

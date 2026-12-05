@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { AppState, Platform } from 'react-native';
 import { holdCacheOnline } from '#features/connection';
+import { DesktopConversationProvider } from '#features/conversation';
 import {
   ServerScopeContext,
   createServersStore,
@@ -39,6 +40,7 @@ export interface AppProvidersProps {
   serverUrl?: string;
   // How a Connection to a Server is opened; a story stands in for the network here.
   openServer?: OpenServerConnection;
+  conversation?: { desktop: boolean };
   children: ReactNode;
 }
 
@@ -58,7 +60,11 @@ export function AppProviders(props: AppProvidersProps): React.JSX.Element {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppServers store={store} openServer={props.openServer}>
+      <AppServers
+        store={store}
+        openServer={props.openServer}
+        conversation={props.conversation}
+      >
         {props.children}
       </AppServers>
     </QueryClientProvider>
@@ -99,6 +105,7 @@ const useServers = (store: ServersStore): ServersSnapshot =>
 interface AppServersProps {
   store: ServersStore;
   openServer?: OpenServerConnection;
+  conversation?: { desktop: boolean };
   children: ReactNode;
 }
 
@@ -111,6 +118,10 @@ function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
     props.openServer,
     store.reportName,
   );
+
+  const frame = servers.read
+    ? shown(servers, connections, props.children)
+    : null;
 
   return (
     <ServersContext.Provider
@@ -127,7 +138,16 @@ function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
           connections={connections}
         />
         <ServerScopeContext.Provider value={ServerScope}>
-          {servers.read ? shown(servers, connections, props.children) : null}
+          {props.conversation ? (
+            <DesktopConversationProvider
+              desktop={props.conversation.desktop}
+              ServerScope={ServerScope}
+            >
+              {frame}
+            </DesktopConversationProvider>
+          ) : (
+            frame
+          )}
         </ServerScopeContext.Provider>
       </ServerConnectionsContext.Provider>
     </ServersContext.Provider>

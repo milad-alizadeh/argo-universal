@@ -3,6 +3,7 @@ import { listenerSet } from '@repo/kit/listener-set';
 import { useSyncExternalStore } from 'react';
 
 export interface ConversationPlacement {
+  serverId: string;
   sessionId: string;
   signal: AbortSignal;
 }
@@ -13,37 +14,44 @@ export interface ConversationPlacement {
  * the call in until the Server's own call takes over or the start fails. One Conversation runs per App, so one is held.
  */
 class PlacedConversation {
-  private placement: { sessionId: string; controller: AbortController } | null =
-    null;
+  private placement: {
+    call: ConversationPlacement;
+    controller: AbortController;
+  } | null = null;
   private readonly listeners = listenerSet();
 
-  public read = (): string | null => this.placement?.sessionId ?? null;
+  public read = (): ConversationPlacement | null =>
+    this.placement?.call ?? null;
 
   public subscribe = this.listeners.subscribe;
 
-  public place(sessionId: string): ConversationPlacement {
+  public place(serverId: string, sessionId: string): ConversationPlacement {
     this.placement?.controller.abort();
     const controller = new AbortController();
 
-    this.placement = { sessionId, controller };
+    const call = { serverId, sessionId, signal: controller.signal };
+    this.placement = { call, controller };
     this.listeners.notify();
 
-    return { sessionId, signal: controller.signal };
+    return call;
   }
 
-  public holds(sessionId: string): boolean {
-    return this.read() === sessionId;
+  public holds(serverId: string, sessionId: string): boolean {
+    return (
+      this.placement?.call.serverId === serverId &&
+      this.placement.call.sessionId === sessionId
+    );
   }
 
-  public release(sessionId: string): void {
-    if (!this.holds(sessionId)) return;
+  public release(serverId: string, sessionId: string): void {
+    if (!this.holds(serverId, sessionId)) return;
     this.placement?.controller.abort();
     this.clear();
   }
 
   // A later placement in the same Session keeps its own place.
   public finish(placement: ConversationPlacement): void {
-    if (this.placement?.controller.signal === placement.signal) this.clear();
+    if (this.placement?.call === placement) this.clear();
   }
 
   private clear(): void {
@@ -57,12 +65,18 @@ export const placedConversation = new PlacedConversation();
 export const placingConversationId = 'placing';
 
 // The Session a call is being placed in, as the App holds it.
-export const usePlacedConversation = (): string | null =>
+export const usePlacedConversation = (): ConversationPlacement | null =>
   useSyncExternalStore(
     placedConversation.subscribe,
     placedConversation.read,
     placedConversation.read,
   );
+
+export function usePlacedSession(serverId: string): string | null {
+  const placement = usePlacedConversation();
+
+  return placement?.serverId === serverId ? placement.sessionId : null;
+}
 
 // What a placed call looks like until the Server has it: connecting, with no elapsed time yet.
 const placingIn = (sessionId: string): Conversation => ({

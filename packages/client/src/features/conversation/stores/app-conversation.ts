@@ -7,6 +7,7 @@ interface CallStart {
   send: (offer: string) => Promise<ConversationStartOutput>;
   end: (conversationId: string) => Promise<void>;
   replaceConversationId?: string;
+  followServer?: () => void;
   resumeFeed: () => void;
   refresh?: () => Promise<void>;
   signal?: AbortSignal;
@@ -18,13 +19,17 @@ interface StartedConversation {
   end: CallStart['end'];
 }
 
-// A Server switch can remount the host and its peer. Ownership lives for the whole App.
+// The App owns at most one call, even when the next call starts on a different Server.
 export class AppConversation {
   private carried: StartedConversation | undefined;
   private starting = Promise.resolve();
 
   public forgetEnded(id: string): void {
     if (this.carried?.id === id) this.carried = undefined;
+  }
+
+  public forgetConnection(connection: ConversationConnection): void {
+    if (this.carried?.connection === connection) this.carried = undefined;
   }
 
   // A later start waits for the previous answer, so it can end even a Conversation still starting on another Server.
@@ -63,10 +68,19 @@ export class AppConversation {
 
     if (signal?.aborted) return;
 
-    await offerTo(
+    await this.offer(connection, call);
+  }
+
+  private offer(
+    connection: ConversationConnection,
+    call: CallStart,
+  ): Promise<void> | undefined {
+    call.followServer?.();
+
+    return offerTo(
       connection,
       (offer) => this.connect(connection, call, offer),
-      signal,
+      call.signal,
     );
   }
 

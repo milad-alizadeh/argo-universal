@@ -1,4 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { ConversationFrameContext } from '#lib/product/conversation-frame-context';
 import { browserDeviceSound } from '../stores/browser-device-sound';
 import { DeviceMeters, type DeviceMeter } from '../stores/device-meters';
 import type { DeviceSound } from '../types/device-sound';
@@ -32,7 +33,8 @@ export interface DeviceMetersState {
 function useListening(meters: DeviceMeters, inputs: DeviceMeterInputs): void {
   const { microphone, gain } = inputs;
   const quiet = useConversationStatus().conversation === null;
-  const allowed = inputs.listening && quiet;
+  const frame = useContext(ConversationFrameContext);
+  const allowed = inputs.listening && quiet && !frame?.active;
 
   useEffect(() => meters.setGain(gain), [meters, gain]);
   useEffect(
