@@ -36,8 +36,6 @@ export {
 
 export { type SessionActorRef, sessionMachine } from './session-machine';
 
-export { pendingInputRequest } from './pending-input';
-
 export { createSessionSnapshotWatcher } from './snapshot';
 
 export { watchTurnActivity, watchTurnEnds } from './turn-activity';
