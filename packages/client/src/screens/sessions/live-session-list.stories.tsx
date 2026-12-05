@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { type ReactElement, useState } from 'react';
 import type { SessionsView } from '#features/sessions';
 import {
+  longPairedServerName,
   TwoServerSessionListPreview,
   twoServerFixture,
 } from '../../../mocks/sessions/two-server-session-list.mocks';
@@ -37,7 +38,7 @@ function ServerNeedsAttention(): ReactElement {
     <TwoServerSessionListPreview
       fixture={fixture}
       pairedPhone
-      pairedServerName="Paired MacBook Pro"
+      pairedServerName={longPairedServerName}
       pairedServerNeedsAttention
     />
   );

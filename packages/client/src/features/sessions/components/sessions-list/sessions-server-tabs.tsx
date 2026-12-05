@@ -29,10 +29,6 @@ import {
   serverStateTone,
 } from '#features/servers';
 import { ServerTabArea, ServerTabScene } from './sessions-server-tab-layout';
-import {
-  serverTabMaxWidth,
-  sidebarTabInset,
-} from './sessions-server-tab-width';
 
 interface SessionServerTab {
   id: string;
@@ -96,31 +92,10 @@ function moveTab(event: KeyDownEvent): void {
  * A tab's own 10px inset puts its Server dot left of the list's icons. This padding brings the dot to the icons' edge:
  * the list's side padding plus a row's 12px inset, less the tab's 10px. The desktop sidebar's column insets its list 8px, which the bar does not get, so there it is 8px plus the row's 12px, less the tab's 10px.
  */
+const sidebarTabInset = 10;
+
 function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
   const held = useSidebarGutterHeld();
-  const { routes, index } = props.state;
-  const active = routes[index];
-  const descriptor = active && props.descriptors[active.key];
-
-  const maxWidth = serverTabMaxWidth(props.layout.width, routes.length);
-
-  const descriptors =
-    active && descriptor && maxWidth !== undefined
-      ? {
-          ...props.descriptors,
-          [active.key]: {
-            ...descriptor,
-            options: {
-              ...descriptor.options,
-              tabBarItemStyle: {
-                width: 'auto' as const,
-                alignItems: 'stretch' as const,
-                maxWidth,
-              },
-            },
-          },
-        }
-      : props.descriptors;
 
   return (
     <View onKeyDown={moveTab}>
@@ -131,7 +106,7 @@ function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
           style={held ? { paddingLeft: sidebarTabInset } : undefined}
         >
           <LinkingContext value={tabLinks}>
-            <MaterialTopTabBar {...props} descriptors={descriptors} />
+            <MaterialTopTabBar {...props} />
           </LinkingContext>
         </View>
       </View>
@@ -163,21 +138,15 @@ function tabOptions(
       ...(needsAttention ? ['Needs attention'] : []),
     ].join(', '),
     tabBarLabel: ({ focused }) => (
-      <View className="max-w-48 flex-row items-center gap-2">
+      <View className="shrink-0 flex-row items-center gap-2">
         <StatusDot
           tone={needsAttention ? 'info' : serverStateTone(state)}
           testID="server-tab-status"
         />
         <Icon name="computer" tone={focused ? 'neutral' : 'muted'} />
-        <View className="min-w-0 shrink">
-          <Text
-            role="body"
-            tone={focused ? 'neutral' : 'muted'}
-            numberOfLines={1}
-          >
-            {name}
-          </Text>
-        </View>
+        <Text role="body" tone={focused ? 'neutral' : 'muted'}>
+          {name}
+        </Text>
       </View>
     ),
   };

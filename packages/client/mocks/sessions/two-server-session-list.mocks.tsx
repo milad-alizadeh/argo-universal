@@ -37,6 +37,9 @@ const macMini: AppServer = {
 
 const miniProjectId = 'mini-project';
 
+export const longPairedServerName =
+  'Mac mini in the downstairs studio and workshop';
+
 const newestOnMacBookPro = Math.max(
   ...activeSessions.sessions.flatMap((s) => [s.activityAt, s.createdAt]),
 );
