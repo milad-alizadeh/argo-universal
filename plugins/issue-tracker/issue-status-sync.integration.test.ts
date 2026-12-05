@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { drawnUntil } from './drawn-again';
 import {
   signedInRoot,
+  project,
   trackedGitHub,
   signIn,
   chooseGithub,
@@ -29,6 +30,42 @@ const issueCalls = (
 ): number =>
   github.graphqlCalls().filter(({ body }) => body.includes('issue(number:'))
     .length;
+
+it('refreshes a closed Issue in an archived Session’s open Workbench', async () => {
+  const tracked = await trackedGitHub([project], {
+    sessions: {
+      'session-1': {
+        projectId: project.id,
+        title: 'Archived Session',
+        branch: null,
+        archived: true,
+      },
+    },
+  });
+
+  await signIn(tracked);
+  await chooseGithub(await trackerPage(tracked.test));
+  const { test, github } = tracked;
+  await attach(test, 'attach');
+  const bar = watch(test, barSlot);
+
+  let lines = itemsOf(
+    await until(bar, (answer) =>
+      JSON.stringify(itemsOf(answer)).includes('#42 · Open'),
+    ),
+  );
+
+  void observe(bar, (items) => {
+    lines = items;
+  });
+
+  github.closeIssue(42);
+  await test.clock.advance(31_000);
+
+  await expect
+    .poll(() => lines, { timeout: 2000 })
+    .toMatchObject([{ text: '#42 · Closed', tone: 'done' }]);
+}, 20_000);
 
 it('refreshes visible Session items when an Issue page reads a changed Query', async () => {
   const { test, github } = await signedInRoot();
