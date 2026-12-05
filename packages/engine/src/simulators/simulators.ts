@@ -9,6 +9,7 @@ import type {
 import type { RunCheckout } from '../runs';
 import { openDevelopmentBuild, type BuildSurface } from './development-build';
 import { chooseDevice } from './device-choice';
+import { listDevices } from './device-use';
 import { appRunsOf, DeviceOwners } from './play-choice';
 import { SimulatorLeases } from './simulator-leases';
 import { keepSimulatorLinked, stopWatchingLink } from './simulator-link';
@@ -19,7 +20,6 @@ import type {
 } from './simulator-ports';
 import { openingFailure, startApp } from './simulator-start';
 import {
-  bootedFirst,
   changedStatuses,
   type CheckoutSimulator,
   checkoutKey,
@@ -72,7 +72,7 @@ export class Simulators {
     return {
       appRuns: appRunsOf(app?.targets),
       available: app !== undefined,
-      devices: bootedFirst(await this.input.host.list()),
+      devices: await listDevices(this.input, checkout),
       selected: state.selected,
       build: state.build,
       appRun:

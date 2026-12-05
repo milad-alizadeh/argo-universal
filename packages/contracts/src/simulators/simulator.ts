@@ -9,6 +9,22 @@ export const SimulatorFamily = z.enum(['iphone', 'ipad']);
 
 export type SimulatorFamily = z.infer<typeof SimulatorFamily>;
 
+// Who a Simulator Pool device is for (ADR-0074): a Checkout's lease, or a spare nobody holds. A device the person made has none.
+export const SimulatorDeviceUse = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('leased'),
+    project: z.string(),
+    // The holder's latest open Session; null when it has none, and the Checkout names the holder.
+    session: z.string().nullable(),
+    checkout: z.string(),
+    // Whether the Checkout asking holds it.
+    current: z.boolean(),
+  }),
+  z.strictObject({ kind: z.literal('spare') }),
+]);
+
+export type SimulatorDeviceUse = z.infer<typeof SimulatorDeviceUse>;
+
 // A device the Server Device can run. Booted ones are running now, with or without a viewer.
 export const SimulatorDevice = z.strictObject({
   udid: z.string().min(1),
@@ -17,6 +33,7 @@ export const SimulatorDevice = z.strictObject({
   family: SimulatorFamily,
   booted: z.boolean(),
   iosVersion: z.string().optional(),
+  use: SimulatorDeviceUse.optional(),
 });
 
 export type SimulatorDevice = z.infer<typeof SimulatorDevice>;

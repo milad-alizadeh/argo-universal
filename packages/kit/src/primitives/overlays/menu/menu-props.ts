@@ -14,6 +14,10 @@ export type MenuAction = Actions['actions'][number] & {
   id?: string;
   content?: ReactNode;
   section?: { title?: string };
+  // Web drawing: the row's icon stands in the check's place, so a choice menu of devices leads with each device's glyph. The row keeps its checked state for assistive tech.
+  iconInCheckPlace?: boolean;
+  // Web drawing: a small status dot on the icon's corner, solid or a ring. System menus draw the icon alone.
+  iconBadge?: 'solid' | 'ring';
   shortcut?: ActionShortcut;
   tone?: 'danger';
   // A line under the label, such as why the action is disabled.

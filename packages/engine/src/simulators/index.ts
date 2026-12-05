@@ -15,6 +15,8 @@ import { localPool } from './simctl-pool-host';
 import type { SimulatorsInput } from './simulator-ports';
 import { Simulators } from './simulators';
 
+export { sessionHolderNames } from './holder-names';
+
 export { createSimulatorRouter } from './router';
 
 export { Simulators } from './simulators';

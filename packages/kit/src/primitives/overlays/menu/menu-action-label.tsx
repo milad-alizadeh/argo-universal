@@ -12,6 +12,7 @@ import type { IconSymbol } from '../../../symbols/icon-symbol';
 interface LabelProps {
   label: string;
   icon?: IconSymbol;
+  iconBadge?: 'solid' | 'ring';
   content?: ReactNode;
   shortcut?: ActionShortcut;
   subtitle?: string;
@@ -22,7 +23,7 @@ interface LabelProps {
 export function MenuActionLabel(props: LabelProps): React.JSX.Element {
   return (
     <>
-      <LeadingIcon icon={props.icon} />
+      <LeadingIcon icon={props.icon} badge={props.iconBadge} />
       {props.content ?? <LabelText {...props} />}
       <ShortcutHint shortcut={props.shortcut} />
     </>
@@ -59,8 +60,22 @@ function InlineLabel({
 
 function LeadingIcon({
   icon,
-}: Pick<LabelProps, 'icon'>): React.JSX.Element | null {
-  return icon ? <Icon name={icon} size="md" /> : null;
+  badge,
+}: Pick<LabelProps, 'icon'> & {
+  badge?: LabelProps['iconBadge'];
+}): React.JSX.Element | null {
+  if (!icon) return null;
+
+  if (!badge) return <Icon name={icon} size="md" />;
+
+  return (
+    <View>
+      <Icon name={icon} size="md" />
+      <View
+        className={`absolute -bottom-0.5 -right-0.5 size-2 rounded-full ${badge === 'solid' ? 'bg-success' : 'border border-tertiary bg-card'}`}
+      />
+    </View>
+  );
 }
 
 function ShortcutHint({
