@@ -12,10 +12,11 @@ import {
 } from '@repo/client';
 import '../../global.css';
 import { registerDevMenuItems } from 'expo-dev-client';
-import { router } from 'expo-router';
+import { router, useUnstableGlobalHref } from 'expo-router';
 import { ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import type * as React from 'react';
+import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -30,6 +31,7 @@ import {
 } from '@/lib/voice-glow-benchmark';
 import { useWindowBackground } from '@/lib/window-background';
 import { RootNavigationHost } from '@/navigation/root-navigation-host';
+import { sessionRelaunch } from '@/navigation/session-relaunch';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -126,7 +128,17 @@ function RootNavigator(): React.JSX.Element {
   return (
     <NavigationProvider>
       <RootNavigationHost />
+      {Platform.OS === 'ios' && <SessionRelaunchRecorder />}
       <AppServerListeners />
     </NavigationProvider>
   );
+}
+
+function SessionRelaunchRecorder(): null {
+  const href = useUnstableGlobalHref();
+  useEffect(() => {
+    if (href) void sessionRelaunch.remember(href).catch(() => {});
+  }, [href]);
+
+  return null;
 }
