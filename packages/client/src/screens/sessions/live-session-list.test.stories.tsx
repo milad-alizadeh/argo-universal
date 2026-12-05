@@ -430,9 +430,10 @@ export const ShowsMergedPullRequestAttachedWhilePairedServerIsOpen: Story = {
     const remoteRow = (): ReturnType<typeof within> => {
       const surface = pane()
         .getByRole('button', remoteSession)
-        .closest<HTMLElement>('[data-testid="session-row-surface"]');
+        .closest('[data-testid="session-row-surface"]');
 
-      if (!surface) throw new Error('The paired Session row has no surface');
+      if (!(surface instanceof HTMLElement))
+        throw new Error('The paired Session row has no surface');
 
       return within(surface);
     };
