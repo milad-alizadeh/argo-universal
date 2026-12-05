@@ -93,6 +93,7 @@ export function useBandMotion(
   const playing = useRef<Animation[]>([]);
   const titleLeft = titleSpan(geometry).left;
   const moving = movingPlace(geometry);
+
   const movingLeft =
     'left' in moving
       ? moving.left
@@ -101,11 +102,15 @@ export function useBandMotion(
   const last = useRef<BandMeasurement | null>(null);
 
   useCancelOnUnmount(playing);
-  // Read the laid-out positions only when their inputs change. Reading them on
-  // every commit can force layout for unrelated changes, such as a Feed update.
+
+  /*
+   * Read the laid-out positions only when their inputs change. Reading them on
+   * every commit can force layout for unrelated changes, such as a Feed update.
+   */
   useLayoutEffect(() => {
     const { title, moving } = band.elements;
     const previous = last.current;
+
     if (
       previous?.key === transitionKey &&
       previous.title === title &&
