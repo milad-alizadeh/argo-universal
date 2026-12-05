@@ -237,6 +237,17 @@ export const PointerToTheConversation: Story = {
   },
 };
 
+// On a phone the pointer takes the voice button's place in the field.
+const PointerInTheField: Story = {
+  ...PointerToTheConversation,
+  play: async (context) => {
+    await expect(
+      context.canvas.getByTestId('conversation-message-field'),
+    ).toContainElement(context.canvas.getByTestId(callPointerId));
+    await PointerToTheConversation.play?.(context);
+  },
+};
+
 const mobileComposer = (platform: 'ios' | 'android', story: Story): Story => ({
   ...story,
   render: (args) => (
@@ -255,12 +266,12 @@ const mobileComposer = (platform: 'ios' | 'android', story: Story): Story => ({
 
 export const IosCallElsewhereUsesMobileComposer = mobileComposer(
   'ios',
-  PointerToTheConversation,
+  PointerInTheField,
 );
 
 export const AndroidCallElsewhereUsesMobileComposer = mobileComposer(
   'android',
-  PointerToTheConversation,
+  PointerInTheField,
 );
 
 const noCall: Story = {

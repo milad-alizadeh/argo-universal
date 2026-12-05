@@ -6,6 +6,7 @@ import type {
 } from '../../agents';
 import type { DeferredAgentLaunch, InstalledAgents } from '../../agents';
 import { requireInstalledAgent } from '../../agents';
+import type { BackgroundWork } from '../background-work';
 import type { SessionData } from '../session-data';
 import type { Shells } from '../shells';
 import type { WorkflowRecorder } from '../workflows';
@@ -28,7 +29,11 @@ export type AcpSessionDependencies = {
 type SendLifetimeEvent = (event: AcpLifetimeEvent) => void;
 
 // What the Session runs beside its Turns, each told what the Agent reports.
-export type SessionWork = { shells?: Shells; workflows?: WorkflowRecorder };
+export type SessionWork = {
+  shells?: Shells;
+  workflows?: WorkflowRecorder;
+  background?: BackgroundWork;
+};
 
 export class AcpSessionLifetime {
   private readonly suggestions = new BackgroundSuggestions();
@@ -66,12 +71,19 @@ export class AcpSessionLifetime {
       if (this.attached) sendBack(event);
     });
 
-    return this.attachWorkflows(
-      this.attachShells({
-        ...destination,
-        registrationFinished: this.registration.promise,
-      }),
+    return this.attachBackgroundWork(
+      this.attachWorkflows(
+        this.attachShells({
+          ...destination,
+          registrationFinished: this.registration.promise,
+        }),
+      ),
     );
+  }
+  private attachBackgroundWork(
+    destination: AcpSessionDestination,
+  ): AcpSessionDestination {
+    return this.work.background?.attach(destination) ?? destination;
   }
   private attachWorkflows(
     destination: AcpSessionDestination,
@@ -84,6 +96,10 @@ export class AcpSessionLifetime {
     return this.work.shells?.attach(destination) ?? destination;
   }
   public followUpSuggestions = (): BackgroundSuggestions => this.suggestions;
+  // A Turn that starts ends the wait for one after background work.
+  public turnStarted(): void {
+    this.work.background?.turnStarted();
+  }
   public get signal(): AbortSignal {
     return this.controller.signal;
   }
@@ -151,6 +167,7 @@ export class AcpSessionLifetime {
     this.finishRegistration();
     this.requests.cancelAll();
     this.suggestions.cancel();
+    this.work.background?.close();
     this.controller.abort();
     this.closing ??= this.closeOwned(status);
 

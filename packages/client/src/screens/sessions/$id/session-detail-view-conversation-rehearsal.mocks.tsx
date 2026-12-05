@@ -87,9 +87,11 @@ function useConnectAfterStart(
 /*
  * A Session page whose Conversation the person starts and ends with the Composer's own buttons: the voice button starts
  * it, it connects a moment later, and End takes it away, so the status edge and glow appear and disappear can be watched.
+ * The draft keeps what the person types, so Send taking the voice button's place can be watched too.
  */
 export function ConversationRehearsal(): React.JSX.Element {
   const [call, setCall] = useState<RehearsedCall>('none');
+  const [draft, setDraft] = useState(idleComposer.draft);
   const [mutes, setMutes] = useState({ microphone: false, speaker: false });
   useConnectAfterStart(call, setCall);
   const conversation = conversationOf({ call, setCall, mutes, setMutes });
@@ -101,7 +103,13 @@ export function ConversationRehearsal(): React.JSX.Element {
     <FramedSessionPreview
       state="open"
       {...idleSession}
-      composer={{ ...idleComposer, placeholder, conversation }}
+      composer={{
+        ...idleComposer,
+        placeholder,
+        conversation,
+        draft,
+        onDraftChange: setDraft,
+      }}
     />
   );
 }

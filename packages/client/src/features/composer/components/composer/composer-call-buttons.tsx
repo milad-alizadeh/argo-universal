@@ -2,11 +2,7 @@ import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import type { JSX } from 'react';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import type { CardLayout } from './composer-card-types';
-import {
-  composerFieldControlSize,
-  conversationControlFadeDuration,
-} from './composer-control-sizes';
-import { ComposerCallPointer } from './composer-conversation-pointer';
+import { conversationControlFadeDuration } from './composer-control-sizes';
 import { microphoneOf, speakerOf } from './composer-mute-buttons';
 import { sendButtonAction } from './composer-primary-action';
 import type {
@@ -34,10 +30,7 @@ export function CallButtons({
   gap,
 }: CallButtonsProps): JSX.Element {
   const insetCircle = {
-    diameter:
-      platform === 'android' && conversation?.kind === 'start'
-        ? composerFieldControlSize.diameter
-        : diameter,
+    diameter,
     hitSize: diameter,
     material: platform === 'ios' ? 'clear' : 'solid',
   } as const;
@@ -57,19 +50,11 @@ export function CallButtons({
           mutes={conversation.mutes}
         />
       )}
-      {layout.callPointer ? (
-        <ComposerCallPointer
-          elsewhere={layout.callPointer}
-          inset
-          insetCircle={insetCircle}
-        />
-      ) : (
-        <IconButton
-          {...sendButtonAction(layout, false)}
-          size={platform === 'ios' ? 'sm' : 'md'}
-          insetCircle={insetCircle}
-        />
-      )}
+      <IconButton
+        {...sendButtonAction(layout, false)}
+        size={platform === 'ios' ? 'sm' : 'md'}
+        insetCircle={insetCircle}
+      />
     </Animated.View>
   );
 }

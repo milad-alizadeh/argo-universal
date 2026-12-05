@@ -145,6 +145,7 @@ function FixedCircle(
     tonal: props.danger ? 'bg-danger/15' : 'border border-border bg-card',
     solid: 'bg-primary',
     'solid-danger': 'bg-tone-danger-700 dark:bg-tone-danger-300',
+    outline: 'border border-border bg-transparent',
     plain: '',
   }[material];
 

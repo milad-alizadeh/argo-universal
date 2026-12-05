@@ -13,6 +13,7 @@ import {
   type CallReach,
   type StateRequest,
 } from './plugin-calls';
+import type { ReplyCounts } from './plugin-fetch-cache';
 import { PluginResources, supersede, type Held } from './plugin-resources';
 import type { PluginServiceOptions } from './plugin-service-options';
 import type { SecretStore } from './secret-store';
@@ -58,6 +59,11 @@ export class PluginServices {
   // The smallest share of a rate limit the Plugin's calls last had left, if a service said.
   budgetLeft(pluginId: string): number | undefined {
     return this.held.get(pluginId)?.resources.budgetLeft();
+  }
+
+  // The replies a Plugin's calls were sent while it runs, paid and free; none before it starts.
+  replyCounts(pluginId: string): ReplyCounts | undefined {
+    return this.held.get(pluginId)?.resources.replyCounts();
   }
 
   projectInfo(): Promise<PluginProjectInfo[]> {

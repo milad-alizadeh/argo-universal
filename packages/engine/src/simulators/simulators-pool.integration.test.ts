@@ -7,7 +7,7 @@ import {
 } from '#mocks/fake-simulators';
 import type { RunCheckout } from '../runs';
 import { holderKey } from './simulator-pool-plan';
-import type { DevicePool } from './simulator-ports';
+import type { DevicePool, HolderNames } from './simulator-ports';
 import { Simulators } from './simulators';
 
 const mine = { projectId: 'project', checkoutPath: '/mine' };
@@ -61,6 +61,17 @@ function stubPool(): StubPool {
   };
 }
 
+const mineTitle = 'Fix onboarding dots';
+
+// Names the holder by its path, and gives `/mine` a Session.
+const holders: HolderNames = {
+  of: async ({ checkoutPath }) => ({
+    project: 'Argo',
+    session: checkoutPath === mine.checkoutPath ? mineTitle : null,
+    checkout: checkoutPath.slice(1),
+  }),
+};
+
 interface Setup {
   fake: ReturnType<typeof createFakeSimulators>;
   pool: StubPool;
@@ -75,7 +86,7 @@ const setup = (): Setup => {
   });
 
   const pool = stubPool();
-  const simulators = new Simulators({ ...fake.input, pool });
+  const simulators = new Simulators({ ...fake.input, pool, holders });
 
   return { fake, pool, simulators };
 };
@@ -161,4 +172,59 @@ it('asks the pool to shut down its free devices when the Server closes', async (
   await simulators.close();
 
   expect(pool.closed).toBe(1);
+});
+
+it("marks each pool device with who holds it, and leaves the person's own devices unmarked", async () => {
+  const { simulators } = setup();
+
+  await simulators.select(mine, {});
+  await simulators.select(theirs, {});
+  await simulators.leases.release(theirs);
+
+  const use = async (checkout: RunCheckout): Promise<unknown[]> =>
+    (await simulators.status(checkout)).devices.map((device) => [
+      device.udid,
+      device.use,
+    ]);
+
+  expect(await use(mine)).toEqual(
+    expect.arrayContaining([
+      [
+        secondIphone.udid,
+        {
+          kind: 'leased',
+          project: 'Argo',
+          session: mineTitle,
+          checkout: 'mine',
+          current: true,
+        },
+      ],
+      [ipad.udid, { kind: 'spare' }],
+      [iphone.udid, undefined],
+    ]),
+  );
+});
+
+it("tells another Checkout's device from this one's, and names a holder with no Session by its Checkout", async () => {
+  const { simulators } = setup();
+
+  await simulators.select(mine, {});
+  await simulators.select(theirs, {});
+
+  const devices = (await simulators.status(theirs)).devices;
+
+  expect(devices.find(({ udid }) => udid === secondIphone.udid)?.use).toEqual({
+    kind: 'leased',
+    project: 'Argo',
+    session: mineTitle,
+    checkout: 'mine',
+    current: false,
+  });
+  expect(devices.find(({ udid }) => udid === ipad.udid)?.use).toEqual({
+    kind: 'leased',
+    project: 'Argo',
+    session: null,
+    checkout: 'theirs',
+    current: true,
+  });
 });

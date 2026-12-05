@@ -593,7 +593,7 @@ A point where the Agent condensed the Session history so that the Session can co
 _Avoid_: Summarisation, context reset
 
 **Unread**:
-An idle Session with an Agent message that nobody has seen in its Feed on any App.
+An idle Session with an Agent message that nobody has seen in its Feed on any App. Idle means no Turn runs or is about to start and the Agent reports no background work; for 2 s after its last background task ends, a Session still counts as working, since Claude Code starts its follow-up Turn only then.
 _Avoid_: New, unseen
 
 **Session badge**:

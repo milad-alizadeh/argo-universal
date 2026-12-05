@@ -27,6 +27,7 @@ import {
   conversationControlGap,
   conversationControlFadeDuration,
 } from './composer-control-sizes';
+import { ComposerCallPointer } from './composer-conversation-pointer';
 import { ComposerDraftScroll } from './composer-draft-scroll';
 import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
@@ -46,6 +47,12 @@ interface ConversationSurfaceProps {
   conversation: ComposerConversation | undefined;
 }
 
+// Send, Stop, the voice button and the pointer are round and see-through, so the field's glass shows through them.
+const fieldControl = {
+  ...composerFieldControlSize,
+  material: 'outline',
+} as const;
+
 const enter = FadeIn.duration(conversationControlFadeDuration).reduceMotion(
   ReduceMotion.Never,
 );
@@ -61,17 +68,20 @@ const geometry = {
   },
 } as const;
 
+/*
+ * The field's own primary control is Send, Stop, the voice button or the pointer to a call elsewhere, so typing
+ * swaps one glyph for another and the field keeps its size. Only a call open here, with nothing written, stands
+ * outside the field: End and the microphone come out of it.
+ */
 export function ConversationComposerSurface(
   props: ConversationSurfaceProps,
 ): JSX.Element {
   const { platform, layout, conversation } = props;
   const size = geometry[platform];
 
-  const composing =
-    conversationHasDraft(layout.props.draft) ||
-    (!conversationIsOpenHere(conversation) &&
-      layout.sendState !== 'conversation' &&
-      !layout.callPointer);
+  const callOutside =
+    conversationIsOpenHere(conversation) &&
+    !conversationHasDraft(layout.props.draft);
 
   const muteCount = platform === 'ios' && layout.wide ? 2 : 1;
   const trailingSlots = conversation?.kind === 'connected' ? muteCount : 0;
@@ -87,18 +97,18 @@ export function ConversationComposerSurface(
       className="w-full min-h-0 shrink flex-row items-end"
       style={platform === 'ios' ? { columnGap: size.gapWidth } : undefined}
     >
-      <ConversationField {...props} composing={composing} />
+      <ConversationField {...props} primaryInField={!callOutside} />
       {platform === 'android' ? (
         <ComposerAndroidCallSlot
-          composing={composing}
+          open={callOutside}
           width={trailingWidth + size.gapWidth}
           duration={conversationControlFadeDuration}
         >
           <CallButtons {...props} diameter={callDiameter} gap={size.gapWidth} />
         </ComposerAndroidCallSlot>
       ) : (
-        !composing &&
-        (props.ownsPrimary && !layout.callPointer ? (
+        callOutside &&
+        (props.ownsPrimary ? (
           <View pointerEvents="none" style={{ width: trailingWidth }} />
         ) : (
           <CallButtons {...props} diameter={callDiameter} gap={size.gapWidth} />
@@ -108,7 +118,7 @@ export function ConversationComposerSurface(
   );
 }
 
-type DraftProps = ConversationSurfaceProps & { composing: boolean };
+type DraftProps = ConversationSurfaceProps & { primaryInField: boolean };
 
 /*
  * On iOS the field is the same Liquid Glass as the mute and End beside it. The Feed blur still measures the card for
@@ -127,6 +137,13 @@ function FieldBlur({ platform }: Pick<DraftProps, 'platform'>): ReactNode {
     </View>
   );
 }
+
+// Android's field lets the Feed show through once it holds Send: while the person writes, or with no call to start.
+const androidTranslucent = ({ layout, primaryInField }: DraftProps): boolean =>
+  conversationHasDraft(layout.props.draft) ||
+  (primaryInField &&
+    layout.sendState !== 'conversation' &&
+    !layout.callPointer);
 
 function ConversationField(props: DraftProps): JSX.Element {
   const expanded =
@@ -148,7 +165,7 @@ function ConversationField(props: DraftProps): JSX.Element {
         expanded ? 'rounded-sheet' : 'rounded-full',
         props.platform === 'android' && 'border border-border',
         props.platform === 'android' &&
-          (props.composing ? 'bg-card/80' : 'bg-card'),
+          (androidTranslucent(props) ? 'bg-card/80' : 'bg-card'),
       )}
     >
       {props.platform === 'ios' && !props.ownsPrimary ? (
@@ -163,11 +180,14 @@ function ConversationField(props: DraftProps): JSX.Element {
 }
 
 function ConversationDraft(props: DraftProps): JSX.Element {
-  const { platform, layout, field, composing } = props;
+  const { platform, layout, field, primaryInField } = props;
   const hasAttachments = layout.props.draft.attachments.length > 0;
 
+  // Measured while empty, at one line: the call's buttons take its height.
   const measure =
-    platform === 'ios' && !composing ? props.onFieldLayout : undefined;
+    platform === 'ios' && !conversationHasDraft(layout.props.draft)
+      ? props.onFieldLayout
+      : undefined;
 
   return (
     <ComposerDraftScroll followsCaret={hasAttachments}>
@@ -186,7 +206,7 @@ function ConversationDraft(props: DraftProps): JSX.Element {
       >
         <RichTextarea
           {...field}
-          hideNativeText={platform === 'android' && !composing}
+          hideNativeText={platform === 'android' && !primaryInField}
           scrollWithParent={hasAttachments}
         />
       </ComposerKeyboardField>
@@ -198,7 +218,7 @@ function ConversationDraftControls({
   platform,
   layout,
   field,
-  composing,
+  primaryInField,
 }: DraftProps): JSX.Element {
   return (
     <>
@@ -215,12 +235,20 @@ function ConversationDraftControls({
           disabled={layout.inactive}
         />
       )}
-      {(platform === 'android' || composing) && (
-        <ConversationSend
-          platform={platform}
-          layout={layout}
-          visible={composing}
+      {primaryInField && layout.callPointer ? (
+        <ComposerCallPointer
+          elsewhere={layout.callPointer}
+          inset
+          insetCircle={fieldControl}
         />
+      ) : (
+        (platform === 'android' || primaryInField) && (
+          <ConversationSend
+            platform={platform}
+            layout={layout}
+            visible={primaryInField}
+          />
+        )
       )}
     </>
   );
@@ -269,13 +297,7 @@ function ConversationSend({
       importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
       aria-hidden={!visible}
     >
-      <IconButton
-        {...action}
-        insetCircle={{
-          ...composerFieldControlSize,
-          material: 'plain',
-        }}
-      />
+      <IconButton {...action} insetCircle={fieldControl} />
     </Animated.View>
   );
 }

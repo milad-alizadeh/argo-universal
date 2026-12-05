@@ -40,6 +40,8 @@ export type IconButtonProps = IconButtonDataProps & {
       | 'tonal'
       | 'solid'
       | 'solid-danger'
+      // A see-through circle with a hairline ring, so the glass it sits on shows through.
+      | 'outline'
       | 'plain';
   };
 } & Omit<

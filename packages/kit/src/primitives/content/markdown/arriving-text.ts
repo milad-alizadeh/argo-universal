@@ -8,18 +8,17 @@ export interface Trail {
   marks: readonly number[];
 }
 
-// How long a run of arrived text takes to fade in: the VoiceGlow's attack, so text arrives as the glow rises.
-export const fadeMilliseconds = 325;
+export { fadeMilliseconds } from './reveal-timing';
 
 /*
- * The most runs kept. A block draws at most once a frame, and at 120 frames a second this many
- * draws outlast a fade, so a run older than that has faded and joins the settled text.
+ * The most runs kept. Text is released at most once a pace tick, so this many runs outlast a fade, and a run
+ * older than that has faded and joins the settled text.
  */
 export const maxRuns = 40;
 
 /*
  * The most runs iOS and Android fade at once. Each is a copy of the block laid over it, so they are
- * few: chunks come no closer than the Server's 60 ms batch, and the fade shows most of a run early, so by
+ * few: text is released no closer than the pace tick (reveal-timing.ts), and the fade shows most of a run early, so by
  * the time a fifth run begins the first is all but opaque and joins the settled text.
  */
 export const maxCopies = 4;

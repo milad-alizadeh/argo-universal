@@ -7,25 +7,57 @@ import {
 } from '@repo/kit/primitives/overlays/menu';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
-import { deviceRows, deviceTitle } from './simulator-device-rows';
+import {
+  deviceRows,
+  deviceTitle,
+  type DeviceRow,
+} from './simulator-device-rows';
 import type { SessionSimulator } from './simulator-types';
+
+// A held device or a spare: two lines. The status dot sits on the row's icon; system menus draw the title and subtitle alone.
+function RowText({
+  title,
+  detail,
+}: Pick<DeviceRow, 'title' | 'detail'>): ReactElement {
+  return (
+    <View className="min-w-0 flex-1">
+      <Text numberOfLines={1}>{title}</Text>
+      <Text role="secondary" tone="muted" numberOfLines={1}>
+        {detail}
+      </Text>
+    </View>
+  );
+}
 
 function deviceActions({
   status,
   onSelect,
 }: Pick<SessionSimulator, 'status' | 'onSelect'>): MenuAction[] {
-  return deviceRows(status).map(({ id, label, family, selected }) => ({
-    id,
-    label,
-    icon: family === 'ipad' ? 'ipad' : 'phone',
-    selected,
-    content: (
-      <View className="flex-1">
-        <Text numberOfLines={1}>{label}</Text>
-      </View>
-    ),
-    onPress: () => onSelect(id),
-  }));
+  return deviceRows(status).map((row) => {
+    const { id, title, detail, family, selected, divided } = row;
+
+    return {
+      id,
+      label: title,
+      icon: family === 'ipad' ? 'ipad' : 'phone',
+      iconInCheckPlace: true,
+      ...(row.mark !== 'none' && {
+        iconBadge: row.mark === 'current' ? 'solid' : 'ring',
+      }),
+      subtitle: detail,
+      selected,
+      ...(divided && { section: {} }),
+      content:
+        detail === undefined ? (
+          <View className="min-w-0 flex-1">
+            <Text numberOfLines={1}>{title}</Text>
+          </View>
+        ) : (
+          <RowText {...row} />
+        ),
+      onPress: () => onSelect(id),
+    };
+  });
 }
 
 // The chip above the preview: iPhone and iPad together, booted first.

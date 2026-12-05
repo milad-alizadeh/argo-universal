@@ -1,3 +1,4 @@
+import { basename } from 'node:path';
 import type { SimulatorDevice } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import type { PlayPorts, PlayTarget } from './play-ports';
@@ -74,6 +75,27 @@ export interface DevicePool {
   close?: () => Promise<void>;
 }
 
+// How a Checkout that leases a device is named in the device list.
+interface HolderName {
+  project: string;
+  // The Checkout's latest open Session, if it has a title.
+  session: string | null;
+  checkout: string;
+}
+
+export interface HolderNames {
+  of: (checkout: RunCheckout) => Promise<HolderName>;
+}
+
+// Without a database to ask, the Checkout's folder is the only name.
+export const checkoutFolders: HolderNames = {
+  of: async ({ checkoutPath }) => ({
+    project: '',
+    session: null,
+    checkout: basename(checkoutPath),
+  }),
+};
+
 export interface SimulatorsInput {
   host: SimulatorHost;
   companions: DeviceCompanions;
@@ -86,4 +108,6 @@ export interface SimulatorsInput {
   pool?: DevicePool;
   // How often the pool is swept; the first sweep runs this long after the Simulators start. None without a pool.
   sweepMs?: number;
+  // Names the Checkout that holds a pool device; without it the Checkout's folder names it.
+  holders?: HolderNames;
 }

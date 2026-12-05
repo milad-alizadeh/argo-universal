@@ -1,5 +1,6 @@
 import { emptyPromptQueue } from '@repo/contracts';
 import { AcpSessionLifetime } from './acp/acp-lifetime';
+import { BackgroundWork } from './background-work';
 import { initialSessionData } from './initial-session-data';
 import {
   initialAcpState,
@@ -25,9 +26,9 @@ const shellCallbacks = (
   },
 });
 
-type ShellState = Pick<
+type WorkState = Pick<
   SessionContext,
-  'acpLifetime' | 'shellRuntime' | 'shells'
+  'acpLifetime' | 'shellRuntime' | 'shells' | 'backgroundWorking'
 >;
 
 // Workflow storage failing stops the Session's storage as a Shell's does.
@@ -46,17 +47,21 @@ const workflowRecorder = (
     },
   });
 
-const initialShellState = (
+const initialWorkState = (
   input: SessionMachineInput,
   shellRuntime: ReturnType<typeof createShells>,
-  workflows: WorkflowRecorder,
-): ShellState => ({
+  send: (event: SessionEvent) => void,
+): WorkState => ({
   acpLifetime: new AcpSessionLifetime(input.acp, input.createId, {
     shells: shellRuntime,
-    workflows,
+    workflows: workflowRecorder(input, send),
+    background: new BackgroundWork((working): void =>
+      send({ type: 'agent.backgroundWorkChanged', working }),
+    ),
   }),
   shellRuntime,
   shells: readShellRecords(input.database, input.sessionId),
+  backgroundWorking: false,
 });
 
 // The initial Session has no Turn or requests; its stored Shells report changes and storage failures.
@@ -72,7 +77,7 @@ export const initialSessionContext = (
     ...initialSessionData(input),
     ...initialTurnState(),
     ...initialAdmissionState(input),
-    ...initialShellState(input, shellRuntime, workflowRecorder(input, send)),
+    ...initialWorkState(input, shellRuntime, send),
     ...initialAcpState(input),
   };
 };

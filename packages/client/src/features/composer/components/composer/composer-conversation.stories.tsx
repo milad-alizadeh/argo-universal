@@ -141,6 +141,12 @@ function phoneConversation(
   };
 }
 
+// No call: the voice button sits in the field, where Send comes once the person types.
+export const IosConversationReady = phoneConversation(
+  'ios',
+  conversationReadyComposer,
+);
+
 export const IosConversationIdle = phoneConversation(
   'ios',
   conversationComposer,
@@ -154,6 +160,11 @@ export const IosConversationTyping = phoneConversation(
 export const IosConversationMuted = phoneConversation(
   'ios',
   conversationMicMutedComposer,
+);
+
+export const AndroidConversationReady = phoneConversation(
+  'android',
+  conversationReadyComposer,
 );
 
 export const AndroidConversationIdle = phoneConversation(

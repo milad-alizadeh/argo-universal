@@ -14,6 +14,7 @@ import {
   MarkdownTone,
 } from './markdown-tone';
 import { lexStreamingMarkdown } from './streaming-text';
+import { usePacedText } from './use-paced-text';
 
 // Foundations / Markdown: one prose drawing wherever the kit is used.
 export const Markdown = memo(function Markdown({
@@ -72,13 +73,16 @@ function MarkdownContent({
   text,
   streaming = false,
 }: MarkdownProps): React.JSX.Element {
-  const tokens = useTokens(text, streaming);
-  const arrivals = useArrivals(streaming);
+  const shown = usePacedText(text, streaming);
+  // Text still being released is drawn as streamed text, so a held marker or open emphasis never shows bare.
+  const writing = streaming || shown !== text;
+  const tokens = useTokens(shown, writing);
+  const arrivals = useArrivals(writing);
 
   return (
     <View className="max-w-full web:select-text gap-paragraph wide-type:gap-paragraph-wide">
       <ArrivalsContext value={arrivals}>
-        <Blocks tokens={tokens} streaming={streaming} />
+        <Blocks tokens={tokens} streaming={writing} />
       </ArrivalsContext>
     </View>
   );
