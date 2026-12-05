@@ -9,6 +9,10 @@ export const ownComputerName = 'This Mac';
 
 export const pairedComputerName = "Milad's Mac mini";
 
+const ClientRequest = z.looseObject({ method: z.string() });
+
+type ClientRequest = z.infer<typeof ClientRequest>;
+
 const SystemInfoRequest = z.object({
   id: z.number(),
   method: z.literal('query'),
@@ -34,7 +38,7 @@ export interface ConnectionReport {
 
 type Send = (data: string) => void;
 
-type OnRequest = (url: URL, data: string, reply: Send) => void;
+type OnRequest = (url: URL, request: ClientRequest, reply: Send) => void;
 
 let onRequest: OnRequest | undefined;
 
@@ -167,16 +171,8 @@ class WebSocketMock extends EventTarget implements WebSocket {
     if (data !== 'PING') {
       if (typeof data !== 'string') return;
 
-      const address = new URL(this.url);
-
-      if (address.port === String(pairedPort)) this.respondToSystemInfo(data);
-
       if (data.startsWith('{') || data.startsWith('['))
-        this.recordConversationSubscriptions(data);
-
-      onRequest?.(address, data, (reply) =>
-        queueMicrotask(() => this.receive(reply)),
-      );
+        this.dispatchRequests(data);
 
       return;
     }
@@ -192,19 +188,30 @@ class WebSocketMock extends EventTarget implements WebSocket {
     this.dispatchEvent(new MessageEvent('message', { data }));
   }
 
-  private recordConversationSubscriptions(data: string): void {
+  private dispatchRequests(data: string): void {
+    const address = new URL(this.url);
     const decoded: unknown = JSON.parse(data);
-
     const requests = Array.isArray(decoded) ? decoded : [decoded];
 
-    for (const request of requests) {
+    for (const input of requests) {
+      const request = ClientRequest.safeParse(input).data;
+
+      if (!request) continue;
+
+      if (address.port === String(pairedPort))
+        this.respondToSystemInfo(request);
+
       if (ConversationUpdatesRequest.safeParse(request).success)
-        conversationSubscriptions.push(new URL(this.url).port);
+        conversationSubscriptions.push(address.port);
+
+      onRequest?.(address, request, (reply) =>
+        queueMicrotask(() => this.receive(reply)),
+      );
     }
   }
 
-  private respondToSystemInfo(data: string): void {
-    const request = SystemInfoRequest.safeParse(JSON.parse(data));
+  private respondToSystemInfo(message: ClientRequest): void {
+    const request = SystemInfoRequest.safeParse(message);
 
     if (!request.success) return;
 
