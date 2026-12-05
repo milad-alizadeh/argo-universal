@@ -170,6 +170,7 @@ export function toSessionInsert(
       title: titleFromPrompt(input.prompt),
       titleSource: 'prompt',
       startedBySessionId: input.startedBySessionId ?? null,
+      remoteStarterSessionId: input.remoteStarterSessionId ?? null,
     },
     // An independent Schedule has its own saved Checkout choice.
     checkoutChoice:

@@ -21,6 +21,7 @@ type Destination = {
   id: string;
   name: string;
   connection: OpenConnection;
+  remoteStarter?: boolean;
 };
 
 async function destinations({
@@ -43,7 +44,12 @@ async function destinations({
           .query(undefined, {
             signal: AbortSignal.timeout(discoveryTimeoutMs),
           })
-          .then(({ serverId }) => ({ id: serverId, name, connection })),
+          .then(({ serverId, remoteStarter }) => ({
+            id: serverId,
+            name,
+            connection,
+            remoteStarter,
+          })),
       ];
     }),
   );
@@ -72,11 +78,16 @@ async function answerRequest(
     if (matches.length !== 1 || !destination)
       return { ok: false, message: 'Paired Server is unavailable' };
 
+    const operation = { ...request.operation };
+
+    // Older Servers validate the forwarded envelope strictly.
+    if (!destination.remoteStarter) delete operation.starterSessionId;
+
     return {
       ok: true,
       result:
         await destination.connection.client.operations.runForwarded.mutate(
-          request.operation,
+          operation,
           { signal: AbortSignal.timeout(forwardingTimeoutMs) },
         ),
     };

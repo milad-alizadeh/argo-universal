@@ -42,6 +42,7 @@ const creationCommand = (
   ...ids,
   ...newSession,
   startedBySessionId: origin.startedBySessionId ?? undefined,
+  remoteStarterSessionId: origin.remoteStarterSessionId,
   // Only the person's own choice becomes the Project's; an Agent, Plugin or Schedule start leaves it alone.
   rememberCheckout: origin.sender.type === 'user',
   keep: origin.sender.type === 'schedule',
