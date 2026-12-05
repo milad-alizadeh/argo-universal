@@ -5,6 +5,7 @@ import {
   renderCounter,
 } from '@repo/kit/mocks/render-counts';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
+import { wholeText } from '@repo/kit/mocks/whole-text';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { Profiler, useEffect, useState } from 'react';
@@ -136,7 +137,7 @@ async function openAtEnd(canvas: Canvas, root: HTMLElement): Promise<Reader> {
   const scroll = await canvas.findByTestId(feedScrollId);
   await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true), settleWait);
   await waitFor(() => expect(stream.send).not.toBeNull(), settleWait);
-  await canvas.findByText(paragraph(0));
+  await canvas.findByText(wholeText(paragraph(0)));
   const frame = root.querySelector('.feed-scrollbar');
   animate?.mockClear();
 
@@ -149,7 +150,7 @@ async function openAtEnd(canvas: Canvas, root: HTMLElement): Promise<Reader> {
 
 async function sendChunk(canvas: Canvas, chunk: number): Promise<void> {
   stream.send?.();
-  await canvas.findByText(paragraph(chunk));
+  await canvas.findByText(wholeText(paragraph(chunk)));
 }
 
 // A glide starts from the list's own scroll, a frame or two after the chunk draws.
@@ -245,17 +246,17 @@ export const TheFirstOverflowGlides: Story = {
   play: async ({ canvas }) => {
     await settleLayout('wide');
     const scroll = await canvas.findByTestId(feedScrollId);
-    const firstParagraph = await canvas.findByText(paragraph(0));
+    const firstParagraph = await canvas.findByText(wholeText(paragraph(0)));
 
     // The mounted Feed fits the answer until the next paragraph forces its first scroll.
-    await canvas.findByText(paragraph(paragraphsBeforeOverflow - 1));
+    await canvas.findByText(wholeText(paragraph(paragraphsBeforeOverflow - 1)));
     await afterTwoFrames();
     await expect(scroll.scrollHeight).toBe(scroll.clientHeight);
     await expect(scroll.scrollTop).toBe(0);
 
     await expectGlide(scroll, firstParagraph, async () => {
       canvas.getByRole('button', { name: 'Append paragraph' }).click();
-      await canvas.findByText(paragraph(paragraphsBeforeOverflow));
+      await canvas.findByText(wholeText(paragraph(paragraphsBeforeOverflow)));
     });
   },
 };
@@ -285,7 +286,7 @@ export const TheFirstChunkAfterJumpingToLatestGlides: Story = {
     await userEvent.click(jump);
     await waitFor(() => expect(scrolledToEnd(reader.scroll)).toBe(true));
     await waitFor(() => expect(jump).not.toBeInTheDocument());
-    const firstParagraph = await canvas.findByText(paragraph(0));
+    const firstParagraph = await canvas.findByText(wholeText(paragraph(0)));
     await afterTwoFrames();
 
     await expectGlide(reader.scroll, firstParagraph, () =>

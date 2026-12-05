@@ -119,21 +119,22 @@ function ParagraphBurst(): React.JSX.Element {
 
 export const ParagraphBurstKeepsRevealWithinTwoSeconds: Story = {
   render: () => <ParagraphBurst />,
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     const send = await canvas.findByTestId(sendId);
 
     await canvas.findByText('Hello');
 
     await userEvent.click(send);
-    const paragraphs = await canvas.findAllByText(/^Paragraph \d+ arrives/);
-
-    const effects = paragraphs.flatMap((paragraph) =>
-      paragraph
-        .getAnimations({ subtree: true })
-        .flatMap(({ effect }) =>
-          effect ? [Number(effect.getComputedTiming().endTime)] : [],
-        ),
+    await waitFor(
+      () => expect(canvasElement.textContent).toContain(burstParagraphs.at(-1)),
+      revealWithin,
     );
+
+    const effects = canvasElement
+      .getAnimations({ subtree: true })
+      .flatMap(({ effect }) =>
+        effect ? [Number(effect.getComputedTiming().endTime)] : [],
+      );
 
     await expect(effects.length).toBeGreaterThan(0);
     await expect(Math.max(...effects)).toBeLessThanOrEqual(2000);
@@ -213,7 +214,10 @@ export const LongListKeepsUpAndNoMarkerLeadsItsText: Story = {
     });
 
     await userEvent.click(send);
-    await canvas.findByText(lastItem, { exact: false }, revealWithin);
+    await waitFor(
+      () => expect(answer.textContent).toContain(lastItem),
+      revealWithin,
+    );
     observer.disconnect();
 
     await expect(
