@@ -1,5 +1,7 @@
 import type { Argo } from '@argo/plugin-kit';
+import { graphqlReadOf } from './graphql-reads';
 import { valueAt, type Json } from './json';
+import { dataOf, graphql } from './pull-graphql';
 import {
   cliReasonHeader,
   githubHost,
@@ -204,12 +206,77 @@ const refusedToAccount = (reply: Reply): boolean =>
   (reply.status === forbiddenStatus || reply.status === notFoundStatus) &&
   !isRateLimit(reply);
 
+const okStatus = 200;
+
+// Never shown: a GraphQL answer that is not one leaves the REST refusal standing.
+const invalidGraphql = 'GitHub returned an invalid GraphQL answer.';
+
+// GitHub's secondary limits answer 403 and say so only in the body, without the headers a spent primary limit sends.
+const secondaryLimit = /secondary rate limit/i;
+
+const limited = (reply: Reply): boolean =>
+  isRateLimit(reply) ||
+  (reply.status === forbiddenStatus && secondaryLimit.test(reply.body));
+
+const okReply = (reply: Reply, json: Json): Reply => {
+  const body = JSON.stringify(json);
+
+  return {
+    ...reply,
+    body,
+    headers: {},
+    text: async () => body,
+    json: async () => json,
+  };
+};
+
+/*
+ * The same read through GraphQL, which keeps its own rate limit, answered in the REST shape; nothing when only REST has
+ * the read or GraphQL could not answer either, so the REST refusal stands. Core's fetch keeps the REST origin closed
+ * until its reset, so each read meanwhile comes here without asking REST, and REST is asked again, conditionally, after.
+ */
+async function overGraphql(
+  fetch: Fetch,
+  endpoint: string,
+  projectId: string,
+): Promise<Reply | undefined> {
+  const read = graphqlReadOf(endpoint);
+
+  if (!read) return undefined;
+
+  const reply = await fetch(...graphql(read.query, read.variables, projectId));
+
+  if (reply?.status !== okStatus) return undefined;
+
+  try {
+    const json = read.restOf(dataOf(reply.body, invalidGraphql));
+
+    return json === undefined ? undefined : okReply(reply, json);
+  } catch {
+    return undefined;
+  }
+}
+
+// The Account's own read, through GraphQL when its REST limit refused it.
+async function accountRead(
+  fetch: Fetch,
+  [url, init]: Parameters<Fetch>,
+): ReturnType<Fetch> {
+  const reply = await fetch(url, init);
+  const endpoint = url.slice(`https://${githubHost}/`.length);
+
+  return reply && init?.projectId && limited(reply)
+    ? ((await overGraphql(fetch, endpoint, init.projectId)) ?? reply)
+    : reply;
+}
+
 /*
  * Every GitHub REST read of the Plugin goes through this one transport: each `GET` of api.github.com, a repository's or
  * the signed-in login's alike, so no read is left on an Account the CLI could stand in for. "Prefer GitHub CLI for
  * reads" makes the CLI's login the first to try; the CLI is also tried, whatever the setting, once the Account's login
  * was refused, and a refusal both gave says why the CLI failed. While GitHub says the CLI's limit is spent, reads skip
  * `gh` and go straight to the Project Account, whose fetch keeps its own rest. GraphQL and writes stay on the Account.
+ * A read the Account's REST limit refused is read through GraphQL instead, when GraphQL has it.
  */
 export function githubReadFetch(argo: Source): Fetch {
   const rest: Rest = { until: 0 };
@@ -227,7 +294,7 @@ export function githubReadFetch(argo: Source): Fetch {
 
     if (firstReply) return firstReply;
 
-    const reply = await argo.fetch(url, init);
+    const reply = await accountRead(argo.fetch, [url, init]);
 
     if (!reply || !refusedToAccount(reply)) return reply;
 

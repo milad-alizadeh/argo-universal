@@ -1,5 +1,5 @@
 import type { FixtureAnswer, FixtureRequest } from '@argo/plugin-kit/testing';
-import type { FixturePull } from './github-fixture-types';
+import type { FixtureCheck, FixturePull } from './github-fixture-types';
 
 // What GitHub says of a repository's merge settings; a repository nobody set is open to every method.
 export type FixtureRepository = {
@@ -18,6 +18,8 @@ export const openRepository: FixtureRepository = {
 
 export type Automated = {
   pulls: Map<string, FixturePull>;
+  // The Check runs of a commit, by `owner/repository@sha`, which GraphQL lists by check suite.
+  checks: Map<string, FixtureCheck[]>;
   repositories: Map<string, FixtureRepository>;
   // Set to make GraphQL calls fail with this status.
   graphqlFailWith: { status: number | null };
@@ -39,6 +41,7 @@ type Variables = {
   owner?: string;
   name?: string;
   number?: number;
+  oid?: string;
 };
 
 type Body = { query: string; variables: Variables };
@@ -111,25 +114,100 @@ function mutate(held: Automated, body: Body): FixtureAnswer {
 const keyOf = ({ owner, name, number }: Variables): string =>
   `${String(owner)}/${String(name)}#${String(number)}`;
 
+// A pull request as GraphQL names its facts.
 type PullAnswer = {
   id: string;
+  number: number;
+  title: string;
+  url: string;
+  state: string;
+  merged: boolean;
+  isDraft: boolean;
+  mergeStateStatus: string;
+  headRefName: string;
+  headRefOid: string;
+  baseRefName: string;
+  headRepository: { nameWithOwner: string };
+  baseRepository: { nameWithOwner: string };
+  author: { login: string };
+  changedFiles: number;
+  additions: number | string;
+  deletions: number;
   autoMergeRequest: { mergeMethod: string } | null;
 };
 
 const pullAnswer = (pull: FixturePull): PullAnswer => ({
   id: pull.node_id,
+  number: pull.number,
+  title: pull.title,
+  url: pull.html_url,
+  state: pull.merged ? 'MERGED' : pull.state.toUpperCase(),
+  merged: pull.merged,
+  isDraft: pull.draft,
+  mergeStateStatus: pull.mergeable_state.toUpperCase(),
+  headRefName: pull.head.ref,
+  headRefOid: pull.head.sha,
+  baseRefName: pull.base.ref,
+  headRepository: { nameWithOwner: pull.head.repo.full_name },
+  baseRepository: { nameWithOwner: pull.base.repo.full_name },
+  author: { login: pull.user.login },
+  changedFiles: pull.changed_files,
+  additions: pull.additions,
+  deletions: pull.deletions,
   autoMergeRequest: pull.auto_merge
-    ? { mergeMethod: pull.auto_merge.merge_method }
+    ? { mergeMethod: pull.auto_merge.merge_method.toUpperCase() }
     : null,
 });
 
+// A Check run as GraphQL names it.
+type RunAnswer = {
+  databaseId: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+};
+
+type CommitAnswer = {
+  checkSuites: {
+    nodes: { checkRuns: { totalCount: number; nodes: RunAnswer[] } }[];
+  };
+};
+
+const runAnswer = (check: FixtureCheck, index: number): RunAnswer => ({
+  databaseId: check.id ?? index + 1,
+  name: check.name,
+  status: check.status.toUpperCase(),
+  conclusion: check.conclusion?.toUpperCase() ?? null,
+});
+
+// A commit's Check runs, all in one check suite.
+const commitAnswer = (runs: readonly FixtureCheck[]): CommitAnswer => ({
+  checkSuites: {
+    nodes: [
+      { checkRuns: { totalCount: runs.length, nodes: runs.map(runAnswer) } },
+    ],
+  },
+});
+
 function read(held: Automated, { variables }: Body): FixtureAnswer {
+  if (variables.oid !== undefined) {
+    const runs = held.checks.get(
+      `${String(variables.owner)}/${String(variables.name)}@${variables.oid}`,
+    );
+
+    return {
+      json: { data: { repository: { object: commitAnswer(runs ?? []) } } },
+    };
+  }
+
   const pull = held.pulls.get(keyOf(variables));
 
   return {
     json: {
       data: {
-        repository: { pullRequest: pull ? pullAnswer(pull) : null },
+        repository: {
+          pullRequest: pull ? pullAnswer(pull) : null,
+        },
       },
     },
   };

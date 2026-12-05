@@ -15,7 +15,7 @@ export type QueryOwner = {
 export type QueryServices = {
   services: Pick<
     PluginServices,
-    'handle' | 'projectIds' | 'limitedUntil' | 'budgetLeft'
+    'handle' | 'projectIds' | 'limitedUntil' | 'budgetLeft' | 'replyCounts'
   >;
   clock: PluginClock;
   log: PluginLog;

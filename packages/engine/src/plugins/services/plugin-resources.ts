@@ -5,7 +5,7 @@ import { realClock, type PluginClock } from '../clock';
 import type { FsCall, PluginValue } from '../protocol/runtime';
 import { GitHubCliCache } from './github-cli-cache';
 import { fetchCall, fetchResponse, type FetchContext } from './plugin-fetch';
-import { PluginFetchCache } from './plugin-fetch-cache';
+import { PluginFetchCache, type ReplyCounts } from './plugin-fetch-cache';
 import type { Hop } from './plugin-fetch-response';
 import { fsCall } from './plugin-file-calls';
 import { pluginTimeoutMs } from './plugin-limits';
@@ -62,6 +62,11 @@ export class PluginResources {
   // What share of a rate limit the Plugin's fetches and `gh` reads last had left.
   budgetLeft(): number | undefined {
     return this.fetchCache.budgetLeft();
+  }
+
+  // The replies the Plugin's fetches and `gh` reads were sent, paid and free.
+  replyCounts(): ReplyCounts {
+    return this.fetchCache.replyCounts();
   }
 
   async process(call: CheckedProcessCall): Promise<PluginValue> {

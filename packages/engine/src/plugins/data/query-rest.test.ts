@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import {
+  catchUpSpreadMs,
   failureBackoffMs,
   longestLimitMs,
   QueryRest,
@@ -9,11 +10,12 @@ import {
 type Rest = { rest: QueryRest; later: (ms: number) => void };
 
 // A rest on a clock the test turns, whose rate limit reopens `limitedFor` ms after the failed read.
-function restOver(limitedFor?: number): Rest {
+function restOver(limitedFor?: number, random = 0): Rest {
   let now = 1000;
 
   const services: RestServices = {
     now: (): number => now,
+    random: (): number => random,
     schedule: (): (() => void) => (): void => {},
     limitedUntil: (): number | undefined =>
       limitedFor === undefined ? undefined : now + limitedFor,
@@ -80,5 +82,19 @@ it('takes no rest for a failed read a write overtook, as it failed on what was t
 
   rest.began();
   rest.read(false, false, true);
+  expect(rest.resting).toBe(false);
+});
+
+it('wakes a random share of the catch-up spread after a rate limit reopens, so the Queries it held do not read at once', () => {
+  const limitMs = 600_000;
+  const { rest, later } = restOver(limitMs, 0.5);
+
+  rest.began();
+  rest.read(false, false);
+
+  later(limitMs + catchUpSpreadMs / 2 - 1);
+  expect(rest.resting).toBe(true);
+
+  later(1);
   expect(rest.resting).toBe(false);
 });
