@@ -1,8 +1,12 @@
 import { renderCounter } from '@repo/kit/mocks/render-counts';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { Profiler } from 'react';
+import { Profiler, type ReactElement } from 'react';
+import { Text } from 'react-native';
 import { expect, waitFor, within } from 'storybook/test';
+import { z } from 'zod';
+import { SessionBadge, useAttentionCounts } from '#features/notifications';
 import { ownServerId } from '#lib/product/server-scope';
+import { AppProviders } from './app-providers';
 import {
   guideHref,
   linkPreviewReads,
@@ -19,11 +23,13 @@ import {
   ConnectionMock,
   FollowUpDismissalMock,
   NoServerMock,
+  openOverMockSocket,
 } from './app-providers.mocks';
 import { RetainedSessionPanelsMock } from './frame-session-panels.mocks';
 import {
   conversationSubscriptions,
   mockWebSocket,
+  mockWebSocketRequests,
   ownComputerName,
   pairedComputerName,
   pairedIp,
@@ -82,6 +88,74 @@ const keepPairedServerAt = (host: string, name: string): (() => void) => {
 
 const keepPairedServer = (): (() => void) =>
   keepPairedServerAt('studio.local', 'Studio');
+
+const CountsRequest = z.object({
+  id: z.number(),
+  method: z.literal('subscription'),
+  params: z.object({ path: z.literal('session.counts') }),
+});
+
+function mockServerCounts(): () => void {
+  return mockWebSocketRequests((address, message, reply) => {
+    const request = CountsRequest.safeParse(message).data;
+
+    if (!request) return;
+
+    reply(
+      JSON.stringify({
+        id: request.id,
+        result: {
+          type: 'data',
+          data: {
+            attention: address.port === String(pairedPort) ? 2 : 1,
+            scheduledAttention: 0,
+          },
+        },
+      }),
+    );
+  });
+}
+
+function SessionBadgeProbe(): ReactElement {
+  const { attention } = useAttentionCounts();
+
+  return (
+    <>
+      <SessionBadge />
+      <Text>{`Sessions rail count: ${attention}`}</Text>
+    </>
+  );
+}
+
+export const PublishesTheSameTotalAsTheSessionsRail: Story = {
+  beforeEach: [keepPairedServer, mockServerCounts],
+  play: async ({ mount, canvas }) => {
+    const original = window.argo;
+    const totals: number[] = [];
+    Reflect.set(window, 'argo', {
+      setSessionBadge: (count: number): void => {
+        totals.push(count);
+      },
+    });
+
+    try {
+      await mount(
+        <AppProviders
+          serverUrl="ws://127.0.0.1:7337"
+          openServer={openOverMockSocket}
+        >
+          <SessionBadgeProbe />
+        </AppProviders>,
+      );
+      await expect(
+        await canvas.findByText('Sessions rail count: 3'),
+      ).toBeVisible();
+      await waitFor(() => expect(totals.at(-1)).toBe(3));
+    } finally {
+      Reflect.set(window, 'argo', original);
+    }
+  },
+};
 
 export const ReplacesAStoredAddressWithTheServerName: Story = {
   beforeEach: () => keepPairedServerAt(pairedIp, pairedIp),

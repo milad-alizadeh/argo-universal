@@ -1,7 +1,16 @@
 import { NotificationPushRegistration } from '@repo/contracts';
 import type { AppRouter } from '@repo/engine/router';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createTRPCClient, type TRPCClient, type TRPCLink } from '@trpc/client';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import {
+  createTRPCClient,
+  TRPCClientError,
+  type TRPCClient,
+  type TRPCLink,
+} from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useEffect, useState, type JSX } from 'react';
 import { Button, Text } from 'react-native';
@@ -12,17 +21,47 @@ import {
   TRPCProvider,
   useConnectionState,
 } from '#features/connection';
+import { ServersContext } from '#features/servers';
+import { ownServerId, ownServerName } from '#lib/product/server-scope';
 import {
   connectionOf,
   watchConnection,
   type ConnectionWatch,
   type Link,
 } from '../../../mocks/feed/connection-link';
+import { DeviceNotificationsContext } from './device-notifications';
 import { usePushRegistration } from './use-push-registration';
 
-type Registration = z.output<typeof NotificationPushRegistration>;
+const ignore = (): void => {};
+
+const own = { id: ownServerId, name: ownServerName, serverDevice: true };
+
+const paired = { id: 'paired', name: 'Paired Server', serverDevice: false };
 
 export const token = 'ExpoPushToken[paired-iphone]';
+
+export function markAppCacheOffline(): () => void {
+  const wasOnline = onlineManager.isOnline();
+  onlineManager.setOnline(false);
+
+  return (): void => onlineManager.setOnline(wasOnline);
+}
+
+const device = {
+  desktopDelivery: false,
+  enabled: true,
+  permission: 'Allowed' as const,
+  busy: false,
+  choose: ignore,
+  pushToken: token,
+  sessionBadge: {
+    platform: 'ios' as const,
+    allowed: true,
+    present: (): (() => void) => ignore,
+  },
+};
+
+type Registration = z.output<typeof NotificationPushRegistration>;
 
 function PairingProbe({
   connection,
@@ -30,20 +69,44 @@ function PairingProbe({
   connection: ConnectionWatch;
 }): JSX.Element {
   const [oneServer, setOneServer] = useState(true);
-  const state = useConnectionState();
-  usePushRegistration(token, oneServer);
-
-  useEffect(() => connection.note(state), [connection, state]);
 
   return (
     <>
       <Button title="Pair second Server" onPress={() => setOneServer(false)} />
+      <ServersContext.Provider
+        value={{
+          servers: oneServer ? [own] : [own, paired],
+          lookingAt: ownServerId,
+          look: ignore,
+          add: ignore,
+          remove: ignore,
+        }}
+      >
+        <DeviceNotificationsContext.Provider value={device}>
+          <RegistrationProbe connection={connection} />
+        </DeviceNotificationsContext.Provider>
+      </ServersContext.Provider>
       <Text>{oneServer ? 'Single Server' : 'Multiple Servers'}</Text>
     </>
   );
 }
 
-function registrationLink(calls: Registration[]): TRPCLink<AppRouter> {
+function RegistrationProbe({
+  connection,
+}: {
+  connection: ConnectionWatch;
+}): null {
+  const state = useConnectionState();
+  usePushRegistration();
+  useEffect(() => connection.note(state), [connection, state]);
+
+  return null;
+}
+
+function registrationLink(
+  calls: Registration[],
+  failFirst: boolean,
+): TRPCLink<AppRouter> {
   return () =>
     ({ op }) =>
       observable((observer) => {
@@ -51,6 +114,13 @@ function registrationLink(calls: Registration[]): TRPCLink<AppRouter> {
           throw new Error(`Unexpected procedure ${op.path}`);
 
         calls.push(NotificationPushRegistration.parse(op.input));
+
+        if (failFirst && calls.length === 1) {
+          observer.error(new TRPCClientError('Connection dropped'));
+
+          return;
+        }
+
         observer.next({ result: { data: undefined } });
         observer.complete();
       });
@@ -64,7 +134,7 @@ interface PairingFixture {
   cache: QueryClient;
 }
 
-export function pairingFixture(): PairingFixture {
+export function pairingFixture(failFirst = false): PairingFixture {
   const link: Link = { state: 'open', listeners: new Set() };
   const calls: Registration[] = [];
 
@@ -72,7 +142,9 @@ export function pairingFixture(): PairingFixture {
     calls,
     connection: connectionOf(link),
     watch: watchConnection(link),
-    client: createTRPCClient<AppRouter>({ links: [registrationLink(calls)] }),
+    client: createTRPCClient<AppRouter>({
+      links: [registrationLink(calls, failFirst)],
+    }),
     cache: new QueryClient(),
   };
 }

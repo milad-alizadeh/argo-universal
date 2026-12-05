@@ -1,9 +1,9 @@
 export {
   type DeviceNotifications,
   DeviceNotificationsContext,
+  SessionBadge,
   type SystemNotificationPermission,
   notificationSessionAt,
-  useAttentionCounts,
 } from './features/notifications';
 
 export type { DesktopBridge } from '@repo/contracts';

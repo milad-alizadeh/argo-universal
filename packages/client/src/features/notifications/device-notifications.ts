@@ -15,7 +15,11 @@ export interface DeviceNotifications {
   openSystemSettings?: () => void;
   desktopDelivery: boolean;
   pushUnavailable?: boolean;
-  pushBadgeAllowed?: boolean;
+  sessionBadge?: {
+    platform: 'ios' | 'android';
+    allowed: boolean;
+    present: (count: number) => () => void;
+  };
   // Undefined while loading or on desktop; null revokes the live Server registration.
   pushToken?: string | null;
 }

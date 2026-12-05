@@ -110,10 +110,9 @@ const desktopBridge = {
       };
     },
   },
-  setPairedSessionBadge:
+  setSessionBadge:
     process.platform === 'darwin'
-      ? (attention): void =>
-          ipcRenderer.send('badge:paired-sessions', attention)
+      ? (attention): void => ipcRenderer.send('badge:sessions', attention)
       : undefined,
   links: {
     onOpen: (listener): (() => void) => {

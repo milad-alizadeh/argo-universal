@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import { useNotificationPreference } from './notification-preference';
 import { useNotificationResponses } from './notification-responses';
+import { presentSessionBadge } from './session-badge.native';
 
 async function prepareChannels(): Promise<void> {
   if (Platform.OS !== 'android') return;
@@ -92,13 +93,13 @@ interface PermissionState {
 interface PushAvailability {
   pushToken: string | null | undefined;
   pushUnavailable: boolean;
-  pushBadgeAllowed: boolean;
+  badgeAllowed: boolean;
 }
 
 const checkingPush: PushAvailability = {
   pushToken: undefined,
   pushUnavailable: false,
-  pushBadgeAllowed: false,
+  badgeAllowed: false,
 };
 
 async function expoToken(
@@ -145,8 +146,7 @@ async function readPushAvailability(
   return {
     pushToken: pushToken ?? undefined,
     pushUnavailable: pushToken === null,
-    pushBadgeAllowed:
-      Platform.OS === 'ios' && permission.ios?.allowsBadge === true,
+    badgeAllowed: permission.ios?.allowsBadge === true,
   };
 }
 
@@ -227,6 +227,12 @@ export function useAppNotifications(): DeviceNotifications {
     choose,
     openSystemSettings,
     desktopDelivery: false,
-    ...push,
+    pushToken: push.pushToken,
+    pushUnavailable: push.pushUnavailable,
+    sessionBadge: {
+      platform: Platform.OS === 'ios' ? 'ios' : 'android',
+      allowed: push.badgeAllowed,
+      present: presentSessionBadge,
+    },
   };
 }

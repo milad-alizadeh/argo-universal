@@ -1,9 +1,10 @@
 import { app, ipcMain, type WebContents } from 'electron';
 import { z } from 'zod';
+import { createDockBadgeState } from './dock-badge-state';
 import { reportUnrecognised } from './report-unrecognised';
 import { isTrustedWindow } from './trusted-window';
 
-const PairedAttention = z.int().nonnegative();
+const SessionAttention = z.int().nonnegative();
 
 /*
  * The Own Server stays connected in the desktop host when the window closes.
@@ -16,15 +17,9 @@ export function handleDockBadge(
 
   if (!dock) return () => {};
 
-  let ownAttention = 0;
-  let pairedAttention = 0;
+  const badge = createDockBadgeState((text) => dock.setBadge(text));
   let renderer: WebContents | undefined;
   const watched = new WeakSet<WebContents>();
-
-  const refresh = (): void => {
-    const attention = ownAttention + pairedAttention;
-    dock.setBadge(attention > 0 ? String(attention) : '');
-  };
 
   const watchRenderer = (sender: WebContents): void => {
     if (watched.has(sender)) return;
@@ -33,37 +28,32 @@ export function handleDockBadge(
     const forget = (): void => {
       if (renderer !== sender) return;
       renderer = undefined;
-      pairedAttention = 0;
-      refresh();
+      badge.rendererGone();
     };
 
     sender.on('render-process-gone', forget);
     sender.once('destroyed', forget);
   };
 
-  ipcMain.on('badge:paired-sessions', (event, input): void => {
+  ipcMain.on('badge:sessions', (event, input): void => {
     if (
       !isTrustedWindow(event, windowOrigin) ||
       event.senderFrame !== event.sender.mainFrame
     )
       return;
 
-    const attention = PairedAttention.safeParse(input);
+    const attention = SessionAttention.safeParse(input);
 
     if (!attention.success) {
-      reportUnrecognised('paired Session badge', attention.error);
+      reportUnrecognised('Session badge', attention.error);
 
       return;
     }
 
     watchRenderer(event.sender);
     renderer = event.sender;
-    pairedAttention = attention.data;
-    refresh();
+    badge.renderer(attention.data);
   });
 
-  return (attention) => {
-    ownAttention = attention;
-    refresh();
-  };
+  return badge.own;
 }

@@ -1,62 +1,43 @@
+import { useMutation } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
-import { useEffect, useRef } from 'react';
-import { useConnectionState, useTRPCClient } from '#features/connection';
-
-const attempts = 3;
+import { useEffect } from 'react';
+import { useConnectionState, useTRPC } from '#features/connection';
+import { useServerScope } from '#lib/product/server-scope';
+import { useDeviceNotifications } from './device-notifications';
+import { useServerBadge } from './session-badge';
 
 const firstBackoffMs = 500;
 
-export function usePushRegistration(
-  token: string | null | undefined,
-  badgeEnabled: boolean,
-): void {
-  const client = useTRPCClient();
+const permanentCodes = new Set([
+  'BAD_REQUEST',
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+]);
+
+export function usePushRegistration(): void {
+  const token = useDeviceNotifications()?.pushToken;
+  const badgeEnabled = useServerBadge();
   const state = useConnectionState();
-  const writes = useRef<Promise<void>>(Promise.resolve());
+  const { id } = useServerScope();
+  const trpc = useTRPC();
+
+  const { mutate } = useMutation(
+    trpc.notifications.setPushRegistration.mutationOptions({
+      scope: { id: `push-registration:${id}` },
+      networkMode: 'always',
+      retry: (attempt, error) =>
+        attempt < 2 &&
+        !(
+          error instanceof TRPCClientError &&
+          permanentCodes.has(error.data?.code)
+        ),
+      retryDelay: (attempt) => firstBackoffMs * 2 ** attempt,
+    }),
+  );
 
   useEffect(() => {
-    if (token === undefined || state !== 'open') return;
-
-    let current = true;
-
-    const register = async (): Promise<void> => {
-      try {
-        const registration = token ? { token, badgeEnabled } : { token };
-
-        await client.notifications.setPushRegistration.mutate(registration);
-      } catch (error) {
-        // A Server with the older strict input still accepts the token for alerts.
-        if (
-          !(
-            token &&
-            error instanceof TRPCClientError &&
-            error.data?.code === 'BAD_REQUEST'
-          )
-        )
-          throw error;
-
-        if (current)
-          await client.notifications.setPushRegistration.mutate({ token });
-      }
-    };
-
-    writes.current = writes.current.then(async () => {
-      for (let attempt = 0; current && attempt < attempts; attempt++) {
-        try {
-          await register();
-
-          return;
-        } catch {
-          // The Connection or the registration may have changed while retrying.
-          await new Promise<void>((resolve) =>
-            setTimeout(resolve, firstBackoffMs * 2 ** attempt),
-          );
-        }
-      }
-    });
-
-    return (): void => {
-      current = false;
-    };
-  }, [badgeEnabled, client, state, token]);
+    if (token !== undefined && state === 'open')
+      mutate({ token, badgeEnabled });
+  }, [badgeEnabled, mutate, state, token]);
 }

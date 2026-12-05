@@ -73,7 +73,7 @@ const pushRouter = routerFactory((deps: NotificationsDeps) =>
         deps.notifications.setPushRegistration(
           ctx.identity.deviceId,
           input.token,
-          input.badgeEnabled ?? false,
+          input.badgeEnabled,
         ),
       ),
   }),

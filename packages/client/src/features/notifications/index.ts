@@ -19,3 +19,5 @@ export {
 } from './device-notifications';
 
 export { usePushRegistration } from './use-push-registration';
+
+export { SessionBadge } from './session-badge';

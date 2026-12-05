@@ -71,7 +71,7 @@ export const NotificationPushRegistration = z.strictObject({
     .string()
     .regex(/^(?:Expo|Exponent)PushToken\[[A-Za-z0-9_-]{1,256}\]$/)
     .nullable(),
-  badgeEnabled: z.boolean().optional(),
+  badgeEnabled: z.boolean(),
 });
 
 export const needsInputNotificationChannel = 'needs-input';

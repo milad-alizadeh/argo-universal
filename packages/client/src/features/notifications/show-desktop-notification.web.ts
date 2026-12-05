@@ -1,4 +1,5 @@
 import type { DesktopBridge, NotificationEvent } from '@repo/contracts';
+import type { DesktopNotificationRoute } from './desktop-notification-route';
 import { notificationBody } from './notification-body';
 
 declare global {
@@ -35,14 +36,19 @@ function createNotification(event: NotificationEvent): Notification | null {
 
 export function showDesktopNotification(
   event: NotificationEvent,
-  open: (id: string) => void,
+  serverId: string,
+  open: (route: DesktopNotificationRoute) => void,
 ): boolean {
   const notification = createNotification(event);
 
   if (!notification) return false;
   notification.onclick = (): void => {
     window.argo?.window.show();
-    open(event.sessionId);
+    open({
+      serverId,
+      sessionId: event.sessionId,
+      ...(event.kind === 'input_requested' && { requestId: event.requestId }),
+    });
     notification.close();
   };
 

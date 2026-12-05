@@ -24,13 +24,7 @@ export function presentNotification({
   serverHandle,
   navigate,
 }: Presentation): boolean {
-  return showDesktopNotification(event, (id) =>
-    navigate(
-      sessionHref(
-        id,
-        serverHandle,
-        event.kind === 'input_requested' ? event.requestId : undefined,
-      ),
-    ),
+  return showDesktopNotification(event, serverHandle, (route) =>
+    navigate(sessionHref(route.sessionId, route.serverId, route.requestId)),
   );
 }

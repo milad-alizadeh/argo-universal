@@ -6,15 +6,14 @@ import {
   useDeviceNotifications,
   usePushRegistration,
   useNotificationForeground,
-  useServerAttention,
   useNotifications,
 } from './features/notifications';
-import { ServerConnectionsContext, useAppServers } from './features/servers';
+import { ServerConnectionsContext } from './features/servers';
 import {
   type Navigate,
   useNavigate,
 } from './lib/product/navigation/navigation';
-import { ownServerId, useServerScope } from './lib/product/server-scope';
+import { useServerScope } from './lib/product/server-scope';
 import { ServerScope } from './server-scope';
 
 export function AppServerListeners(): JSX.Element | null {
@@ -32,27 +31,9 @@ export function AppServerListeners(): JSX.Element | null {
     if (foreground) signalForeground();
   }, [foreground]);
 
-  return (
-    <>
-      <DesktopSessionBadge />
-      {connections.size > 0 && <ConnectedListeners foreground={foreground} />}
-    </>
-  );
-}
-
-function DesktopSessionBadge(): null {
-  const counts = useServerAttention();
-  let pairedAttention = 0;
-
-  for (const [id, count] of counts) {
-    if (id !== ownServerId) pairedAttention += count.attention;
-  }
-
-  useEffect(() => {
-    globalThis.window?.argo?.setPairedSessionBadge?.(pairedAttention);
-  }, [pairedAttention]);
-
-  return null;
+  return connections.size > 0 ? (
+    <ConnectedListeners foreground={foreground} />
+  ) : null;
 }
 
 function ConnectedListeners({
@@ -96,12 +77,7 @@ function Notifications({
   navigate: Navigate;
 }): null {
   const device = useDeviceNotifications();
-  const { servers } = useAppServers();
-
-  const badgeEnabled =
-    device?.pushBadgeAllowed === true && servers.length === 1;
-
-  usePushRegistration(device?.pushToken, badgeEnabled);
+  usePushRegistration();
   useNotifications(sessionId, navigate, device?.desktopDelivery ?? false);
 
   return null;

@@ -59,7 +59,10 @@ it('delivers a generic, routable Input request to an opted-in paired iPhone with
   const { caller } = await pairPhone(host);
   const send = observeExpo();
 
-  await caller.notifications.setPushRegistration.mutate({ token: testToken });
+  await caller.notifications.setPushRegistration.mutate({
+    token: testToken,
+    badgeEnabled: false,
+  });
   await host.caller.session.prompt({
     sessionId: 'session-1',
     prompt: [{ type: 'text', text: 'Private QA prompt' }],
@@ -183,6 +186,7 @@ it('delivers a silent completion for an Unread Turn to a closed opted-in phone',
   const phone = await pairPhone(host);
   await phone.caller.notifications.setPushRegistration.mutate({
     token: testToken,
+    badgeEnabled: false,
   });
   const send = observeExpo();
 
@@ -409,9 +413,11 @@ it('keeps the Device showing a Feed quiet and alerts another opted-in Device', a
   onTestFinished(viewing.close);
   await viewing.caller.notifications.setPushRegistration.mutate({
     token: testToken,
+    badgeEnabled: false,
   });
   await other.caller.notifications.setPushRegistration.mutate({
     token: otherToken,
+    badgeEnabled: false,
   });
 
   const ready = Promise.withResolvers<void>();
@@ -482,6 +488,7 @@ it('drops a transient delivery retry when another Device resolves the exact requ
   await desktop.ready;
   await phone.caller.notifications.setPushRegistration.mutate({
     token: testToken,
+    badgeEnabled: false,
   });
 
   await host.caller.session.prompt({
@@ -515,7 +522,10 @@ it('refuses a registration without a paired phone identity', async () => {
   const { caller } = await connectAsDevice(host, { ticket, platform: 'macos' });
 
   await expect(
-    caller.notifications.setPushRegistration.mutate({ token: testToken }),
+    caller.notifications.setPushRegistration.mutate({
+      token: testToken,
+      badgeEnabled: false,
+    }),
   ).rejects.toMatchObject({ data: { code: 'FORBIDDEN' } });
 });
 
@@ -526,7 +536,10 @@ async function optedInPhone(
   token: string,
 ): Promise<Awaited<ReturnType<typeof pairPhone>>> {
   const phone = await pairPhone(host);
-  await phone.caller.notifications.setPushRegistration.mutate({ token });
+  await phone.caller.notifications.setPushRegistration.mutate({
+    token,
+    badgeEnabled: false,
+  });
 
   return phone;
 }
@@ -556,6 +569,7 @@ it.each(['refreshes', 'opts out', 'unpairs'] as const)(
       ? host.caller.devices.unpair({ deviceId: phone.deviceId })
       : phone.caller.notifications.setPushRegistration.mutate({
           token: change === 'refreshes' ? replacementToken : null,
+          badgeEnabled: false,
         }));
 
     const send = observeExpo();
