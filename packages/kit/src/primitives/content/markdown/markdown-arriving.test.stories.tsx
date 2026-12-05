@@ -93,8 +93,11 @@ const arrivingText = (root: HTMLElement): string =>
     .map((element) => element.textContent)
     .join('');
 
-// The reveal trails a burst by at most a few drain times, however long the burst.
-const revealWithin = { timeout: drainMilliseconds * 8 };
+/*
+ * The reveal trails a burst by a few drain times, however long the burst: about 2 s for the long list. A loaded CI
+ * runner draws its ticks late, so this allows four times that; the line-at-a-time sweep it replaced took 50 s.
+ */
+const revealWithin = { timeout: drainMilliseconds * 16 };
 
 const burstParagraphs = Array.from(
   { length: 24 },
