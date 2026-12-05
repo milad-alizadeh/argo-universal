@@ -12,7 +12,7 @@ import { appOrigin } from './app-protocol';
 import { reportWindowMinimized } from './window-minimized';
 import {
   readWindowState,
-  saveWindowState,
+  trackWindowState,
   windowBounds,
   windowStartUrl,
   type WindowState,
@@ -129,30 +129,13 @@ function bindNavigation(window: BrowserWindow, origin: string): void {
   );
 }
 
-function saveOnClose(
-  window: BrowserWindow,
-  stateFile: string,
-  origin: string,
-): void {
-  window.on('close', () => {
-    saveWindowState(
-      stateFile,
-      {
-        bounds: window.getNormalBounds(),
-        maximized: window.isMaximized(),
-      },
-      { url: window.webContents.getURL(), origin },
-    );
-  });
-}
-
 export function createWindow(url: string, options: WindowOptions): void {
   const stateFile = path.join(app.getPath('userData'), 'window-state.json');
   const saved = readWindowState(stateFile);
   const window = makeWindow(url, options, saved);
 
   restoreMaximized(window, saved);
-  saveOnClose(window, stateFile, options.origin);
+  trackWindowState(window, stateFile, options.origin);
   reportWindowMinimized(window);
   alignTrafficLights(window);
   bindNavigation(window, options.origin);

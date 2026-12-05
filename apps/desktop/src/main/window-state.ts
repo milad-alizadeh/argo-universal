@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { sessionRelaunchPath } from '@repo/contracts/session-route';
-import type { Rectangle } from 'electron';
+import type { Event, Rectangle } from 'electron';
 import { z } from 'zod';
 
 const rectangle = z.object({
@@ -79,6 +79,47 @@ function sessionRouteFromUrl(url: string, origin: string): string | undefined {
     target.pathname,
     target.searchParams.get('server'),
   );
+}
+
+type StateWindow = {
+  getNormalBounds(): Rectangle;
+  isMaximized(): boolean;
+  on(event: 'close', listener: () => void): void;
+  webContents: {
+    getURL(): string;
+    on(
+      event: 'did-navigate',
+      listener: (event: Event, url: string) => void,
+    ): void;
+    on(
+      event: 'did-navigate-in-page',
+      listener: (event: Event, url: string, isMainFrame: boolean) => void,
+    ): void;
+  };
+};
+
+export function trackWindowState(
+  window: StateWindow,
+  stateFile: string,
+  origin: string,
+): void {
+  const save = (url: string): void => {
+    saveWindowState(
+      stateFile,
+      {
+        bounds: window.getNormalBounds(),
+        maximized: window.isMaximized(),
+      },
+      { url, origin },
+    );
+  };
+
+  window.on('close', () => save(window.webContents.getURL()));
+  window.webContents.on('did-navigate', (_event, url) => save(url));
+  // Expo Router changes the web URL through browser history.
+  window.webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+    if (isMainFrame) save(url);
+  });
 }
 
 export function windowStartUrl(startUrl: string, saved?: WindowState): string {
