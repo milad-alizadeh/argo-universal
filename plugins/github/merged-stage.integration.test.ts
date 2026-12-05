@@ -5,6 +5,8 @@ import { changePull, idOf, openChanges, tick } from './journey-watch-fixture';
 
 const slow = 60_000;
 
+const redraw = { timeout: 20_000 };
+
 it(
   'shows a pull request merged on GitHub in the Changes, the Session row and a second App within one Slot tick',
   async () => {
@@ -21,13 +23,14 @@ it(
     changePull(run, 12, { state: 'closed', merged: true });
     await tick(run);
 
-    expect(await first.next()).toMatchObject([
-      { id: idOf(12), stage: 'merged' },
-    ]);
-    expect(await second.next()).toMatchObject([
-      { id: idOf(12), stage: 'merged' },
-    ]);
-    expect(await row.next()).toMatchObject([{ change: { stage: 'merged' } }]);
+    // A redraw can carry updated Checks or automation while the merge read is in flight.
+    const merged = [{ id: idOf(12), stage: 'merged' }];
+
+    await expect.poll(first.next, redraw).toMatchObject(merged);
+    await expect.poll(second.next, redraw).toMatchObject(merged);
+    await expect
+      .poll(row.next, redraw)
+      .toMatchObject([{ change: { stage: 'merged' } }]);
   },
   slow,
 );
