@@ -62,7 +62,7 @@ export { ProjectListScreen } from './screens/settings/projects/project-list-scre
 
 export { OpenLinkScreen } from './screens/open/open-link-screen';
 
-export { useDesktopNavigation } from './features/app-navigation';
+export { AppServerListeners } from './app-server-listeners';
 
 export { useScreenSight, useScreenSightEnabled } from './features/screen-sight';
 
@@ -114,8 +114,6 @@ export { useRememberShownPage } from './lib/product/navigation/shown-page';
 export { AppProviders } from './app-providers';
 
 export { PortalProvider } from '@repo/kit/primitives/overlays/portal';
-
-export { useNotifications } from './features/notifications';
 
 export { PluginDetailScreen } from './screens/plugins/$path/plugin-detail-screen';
 

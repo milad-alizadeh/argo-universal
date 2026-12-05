@@ -1,3 +1,3 @@
 export { useOpenLink } from './use-open-link';
 
-export { useDesktopNavigation } from './use-desktop-navigation';
+export { DesktopNavigationListener } from './desktop-navigation-listener';
