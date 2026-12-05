@@ -2,6 +2,7 @@ import type { ToolCallUpdate } from '@repo/contracts';
 import { recordedAcpContent } from '../../../../lib/product/acp-feed-content.mocks';
 import type { FeedGroup } from '../../view/feed-view';
 import type { OperationParams } from '../../view/operation-call';
+import { recordedClaudeOperationIdentity } from '../../view/operation-call.mocks';
 import { toFeedView } from '../../view/to-feed-view';
 import { mcpDetails } from '../tool-call-row/tool-call-row-fixtures';
 import { recordedToolCall } from '../tool-call.mocks';
@@ -135,6 +136,41 @@ export const parallelOperations = {
   group: operationGroup(
     [...parallelFeedCalls].sort((a, b) => a.position - b.position),
   ),
+  initialOpen: true,
+  renderActivity: renderOperationActivity,
+} satisfies OperationStoryArgs;
+
+function claudeCall(
+  id: string,
+  position: number,
+  params: OperationParams = {},
+): ToolCallUpdate {
+  return {
+    ...agentCall(id, position),
+    ...recordedClaudeOperationIdentity,
+    kind: 'other',
+    rawInput: { id, params },
+  };
+}
+
+export const claudeOperations = {
+  group: operationGroup([
+    claudeCall('session.feed', 0, {
+      sessionId: 'remote-session',
+      server: 'remote-server',
+      limit: 3,
+    }),
+    claudeCall('session.listSlashCommands', 1, { agent: 'codex-acp' }),
+    claudeCall('unknown.operation', 2),
+    {
+      ...claudeCall('session.new', 3, {
+        agent: 'codex-acp',
+        checkout: { type: 'worktree' },
+      }),
+      state: 'open',
+      status: 'in_progress',
+    },
+  ]),
   initialOpen: true,
   renderActivity: renderOperationActivity,
 } satisfies OperationStoryArgs;

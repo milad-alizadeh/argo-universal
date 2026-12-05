@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { toolCallFacts } from './feed-row-facts';
 import { call } from './feed-row-facts.mocks';
+import { recordedClaudeOperationIdentity } from './operation-call.mocks';
 import {
   operationRecords,
   presentCatalogOperation,
@@ -222,3 +223,89 @@ it('can name a Plugin call from the catalog without a matching Engine row', () =
     pluginLabel,
   );
 });
+
+it.each([
+  {
+    status: 'completed',
+    rawInput: {
+      id: 'session.feed',
+      params: {
+        sessionId: 'remote-session',
+        server: 'eb9ba1a2-9ad7-4c63-989e-6cd83ff22562',
+        limit: 3,
+      },
+    },
+    label: feedLabel,
+    icon: 'message',
+  },
+  {
+    status: 'completed',
+    rawInput: {
+      id: 'session.listSlashCommands',
+      params: { agent: 'codex-acp' },
+    },
+    label: 'List Slash commands',
+    icon: 'sparkle',
+  },
+  {
+    status: 'in_progress',
+    rawInput: {
+      id: 'session.new',
+      params: { agent: 'codex-acp', checkout: { type: 'worktree' } },
+    },
+    label: 'Start Session',
+    icon: 'new-session',
+  },
+  {
+    status: 'completed',
+    rawInput: {
+      id: 'session.new',
+      params: { agent: 'codex-acp', checkout: { type: 'worktree' } },
+    },
+    label: 'Start Session',
+    icon: 'new-session',
+  },
+  {
+    status: 'in_progress',
+    rawInput: undefined,
+    label: genericLabel,
+    icon: 'tool',
+  },
+  {
+    status: 'completed',
+    rawInput: { id: 'unknown.operation' },
+    label: genericLabel,
+    icon: 'tool',
+  },
+] as const)(
+  'presents Claude MCP calls as $label while $status',
+  ({ status, rawInput, label, icon }) => {
+    const row = call({
+      ...recordedClaudeOperationIdentity,
+      kind: 'other',
+      state: status === 'in_progress' ? 'open' : 'settled',
+      status,
+      rawInput,
+    });
+
+    expect(toolCallTitle(row)).toBe(label);
+    expect(toolCallFacts(row).operation?.icon).toBe(icon);
+  },
+);
+
+// codex-acp stores the normalized name and wraps its Operation input.
+it.each(['in_progress', 'completed'] as const)(
+  'presents the recorded Codex input while %s',
+  (status) => {
+    const row = call({
+      name: 'operation_run',
+      title: `${server}: operation_run`,
+      state: status === 'in_progress' ? 'open' : 'settled',
+      status,
+      rawInput: { ...wrapped, arguments: { id: 'agent.getUsage' } },
+    });
+
+    expect(toolCallTitle(row)).toBe('Read Usage limits');
+    expect(toolCallFacts(row).operation?.icon).toBe('agent');
+  },
+);
