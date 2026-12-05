@@ -176,20 +176,23 @@ function refetchesRestoredQueries(
 ): QueryPersister['persisterFn'] {
   return async (queryFn, context, query) => {
     let fetchedFromServer = false;
+
     const answer = await persisterFn(
       (request) => {
         fetchedFromServer = true;
+
         return queryFn(request);
       },
       context,
       query,
     );
-    if (fetchedFromServer) return answer;
 
-    // After the restore's own turn, which dates the query to when the Device kept it.
-    notifyManager.schedule(() => {
-      if (query.isStale()) query.fetch().catch(ignore);
-    });
+    if (!fetchedFromServer) {
+      // After the restore's own turn, which dates the query to when the Device kept it.
+      notifyManager.schedule(() => {
+        if (query.isStale()) query.fetch().catch(ignore);
+      });
+    }
 
     return answer;
   };

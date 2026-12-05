@@ -136,18 +136,25 @@ it.each([
   }
 
   const { queryClient, quit } = startApp('studio');
-  const queryFn = vi.fn(async () => serverTree);
+
+  const queryFn = vi.fn<() => Promise<typeof serverTree>>(
+    async () => serverTree,
+  );
+
   const observer = new QueryObserver(queryClient, {
     queryKey,
     queryFn,
     staleTime: 0,
   });
-  const seen = vi.fn();
-  const unsubscribe = observer.subscribe(({ data }) => seen(data));
+
+  const seen = new Set<string | undefined>();
+
+  const unsubscribe = observer.subscribe(({ data }) => seen.add(data?.root));
 
   try {
     await vi.advanceTimersByTimeAsync(idleObservationMs);
-    if (hasDeviceCopy) expect(seen).toHaveBeenCalledWith(deviceTree);
+
+    expect(seen.has(deviceTree.root)).toBe(hasDeviceCopy);
     expect(observer.getCurrentResult().data).toEqual(serverTree);
     expect(queryFn).toHaveBeenCalledTimes(1);
   } finally {
