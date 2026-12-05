@@ -19,7 +19,7 @@ function createNotification(event: NotificationEvent): Notification | null {
 
   try {
     return new Notification(event.title, {
-      body: notificationBody(event),
+      body: notificationBody(event.kind),
       tag: `${event.serverId}:${event.sessionId}`,
     });
   } catch {

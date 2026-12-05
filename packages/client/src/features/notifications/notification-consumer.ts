@@ -78,8 +78,10 @@ export class NotificationConsumer {
     if (this.scheduling.has(key)) return;
 
     const delivered = this.deliver(notification);
+
     if (typeof delivered === 'boolean') {
       if (delivered) this.shown(key, notification.id);
+
       return;
     }
 
@@ -87,6 +89,7 @@ export class NotificationConsumer {
     void delivered.then(
       (shown) => {
         this.scheduling.delete(key);
+
         if (shown) this.shown(key, notification.id);
       },
       () => this.scheduling.delete(key),

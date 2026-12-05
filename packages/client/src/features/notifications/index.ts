@@ -4,4 +4,4 @@ export { notificationSessionAt } from './session-at-path';
 
 export { useNotificationForeground } from './use-foreground';
 
-export { type PhoneNotificationPresenter } from './use-delivery';
+export { type PhoneNotificationPresenter } from './notification-delivery';

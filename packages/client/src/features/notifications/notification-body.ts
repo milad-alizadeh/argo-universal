@@ -1,4 +1,4 @@
 import type { NotificationEvent } from '@repo/contracts';
 
-export const notificationBody = (event: NotificationEvent): string =>
-  event.kind === 'turn_ended' ? 'Turn ended' : 'Needs your input';
+export const notificationBody = (kind: NotificationEvent['kind']): string =>
+  kind === 'turn_ended' ? 'Turn ended' : 'Needs your input';

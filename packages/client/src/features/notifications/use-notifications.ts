@@ -8,24 +8,8 @@ import {
 } from '#features/connection';
 import type { Navigate } from '#lib/product/navigation/navigation';
 import { NotificationConsumer } from './notification-consumer';
-import { supportsDesktopNotifications } from './show-desktop-notification';
-import {
-  type PhoneNotificationPresenter,
-  useNotificationDelivery,
-} from './use-delivery';
-
-function useConsumer(
-  navigate: Navigate,
-  presentOnPhone?: PhoneNotificationPresenter,
-): NotificationConsumer {
-  const client = useTRPCClient();
-  const deliver = useNotificationDelivery(navigate, presentOnPhone);
-
-  return useMemo(
-    () => new NotificationConsumer(client, deliver),
-    [client, deliver],
-  );
-}
+import type { PhoneNotificationPresenter } from './notification-delivery';
+import { useNotificationDelivery } from './use-delivery';
 
 function useConsumerLifetime(consumer: NotificationConsumer): void {
   useEffect(() => {
@@ -40,14 +24,18 @@ export function useNotifications(
   navigate: Navigate,
   presentOnPhone?: PhoneNotificationPresenter,
 ): void {
-  const consumer = useConsumer(navigate, presentOnPhone);
+  const client = useTRPCClient();
+  const { show, supported } = useNotificationDelivery(navigate, presentOnPhone);
+
+  const consumer = useMemo(
+    () => new NotificationConsumer(client, show),
+    [client, show],
+  );
+
   useConsumerLifetime(consumer);
   useConnectionLifetime(consumer);
   useReportedAttention(consumer, sessionId);
-  useNotificationEvents(
-    consumer,
-    presentOnPhone !== undefined || supportsDesktopNotifications(),
-  );
+  useNotificationEvents(consumer, supported);
 }
 
 function useConnectionLifetime(consumer: NotificationConsumer): void {

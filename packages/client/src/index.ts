@@ -1,4 +1,5 @@
 export type { PhoneNotificationPresenter } from './features/notifications';
+
 export type { DesktopBridge } from '@repo/contracts';
 
 export { useConnection } from '#features/connection';

@@ -1,32 +1,34 @@
-import type { NotificationEvent } from '@repo/contracts';
 import { useCallback, useEffect, useRef } from 'react';
-import { type Navigate, sessionHref } from '#lib/product/navigation/navigation';
+import type { Navigate } from '#lib/product/navigation/navigation';
 import { useServerScope } from '#lib/product/server-scope';
-import { notificationBody } from './notification-body';
-import { showDesktopNotification } from './show-desktop-notification';
-
-export type PhoneNotificationPresenter = (
-  event: NotificationEvent,
-  serverId: string,
-  body: string,
-) => Promise<boolean>;
+import {
+  presentNotification,
+  supportsNotificationDelivery,
+  type NotificationDelivery,
+  type PhoneNotificationPresenter,
+} from './notification-delivery';
 
 export function useNotificationDelivery(
   navigate: Navigate,
   presentOnPhone?: PhoneNotificationPresenter,
-): (event: NotificationEvent) => boolean | Promise<boolean> {
-  const { id: serverId } = useServerScope();
+): NotificationDelivery {
+  const { id: serverHandle } = useServerScope();
   const open = useRef(navigate);
+
   useEffect(() => {
     open.current = navigate;
   }, [navigate]);
 
-  return useCallback(
+  const show = useCallback<NotificationDelivery['show']>(
     (event) =>
-      presentOnPhone?.(event, serverId, notificationBody(event)) ??
-      showDesktopNotification(event, (id) =>
-        open.current(sessionHref(id, serverId)),
-      ),
-    [presentOnPhone, serverId],
+      presentNotification({
+        event,
+        serverHandle,
+        navigate: (href) => open.current(href),
+        presentOnPhone,
+      }),
+    [presentOnPhone, serverHandle],
   );
+
+  return { supported: supportsNotificationDelivery(presentOnPhone), show };
 }

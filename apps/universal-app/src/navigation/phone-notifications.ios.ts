@@ -16,6 +16,7 @@ let permission: Promise<boolean> | undefined;
 
 async function canNotify(): Promise<boolean> {
   const status = await Notifications.getPermissionsAsync();
+
   if (status.granted || !status.canAskAgain) return status.granted;
 
   return (
@@ -29,22 +30,25 @@ function allowed(): Promise<boolean> {
   permission ??= canNotify().finally(() => {
     permission = undefined;
   });
+
   return permission;
 }
 
-const presentOnPhone: PhoneNotificationPresenter = async (
-  event,
-  serverId,
+const presentOnPhone: PhoneNotificationPresenter = async ({
+  id,
+  title,
   body,
-) => {
+  serverHandle,
+  sessionId,
+}) => {
   if (!(await allowed())) return false;
 
   await Notifications.scheduleNotificationAsync({
-    identifier: `${serverId}:${event.id}`,
+    identifier: `${serverHandle}:${id}`,
     content: {
-      title: event.title,
+      title,
       body,
-      data: { argoSessionId: event.sessionId, argoServerId: serverId },
+      data: { argoSessionId: sessionId, argoServerId: serverHandle },
     },
     trigger: null,
   });
@@ -55,6 +59,7 @@ const presentOnPhone: PhoneNotificationPresenter = async (
 function openNotification(response: Notifications.NotificationResponse): void {
   const { argoSessionId, argoServerId } =
     response.notification.request.content.data ?? {};
+
   if (typeof argoSessionId !== 'string' || typeof argoServerId !== 'string')
     return;
 
@@ -64,12 +69,15 @@ function openNotification(response: Notifications.NotificationResponse): void {
 
 export function usePhoneNotifications(): PhoneNotificationPresenter {
   const ready = Boolean(useRootNavigationState()?.key);
+
   useEffect(() => {
     if (!ready) return;
 
     const subscription =
       Notifications.addNotificationResponseReceivedListener(openNotification);
+
     const last = Notifications.getLastNotificationResponse();
+
     if (last) openNotification(last);
 
     return (): void => subscription.remove();
