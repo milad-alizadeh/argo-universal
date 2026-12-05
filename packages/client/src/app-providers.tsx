@@ -21,6 +21,7 @@ import {
   useRememberConnected,
   useServerConnections,
 } from '#features/servers';
+import { FollowUpDismissalProvider } from './features/composer/stores/follow-up-dismissal';
 import { PairedOperationRelay } from './features/servers/paired-operation-relay';
 import { usePairedServerNames } from './features/servers/paired-server-names';
 import { AnotherServer, LookedAtServer } from './looked-at-server';
@@ -49,13 +50,15 @@ export function AppProviders(props: AppProvidersProps): React.JSX.Element {
   );
 
   return (
-    <AppServers
-      store={store}
-      openServer={props.openServer}
-      onShowSessions={props.onShowSessions}
-    >
-      {props.children}
-    </AppServers>
+    <FollowUpDismissalProvider>
+      <AppServers
+        store={store}
+        openServer={props.openServer}
+        onShowSessions={props.onShowSessions}
+      >
+        {props.children}
+      </AppServers>
+    </FollowUpDismissalProvider>
   );
 }
 

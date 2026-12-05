@@ -1,4 +1,6 @@
+import { renderCounter } from '@repo/kit/mocks/render-counts';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { Profiler } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import {
   guideHref,
@@ -12,7 +14,11 @@ import {
   mockSessionRowRequests,
   SessionRowProvidersMock,
 } from './app-providers-row-items.mocks';
-import { ConnectionMock, NoServerMock } from './app-providers.mocks';
+import {
+  ConnectionMock,
+  FollowUpDismissalMock,
+  NoServerMock,
+} from './app-providers.mocks';
 import {
   mockWebSocket,
   pairedComputerName,
@@ -258,3 +264,83 @@ function unavailablePreview(kind: 'null' | 'error'): Story {
 export const NullPreviewKeepsTheUrl = unavailablePreview('null');
 
 export const FailedPreviewKeepsTheUrl = unavailablePreview('error');
+
+const localServerScope = 'Looking at: server-device';
+
+const dismissSuggestion = 'Dismiss the suggestion';
+
+export const DismissalBelongsToItsServer: Story = {
+  beforeEach: keepPairedServer,
+  render: () => <FollowUpDismissalMock />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: dismissSuggestion }),
+    );
+    await expect(canvas.getByText('Dismissed')).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Switch to studio-key' }),
+    );
+    await expect(
+      await canvas.findByText('Looking at: studio-key'),
+    ).toBeVisible();
+    await expect(canvas.getByText('Offered')).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Switch to server-device' }),
+    );
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+    await expect(canvas.getByText('Dismissed')).toBeVisible();
+  },
+};
+
+export const ForgetsTheOldestDismissal: Story = {
+  render: () => <FollowUpDismissalMock />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+
+    const dismiss = canvas.getByRole('button', {
+      name: dismissSuggestion,
+    });
+
+    const next = canvas.getByRole('button', { name: 'Visit next Session' });
+
+    await userEvent.click(dismiss);
+
+    for (let index = 0; index < 20; index += 1) {
+      await userEvent.click(next);
+      await expect(canvas.getByText('Offered')).toBeVisible();
+      await userEvent.click(dismiss);
+    }
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Return to first Session' }),
+    );
+    await expect(canvas.getByText('Offered')).toBeVisible();
+  },
+};
+
+const dismissalRenders = renderCounter('follow-up dismissal');
+
+export const DismissalDoesNotRedrawAnotherSession: Story = {
+  render: () => (
+    <Profiler id={dismissalRenders.id} onRender={dismissalRenders.onRender}>
+      <FollowUpDismissalMock observeOther />
+    </Profiler>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(
+      await canvas.findByText('Other Session offers its suggestion'),
+    ).toBeVisible();
+
+    const counts = await dismissalRenders.during(canvasElement, async () => {
+      await userEvent.click(
+        canvas.getByRole('button', { name: dismissSuggestion }),
+      );
+      await expect(canvas.getByText('Dismissed')).toBeVisible();
+    });
+
+    await expect(counts.OtherSessionDismissal).toBeUndefined();
+  },
+};
