@@ -7,7 +7,7 @@ import { settleLayout } from '#mocks/story-layout';
 import { Button } from '#primitives/actions/button';
 import { Text } from '#primitives/content/text';
 import { useStackPush, withStack } from '#story-stack';
-import { usePageFocused } from './use-shown-page';
+import { RetainedPageVisibility, usePageFocused } from './use-shown-page';
 
 function Probe({ name }: { name: string }): ReactElement {
   return <Text testID={name}>{usePageFocused() ? 'focused' : 'behind'}</Text>;
@@ -38,15 +38,17 @@ function Detail(): ReactElement {
 const meta = {
   title: 'Tests/UseShownPage',
   component: Root,
-  decorators: [withStack({ detail: Detail })],
 } satisfies Meta<typeof Root>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const stack = [withStack({ detail: Detail })];
+
 // React Navigation warns about `isFocused()` once per page load, so this story comes first: a later story would find it already spent.
 export const AskingForFocusDoesNotWarnWhileRendering: Story = {
+  decorators: stack,
   beforeEach: async () => {
     await settleLayout('wide');
     const warn = spyOn(console, 'warn');
@@ -65,6 +67,7 @@ export const AskingForFocusDoesNotWarnWhileRendering: Story = {
 
 // A page its stack keeps behind the shown one is not focused, and is again when the shown one goes.
 export const AStackedPageIsNotFocused: Story = {
+  decorators: stack,
   beforeEach: () => settleLayout('wide'),
   play: async ({ canvas, userEvent }) => {
     await waitFor(() =>
@@ -86,5 +89,25 @@ export const AStackedPageIsNotFocused: Story = {
       expect(canvas.getByTestId('root')).toHaveTextContent('focused'),
     );
     await expect(canvas.queryByTestId('detail')).toBeNull();
+  },
+};
+
+export const APreviewWithoutANavigatorIsFocused: Story = {
+  render: () => <Probe name="preview" />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByTestId('preview')).toHaveTextContent('focused');
+  },
+};
+
+export const AHiddenRetainedPageIsNotFocused: Story = {
+  render: () => (
+    <RetainedPageVisibility value={false}>
+      <Probe name="retained-page" />
+    </RetainedPageVisibility>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByTestId('retained-page')).toHaveTextContent(
+      'behind',
+    );
   },
 };

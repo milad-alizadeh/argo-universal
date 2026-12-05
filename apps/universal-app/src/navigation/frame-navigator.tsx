@@ -12,7 +12,6 @@ import {
 } from '@repo/client';
 import { useSizeClass } from '@repo/client/size-class';
 import { SectionModalPage } from '@repo/kit/primitives/scaffolds/section-modal';
-import { SectionBackdropVisibility } from '@repo/kit/use-shown-page';
 import { Drawer, useDrawerStatus } from 'expo-router/drawer';
 import type { DrawerNavigationOptions } from 'expo-router/drawer';
 import { CommonActions } from 'expo-router/react-navigation';
@@ -28,6 +27,7 @@ import {
 import {
   FramePresentationContext,
   modalSectionOf,
+  SectionBackdropVisibility,
   useFramePresentation,
   type FramePresentation,
   type ModalSection,

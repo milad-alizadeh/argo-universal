@@ -1,10 +1,13 @@
 import { ScreenBesideList, PhoneConnectionBanner } from '@repo/client';
 import { useWide } from '@repo/client/size-class';
+import { ModalBackdropPage } from '@repo/kit/use-shown-page';
 import type { Stack } from 'expo-router';
 import { useAnimatedHeaderHeight } from 'expo-router/native-stack';
+import { useNavigationState } from 'expo-router/react-navigation';
 import type * as React from 'react';
-import type { ComponentProps } from 'react';
+import { use, type ComponentProps, type PropsWithChildren } from 'react';
 import { View } from 'react-native';
+import { SectionBackdropVisibility } from './frame-presentation';
 import { RepairDeepLinkStack } from './repair-deep-link-stack';
 import { ReturnToOrigin } from './return-destination';
 
@@ -44,6 +47,21 @@ function NarrowReturn(): React.JSX.Element | null {
   return useWide() ? null : <ReturnToOrigin />;
 }
 
+// Select the top route from this stack, even when its parent drawer has switched to Settings.
+function BackdropPage({
+  routeKey,
+  children,
+}: PropsWithChildren<{ routeKey: string }>): React.JSX.Element {
+  const backdrop = use(SectionBackdropVisibility);
+  const top = useNavigationState((state) => state.routes[state.index]?.key);
+
+  return (
+    <ModalBackdropPage value={backdrop && routeKey === top}>
+      {children}
+    </ModalBackdropPage>
+  );
+}
+
 // The screen keeps its place in the tree at every width.
 function layout(
   { children, options, route }: Parameters<ScreenLayout>[0],
@@ -51,9 +69,11 @@ function layout(
 ): React.JSX.Element {
   return (
     <View className="flex-1">
-      <ScreenBesideList value={!nestedScreen(route)}>
-        {children}
-      </ScreenBesideList>
+      <BackdropPage routeKey={route.key}>
+        <ScreenBesideList value={!nestedScreen(route)}>
+          {children}
+        </ScreenBesideList>
+      </BackdropPage>
       <NarrowBanner
         overHeader={options.headerTransparent === true}
         allServers={allServers}
