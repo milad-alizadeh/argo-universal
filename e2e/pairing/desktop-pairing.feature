@@ -21,6 +21,11 @@ Feature: Desktop pairing
       | row          |
       | Add a Server |
 
+  Scenario: Switching Servers keeps New Session open
+    When I open "Add a Server" from the desktop Servers page
+    And I can pair with a second Server by address after a connection failure
+    Then I can choose each Server's Project after switching Servers in New Session
+
   Scenario Outline: Opening Sessions on two Servers preserves the Feed across <action>
     Given a Session named "Plan the release"
     And a second Server with a Session named "Check the Mac mini"

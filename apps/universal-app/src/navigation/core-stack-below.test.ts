@@ -38,6 +38,15 @@ describe('repairedCoreRoutes', () => {
     expect(repairedCoreRoutes({ routes, routeNames }, 'page')).toBeUndefined();
   });
 
+  it('leaves a Sessions stack whose root already has no params', () => {
+    const name = '[id]';
+    const routes = [root, { key: 'new', name, params: { id: 'new' } }];
+
+    expect(
+      repairedCoreRoutes({ routes, routeNames: ['index', name] }, 'new'),
+    ).toBeUndefined();
+  });
+
   it('leaves a list opened over the root, as a wide window does', () => {
     const routes = [root, { key: 'list', name: list }];
 
