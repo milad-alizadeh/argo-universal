@@ -1,6 +1,7 @@
 import {
   NotificationPushRoute,
   notificationSessionAt,
+  notificationTapRoute,
   sessionHref,
   useAppServers,
 } from '@repo/client';
@@ -22,20 +23,13 @@ const routeOf = (notification: Notification): Push | undefined => {
   return NotificationPushRoute.safeParse(data).data;
 };
 
-const tappedRoute = (notification: Notification): Push | undefined => {
-  const route = routeOf(notification);
-  if (route) return route;
-  // A local notification delivered by the previous App still opens its Session.
-  if (notification.request.trigger !== null) return undefined;
-
-  const { argoSessionId, argoServerId } =
-    notification.request.content.data ?? {};
-  return NotificationPushRoute.safeParse({
-    argoSessionId,
-    argoServerId,
-    argoNotificationId: notification.request.identifier,
-  }).data;
-};
+function legacyIdentifier({ request }: Notification): string | undefined {
+  // Expo iOS serializes the nil trigger used for immediate local alerts as unknown.
+  const trigger = request.trigger;
+  return !trigger || ('type' in trigger && trigger.type === 'unknown')
+    ? request.identifier
+    : undefined;
+}
 
 const seen = new Set<string>();
 const foregroundNotificationLimit = 256;
@@ -79,9 +73,14 @@ export function useNotificationResponses(enabled: boolean): void {
   const open = useEffectEvent(
     (response: Notifications.NotificationResponse): void => {
       Notifications.clearLastNotificationResponse();
-      const route = tappedRoute(response.notification);
+      const { notification } = response;
+      const route = notificationTapRoute(
+        notification.request.content.data,
+        servers,
+        legacyIdentifier(notification),
+      );
 
-      if (route && servers.some(({ id }) => id === route.argoServerId))
+      if (route)
         router.navigate(
           sessionHref(
             route.argoSessionId,

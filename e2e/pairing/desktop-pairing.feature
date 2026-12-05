@@ -89,6 +89,21 @@ Feature: Desktop pairing
     When I open the Session "Remote completion" in the second Server's tab
     Then the Dock badge is ""
 
+  @needs-focus
+  Scenario: An Input notification opens the exact request on the paired Server
+    Given a wide Frame
+    And Agent 2 asks permission to edit README.md
+    And the desktop Notification API is recorded
+    When I pair with the second Server from the desktop Servers page
+    And I show This computer's Sessions from its Server page
+    And Agent 2 starts "Remote permission notification" on the second Server
+    Then the desktop records 1 notifications saying "Needs your input"
+    When I click the foreground desktop notification
+    Then the desktop notification opens its Session in the foreground
+    And the Session URL names the second Server
+    And the Session URL names the notification's Input request
+    And the Permission request "Edit README.md" opens over the Composer
+
   Scenario: Opening a Started Session from the Feed reaches its paired Server
     Given Agent 1 delegates to a paired Server
     When I pair with the second Server from the desktop Servers page

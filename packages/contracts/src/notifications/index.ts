@@ -69,3 +69,32 @@ export const NotificationPushRegistration = z.strictObject({
 });
 
 export const needsInputNotificationChannel = 'needs-input';
+
+const LegacyPushRoute = NotificationPushRoute.pick({
+  argoServerId: true,
+  argoSessionId: true,
+});
+
+// A cold or warm tap can open only a Server this App already paired with.
+export function notificationTapRoute(
+  payload: unknown,
+  servers: readonly { id: string }[],
+  legacyIdentifier?: string,
+): NotificationPushRoute | undefined {
+  const route =
+    NotificationPushRoute.safeParse(payload).data ??
+    legacyTapRoute(payload, legacyIdentifier);
+
+  return route && servers.some(({ id }) => id === route.argoServerId)
+    ? route
+    : undefined;
+}
+
+function legacyTapRoute(
+  payload: unknown,
+  identifier: string | undefined,
+): NotificationPushRoute | undefined {
+  if (!identifier) return undefined;
+  const legacy = LegacyPushRoute.safeParse(payload).data;
+  return legacy ? { ...legacy, argoNotificationId: identifier } : undefined;
+}

@@ -1,5 +1,6 @@
 import { scenarios } from '@repo/mocks/agent/scenarios';
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { z } from 'zod';
 import { startAcpEngine } from '#mocks/acp-engine';
 import { connectAsDevice, keepDeviceApp } from '#mocks/engine-channel';
 import { connectNotificationApp } from '#mocks/notification-app';
@@ -15,9 +16,12 @@ async function pairPhone(host: Host) {
 }
 
 function observeExpo(
-  response = () => Response.json({ data: { status: 'ok', id: 'expo-ticket' } }),
+  response: (init: RequestInit | undefined) => Response = () =>
+    Response.json({ data: { status: 'ok', id: 'expo-ticket' } }),
 ) {
-  const send = vi.fn<typeof globalThis.fetch>(async () => response());
+  const send = vi.fn<typeof globalThis.fetch>(async (_input, init) =>
+    response(init),
+  );
   const fetch = globalThis.fetch;
   vi.stubGlobal('fetch', (...args: Parameters<typeof globalThis.fetch>) =>
     args[0] === pushUrl ? send(...args) : fetch(...args),
@@ -133,4 +137,105 @@ it('refuses a registration without a paired phone identity', async () => {
   await expect(
     caller.notifications.setPushRegistration.mutate({ token: testToken }),
   ).rejects.toMatchObject({ data: { code: 'FORBIDDEN' } });
+});
+
+const otherToken = 'ExpoPushToken[other-phone]';
+const replacementToken = 'ExpoPushToken[refreshed-phone]';
+
+async function optedInPhone(
+  host: Host,
+  token: string,
+): Promise<Awaited<ReturnType<typeof pairPhone>>> {
+  const phone = await pairPhone(host);
+  await phone.caller.notifications.setPushRegistration.mutate({ token });
+  return phone;
+}
+
+const SentPush = z.object({
+  to: z.string(),
+  data: z.object({ argoRequestId: z.string() }),
+});
+
+const sentPush = (init: RequestInit | undefined): z.infer<typeof SentPush> =>
+  SentPush.parse(JSON.parse(String(init?.body)));
+
+const recipients = (send: ReturnType<typeof observeExpo>): string[] =>
+  send.mock.calls.map(([, init]) => sentPush(init).to);
+
+it.each(['refreshes', 'opts out', 'unpairs'] as const)(
+  'keeps another Device eligible when a phone %s',
+  async (change) => {
+    const host = await startAcpEngine(scenarios.elicitation);
+    const phone = await optedInPhone(host, testToken);
+    await optedInPhone(host, otherToken);
+
+    if (change === 'unpairs')
+      await host.caller.devices.unpair({ deviceId: phone.deviceId });
+    else
+      await phone.caller.notifications.setPushRegistration.mutate({
+        token: change === 'refreshes' ? replacementToken : null,
+      });
+
+    const send = observeExpo();
+    await host.caller.session.prompt({
+      sessionId: 'session-1',
+      prompt: [{ type: 'text', text: 'Check both Device registrations' }],
+    });
+
+    await expect.poll(() => recipients(send)).toContain(otherToken);
+    // The writer committed the changed registration before the request began.
+    // Observe two send intervals to detect a second, stale recipient.
+    await new Promise<void>((resolve) => setTimeout(resolve, 100));
+    expect(recipients(send).sort()).toEqual(
+      (change === 'refreshes'
+        ? [otherToken, replacementToken]
+        : [otherToken]
+      ).sort(),
+    );
+  },
+);
+
+it('retires an Expo-rejected token and continues to alert the other Device', async () => {
+  const host = await startAcpEngine(scenarios['successive-input']);
+  await optedInPhone(host, testToken);
+  await optedInPhone(host, otherToken);
+  const desktop = connectNotificationApp(host.url);
+  await desktop.ready;
+
+  const send = observeExpo((init) =>
+    Response.json({
+      data:
+        sentPush(init).to === testToken
+          ? { status: 'error', details: { error: 'DeviceNotRegistered' } }
+          : { status: 'ok', id: 'other-ticket' },
+    }),
+  );
+
+  await host.caller.session.prompt({
+    sessionId: 'session-1',
+    prompt: [{ type: 'text', text: 'Ask two distinct Questions' }],
+  });
+  await expect.poll(() => recipients(send)).toEqual([testToken, otherToken]);
+
+  const request = desktop.notifications[0];
+  if (request?.kind !== 'input_requested')
+    throw new Error('Expected an Input request');
+  await host.caller.session.answerElicitation({
+    sessionId: request.sessionId,
+    requestId: request.requestId,
+    action: 'decline',
+  });
+
+  await expect
+    .poll(() => recipients(send))
+    .toEqual([testToken, otherToken, otherToken]);
+
+  const requests = send.mock.calls.map(
+    ([, init]) => sentPush(init).data.argoRequestId,
+  );
+  expect(requests[0]).toBe(requests[1]);
+  expect(requests[2]).not.toBe(requests[1]);
+  expect(JSON.stringify(await host.caller.devices.list())).not.toContain(
+    otherToken,
+  );
 });

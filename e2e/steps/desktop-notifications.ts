@@ -99,6 +99,21 @@ Then(
 );
 
 Then(
+  "the Session URL names the notification's Input request",
+  async ({ page }): Promise<void> => {
+    const [notice] = await page.evaluate(
+      () => globalThis.notificationProbe.records,
+    );
+    const request = notice?.tag?.split(':').slice(2).join(':');
+
+    if (!request) throw new Error('Expected an Input request notification');
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get('request') === request,
+    );
+  },
+);
+
+Then(
   'there is no additional desktop notification',
   async ({ page }): Promise<void> => {
     expect(

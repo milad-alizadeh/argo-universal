@@ -11,6 +11,7 @@ export type { DesktopBridge } from '@repo/contracts';
 export {
   needsInputNotificationChannel,
   NotificationPushRoute,
+  notificationTapRoute,
 } from '@repo/contracts';
 
 export { useConnection } from '#features/connection';

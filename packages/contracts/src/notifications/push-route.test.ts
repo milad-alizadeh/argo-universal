@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { NotificationPushRoute } from './index';
+import { notificationTapRoute, NotificationPushRoute } from './index';
 
 it('accepts only routing references in a push payload', () => {
   const route = {
@@ -25,4 +25,25 @@ it('accepts only routing references in a push payload', () => {
   expect(
     NotificationPushRoute.safeParse({ ...route, action: 'allow' }).success,
   ).toBe(false);
+});
+
+it('routes a tap only to a paired Server and accepts old data only from a legacy local alert', () => {
+  const server = { id: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' };
+  const legacy = { argoServerId: server.id, argoSessionId: 'session-id' };
+  const remote = {
+    ...legacy,
+    argoNotificationId: 'new-alert',
+    argoRequestId: 'request-id',
+  };
+
+  expect(notificationTapRoute(remote, [])).toBeUndefined();
+  expect(notificationTapRoute(remote, [server])).toEqual(remote);
+  expect(notificationTapRoute(legacy, [server])).toBeUndefined();
+  expect(notificationTapRoute(legacy, [server], 'old-alert')).toEqual({
+    ...legacy,
+    argoNotificationId: 'old-alert',
+  });
+  expect(
+    notificationTapRoute({ ...legacy, action: 'allow' }, [server], 'old-alert'),
+  ).toBeUndefined();
 });
