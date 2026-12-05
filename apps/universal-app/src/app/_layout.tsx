@@ -31,7 +31,7 @@ import {
 } from '@/lib/voice-glow-benchmark';
 import { useWindowBackground } from '@/lib/window-background';
 import { RootNavigationHost } from '@/navigation/root-navigation-host';
-import { rememberSessionRoute } from '@/navigation/session-relaunch';
+import { sessionRelaunch } from '@/navigation/session-relaunch';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -137,7 +137,7 @@ function RootNavigator(): React.JSX.Element {
 function SessionRelaunchRecorder(): null {
   const href = useUnstableGlobalHref();
   useEffect(() => {
-    if (href) void rememberSessionRoute(href).catch(() => undefined);
+    if (href) void sessionRelaunch.remember(href).catch(() => {});
   }, [href]);
 
   return null;
