@@ -6,6 +6,7 @@ import {
   type InfiniteData,
   onlineManager,
   QueryClient,
+  QueryObserver,
 } from '@tanstack/react-query';
 import { createTRPCClient } from '@trpc/client';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
@@ -117,6 +118,43 @@ const sessionListKey = (app: StartedApp): readonly unknown[] =>
 const heldFeed = mergeNewestPage(emptyFeed, page(rows, 9));
 
 const tree = { pluginId: 'tracker', path: '/', pageState: {} };
+
+const idleObservationMs = 100;
+
+it.each([
+  { source: 'a cold open', hasDeviceCopy: false },
+  { source: 'a stale Device copy', hasDeviceCopy: true },
+])('fetches a Plugin page once after $source', async ({ hasDeviceCopy }) => {
+  const queryKey = treeKey('studio', tree);
+  const deviceTree = { root: 'kept tree' };
+  const serverTree = { root: 'current tree' };
+
+  if (hasDeviceCopy) {
+    const first = startApp('studio');
+    first.queryClient.setQueryData(queryKey, deviceTree);
+    await first.quit();
+  }
+
+  const { queryClient, quit } = startApp('studio');
+  const queryFn = vi.fn(async () => serverTree);
+  const observer = new QueryObserver(queryClient, {
+    queryKey,
+    queryFn,
+    staleTime: 0,
+  });
+  const seen = vi.fn();
+  const unsubscribe = observer.subscribe(({ data }) => seen(data));
+
+  try {
+    await vi.advanceTimersByTimeAsync(idleObservationMs);
+    if (hasDeviceCopy) expect(seen).toHaveBeenCalledWith(deviceTree);
+    expect(observer.getCurrentResult().data).toEqual(serverTree);
+    expect(queryFn).toHaveBeenCalledTimes(1);
+  } finally {
+    unsubscribe();
+    await quit();
+  }
+});
 
 const keysOf = async (serverId: string): Promise<string[]> =>
   (await AsyncStorage.getAllKeys()).filter((key) =>
