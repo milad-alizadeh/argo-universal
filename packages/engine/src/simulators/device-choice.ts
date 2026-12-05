@@ -15,6 +15,30 @@ interface Choice {
   claimed: () => Promise<string | undefined>;
 }
 
+// Whether another Checkout leases the device.
+async function leasedElsewhere(
+  pool: DevicePool,
+  checkout: RunCheckout,
+  udid: string,
+): Promise<boolean> {
+  const holder = await pool.holder(udid);
+
+  return holder !== undefined && holderKey(holder) !== holderKey(checkout);
+}
+
+// The device a Checkout shows stays, unless it is a pool device the Checkout no longer leases.
+async function stillMine(
+  pool: DevicePool,
+  checkout: RunCheckout,
+  udid: string,
+): Promise<boolean> {
+  const holder = await pool.holder(udid);
+
+  if (holder) return holderKey(holder) === holderKey(checkout);
+
+  return !(await pool.owns(udid));
+}
+
 /*
  * The device a Checkout opens (ADR-0074). A named device opens unless another Checkout leases it. Otherwise the device it
  * already shows, unless that is a pool device it no longer leases; otherwise the pool lends one, which is the one it leases when
@@ -36,21 +60,11 @@ export async function chooseDevice({
       remembered: selected ?? (await claimed()),
     });
 
-  const mine = holderKey(checkout);
-
-  const usable = async (udid: string): Promise<boolean> => {
-    const holder = await pool.holder(udid);
-
-    if (holder) return holderKey(holder) === mine;
-
-    return !(await pool.owns(udid));
-  };
-
   if (named !== undefined) {
     if (!listed.some(({ udid }) => udid === named))
       return deviceToOpen(listed, { named });
 
-    if (!(await usable(named)))
+    if (await leasedElsewhere(pool, checkout, named))
       throw refusal('Another Checkout leases that device. Pick another one.');
 
     return named;
@@ -59,7 +73,7 @@ export async function chooseDevice({
   if (
     selected &&
     listed.some(({ udid }) => udid === selected) &&
-    (await usable(selected))
+    (await stillMine(pool, checkout, selected))
   )
     return selected;
 

@@ -282,12 +282,18 @@ export class SimulatorPool implements DevicePool {
       limits: this.settings,
     });
 
-    const removed = new Set(plan.remove);
+    // One device that fails leaves the others to their plan; the next sweep tries it again.
+    const removed = new Set<string>();
 
     await Promise.all([
-      ...plan.remove.map((udid) => host.remove(udid)),
-      ...plan.shutdown.map((udid) => host.shutdown(udid)),
-      ...plan.boot.map((udid) => host.boot(udid)),
+      ...plan.remove.map((udid) =>
+        host.remove(udid).then(
+          () => removed.add(udid),
+          () => void 0,
+        ),
+      ),
+      ...plan.shutdown.map((udid) => host.shutdown(udid).catch(() => void 0)),
+      ...plan.boot.map((udid) => host.boot(udid).catch(() => void 0)),
     ]);
 
     record.devices = record.devices.filter(({ udid }) => !removed.has(udid));

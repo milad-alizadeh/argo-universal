@@ -262,3 +262,31 @@ it('lends one device per Checkout when two lease at once', async () => {
 
   expect(a).not.toBe(b);
 });
+
+it('keeps planning the other devices when one fails', async () => {
+  const mac = fakeMac();
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    settings: { spares: 0, keep: 0 },
+  });
+
+  await pool.lease(first);
+  await pool.lease(second);
+
+  const remove = mac.host.remove;
+
+  mac.host.remove = async (udid): Promise<void> => {
+    if (udid === 'NEW1') throw new Error('busy');
+
+    await remove(udid);
+  };
+
+  await pool.release(first);
+  await pool.release(second);
+  await pool.sweep();
+
+  expect(await pool.owns('NEW1')).toBe(true);
+  expect(await pool.owns('NEW2')).toBe(false);
+});

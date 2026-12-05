@@ -131,3 +131,19 @@ it('lends the same device to each lease call and leaves the viewer closed', asyn
     phase: null,
   });
 });
+
+it('opens a named pool device no Checkout leases', async () => {
+  const { simulators } = setup();
+
+  await simulators.select(mine, { udid: ipad.udid });
+
+  expect((await simulators.status(mine)).selected).toBe(ipad.udid);
+});
+
+it('boots a leased device before it hands out its UDID', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.leases.lease(mine);
+
+  expect(fake.calls).toContain(`boot ${secondIphone.udid}`);
+});

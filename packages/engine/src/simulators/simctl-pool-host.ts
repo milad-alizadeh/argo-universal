@@ -100,6 +100,9 @@ export const simctlPoolHost: PoolHost = {
       return;
     }
 
+    // A spare the pool booted may still be booting; its apps can be listed once it is up.
+    await simctl('bootstatus', udid);
+
     for (const bundleId of await userApps(udid)) {
       // An app that is not running is already as wanted.
       await simctl('terminate', udid, bundleId).catch(() => void 0);
@@ -108,7 +111,7 @@ export const simctlPoolHost: PoolHost = {
   },
 };
 
-const Record = z.object({
+const StoredRecord = z.object({
   devices: z.array(z.object({ udid: z.string(), name: z.string() })),
   leases: z.array(
     z.object({
@@ -148,7 +151,7 @@ export class FilePoolRegistry implements PoolRegistry {
   public async read(): Promise<PoolRecord> {
     const text = await readFile(this.path, 'utf8').catch(missing);
 
-    return text === null ? emptyRecord() : Record.parse(JSON.parse(text));
+    return text === null ? emptyRecord() : StoredRecord.parse(JSON.parse(text));
   }
 
   public async write(record: PoolRecord): Promise<void> {

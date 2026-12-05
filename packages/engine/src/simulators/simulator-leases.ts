@@ -13,7 +13,7 @@ const firstSweepMs = 30_000;
 // Closes a Checkout's viewer and forgets its device.
 type CloseViewer = (checkout: RunCheckout, state: CheckoutSimulator) => void;
 
-type LeaseInput = Pick<SimulatorsInput, 'pool' | 'sweepMs' | 'apps'>;
+type LeaseInput = Pick<SimulatorsInput, 'pool' | 'sweepMs' | 'apps' | 'host'>;
 
 /*
  * Each Checkout's lease of a Simulator Pool device (ADR-0074): lent on request, ended when the Session is archived, its app
@@ -38,15 +38,20 @@ export class SimulatorLeases {
     );
   }
 
-  // The pool device this Checkout leases, lent now when it has none; the viewer is left as it is.
+  // The pool device this Checkout leases, lent now when it has none and booted; the viewer is left as it is.
   public async lease(checkout: RunCheckout): Promise<string> {
     const { pool } = this.input;
 
     if (!pool) throw refusal('This Server has no Simulator Pool.');
 
-    return pool.lease(checkout).catch((error: Error) => {
+    // Booted before it is handed out, so simctl and xcodebuild find it ready.
+    const udid = await pool.lease(checkout).catch((error: Error) => {
       throw refusal(error.message);
     });
+
+    await this.input.host.boot(udid);
+
+    return udid;
   }
 
   // Ends the Checkout's lease: its viewer closes and the device is cleared and goes back to the pool. It never throws.
