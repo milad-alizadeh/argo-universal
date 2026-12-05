@@ -1,9 +1,9 @@
 import type { NotificationEvent } from '@repo/contracts';
 import { expect, it } from 'vitest';
-import { startEngineTestHost } from '#mocks/engine';
 import {
   type NotificationApp,
   connectNotificationApp,
+  startNotificationEngine,
 } from '#mocks/notification-app';
 import { defaultAttentionLeaseMs, defaultLifetimeMs } from './options';
 
@@ -24,7 +24,7 @@ async function startTimed(): Promise<{
 }> {
   const clock = manualClock();
 
-  const host = await startEngineTestHost({
+  const host = await startNotificationEngine({
     notificationOptions: { now: clock.now, retryMs: 10 },
   });
 

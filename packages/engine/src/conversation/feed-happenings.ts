@@ -32,6 +32,7 @@ const happeningOf = (
     id,
     text,
     turnless: turnId === null,
+    ...(turnId === null ? {} : { turnId }),
   };
 
   if (turnId !== null && turnId === voiceTurnId) message.voicePrompted = true;

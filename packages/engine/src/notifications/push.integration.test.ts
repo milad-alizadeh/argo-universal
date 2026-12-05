@@ -3,8 +3,12 @@ import { scenarios } from '@repo/mocks/agent/scenarios';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
 import { startAcpEngine } from '#mocks/acp-engine';
+import { offer } from '#mocks/conversation-engine';
 import { connectAsDevice, keepDeviceApp } from '#mocks/engine-channel';
+import { readThrough } from '#mocks/feed-stream-reading';
 import { connectNotificationApp } from '#mocks/notification-app';
+import { plain } from '#mocks/plain-feed';
+import { FakeConversationProvider } from '../conversation/fake-provider';
 
 const pushUrl = 'https://exp.host/--/api/v2/push/send';
 const testToken = 'ExpoPushToken[paired-test-iphone]';
@@ -65,6 +69,176 @@ it('delivers a generic, routable Input request to an opted-in paired iPhone with
   expect(String(request?.body)).not.toContain('Private QA prompt');
 });
 
+it('delivers a silent completion for an Unread Turn to a closed opted-in phone', async () => {
+  const host = await startAcpEngine(scenarios.reply);
+  const phone = await pairPhone(host);
+  await phone.caller.notifications.setPushRegistration.mutate({
+    token: testToken,
+  });
+  const send = observeExpo();
+
+  await host.caller.session.prompt({
+    sessionId: 'session-1',
+    prompt: [{ type: 'text', text: 'Private completion prompt' }],
+  });
+
+  await expect.poll(() => send).toHaveBeenCalledOnce();
+  const [, init] = send.mock.calls[0] ?? [];
+  const payload: unknown = JSON.parse(String(init?.body));
+  expect(payload).toMatchObject({
+    to: testToken,
+    title: 'Session finished',
+    channelId: 'turn-completions',
+    data: {
+      argoServerId: (await host.caller.devices.serverKey()).publicKey,
+      argoSessionId: 'session-1',
+    },
+  });
+  expect(payload).not.toHaveProperty('sound');
+  expect(payload).not.toHaveProperty('data.argoRequestId');
+  expect(String(init?.body)).not.toContain('Private completion prompt');
+});
+
+it('keeps completions for the same Session id on two Servers separate', async () => {
+  const first = await startAcpEngine(scenarios.reply);
+  const second = await startAcpEngine(scenarios.reply);
+  const send = observeExpo();
+  for (const host of [first, second]) {
+    await optedInPhone(host, testToken);
+    await host.caller.session.prompt({
+      sessionId: 'session-1',
+      prompt: [{ type: 'text', text: 'A completion from my Server' }],
+    });
+  }
+
+  await expect.poll(() => send).toHaveBeenCalledTimes(2);
+  const routes = send.mock.calls.map(
+    ([, init]) =>
+      z
+        .object({ data: NotificationPushRoute })
+        .parse(JSON.parse(String(init?.body))).data,
+  );
+  expect(routes.map(({ argoSessionId }) => argoSessionId)).toEqual([
+    'session-1',
+    'session-1',
+  ]);
+  expect(new Set(routes.map(({ argoServerId }) => argoServerId))).toEqual(
+    new Set([
+      (await first.caller.devices.serverKey()).publicKey,
+      (await second.caller.devices.serverKey()).publicKey,
+    ]),
+  );
+});
+
+it('delivers only the newest pending completion when a Conversation read-out is still queued', async () => {
+  const provider = new FakeConversationProvider({ connect: 'manual' });
+  const host = await startAcpEngine({
+    ...scenarios.reply,
+    conversationProvider: provider,
+    notificationOptions: { readOutGraceMs: 1500 },
+  });
+  const phone = await keepDeviceApp(await optedInPhone(host, testToken));
+  onTestFinished(phone.close);
+  await host.caller.session.open({ sessionId: 'session-1' });
+  await phone.caller.conversation.start.mutate({
+    sessionId: 'session-1',
+    offer,
+  });
+  provider.call.connect();
+  const send = observeExpo();
+  const endings = async () => {
+    const { rows } = await host.caller.feed.page({
+      sessionId: 'session-1',
+      direction: 'tail',
+    });
+    return rows.filter(
+      (row) => row.sessionUpdate === 'notice' && row._meta?.argo?.turnEnd,
+    );
+  };
+
+  for (const number of [1, 2]) {
+    await host.caller.session.prompt({
+      sessionId: 'session-1',
+      prompt: [{ type: 'text', text: `Complete Turn ${number}` }],
+    });
+    await expect.poll(endings).toHaveLength(number);
+  }
+
+  await expect.poll(() => send, { timeout: 3500 }).toHaveBeenCalledOnce();
+  const latest = (await endings()).at(-1);
+  const [, init] = send.mock.calls[0] ?? [];
+  const route = z
+    .object({ data: NotificationPushRoute })
+    .parse(JSON.parse(String(init?.body))).data;
+  expect(route.argoNotificationId).toBe(`session-1:turn:${latest?.turnId}`);
+});
+
+it.each(['shown reply', 'older revision'] as const)(
+  'rechecks the %s a different Device marked seen before dispatch',
+  async (read) => {
+    const release = Promise.withResolvers<void>();
+    onTestFinished(() => release.resolve());
+    const host = await startAcpEngine({
+      ...scenarios.reply,
+      steps: [
+        ...scenarios.reply.steps,
+        { type: 'gate', waitFor: release.promise },
+      ],
+    });
+    await optedInPhone(host, testToken);
+    const send = observeExpo();
+    const feed = () =>
+      host.caller.feed.page({ sessionId: 'session-1', direction: 'tail' });
+    await host.caller.session.open({ sessionId: 'session-1' });
+    const stream = (
+      await plain(
+        host.caller.feed.subscribe({
+          sessionId: 'session-1',
+          after: null,
+        }),
+      )
+    )[Symbol.asyncIterator]();
+    await stream.next();
+
+    await host.caller.session.prompt({
+      sessionId: 'session-1',
+      prompt: [
+        { type: 'text', text: 'Look at this reply before the Turn ends' },
+      ],
+    });
+    const shown = (
+      await readThrough(
+        stream,
+        (event) =>
+          event.type === 'row.upsert' &&
+          event.row.sessionUpdate === 'agent_message',
+      )
+    ).at(-1);
+    if (shown?.type !== 'row.upsert')
+      throw new Error('Expected the Agent reply');
+    await host.caller.session.markSeen({
+      sessionId: 'session-1',
+      revision: shown.rev - (read === 'older revision' ? 1 : 0),
+    });
+    release.resolve();
+
+    await expect
+      .poll(async () =>
+        (await feed()).rows.some(
+          (row) =>
+            row.sessionUpdate === 'notice' && Boolean(row._meta?.argo?.turnEnd),
+        ),
+      )
+      .toBe(true);
+    if (read === 'older revision') {
+      await expect.poll(() => send).toHaveBeenCalledOnce();
+    } else {
+      await new Promise<void>((resolve) => setTimeout(resolve, 450));
+      expect(send).not.toHaveBeenCalled();
+    }
+  },
+);
+
 it('keeps the Device showing a Feed quiet and alerts another opted-in Device', async () => {
   const host = await startAcpEngine(scenarios.elicitation);
   const viewing = await keepDeviceApp(await pairPhone(host));
@@ -106,6 +280,30 @@ it('keeps the Device showing a Feed quiet and alerts another opted-in Device', a
   });
 });
 
+it('keeps overlapping Permission and Elicitation alerts independently actionable', async () => {
+  const requests = [
+    ...scenarios.permission.steps,
+    ...scenarios.elicitation.steps,
+  ].filter(({ type }) => type === 'permission' || type === 'elicitation');
+  const host = await startAcpEngine({
+    ...scenarios.reply,
+    steps: [{ type: 'parallel', steps: requests }],
+  });
+  await optedInPhone(host, testToken);
+  const send = observeExpo();
+  await host.caller.session.prompt({
+    sessionId: 'session-1',
+    prompt: [{ type: 'text', text: 'Ask two kinds of Input' }],
+  });
+
+  await expect.poll(() => send).toHaveBeenCalledTimes(2);
+  expect(
+    new Set(
+      send.mock.calls.map(([, init]) => sentPush(init).data.argoRequestId),
+    ).size,
+  ).toBe(2);
+});
+
 it('drops a transient delivery retry when another Device resolves the exact request', async () => {
   const host = await startAcpEngine(scenarios.elicitation);
   const phone = await pairPhone(host);
@@ -133,7 +331,11 @@ it('drops a transient delivery retry when another Device resolves the exact requ
 
   // The production backoff is one second for the first retry. Observe beyond it.
   await new Promise<void>((resolve) => setTimeout(resolve, 1150));
-  expect(send).toHaveBeenCalledOnce();
+  expect(
+    send.mock.calls.filter(([, init]) =>
+      String(init?.body).includes('argoRequestId'),
+    ),
+  ).toHaveLength(1);
 });
 
 it('refuses a registration without a paired phone identity', async () => {
@@ -248,3 +450,76 @@ it('retires an Expo-rejected token and continues to alert the other Device', asy
     otherToken,
   );
 });
+
+it.each(['confirmed', 'interrupted'] as const)(
+  'keeps the Conversation Device quiet only for a %s Read-out',
+  async (outcome) => {
+    const provider = new FakeConversationProvider({ connect: 'manual' });
+    const readOutGraceMs = 450;
+    const host = await startAcpEngine({
+      ...scenarios.reply,
+      conversationProvider: provider,
+      notificationOptions: { readOutGraceMs },
+    });
+    const phone = await keepDeviceApp(await optedInPhone(host, testToken));
+    await optedInPhone(host, otherToken);
+    onTestFinished(phone.close);
+    await host.caller.session.open({ sessionId: 'session-1' });
+    await phone.caller.conversation.start.mutate({
+      sessionId: 'session-1',
+      offer,
+    });
+    provider.call.connect();
+
+    const send = observeExpo();
+    await host.caller.session.prompt({
+      sessionId: 'session-1',
+      prompt: [{ type: 'text', text: 'Read this answer aloud' }],
+    });
+    await expect
+      .poll(() =>
+        provider.call.sent.some(({ text }) =>
+          text.includes('The shared fixture completed this Turn.'),
+        ),
+      )
+      .toBe(true);
+    provider.call.emit({
+      type: 'voice.transcript',
+      id: 'read-out',
+      text: 'The Turn is finished.',
+      final: true,
+    });
+    if (outcome === 'confirmed')
+      provider.call.emit({ type: 'voice.turn.completed', id: 'read-out' });
+    else
+      provider.call.emit({
+        type: 'speaking',
+        speaking: false,
+        interrupted: true,
+      });
+
+    const expected =
+      outcome === 'confirmed' ? [otherToken] : [otherToken, testToken];
+    await expect
+      .poll(
+        () =>
+          send.mock.calls
+            .map(
+              ([, init]) =>
+                z
+                  .object({ to: z.string() })
+                  .parse(JSON.parse(String(init?.body))).to,
+            )
+            .sort(),
+        { timeout: 5000 },
+      )
+      .toEqual(expected.sort());
+    if (outcome === 'confirmed') {
+      await new Promise<void>((resolve) =>
+        setTimeout(resolve, readOutGraceMs + 100),
+      );
+      expect(send).toHaveBeenCalledOnce();
+    }
+  },
+  10_000,
+);

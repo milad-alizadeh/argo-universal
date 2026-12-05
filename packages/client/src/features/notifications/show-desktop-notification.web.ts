@@ -23,6 +23,7 @@ function createNotification(event: NotificationEvent): Notification | null {
   try {
     return new Notification(event.title, {
       body: notificationBody(event.kind),
+      silent: event.kind === 'turn_ended',
       tag,
     });
   } catch {

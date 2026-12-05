@@ -2,6 +2,7 @@ import {
   type DeviceNotifications,
   needsInputNotificationChannel,
   type SystemNotificationPermission,
+  turnCompletionsNotificationChannel,
 } from '@repo/client';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
@@ -19,6 +20,15 @@ async function prepareChannels(): Promise<void> {
       name: 'Needs Input',
       importance: Notifications.AndroidImportance.DEFAULT,
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+    },
+  );
+  await Notifications.setNotificationChannelAsync(
+    turnCompletionsNotificationChannel,
+    {
+      name: 'Turn completions',
+      importance: Notifications.AndroidImportance.LOW,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+      sound: null,
     },
   );
 }

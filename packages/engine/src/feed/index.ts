@@ -24,6 +24,7 @@ export {
   hydrateStoredFeedRow,
   newestRows,
   readWrittenRow,
+  storedAgentMessageRevision,
   storedFeedColumns,
   toFeedRowWrite,
 } from './feed-row';

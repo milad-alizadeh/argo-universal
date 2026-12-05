@@ -85,7 +85,17 @@ export class SpokenTurns {
       text: turn.text.trim() ? turn.text : open.text,
     });
 
-    return [...said, ...this.stopSpeaking(speaker, turn.id)];
+    const completed =
+      this.speaking?.speaker === 'voice' &&
+      speaker === 'voice' &&
+      this.speaking.id === turn.id;
+    return [
+      ...said,
+      ...(completed
+        ? [{ type: 'voice.turn.completed' as const, id: turn.id }]
+        : []),
+      ...this.stopSpeaking(speaker, turn.id),
+    ];
   }
 
   // The call closing: every open turn keeps what it said so far.

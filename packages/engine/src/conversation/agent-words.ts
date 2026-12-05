@@ -9,7 +9,7 @@ import type { SessionHappening } from './session-link';
 // What the Agent said during the running Turn that the voice may still need at its end.
 type TurnMemory = {
   resultSent: boolean;
-  last: { text: string; voicePrompted: boolean } | null;
+  last: { text: string; voicePrompted: boolean; turnId?: string } | null;
 };
 
 const freshTurn = (): TurnMemory => ({ resultSent: false, last: null });
@@ -73,7 +73,8 @@ export class AgentWords {
     const { resultSent, last } = this.turn;
     this.turn = freshTurn();
 
-    if (!resultSent && last) this.handOver(last.text, last.voicePrompted);
+    if (!resultSent && last)
+      this.handOver(last.text, last.voicePrompted, last.turnId);
     this.tell(
       endingText(ended),
       endingDelivery(ended, told(resultSent, last?.text ?? null)),
@@ -85,6 +86,7 @@ export class AgentWords {
   private handOver(
     text: string,
     voicePrompted: boolean,
+    turnId?: string,
     followsResult = false,
   ): void {
     const pieces = inPieces(text);
@@ -99,6 +101,7 @@ export class AgentWords {
         kind: 'result',
         text: piece,
         delivery: 'speak',
+        ...(turnId ? { turnId } : {}),
       };
 
       if (voicePrompted) result.urgent = true;
@@ -114,23 +117,28 @@ export class AgentWords {
     text,
     turnless,
     voicePrompted,
+    turnId,
   }: Extract<Said, { type: 'agent.message' }>): void {
     const direct = voicePrompted === true;
     let followsResult = !turnless && this.turn.resultSent;
 
     for (const section of sayable(text)) {
       if (section.kind === 'result') {
-        this.handOver(section.body, direct, followsResult);
+        this.handOver(section.body, direct, turnId, followsResult);
         followsResult = true;
       } else this.tell(section.body, 'background');
 
-      if (!turnless) this.remember(section, direct);
+      if (!turnless) this.remember(section, direct, turnId);
     }
   }
 
-  private remember({ kind, body }: VoiceMessage, voicePrompted: boolean): void {
+  private remember(
+    { kind, body }: VoiceMessage,
+    voicePrompted: boolean,
+    turnId?: string,
+  ): void {
     if (kind === 'result') this.turn = { resultSent: true, last: null };
     else if (kind === 'progress')
-      this.turn.last = { text: body, voicePrompted };
+      this.turn.last = { text: body, voicePrompted, turnId };
   }
 }

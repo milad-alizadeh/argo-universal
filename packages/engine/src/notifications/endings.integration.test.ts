@@ -13,7 +13,7 @@ const endings: {
 ];
 
 it.each(endings)(
-  'notifies once for a committed $reason ending',
+  'does not notify for a committed $reason ending without an Unread reply',
   async ({ response }) => {
     const host = await startAcpEngine({
       steps: [],
@@ -26,10 +26,20 @@ it.each(endings)(
       sessionId: 'session-1',
       prompt: [{ type: 'text', text: 'Finish the Turn' }],
     });
-    await expect.poll(() => app.notifications).toHaveLength(1);
-    expect(app.notifications[0]).toMatchObject({
-      sessionId: 'session-1',
-      kind: 'turn_ended',
-    });
+    await expect
+      .poll(async () => {
+        const feed = await host.caller.feed.page({
+          sessionId: 'session-1',
+          direction: 'tail',
+        });
+        return feed.rows.some(
+          (row) =>
+            row.sessionUpdate === 'notice' && Boolean(row._meta?.argo?.turnEnd),
+        );
+      })
+      .toBe(true);
+    // The committed ending above is the source of desktop notification delivery.
+    await new Promise<void>((resolve) => setTimeout(resolve, 60));
+    expect(app.notifications).toEqual([]);
   },
 );

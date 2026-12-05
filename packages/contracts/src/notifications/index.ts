@@ -70,6 +70,7 @@ export const NotificationPushRegistration = z.strictObject({
 });
 
 export const needsInputNotificationChannel = 'needs-input';
+export const turnCompletionsNotificationChannel = 'turn-completions';
 
 const LegacyPushRoute = NotificationPushRoute.pick({
   argoServerId: true,

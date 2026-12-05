@@ -6,6 +6,7 @@ interface PendingNotification {
   notification: NotificationEvent;
   expiresAt: number;
   retryAt: number;
+  offered: boolean;
 }
 
 export class NotificationDelivery {
@@ -19,19 +20,32 @@ export class NotificationDelivery {
     private readonly enabled: boolean,
   ) {}
 
-  public enqueue(notification: NotificationEvent): void {
+  public enqueue(notification: NotificationEvent, delayMs = 0): void {
     if (!this.enabled || !this.eligible(notification)) return;
+    if (notification.kind === 'turn_ended')
+      this.coalesceCompletion(notification.sessionId);
     this.trim();
     this.pending.set(notification.id, {
       notification,
-      retryAt: 0,
+      retryAt: this.options.now() + delayMs,
       expiresAt: this.options.now() + this.options.lifetimeMs,
+      offered: false,
     });
     this.changes.emit('changed');
   }
 
   public acknowledge(id: string): boolean {
     return this.pending.delete(id);
+  }
+
+  private coalesceCompletion(sessionId: string): void {
+    for (const [id, entry] of this.pending)
+      if (
+        !entry.offered &&
+        entry.notification.kind === 'turn_ended' &&
+        entry.notification.sessionId === sessionId
+      )
+        this.pending.delete(id);
   }
 
   public suppress(sessionId: string): void {
@@ -69,12 +83,11 @@ export class NotificationDelivery {
     );
   }
 
-  private due(): NotificationEvent[] {
-    return [...this.pending.values()].flatMap((entry) => {
+  private *due(): IterableIterator<NotificationEvent> {
+    for (const entry of this.pending.values()) {
       const notification = this.ready(entry);
-
-      return notification ? [notification] : [];
-    });
+      if (notification) yield notification;
+    }
   }
 
   private ready(entry: PendingNotification): NotificationEvent | undefined {
@@ -82,6 +95,7 @@ export class NotificationDelivery {
 
     if (entry.retryAt > this.options.now()) return undefined;
     entry.retryAt = this.options.now() + this.options.retryMs;
+    entry.offered = true;
 
     return entry.notification;
   }

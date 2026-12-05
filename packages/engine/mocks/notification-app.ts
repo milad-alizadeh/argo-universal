@@ -2,6 +2,7 @@ import type {
   NotificationStreamEvent,
   NotificationEvent,
 } from '@repo/contracts';
+import { scenarios } from '@repo/mocks/agent/scenarios';
 import {
   createTRPCClient,
   createWSClient,
@@ -11,6 +12,12 @@ import {
 import { onTestFinished } from 'vitest';
 import type { AppRouter } from '../src/engine/router';
 import { AppPageSocket } from './app-socket';
+import { startEngineTestHost, type EngineTestOptions } from './engine';
+import { scriptedEngineInput } from './scripted-engine';
+
+// Turn-completion tests need a committed Agent reply.
+export const startNotificationEngine = (options: EngineTestOptions = {}) =>
+  startEngineTestHost({ ...scriptedEngineInput(scenarios.reply), ...options });
 
 type Ready = Extract<NotificationStreamEvent, { type: 'ready' }>;
 

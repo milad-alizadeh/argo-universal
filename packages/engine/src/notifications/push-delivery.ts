@@ -2,16 +2,15 @@ import { createHash } from 'node:crypto';
 import {
   needsInputNotificationChannel,
   type NotificationEvent,
+  turnCompletionsNotificationChannel,
 } from '@repo/contracts';
 import { ExpoPush, type ExpoMessage } from './expo-push';
 import { notificationQueueLimit } from './options';
 import type { PushRegistrations } from './push-registrations';
 
-type InputEvent = Extract<NotificationEvent, { kind: 'input_requested' }>;
-
 type PendingPush = {
   deviceId: string;
-  event: InputEvent;
+  event: NotificationEvent;
   attempt: number;
   dueAt: number;
 };
@@ -23,20 +22,26 @@ const sendAttempts = 3;
 const receiptDelayMs = 15 * 60_000;
 const receiptLimit = 256;
 
-function inputMessage(
+const deliveryKey = (event: NotificationEvent): string =>
+  event.kind === 'turn_ended' ? `${event.sessionId}:completion` : event.id;
+
+function eventMessage(
   serverPublicKey: string,
-  event: InputEvent,
+  event: NotificationEvent,
   token: string,
 ): ExpoMessage {
   const eventKey = createHash('sha256')
-    .update(`${event.serverId}:${event.id}`)
+    .update(`${event.serverId}:${deliveryKey(event)}`)
     .digest('base64url');
+  const input = event.kind === 'input_requested';
 
   return {
     to: token,
-    title: 'Needs your input',
-    sound: 'default',
-    channelId: needsInputNotificationChannel,
+    title: input ? 'Needs your input' : 'Session finished',
+    ...(input ? { sound: 'default' } : {}),
+    channelId: input
+      ? needsInputNotificationChannel
+      : turnCompletionsNotificationChannel,
     collapseId: eventKey,
     tag: eventKey,
     threadId: `${event.serverId}:${event.sessionId}`,
@@ -44,7 +49,7 @@ function inputMessage(
     data: {
       argoServerId: serverPublicKey,
       argoSessionId: event.sessionId,
-      argoRequestId: event.requestId,
+      ...(input ? { argoRequestId: event.requestId } : {}),
       argoNotificationId: event.id,
     },
   };
@@ -62,20 +67,30 @@ export class PushDelivery {
   public constructor(
     private readonly serverPublicKey: string,
     private readonly registrations: PushRegistrations,
-    private readonly eligible: (deviceId: string, event: InputEvent) => boolean,
+    private readonly eligible: (
+      deviceId: string,
+      event: NotificationEvent,
+    ) => boolean,
+    private readonly deliveryDelay: (
+      deviceId: string,
+      event: NotificationEvent,
+    ) => number,
   ) {}
 
-  public enqueue(event: InputEvent): void {
+  public enqueue(event: NotificationEvent): void {
     for (const deviceId of this.registrations.list()) {
       if (!this.eligible(deviceId, event)) continue;
-      const key = JSON.stringify([deviceId, event.id]);
-      if (this.pending.has(key)) continue;
-      this.makeRoom();
+      const key = JSON.stringify([deviceId, deliveryKey(event)]);
+      const previous = this.pending.get(key);
+      if (previous?.event.id === event.id) continue;
+      if (!previous) this.makeRoom();
       this.pending.set(key, {
         deviceId,
         event,
         attempt: 0,
-        dueAt: Date.now() + dispatchDelayMs,
+        dueAt:
+          Date.now() +
+          Math.max(dispatchDelayMs, this.deliveryDelay(deviceId, event)),
       });
     }
 
@@ -152,7 +167,7 @@ export class PushDelivery {
     this.nextSend = now + sendIntervalMs;
 
     const ticket = await this.expo.send(
-      inputMessage(this.serverPublicKey, event, token),
+      eventMessage(this.serverPublicKey, event, token),
       this.stop.signal,
     );
     if (this.stop.signal.aborted) return;
@@ -170,7 +185,11 @@ export class PushDelivery {
         eventId: event.id,
         attempt: 0,
       });
-    } else if (ticket.kind === 'retry' && attempt + 1 < sendAttempts) {
+    } else if (
+      ticket.kind === 'retry' &&
+      attempt + 1 < sendAttempts &&
+      !this.pending.has(key)
+    ) {
       this.makeRoom();
       this.pending.set(key, {
         ...delivery,

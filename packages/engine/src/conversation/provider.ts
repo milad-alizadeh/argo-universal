@@ -31,6 +31,7 @@ export type ConversationProviderEvent =
   | { type: 'person.speaking'; speaking: boolean }
   // What the voice said; `final` is false while it is still speaking.
   | { type: 'voice.transcript'; id: string; text: string; final: boolean }
+  | { type: 'voice.turn.completed'; id: string }
   // The person asked for work; answer it with `reply` under this id. `turnId` is the person's turn it was heard in, when the provider names one: the id their transcript comes under.
   | { type: 'work.requested'; requestId: string; text: string; turnId?: string }
   // The voice wants a still picture of the person's screen; answer it with `reply` under this id, and with `look` when the Engine takes one.

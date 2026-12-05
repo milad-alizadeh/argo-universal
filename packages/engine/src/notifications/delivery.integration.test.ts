@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import { waitFor } from 'xstate';
-import { startEngineTestHost } from '#mocks/engine';
 import {
   type NotificationApp,
   connectNotificationApp,
+  startNotificationEngine,
 } from '#mocks/notification-app';
 
 const queueLimit = 64;
@@ -19,7 +19,9 @@ async function endTurn(app: NotificationApp, text: string): Promise<void> {
 
 it('retries the same event until its actual recipient acknowledges it', async () => {
   const retryMs = 40;
-  const host = await startEngineTestHost({ notificationOptions: { retryMs } });
+  const host = await startNotificationEngine({
+    notificationOptions: { retryMs },
+  });
   const app = connectNotificationApp(host.url);
   await app.ready;
   await app.client.session.prompt.mutate({
@@ -41,7 +43,7 @@ it('retries the same event until its actual recipient acknowledges it', async ()
 });
 
 it('announces Turn endings only after the real Writer commits their transaction', async () => {
-  const host = await startEngineTestHost();
+  const host = await startNotificationEngine();
   const app = connectNotificationApp(host.url);
   await app.ready;
   host.database.$client.exec(
@@ -61,7 +63,7 @@ it('announces Turn endings only after the real Writer commits their transaction'
 });
 
 it('discards pending delivery everywhere as soon as an App views its Session', async () => {
-  const host = await startEngineTestHost();
+  const host = await startNotificationEngine();
   const receiving = connectNotificationApp(host.url);
   const viewing = connectNotificationApp(host.url, false);
   await Promise.all([receiving.ready, viewing.ready]);
@@ -91,7 +93,7 @@ it('discards pending delivery everywhere as soon as an App views its Session', a
 });
 
 it('expires the oldest event when a recipient queue holds 64 unacknowledged events', async () => {
-  const host = await startEngineTestHost({
+  const host = await startNotificationEngine({
     notificationOptions: { now: () => 1_000_000 },
   });
 

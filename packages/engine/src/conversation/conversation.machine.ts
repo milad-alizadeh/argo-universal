@@ -2,6 +2,7 @@ import type { ConversationEnd } from '@repo/contracts';
 import {
   assertEvent,
   assign,
+  enqueueActions,
   not,
   sendTo,
   setup,
@@ -25,6 +26,7 @@ import {
   type ConversationContext,
   type ConversationEvent,
   type ConversationInput,
+  type ConfirmedReadOut,
 } from './conversation-types';
 import {
   watchConnection,
@@ -222,6 +224,7 @@ const conversationSetup = setup({
     input: {} as ConversationInput,
     context: {} as ConversationContext,
     events: {} as ConversationEvent,
+    emitted: {} as ConfirmedReadOut,
   },
   delays: { idle: ({ context }): number => idleOf(context) },
   actors: { providerCall, agentRelay, watchSession, watchConnection },
@@ -310,10 +313,37 @@ const conversationSetup = setup({
               context.readOut,
               context.partials,
               context.now(),
+              event.say.turnId,
             ),
           }
         : {};
     }),
+    confirmReadOut: enqueueActions(({ context, event, enqueue }): void => {
+      const reported = providerEventOf(event);
+      const candidate = context.readOut?.completion;
+      const call = context.call;
+      if (
+        reported.type === 'voice.turn.completed' &&
+        candidate?.voiceId === reported.id &&
+        call?.connection &&
+        !call.connection.aborted
+      )
+        enqueue.emit({
+          type: 'readOut.confirmed',
+          sessionId: call.sessionId,
+          turnId: candidate.turnId,
+          connection: call.connection,
+        });
+    }),
+    discardInterruptedReadOut: assign(
+      ({ context, event }): Partial<ConversationContext> => {
+        const reported = providerEventOf(event);
+        const readOut = context.readOut;
+        if (!readOut || reported.type !== 'speaking' || !reported.interrupted)
+          return {};
+        return { readOut: { ...readOut, completion: undefined } };
+      },
+    ),
     // What the voice is handed to say aloud goes to the Server's log, so a voice that stays silent can be traced.
     logHandOver: ({ context, event }): void => {
       assertEvent(event, 'voice.say');
@@ -404,6 +434,8 @@ const conversationSetup = setup({
     asksRelay: ({ event }): boolean => asksTheRelay(providerEventOf(event)),
     voiceSpeaking: ({ event }): boolean =>
       providerEventOf(event).type === 'speaking',
+    voiceCompleted: ({ event }): boolean =>
+      providerEventOf(event).type === 'voice.turn.completed',
   },
 });
 
@@ -594,9 +626,14 @@ export const conversationMachine = conversationSetup.createMachine({
             actions: sendTo('agentRelay', ({ event }) => event),
           },
           {
+            guard: 'voiceCompleted',
+            actions: 'confirmReadOut',
+          },
+          {
             guard: 'voiceSpeaking',
             actions: [
               'foldProvider',
+              'discardInterruptedReadOut',
               sendTo('agentRelay', ({ event }) => event),
             ],
           },

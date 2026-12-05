@@ -95,6 +95,11 @@ export type ReadOut = {
   // For the Server's log: when the relay handed the voice the result, and whether the voice has begun saying it.
   handedAt: number;
   begun: boolean;
+  completion?: {
+    turnId: string;
+    voiceId: string | null;
+    spared: string | null;
+  };
 };
 
 // The read-out that starts when the relay hands the voice a result; a result handed over during one continues it.
@@ -102,8 +107,23 @@ export const readOutFrom = (
   readOut: ReadOut | null,
   partials: readonly ConversationPartial[],
   now: number,
-): ReadOut =>
-  readOut ?? { spared: voiceSaying(partials), handedAt: now, begun: false };
+  turnId?: string,
+): ReadOut => {
+  const current: ReadOut = readOut ?? {
+    spared: voiceSaying(partials),
+    handedAt: now,
+    begun: false,
+  };
+  if (!turnId || current.completion?.turnId === turnId) return current;
+  return {
+    ...current,
+    completion: {
+      turnId,
+      voiceId: null,
+      spared: current.completion?.voiceId ?? voiceSaying(partials),
+    },
+  };
+};
 
 // The id of the voice's words still being said, if any.
 const voiceSaying = (partials: readonly ConversationPartial[]): string | null =>
@@ -120,9 +140,19 @@ export function readOutAfter(
 ): ReadOut | null {
   if (speakerOf(event) === 'person') return null;
 
-  return readOut && isReadOut(readOut, event)
-    ? { ...readOut, begun: true }
-    : readOut;
+  if (!readOut || !isReadOut(readOut, event)) return readOut;
+  const { completion } = readOut;
+  if (
+    completion?.voiceId === null &&
+    event.id !== completion.spared &&
+    event.text.trim()
+  )
+    return {
+      ...readOut,
+      begun: true,
+      completion: { ...completion, voiceId: event.id },
+    };
+  return { ...readOut, begun: true };
 }
 
 // A read-out the voice has not begun is logged once: when it begins, or when the person speaks first.

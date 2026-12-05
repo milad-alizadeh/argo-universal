@@ -23,7 +23,7 @@ import { conductOf } from './conversation-conduct';
 import { ConversationDevices } from './conversation-devices';
 import { conversationOf } from './conversation-look';
 import type { ConversationSettingsStore } from './conversation-settings';
-import type { ConversationEvent } from './conversation-types';
+import type { ConfirmedReadOut, ConversationEvent } from './conversation-types';
 import type { ConversationActorRef } from './conversation.machine';
 import type { ConversationsPort } from './conversations-port';
 import type { ConversationProvider } from './provider';
@@ -55,6 +55,18 @@ export class Conversations implements ConversationsPort {
 
   public async status(): Promise<ConversationStatus> {
     return { ...this.current(), availability: await this.availability() };
+  }
+
+  public onConfirmedReadOut(
+    handler: (event: ConfirmedReadOut) => void,
+  ): () => void {
+    const subscription = this.actor.on('readOut.confirmed', handler);
+    return (): void => subscription.unsubscribe();
+  }
+
+  public readOutConnection(sessionId: string): AbortSignal | undefined {
+    const { call } = this.snapshot().context;
+    return call?.sessionId === sessionId ? call.connection : undefined;
   }
 
   public diagnostics(

@@ -10,6 +10,7 @@ export type { DesktopBridge } from '@repo/contracts';
 
 export {
   needsInputNotificationChannel,
+  turnCompletionsNotificationChannel,
   NotificationPushRoute,
   notificationTapRoute,
 } from '@repo/contracts';
