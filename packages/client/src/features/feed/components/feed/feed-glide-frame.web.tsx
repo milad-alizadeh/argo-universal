@@ -46,20 +46,18 @@ function glideDistance(
 
   if (!state || state.scrollLength <= 0) return 0;
 
-  if (state.scroll > 0) return grown;
-
-  // On the first overflow, only the part below the viewport makes the list scroll.
-  return Math.min(
-    grown,
-    Math.max(0, state.contentLength + grown - state.scrollLength),
-  );
+  /*
+   * The row hears of its growth from a ResizeObserver the list's own observers were made before, so the list has
+   * already measured it. Only the part below the viewport makes the list scroll, which matters on the first overflow.
+   */
+  return Math.min(grown, Math.max(0, state.contentLength - state.scrollLength));
 }
 
 /*
  * The frame around the Feed's list, which glides while the Feed follows text being written (ADR-0069). The list
  * follows its end at once, as ever: when the row being written grows, the frame is drawn lower by the growth and
  * eases back, so the text above moves up a line smoothly. The browser plays it as one transform: no render, no
- * scroll position written and no layout, and the list never hears of it. The row reads its growth before the
+ * scroll position written and no layout, and the list never hears of it. The row hears of its growth before the
  * screen draws, so the glide starts in the frame the list's follow lands in.
  */
 export function FeedGlideFrame({

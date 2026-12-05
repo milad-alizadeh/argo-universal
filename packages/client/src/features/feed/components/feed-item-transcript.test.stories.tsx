@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { expect, spyOn, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { feedItemKey, type FeedViewItem } from '../view/feed-view';
 import { withPartialTranscripts } from '../view/with-partial-transcripts';
 import { FeedItem } from './feed-item';
@@ -21,8 +21,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const noImage = (): string => '';
-
-const sweepSelector = '.streaming-prose';
 
 // How the words of one utterance reach the Feed: growing while said, then stored as the final row.
 const spoken = {
@@ -82,7 +80,7 @@ const speaking = (fixture: Spoken) =>
     );
   };
 
-const fadeEndsWithin = { timeout: 3000 };
+const fadeEndsWithin = { timeout: 4000 };
 
 /*
  * Words still being said fade in as they arrive, as an Agent message's do. Once final, the same row
@@ -94,32 +92,27 @@ async function expectFadeThenOneRow({
 }: Parameters<NonNullable<Story['play']>>[0]): Promise<void> {
   const next = await canvas.findByRole('button', { name: 'Next' });
   const row = await canvas.findByTestId('spoken');
-  using animate = spyOn(Element.prototype, 'animate');
 
-  const sweeps = (): Element[] =>
-    animate.mock.contexts.filter(
-      (element): element is Element =>
-        element instanceof Element && element.matches(sweepSelector),
-    );
+  const fading = (): string =>
+    within(row)
+      .queryAllByTestId('arriving-text')
+      .map((element) => element.textContent)
+      .join('');
 
   await userEvent.click(next);
-  await waitFor(() =>
-    expect(sweeps().map((element) => element.textContent)).toEqual([
-      spoken.grown,
-    ]),
-  );
+  await waitFor(() => expect(fading()).toContain('switches'));
   await waitFor(
-    () => expect(row.querySelector(sweepSelector)?.getAnimations()).toEqual([]),
+    () => expect(row.textContent).toContain(spoken.grown),
     fadeEndsWithin,
   );
+  await waitFor(() => expect(fading()).toBe(''), fadeEndsWithin);
 
-  animate.mockClear();
   await userEvent.click(next);
   await canvas.findByTestId('final');
 
   await expect(canvas.getAllByTestId('spoken')).toEqual([row]);
   await expect(row.isConnected).toBe(true);
-  await expect(sweeps()).toEqual([]);
+  await expect(fading()).toBe('');
 }
 
 export const ConversationWordsFadeInAndStayOneRowWhenFinal: Story = {

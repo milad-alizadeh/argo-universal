@@ -5,9 +5,12 @@ import { View } from 'react-native';
 import { kitArgTypes } from '#kit/kit-arg-types';
 import { Markdown } from './index';
 import {
+  arrivingListMarkdown,
   arrivingMarkdown,
   headingsMarkdown,
   listsMarkdown,
+  nestedListMarkdown,
+  numberedListMarkdown,
   inlineMarkdown,
   quoteAndBreakMarkdown,
   codeMarkdown,
@@ -31,6 +34,10 @@ type Story = StoryObj<typeof meta>;
 export const Headings: Story = { args: headingsMarkdown };
 
 export const Lists: Story = { args: listsMarkdown };
+
+export const NumberedList: Story = { args: numberedListMarkdown };
+
+export const NestedLists: Story = { args: nestedListMarkdown };
 
 export const Inline: Story = { args: inlineMarkdown };
 
@@ -74,6 +81,12 @@ function Written({ text }: { text: string }): React.JSX.Element {
 
 export const Arriving: Story = {
   args: arrivingMarkdown,
+  parameters: { screenPreview: true },
+  render: ({ text }) => <Written text={text} />,
+};
+
+export const ArrivingList: Story = {
+  args: arrivingListMarkdown,
   parameters: { screenPreview: true },
   render: ({ text }) => <Written text={text} />,
 };

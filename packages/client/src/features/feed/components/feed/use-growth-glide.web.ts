@@ -2,14 +2,14 @@ import { type Ref, useContext, useLayoutEffect, useRef } from 'react';
 import type { ViewInstance } from 'react-native';
 import { FeedGlideContext } from './feed-glide';
 
-interface Measured {
-  key: string;
-  height: number;
-}
+const heightOf = (entry: ResizeObserverEntry): number =>
+  entry.borderBoxSize[0]?.blockSize ?? entry.contentRect.height;
 
 /*
- * The web: tells the Feed's frame how far the row being written grew, read from the row's own box in the commit
- * that grew it, before the screen draws. A row at rest measures nothing, and a recycled row starts over.
+ * The web: tells the Feed's frame how far the row being written grew. The row's text is released on the pacer's own
+ * ticks (kit paced-text.ts), not in the row's commits, so the row watches its own box: a ResizeObserver hears of
+ * the growth after layout and before the screen draws, so the glide starts in the frame the list's follow lands in.
+ * A row at rest watches nothing, and a recycled row starts over.
  */
 export function useGrowthGlide(
   key: string,
@@ -17,20 +17,28 @@ export function useGrowthGlide(
 ): Ref<ViewInstance> {
   const row = useRef<ViewInstance>(null);
   const { onGrowth } = useContext(FeedGlideContext);
-  const last = useRef<Measured | null>(null);
 
   useLayoutEffect(() => {
-    const before = last.current;
-    last.current = null;
+    const element = row.current;
 
-    if (!streaming || !onGrowth || !row.current) return;
+    if (!streaming || !onGrowth || !(element instanceof HTMLElement)) return;
 
-    const { height } = row.current.getBoundingClientRect();
-    last.current = { key, height };
+    let height = element.getBoundingClientRect().height;
 
-    if (before?.key === key && height > before.height)
-      onGrowth(height - before.height);
-  });
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+
+      const next = heightOf(entry);
+
+      if (next > height) onGrowth(next - height);
+
+      height = next;
+    });
+
+    observer.observe(element);
+
+    return (): void => observer.disconnect();
+  }, [key, onGrowth, streaming]);
 
   return row;
 }

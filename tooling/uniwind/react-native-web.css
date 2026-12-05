@@ -307,13 +307,6 @@
   }
 }
 
-/* The inline box unrolls its wrapped fragments end to end for the mask. */
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .streaming-prose {
-    mask-image: none !important;
-  }
-}
-
 /* ScrollFadeFrame: a scroll view's content fades to nothing at each edge with
    content past it, over whatever lies behind. The scroll view's own scroll
    pixel distances drive each depth without restarting animations. The frame sets
