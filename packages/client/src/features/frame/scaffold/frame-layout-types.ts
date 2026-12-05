@@ -1,3 +1,4 @@
+import type { WorkbenchIntent as FrameWorkbenchIntent } from '#lib/product/frame-session-memory';
 import type { PaneSpan } from '../utils/pane-shift';
 
 // The Inspector: closed, open beside the page, or expanded over it.
@@ -12,7 +13,7 @@ export type InspectorState = 'closed' | 'open' | 'expanded';
 export type WorkbenchState = 'gutter' | 'auto-hidden' | 'overlay' | 'hidden';
 
 // What the person asked of the Workbench's one toggle: nothing yet, so it shows when the gutter has room, or to show it (an overlay when it does not fit) or hide it.
-export type WorkbenchIntent = 'auto' | 'shown' | 'hidden';
+export type WorkbenchIntent = FrameWorkbenchIntent;
 
 // The Frame's sizes, read from its tokens and the platform.
 export interface FrameMeasures {

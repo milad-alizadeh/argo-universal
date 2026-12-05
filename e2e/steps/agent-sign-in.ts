@@ -14,7 +14,10 @@ export const callout = (page: Page, title: string | RegExp): Locator =>
   page.getByRole('heading', { name: title, exact: typeof title === 'string' });
 
 // These steps select scripted Agent behaviour; the Agent must be installed.
-for (const fixture of ['Agent {int} needs sign-in'])
+for (const fixture of [
+  'Agent {int} needs sign-in',
+  'Agent {int} signs in through a terminal',
+])
   Given(fixture, expectListedAgent);
 
 Then(

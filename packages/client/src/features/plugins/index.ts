@@ -32,7 +32,14 @@ export { withRowActions } from './utils/session-pull-request-actions';
 
 export { useOpenPluginPage, usePluginOpener } from './hooks/use-plugin-opener';
 
-export { usePluginPage } from './hooks/use-plugin-page';
+export { usePluginPage, usePluginPageCalls } from './hooks/use-plugin-page';
+
+export {
+  PluginPageFollow,
+  usePluginPageAvailability,
+  usePluginPageRoot,
+  usePluginPageSelections,
+} from './hooks/use-plugin-page-queries';
 
 export { type LoadingTreeRead, useLoadingTree } from './stores/loading-trees';
 

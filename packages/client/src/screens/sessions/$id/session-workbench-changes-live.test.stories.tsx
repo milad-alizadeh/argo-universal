@@ -54,10 +54,7 @@ async function expectCardTotals(
   });
 }
 
-/*
- * The card summarises the Checkout the Inspector reads, so it moves with the Turn rather than with the snapshot.
- * Before #1480 the page read nothing while no tab was shown and the card stayed on the snapshot's totals.
- */
+// The card follows the updated Checkout props while the Inspector is closed and the snapshot totals stay fixed.
 export const CardFollowsTheCheckoutWithTheInspectorClosed: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole('tab', { name: 'Changes' })).toBeNull();

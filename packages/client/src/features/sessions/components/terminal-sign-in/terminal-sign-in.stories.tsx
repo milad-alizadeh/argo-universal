@@ -1,15 +1,17 @@
-import type { AgentAuthTerminalFrame } from '@repo/contracts';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { fn } from 'storybook/test';
-import { TerminalSignIn } from './terminal-sign-in';
+import { TerminalSignIn, type TerminalSignInProps } from './terminal-sign-in';
 import { loginPrompt, terminalSignIn } from './terminal-sign-in-fixtures';
 
-// The login command's output once, then nothing new.
-const readLogin = async (cursor: number): Promise<AgentAuthTerminalFrame> => ({
-  cursor: loginPrompt.length,
-  output: cursor ? '' : loginPrompt,
-  closed: false,
-});
+const output: TerminalSignInProps['terminal']['onOutput'] = (
+  cursor,
+  receive,
+) => {
+  if (!cursor)
+    receive({ cursor: loginPrompt.length, output: loginPrompt, closed: false });
+
+  return () => {};
+};
 
 const meta = {
   title: 'Sessions/TerminalSignIn',
@@ -26,7 +28,7 @@ const meta = {
   },
   args: {
     ...terminalSignIn,
-    terminal: { onRead: fn(readLogin), onInput: fn(), onFailure: fn() },
+    terminal: { onOutput: fn(output), onInput: fn(), onFailure: fn() },
     onClose: fn(),
   },
 } satisfies Meta<typeof TerminalSignIn>;

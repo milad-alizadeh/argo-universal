@@ -1,7 +1,7 @@
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { pullOf } from './github-fixture';
 import { attach, attributedRowItemsOf, detach } from './journey-calls-fixture';
-import { caller, journey } from './journey-fixture';
+import { caller, journey, rowSlot } from './journey-fixture';
 
 const slow = 30_000;
 
@@ -156,6 +156,40 @@ it(
     await detach(run, '#12');
 
     expect(await attributedRowItemsOf(run)).toEqual([]);
+  },
+  slow,
+);
+
+it(
+  'redraws the subscribed Session row after attaching a merged pull request',
+  async () => {
+    const run = await journey();
+
+    run.github.pulls.set(
+      ...pullOf(repository, 18, { state: 'closed', merged: true }),
+    );
+    const controller = new AbortController();
+    onTestFinished(() => controller.abort());
+
+    const updates = run.test.slotItems(
+      { slotId: rowSlot, contexts: [caller] },
+      { signal: controller.signal },
+    );
+
+    expect(
+      (await updates.next()).value?.[caller.sessionId]?.items ?? [],
+    ).toEqual([]);
+
+    await attach(run, '#18');
+
+    expect(
+      (await updates.next()).value?.[caller.sessionId]?.items,
+    ).toMatchObject([
+      {
+        pluginId: 'github',
+        item: { text: '#18', change: { stage: 'merged' } },
+      },
+    ]);
   },
   slow,
 );

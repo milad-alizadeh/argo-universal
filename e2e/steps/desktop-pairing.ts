@@ -375,7 +375,7 @@ Then(
   },
 );
 
-async function openInTab(
+export async function openInTab(
   page: Page,
   title: string,
   own: boolean,

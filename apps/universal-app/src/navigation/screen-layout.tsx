@@ -1,11 +1,12 @@
 import { ScreenBesideList, PhoneConnectionBanner } from '@repo/client';
 import { useWide } from '@repo/client/size-class';
+import { ModalBackdropPage, useStackTopPage } from '@repo/kit/use-shown-page';
 import type { Stack } from 'expo-router';
 import { useAnimatedHeaderHeight } from 'expo-router/native-stack';
-import { useNavigationState } from 'expo-router/react-navigation';
 import type * as React from 'react';
-import type { ComponentProps } from 'react';
+import { use, type ComponentProps, type PropsWithChildren } from 'react';
 import { Platform, View } from 'react-native';
+import { SectionBackdropVisibility } from './frame-presentation';
 import { RepairDeepLinkStack } from './repair-deep-link-stack';
 import { ReturnToOrigin } from './return-destination';
 
@@ -45,13 +46,35 @@ function NarrowReturn(): React.JSX.Element | null {
   return useWide() ? null : <ReturnToOrigin />;
 }
 
+// The stack's local top stays drawn when Settings blurs its parent drawer.
+function PageVisibility({
+  routeKey,
+  hideOlderPages,
+  children,
+}: PropsWithChildren<{
+  routeKey: string;
+  hideOlderPages: boolean;
+}>): React.JSX.Element {
+  const backdrop = use(SectionBackdropVisibility);
+  const top = useStackTopPage(routeKey);
+
+  return (
+    <View
+      className={hideOlderPages && !top ? 'flex-1 web:invisible' : 'flex-1'}
+    >
+      <ModalBackdropPage value={backdrop && top}>{children}</ModalBackdropPage>
+    </View>
+  );
+}
+
 // The screen keeps its place in the tree at every width.
 function layout(
   { children, options, route }: Parameters<ScreenLayout>[0],
   allServers: boolean,
+  hideOlderPages: boolean,
 ): React.JSX.Element {
   return (
-    <View className="flex-1">
+    <PageVisibility routeKey={route.key} hideOlderPages={hideOlderPages}>
       <ScreenBesideList value={!nestedScreen(route)}>
         {children}
       </ScreenBesideList>
@@ -61,36 +84,12 @@ function layout(
       />
       <NarrowReturn />
       <RepairDeepLinkStack />
-    </View>
+    </PageVisibility>
   );
 }
 
-export const screenLayout: ScreenLayout = (props) => layout(props, false);
+export const screenLayout: ScreenLayout = (props) =>
+  layout(props, false, false);
 
-function SessionPageVisibility({
-  routeKey,
-  children,
-}: React.PropsWithChildren<{ routeKey: string }>): React.JSX.Element {
-  const shown = useNavigationState(
-    (state) => state.routes[state.index]?.key === routeKey,
-  );
-
-  // Settings can blur the stack while its selected page still draws behind the modal.
-  return (
-    <View className={shown ? 'flex-1' : 'flex-1 web:invisible'}>
-      {children}
-    </View>
-  );
-}
-
-export const sessionsScreenLayout: ScreenLayout = (props) => {
-  const screen = layout(props, props.route.name === 'index');
-
-  return Platform.OS === 'web' ? (
-    <SessionPageVisibility routeKey={props.route.key}>
-      {screen}
-    </SessionPageVisibility>
-  ) : (
-    screen
-  );
-};
+export const sessionsScreenLayout: ScreenLayout = (props) =>
+  layout(props, props.route.name === 'index', Platform.OS === 'web');

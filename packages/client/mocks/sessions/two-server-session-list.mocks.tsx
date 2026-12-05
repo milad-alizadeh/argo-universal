@@ -114,6 +114,73 @@ export function twoServerFixture(sharedProject = false): TwoServerFixture {
   };
 }
 
+const rowsPerServer = 50;
+
+const newRowsPerServer = 8;
+
+function numberedSessions(
+  device: 'Book' | 'Mini',
+  first: number,
+  count: number,
+): SessionInfo[] {
+  const [project] = projectsList;
+
+  if (!project) throw new Error('The fixture lists no Project');
+
+  return Array.from({ length: count }, (_, offset) => {
+    const number = first + offset;
+    const time = newestOnMacBookPro + number * 2 + (device === 'Book' ? 1 : 0);
+
+    return {
+      ...sessionRows.idle,
+      sessionId: `${device.toLowerCase()}-${number}`,
+      projectId: project.id,
+      title: `${device} Session ${number}`,
+      createdAt: time,
+      activityAt: time,
+    };
+  });
+}
+
+const numberedServer = (
+  device: 'Book' | 'Mini',
+  queryClient: QueryClient,
+): LiveSessionListFixture =>
+  liveSessionListFixture(
+    {
+      projects: projectsList.slice(0, 1),
+      sessions: {
+        sessions: numberedSessions(device, 1, rowsPerServer).reverse(),
+        nextCursor: null,
+      },
+    },
+    device === 'Book' ? macBookPro.id : macMini.id,
+    queryClient,
+  );
+
+// Both Servers list the same Project id, but each has its own flat list.
+export function largeTwoServerFixture(): TwoServerFixture {
+  const queryClient = new QueryClient();
+
+  return {
+    macBookPro: numberedServer('Book', queryClient),
+    macMini: numberedServer('Mini', queryClient),
+  };
+}
+
+// Sessions arrive at the front while that Server's first rows are on screen.
+export function addNewRows(
+  server: LiveSessionListFixture,
+  device: 'Book' | 'Mini',
+): void {
+  for (const session of numberedSessions(
+    device,
+    rowsPerServer + 1,
+    newRowsPerServer,
+  ))
+    server.sendSession(session);
+}
+
 function useHeldServers({
   fixture,
   look,

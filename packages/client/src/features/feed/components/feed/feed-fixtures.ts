@@ -39,7 +39,14 @@ const prompt = recordedUserMessage('agent-1', 'image-prompt');
 export const messageWithThreeImages = {
   ...feedArgs,
   items: toFeedView(
-    [{ ...prompt, content: pages.pages.images.map(({ image }) => image) }],
+    [
+      {
+        ...prompt,
+        content: pages.pages.images.flatMap((page) =>
+          'image' in page ? [page.image] : [],
+        ),
+      },
+    ],
     snapshot,
   ).items,
   imageUrl: pages.pages.imageUrl,

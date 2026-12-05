@@ -5,6 +5,7 @@ import {
   pluginId,
   valueOf,
 } from '#mocks/plugin-data-harness';
+import { failureBackoffMs } from './query-rest';
 
 const caller = { pluginId, generation: 1 };
 
@@ -95,4 +96,35 @@ it("makes a Slot's read wait for the first answer when the entry holds none", as
   await answer({ count: 1 });
 
   expect(valueOf(await asked)).toEqual({ count: 1 });
+});
+
+it('wakes a Slot that first asks during a failed background read’s backoff', async () => {
+  const { data, read, fail, answer, reads, announced, clock } = harness();
+  const background = read({ holder: undefined });
+  const error = 'Issue transport failed';
+
+  await fail(error);
+  await background;
+
+  const firstNotice = announced();
+
+  clock.advance(1_000);
+  expect(await data.handle(caller, outside, forSlot)).toMatchObject({
+    value: { error },
+  });
+  await data.handle(caller, outside, forSlot);
+
+  clock.advance(failureBackoffMs - 1_001);
+  expect(reads()).toHaveLength(1);
+  expect(announced()).toBe(firstNotice);
+
+  clock.advance(1);
+  expect(announced()).toBe(firstNotice + 1);
+  expect(reads()).toHaveLength(1);
+
+  const retried = data.handle(caller, outside, forSlot);
+
+  await vi.waitFor(() => expect(reads()).toHaveLength(2));
+  await answer({ count: 42 });
+  expect(valueOf(await retried)).toEqual({ count: 42 });
 });

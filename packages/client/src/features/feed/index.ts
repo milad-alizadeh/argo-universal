@@ -43,3 +43,5 @@ export { permissionDetails } from './view/permission-details';
 export type { FeedState } from './view/feed-state';
 
 export { useBlobRefUri } from './hooks/use-blob-uri';
+
+export { useLinkPreviewQuery } from './hooks/use-link-preview-query';

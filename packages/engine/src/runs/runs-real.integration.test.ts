@@ -111,6 +111,21 @@ it('records a real Run’s output and makes its real exit code Crashed', async (
   });
 }, 30_000);
 
+it('reports the real terminal exit when a Run prints readiness immediately before crashing', async () => {
+  const run = await startRealRun({
+    name: 'boom',
+    command: 'printf "Local:\\n"; exit 4',
+    ready: { pattern: 'Local:' },
+  });
+
+  await expect(run.start()).resolves.toMatchObject({
+    ready: false,
+    status: 'crashed',
+    exitCode: 4,
+    tail: expect.stringContaining('Local:'),
+  });
+}, 30_000);
+
 const stubbornProcessTree = `
 const { spawn } = require('node:child_process');
 const { createServer } = require('node:net');

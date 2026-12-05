@@ -30,7 +30,7 @@ export interface TerminalRendererProps {
   // The phone layout, which adds the key accessory above the keyboard.
   compact: boolean;
   dom?: DOMProps;
-  onRead: (cursor: number) => Promise<AgentAuthTerminalFrame>;
+  onRead: (cursor: number) => Promise<AgentAuthTerminalFrame | null>;
   onInput: (input: AgentAuthTerminalInput) => Promise<void>;
   onFailure: (message: string) => Promise<void>;
 }

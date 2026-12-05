@@ -65,6 +65,20 @@ export const AgentAuthTerminalRead = AgentAuthSubject.extend({
   cursor: z.number().int().min(0).max(authTerminalOutputLimit),
 });
 
+// A tracked frame's id is its output cursor. tRPC supplies it again after reconnecting.
+export const AgentAuthTerminalSubscribe = AgentAuthTerminalRead.extend({
+  lastEventId: z
+    .string()
+    .regex(/^\d+$/u)
+    .transform(Number)
+    .pipe(AgentAuthTerminalRead.shape.cursor)
+    .optional(),
+});
+
+export type AgentAuthTerminalSubscribe = z.infer<
+  typeof AgentAuthTerminalSubscribe
+>;
+
 export const AgentAuthTerminalFrame = z.strictObject({
   cursor: z.number().int().min(0).max(authTerminalOutputLimit),
   output: z.string().max(authTerminalOutputLimit),

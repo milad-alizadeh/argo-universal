@@ -326,17 +326,21 @@ function returningToRetainedFeed(readingHistory: boolean): Story {
       });
 
       await expect(scroll).not.toBeVisible();
+      await expect(canvas.queryByLabelText(/^Jump to latest/)).toBeNull();
+
       sendRow(arrivingRow);
 
-      // Measuring rows after scrolling up can shrink the list by more than a new row adds.
-      await (reading
-        ? canvas.findByLabelText('Jump to latest, new rows')
-        : feed.findByText(arrivingMessage));
+      if (!reading) await feed.findByText(arrivingMessage);
 
       await userEvent.click(returnToSession);
       await waitFor(() => expect(scroll).toBeVisible());
 
       if (reading) {
+        await expect(
+          await canvas.findByRole('button', {
+            name: 'Jump to latest, new rows',
+          }),
+        ).toBeVisible();
         await waitFor(async () => {
           const returned = await markSettledMiddleOfView(scroll);
           await expect(returned.element.textContent).toBe(text);

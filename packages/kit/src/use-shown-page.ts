@@ -1,118 +1,36 @@
-import {
-  NavigationContext,
-  NavigationRouteContext,
-} from 'expo-router/react-navigation';
-import { createContext, use, useMemo, useSyncExternalStore } from 'react';
+import { useNavigationState } from 'expo-router/react-navigation';
+import { createContext, use } from 'react';
 import { useWide } from './use-wide/use-wide';
 
 // A retained page stays mounted while another page in the same route is shown.
 export const RetainedPageVisibility = createContext(true);
 
-// A Frame keeps the top page of this stack drawn under its modal.
-export const SectionBackdropVisibility = createContext(false);
+// The app and stacked previews supply the router's hook. A preview alone is focused.
+export const PageFocusHook = createContext<() => boolean>(() => true);
 
-type Navigation = NonNullable<React.ContextType<typeof NavigationContext>>;
+// The top page of the stack the Frame keeps drawn under its modal.
+export const ModalBackdropPage = createContext(false);
 
-interface FocusStore {
-  subscribe: (notify: () => void) => () => void;
-  read: () => boolean;
-}
-
-const idle = (): void => {};
-
-// Without a navigator, as in a preview, a page always is focused.
-const alwaysFocused: FocusStore = { subscribe: () => idle, read: () => true };
-
-function listenToFocus(navigation: Navigation, ask: () => void): () => void {
-  const offFocus = navigation.addListener('focus', ask);
-  const offBlur = navigation.addListener('blur', ask);
-
-  return (): void => {
-    offFocus();
-    offBlur();
-  };
-}
-
-// Asks the navigator again and tells the store's readers when the answer changed.
-function askerFor(
-  read: () => boolean,
-  held: { focused: boolean },
-  notify: () => void,
-): () => void {
-  return (): void => {
-    const next = read();
-
-    if (next === held.focused) return;
-
-    held.focused = next;
-    notify();
-  };
-}
-
-/*
- * React Navigation warns when `navigation.isFocused()` runs during render, so the store never calls it there.
- * It holds the last answer and asks again only once subscribed, and on every focus and blur, none of which is a render.
- * A page is taken as focused until then.
- */
-function focusStoreOf(
-  navigation: Navigation | undefined,
-  openRoute?: string,
-): FocusStore {
-  if (!navigation) return alwaysFocused;
-
-  const held = { focused: true };
-
-  return {
-    subscribe: (notify) => {
-      const read = (): boolean =>
-        openRoute ? topPageIs(navigation, openRoute) : navigation.isFocused();
-
-      const ask = askerFor(read, held, notify);
-      const off = listenToFocus(navigation, ask);
-      const offState = openRoute ? navigation.addListener('state', ask) : idle;
-
-      ask();
-
-      return () => {
-        off();
-
-        offState();
-      };
-    },
-    read: () => held.focused,
-  };
-}
-
-function topPageIs(navigation: Navigation, key: string): boolean {
-  const state = navigation.getState();
-
-  return state.routes[state.index]?.key === key;
-}
-
-function usePageVisibility(openRoute?: string): boolean {
-  const navigation = use(NavigationContext);
-
-  const store = useMemo(
-    () => focusStoreOf(navigation, openRoute),
-    [navigation, openRoute],
+// A stack's local top is still the page it draws when its parent navigator loses focus.
+export function useStackTopPage(routeKey: string): boolean {
+  return useNavigationState(
+    (state) => state.routes[state.index]?.key === routeKey,
   );
-
-  const visible = use(RetainedPageVisibility);
-
-  return useSyncExternalStore(store.subscribe, store.read) && visible;
 }
 
 // A page behind a modal is still drawn, but it no longer has navigation focus.
 export function usePageFocused(): boolean {
-  return usePageVisibility();
+  const focused = use(PageFocusHook)();
+
+  return use(RetainedPageVisibility) && focused;
 }
 
 // The Frame's Places stay with the drawn page, including while a modal is above it.
 export function useDrawnPage(): boolean {
-  const backdrop = use(SectionBackdropVisibility);
-  const route = use(NavigationRouteContext);
+  const focused = use(PageFocusHook)();
+  const backdrop = use(ModalBackdropPage);
 
-  return usePageVisibility(backdrop ? route?.key : undefined);
+  return use(RetainedPageVisibility) && (focused || backdrop);
 }
 
 export function useIsShownPage(): boolean {

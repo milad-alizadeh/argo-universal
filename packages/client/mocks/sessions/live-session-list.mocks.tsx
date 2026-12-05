@@ -4,9 +4,19 @@ import type {
   SessionInfo,
   SessionListOutput,
 } from '@repo/contracts';
+import {
+  sessionRowSlotId,
+  type SlotItems,
+  SlotItemsInput,
+  type SlotContextOf,
+} from '@repo/contracts/plugins/wire';
 import type { AppRouter } from '@repo/engine/router';
 import { activeSessions, agentsList, projectsList } from '@repo/mocks/app';
-import { focusManager, QueryClientProvider } from '@tanstack/react-query';
+import {
+  focusManager,
+  QueryClientProvider,
+  QueryClient,
+} from '@tanstack/react-query';
 import {
   createTRPCClient,
   type OperationLink,
@@ -24,11 +34,10 @@ import {
 } from '#features/connection';
 import { defaultSessionsView } from '#features/sessions';
 import { ownServerId } from '#lib/product/server-scope';
-import { keepServerLists } from '../../src/query-cache';
+import { keepServerLists, keepServerQueries } from '../../src/query-cache';
 import { LiveSessionList } from '../../src/screens/sessions/live-session-list';
 import { useSessionsServerFilter } from '../../src/screens/sessions/use-sessions-server-filter';
 import { keyedTrpc } from '../keyed-trpc.mocks';
-import { createQueryClient } from '../query-client';
 
 const noop = (): void => {};
 
@@ -66,13 +75,29 @@ interface Screen {
   attach: (show: (shown: boolean) => void) => void;
 }
 
+function screenFixture(): Screen {
+  let showList: (shown: boolean) => void = noop;
+
+  return {
+    show: (shown) => showList(shown),
+    attach: (show) => {
+      showList = show;
+    },
+  };
+}
+
+type RowContext = SlotContextOf<typeof sessionRowSlotId>;
+
 export interface LiveSessionListFixture {
   screen: Screen;
-  queryClient: ReturnType<typeof createQueryClient>;
+  queryClient: QueryClient;
   client: TRPCClient<AppRouter>;
   connection: Connection;
   // How many `session.list` reads reached the Server.
   listReads: () => number;
+  // The original Session and Project ids in the latest row subscription at this Server's wire.
+  rowContexts: () => readonly RowContext[];
+  sendRowItems: (items: SlotItems) => void;
   // How many `session.list` reads are on their way.
   listFetching: () => number;
   // How many `session.listUpdates` subscriptions started.
@@ -94,6 +119,9 @@ export interface LiveSessionListFixture {
 
 interface ServerState {
   listReads: number;
+  rowContexts: readonly RowContext[];
+  rowWire: Wire | undefined;
+  rowItems: SlotItems;
   updatesStarted: number;
   updatesWire: Wire | undefined;
   agentsHeld: boolean;
@@ -109,12 +137,12 @@ const answer = (wire: Wire, data: Answer): void => {
   wire.complete();
 };
 
-// The link a Server answers through: `session.list`, `project.list`, `agent.list` and `session.listUpdates`; anything else stays pending, as a slow Server leaves it.
+// The link answers the lists and their updates. The test controls Plugin updates.
 function serverLink(state: ServerState): TRPCLink<AppRouter> {
   const forward: OperationLink<AppRouter> = ({
     op,
   }): ReturnType<OperationLink<AppRouter>> =>
-    observable((wire: Wire): void => {
+    observable((wire: Wire): (() => void) | undefined => {
       switch (op.path) {
         case 'session.listUpdates':
           state.updatesStarted += 1;
@@ -132,8 +160,29 @@ function serverLink(state: ServerState): TRPCLink<AppRouter> {
           if (state.agentsHeld) state.waitingForAgents.push(wire);
           else answer(wire, agentsList);
           break;
+        case 'plugins.slotItems': {
+          const input = SlotItemsInput.safeParse(op.input).data;
+
+          if (input?.slotId === sessionRowSlotId) {
+            state.rowContexts = input.contexts;
+            state.rowWire = wire;
+            wire.next({ result: { type: 'started' } });
+            wire.next({ result: { type: 'data', data: state.rowItems } });
+
+            return () => {
+              if (state.rowWire !== wire) return;
+              state.rowWire = undefined;
+              state.rowContexts = [];
+            };
+          }
+
+          break;
+        }
+
         default:
       }
+
+      return undefined;
     });
 
   return () => forward;
@@ -148,10 +197,17 @@ function releaseAgents(state: ServerState): void {
 // What changes on the Server without the App asking: a Project registered elsewhere, and a Session it lists and sends.
 function serverChanges(
   state: ServerState,
-): Pick<LiveSessionListFixture, 'registerProject' | 'sendSession'> {
+): Pick<
+  LiveSessionListFixture,
+  'registerProject' | 'sendSession' | 'sendRowItems'
+> {
   return {
     registerProject: (project) => {
       state.projects = [...state.projects, project];
+    },
+    sendRowItems: (items) => {
+      state.rowItems = items;
+      state.rowWire?.next({ result: { type: 'data', data: items } });
     },
     sendSession: (session) => {
       state.sessions = {
@@ -180,12 +236,15 @@ const exampleListing: ServerListing = {
 export function liveSessionListFixture(
   listing: ServerListing = exampleListing,
   serverId = ownServerId,
-  queryClient = createQueryClient(serverId),
+  queryClient = new QueryClient(),
 ): LiveSessionListFixture {
   const link: Link = { state: 'open', listeners: new Set() };
 
   const state: ServerState = {
     listReads: 0,
+    rowContexts: [],
+    rowWire: undefined,
+    rowItems: {},
     updatesStarted: 0,
     updatesWire: undefined,
     agentsHeld: false,
@@ -201,23 +260,16 @@ export function liveSessionListFixture(
   // The App's own lists and their 30 s freshness.
   const trpc = keyedTrpc(client, queryClient, serverId);
 
+  keepServerQueries(queryClient, serverId);
   keepServerLists(queryClient, trpc);
-
-  let showList: (shown: boolean) => void = noop;
-
-  const screen: Screen = {
-    show: (shown) => showList(shown),
-    attach: (show) => {
-      showList = show;
-    },
-  };
 
   return {
     queryClient,
     client,
-    screen,
+    screen: screenFixture(),
     connection: connectionOf(link),
     listReads: () => state.listReads,
+    rowContexts: () => state.rowContexts,
     listFetching: () => queryClient.isFetching(trpc.session.list.pathFilter()),
     listUpdatesStarted: () => state.updatesStarted,
     dropListUpdates: () =>

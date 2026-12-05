@@ -21,6 +21,17 @@ Feature: Desktop pairing
       | row          |
       | Add a Server |
 
+  Scenario: A Schedule uses the Session on the Server now shown
+    Given a wide Frame
+    And another Project has a Session
+    When I open the Session "Support work"
+    And I open "Add a Server" from the desktop Servers page
+    Then I can pair with a second Server by address after a connection failure
+    When I open a Session named "Remote work" on the second Server
+    And I open Scheduled
+    And I open the New Schedule form
+    Then the form uses "project" and Agent 1 from the second Server
+
   Scenario: Switching Servers keeps New Session open
     When I open "Add a Server" from the desktop Servers page
     And I can pair with a second Server by address after a connection failure

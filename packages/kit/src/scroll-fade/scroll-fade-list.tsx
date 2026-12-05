@@ -13,8 +13,8 @@ import {
 import { Platform, type ViewStyle } from 'react-native';
 import { useClaimColumn } from '#kit/content-column/content-column';
 import { SheetScrollContext } from '#kit/scroll-surface';
+import { LegendListWithStickyHeaders } from './legend-list-with-sticky-headers';
 import { assignRef, useLegendScrollRef } from './legend-scroll-ref';
-import { MeasuredLegendList } from './remeasure-after-entrance';
 import {
   type FrameCaps,
   type FrameSize,
@@ -191,7 +191,10 @@ export function ScrollFadeList<T>({
 
   return (
     <ScrollFadeFrame {...fade.frame}>
-      <MeasuredLegendList {...fade.list} ref={useBothRefs(list, ref)} />
+      <LegendListWithStickyHeaders
+        {...fade.list}
+        ref={useBothRefs(list, ref)}
+      />
     </ScrollFadeFrame>
   );
 }
