@@ -21,3 +21,18 @@ Feature: Run a Checkout app from the Workbench
     Then the Runs notification identifies the missing command
     When I correct the Run Configuration
     Then the Workbench offers to start web
+
+  @web-only
+  Scenario: The Workbench keeps Run status while a revisited Session waits for its Server
+    Given the App’s Run status subscriptions are observed
+    And a wide Frame
+    And the Project has a Run Configuration that reads Terminal input
+    And Sessions named "Open the Checkout" and "Review the work"
+    When I open the Session "Open the Checkout"
+    And I start the web Run from the Workbench
+    And I open the Session "Review the work"
+    And I hold the next Run status reply
+    And I open the Session "Open the Checkout"
+    Then the Workbench still shows web ready while its Run status reply is held
+    When I release Run status replies and stop the web Run from the Workbench
+    Then the Workbench shows the live web Run has stopped
