@@ -11,7 +11,11 @@ import {
 } from '@repo/contracts/plugins/wire';
 import type { AppRouter } from '@repo/engine/router';
 import { activeSessions, agentsList, projectsList } from '@repo/mocks/app';
-import { focusManager, QueryClientProvider } from '@tanstack/react-query';
+import {
+  focusManager,
+  QueryClientProvider,
+  QueryClient,
+} from '@tanstack/react-query';
 import {
   createTRPCClient,
   type OperationLink,
@@ -29,7 +33,7 @@ import {
 } from '#features/connection';
 import { defaultSessionsView } from '#features/sessions';
 import { ownServerId } from '#lib/product/server-scope';
-import { createQueryClient, keepServerLists } from '../../src/query-cache';
+import { keepServerLists, keepServerQueries } from '../../src/query-cache';
 import { LiveSessionList } from '../../src/screens/sessions/live-session-list';
 import { useSessionsServerFilter } from '../../src/screens/sessions/use-sessions-server-filter';
 import { keyedTrpc } from '../keyed-trpc.mocks';
@@ -85,7 +89,7 @@ type RowContext = SlotContextOf<typeof sessionRowSlotId>;
 
 export interface LiveSessionListFixture {
   screen: Screen;
-  queryClient: ReturnType<typeof createQueryClient>;
+  queryClient: QueryClient;
   client: TRPCClient<AppRouter>;
   connection: Connection;
   // How many `session.list` reads reached the Server.
@@ -209,6 +213,7 @@ const exampleListing: ServerListing = {
 export function liveSessionListFixture(
   listing: ServerListing = exampleListing,
   serverId = ownServerId,
+  queryClient = new QueryClient(),
 ): LiveSessionListFixture {
   const link: Link = { state: 'open', listeners: new Set() };
 
@@ -222,7 +227,6 @@ export function liveSessionListFixture(
     ...listing,
   };
 
-  const queryClient = createQueryClient(serverId);
   const client = createTRPCClient<AppRouter>({ links: [serverLink(state)] });
 
   // The on-device preview uses an in-memory link even if the App's Server is offline.
@@ -231,6 +235,7 @@ export function liveSessionListFixture(
   // The App's own lists and their 30 s freshness.
   const trpc = keyedTrpc(client, queryClient, serverId);
 
+  keepServerQueries(queryClient, serverId);
   keepServerLists(queryClient, trpc);
 
   return {

@@ -2,6 +2,7 @@ import { renderCounter } from '@repo/kit/mocks/render-counts';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Profiler } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
+import { ownServerId } from '#lib/product/server-scope';
 import {
   guideHref,
   linkPreviewReads,
@@ -19,8 +20,10 @@ import {
   FollowUpDismissalMock,
   NoServerMock,
 } from './app-providers.mocks';
+import { RetainedSessionPanelsMock } from './frame-session-panels.mocks';
 import {
   mockWebSocket,
+  ownComputerName,
   pairedComputerName,
   pairedIp,
   pairedPort,
@@ -113,24 +116,29 @@ export const HoldsAConnectionToEachServer: Story = {
   },
 };
 
-/*
- * Looking at another Server gives its screens a cache of their own, so no answer from one Server is ever shown for
- * another, and the Connections to both stay open while it happens (ADR-0022).
- */
-export const GivesEachServerItsOwnCache: Story = {
+export const SharesOneCacheAndKeepsServerAnswersApart: Story = {
+  args: { readServerAnswer: true },
   beforeEach: keepPairedServer,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Mount' }));
     await expect(
-      await canvas.findByText('Caches the screens saw: 1'),
+      await canvas.findByText(`Answer: ${ownComputerName}`),
     ).toBeVisible();
 
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Look at Studio' }),
+      await canvas.findByRole('button', {
+        name: `Look at ${pairedComputerName}`,
+      }),
     );
 
     await expect(
-      await canvas.findByText('Caches the screens saw: 2'),
+      await canvas.findByText(`Answer: ${pairedComputerName}`),
+    ).toBeVisible();
+    await expect(canvas.getByText('Caches the screens saw: 1')).toBeVisible();
+    await expect(
+      await canvas.findByText(
+        `Answers the screens saw: ${ownServerId}=${ownComputerName}, studio-key=${pairedComputerName}`,
+      ),
     ).toBeVisible();
     await expect(canvas.getByText('Open Connections: 2')).toBeVisible();
     await expect(canvas.getByText(noClosedConnections)).toBeVisible();
@@ -279,17 +287,11 @@ export const DismissalBelongsToItsServer: Story = {
     );
     await expect(canvas.getByText('Dismissed')).toBeVisible();
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Switch to studio-key' }),
-    );
-    await expect(
-      await canvas.findByText('Looking at: studio-key'),
-    ).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: switchToStudio }));
+    await expect(await canvas.findByText(studioServerScope)).toBeVisible();
     await expect(canvas.getByText('Offered')).toBeVisible();
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Switch to server-device' }),
-    );
+    await userEvent.click(canvas.getByRole('button', { name: switchToLocal }));
     await expect(await canvas.findByText(localServerScope)).toBeVisible();
     await expect(canvas.getByText('Dismissed')).toBeVisible();
   },
@@ -342,5 +344,43 @@ export const DismissalDoesNotRedrawAnotherSession: Story = {
     });
 
     await expect(counts.OtherSessionDismissal).toBeUndefined();
+  },
+};
+
+const switchToStudio = 'Switch to studio-key';
+
+const switchToLocal = 'Switch to server-device';
+
+const studioServerScope = 'Looking at: studio-key';
+
+const pluginTabOpen = 'Plugin tab is open';
+
+const pluginTabClosed = 'Plugin tab is closed';
+
+export const SessionPanelsBelongToTheirServer: Story = {
+  beforeEach: keepPairedServer,
+  render: () => <RetainedSessionPanelsMock />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open Plugin tab' }),
+    );
+    await expect(canvas.getByText(pluginTabOpen)).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Visit another Session' }),
+    );
+    await expect(canvas.getByText(pluginTabClosed)).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Revisit first Session' }),
+    );
+    await expect(canvas.getByText(pluginTabOpen)).toBeVisible();
+
+    await userEvent.click(canvas.getByRole('button', { name: switchToStudio }));
+    await expect(await canvas.findByText(studioServerScope)).toBeVisible();
+    await expect(canvas.getByText(pluginTabClosed)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: switchToLocal }));
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+    await expect(canvas.getByText(pluginTabOpen)).toBeVisible();
   },
 };

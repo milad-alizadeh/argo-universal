@@ -129,6 +129,7 @@ type CardsProps = {
   answer: Answer;
   twoCards?: boolean;
   declared?: boolean;
+  closeTab?: (key: string) => void;
 };
 
 // A new mount reads through a fresh cache, as a Session page does once its previous cache expires.
@@ -150,14 +151,18 @@ function ReadCards({
   sessionId,
   answer,
   declared,
+  closeTab,
   server,
 }: CardsProps & { server: CardServer }): ReactElement {
   const addresses = useMockPageAddresses();
 
-  const { filled } = useWorkbenchCardPages(sessionId, [
-    ...(declared ? [{ key: cardKey, opening: { ...notes, sessionId } }] : []),
-    { key: blankKey, opening: { ...blank, sessionId } },
-  ]);
+  const { filled } = useWorkbenchCardPages(
+    [
+      ...(declared ? [{ key: cardKey, opening: { ...notes, sessionId } }] : []),
+      { key: blankKey, opening: { ...blank, sessionId } },
+    ],
+    closeTab,
+  );
 
   useEffect(() => {
     server.reply(answer);
@@ -195,6 +200,7 @@ function Harness(): ReactElement {
         sessionId={sessionId}
         answer={answer}
         declared={declared}
+        closeTab={panels.close}
       />
       <Text>{panels.state.tabs.includes(cardKey) ? tabOpen : tabClosed}</Text>
       {button(fill, () => setAnswer('filled'))}
@@ -230,7 +236,7 @@ function TwoCards({
   const primary = { ...notes, sessionId };
   const secondary = { ...other, sessionId };
 
-  const { filled } = useWorkbenchCardPages(sessionId, [
+  const { filled } = useWorkbenchCardPages([
     { key: cardKey, opening: primary },
     { key: 'other', opening: secondary },
   ]);
@@ -357,7 +363,7 @@ function PhoneCardSheet({ server }: { server: CardServer }): ReactElement {
   const primary = { ...notes, sessionId };
   const secondary = { ...other, sessionId };
 
-  useWorkbenchCardPages(sessionId, [
+  useWorkbenchCardPages([
     { key: cardKey, opening: primary },
     { key: 'other', opening: secondary },
   ]);

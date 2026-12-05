@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type * as React from 'react';
 import { StrictMode, useEffect, useState, useSyncExternalStore } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -10,12 +10,15 @@ import {
   type OpenConnection,
   type ServerEndpoint,
 } from './features/connection';
-import { useTRPCClient } from './features/connection/api/trpc/context';
+import { useTRPC, useTRPCClient } from './features/connection/api/trpc/context';
 import { DesktopConversationProvider } from './features/conversation';
 import { useAppServers } from './features/servers';
-import { useServerScope } from './lib/product/server-scope';
+import { ownServerId, useServerScope } from './lib/product/server-scope';
 import {
   currentReport,
+  ownComputerName,
+  pairedComputerName,
+  recordScreenAnswer,
   recordScreenCache,
   recordScreenState,
   recordScreenSubscription,
@@ -37,18 +40,24 @@ export function openOverMockSocket(endpoint: ServerEndpoint): OpenConnection {
 
 export interface ConnectionMockProps {
   strictMode?: boolean;
+  readServerAnswer?: boolean;
 }
 
 // Shows AppProviders' Connections over WebSocketMock; it starts unmounted, so StrictMode's double effects reach AppProviders.
 export function ConnectionMock({
   strictMode,
+  readServerAnswer,
 }: ConnectionMockProps): React.JSX.Element {
   const controls = useConnectionControls();
 
   return (
     <View>
       <ControlButtonsMock {...controls} />
-      <ProvidersMock {...controls} strictMode={strictMode} />
+      <ProvidersMock
+        {...controls}
+        strictMode={strictMode}
+        readServerAnswer={readServerAnswer}
+      />
       <ConnectionReportMock />
       <OpenedOnMock />
     </View>
@@ -105,6 +114,7 @@ function ProvidersMock(props: ProvidersMockProps): React.JSX.Element | null {
     <AppProviders serverUrl={props.serverUrl} openServer={openOverMockSocket}>
       <LookAtKeptServerMock />
       <ScreenMock />
+      {props.readServerAnswer && <ScreenAnswerMock />}
       <ScreenServerMock />
     </AppProviders>
   ) : null;
@@ -195,8 +205,26 @@ function ConnectionReportMock(): React.JSX.Element {
         {`Connection states the screens saw: ${current.statesScreensSaw.join(', ')}`}
       </Text>
       <Text>{`Caches the screens saw: ${current.cachesScreensSaw}`}</Text>
+      <Text>{`Answers the screens saw: ${current.answersScreensSaw.join(', ')}`}</Text>
     </>
   );
+}
+
+function ScreenAnswerMock(): React.JSX.Element | null {
+  const trpc = useTRPC();
+  const { id } = useServerScope();
+
+  const { data } = useQuery({
+    queryKey: trpc.system.info.queryKey(),
+    queryFn: async () =>
+      id === ownServerId ? ownComputerName : pairedComputerName,
+  });
+
+  useEffect(() => {
+    if (data) recordScreenAnswer(id, data);
+  }, [id, data]);
+
+  return data ? <Text>{`Answer: ${data}`}</Text> : null;
 }
 
 // Stands in for a screen: subscribes over the Connection from context and records its states; a closed one reads idle.

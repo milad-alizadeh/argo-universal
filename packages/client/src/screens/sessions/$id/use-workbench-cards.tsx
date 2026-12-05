@@ -8,12 +8,9 @@ import {
   PluginPageFollow,
   useDeclaredItems,
 } from '#features/plugins';
-import {
-  type SessionPanels,
-  SessionMemory,
-  useSessionMemory,
-} from '#features/sessions';
+import type { SessionPanels } from '#features/sessions';
 import { useSlotVisibility } from '#features/settings';
+import { useFrameSessionMemory } from '#lib/product/frame-session-memory';
 import { PluginCardPage, PluginTabPage } from './plugin-card-pages';
 import {
   pluginCardKey,
@@ -43,9 +40,6 @@ export interface WorkbenchCards {
 const keyOf = ({ pluginId, item }: DeclaredCard): string =>
   pluginCardKey(pluginId, item.id);
 
-// The cards each Session has closed, kept while the person is in another Session.
-const closedCards = new SessionMemory<readonly string[]>([]);
-
 const without = (keys: readonly string[], key: string): string[] =>
   keys.filter((closed) => closed !== key);
 
@@ -61,11 +55,19 @@ export type CardSession = { sessionId: string; projectId?: string };
  * Project is known, through the Loader cache, and a page that answers nothing, or has not answered yet, has no
  * card, no Inspector tab and no header action (ADR-0035, ADR-0050).
  */
-export function useWorkbenchCards(session: CardSession): WorkbenchCards {
+export function useWorkbenchCards(
+  session: CardSession,
+  closeTab?: (key: string) => void,
+): WorkbenchCards {
   const declared = useDeclaredWorkbenchCards();
-  const [closed, setClosed] = useSessionMemory(closedCards, session.sessionId);
+
+  const [closed, setClosed] = useFrameSessionMemory(
+    'closedCards',
+    session.sessionId,
+  );
+
   const openings = cardOpenings(session, declared);
-  const { filled, live } = useWorkbenchCardPages(session.sessionId, openings);
+  const { filled, live } = useWorkbenchCardPages(openings, closeTab);
 
   const open = openings.flatMap(({ key, opening, card }) =>
     filled.includes(key) && !closed.includes(key)

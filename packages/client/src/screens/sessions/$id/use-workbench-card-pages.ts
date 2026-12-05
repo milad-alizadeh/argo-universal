@@ -1,6 +1,5 @@
 import { useEffect, useMemo } from 'react';
 import { type PageOpening, usePluginPageAvailability } from '#features/plugins';
-import { closeSessionPanel } from '#features/sessions';
 
 export interface PluginCardOpening {
   key: string;
@@ -55,8 +54,8 @@ function keysByContent(
 }
 
 export function useWorkbenchCardPages(
-  sessionId: string,
   cards: readonly PluginCardOpening[],
+  closeTab?: (key: string) => void,
 ): CardPages {
   const openings = useMemo(() => uniqueOpenings(cards), [cards]);
   const observed = usePluginPageAvailability(openings);
@@ -68,8 +67,8 @@ export function useWorkbenchCardPages(
 
   // Keep remembered tabs while their Pages are pending. A successful empty answer closes its tab for good.
   useEffect(() => {
-    for (const key of empty) closeSessionPanel(sessionId, key);
-  }, [empty, sessionId]);
+    for (const key of empty) closeTab?.(key);
+  }, [empty, closeTab]);
 
   return {
     filled,

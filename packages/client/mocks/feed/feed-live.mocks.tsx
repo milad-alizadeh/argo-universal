@@ -30,8 +30,8 @@ import {
   type FeedState,
   mergeNewestPage,
 } from '../../src/features/feed/view/feed-state';
-import { createQueryClient } from '../../src/query-cache';
 import { page, rowEvents, streamed } from '../feed-state.mocks';
+import { createQueryClient } from '../query-client';
 import { type Link, connectionOf, watchConnection } from './connection-link';
 import { OldSubscribeInput, refusalOf } from './old-feed-server';
 

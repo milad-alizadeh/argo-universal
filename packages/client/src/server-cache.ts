@@ -29,7 +29,8 @@ import {
   serverCacheStorage,
   serverQueryPersister,
 } from './features/servers/server-cache-store';
-import { createQueryClient, keepServerLists } from './query-cache';
+import { serverKey } from './lib/product/server-key';
+import { keepServerLists, keepServerQueries } from './query-cache';
 
 /*
  * What the App has been sent, kept on the Device so it draws at once after a restart and on a bad Connection
@@ -144,60 +145,69 @@ async function keepNewestFeeds({
       await storage.removeItem(entry.key);
 }
 
-/*
- * Makes the kept queries restore from this Server's cache on the Device the first time each is read. Run once, after
- * `keepServerLists` and before any query is read: a query takes the defaults in force when it first runs. A Feed is
- * also read off the Device ahead of its subscription (`useRestoreFeed`), through the persister left in the defaults'
- * meta. It only sets defaults; `trimDevice` is the part that touches the Device.
- */
-export function restoreFromDevice(
+// Register before publishing the Server's Connection so a Feed can restore before its subscription opens.
+export function keepServer(
   queryClient: QueryClient,
-  trpc: TRPC,
-  cache: DeviceCache,
-): void {
-  const persister = persisterOf(cache);
-
-  keepLoadingTrees(queryClient, cache.serverId, persister);
-
-  for (const key of keptKeys(trpc, cache.serverId)) {
-    const defaults = queryClient.getQueryDefaults(key);
-
-    queryClient.setQueryDefaults(key, {
-      ...defaults,
-      persister: persister.persisterFn,
-      meta: { ...defaults.meta, [keptOnDevice]: persister.retrieveQuery },
-      // The first read restores from the Device, so it runs with the Connection down; only a read of the Server waits for it.
-      networkMode: 'offlineFirst',
-    });
-  }
-}
-
-// Drops the copies on the Device that are past their age, then the Feeds beyond the newest ones.
-export async function trimDevice(cache: DeviceCache): Promise<void> {
-  await expireLegacyLoadingTrees();
-  await persisterOf(cache).persisterGc();
-  await keepNewestFeeds(cache);
-}
-
-/*
- * The query client of one Server, with its kept lists named and its Device restore set before anything reads a query,
- * so a Feed's restore is in force ahead of its subscription (#2703). It reads no query and writes nothing, so it is
- * safe to build where React builds a client. The names come from a proxy over no links: only its keys are read, and the
- * Connection's own client is not open yet.
- */
-export function createServerQueryClient(serverId: string): QueryClient {
-  const queryClient = createQueryClient(serverId);
-
+  serverId: string,
+): DeviceWriter {
   const trpc = createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
     client: createTRPCClient<AppRouter>({ links: [] }),
     queryClient,
     keyPrefix: serverId,
   });
 
-  keepServerLists(queryClient, trpc);
-  restoreFromDevice(queryClient, trpc, { serverId });
+  const cache = { serverId };
+  restoreFromDevice(queryClient, trpc, cache);
+  void trimDevice(cache);
 
-  return queryClient;
+  return writeToDevice(queryClient, trpc, cache);
+}
+
+export function restoreFromDevice(
+  queryClient: QueryClient,
+  trpc: TRPC,
+  cache: DeviceCache,
+): void {
+  const keys = keptKeys(trpc, cache.serverId);
+  const persister = persisterOf(cache);
+
+  keepLoadingTrees(queryClient, cache.serverId, persister);
+
+  queryClient.setQueryDefaults(serverKey(cache.serverId), {
+    networkMode: 'online',
+    persister: (queryFn, context, query) =>
+      matchesKeptKey(keys, query)
+        ? persister.persisterFn(queryFn, context, query)
+        : queryFn(context),
+  });
+
+  keepServerQueries(queryClient, cache.serverId);
+  keepServerLists(queryClient, trpc);
+
+  for (const key of keys) {
+    const { persister: _persister, ...defaults } =
+      queryClient.getQueryDefaults(key);
+
+    queryClient.setQueryDefaults(key, {
+      ...defaults,
+      // A Feed can retrieve its saved copy ahead of its subscription.
+      meta: { ...defaults.meta, [keptOnDevice]: persister.retrieveQuery },
+      // The first read can restore while the Connection is down.
+      networkMode: 'offlineFirst',
+    });
+  }
+}
+
+const matchesKeptKey = (
+  keys: readonly (readonly unknown[])[],
+  query: Query,
+): boolean => keys.some((key) => partialMatchKey(query.queryKey, key));
+
+// Drops the copies on the Device that are past their age, then the Feeds beyond the newest ones.
+export async function trimDevice(cache: DeviceCache): Promise<void> {
+  await expireLegacyLoadingTrees();
+  await persisterOf(cache).persisterGc();
+  await keepNewestFeeds(cache);
 }
 
 interface DeviceWriter {
@@ -225,7 +235,7 @@ function deviceWriteThrottler(
 }
 
 // Writes each kept query to the Device as it changes.
-export function writeToDevice(
+function writeToDevice(
   queryClient: QueryClient,
   trpc: TRPC,
   cache: DeviceCache,
@@ -247,7 +257,7 @@ export function writeToDevice(
   };
 
   const shouldKeep = (query: Query): boolean =>
-    hasData(query) && kept.some((key) => partialMatchKey(query.queryKey, key));
+    hasData(query) && matchesKeptKey(kept, query);
 
   const writerFor = (query: Query): LiteThrottler<() => void> => {
     const writer =
