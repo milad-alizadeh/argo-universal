@@ -19,6 +19,7 @@ import {
   FollowUpDismissalMock,
   NoServerMock,
 } from './app-providers.mocks';
+import { RetainedSessionPanelsMock } from './frame-session-panels.mocks';
 import {
   mockWebSocket,
   pairedComputerName,
@@ -279,17 +280,11 @@ export const DismissalBelongsToItsServer: Story = {
     );
     await expect(canvas.getByText('Dismissed')).toBeVisible();
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Switch to studio-key' }),
-    );
-    await expect(
-      await canvas.findByText('Looking at: studio-key'),
-    ).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: switchToStudio }));
+    await expect(await canvas.findByText(studioServerScope)).toBeVisible();
     await expect(canvas.getByText('Offered')).toBeVisible();
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Switch to server-device' }),
-    );
+    await userEvent.click(canvas.getByRole('button', { name: switchToLocal }));
     await expect(await canvas.findByText(localServerScope)).toBeVisible();
     await expect(canvas.getByText('Dismissed')).toBeVisible();
   },
@@ -342,5 +337,43 @@ export const DismissalDoesNotRedrawAnotherSession: Story = {
     });
 
     await expect(counts.OtherSessionDismissal).toBeUndefined();
+  },
+};
+
+const switchToStudio = 'Switch to studio-key';
+
+const switchToLocal = 'Switch to server-device';
+
+const studioServerScope = 'Looking at: studio-key';
+
+const pluginTabOpen = 'Plugin tab is open';
+
+const pluginTabClosed = 'Plugin tab is closed';
+
+export const SessionPanelsBelongToTheirServer: Story = {
+  beforeEach: keepPairedServer,
+  render: () => <RetainedSessionPanelsMock />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open Plugin tab' }),
+    );
+    await expect(canvas.getByText(pluginTabOpen)).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Visit another Session' }),
+    );
+    await expect(canvas.getByText(pluginTabClosed)).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Revisit first Session' }),
+    );
+    await expect(canvas.getByText(pluginTabOpen)).toBeVisible();
+
+    await userEvent.click(canvas.getByRole('button', { name: switchToStudio }));
+    await expect(await canvas.findByText(studioServerScope)).toBeVisible();
+    await expect(canvas.getByText(pluginTabClosed)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: switchToLocal }));
+    await expect(await canvas.findByText(localServerScope)).toBeVisible();
+    await expect(canvas.getByText(pluginTabOpen)).toBeVisible();
   },
 };

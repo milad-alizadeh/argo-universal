@@ -5,6 +5,7 @@ import {
 } from '@repo/kit/primitives/scaffolds/inspector';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { useFrameSessionMemory } from '#lib/product/frame-session-memory';
 import {
   createWindowBandPlaces,
   type WindowBandPlaces,
@@ -12,17 +13,12 @@ import {
   useWindowBandView,
 } from '#lib/product/window-band';
 import {
-  SessionMemory,
-  useSessionMemory,
-} from '../../../lib/product/session-memory';
-import {
   hostedChange,
   hostedInspectorState,
   moveInspector,
 } from '../scaffold/inspector-column';
 import type { InspectorWidth } from '../scaffold/inspector-width';
 import type { InspectorState, WorkbenchIntent } from '../scaffold/scaffold';
-import { useExpanded } from './frame-session-expansion';
 import { useKeptInspectorWidth } from './kept-inspector-width';
 
 // The Scaffold's props that the Frame holds, as state: the rest come from the shown section.
@@ -72,7 +68,7 @@ function useHostedColumn(
   sessionId: string | undefined,
 ): HostedColumn {
   const open = hosted?.open === true;
-  const [expanded, setExpanded] = useExpanded(sessionId);
+  const [expanded, setExpanded] = useFrameSessionMemory('expanded', sessionId);
 
   return {
     inspectorState: hostedInspectorState(open, expanded),
@@ -139,8 +135,6 @@ function useFrameScaffold(
   };
 }
 
-const workbenchMemory = new SessionMemory<WorkbenchIntent>('auto');
-
 function useBandState(): Pick<
   HeldScaffoldProps,
   'band' | 'workbenchIntent' | 'onWorkbenchIntentChange'
@@ -149,7 +143,10 @@ function useBandState(): Pick<
 
   const band = useWindowBandView(bandPlaces);
 
-  const [workbenchIntent, onWorkbenchIntentChange] = useWorkbenchIntent(band);
+  const [workbenchIntent, onWorkbenchIntentChange] = useFrameSessionMemory(
+    'workbench',
+    bandSessionId(band),
+  );
 
   return {
     bandPlaces,
@@ -157,14 +154,4 @@ function useBandState(): Pick<
     workbenchIntent,
     onWorkbenchIntentChange,
   };
-}
-
-function useWorkbenchIntent(
-  band: WindowBandView | null,
-): [WorkbenchIntent, (intent: WorkbenchIntent) => void] {
-  const sessionId = bandSessionId(band);
-  const remembered = useSessionMemory(workbenchMemory, sessionId ?? '');
-  const local = useState<WorkbenchIntent>('auto');
-
-  return sessionId === undefined ? local : remembered;
 }

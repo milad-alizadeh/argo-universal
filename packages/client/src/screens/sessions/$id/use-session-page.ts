@@ -2,7 +2,12 @@ import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import { use, useCallback } from 'react';
 import { useInstalledAgents } from '#features/agents';
 import { useBlobUrl } from '#features/connection';
-import { useSessionWork } from '#features/sessions';
+import {
+  closePanel,
+  type SessionPanelState,
+  useSessionPanelState,
+  useSessionWork,
+} from '#features/sessions';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
 import { renderSubagentFeed } from './connected-subagent-feed';
 import type { SessionPluginCard } from './sections/plugin-card-section';
@@ -53,14 +58,24 @@ export function useSessionPage(page: SessionPage): OpenedSession {
     projectId: sources.feed.snapshot?.projectId,
   };
 
-  const cards = useWorkbenchCards(session);
+  const panels = useSessionPanelState(page.sessionId);
+  const [, keepPanels] = panels;
+
+  const closeCardTab = useCallback(
+    (key: string) => keepPanels((current) => closePanel(current, key)),
+    [keepPanels],
+  );
+
+  const cards = useWorkbenchCards(session, closeCardTab);
 
   return {
-    props: useSessionViewProps(page, cards.open, sources),
+    props: useSessionViewProps({ ...page, panels }, cards.open, sources),
     cards,
     session,
   };
 }
+
+type SessionPageState = SessionPage & { panels: SessionPanelState };
 
 type SessionSurroundings =
   | 'agents'
@@ -75,7 +90,7 @@ type SessionSurroundings =
   | 'inspectorPanels';
 
 function useSessionSurroundings(
-  { sessionId, preview }: SessionPage,
+  { sessionId, preview, panels }: SessionPageState,
   offered: ReturnType<typeof offeredWith>,
   { feed }: ConnectedFeed,
 ): Pick<SessionDetailViewSources, SessionSurroundings> {
@@ -84,7 +99,7 @@ function useSessionSurroundings(
   return {
     onStartReached: useCallback(() => void loadOlder(), [loadOlder]),
     ...useFeedRequests(sessionId, feed),
-    ...useSessionWork(sessionId, feed.snapshot, offered),
+    ...useSessionWork(sessionId, feed.snapshot, { offered, kept: panels }),
     agents: useInstalledAgents(),
     navigate: useNavigateFromShown(),
     imageUrl: useBlobUrl(),
@@ -94,7 +109,7 @@ function useSessionSurroundings(
 }
 
 function useSessionViewProps(
-  page: SessionPage,
+  page: SessionPageState,
   cards: readonly SessionPluginCard[],
   sources: ConnectedFeed,
 ): SessionDetailViewProps {
@@ -170,7 +185,7 @@ function useCheckoutWork(
 }
 
 function usePageProps(
-  page: SessionPage,
+  page: SessionPageState,
   cards: readonly SessionPluginCard[],
   sources: ConnectedFeed,
 ): SessionDetailViewProps {

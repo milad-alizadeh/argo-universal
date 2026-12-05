@@ -15,6 +15,7 @@ import {
   useSessionPanels,
   WorkbenchChangesSummary,
 } from '#features/sessions';
+import { FrameSessionMemoryProvider } from '#lib/product/frame-session-memory';
 import { WindowBandProvider } from '#lib/product/window-band';
 import { LayoutListMock } from '../components/layout-list.mocks';
 import { Scaffold } from '../scaffold/scaffold';
@@ -96,6 +97,13 @@ function SessionPage({ title }: { title: string }): React.JSX.Element {
 const meta = {
   title: 'Tests/Frame',
   component: FrameStatePage,
+  decorators: [
+    (Story): React.JSX.Element => (
+      <FrameSessionMemoryProvider>
+        <Story />
+      </FrameSessionMemoryProvider>
+    ),
+  ],
   parameters: { screenPreview: true },
   args: { content: null },
   // The narrowest window whose page gutter holds the Workbench with the list shown.

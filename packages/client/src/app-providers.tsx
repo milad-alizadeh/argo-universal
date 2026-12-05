@@ -21,6 +21,7 @@ import {
   useRememberConnected,
   useServerConnections,
 } from '#features/servers';
+import { FrameSessionMemoryProvider } from '#lib/product/frame-session-memory';
 import { FollowUpDismissalProvider } from './features/composer/stores/follow-up-dismissal';
 import { PairedOperationRelay } from './features/servers/paired-operation-relay';
 import { usePairedServerNames } from './features/servers/paired-server-names';
@@ -51,13 +52,15 @@ export function AppProviders(props: AppProvidersProps): React.JSX.Element {
 
   return (
     <FollowUpDismissalProvider>
-      <AppServers
-        store={store}
-        openServer={props.openServer}
-        onShowSessions={props.onShowSessions}
-      >
-        {props.children}
-      </AppServers>
+      <FrameSessionMemoryProvider>
+        <AppServers
+          store={store}
+          openServer={props.openServer}
+          onShowSessions={props.onShowSessions}
+        >
+          {props.children}
+        </AppServers>
+      </FrameSessionMemoryProvider>
     </FollowUpDismissalProvider>
   );
 }

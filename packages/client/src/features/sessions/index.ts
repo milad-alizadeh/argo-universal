@@ -69,7 +69,10 @@ export {
 } from './components/session-workbench-tasks';
 
 export {
-  closeSessionPanel,
+  closePanel,
+  type SessionPanelState,
+  sessionPanelActions,
+  useSessionPanelState,
   type SessionPanels,
   type SessionPanelsState,
   useSessionPanels,
