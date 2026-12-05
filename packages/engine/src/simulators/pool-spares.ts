@@ -1,3 +1,4 @@
+import { isCalm } from './boot-gate';
 import type { PoolHost } from './simulator-pool';
 import {
   bootedCount,
@@ -6,8 +7,6 @@ import {
   type PoolTemplate,
 } from './simulator-pool-plan';
 import type { PoolSettings } from './simulator-pool-settings';
-
-const allFree = 100;
 
 interface SparesInput {
   host: PoolHost;
@@ -73,16 +72,11 @@ export class PoolSpares {
 
     if (leaseWaiting()) return false;
 
-    const { load, freeMemoryPercent } = await host
-      .machine()
-      .catch(() => ({ load: 0, freeMemoryPercent: allFree }));
-
     const booted = bootedCount(await host.list());
 
     return (
-      load <= settings.loadLimit &&
-      freeMemoryPercent >= settings.minFreeMemoryPercent &&
-      booted < settings.maxLeased
+      booted < settings.maxLeased &&
+      (await isCalm(() => host.machine(), settings))
     );
   }
 }

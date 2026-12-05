@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import type { RunCheckout, Runs } from '../runs';
 import { defaultRuntimeDirectory } from '../server-runtime';
 import { FolderBuildStore } from './build-store';
@@ -116,10 +117,10 @@ const simulatorsOf = (
   });
 
 // A Server with its own home, or a test, is not the Mac's own: its pool makes no spares unless asked (ADR-0074).
-const isolated = (home: string): boolean =>
-  home !== defaultRuntimeDirectory() ||
-  process.env.NODE_ENV === 'test' ||
-  process.env.VITEST !== undefined;
+export const isIsolated = (home: string, env: NodeJS.ProcessEnv): boolean =>
+  resolve(home) !== resolve(defaultRuntimeDirectory()) ||
+  env.NODE_ENV === 'test' ||
+  env.VITEST !== undefined;
 
 /*
  * The Simulator Pool (ADR-0074) is this Mac's own unless a test gives its own devices, so a fake device list never meets a
@@ -136,7 +137,10 @@ export function createSimulators(
     runs,
     home,
     pooled
-      ? { ...localPool(home, { isolated: isolated(home) }), ...ports }
+      ? {
+          ...localPool(home, { isolated: isIsolated(home, process.env) }),
+          ...ports,
+        }
       : ports,
   );
 }

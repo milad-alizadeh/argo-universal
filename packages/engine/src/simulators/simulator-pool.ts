@@ -7,6 +7,7 @@ import { PoolSpares } from './pool-spares';
 import {
   freeDevices,
   holderKey,
+  isWarm,
   crowding,
   nextPoolName,
   pickDevice,
@@ -20,6 +21,7 @@ import {
 import {
   type MachineLoad,
   defaultPoolSettings,
+  fullMessage,
   type PoolSettings,
 } from './simulator-pool-settings';
 import type { DevicePool } from './simulator-ports';
@@ -46,8 +48,6 @@ export interface PoolRegistry {
   read: () => Promise<PoolRecord>;
   write: (record: PoolRecord) => Promise<void>;
 }
-
-export { defaultPoolSettings, type MachineLoad, type PoolSettings };
 
 export interface PoolInput {
   host: PoolHost;
@@ -85,6 +85,7 @@ export class SimulatorPool implements DevicePool {
   private readonly booted = new Set<string>();
   private readonly gate: BootGate;
   private registered = false;
+  private closing = false;
 
   public constructor(private readonly input: PoolInput) {
     this.settings = { ...defaultPoolSettings, ...input.settings };
@@ -103,6 +104,7 @@ export class SimulatorPool implements DevicePool {
       return await this.untilLent(checkout);
     } finally {
       this.asking -= 1;
+      this.settle();
     }
   }
 
@@ -110,20 +112,25 @@ export class SimulatorPool implements DevicePool {
     const giveUp = Date.now() + this.settings.leaseWaitMs;
 
     for (;;) {
+      this.refuseWhenClosing();
+
       const attempt = await this.exclusive(() => this.tryLease(checkout));
 
       if ('udid' in attempt) return attempt.udid;
 
+      this.refuseWhenClosing();
+
       const left = giveUp - Date.now();
 
-      if (left <= 0) throw new Error(this.fullMessage(attempt.held));
+      if (left <= 0)
+        throw new Error(fullMessage(attempt.held, this.settings.maxLeased));
 
       await this.waiters.wait(Math.min(left, recheckMs));
     }
   }
 
-  private fullMessage(held: number): string {
-    return `This Mac already has ${held} of ${this.settings.maxLeased} Simulators in use, booted or leased, and none ended in time. Try again when a Session or Run that uses one ends.`;
+  private refuseWhenClosing(): void {
+    if (this.closing) throw new Error('This Server is closing.');
   }
 
   // One go at leasing: the device, booted, or how many are leased when that is the cap.
@@ -136,8 +143,8 @@ export class SimulatorPool implements DevicePool {
     if ('held' in lent) return lent;
 
     this.lentAt = this.now();
+    await this.register();
     await this.bootLent(record, lent);
-    this.settle();
 
     return { udid: lent.udid };
   }
@@ -154,6 +161,8 @@ export class SimulatorPool implements DevicePool {
     } catch (error) {
       record.leases = record.leases.filter((lease) => lease.udid !== udid);
       await this.input.registry.write(record);
+      // A boot that failed part-way may have left the device running.
+      await this.input.host.shutdown(udid).catch(() => void 0);
 
       throw error;
     }
@@ -216,6 +225,9 @@ export class SimulatorPool implements DevicePool {
 
   // The Server is closing: the free devices this pool booted shut down. Leased ones stay booted for the Checkouts that hold them.
   public close(): Promise<void> {
+    this.closing = true;
+    this.waiters.wake();
+
     return this.exclusive(async () => {
       const [record, listed] = await Promise.all([
         this.read(),
@@ -330,18 +342,6 @@ export class SimulatorPool implements DevicePool {
     this.waiters.wake();
   }
 
-  // Spares stay booted from the first lease since the Server started until no lease has been used for a while.
-  private warm(record: PoolRecord): boolean {
-    if (this.lentAt === undefined) return false;
-
-    const lastUse = Math.max(
-      this.lentAt,
-      ...record.leases.map(({ usedAt }) => usedAt),
-    );
-
-    return this.now() - lastUse < this.settings.coolMs;
-  }
-
   private async reconcile(record: PoolRecord): Promise<void> {
     const { host } = this.input;
 
@@ -352,14 +352,18 @@ export class SimulatorPool implements DevicePool {
 
     const plan = planPool(freeDevices(record, listed), {
       template,
-      warm: this.warm(record),
+      warm: isWarm(record, {
+        lentAt: this.lentAt,
+        now: this.now(),
+        coolMs: this.settings.coolMs,
+      }),
       limits: this.settings,
     });
 
     const spares = new PoolSpares({
       host,
       settings: this.settings,
-      leaseWaiting: (): boolean => this.asking > 0,
+      leaseWaiting: (): boolean => this.asking > 0 || this.closing,
       boot: (udid): Promise<void> => this.boot(udid),
       create: (made): Promise<string> => this.create(record, made),
     });
@@ -377,8 +381,6 @@ export class SimulatorPool implements DevicePool {
     record: PoolRecord,
     template: PoolTemplate,
   ): Promise<string> {
-    await this.register();
-
     const name = nextPoolName(record);
     const udid = await this.input.host.create(name, template);
 

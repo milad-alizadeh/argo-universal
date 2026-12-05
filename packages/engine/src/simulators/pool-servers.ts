@@ -6,8 +6,8 @@ import { z } from 'zod';
 export interface PoolServers {
   // Lists this Server, with its registry, where every Server's pool can find it.
   register: () => Promise<void>;
-  // Hands each dead Server's devices to `handle` and forgets that Server once `handle` has settled; one that throws stays listed.
-  reap: (handle: (udids: string[]) => Promise<void>) => Promise<void>;
+  // Hands each dead Server's devices to `shutDown` and forgets that Server once it has settled. An entry that cannot be read is dropped; one whose devices could not be shut down stays listed for the next sweep.
+  reap: (shutDown: (udids: string[]) => Promise<void>) => Promise<void>;
 }
 
 const Entry = z.object({ pid: z.number(), registry: z.string() });
@@ -34,11 +34,23 @@ export async function shutDownLeft(
   );
 }
 
-const missing = (error: NodeJS.ErrnoException): undefined => {
-  if (error.code === 'ENOENT') return void 0;
+// A file that is gone or damaged is as if it listed nothing.
+async function readJson<Parsed>(
+  file: string,
+  schema: z.ZodType<Parsed>,
+): Promise<Parsed | undefined> {
+  try {
+    return schema.parse(JSON.parse(await readFile(file, 'utf8')));
+  } catch {
+    return void 0;
+  }
+}
 
-  throw error;
-};
+const readEntry = (file: string): Promise<z.output<typeof Entry> | undefined> =>
+  readJson(file, Entry);
+
+const devicesOf = async (registry: string): Promise<string[]> =>
+  (await readJson(registry, Devices))?.devices.map(({ udid }) => udid) ?? [];
 
 // Signal 0 only asks whether the process exists; a process of another user exists too, though we may not signal it.
 const alive = (pid: number): boolean => {
@@ -69,30 +81,31 @@ export class FileServerIndex implements PoolServers {
     );
   }
 
-  public async reap(handle: (udids: string[]) => Promise<void>): Promise<void> {
+  public async reap(
+    shutDown: (udids: string[]) => Promise<void>,
+  ): Promise<void> {
     const names = await readdir(this.folder).catch((): string[] => []);
 
-    for (const name of names)
-      await this.reapOne(join(this.folder, name), handle);
+    // One entry that cannot be handled never stops the ones after it.
+    for (const name of names.sort())
+      await this.reapOne(join(this.folder, name), shutDown).catch(() => void 0);
   }
 
   private async reapOne(
     file: string,
-    handle: (udids: string[]) => Promise<void>,
+    shutDown: (udids: string[]) => Promise<void>,
   ): Promise<void> {
-    const text = await readFile(file, 'utf8').catch(missing);
-    const entry = Entry.safeParse(text === undefined ? null : JSON.parse(text));
+    const entry = await readEntry(file);
 
-    if (!entry.success || alive(entry.data.pid)) return;
+    if (entry === undefined) {
+      await rm(file, { force: true });
 
-    const registry = await readFile(entry.data.registry, 'utf8').catch(missing);
+      return;
+    }
 
-    const devices =
-      registry === undefined ? [] : Devices.parse(JSON.parse(registry));
+    if (alive(entry.pid)) return;
 
-    await handle(
-      Array.isArray(devices) ? [] : devices.devices.map(({ udid }) => udid),
-    );
+    await shutDown(await devicesOf(entry.registry));
     await rm(file, { force: true });
   }
 }

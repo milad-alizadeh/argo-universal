@@ -1,16 +1,34 @@
-import type { MachineLoad } from './simulator-pool-settings';
+import { allFree, type MachineLoad } from './simulator-pool-settings';
 
-interface GateSettings {
+export interface CalmLimits {
   loadLimit: number;
   minFreeMemoryPercent: number;
+}
+
+// Whether this Mac's load and free memory are within the limits; a reading that cannot be had never holds a boot back.
+export async function isCalm(
+  machine: () => Promise<MachineLoad>,
+  limits: CalmLimits,
+): Promise<boolean> {
+  const { load, freeMemoryPercent } = await machine().catch(() => ({
+    load: 0,
+    freeMemoryPercent: allFree,
+  }));
+
+  return (
+    load <= limits.loadLimit && freeMemoryPercent >= limits.minFreeMemoryPercent
+  );
+}
+
+interface GateSettings extends CalmLimits {
   // After a boot, how long the next one waits at most for the Mac to calm down.
   settleMs: number;
 }
 
 const pollMs = 2000;
 
-// A short wait is checked a few times, not once.
-const quarters = 4;
+// A short wait is checked this many times.
+const checksPerSettle = 4;
 
 const pause = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -32,7 +50,7 @@ export class BootGate {
     const until = this.lastEnd + this.settings.settleMs;
 
     while (Date.now() < until && !(await this.calm()))
-      await pause(Math.min(pollMs, this.settings.settleMs / quarters));
+      await pause(Math.min(pollMs, this.settings.settleMs / checksPerSettle));
 
     try {
       await boot();
@@ -41,15 +59,7 @@ export class BootGate {
     }
   }
 
-  private async calm(): Promise<boolean> {
-    const { load, freeMemoryPercent } = await this.machine().catch(() => ({
-      load: 0,
-      freeMemoryPercent: 100,
-    }));
-
-    return (
-      load <= this.settings.loadLimit &&
-      freeMemoryPercent >= this.settings.minFreeMemoryPercent
-    );
+  private calm(): Promise<boolean> {
+    return isCalm(this.machine, this.settings);
   }
 }

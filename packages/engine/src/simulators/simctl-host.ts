@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import type { SimulatorDevice, SimulatorFamily } from '@repo/contracts';
 import { z } from 'zod';
 import type { BuildHost } from './play-ports';
-import type { MachineLoad } from './simulator-pool-settings';
+import { allFree, type MachineLoad } from './simulator-pool-settings';
 import type { SimulatorHost } from './simulator-ports';
 
 const run = promisify(execFile);
@@ -111,8 +111,6 @@ export const simctlWithin = (
   run('xcrun', ['simctl', ...args], { maxBuffer: maxListBytes, timeout });
 
 const freePercent = /System-wide memory free percentage: (\d+)%/u;
-
-const allFree = 100;
 
 const memoryReportMs = 10_000;
 

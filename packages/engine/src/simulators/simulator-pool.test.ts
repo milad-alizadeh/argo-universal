@@ -107,6 +107,8 @@ const person: PoolDevice = {
   ...template,
 };
 
+const poolOne = 'Argo Pool 1';
+
 const createFirst = 'create NEW1';
 
 const bootFirst = 'boot NEW1';
@@ -529,7 +531,7 @@ it('shuts down the free devices it booted when the Server closes, not leased one
 it('shuts down booted devices a dead Server left, but never its own or a device nobody listed', async () => {
   const mac = fakeMac([
     person,
-    { ...person, udid: 'DEAD1', name: 'Argo Pool 1' },
+    { ...person, udid: 'DEAD1', name: poolOne },
     { ...person, udid: 'DEAD2', name: 'Argo Pool 2', booted: false },
   ]);
 
@@ -613,4 +615,78 @@ it('boots the second lease at once when the Mac calmed down after the first', as
   await pool.lease(second);
 
   expect(mac.machine.reads).toBe(1);
+});
+
+it('boots the spares right after a lease, without waiting for a sweep', async () => {
+  const mac = fakeMac();
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    settings: bootedSpares,
+  });
+
+  await pool.lease(first);
+  await settled(pool);
+  await pool.holder('none');
+
+  expect(mac.calls).toContain('boot NEW2');
+});
+
+it('tells the Mac about the Server when it only claims a device it already had', async () => {
+  const mac = fakeMac([
+    { udid: 'FREE', name: poolOne, booted: false, ...template },
+  ]);
+
+  let registered = 0;
+
+  await mac.registry.write({
+    devices: [{ udid: 'FREE', name: poolOne }],
+    leases: [],
+  });
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    servers: {
+      register: async (): Promise<void> => {
+        registered += 1;
+      },
+      reap: async (): Promise<void> => {},
+    },
+  });
+
+  expect(await pool.lease(first)).toBe('FREE');
+  expect(registered).toBe(1);
+});
+
+it('shuts down a device that would not finish booting', async () => {
+  const mac = fakeMac();
+  const boot = mac.host.boot;
+
+  mac.host.boot = async (udid): Promise<void> => {
+    await boot(udid);
+    throw new Error('bootstatus timed out');
+  };
+
+  const pool = new SimulatorPool({ host: mac.host, registry: mac.registry });
+
+  await expect(pool.lease(first)).rejects.toThrow('bootstatus timed out');
+  expect(mac.calls).toContain('shutdown NEW1');
+});
+
+it('refuses a lease still waiting for a slot once the Server is closing', async () => {
+  const mac = fakeMac([person, { ...person, udid: 'OTHER' }]);
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    settings: { maxLeased: 2, spares: 0, keep: 0 },
+  });
+
+  const lease = pool.lease(first);
+
+  await pool.close();
+
+  await expect(lease).rejects.toThrow(/closing/u);
 });

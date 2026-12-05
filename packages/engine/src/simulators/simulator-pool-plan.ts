@@ -139,6 +139,28 @@ export function recordLease(
   else record.leases.push({ udid, checkout, leasedAt: now, usedAt: now });
 }
 
+/*
+ * Whether the pool is warm: spares are kept from the first lease since the Server started until no lease has been used for
+ * `coolMs`.
+ */
+export function isWarm(
+  record: PoolRecord,
+  {
+    lentAt,
+    now,
+    coolMs,
+  }: { lentAt: number | undefined; now: number; coolMs: number },
+): boolean {
+  if (lentAt === undefined) return false;
+
+  const lastUse = Math.max(
+    lentAt,
+    ...record.leases.map(({ usedAt }) => usedAt),
+  );
+
+  return now - lastUse < coolMs;
+}
+
 export interface PoolPlan {
   remove: string[];
   boot: string[];

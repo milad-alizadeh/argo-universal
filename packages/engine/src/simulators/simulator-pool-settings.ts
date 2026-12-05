@@ -1,5 +1,8 @@
 import type { PoolLimits, SweepLimits } from './simulator-pool-plan';
 
+// The share of memory that is free when nothing can be read.
+export const allFree = 100;
+
 export interface MachineLoad {
   load: number;
   freeMemoryPercent: number;
@@ -41,3 +44,7 @@ export const defaultPoolSettings: PoolSettings = {
   coolMs: hour,
   sweepMs: sweepEvery,
 };
+
+// Why a lease was refused: the Mac was at the cap of Simulators in use for as long as the lease waited.
+export const fullMessage = (inUse: number, cap: number): string =>
+  `This Mac already has ${inUse} of ${cap} Simulators in use, booted or leased, and none ended in time. Try again when a Session or Run that uses one ends.`;

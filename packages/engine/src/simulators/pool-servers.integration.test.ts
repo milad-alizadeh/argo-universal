@@ -7,6 +7,9 @@ import { FileServerIndex } from './pool-servers';
 // A process id no process has: the kernel's limit is far below it.
 const deadPid = 2_000_000_000;
 
+const indexFolder = (): Promise<string> =>
+  mkdtemp(join(tmpdir(), 'pool-index-'));
+
 async function withRegistry(udids: string[]): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), 'pool-servers-'));
   const registry = join(folder, 'pool.json');
@@ -23,7 +26,7 @@ async function withRegistry(udids: string[]): Promise<string> {
 }
 
 it("hands the devices in a dead Server's registry to the caller, once, and forgets that Server", async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'pool-index-'));
+  const folder = await indexFolder();
   const dead = await withRegistry(['A', 'B']);
   const live = await withRegistry(['C']);
 
@@ -45,7 +48,7 @@ it("hands the devices in a dead Server's registry to the caller, once, and forge
 });
 
 it('keeps a dead Server listed when its devices could not be handled', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'pool-index-'));
+  const folder = await indexFolder();
   const dead = await withRegistry(['A']);
 
   await writeFile(
@@ -53,11 +56,36 @@ it('keeps a dead Server listed when its devices could not be handled', async () 
     JSON.stringify({ pid: deadPid, registry: dead }),
   );
 
-  await new FileServerIndex(folder, dead)
-    .reap(async () => {
-      throw new Error('simctl failed');
-    })
-    .catch(() => void 0);
+  await new FileServerIndex(folder, dead).reap(async () => {
+    throw new Error('simctl failed');
+  });
 
   expect(await readdir(folder)).toEqual(['dead.json']);
+});
+
+it('reaps the Servers after one whose entry or registry is damaged, and drops the damaged entry', async () => {
+  const folder = await indexFolder();
+  const good = await withRegistry(['A']);
+
+  await writeFile(join(folder, '1-damaged.json'), '{not json');
+  await writeFile(
+    join(folder, '2-damaged-registry.json'),
+    JSON.stringify({
+      pid: deadPid,
+      registry: join(folder, 'missing-dir', 'x'),
+    }),
+  );
+  await writeFile(
+    join(folder, '3-good.json'),
+    JSON.stringify({ pid: deadPid, registry: good }),
+  );
+
+  const handled: string[][] = [];
+
+  await new FileServerIndex(folder, good).reap(
+    async (udids) => void handled.push(udids),
+  );
+
+  expect(handled).toEqual([[], ['A']]);
+  expect(await readdir(folder)).toEqual([]);
 });
