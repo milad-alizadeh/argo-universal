@@ -3,6 +3,7 @@ import type { PromptSender } from '../feed/prompt-sender';
 
 type Prompt = { prompt: readonly ContentBlock[]; sender?: PromptSender };
 
+// The first line of a Prompt that is a native command, `/name` or `$name`.
 export function nativeLine(
   content: readonly ContentBlock[],
 ): string | undefined {
@@ -28,7 +29,8 @@ export const startsOwnTurn = ({ prompt, sender }: Prompt): boolean =>
   sender.type !== 'user' &&
   beginsWithNativeCommand(prompt);
 
-const delegatedResultOf = (
+// The delegated results a Prompt carries, which the Server delivers only while their follow-through is open.
+export const delegatedResultOf = (
   sender: PromptSender | undefined,
 ): string[] | undefined =>
   sender?.type === 'session' ? sender.delegatedResult : undefined;

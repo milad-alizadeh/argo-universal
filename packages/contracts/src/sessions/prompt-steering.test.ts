@@ -17,7 +17,7 @@ it('lets an Agent steer plain text', () => {
   );
 });
 
-it('keeps a skill’s Prompt, a delegated result and an Agent’s native command out of a running Turn', () => {
+it('keeps a skill’s Prompt out of a running Turn', () => {
   expect(
     mustStartOwnTurn({
       prompt: text('Fix it'),
@@ -30,13 +30,28 @@ it('keeps a skill’s Prompt, a delegated result and an Agent’s native command
       },
     }),
   ).toBe(true);
+});
+
+it('keeps a delegated result out of a running Turn', () => {
   expect(
     mustStartOwnTurn({
       prompt: text('Result'),
       sender: { ...session, delegatedResult: ['r'] },
     }),
   ).toBe(true);
+});
+
+it('keeps an Agent’s native command out of a running Turn', () => {
   expect(
     mustStartOwnTurn({ prompt: text('/implement x'), sender: session }),
   ).toBe(true);
+});
+
+it('lets a Plugin’s plain text steer', () => {
+  expect(
+    mustStartOwnTurn({
+      prompt: text('Fix it'),
+      sender: { type: 'plugin', pluginId: 'p', title: 'Plugin' },
+    }),
+  ).toBe(false);
 });

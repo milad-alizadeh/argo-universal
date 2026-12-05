@@ -1,4 +1,5 @@
 import {
+  delegatedResultOf,
   mustStartOwnTurn,
   nativeLine,
   type ContentBlock,
@@ -65,11 +66,6 @@ function requireUnchangedNativeCommand(
       'A Hook changed a native command. Submit the exact command in the App.',
     );
 }
-
-const delegatedResultOf = (
-  sender: PromptSender | undefined,
-): string[] | undefined =>
-  sender?.type === 'session' ? sender.delegatedResult : undefined;
 
 // Queue preparation silently discards a revoked result after validating its content.
 export function allowsPromptDelivery(
