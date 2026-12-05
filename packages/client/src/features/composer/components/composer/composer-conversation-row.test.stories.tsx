@@ -13,8 +13,10 @@ import { conversationComposer } from './composer-conversation-fixtures';
 import presentation, {
   AndroidConversationIdle,
   AndroidConversationMuted,
+  AndroidConversationReady,
   IosConversationIdle,
   IosConversationMuted,
+  IosConversationReady,
 } from './composer-conversation.stories';
 import { microphoneButtonId } from './composer-mute-buttons';
 import { endButtonId } from './composer-primary-action';
@@ -118,6 +120,58 @@ export const AndroidFieldWidensWhileTyping: Story = {
   play: typingTransition,
 };
 
+const boxOf = (element: HTMLElement): Pick<DOMRect, 'width' | 'height'> => {
+  const { width, height } = element.getBoundingClientRect();
+
+  return { width, height };
+};
+
+const startLabel = { name: 'Start Conversation' };
+
+/*
+ * With no call, the voice button is the field's own primary control, where Send comes once the person types: the
+ * field keeps its size, so the Composer never jumps as typing starts.
+ */
+const typingKeepsTheField: NonNullable<Story['play']> = async ({
+  canvas,
+  userEvent,
+}) => {
+  await settleLayout('phone');
+  const field = canvas.getByTestId(conversationFieldId);
+  const input = canvas.getByRole('textbox', messageLabel);
+
+  await expect(field).toContainElement(canvas.getByRole('button', startLabel));
+
+  await userEvent.click(input);
+  await expect(input).toHaveFocus();
+  const box = boxOf(field);
+
+  await userEvent.type(input, 'Y');
+  await expect(field).toContainElement(
+    await canvas.findByRole('button', { name: 'Send' }),
+  );
+  await expect(
+    canvas.queryByRole('button', startLabel),
+  ).not.toBeInTheDocument();
+  await expect(boxOf(field)).toEqual(box);
+
+  await userEvent.clear(input);
+  await expect(field).toContainElement(
+    await canvas.findByRole('button', startLabel),
+  );
+  await expect(boxOf(field)).toEqual(box);
+};
+
+export const IosTypingKeepsTheField: Story = {
+  ...IosConversationReady,
+  play: typingKeepsTheField,
+};
+
+export const AndroidTypingKeepsTheField: Story = {
+  ...AndroidConversationReady,
+  play: typingKeepsTheField,
+};
+
 const mutedButton: NonNullable<Story['play']> = async ({ canvas }) => {
   await settleLayout('phone');
   await expect(
@@ -187,19 +241,23 @@ const keepsEditorAcrossStartAndEnd: NonNullable<Story['play']> = async ({
   const editor = canvas.getByRole('textbox', messageLabel);
   const field = canvas.getByTestId(conversationFieldId);
   const top = field.getBoundingClientRect().top;
+  const start = canvas.getByRole('button', startLabel);
 
-  await userEvent.click(
-    canvas.getByRole('button', { name: 'Start Conversation' }),
-  );
+  // The voice button starts in the field; the call's End and microphone come out of it, beside the field.
+  await expect(field).toContainElement(start);
+  await userEvent.click(start);
   await expect(canvas.getByRole('textbox', messageLabel)).toBe(editor);
   await expect(canvas.getByTestId(conversationFieldId)).toBe(field);
   await expect(field.getBoundingClientRect().top).toBe(top);
+  await expectCallControlsVisible(canvas);
+  await expect(field).not.toContainElement(canvas.getByTestId(endButtonId));
+  await expect(field).not.toContainElement(
+    canvas.getByTestId(microphoneButtonId),
+  );
   await userEvent.click(canvas.getByRole('button', { name: 'End' }));
   await expect(canvas.getByRole('textbox', messageLabel)).toBe(editor);
   await expect(canvas.getByTestId(conversationFieldId)).toBe(field);
-  await expect(
-    await canvas.findByRole('button', { name: 'Start Conversation' }),
-  ).toBeVisible();
+  await expect(await canvas.findByRole('button', startLabel)).toBeVisible();
 };
 
 export const IosKeepsTheEditorAcrossStartAndEnd: Story = {

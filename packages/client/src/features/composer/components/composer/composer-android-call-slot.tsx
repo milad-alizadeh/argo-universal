@@ -6,33 +6,35 @@ import Animated, {
 } from 'react-native-reanimated';
 
 interface ComposerAndroidCallSlotProps {
-  composing: boolean;
+  // A call is open here with nothing written: End and the microphone stand beside the field.
+  open: boolean;
   width: number;
   duration: number;
   children: ReactNode;
 }
 
+// The call's controls open out of the field as the call starts and close back into it as typing or End takes them away.
 export function ComposerAndroidCallSlot({
-  composing,
+  open,
   width,
   duration,
   children,
 }: ComposerAndroidCallSlotProps): JSX.Element {
-  const space = useSharedValue(composing ? 0 : width);
+  const space = useSharedValue(open ? width : 0);
 
   useLayoutEffect(() => {
-    space.set(composing ? withTiming(0, { duration }) : width);
-  }, [space, composing, width, duration]);
+    space.set(withTiming(open ? width : 0, { duration }));
+  }, [space, open, width, duration]);
 
   const style = useAnimatedStyle(() => ({ width: space.get() }));
 
   return (
     <Animated.View
-      pointerEvents={composing ? 'none' : 'box-none'}
+      pointerEvents={open ? 'box-none' : 'none'}
       className="shrink-0 items-end overflow-hidden"
       style={style}
     >
-      {!composing && children}
+      {open && children}
     </Animated.View>
   );
 }
