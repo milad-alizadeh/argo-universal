@@ -66,14 +66,24 @@ Feature: Desktop pairing
       | go Back | Plan the release   | Check the Mac mini | This computer     |
       | reload  | Check the Mac mini | Plan the release   | the second Server |
 
-  Scenario: Switching Servers again and again keeps few Feeds mounted
+  Scenario: Switching Servers again and again keeps only the shown and the previous Feed mounted
     Given a Session named "Plan the release"
     And a second Server with a Session named "Check the Mac mini"
     When I pair with the second Server from the desktop Servers page
     And I show This computer's Sessions from its Server page
-    And I switch Servers eight times between "Plan the release" and "Check the Mac mini"
-    Then at most 3 Feeds are mounted
-    And the Feed shows "Check the Mac mini" instead of "Plan the release"
+    And I switch Servers 8 times between "Plan the release" and "Check the Mac mini"
+    Then at most 2 Feeds are mounted
+
+  Scenario: Back reaches each Session after its page was let go
+    Given a Session named "Plan the release"
+    And a second Server with a Session named "Check the Mac mini"
+    When I pair with the second Server from the desktop Servers page
+    And I show This computer's Sessions from its Server page
+    And I switch Servers 8 times between "Plan the release" and "Check the Mac mini"
+    And I go Back in the desktop window
+    Then the Feed shows "Plan the release" instead of "Check the Mac mini"
+    When I go Back in the desktop window
+    Then the Feed shows "Check the Mac mini" instead of "Plan the release"
     When I go Back in the desktop window
     Then the Feed shows "Plan the release" instead of "Check the Mac mini"
 

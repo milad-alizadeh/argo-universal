@@ -1,9 +1,8 @@
-// Sessions pages a wide window keeps drawn: the shown one, and the one Back returns to.
+// The Sessions pages a wide window keeps drawn: the shown one, and the one Back returns to.
 const keptPages = 2;
 
 interface StackRoute {
   key: string;
-  name: string;
 }
 
 /*

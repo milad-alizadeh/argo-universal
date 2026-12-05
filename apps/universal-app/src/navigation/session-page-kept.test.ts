@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { keepsSessionPage } from './session-page-kept';
 
-const routes = (names: string[]): { key: string; name: string }[] =>
-  names.map((name) => ({ key: name, name }));
+const routes = (keys: string[]): { key: string }[] =>
+  keys.map((key) => ({ key }));
 
 describe('keepsSessionPage', () => {
   it('keeps the shown page and the one Back returns to', () => {
