@@ -46,7 +46,7 @@ function useLoopbackUrls(
   serverUrl: string | undefined,
 ): LoopbackUrls | undefined {
   return useMemo(() => {
-    if (serverUrl === undefined) return undefined;
+    if (serverUrl === undefined) return;
 
     const blobUrl = createServerBlobUrl(serverUrl);
 

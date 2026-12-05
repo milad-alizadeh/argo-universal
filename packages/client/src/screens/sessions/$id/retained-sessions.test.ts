@@ -7,8 +7,10 @@ import {
 } from './retained-sessions';
 
 const own = (id: string): RetainedSessionAddress => sessionAddress('own', id);
+
 const visit = (sessionIds: string[]): RetainedSessionAddress[] =>
   sessionIds.map(own).reduce(retainSession, []);
+
 const ids = (recent: RetainedSessionAddress[]): string[] =>
   recent.map(({ sessionId }) => sessionId);
 

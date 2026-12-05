@@ -21,6 +21,7 @@ export function useUnpairServer(id: string, onDone: () => void): () => void {
     mutationFn: () => tellServer(connection),
     onSuccess: () => {
       remove(id);
+
       if (lookingAt === id) router.replace('/sessions');
       else onDone();
     },

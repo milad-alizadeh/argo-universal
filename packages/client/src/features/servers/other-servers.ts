@@ -20,7 +20,7 @@ import { ServersContext } from './servers-context';
 
 export interface ServerScopeProps {
   serverId: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 // AppProviders supplies the scope for connected screens that read several Servers.

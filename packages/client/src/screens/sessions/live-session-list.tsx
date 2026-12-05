@@ -267,7 +267,7 @@ export const LiveSessionList = memo(function LiveSessionList(
         <ServerSessionsScene {...{ props, servers }} selected={undefined} />
       )}
       {ServerScope ? (
-        order.toSorted().map((id) => (
+        [...order].sort().map((id) => (
           <ServerScope key={id} serverId={id}>
             <ServerSessionsSource serverId={id} {...sources} />
           </ServerScope>

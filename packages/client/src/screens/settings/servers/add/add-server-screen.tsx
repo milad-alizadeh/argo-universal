@@ -25,6 +25,7 @@ export function AddServerScreen(
   props: AddServerScreenProps,
 ): React.JSX.Element {
   const { add } = useAppServers();
+
   const pairing = usePairServer((server) => {
     add(server);
     props.onPaired?.();

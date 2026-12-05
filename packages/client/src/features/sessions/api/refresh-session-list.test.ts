@@ -20,7 +20,9 @@ const { list } = createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
 }).session;
 
 const listKey = list.queryKey({ archived: false });
+
 const pagedListKey = list.infiniteQueryKey({ archived: false });
+
 const listFilter = list.pathFilter();
 
 const neverTooOld = Number.POSITIVE_INFINITY;

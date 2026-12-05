@@ -1,7 +1,7 @@
 import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import type * as React from 'react';
-import { useEffect } from 'react';
+import { createElement, useEffect } from 'react';
 import {
   showsServer,
   useAppServers,
@@ -47,9 +47,7 @@ export function SessionRoute(): React.JSX.Element | null {
     <SessionDetailScreen id={id} projectId={projectId} draft={draft} />
   );
 
-  return ServerScope ? (
-    <ServerScope serverId={server ?? lookingAt}>{detail}</ServerScope>
-  ) : (
-    detail
-  );
+  return ServerScope
+    ? createElement(ServerScope, { serverId: server ?? lookingAt }, detail)
+    : detail;
 }

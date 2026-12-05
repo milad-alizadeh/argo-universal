@@ -1,7 +1,13 @@
 import { SizeClass } from '@repo/kit/size-class/size-class';
 import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import { useIsPreview } from 'expo-router';
-import { memo, useDeferredValue, useMemo, useState } from 'react';
+import {
+  createElement,
+  memo,
+  useDeferredValue,
+  useMemo,
+  useState,
+} from 'react';
 import type * as React from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { FeedMediaProvider } from '#features/feed';
@@ -91,10 +97,12 @@ function RetainedSessions({
   sessionId: string;
 }): React.JSX.Element {
   const { id: serverId } = useServerScope();
+
   const address = useMemo(
     () => sessionAddress(serverId, sessionId),
     [serverId, sessionId],
   );
+
   const shown = useDeferredValue(address);
   const recent = useRecentSessions(shown);
 
@@ -147,11 +155,9 @@ const RetainedSession = memo(function RetainedSession({
   return (
     <RetainedPageVisibility value={visible}>
       <View {...retainedProps(visible)}>
-        {ServerScope ? (
-          <ServerScope serverId={address.serverId}>{page}</ServerScope>
-        ) : (
-          page
-        )}
+        {ServerScope
+          ? createElement(ServerScope, { serverId: address.serverId }, page)
+          : page}
       </View>
     </RetainedPageVisibility>
   );

@@ -38,6 +38,7 @@ export function useSessionsServerFilter(): SessionsServerFilter {
   );
 
   const picked = tab.scope === scope.id ? tab.picked : scope.id;
+
   const selected =
     servers.find(({ id }) => id === picked)?.id ??
     servers.find(({ id }) => id === scope.id)?.id ??
