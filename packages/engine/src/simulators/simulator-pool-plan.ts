@@ -88,7 +88,7 @@ export function pickDevice(
 }
 
 // How many leases are of devices still listed: those holding a slot of the cap.
-export function leasedCount(
+function leasedCount(
   record: PoolRecord,
   listed: readonly PoolDevice[],
 ): number {
