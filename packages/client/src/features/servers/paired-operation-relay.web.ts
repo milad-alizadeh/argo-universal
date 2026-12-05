@@ -41,7 +41,8 @@ type Destination = {
   remoteStarter?: boolean;
 };
 
-type Probe = { destination: Destination } | { failure: string };
+// A Server that missed the deadline is `slow`: a busy Device, not a refusal.
+type Probe = { destination: Destination } | { failure: string; slow?: boolean };
 
 const unavailable = (reason: string): PairedServerAnswer => ({
   ok: false,
@@ -71,23 +72,20 @@ async function probe(
     return {
       destination: { id: serverId, name: held.name, peer, remoteStarter },
     };
-  } catch {
+  } catch (cause) {
     return {
-      failure: `${held.name} did not answer the App in time; the App’s Device may be busy`,
+      failure: discoveryFailure(held, cause),
+      slow: cause instanceof DOMException && cause.name === 'TimeoutError',
     };
   }
 }
 
-function connectionFailure(
-  held: Held,
-  peer: PairedPeer | undefined,
-): string | undefined {
-  if (!peer) return `the App holds no Connection to ${held.name}`;
-  const state = peer.state();
+// A deadline means a busy Device; anything else is the Server's own refusal, which says more than a guess.
+function discoveryFailure({ name }: Held, cause: unknown): string {
+  if (cause instanceof DOMException && cause.name === 'TimeoutError')
+    return `${name} did not answer the App in time; the App’s Device may be busy`;
 
-  return state === 'open'
-    ? undefined
-    : `the App’s Connection to ${held.name} is ${state}`;
+  return `${name} refused the App’s discovery: ${cause instanceof Error ? cause.message : 'no reason given'}`;
 }
 
 async function probeHeld(
@@ -95,11 +93,12 @@ async function probeHeld(
   peer: PairedPeer | undefined,
   timeoutMs: number,
 ): Promise<Probe> {
-  const failure = connectionFailure(held, peer);
+  if (!peer) return { failure: `the App holds no Connection to ${held.name}` };
+  const state = peer.state();
 
-  return failure || !peer
-    ? { failure: failure ?? '' }
-    : probe(held, peer, timeoutMs);
+  return state === 'open'
+    ? probe(held, peer, timeoutMs)
+    : { failure: `the App’s Connection to ${held.name} is ${state}` };
 }
 
 // Each paired Server the App can reach, or why it cannot.
@@ -131,19 +130,15 @@ const reachable = (probes: ReadonlyMap<string, Probe>): Destination[] =>
 // A Server that is connected but slow is asked once more; nothing has run yet, so this is safe.
 async function retrySlow(
   held: Held,
-  peers: Peers,
-  probes: Map<string, Probe>,
-): Promise<void> {
-  const peer = peers.get(held.id);
-  const first = probes.get(held.id);
+  peer: PairedPeer | undefined,
+  first: Probe | undefined,
+): Promise<Probe | undefined> {
+  const slow = first && 'failure' in first && first.slow;
 
-  if (!peer || !first || 'destination' in first) return;
-
-  if (connectionFailure(held, peer)) return;
-  probes.set(held.id, await probe(held, peer, retryTimeoutMs));
+  return peer && slow ? probe(held, peer, retryTimeoutMs) : first;
 }
 
-function whyNone(
+function unreachableReason(
   held: Held | undefined,
   probes: ReadonlyMap<string, Probe>,
   target: string,
@@ -159,15 +154,17 @@ function whyNone(
     : `no Connection answers to ${target}`;
 }
 
-async function runOn(
+async function chooseDestination(
   request: Extract<PairedServerRequest, { type: 'run' }>,
   { servers, peers }: { servers: Servers; peers: Peers },
-): Promise<PairedServerAnswer> {
+): Promise<Destination | PairedServerAnswer> {
   const probes = await discover(servers, peers);
   const held = servers.find(({ id }) => id === request.server);
 
-  if (held && !reachable(probes).some(({ id }) => id === request.server))
-    await retrySlow(held, peers, probes);
+  const retried =
+    held && (await retrySlow(held, peers.get(held.id), probes.get(held.id)));
+
+  if (held && retried) probes.set(held.id, retried);
   const matches = reachable(probes).filter(({ id }) => id === request.server);
   const [destination] = matches;
 
@@ -176,16 +173,26 @@ async function runOn(
       `${matches.length} Connections answer to the Server id ${request.server}`,
     );
 
-  if (!destination) return unavailable(whyNone(held, probes, request.server));
+  return (
+    destination ?? unavailable(unreachableReason(held, probes, request.server))
+  );
+}
 
+async function runOn(
+  request: Extract<PairedServerRequest, { type: 'run' }>,
+  props: { servers: Servers; peers: Peers },
+): Promise<PairedServerAnswer> {
+  const chosen = await chooseDestination(request, props);
+
+  if ('ok' in chosen) return chosen;
   const operation = { ...request.operation };
 
   // Older Servers validate the forwarded envelope strictly.
-  if (!destination.remoteStarter) delete operation.starterSessionId;
+  if (!chosen.remoteStarter) delete operation.starterSessionId;
 
   return {
     ok: true,
-    result: await destination.peer.forward(operation, forwardingTimeoutMs),
+    result: await chosen.peer.forward(operation, forwardingTimeoutMs),
   };
 }
 
@@ -232,11 +239,16 @@ export function PairedOperationRelay(props: RelayProps): null {
 
     let failed = false;
 
+    const ended = (): void => {
+      failed = true;
+    };
+
     const listen = (): { unsubscribe: () => void } =>
       local.client.operations.pairedRequests.subscribe(undefined, {
-        onError: () => {
-          failed = true;
-        },
+        // A subscription that ends, stops or errors must be taken up again once the Connection is open.
+        onError: ended,
+        onComplete: ended,
+        onStopped: ended,
         onData(event) {
           if (event.type !== 'request') return;
 

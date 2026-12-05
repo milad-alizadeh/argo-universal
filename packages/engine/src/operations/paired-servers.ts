@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   PairedServers,
+  ReadForwardedOperationIds,
   type PairedServerAnswer,
   type PairedServerEvent,
   type PairedServerReply,
@@ -13,7 +14,8 @@ import type { RpcConnection } from '../rpc';
 
 const appGraceMs = 5_000;
 
-const answerDeadlineMs = 30_000;
+// Longer than the App's own discovery, retry and forwarding together, so the App's reason arrives first.
+const answerDeadlineMs = 40_000;
 
 const msPerSecond = 1_000;
 
@@ -31,16 +33,9 @@ const tooSlow = unavailable(
 );
 
 // A read can be asked again; a write may already have run.
-const readIds: ReadonlySet<string> = new Set([
-  'agent.list',
-  'project.list',
-  'session.list',
-  'session.get',
-  'session.feed',
-]);
-
 const repeatable = (request: PairedServerRequest): boolean =>
-  request.type === 'list' || readIds.has(request.operation.id);
+  request.type === 'list' ||
+  ReadForwardedOperationIds.has(request.operation.id);
 
 const dropped = (request: PairedServerRequest): PairedServerAnswer =>
   unavailable(

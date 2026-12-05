@@ -126,9 +126,9 @@ it('says the App did not answer in time when a busy Device lets the deadline pas
 
   const outcome = outcomeOf(relay.request(read));
 
-  await vi.advanceTimersByTimeAsync(31_000);
+  await vi.advanceTimersByTimeAsync(41_000);
   await expect(outcome).resolves.toBe(
-    'Paired Server is unavailable: the Argo App did not answer within 30 seconds; the Device may be busy',
+    'Paired Server is unavailable: the Argo App did not answer within 40 seconds; the Device may be busy',
   );
 });
 
@@ -171,4 +171,30 @@ it('does not repeat a write that may have run, and says so', async () => {
   await expect(outcome).resolves.toBe(
     'Paired Server is unavailable: the Argo App’s connection dropped before it answered, so the Operation may or may not have run',
   );
+});
+
+it('does not wait when only a subscriber that is not the desktop App has left', async () => {
+  const relay = new PairedServerRelay();
+  const phone = new AbortController();
+
+  const events = relay.listen(
+    {
+      id: 'phone',
+      signal: phone.signal,
+      identity: { serverDevice: false, deviceId: 'phone' },
+      surface: currentPluginSurface('ios'),
+    },
+    phone.signal,
+  );
+
+  const drain = async (): Promise<void> => {
+    for await (const event of events) expect(event).toBeDefined();
+  };
+
+  void drain();
+  await vi.advanceTimersByTimeAsync(0);
+  phone.abort();
+  await vi.advanceTimersByTimeAsync(0);
+
+  await expect(relay.request(read)).rejects.toThrow(notConnected);
 });

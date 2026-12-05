@@ -73,23 +73,26 @@ export class ConnectionRequests<Event> {
       send: (event: Event): void => queue.push(event),
     };
 
-    this.admit(receiver);
+    const admitted = this.admit(receiver);
 
     try {
       yield ready;
       yield* queue.items(receiver.signal);
     } finally {
       this.receivers.delete(receiver);
-      this.lastLeftAt = Date.now();
+
+      if (admitted) this.lastLeftAt = Date.now();
       closed.abort();
     }
   }
 
-  private admit(receiver: Receiver<Event>): void {
-    if (!this.accepts(receiver.connection)) return;
+  private admit(receiver: Receiver<Event>): boolean {
+    if (!this.accepts(receiver.connection)) return false;
     this.receivers.add(receiver);
 
     for (const arrived of this.arrivals) arrived();
+
+    return true;
   }
 }
 

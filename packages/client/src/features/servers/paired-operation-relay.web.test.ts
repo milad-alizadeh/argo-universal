@@ -98,3 +98,17 @@ it('says when the App does not know the Server at all', async () => {
     message: `${unavailable}: this App has no paired Server with the id elsewhere`,
   });
 });
+
+it('reports a refusal as the Server’s own reason, not as a busy Device', async () => {
+  const discover = vi.fn<Discovery>(() =>
+    Promise.reject(new Error('Not allowed on this Server')),
+  );
+
+  const peers = new Map([['mini', peerOf(discover)]]);
+
+  await expect(answerRequest(run, { servers, peers })).resolves.toEqual({
+    ok: false,
+    message: `${unavailable}: ${name} refused the App’s discovery: Not allowed on this Server`,
+  });
+  expect(discover).toHaveBeenCalledTimes(1);
+});
