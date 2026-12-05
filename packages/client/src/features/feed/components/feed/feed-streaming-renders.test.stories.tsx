@@ -18,6 +18,7 @@ import { liveHeaderNow, workingHeader } from '../live-header/live-header.mocks';
 import { Feed } from './feed';
 import { feedScrollId, scrolledToEnd, settleWait } from './feed-reader.mocks';
 import { longSnapshot, longTail } from './feed.mocks';
+import { LiveHeaderMeasurement, LiveHeaderRow } from './live-header-row';
 import { feedArgs } from './paged-feed.mocks';
 
 const meta = {
@@ -149,5 +150,39 @@ export const ChunkDrawsOnlyTheStreamedRowAndLiveHeader: Story = {
     await expect(
       rowsThatUpdated(counts, (props) => !isStreamed(props) && !isLive(props)),
     ).toEqual([]);
+  },
+};
+
+const closingHeader = (
+  <LiveHeaderRow
+    entry={{ type: 'live_header', liveHeader: workingHeader, closing: true }}
+  />
+);
+
+function MeasurementBesideReply(): React.JSX.Element {
+  const [appended, setAppended] = useState(false);
+
+  return (
+    <Profiler id={renders.id} onRender={renders.onRender}>
+      <LiveHeaderMeasurement>
+        {closingHeader}
+        <button onClick={() => setAppended(true)}>Append to reply</button>
+        <span>{appended ? 'First second' : 'First'}</span>
+      </LiveHeaderMeasurement>
+    </Profiler>
+  );
+}
+
+export const ReplyAppendKeepsLiveHeaderMeasurementStable: Story = {
+  render: () => <MeasurementBesideReply />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const counts = await renders.during(canvasElement, async () => {
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Append to reply' }),
+      );
+      await canvas.findByText('First second');
+    });
+
+    await expect(counts.LiveHeaderRow?.updates ?? []).toHaveLength(0);
   },
 };
