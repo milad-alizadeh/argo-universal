@@ -7,6 +7,7 @@ import {
   type ActionShortcut,
 } from '#primitives/content/kbd';
 import { Text } from '#primitives/content/text';
+import { ItemBadge } from '../../../row-badge';
 import type { IconSymbol } from '../../../symbols/icon-symbol';
 
 interface LabelProps {
@@ -71,9 +72,13 @@ function LeadingIcon({
   return (
     <View>
       <Icon name={icon} size="md" />
-      <View
-        className={`absolute -bottom-0.5 -right-0.5 size-2 rounded-full ${badge === 'solid' ? 'bg-success' : 'border border-tertiary bg-card'}`}
-      />
+      {badge === 'solid' ? (
+        <ItemBadge badge={{ kind: 'status', tone: 'success' }} />
+      ) : (
+        <View className="absolute -right-1 -top-1 rounded-full bg-card p-0.5">
+          <View className="size-2 rounded-full border border-tertiary" />
+        </View>
+      )}
     </View>
   );
 }
