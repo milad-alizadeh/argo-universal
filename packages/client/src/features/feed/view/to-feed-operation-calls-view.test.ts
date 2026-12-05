@@ -106,10 +106,12 @@ it.each([
 
 it('pairs the stored Claude MCP name with the Engine Operation', () => {
   const params = { ...first, server: 'remote-server' };
+
   const agent = {
     ...agentCall(1, params, 1),
     ...recordedClaudeOperationIdentity,
   };
+
   const engine = engineCall(1, params, 2);
 
   expect(calledRowIds([agent, engine])).toEqual([[engine.id]]);

@@ -95,7 +95,7 @@ export const ClaudeOperations: Story = {
   args: claudeOperations,
   decorators: [
     (Story): React.JSX.Element => (
-      <View className="w-full max-w-[640px]">
+      <View className="w-full max-w-160">
         <Story />
       </View>
     ),

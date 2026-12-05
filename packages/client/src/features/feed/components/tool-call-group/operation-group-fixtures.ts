@@ -160,11 +160,11 @@ export const claudeOperations = {
       server: 'remote-server',
       limit: 3,
     }),
-    claudeCall('session.listSlashCommands', 1, { agent: 'codex-acp' }),
+    claudeCall('session.listSlashCommands', 1, { agent: 'example-agent' }),
     claudeCall('unknown.operation', 2),
     {
       ...claudeCall('session.new', 3, {
-        agent: 'codex-acp',
+        agent: 'example-agent',
         checkout: { type: 'worktree' },
       }),
       state: 'open',

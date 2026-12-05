@@ -19,11 +19,15 @@ const feedOperation = 'session.feed';
 
 const genericLabel = 'Argo Operation';
 
+const unknownOperation = 'unknown.operation';
+
 const plainTitle = 'Find the icon';
 
 const pluginOperation = 'home.switchLight';
 
 const pluginLabel = 'Switch a light or room';
+
+const fixtureAgent = 'example-agent';
 
 const input = { id: feedOperation, params: { limit: 2 } };
 
@@ -45,7 +49,7 @@ it('uses a generic label for an unknown Argo Operation', () => {
   const row = call({
     name: 'operation_run',
     title: `${server}: operation_run`,
-    rawInput: { id: 'unknown.operation' },
+    rawInput: { id: unknownOperation },
   });
 
   expect(toolCallTitle(row)).toBe(genericLabel);
@@ -201,7 +205,7 @@ it('uses a generic label for an unresolved unwrapped Argo call', () => {
   const row = call({
     name: 'operation_run',
     title: 'operation_run',
-    rawInput: { id: 'unknown.operation' },
+    rawInput: { id: unknownOperation },
   });
 
   expect(toolCallTitle(row)).toBe(genericLabel);
@@ -242,7 +246,7 @@ it.each([
     status: 'completed',
     rawInput: {
       id: 'session.listSlashCommands',
-      params: { agent: 'codex-acp' },
+      params: { agent: fixtureAgent },
     },
     label: 'List Slash commands',
     icon: 'sparkle',
@@ -251,7 +255,7 @@ it.each([
     status: 'in_progress',
     rawInput: {
       id: 'session.new',
-      params: { agent: 'codex-acp', checkout: { type: 'worktree' } },
+      params: { agent: fixtureAgent, checkout: { type: 'worktree' } },
     },
     label: 'Start Session',
     icon: 'new-session',
@@ -260,7 +264,7 @@ it.each([
     status: 'completed',
     rawInput: {
       id: 'session.new',
-      params: { agent: 'codex-acp', checkout: { type: 'worktree' } },
+      params: { agent: fixtureAgent, checkout: { type: 'worktree' } },
     },
     label: 'Start Session',
     icon: 'new-session',
@@ -273,7 +277,7 @@ it.each([
   },
   {
     status: 'completed',
-    rawInput: { id: 'unknown.operation' },
+    rawInput: { id: unknownOperation },
     label: genericLabel,
     icon: 'tool',
   },
