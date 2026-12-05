@@ -35,6 +35,7 @@ import { ConnectedSessionHeader } from './session-page-header';
 import { type SessionPageMenu, useSessionPageMenu } from './session-page-menu';
 import { sessionHeader } from './session-plugin-cards';
 import { useDelegatedAttention } from './use-delegated-attention';
+import { MarkFeedSeen } from './use-mark-seen';
 import {
   type OpenedSession,
   type SessionPage,
@@ -177,6 +178,10 @@ function ConnectedSession({
       <LinkMarksProvider projectId={opened.session.projectId}>
         <FeedMediaProvider sessionId={sessionId}>
           <FeedSessionRowProvider onOpenPluginPage={openPage}>
+            <MarkFeedSeen
+              sessionId={sessionId}
+              revision={opened.seenRevision}
+            />
             <SessionPageBody {...body} />
           </FeedSessionRowProvider>
         </FeedMediaProvider>

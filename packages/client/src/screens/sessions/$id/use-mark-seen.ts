@@ -19,8 +19,14 @@ const useAppShown = (): boolean =>
 // A refused call, such as while the Engine restarts, tries again with backoff; raising the seen revision twice is harmless.
 const markSeenRetries = 3;
 
-// Sends each newer revision seen, one call at a time: while text streams, the latest revision goes when the last call settles.
-function useMarksSeenRevision(sessionId: string, seenRevision: number): void {
+// Keep mutation updates inside this component so acknowledgements don't redraw the Session.
+export function MarkFeedSeen({
+  sessionId,
+  revision,
+}: {
+  sessionId: string;
+  revision: number;
+}): null {
   const trpc = useTRPC();
 
   const { mutate, isPending } = useMutation(
@@ -29,11 +35,14 @@ function useMarksSeenRevision(sessionId: string, seenRevision: number): void {
 
   const sentRevision = useRef(0);
 
+  // While text streams, the latest revision goes when the last call settles.
   useEffect(() => {
-    if (isPending || seenRevision <= sentRevision.current) return;
-    sentRevision.current = seenRevision;
-    mutate({ sessionId, revision: seenRevision });
-  }, [isPending, seenRevision, sessionId, mutate]);
+    if (isPending || revision <= sentRevision.current) return;
+    sentRevision.current = revision;
+    mutate({ sessionId, revision });
+  }, [isPending, revision, sessionId, mutate]);
+
+  return null;
 }
 
 // Only the focused page shows its Feed: not iOS's long-press preview, nor the page Link preloads behind it while the preview is open.
@@ -44,15 +53,15 @@ function usePageShown(preview: boolean): boolean {
   return focused && appShown && !preview;
 }
 
-// Marks the Session seen up to the newest revision held while the Feed's end is on screen. Returns the Feed's `onAtEndChange`.
-export function useMarkSeen(
-  sessionId: string,
-  revision: number,
-  preview: boolean,
-): (atEnd: boolean) => void {
+interface SeenFeed {
+  revision: number;
+  onAtEndChange: (atEnd: boolean) => void;
+}
+
+// The newest revision the reader has seen while the Feed's end is on screen.
+export function useMarkSeen(revision: number, preview: boolean): SeenFeed {
   const [atEnd, setAtEnd] = useState(false);
   const shown = usePageShown(preview);
-  useMarksSeenRevision(sessionId, atEnd && shown ? revision : 0);
 
-  return setAtEnd;
+  return { revision: atEnd && shown ? revision : 0, onAtEndChange: setAtEnd };
 }
