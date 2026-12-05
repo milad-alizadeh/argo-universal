@@ -1,7 +1,8 @@
 import { ScreenBesideList, PhoneConnectionBanner } from '@repo/client';
 import { useWide } from '@repo/client/size-class';
-import { type Stack, useIsFocused } from 'expo-router';
+import type { Stack } from 'expo-router';
 import { useAnimatedHeaderHeight } from 'expo-router/native-stack';
+import { useNavigationState } from 'expo-router/react-navigation';
 import type * as React from 'react';
 import type { ComponentProps } from 'react';
 import { Platform, View } from 'react-native';
@@ -67,12 +68,16 @@ function layout(
 export const screenLayout: ScreenLayout = (props) => layout(props, false);
 
 function SessionPageVisibility({
+  routeKey,
   children,
-}: React.PropsWithChildren): React.JSX.Element {
-  const focused = useIsFocused();
+}: React.PropsWithChildren<{ routeKey: string }>): React.JSX.Element {
+  const shown = useNavigationState(
+    (state) => state.routes[state.index]?.key === routeKey,
+  );
 
+  // Settings can blur the stack while its selected page still draws behind the modal.
   return (
-    <View className={focused ? 'flex-1' : 'flex-1 web:invisible'}>
+    <View className={shown ? 'flex-1' : 'flex-1 web:invisible'}>
       {children}
     </View>
   );
@@ -82,7 +87,9 @@ export const sessionsScreenLayout: ScreenLayout = (props) => {
   const screen = layout(props, props.route.name === 'index');
 
   return Platform.OS === 'web' ? (
-    <SessionPageVisibility>{screen}</SessionPageVisibility>
+    <SessionPageVisibility routeKey={props.route.key}>
+      {screen}
+    </SessionPageVisibility>
   ) : (
     screen
   );
