@@ -298,6 +298,95 @@ async function expectReorderedRows(
   });
 }
 
+// The Mac mini answers nothing; every numbered MacBook Pro Session holds one Plugin item, `#` and its number.
+const numberedRowItems = (): Parameters<
+  LiveSessionListFixture['sendRowItems']
+>[0] =>
+  Object.fromEntries(
+    Array.from({ length: 50 }, (_, index) => [
+      `book-${index + 1}`,
+      {
+        items: [
+          {
+            pluginId: 'github',
+            item: { text: `#${index + 1}`, tooltip: 'Pull request' },
+          },
+        ],
+        overflow: [],
+      },
+    ]),
+  );
+
+const nextFrame = (): Promise<void> =>
+  new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+// The number in a row's title, read from the title alone so the age beside it is not taken for digits.
+const sessionNumber = (row: Element): string | undefined =>
+  [...row.querySelectorAll('*')]
+    .map((element) => /^Book Session (\d+)$/.exec(element.textContent)?.[1])
+    .find(Boolean);
+
+// The rows on screen at each of the next frames that draw without the item their Session was answered with.
+async function bareRowsOverFrames(
+  scroller: HTMLElement,
+  frames: number,
+): Promise<string[]> {
+  const bare: string[] = [];
+
+  for (let frame = 0; frame < frames; frame += 1) {
+    await nextFrame();
+
+    const view = scroller.getBoundingClientRect();
+
+    for (const row of scroller.querySelectorAll(
+      '[data-testid="session-row-surface"]',
+    )) {
+      const box = row.getBoundingClientRect();
+      const number = sessionNumber(row);
+      const onScreen = box.bottom > view.top && box.top < view.bottom;
+
+      if (number && onScreen && !row.textContent.includes(`#${number}`))
+        bare.push(`frame ${frame}: Book Session ${number}`);
+    }
+  }
+
+  return bare;
+}
+
+// A row scrolled back into view draws the Plugin item its Session was already answered with, from its first frame.
+export const ScrolledBackRowsKeepTheirPluginItems: Story = {
+  play: async ({ mount, canvasElement }) => {
+    await settleLayout('wide');
+
+    const fixture = largeTwoServerFixture();
+    fixture.macBookPro.sendRowItems(numberedRowItems());
+
+    await mount(
+      <View style={{ height: 300 }}>
+        <TwoServerSessionListPreview
+          fixture={fixture}
+          view={{ group: 'none', status: 'active' }}
+        />
+      </View>,
+    );
+
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByText('#50')).toBeVisible());
+
+    const scroller = canvas.getByTestId('sessions-scroll');
+    scroller.scrollTop = 1200;
+    await waitFor(() =>
+      expect(
+        fixture.macBookPro.rowContexts().map(({ sessionId }) => sessionId),
+      ).not.toContain('book-50'),
+    );
+
+    scroller.scrollTop = 0;
+
+    await expect(await bareRowsOverFrames(scroller, 10)).toEqual([]);
+  },
+};
+
 const selectedAttribute = 'aria-selected';
 
 export const HidesTabsWithOneServer: Story = {
