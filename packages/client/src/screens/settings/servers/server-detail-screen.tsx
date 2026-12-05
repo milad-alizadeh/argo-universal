@@ -41,7 +41,12 @@ function usePairAgain(): () => void {
 function useShow(serverId: string): () => void {
   const { look } = useAppServers();
 
-  return () => look(serverId);
+  const router = useRouter();
+
+  return () => {
+    look(serverId);
+    router.replace('/sessions');
+  };
 }
 
 function useTryAgain(serverId: string): () => void {

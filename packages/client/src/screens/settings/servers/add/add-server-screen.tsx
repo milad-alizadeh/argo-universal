@@ -16,6 +16,7 @@ type Pairing = ReturnType<typeof usePairServer>;
  */
 export interface AddServerScreenProps {
   onBack?: () => void;
+  onPaired?: () => void;
   // A code that arrived in a link rather than through the camera, with where to knock when nothing announces the Server. Only a build made for proving pairing on a phone passes it.
   link?: { invite: string; address?: ServerAddress };
 }
@@ -24,7 +25,11 @@ export function AddServerScreen(
   props: AddServerScreenProps,
 ): React.JSX.Element {
   const { add } = useAppServers();
-  const pairing = usePairServer(add);
+
+  const pairing = usePairServer((server) => {
+    add(server);
+    props.onPaired?.();
+  });
 
   useLink(props.link, pairing.read);
 

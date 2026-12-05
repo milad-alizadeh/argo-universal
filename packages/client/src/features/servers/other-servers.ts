@@ -33,10 +33,7 @@ export const useServerScopeComponent =
 
 const noServers: readonly AppServer[] = [];
 
-/*
- * Changes Server for a caller that already has a destination, such as a Screen link or a Session row, and goes there
- * once that Server's screens have mounted: the screens a switch replaces would drop a navigation sent with it.
- */
+// Changes Server and navigates in the same action.
 export function useLookAtForNavigation(): (
   serverId: string,
   go?: () => void,
@@ -45,8 +42,8 @@ export function useLookAtForNavigation(): (
 
   return useCallback(
     (id, go) => {
-      if (look) look(id, go ? { open: go } : { keepPage: true });
-      else go?.();
+      look?.(id);
+      go?.();
     },
     [look],
   );

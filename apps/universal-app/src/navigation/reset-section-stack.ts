@@ -22,7 +22,7 @@ export function resetSectionStack(
   frame.dispatch(sectionStackReset(frame.getState(), pages));
 }
 
-export function sectionStackReset(
+function sectionStackReset(
   frame: NavigationState,
   pages: NavigationState,
 ): ReturnType<typeof CommonActions.reset> & { target: string } {
