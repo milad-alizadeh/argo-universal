@@ -1,7 +1,7 @@
 import { textDefaults } from '@repo/contracts/kit-tokens';
 import type { ReactElement } from 'react';
 import * as React from 'react';
-import { Dimensions, PixelRatio, Platform } from 'react-native';
+import { Dimensions, PixelRatio, Platform, Text as RNText } from 'react-native';
 import { useResolveClassNames } from 'uniwind';
 import { cn } from '#kit/utils';
 import { useSkeletonLoading } from '#primitives/status/skeleton';
@@ -117,8 +117,15 @@ const useInheritedClasses = (): [string | undefined, string | undefined] => [
 ];
 
 function useDrawnProps(options: RoleTextProps): DrawnTextProps {
-  const { className, role, tone, dimmed, accessibilityRole, ...props } =
-    options;
+  const {
+    className,
+    role,
+    tone,
+    dimmed,
+    accessibilityRole,
+    keepLocaleOnAppend: _keepLocaleOnAppend,
+    ...props
+  } = options;
 
   const key = useNativeTextKey();
   const inherited = useInheritedClasses();
@@ -134,8 +141,9 @@ function useDrawnProps(options: RoleTextProps): DrawnTextProps {
 function RoleText(options: RoleTextProps): ReactElement {
   // The words come last, so a line standing in for itself draws its placeholder instead of nothing.
   const words = useWords(options.role, options.children);
+  const element = options.keepLocaleOnAppend ? TextElement : RNText;
 
-  return React.createElement(TextElement, useDrawnProps(options), words);
+  return React.createElement(element, useDrawnProps(options), words);
 }
 
 function SizeClassText(options: TextProps): ReactElement {

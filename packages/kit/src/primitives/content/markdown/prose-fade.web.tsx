@@ -208,6 +208,7 @@ export function ProseFade({
   return (
     <ProseLine
       {...line}
+      keepLocaleOnAppend
       wrapInline={(children) => (
         <span ref={span} className="streaming-prose">
           {children}

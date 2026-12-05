@@ -33,7 +33,7 @@ function LocaleWithStreamingText(): ReactElement {
     <Profiler id={localeRenders.id} onRender={localeRenders.onRender}>
       <button onClick={() => setAppended(true)}>Append text</button>
       <button onClick={() => setLocale('ar')}>Change locale</button>
-      <Text {...language}>
+      <Text {...language} keepLocaleOnAppend>
         <LocalizedText />
         {appended ? 'First second' : 'First'}
       </Text>
