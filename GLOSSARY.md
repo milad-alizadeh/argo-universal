@@ -596,6 +596,9 @@ _Avoid_: Summarisation, context reset
 An idle Session with an Agent message that nobody has seen in its Feed on any App.
 _Avoid_: New, unseen
 
+**Session badge**:
+The count of Sessions that are Unread or have a pending Input request. Each qualifying Session counts once.
+
 **Live header**:
 The one line that says what the Agent is doing while a Turn runs, such as "Running pnpm test".
 _Avoid_: Status line, spinner text
