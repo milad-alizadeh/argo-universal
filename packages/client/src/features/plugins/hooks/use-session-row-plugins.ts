@@ -4,7 +4,7 @@ import {
 } from '@repo/contracts/plugins/wire';
 import { skipToken, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useResubscribeOnReconnect, useTRPC } from '#features/connection';
 import type {
   SessionRowPlugins,
@@ -111,17 +111,14 @@ function useRows(
 
 type RowPlugins = Pick<SessionsListPlugins, 'rows' | 'onRowsDrawn'>;
 
-const noRows: readonly string[] = [];
-
 /*
- * Rows draw their cached answers as they enter the window. Only the settled window
- * asks the Server, through one bounded subscription (ADR-0035 and ADR-0052).
+ * Every listed row draws its cached answer, so a row keeps its items while it scrolls out of view and back.
+ * Only the settled window asks the Server, through one bounded subscription (ADR-0035 and ADR-0052).
  */
 export function useSessionRowPlugins(
   sessions: readonly RowSession[],
 ): RowPlugins {
-  const { drawn, onRowsDrawn: settle } = useDrawnSessions();
-  const [visible, setVisible] = useState(noRows);
+  const { drawn, onRowsDrawn } = useDrawnSessions();
 
   const byId = useMemo(
     () =>
@@ -134,24 +131,16 @@ export function useSessionRowPlugins(
     [sessions],
   );
 
-  const onRowsDrawn = useCallback(
-    (sessionIds: readonly string[]) => {
-      setVisible(sessionIds);
-      settle(sessionIds);
-    },
-    [settle],
-  );
-
   const asked = useMemo(
     () => rowsIn(byId, drawn).sort(bySessionId).slice(0, slotItemsListLimit),
     [byId, drawn],
   );
 
-  const observed = useMemo(() => rowsIn(byId, visible), [byId, visible]);
+  const listed = useMemo(() => [...byId.values()], [byId]);
 
   useRowSubscription(asked);
 
-  const rows = useRows(observed);
+  const rows = useRows(listed);
 
   return useMemo(() => ({ rows, onRowsDrawn }), [rows, onRowsDrawn]);
 }
