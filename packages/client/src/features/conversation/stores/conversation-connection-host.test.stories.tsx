@@ -10,7 +10,7 @@ import { callIn, statusOf } from '../utils/session-conversation.test.mocks';
 import {
   ConversationConnectionHost,
   ConversationFrame,
-} from './desktop-conversation-provider';
+} from './conversation-connection-host';
 import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
 
 // A short limit, so a story waits moments for a voice that never connects.

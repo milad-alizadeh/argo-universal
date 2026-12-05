@@ -68,12 +68,19 @@ export class AppConversation {
 
     if (signal?.aborted) return;
 
+    await this.offer(connection, call);
+  }
+
+  private offer(
+    connection: ConversationConnection,
+    call: CallStart,
+  ): Promise<void> | undefined {
     call.followServer?.();
 
-    await offerTo(
+    return offerTo(
       connection,
       (offer) => this.connect(connection, call, offer),
-      signal,
+      call.signal,
     );
   }
 

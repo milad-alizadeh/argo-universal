@@ -176,7 +176,7 @@ it('waits for the previous Server to acknowledge the end before creating another
 
   const second = new FakeConversationConnection();
   const send = vi.fn<typeof answered>(answered);
-  const followServer = vi.fn();
+  const followServer = vi.fn<() => void>();
 
   const next = app.start(second, {
     send,

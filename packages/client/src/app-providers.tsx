@@ -139,7 +139,10 @@ function AppServers({ store, ...props }: AppServersProps): React.JSX.Element {
         />
         <ServerScopeContext.Provider value={ServerScope}>
           {props.conversation ? (
-            <DesktopConversationProvider desktop={props.conversation.desktop}>
+            <DesktopConversationProvider
+              desktop={props.conversation.desktop}
+              ServerScope={ServerScope}
+            >
               {frame}
             </DesktopConversationProvider>
           ) : (

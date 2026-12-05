@@ -145,7 +145,7 @@ function PlaceConversationMock(): React.JSX.Element {
   const pin = useContext(PinConversationServerContext);
 
   useEffect(
-    () => () => placedConversation.release(ownServerId, mockCallSession),
+    () => (): void => placedConversation.release(ownServerId, mockCallSession),
     [],
   );
 

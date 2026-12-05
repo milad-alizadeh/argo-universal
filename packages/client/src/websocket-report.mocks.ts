@@ -172,6 +172,7 @@ class WebSocketMock extends EventTarget implements WebSocket {
 
       return;
     }
+
     setTimeout(() => {
       if (this.readyState !== WebSocketMock.OPEN) return;
       this.dispatchEvent(new MessageEvent('message', { data: 'PONG' }));
@@ -180,6 +181,7 @@ class WebSocketMock extends EventTarget implements WebSocket {
 
   private recordConversationSubscriptions(data: string): void {
     const decoded: unknown = JSON.parse(data);
+
     const requests = Array.isArray(decoded) ? decoded : [decoded];
 
     for (const request of requests) {
