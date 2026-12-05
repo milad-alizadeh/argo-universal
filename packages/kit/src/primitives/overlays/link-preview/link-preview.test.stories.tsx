@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import {
   createContext,
+  Profiler,
   useContext,
   useEffect,
   useState,
@@ -10,6 +11,7 @@ import {
 import { expect, waitFor, within } from 'storybook/test';
 import { cdp } from 'vitest/browser';
 import { changeMarks } from '#kit/stage-marks';
+import { renderCounter } from '#mocks/render-counts';
 import { settleLayout } from '#mocks/story-layout';
 import { Link } from '#primitives/content/link';
 import { Text } from '#primitives/content/text';
@@ -32,6 +34,56 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+const previewRenders = renderCounter();
+
+function LinksOnDemand(): ReactElement {
+  const [shown, setShown] = useState(false);
+
+  return (
+    <Profiler id={previewRenders.id} onRender={previewRenders.onRender}>
+      <button onClick={() => setShown(true)}>Show links</button>
+      {shown && (
+        <p>
+          <Link href={href} label="the guide" />{' '}
+          <Link href={finalHref} label="the next guide" />
+        </p>
+      )}
+    </Profiler>
+  );
+}
+
+export const InactiveLinksDoNotMountPopovers: Story = {
+  render: () => <LinksOnDemand />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const counts = await previewRenders.during(canvasElement, async () => {
+      await userEvent.click(canvas.getByRole('button', { name: 'Show links' }));
+      await canvas.findByRole('link', { name: 'the guide' });
+    });
+
+    await expect(counts.Popper?.mounts ?? 0).toBe(0);
+
+    const link = canvas.getByRole('link', { name: 'the guide' });
+
+    const opened = await previewRenders.during(canvasElement, async () => {
+      await userEvent.hover(link);
+      const tooltip = await within(document.body).findByRole('tooltip');
+
+      await expect(tooltip).toHaveTextContent(href);
+      await waitFor(async () => {
+        const label = link.getBoundingClientRect();
+        const preview = tooltip.getBoundingClientRect();
+
+        await expect(preview.top).toBeGreaterThanOrEqual(label.bottom);
+        await expect(preview.left).toBeLessThan(label.right);
+        await expect(preview.right).toBeGreaterThan(label.left);
+      });
+    });
+
+    await expect(opened.Popper?.mounts).toBe(1);
+    await expect(canvas.getByRole('link', { name: 'the guide' })).toBe(link);
+  },
+};
 
 const finalHref = 'https://example.com/next-guide';
 
