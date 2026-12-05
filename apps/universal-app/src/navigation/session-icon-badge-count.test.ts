@@ -6,8 +6,12 @@ test('one paired Server supplies the iPhone icon count', () => {
   expect(sessionIconBadgeCount('ios', 1, 0)).toBe(0);
 });
 
-test('the iPhone clears the icon count with multiple paired Servers', () => {
-  expect(sessionIconBadgeCount('ios', 2, 2)).toBe(0);
+test('pairing a second Server clears the iPhone icon even while the old count is cached', () => {
+  const cachedAttention = 2;
+  expect(sessionIconBadgeCount('ios', 1, cachedAttention)).toBe(
+    cachedAttention,
+  );
+  expect(sessionIconBadgeCount('ios', 2, cachedAttention)).toBe(0);
 });
 
 test('Android supplies the total to launchers that support badges', () => {

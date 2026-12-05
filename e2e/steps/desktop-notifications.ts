@@ -87,6 +87,7 @@ Then(
     );
 
     const notifiedSession = notice?.tag?.split(':')[1];
+
     if (!notifiedSession) throw new Error('Expected a Session notification');
     await expect(page).toHaveURL(
       (url) => url.pathname === `/sessions/${notifiedSession}`,
@@ -104,6 +105,7 @@ Then(
     const [notice] = await page.evaluate(
       () => globalThis.notificationProbe.records,
     );
+
     const request = notice?.tag?.split(':').slice(2).join(':');
 
     if (!request) throw new Error('Expected an Input request notification');

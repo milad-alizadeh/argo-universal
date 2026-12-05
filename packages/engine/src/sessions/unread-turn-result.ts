@@ -6,9 +6,11 @@ import { storedAgentMessageRevision } from '../feed';
 
 const ending = alias(feedRow, 'notification_turn_end');
 
-// A pending completion has to still describe unread content from its own
-// committed Turn. The shared seen revision is consulted again on each retry.
-export function completionIsUnread(
+/*
+ * A pending completion must describe Unread content from its own committed Turn.
+ * The shared seen revision is consulted again on each retry.
+ */
+export function hasUnreadTurnResult(
   database: Database,
   { sessionId, turnId }: { sessionId: string; turnId: string },
 ): boolean {

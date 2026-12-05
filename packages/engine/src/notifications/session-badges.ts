@@ -1,4 +1,4 @@
-import type { SessionList } from '../sessions/list/session-list';
+import type { Sessions } from '../sessions';
 import type { PushDelivery } from './push-delivery';
 import type { PushRegistrations } from './push-registrations';
 
@@ -9,7 +9,7 @@ export class SessionBadgeUpdates {
   private readonly stopRegistrations: () => void;
 
   public constructor(
-    private readonly counts: SessionList['counts'],
+    private readonly counts: Sessions['counts'],
     registrations: PushRegistrations,
     private readonly push: PushDelivery,
   ) {

@@ -110,3 +110,5 @@ export { OpenSessions } from './open-sessions';
 export { closeSession } from './session-closure';
 
 export { namedParam } from './named-param';
+
+export { hasUnreadTurnResult } from './unread-turn-result';

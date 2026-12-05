@@ -5,6 +5,7 @@ it('keeps a second Server tab with its trailing attention dot visible on a phone
   const viewportWidth = 402;
   const leftInset = 8;
   const intrinsicTabWidth = 212;
+
   const tabWidth = Math.min(
     intrinsicTabWidth,
     serverTabMaxWidth(viewportWidth, 2) ?? intrinsicTabWidth,

@@ -103,6 +103,7 @@ function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
   const descriptor = active && props.descriptors[active.key];
 
   const maxWidth = serverTabMaxWidth(props.layout.width, routes.length);
+
   const descriptors =
     active && descriptor && maxWidth !== undefined
       ? {
@@ -177,7 +178,7 @@ function tabOptions(
         {needsAttention && (
           <View
             testID="server-tab-attention"
-            className="size-2 shrink-0 rounded-full bg-blue-600 dark:bg-blue-300"
+            className="size-2 shrink-0 rounded-full bg-session-attention"
           />
         )}
       </View>

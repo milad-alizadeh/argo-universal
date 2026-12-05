@@ -74,7 +74,7 @@ export class AgentWords {
     this.turn = freshTurn();
 
     if (!resultSent && last)
-      this.handOver(last.text, last.voicePrompted, last.turnId);
+      this.handOver(last.text, last.voicePrompted, { turnId: last.turnId });
     this.tell(
       endingText(ended),
       endingDelivery(ended, told(resultSent, last?.text ?? null)),
@@ -86,8 +86,10 @@ export class AgentWords {
   private handOver(
     text: string,
     voicePrompted: boolean,
-    turnId?: string,
-    followsResult = false,
+    {
+      turnId,
+      followsResult = false,
+    }: { turnId?: string; followsResult?: boolean },
   ): void {
     const pieces = inPieces(text);
 
@@ -101,8 +103,9 @@ export class AgentWords {
         kind: 'result',
         text: piece,
         delivery: 'speak',
-        ...(turnId ? { turnId } : {}),
       };
+
+      if (turnId) result.turnId = turnId;
 
       if (voicePrompted) result.urgent = true;
       this.speak(result, index === 0 ? markQuestion : undefined);
@@ -124,7 +127,7 @@ export class AgentWords {
 
     for (const section of sayable(text)) {
       if (section.kind === 'result') {
-        this.handOver(section.body, direct, turnId, followsResult);
+        this.handOver(section.body, direct, { turnId, followsResult });
         followsResult = true;
       } else this.tell(section.body, 'background');
 

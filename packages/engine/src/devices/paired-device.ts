@@ -42,7 +42,7 @@ class LastSeenJob implements WriterJob {
   }
 }
 
-export class UnpairDeviceJob implements WriterJob {
+class UnpairDeviceJob implements WriterJob {
   public constructor(private readonly id: string) {}
 
   public describe(): string {
@@ -109,3 +109,14 @@ export const unpairDevice = (
   id: string,
 ): Promise<void> =>
   writeDatabaseJobAndWaitForCommit(writer, new UnpairDeviceJob(id));
+
+export function watchPairedDeviceRemovals(
+  writer: WriterActorRef,
+  removed: () => void,
+): () => void {
+  const commits = writer.on('writer.committed', ({ jobs }) => {
+    if (jobs.some((job) => job instanceof UnpairDeviceJob)) removed();
+  });
+
+  return (): void => commits.unsubscribe();
+}

@@ -4,6 +4,8 @@ import { useConnectionState, useTRPCClient } from '#features/connection';
 
 const attempts = 3;
 
+const firstBackoffMs = 500;
+
 export function usePushRegistration(
   token: string | null | undefined,
   badgeEnabled: boolean,
@@ -16,18 +18,17 @@ export function usePushRegistration(
     if (token === undefined || state !== 'open') return;
 
     let current = true;
+
     const register = async (): Promise<void> => {
       try {
-        await client.notifications.setPushRegistration.mutate({
-          token,
-          ...(token && badgeEnabled ? { badgeEnabled: true } : {}),
-        });
+        const registration = token ? { token, badgeEnabled } : { token };
+
+        await client.notifications.setPushRegistration.mutate(registration);
       } catch (error) {
         // A Server with the older strict input still accepts the token for alerts.
         if (
           !(
             token &&
-            badgeEnabled &&
             error instanceof TRPCClientError &&
             error.data?.code === 'BAD_REQUEST'
           )
@@ -43,17 +44,18 @@ export function usePushRegistration(
       for (let attempt = 0; current && attempt < attempts; attempt++) {
         try {
           await register();
+
           return;
         } catch {
           // The Connection or the registration may have changed while retrying.
           await new Promise<void>((resolve) =>
-            setTimeout(resolve, 500 * 2 ** attempt),
+            setTimeout(resolve, firstBackoffMs * 2 ** attempt),
           );
         }
       }
     });
 
-    return () => {
+    return (): void => {
       current = false;
     };
   }, [badgeEnabled, client, state, token]);

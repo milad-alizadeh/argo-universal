@@ -2,6 +2,11 @@ import { EventEmitter, on } from 'node:events';
 import type { NotificationEvent } from '@repo/contracts';
 import { notificationQueueLimit, type NotificationOptions } from './options';
 
+interface DeliveryPolicy {
+  eligible: (event: NotificationEvent) => boolean;
+  hold: (event: NotificationEvent) => boolean;
+}
+
 interface PendingNotification {
   notification: NotificationEvent;
   expiresAt: number;
@@ -16,12 +21,13 @@ export class NotificationDelivery {
 
   public constructor(
     private readonly options: Required<NotificationOptions>,
-    private readonly eligible: (event: NotificationEvent) => boolean,
+    private readonly policy: DeliveryPolicy,
     private readonly enabled: boolean,
   ) {}
 
   public enqueue(notification: NotificationEvent, delayMs = 0): void {
-    if (!this.enabled || !this.eligible(notification)) return;
+    if (!this.enabled || !this.policy.eligible(notification)) return;
+
     if (notification.kind === 'turn_ended')
       this.coalesceCompletion(notification.sessionId);
     this.trim();
@@ -86,6 +92,7 @@ export class NotificationDelivery {
   private *due(): IterableIterator<NotificationEvent> {
     for (const entry of this.pending.values()) {
       const notification = this.ready(entry);
+
       if (notification) yield notification;
     }
   }
@@ -93,7 +100,11 @@ export class NotificationDelivery {
   private ready(entry: PendingNotification): NotificationEvent | undefined {
     if (this.discarded(entry)) return undefined;
 
-    if (entry.retryAt > this.options.now()) return undefined;
+    if (
+      entry.retryAt > this.options.now() ||
+      this.policy.hold(entry.notification)
+    )
+      return undefined;
     entry.retryAt = this.options.now() + this.options.retryMs;
     entry.offered = true;
 
@@ -103,7 +114,7 @@ export class NotificationDelivery {
   private discarded(entry: PendingNotification): boolean {
     const discard =
       entry.expiresAt <= this.options.now() ||
-      !this.eligible(entry.notification);
+      !this.policy.eligible(entry.notification);
 
     if (discard) this.pending.delete(entry.notification.id);
 

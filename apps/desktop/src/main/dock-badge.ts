@@ -5,12 +5,15 @@ import { isTrustedWindow } from './trusted-window';
 
 const PairedAttention = z.int().nonnegative();
 
-// The Own Server stays connected in the desktop host when the window closes.
-// Only the App window holds the authenticated Connections to paired Servers.
+/*
+ * The Own Server stays connected in the desktop host when the window closes.
+ * The App window holds the authenticated Connections to paired Servers.
+ */
 export function handleDockBadge(
   windowOrigin: string,
 ): (attention: number) => void {
   const dock = app.dock;
+
   if (!dock) return () => {};
 
   let ownAttention = 0;
@@ -38,7 +41,7 @@ export function handleDockBadge(
     sender.once('destroyed', forget);
   };
 
-  ipcMain.on('badge:paired-sessions', (event, input: unknown): void => {
+  ipcMain.on('badge:paired-sessions', (event, input): void => {
     if (
       !isTrustedWindow(event, windowOrigin) ||
       event.senderFrame !== event.sender.mainFrame
@@ -46,6 +49,7 @@ export function handleDockBadge(
       return;
 
     const attention = PairedAttention.safeParse(input);
+
     if (!attention.success) {
       reportUnrecognised('paired Session badge', attention.error);
 

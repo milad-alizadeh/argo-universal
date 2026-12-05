@@ -1,10 +1,11 @@
+import { writeLog } from '@repo/machine-log';
 import { AppNavigation } from '../app-navigation';
 import { blobsFolderIn } from '../blob';
 import { ensureServerIdentity } from '../devices';
 import { DeviceAdmission } from '../devices/admit-device';
 import { OpenChannels } from '../devices/open-channels';
 import { listeningAddresses, LocalNetworkAccess } from '../network-access';
-import { Notifications } from '../notifications';
+import { ExpoPush, Notifications } from '../notifications';
 import { ensureControlToken } from '../operations';
 import { PairingRegistrations } from '../pairing/registrations';
 import { PairingTickets } from '../pairing/tickets';
@@ -152,7 +153,14 @@ async function prepareHttpSetup(
     database: options.database,
     blobsFolder: blobsFolderIn(options.home),
     commandAdmission: options.commandAdmission ?? new AbortController(),
-    notifications: new Notifications({ ...options, serverId, serverPublicKey }),
+    notifications: new Notifications({
+      ...options,
+      serverId,
+      serverPublicKey,
+      expoPush: new ExpoPush(),
+      logNotification: (line): void =>
+        writeLog({ home: options.home, label: 'notifications', line }),
+    }),
     plugins: new Plugins(options),
     appNavigation: new AppNavigation({ serverId }),
     localNetworkAccess: networkAccessOf(options),

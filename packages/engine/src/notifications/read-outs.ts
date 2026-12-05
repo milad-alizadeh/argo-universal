@@ -9,6 +9,7 @@ export const notificationDevice = (identity: RpcIdentity): string =>
 
 const deviceFor = (connection: AbortSignal | undefined): string | undefined => {
   const identity = connection && identityOfConnection(connection);
+
   return identity && notificationDevice(identity);
 };
 
@@ -19,19 +20,27 @@ const readOutKey = (
   { sessionId, turnId }: Pick<Completion, 'sessionId' | 'turnId'>,
 ): string => JSON.stringify([deviceId, sessionId, turnId]);
 
+export type NotificationReadOutSource = Pick<
+  ConversationsPort,
+  'onConfirmedReadOut' | 'readOutConnection'
+>;
+
 export class NotificationReadOuts {
   private readonly confirmed = new Set<string>();
   private readonly unlisten?: () => void;
 
   public constructor(
-    private readonly conversation: ConversationsPort | undefined,
+    private readonly conversation: NotificationReadOutSource | undefined,
   ) {
     this.unlisten = conversation?.onConfirmedReadOut((event) => {
       const device = deviceFor(event.connection);
+
       if (!device) return;
       this.confirmed.add(readOutKey(device, event));
+
       if (this.confirmed.size > recentNotificationLimit) {
         const first = this.confirmed.values().next().value;
+
         if (first) this.confirmed.delete(first);
       }
     });
@@ -45,6 +54,15 @@ export class NotificationReadOuts {
     return (
       deviceFor(this.conversation?.readOutConnection(sessionId)) === deviceId
     );
+  }
+
+  public isSpeaking(deviceId: string, event: Completion): boolean {
+    const connection = this.conversation?.readOutConnection(
+      event.sessionId,
+      event.turnId,
+    );
+
+    return deviceFor(connection) === deviceId;
   }
 
   public close(): void {

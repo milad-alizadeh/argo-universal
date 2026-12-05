@@ -39,6 +39,7 @@ it('accepts only routing references in a push payload', () => {
 it('routes a tap only to a paired Server and accepts old data only from a legacy local alert', () => {
   const server = { id: serverHandle };
   const legacy = { argoServerId: server.id, argoSessionId: 'session-id' };
+
   const remote = {
     ...legacy,
     argoNotificationId: 'new-alert',
@@ -52,7 +53,8 @@ it('routes a tap only to a paired Server and accepts old data only from a legacy
     ...legacy,
     argoNotificationId: 'old-alert',
   });
+  const malformedLegacy = { ...legacy, action: 'allow' };
   expect(
-    notificationTapRoute({ ...legacy, action: 'allow' }, [server], 'old-alert'),
+    notificationTapRoute(malformedLegacy, [server], 'old-alert'),
   ).toBeUndefined();
 });

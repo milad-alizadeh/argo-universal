@@ -40,11 +40,13 @@ export function useFeedRequests(
   feed: SessionFeed,
 ): FeedRequests {
   const review = useNotificationReview(sessionId, feed);
+
   const elicitation = useSessionElicitation({
     sessionId,
     ...pending(feed, 'pendingElicitation'),
     resumeAfterCommand: feed.resumeAfterCommand,
   });
+
   const permission = usePermissionWithPlan(sessionId, feed);
 
   return {
@@ -61,11 +63,12 @@ function useNotificationReview(
     id?: string;
     request?: string;
   }>();
+
   const focused = useIsFocused();
   const shown = use(RetainedPageVisibility);
   const input = id === sessionId && focused && shown ? request : undefined;
   const review = notificationRequestKind(feed.snapshot, input);
-  const handled = useRef<string | undefined>(undefined);
+  const handled = useRef<string | null>(null);
 
   useEffect(() => {
     if (!input || !feed.ready || handled.current === input) return;

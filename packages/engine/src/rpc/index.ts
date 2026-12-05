@@ -1,6 +1,7 @@
 export {
   authenticatedAppProcedure,
   mergeRouters,
+  pairedAppProcedure,
   publicProcedure,
   router,
   routerFactory,

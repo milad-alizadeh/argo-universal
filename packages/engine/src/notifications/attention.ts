@@ -31,6 +31,7 @@ export class NotificationAttention {
   public includes(deviceId: string, sessionId: string): boolean {
     for (const [id, attention] of this.connections) {
       const active = this.active(id, attention);
+
       if (attention.deviceId === deviceId && active === sessionId) return true;
     }
 

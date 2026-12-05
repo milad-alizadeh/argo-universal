@@ -12,6 +12,7 @@ export {
   needsInputNotificationChannel,
   turnCompletionsNotificationChannel,
   NotificationPushRoute,
+  classifyNotificationPush,
   notificationTapRoute,
 } from '@repo/contracts';
 

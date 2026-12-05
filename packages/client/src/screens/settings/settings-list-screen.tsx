@@ -47,6 +47,7 @@ function useSettingsList(query?: string): SettingsListViewProps {
   const navigate = useNavigate();
   const theme = useThemeChoice();
   const notifications = useDeviceNotifications();
+  const deliverySetting = notifications?.enabled ? 'On' : 'Off';
 
   return {
     ...useServerCounts(),
@@ -55,11 +56,7 @@ function useSettingsList(query?: string): SettingsListViewProps {
     onSelect: (href) => navigate(href),
     status: connectionStatus(useConnectionState()),
     theme: theme.choice,
-    notificationsState: !notifications
-      ? 'Unavailable'
-      : notifications.enabled
-        ? 'On'
-        : 'Off',
+    notificationsState: notifications ? deliverySetting : 'Unavailable',
     onThemeChange: theme.choose,
     ...lookedAtServer(useServerScope()),
   };

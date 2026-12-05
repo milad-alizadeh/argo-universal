@@ -19,10 +19,13 @@ export type SessionAttention = Pick<
   SessionCounts,
   'attention' | 'scheduledAttention'
 >;
+
 type ServerAttention = ReadonlyMap<string, SessionAttention>;
+
 type ReportAttention = (serverId: string, counts?: SessionAttention) => void;
 
 const noServerAttention: ServerAttention = new Map();
+
 const ServerAttentionContext = createContext(noServerAttention);
 
 export const useServerAttention = (): ServerAttention =>
@@ -57,6 +60,7 @@ export function SessionAttentionProvider({
   const report = useCallback<ReportAttention>((id, next) => {
     setCounts((previous) => {
       const current = previous.get(id);
+
       if (
         current?.attention === next?.attention &&
         current?.scheduledAttention === next?.scheduledAttention
@@ -64,8 +68,10 @@ export function SessionAttentionProvider({
         return previous;
 
       const updated = new Map(previous);
+
       if (next) updated.set(id, next);
       else updated.delete(id);
+
       return updated;
     });
   }, []);
@@ -97,6 +103,7 @@ function ObserveSessionAttention({
   report: ReportAttention;
 }): null {
   const trpc = useTRPC();
+
   const counts = useSubscription(
     trpc.session.counts.subscriptionOptions(undefined, {
       onData: ({ attention, scheduledAttention }) =>
@@ -109,7 +116,7 @@ function ObserveSessionAttention({
   );
 
   useResubscribeOnReconnect(counts);
-  useEffect(() => () => report(id), [id, report]);
+  useEffect(() => (): void => report(id), [id, report]);
 
   return null;
 }

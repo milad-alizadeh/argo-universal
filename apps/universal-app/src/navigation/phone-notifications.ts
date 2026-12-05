@@ -7,7 +7,9 @@ import { useNotificationPreference } from './notification-preference';
 
 const notificationPermission = (): SystemNotificationPermission => {
   if (typeof Notification === 'undefined') return 'Unavailable';
+
   if (Notification.permission === 'granted') return 'Allowed';
+
   return Notification.permission === 'denied' ? 'Blocked' : 'Not requested';
 };
 
@@ -21,13 +23,15 @@ export function useAppNotifications(): DeviceNotifications | null {
     if (!desktop) return;
     const refresh = (): void => setPermission(notificationPermission());
     window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
+
+    return (): void => window.removeEventListener('focus', refresh);
   }, [desktop]);
 
   if (!desktop || permission === 'Unavailable') return null;
 
   const choose = (next: boolean): void => {
     setEnabled(next);
+
     if (!next || Notification.permission !== 'default') return;
     setBusy(true);
     void Notification.requestPermission()

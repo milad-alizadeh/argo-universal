@@ -24,6 +24,7 @@ export function useSessionIconBadge(): void {
 
   useEffect(() => {
     if (AppState.currentState === 'active') publishBadge(count);
+
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') publishBadge(count);
     });

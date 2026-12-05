@@ -19,7 +19,10 @@ export interface ConversationsPort {
   onConfirmedReadOut: (
     handler: (event: ConfirmedReadOut) => void,
   ) => () => void;
-  readOutConnection: (sessionId: string) => AbortSignal | undefined;
+  readOutConnection: (
+    sessionId: string,
+    speakingTurnId?: string,
+  ) => AbortSignal | undefined;
   status: () => Promise<ConversationStatus>;
   start: (
     input: ConversationStartInput,

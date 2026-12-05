@@ -61,12 +61,29 @@ export class Conversations implements ConversationsPort {
     handler: (event: ConfirmedReadOut) => void,
   ): () => void {
     const subscription = this.actor.on('readOut.confirmed', handler);
+
     return (): void => subscription.unsubscribe();
   }
 
-  public readOutConnection(sessionId: string): AbortSignal | undefined {
-    const { call } = this.snapshot().context;
-    return call?.sessionId === sessionId ? call.connection : undefined;
+  public readOutConnection(
+    sessionId: string,
+    speakingTurnId?: string,
+  ): AbortSignal | undefined {
+    const { call, readOut } = this.snapshot().context;
+
+    if (call?.sessionId !== sessionId) return undefined;
+
+    const completion = readOut?.completion;
+
+    if (
+      speakingTurnId !== undefined &&
+      (!call.speaking ||
+        completion?.turnId !== speakingTurnId ||
+        !completion.voiceId)
+    )
+      return undefined;
+
+    return call.connection;
   }
 
   public diagnostics(

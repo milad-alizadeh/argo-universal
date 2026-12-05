@@ -19,7 +19,8 @@ export function useNotificationPreference(): readonly [
         if (current) setEnabled(false);
       },
     );
-    return () => {
+
+    return (): void => {
       current = false;
     };
   }, []);

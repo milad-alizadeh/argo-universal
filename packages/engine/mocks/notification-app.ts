@@ -16,7 +16,9 @@ import { startEngineTestHost, type EngineTestOptions } from './engine';
 import { scriptedEngineInput } from './scripted-engine';
 
 // Turn-completion tests need a committed Agent reply.
-export const startNotificationEngine = (options: EngineTestOptions = {}) =>
+export const startNotificationEngine = (
+  options: EngineTestOptions = {},
+): ReturnType<typeof startEngineTestHost> =>
   startEngineTestHost({ ...scriptedEngineInput(scenarios.reply), ...options });
 
 type Ready = Extract<NotificationStreamEvent, { type: 'ready' }>;

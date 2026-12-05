@@ -6,7 +6,7 @@ import {
 } from '@repo/client';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import { useNotificationPreference } from './notification-preference';
 import { useNotificationResponses } from './notification-responses';
@@ -47,6 +47,7 @@ function permissionLabel(
   permission: Notifications.NotificationPermissionsStatus,
 ): SystemNotificationPermission {
   if (permission.granted) return 'Allowed';
+
   return permission.status === 'undetermined' ? 'Not requested' : 'Blocked';
 }
 
@@ -57,12 +58,14 @@ const openSystemSettings = (): void => {
 function useNativePermission(): PermissionState {
   const [permission, setPermission] =
     useState<SystemNotificationPermission>('Checking');
+
   const [busy, setBusy] = useState(false);
   const [enabled, setEnabled] = useNotificationPreference();
 
   const choose = (next: boolean): void => {
     if (!next) {
       setEnabled(false);
+
       return;
     }
 
@@ -86,97 +89,134 @@ interface PermissionState {
   choose: (enabled: boolean) => void;
 }
 
-function usePushToken(
-  enabled: boolean | undefined,
-  setPermission: PermissionState['setPermission'],
-): {
+interface PushAvailability {
   pushToken: string | null | undefined;
   pushUnavailable: boolean;
   pushBadgeAllowed: boolean;
-} {
-  const [token, setToken] = useState<string | null>();
-  const [pushUnavailable, setPushUnavailable] = useState(false);
-  const [allowsBadge, setAllowsBadge] = useState(false);
-  const generation = useRef(0);
+}
+
+const checkingPush: PushAvailability = {
+  pushToken: undefined,
+  pushUnavailable: false,
+  pushBadgeAllowed: false,
+};
+
+async function expoToken(
+  devicePushToken?: Notifications.DevicePushToken,
+): Promise<string | null> {
+  try {
+    await prepareChannels();
+
+    const projectId =
+      process.env.EXPO_PUBLIC_ARGO_EXPO_PROJECT_ID ??
+      Constants.easConfig?.projectId;
+
+    if (!projectId) return null;
+
+    const expo = await Notifications.getExpoPushTokenAsync({
+      devicePushToken,
+      projectId,
+    });
+
+    return expo.data;
+  } catch {
+    return null;
+  }
+}
+
+async function readPushAvailability(
+  enabled: boolean,
+  devicePushToken: Notifications.DevicePushToken | undefined,
+  reportPermission: PermissionState['setPermission'],
+): Promise<PushAvailability> {
+  const permission = await Notifications.getPermissionsAsync().catch(
+    () => null,
+  );
+
+  reportPermission(permission ? permissionLabel(permission) : 'Unavailable');
+
+  if (!permission) return checkingPush;
+
+  if (!enabled || !permission.granted)
+    return { ...checkingPush, pushToken: null };
+
+  const pushToken = await expoToken(devicePushToken);
+
+  return {
+    pushToken: pushToken ?? undefined,
+    pushUnavailable: pushToken === null,
+    pushBadgeAllowed:
+      Platform.OS === 'ios' && permission.ios?.allowsBadge === true,
+  };
+}
+
+function watchPushAvailability(
+  enabled: boolean,
+  report: (state: PushAvailability) => void,
+  setPermission: PermissionState['setPermission'],
+): () => void {
+  let latest = 0;
+
+  const refresh = (token?: Notifications.DevicePushToken): void => {
+    const reading = ++latest;
+
+    void readPushAvailability(enabled, token, (permission) => {
+      if (reading === latest) setPermission(permission);
+    }).then((availability) => {
+      if (reading === latest) report(availability);
+    });
+  };
+
+  const app = AppState.addEventListener('change', (state) => {
+    if (state === 'active') refresh();
+  });
+
+  const push = enabled
+    ? Notifications.addPushTokenListener(refresh)
+    : undefined;
+
+  refresh();
+
+  return (): void => {
+    latest += 1;
+    app.remove();
+    push?.remove();
+  };
+}
+
+function usePushToken(
+  enabled: boolean | undefined,
+  setPermission: PermissionState['setPermission'],
+): PushAvailability {
+  const [availability, setAvailability] = useState(checkingPush);
 
   useEffect(() => {
     if (enabled === undefined) return;
 
-    const refresh = async (
-      devicePushToken?: Notifications.DevicePushToken,
-    ): Promise<void> => {
-      const started = ++generation.current;
-      const permission = await Notifications.getPermissionsAsync().catch(
-        () => undefined,
-      );
-      if (started !== generation.current) return;
-      setAllowsBadge(
-        Platform.OS === 'ios' && permission?.ios?.allowsBadge === true,
-      );
-      if (!permission) {
-        setPermission('Unavailable');
-        return;
-      }
-      setPermission(permissionLabel(permission));
-
-      if (!enabled || !permission.granted) {
-        setPushUnavailable(false);
-        setToken(null);
-        return;
-      }
-
-      try {
-        await prepareChannels();
-        const projectId =
-          process.env.EXPO_PUBLIC_ARGO_EXPO_PROJECT_ID ??
-          Constants.easConfig?.projectId;
-        if (!projectId) {
-          setPushUnavailable(true);
-          return;
-        }
-        const expo = await Notifications.getExpoPushTokenAsync({
-          devicePushToken,
-          projectId,
-        });
-
-        if (started === generation.current) {
-          setPushUnavailable(false);
-          setToken(expo.data);
-        }
-      } catch {
-        if (started === generation.current) setPushUnavailable(true);
-      }
-    };
-
-    const app = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refresh();
-    });
-    const push = enabled
-      ? Notifications.addPushTokenListener((deviceToken) => {
-          void refresh(deviceToken);
-        })
-      : undefined;
-
-    if (!enabled) setToken(null);
-    void refresh();
-
-    return () => {
-      generation.current++;
-      app.remove();
-      push?.remove();
-    };
+    return watchPushAvailability(
+      enabled,
+      (state) => {
+        setAvailability((previous) => ({
+          ...state,
+          pushToken:
+            state.pushToken === undefined
+              ? previous.pushToken
+              : state.pushToken,
+        }));
+      },
+      setPermission,
+    );
   }, [enabled, setPermission]);
 
-  return {
-    pushToken: enabled === false ? null : token,
-    pushUnavailable,
-    pushBadgeAllowed: enabled === true && allowsBadge,
-  };
+  return enabled === false
+    ? { ...checkingPush, pushToken: null }
+    : availability;
 }
 
 export function useAppNotifications(): DeviceNotifications {
   const { enabled, permission, setPermission, busy, choose } =
     useNativePermission();
+
   const push = usePushToken(enabled, setPermission);
   useNotificationResponses(enabled === true);
 

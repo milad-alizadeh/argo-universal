@@ -84,6 +84,7 @@ export class SessionInputNotifications {
     const before = watch.requests;
     const inputs = pendingNotificationInputs(watch.actor);
     watch.requests = new Set(inputs.map(inputRequestKey));
+
     for (const input of inputs)
       if (!before.has(inputRequestKey(input))) this.publish(id, input);
   }

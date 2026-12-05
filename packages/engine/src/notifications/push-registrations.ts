@@ -2,7 +2,7 @@ import type { Database } from '@repo/db';
 import { device, devicePushRegistration } from '@repo/db/schema';
 import { TRPCError } from '@trpc/server';
 import { and, eq } from 'drizzle-orm';
-import { UnpairDeviceJob } from '../devices/paired-device';
+import { watchPairedDeviceRemovals } from '../devices';
 import {
   writeDatabaseJobAndWaitForCommit,
   type StorageTransaction,
@@ -42,7 +42,9 @@ class WritePushRegistration implements WriterJob {
         previousToken === undefined
           ? named
           : and(named, eq(devicePushRegistration.token, previousToken));
+
       transaction.delete(devicePushRegistration).where(expected).run();
+
       return;
     }
 
@@ -51,10 +53,12 @@ class WritePushRegistration implements WriterJob {
       .from(device)
       .where(eq(device.id, deviceId))
       .get();
+
     if (paired?.platform !== 'ios' && paired?.platform !== 'android') return;
 
     const badgeEnabled =
       paired.platform === 'ios' && this.change.badgeEnabled === true;
+
     transaction
       .insert(devicePushRegistration)
       .values({ deviceId, token, badgeEnabled })
@@ -65,6 +69,11 @@ class WritePushRegistration implements WriterJob {
       .run();
   }
 }
+
+type PushRegistration = Pick<
+  typeof devicePushRegistration.$inferSelect,
+  'token' | 'badgeEnabled'
+>;
 
 export class PushRegistrations {
   public constructor(
@@ -80,7 +89,7 @@ export class PushRegistrations {
       .map(({ id }) => id);
   }
 
-  public registration(deviceId: string) {
+  public registration(deviceId: string): PushRegistration | undefined {
     return this.database
       .select({
         token: devicePushRegistration.token,
@@ -103,22 +112,22 @@ export class PushRegistrations {
         .from(devicePushRegistration)
         .where(eq(devicePushRegistration.badgeEnabled, true))
         .all();
+
       report(new Map(badges.map(({ id, token }) => [id, token])));
     };
 
+    const stopUnpair = watchPairedDeviceRemovals(this.writer, read);
+
     const commits = this.writer.on('writer.committed', ({ jobs }) => {
-      if (
-        jobs.some(
-          (job) =>
-            job instanceof WritePushRegistration ||
-            job instanceof UnpairDeviceJob,
-        )
-      )
-        read();
+      if (jobs.some((job) => job instanceof WritePushRegistration)) read();
     });
+
     read();
 
-    return () => commits.unsubscribe();
+    return (): void => {
+      stopUnpair();
+      commits.unsubscribe();
+    };
   }
 
   public async set(

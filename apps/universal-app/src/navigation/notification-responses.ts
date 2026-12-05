@@ -1,7 +1,7 @@
 import {
-  NotificationPushRoute,
+  classifyNotificationPush,
+  type NotificationPushRoute,
   notificationSessionAt,
-  notificationTapRoute,
   sessionHref,
   useAppServers,
 } from '@repo/client';
@@ -15,67 +15,116 @@ import {
 import { useEffect, useEffectEvent } from 'react';
 
 type Push = NotificationPushRoute;
+
 type Notification = Notifications.Notification;
 
-const routeOf = (notification: Notification): Push | undefined => {
-  const data = notification.request.content.data ?? {};
+let rejectedPushes = 0;
 
-  return NotificationPushRoute.safeParse(data).data;
-};
+function routeOf(
+  notification: Notification,
+  servers: ReturnType<typeof useAppServers>['servers'],
+  legacy?: string,
+): Push | undefined {
+  const { data, badge, title, body } = notification.request.content;
+
+  if (
+    typeof badge === 'number' &&
+    !title &&
+    !body &&
+    Object.keys(data ?? {}).length === 0
+  )
+    return undefined;
+
+  const result = classifyNotificationPush(data, servers, legacy);
+
+  if (result.kind === 'malformed')
+    console.error(`Rejected malformed Session push #${++rejectedPushes}`);
+
+  return result.kind === 'session' ? result.route : undefined;
+}
 
 function legacyIdentifier({ request }: Notification): string | undefined {
   // Expo iOS serializes the nil trigger used for immediate local alerts as unknown.
   const trigger = request.trigger;
+
   return !trigger || ('type' in trigger && trigger.type === 'unknown')
     ? request.identifier
     : undefined;
 }
 
 const seen = new Set<string>();
+
 const foregroundNotificationLimit = 256;
 
 function consume({ argoServerId, argoNotificationId }: Push): boolean {
   const key = JSON.stringify([argoServerId, argoNotificationId]);
+
   if (seen.has(key)) return false;
   seen.add(key);
 
   if (seen.size > foregroundNotificationLimit) {
     const first = seen.values().next().value;
+
     if (first !== undefined) seen.delete(first);
   }
 
   return true;
 }
 
-export function useNotificationResponses(enabled: boolean): void {
-  const ready = Boolean(useRootNavigationState()?.key);
+function notificationBehavior(
+  show: boolean,
+  needsInput: boolean,
+): Notifications.NotificationBehavior {
+  return {
+    shouldShowBanner: show,
+    shouldShowList: show,
+    shouldPlaySound: show && needsInput,
+    shouldSetBadge: false,
+  };
+}
+
+function useForegroundPresentation(enabled: boolean): void {
   const path = usePathname();
   const { server } = useGlobalSearchParams<{ server?: string }>();
   const { servers, lookingAt } = useAppServers();
 
-  const canPresent = useEffectEvent((notification: Notification): boolean => {
-    const route = routeOf(notification);
+  const present = useEffectEvent(
+    (notification: Notification): Notifications.NotificationBehavior => {
+      const route = routeOf(notification, servers);
 
-    if (
-      !enabled ||
-      !route ||
-      !servers.some(({ id }) => id === route.argoServerId)
-    )
-      return false;
+      if (!enabled || !route) return notificationBehavior(false, false);
 
-    const viewing = notificationSessionAt(path, {
-      shownServerId: server ?? lookingAt,
-      listenerServerId: route.argoServerId,
+      const viewing = notificationSessionAt(path, {
+        shownServerId: server ?? lookingAt,
+        listenerServerId: route.argoServerId,
+      });
+
+      return notificationBehavior(
+        consume(route) && viewing !== route.argoSessionId,
+        Boolean(route.argoRequestId),
+      );
+    },
+  );
+
+  useEffect(() => {
+    Notifications.setNotificationHandler({
+      handleNotification: async (notification) => present(notification),
     });
-    return consume(route) && viewing !== route.argoSessionId;
-  });
+
+    return (): void => Notifications.setNotificationHandler(null);
+  }, []);
+}
+
+function useNotificationTaps(): void {
+  const ready = Boolean(useRootNavigationState()?.key);
+  const { servers } = useAppServers();
 
   const open = useEffectEvent(
-    (response: Notifications.NotificationResponse): void => {
+    ({ notification }: Notifications.NotificationResponse): void => {
       Notifications.clearLastNotificationResponse();
-      const { notification } = response;
-      const route = notificationTapRoute(
-        notification.request.content.data,
+
+      const route = routeOf(
+        notification,
         servers,
         legacyIdentifier(notification),
       );
@@ -92,29 +141,20 @@ export function useNotificationResponses(enabled: boolean): void {
   );
 
   useEffect(() => {
-    Notifications.setNotificationHandler({
-      handleNotification: async (notification) => {
-        const show = canPresent(notification);
-        return {
-          shouldShowBanner: show,
-          shouldShowList: show,
-          shouldPlaySound:
-            show && Boolean(routeOf(notification)?.argoRequestId),
-          shouldSetBadge: false,
-        };
-      },
-    });
-    return () => Notifications.setNotificationHandler(null);
-  }, []);
-
-  useEffect(() => {
     if (!ready) return;
+
     const subscription =
       Notifications.addNotificationResponseReceivedListener(open);
+
     const last = Notifications.getLastNotificationResponse();
 
     if (last) open(last);
 
-    return () => subscription.remove();
+    return (): void => subscription.remove();
   }, [ready]);
+}
+
+export function useNotificationResponses(enabled: boolean): void {
+  useForegroundPresentation(enabled);
+  useNotificationTaps();
 }

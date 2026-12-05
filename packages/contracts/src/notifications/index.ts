@@ -51,13 +51,17 @@ export const NotificationStreamEvent = z.discriminatedUnion('type', [
 
 export type NotificationStreamEvent = z.infer<typeof NotificationStreamEvent>;
 
+const requestReferenceLimit = 256;
+
+const notificationReferenceLimit = 512;
+
 // The provider carries routing references and generic copy only.
 export const NotificationPushRoute = z.strictObject({
   // Pairing keeps the base64url-encoded X25519 SubjectPublicKeyInfo.
   argoServerId: z.string().regex(/^MCowBQYDK2VuAyEA[A-Za-z0-9_-]{43}$/),
   argoSessionId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
-  argoRequestId: z.string().min(1).max(256).optional(),
-  argoNotificationId: z.string().min(1).max(512),
+  argoRequestId: z.string().min(1).max(requestReferenceLimit).optional(),
+  argoNotificationId: z.string().min(1).max(notificationReferenceLimit),
 });
 
 export type NotificationPushRoute = z.infer<typeof NotificationPushRoute>;
@@ -71,6 +75,7 @@ export const NotificationPushRegistration = z.strictObject({
 });
 
 export const needsInputNotificationChannel = 'needs-input';
+
 export const turnCompletionsNotificationChannel = 'turn-completions';
 
 const LegacyPushRoute = NotificationPushRoute.pick({
@@ -78,26 +83,52 @@ const LegacyPushRoute = NotificationPushRoute.pick({
   argoSessionId: true,
 });
 
-// A cold or warm tap can open only a Server this App already paired with.
-export function notificationTapRoute(
-  payload: unknown,
+interface PushData {
+  argoServerId?: unknown;
+  argoSessionId?: unknown;
+  argoRequestId?: unknown;
+  argoNotificationId?: unknown;
+}
+
+type PushTarget =
+  | { kind: 'session'; route: NotificationPushRoute }
+  | { kind: 'malformed' | 'unpaired' };
+
+export function classifyNotificationPush(
+  payload: PushData | null | undefined,
   servers: readonly { id: string }[],
   legacyIdentifier?: string,
-): NotificationPushRoute | undefined {
+): PushTarget {
   const route =
     NotificationPushRoute.safeParse(payload).data ??
     legacyTapRoute(payload, legacyIdentifier);
 
-  return route && servers.some(({ id }) => id === route.argoServerId)
-    ? route
-    : undefined;
+  if (!route) return { kind: 'malformed' };
+
+  if (!servers.some(({ id }) => id === route.argoServerId))
+    return { kind: 'unpaired' };
+
+  return { kind: 'session', route };
+}
+
+// A cold or warm tap can open only a Server this App already paired with.
+export function notificationTapRoute(
+  payload: PushData | null | undefined,
+  servers: readonly { id: string }[],
+  legacyIdentifier?: string,
+): NotificationPushRoute | undefined {
+  const target = classifyNotificationPush(payload, servers, legacyIdentifier);
+
+  return target.kind === 'session' ? target.route : undefined;
 }
 
 function legacyTapRoute(
-  payload: unknown,
+  payload: PushData | null | undefined,
   identifier: string | undefined,
 ): NotificationPushRoute | undefined {
   if (!identifier) return undefined;
+
   const legacy = LegacyPushRoute.safeParse(payload).data;
+
   return legacy ? { ...legacy, argoNotificationId: identifier } : undefined;
 }

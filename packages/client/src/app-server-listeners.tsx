@@ -97,8 +97,10 @@ function Notifications({
 }): null {
   const device = useDeviceNotifications();
   const { servers } = useAppServers();
+
   const badgeEnabled =
     device?.pushBadgeAllowed === true && servers.length === 1;
+
   usePushRegistration(device?.pushToken, badgeEnabled);
   useNotifications(sessionId, navigate, device?.desktopDelivery ?? false);
 

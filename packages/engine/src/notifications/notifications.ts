@@ -2,12 +2,11 @@ import type {
   NotificationStreamEvent,
   NotificationEvent,
 } from '@repo/contracts';
-import type { ConversationsPort } from '../conversation';
 import type { RpcConnection } from '../rpc';
-import type { SessionList } from '../sessions/list/session-list';
+import { hasUnreadTurnResult, type Sessions } from '../sessions';
 import { NotificationAttention } from './attention';
-import { completionIsUnread } from './completion';
 import { NotificationDelivery } from './delivery';
+import type { ExpoPush } from './expo-push';
 import { type NotificationFact, notificationId } from './facts';
 import { inputRequestKey, pendingNotificationInputs } from './input-source';
 import {
@@ -17,7 +16,11 @@ import {
 } from './options';
 import { PushDelivery } from './push-delivery';
 import { PushRegistrations } from './push-registrations';
-import { NotificationReadOuts, notificationDevice } from './read-outs';
+import {
+  NotificationReadOuts,
+  notificationDevice,
+  type NotificationReadOutSource,
+} from './read-outs';
 import { SessionBadgeUpdates } from './session-badges';
 import {
   NotificationSourcesObserver,
@@ -34,7 +37,9 @@ interface Destination {
 export interface NotificationsInput extends NotificationSources {
   serverId: string;
   serverPublicKey: string;
-  conversation?: ConversationsPort;
+  conversation?: NotificationReadOutSource;
+  expoPush: ExpoPush;
+  logNotification: (message: string) => void;
   notificationOptions?: NotificationOptions;
 }
 
@@ -60,12 +65,16 @@ export class Notifications {
       input.database,
       input.databaseWriter,
     );
-    this.push = new PushDelivery(
-      input.serverPublicKey,
-      this.registrations,
-      (deviceId, event) => this.eligible(deviceId, event),
-      (deviceId, event) => this.deliveryDelay(deviceId, event),
-    );
+    this.push = new PushDelivery({
+      serverPublicKey: input.serverPublicKey,
+      registrations: this.registrations,
+      expo: input.expoPush,
+      log: input.logNotification,
+      eligible: (deviceId, event): boolean => this.eligible(deviceId, event),
+      hold: (deviceId, event): boolean => this.isSpeaking(deviceId, event),
+      deliveryDelay: (deviceId, event): number =>
+        this.deliveryDelay(deviceId, event),
+    });
     this.stopSources = new NotificationSourcesObserver(input, (fact) =>
       this.publish(fact),
     ).start();
@@ -73,6 +82,7 @@ export class Notifications {
 
   public report(connection: RpcConnection, sessionId: string | null): boolean {
     const destination = this.destinations.get(connection.id);
+
     if (!destination) return false;
     this.attention.report(connection.id, destination.deviceId, sessionId);
 
@@ -89,7 +99,7 @@ export class Notifications {
     return this.registrations.set(deviceId, token, badgeEnabled);
   }
 
-  public observeSessionBadges(counts: SessionList['counts']): void {
+  public observeSessionBadges(counts: Sessions['counts']): void {
     this.badges = new SessionBadgeUpdates(
       counts,
       this.registrations,
@@ -147,9 +157,13 @@ export class Notifications {
     const deviceId = connection.identity
       ? notificationDevice(connection.identity)
       : 'server-device';
+
     const delivery = new NotificationDelivery(
       this.options,
-      (event) => this.eligible(deviceId, event),
+      {
+        eligible: (event): boolean => this.eligible(deviceId, event),
+        hold: (event): boolean => this.isSpeaking(deviceId, event),
+      },
       deliver,
     );
 
@@ -202,17 +216,20 @@ export class Notifications {
 
   private eligible(deviceId: string, notification: NotificationEvent): boolean {
     if (this.attention.includes(deviceId, notification.sessionId)) return false;
+
     if (notification.kind === 'turn_ended')
       return (
         !this.readOuts.heard(deviceId, notification) &&
-        completionIsUnread(this.input.database, notification)
+        hasUnreadTurnResult(this.input.database, notification)
       );
 
     const session =
       this.input.sessions.getSnapshot().context.sessions[
         notification.sessionId
       ];
+
     const key = inputRequestKey(notification);
+
     return (
       !!session &&
       pendingNotificationInputs(session).some(
@@ -223,11 +240,18 @@ export class Notifications {
 
   private deliver(notification: NotificationEvent): void {
     this.push.enqueue(notification);
+
     for (const destination of this.destinations.values())
       destination.delivery.enqueue(
         notification,
         this.deliveryDelay(destination.deviceId, notification),
       );
+  }
+
+  private isSpeaking(deviceId: string, event: NotificationEvent): boolean {
+    return (
+      event.kind === 'turn_ended' && this.readOuts.isSpeaking(deviceId, event)
+    );
   }
 
   private deliveryDelay(
@@ -242,6 +266,7 @@ export class Notifications {
 
   private suppress(deviceId: string, sessionId: string): void {
     this.push.suppress(deviceId, sessionId);
+
     for (const destination of this.destinations.values())
       if (destination.deviceId === deviceId)
         destination.delivery.suppress(sessionId);

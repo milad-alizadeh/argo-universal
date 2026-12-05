@@ -309,12 +309,10 @@ const conversationSetup = setup({
 
       return event.say.kind === 'result'
         ? {
-            readOut: readOutFrom(
-              context.readOut,
-              context.partials,
-              context.now(),
-              event.say.turnId,
-            ),
+            readOut: readOutFrom(context.readOut, context.partials, {
+              now: context.now(),
+              turnId: event.say.turnId,
+            }),
           }
         : {};
     }),
@@ -322,6 +320,7 @@ const conversationSetup = setup({
       const reported = providerEventOf(event);
       const candidate = context.readOut?.completion;
       const call = context.call;
+
       if (
         reported.type === 'voice.turn.completed' &&
         candidate?.voiceId === reported.id &&
@@ -339,8 +338,10 @@ const conversationSetup = setup({
       ({ context, event }): Partial<ConversationContext> => {
         const reported = providerEventOf(event);
         const readOut = context.readOut;
+
         if (!readOut || reported.type !== 'speaking' || !reported.interrupted)
           return {};
+
         return { readOut: { ...readOut, completion: undefined } };
       },
     ),

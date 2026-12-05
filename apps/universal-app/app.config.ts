@@ -7,6 +7,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  */
 export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
   const googleServicesFile = process.env.ARGO_ANDROID_GOOGLE_SERVICES_FILE;
+
   const app = {
     ...config,
     android: {
@@ -14,6 +15,7 @@ export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
       ...(googleServicesFile && { googleServicesFile }),
     },
   };
+
   if (process.env.APP_VARIANT !== 'release') return app;
 
   return {

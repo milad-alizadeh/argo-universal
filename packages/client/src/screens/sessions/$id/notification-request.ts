@@ -12,8 +12,11 @@ export function notificationRequestKind(
   requestId: string | undefined,
 ): 'permission' | 'elicitation' | undefined {
   if (!requestId) return undefined;
+
   if (snapshot?.pendingPermission?.requestId === requestId) return 'permission';
+
   if (snapshot?.pendingElicitation?.requestId === requestId)
     return 'elicitation';
+
   return undefined;
 }

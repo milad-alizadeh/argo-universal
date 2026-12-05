@@ -27,7 +27,7 @@ const refused = (): Promise<never> => Promise.reject(unavailable(notAvailable));
 export const noConversations: ConversationsPort = {
   diagnostics: () => {},
   onConfirmedReadOut: () => () => {},
-  readOutConnection: () => undefined,
+  readOutConnection: (): undefined => {},
   status: () => Promise.resolve(noStatus),
   start: () => Promise.reject(unavailable(notAvailable)),
   end: () => ({ ended: false }),

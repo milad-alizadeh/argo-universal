@@ -540,6 +540,7 @@
       --color-context-orange: #f54900;
       --color-context-red: #e7000b;
       --color-info: var(--color-blue-600);
+      --color-session-attention: var(--color-blue-600);
       /* The person's own voice in a Conversation's band, beside the Agent's info blue. */
       --color-speech: var(--color-orange-500);
       --color-warning: var(--color-amber-700);
@@ -766,6 +767,7 @@
       --color-context-orange: #ff8904;
       --color-context-red: #ff6467;
       --color-info: var(--color-blue-400);
+      --color-session-attention: var(--color-blue-300);
       --color-speech: var(--color-orange-500);
       --color-warning: var(--color-amber-500);
       --color-content: var(--color-neutral-950);

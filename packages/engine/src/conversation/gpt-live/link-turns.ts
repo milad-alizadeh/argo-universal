@@ -2,7 +2,12 @@ import type { ConversationProviderEvent } from '../provider';
 
 export type Speaker = 'person' | 'voice';
 
-export type Utterance = { id: string; text: string };
+export type Utterance = {
+  id: string;
+  text: string;
+  startMs?: number;
+  endMs?: number;
+};
 
 // An open turn, with the words last reported as its final.
 type OpenTurn = Utterance & { speaker: Speaker; reported: string };
@@ -50,6 +55,7 @@ function partialOf(turn: OpenTurn): ConversationProviderEvent[] {
 export class SpokenTurns {
   private readonly open = new Map<Speaker, OpenTurn>();
   private speaking: SpeakingTurn | null = null;
+  private personStartedDuringVoice?: number;
 
   // A new turn; it supersedes the speaker's open turn, and cuts the other speaker's short.
   public opened(
@@ -59,9 +65,26 @@ export class SpokenTurns {
     const said = this.others(turn.id).flatMap((open) => this.settle(open));
     const opened = { ...turn, speaker, reported: '' };
 
+    if (speaker === 'voice') this.personStartedDuringVoice = undefined;
     this.open.set(speaker, opened);
 
     return [...said, ...partialOf(opened), ...this.startSpeaking(opened)];
+  }
+
+  public heardPerson(startMs: number): void {
+    const voiceStarted = this.open.get('voice')?.startMs;
+
+    if (
+      this.speaking?.speaker !== 'voice' ||
+      voiceStarted === undefined ||
+      startMs < voiceStarted
+    )
+      return;
+
+    this.personStartedDuringVoice = Math.min(
+      this.personStartedDuringVoice ?? startMs,
+      startMs,
+    );
   }
 
   public grew(turnId: string, delta: string): ConversationProviderEvent[] {
@@ -89,12 +112,19 @@ export class SpokenTurns {
       this.speaking?.speaker === 'voice' &&
       speaker === 'voice' &&
       this.speaking.id === turn.id;
+
+    const interrupted =
+      completed &&
+      turn.endMs !== undefined &&
+      this.personStartedDuringVoice !== undefined &&
+      this.personStartedDuringVoice < turn.endMs;
+
     return [
       ...said,
-      ...(completed
+      ...(completed && !interrupted
         ? [{ type: 'voice.turn.completed' as const, id: turn.id }]
         : []),
-      ...this.stopSpeaking(speaker, turn.id),
+      ...this.stopSpeaking(speaker, turn.id, interrupted),
     ];
   }
 
@@ -131,13 +161,16 @@ export class SpokenTurns {
   private stopSpeaking(
     speaker: Speaker,
     id: string,
+    interrupted: boolean,
   ): ConversationProviderEvent[] {
     if (this.speaking?.speaker !== speaker || this.speaking.id !== id)
       return [];
 
     this.speaking = null;
 
-    return [speechOf(speaker, false)];
+    return interrupted
+      ? [{ type: 'speaking', speaking: false, interrupted: true }]
+      : [speechOf(speaker, false)];
   }
 
   // The open turn under `turnId`, or a fresh one when it was never seen open.

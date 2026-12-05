@@ -32,6 +32,7 @@ it.each(endings)(
           sessionId: 'session-1',
           direction: 'tail',
         });
+
         return feed.rows.some(
           (row) =>
             row.sessionUpdate === 'notice' && Boolean(row._meta?.argo?.turnEnd),

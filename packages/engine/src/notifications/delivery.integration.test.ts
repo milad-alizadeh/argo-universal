@@ -19,9 +19,11 @@ async function endTurn(app: NotificationApp, text: string): Promise<void> {
 
 it('retries the same event until its actual recipient acknowledges it', async () => {
   const retryMs = 40;
+
   const host = await startNotificationEngine({
     notificationOptions: { retryMs },
   });
+
   const app = connectNotificationApp(host.url);
   await app.ready;
   await app.client.session.prompt.mutate({

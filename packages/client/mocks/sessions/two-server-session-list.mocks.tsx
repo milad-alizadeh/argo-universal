@@ -287,6 +287,7 @@ function StandaloneList({
   pairedServerNeedsAttention: boolean;
 }): JSX.Element {
   const filter = useSessionsServerFilter();
+
   const serverFilter = {
     ...filter,
     servers: filter.servers.map((server) => ({

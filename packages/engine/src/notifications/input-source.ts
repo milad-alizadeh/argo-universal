@@ -14,7 +14,9 @@ export function pendingNotificationInputs(
     elicitationQueue: [elicitation],
     activeTurnId: turnId,
   } = session.getSnapshot().context;
+
   const requests: InputNotification[] = [];
+
   // Each queue's first request can be reviewed in the Feed independently.
   if (permission)
     requests.push({
@@ -23,6 +25,7 @@ export function pendingNotificationInputs(
       requestId: permission.requestId,
       turnId,
     });
+
   if (elicitation)
     requests.push({
       kind: 'input_requested',
@@ -30,6 +33,7 @@ export function pendingNotificationInputs(
       requestId: elicitation.requestId,
       turnId,
     });
+
   return requests;
 }
 

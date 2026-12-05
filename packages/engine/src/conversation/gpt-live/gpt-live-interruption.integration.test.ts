@@ -82,6 +82,17 @@ describe('GPT-Live call interrupted by the person', () => {
     await expect.poll(() => saidOf(events)).toEqual(asSpoken);
   });
 
+  it('does not confirm the interrupted voice Turn when its done arrives before the person’s Turn', async () => {
+    const events = await replayed(interruptedCall);
+
+    await expect.poll(() => saidOf(events)).toEqual(asSpoken);
+    expect(
+      events
+        .filter((event) => event.type === 'voice.turn.completed')
+        .map(({ id }) => id),
+    ).not.toContain(voiceTurn);
+  });
+
   it('keeps the cut-off words when the voice’s next turn opens before its turn is done', async () => {
     const events = await replayed(without(isDone(voiceTurn)));
 

@@ -103,18 +103,24 @@ export type ReadOut = {
 };
 
 // The read-out that starts when the relay hands the voice a result; a result handed over during one continues it.
+interface HandedResult {
+  now: number;
+  turnId?: string;
+}
+
 export const readOutFrom = (
   readOut: ReadOut | null,
   partials: readonly ConversationPartial[],
-  now: number,
-  turnId?: string,
+  { now, turnId }: HandedResult,
 ): ReadOut => {
   const current: ReadOut = readOut ?? {
     spared: voiceSaying(partials),
     handedAt: now,
     begun: false,
   };
+
   if (!turnId || current.completion?.turnId === turnId) return current;
+
   return {
     ...current,
     completion: {
@@ -142,6 +148,7 @@ export function readOutAfter(
 
   if (!readOut || !isReadOut(readOut, event)) return readOut;
   const { completion } = readOut;
+
   if (
     completion?.voiceId === null &&
     event.id !== completion.spared &&
@@ -152,6 +159,7 @@ export function readOutAfter(
       begun: true,
       completion: { ...completion, voiceId: event.id },
     };
+
   return { ...readOut, begun: true };
 }
 
