@@ -1,6 +1,11 @@
 import type { RunStatusResult } from '@repo/contracts';
 import { showToast, useErrorToast } from '@repo/kit/primitives/overlays/toast';
-import { skipToken, useMutation } from '@tanstack/react-query';
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
@@ -24,31 +29,42 @@ import {
   terminalTarget,
 } from './session-terminal-tabs';
 
+const pendingStatus: RunStatusResult = { configurations: [] };
+
+// Keep Runs and Shells together under the Server-prefixed Session subscription key.
 function useRunStatus(sessionId: string, active: boolean): RunStatusResult {
   const trpc = useTRPC();
+  const cache = useQueryClient();
 
-  const [snapshot, setSnapshot] = useState<{
-    sessionId: string;
-    status: RunStatusResult;
-  }>();
-
-  const stream = useSubscription(
-    trpc.run.watchStatus.subscriptionOptions(
-      active ? { sessionId } : skipToken,
-      {
-        onData: (status) => setSnapshot({ sessionId, status }),
-      },
-    ),
+  const options = trpc.run.watchStatus.subscriptionOptions(
+    { sessionId },
+    { enabled: active },
   );
+
+  const stream = useSubscription({
+    ...options,
+    // Bind the reply to the key that opened the stream, even during a change of Session or Server.
+    subscribe: (callbacks) =>
+      options.subscribe({
+        ...callbacks,
+        onData: (snapshot) => {
+          cache.setQueryData(options.queryKey, snapshot);
+          callbacks.onData?.(snapshot);
+        },
+      }),
+  });
+
+  const status = useQuery<RunStatusResult>({
+    queryKey: options.queryKey,
+    queryFn: skipToken,
+  });
 
   useResubscribeOnReconnect(stream);
   useErrorToast(
     stream.error ? { title: 'Runs', message: stream.error.message } : undefined,
   );
 
-  return snapshot?.sessionId === sessionId
-    ? snapshot.status
-    : { configurations: [] };
+  return status.data ?? pendingStatus;
 }
 
 function showDraftError({ message }: { message: string }): void {
