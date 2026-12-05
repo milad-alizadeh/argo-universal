@@ -102,7 +102,7 @@ export const ParagraphBurstKeepsRevealWithinTwoSeconds: Story = {
       paragraph
         .getAnimations({ subtree: true })
         .flatMap(({ effect }) =>
-          effect ? [effect.getComputedTiming().endTime] : [],
+          effect ? [Number(effect.getComputedTiming().endTime)] : [],
         ),
     );
 
