@@ -77,13 +77,14 @@ it('builds the first time, keeps the build by its fingerprint, and opens the app
   ]);
 });
 
-it('reuses the development build after a JavaScript-only edit, which leaves the fingerprint alone', async () => {
+it('keeps the live device and native build when playing again after a JavaScript-only edit', async () => {
   const { fake, simulators } = setup();
 
   await simulators.play(checkout, { udid: iphone.udid });
   await simulators.play(checkout, { udid: iphone.udid });
 
   expect(builds(fake.calls)).toHaveLength(1);
+  expect(fake.links).toHaveLength(1);
   await expect(phaseOf(simulators)).resolves.toEqual({ kind: 'live' });
 });
 

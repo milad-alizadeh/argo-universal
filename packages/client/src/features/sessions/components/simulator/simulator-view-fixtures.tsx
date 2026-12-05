@@ -6,6 +6,7 @@ import type {
 import { Text } from '@repo/kit/primitives/content/text';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
+import type { SessionSimulator } from './simulator-types';
 
 const iphone17Pro: SimulatorDevice = {
   udid: 'iphone-17-pro',
@@ -145,6 +146,25 @@ export const reconnectingLong: SimulatorStatus = {
 export const metroStopped: SimulatorStatus = {
   ...live,
   phase: { kind: 'metro-stopped', runName: 'expo' },
+};
+
+export const liveMetroStopped = {
+  status: { ...live, streaming: true },
+  metroRun: { status: 'stopped', onStart: (): void => {} },
+} satisfies Pick<SessionSimulator, 'status' | 'metroRun'>;
+
+export const liveMetroCrashed = {
+  status: { ...metroFailed, streaming: true },
+  metroRun: { status: 'crashed', onStart: (): void => {} },
+} satisfies Pick<SessionSimulator, 'status' | 'metroRun'>;
+
+export const liveOpeningApp: SimulatorStatus = {
+  ...live,
+  streaming: true,
+  phase: {
+    kind: 'starting',
+    steps: [{ step: 'javascript', state: 'current', startedAt: 0 }],
+  },
 };
 
 export const oneApp: SimulatorStatus = {

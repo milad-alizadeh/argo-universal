@@ -265,6 +265,33 @@ it('streams a keyframe first to each viewer that joins', async () => {
   }
 });
 
+it('streams and accepts input while the app is still opening', async () => {
+  const { fake, simulators, abort } = setup();
+  const release = fake.holdLaunch();
+  const opening = simulators.select(checkout, { udid: iphone.udid });
+
+  try {
+    await until(
+      watched(simulators, abort),
+      ({ phase }) =>
+        phase?.kind === 'starting' &&
+        phase.steps.some(
+          ({ step, state }) => step === 'javascript' && state === 'current',
+        ),
+    );
+
+    const frames = simulators.frames(checkout, abort.signal);
+    expect((await frames.next()).value).toMatchObject({ keyframe: true });
+    await frames.return(void 0);
+    await expect(
+      simulators.tap(checkout, { x: 0.5, y: 0.5 }, 'agent'),
+    ).resolves.toMatchObject({ accepted: true });
+  } finally {
+    release();
+    await opening;
+  }
+});
+
 it('keeps the device and Run alive when the link drops, and reconnects to the same device', async () => {
   const { fake, simulators, abort } = setup();
   const statuses = watched(simulators, abort);
@@ -289,6 +316,29 @@ it('keeps the device and Run alive when the link drops, and reconnects to the sa
     iphone.udid,
   ]);
   expect(fake.links[1]?.isClosed()).toBe(false);
+});
+
+it('keeps the app launch failure when the device reconnects', async () => {
+  const { fake, simulators, abort } = setup();
+  const release = fake.holdLaunch();
+  const statuses = watched(simulators, abort);
+  const opening = simulators.select(checkout, { udid: iphone.udid });
+
+  try {
+    await until(statuses, ({ streaming }) => streaming === true);
+    fake.links[0]?.drop();
+    await until(statuses, ({ phase }) => phase?.kind === 'reconnecting');
+    fake.failNext('launch', 'App launch failed');
+  } finally {
+    release();
+    await opening;
+  }
+
+  await expect(
+    until(statuses, ({ streaming }) => streaming === true),
+  ).resolves.toMatchObject({
+    phase: { kind: 'failed', reason: 'App launch failed' },
+  });
 });
 
 it('leads a development build with no ready Metro to its Run instead of starting', async () => {
