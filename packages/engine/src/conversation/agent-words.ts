@@ -1,6 +1,6 @@
 import { readConversationSections, type VoiceMessage } from '../feed';
 import type { VoiceSay } from './conversation-types';
-import { inPieces } from './pieces';
+import { inVoicePieces } from './pieces';
 import type { VoiceDelivery } from './provider';
 import { endingDelivery, endingText, told, type Ended } from './relay-ending';
 import { relayWords } from './relay-words';
@@ -61,7 +61,7 @@ export class AgentWords {
     delivery: VoiceDelivery,
     kind: 'tell' | 'urgent' | 'permission' = 'tell',
   ): void {
-    for (const piece of inPieces(text))
+    for (const piece of inVoicePieces(text))
       this.speak(
         kind === 'urgent'
           ? { kind: 'tell', text: piece, delivery, urgent: true }
@@ -91,7 +91,7 @@ export class AgentWords {
       followsResult = false,
     }: { turnId?: string; followsResult?: boolean },
   ): void {
-    const pieces = inPieces(text);
+    const pieces = inVoicePieces(text);
 
     const markQuestion = (): void => {
       this.awaitingAnswer =

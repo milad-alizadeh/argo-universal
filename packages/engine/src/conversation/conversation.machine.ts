@@ -205,10 +205,9 @@ function logConversation(
     context.log(`Conversation ${context.call.conversationId}: ${line}`);
 }
 
-// The running call as its transcript is kept: where, and whether the voice is reading out a result.
+// The running call as its transcript is kept: where it is stored.
 const hearing = (context: ConversationContext): HearingCall => ({
   ...runningCall(context),
-  readOut: context.readOut,
   log: context.log,
 });
 
@@ -470,17 +469,16 @@ const providerClose = ({
   event: ConversationEvent;
 }): EndParameters => closeEndingOf(providerEventOf(event));
 
-// The words the voice said up to a hang-up are kept as any others, unless they are a read-out.
+// The words the voice said up to a hang-up are kept as any others.
 const lastWordsOf =
   (self: AnyActorRef, call: RunningCall) =>
   (event: ConversationProviderEvent): void => {
     // SAFETY: `self` is this machine's own actor, whose snapshot's context is a ConversationContext.
-    const { readOut, log } = (
-      self.getSnapshot() as { context: ConversationContext }
-    ).context;
+    const { log } = (self.getSnapshot() as { context: ConversationContext })
+      .context;
 
     if (isTranscript(event))
-      storeTranscript(self.system, { ...call, readOut, log }, event);
+      storeTranscript(self.system, { ...call, log }, event);
   };
 
 const providerInput = (

@@ -472,7 +472,7 @@ One of the voices the person's ChatGPT account lists for a Conversation provider
 _Avoid_: Persona, speaker
 
 **Read-out**:
-The voice saying an Agent's result aloud in a Conversation, from the hand-over until the person speaks again. The Agent's message is the record, so a Read-out is never a Feed row.
+The voice saying an Agent's result aloud in a Conversation, from the hand-over until the person speaks again. Its words are stored and drawn as the voice's transcript rows, like any other voice words (proposed in ADR-0064).
 _Avoid_: Readback, voice summary
 
 **Spoken answer**:

@@ -22,7 +22,7 @@ function atWord(piece: string, whole: boolean): string {
   return whole || space < piece.length / 2 ? piece : piece.slice(0, space);
 }
 
-// A message in pieces of at most 500 bytes, in order; nothing is dropped and no character is split.
+// A message in pieces of at most 500 bytes, in order; nothing is dropped and no character is split. The voice is sent `inVoicePieces`, which does drop.
 export function inPieces(text: string, limit = pieceBytes): string[] {
   const pieces: string[] = [];
   let rest = text.trim();
@@ -34,4 +34,25 @@ export function inPieces(text: string, limit = pieceBytes): string[] {
   }
 
   return pieces;
+}
+
+// The most pieces of one Agent message the voice is sent. A longer message floods the voice: with 40 pieces queued it never heard the person (live probe, 2026-12-05).
+const voicePieceLimit = 2;
+
+const restOnScreen = 'The rest is in the Feed.';
+
+/*
+ * An Agent message as the voice is sent it: the first pieces, with a note that the rest is in the Feed when it is cut.
+ * The Feed keeps the whole message; the voice only needs enough to say it.
+ */
+export function inVoicePieces(text: string): string[] {
+  const pieces = inPieces(text);
+
+  if (pieces.length <= voicePieceLimit) return pieces;
+
+  const kept = pieces.slice(0, voicePieceLimit);
+  const room = pieceBytes - byteLength(` ${restOnScreen}`);
+  const [last = ''] = inPieces(kept.pop() ?? '', room);
+
+  return [...kept, `${last} ${restOnScreen}`];
 }
