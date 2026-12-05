@@ -1,4 +1,4 @@
-import type { SimulatorPhase } from '@repo/contracts';
+import type { SimulatorPhase, SimulatorStatus } from '@repo/contracts';
 import type { ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
 import { SimulatorSkinFrame } from './simulator-skin-frame';
@@ -68,8 +68,8 @@ function Message({
   }
 }
 
-const hasPicture = (phase: SimulatorPhase | null): boolean =>
-  phase?.kind === 'live' || phase?.kind === 'reconnecting';
+const hasPicture = ({ phase, streaming }: SimulatorStatus): boolean =>
+  (streaming ?? phase?.kind === 'live') || phase?.kind === 'reconnecting';
 
 // A phone shows a dark message full-bleed; a picture keeps its device frame.
 function Screen({
@@ -81,7 +81,7 @@ function Screen({
 }): ReactNode {
   const { phase } = simulator.status;
 
-  if (hasPicture(phase)) return simulator.renderScreen();
+  if (hasPicture(simulator.status)) return simulator.renderScreen();
 
   return (
     <View
@@ -102,7 +102,7 @@ export function SimulatorStage({
 }): ReactElement {
   const { status } = simulator;
   const open = status.devices.find(({ udid }) => udid === status.selected);
-  const fullBleed = compact && !hasPicture(status.phase);
+  const fullBleed = compact && !hasPicture(status);
   const frame = bezel[open?.family ?? 'iphone'];
 
   if (fullBleed)

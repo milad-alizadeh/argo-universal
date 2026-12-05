@@ -12,6 +12,7 @@ import {
   blamedRun,
   StartFailure,
   type StartStep,
+  type OpeningProgress,
   stepsAt,
 } from './simulator-start';
 
@@ -49,6 +50,8 @@ export interface CheckoutSimulator {
   phase: SimulatorPhase | null;
   control: SimulatorControl;
   connection: DeviceConnection | undefined;
+  linkGeneration: number;
+  reconnectAttempts?: number;
   // The target last opened through Play, used by retry and Rebuild Native.
   candidateId: string | null;
   // Ends a native build still running for this viewer when it moves on or the Server closes.
@@ -98,9 +101,7 @@ export interface Opening {
   device: string;
   runName: string | null;
   generation: number;
-  open: (
-    began: (step: StartStep, plan?: readonly StartStep[]) => void,
-  ) => Promise<DeviceConnection>;
+  open: (progress: OpeningProgress) => Promise<void>;
 }
 
 // A request to open an app on a device, once the device and the start it replaces are settled.
@@ -118,14 +119,18 @@ export const isShowing = (
 ): boolean =>
   state?.selected === device &&
   state.phase !== null &&
-  state.phase.kind !== 'failed';
+  (state.phase.kind !== 'failed' ||
+    state.connection !== undefined ||
+    state.reconnectAttempts !== undefined);
 
 export const isUsingDevice = (
   state: CheckoutSimulator,
   device: string,
 ): boolean =>
   state.selected === device &&
-  (state.phase?.kind === 'starting' ||
+  (state.connection !== undefined ||
+    state.reconnectAttempts !== undefined ||
+    state.phase?.kind === 'starting' ||
     state.phase?.kind === 'live' ||
     state.phase?.kind === 'reconnecting');
 
@@ -146,6 +151,7 @@ export const newCheckoutSimulator = (): CheckoutSimulator => ({
   phase: null,
   control: 'agent',
   connection: undefined,
+  linkGeneration: 0,
   candidateId: null,
   cancel: new AbortController(),
   generation: 0,

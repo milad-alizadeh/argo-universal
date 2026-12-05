@@ -106,8 +106,8 @@ async function startDevelopmentBuild(
     device,
     generation,
     runName: target.run.name,
-    open: async (began) => {
-      began('boot');
+    open: async (progress) => {
+      if (!progress.connection) progress.began('boot');
 
       try {
         await play.store.claim(on, checkout);
@@ -126,7 +126,7 @@ async function startDevelopmentBuild(
           servingPort,
           signal,
         },
-        began,
+        progress,
       );
     },
   });
@@ -160,6 +160,6 @@ export async function openDevelopmentBuild(
     device,
     generation,
     runName: null,
-    open: (began) => startApp(surface.input, { device }, began),
+    open: (progress) => startApp(surface.input, { device }, progress),
   });
 }

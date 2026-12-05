@@ -116,6 +116,18 @@ const connectedNow = async ({
   }
 };
 
+async function checkOpenPrompt(
+  read: NonNullable<Parameters<MetroLink['connected']>[0]['openPrompt']>,
+  signal?: AbortSignal,
+): Promise<void> {
+  const prompt = await read();
+
+  if (prompt && !signal?.aborted)
+    throw new Error(
+      `${prompt} is waiting for confirmation in the Simulator. Choose Open to continue.`,
+    );
+}
+
 /*
  * The proof that the development client loaded from this Metro: Metro's own inspector lists the app once it has loaded the
  * bundle and connected, on the device named. Only the port Play was given is asked, so another Checkout's Metro is never
@@ -125,6 +137,7 @@ export const inspectorMetroLink: MetroLink = {
   connected: async ({
     timeoutMs = connectTimeoutMs,
     reportUnavailable = timeoutMs > 0,
+    openPrompt,
     ...looking
   }) => {
     const deadline = Date.now() + timeoutMs;
@@ -141,6 +154,8 @@ export const inspectorMetroLink: MetroLink = {
         throw new Error(result.reason);
 
       if (Date.now() >= deadline) break;
+
+      if (openPrompt) await checkOpenPrompt(openPrompt, looking.signal);
 
       await sleep(pollEveryMs);
     } while (!looking.signal?.aborted);

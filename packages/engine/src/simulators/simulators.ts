@@ -9,13 +9,13 @@ import type {
 import type { RunCheckout } from '../runs';
 import { openDevelopmentBuild, type BuildSurface } from './development-build';
 import { appRunsOf, DeviceOwners } from './play-choice';
-import { keepLinked } from './simulator-link';
+import { keepSimulatorLinked, stopWatchingLink } from './simulator-link';
 import type {
   DeviceConnection,
   DevicePoint,
   SimulatorsInput,
 } from './simulator-ports';
-import { startApp, StartFailure } from './simulator-start';
+import { openingFailure, startApp } from './simulator-start';
 import {
   bootedFirst,
   changedStatuses,
@@ -68,8 +68,16 @@ export class Simulators {
       devices: bootedFirst(await this.input.host.list()),
       selected: state.selected,
       build: state.build,
-      appRun: app?.metro?.runName ?? null,
-      phase: state.phase,
+      appRun:
+        app?.targets?.find(({ target }) => target.id === state.candidateId)
+          ?.target.run.name ??
+        app?.metro?.runName ??
+        null,
+      phase:
+        state.reconnectAttempts === undefined
+          ? state.phase
+          : { kind: 'reconnecting', attempts: state.reconnectAttempts },
+      streaming: state.connection !== undefined,
       control: state.control,
     };
   }
@@ -128,11 +136,11 @@ export class Simulators {
 
     if (
       state.selected !== udid ||
-      (state.phase?.kind !== 'live' && state.phase?.kind !== 'reconnecting')
+      (!state.connection && state.reconnectAttempts === undefined)
     )
       throw refusal('This Checkout has not opened that Simulator.');
 
-    this.moveOn(checkout, state);
+    this.moveOn(state);
     state.phase = null;
 
     await this.input.host.shutdown(udid);
@@ -144,8 +152,7 @@ export class Simulators {
     for (const state of this.checkouts.values()) {
       state.generation += 1;
       state.cancel.abort();
-      state.connection?.close();
-      state.connection = undefined;
+      stopWatchingLink(state);
     }
   }
 
@@ -230,13 +237,12 @@ export class Simulators {
   }
 
   // Ends the link and whatever start or reconnect is under way. The device keeps running.
-  private moveOn(checkout: RunCheckout, state: CheckoutSimulator): number {
+  private moveOn(state: CheckoutSimulator, keepConnection = false): number {
     state.generation += 1;
     state.cancel.abort();
     state.cancel = new AbortController();
-    state.connection?.close();
-    state.connection = undefined;
-    this.changed(checkout);
+
+    if (!keepConnection) stopWatchingLink(state);
 
     return state.generation;
   }
@@ -280,7 +286,12 @@ export class Simulators {
       named: request.udid,
     });
 
-    const generation = this.moveOn(checkout, state);
+    const generation = this.moveOn(
+      state,
+      request.play &&
+        state.selected === device &&
+        state.connection !== undefined,
+    );
 
     Object.assign(state, { selected: device, build: app.build });
 
@@ -302,7 +313,7 @@ export class Simulators {
       device,
       generation,
       runName: app.metro?.runName ?? null,
-      open: (began) => startApp(this.input, { device, app }, began),
+      open: (progress) => startApp(this.input, { device, app }, progress),
     });
   }
 
@@ -321,61 +332,35 @@ export class Simulators {
     )
       return this.show(checkout, state, takenDevice);
 
-    const opening = await request
-      .open((step, plan) => {
-        if (current()) this.show(checkout, state, startingAt(step, plan));
-      })
-      .catch((error: unknown) => {
-        if (error instanceof StartFailure) return error;
+    const failure = await openingFailure(() =>
+      request.open({
+        connection: state.connection,
+        began: (step, plan) => {
+          if (current()) this.show(checkout, state, startingAt(step, plan));
+        },
+        linked: (link) => {
+          if (!current()) return link.close();
 
-        throw error;
-      });
+          state.connection = link;
+          this.changed(checkout);
+          void keepSimulatorLinked(
+            {
+              input: this.input,
+              state,
+              device: request.device,
+              onChange: () => this.changed(checkout),
+            },
+            link,
+          );
+        },
+      }),
+    );
 
-    if (opening instanceof StartFailure)
-      return current()
-        ? this.show(checkout, state, failureOf(opening, request.runName))
-        : undefined;
+    if (!current()) return;
 
-    if (!current()) {
-      opening.close();
-
-      return;
-    }
-
-    state.connection = opening;
-    void this.keepLinked({ checkout, state, ...request }, opening);
+    if (failure)
+      return this.show(checkout, state, failureOf(failure, request.runName));
 
     return this.show(checkout, state, { kind: 'live' });
-  }
-
-  private keepLinked(
-    {
-      checkout,
-      state,
-      device,
-      generation,
-    }: Opening & {
-      checkout: RunCheckout;
-      state: CheckoutSimulator;
-    },
-    link: DeviceConnection,
-  ): Promise<void> {
-    return keepLinked(
-      {
-        device,
-        companions: this.input.companions,
-        retryMs: this.input.retryMs,
-        current: () => state.generation === generation,
-        lost: (attempts) => {
-          state.connection = undefined;
-          this.show(checkout, state, { kind: 'reconnecting', attempts });
-        },
-        regained: (next) => {
-          state.connection = next;
-          this.show(checkout, state, { kind: 'live' });
-        },
-      },
-      link,
-    );
   }
 }

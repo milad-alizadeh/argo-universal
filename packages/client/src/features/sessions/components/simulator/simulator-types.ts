@@ -1,9 +1,17 @@
-import type { SimulatorSkin, SimulatorStatus } from '@repo/contracts';
+import type {
+  RunStatusResult,
+  SimulatorSkin,
+  SimulatorStatus,
+} from '@repo/contracts';
 import type { ReactNode } from 'react';
 
 // What a Session's Simulator view draws and does. The live video surface is a slot, so a story draws a still screen in its place.
 export interface SessionSimulator {
   status: SimulatorStatus;
+  metroRun?: {
+    status: RunStatusResult['configurations'][number]['status'];
+    onStart: () => void;
+  };
   // Opens the device the Server picks. Called when the view shows with none open.
   onOpen: () => void;
   // Opens a device. The same call is Try again after a failure.

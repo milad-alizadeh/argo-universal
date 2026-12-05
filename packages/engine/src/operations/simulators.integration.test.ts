@@ -21,6 +21,7 @@ it('reports a failed Metro start to the Play caller and records the failure for 
     runs: { sessions: { checkout: () => checkout } },
     simulators,
   });
+
   await expect(
     operations['simulator.play']({ sessionId: 'session', udid: iphone.udid }),
   ).rejects.toThrow('Metro exited before listening.');

@@ -14,6 +14,8 @@ import {
   placeholderSkin,
   reconnectingLong,
   startingNative,
+  liveMetroStopped,
+  liveOpeningApp,
 } from './simulator-view-fixtures';
 
 const simulator = {
@@ -40,6 +42,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const screenTitle = 'Find quiet trails near you';
+
 const deviceActionsLabel = 'Device actions';
 
 export const ShowsOnlyTheCurrentStartupStage: Story = {
@@ -49,6 +53,36 @@ export const ShowsOnlyTheCurrentStartupStage: Story = {
     await expect(canvas.queryByText('Booting device')).toBeNull();
     await expect(canvas.queryByText('Starting Metro')).toBeNull();
     await expect(canvas.queryByText('Loading JavaScript')).toBeNull();
+  },
+};
+
+export const ShowsTheDeviceWhileTheAppOpens: Story = {
+  args: { simulator: { ...simulator, status: liveOpeningApp } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(screenTitle)).toBeVisible();
+    await expect(canvas.queryByRole('progressbar')).toBeNull();
+  },
+};
+
+const startMetro = fn();
+
+export const StartsMetroFromBelowTheLiveDevice: Story = {
+  args: {
+    simulator: {
+      ...simulator,
+      ...liveMetroStopped,
+      metroRun: { ...liveMetroStopped.metroRun, onStart: startMetro },
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    const frame = canvas.getByLabelText('Checkout QA screen');
+    const start = canvas.getByRole('button', { name: 'Start Run' });
+    await expect(start.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      frame.getBoundingClientRect().bottom,
+    );
+    await userEvent.click(start);
+    await expect(startMetro).toHaveBeenCalledTimes(1);
+    await expect(canvas.getByText(screenTitle)).toBeVisible();
   },
 };
 
@@ -81,7 +115,12 @@ export const TakesControlFromTheHeader: Story = {
 };
 
 export const HandsBackToTheAgent: Story = {
-  args: { simulator: { ...simulator, status: personInControl } },
+  args: {
+    simulator: {
+      ...simulator,
+      status: { ...liveOpeningApp, control: personInControl.control },
+    },
+  },
   play: async ({ args, canvas, userEvent }) => {
     await expect(
       canvas.queryByRole('button', { name: 'Take control' }),
@@ -180,7 +219,7 @@ export const DrawsTheLiveScreenInsideTheSkinsScreen: Story = {
   args: { simulator: { ...simulator, skin: placeholderSkin } },
   play: async ({ canvas }) => {
     const frame = canvas.getByLabelText('Checkout QA screen');
-    const content = canvas.getByText('Find quiet trails near you');
+    const content = canvas.getByText(screenTitle);
     const box = frame.getBoundingClientRect();
     const inner = content.getBoundingClientRect();
     const scale = box.width / placeholderSkin.width;

@@ -11,6 +11,9 @@ import {
   installedBuild,
   metroFailed,
   metroStopped,
+  liveMetroStopped,
+  liveMetroCrashed,
+  liveOpeningApp,
   personInControl,
   reconnecting,
   reconnectingLong,
@@ -92,6 +95,16 @@ export const ReconnectingLong: Story = {
 export const OneApp: Story = { args: withStatus(oneApp) };
 
 export const MetroStopped: Story = { args: withStatus(metroStopped) };
+
+export const LiveMetroStopped: Story = {
+  args: { simulator: { ...simulator, ...liveMetroStopped } },
+};
+
+export const LiveMetroCrashed: Story = {
+  args: { simulator: { ...simulator, ...liveMetroCrashed } },
+};
+
+export const LiveOpeningApp: Story = { args: withStatus(liveOpeningApp) };
 
 export const PhoneAgentDriving: Story = { args: { compact: true } };
 

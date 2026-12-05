@@ -192,6 +192,21 @@ it('does not take another app on this Metro for the one Play opened', async () =
   await expect(connected).resolves.toBe(false);
 });
 
+it('reports the device prompt while Metro is ready and waiting for the app', async () => {
+  const port = await metroAnswering([]);
+
+  await expect(
+    inspectorMetroLink.connected({
+      port,
+      bundleId: fixtureBundle,
+      timeoutMs: 600,
+      openPrompt: async () => 'Open in “Argo”?',
+    }),
+  ).rejects.toThrow(
+    'Open in “Argo”? is waiting for confirmation in the Simulator.',
+  );
+});
+
 it('keeps nothing it cannot find, and remembers what each device holds', async () => {
   const home = await folder();
   const store = new FolderBuildStore(home);

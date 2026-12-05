@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { SimulatorStepName } from '@repo/contracts';
 import type { BuildOnDevice, PlayPorts, PlayTarget } from './play-ports';
 import type { DeviceConnection, SimulatorsInput } from './simulator-ports';
-import { StartFailure } from './simulator-start';
+import { type OpeningProgress, StartFailure } from './simulator-start';
 
 // Which platform and profile this build is for, so a cached build never fits another.
 const platform = 'ios';
@@ -29,8 +29,6 @@ export interface PlayStart {
 }
 
 type PlayPlan = SimulatorStepName[];
-
-export type PlayBegan = (step: SimulatorStepName, plan: PlayPlan) => void;
 
 const withBuild: PlayPlan = ['boot', 'build', 'metro', 'javascript'];
 
@@ -93,27 +91,24 @@ class AppPlay {
   public constructor(
     { ports, devices }: Toolbox,
     private readonly start: PlayStart,
-    private readonly began: PlayBegan,
+    private readonly began: OpeningProgress['began'],
   ) {
     this.ports = ports;
     this.devices = devices;
   }
 
-  public async run(): Promise<DeviceConnection> {
+  public async run({ connection, linked }: OpeningProgress): Promise<void> {
     const hashing = this.ports.toolchain
       .fingerprint(this.start.target.root)
       .catch(() => void 0);
 
-    const link = await this.boot();
+    const link = connection ?? (await this.boot());
 
-    try {
-      await this.open(await hashing);
-    } catch (error) {
-      link.close();
-      throw error;
-    }
+    if (!connection) linked(link);
 
-    return link;
+    const hash = await hashing;
+
+    if (!this.start.signal.aborted) await this.open(hash, link.openPrompt);
   }
 
   private get on(): BuildOnDevice {
@@ -157,7 +152,10 @@ class AppPlay {
     });
   }
 
-  private async open(hash: string | undefined): Promise<void> {
+  private async open(
+    hash: string | undefined,
+    openPrompt: DeviceConnection['openPrompt'],
+  ): Promise<void> {
     const fit = await this.checked('boot', () => this.fit(hash));
 
     if (fit.action === 'install')
@@ -169,7 +167,9 @@ class AppPlay {
     const plan = fit.action === 'build' ? withBuild : withoutBuild;
     const port = await this.step('metro', plan, () => this.metro());
 
-    await this.step('javascript', plan, () => this.openOnMetro(port));
+    await this.step('javascript', plan, () =>
+      this.openOnMetro(port, openPrompt),
+    );
   }
 
   // Whether the device's build, or a kept one, fits the native inputs. Unknown compatibility means build.
@@ -278,7 +278,10 @@ class AppPlay {
     await host.openUrl(device, developmentClientUrl(target.scheme, port));
   }
 
-  private async openOnMetro(port: number): Promise<void> {
+  private async openOnMetro(
+    port: number,
+    openPrompt: DeviceConnection['openPrompt'],
+  ): Promise<void> {
     const { target } = this.start;
     const { device } = this.start;
     const { host, metro } = this.ports;
@@ -304,7 +307,12 @@ class AppPlay {
     await host.terminateApp(device, target.bundleId);
     await this.openFresh(port);
 
-    if (!(await metro.connected(app)))
+    if (
+      !(await metro.connected({
+        ...app,
+        openPrompt: target.scheme ? openPrompt : undefined,
+      }))
+    )
       throw new Error(
         `${target.label} did not connect to Metro on port ${port}. Open the Run's Terminal to see why.`,
       );
@@ -314,5 +322,5 @@ class AppPlay {
 export const playApp = (
   toolbox: Toolbox,
   start: PlayStart,
-  began: PlayBegan,
-): Promise<DeviceConnection> => new AppPlay(toolbox, start, began).run();
+  progress: OpeningProgress,
+): Promise<void> => new AppPlay(toolbox, start, progress.began).run(progress);

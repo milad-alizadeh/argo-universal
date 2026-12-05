@@ -86,6 +86,7 @@ export interface MetroLink {
     timeoutMs?: number;
     // Fail on an unavailable inspector. Defaults to true when waiting for a connection.
     reportUnavailable?: boolean;
+    openPrompt?: () => Promise<string | undefined>;
     // The device the app must be on, by name, which Metro's inspector reports for each app.
     deviceName?: string;
     // Ends the wait.
