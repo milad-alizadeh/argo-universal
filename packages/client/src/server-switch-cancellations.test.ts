@@ -3,6 +3,7 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { createTRPCClient } from '@trpc/client';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { TRPC } from '#features/connection';
 import { memoryStorage } from '../mocks/memory-storage';
 import { serverQueryPersister } from './features/servers/server-cache-store';
 import { createServerQueryClient } from './server-cache';
@@ -31,12 +32,12 @@ const answeredList = {
   nextCursor: null,
 };
 
-const proxyOf = (
-  queryClient: QueryClient,
-): ReturnType<typeof createTRPCOptionsProxy<AppRouter>> =>
-  createTRPCOptionsProxy<AppRouter>({
+// The Mac mini's keys, as its client names them (ADR-0073).
+const proxyOf = (queryClient: QueryClient): TRPC =>
+  createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
     client: createTRPCClient<AppRouter>({ links: [] }),
     queryClient,
+    keyPrefix: serverId,
   });
 
 const listKeyOf = (queryClient: QueryClient): readonly unknown[] =>
