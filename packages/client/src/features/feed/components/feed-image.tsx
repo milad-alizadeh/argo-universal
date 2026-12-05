@@ -1,9 +1,10 @@
 import type { ImageContent } from '@repo/contracts';
-import { ImageUnavailable } from '@repo/kit/primitives/content/image';
-import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
 import { createContext, useContext, useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import {
+  MediaThumbnail,
+  type ThumbnailSize,
+} from '#lib/product/media-thumbnail';
 import { type ImageUrl, useBlobRefSource } from '../hooks/use-blob-uri';
 import { imageLabel } from '../view/image-label';
 import type { KeyedImage } from '../view/keyed-image';
@@ -33,34 +34,12 @@ interface ImageSourceProps {
 }
 
 // `feed` sits in a message; `row` ends a Tool call row; `stack` overlaps in a group header.
-export type FeedImageSize = 'feed' | 'grid' | 'row' | 'stack';
+export type FeedImageSize = ThumbnailSize;
 
 interface ThumbnailProps extends ImageSourceProps {
   size: FeedImageSize;
   onPress: () => void;
 }
-
-// A stack's card ring keeps overlapping thumbnails apart; the hairline edge sits inside it.
-const thumbnailClassNames: Record<FeedImageSize, string> = {
-  feed: 'h-21 w-30 rounded-lg',
-  grid: 'h-21 w-full rounded-lg',
-  row: 'size-7.5 rounded-sm',
-  stack: 'size-7 rounded-sm border-2 border-card',
-};
-
-// Every image thumbnail draws a hairline over its edge, so a white image still shows where it ends.
-const edgeClassNames: Record<FeedImageSize, string> = {
-  feed: 'rounded-lg',
-  grid: 'rounded-lg',
-  row: 'rounded-sm',
-  stack: 'rounded-xs',
-};
-
-const edgeClassName = (size: FeedImageSize): string =>
-  `pointer-events-none absolute inset-0 border border-border ${edgeClassNames[size]}`;
-
-const thumbnailClassName = (size: FeedImageSize): string =>
-  `shrink-0 overflow-hidden bg-muted ${thumbnailClassNames[size]}`;
 
 function thumbnailLabel(image: ImageContent): string {
   const label = imageLabel(image);
@@ -69,40 +48,20 @@ function thumbnailLabel(image: ImageContent): string {
 }
 
 function ImageThumbnail(props: ThumbnailProps): React.JSX.Element {
-  const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const unavailable = failed || props.unavailable;
-  const source = { uri: props.uri };
+  const name = imageLabel(props.image) ?? 'Image';
 
   return (
-    <Pressable
-      role="button"
-      aria-label={
-        unavailable
-          ? `${imageLabel(props.image) ?? 'Image'}, image unavailable`
-          : thumbnailLabel(props.image)
-      }
-      disabled={unavailable || !loaded}
-      onPress={props.onPress}
-      className={thumbnailClassName(props.size)}
-    >
-      {!unavailable && props.uri ? (
-        <Image
-          source={source}
-          resizeMode="cover"
-          className="size-full"
-          onError={() => setFailed(true)}
-          onLoad={() => setLoaded(true)}
-        />
-      ) : null}
-      {unavailable && <ImageUnavailable />}
-      {!unavailable && !loaded && (
-        <View className="absolute inset-0 items-center justify-center">
-          <Spinner accessibilityLabel="Loading image" />
-        </View>
-      )}
-      <View aria-hidden className={edgeClassName(props.size)} />
-    </Pressable>
+    <MediaThumbnail
+      name={name}
+      uri={props.uri}
+      unavailable={props.unavailable}
+      size={props.size}
+      action={{
+        label: thumbnailLabel(props.image),
+        unavailableLabel: `${name}, image unavailable`,
+        onPress: props.onPress,
+      }}
+    />
   );
 }
 

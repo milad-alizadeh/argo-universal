@@ -13,7 +13,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { type ClientError, useBlobUrl, useTRPC } from '#features/connection';
-import { toFileDiffs, useBlobRefUri } from '#features/feed';
+import { toFileDiffs, useBlobRefSource } from '#features/feed';
 import type { FileImages, ImageSide } from '../view/changes-images';
 import {
   type ChangesQuery,
@@ -172,9 +172,9 @@ function useServerRefresh({ sessionId, open, revision }: ChangesScope): void {
 function useImageSide(
   blob: BlobRef | null | undefined,
 ): ImageSide | null | undefined {
-  const uri = useBlobRefUri(useBlobUrl(), blob ?? undefined);
+  const uri = useBlobRefSource(useBlobUrl(), blob ?? undefined);
 
-  if (!blob) return null;
+  if (!blob || uri === null) return null;
 
   return uri === '' ? undefined : { uri, bytes: blob.bytes };
 }

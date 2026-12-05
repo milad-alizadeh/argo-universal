@@ -17,13 +17,15 @@ const MediaSessionContext = createContext('');
 function useVideoPoster(blob: BlobRef | undefined): BlobRef | null | undefined {
   const trpc = useTRPC();
 
-  return useQuery({
+  const query = useQuery({
     ...trpc.media.poster.queryOptions(
       blob ? { blobId: blob.blobId } : skipToken,
     ),
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
-  }).data;
+  });
+
+  return query.isError ? null : query.data;
 }
 
 // A file the Server will not read, or could not, answers null, and the Feed draws nothing for it.
@@ -76,9 +78,6 @@ function useHostedPreview(href: string | undefined): HostedPreview | undefined {
   return data?.kind === 'web' ? { title: data.title, image: data.image } : {};
 }
 
-const useImageUri = (blob: BlobRef | undefined): string =>
-  useBlobRefUri(useBlobUrl(), blob);
-
 const useImageSource = (blob: BlobRef | undefined): string | null =>
   useBlobRefSource(useBlobUrl(), blob);
 
@@ -90,7 +89,6 @@ const feedMedia: FeedMedia = {
   useLocalMedia,
   useMessageImage,
   useHostedPreview,
-  useImageUri,
   useImageSource,
   useVideoUri,
 };

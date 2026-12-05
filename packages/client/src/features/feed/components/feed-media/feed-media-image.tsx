@@ -1,18 +1,10 @@
-import { ImageUnavailable } from '@repo/kit/primitives/content/image';
-import { Image } from 'expo-image';
 import type * as React from 'react';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { MediaThumbnail } from '#lib/product/media-thumbnail';
 import { useFeedMedia } from '../../hooks/feed-media-context';
 import type { ImageSize } from '../../hooks/use-open-image-style';
 import type { FeedImageSource } from '../../view/feed-media-links';
 import { OpenImage } from '../open-image';
-import { NameCard } from './name-card';
-
-// The Feed's image thumbnail, as an attached image draws.
-const thumbnailClassName = 'h-21 shrink-0 overflow-hidden rounded-lg bg-muted';
-
-const fill = { width: '100%', height: '100%' } as const;
 
 interface ImageCardProps {
   name: string;
@@ -29,43 +21,24 @@ interface ImageCardProps {
  */
 function ImageCard(props: ImageCardProps): React.JSX.Element {
   const { name, uri, unavailable, inGrid, onError } = props;
-  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [size, setSize] = useState<ImageSize>();
-  const broken = Boolean(unavailable) || failed;
-  const drawn = uri !== '' && !broken;
 
   return (
     <>
-      <Pressable
-        role="button"
-        aria-label={
-          broken ? `${name}, image unavailable` : `Open image, ${name}`
-        }
-        disabled={!drawn || !size}
-        onPress={() => setOpen(true)}
-        className={`${thumbnailClassName} ${inGrid ? 'w-full' : 'w-30'}`}
-      >
-        {drawn ? (
-          <Image
-            source={uri}
-            contentFit="cover"
-            accessible={false}
-            recyclingKey={uri}
-            style={fill}
-            onError={onError ?? (() => setFailed(true))}
-            onLoad={({ source }) => {
-              setSize({ width: source.width, height: source.height });
-            }}
-          />
-        ) : null}
-        {broken && <ImageUnavailable />}
-        {!size && <NameCard name={name} />}
-        <View
-          aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-lg border border-border"
-        />
-      </Pressable>
+      <MediaThumbnail
+        name={name}
+        uri={uri}
+        size={inGrid ? 'grid' : 'feed'}
+        unavailable={unavailable}
+        action={{
+          label: `Open image, ${name}`,
+          unavailableLabel: `${name}, image unavailable`,
+          onPress: () => setOpen(true),
+        }}
+        onError={onError}
+        onLoad={setSize}
+      />
       {open && size && (
         <OpenImage
           open

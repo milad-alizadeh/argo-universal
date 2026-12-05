@@ -77,6 +77,7 @@ export const UnloadableImage: Story = {
 
     await expect(missing).toBeDisabled();
     await expect(canvas.getByText('Throughput chart')).toBeVisible();
+    await expect(within(missing).getByText('Unavailable')).toBeVisible();
   },
 };
 
