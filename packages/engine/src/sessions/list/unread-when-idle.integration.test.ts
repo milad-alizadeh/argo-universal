@@ -74,6 +74,19 @@ const listedStatus = async (
 ): Promise<SessionStatus | undefined> =>
   (await host.caller.session.list({ sessionId })).sessions[0]?.status;
 
+// The Session badge: how many Sessions are Unread or wait for input.
+const badge = async (host: Host): Promise<number | undefined> => {
+  const controller = new AbortController();
+  const caller = host.createCaller({ signal: controller.signal });
+  const counts = (await caller.session.counts())[Symbol.asyncIterator]();
+  const first = await counts.next();
+
+  controller.abort();
+  await counts.return?.();
+
+  return first.done ? undefined : first.value.attention;
+};
+
 const agentSessionId = 'owned-1';
 
 const bash = 'bash-1';
@@ -107,6 +120,7 @@ it('keeps a Session running while its background task runs, and through the Turn
   await settle();
 
   expect(await listedStatus(host, sessionId)).toBe('running');
+  expect(await badge(host)).toBe(0);
   expect(app.notifications).toEqual([]);
 
   await requireScriptedProcessAt(host.agent.processes).play(
@@ -120,6 +134,7 @@ it('keeps a Session running while its background task runs, and through the Turn
   await settle();
 
   expect(await listedStatus(host, sessionId)).toBe('running');
+  expect(await badge(host)).toBe(0);
   expect(app.notifications).toEqual([]);
 
   await requireScriptedProcessAt(host.agent.processes).play(
@@ -129,6 +144,7 @@ it('keeps a Session running while its background task runs, and through the Turn
 
   await expect.poll(() => listedStatus(host, sessionId)).toBe('unread');
   await expect.poll(() => app.notifications).toHaveLength(1);
+  expect(await badge(host)).toBe(1);
   expect(statuses).toEqual(['running', 'unread']);
 });
 
@@ -160,12 +176,14 @@ it('lets a Session go Unread once the grace after its last background task passe
   await settle();
 
   expect(await listedStatus(host, sessionId)).toBe('running');
+  expect(await badge(host)).toBe(0);
   expect(app.notifications).toEqual([]);
 
   await expect
     .poll(() => listedStatus(host, sessionId), { timeout: 5000 })
     .toBe('unread');
   await expect.poll(() => app.notifications).toHaveLength(1);
+  expect(await badge(host)).toBe(1);
   expect(statuses).toEqual(['running', 'unread']);
 });
 

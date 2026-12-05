@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AcpSessionDestination, AsyncTaskUpdate } from '../agents';
-import {
-  BackgroundWork,
-  backgroundGraceId,
-  backgroundGraceMs,
-} from './background-work';
+import { BackgroundWork, backgroundGraceMs } from './background-work';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -41,14 +37,12 @@ const autonomousTurn = 'autonomous-turn-1';
 // What a test reads of a BackgroundWork: what it last reported, and a way to feed it updates.
 class Tracked {
   public readonly work: BackgroundWork;
-  private readonly reports: (readonly string[])[] = [];
+  private readonly reports: boolean[] = [];
   private readonly attached: AcpSessionDestination;
 
   public constructor() {
-    this.work = new BackgroundWork({
-      changed: (ids): void => {
-        this.reports.push(ids);
-      },
+    this.work = new BackgroundWork((working): void => {
+      this.reports.push(working);
     });
 
     this.attached = this.work.attach(destination());
@@ -62,7 +56,7 @@ class Tracked {
     this.attached.failed(new Error('Agent exited'));
   }
 
-  public latest(): readonly string[] | undefined {
+  public latest(): boolean | undefined {
     return this.reports.at(-1);
   }
 }
@@ -71,13 +65,13 @@ it('holds the Session working for the grace after its last task ends, then lets 
   const tracked = new Tracked();
 
   tracked.send(spawned(bash));
-  expect(tracked.latest()).toEqual([bash]);
+  expect(tracked.latest()).toBe(true);
 
   tracked.send(ended(bash));
-  expect(tracked.latest()).toEqual([backgroundGraceId]);
+  expect(tracked.latest()).toBe(true);
 
   vi.advanceTimersByTime(backgroundGraceMs);
-  expect(tracked.latest()).toEqual([]);
+  expect(tracked.latest()).toBe(false);
 });
 
 it('ends the grace when the Agent starts its own Turn, and waits for none after that Turn', () => {
@@ -86,13 +80,13 @@ it('ends the grace when the Agent starts its own Turn, and waits for none after 
   tracked.send(spawned(bash));
   tracked.send(ended(bash));
   tracked.send(spawned(autonomousTurn, 'turn'));
-  expect(tracked.latest()).toEqual([autonomousTurn]);
+  expect(tracked.latest()).toBe(true);
 
   vi.advanceTimersByTime(backgroundGraceMs);
-  expect(tracked.latest()).toEqual([autonomousTurn]);
+  expect(tracked.latest()).toBe(true);
 
   tracked.send(ended(autonomousTurn));
-  expect(tracked.latest()).toEqual([]);
+  expect(tracked.latest()).toBe(false);
   expect(vi.getTimerCount()).toBe(0);
 });
 
@@ -102,7 +96,7 @@ it('ends the grace when a prompted Turn starts', () => {
   tracked.send(spawned(bash));
   tracked.send(ended(bash));
   tracked.work.turnStarted();
-  expect(tracked.latest()).toEqual([]);
+  expect(tracked.latest()).toBe(false);
 });
 
 it('keeps a paused task as work and forgets all work when the connection fails', () => {
@@ -110,9 +104,9 @@ it('keeps a paused task as work and forgets all work when the connection fails',
 
   tracked.send(spawned('monitor-1'));
   tracked.send(ended('monitor-1', 'paused'));
-  expect(tracked.latest()).toEqual(['monitor-1']);
+  expect(tracked.latest()).toBe(true);
 
   tracked.fail();
-  expect(tracked.latest()).toEqual([]);
+  expect(tracked.latest()).toBe(false);
   expect(vi.getTimerCount()).toBe(0);
 });

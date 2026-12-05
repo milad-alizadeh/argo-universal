@@ -4,9 +4,8 @@ import {
   isSessionWorking,
   type OpenSessionsActorRef,
   type SessionActorRef,
+  type SessionActorSnapshot,
 } from '../sessions';
-
-type Snapshot = ReturnType<SessionActorRef['getSnapshot']>;
 
 /*
  * A Turn's ending notifies only once its Session is idle: while a queued Prompt, a Turn the Agent
@@ -34,7 +33,7 @@ export class SessionEndings {
     this.wait(actor, ending);
   }
 
-  public working(sessionId: string): boolean {
+  public isWorking(sessionId: string): boolean {
     const actor = this.actor(sessionId);
 
     return actor !== undefined && isSessionWorking(actor.getSnapshot());
@@ -73,6 +72,9 @@ export class SessionEndings {
   }
 }
 
-const superseded = (snapshot: Snapshot, ending: CommittedTurnEnding): boolean =>
+const superseded = (
+  snapshot: SessionActorSnapshot,
+  ending: CommittedTurnEnding,
+): boolean =>
   snapshot.context.activeTurnId !== null &&
   snapshot.context.activeTurnId !== ending.turnId;

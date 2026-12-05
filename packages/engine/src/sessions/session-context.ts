@@ -116,7 +116,7 @@ export type SessionEvent =
   | { type: typeof serverStoppingEvent }
   | { type: 'session.shutdown' }
   | { type: 'agent.shellChanged'; shell: ShellRecord }
-  | { type: 'agent.backgroundWorkChanged'; ids: readonly string[] }
+  | { type: 'agent.backgroundWorkChanged'; working: boolean }
   | PermissionHooked
   | NativePermissionEvent
   | SessionCreationSettled;
@@ -170,8 +170,8 @@ export interface SessionContext extends SessionData, AgentWorkState {
   subagents: Subagents;
   shells: ShellRecord[];
   shellRuntime: Shells;
-  // The async tasks the Agent reports still running, which keep the Session from being idle.
-  backgroundWork: readonly string[];
+  // The Agent reports work in the background, which keeps the Session from being idle.
+  backgroundWorking: boolean;
   // The database writer refused this Turn's Feed rows, so the Turn is cancelled and ends with a storage error.
   storageFailedTurn: boolean;
 }

@@ -229,16 +229,15 @@ export class Notifications {
     );
   }
 
-  // A Session that started working again owes its ending once it is idle, unless a newer Turn ends first.
+  /** A Session that works again owes its ending once it is idle, unless a newer Turn ends first. */
   private completionApplies(
     notification: Extract<NotificationEvent, { kind: 'turn_ended' }>,
   ): boolean {
     const { sessionId, turnId } = notification;
 
-    if (!this.sources.endings.working(sessionId))
+    if (!this.sources.deferredUntilIdle({ sessionId, turnId }))
       return hasUnreadTurnResult(this.input.database, notification);
     this.recent.delete(notification.id);
-    this.sources.endings.ended({ sessionId, turnId });
 
     return false;
   }

@@ -23,7 +23,7 @@ const excluded = (session: NotificationSession): boolean =>
 export class NotificationSourcesObserver {
   private readonly readSession: ReturnType<typeof createSessionReader>;
   private readonly inputs: SessionInputNotifications;
-  public readonly endings: SessionEndings;
+  private readonly endings: SessionEndings;
 
   public constructor(
     private readonly sources: NotificationSources,
@@ -56,6 +56,17 @@ export class NotificationSourcesObserver {
 
   private committed(jobs: readonly WriterJob[]): void {
     for (const ending of committedTurnEndings(jobs)) this.endings.ended(ending);
+  }
+
+  /*
+   * An ending found to be owed while its Session works again goes back to wait for idle; the
+   * answer says whether it did.
+   */
+  public deferredUntilIdle(ending: CommittedTurnEnding): boolean {
+    if (!this.endings.isWorking(ending.sessionId)) return false;
+    this.endings.ended(ending);
+
+    return true;
   }
 
   private ending({ sessionId, turnId }: CommittedTurnEnding): void {

@@ -14,17 +14,10 @@ const turnTaskType = 'turn';
  */
 export const backgroundGraceMs = 2000;
 
-// Stands for the grace in the ids the Session holds, so the Session reads as working.
-export const backgroundGraceId = 'argo:background-grace';
-
 type Spawned = Extract<
   AsyncTaskUpdate,
   { sessionUpdate: 'async_task_spawned' }
 >;
-
-type BackgroundWorkOptions = {
-  changed: (ids: readonly string[]) => void;
-};
 
 /*
  * The work an Agent reports through async task updates (ADR-0016's fourth exception): Background
@@ -36,7 +29,8 @@ export class BackgroundWork {
   // Each running task's type, by its id.
   private readonly running = new Map<string, string>();
   private grace: ReturnType<typeof setTimeout> | undefined;
-  public constructor(private readonly options: BackgroundWorkOptions) {}
+  private reported = false;
+  public constructor(private readonly changed: (working: boolean) => void) {}
   public attach(destination: AcpSessionDestination): AcpSessionDestination {
     this.forget();
 
@@ -53,7 +47,8 @@ export class BackgroundWork {
     };
   }
   public turnStarted(): void {
-    if (this.endGrace()) this.report();
+    this.endGrace();
+    this.report();
   }
   public close(): void {
     this.endGrace();
@@ -67,9 +62,7 @@ export class BackgroundWork {
       this.ended(update.asyncTaskId);
   }
   private spawned({ asyncTaskId, taskType }: Spawned): void {
-    const graced = this.endGrace();
-
-    if (this.running.has(asyncTaskId) && !graced) return;
+    this.endGrace();
     this.running.set(asyncTaskId, taskType);
     this.report();
   }
@@ -88,25 +81,21 @@ export class BackgroundWork {
       this.report();
     }, backgroundGraceMs);
   }
-  private endGrace(): boolean {
-    if (this.grace === undefined) return false;
+  private endGrace(): void {
     clearTimeout(this.grace);
     this.grace = undefined;
-
-    return true;
   }
   private forget(): void {
-    const graced = this.endGrace();
-
-    if (this.running.size === 0 && !graced) return;
+    this.endGrace();
     this.running.clear();
     this.report();
   }
+  // Tells the Session only when whether its Agent works in the background changes.
   private report(): void {
-    const ids = [...this.running.keys()];
+    const working = this.running.size > 0 || this.grace !== undefined;
 
-    this.options.changed(
-      this.grace === undefined ? ids : [...ids, backgroundGraceId],
-    );
+    if (working === this.reported) return;
+    this.reported = working;
+    this.changed(working);
   }
 }

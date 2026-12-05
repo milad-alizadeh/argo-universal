@@ -490,7 +490,7 @@ const sessionSetup = setup({
     rememberBackgroundWork: assign(({ event }) => {
       assertEvent(event, 'agent.backgroundWorkChanged');
 
-      return { backgroundWork: event.ids };
+      return { backgroundWorking: event.working };
     }),
     cancelArchiveRequest: assign({ archiveRequested: false }),
     requestArchive: assign(({ event }) => {
