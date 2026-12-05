@@ -4,8 +4,9 @@ import {
   JumpToLatestButton,
   type JumpToLatestButtonProps,
 } from '@repo/kit/primitives/lists/list';
+import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import type * as React from 'react';
-import type { RefObject } from 'react';
+import { type RefObject, use } from 'react';
 import type { ViewStyle } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { overlayLayer, useFeedEndClearance } from '#lib/product/composer-cover';
@@ -50,7 +51,9 @@ export function JumpToLatestWhenAway({
   newestKey,
   newestKeyWhenLeftEnd,
 }: JumpToLatestWhenAwayProps): React.JSX.Element | null {
-  if (newestKeyWhenLeftEnd === null) return null;
+  const shown = use(RetainedPageVisibility);
+
+  if (!shown || newestKeyWhenLeftEnd === null) return null;
 
   return (
     <JumpToLatest
