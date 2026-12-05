@@ -347,6 +347,10 @@ _Avoid_: Shell (that was the old name for a Background Task), console, PTY
 A device Argo's Server Device runs for a Checkout's app, shown as an Inspector tab or a phone's full-screen view: an iOS Simulator today, iPhone or iPad. Shutting a Simulator down is never a Run's Stop. A person's touch takes input from the Agent until they hand it back.
 _Avoid_: Emulator, preview pane, device (alone), simulator toggle
 
+**Simulator Pool**:
+The Simulator devices the Engine made, each lent to at most one Checkout at a time and cleared when its lease ends (ADR-0074). Agents lease a device from it and never make their own.
+_Avoid_: Spare simulators, device farm
+
 **Change**:
 One line of work in a Session, named by its branch, at one of five stages: Working, Branch, Open, Merged or Closed. A Session can have several at once.
 _Avoid_: PR, pull request, diff, branch (for the work)

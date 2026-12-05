@@ -9,8 +9,10 @@ import type {
 } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { openDevelopmentBuild, type BuildSurface } from './development-build';
+import { chooseDevice } from './device-choice';
 import { appRunsOf, DeviceOwners } from './play-choice';
-import { keepLinked } from './simulator-link';
+import { SimulatorLeases } from './simulator-leases';
+import { keepShown } from './simulator-link';
 import type {
   DeviceConnection,
   DevicePoint,
@@ -22,7 +24,6 @@ import {
   type CheckoutSimulator,
   checkoutKey,
   defaultSwipeMs,
-  deviceToOpen,
   failureOf,
   isUsingDevice,
   newCheckoutSimulator,
@@ -44,8 +45,20 @@ export class Simulators {
   private readonly checkouts = new Map<string, CheckoutSimulator>();
   // Which Checkout last opened an app on a device, so another never takes or overwrites it while it shows.
   private readonly owners = new DeviceOwners();
+  // The Checkout's lease of a pool device (ADR-0074).
+  public readonly leases: SimulatorLeases;
 
-  public constructor(private readonly input: SimulatorsInput) {}
+  public constructor(private readonly input: SimulatorsInput) {
+    this.leases = new SimulatorLeases(
+      input,
+      this.checkouts,
+      (checkout, state) => {
+        this.moveOn(checkout, state);
+        Object.assign(state, { selected: null, phase: null });
+        this.changed(checkout);
+      },
+    );
+  }
 
   // What the development build's opening needs of this class: its state, its owners and the two ways to draw and start.
   private get surface(): BuildSurface {
@@ -134,6 +147,8 @@ export class Simulators {
 
   // The Server is closing: every companion ends. The devices keep running.
   public close(): void {
+    this.leases.close();
+
     for (const state of this.checkouts.values()) {
       state.generation += 1;
       state.cancel.abort();
@@ -274,10 +289,13 @@ export class Simulators {
 
     if (!app) throw refusal('No app in this Checkout can open in a Simulator.');
 
-    const device = deviceToOpen(await this.input.host.list(), {
-      remembered:
-        state.selected ?? (await this.input.play?.store.claimedBy(checkout)),
+    const device = await chooseDevice({
+      host: this.input.host,
+      pool: this.input.pool,
+      checkout,
       named: request.udid,
+      selected: state.selected,
+      claimed: async () => this.input.play?.store.claimedBy(checkout),
     });
 
     const generation = this.moveOn(checkout, state);
@@ -329,43 +347,16 @@ export class Simulators {
       if (!current()) return link.close();
       state.connection = link;
       this.show(checkout, state, { kind: 'live' });
-      void this.keepLinked({ checkout, state, ...request }, link);
+      void keepShown(
+        { ...this.input, device: request.device },
+        { state, generation: request.generation },
+        (phase) => this.show(checkout, state, phase),
+      )(link);
     } catch (error) {
       if (!(error instanceof StartFailure)) throw error;
 
       if (current())
         this.show(checkout, state, failureOf(error, request.runName));
     }
-  }
-
-  private keepLinked(
-    {
-      checkout,
-      state,
-      device,
-      generation,
-    }: Opening & {
-      checkout: RunCheckout;
-      state: CheckoutSimulator;
-    },
-    link: DeviceConnection,
-  ): Promise<void> {
-    return keepLinked(
-      {
-        device,
-        companions: this.input.companions,
-        retryMs: this.input.retryMs,
-        current: () => state.generation === generation,
-        lost: (attempts) => {
-          state.connection = undefined;
-          this.show(checkout, state, { kind: 'reconnecting', attempts });
-        },
-        regained: (next) => {
-          state.connection = next;
-          this.show(checkout, state, { kind: 'live' });
-        },
-      },
-      link,
-    );
   }
 }

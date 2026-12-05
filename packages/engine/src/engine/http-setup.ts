@@ -136,7 +136,16 @@ async function prepareHttpSetup(
     spawn: options.terminalSpawner ?? launchTerminal,
     now: options.now ?? Date.now,
     createId: options.createId,
+    // Stopping the app's Run ends the Checkout's Simulator lease (ADR-0074).
+    stopped: (checkout, name) =>
+      void simulators.leases.runStopped(checkout, name),
   });
+
+  const simulators = createSimulators(
+    runs,
+    options.home,
+    options.simulatorPorts,
+  );
 
   return {
     database: options.database,
@@ -147,7 +156,7 @@ async function prepareHttpSetup(
     appNavigation: new AppNavigation({ serverId }),
     localNetworkAccess: networkAccessOf(options),
     runs,
-    simulators: createSimulators(runs, options.home, options.simulatorPorts),
+    simulators,
   };
 }
 

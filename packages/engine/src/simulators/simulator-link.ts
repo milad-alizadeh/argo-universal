@@ -1,4 +1,6 @@
+import type { SimulatorPhase } from '@repo/contracts';
 import type { DeviceConnection, SimulatorsInput } from './simulator-ports';
+import type { CheckoutSimulator } from './simulator-state';
 
 const defaultRetryMs = 2_000;
 
@@ -53,3 +55,33 @@ export async function keepLinked(
     watch.regained(next);
   }
 }
+
+// Keeps the viewer's link to its device, showing it reconnecting and live again, for as long as the viewer stays on it.
+export const keepShown =
+  (
+    {
+      device,
+      companions,
+      retryMs,
+    }: Pick<LinkWatch, 'device' | 'companions' | 'retryMs'>,
+    { state, generation }: { state: CheckoutSimulator; generation: number },
+    show: (phase: SimulatorPhase) => void,
+  ) =>
+  (link: DeviceConnection): Promise<void> =>
+    keepLinked(
+      {
+        device,
+        companions,
+        retryMs,
+        current: () => state.generation === generation,
+        lost: (attempts) => {
+          state.connection = undefined;
+          show({ kind: 'reconnecting', attempts });
+        },
+        regained: (next) => {
+          state.connection = next;
+          show({ kind: 'live' });
+        },
+      },
+      link,
+    );

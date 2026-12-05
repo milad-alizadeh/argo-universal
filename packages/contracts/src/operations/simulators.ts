@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   SimulatorInputResult,
+  SimulatorLease,
   SimulatorPlayParams,
   SimulatorSelectParams,
   SimulatorSessionParams,
@@ -88,6 +89,18 @@ export const simulatorOperations = {
     tier: 'act',
     policy: personOnly,
     keywords: [...deviceWords, 'input', 'driving'],
+  },
+  'simulator.lease': {
+    id: 'simulator.lease',
+    label: 'Lease Simulator device',
+    icon: 'phone',
+    description:
+      'Get the UDID of the iOS Simulator device this Checkout leases from Argo, lending one when it has none. Use it for any simctl, xcodebuild or recording work instead of creating a device. Call it again before each use: the lease ends when the Session is archived, the app Run stops, or after two idle hours, and the device is then cleared.',
+    params: SimulatorSessionParams,
+    result: SimulatorLease,
+    tier: 'act',
+    policy: 'allow',
+    keywords: [...deviceWords, 'simulator', 'udid', 'simctl', 'qa', 'lease'],
   },
   'simulator.status': {
     id: 'simulator.status',

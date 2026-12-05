@@ -72,10 +72,17 @@ const createOperationRouters = routerFactory((deps: AppRouterDeps) => {
   const sessions = new Sessions({
     ...deps,
     archiveTerminals: {
-      close: (target): Promise<void> =>
-        deps.runs.terminalLifecycle.endArchived(target),
-      removeCheckout: (checkout, remove): Promise<void> =>
-        deps.runs.terminalLifecycle.removeCheckout(checkout, remove),
+      // The Checkout's Simulator lease ends with its Runs (ADR-0074).
+      close: async (target): Promise<void> => {
+        await Promise.all([
+          deps.runs.terminalLifecycle.endArchived(target),
+          target.checkout && deps.simulators.leases.release(target.checkout),
+        ]);
+      },
+      removeCheckout: async (checkout, remove): Promise<void> => {
+        await deps.simulators.leases.release(checkout);
+        await deps.runs.terminalLifecycle.removeCheckout(checkout, remove);
+      },
     },
     autoStartRuns: (sessionId): void => autoStartRuns(deps, sessionId),
   });

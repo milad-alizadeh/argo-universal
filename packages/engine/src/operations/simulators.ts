@@ -31,6 +31,9 @@ export function createSimulatorOperations(
 
   return {
     ...createSimulatorInput(sources, 'agent'),
+    'simulator.lease': async ({ sessionId }) => ({
+      udid: await simulators.leases.lease(runs.sessions.checkout(sessionId)),
+    }),
     'simulator.status': ({ sessionId }) =>
       simulators.status(runs.sessions.checkout(sessionId)),
     'simulator.select': async ({ sessionId, udid }) => {

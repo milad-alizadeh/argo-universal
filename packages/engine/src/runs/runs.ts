@@ -124,6 +124,7 @@ export class Runs {
     name: string,
   ): Promise<RunStopResult> {
     await this.lifecycle.stop(keyOf(checkout, name));
+    this.input.stopped?.(checkout, name);
 
     return { name, status: statusOf(this.record(checkout, name)) };
   }

@@ -110,6 +110,11 @@ export const SimulatorSessionParams = z.strictObject({ sessionId });
 
 export type SimulatorSessionParams = z.infer<typeof SimulatorSessionParams>;
 
+// The pool device a Checkout leases (ADR-0074).
+export const SimulatorLease = z.strictObject({ udid: z.string() });
+
+export type SimulatorLease = z.infer<typeof SimulatorLease>;
+
 // The device's own chrome, drawn by the Server from the local Xcode and never stored: one picture the live screen sits in.
 export const SimulatorSkin = z.strictObject({
   // A PNG data URL of the whole chrome, buttons included, at three pixels to a point.

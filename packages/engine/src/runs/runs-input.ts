@@ -25,4 +25,6 @@ export type RunsInput = {
   createId: () => string;
   // Whether nothing listens on a port; tests do not replace it.
   portFree?: (port: number) => Promise<boolean>;
+  // Told after a person or an Agent stops a Run, alone or in a group; not when a Checkout or the Server closes.
+  stopped?: (checkout: RunCheckout, name: string) => void;
 };

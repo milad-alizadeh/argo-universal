@@ -1,4 +1,7 @@
 import { execFile } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { SimulatorDevice, SimulatorFamily } from '@repo/contracts';
 import { z } from 'zod';
@@ -10,7 +13,7 @@ const run = promisify(execFile);
 const maxListBytes = 16_777_216;
 
 // `simctl list devicetypes devices -j`: model names and devices by runtime.
-const DeviceList = z.object({
+export const DeviceList = z.object({
   devicetypes: z
     .array(z.object({ identifier: z.string(), name: z.string().min(1) }))
     .optional(),
@@ -23,6 +26,7 @@ const DeviceList = z.object({
         state: z.string(),
         isAvailable: z.boolean().optional(),
         deviceTypeIdentifier: z.string().optional(),
+        lastUsedAt: z.string().optional(),
       }),
     ),
   ),
@@ -90,11 +94,44 @@ function devicesOfRuntime(
 }
 
 // `simctl` says a device already in the state asked for is "in current state: Booted" or "Shutdown"; that is the state wanted.
-const alreadyIn = (state: 'Booted' | 'Shutdown', error: Error): boolean =>
-  error.message.includes(`current state: ${state}`);
+const alreadyIn = (
+  state: 'Booted' | 'Booting' | 'Shutdown',
+  error: Error,
+): boolean => error.message.includes(`current state: ${state}`);
 
-const simctl = (...args: string[]): Promise<{ stdout: string }> =>
+export const simctl = (...args: string[]): Promise<{ stdout: string }> =>
   run('xcrun', ['simctl', ...args], { maxBuffer: maxListBytes });
+
+const InstalledApps = z.record(
+  z.string(),
+  z.object({ ApplicationType: z.string().optional() }),
+);
+
+/*
+ * The bundle ids a person or Agent installed on a booted device. `simctl listapps` prints an old-style property list, which
+ * `plutil` reads from a private temporary file into JSON.
+ */
+export async function userApps(udid: string): Promise<string[]> {
+  const listing = (await simctl('listapps', udid)).stdout;
+  const folder = await mkdtemp(join(tmpdir(), 'argo-apps-'));
+  const file = join(folder, 'apps.plist');
+
+  try {
+    await writeFile(file, listing, { mode: 0o600 });
+
+    const { stdout } = await run(
+      '/usr/bin/plutil',
+      ['-convert', 'json', '-o', '-', file],
+      { maxBuffer: maxListBytes },
+    );
+
+    return Object.entries(InstalledApps.parse(JSON.parse(stdout))).flatMap(
+      ([bundleId, app]) => (app.ApplicationType === 'User' ? [bundleId] : []),
+    );
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
 
 // The Server Device's Xcode `simctl`, touching only the device it is told to.
 export const simctlHost: SimulatorHost = {
@@ -107,8 +144,10 @@ export const simctlHost: SimulatorHost = {
       ),
     ),
   boot: async (udid) => {
+    // A pool spare may still be booting; `bootstatus` waits for it either way.
     await simctl('boot', udid).catch((error: Error) => {
-      if (!alreadyIn('Booted', error)) throw error;
+      if (!alreadyIn('Booted', error) && !alreadyIn('Booting', error))
+        throw error;
     });
     await simctl('bootstatus', udid);
   },
