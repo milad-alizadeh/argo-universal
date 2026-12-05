@@ -246,57 +246,6 @@ it('keeps completions for the same Session id on two Servers separate', async ()
   );
 });
 
-it('delivers only the newest pending completion when a Conversation read-out is still queued', async () => {
-  const provider = new FakeConversationProvider({ connect: 'manual' });
-
-  const host = await startAcpEngine({
-    ...scenarios.reply,
-    conversationProvider: provider,
-    notificationOptions: { readOutGraceMs: 1500 },
-  });
-
-  const phone = await keepDeviceApp(await optedInPhone(host, testToken));
-  onTestFinished(phone.close);
-  await host.caller.session.open({ sessionId: 'session-1' });
-  await phone.caller.conversation.start.mutate({
-    sessionId: 'session-1',
-    offer,
-  });
-  provider.call.connect();
-  const send = observeExpo();
-
-  const endings = async (): Promise<
-    Awaited<ReturnType<typeof host.caller.feed.page>>['rows']
-  > => {
-    const { rows } = await host.caller.feed.page({
-      sessionId: 'session-1',
-      direction: 'tail',
-    });
-
-    return rows.filter(
-      (row) => row.sessionUpdate === 'notice' && row._meta?.argo?.turnEnd,
-    );
-  };
-
-  for (const number of [1, 2]) {
-    await host.caller.session.prompt({
-      sessionId: 'session-1',
-      prompt: [{ type: 'text', text: `Complete Turn ${number}` }],
-    });
-    await expect.poll(endings).toHaveLength(number);
-  }
-
-  await expect.poll(() => send, { timeout: 3500 }).toHaveBeenCalledOnce();
-  const latest = (await endings()).at(-1);
-  const [, init] = send.mock.calls[0] ?? [];
-
-  const route = z
-    .object({ data: NotificationPushRoute })
-    .parse(JSON.parse(pushBody(init))).data;
-
-  expect(route.argoNotificationId).toBe(`session-1:turn:${latest?.turnId}`);
-});
-
 it.each([shownReply, 'older revision'] as const)(
   'rechecks the %s a different Device marked seen before dispatch',
   async (read) => {

@@ -4,20 +4,18 @@ import type {
 } from '@repo/contracts';
 import type { RpcConnection } from '../rpc';
 import { hasUnreadTurnResult, type Sessions } from '../sessions';
-import { NotificationAttention } from './attention';
-import { NotificationDelivery } from './delivery';
 import { ExpoPush } from './expo-push';
+import { ExpoTransport } from './expo-transport';
 import { type NotificationFact, notificationId } from './facts';
 import { inputRequestKey, pendingNotificationInputs } from './input-source';
+import { NotificationQueue } from './notification-queue';
 import {
   type NotificationOptions,
   notificationOptions,
   recentNotificationLimit,
 } from './options';
-import { PushDelivery } from './push-delivery';
 import { PushRegistrations } from './push-registrations';
 import {
-  NotificationReadOuts,
   notificationDevice,
   type NotificationReadOutSource,
 } from './read-outs';
@@ -26,11 +24,13 @@ import {
   NotificationSourcesObserver,
   type NotificationSources,
 } from './sources';
+import { StreamTransport } from './stream-transport';
 
 interface Destination {
   connection: RpcConnection;
   deviceId: string;
-  delivery: NotificationDelivery;
+  // Attached to the queue only when the App wants Notifications.
+  stream: StreamTransport;
   disconnect: () => void;
 }
 
@@ -46,21 +46,19 @@ export class Notifications {
   private readonly destinations = new Map<string, Destination>();
   private readonly recent = new Set<string>();
   private readonly options: Required<NotificationOptions>;
-  private readonly attention: NotificationAttention;
+  private readonly queue: NotificationQueue;
   private readonly outbox: ExpoPush;
-  private readonly push: PushDelivery;
   private readonly registrations: PushRegistrations;
-  private readonly readOuts: NotificationReadOuts;
   private readonly stopSources: () => void;
   private badges?: SessionBadgeUpdates;
 
   public constructor(private readonly input: NotificationsInput) {
     this.options = notificationOptions(input.notificationOptions);
-    this.readOuts = new NotificationReadOuts(input.conversation);
-    this.attention = new NotificationAttention(
-      this.options.attentionLeaseMs,
-      this.options.now,
-    );
+    this.queue = new NotificationQueue({
+      options: this.options,
+      conversation: input.conversation,
+      stillApplies: (event): boolean => this.stillApplies(event),
+    });
     this.registrations = new PushRegistrations(
       input.database,
       input.databaseWriter,
@@ -69,15 +67,13 @@ export class Notifications {
       registrations: this.registrations,
       log: input.logNotification,
     });
-    this.push = new PushDelivery({
-      serverPublicKey: input.serverPublicKey,
-      registrations: this.registrations,
-      outbox: this.outbox,
-      eligible: (deviceId, event): boolean => this.eligible(deviceId, event),
-      hold: (deviceId, event): boolean => this.isSpeaking(deviceId, event),
-      deliveryDelay: (deviceId, event): number =>
-        this.deliveryDelay(deviceId, event),
-    });
+    this.queue.attach(
+      new ExpoTransport({
+        serverPublicKey: input.serverPublicKey,
+        registrations: this.registrations,
+        outbox: this.outbox,
+      }),
+    );
     this.stopSources = new NotificationSourcesObserver(input, (fact) =>
       this.publish(fact),
     ).start();
@@ -87,9 +83,7 @@ export class Notifications {
     const destination = this.destinations.get(connection.id);
 
     if (!destination) return false;
-    this.attention.report(connection.id, destination.deviceId, sessionId);
-
-    if (sessionId) this.suppress(destination.deviceId, sessionId);
+    this.queue.view(connection.id, destination.deviceId, sessionId);
 
     return true;
   }
@@ -111,9 +105,9 @@ export class Notifications {
   }
 
   public acknowledge(connection: RpcConnection, id: string): boolean {
-    return (
-      this.destinations.get(connection.id)?.delivery.acknowledge(id) ?? false
-    );
+    const stream = this.destinations.get(connection.id)?.stream;
+
+    return stream !== undefined && this.queue.acknowledge(stream, id);
   }
 
   public async *events(
@@ -127,7 +121,7 @@ export class Notifications {
     try {
       yield this.ready();
 
-      for await (const notification of destination.delivery.events(combined))
+      for await (const notification of destination.stream.events(combined))
         yield { type: 'notification', notification };
     } finally {
       this.disconnect(destination);
@@ -145,9 +139,8 @@ export class Notifications {
   public close(): void {
     this.stopSources();
     this.badges?.close();
-    this.push.close();
+    this.queue.close();
     this.outbox.close();
-    this.readOuts.close();
 
     for (const destination of this.destinations.values())
       this.disconnect(destination);
@@ -162,27 +155,22 @@ export class Notifications {
       ? notificationDevice(connection.identity)
       : 'server-device';
 
-    const delivery = new NotificationDelivery(
-      this.options,
-      {
-        eligible: (event): boolean => this.eligible(deviceId, event),
-        hold: (event): boolean => this.isSpeaking(deviceId, event),
-      },
-      deliver,
-    );
+    const stream = new StreamTransport(deviceId);
 
-    return this.track(connection, deviceId, delivery);
+    if (deliver) this.queue.attach(stream);
+
+    return this.track(connection, deviceId, stream);
   }
 
   private track(
     connection: RpcConnection,
     deviceId: string,
-    delivery: NotificationDelivery,
+    stream: StreamTransport,
   ): Destination {
     const destination: Destination = {
       connection,
       deviceId,
-      delivery,
+      stream,
       disconnect: () => this.disconnect(destination),
     };
 
@@ -195,13 +183,14 @@ export class Notifications {
   }
 
   private disconnect(destination: Destination): void {
-    const { connection, delivery } = destination;
+    const { connection, stream } = destination;
     connection.signal.removeEventListener('abort', destination.disconnect);
-    delivery.stop();
+
+    this.queue.detach(stream);
 
     if (this.destinations.get(connection.id) !== destination) return;
     this.destinations.delete(connection.id);
-    this.attention.forget(connection.id);
+    this.queue.forget(connection.id);
   }
 
   private publish(fact: NotificationFact): void {
@@ -210,7 +199,7 @@ export class Notifications {
     if (this.recent.has(id)) return;
     this.remember(id);
 
-    this.deliver({
+    this.queue.publish({
       ...fact,
       id,
       serverId: this.input.serverId,
@@ -218,14 +207,10 @@ export class Notifications {
     });
   }
 
-  private eligible(deviceId: string, notification: NotificationEvent): boolean {
-    if (this.attention.includes(deviceId, notification.sessionId)) return false;
-
+  /** Whether the Session still owes the person this Notification. */
+  private stillApplies(notification: NotificationEvent): boolean {
     if (notification.kind === 'turn_ended')
-      return (
-        !this.readOuts.heard(deviceId, notification) &&
-        hasUnreadTurnResult(this.input.database, notification)
-      );
+      return hasUnreadTurnResult(this.input.database, notification);
 
     const session =
       this.input.sessions.getSnapshot().context.sessions[
@@ -240,40 +225,6 @@ export class Notifications {
         (input) => inputRequestKey(input) === key,
       )
     );
-  }
-
-  private deliver(notification: NotificationEvent): void {
-    this.push.enqueue(notification);
-
-    for (const destination of this.destinations.values())
-      destination.delivery.enqueue(
-        notification,
-        this.deliveryDelay(destination.deviceId, notification),
-      );
-  }
-
-  private isSpeaking(deviceId: string, event: NotificationEvent): boolean {
-    return (
-      event.kind === 'turn_ended' && this.readOuts.isSpeaking(deviceId, event)
-    );
-  }
-
-  private deliveryDelay(
-    deviceId: string,
-    notification: NotificationEvent,
-  ): number {
-    return notification.kind === 'turn_ended' &&
-      this.readOuts.mayHear(deviceId, notification.sessionId)
-      ? this.options.readOutGraceMs
-      : 0;
-  }
-
-  private suppress(deviceId: string, sessionId: string): void {
-    this.push.suppress(deviceId, sessionId);
-
-    for (const destination of this.destinations.values())
-      if (destination.deviceId === deviceId)
-        destination.delivery.suppress(sessionId);
   }
 
   private remember(id: string): void {

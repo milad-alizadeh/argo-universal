@@ -11,7 +11,7 @@ export const defaultAttentionLeaseMs = 30_000;
 
 const defaultRetryMs = 2000;
 
-export const defaultLifetimeMs = 60_000;
+const defaultLifetimeMs = 60_000;
 
 // Give a matching Read-out time to finish on its own Device.
 const defaultReadOutGraceMs = 3500;
