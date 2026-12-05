@@ -6,15 +6,14 @@ import {
   useTRPCClient,
   useConnectionState,
 } from '#features/connection';
+import type { Navigate } from '#lib/product/navigation/navigation';
 import { NotificationConsumer } from './notification-consumer';
-import { notificationSessionAt } from './session-at-path';
 import { supportsDesktopNotifications } from './show-desktop-notification';
 import { useNotificationDelivery } from './use-delivery';
-import { useNotificationForeground } from './use-foreground';
 
-function useConsumer(): NotificationConsumer {
+function useConsumer(navigate: Navigate): NotificationConsumer {
   const client = useTRPCClient();
-  const deliver = useNotificationDelivery();
+  const deliver = useNotificationDelivery(navigate);
 
   return useMemo(
     () => new NotificationConsumer(client, deliver),
@@ -30,15 +29,14 @@ function useConsumerLifetime(consumer: NotificationConsumer): void {
   }, [consumer]);
 }
 
-export function useNotifications(path: string): void {
-  const consumer = useConsumer();
-  const foreground = useNotificationForeground();
+export function useNotifications(
+  sessionId: string | null,
+  navigate: Navigate,
+): void {
+  const consumer = useConsumer(navigate);
   useConsumerLifetime(consumer);
   useConnectionLifetime(consumer);
-  useReportedAttention(
-    consumer,
-    foreground ? notificationSessionAt(path) : null,
-  );
+  useReportedAttention(consumer, sessionId);
   useNotificationEvents(consumer);
 }
 

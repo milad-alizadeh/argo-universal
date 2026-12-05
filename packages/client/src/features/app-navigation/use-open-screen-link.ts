@@ -1,3 +1,4 @@
+import type { ScreenDestination } from '@repo/contracts/navigation';
 import { productName } from '@repo/contracts/product-identity';
 import { showToast } from '@repo/kit/primitives/overlays/toast';
 import { useQueryClient } from '@tanstack/react-query';
@@ -10,7 +11,11 @@ import {
 } from '#features/servers';
 import { useNavigate } from '#lib/product/navigation/navigation';
 import { useServerScope } from '#lib/product/server-scope';
-import { type OpenLinkOutcome, openLinkOutcome } from './open-link-outcome';
+import {
+  destinationOutcome,
+  type OpenLinkOutcome,
+  openLinkOutcome,
+} from './open-link-outcome';
 
 type Navigate = ReturnType<typeof useNavigate>;
 
@@ -112,4 +117,38 @@ export function useOpenScreenLink(): (link: string) => Promise<void> {
       ),
     [client, trpc, learnOtherServers, navigate, lookAt, serverHandle],
   );
+}
+
+// An app.open request is already a typed destination from this scope's Server.
+export function useOpenServerDestination(
+  navigate: Navigate,
+): (destination: ScreenDestination) => Promise<void> {
+  const client = useQueryClient();
+  const trpc = useTRPC();
+  const { id: serverHandle } = useServerScope();
+  const lookAt = useLookAtForNavigation();
+
+  return async (destination) => {
+    const projects =
+      destination.screen === 'project'
+        ? await client
+            .fetchQuery(
+              trpc.project.list.queryOptions(undefined, {
+                networkMode: 'always',
+              }),
+            )
+            .catch(() => null)
+        : null;
+
+    const outcome = destinationOutcome(destination, {
+      projects: projects ?? undefined,
+      serverHandle,
+    });
+
+    if (outcome.status === 'open' && destination.screen !== 'session') {
+      lookAt(serverHandle);
+    }
+
+    present(outcome, { navigate, lookAt });
+  };
 }

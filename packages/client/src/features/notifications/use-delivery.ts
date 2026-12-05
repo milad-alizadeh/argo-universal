@@ -1,13 +1,12 @@
 import type { NotificationEvent } from '@repo/contracts';
 import { useCallback, useEffect, useRef } from 'react';
-import { sessionHref, useNavigate } from '#lib/product/navigation/navigation';
+import { type Navigate, sessionHref } from '#lib/product/navigation/navigation';
 import { useServerScope } from '#lib/product/server-scope';
 import { showDesktopNotification } from './show-desktop-notification';
 
-export function useNotificationDelivery(): (
-  event: NotificationEvent,
-) => boolean {
-  const navigate = useNavigate();
+export function useNotificationDelivery(
+  navigate: Navigate,
+): (event: NotificationEvent) => boolean {
   const { id: serverId } = useServerScope();
   const open = useRef(navigate);
   useEffect(() => {

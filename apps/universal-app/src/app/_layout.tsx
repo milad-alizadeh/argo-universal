@@ -1,5 +1,6 @@
 import {
   AppProviders,
+  AppServerListeners,
   ChartPreviewDocument,
   isChartPreviewDocument,
   PortalProvider,
@@ -7,9 +8,7 @@ import {
   type DesktopBridge,
   SymbolImagesProvider,
   Toaster,
-  useConnection,
   useRestoredThemeChoice,
-  useShowsServer,
 } from '@repo/client';
 import '../../global.css';
 import { registerDevMenuItems } from 'expo-dev-client';
@@ -17,8 +16,7 @@ import { router } from 'expo-router';
 import { ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import type * as React from 'react';
-import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useUniwind, withUniwind } from 'uniwind';
@@ -104,7 +102,6 @@ function RestoredApp(): React.JSX.Element | null {
       serverUrl={serverUrl}
       conversation={{ desktop: globalThis.window?.argo !== undefined }}
     >
-      <ShownServerSignal />
       <ThemedApp />
     </AppProviders>
   );
@@ -129,24 +126,7 @@ function RootNavigator(): React.JSX.Element {
   return (
     <NavigationProvider>
       <RootNavigationHost />
+      <AppServerListeners />
     </NavigationProvider>
   );
-}
-
-function ShownServerSignal(): React.JSX.Element | null {
-  return useShowsServer() ? <ForegroundSignal /> : null;
-}
-
-// Coming to the foreground lets a waiting reconnect attempt go at once.
-function ForegroundSignal(): null {
-  const connection = useConnection();
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') connection.foreground();
-    });
-
-    return (): void => subscription.remove();
-  }, [connection]);
-
-  return null;
 }

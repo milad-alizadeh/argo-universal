@@ -76,7 +76,7 @@ const projectOutcome = (
   projects: Projects | undefined,
 ): OpenLinkOutcome => (projects ? foundProject(projectId, projects) : loading);
 
-function destinationOutcome(
+export function destinationOutcome(
   destination: ScreenDestination,
   { projects, serverHandle }: Pick<OpenLinkFacts, 'projects' | 'serverHandle'>,
 ): OpenLinkOutcome {
