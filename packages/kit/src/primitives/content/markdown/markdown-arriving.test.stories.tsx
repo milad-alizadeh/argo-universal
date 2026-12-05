@@ -6,6 +6,7 @@ import { expect, waitFor } from 'storybook/test';
 import { cdp } from 'vitest/browser';
 import { Markdown } from './index';
 import { drainMilliseconds } from './paced-text';
+import { fadeMilliseconds } from './reveal-timing';
 
 async function emulateMotion(
   motion: 'no-preference' | 'reduce',
@@ -148,6 +149,11 @@ export const NewTextFadesInAndReadTextDoesNot: Story = {
 
     await userEvent.click(send);
     const bright = await canvas.findByText('bright', {}, revealWithin);
+
+    // The fade's class and the settle that follows it read one length (reveal-timing.web.ts).
+    await expect(getComputedStyle(bright).animationDuration).toBe(
+      `${fadeMilliseconds / 1000}s`,
+    );
     await expect(
       bright.closest(`[data-testid="${arrivingId}"]`),
     ).not.toBeNull();
@@ -224,7 +230,11 @@ export const ReducedMotionShowsTheWholeListAtOnce: Story = {
     const send = await canvas.findByTestId(sendId);
 
     await userEvent.click(send);
-    await canvas.findByText(lastItem, { exact: false }, { timeout: 200 });
+    await canvas.findByText(
+      lastItem,
+      { exact: false },
+      { timeout: drainMilliseconds },
+    );
 
     await expect(canvasElement.getAnimations({ subtree: true })).toEqual([]);
   },

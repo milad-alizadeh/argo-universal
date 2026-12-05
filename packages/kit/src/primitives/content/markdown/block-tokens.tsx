@@ -32,13 +32,13 @@ import { type BlockTokenProps, byType } from './markdown-tokens';
 import { MarkdownFencePairing, MarkdownTone } from './markdown-tone';
 import { TableToken } from './table-token';
 
+// An ordered item's number, as `3.`, in a column wide enough for its list's longest; or a bullet for how many lists hold its own.
+type ListMarking =
+  | { kind: 'number'; text: string; width: string }
+  | { kind: 'bullet'; depth: number };
+
 interface ListItemProps {
-  // An ordered item's number, as `3.`; an unordered item has a bullet.
-  number: string | undefined;
-  // How many lists hold this item's list.
-  depth: number;
-  // The marker column's width, wide enough for the list's longest number.
-  markerWidth: string;
+  marking: ListMarking;
   tokens: Token[];
   streaming: boolean;
 }
@@ -64,9 +64,7 @@ const firstNumber = (list: Tokens.List): number =>
   typeof list.start === 'number' ? list.start : 1;
 
 // Numbers are right-aligned in one column per list, so their dots line up and every item's text starts at one x.
-function markerWidth(list: Tokens.List): string {
-  if (!list.ordered) return 'min-w-5';
-
+function numberWidth(list: Tokens.List): string {
   const digits = String(firstNumber(list) + list.items.length - 1).length;
 
   if (digits <= 1) return 'min-w-5';
@@ -79,14 +77,17 @@ function listItems(
   { streaming, depth }: { streaming: boolean; depth: number },
 ): (ListItemProps & { key: string })[] {
   const last = list.items.length - 1;
-  const width = markerWidth(list);
+  const width = numberWidth(list);
   const start = firstNumber(list);
+
+  const marking = (index: number): ListMarking =>
+    list.ordered
+      ? { kind: 'number', text: `${start + index}.`, width }
+      : { kind: 'bullet', depth };
 
   return keyedTokens(list.items, () => 'item').map(({ token, key }, index) => ({
     key,
-    number: list.ordered ? `${start + index}.` : undefined,
-    depth,
-    markerWidth: width,
+    marking: marking(index),
     tokens: token.tokens,
     streaming: streaming && index === last,
   }));
@@ -131,23 +132,23 @@ function BulletMarker({ depth }: { depth: number }): ReactElement {
   );
 }
 
-function ListItem({
-  number,
-  depth,
-  markerWidth: width,
-  tokens,
-  streaming,
-}: ListItemProps): ReactElement {
-  // Read once as the item mounts: an item that arrives while its message streams fades its marker in with its words.
-  const [arriving] = useState(useContext(ArrivalsContext).began);
+// Read once as the item mounts: an item that arrives while its message streams fades its marker in with its words.
+function useArrivedWhileStreaming(): boolean {
+  const { began } = useContext(ArrivalsContext);
+
+  return useState(() => began())[0];
+}
+
+function ListItem({ marking, tokens, streaming }: ListItemProps): ReactElement {
+  const arriving = useArrivedWhileStreaming();
 
   return (
     <View className="flex-row w-full gap-1.5">
       <ArrivingMarker arriving={arriving}>
-        {number ? (
-          <NumberMarker width={width}>{number}</NumberMarker>
+        {marking.kind === 'number' ? (
+          <NumberMarker width={marking.width}>{marking.text}</NumberMarker>
         ) : (
-          <BulletMarker depth={depth} />
+          <BulletMarker depth={marking.depth} />
         )}
       </ArrivingMarker>
       <View className="min-w-0 shrink grow gap-1">
