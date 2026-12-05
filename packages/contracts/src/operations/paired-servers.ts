@@ -11,6 +11,17 @@ export const ForwardedOperationId = z.enum([
   'session.get',
 ]);
 
+// The forwarded Operations that only read, so a dropped Connection may ask them again; the rest may already have run.
+export const ReadForwardedOperationIds: ReadonlySet<
+  z.infer<typeof ForwardedOperationId>
+> = new Set([
+  'agent.list',
+  'project.list',
+  'session.list',
+  'session.get',
+  'session.feed',
+]);
+
 export const ServerTarget = z.string().min(1).optional();
 
 export const PairedServers = z.array(
