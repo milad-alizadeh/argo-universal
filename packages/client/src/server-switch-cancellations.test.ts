@@ -31,16 +31,12 @@ const answeredList = {
   nextCursor: null,
 };
 
-const proxyOf = (
-  queryClient: QueryClient,
-): ReturnType<typeof createTRPCOptionsProxy<AppRouter>> =>
-  createTRPCOptionsProxy<AppRouter>({
+const listKeyOf = (queryClient: QueryClient): readonly unknown[] =>
+  createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
     client: createTRPCClient<AppRouter>({ links: [] }),
     queryClient,
-  });
-
-const listKeyOf = (queryClient: QueryClient): readonly unknown[] =>
-  proxyOf(queryClient).session.list.queryOptions({ archived: false }).queryKey;
+    keyPrefix: serverId,
+  }).session.list.queryOptions({ archived: false }).queryKey;
 
 const serverAnswer = ({
   signal,
