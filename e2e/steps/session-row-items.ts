@@ -30,6 +30,23 @@ Then(
 );
 
 Then(
+  'the Session row {string} shows the Plugin item {string} at the end of the list',
+  async ({ page }, title: string, text: string): Promise<void> => {
+    const scroll = page.getByTestId('sessions-scroll');
+    const item = sessionRowItem(page, title, text);
+
+    // Plugin items make rows taller. Keep scrolling to the end as the visible rows grow.
+    await expect(async () => {
+      await scroll.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expect(item).toBeInViewport({ timeout: 100 });
+    }).toPass({ timeout: 5_000 });
+    await expect(item).toBeVisible();
+  },
+);
+
+Then(
   'the Session row {string} keeps {string} during a Server restart',
   async ({ app, page }, title: string, text: string): Promise<void> => {
     await app.restartEngine(async () => {

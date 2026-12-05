@@ -42,4 +42,4 @@ Feature: Live Sessions list
     And more long-list Sessions than fit one page
     When I fling the Sessions list to the end
     Then the Sessions list shows the oldest Session
-    And the Session row "Long list Session 001" shows the Plugin item "Counter item"
+    And the Session row "Long list Session 001" shows the Plugin item "Counter item" at the end of the list
