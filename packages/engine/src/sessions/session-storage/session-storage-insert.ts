@@ -88,6 +88,7 @@ export class SessionInsertJob
           ...sessionDefaults,
           ...stored,
           checkoutType: stored.checkoutType ?? null,
+          remoteStarterSessionId: stored.remoteStarterSessionId ?? null,
         })
       : current;
   }
