@@ -56,7 +56,12 @@ const steps = 12;
 // The element's layout box, which a transform leaves alone and a layout property moves.
 const layoutBox = (element: Element): string =>
   element instanceof HTMLElement
-    ? [element.offsetLeft, element.offsetTop, element.offsetWidth, element.offsetHeight].join(',')
+    ? [
+        element.offsetLeft,
+        element.offsetTop,
+        element.offsetWidth,
+        element.offsetHeight,
+      ].join(',')
     : '';
 
 /*

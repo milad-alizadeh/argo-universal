@@ -104,10 +104,8 @@ const holdVisible: Keyframe[] = [
 ];
 
 // Keeps a holder showing for the motion when its panel shows at either end.
-const held = (
-  holder: HTMLElement | null,
-  shows: boolean,
-): ElementFrame[] => (shows ? [[holder, holdVisible]] : []);
+const held = (holder: HTMLElement | null, shows: boolean): ElementFrame[] =>
+  shows ? [[holder, holdVisible]] : [];
 
 /*
  * FLIP on the compositor: every part already rests at its new place; its mover starts translated back to where it
@@ -139,8 +137,8 @@ function trailingFrames(
         { opacity: Number(!next.inspectorOpen) },
       ],
     ],
-    ...(inspectorShown ? [[refs.inspector.current, holdVisible] as const] : []),
-    ...(workbenchShown ? [[refs.workbench.current, holdVisible] as const] : []),
+    ...held(refs.inspector.current, inspectorShown),
+    ...held(refs.workbench.current, workbenchShown),
   ];
 }
 

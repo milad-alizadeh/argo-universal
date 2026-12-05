@@ -43,10 +43,7 @@ async function assertCompositedToggle(
   await expect(played.laidOut, `${action} animates layout`).toEqual([]);
 
   for (const [name, count] of Object.entries(played.layouts))
-    await expect(
-      count,
-      `${name} laid out per frame on ${action}`,
-    ).toBe(1);
+    await expect(count, `${name} laid out per frame on ${action}`).toBe(1);
 
   // The same nodes, still in the page: nothing remounted.
   for (const node of [card, files, feed])
