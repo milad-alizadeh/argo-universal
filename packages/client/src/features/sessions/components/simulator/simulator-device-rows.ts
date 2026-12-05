@@ -11,7 +11,7 @@ export function deviceTitle({
   return iosVersion ? `${title} · iOS ${iosVersion}` : title;
 }
 
-// The dot's look: solid for this Session's device, a ring for another's, none for the rest.
+// The dot's look: solid for the device this Checkout leases, a ring for another Checkout's, none for the rest.
 export type DeviceMark = 'current' | 'other' | 'none';
 
 export interface DeviceRow {

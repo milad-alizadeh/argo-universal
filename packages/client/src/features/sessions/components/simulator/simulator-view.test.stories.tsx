@@ -138,7 +138,7 @@ const poolPlay: Story['play'] = async ({ canvas, userEvent }) => {
   const mine = at(rows, 0);
   const tops = rows.map((row) => row.getBoundingClientRect().top);
 
-  // This Session's device first, then another Session's, then the devices nobody holds.
+  // This Checkout's device first, then another Checkout's, then the devices nobody holds.
   await expect(mark(mine)).toContain('Fix onboarding carousel dots');
   await expect(mark(at(rows, 1))).toContain('Add Android Maestro flow');
   await expect(tops).toEqual([...tops].sort((a, b) => a - b));
