@@ -1,8 +1,13 @@
 import type { SimulatorSkin, SimulatorStatus } from '@repo/contracts';
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
-import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   useResubscribeOnReconnect,
   useTRPC,
@@ -25,27 +30,67 @@ const unavailable: SimulatorStatus = {
   control: 'agent',
 };
 
+const statusKeptFor = 300_000;
+
+interface WatchedSimulator {
+  status: SimulatorStatus;
+  inputReady: boolean;
+}
+
 function useSimulatorStatus(
   sessionId: string,
   active: boolean,
-): SimulatorStatus {
-  const trpc = useTRPC();
+): WatchedSimulator {
+  const client = useTRPCClient();
+  const cache = useQueryClient();
 
-  const [snapshot, setSnapshot] = useState<{
-    sessionId: string;
-    status: SimulatorStatus;
-  }>();
-
-  const stream = useSubscription(
-    trpc.simulator.watch.subscriptionOptions(
-      active ? { sessionId } : skipToken,
-      { onData: (status) => setSnapshot({ sessionId, status }) },
-    ),
+  const watch = useMemo(
+    () => ({ client, sessionId, active }),
+    [client, sessionId, active],
   );
+
+  const [answered, setAnswered] = useState<typeof watch>();
+
+  const options = useTRPC().simulator.watch.subscriptionOptions(
+    { sessionId },
+    { enabled: active },
+  );
+
+  const stream = useSubscription({
+    ...options,
+    // Write to the Server and Session that opened this watch, even if the page has switched.
+    subscribe: (callbacks) =>
+      options.subscribe({
+        ...callbacks,
+        onStarted: () => {
+          setAnswered(undefined);
+          callbacks.onStarted?.();
+        },
+        onData: (status) => {
+          cache.setQueryData(options.queryKey, status);
+          setAnswered(watch);
+          callbacks.onData?.(status);
+        },
+      }),
+  });
+
+  const status = useQuery<SimulatorStatus>({
+    queryKey: options.queryKey,
+    queryFn: skipToken,
+    gcTime: statusKeptFor,
+  }).data;
 
   useResubscribeOnReconnect(stream);
 
-  return snapshot?.sessionId === sessionId ? snapshot.status : unavailable;
+  return {
+    status: status ?? unavailable,
+    inputReady:
+      active &&
+      answered === watch &&
+      stream.status === 'pending' &&
+      status?.phase?.kind === 'live' &&
+      status.selected !== null,
+  };
 }
 
 // The picture of the open device: its frames from the Server's stream, and the person's touches back.
@@ -77,10 +122,12 @@ function useScreen(
   return () => (
     <SimulatorScreen
       listen={listen}
-      onTap={({ x, y }) => tap.mutate({ sessionId, x, y })}
-      onSwipe={(from, to, durationMs) =>
-        swipe.mutate({ sessionId, from, to, durationMs })
-      }
+      onTap={({ x, y }) => {
+        if (liveDevice) tap.mutate({ sessionId, x, y });
+      }}
+      onSwipe={(from, to, durationMs) => {
+        if (liveDevice) swipe.mutate({ sessionId, from, to, durationMs });
+      }}
     />
   );
 }
@@ -160,7 +207,7 @@ export function useSessionSimulator(
   sessionId: string,
   active: boolean,
 ): SessionSimulator {
-  const status = useSimulatorStatus(sessionId, active);
+  const { status, inputReady } = useSimulatorStatus(sessionId, active);
   const launch = useSimulatorLaunch(sessionId, status);
 
   const rebuild = useMutation(
@@ -197,13 +244,14 @@ export function useSessionSimulator(
         ? () => rebuild.mutate({ sessionId })
         : undefined,
     onShutdown: (device) => shutdown.mutate({ sessionId, udid: device }),
-    onTakeControl: () => takeControl.mutate({ sessionId }),
-    onHandBack: () => handBack.mutate({ sessionId }),
+    onTakeControl: () => {
+      if (inputReady) takeControl.mutate({ sessionId });
+    },
+    onHandBack: () => {
+      if (inputReady) handBack.mutate({ sessionId });
+    },
     onReconnect: () => udid && launch.onSelect(udid),
     onOpenTerminal: () => {},
-    renderScreen: useScreen(
-      sessionId,
-      status.phase?.kind === 'live' ? status.selected : null,
-    ),
+    renderScreen: useScreen(sessionId, inputReady ? status.selected : null),
   };
 }
