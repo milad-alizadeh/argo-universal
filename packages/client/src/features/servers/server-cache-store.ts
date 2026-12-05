@@ -169,18 +169,30 @@ const ignore = (): void => {};
  * that this ask handles its own rejection. TanStack's leaves `query.fetch()` unhandled (5.108 still does), and when
  * another read of the query is already in flight that call hands back the read's own promise: the next cancel of
  * that read, a refresh's or a catch-up's `cancelRefetch` after a Server switch or a Connection drop, then rejects it
- * with an uncaught `CancelledError`. A read the query answered from the Server is fresh, so it is not asked again.
+ * with an uncaught `CancelledError`. A Server response can already be stale when staleTime is zero.
  */
 function refetchesRestoredQueries(
   persisterFn: QueryPersister['persisterFn'],
 ): QueryPersister['persisterFn'] {
   return async (queryFn, context, query) => {
-    const answer = await persisterFn(queryFn, context, query);
+    let fetchedFromServer = false;
 
-    // After the restore's own turn, which dates the query to when the Device kept it.
-    notifyManager.schedule(() => {
-      if (query.isStale()) query.fetch().catch(ignore);
-    });
+    const answer = await persisterFn(
+      (request) => {
+        fetchedFromServer = true;
+
+        return queryFn(request);
+      },
+      context,
+      query,
+    );
+
+    if (!fetchedFromServer) {
+      // After the restore's own turn, which dates the query to when the Device kept it.
+      notifyManager.schedule(() => {
+        if (query.isStale()) query.fetch().catch(ignore);
+      });
+    }
 
     return answer;
   };
