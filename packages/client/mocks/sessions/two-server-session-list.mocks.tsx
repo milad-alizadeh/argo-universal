@@ -114,18 +114,27 @@ export function twoServerFixture(sharedProject = false): TwoServerFixture {
   };
 }
 
-function useHeldServers(
-  fixture: TwoServerFixture,
-  look: (id: string) => void,
-  pairedPhone: boolean,
-): {
+function useHeldServers({
+  fixture,
+  look,
+  pairedPhone,
+  pairedServerName,
+}: {
+  fixture: TwoServerFixture;
+  look: (id: string) => void;
+  pairedPhone: boolean;
+  pairedServerName: string;
+}): {
   servers: React.ContextType<typeof ServersContext>;
   connections: React.ContextType<typeof ServerConnectionsContext>;
 } {
   return useMemo(
     () => ({
       servers: {
-        servers: [{ ...macBookPro, serverDevice: !pairedPhone }, macMini],
+        servers: [
+          { ...macBookPro, serverDevice: !pairedPhone },
+          { ...macMini, name: pairedServerName },
+        ],
         lookingAt: macBookPro.id,
         look: (id) => {
           if (id !== macBookPro.id) look(id);
@@ -149,7 +158,7 @@ function useHeldServers(
         ]),
       ),
     }),
-    [fixture, look, pairedPhone],
+    [fixture, look, pairedPhone, pairedServerName],
   );
 }
 
@@ -158,16 +167,18 @@ export function TwoServerSessionListPreview({
   fixture,
   view = defaultSessionsView,
   pairedPhone = false,
+  pairedServerName = macMini.name,
   look = noop,
   navigate,
 }: {
   fixture: TwoServerFixture;
   view?: SessionsView;
   pairedPhone?: boolean;
+  pairedServerName?: string;
   look?: (id: string) => void;
   navigate?: Navigate;
 }): JSX.Element {
-  const held = useHeldServers(fixture, look, pairedPhone);
+  const held = useHeldServers({ fixture, look, pairedPhone, pairedServerName });
 
   return (
     <ServersContext.Provider value={held.servers}>

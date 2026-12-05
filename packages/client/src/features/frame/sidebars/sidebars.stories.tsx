@@ -69,7 +69,12 @@ export const Sessions: Story = {
 function TwoServerSessions(): ReactElement {
   const [fixture] = useState(twoServerFixture);
 
-  return <TwoServerSessionListPreview fixture={fixture} />;
+  return (
+    <TwoServerSessionListPreview
+      fixture={fixture}
+      pairedServerName="Paired MacBook Pro"
+    />
+  );
 }
 
 // The Sessions list of an App holding two Servers: a tab for each, in the sidebar column's own side padding.
