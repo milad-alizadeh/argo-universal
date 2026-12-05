@@ -31,6 +31,10 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const statusRow = 'changes-status-row';
+
+const unavailablePreview = 'Unavailable';
+
 // The two sides of the drawn image row, old first.
 type Boxes = { old: DOMRect; current: DOMRect };
 
@@ -52,22 +56,13 @@ async function sideBoxes(): Promise<Boxes> {
   };
 }
 
-const imageRow = (): HTMLElement | null =>
-  screen.queryByTestId('changes-image-row');
-
-// Today's row for a file with nothing drawn, in place of the images.
-async function expectStatusRow(): Promise<void> {
-  await expect(await screen.findByTestId('changes-status-row')).toBeVisible();
-  await waitFor(() => expect(imageRow()).toBeNull());
-}
-
 // A modified image draws both sides in place of the binary row: side by side on a wide window.
 export const SideBySideWhenWide: Story = {
   play: async () => {
     await settleLayout(1280);
     const { old, current } = await sideBoxes();
 
-    await expect(screen.queryByTestId('changes-status-row')).toBeNull();
+    await expect(screen.queryByTestId(statusRow)).toBeNull();
     await expect(old.right).toBeLessThanOrEqual(current.left);
     await expect(Math.abs(old.top - current.top)).toBeLessThan(1);
   },
@@ -84,22 +79,34 @@ export const StackedOnPhone: Story = {
   },
 };
 
-// An image the Server would not read keeps the binary row, with no image drawn.
+// An image the Server would not read keeps the binary row and identifies the unavailable sides.
 export const UnreadableKeepsBinaryRow: Story = {
   args: unreadableImage,
-  play: expectStatusRow,
+  play: async () => {
+    await expect(await screen.findByTestId(statusRow)).toBeVisible();
+    await sideImages();
+    await expect(screen.getAllByText(unavailablePreview)).toHaveLength(2);
+  },
 };
 
-// A modified image missing one side keeps the binary row rather than read as added.
+// A modified image missing one side still labels both sides.
 export const HalfReadKeepsBinaryRow: Story = {
   args: halfReadImage,
-  play: expectStatusRow,
+  play: async () => {
+    await expect(await screen.findByTestId(statusRow)).toBeVisible();
+    await expect(await screen.findByText(unavailablePreview)).toBeVisible();
+  },
 };
 
-// An image the Device cannot decode falls back to the binary row.
-export const UndecodableFallsBack: Story = {
+// A preview the Device cannot decode uses the shared error state.
+export const UndecodableShowsUnavailable: Story = {
   args: undecodableImage,
-  play: expectStatusRow,
+  play: async () => {
+    await waitFor(() =>
+      expect(screen.getAllByText(unavailablePreview)).toHaveLength(2),
+    );
+    await expect(screen.getByTestId(statusRow)).toBeVisible();
+  },
 };
 
 // An SVG starts drawn; its header switches to its lines and back.
@@ -115,7 +122,7 @@ export const SvgSwitchesToLines: Story = {
     await waitFor(() =>
       expect(screen.queryAllByTestId('diff-line').length).toBeGreaterThan(0),
     );
-    await expect(imageRow()).toBeNull();
+    await expect(screen.queryByTestId('changes-image-row')).toBeNull();
     await expect(
       screen.getByRole('radio', { name: 'Show lines' }),
     ).toHaveAttribute('aria-checked', 'true');

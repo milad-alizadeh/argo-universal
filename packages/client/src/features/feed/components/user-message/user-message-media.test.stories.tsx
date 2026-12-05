@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { View } from 'react-native';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { recordedImageUrl } from '../../../../lib/product/feed-message.mocks';
 import { UserMessage } from './user-message';
 import { file } from './user-message-fixtures';
@@ -46,7 +46,7 @@ export const AttachedVideo: Story = {
     await expect(
       canvas.getByRole('button', { name: new RegExp(`^Play video, ${name}`) }),
     ).toBeVisible();
-    await expect(canvas.queryByText(name)).toBeNull();
+    await waitFor(() => expect(canvas.queryByText(name)).toBeNull());
     await expect(
       canvasElement.ownerDocument.querySelectorAll('video'),
     ).toHaveLength(0);

@@ -21,8 +21,7 @@ export interface FeedMedia {
     href: string,
   ) => { blob: BlobRef } | null | undefined;
   useHostedPreview: (href: string | undefined) => HostedPreview | undefined;
-  // Where an image Blob, such as a poster, draws from.
-  useImageUri: (blob: BlobRef | undefined) => string;
+  // Where an image Blob draws from, or null after a failed read.
   useImageSource: (blob: BlobRef | undefined) => string | null;
   // Where a video Blob plays from; only an opened player asks, so only it starts a paired Server's read.
   useVideoUri: (blob: BlobRef | undefined) => string;
@@ -38,7 +37,6 @@ const nothingKnown: FeedMedia = {
   useLocalMedia: () => null,
   useMessageImage: () => null,
   useHostedPreview: notKnown,
-  useImageUri: noUri,
   useImageSource: noUri,
   useVideoUri: noUri,
 };

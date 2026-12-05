@@ -88,7 +88,6 @@ export const storyFeedMedia: FeedMedia = {
     href?.includes('youtu')
       ? { title: 'Designing for the Dynamic Island', image: storyPosterBlob }
       : {},
-  useImageUri: storyImageUri,
   useImageSource: storyImageUri,
   useVideoUri: (blob) => (blob ? storyClipUri : ''),
 };
