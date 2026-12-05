@@ -1,10 +1,9 @@
-import type { ContentBlock } from '@repo/contracts';
+import { startsOwnTurn, type ContentBlock } from '@repo/contracts';
 import type { CoreHooks } from '@repo/contracts/plugins';
 import { expect, it } from 'vitest';
 import {
   requireNativeCommandAuthority,
   runPromptSubmitHook,
-  startsOwnTurn,
 } from './prompt-authorization';
 
 const text = (text: string): ContentBlock[] => [{ type: 'text', text }];

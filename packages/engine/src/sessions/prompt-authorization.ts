@@ -1,4 +1,9 @@
-import type { ContentBlock, PromptSender } from '@repo/contracts';
+import {
+  mustStartOwnTurn,
+  nativeLine,
+  type ContentBlock,
+  type PromptSender,
+} from '@repo/contracts';
 import type { CoreHooks } from '@repo/contracts/plugins';
 import type { Database } from '@repo/db';
 import { TRPCError } from '@trpc/server';
@@ -9,18 +14,6 @@ type SubmitHook = CoreHooks['prompt.submit'];
 type Prompt = { prompt: readonly ContentBlock[]; sender?: PromptSender };
 
 type Destination = { sessionId: string; database: Database };
-
-function nativeLine(content: readonly ContentBlock[]): string | undefined {
-  return content.flatMap((block) =>
-    block.type === 'text'
-      ? block.text
-          .split(/\r?\n/u)
-          .filter((line) =>
-            /^\s*(?:\/\s*[\w$.:-]+|\$[a-z][\w-]*)(?:\s|$)/u.test(line),
-          )
-      : [],
-  )[0];
-}
 
 /*
  * Who may send a native command, `/name` or `$name`: the person, and an Agent writing its own Prompt to a Session it
@@ -47,17 +40,6 @@ export function requireNativeCommandAuthority(
       'A native command runs only from a person’s Prompt or an Agent’s own Prompt to a Session.',
     );
 }
-
-// The Agent runs a command its Prompt begins with, as the person's Composer sends it.
-const beginsWithNativeCommand = ([first]: readonly ContentBlock[]): boolean =>
-  first?.type === 'text' &&
-  nativeLine([first]) === first.text.split(/\r?\n/u)[0];
-
-// An Agent's native command runs as a Prompt of its own, as typed; steered into a running Turn it would be plain text.
-export const startsOwnTurn = ({ prompt, sender }: Prompt): boolean =>
-  sender !== undefined &&
-  sender.type !== 'user' &&
-  beginsWithNativeCommand(prompt);
 
 // Runs the shared Hook without letting a rewrite grant native command authority.
 export async function runPromptSubmitHook(
@@ -102,13 +84,8 @@ export function allowsPromptDelivery(
   return !ids || allowsDelegation(database, sessionId, ids);
 }
 
-// Skill invocations, delegated results and an Agent's native commands must run in their own Turn.
 export function requireQueueSteeringAuthority(prompt: Prompt): void {
-  if (
-    prompt.sender?.type === 'skill' ||
-    delegatedResultOf(prompt.sender) ||
-    startsOwnTurn(prompt)
-  )
+  if (mustStartOwnTurn(prompt))
     throw new TRPCError({
       code: 'CONFLICT',
       message: 'This Prompt must start its own Turn.',
