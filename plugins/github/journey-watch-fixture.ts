@@ -82,8 +82,12 @@ export function openChanges(
 // Argo's Changes clock, in milliseconds.
 const refreshMs = 30_000;
 
-// The Changes clock ticks once.
+/*
+ * The Changes clock ticks once, after the reads in flight have answered. A real clock never jumps a whole refresh past
+ * a read still waiting on GitHub; the test clock would, and that read would end at its time limit, kept as a failure.
+ */
 export async function tick({ test }: Journey): Promise<void> {
+  await test.settled();
   await test.clock.advance(refreshMs);
 }
 
