@@ -22,11 +22,13 @@ function SessionRows({ sessions }: FeedStartedSessions): React.JSX.Element {
       {sessions.map((started, index) => (
         <Fragment key={started.row.id}>
           {index > 0 && <View className="h-px bg-hairline" />}
-          {started.serverId ? (
-            <RemoteSessionRow {...started} serverId={started.serverId} />
-          ) : (
-            <SessionRow sessionId={started.sessionId} />
-          )}
+          <View className="web:rounded-none">
+            {started.serverId ? (
+              <RemoteSessionRow {...started} serverId={started.serverId} />
+            ) : (
+              <SessionRow sessionId={started.sessionId} />
+            )}
+          </View>
         </Fragment>
       ))}
     </>

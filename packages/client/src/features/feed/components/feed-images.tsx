@@ -2,6 +2,7 @@ import type * as React from 'react';
 import { useCallback, useState } from 'react';
 import type { ImageUrl } from '../hooks/use-blob-uri';
 import { useImageStepKeys } from '../hooks/use-image-step-keys';
+import { useNamedImageUri } from '../hooks/use-named-image-uri';
 import {
   type ImagePages,
   type ImageStep,
@@ -9,7 +10,7 @@ import {
   imagePages,
 } from '../view/feed-images';
 import type { FeedViewItem } from '../view/feed-view';
-import type { KeyedImage } from '../view/keyed-image';
+import { isNamed, type PageImage, pageImage } from '../view/keyed-image';
 import { OpenFeedImageContext } from './feed-image';
 import { OpenImage } from './open-image';
 
@@ -21,23 +22,23 @@ interface FeedImagesProps {
 
 interface OpenFeedImage {
   // The image last opened, kept while its dialog closes.
-  shown: KeyedImage | null;
+  shown: PageImage | null;
   open: boolean;
   // The Feed's images as they stood when one opened; a swipe moves through them.
   opened: ImagePages | null;
-  show: (image: KeyedImage) => void;
+  show: (image: PageImage) => void;
   // A swipe settled on another image.
-  onSwipe: (image: KeyedImage) => void;
+  onSwipe: (image: PageImage) => void;
   onOpenChange: (open: boolean) => void;
 }
 
 function useOpenFeedImage(items: readonly FeedViewItem[]): OpenFeedImage {
-  const [shown, setShown] = useState<KeyedImage | null>(null);
-  const [opening, setOpening] = useState<KeyedImage | null>(null);
+  const [shown, setShown] = useState<PageImage | null>(null);
+  const [opening, setOpening] = useState<PageImage | null>(null);
   const [opened, setOpened] = useState<ImagePages | null>(null);
   const [open, onOpenChange] = useState(false);
 
-  const show = useCallback((image: KeyedImage): void => {
+  const show = useCallback((image: PageImage): void => {
     setShown(image);
     setOpening(image);
     onOpenChange(true);
@@ -66,7 +67,7 @@ interface ShownImageProps
 // The opened pages, at the shown image's place among them; none once a key steps to an image that arrived after.
 function shownPages(
   opened: ImagePages | null,
-  shown: KeyedImage,
+  shown: PageImage,
 ): ImagePages | undefined {
   const index = opened?.images.findIndex(({ key }) => key === shown.key) ?? -1;
 
@@ -86,11 +87,35 @@ function ShownImage({
   const pages = shownPages(opened, shown);
 
   return (
-    <OpenImage
+    <ShownUri
       {...dialog}
-      image={shown.image}
-      uri={imageUrl(shown.image.blob)}
+      shown={shown}
+      imageUrl={imageUrl}
       pages={pages && { ...pages, imageUrl, onSwipe }}
+    />
+  );
+}
+
+interface ShownUriProps
+  extends
+    Omit<React.ComponentProps<typeof OpenImage>, 'image' | 'uri'>,
+    Pick<FeedImagesProps, 'imageUrl'> {
+  shown: PageImage;
+}
+
+// The shown image's address: an attached image's Blob URL, or what an image a message names resolves to.
+function ShownUri({
+  shown,
+  imageUrl,
+  ...open
+}: ShownUriProps): React.JSX.Element {
+  const named = useNamedImageUri(isNamed(shown) ? shown : undefined);
+
+  return (
+    <OpenImage
+      {...open}
+      image={pageImage(shown)}
+      uri={isNamed(shown) ? named : imageUrl(shown.image.blob)}
     />
   );
 }

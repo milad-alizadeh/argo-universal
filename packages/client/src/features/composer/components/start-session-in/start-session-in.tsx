@@ -14,12 +14,12 @@ export function StartSessionIn(props: StartSessionInProps): React.JSX.Element {
 
   return (
     <View {...startLocationProps(wide)}>
-      <SessionServerControl props={props} wide={wide} />
       <ServerLocation
         name={props.serverName}
         connected={props.serverConnected}
         showsName={props.servers.length < 2}
       />
+      <SessionServerControl props={props} wide={wide} />
       <SessionProjectControl props={props} wide={wide} />
       {!wide && <SessionCheckoutControl {...props} />}
     </View>

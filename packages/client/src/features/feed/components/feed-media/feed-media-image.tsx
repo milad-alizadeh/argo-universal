@@ -1,9 +1,12 @@
 import type * as React from 'react';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { MediaThumbnail } from '#lib/product/media-thumbnail';
 import { useFeedMedia } from '../../hooks/feed-media-context';
 import type { ImageSize } from '../../hooks/use-open-image-style';
 import type { FeedImageSource } from '../../view/feed-media-links';
+import type { NamedImage } from '../../view/keyed-image';
+import { namedImageKey } from '../../view/message-images';
+import { OpenFeedImageContext } from '../feed-image';
 import { OpenImage } from '../open-image';
 
 interface ImageCardProps {
@@ -12,7 +15,21 @@ interface ImageCardProps {
   uri: string;
   unavailable?: boolean;
   inGrid?: boolean;
+  // Where the Feed lists the image, so it opens among the Feed's other images.
+  named?: Omit<NamedImage, 'size'>;
   onError?: () => void;
+}
+
+// A press opens the image among the Feed's others where it is listed, else in a lightbox of its own.
+function useCardPress(
+  named: ImageCardProps['named'],
+  size: ImageSize | undefined,
+  openAlone: () => void,
+): () => void {
+  const openInFeed = useContext(OpenFeedImageContext);
+
+  return () =>
+    openInFeed && named ? openInFeed({ ...named, size }) : openAlone();
 }
 
 /*
@@ -20,9 +37,10 @@ interface ImageCardProps {
  * stands in and it does not open. A press opens it in the lightbox.
  */
 function ImageCard(props: ImageCardProps): React.JSX.Element {
-  const { name, uri, unavailable, inGrid, onError } = props;
+  const { name, uri, unavailable, inGrid, named, onError } = props;
   const [open, setOpen] = useState(false);
   const [size, setSize] = useState<ImageSize>();
+  const press = useCardPress(named, size, () => setOpen(true));
 
   return (
     <>
@@ -34,7 +52,7 @@ function ImageCard(props: ImageCardProps): React.JSX.Element {
         action={{
           label: `Open image, ${name}`,
           unavailableLabel: `${name}, image unavailable`,
-          onPress: () => setOpen(true),
+          onPress: press,
         }}
         onError={onError}
         onLoad={setSize}
@@ -82,17 +100,16 @@ function LocalImage({
 
 function MessageImage({
   rowId,
-  href,
-  name,
+  source,
   inGrid,
-  online,
 }: {
   rowId: string;
-  href: string;
-  name: string;
+  source: FeedImageSource;
   inGrid?: boolean;
-  online: boolean;
 }): React.JSX.Element {
+  const online = source.kind === 'web-image';
+  const href = source.kind === 'web-image' ? source.href : source.path;
+  const { name } = source;
   const [useServer, setUseServer] = useState(!online);
   const media = useFeedMedia();
   const stored = media.useMessageImage(useServer ? rowId : undefined, href);
@@ -106,6 +123,7 @@ function MessageImage({
       uri={uri ?? ''}
       unavailable={useServer && (stored === null || uri === null)}
       inGrid={inGrid}
+      named={{ key: namedImageKey(rowId, source), rowId, source }}
       onError={useServer ? undefined : () => setUseServer(true)}
     />
   );
@@ -125,15 +143,7 @@ export function FeedMediaImage({
   inGrid?: boolean;
 }): React.JSX.Element {
   if (rowId)
-    return (
-      <MessageImage
-        rowId={rowId}
-        href={source.kind === 'web-image' ? source.href : source.path}
-        name={source.name}
-        online={source.kind === 'web-image'}
-        inGrid={inGrid}
-      />
-    );
+    return <MessageImage rowId={rowId} source={source} inGrid={inGrid} />;
 
   return source.kind === 'web-image' ? (
     <ImageCard name={source.name} uri={source.href} inGrid={inGrid} />

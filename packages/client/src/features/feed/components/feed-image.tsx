@@ -7,14 +7,14 @@ import {
 } from '#lib/product/media-thumbnail';
 import { type ImageUrl, useBlobRefSource } from '../hooks/use-blob-uri';
 import { imageLabel } from '../view/image-label';
-import type { KeyedImage } from '../view/keyed-image';
+import type { PageImage } from '../view/keyed-image';
 import { OpenImage } from './open-image';
 
 export const FeedImageUrlContext = createContext<ImageUrl | null>(null);
 
 // Opens an image over the Feed it is drawn in; null where an image is drawn outside a Feed.
 export const OpenFeedImageContext = createContext<
-  ((image: KeyedImage) => void) | null
+  ((image: PageImage) => void) | null
 >(null);
 
 function useImageUrl(imageUrl: ImageUrl | undefined): ImageUrl {

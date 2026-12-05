@@ -1,4 +1,4 @@
-import type { BlobRef, ImageContent } from '@repo/contracts';
+import type { BlobRef } from '@repo/contracts';
 import { useCallback, useSyncExternalStore } from 'react';
 
 // `watch` is there when an image's URL arrives later: it starts the read and tells the readers of that one Blob, and no others, to ask again.
@@ -42,7 +42,3 @@ export const useBlobRefUri = (
   loadImage: ImageUrl,
   blob: BlobRef | undefined,
 ): string => useBlobRefSource(loadImage, blob) ?? '';
-
-// One image's URL.
-export const useBlobUri = (loadImage: ImageUrl, image: ImageContent): string =>
-  useBlobRefUri(loadImage, image.blob);
