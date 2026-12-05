@@ -39,7 +39,7 @@ async function relink(watch: LinkWatch): Promise<DeviceConnection | null> {
  * Watches a link. When it drops, the device and its Run are left alone: the same device is linked again until it answers or
  * the viewer moves on.
  */
-export async function keepLinked(
+async function keepLinked(
   watch: LinkWatch,
   first: DeviceConnection,
 ): Promise<void> {

@@ -95,7 +95,7 @@ export const simulatorOperations = {
     label: 'Lease Simulator device',
     icon: 'phone',
     description:
-      'Get the UDID of the iOS Simulator device this Checkout leases from Argo, lending one when it has none. Use it for any simctl, xcodebuild or recording work instead of creating a device. Call it again before each use: the lease ends when the Session is archived, the app Run stops, or after two idle hours, and the device is then cleared.',
+      'Leased Simulator UDID. Use it for simctl, xcodebuild or recording instead of creating a device. Lease again before each use: archive, the app Run stopping or two idle hours end it.',
     params: SimulatorSessionParams,
     result: SimulatorLease,
     tier: 'act',

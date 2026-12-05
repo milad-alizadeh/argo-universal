@@ -54,7 +54,7 @@ function poolDevice(runtime: string, listed: ListedDevice): PoolDevice {
 }
 
 // Every available device of every runtime, with its type, runtime and last use.
-export const poolDevicesOf = (json: string): PoolDevice[] =>
+const poolDevicesOf = (json: string): PoolDevice[] =>
   Object.entries(DeviceList.parse(JSON.parse(json)).devices).flatMap(
     ([runtime, devices]) =>
       devices.flatMap((listed) =>
@@ -69,7 +69,7 @@ const ignoreState =
   };
 
 // The Server Device's `simctl`, as the pool uses it.
-export const simctlPoolHost: PoolHost = {
+const simctlPoolHost: PoolHost = {
   list: async () =>
     poolDevicesOf((await simctl('list', 'devices', '-j')).stdout),
   template: async () =>
@@ -137,7 +137,7 @@ const missing = (error: NodeJS.ErrnoException): null => {
  * The pool's registry under the Server's home, written whole beside itself and renamed over, so a crash never leaves half of it.
  * A missing file is an empty pool. An unreadable one fails, so the pool never forgets devices it made and leases it gave.
  */
-export class FilePoolRegistry implements PoolRegistry {
+class FilePoolRegistry implements PoolRegistry {
   private readonly folder: string;
 
   public constructor(home: string) {

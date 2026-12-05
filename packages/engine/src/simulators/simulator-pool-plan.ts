@@ -18,7 +18,7 @@ export interface PoolTemplate {
 }
 
 // A Checkout's hold on one pool device.
-export interface Lease {
+interface Lease {
   udid: string;
   checkout: RunCheckout;
   leasedAt: number;
@@ -37,7 +37,7 @@ export const emptyRecord = (): PoolRecord => ({ devices: [], leases: [] });
 export const holderKey = ({ projectId, checkoutPath }: RunCheckout): string =>
   JSON.stringify([projectId, checkoutPath]);
 
-export const poolName = 'Argo Pool';
+const poolName = 'Argo Pool';
 
 export type DevicePick =
   | { kind: 'held'; udid: string }
