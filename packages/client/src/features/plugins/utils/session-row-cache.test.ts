@@ -1,7 +1,7 @@
 import type { SlotItems } from '@repo/contracts/plugins/wire';
 import { QueryObserver } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { createQueryClient } from '../../../query-cache';
+import { createQueryClient } from '../../../../mocks/query-client';
 import {
   keepRowAnswers,
   rowAnswerQuery,

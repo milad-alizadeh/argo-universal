@@ -5,7 +5,7 @@ import { sessionRows } from '@repo/mocks/app';
 import {
   type InfiniteData,
   onlineManager,
-  type QueryClient,
+  QueryClient,
 } from '@tanstack/react-query';
 import { createTRPCClient } from '@trpc/client';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
@@ -35,11 +35,7 @@ import {
   type ArchivePort,
   archiveSessions,
 } from './screens/sessions/archive-session-mutations';
-import {
-  createServerQueryClient,
-  trimDevice,
-  writeToDevice,
-} from './server-cache';
+import { keepServer } from './server-cache';
 
 const { rows, snapshot } = streamed;
 
@@ -79,17 +75,17 @@ interface StartedApp {
 }
 
 // The App as it starts: a client with its defaults, the kept lists named, and the cache of one Server.
-function startApp(serverId: string): StartedApp {
-  const queryClient = createServerQueryClient(serverId);
-
+function startApp(
+  serverId: string,
+  queryClient = new QueryClient(),
+): StartedApp {
   const trpc = createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
     client: createTRPCClient<AppRouter>({ links: [] }),
     queryClient,
     keyPrefix: serverId,
   });
 
-  void trimDevice({ serverId });
-  const device = writeToDevice(queryClient, trpc, { serverId });
+  const device = keepServer(queryClient, serverId);
   let reads = 0;
 
   return {
@@ -278,19 +274,30 @@ it('keeps nothing else, such as a Project branch list', async () => {
   expect(await keysOf('studio')).toHaveLength(1);
 });
 
-it('keeps each Server its own cache', async () => {
-  const studio = startApp('studio');
-  studio.queryClient.setQueryData(
-    feedKey(studio.serverId, 'session-1'),
-    heldFeed,
-  );
-  await studio.quit();
+it('writes and restores each Server separately with one QueryClient', async () => {
+  const writing = new QueryClient();
+  const studio = startApp('studio', writing);
+  const laptop = startApp('laptop', writing);
 
-  const laptop = startApp('laptop');
+  writing.setQueryData(feedKey('studio', 'session-1'), heldFeed);
+  await studio.quit();
+  await laptop.quit();
+
+  expect(await keysOf('studio')).toHaveLength(1);
+  expect(await keysOf('laptop')).toEqual([]);
+
+  const restoring = new QueryClient();
+  const reopenedStudio = startApp('studio', restoring);
+  const reopenedLaptop = startApp('laptop', restoring);
 
   await expect(
-    laptop.read(feedKey(laptop.serverId, 'session-1')),
+    reopenedStudio.read(feedKey('studio', 'session-1')),
+  ).resolves.toEqual(heldFeed);
+  await expect(
+    reopenedLaptop.read(feedKey('laptop', 'session-1')),
   ).rejects.toThrow(serverAsked);
+  await reopenedStudio.quit();
+  await reopenedLaptop.quit();
 });
 
 it('does not mix a Server with one whose id starts with its own', async () => {
@@ -320,6 +327,20 @@ it('draws from the Device with the Server unreachable', async () => {
 
   expect(await second.read(sessionListKey(second))).toEqual(sessions);
   expect(second.serverReads()).toBe(0);
+});
+
+it('waits for the Connection before asking for a query the Device does not keep', async () => {
+  onlineManager.setOnline(false);
+  const app = startApp('studio');
+  const queryKey = app.trpc.project.list.queryKey();
+  const pending = app.read(queryKey).catch(() => null);
+
+  expect(app.queryClient.getQueryState(queryKey)?.fetchStatus).toBe('paused');
+  expect(app.serverReads()).toBe(0);
+
+  await app.queryClient.cancelQueries({ queryKey });
+  await pending;
+  await app.quit();
 });
 
 it('holds a restored Feed at the revision it was kept at, which is where its subscription resumes', async () => {

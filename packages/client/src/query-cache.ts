@@ -1,4 +1,4 @@
-import { QueryClient, type QueryKey } from '@tanstack/react-query';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { TRPC } from '#features/connection';
 import {
   feedKeyPrefix,
@@ -55,10 +55,7 @@ export function keepServerLists(queryClient: QueryClient, trpc: TRPC): void {
     });
 }
 
-// The App's cache for one Server: every default is named by that Server's keys.
-export function createQueryClient(serverId: string): QueryClient {
-  const client = new QueryClient();
-
+export function keepServerQueries(client: QueryClient, serverId: string): void {
   client.setQueryDefaults(treesKey(serverId), { gcTime: pageTreesKeptFor });
   client.setQueryDefaults(rowAnswerPrefix(serverId), {
     gcTime: rowAnswersKeptFor,
@@ -67,6 +64,4 @@ export function createQueryClient(serverId: string): QueryClient {
   // A Feed is kept current by its subscription, so it is never stale on a clock.
   client.setQueryDefaults(feedKeyPrefix(serverId), feedQueryDefaults);
   client.setQueryDefaults(snapshotKeyPrefix(serverId), snapshotQueryDefaults);
-
-  return client;
 }

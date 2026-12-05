@@ -1,6 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { WireNode } from '@repo/contracts/plugins/wire';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  createDeviceQueryClient,
+  restoreMockServer,
+} from '../mocks/device-query-client';
 import { memoryStorage } from '../mocks/memory-storage';
 import {
   keep,
@@ -13,7 +17,7 @@ import {
   serverCacheStorage,
 } from './features/servers/server-cache-store';
 import { keptForMs } from './kept-for';
-import { createServerQueryClient, trimDevice } from './server-cache';
+import { trimDevice } from './server-cache';
 
 const serverId = 'server-1';
 
@@ -32,7 +36,7 @@ const page = (projectId: string, path = '/issues'): LoadingPage => ({
 });
 
 const restart = (id: string, address: LoadingPage): Promise<WireNode | null> =>
-  createServerQueryClient(id).fetchQuery(loadingTreeQuery(id, address));
+  createDeviceQueryClient(id).fetchQuery(loadingTreeQuery(id, address));
 
 const pluginKeys = async (): Promise<readonly string[]> =>
   (await AsyncStorage.getAllKeys()).filter((key) =>
@@ -51,7 +55,7 @@ afterEach(() => {
 });
 
 it("keeps one Project's rows apart from another's", async () => {
-  const client = createServerQueryClient(serverId);
+  const client = createDeviceQueryClient(serverId);
 
   keep({ client: client, serverId }, page('alpha'), text('Alpha issues'));
   keep({ client: client, serverId }, page('beta'), text('Beta issues'));
@@ -65,7 +69,7 @@ it("keeps one Project's rows apart from another's", async () => {
 });
 
 it('writes again only when the first rows change', async () => {
-  const client = createServerQueryClient(serverId);
+  const client = createDeviceQueryClient(serverId);
   const write = vi.spyOn(AsyncStorage, 'setItem');
   const board = page('alpha', '/board');
 
@@ -80,7 +84,7 @@ it('writes again only when the first rows change', async () => {
 });
 
 it('keeps nothing of a page too large to keep', async () => {
-  const client = createServerQueryClient(serverId);
+  const client = createDeviceQueryClient(serverId);
   const large = page('alpha', '/large');
 
   keep({ client: client, serverId }, large, text('x'.repeat(70_000)));
@@ -93,7 +97,7 @@ it('restores only the scrubbed Skeleton projection from the per-Server cache aft
   const root = text('Restored issues');
   const address = page('restart');
 
-  keep({ client: createServerQueryClient(serverId), serverId }, address, {
+  keep({ client: createDeviceQueryClient(serverId), serverId }, address, {
     ...root,
     props: { ...root.props, onPress: { operation: 'open an issue' } },
   });
@@ -116,7 +120,7 @@ it('expires saved Skeletons and removes legacy keys that have no timestamp', asy
   await AsyncStorage.setItem(legacy, JSON.stringify(text('Legacy issues')));
   await AsyncStorage.setItem(independent, '{}');
   keep(
-    { client: createServerQueryClient(serverId), serverId },
+    { client: createDeviceQueryClient(serverId), serverId },
     address,
     text('New issues'),
   );
@@ -134,7 +138,7 @@ it('expires saved Skeletons and removes legacy keys that have no timestamp', asy
 });
 
 it('retries the same Skeleton after storage refuses a write', async () => {
-  const client = createServerQueryClient(serverId);
+  const client = createDeviceQueryClient(serverId);
   const address = page('alpha');
   const root = text('Retry these issues');
 
@@ -173,15 +177,12 @@ it('wipes only the removed Server’s Skeletons including its write already in f
 
     await write(key, value);
   });
-  const oldClient = createServerQueryClient(serverId);
+  const oldClient = createDeviceQueryClient(serverId);
 
   keep({ client: oldClient, serverId }, address, text('Removed'));
   await started.promise;
-  keep(
-    { client: createServerQueryClient(other), serverId: other },
-    address,
-    text('Still paired'),
-  );
+  restoreMockServer(oldClient, other);
+  keep({ client: oldClient, serverId: other }, address, text('Still paired'));
 
   const wiped = forgetServerCache(serverId);
   release.resolve();
@@ -212,14 +213,14 @@ it('leaves only the new pairing’s Skeleton when writes overlap removal and re-
       finished.resolve();
     },
   );
-  const oldClient = createServerQueryClient(serverId);
+  const oldClient = createDeviceQueryClient(serverId);
   keep({ client: oldClient, serverId }, address, text('Old pending write'));
   await started.promise;
   const wiped = forgetServerCache(serverId);
 
   rememberServerCache(serverId);
   keep(
-    { client: createServerQueryClient(serverId), serverId },
+    { client: createDeviceQueryClient(serverId), serverId },
     address,
     text('New pairing'),
   );
