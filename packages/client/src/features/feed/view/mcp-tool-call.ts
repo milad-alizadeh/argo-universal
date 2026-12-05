@@ -18,13 +18,13 @@ function decodeMcpToolCall(row: ToolCallUpdate): McpCall | undefined {
 
   if (wrapped && matchesWrappedCall(row, wrapped)) return wrapped;
 
-  // The Engine stores unwrapped ACP names in this form.
+  // Claude can send a formatted title while retaining its encoded MCP name.
   const [server, tool] = row.title.split(': ');
 
   if (
     !server ||
     !tool ||
-    tool !== row.name ||
+    (row.name !== tool && row.name !== `mcp__${server}__${tool}`) ||
     row.title !== `${server}: ${tool}`
   )
     return undefined;
