@@ -21,10 +21,7 @@ import {
   applySessionListUpdate as affectedQueries,
   createSessionListUpdater,
 } from './apply-session-list-update';
-
-const serverId = 'test-server';
-
-const list = { queryKey: [[serverId], ['session', 'list']] };
+import { refreshSessionList } from './refresh-session-list';
 
 const applySessionListUpdate = (
   client: QueryClient,
@@ -32,10 +29,21 @@ const applySessionListUpdate = (
   update: SessionListUpdate,
 ): boolean => affectedQueries(client, filters, update).length > 0;
 
-const keyFor = (input: SessionListInput): unknown[] => [
-  ...list.queryKey,
-  { input, type: 'infinite' },
-];
+const proxyFor = (serverId: string): TRPC =>
+  createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
+    client: createTRPCClient<AppRouter>({ links: [] }),
+    queryClient: new QueryClient(),
+    keyPrefix: serverId,
+  });
+
+const serverId = 'studio';
+
+const trpc = proxyFor(serverId);
+
+const list = trpc.session.list.pathFilter();
+
+const keyFor = (input: SessionListInput): readonly unknown[] =>
+  trpc.session.list.infiniteQueryKey(input);
 
 const listKey = keyFor({});
 
@@ -77,7 +85,7 @@ const shown = (client: QueryClient): SessionInfo[] =>
 describe('applying a live update to the loaded Sessions list', () => {
   it('refreshes ordinary query results while updating infinite rows', () => {
     const client = listWith([session('a', 1)], null);
-    const queryKey = [...list.queryKey, { input: {}, type: 'query' }];
+    const queryKey = trpc.session.list.queryKey({});
 
     const ordinary: SessionListOutput = {
       sessions: [session('a', 1)],
@@ -158,8 +166,6 @@ describe('applying a live update to the loaded Sessions list', () => {
   });
 
   it('asks again for a new Session, an archive, and a removal', () => {
-    const client = listWith([session('a', 1)], null, { archived: false });
-
     const asked = [
       { type: 'changed', session: session('new', 9) },
       { type: 'changed', session: session('a', 1, { archivedAt: 5 }) },
@@ -167,8 +173,89 @@ describe('applying a live update to the loaded Sessions list', () => {
     ] as const;
 
     expect(
-      asked.map((update) => applySessionListUpdate(client, list, update)),
+      asked.map((update) => {
+        const client = listWith([session('a', 1)], null, { archived: false });
+
+        return applySessionListUpdate(client, list, update);
+      }),
     ).toEqual([true, true, true]);
+  });
+
+  it('makes no list request when an already-dropped archive is replayed beside an unrelated Plugin row', async () => {
+    const client = listWith([], null, { archived: false });
+
+    const ordinary: SessionListOutput = {
+      sessions: [session('plugin-row', 1)],
+      nextCursor: null,
+    };
+
+    const queryKey = trpc.session.list.queryKey({ sessionId: 'plugin-row' });
+    let reads = 0;
+    client.setQueryData(queryKey, ordinary);
+
+    const stop = new QueryObserver(client, {
+      queryKey,
+      staleTime: Infinity,
+      queryFn: async (): Promise<SessionListOutput> => {
+        reads += 1;
+
+        return ordinary;
+      },
+    }).subscribe(() => {});
+
+    try {
+      if (
+        applySessionListUpdate(client, list, {
+          type: 'changed',
+          session: session('archived', 2, { archivedAt: 5 }),
+        })
+      )
+        await refreshSessionList(client, list);
+
+      expect(reads).toBe(0);
+      expect(
+        client.getQueryData<InfiniteData<SessionListOutput>>(
+          keyFor({ archived: false }),
+        )?.pages[0]?.sessions,
+      ).toEqual([]);
+    } finally {
+      stop();
+    }
+  });
+
+  it('moves a restored Session back to the active list on its own Server', () => {
+    const row = session('restored', 1, { archivedAt: 5 });
+    const client = listWith([row], null, { archived: true });
+
+    const empty = {
+      pages: [{ sessions: [], nextCursor: null }],
+      pageParams: [null],
+    };
+
+    const activeKey = keyFor({ archived: false });
+    const archivedKey = keyFor({ archived: true });
+
+    const otherKey = proxyFor('laptop').session.list.infiniteQueryKey({
+      archived: false,
+    });
+
+    client.setQueryData(activeKey, empty);
+    client.setQueryData(otherKey, empty);
+
+    const active = { ...row, archivedAt: null };
+    expect(
+      applySessionListUpdate(client, list, {
+        type: 'changed',
+        session: active,
+      }),
+    ).toBe(true);
+
+    expect(
+      client.getQueryData<InfiniteData<SessionListOutput>>(activeKey)?.pages[0]
+        ?.sessions,
+    ).toEqual([active]);
+    expect(client.getQueryData(archivedKey)).toEqual(empty);
+    expect(client.getQueryData(otherKey)).toEqual(empty);
   });
 
   it('asks nothing for a row older than the last loaded page', () => {

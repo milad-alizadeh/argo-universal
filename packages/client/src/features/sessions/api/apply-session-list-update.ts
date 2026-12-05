@@ -13,6 +13,7 @@ import type {
 } from '@tanstack/react-query';
 import { z } from 'zod';
 import { createCoalescedRefetch } from './coalesced-refetch';
+import { withoutSessionRows } from './drop-session-list-rows';
 import { refreshSessionList } from './refresh-session-list';
 
 type ListPages = InfiniteData<SessionListOutput, unknown>;
@@ -133,20 +134,21 @@ function applyToPages(
   const matching = matches(session, input);
 
   // A pending page may bring in a row that matched before the update.
-  if (!matching)
-    return shown || (fetching && matchesListScope(session, input))
-      ? 'asks'
-      : 'unaffected';
+  if (!matching && !shown)
+    return fetching && matchesListScope(session, input) ? 'asks' : 'unaffected';
 
-  const outcome = matchedOutcome(data, session, shown);
+  const outcome = matching ? matchedOutcome(data, session, shown) : 'asks';
 
-  if (outcome === 'asks' && input.cursor === undefined) {
+  if (outcome === 'asks' && (!matching || input.cursor === undefined)) {
     // An older in-flight read could otherwise replace the pages before the reconciliation runs.
     void client.cancelQueries(
       { queryKey: query.queryKey, exact: true },
       { revert: true },
     );
-    client.setQueryData(query.queryKey, inserted(data, session));
+    client.setQueryData(
+      query.queryKey,
+      matching ? inserted(data, session) : removed(data, session.sessionId),
+    );
   }
 
   if (outcome === 'placed')
@@ -154,6 +156,15 @@ function applyToPages(
 
   // Even for an older row, a pending page may answer from before the update.
   return fetching ? 'asks' : outcome;
+}
+
+function removed(data: ListPages, sessionId: string): ListPages {
+  const gone = new Set([sessionId]);
+
+  return {
+    ...data,
+    pages: data.pages.map((page) => withoutSessionRows(page, gone)),
+  };
 }
 
 function matchedOutcome(

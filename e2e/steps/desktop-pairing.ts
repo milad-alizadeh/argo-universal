@@ -5,11 +5,8 @@ import { expect } from '../fixtures';
 import { addressBeyondLoopback } from '../network-probe';
 import { startOwnServer } from '../own-server';
 import { connectOwner, type Owner, watchForDevice } from '../owner';
-import { readAgent } from './agents';
 import { test as base } from './fixtures';
 import { agentId } from './scenario-agents';
-import { expectScheduleChoices } from './schedule-context';
-import { firstProjectId, seedSession } from './seed-session';
 import { openSession } from './session-switching';
 
 type PairingTarget = {
@@ -243,28 +240,6 @@ async function showServer(page: Page, detail: string): Promise<void> {
   await expect(page).toHaveURL(sessionsUrl);
 }
 
-When(
-  'I open a Session named {string} on the second Server',
-  async ({ page, pairingTarget }, title: string) => {
-    const httpUrl = `http://127.0.0.1:${pairingTarget.port}`;
-    const projectId = await firstProjectId(page, httpUrl);
-    const { id: agent } = await readAgent(page, httpUrl, 1);
-
-    await seedSession(page, httpUrl, { projectId, agent, title });
-    await openInTab(page, title, false);
-  },
-);
-
-Then(
-  'the form uses {string} and Agent {int} from the second Server',
-  async ({ page, pairingTarget }, project: string, ordinal: number) => {
-    const httpUrl = `http://127.0.0.1:${pairingTarget.port}`;
-    const agent = await readAgent(page, httpUrl, ordinal);
-
-    await expectScheduleChoices(page, project, agent.name);
-  },
-);
-
 // A Session the second Server's owner started there, before this App pairs with it.
 Given(
   'a second Server with a Session named {string}',
@@ -308,7 +283,7 @@ const serverTab = (page: Page, own: boolean): Locator =>
     ? page.getByRole('tab', { name: thisComputer })
     : page.getByRole('tab').filter({ hasNotText: thisComputer });
 
-async function openInTab(
+export async function openInTab(
   page: Page,
   title: string,
   own: boolean,
