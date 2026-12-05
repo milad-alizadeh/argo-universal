@@ -1,7 +1,8 @@
 import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
+import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { ReactElement } from 'react';
-import { expect, fn, screen } from 'storybook/test';
+import { expect, fn, screen, within } from 'storybook/test';
 import type { SessionSimulator } from './simulator-types';
 import { SimulatorView } from './simulator-view';
 import {
@@ -11,6 +12,7 @@ import {
   oneApp,
   metroFailed,
   personInControl,
+  poolLeases,
   placeholderSkin,
   reconnectingLong,
   startingNative,
@@ -103,6 +105,84 @@ export const NamesTheSimulatorModelAndIOSVersionInThePicker: Story = {
     await expect(
       screen.getByRole('menuitemradio', { name: customTitle, checked: true }),
     ).toBeVisible();
+  },
+};
+
+// Opens the Device menu and returns its rows in the order they are drawn.
+async function openDeviceRows(
+  canvas: Parameters<NonNullable<Story['play']>>[0]['canvas'],
+  userEvent: Parameters<NonNullable<Story['play']>>[0]['userEvent'],
+): Promise<HTMLElement[]> {
+  await userEvent.click(canvas.getByRole('button', { name: /^Device$/u }));
+  await settleOverlays(
+    await screen.findByRole('menuitemradio', { checked: true }),
+  );
+
+  return screen.getAllByRole('menuitemradio');
+}
+
+const mark = (row: HTMLElement): string => row.textContent ?? '';
+
+// The row at an index, which the fixture guarantees.
+function at<Item>(items: readonly Item[], index: number): Item {
+  const item = items[index];
+
+  if (item === undefined)
+    throw new Error(`Recorded catalog needs row ${index}`);
+
+  return item;
+}
+
+const poolPlay: Story['play'] = async ({ canvas, userEvent }) => {
+  const rows = await openDeviceRows(canvas, userEvent);
+  const mine = at(rows, 0);
+  const tops = rows.map((row) => row.getBoundingClientRect().top);
+
+  // This Checkout's device first, then another Checkout's, then the devices nobody holds.
+  await expect(mark(mine)).toContain('Fix onboarding carousel dots');
+  await expect(mark(at(rows, 1))).toContain('Add Android Maestro flow');
+  await expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  await expect(mark(at(rows, rows.length - 1))).toContain(
+    'iPhone 17 · iOS 27.1',
+  );
+
+  // One hairline between the held devices and the rest.
+  const separators = screen.getAllByRole('separator');
+  await expect(separators).toHaveLength(1);
+  await expect(at(separators, 0).getBoundingClientRect().top).toBeGreaterThan(
+    at(rows, 2).getBoundingClientRect().top,
+  );
+
+  // Every row stays inside the menu and its text is cut or wrapped, not pushed out.
+  const menu = screen.getByRole('menu').getBoundingClientRect();
+  await expect(menu.left).toBeGreaterThanOrEqual(0);
+  await expect(menu.right).toBeLessThanOrEqual(window.innerWidth);
+
+  for (const row of rows) {
+    const box = row.getBoundingClientRect();
+    await expect(box.left).toBeGreaterThanOrEqual(menu.left);
+    await expect(box.right).toBeLessThanOrEqual(menu.right);
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  }
+
+  // A held row is two lines of text: its detail sits under its title.
+  const title = within(mine).getByText('Fix onboarding carousel dots');
+  const detail = within(mine).getByText(/^In use now · /u);
+  await expect(detail.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    title.getBoundingClientRect().bottom,
+  );
+};
+
+export const MarksWhoHoldsEachPoolDevice: Story = {
+  args: { simulator: { ...simulator, status: poolLeases } },
+  play: poolPlay,
+};
+
+export const KeepsPoolDeviceRowsInsideTheMenuOnAPhone: Story = {
+  args: { compact: true, simulator: { ...simulator, status: poolLeases } },
+  play: async (context) => {
+    await settleLayout(300);
+    await poolPlay?.(context);
   },
 };
 

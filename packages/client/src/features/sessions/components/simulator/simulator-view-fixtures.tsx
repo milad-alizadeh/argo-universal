@@ -50,6 +50,40 @@ const ipadMini: SimulatorDevice = {
   iosVersion: '27.2',
 };
 
+// Pool devices (ADR-0074): one this Checkout leases, one another Session's, a spare, and the person's own iPhone above.
+const poolDevice = (
+  n: number,
+  use: NonNullable<SimulatorDevice['use']>,
+): SimulatorDevice => ({
+  udid: `argo-pool-${n}`,
+  name: `Argo Pool ${n}`,
+  modelName: 'iPhone 17 Pro',
+  family: 'iphone',
+  booted: use.kind === 'leased',
+  iosVersion: '27.2',
+  use,
+});
+
+const leasedBy = (
+  session: string | null,
+  checkout: string,
+  current: boolean,
+): NonNullable<SimulatorDevice['use']> => ({
+  kind: 'leased',
+  project: 'Argo',
+  session,
+  checkout,
+  current,
+});
+
+const poolDevices = [
+  iphone17,
+  poolDevice(2, leasedBy('Add Android Maestro flow', 'calm-harbor', false)),
+  poolDevice(1, leasedBy('Fix onboarding carousel dots', 'rapid-tundra', true)),
+  poolDevice(3, { kind: 'spare' }),
+  poolDevice(4, leasedBy(null, 'quiet-quartz', false)),
+];
+
 const devices = [iphone17Pro, iphone17, iphone17ProMax, ipadPro13, ipadMini];
 
 // The app on the device, drawn as a still: the preview's live picture is a slot.
@@ -72,6 +106,12 @@ const live: SimulatorStatus = {
   appRun: 'expo',
   phase: { kind: 'live' },
   control: 'agent',
+};
+
+export const poolLeases: SimulatorStatus = {
+  ...live,
+  devices: poolDevices,
+  selected: 'argo-pool-1',
 };
 
 export const agentDriving: SimulatorStatus = live;

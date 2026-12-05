@@ -8,6 +8,7 @@ import {
   AppScreen,
   agentDriving,
   oneApp,
+  poolLeases,
   installedBuild,
   metroFailed,
   metroStopped,
@@ -77,6 +78,8 @@ export const InstalledBuild: Story = {
   args: withStatus(installedBuild),
 };
 
+export const PoolLeases: Story = { args: withStatus(poolLeases) };
+
 export const Tablet: Story = { args: withStatus(tablet) };
 
 export const Starting: Story = { args: withStatus(startingNative) };
@@ -101,6 +104,10 @@ export const LiveMetroStopped: Story = {
 
 export const LiveMetroCrashed: Story = {
   args: { simulator: { ...simulator, ...liveMetroCrashed } },
+};
+
+export const PhonePoolLeases: Story = {
+  args: { compact: true, ...withStatus(poolLeases) },
 };
 
 export const PhoneAgentDriving: Story = { args: { compact: true } };

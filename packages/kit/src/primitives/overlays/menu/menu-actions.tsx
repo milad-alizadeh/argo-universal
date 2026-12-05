@@ -132,7 +132,9 @@ function MenuActionItem({ action }: { action: MenuAction }): React.JSX.Element {
     <TextClassContext.Provider value={menuTextClass(action.tone)}>
       <RadixMenu.Item {...actionItemProps(action)}>
         <View {...actionRow(action)}>
-          <ChoiceCheck selected={action.selected} />
+          {!action.iconInCheckPlace && (
+            <ChoiceCheck selected={action.selected} />
+          )}
           <MenuActionLabel {...action} />
         </View>
       </RadixMenu.Item>
