@@ -43,10 +43,10 @@ export function useAppNotifications(): DeviceNotifications | null {
   };
 
   return {
-    enabled,
-    permission,
-    busy,
-    choose,
-    desktopDelivery: enabled === true && permission === 'Allowed',
+    settings: { enabled, permission, busy, choose },
+    delivery:
+      enabled === true && permission === 'Allowed'
+        ? { kind: 'desktop' }
+        : { kind: 'idle' },
   };
 }

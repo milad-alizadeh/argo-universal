@@ -4,7 +4,8 @@ import type * as React from 'react';
 import { useDeviceNotifications } from '#features/notifications';
 
 export function NotificationsDetailScreen(): React.JSX.Element {
-  const settings = useDeviceNotifications();
+  const device = useDeviceNotifications();
+  const settings = device?.settings;
 
   return (
     <Screen title="Notifications">
@@ -22,7 +23,7 @@ export function NotificationsDetailScreen(): React.JSX.Element {
             title="System permission"
             value={settings?.permission ?? 'Unavailable'}
           />
-          {settings?.pushUnavailable && (
+          {device?.delivery.kind === 'push-unavailable' && (
             <FieldGroup.Value title="Push delivery" value="Unavailable" />
           )}
           {settings?.openSystemSettings &&

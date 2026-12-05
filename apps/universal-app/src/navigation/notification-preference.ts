@@ -1,34 +1,28 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  notificationPreference,
+  type PreferenceStore,
+  saveNotificationPreference,
+} from './notification-preference-query';
 
-const preferenceKey = 'device-system-notifications';
+const storageKey = 'device-system-notifications';
 
+const deviceStore: PreferenceStore = {
+  read: () => AsyncStorage.getItem(storageKey),
+  write: (value) => AsyncStorage.setItem(storageKey, value),
+};
+
+// Undefined until the stored choice has been read.
 export function useNotificationPreference(): readonly [
   boolean | undefined,
   (enabled: boolean) => void,
 ] {
-  const [enabled, setEnabled] = useState<boolean>();
+  const client = useQueryClient();
+  const { data } = useQuery(notificationPreference(deviceStore));
 
-  useEffect(() => {
-    let current = true;
-    void AsyncStorage.getItem(preferenceKey).then(
-      (stored) => {
-        if (current) setEnabled(stored === 'true');
-      },
-      () => {
-        if (current) setEnabled(false);
-      },
-    );
-
-    return (): void => {
-      current = false;
-    };
-  }, []);
-
-  const choose = useCallback((next: boolean): void => {
-    setEnabled(next);
-    void AsyncStorage.setItem(preferenceKey, String(next)).catch(() => {});
-  }, []);
-
-  return [enabled, choose];
+  return [
+    data,
+    (enabled) => saveNotificationPreference(client, deviceStore, enabled),
+  ];
 }

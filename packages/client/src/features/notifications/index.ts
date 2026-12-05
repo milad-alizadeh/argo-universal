@@ -13,6 +13,8 @@ export {
 
 export {
   type DeviceNotifications,
+  type NotificationDelivery,
+  type NotificationSettings,
   DeviceNotificationsContext,
   type SystemNotificationPermission,
   useDeviceNotifications,

@@ -2,6 +2,8 @@ export {
   type DeviceNotifications,
   DeviceNotificationsContext,
   SessionBadge,
+  type NotificationDelivery,
+  type NotificationSettings,
   type SystemNotificationPermission,
   notificationSessionAt,
 } from './features/notifications';

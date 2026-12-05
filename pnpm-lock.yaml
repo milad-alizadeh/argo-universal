@@ -1076,6 +1076,9 @@ importers:
       '@storybook/react-native':
         specifier: 'catalog:'
         version: 10.6.0(01687a6909385bc926378548aa29267a)
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.104.1(react@19.3.0)
       burnt:
         specifier: 'catalog:'
         version: 0.13.0(@types/react@19.3.0)(expo@58.1.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)

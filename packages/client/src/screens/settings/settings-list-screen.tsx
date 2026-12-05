@@ -47,7 +47,7 @@ function useSettingsList(query?: string): SettingsListViewProps {
   const navigate = useNavigate();
   const theme = useThemeChoice();
   const notifications = useDeviceNotifications();
-  const deliverySetting = notifications?.enabled ? 'On' : 'Off';
+  const deliverySetting = notifications?.settings.enabled ? 'On' : 'Off';
 
   return {
     ...useServerCounts(),

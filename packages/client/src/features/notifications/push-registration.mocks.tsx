@@ -29,7 +29,10 @@ import {
   type ConnectionWatch,
   type Link,
 } from '../../../mocks/feed/connection-link';
-import { DeviceNotificationsContext } from './device-notifications';
+import {
+  type DeviceNotifications,
+  DeviceNotificationsContext,
+} from './device-notifications';
 import { usePushRegistration } from './use-push-registration';
 
 const ignore = (): void => {};
@@ -47,16 +50,16 @@ export function markAppCacheOffline(): () => void {
   return (): void => onlineManager.setOnline(wasOnline);
 }
 
-const device = {
-  desktopDelivery: false,
-  enabled: true,
-  permission: 'Allowed' as const,
-  busy: false,
-  choose: ignore,
-  pushToken: token,
+const device: DeviceNotifications = {
+  settings: {
+    enabled: true,
+    permission: 'Allowed',
+    busy: false,
+    choose: ignore,
+  },
+  delivery: { kind: 'push', token, badge: true },
   sessionBadge: {
-    platform: 'ios' as const,
-    allowed: true,
+    platform: 'ios',
     present: (): (() => void) => ignore,
   },
 };

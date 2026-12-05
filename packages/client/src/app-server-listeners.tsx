@@ -78,7 +78,7 @@ function Notifications({
 }): null {
   const device = useDeviceNotifications();
   usePushRegistration();
-  useNotifications(sessionId, navigate, device?.desktopDelivery ?? false);
+  useNotifications(sessionId, navigate, device?.delivery.kind === 'desktop');
 
   return null;
 }

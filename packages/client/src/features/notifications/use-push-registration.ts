@@ -16,7 +16,8 @@ const permanentCodes = new Set([
 ]);
 
 export function usePushRegistration(): void {
-  const token = useDeviceNotifications()?.pushToken;
+  const delivery = useDeviceNotifications()?.delivery;
+  const token = delivery?.kind === 'push' ? delivery.token : undefined;
   const badgeEnabled = useServerBadge();
   const state = useConnectionState();
   const { id } = useServerScope();
