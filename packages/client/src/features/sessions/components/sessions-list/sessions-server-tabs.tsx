@@ -33,6 +33,7 @@ import { ServerTabArea, ServerTabScene } from './sessions-server-tab-layout';
 interface SessionServerTab {
   id: string;
   name: string;
+  needsAttention?: boolean;
 }
 
 export interface SessionsServerFilter {
@@ -147,6 +148,7 @@ const serverTabBar = (props: MaterialTopTabBarProps): ReactElement => (
 function tabOptions(
   name: string,
   state: AppServerState,
+  needsAttention: boolean,
 ): MaterialTopTabNavigationOptions {
   return {
     title: name,
@@ -157,7 +159,11 @@ function tabOptions(
     tabBarItemStyle: { width: 'auto' },
     tabBarStyle: { backgroundColor: 'transparent', elevation: 0 },
     sceneStyle: { backgroundColor: 'transparent' },
-    tabBarAccessibilityLabel: `${name}, ${serverStateLabel(state)}`,
+    tabBarAccessibilityLabel: [
+      name,
+      serverStateLabel(state),
+      ...(needsAttention ? ['Needs attention'] : []),
+    ].join(', '),
     tabBarLabel: ({ focused }) => (
       <View className="max-w-48 flex-row items-center gap-2">
         <StatusDot tone={serverStateTone(state)} />
@@ -171,6 +177,12 @@ function tabOptions(
             {name}
           </Text>
         </View>
+        {needsAttention && (
+          <View
+            testID="server-tab-attention"
+            className="size-2 shrink-0 rounded-full bg-blue-600 dark:bg-blue-300"
+          />
+        )}
       </View>
     ),
   };
@@ -187,10 +199,11 @@ function tabDescriptors({
   renderServer,
   selected,
 }: ServerTabsProps): ServerTabNavigation {
-  const pages = servers.map(({ id, name }) => ({
+  const pages = servers.map(({ id, name, needsAttention = false }) => ({
     key: routeKey(id),
     id,
     name,
+    needsAttention,
     state: states.get(id) ?? 'unreachable',
   }));
 
@@ -199,11 +212,11 @@ function tabDescriptors({
   /* SAFETY: Expo's tab view and bar read only route, options and render from each descriptor. */
   // oxlint-disable-next-line typescript/consistent-type-assertions
   const descriptors = Object.fromEntries(
-    pages.map(({ key, id, name, state }) => [
+    pages.map(({ key, id, name, state, needsAttention }) => [
       key,
       {
         route: { key: undefined, name: key },
-        options: tabOptions(name, state),
+        options: tabOptions(name, state, needsAttention),
         render: (): ReactElement => (
           <ServerTabScene selected={selected === id}>
             {renderServer(id)}

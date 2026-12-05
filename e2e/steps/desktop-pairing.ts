@@ -240,21 +240,63 @@ async function showServer(page: Page, detail: string): Promise<void> {
   await expect(page).toHaveURL(sessionsUrl);
 }
 
-// A Session the second Server's owner started there, before this App pairs with it.
+async function startServerSession(
+  owner: Owner,
+  title: string,
+): Promise<string> {
+  const [project] = await owner.client.project.list.query({});
+
+  if (!project) throw new Error('The Server has no Project');
+
+  const { sessionId } = await owner.client.session.new.mutate({
+    projectId: project.id,
+    agent: agentId(1),
+    checkout: { type: 'main' },
+    configOptions: [],
+    prompt: [{ type: 'text', text: title }],
+  });
+
+  return sessionId;
+}
+
+async function startUnread(owner: Owner, title: string): Promise<void> {
+  const sessionId = await startServerSession(owner, title);
+
+  await expect
+    .poll(async () => {
+      const { sessions } = await owner.client.session.list.query({
+        archived: false,
+      });
+
+      return sessions.find((session) => session.sessionId === sessionId)
+        ?.status;
+    })
+    .toBe('unread');
+}
+
 Given(
   'a second Server with a Session named {string}',
   async ({ pairingTarget: { owner } }, title: string) => {
-    const [project] = await owner.client.project.list.query({});
+    await startServerSession(owner, title);
+  },
+);
 
-    if (!project) throw new Error('The second Server has no Project');
+// Leave the Feed closed so a Turn can end Unread on either Server.
+Given(
+  'a second Server with an Unread Session named {string}',
+  async ({ pairingTarget: { owner } }, title: string) =>
+    startUnread(owner, title),
+);
 
-    await owner.client.session.new.mutate({
-      projectId: project.id,
-      agent: agentId(1),
-      checkout: { type: 'main' },
-      configOptions: [],
-      prompt: [{ type: 'text', text: title }],
-    });
+Given(
+  'an Unread Session named {string} on This computer',
+  async ({ app }, title: string) => {
+    const owner = connectOwner(app.httpUrl.replace(/^http/, 'ws'));
+    try {
+      await startUnread(owner, title);
+    } finally {
+      owner.close();
+    }
   },
 );
 
@@ -282,6 +324,48 @@ const serverTab = (page: Page, own: boolean): Locator =>
   own
     ? page.getByRole('tab', { name: thisComputer })
     : page.getByRole('tab').filter({ hasNotText: thisComputer });
+
+Then(
+  'This computer is selected and only the second Server tab shows attention',
+  async ({ page }) => {
+    const own = serverTab(page, true);
+    const paired = serverTab(page, false);
+    await expect(own).toHaveAttribute('aria-selected', 'true');
+    await expect(own).toHaveAccessibleName('This computer, Connected');
+    await expect(paired).toHaveAccessibleName(/, Connected, Needs attention$/);
+    await expect(
+      paired.getByTestId('server-tab-attention').first(),
+    ).toBeVisible();
+    await expect(own.getByTestId('server-tab-attention')).toHaveCount(0);
+  },
+);
+
+const checkSessionsRail = (page: Page, total: number): Promise<void> =>
+  expect(
+    page.getByLabel(
+      total === 1
+        ? '1 Session needs attention'
+        : `${total} Sessions need attention`,
+      { exact: true },
+    ),
+  ).toHaveText(String(total));
+
+Then(
+  'the Sessions rail totals {int} across Servers',
+  async ({ page }, total: number) => checkSessionsRail(page, total),
+);
+
+Then(
+  'the Sessions rail totals {int} across Servers with either tab selected',
+  async ({ page }, total: number) => {
+    for (const own of [true, false]) {
+      const tab = serverTab(page, own);
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await checkSessionsRail(page, total);
+    }
+  },
+);
 
 async function openInTab(
   page: Page,

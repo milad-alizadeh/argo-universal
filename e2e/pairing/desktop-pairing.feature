@@ -55,6 +55,21 @@ Feature: Desktop pairing
       | go Back | Plan the release   | Check the Mac mini | This computer     |
       | reload  | Check the Mac mini | Plan the release   | the second Server |
 
+  Scenario: A connected Server tab shows attention while another tab is selected
+    Given a second Server with an Unread Session named "Remote completion"
+    When I pair with the second Server from the desktop Servers page
+    And I show This computer's Sessions from its Server page
+    Then This computer is selected and only the second Server tab shows attention
+    And the Sessions rail totals 1 across Servers
+
+  Scenario: The Sessions rail totals Unread Sessions on both Servers
+    Given a second Server with an Unread Session named "Remote completion"
+    And an Unread Session named "Local completion" on This computer
+    When I pair with the second Server from the desktop Servers page
+    Then the Sessions rail totals 2 across Servers with either tab selected
+    When I reload in the desktop window
+    Then the Sessions rail totals 2 across Servers with either tab selected
+
   Scenario: Opening a Started Session from the Feed reaches its paired Server
     Given Agent 1 delegates to a paired Server
     When I pair with the second Server from the desktop Servers page

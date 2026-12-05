@@ -1,5 +1,5 @@
-import type { SessionCounts } from '@repo/contracts';
 import type { BadgeCount } from '@repo/kit/badge-count';
+import type { SessionAttention } from '#features/notifications';
 import type { Section } from '../../../lib/product/navigation/sections';
 
 function badgeLabel(attentionCount: number): string {
@@ -7,11 +7,6 @@ function badgeLabel(attentionCount: number): string {
 
   return `${attentionCount} ${sessions} attention`;
 }
-
-export type AttentionCounts = Pick<
-  SessionCounts,
-  'attention' | 'scheduledAttention'
->;
 
 // A section's badge for the Sessions it lists that need input or are Unread.
 export function attentionBadge(attentionCount: number): BadgeCount {
@@ -21,7 +16,7 @@ export function attentionBadge(attentionCount: number): BadgeCount {
 // Each Session counts where it is listed: a task's Sessions in Scheduled, every other in Sessions; other sections show none.
 export function sectionAttentionCount(
   section: Section,
-  { attention, scheduledAttention }: AttentionCounts,
+  { attention, scheduledAttention }: SessionAttention,
 ): number {
   if (section === 'sessions') return attention - scheduledAttention;
 
