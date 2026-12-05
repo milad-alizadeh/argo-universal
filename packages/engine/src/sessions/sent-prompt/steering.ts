@@ -1,6 +1,9 @@
-import type { SentPromptSender, QueuedPrompt } from '@repo/contracts';
+import {
+  startsOwnTurn,
+  type SentPromptSender,
+  type QueuedPrompt,
+} from '@repo/contracts';
 import { promptMessageId } from '../../feed';
-import { startsOwnTurn } from '../prompt-authorization';
 import type { PromptSend } from '../prompt-sender';
 import { steeredMessageId, steerQueuedPrompt } from '../queue-steering';
 import type { SessionContext } from '../session-context';

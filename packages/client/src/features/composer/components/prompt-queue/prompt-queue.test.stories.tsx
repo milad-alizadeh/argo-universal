@@ -4,7 +4,10 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { ReactElement } from 'react';
 import { expect, fn, waitFor } from 'storybook/test';
 import { PromptQueue } from './prompt-queue';
-import { queuedPrompts } from './prompt-queue-fixtures';
+import {
+  queuedPrompts,
+  steerableWithDelegatedResult,
+} from './prompt-queue-fixtures';
 import { QueueComposerExample } from './queue-composer.mocks';
 
 const meta = {
@@ -159,6 +162,17 @@ export const UnsupportedAgentHasNoSteer: Story = {
   play: async ({ canvas }) => {
     await canvas.findByText(firstPrompt);
     await expect(canvas.queryByRole('button', { name: 'Steer' })).toBeNull();
+  },
+};
+
+// A delegated result must start its own Turn, so only the person's Prompt offers Steer.
+export const SteerIsOfferedOnlyWhereItWorks: Story = {
+  args: steerableWithDelegatedResult,
+  play: async ({ canvas }) => {
+    await canvas.findAllByRole('group');
+    await expect(canvas.getAllByRole('button', { name: 'Steer' })).toHaveLength(
+      1,
+    );
   },
 };
 

@@ -104,3 +104,19 @@ export const delegatedResults: Omit<PromptQueueProps, 'command'> = {
   },
   holds: [],
 };
+
+// Steer is offered on the person's Prompt and not on a delegated result, which starts its own Turn.
+export const steerableWithDelegatedResult: Omit<PromptQueueProps, 'command'> = {
+  ...steerablePrompts,
+  queue: {
+    items: [
+      first,
+      delegatedResult(
+        'spec',
+        'Spec review',
+        'The change matches the issue. No findings.',
+      ),
+    ],
+    pauseReason: null,
+  },
+};
