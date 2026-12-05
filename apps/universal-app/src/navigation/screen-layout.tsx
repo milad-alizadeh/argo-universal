@@ -13,6 +13,7 @@ import { ReturnToOrigin } from './return-destination';
 import { keepsSessionPage } from './session-page-kept';
 
 type ScreenLayout = NonNullable<ComponentProps<typeof Stack>['screenLayout']>;
+
 type ScreenLayoutProps = Parameters<ScreenLayout>[0];
 
 interface BannerProps {
@@ -62,6 +63,7 @@ function PageVisibility({
 }>): React.JSX.Element {
   const backdrop = use(SectionBackdropVisibility);
   const top = useStackTopPage(routeKey);
+
   const kept = useNavigationState((state) =>
     keepsSessionPage(state.routes, routeKey),
   );
@@ -77,12 +79,16 @@ function PageVisibility({
   );
 }
 
+interface PagePolicy {
+  allServers: boolean;
+  hideOlderPages: boolean;
+  bounded: boolean;
+}
+
 // The screen keeps its place in the tree at every width.
 function layout(
   { children, options, route }: ScreenLayoutProps,
-  allServers: boolean,
-  hideOlderPages: boolean,
-  bounded: boolean,
+  { allServers, hideOlderPages, bounded }: PagePolicy,
 ): React.JSX.Element {
   return (
     <PageVisibility
@@ -104,23 +110,26 @@ function layout(
 }
 
 export const screenLayout: ScreenLayout = (props) =>
-  layout(props, false, false, false);
+  layout(props, { allServers: false, hideOlderPages: false, bounded: false });
 
 // A wide window draws only the shown Sessions page and the one Back returns to; deeper pages remount when reached.
 function SessionsScreen(props: ScreenLayoutProps): React.JSX.Element {
   const bounded = useWide() && props.route.name === '[id]';
 
-  return layout(
-    props,
-    props.route.name === 'index',
-    Platform.OS === 'web',
+  return layout(props, {
+    allServers: props.route.name === 'index',
+    hideOlderPages: true,
     bounded,
-  );
+  });
 }
 
 export const sessionsScreenLayout: ScreenLayout = (props) =>
   Platform.OS === 'web' ? (
     <SessionsScreen {...props} />
   ) : (
-    layout(props, props.route.name === 'index', false, false)
+    layout(props, {
+      allServers: props.route.name === 'index',
+      hideOlderPages: false,
+      bounded: false,
+    })
   );

@@ -71,7 +71,7 @@ Feature: Desktop pairing
     And a second Server with a Session named "Check the Mac mini"
     When I pair with the second Server from the desktop Servers page
     And I show This computer's Sessions from its Server page
-    And I switch Servers 8 times between "Plan the release" and "Check the Mac mini"
+    And I switch Servers 8 times between "Plan the release and Check the Mac mini"
     Then at most 2 Feeds are mounted
 
   Scenario: Back reaches each Session after its page was let go
@@ -79,7 +79,7 @@ Feature: Desktop pairing
     And a second Server with a Session named "Check the Mac mini"
     When I pair with the second Server from the desktop Servers page
     And I show This computer's Sessions from its Server page
-    And I switch Servers 8 times between "Plan the release" and "Check the Mac mini"
+    And I switch Servers 8 times between "Plan the release and Check the Mac mini"
     And I go Back in the desktop window
     Then the Feed shows "Plan the release" instead of "Check the Mac mini"
     When I go Back in the desktop window
