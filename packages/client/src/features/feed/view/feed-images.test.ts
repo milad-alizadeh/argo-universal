@@ -67,7 +67,10 @@ const items: FeedViewItem[] = [
 
 it('lists every image the Feed holds once, in Feed order, keyed by its row and place', () => {
   expect(
-    feedImages(items).map(({ key, image }) => [key, image.blob.blobId]),
+    feedImages(items).map((page) => [
+      page.key,
+      'image' in page ? page.image.blob.blobId : undefined,
+    ]),
   ).toEqual([
     ['prompt:1', 'b1'],
     ['answer:0', 'b2'],
@@ -81,7 +84,11 @@ it('lists every image the Feed holds once, in Feed order, keyed by its row and p
 });
 
 it('names a read image after its file', () => {
-  expect(feedImages(items).map(({ image }) => image.name)).toEqual([
+  expect(
+    feedImages(items).map((page) =>
+      'image' in page ? page.image.name : undefined,
+    ),
+  ).toEqual([
     undefined,
     undefined,
     undefined,
@@ -140,4 +147,29 @@ it('pages through the open image alone once the Feed no longer holds it', () => 
   const open = { key: 'gone:0', image: image('gone') };
 
   expect(imagePages(items, open)).toEqual({ images: [open], index: 0 });
+});
+
+it('pages through the images an Agent message names, among the ones attached', () => {
+  const named: FeedViewItem = {
+    type: 'row',
+    row: {
+      ...answer,
+      id: 'named',
+      state: 'settled',
+      content: [
+        image('n1'),
+        { type: 'text', text: 'See ![shot](/x/shot.png) here' },
+      ],
+    },
+  };
+
+  expect(
+    feedImages([named]).map((page) => [
+      page.key,
+      'source' in page ? page.source.name : 'attached',
+    ]),
+  ).toEqual([
+    ['named:0', 'attached'],
+    ['named:local-image:/x/shot.png', 'shot'],
+  ]);
 });

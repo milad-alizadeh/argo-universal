@@ -1,12 +1,12 @@
 import type { ImageUrl } from '../hooks/use-blob-uri';
 import type { ImagePages } from '../view/feed-images';
 import type { LabelledImage } from '../view/image-label';
-import type { KeyedImage } from '../view/keyed-image';
+import type { PageImage } from '../view/keyed-image';
 
 // The images an open image swipes between; it tells the Feed which one a swipe settles on.
 export interface OpenImagePages extends ImagePages {
   imageUrl: ImageUrl;
-  onSwipe: (image: KeyedImage) => void;
+  onSwipe: (image: PageImage) => void;
 }
 
 export interface OpenImageProps {

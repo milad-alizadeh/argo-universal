@@ -1,4 +1,3 @@
-import type { ImageContent } from '@repo/contracts';
 import { Dialog, DialogContent } from '@repo/kit/primitives/overlays/dialog';
 import type * as React from 'react';
 import { useEffect, useRef } from 'react';
@@ -9,10 +8,11 @@ import {
   type ListRenderItem,
   View,
 } from 'react-native';
-import { type ImageUrl, useBlobUri } from '../hooks/use-blob-uri';
+import type { ImageUrl } from '../hooks/use-blob-uri';
 import { useOpenImageStyle } from '../hooks/use-open-image-style';
+import { usePageUri } from '../hooks/use-page-uri';
 import { imageLabel, type LabelledImage } from '../view/image-label';
-import type { KeyedImage } from '../view/keyed-image';
+import { type PageImage, pageImage } from '../view/keyed-image';
 import type { OpenImagePages, OpenImageProps } from './open-image-props';
 
 const labelOf = (image: LabelledImage): string => imageLabel(image) ?? 'Image';
@@ -58,25 +58,25 @@ interface ImageStripProps extends OpenImagePages {
   frame: Frame;
 }
 
-const keyOf = (page: KeyedImage): string => page.key;
+const keyOf = (page: PageImage): string => page.key;
 
-type Settle = NonNullable<FlatListProps<KeyedImage>['onViewableItemsChanged']>;
+type Settle = NonNullable<FlatListProps<PageImage>['onViewableItemsChanged']>;
 
 // A page counts as shown once the scroll has snapped it whole into the frame.
 const snapped = { itemVisiblePercentThreshold: 100 };
 
 interface StripPlace {
-  list: React.RefObject<FlatList<KeyedImage> | null>;
+  list: React.RefObject<FlatList<PageImage> | null>;
   settle: Settle;
 }
 
 // A settled scroll tells the Feed which image it shows; a key that moves the shown image scrolls the strip there.
 function useStripPlace(
-  images: readonly KeyedImage[],
+  images: readonly PageImage[],
   index: number,
-  onSwipe: (image: KeyedImage) => void,
+  onSwipe: (image: PageImage) => void,
 ): StripPlace {
-  const list = useRef<FlatList<KeyedImage>>(null);
+  const list = useRef<FlatList<PageImage>>(null);
   // The page the strip last settled on or was sent to.
   const settledAt = useRef(index);
 
@@ -115,9 +115,9 @@ function ImageStrip({
   const width = Math.round(frame.width);
   const page = { width, height: Math.round(width / frame.aspectRatio) };
 
-  const renderItem: ListRenderItem<KeyedImage> = ({ item, index: at }) => (
+  const renderItem: ListRenderItem<PageImage> = ({ item, index: at }) => (
     <StripPage
-      image={item.image}
+      page={item}
       imageUrl={imageUrl}
       shown={at === index}
       size={page}
@@ -149,7 +149,7 @@ function ImageStrip({
 }
 
 interface StripPageProps {
-  image: ImageContent;
+  page: PageImage;
   imageUrl: ImageUrl;
   shown: boolean;
   size: { width: number; height: number };
@@ -157,19 +157,19 @@ interface StripPageProps {
 
 // The pages beside the shown one are hidden from screen readers, so the dialog names only the image it shows.
 function StripPage({
-  image,
+  page,
   imageUrl,
   shown,
   size,
 }: StripPageProps): React.JSX.Element {
-  const uri = useBlobUri(imageUrl, image);
+  const uri = usePageUri(imageUrl, page);
 
   return (
     <View aria-hidden={!shown} style={size}>
       <Image
         source={{ uri }}
         resizeMode="contain"
-        accessibilityLabel={labelOf(image)}
+        accessibilityLabel={labelOf(pageImage(page))}
         style={size}
       />
     </View>
