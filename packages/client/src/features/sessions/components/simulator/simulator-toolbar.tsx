@@ -1,4 +1,3 @@
-import type { SimulatorDevice } from '@repo/contracts';
 import { Button } from '@repo/kit/primitives/actions/button';
 import { Text } from '@repo/kit/primitives/content/text';
 import {
@@ -8,35 +7,25 @@ import {
 } from '@repo/kit/primitives/overlays/menu';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
+import { deviceRows, deviceTitle } from './simulator-device-rows';
 import type { SessionSimulator } from './simulator-types';
 
-function deviceTitle({ name, modelName, iosVersion }: SimulatorDevice): string {
-  const title =
-    modelName && modelName !== name ? `${name} · ${modelName}` : name;
-
-  return iosVersion ? `${title} · iOS ${iosVersion}` : title;
-}
-
-// Booted devices come first, in the order the Server lists them.
 function deviceActions({
   status,
   onSelect,
 }: Pick<SessionSimulator, 'status' | 'onSelect'>): MenuAction[] {
-  return status.devices.map((device) => {
-    const label = deviceTitle(device);
-
-    return {
-      label,
-      icon: device.family === 'ipad' ? 'ipad' : 'phone',
-      selected: device.udid === status.selected,
-      content: (
-        <View className="flex-1">
-          <Text numberOfLines={1}>{label}</Text>
-        </View>
-      ),
-      onPress: () => onSelect(device.udid),
-    };
-  });
+  return deviceRows(status).map(({ id, label, family, selected }) => ({
+    id,
+    label,
+    icon: family === 'ipad' ? 'ipad' : 'phone',
+    selected,
+    content: (
+      <View className="flex-1">
+        <Text numberOfLines={1}>{label}</Text>
+      </View>
+    ),
+    onPress: () => onSelect(id),
+  }));
 }
 
 // The chip above the preview: iPhone and iPad together, booted first.
