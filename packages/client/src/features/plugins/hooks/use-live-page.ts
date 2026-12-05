@@ -2,12 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useReducer } from 'react';
 import { useConnectionState } from '#features/connection';
 import { useScreenFocused } from '#lib/product/navigation/navigation';
-import type {
-  KeptPage,
-  PageAddresses,
-  PageOpening,
-} from '../utils/page-addresses';
-import { isLive } from '../utils/page-answer';
+import type { PageAddresses, PageOpening } from '../utils/page-addresses';
 
 const counted = (round: number): number => round + 1;
 
@@ -19,9 +14,9 @@ const counted = (round: number): number => round + 1;
 export function useLivePage(
   addresses: PageAddresses,
   opening: PageOpening,
-  answer: KeptPage | undefined,
+  live: boolean,
 ): void {
-  const following = useFollowing(answer);
+  const following = useFollowing(live);
   const at = useOpening(opening);
   const { data: pageState } = useQuery(addresses.state(opening));
   const [round, again] = useReducer(counted, 0);
@@ -32,11 +27,11 @@ export function useLivePage(
   );
 }
 
-function useFollowing(answer: KeptPage | undefined): boolean {
+function useFollowing(live: boolean): boolean {
   const focused = useScreenFocused();
   const open = useConnectionState() === 'open';
 
-  return isLive(answer) && focused && open;
+  return live && focused && open;
 }
 
 // The opening as one value that changes only when the page it names does.

@@ -38,7 +38,11 @@ function foundationPorts(parts: Foundations): FoundationPorts {
     settings: async (pluginId, key) => parts.settings.read(pluginId, key),
     locate: locator(parts),
     // A dev build landing may come with a changed `plugin.json`.
-    rebuilt: () => parts.discovery.located.clear(),
+    rebuilt: (pluginId, initial) => {
+      parts.discovery.located.clear();
+
+      if (!initial) parts.listChanges.changed(pluginId);
+    },
   };
 }
 

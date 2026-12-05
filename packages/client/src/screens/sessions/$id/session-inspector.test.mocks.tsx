@@ -2,6 +2,7 @@ import { useState, type JSX } from 'react';
 import { View } from 'react-native';
 import { fn } from 'storybook/test';
 import { SubagentFeed, useSessionPanels } from '#features/sessions';
+import { useChangesStory } from '../../../features/changes/view/changes-story.mocks';
 import {
   sessionShells,
   runningShell,
@@ -13,7 +14,7 @@ import {
   runningSubagent,
   subagentNow,
 } from '../../../features/sessions/components/subagent-list/subagent-list.mocks';
-import { manyChanges, useMemoryChanges } from './session-changes.test.mocks';
+import { manyChanges } from './session-changes.test.mocks';
 import { SessionInspector } from './session-inspector';
 
 // Long real entry shapes with distinct identities exercise each section's scroll independently.
@@ -38,7 +39,7 @@ const inspectorShells = [
 export function OverflowingInspector(): JSX.Element {
   const panels = useSessionPanels(['changes', 'shells', 'subagents']);
   const [opened, setOpened] = useState(false);
-  const changes = useMemoryChanges(manyChanges);
+  const changes = useChangesStory(manyChanges);
   const [open, setOpen] = useState<string>();
 
   if (!opened) {

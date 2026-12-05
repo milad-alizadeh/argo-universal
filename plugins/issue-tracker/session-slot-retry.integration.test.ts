@@ -45,3 +45,42 @@ it('draws the Issue state once GitHub answers again after the first read failed'
     },
   ]);
 }, 20_000);
+
+it('retries a visible failed Issue read without refreshing the sidebar overview', async () => {
+  const { test, github } = await signedInRoot();
+  const bar = watch(test, barSlot);
+
+  const callsFor = (field: string): number =>
+    github.graphqlCalls().filter(({ body }) => body.includes(field)).length;
+
+  const issueField = 'issue(number:';
+
+  github.down(true, issueField);
+  await attach(test, 'attach');
+  await until(bar, (answer) => itemsOf(answer).length === 1);
+  await test.settled();
+
+  const issues = callsFor(issueField);
+  const overviews = callsFor('count0');
+
+  expect(issues).toBeGreaterThan(0);
+  expect(overviews).toBeGreaterThan(0);
+  github.down(false);
+
+  const recovered = until(bar, (answer) =>
+    JSON.stringify(itemsOf(answer)).includes('Open'),
+  ).then(itemsOf, () => []);
+
+  await test.clock.advance(5_001);
+  await test.settled();
+  await expect.poll(() => callsFor(issueField)).toBe(issues + 1);
+  expect(callsFor('count0')).toBe(overviews);
+  expect(await recovered).toMatchObject([
+    { text: '#42 · Open', tone: 'success' },
+  ]);
+
+  await test.clock.advance(15_000);
+  await test.settled();
+  expect(callsFor(issueField)).toBe(issues + 1);
+  expect(callsFor('count0')).toBe(overviews);
+}, 20_000);

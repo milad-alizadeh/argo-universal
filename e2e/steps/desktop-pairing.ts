@@ -283,7 +283,7 @@ const serverTab = (page: Page, own: boolean): Locator =>
     ? page.getByRole('tab', { name: thisComputer })
     : page.getByRole('tab').filter({ hasNotText: thisComputer });
 
-async function openInTab(
+export async function openInTab(
   page: Page,
   title: string,
   own: boolean,

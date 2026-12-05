@@ -191,3 +191,21 @@ it('does not draw an address again that is already kept when it is prefetched', 
 
   expect(cache.server.requests).toHaveLength(1);
 });
+
+it('exposes a cold draw failure and draws the tree when the Server recovers', async () => {
+  const cache = cacheOverMemory();
+  cache.server.failing = 'Plugin draw failed';
+  const screen = onScreen(cache, issues);
+
+  await settled();
+  expect(screen.error()?.message).toBe('Plugin draw failed');
+  expect(screen.answer()).toBeUndefined();
+
+  cache.server.failing = undefined;
+  cache.addresses.markStale({ pluginId: 'tracker' });
+
+  await settled();
+  expect(screen.error()).toBeNull();
+  expect(rowsOf(screen.answer())[0]?.props.title).toBe('Row 0');
+  screen.leave();
+});

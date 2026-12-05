@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PreviewUnavailable } from './preview-unavailable';
-import { PreviewFixture, guide, issueUrl } from './preview.mocks';
+import { PreviewFixture, guide, issueUrl, item } from './preview.mocks';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -68,4 +68,31 @@ describe('Link preview when a page gives no preview', () => {
       fault,
     );
   });
+});
+
+it('keeps the eight active reads shared without caching an overloaded request', async () => {
+  const fixture = new PreviewFixture();
+  const upstream = Promise.withResolvers<typeof item>();
+
+  fixture.github.mockReturnValue(upstream.promise);
+
+  const reads = Array.from({ length: 8 }, (_, index) =>
+    fixture.caller.get({ href: `${issueUrl}${index}` }),
+  );
+
+  await vi.waitFor(() => expect(fixture.github).toHaveBeenCalledTimes(8));
+
+  const same = fixture.caller.get({ href: `${issueUrl}0` });
+
+  expect(await fixture.caller.get({ href: issueUrl })).toBeNull();
+  expect(fixture.github).toHaveBeenCalledTimes(8);
+
+  upstream.resolve(item);
+
+  await expect(same).resolves.toMatchObject({ kind: 'issue' });
+  await Promise.all(reads);
+  expect(await fixture.caller.get({ href: issueUrl })).toMatchObject({
+    kind: 'issue',
+  });
+  expect(fixture.github).toHaveBeenCalledTimes(9);
 });

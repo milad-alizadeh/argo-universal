@@ -1,4 +1,4 @@
-import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
+import { PageFocusHook, usePageFocused } from '@repo/kit/use-shown-page';
 import { useWide } from '@repo/kit/use-wide/use-wide';
 import {
   type EffectCallback,
@@ -200,9 +200,6 @@ const useRouterLeaveGuard: LeaveGuard = (active, onBlocked) => {
 // Without the app's router, as in a story, nothing holds a page.
 const LeaveGuardContext = createContext<LeaveGuard>(noLeaveGuard);
 
-// Without the app's router, as in a story, every screen counts as focused.
-const ScreenFocusContext = createContext<() => boolean>(() => true);
-
 function useMountedEffect(effect: EffectCallback): void {
   useEffect(() => effect(), [effect]);
 }
@@ -225,18 +222,13 @@ export function NavigationProvider({
   leaveGuard = useRouterLeaveGuard,
 }: NavigationProviderProps): React.JSX.Element {
   return (
-    <ScreenFocusContext value={useIsFocused}>
+    <PageFocusHook value={useIsFocused}>
       <ScreenFocusEffectContext value={useFocusEffect}>
         <LeaveGuardContext value={leaveGuard}>{children}</LeaveGuardContext>
       </ScreenFocusEffectContext>
-    </ScreenFocusContext>
+    </PageFocusHook>
   );
 }
 
 // Read at the consuming screen, whose navigator retains it when another section opens.
-export function useScreenFocused(): boolean {
-  const focused = use(ScreenFocusContext)();
-  const visible = use(RetainedPageVisibility);
-
-  return focused && visible;
-}
+export const useScreenFocused = usePageFocused;

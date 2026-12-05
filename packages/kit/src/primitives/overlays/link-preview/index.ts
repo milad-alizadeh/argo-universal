@@ -5,6 +5,7 @@ export {
   LinkToneContext,
   type LinkMark,
   type LinkPreviewSource,
+  type LinkPreviewContentProps,
   type LiveLinkMarks,
 } from './link-preview-context';
 

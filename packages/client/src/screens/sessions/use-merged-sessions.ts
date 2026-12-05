@@ -161,6 +161,7 @@ function idsByServer(
 type Latest = MergedList & {
   servers: readonly ServerSessions[];
   allServers: readonly ServerSessions[];
+  reportsRows: boolean;
 };
 
 // Archives each Server's share of the ids on that Server.
@@ -198,7 +199,17 @@ async function refreshServers({ servers }: Latest): Promise<void> {
 }
 
 // The actions read the Servers as they are when called, so they keep one identity however often the Servers change.
-function useServerActions(latest: RefObject<Latest>): ServerActions {
+function useServerActions(
+  latest: RefObject<Latest>,
+  reportsRows: boolean,
+): ServerActions {
+  const drawnRows = useRef<readonly string[]>([]);
+
+  // The tab keeps its List mounted. Replay its last visible rows when selected again.
+  useLayoutEffect(() => {
+    if (reportsRows) rowsDrawnOnServers(drawnRows.current, latest.current);
+  }, [latest, reportsRows]);
+
   return useMemo(
     () => ({
       onLoadMore: () => loadMoreOnServers(latest.current),
@@ -210,9 +221,13 @@ function useServerActions(latest: RefObject<Latest>): ServerActions {
       },
       onArchive: (id) => archiveOnServers([id], latest.current),
       onArchiveMany: (ids) => archiveOnServers(ids, latest.current),
-      onRowsDrawn: (ids) => rowsDrawnOnServers(ids, latest.current),
+      onRowsDrawn: (ids) => {
+        drawnRows.current = ids;
+
+        if (latest.current.reportsRows) rowsDrawnOnServers(ids, latest.current);
+      },
     }),
-    [latest],
+    [latest, drawnRows],
   );
 }
 
@@ -223,17 +238,18 @@ function useServerActions(latest: RefObject<Latest>): ServerActions {
  */
 export function useMergedSessions(
   servers: readonly ServerSessions[],
-  allServers = servers,
+  allServers: readonly ServerSessions[],
+  reportsRows: boolean,
 ): MergedSessions & ServerActions & Pick<ServerSessions, 'plugins'> {
   const list = useMemo(() => merged(servers), [servers]);
 
-  const latest = useRef<Latest>({ ...list, servers, allServers });
+  const latest = useRef<Latest>({ ...list, servers, allServers, reportsRows });
 
   useLayoutEffect(() => {
-    latest.current = { ...list, servers, allServers };
+    latest.current = { ...list, servers, allServers, reportsRows };
   });
 
-  const actions = useServerActions(latest);
+  const actions = useServerActions(latest, reportsRows);
 
   const projects = usePartsMemo(
     servers,

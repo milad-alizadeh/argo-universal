@@ -1,5 +1,11 @@
-import { ExpoRoot, Stack, useLocalSearchParams } from 'expo-router';
+import {
+  ExpoRoot,
+  Stack,
+  useIsFocused,
+  useLocalSearchParams,
+} from 'expo-router';
 import { use, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { PageFocusHook } from '#kit/use-shown-page';
 import { Text } from '#primitives/content/text';
 import { ScreenNavigationEnabled } from '#primitives/scaffolds/screen';
 import { PushedScreenRoute } from '../pushed-screen/routes';
@@ -67,7 +73,11 @@ function NotFoundRoute(): React.JSX.Element {
 }
 
 function StackLayout(): React.JSX.Element {
-  return <Stack />;
+  return (
+    <PageFocusHook value={useIsFocused}>
+      <Stack />
+    </PageFocusHook>
+  );
 }
 
 type ExpoRootContext = React.ComponentProps<typeof ExpoRoot>['context'];

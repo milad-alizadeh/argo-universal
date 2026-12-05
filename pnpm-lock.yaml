@@ -1690,6 +1690,9 @@ importers:
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1
+      lru-cache:
+        specifier: 'catalog:'
+        version: 11.5.4
       marked:
         specifier: 'catalog:'
         version: 18.1.0

@@ -6,8 +6,7 @@ const terminalOutput = {
     'Sign in with your subscription.\r\n\r\n\u001b[32m› Continue in your browser\u001b[0m\r\n  Cancel\r\n\r\nUse ↑ / ↓ then Enter.',
 };
 
-const terminalIdle = { cursor: terminalOutput.cursor, output: '' };
-
 export const readTerminalFrame = async (
   cursor: number,
-): Promise<AgentAuthTerminalFrame> => (cursor ? terminalIdle : terminalOutput);
+): Promise<AgentAuthTerminalFrame> =>
+  cursor ? new Promise(() => {}) : terminalOutput;

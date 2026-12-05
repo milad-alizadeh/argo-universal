@@ -6,7 +6,7 @@ import { snapshotState, type SessionState } from './state';
 // The Live header reader's active Turn and Live header, with the Feed's revision.
 export type FeedSnapshot = Pick<
   SessionSnapshot,
-  'epoch' | 'maxRevision' | 'liveHeader' | 'activeTurnId'
+  'epoch' | 'maxRevision' | 'liveHeader' | 'activeTurnId' | 'checkoutRevision'
 > & { changes?: SessionSnapshot['changes'] };
 
 export type StoredSnapshot = Pick<
@@ -76,6 +76,7 @@ export function toSessionSnapshot(
     ...sessionFields(session),
     ...activeTurnFields(session, feed),
     changes: feed.changes ?? emptyChangesSummary,
+    checkoutRevision: feed.checkoutRevision,
     ...revisionFields(feed),
     shells: session ? liveShells(session) : stored.shells,
   };

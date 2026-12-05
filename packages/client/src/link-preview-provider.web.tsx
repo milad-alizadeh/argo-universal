@@ -1,82 +1,52 @@
 import type { LinkPreviewData } from '@repo/contracts';
-import type { AppRouter } from '@repo/engine/router';
 import {
+  LinkPreviewCard,
   LinkPreviewContext,
-  type LinkPreviewSource,
+  type LinkPreviewCardData,
+  type LinkPreviewContentProps,
 } from '@repo/kit/primitives/overlays/link-preview';
-import { LinkPreviewCard } from '@repo/kit/primitives/overlays/link-preview';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { TRPCClient } from '@trpc/client';
-import { useMemo, type ReactNode } from 'react';
-import { useBlobUrl, useTRPCClient } from '#features/connection';
-import { useServerScope } from '#lib/product/server-scope';
-import type { BlobUrl } from './features/connection/api/trpc/blob-url';
-import { linkPreviewData } from './lib/product/link-preview-data';
-import { serverKey } from './lib/product/server-key';
+import type { ReactNode } from 'react';
+import { useBlobUrl } from '#features/connection';
+import { useBlobRefUri, useLinkPreviewQuery } from '#features/feed';
+
+const source = { Content: ServerPreview };
 
 export function LinkPreviewProvider({
   children,
 }: {
   children: ReactNode;
 }): ReactNode {
-  const client = useTRPCClient();
-  const cache = useQueryClient();
-  const imageUrl = useBlobUrl();
-  const serverId = useServerScope().id;
-
-  const source = useMemo(
-    () => previewSource({ client, cache, imageUrl, serverId }),
-    [client, cache, imageUrl, serverId],
-  );
-
   return <LinkPreviewContext value={source}>{children}</LinkPreviewContext>;
 }
 
-interface PreviewSourceInputs {
-  client: TRPCClient<AppRouter>;
-  cache: QueryClient;
-  imageUrl: BlobUrl;
-  serverId: string;
+function ServerPreview({ href, children }: LinkPreviewContentProps): ReactNode {
+  const { data } = useLinkPreviewQuery(href);
+
+  return children(data ? <ServerPreviewCard data={data} /> : null);
 }
 
-function previewSource({
-  client,
-  cache,
-  imageUrl,
-  serverId,
-}: PreviewSourceInputs): LinkPreviewSource {
-  return {
-    load: async (href): Promise<ReactNode> => {
-      const data = await cache.fetchQuery(queryOptions(client, serverId, href));
+function ServerPreviewCard({ data }: { data: LinkPreviewData }): ReactNode {
+  const blobUrl = useBlobUrl();
 
-      return card(data, imageUrl);
-    },
-  };
-}
+  const image = useBlobRefUri(
+    blobUrl,
+    data.kind === 'web' ? data.image : undefined,
+  );
 
-function card(data: LinkPreviewData | null, imageUrl: BlobUrl): ReactNode {
-  return data ? (
-    <LinkPreviewCard data={linkPreviewData(data, imageUrl)} />
-  ) : null;
-}
+  const icon = useBlobRefUri(
+    blobUrl,
+    data.kind === 'web' ? data.icon : undefined,
+  );
 
-type PreviewQueryOptions = {
-  queryKey: readonly unknown[];
-  queryFn: () => Promise<LinkPreviewData | null>;
-  staleTime: number;
-  retry: false;
-};
+  const avatar = useBlobRefUri(
+    blobUrl,
+    data.kind === 'web' ? undefined : data.avatar,
+  );
 
-function queryOptions(
-  client: TRPCClient<AppRouter>,
-  serverId: string,
-  href: string,
-): PreviewQueryOptions {
-  return {
-    queryKey: serverKey(serverId, 'linkPreview', href),
-    queryFn: () => client.linkPreview.get.query({ href }),
-    // Short, so each hover asks the Server again; the Server's cache decides how fresh each kind must be.
-    staleTime: 5000,
-    retry: false,
-  };
+  const card: LinkPreviewCardData =
+    data.kind === 'web'
+      ? { ...data, image: image || undefined, icon: icon || undefined }
+      : { ...data, avatar: avatar || undefined };
+
+  return <LinkPreviewCard data={card} />;
 }

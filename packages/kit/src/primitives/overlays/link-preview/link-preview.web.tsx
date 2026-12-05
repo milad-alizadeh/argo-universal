@@ -1,16 +1,21 @@
 import * as WebPopover from '@radix-ui/react-popover';
-import type {
-  FocusEvent,
-  PointerEvent,
-  ReactElement,
-  ReactNode,
-  HTMLAttributes,
+import {
+  useContext,
+  type FocusEvent,
+  type PointerEvent,
+  type ReactElement,
+  type ReactNode,
+  type HTMLAttributes,
 } from 'react';
 import TextAncestorContext from 'react-native-web/dist/exports/Text/TextAncestorContext';
 import { Text } from '#primitives/content/text';
 import { Popover, PopoverContent } from '#primitives/overlays/popover';
 import { ToneMark } from '../../../tone-mark';
-import { LinkToneContext, type LinkMark } from './link-preview-context';
+import {
+  LinkPreviewContext,
+  LinkToneContext,
+  type LinkMark,
+} from './link-preview-context';
 import type { LinkPreviewProps } from './link-preview-props';
 import { useLinkMark } from './use-link-mark';
 import { useLinkPreview, type PreviewState } from './use-link-preview';
@@ -22,8 +27,8 @@ export function LinkPreview(props: LinkPreviewProps): ReactElement {
 }
 
 function Preview({ href, children }: LinkPreviewProps): ReactElement {
-  const state = useLinkPreview(href);
-  const mark = useLinkMark(href, state.data);
+  const state = useLinkPreview();
+  const mark = useLinkMark(href);
 
   return (
     <Popover open={state.open} onOpenChange={state.setOpen} inline>
@@ -31,7 +36,7 @@ function Preview({ href, children }: LinkPreviewProps): ReactElement {
         <LinkMarkGlyph mark={mark} />
         <LinkToneContext value={mark?.tone ?? null}>{children}</LinkToneContext>
       </PreviewAnchor>
-      <PreviewContent href={href} state={state} />
+      {state.open && <PreviewContent href={href} state={state} />}
     </Popover>
   );
 }
@@ -87,27 +92,23 @@ function PreviewContent({
   href: string;
   state: PreviewState;
 }): ReactElement {
-  return (
-    <PopoverContent {...contentProps(href, state)}>
-      <PreviewBody href={href} state={state} />
+  const Content = useContext(LinkPreviewContext)?.Content;
+
+  const draw = (card: ReactNode): ReactElement => (
+    <PopoverContent {...contentProps(href, card)}>
+      {/* The portal keeps the Link's Text context. The card needs to draw block Views and Texts. */}
+      <TextAncestorContext.Provider value={false}>
+        <div onPointerEnter={state.clear} onPointerLeave={state.leave}>
+          {card || <UrlTooltip href={href} />}
+        </div>
+      </TextAncestorContext.Provider>
     </PopoverContent>
   );
-}
 
-// The Link sits inside a Text; the portal keeps that React context, which would draw the card's Views and Texts inline.
-function PreviewBody({
-  href,
-  state,
-}: {
-  href: string;
-  state: PreviewState;
-}): ReactElement {
-  return (
-    <TextAncestorContext.Provider value={false}>
-      <div onPointerEnter={state.clear} onPointerLeave={state.leave}>
-        {state.data || <UrlTooltip href={href} />}
-      </div>
-    </TextAncestorContext.Provider>
+  return Content && /^https?:\/\//i.test(href) ? (
+    <Content href={href}>{draw}</Content>
+  ) : (
+    draw(null)
   );
 }
 
@@ -142,15 +143,15 @@ function anchorHandlers(state: PreviewState): HTMLAttributes<HTMLSpanElement> {
 
 function contentProps(
   href: string,
-  state: PreviewState,
+  data: ReactNode,
 ): React.ComponentProps<typeof PopoverContent> {
   return {
     side: 'bottom',
     align: 'start',
     sideOffset: 4,
-    accessibilityLabel: state.data ? 'Link preview' : href,
+    accessibilityLabel: data ? 'Link preview' : href,
     onOpenAutoFocus: preventFocus,
     onCloseAutoFocus: preventFocus,
-    className: contentClassName(state.data),
+    className: contentClassName(data),
   };
 }

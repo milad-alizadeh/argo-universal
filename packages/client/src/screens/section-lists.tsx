@@ -11,10 +11,7 @@ import {
   useNavigate,
 } from '#lib/product/navigation/navigation';
 import { newSessionId } from '../lib/product/navigation/new-session';
-import {
-  ScheduledListScreen,
-  useScheduleContext,
-} from './scheduled/scheduled-list-screen';
+import { ScheduledListScreen } from './scheduled/scheduled-list-screen';
 import { SessionsSectionList } from './sessions/sessions-section-list';
 import {
   SettingsListScreen,
@@ -67,9 +64,14 @@ export function useSectionLists(backdropPath?: string): SectionLists {
   const currentPath = usePathname();
   const path = backdropPath ?? currentPath;
   const navigate = useNavigate();
-  const scheduleContext = useScheduleContext(shownSessionId(path));
+  const sessionId = shownSessionId(path);
+  const [scheduleSessionId, setScheduleSessionId] = useState(sessionId);
   const sessions = useSessionsViewState();
   const [query, onQueryChange] = useState('');
+
+  // Scheduled keeps the Session the person opened on this Server, even after navigating away.
+  if (sessionId && sessionId !== scheduleSessionId)
+    setScheduleSessionId(sessionId);
 
   return {
     sessions: sessionsList(sessions, path, navigate),
@@ -77,7 +79,7 @@ export function useSectionLists(backdropPath?: string): SectionLists {
       list: (
         <ScheduledListScreen
           selectedId={shownScheduleId(path)}
-          context={scheduleContext}
+          sessionId={scheduleSessionId}
         />
       ),
       emptyPage: {

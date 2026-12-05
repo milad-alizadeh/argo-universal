@@ -41,6 +41,7 @@ function Counter({ projectId, sessionId, state, to }) {
       <Button label="Open details" onPress={to.set({ view: 'details' })} />
       <Button label="Open item" onPress={to.set({ view: 'item' })} />
       <StartSession projectId={projectId} />
+      <Button label="Open redraw fixture" onPress={to.go('/redraw')} />
     </Stack>
   );
 }
@@ -74,10 +75,10 @@ function defineCounter(argo) {
 }
 
 // The Workbench card's own Loader page: a summary in the card, and the whole of it in the Inspector tab.
-function Card({ sessionId }) {
+function Card({ sessionId, summary }) {
   return (
     <Stack direction="column">
-      <Text>Counter card summary</Text>
+      <Text>{summary}</Text>
       {sessionId ? <Text>{`Card for Session ${sessionId}`}</Text> : null}
     </Stack>
   );
@@ -85,8 +86,13 @@ function Card({ sessionId }) {
 
 function defineCard(argo) {
   argo.pages.define('/card', {
-    load: () => null,
-    render: (_data, _to, { context }) => <Card sessionId={context.sessionId} />,
+    load: async function* () {
+      yield 'Counter card summary';
+      yield 'Live Counter summary';
+    },
+    render: (summary, _to, { context }) => (
+      <Card sessionId={context.sessionId} summary={summary} />
+    ),
   });
   argo.pages.define('/card/full', {
     load: () => null,
@@ -97,6 +103,10 @@ function defineCard(argo) {
 export function register(argo) {
   registerQueueHook(argo);
   defineCounter(argo);
+  argo.pages.define('/redraw', {
+    load: () => null,
+    render: () => <Text>Redraw fixture</Text>,
+  });
   defineCard(argo);
   argo.slots.register('argo/project/details/v1', projectRows);
   argo.slots.register('argo/session/row/v1', rowItems);

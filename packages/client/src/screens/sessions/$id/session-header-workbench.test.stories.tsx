@@ -10,13 +10,10 @@ import {
   meta as sessionViewMeta,
   type Story,
 } from '../../../../mocks/session-view/session-view-story.test.mocks';
+import { useChangesStory } from '../../../features/changes/view/changes-story.mocks';
 import { pullRequestMocks } from '../../../features/sessions/components/session-pull-request.mocks';
 import { coverageCardSummary } from './sections/plugin-card.mocks';
-import {
-  fewChanges,
-  largeFile,
-  useMemoryChanges,
-} from './session-changes.test.mocks';
+import { fewChanges, largeFile } from './session-changes.test.mocks';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { workbenchSheetSession } from './session-detail-view-panels.test.mocks';
 import { idleSession } from './session-detail-view.mocks';
@@ -98,7 +95,7 @@ export const OpensPullRequest: Story = {
 
 // The Checkout-backed Change's file total opens the same Changed Files destination as Workbench.
 function SessionWithCheckoutFiles(): JSX.Element {
-  const changes = useMemoryChanges(fewChanges);
+  const changes = useChangesStory(fewChanges);
 
   return (
     <FramedSessionPreview

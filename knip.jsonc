@@ -4,8 +4,6 @@
   "ignore": ["**/*.gen.*", "tooling/oxlint/anti-slop/**"],
   // These aliases give the same value two domain names used by consumers.
   "ignoreIssues": {
-    // Kept for the planned form controls.
-    "packages/kit/src/form-focus.tsx": ["exports"],
     "packages/contracts/src/plugins/accounts.ts": ["duplicates"],
     "packages/engine/src/agents/acp/connection/draft-subagent-fixtures.ts": [
       "duplicates"

@@ -1,9 +1,12 @@
 import type { SessionInfo } from '@repo/contracts';
 import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
+import { useCallback } from 'react';
 import {
+  closePanel,
   SessionWorkbenchColumn,
   useSessionPanels,
+  useSessionPanelState,
   type WorkbenchSection,
 } from '#features/sessions';
 import type { SlotVisibility } from '#features/settings';
@@ -63,14 +66,22 @@ export function LiveWorkbenchPreview({
   visibility,
 }: SlotPreviewProps): React.JSX.Element {
   const latest = useLatestSession();
-  const { open, held } = useWorkbenchCards(sessionOf(latest));
+
+  const [, keepPanels] = useSessionPanelState(latest?.sessionId);
+
+  const closeTab = useCallback(
+    (key: string) => keepPanels((current) => closePanel(current, key)),
+    [keepPanels],
+  );
+
+  const { open, follows } = useWorkbenchCards(sessionOf(latest), closeTab);
 
   if (!latest) return <Text role="secondary">{noSessionToPreview}</Text>;
 
   return (
     <>
       <WorkbenchCardsPreview cards={open} visibility={visibility} />
-      {held}
+      {follows}
     </>
   );
 }

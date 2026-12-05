@@ -42,8 +42,6 @@ type To = PageTo<FilterState>;
  * Action closes or reopens its Issue as an Operation.
  */
 export function defineFilterPage(argo: Argo, deps: IssueDeps): void {
-  // A status change on any page, the Issue page's own included, leaves the counts and drawn lists stale.
-  deps.changes.subscribe(() => argo.changed());
   argo.pages.define(
     filterPattern,
     signInGate(deps.signIn, signInOptions, filterPage(deps)),

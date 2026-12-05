@@ -3,7 +3,6 @@ import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import { use, useMemo } from 'react';
 import {
   type ChangesRevision,
-  type ChangesSource,
   type ChangesViewProps,
   initialChangesState,
   useChanges,
@@ -22,7 +21,7 @@ const changesMemory = new SessionMemory(initialChangesState);
 
 type ChangesHeader = NonNullable<SessionHeaderProps['changes']>;
 
-// What tells the Changes the Checkout may have moved: the Feed's snapshot, and the newest revision of the Agent's work.
+// Session facts and the legacy signal for a Server without a Checkout revision.
 type CheckoutSignals = {
   snapshot: SessionSnapshot | null;
   workRevision: number;
@@ -33,8 +32,6 @@ export interface ChangedSession {
   sessionId: string;
   props: SessionDetailViewProps;
   feed: CheckoutSignals;
-  // The Server, unless a story passes an in-memory stand-in.
-  source?: ChangesSource;
 }
 
 const changesHeader = (
@@ -47,15 +44,30 @@ const changesHeader = (
   summary: source.snapshot?.changes,
 });
 
-/*
- * A new revision of the Agent's work reloads patches even when an edit keeps the same line totals; a new snapshot
- * reloads them too. The Agent's streamed text moves neither, so it reloads nothing.
- */
-const useCheckoutRevision = ({
+// The Server advances this revision for settled edits even when line totals are unchanged.
+function useCheckoutRevision({
   snapshot,
   workRevision,
-}: CheckoutSignals): ChangesRevision =>
-  useMemo(() => ({ snapshot, workRevision }), [snapshot, workRevision]);
+}: CheckoutSignals): ChangesRevision {
+  const checkoutRevision = snapshot?.checkoutRevision;
+  const path = snapshot?.checkout.path;
+  const branch = snapshot?.checkout.branch;
+  const epoch = snapshot?.epoch;
+  const legacySnapshot = checkoutRevision === undefined ? snapshot : null;
+  const legacyRevision = checkoutRevision === undefined ? workRevision : 0;
+
+  return useMemo(
+    () => ({
+      checkoutRevision,
+      path,
+      branch,
+      epoch,
+      legacySnapshot,
+      legacyRevision,
+    }),
+    [checkoutRevision, path, branch, epoch, legacySnapshot, legacyRevision],
+  );
+}
 
 interface OpenChanges {
   header: ChangesHeader;
@@ -75,14 +87,13 @@ function useOpenChanges(
   session: ChangedSession,
   panels: SessionPanels,
 ): OpenChanges {
-  const { sessionId, feed, source } = session;
+  const { sessionId, feed } = session;
   const revision = useCheckoutRevision(feed);
 
   return {
     header: changesHeader(panels, feed),
     changes: useChanges(
       { sessionId, open: useShownOpen(session), revision },
-      source,
       useSessionMemory(changesMemory, sessionId),
     ),
   };

@@ -1,9 +1,10 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { PluginManifest } from '@repo/contracts/plugins';
+import { expect, it, onTestFinished } from 'vitest';
 import { processWait } from '#mocks/data-fixture';
 import { startEngineTestHost } from '#mocks/engine';
-import { createRuntimePlugins } from '#mocks/runtime-plugins';
+import { createRuntimePlugins, shippedFolder } from '#mocks/runtime-plugins';
 
 it.each(['index.mjs', 'index.cjs'])(
   'lists unstarted Plugins, lazily loads a %s entry once and reloads it on change',
@@ -112,3 +113,39 @@ it('refuses an unknown Plugin without starting arbitrary code', async () => {
   );
   expect(await caller.plugin.list()).toEqual({ plugins: [], errors: [] });
 });
+
+it('announces a rebuilt manifest to Apps watching the Plugin catalog', async () => {
+  const pluginId = 'healthy';
+
+  const home = await createRuntimePlugins([
+    { id: pluginId, fixture: 'healthy' },
+  ]);
+
+  const { caller, createCaller } = await startEngineTestHost({ home });
+  await caller.plugin.activate({ pluginId });
+  await caller.plugin.list();
+
+  const controller = new AbortController();
+  onTestFinished(() => controller.abort());
+
+  const changes = (
+    await createCaller({ signal: controller.signal }).plugins.listChanges()
+  )[Symbol.asyncIterator]();
+
+  const changed = changes.next();
+
+  const manifestPath = join(home, shippedFolder, pluginId, 'plugin.json');
+
+  const manifest = PluginManifest.parse(
+    JSON.parse(await readFile(manifestPath, 'utf8')),
+  );
+
+  const name = 'Updated manifest name';
+  await writeFile(manifestPath, JSON.stringify({ ...manifest, name }));
+
+  await expect(changed).resolves.toMatchObject({ value: { pluginId } });
+
+  expect(await caller.plugin.list()).toMatchObject({
+    plugins: [{ manifest: { id: pluginId, name } }],
+  });
+}, 20_000);

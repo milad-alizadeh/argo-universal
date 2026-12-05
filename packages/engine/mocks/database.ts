@@ -36,8 +36,10 @@ const migrateTemplateInTempDirectory = (): string => {
 
 // One migrated database per test file, unless the run migrated one; each test opens its own copy.
 function templateDatabase(): string {
+  const env: Readonly<Record<string, string | undefined>> = process.env;
+
   migratedTemplate ??=
-    process.env[prebuiltDatabaseVariable] ?? migrateTemplateInTempDirectory();
+    env[prebuiltDatabaseVariable] ?? migrateTemplateInTempDirectory();
 
   return migratedTemplate;
 }

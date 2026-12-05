@@ -1,7 +1,15 @@
 import type { AuthMethodTerminal } from '@agentclientprotocol/sdk';
 import { terminalLogin } from '@repo/mocks/agent/terminal-login';
-import { expect } from 'vitest';
+import {
+  createTRPCClient,
+  createWSClient,
+  wsLink,
+  type TRPCClient,
+} from '@trpc/client';
+import { expect, onTestFinished } from 'vitest';
+import type { AppRouter } from '../src/engine/router';
 import { emptySessionInput, startAcpEngine } from './acp-engine';
+import { AppPageSocket } from './app-socket';
 
 export const subject = { agent: 'mock', projectId: 'project-1' };
 
@@ -51,3 +59,23 @@ export const awaitPrompt = async (host: Host): Promise<number> => {
 
   return Number(/pid (\d+)/u.exec((await readTerminal(host)).output)?.[1]);
 };
+
+type TerminalApp = {
+  client: TRPCClient<AppRouter>;
+  socket: ReturnType<typeof createWSClient>;
+};
+
+export function openTerminalApp(host: Host): TerminalApp {
+  const socket = createWSClient({
+    WebSocket: AppPageSocket,
+    url: host.url.replace(/^http/u, 'ws'),
+  });
+
+  const client = createTRPCClient<AppRouter>({
+    links: [wsLink({ client: socket })],
+  });
+
+  onTestFinished(() => socket.close());
+
+  return { client, socket };
+}

@@ -3,12 +3,11 @@ import { ActionShortcutScope } from '@repo/kit/primitives/actions/action';
 import { List } from '@repo/kit/primitives/lists/list';
 import { useSidebarGutterHeld } from '@repo/kit/sidebar-gutter';
 import type * as React from 'react';
-import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { type ReactNode, useCallback } from 'react';
+import { Platform, View } from 'react-native';
 import { useSidebarRows } from '../session-row/session-row-sidebar';
 import type { SessionsListEntry } from '../sessions-list-entries';
 import { EmptySessionsList } from './empty-sessions-list';
-import { DrawnRows } from './sessions-list-drawn-rows';
 import { listsFlat, searchesAsOneList } from './sessions-list-entries-state';
 import { type ListRows, useListRows } from './sessions-list-entry-rows';
 import { sessionsListLook } from './sessions-list-look';
@@ -34,8 +33,13 @@ function entryKind(entry: SessionsListEntry): SessionsListEntry['kind'] {
 
 const fillStyle = { minHeight: 0 };
 
-// A Session row and its spacing below.
-const estimatedItemSize = 80;
+// Web Session rows measure 40–44px. The compact estimate gives the initial pool room for headers.
+const webRowEstimate = 36;
+
+const nativeRowEstimate = 80;
+
+const estimatedItemSize =
+  Platform.OS === 'web' ? webRowEstimate : nativeRowEstimate;
 
 const listBehaviour = {
   testID: 'sessions-scroll',
@@ -120,13 +124,35 @@ function sessionListOptions(
   };
 }
 
+type ReportViewableRows = NonNullable<
+  React.ComponentProps<typeof List<SessionsListEntry>>['onViewableItemsChanged']
+>;
+
+const viewableRows = { itemVisiblePercentThreshold: 1 };
+
 function SessionsLegendList(props: SessionsLegendListProps): React.JSX.Element {
+  const report = props.plugins?.onRowsDrawn;
+
+  const onViewableItemsChanged = useCallback<ReportViewableRows>(
+    ({ viewableItems }) => {
+      const sessions = viewableItems.flatMap(({ item }) =>
+        item.kind === 'session' ? [item.session.sessionId] : [],
+      );
+
+      // Legend List can report in its layout effect, before the parent commits the Sessions' Server routing.
+      queueMicrotask(() => report?.(sessions));
+    },
+    [report],
+  );
+
   return (
     <List
       {...listBehaviour}
       {...sessionsFade}
       {...sessionListOptions(props, useSidebarGutterHeld(), useSidebarRows())}
       {...sessionsListBehaviours(props)}
+      onViewableItemsChanged={report ? onViewableItemsChanged : undefined}
+      viewabilityConfig={report ? viewableRows : undefined}
       {...props.rows}
       {...listChrome(props)}
     />
@@ -141,9 +167,7 @@ export function SessionsListContent(
 
   return (
     <SessionsListSurface>
-      <DrawnRows onRowsDrawn={props.plugins?.onRowsDrawn}>
-        <SessionsLegendList {...{ ...props, ...selection, rows }} />
-      </DrawnRows>
+      <SessionsLegendList {...{ ...props, ...selection, rows }} />
     </SessionsListSurface>
   );
 }
