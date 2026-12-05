@@ -5,7 +5,7 @@ import {
   failedAfterAnswer,
   rateLimited,
 } from './query-backoff-fixtures';
-import { failureBackoffMs } from './query-rest';
+import { catchUpSpreadMs, failureBackoffMs } from './query-rest';
 
 const hour = 3_600_000;
 
@@ -72,7 +72,7 @@ it('counts a read that throws as a failure, as one that answers failed', async (
   await vi.waitFor(() => expect(github.reads()).toHaveLength(2));
 });
 
-it('rests a Query until the limit it ran into reopens, when that is later than its backoff', async () => {
+it('rests a Query until the limit it ran into reopens, when that is later than its backoff, and reads within the catch-up spread after', async () => {
   const github = await failedAfterAnswer({ limitedUntil: hour });
 
   github.clock.advance(hour - 1);
@@ -81,6 +81,6 @@ it('rests a Query until the limit it ran into reopens, when that is later than i
   expect(github.reads()).toHaveLength(2);
 
   github.faults.limitedUntil = undefined;
-  github.clock.advance(1);
+  github.clock.advance(1 + catchUpSpreadMs);
   await vi.waitFor(() => expect(github.reads()).toHaveLength(3));
 });

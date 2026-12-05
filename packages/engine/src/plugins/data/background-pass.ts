@@ -1,6 +1,7 @@
 import type { PluginManifest } from '@repo/contracts/plugins';
 import type { PluginDraws } from '../pages';
 import { runtimeError } from '../protocol/runtime';
+import type { ReplyCounts } from '../services/plugin-fetch-cache';
 import {
   backgroundBudgetMs,
   backgroundFloorMs,
@@ -33,7 +34,22 @@ export type BackgroundServices = Pick<QueryServices, 'clock' | 'log'> & {
   draws: Pick<PluginDraws, 'load'>;
   // A removed Project's kept answers end with its passes.
   projectRemoved: (projectId: string) => void;
+  // The replies the Plugin's calls were sent so far, so a Watch can say what its pass cost.
+  replyCounts: (pluginId: string) => ReplyCounts | undefined;
 };
+
+/*
+ * What the Plugin was sent while one Watch pass ran: paid replies, a 200 or a refusal, spent a rate limit, and free ones
+ * were 304s; a call a closed limit refused never reached the service and is neither. Other calls
+ * the Plugin made meanwhile, such as an open Slot's, are counted too, since the cache cannot tell whose a call was.
+ */
+const costOf = (
+  before: ReplyCounts | undefined,
+  after: ReplyCounts | undefined,
+): string =>
+  before && after
+    ? `cost ${after.paid - before.paid} paid, ${after.free - before.free} free (304)`
+    : 'cost unknown';
 
 // `enter` holds the pass back while too many others are running, and answers with its release.
 type PassServices = BackgroundServices & { enter: () => Promise<() => void> };
@@ -123,11 +139,27 @@ export class BackgroundPass {
     };
 
     try {
-      this.line(await Promise.race([this.load(), closed.promise]));
+      await this.costed(() => Promise.race([this.load(), closed.promise]));
     } finally {
       cancel?.();
       this.finish = (): void => {};
     }
+  }
+
+  // The pass's end, and for a Watch that ran to its end, what it cost in replies.
+  private async costed(run: () => Promise<string>): Promise<void> {
+    const counts = (): ReplyCounts | undefined =>
+      this.services.replyCounts(this.entry.pluginId);
+
+    const before = counts();
+    const ended = await run();
+
+    this.line(ended);
+
+    if (this.services.kind === 'watch' && ended !== 'closed')
+      this.services.log(
+        `Plugin ${this.entry.pluginId}: watch ${costOf(before, counts())} (Project ${this.projectId})`,
+      );
   }
 
   private async load(): Promise<string> {

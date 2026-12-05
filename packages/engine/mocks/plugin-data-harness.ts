@@ -67,6 +67,7 @@ const servicesOn = (
     projectIds: async (): Promise<string[]> => ['p1', 'p2'],
     limitedUntil: (): number | undefined => faults.limitedUntil,
     budgetLeft: (): number | undefined => faults.budgetLeft,
+    replyCounts: (): undefined => undefined,
   },
   clock,
   log: (): null => null,

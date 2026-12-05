@@ -69,6 +69,7 @@ it('never has two loads in flight while a Watch overruns its budget', async () =
     kind: 'watch',
     draws,
     projectRemoved: () => {},
+    replyCounts: (): undefined => {},
     enter: () => Promise.resolve(() => {}),
   };
 
@@ -110,6 +111,7 @@ it('lets another Project’s pass start once the first have overrun their budget
     log: (): void => {},
     kind: 'watch',
     projectRemoved: (): void => {},
+    replyCounts: (): undefined => undefined,
     // Every load waits on its Plugin and never answers.
     draws: {
       load: (_pluginId, { projectId }): Promise<never> => {
@@ -133,4 +135,42 @@ it('lets another Project’s pass start once the first have overrun their budget
 
   expect(loaded).toContain('p5');
   background.close();
+});
+
+it('says what each Watch pass cost: the replies that spent a rate limit and the 304s that did not', async () => {
+  const clock = steppedClock();
+  const lines: string[] = [];
+  const counts = { paid: 3, free: 10 };
+
+  const services: BackgroundServices & {
+    enter: () => Promise<() => void>;
+  } = {
+    clock,
+    log: (line) => lines.push(line),
+    kind: 'watch',
+    draws: {
+      load: (): Promise<{ ok: true }> => {
+        counts.paid += 2;
+        counts.free += 5;
+
+        return Promise.resolve({ ok: true });
+      },
+    },
+    projectRemoved: () => {},
+    replyCounts: () => ({ ...counts }),
+    enter: () => Promise.resolve(() => {}),
+  };
+
+  const entry: BackgroundEntry = {
+    pluginId: 'github',
+    declaration: { path: '/', interval: 60_000 },
+    activate: () => Promise.resolve(),
+  };
+
+  new BackgroundPass(entry, 'project-1', services).start();
+  await tick();
+
+  expect(lines).toContain(
+    'Plugin github: watch cost 2 paid, 5 free (304) (Project project-1)',
+  );
 });
