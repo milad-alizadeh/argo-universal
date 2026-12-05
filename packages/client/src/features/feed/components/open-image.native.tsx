@@ -1,4 +1,3 @@
-import type { ImageContent } from '@repo/contracts';
 import type * as React from 'react';
 import { useRef, useState } from 'react';
 import {
@@ -13,9 +12,10 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { type ImageUrl, useBlobUri } from '../hooks/use-blob-uri';
+import type { ImageUrl } from '../hooks/use-blob-uri';
+import { usePageUri } from '../hooks/use-page-uri';
 import { imageLabel, type LabelledImage } from '../view/image-label';
-import type { KeyedImage } from '../view/keyed-image';
+import { type PageImage, pageImage } from '../view/keyed-image';
 import { FullScreenClose } from './full-screen-close';
 import type { OpenImagePages, OpenImageProps } from './open-image-props';
 
@@ -68,7 +68,7 @@ interface ImagePagerProps extends OpenImagePages {
   onPress: () => void;
 }
 
-const keyOf = (page: KeyedImage): string => page.key;
+const keyOf = (page: PageImage): string => page.key;
 
 // Only the pages beside the one shown are drawn. Keyed on the window's width, so a turned phone redraws at the page it showed.
 function ImagePager({
@@ -81,8 +81,8 @@ function ImagePager({
   const { width } = useWindowDimensions();
   const [at, setAt] = useState(index);
 
-  const renderItem: ListRenderItem<KeyedImage> = ({ item }) => (
-    <ImagePage image={item.image} imageUrl={imageUrl} onPress={onPress} />
+  const renderItem: ListRenderItem<PageImage> = ({ item }) => (
+    <ImagePage page={item} imageUrl={imageUrl} onPress={onPress} />
   );
 
   const settle = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
@@ -118,19 +118,25 @@ function ImagePager({
 }
 
 interface ImagePageProps {
-  image: ImageContent;
+  page: PageImage;
   imageUrl: ImageUrl;
   onPress: () => void;
 }
 
 function ImagePage({
-  image,
+  page,
   imageUrl,
   onPress,
 }: ImagePageProps): React.JSX.Element {
-  const uri = useBlobUri(imageUrl, image);
+  const uri = usePageUri(imageUrl, page);
 
-  return <ZoomableImage uri={uri} label={labelOf(image)} onPress={onPress} />;
+  return (
+    <ZoomableImage
+      uri={uri}
+      label={labelOf(pageImage(page))}
+      onPress={onPress}
+    />
+  );
 }
 
 interface ZoomableImageProps {
