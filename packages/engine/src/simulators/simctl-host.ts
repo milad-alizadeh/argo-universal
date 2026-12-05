@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { freemem, loadavg, tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { SimulatorDevice, SimulatorFamily } from '@repo/contracts';
 import { z } from 'zod';
 import type { BuildHost } from './play-ports';
+import type { MachineLoad } from './simulator-pool-settings';
 import type { SimulatorHost } from './simulator-ports';
 
 const run = promisify(execFile);
@@ -101,6 +102,41 @@ const alreadyIn = (
 
 export const simctl = (...args: string[]): Promise<{ stdout: string }> =>
   run('xcrun', ['simctl', ...args], { maxBuffer: maxListBytes });
+
+// `simctl` with a limit on how long it may run; a command over it is killed and rejects.
+export const simctlWithin = (
+  timeout: number,
+  ...args: string[]
+): Promise<{ stdout: string }> =>
+  run('xcrun', ['simctl', ...args], { maxBuffer: maxListBytes, timeout });
+
+const freePercent = /System-wide memory free percentage: (\d+)%/u;
+
+const allFree = 100;
+
+const memoryReportMs = 10_000;
+
+/*
+ * The 1-minute load average and the share of memory free. macOS counts cached pages as free in `memory_pressure`, as its own
+ * Activity Monitor does, where `os.freemem` would call a healthy Mac full; an unreadable value never holds a spare back.
+ */
+export async function machineLoad(): Promise<MachineLoad> {
+  const [load = 0] = loadavg();
+
+  if (process.platform !== 'darwin')
+    return { load, freeMemoryPercent: (freemem() / totalmem()) * allFree };
+
+  const report = await run('memory_pressure', [], {
+    timeout: memoryReportMs,
+  }).catch(() => void 0);
+
+  const percent = Number(freePercent.exec(report?.stdout ?? '')?.[1]);
+
+  return {
+    load,
+    freeMemoryPercent: Number.isFinite(percent) ? percent : allFree,
+  };
+}
 
 const InstalledApps = z.record(
   z.string(),

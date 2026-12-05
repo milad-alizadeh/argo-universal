@@ -87,6 +87,58 @@ export function pickDevice(
   return chosen ? { kind: 'claim', udid: chosen.udid } : { kind: 'create' };
 }
 
+// How many leases are of devices still listed: those holding a slot of the cap.
+export function leasedCount(
+  record: PoolRecord,
+  listed: readonly PoolDevice[],
+): number {
+  const present = new Set(listed.map(({ udid }) => udid));
+
+  return record.leases.filter(({ udid }) => present.has(udid)).length;
+}
+
+// How many Simulators are booted on this Mac, whoever booted them.
+export const bootedCount = (listed: readonly PoolDevice[]): number =>
+  listed.filter(({ booted }) => booted).length;
+
+/*
+ * Whether a lease must wait for the cap, and how many are in use when it must. A device the Checkout holds or one already booted
+ * adds no booted Simulator, so only the leases count; one that has to boot is held back by every booted Simulator on the Mac.
+ */
+export function crowding({
+  record,
+  listed,
+  pick,
+  cap,
+}: {
+  record: PoolRecord;
+  listed: readonly PoolDevice[];
+  pick: DevicePick;
+  cap: number;
+}): number | undefined {
+  if (pick.kind === 'held') return void 0;
+
+  const booting =
+    pick.kind === 'create' ||
+    !listed.some(({ udid, booted }) => udid === pick.udid && booted);
+
+  const leased = leasedCount(record, listed);
+  const count = booting ? Math.max(leased, bootedCount(listed)) : leased;
+
+  return count >= cap ? count : void 0;
+}
+
+// Records the Checkout's lease of a device as used now: a lease it already holds is refreshed, else one is added.
+export function recordLease(
+  record: PoolRecord,
+  { udid, checkout, now }: { udid: string; checkout: RunCheckout; now: number },
+): void {
+  const held = record.leases.find((lease) => lease.udid === udid);
+
+  if (held) held.usedAt = now;
+  else record.leases.push({ udid, checkout, leasedAt: now, usedAt: now });
+}
+
 export interface PoolPlan {
   remove: string[];
   boot: string[];
@@ -94,9 +146,13 @@ export interface PoolPlan {
   create: number;
 }
 
+// Whether a spare is kept booted, which costs memory and a boot, or shut down, which costs only disk.
+export type SpareState = 'booted' | 'shutdown';
+
 export interface PoolLimits {
-  // Free devices kept booted while the pool is warm.
+  // Free devices kept ready while the pool is warm, in the state `spareState` says.
   spares: number;
+  spareState: SpareState;
   // Free devices kept in all; more are deleted.
   keep: number;
 }
@@ -135,7 +191,8 @@ function keptAndRemoved(
 
 /*
  * What to do with the free devices: delete any of another type or runtime and any beyond `keep`, then, while the pool is warm,
- * keep `spares` of them booted, booting shut-down ones before creating any. A cold pool shuts its free devices down.
+ * keep `spares` of them: booted ones boot the shut-down ones before creating any, shut-down ones are only made, and every free
+ * device is shut down. A cold pool shuts its free devices down and makes none.
  */
 export function planPool(
   free: readonly PoolDevice[],
@@ -156,6 +213,15 @@ export function planPool(
     return { remove, boot: [], shutdown: booted, create: 0 };
 
   const spares = Math.min(limits.spares, limits.keep);
+
+  if (limits.spareState === 'shutdown')
+    return {
+      remove,
+      boot: [],
+      shutdown: booted,
+      create: Math.max(0, spares - kept.length),
+    };
+
   const need = Math.max(0, spares - booted.length);
   const boot = udidsOf(kept, false).slice(0, need);
 

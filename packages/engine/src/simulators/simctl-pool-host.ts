@@ -1,25 +1,33 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { FileServerIndex } from './pool-servers';
 import {
   DeviceList,
   type DeviceListing,
   simctl,
+  machineLoad,
+  simctlWithin,
   userApps,
 } from './simctl-host';
 import {
   type PoolHost,
   type PoolRegistry,
-  defaultPoolSettings,
   SimulatorPool,
 } from './simulator-pool';
 import {
   emptyRecord,
   type PoolDevice,
   type PoolRecord,
+  type SpareState,
   templateOf,
 } from './simulator-pool-plan';
+import {
+  defaultPoolSettings,
+  type PoolSettings,
+} from './simulator-pool-settings';
 import type { SimulatorsInput } from './simulator-ports';
 
 const Runtimes = z.object({
@@ -63,10 +71,16 @@ const poolDevicesOf = (json: string): PoolDevice[] =>
   );
 
 const ignoreState =
-  (state: string) =>
+  (...states: string[]) =>
   (error: Error): void => {
-    if (!error.message.includes(`current state: ${state}`)) throw error;
+    if (
+      !states.some((state) => error.message.includes(`current state: ${state}`))
+    )
+      throw error;
   };
+
+// A device that has not finished booting by then is given up on, so one stuck boot never holds every lease.
+const bootTimeoutMs = 300_000;
 
 // The Server Device's `simctl`, as the pool uses it.
 const simctlPoolHost: PoolHost = {
@@ -80,9 +94,12 @@ const simctlPoolHost: PoolHost = {
     ),
   create: async (name, { deviceType, runtime }) =>
     (await simctl('create', name, deviceType, runtime)).stdout.trim(),
+  // Waits until the device has finished booting, so a boot never overlaps the next one.
   boot: async (udid) => {
-    await simctl('boot', udid).catch(ignoreState('Booted'));
+    await simctl('boot', udid).catch(ignoreState('Booted', 'Booting'));
+    await simctlWithin(bootTimeoutMs, 'bootstatus', udid);
   },
+  machine: machineLoad,
   shutdown: async (udid) => {
     await simctl('shutdown', udid).catch(ignoreState('Shutdown'));
   },
@@ -144,7 +161,7 @@ class FilePoolRegistry implements PoolRegistry {
     this.folder = join(home, 'simulator-pool');
   }
 
-  private get path(): string {
+  public get path(): string {
     return join(this.folder, 'pool.json');
   }
 
@@ -164,25 +181,64 @@ class FilePoolRegistry implements PoolRegistry {
   }
 }
 
-// Free devices kept booted while the pool is in use; `ARGO_SIMULATOR_SPARES` changes it, and one more is kept shut down.
-const sparesFrom = (value: string | undefined): number | undefined => {
-  const spares = Number(value);
+const whole = (value: string | undefined): number | undefined => {
+  const number = Number(value);
 
-  return value !== undefined && Number.isInteger(spares) && spares >= 0
-    ? spares
+  return value !== undefined && Number.isInteger(number) && number >= 0
+    ? number
     : undefined;
 };
+
+// `ARGO_SIMULATOR_SPARE_STATE` is `booted` or `shutdown`.
+const spareStateFrom = (value: string | undefined): SpareState | undefined =>
+  value === 'booted' || value === 'shutdown' ? value : undefined;
+
+/*
+ * The pool's limits from the environment: `ARGO_SIMULATOR_SPARES` (free devices kept ready; one more is kept in all),
+ * `ARGO_SIMULATOR_SPARE_STATE` (`shutdown` by default, or `booted`), `ARGO_SIMULATOR_MAX_LEASED` (leased devices at once) and
+ * `ARGO_SIMULATOR_LOAD_LIMIT` (the 1-minute load average above which no spare boots). A value that is not valid is ignored.
+ */
+export function settingsFrom(
+  env: NodeJS.ProcessEnv,
+  { isolated }: { isolated: boolean },
+): Partial<PoolSettings> {
+  const spares = whole(env.ARGO_SIMULATOR_SPARES);
+
+  // A Server of its own, such as a test's, makes no spare unless asked: it would boot beside the Mac's own pool.
+  const settings: Partial<PoolSettings> =
+    isolated && spares === undefined ? { spares: 0, keep: 0 } : {};
+
+  const spareState = spareStateFrom(env.ARGO_SIMULATOR_SPARE_STATE);
+  const maxLeased = whole(env.ARGO_SIMULATOR_MAX_LEASED);
+  const loadLimit = whole(env.ARGO_SIMULATOR_LOAD_LIMIT);
+
+  if (spares !== undefined)
+    Object.assign(settings, { spares, keep: spares + 1 });
+
+  if (spareState !== undefined) settings.spareState = spareState;
+
+  if (maxLeased !== undefined && maxLeased >= 1) settings.maxLeased = maxLeased;
+
+  if (loadLimit !== undefined) settings.loadLimit = loadLimit;
+
+  return settings;
+}
 
 // This Mac's Simulator Pool, swept on a timer.
 export function localPool(
   home: string,
+  { isolated }: { isolated: boolean },
 ): Required<Pick<SimulatorsInput, 'pool' | 'sweepMs'>> {
-  const spares = sparesFrom(process.env.ARGO_SIMULATOR_SPARES);
+  const registry = new FilePoolRegistry(home);
 
   const pool = new SimulatorPool({
     host: simctlPoolHost,
-    registry: new FilePoolRegistry(home),
-    settings: spares === undefined ? {} : { spares, keep: spares + 1 },
+    registry,
+    settings: settingsFrom(process.env, { isolated }),
+    servers: new FileServerIndex(
+      join(tmpdir(), 'argo-simulator-pools'),
+      registry.path,
+    ),
   });
 
   return { pool, sweepMs: defaultPoolSettings.sweepMs };

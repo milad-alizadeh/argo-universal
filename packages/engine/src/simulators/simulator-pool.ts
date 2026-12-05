@@ -1,17 +1,27 @@
 import type { RunCheckout } from '../runs';
+import { BootGate } from './boot-gate';
+import { LeaseWaiters } from './lease-waiters';
+import { clearEnded } from './pool-clear';
+import { type PoolServers, shutDownLeft } from './pool-servers';
+import { PoolSpares } from './pool-spares';
 import {
   freeDevices,
   holderKey,
+  crowding,
   nextPoolName,
   pickDevice,
   type PoolDevice,
-  type PoolLimits,
   planPool,
   planSweep,
+  recordLease,
   type PoolRecord,
   type PoolTemplate,
-  type SweepLimits,
 } from './simulator-pool-plan';
+import {
+  type MachineLoad,
+  defaultPoolSettings,
+  type PoolSettings,
+} from './simulator-pool-settings';
 import type { DevicePool } from './simulator-ports';
 
 // What the pool asks of `simctl`, only ever about devices it lists or made.
@@ -20,8 +30,10 @@ export interface PoolHost {
   // The device type and runtime the pool makes; undefined when this Mac has no iOS runtime with an iPhone.
   template: () => Promise<PoolTemplate | undefined>;
   create: (name: string, template: PoolTemplate) => Promise<string>;
-  // Starts the boot and returns; whoever opens the device waits for it.
+  // Boots the device and returns once it has finished booting, so the next boot does not pile on this one.
   boot: (udid: string) => Promise<void>;
+  // How busy this Mac is: its 1-minute load average and the percentage of its memory that is free.
+  machine: () => Promise<MachineLoad>;
   shutdown: (udid: string) => Promise<void>;
   // Shuts the device down and deletes it.
   remove: (udid: string) => Promise<void>;
@@ -35,33 +47,15 @@ export interface PoolRegistry {
   write: (record: PoolRecord) => Promise<void>;
 }
 
-export interface PoolSettings extends PoolLimits, SweepLimits {
-  // After this long with no lease in use, the free devices are shut down.
-  coolMs: number;
-  // How often the Engine sweeps the pool.
-  sweepMs: number;
-}
-
-const minute = 60_000;
-
-const hour = 60 * minute;
-
-const sweepEvery = 300_000;
-
-export const defaultPoolSettings: PoolSettings = {
-  spares: 2,
-  keep: 3,
-  idleMs: 2 * hour,
-  legacyAgeMs: 24 * hour,
-  coolMs: hour,
-  sweepMs: sweepEvery,
-};
+export { defaultPoolSettings, type MachineLoad, type PoolSettings };
 
 export interface PoolInput {
   host: PoolHost;
   registry: PoolRegistry;
   now?: () => number;
   settings?: Partial<PoolSettings>;
+  // Other Servers on this Mac; without it no Server's leftovers are looked for.
+  servers?: PoolServers;
 }
 
 // Whether a Checkout's Simulator is starting, live or reconnecting, so its lease is in use.
@@ -69,10 +63,14 @@ export type InUse = (checkout: RunCheckout) => boolean;
 
 const noOneBusy: InUse = () => false;
 
+// A lease waiting for a device looks again this often, since a Simulator elsewhere may have been shut down.
+const recheckMs = 5000;
+
 /*
  * The Simulator Pool (ADR-0074): devices the Engine made, each lent to at most one Checkout, cleared and returned when the lease
- * ends, with a few booted spares and nothing beyond a cap. Every change runs one at a time, since the Engine is the only process
- * that touches these devices.
+ * ends, with a shut-down spare and nothing beyond a cap. Every change runs one at a time, since the Engine is the only process
+ * that touches these devices; so devices boot one at a time too, each until it is up. A lease boots its device whatever the load
+ * and goes ahead of any spare; a spare boots only while this Mac is quiet.
  */
 export class SimulatorPool implements DevicePool {
   private readonly settings: PoolSettings;
@@ -80,24 +78,85 @@ export class SimulatorPool implements DevicePool {
   private queue: Promise<unknown> = Promise.resolve();
   // When this Server last lent a device; spares are kept only once it has.
   private lentAt: number | undefined;
+  // Leases being lent or waiting for a device; spares stand aside for them.
+  private asking = 0;
+  private readonly waiters = new LeaseWaiters();
+  // The devices this pool booted, so it shuts down only those when the Server closes.
+  private readonly booted = new Set<string>();
+  private readonly gate: BootGate;
+  private registered = false;
 
   public constructor(private readonly input: PoolInput) {
     this.settings = { ...defaultPoolSettings, ...input.settings };
     this.now = input.now ?? Date.now;
+    this.gate = new BootGate(() => input.host.machine(), this.settings);
   }
 
-  // The device this Checkout leases, lending or making one when it has none.
-  public lease(checkout: RunCheckout): Promise<string> {
-    return this.exclusive(async () => {
-      const record = await this.read();
-      const udid = await this.lend(record, checkout);
+  /*
+   * The device this Checkout leases, lending or making one when it has none, and booted. At the cap of leased devices it waits,
+   * outside the queue so a lease can end, and is refused with the reason once `leaseWaitMs` is up.
+   */
+  public async lease(checkout: RunCheckout): Promise<string> {
+    this.asking += 1;
 
-      this.lentAt = this.now();
+    try {
+      return await this.untilLent(checkout);
+    } finally {
+      this.asking -= 1;
+    }
+  }
+
+  private async untilLent(checkout: RunCheckout): Promise<string> {
+    const giveUp = Date.now() + this.settings.leaseWaitMs;
+
+    for (;;) {
+      const attempt = await this.exclusive(() => this.tryLease(checkout));
+
+      if ('udid' in attempt) return attempt.udid;
+
+      const left = giveUp - Date.now();
+
+      if (left <= 0) throw new Error(this.fullMessage(attempt.held));
+
+      await this.waiters.wait(Math.min(left, recheckMs));
+    }
+  }
+
+  private fullMessage(held: number): string {
+    return `This Mac already has ${held} of ${this.settings.maxLeased} Simulators in use, booted or leased, and none ended in time. Try again when a Session or Run that uses one ends.`;
+  }
+
+  // One go at leasing: the device, booted, or how many are leased when that is the cap.
+  private async tryLease(
+    checkout: RunCheckout,
+  ): Promise<{ udid: string } | { held: number }> {
+    const record = await this.read();
+    const lent = await this.lend(record, checkout);
+
+    if ('held' in lent) return lent;
+
+    this.lentAt = this.now();
+    await this.bootLent(record, lent);
+    this.settle();
+
+    return { udid: lent.udid };
+  }
+
+  // Records the lease and boots the device. One that would not boot is not lent, nor does it hold a slot.
+  private async bootLent(
+    record: PoolRecord,
+    { udid, cold }: { udid: string; cold: boolean },
+  ): Promise<void> {
+    try {
       await this.input.registry.write(record);
-      this.settle();
 
-      return udid;
-    });
+      if (cold) await this.boot(udid);
+    } catch (error) {
+      record.leases = record.leases.filter((lease) => lease.udid !== udid);
+      await this.input.registry.write(record);
+
+      throw error;
+    }
   }
 
   // The device this Checkout leases, if any.
@@ -149,41 +208,75 @@ export class SimulatorPool implements DevicePool {
 
       await this.tidy(record, busy);
       await this.input.registry.write(record);
+      await this.reapDead(record);
       await this.reconcile(record);
       await this.input.registry.write(record);
     });
   }
 
-  // Records the lease, of a device the Checkout holds, a free one or a new one, as used now.
+  // The Server is closing: the free devices this pool booted shut down. Leased ones stay booted for the Checkouts that hold them.
+  public close(): Promise<void> {
+    return this.exclusive(async () => {
+      const [record, listed] = await Promise.all([
+        this.read(),
+        this.input.host.list(),
+      ]);
+
+      await Promise.all(
+        freeDevices(record, listed)
+          .filter(({ udid, booted }) => booted && this.booted.has(udid))
+          .map(({ udid }) =>
+            this.input.host.shutdown(udid).catch(() => void 0),
+          ),
+      );
+    });
+  }
+
+  private async reapDead(record: PoolRecord): Promise<void> {
+    const { host, servers } = this.input;
+
+    await servers
+      ?.reap((udids) =>
+        shutDownLeft(
+          host,
+          udids,
+          new Set(record.devices.map((one) => one.udid)),
+        ),
+      )
+      .catch(() => void 0);
+  }
+
+  // Records the lease, of a device the Checkout holds, a free one or a new one, as used now. At the cap it records nothing.
   private async lend(
     record: PoolRecord,
     checkout: RunCheckout,
-  ): Promise<string> {
+  ): Promise<{ udid: string; cold: boolean } | { held: number }> {
     const template = await this.input.host.template();
 
     if (!template)
       throw new Error('This Mac has no iOS runtime with an iPhone Simulator.');
 
-    const now = this.now();
+    const listed = await this.input.host.list();
+    const pick = pickDevice(record, listed, { checkout, template });
 
-    const pick = pickDevice(record, await this.input.host.list(), {
-      checkout,
-      template,
+    const crowded = crowding({
+      record,
+      listed,
+      pick,
+      cap: this.settings.maxLeased,
     });
 
-    if (pick.kind === 'held') {
-      for (const lease of record.leases)
-        if (lease.udid === pick.udid) lease.usedAt = now;
-
-      return pick.udid;
-    }
+    if (crowded !== undefined) return { held: crowded };
 
     const udid =
-      pick.kind === 'claim' ? pick.udid : await this.create(record, template);
+      pick.kind === 'create' ? await this.create(record, template) : pick.udid;
 
-    record.leases.push({ udid, checkout, leasedAt: now, usedAt: now });
+    recordLease(record, { udid, checkout, now: this.now() });
 
-    return udid;
+    return {
+      udid,
+      cold: !listed.some((one) => one.udid === udid && one.booted),
+    };
   }
 
   private async tidy(record: PoolRecord, busy: InUse): Promise<void> {
@@ -233,27 +326,8 @@ export class SimulatorPool implements DevicePool {
   ): Promise<void> {
     if (udids.length === 0) return;
 
-    const listed = known ?? (await this.input.host.list());
-    const ending = new Set(udids);
-
-    record.leases = record.leases.filter(({ udid }) => !ending.has(udid));
-
-    // A device that cannot be cleared may still hold the last holder's data, so it is deleted instead.
-    const clear = async (device: PoolDevice): Promise<void> => {
-      await this.input.host.clear(device).catch(async () => {
-        await this.input.host.remove(device.udid).catch(() => void 0);
-
-        record.devices = record.devices.filter(
-          ({ udid }) => udid !== device.udid,
-        );
-      });
-    };
-
-    await Promise.all(
-      listed.flatMap((device) =>
-        ending.has(device.udid) ? [clear(device)] : [],
-      ),
-    );
+    await clearEnded(this.input.host, record, { udids, known });
+    this.waiters.wake();
   }
 
   // Spares stay booted from the first lease since the Server started until no lease has been used for a while.
@@ -282,33 +356,29 @@ export class SimulatorPool implements DevicePool {
       limits: this.settings,
     });
 
-    // One device that fails leaves the others to their plan; the next sweep tries it again.
-    const removed = new Set<string>();
+    const spares = new PoolSpares({
+      host,
+      settings: this.settings,
+      leaseWaiting: (): boolean => this.asking > 0,
+      boot: (udid): Promise<void> => this.boot(udid),
+      create: (made): Promise<string> => this.create(record, made),
+    });
 
-    await Promise.all([
-      ...plan.remove.map((udid) =>
-        host.remove(udid).then(
-          () => removed.add(udid),
-          () => void 0,
-        ),
-      ),
-      ...plan.shutdown.map((udid) => host.shutdown(udid).catch(() => void 0)),
-      ...plan.boot.map((udid) => host.boot(udid).catch(() => void 0)),
-    ]);
+    await spares.apply(record, plan);
+    await spares.boot(plan, template);
+  }
 
-    record.devices = record.devices.filter(({ udid }) => !removed.has(udid));
-
-    for (let made = 0; template && made < plan.create; made += 1) {
-      const udid = await this.create(record, template);
-
-      await host.boot(udid);
-    }
+  private async boot(udid: string): Promise<void> {
+    await this.gate.run(() => this.input.host.boot(udid));
+    this.booted.add(udid);
   }
 
   private async create(
     record: PoolRecord,
     template: PoolTemplate,
   ): Promise<string> {
+    await this.register();
+
     const name = nextPoolName(record);
     const udid = await this.input.host.create(name, template);
 
@@ -318,6 +388,14 @@ export class SimulatorPool implements DevicePool {
     await this.input.registry.write(record);
 
     return udid;
+  }
+
+  // Lists this Server with the others on this Mac once it makes its first device.
+  private async register(): Promise<void> {
+    if (this.registered) return;
+
+    this.registered = true;
+    await this.input.servers?.register().catch(() => void 0);
   }
 
   private read(): Promise<PoolRecord> {

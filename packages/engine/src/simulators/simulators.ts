@@ -154,15 +154,15 @@ export class Simulators {
     this.changed(checkout);
   }
 
-  // The Server is closing: every companion ends. The devices keep running.
-  public close(): void {
-    this.leases.close();
-
+  // The Server is closing: every companion ends. The leased devices keep running; the pool's free ones shut down.
+  public close(): Promise<void> {
     for (const state of this.checkouts.values()) {
       state.generation += 1;
       state.cancel.abort();
       stopWatchingLink(state);
     }
+
+    return this.leases.close();
   }
 
   public takeControl(checkout: RunCheckout): void {

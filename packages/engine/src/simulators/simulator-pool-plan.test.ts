@@ -103,7 +103,7 @@ describe('pickDevice', () => {
 });
 
 describe('planPool', () => {
-  const limits = { spares: 2, keep: 3 };
+  const limits = { spares: 2, keep: 3, spareState: 'booted' as const };
 
   it('boots shut-down devices before creating spares', () => {
     expect(planPool([device('A')], { template, warm: true, limits })).toEqual({
@@ -136,7 +136,7 @@ describe('planPool', () => {
       planPool([device('OLD', { runtime: 'iOS-26-0' }), device('A')], {
         template,
         warm: true,
-        limits: { spares: 1, keep: 1 },
+        limits: { spares: 1, keep: 1, spareState: 'booted' },
       }),
     ).toEqual({ remove: ['OLD'], boot: ['A'], shutdown: [], create: 0 });
   });
@@ -149,6 +149,28 @@ describe('planPool', () => {
         limits,
       }),
     ).toEqual({ remove: [], boot: [], shutdown: ['A'], create: 0 });
+  });
+  describe('with shut-down spares', () => {
+    const shutDown = { spares: 1, keep: 2, spareState: 'shutdown' as const };
+
+    it('makes a spare without booting any device', () => {
+      expect(planPool([], { template, warm: true, limits: shutDown })).toEqual({
+        remove: [],
+        boot: [],
+        shutdown: [],
+        create: 1,
+      });
+    });
+
+    it('keeps a free device shut down, and shuts a booted one down', () => {
+      expect(
+        planPool([device('A', { booted: true })], {
+          template,
+          warm: true,
+          limits: shutDown,
+        }),
+      ).toEqual({ remove: [], boot: [], shutdown: ['A'], create: 0 });
+    });
   });
 });
 

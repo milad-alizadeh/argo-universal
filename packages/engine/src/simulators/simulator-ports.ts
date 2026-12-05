@@ -70,6 +70,8 @@ export interface DevicePool {
   owns: (udid: string) => Promise<boolean>;
   release: (checkout: RunCheckout) => Promise<string | undefined>;
   sweep: (busy: (checkout: RunCheckout) => boolean) => Promise<void>;
+  // The Server is closing: the free devices the pool booted shut down.
+  close?: () => Promise<void>;
 }
 
 export interface SimulatorsInput {

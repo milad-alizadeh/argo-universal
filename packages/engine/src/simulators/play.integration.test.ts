@@ -320,7 +320,7 @@ it('ends a native build still running when the Server closes', async () => {
   const playing = simulators.play(checkout, { udid: iphone.udid });
 
   await fake.play.buildStarted;
-  simulators.close();
+  void simulators.close();
 
   expect(fake.play.buildSignal?.aborted).toBe(true);
   release();
