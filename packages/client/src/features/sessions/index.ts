@@ -1,3 +1,4 @@
+export { dropSessionListRows } from './api/drop-session-list-rows';
 export { SessionBandClaim } from './components/session-band-claim';
 
 export { SubagentList } from './components/subagent-list/subagent-list';
