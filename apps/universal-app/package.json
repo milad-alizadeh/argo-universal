@@ -49,6 +49,7 @@
     "expo-image-picker": "catalog:",
     "expo-keep-awake": "catalog:",
     "expo-linking": "catalog:",
+    "expo-notifications": "catalog:",
     "expo-router": "catalog:",
     "expo-screen-orientation": "catalog:",
     "expo-secure-store": "catalog:",

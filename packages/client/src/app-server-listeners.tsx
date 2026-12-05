@@ -3,6 +3,7 @@ import { type JSX, useContext, useEffect, useEffectEvent } from 'react';
 import { DesktopNavigationListener } from './features/app-navigation';
 import {
   notificationSessionAt,
+  type PhoneNotificationPresenter,
   useNotificationForeground,
   useNotifications,
 } from './features/notifications';
@@ -14,7 +15,11 @@ import {
 import { useServerScope } from './lib/product/server-scope';
 import { ServerScope } from './server-scope';
 
-export function AppServerListeners(): JSX.Element | null {
+type NotificationProps = { presentOnPhone?: PhoneNotificationPresenter };
+
+export function AppServerListeners(
+  props: NotificationProps,
+): JSX.Element | null {
   const connections = useContext(ServerConnectionsContext);
 
   const foreground = useNotificationForeground();
@@ -30,13 +35,14 @@ export function AppServerListeners(): JSX.Element | null {
   }, [foreground]);
 
   return connections.size > 0 ? (
-    <ConnectedListeners foreground={foreground} />
+    <ConnectedListeners foreground={foreground} {...props} />
   ) : null;
 }
 
 function ConnectedListeners({
   foreground,
-}: {
+  presentOnPhone,
+}: NotificationProps & {
   foreground: boolean;
 }): JSX.Element {
   const connections = useContext(ServerConnectionsContext);
@@ -60,6 +66,7 @@ function ConnectedListeners({
                 : null
             }
             navigate={navigate}
+            presentOnPhone={presentOnPhone}
           />
         </ServerScope>
       ))}
@@ -70,11 +77,12 @@ function ConnectedListeners({
 function Notifications({
   sessionId,
   navigate,
-}: {
+  presentOnPhone,
+}: NotificationProps & {
   sessionId: string | null;
   navigate: Navigate;
 }): null {
-  useNotifications(sessionId, navigate);
+  useNotifications(sessionId, navigate, presentOnPhone);
 
   return null;
 }
