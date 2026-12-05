@@ -13,8 +13,8 @@ const keyframeFields = new Set([
 export interface PlayedMotion {
   // Each animated property that is not composited, with the element it moved.
   laidOut: string[];
-  // How many times each watched element changed size while the motion played.
-  resizes: Record<string, number>;
+  // How many distinct layout boxes each watched element took while the motion played.
+  layouts: Record<string, number>;
 }
 
 // The properties whose value changes across the keyframes: a value held throughout moves nothing.
@@ -51,53 +51,24 @@ function laidOutProperties(animations: readonly Animation[]): string[] {
   });
 }
 
-const nextFrame = (): Promise<void> =>
-  new Promise((resolve) => requestAnimationFrame(() => resolve()));
+const steps = 12;
 
-// Counts each element's size changes; the first report, on observing, is not counted.
-async function watchSizes(
-  watched: Record<string, Element>,
-): Promise<{ resizes: Record<string, number>; stop: () => void }> {
-  const names = new Map(
-    Object.entries(watched).map(([name, el]) => [el, name]),
-  );
-
-  const resizes = Object.fromEntries(
-    Object.keys(watched).map((name) => [name, 0]),
-  );
-
-  let counting = false;
-
-  const observer = new ResizeObserver((entries) => {
-    if (!counting) return;
-
-    for (const { target } of entries) {
-      const name = names.get(target);
-
-      if (name) resizes[name] = (resizes[name] ?? 0) + 1;
-    }
-  });
-
-  for (const element of names.keys()) observer.observe(element);
-  await nextFrame();
-  await nextFrame();
-  counting = true;
-
-  return { resizes, stop: () => observer.disconnect() };
-}
+// The element's layout box, which a transform leaves alone and a layout property moves.
+const layoutBox = (element: Element): string =>
+  element instanceof HTMLElement
+    ? [element.offsetLeft, element.offsetTop, element.offsetWidth, element.offsetHeight].join(',')
+    : '';
 
 /*
- * Plays the action's whole motion on the real clock and reports what it laid out: the properties it animated off the
- * compositor, and every watched element's size changes. A motion on transform and opacity alone lays out once, as it
- * starts, and never again while it plays.
+ * Starts the action's motion, pauses it and steps it from start to end on its own clock, so a slow or hidden runner
+ * cannot skip its middle. Reports the properties the motion animated off the compositor, and how many distinct layout
+ * boxes each watched element took across the steps: one, when the motion lays out once and only slides.
  */
 export async function playMotion(
   action: () => void,
   scope: Element,
   watched: Record<string, Element>,
 ): Promise<PlayedMotion> {
-  const sizes = await watchSizes(watched);
-
   const started = (): Animation[] =>
     document.getAnimations().filter((animation) => {
       const target = targetOf(animation);
@@ -116,16 +87,34 @@ export async function playMotion(
     return animations;
   });
 
-  await Promise.all(
-    motion.map((animation) =>
-      animation.finished.then(
-        () => true,
-        () => false,
-      ),
+  for (const animation of motion) animation.pause();
+
+  const duration = Math.max(
+    ...motion.map((animation) =>
+      Number(animation.effect?.getComputedTiming().endTime),
     ),
   );
-  await nextFrame();
-  sizes.stop();
 
-  return { laidOut: laidOutProperties(motion), resizes: sizes.resizes };
+  const boxes = Object.fromEntries(
+    Object.keys(watched).map((name) => [name, new Set<string>()]),
+  );
+
+  try {
+    for (const step of Array.from({ length: steps + 1 }).keys()) {
+      for (const animation of motion)
+        animation.currentTime = (duration * step) / steps;
+
+      for (const [name, element] of Object.entries(watched))
+        boxes[name]?.add(layoutBox(element));
+    }
+  } finally {
+    for (const animation of motion) animation.cancel();
+  }
+
+  return {
+    laidOut: laidOutProperties(motion),
+    layouts: Object.fromEntries(
+      Object.entries(boxes).map(([name, seen]) => [name, seen.size]),
+    ),
+  };
 }

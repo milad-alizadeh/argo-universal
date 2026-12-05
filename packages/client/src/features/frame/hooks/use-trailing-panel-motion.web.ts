@@ -17,7 +17,8 @@ import {
 export interface TrailingPanelRefs {
   inspector: RefObject<HTMLDivElement | null>;
   inspectorMover: RefObject<HTMLDivElement | null>;
-  edge: RefObject<HTMLDivElement | null>;
+  // The Workbench's clip, whose trailing edge moves with the Inspector's glass.
+  clip: RefObject<HTMLDivElement | null>;
   workbench: RefObject<HTMLDivElement | null>;
   workbenchMover: RefObject<HTMLDivElement | null>;
   capsule: RefObject<HTMLDivElement | null>;
@@ -65,7 +66,7 @@ interface ShownPlaces {
 function shownPlaces(refs: TrailingPanelRefs, last: TrailingRest): ShownPlaces {
   const movers = [
     refs.inspectorMover.current,
-    refs.edge.current,
+    refs.clip.current,
     refs.workbenchMover.current,
     refs.capsule.current,
   ];
@@ -78,7 +79,7 @@ function shownPlaces(refs: TrailingPanelRefs, last: TrailingRest): ShownPlaces {
       capsuleOpacity: Number(!last.inspectorOpen),
     };
 
-  const edgeShift = translation(refs.edge.current);
+  const edgeShift = translation(refs.clip.current);
   const capsule = refs.capsule.current;
 
   return {
@@ -102,6 +103,12 @@ const holdVisible: Keyframe[] = [
   { visibility: 'visible' },
 ];
 
+// Keeps a holder showing for the motion when its panel shows at either end.
+const held = (
+  holder: HTMLElement | null,
+  shows: boolean,
+): ElementFrame[] => (shows ? [[holder, holdVisible]] : []);
+
 /*
  * FLIP on the compositor: every part already rests at its new place; its mover starts translated back to where it
  * showed. The Workbench rides inside the edge's clip, so its own mover takes the edge's translation back out.
@@ -120,7 +127,7 @@ function trailingFrames(
       refs.inspectorMover.current,
       slide(shown.inspector - next.inspector.offset, inspectorShift(next)),
     ],
-    [refs.edge.current, slide(edgeFrom, 0)],
+    [refs.clip.current, slide(edgeFrom, 0)],
     [
       refs.workbenchMover.current,
       slide(shown.workbench - next.workbench.offset - edgeFrom, 0),
@@ -159,10 +166,13 @@ interface TrailingMotion extends FrameMotion {
   windowWidth: number;
 }
 
+const sameSpan = (a: PaneSpan, b: PaneSpan): boolean =>
+  a.offset === b.offset && a.width === b.width;
+
 const sameRest = (a: TrailingRest, b: TrailingRest): boolean =>
   a.edge === b.edge &&
-  a.inspector.offset === b.inspector.offset &&
-  a.workbench.offset === b.workbench.offset &&
+  sameSpan(a.inspector, b.inspector) &&
+  sameSpan(a.workbench, b.workbench) &&
   a.inspectorOpen === b.inspectorOpen &&
   a.workbenchShown === b.workbenchShown;
 

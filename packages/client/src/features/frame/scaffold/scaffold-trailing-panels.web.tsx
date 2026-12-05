@@ -80,8 +80,14 @@ function useTrailingRest(layout: ScaffoldLayout): TrailingRest {
   };
 }
 
-const visibility = (shown: boolean): CSSProperties['visibility'] =>
-  shown ? 'visible' : 'hidden';
+/*
+ * A holder takes no presses of its own: the inline style outranks the `box-none` parent's rule, which hands presses
+ * back to its direct children.
+ */
+const holderStyle = (shown: boolean): CSSProperties => ({
+  pointerEvents: 'none',
+  visibility: shown ? 'visible' : 'hidden',
+});
 
 const translated = (shift: number): CSSProperties => ({
   transform: `translateX(${shift}px)`,
@@ -153,12 +159,11 @@ function InspectorPanel({
       ref={panelRef}
       className="pointer-events-none absolute"
       style={{
-        pointerEvents: 'none',
+        ...holderStyle(inspector.open),
         left: rest.inspector.offset,
         width: rest.inspector.width,
         top: -measures.titleBarHeight,
         bottom: measures.inset,
-        visibility: visibility(inspector.open),
       }}
     >
       <div
@@ -211,7 +216,7 @@ interface WorkbenchClipProps {
   parts: Omit<TrailingPanelsProps, 'children'>;
   rest: TrailingRest;
   holderRef: Ref<HTMLDivElement>;
-  edgeRef: Ref<HTMLDivElement>;
+  clipRef: Ref<HTMLDivElement>;
   moverRef: Ref<HTMLDivElement>;
 }
 
@@ -224,7 +229,7 @@ function WorkbenchClip({
   parts,
   rest,
   holderRef,
-  edgeRef,
+  clipRef,
   moverRef,
 }: WorkbenchClipProps): ReactElement {
   const { layout, scaffold } = parts;
@@ -235,14 +240,10 @@ function WorkbenchClip({
     <div
       ref={holderRef}
       className="pointer-events-none absolute inset-x-0 bottom-0"
-      style={{
-        pointerEvents: 'none',
-        top: -top,
-        visibility: visibility(rest.workbenchShown),
-      }}
+      style={{ ...holderStyle(rest.workbenchShown), top: -top }}
     >
       <div
-        ref={edgeRef}
+        ref={clipRef}
         data-testid="workbench-clip"
         className="pointer-events-none absolute bottom-0 top-0 overflow-hidden"
         style={{
@@ -286,7 +287,7 @@ export function ScaffoldTrailingPanels({
   const rest = useTrailingRest(parts.layout);
   const inspectorRef = useRef<HTMLDivElement>(null);
   const inspectorMoverRef = useRef<HTMLDivElement>(null);
-  const edgeRef = useRef<HTMLDivElement>(null);
+  const clipRef = useRef<HTMLDivElement>(null);
   const workbenchRef = useRef<HTMLDivElement>(null);
   const workbenchMoverRef = useRef<HTMLDivElement>(null);
   const capsuleRef = useRef<HTMLDivElement>(null);
@@ -295,7 +296,7 @@ export function ScaffoldTrailingPanels({
     {
       inspector: inspectorRef,
       inspectorMover: inspectorMoverRef,
-      edge: edgeRef,
+      clip: clipRef,
       workbench: workbenchRef,
       workbenchMover: workbenchMoverRef,
       capsule: capsuleRef,
@@ -309,7 +310,7 @@ export function ScaffoldTrailingPanels({
         parts={parts}
         rest={rest}
         holderRef={workbenchRef}
-        edgeRef={edgeRef}
+        clipRef={clipRef}
         moverRef={workbenchMoverRef}
       />
       <InspectorPanel

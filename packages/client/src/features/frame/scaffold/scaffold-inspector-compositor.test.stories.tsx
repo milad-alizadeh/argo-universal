@@ -12,8 +12,6 @@ const meta = {
   title: 'Tests/Frame/Scaffold/InspectorCompositor',
   component: WorkbenchScaffold,
   parameters: { screenPreview: true },
-  // Beside the open Inspector the page is too narrow for the Workbench's gutter, so the Workbench gives way.
-  beforeEach: (): Promise<void> => settleLayout(1856),
 } satisfies Meta<typeof WorkbenchScaffold>;
 
 export default meta;
@@ -44,35 +42,36 @@ async function assertCompositedToggle(
 
   await expect(played.laidOut, `${action} animates layout`).toEqual([]);
 
-  for (const [name, count] of Object.entries(played.resizes))
+  for (const [name, count] of Object.entries(played.layouts))
     await expect(
       count,
       `${name} laid out per frame on ${action}`,
-    ).toBeLessThanOrEqual(1);
+    ).toBe(1);
 
   // The same nodes, still in the page: nothing remounted.
   for (const node of [card, files, feed])
     await expect(node.isConnected, `${node.textContent} remounted`).toBe(true);
 }
 
-export const TheInspectorOpensOverTheWorkbenchOnTheCompositor: Story = {
-  args: { inspectorOpen: false, initialWorkbenchIntent: 'shown' },
-  play: async ({ canvas }) => {
-    await waitFor(() =>
-      expect(canvas.getByTestId('desktop-workbench')).toBeVisible(),
-    );
-    await assertCompositedToggle(canvas, 'Show Inspector');
-    await assertCompositedToggle(canvas, 'Hide Inspector');
-    await expect(canvas.getByText('2 files')).toBeVisible();
-  },
-};
-
-export const TheDockedWorkbenchSlidesBesideTheInspectorOnTheCompositor: Story =
-  {
+// Opens and closes the Inspector at `width`, then checks the Workbench is back.
+function togglesAt(width: number): Story {
+  return {
     args: { inspectorOpen: false, initialWorkbenchIntent: 'shown' },
-    beforeEach: (): Promise<void> => settleLayout(2560),
+    beforeEach: (): Promise<void> => settleLayout(width),
     play: async ({ canvas }) => {
+      await waitFor(() =>
+        expect(canvas.getByTestId('desktop-workbench')).toBeVisible(),
+      );
       await assertCompositedToggle(canvas, 'Show Inspector');
       await assertCompositedToggle(canvas, 'Hide Inspector');
+      await expect(canvas.getByText('2 files')).toBeVisible();
     },
   };
+}
+
+// Beside the open Inspector the page is too narrow for the gutter: the Inspector slides over the Workbench.
+export const TheInspectorOpensOverTheWorkbenchOnTheCompositor: Story =
+  togglesAt(1856);
+
+export const TheDockedWorkbenchSlidesBesideTheInspectorOnTheCompositor: Story =
+  togglesAt(2560);
