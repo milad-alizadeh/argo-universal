@@ -7,6 +7,10 @@ import type {
   HTMLAttributes,
 } from 'react';
 import TextAncestorContext from 'react-native-web/dist/exports/Text/TextAncestorContext';
+import {
+  tooltipLabelClassName,
+  tooltipSurfaceClassName,
+} from '#kit/tooltip-styles';
 import { Text } from '#primitives/content/text';
 import { Popover, PopoverContent } from '#primitives/overlays/popover';
 import { ToneMark } from '../../../tone-mark';
@@ -112,15 +116,13 @@ function PreviewBody({
 }
 
 function contentClassName(data: ReactNode): string {
-  return data
-    ? 'w-80 max-w-full overflow-hidden p-0'
-    : 'w-auto max-w-64 rounded-sm border-0 px-2 py-1 shadow-control';
+  return data ? 'w-80 max-w-full overflow-hidden p-0' : tooltipSurfaceClassName;
 }
 
 function UrlTooltip({ href }: { href: string }): ReactElement {
   return (
     <div role="tooltip">
-      <Text role="secondary" className="text-foreground! whitespace-normal">
+      <Text role="secondary" className={tooltipLabelClassName}>
         {href}
       </Text>
     </div>
