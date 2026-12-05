@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { AppProviders } from './app-providers';
 import { openOverMockSocket } from './app-providers.mocks';
 import { useSessionRowPlugins } from './features/plugins/hooks/use-session-row-plugins';
-import { useAnotherServer, useOtherServers } from './features/servers';
+import { useOtherServers, useServerScopeComponent } from './features/servers';
 import { mockWebSocketRequests } from './websocket-report.mocks';
 
 const sessionId = 'same-session';
@@ -87,15 +87,15 @@ export function SessionRowProvidersMock(): ReactElement {
 }
 
 function OtherSessionRowsMock(): ReactElement | null {
-  const OtherServer = useAnotherServer();
+  const ServerScope = useServerScopeComponent();
   const servers = useOtherServers();
 
-  return OtherServer ? (
+  return ServerScope ? (
     <>
       {servers.map(({ id }) => (
-        <OtherServer key={id} serverId={id}>
+        <ServerScope key={id} serverId={id}>
           <SessionRowsMock empty="No Studio issue" />
-        </OtherServer>
+        </ServerScope>
       ))}
     </>
   ) : null;
