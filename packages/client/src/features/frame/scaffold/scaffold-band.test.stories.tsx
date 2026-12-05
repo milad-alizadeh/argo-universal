@@ -5,6 +5,7 @@ import { Screen } from '@repo/kit/primitives/scaffolds/screen';
 import type { Meta } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { expect, fn, within } from 'storybook/test';
+import { vi } from 'vitest';
 import type { WindowBandView } from '#lib/product/window-band';
 import { bandControlAppearance } from './band-control-appearance';
 import {
@@ -84,6 +85,27 @@ export const SidebarToggleLivesInTheWindowBand: ScaffoldStory = {
     await expect(canvas.getByTestId('desktop-rail')).not.toContainElement(
       toggle,
     );
+  }),
+};
+
+export const TitleUpdatesDoNotMeasureBandPositions: ScaffoldStory = {
+  args: { band: sessionBand },
+  play: controlledPlay(async ({ canvas }, controlled) => {
+    await settleLayout('wide');
+    await settleMotion();
+
+    const title = canvas.getByTestId('window-band-title');
+    const readLeft = vi.spyOn(title, 'offsetLeft', 'get');
+
+    try {
+      await controlled.render({
+        band: { ...sessionBand, title: <Text>Updated session title</Text> },
+      });
+      await expect(canvas.getByText('Updated session title')).toBeVisible();
+      await expect(readLeft).not.toHaveBeenCalled();
+    } finally {
+      readLeft.mockRestore();
+    }
   }),
 };
 
