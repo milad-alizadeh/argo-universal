@@ -91,16 +91,48 @@ function moveTab(event: KeyDownEvent): void {
  * A tab's own 10px inset puts its Server dot left of the list's icons. This padding brings the dot to the icons' edge:
  * the list's side padding plus a row's 12px inset, less the tab's 10px. The desktop sidebar's column insets its list 8px, which the bar does not get, so there it is 8px plus the row's 12px, less the tab's 10px.
  */
+const sidebarTabInset = 10;
+
 function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
   const held = useSidebarGutterHeld();
+  const { routes, index } = props.state;
+  const active = routes[index];
+  const descriptor = active && props.descriptors[active.key];
+
+  // Keep intrinsic tab widths in the sidebar, with room for both tabs at rest.
+  const descriptors =
+    held &&
+    routes.length === 2 &&
+    active &&
+    descriptor &&
+    props.layout.width > sidebarTabInset
+      ? {
+          ...props.descriptors,
+          [active.key]: {
+            ...descriptor,
+            options: {
+              ...descriptor.options,
+              tabBarItemStyle: {
+                width: 'auto' as const,
+                alignItems: 'stretch' as const,
+                maxWidth:
+                  (props.layout.width - sidebarTabInset) / routes.length,
+              },
+            },
+          },
+        }
+      : props.descriptors;
 
   return (
     <View onKeyDown={moveTab}>
       <View className="border-b border-border wide:mb-2">
         {/* Below the wide breakpoint the list sits 35px under the bar already; wide starts flush, so the bar keeps its own 8px. */}
-        <View className={held ? 'pl-2.5' : 'pl-2 wide:pl-1.5'}>
+        <View
+          className={held ? undefined : 'pl-2 wide:pl-1.5'}
+          style={held ? { paddingLeft: sidebarTabInset } : undefined}
+        >
           <LinkingContext value={tabLinks}>
-            <MaterialTopTabBar {...props} />
+            <MaterialTopTabBar {...props} descriptors={descriptors} />
           </LinkingContext>
         </View>
       </View>
@@ -119,6 +151,8 @@ function tabOptions(
   return {
     title: name,
     swipeEnabled: false,
+    // A press replaces the Server's list without sliding rows through the pane.
+    animationEnabled: false,
     tabBarScrollEnabled: true,
     tabBarItemStyle: { width: 'auto' },
     tabBarStyle: { backgroundColor: 'transparent', elevation: 0 },
@@ -128,13 +162,15 @@ function tabOptions(
       <View className="max-w-48 flex-row items-center gap-2">
         <StatusDot tone={serverStateTone(state)} />
         <Icon name="computer" tone={focused ? 'neutral' : 'muted'} />
-        <Text
-          role="body"
-          tone={focused ? 'neutral' : 'muted'}
-          numberOfLines={1}
-        >
-          {name}
-        </Text>
+        <View className="min-w-0 shrink">
+          <Text
+            role="body"
+            tone={focused ? 'neutral' : 'muted'}
+            numberOfLines={1}
+          >
+            {name}
+          </Text>
+        </View>
       </View>
     ),
   };
