@@ -5,7 +5,7 @@ import { When, Then } from './fixtures';
 // Each switch changes Server, so the App pushes a page for it, as it does for each switch Back can undo.
 When(
   'I switch Servers {int} times between {string} and {string}',
-  async ({ page }, ...[times, own, second]: [number, string, string]) => {
+  async ({ page }, times: number, own: string, second: string) => {
     for (let turn = 0; turn < times; turn++) {
       const ownTurn = turn % 2 === 0;
 
