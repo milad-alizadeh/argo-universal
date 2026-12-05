@@ -8,6 +8,7 @@ import { Button } from '#primitives/actions/button';
 import { Text } from '#primitives/content/text';
 import { useStackPush, withStack } from '#story-stack';
 import { RetainedPageVisibility, usePageFocused } from './use-shown-page';
+import { ShownPageDrawerMock } from './use-shown-page.mocks';
 
 function Probe({ name }: { name: string }): ReactElement {
   return <Text testID={name}>{usePageFocused() ? 'focused' : 'behind'}</Text>;
@@ -109,5 +110,43 @@ export const AHiddenRetainedPageIsNotFocused: Story = {
     await expect(canvas.getByTestId('retained-page')).toHaveTextContent(
       'behind',
     );
+  },
+};
+
+// The modal's underlying section stays attached, but only its stack's top still holds its Places.
+export const TheDrawnPageUnderSettingsReleasesFocusOnly: Story = {
+  render: () => <ShownPageDrawerMock />,
+  beforeEach: () => settleLayout('wide'),
+  play: async ({ canvas, userEvent }) => {
+    const active = 'focused drawn';
+    const detail = 'session-detail';
+    const preview = 'session-detail-preview';
+    const list = await canvas.findByTestId('session-list');
+
+    await expect(list).toHaveTextContent(active);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open Session detail' }),
+    );
+    await expect(await canvas.findByTestId(detail)).toHaveTextContent(active);
+    await expect(list).toHaveTextContent('behind hidden');
+    await expect(canvas.getByTestId(preview)).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open Settings' }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByTestId('settings')).toHaveTextContent(active),
+    );
+    await expect(canvas.getByTestId(detail)).toHaveTextContent('behind drawn');
+    await expect(list).toHaveTextContent('behind hidden');
+    await expect(canvas.queryByTestId(preview)).toBeNull();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Close Settings' }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByTestId(detail)).toHaveTextContent(active),
+    );
+    await expect(canvas.getByTestId(preview)).toBeVisible();
   },
 };

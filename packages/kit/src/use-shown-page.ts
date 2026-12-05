@@ -1,3 +1,4 @@
+import { useNavigationState } from 'expo-router/react-navigation';
 import { createContext, use } from 'react';
 import { useWide } from './use-wide/use-wide';
 
@@ -9,6 +10,16 @@ export const PageFocusHook = createContext<() => boolean>(() => true);
 
 // The top page of the stack the Frame keeps drawn under its modal.
 export const ModalBackdropPage = createContext(false);
+
+// A stack's local top is still the page it draws when its parent navigator loses focus.
+export function useStackBackdropPage(
+  routeKey: string,
+  backdrop: boolean,
+): boolean {
+  const top = useNavigationState((state) => state.routes[state.index]?.key);
+
+  return backdrop && routeKey === top;
+}
 
 // A page behind a modal is still drawn, but it no longer has navigation focus.
 export function usePageFocused(): boolean {

@@ -1,9 +1,11 @@
 import { ScreenBesideList, PhoneConnectionBanner } from '@repo/client';
 import { useWide } from '@repo/client/size-class';
-import { ModalBackdropPage } from '@repo/kit/use-shown-page';
+import {
+  ModalBackdropPage,
+  useStackBackdropPage,
+} from '@repo/kit/use-shown-page';
 import type { Stack } from 'expo-router';
 import { useAnimatedHeaderHeight } from 'expo-router/native-stack';
-import { useNavigationState } from 'expo-router/react-navigation';
 import type * as React from 'react';
 import { use, type ComponentProps, type PropsWithChildren } from 'react';
 import { View } from 'react-native';
@@ -53,13 +55,9 @@ function BackdropPage({
   children,
 }: PropsWithChildren<{ routeKey: string }>): React.JSX.Element {
   const backdrop = use(SectionBackdropVisibility);
-  const top = useNavigationState((state) => state.routes[state.index]?.key);
+  const shown = useStackBackdropPage(routeKey, backdrop);
 
-  return (
-    <ModalBackdropPage value={backdrop && routeKey === top}>
-      {children}
-    </ModalBackdropPage>
-  );
+  return <ModalBackdropPage value={shown}>{children}</ModalBackdropPage>;
 }
 
 // The screen keeps its place in the tree at every width.
