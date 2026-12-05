@@ -115,15 +115,24 @@ export function untrackedPaths(status: string): string[] {
   return paths;
 }
 
-// Git can answer a numstat with nothing, e.g. for a symlink to a directory. Keep the file, skip its line counts.
+const uncountedFile = (path: string): CheckoutFile => ({
+  operation: 'add',
+  path,
+  additions: null,
+  deletions: null,
+});
+
+// Git prints no numstat for an untracked symlink to a directory.
 export function untrackedFile(path: string, stat: string): CheckoutFile {
-  const match = /^(\d+|-)\t(\d+|-)\t/s.exec(stat);
+  if (stat === '') {
+    reportResponse('untracked numstat', { path });
 
-  if (!match) {
-    reportResponse('untracked numstat', { path, stat });
-
-    return { operation: 'add', path, additions: null, deletions: null };
+    return uncountedFile(path);
   }
+
+  const match =
+    /^(\d+|-)\t(\d+|-)\t/s.exec(stat) ??
+    rejectResponse('untracked numstat', stat);
 
   return {
     operation: 'add',

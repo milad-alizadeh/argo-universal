@@ -6,7 +6,7 @@ import { repository, sessionWorktree } from '../test-repository.test.mocks';
 import { readChangedFiles } from '.';
 
 it('lists an untracked symlink to a directory without line counts, beside its siblings', async () => {
-  using log = vi.spyOn(console, 'error').mockImplementation((): void => {});
+  using _log = vi.spyOn(console, 'error').mockImplementation((): void => {});
   const { directory, git } = await repository(false);
 
   writeFileSync(join(directory, 'tracked.txt'), 'keep\n');
@@ -29,9 +29,5 @@ it('lists an untracked symlink to a directory without line counts, beside its si
       { operation: 'add', path: 'added.txt', additions: 1, deletions: 0 },
       { operation: 'add', path: 'linked', additions: null, deletions: null },
     ]),
-  );
-  expect(log).toHaveBeenCalledWith(
-    expect.stringMatching(/^git: rejected untracked numstat response #\d+$/),
-    { path: 'linked', stat: '' },
   );
 });

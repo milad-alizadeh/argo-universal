@@ -117,8 +117,19 @@ it('rejects, reports and counts a rename without its new path', (): void => {
   ]);
 });
 
-it('keeps an untracked file without line counts when numstat is unrecognised, and reports its path', (): void => {
+it('rejects, reports and counts an unrecognised untracked numstat', (): void => {
   using log = vi.spyOn(console, 'error').mockImplementation((): void => {});
+
+  expect(() => untrackedFile('a.ts', 'garbage')).toThrow(
+    'Unrecognised git untracked numstat response',
+  );
+  expect(reportedLines(log)).toEqual([
+    expect.stringMatching(/^git: rejected untracked numstat response #\d+$/),
+  ]);
+});
+
+it('keeps an untracked file without line counts when git printed no numstat', (): void => {
+  using _log = vi.spyOn(console, 'error').mockImplementation((): void => {});
 
   expect(untrackedFile('a.ts', '')).toEqual({
     operation: 'add',
@@ -126,10 +137,17 @@ it('keeps an untracked file without line counts when numstat is unrecognised, an
     additions: null,
     deletions: null,
   });
-  expect(reportedLines(log)).toEqual([
+});
+
+it('reports the path of an untracked file with no numstat', (): void => {
+  using log = vi.spyOn(console, 'error').mockImplementation((): void => {});
+
+  untrackedFile('a.ts', '');
+
+  expect(log).toHaveBeenCalledWith(
     expect.stringMatching(/^git: rejected untracked numstat response #\d+$/),
-  ]);
-  expect(log.mock.calls[0]?.[1]).toEqual({ path: 'a.ts', stat: '' });
+    { path: 'a.ts' },
+  );
 });
 
 it('counts each rejection one higher than the last', (): void => {
