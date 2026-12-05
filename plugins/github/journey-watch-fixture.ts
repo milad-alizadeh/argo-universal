@@ -83,8 +83,8 @@ export function openChanges(
 const refreshMs = 30_000;
 
 /*
- * The Changes clock ticks once, after the reads in flight have answered. A real clock never jumps a whole refresh past
- * a read still waiting on GitHub; the test clock would, and that read would end at its time limit, kept as a failure.
+ * The Changes clock ticks once, after the reads in flight have answered. A refresh is as long as a named read's time
+ * limit, so jumping the test clock over a read still in flight ends it at that limit, kept as a failure GitHub never gave.
  */
 export async function tick({ test }: Journey): Promise<void> {
   await test.settled();
