@@ -75,28 +75,45 @@ it(
   slow,
 );
 
+const merged = (ref: string, mergedAt: string): Partial<FixturePull> => ({
+  ...intoBranch(ref),
+  state: 'closed',
+  merged: true,
+  merged_at: mergedAt,
+});
+
 it(
-  'names the latest attached pull request when none is open',
+  'names the most recently merged pull request when none is open',
   async () => {
     const run = await journey();
 
     run.github.pulls.set(
-      ...pullOf(repository, 1, {
-        ...intoBranch('main'),
-        state: 'closed',
-        merged: true,
-      }),
+      ...pullOf(repository, 1, merged(feature, '2026-12-05T10:00:00Z')),
     );
     run.github.pulls.set(
-      ...pullOf(repository, 2, {
-        ...intoBranch(feature),
-        state: 'closed',
-        merged: true,
-      }),
+      ...pullOf(repository, 2, merged('main', '2026-12-01T10:00:00Z')),
     );
-    await attached(run, [1, 2]);
+    run.github.pulls.set(
+      ...pullOf(repository, 3, { ...intoBranch('release'), state: 'closed' }),
+    );
+    await attached(run, [1, 2, 3]);
 
     expect(await comparisonOf(run)).toEqual(named(feature));
+  },
+  slow,
+);
+
+it(
+  'names nothing when every attached pull request was closed without merging',
+  async () => {
+    const run = await journey();
+
+    run.github.pulls.set(
+      ...pullOf(repository, 1, { ...intoBranch(feature), state: 'closed' }),
+    );
+    await attached(run, [1]);
+
+    expect(await comparisonOf(run)).toEqual([]);
   },
   slow,
 );

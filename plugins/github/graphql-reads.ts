@@ -21,7 +21,7 @@ const checksPath =
 const pullQuery = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      id number title url state merged isDraft mergeStateStatus
+      id number title url state merged mergedAt isDraft mergeStateStatus
       headRefName headRefOid baseRefName
       headRepository { nameWithOwner }
       baseRepository { nameWithOwner }
@@ -67,6 +67,7 @@ function restPull(pull: Json): Json {
     html_url: valueAt(pull, ['url']) ?? null,
     state: state === 'OPEN' ? 'open' : 'closed',
     merged: valueAt(pull, ['merged']) === true,
+    merged_at: valueAt(pull, ['mergedAt']) ?? null,
     draft: valueAt(pull, ['isDraft']) === true,
     mergeable_state: lower(valueAt(pull, ['mergeStateStatus'])),
     head: {

@@ -17,6 +17,8 @@ export type PullInfo = {
   author?: string;
   base: string;
   head: string;
+  // When it merged, as GitHub's ISO 8601 time. Absent until it merges, and in a record kept before it was read.
+  mergedAt?: string;
   files: number;
   additions: number;
   deletions: number;
@@ -54,6 +56,12 @@ const headRepositoryOf = (pull: Json): Pick<PullInfo, 'headRepository'> => {
   return typeof name === 'string' && name !== ''
     ? { headRepository: name }
     : {};
+};
+
+const mergedAtOf = (pull: Json): Pick<PullInfo, 'mergedAt'> => {
+  const at = valueAt(pull, ['merged_at']);
+
+  return typeof at === 'string' && at !== '' ? { mergedAt: at } : {};
 };
 
 const authorOf = (pull: Json): Pick<PullInfo, 'author'> => {
@@ -94,6 +102,7 @@ export function parsePull(body: string): PullInfo {
   return {
     ...facts(pull),
     ...autoMergeOf(pull),
+    ...mergedAtOf(pull),
     stage: stageOf(pull),
     draft: valueAt(pull, ['draft']) === true,
     conflict: conflicts(pull),

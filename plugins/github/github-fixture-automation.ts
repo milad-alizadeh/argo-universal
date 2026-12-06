@@ -122,6 +122,7 @@ type PullAnswer = {
   url: string;
   state: string;
   merged: boolean;
+  mergedAt: string | null;
   isDraft: boolean;
   mergeStateStatus: string;
   headRefName: string;
@@ -143,6 +144,7 @@ const pullAnswer = (pull: FixturePull): PullAnswer => ({
   url: pull.html_url,
   state: pull.merged ? 'MERGED' : pull.state.toUpperCase(),
   merged: pull.merged,
+  mergedAt: pull.merged_at ?? null,
   isDraft: pull.draft,
   mergeStateStatus: pull.mergeable_state.toUpperCase(),
   headRefName: pull.head.ref,
