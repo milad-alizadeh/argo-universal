@@ -29,14 +29,15 @@ export function useCreatePullRequest(
 ): CreatePullRequestAction {
   const trpc = useTRPC();
 
-  const submit = useMutation(
+  // Taken apart so the action stays the same between renders: the mutation's result is a new object each time, while `mutate` is not.
+  const { mutate, isPending, isError } = useMutation(
     trpc.session.submit.mutationOptions({ onSuccess }),
   );
 
-  useErrorToast(submit.isError ? creationFailed : undefined);
+  useErrorToast(isError ? creationFailed : undefined);
 
   return {
-    disabled: submit.isPending,
-    onPress: (): void => submit.mutate({ sessionId, prompt }),
+    disabled: isPending,
+    onPress: (): void => mutate({ sessionId, prompt }),
   };
 }

@@ -8,7 +8,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import {
   type ClientError,
   useBlobUrl,
@@ -58,31 +58,35 @@ type PagesRead = Read<{ pages: SessionChangesOutput[] }> & {
   fetchNextPage: () => Promise<object>;
 };
 
-// One next page at a time: asking again while it loads does nothing.
-const pagesOf = (files: PagesRead): FilesPages => ({
+const pagesOf = (files: PagesRead, loadMore: () => void): FilesPages => ({
   pages: files.data?.pages,
   error: files.error?.message,
   more: files.hasNextPage,
-  loadMore: () => {
-    if (!files.isFetchingNextPage) void files.fetchNextPage();
-  },
+  loadMore,
 });
 
 // A page holds the Server's page of files; the list asks for the next as its end comes into view.
 export function useServerFiles(query: ChangesQuery): FilesPages {
   const trpc = useTRPC();
 
-  return pagesOf(
-    useInfiniteQuery(
-      trpc.session.changes.infiniteQueryOptions(
-        { sessionId: query.sessionId, comparison: query.comparison },
-        {
-          enabled: query.open,
-          getNextPageParam: (page) => page.nextCursor ?? undefined,
-        },
-      ),
+  const files = useInfiniteQuery(
+    trpc.session.changes.infiniteQueryOptions(
+      { sessionId: query.sessionId, comparison: query.comparison },
+      {
+        enabled: query.open,
+        getNextPageParam: (page) => page.nextCursor ?? undefined,
+      },
     ),
   );
+
+  const { isFetchingNextPage, fetchNextPage } = files;
+
+  // One next page at a time: asking again while it loads does nothing. The same function until a page starts or ends, as the list asks for the next as its end comes into view.
+  const loadMore = useCallback((): void => {
+    if (!isFetchingNextPage) void fetchNextPage();
+  }, [isFetchingNextPage, fetchNextPage]);
+
+  return pagesOf(files, loadMore);
 }
 
 type QueryClient = ReturnType<typeof useQueryClient>;

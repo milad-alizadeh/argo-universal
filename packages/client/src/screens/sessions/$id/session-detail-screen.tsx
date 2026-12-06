@@ -29,11 +29,11 @@ import {
 import {
   SessionDetailView,
   type SessionDetailViewProps,
+  type SessionHeaderPage,
 } from './session-detail-view';
 import { SessionNewScreen } from './session-new-screen';
 import { ConnectedSessionHeader } from './session-page-header';
 import { type SessionPageMenu, useSessionPageMenu } from './session-page-menu';
-import { sessionHeader } from './session-plugin-cards';
 import { useDelegatedAttention } from './use-delegated-attention';
 import { MarkFeedSeen } from './use-mark-seen';
 import {
@@ -215,8 +215,8 @@ function headed(
   cards: OpenedSession['cards'],
   { props, dialogs }: SessionPageMenu,
 ): React.JSX.Element {
-  const drawHeader = (page: SessionDetailViewProps): React.JSX.Element => (
-    <ConnectedSessionHeader {...sessionHeader(sessionId, cards, page)} />
+  const drawHeader = (page: SessionHeaderPage): React.JSX.Element => (
+    <ConnectedSessionHeader page={page} sessionId={sessionId} cards={cards} />
   );
 
   return (
@@ -244,7 +244,7 @@ function DelegatedSessionView({
   ...props
 }: Extract<SessionDetailViewProps, { state: 'open' }> & {
   sessionId: string;
-  drawHeader: (page: SessionDetailViewProps) => React.JSX.Element;
+  drawHeader: (page: SessionHeaderPage) => React.JSX.Element;
 }): React.JSX.Element {
   const delegated = useDelegatedAttention(sessionId);
 

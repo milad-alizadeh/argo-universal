@@ -14,7 +14,7 @@ export function FramedSessionPreview(
     <HostedScaffoldMock>
       <SessionDetailView
         {...props}
-        drawHeader={(page) => <SessionPageHeader {...page} />}
+        drawHeader={(page) => <SessionPageHeader page={page} />}
       />
     </HostedScaffoldMock>
   );

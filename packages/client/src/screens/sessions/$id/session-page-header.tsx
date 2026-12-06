@@ -2,6 +2,7 @@ import { Action } from '@repo/kit/primitives/actions/action';
 import { ScreenStackHeader } from '@repo/kit/primitives/scaffolds/screen';
 import { SizeClass } from '@repo/kit/size-class/size-class';
 import type * as React from 'react';
+import { useMemo } from 'react';
 import {
   type SessionPanels,
   type SessionPanelsState,
@@ -14,7 +15,7 @@ import {
 } from '#lib/product/session-column';
 import { openNewShell } from './sections/runs-section';
 import { simulatorTabKey } from './sections/simulator-section';
-import type { SessionDetailViewProps } from './session-detail-view';
+import type { SessionHeaderPage } from './session-detail-view';
 import {
   sessionHeaderActions,
   sessionTitleBarActions,
@@ -31,15 +32,17 @@ import { type WorkbenchCards, toggleCardSheet } from './use-workbench-cards';
 
 const noPluginActions: SessionPluginActions = { beside: [], menu: [] };
 
-const pluginActionsOf = (props: SessionDetailViewProps): SessionPluginActions =>
+const pluginActionsOf = (props: SessionHeaderPage): SessionPluginActions =>
   (props.state === 'open' && props.header.pluginActions) || noPluginActions;
 
 // The Session's header declares its Actions once. Compact widths also offer the Workbench's sections.
-export function SessionPageHeader(
-  props: SessionDetailViewProps,
-): React.JSX.Element {
+export function SessionPageHeader({
+  page,
+}: {
+  page: SessionHeaderPage;
+}): React.JSX.Element {
   const inset = useFeedTrayInset(
-    props.state === 'open' ? props.feed.opensAtStart : true,
+    page.state === 'open' ? page.opensAtStart : true,
   );
 
   const headingColumn = (children: React.ReactNode): React.JSX.Element => (
@@ -50,13 +53,13 @@ export function SessionPageHeader(
 
   return (
     <SizeClass
-      compact={compactHeader(props)}
-      wide={wideHeader(props, headingColumn)}
+      compact={compactHeader(page)}
+      wide={wideHeader(page, headingColumn)}
     />
   );
 }
 
-type OpenProps = Extract<SessionDetailViewProps, { state: 'open' }>;
+type OpenProps = Extract<SessionHeaderPage, { state: 'open' }>;
 
 // A phone's view is shown only while its sheet is allowed, which a blur dismisses.
 const terminalState = (
@@ -114,7 +117,7 @@ function terminalChoices(
 
 // The Terminal icon shows or hides the Terminal view, and offers the Terminals and New Terminal while none is open.
 function terminalActions(
-  props: SessionDetailViewProps,
+  props: SessionHeaderPage,
   compact: boolean,
 ): React.JSX.Element[] {
   if (props.state !== 'open' || !props.inspectorPanels) return [];
@@ -161,7 +164,7 @@ function terminalActions(
 
 // The Simulator icon shows or hides the device preview. With no app a Simulator can open, there is nothing to toggle.
 function simulatorActions(
-  props: SessionDetailViewProps,
+  props: SessionHeaderPage,
   compact: boolean,
 ): React.JSX.Element[] {
   if (props.state !== 'open' || !props.inspectorPanels) return [];
@@ -187,13 +190,13 @@ function simulatorActions(
 }
 
 const menuOf = (
-  props: SessionDetailViewProps,
+  props: SessionHeaderPage,
 ):
-  | Extract<SessionDetailViewProps, { state: 'open' }>['header']['menu']
+  | Extract<SessionHeaderPage, { state: 'open' }>['header']['menu']
   | undefined => (props.state === 'open' ? props.header.menu : undefined);
 
 // A phone keeps the Session's actions under ⋯ in its stack header.
-function compactHeader(props: SessionDetailViewProps): React.JSX.Element {
+function compactHeader(props: SessionHeaderPage): React.JSX.Element {
   return (
     <ScreenStackHeader
       title={sessionPageTitle(props)}
@@ -213,7 +216,7 @@ function compactHeader(props: SessionDetailViewProps): React.JSX.Element {
  * and the direct Actions sit beside it. Where no title bar is offered the heading stays at the column's top.
  */
 function wideHeader(
-  props: SessionDetailViewProps,
+  props: SessionHeaderPage,
   headingColumn: React.ComponentProps<
     typeof ScreenStackHeader
   >['headingColumn'],
@@ -236,24 +239,26 @@ function wideHeader(
 }
 
 const withPluginActions = (
-  props: SessionDetailViewProps,
+  props: SessionHeaderPage,
   pluginActions: SessionPluginActions,
-): SessionDetailViewProps =>
+): SessionHeaderPage =>
   props.state === 'open'
     ? { ...props, header: { ...props.header, pluginActions } }
     : props;
 
-// Where a header action's Workbench card opens: the column on a wide window, the Inspector's sheet on a phone.
+// The Session the header belongs to, and the Workbench cards its actions toggle.
 export interface HeaderCards {
   sessionId: string;
   cards: WorkbenchCards;
-  // Absent until the Session is open, when nothing has a card to toggle yet.
-  panels?: SessionPanels;
+}
+
+interface ConnectedHeaderProps extends HeaderCards {
+  page: SessionHeaderPage;
 }
 
 // The header on the App: the enabled Plugins' actions, read from their manifests, join Argo's.
 export function ConnectedSessionHeader(
-  props: SessionDetailViewProps & HeaderCards,
+  props: ConnectedHeaderProps,
 ): React.JSX.Element {
   return (
     <SizeClass
@@ -265,34 +270,51 @@ export function ConnectedSessionHeader(
 
 // A phone has no Workbench column, so a card opens as the Inspector's sheet; a wide window shows it in the column.
 const cardToggle = (
-  { cards, panels }: Omit<HeaderCards, 'sessionId'>,
+  cards: WorkbenchCards,
+  panels: SessionPanels | undefined,
   compact: boolean,
 ): ToggleWorkbenchCard =>
   compact && panels ? toggleCardSheet(panels) : cards.toggle;
 
 // Where the header sits, and how its card actions toggle and which cards have something to show.
 const headerPlacement = (
-  { sessionId, cards, panels }: HeaderCards,
+  { sessionId, cards }: HeaderCards,
   compact: boolean,
+  toggleCard: ToggleWorkbenchCard,
 ): HeaderPlacement => ({
   sessionId,
   compact,
-  toggleCard: cardToggle({ cards, panels }, compact),
+  toggleCard,
   filled: cards.filled,
 });
 
+// The Inspector's tabs, which a header action opens a card's sheet in; a Session that is not open yet has none.
+const panelsOf = (page: SessionHeaderPage): SessionPanels | undefined =>
+  page.state === 'open' ? page.inspectorPanels : undefined;
+
 // One size class's header: a compact window keeps every Plugin action in "…", a wide one gives the first an icon.
 function PlacedSessionHeader({
+  page,
   sessionId,
-  compact,
   cards,
-  panels,
-  ...props
-}: SessionDetailViewProps &
-  HeaderCards & { compact: boolean }): React.JSX.Element {
-  const pluginActions = usePluginHeaderActions(
-    headerPlacement({ sessionId, cards, panels }, compact),
+  compact,
+}: ConnectedHeaderProps & { compact: boolean }): React.JSX.Element {
+  const panels = panelsOf(page);
+
+  const toggleCard = useMemo(
+    () => cardToggle(cards, panels, compact),
+    [cards, panels, compact],
   );
 
-  return <SessionPageHeader {...withPluginActions(props, pluginActions)} />;
+  const pluginActions = usePluginHeaderActions(
+    headerPlacement({ sessionId, cards }, compact, toggleCard),
+  );
+
+  // The page with the Plugins' actions: the same object until either changes, so a chunk of a streaming reply does not redraw the title bar.
+  const placed = useMemo(
+    () => withPluginActions(page, pluginActions),
+    [page, pluginActions],
+  );
+
+  return <SessionPageHeader page={placed} />;
 }

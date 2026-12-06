@@ -3,7 +3,7 @@ import type { ShellPanelProps } from '../components/shell-list/shell-panel';
 import {
   type SessionPanels,
   type SessionPanelState,
-  sessionPanelActions,
+  useOfferedPanels,
 } from '../stores/session-panels';
 import { useSessionShells } from './use-session-shells';
 
@@ -31,7 +31,7 @@ export function useSessionWork(
   },
 ): SessionWork {
   const work = workOf(snapshot);
-  const panels = sessionPanelActions(kept, offered(work));
+  const panels = useOfferedPanels(kept, offered(work));
   const shown = panels.state.shown === 'shells';
 
   return {

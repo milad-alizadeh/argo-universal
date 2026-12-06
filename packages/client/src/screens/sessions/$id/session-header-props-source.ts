@@ -3,7 +3,6 @@ import type {
   SessionHeaderProps,
   SessionHeaderStatus,
 } from '#features/sessions';
-import type { OpenSession } from './session-composer-props';
 
 const headerStatus = {
   running: 'running',
@@ -11,17 +10,26 @@ const headerStatus = {
   idle: 'idle',
 } satisfies Record<SessionSnapshot['state'], SessionHeaderStatus>;
 
+// What of the Session its header draws.
+export interface HeaderSource {
+  sessionId: string;
+  title: string;
+  state: SessionSnapshot['state'];
+  startedAt: number | null;
+  archived: boolean;
+}
+
 // The menu's Rename and Archive come from the page, which also draws the dialogs they open.
 export const sessionHeaderProps = ({
   sessionId,
-  snapshot,
-}: OpenSession): SessionHeaderProps => ({
+  title,
+  state,
+  startedAt,
+  archived,
+}: HeaderSource): SessionHeaderProps => ({
   sessionId,
-  title: snapshot.title,
-  status: headerStatus[snapshot.state],
-  startedAt: snapshot.liveHeader?.startedAt ?? null,
-  menu: {
-    archived: snapshot.archivedAt !== null,
-    status: headerStatus[snapshot.state],
-  },
+  title,
+  status: headerStatus[state],
+  startedAt,
+  menu: { archived, status: headerStatus[state] },
 });

@@ -36,12 +36,12 @@ export interface ChangedSession {
 
 const changesHeader = (
   panels: SessionPanels,
-  source: CheckoutSignals,
+  summary: ChangesHeader['summary'],
 ): ChangesHeader => ({
   open: panels.state.shown === 'changes',
   onOpenChange: (shown) =>
     shown ? panels.select('changes') : panels.close('changes'),
-  summary: source.snapshot?.changes,
+  summary,
 });
 
 // The Server advances this revision for settled edits even when line totals are unchanged.
@@ -74,8 +74,6 @@ interface OpenChanges {
   changes: ChangesViewProps;
 }
 
-type OpenSessionPage = Extract<SessionDetailViewProps, { state: 'open' }>;
-
 // A Session page loads its Changes while it is open, and nothing while it is still opening or has failed.
 const isOpen = ({ props }: ChangedSession): boolean => props.state === 'open';
 
@@ -89,9 +87,16 @@ function useOpenChanges(
 ): OpenChanges {
   const { sessionId, feed } = session;
   const revision = useCheckoutRevision(feed);
+  const summary = feed.snapshot?.changes;
+
+  // The same header until the tab, the panels or the summary change, so what the Session's header draws is not drawn again with each chunk.
+  const header = useMemo(
+    () => changesHeader(panels, summary),
+    [panels, summary],
+  );
 
   return {
-    header: changesHeader(panels, feed),
+    header,
     changes: useChanges(
       { sessionId, open: useShownOpen(session), revision },
       useSessionMemory(changesMemory, sessionId),
@@ -108,22 +113,19 @@ export function useChangedSession(
   session: ChangedSession,
 ): SessionDetailViewProps {
   const { props } = session;
-  const panels = useInspectorPanels(props.state === 'open' ? props : {});
+  const open = props.state === 'open' ? props : undefined;
+  const panels = useInspectorPanels(open ?? {}, open?.inspectorPanels);
+
   const { header, changes } = useOpenChanges(session, panels);
+  const held = open?.header;
 
-  if (props.state !== 'open') return props;
+  // The header the page holds with the Changes it offers: the same object until either changes.
+  const withHeader = useMemo(
+    () => held && { ...held, changes: header },
+    [held, header],
+  );
 
-  return withChanges(props, panels, { ...header, changes });
+  if (props.state !== 'open' || !withHeader) return props;
+
+  return { ...props, inspectorPanels: panels, changes, header: withHeader };
 }
-
-// The open page with its Inspector tabs, its loaded Changes and the Changes its header offers.
-const withChanges = (
-  props: OpenSessionPage,
-  inspectorPanels: SessionPanels,
-  { changes, ...header }: ChangesHeader & { changes: ChangesViewProps },
-): SessionDetailViewProps => ({
-  ...props,
-  inspectorPanels,
-  changes,
-  header: { ...props.header, changes: header },
-});

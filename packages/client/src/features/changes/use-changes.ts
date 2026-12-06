@@ -1,3 +1,4 @@
+import type { SessionBranchesOutput } from '@repo/contracts';
 import {
   type Dispatch,
   type SetStateAction,
@@ -9,6 +10,7 @@ import type {
   ChangesQuery,
   ChangesScope,
   FilesPages,
+  Loaded,
 } from './source/changes-source';
 import {
   useServerBranches,
@@ -26,8 +28,13 @@ import {
   setOpen,
 } from './state/changes-state';
 import { branchesOf, changesQuery, filesFromPages } from './state/files-pages';
+import type { ChangesComparison } from './view/changes-comparison';
 import type { ChangesImages } from './view/changes-images';
-import type { ChangedFile, ChangesViewProps } from './view/changes-view-props';
+import type {
+  ChangedFile,
+  ChangesBranches,
+  ChangesViewProps,
+} from './view/changes-view-props';
 
 type Actions = Pick<
   ChangesViewProps,
@@ -70,15 +77,18 @@ type FilesProps = Pick<
 
 // The files keep one identity until a page changes, however often the source's hook returns.
 function useFilesOf(files: FilesPages): FilesProps {
-  const { pages } = files;
+  const { pages, error, more, loadMore } = files;
   const fromPages = useMemo(() => filesFromPages(pages), [pages]);
 
-  return {
-    ...fromPages,
-    loadError: files.error,
-    moreFiles: files.more,
-    onLoadMoreFiles: files.loadMore,
-  };
+  return useMemo(
+    () => ({
+      ...fromPages,
+      loadError: error,
+      moreFiles: more,
+      onLoadMoreFiles: loadMore,
+    }),
+    [fromPages, error, more, loadMore],
+  );
 }
 
 type LoadedProps = FilesProps &
@@ -97,22 +107,55 @@ function useImages(query: ChangesQuery): ChangesImages {
   );
 }
 
+// What is read against, the same until the scope, the comparison or the branches change.
+function useQueryOf(
+  { sessionId, open, revision }: ChangesScope,
+  comparison: ChangesComparison,
+  branches: SessionBranchesOutput | undefined,
+): ChangesQuery {
+  return useMemo(
+    () => changesQuery({ sessionId, open, revision }, comparison, branches),
+    [sessionId, open, revision, comparison, branches],
+  );
+}
+
+// The branches the picker names, the same until they load or fail again.
+function useBranchList({
+  data,
+  pending,
+  error,
+}: Loaded<SessionBranchesOutput>): ChangesBranches {
+  return useMemo(
+    () => branchesOf({ data, pending, error }),
+    [data, pending, error],
+  );
+}
+
 // The file list reads diffs for its own open paths when it is mounted.
+function useDiffReader(
+  query: ChangesQuery,
+): Pick<ChangesViewProps, 'useDiffs'> {
+  return useMemo(
+    () => ({ useDiffs: (paths) => useServerDiffs(query, paths) }),
+    [query],
+  );
+}
+
 function useLoaded(scope: ChangesScope, state: ChangesState): LoadedProps {
   const branches = useServerBranches(scope);
-  const query = changesQuery(scope, state.comparison, branches.data);
+  const query = useQueryOf(scope, state.comparison, branches.data);
   const files = useFilesOf(useServerFiles(query));
 
   useServerRefresh(scope);
 
   const images = useImages(query);
+  const branchList = useBranchList(branches);
+  const { useDiffs } = useDiffReader(query);
 
-  return {
-    ...files,
-    branches: branchesOf(branches),
-    images,
-    useDiffs: (paths) => useServerDiffs(query, paths),
-  };
+  return useMemo(
+    () => ({ ...files, branches: branchList, images, useDiffs }),
+    [files, branchList, images, useDiffs],
+  );
 }
 
 // The list is the same array until a mark changes, so rows that read it draw only when it does.
@@ -120,8 +163,12 @@ function useShown(
   state: ChangesState,
 ): Pick<ChangesViewProps, 'comparison' | 'viewed' | 'folded'> {
   const viewed = useMemo(() => Object.keys(state.viewed), [state.viewed]);
+  const { comparison, folded } = state;
 
-  return { comparison: state.comparison, viewed, folded: state.folded };
+  return useMemo(
+    () => ({ comparison, viewed, folded }),
+    [comparison, viewed, folded],
+  );
 }
 
 // Marks learn the file as it is when made; one the Checkout has changed since is no longer Viewed, and opens again.
@@ -150,5 +197,10 @@ export function useChanges(
 
   useRefreshedMarks(loaded.files, state, update);
 
-  return { ...actions, ...loaded, ...useShown(state) };
+  const shown = useShown(state);
+
+  return useMemo(
+    () => ({ ...actions, ...loaded, ...shown }),
+    [actions, loaded, shown],
+  );
 }

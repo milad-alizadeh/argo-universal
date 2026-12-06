@@ -5,24 +5,30 @@ import {
   SessionBandClaim,
   TerminalSignIn,
   type SessionPanels,
+  type SessionWorkbench,
 } from '#features/sessions';
 import type { SessionLayout } from '#lib/product/session-layout';
-import { sessionWorkbench } from './sections/session-sections';
 import { phoneChangesPill, sessionFeed } from './session-changes-pill';
 import { SessionComposer } from './session-composer';
 import type { OpenSessionViewProps } from './session-detail-view';
 
+// What the page holds for the Session's layout: the Inspector's tabs, the Workbench the band claims, and whether the window is wide.
+interface PageHolds {
+  panels: SessionPanels;
+  workbench: SessionWorkbench;
+  wide: boolean;
+}
+
 // The Session bar's lines are Workbench cards, in the column on a wide window and in the Workbench sheet on a phone.
 export const sessionParts = (
   props: OpenSessionViewProps,
-  panels: SessionPanels,
-  wide: boolean,
+  { panels, workbench, wide }: PageHolds,
 ): React.ComponentProps<typeof SessionLayout> => {
   const conversation = props.composer.conversation;
   const draft = hasDraft(props);
 
   return {
-    header: bandClaim(props, panels),
+    header: bandClaim(props, workbench),
     feed: sessionFeed(props, panels, wide),
     composer: sessionBottom(props, phoneChangesPill(props, panels, wide)),
     conversation:
@@ -34,12 +40,9 @@ export const sessionParts = (
 
 const bandClaim = (
   props: OpenSessionViewProps,
-  panels: SessionPanels,
+  workbench: SessionWorkbench,
 ): React.JSX.Element => (
-  <SessionBandClaim
-    {...props.header}
-    workbench={sessionWorkbench(props, panels, props.bar)}
-  />
+  <SessionBandClaim {...props.header} workbench={workbench} />
 );
 
 const hasDraft = (props: OpenSessionViewProps): boolean => !props.archived;
