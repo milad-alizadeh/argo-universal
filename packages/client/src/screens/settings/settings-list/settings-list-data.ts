@@ -83,6 +83,15 @@ export const settingsRows = (
   wide: boolean,
 ): SettingsRow[] => settingsGroups(props, wide).flatMap((group) => group.rows);
 
+/*
+ * Every page the wide list can open. A paired Device's Notifications is not among the page rows: its list draws it
+ * beside Appearance, as a link under This Device, so it is added here to be opened and marked selected.
+ */
+export const openablePages = (props: SettingsListViewProps): SettingsRow[] => [
+  ...settingsRows(props, true),
+  ...(props.paired ? [notificationsRow(props)] : []),
+];
+
 const workspaceRows = (props: SettingsListViewProps): SettingsRow[] => [
   projectsRow(props),
   agentsRow(props),

@@ -8,16 +8,19 @@ import {
   isFieldPicker,
   type FieldPickerSingle,
 } from '#primitives/fields/field-picker';
-import { RowFrame } from '#primitives/fields/field-row';
 import { ListSection } from '#primitives/lists/list';
 import { ListItem } from '#primitives/lists/list-item';
 import { Menu } from '#primitives/overlays/menu';
+import type { FieldLinkRowProps } from '../../fields/field-link/field-link-props';
 
 /*
  * The wide web sidebar keeps single-choice Pickers and page Links in one titled group, so Theme and This Device read
  * as part of the list above them. Other last sections use the list footer.
  */
-function sidebarChoice(section: ReactNode): ReactElement | undefined {
+function sidebarChoice(
+  section: ReactNode,
+  selected?: string,
+): ReactElement | undefined {
   if (!isFieldGroupSection(section)) return undefined;
 
   const rows = flattenedChildren(section.props.children);
@@ -30,22 +33,51 @@ function sidebarChoice(section: ReactNode): ReactElement | undefined {
         isSinglePicker(row) ? (
           <ChoiceRow key={row.key} {...row.props} />
         ) : (
-          <RowFrame key={row.key} flush>
-            {row}
-          </RowFrame>
+          <LinkRow key={row.key} {...row.props} selected={selected} />
         ),
       )}
     </ListSection>
   );
 }
 
+const isLink = (node: ReactNode): node is ReactElement<FieldLinkRowProps> =>
+  isValidElement(node) && node.type === FieldLink;
+
 const isSinglePicker = (
   node: ReactNode,
 ): node is ReactElement<FieldPickerSingle> =>
   isFieldPicker(node) && node.props.multiple !== true;
 
-const isSidebarRow = (node: ReactNode): node is ReactElement =>
-  isSinglePicker(node) || (isValidElement(node) && node.type === FieldLink);
+const isSidebarRow = (
+  node: ReactNode,
+): node is ReactElement<FieldPickerSingle> | ReactElement<FieldLinkRowProps> =>
+  isSinglePicker(node) || isLink(node);
+
+/*
+ * A page Link is the same row the pages above it are: a ListItem link with a disclosure, selected while its page is
+ * shown, which is when its href is the sidebar's selected page.
+ */
+function LinkRow({
+  selected,
+  ...props
+}: FieldLinkRowProps & { selected?: string }): ReactElement {
+  return (
+    <ListItem
+      role="link"
+      disclosure
+      title={props.title}
+      leading={
+        typeof props.leading === 'string'
+          ? leadingIcon(props.leading)
+          : undefined
+      }
+      value={props.value}
+      disabled={props.disabled}
+      selected={props.href !== undefined && props.href === selected}
+      onPress={props.onPress}
+    />
+  );
+}
 
 const ChoiceRow = (props: FieldPickerSingle): ReactElement => (
   <Menu
@@ -81,9 +113,12 @@ function choiceTrigger(props: FieldPickerSingle): ReactElement {
 const leadingIcon = (icon: FieldPickerSingle['leading']): ReactNode =>
   icon && isStockIconName(icon) ? <Icon name={icon} /> : undefined;
 
-export function sidebarChoices(sections: ReactNode): ReactNode[] | undefined {
+export function sidebarChoices(
+  sections: ReactNode,
+  selected?: string,
+): ReactNode[] | undefined {
   const choices = flattenedChildren(sections)
-    .map(sidebarChoice)
+    .map((section) => sidebarChoice(section, selected))
     .filter(Boolean);
 
   return choices.length ? choices : undefined;

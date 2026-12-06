@@ -70,7 +70,7 @@ function PlacedScreens({
   lastSection,
   ...props
 }: Placed): ReactElement {
-  const choices = sidebarChoices(lastSection);
+  const choices = sidebarChoices(lastSection, props.selected);
 
   if (!choices && !hasScreens(sections))
     return <LastSection>{lastSection}</LastSection>;

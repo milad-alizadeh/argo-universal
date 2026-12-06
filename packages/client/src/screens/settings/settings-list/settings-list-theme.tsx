@@ -36,6 +36,7 @@ function notificationLink(props: ThemeProps): ReactElement {
     <FieldGroup.Link
       title={row.label}
       leading="notifications"
+      href={row.href}
       value={row.value}
       onPress={() => props.onSelect(row.href)}
     />
