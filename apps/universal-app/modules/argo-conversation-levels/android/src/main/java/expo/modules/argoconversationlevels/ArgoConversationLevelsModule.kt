@@ -25,7 +25,7 @@ private class WebRTCModuleMissingException :
 private class Reading(val peer: Int, val stop: () -> Unit)
 
 // The voice's volume is what the person chose for the voice, which libwebrtc folds into the voice's level.
-private data class Snapshot(val levels: ConversationLevels, val microphoneMuted: Boolean, val voiceVolume: Double = 1.0) {
+private data class Snapshot(val levels: ConversationLevels, val microphoneMuted: Boolean, val voiceVolume: Double) {
   val input get() = if (microphoneMuted) 0.0 else levels.input
   val output get() = LevelCore.voiceBeforeVolume(levels.output, voiceVolume)
 }
@@ -37,7 +37,7 @@ class ArgoConversationLevelsModule : Module() {
 
   // The Compose glow reads this snapshot on the main thread.
   @Volatile
-  private var latest = Snapshot(ConversationLevels.silent, false)
+  private var latest = Snapshot(ConversationLevels.silent, false, 1.0)
 
   fun readGlowLevel(): Float {
     val snapshot = latest
@@ -120,7 +120,7 @@ class ArgoConversationLevelsModule : Module() {
       val mode = benchmarkMode()
       if (mode == "silent" || mode == "speaking") {
         thread.execute {
-          latest = latest.copy(microphoneMuted = microphoneMuted, voiceVolume = 1.0)
+          resetReading(microphoneMuted)
           startBenchmark(mode == "speaking", emit)
         }
       }
@@ -128,10 +128,15 @@ class ArgoConversationLevelsModule : Module() {
       val react = appContext.reactContext as? ReactContext
       val webRTC = react?.getNativeModule(WebRTCModule::class.java) ?: throw WebRTCModuleMissingException()
       thread.execute {
-        latest = latest.copy(microphoneMuted = microphoneMuted, voiceVolume = 1.0)
+        resetReading(microphoneMuted)
         startReading(peerConnectionId, webRTC, emit)
       }
     }
+  }
+
+  // A new reading starts at full volume; the voice's playback sets its own once the voice arrives, after the offer.
+  private fun resetReading(microphoneMuted: Boolean) {
+    latest = latest.copy(microphoneMuted = microphoneMuted, voiceVolume = 1.0)
   }
 
   private fun startBenchmark(speaking: Boolean, emit: (ConversationLevels) -> Unit) {

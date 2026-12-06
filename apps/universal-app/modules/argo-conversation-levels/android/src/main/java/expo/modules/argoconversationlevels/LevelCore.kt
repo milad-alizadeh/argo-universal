@@ -30,9 +30,13 @@ object LevelCore {
 
   /**
    * The voice's level as it arrives. libwebrtc measures a received voice after the volume the person chose, so a quiet volume would hold the
-   * glow still while the voice speaks; the glow follows the voice itself, as the web's meter does. A silenced voice reads as silence.
+   * glow still while the voice speaks; the glow follows the voice itself, as the web's meter does. A silenced voice reads as silence, and a
+   * volume under a tenth is undone only that far, so its noise never reads as a loud voice.
    */
-  fun voiceBeforeVolume(measured: Double, volume: Double): Double = if (volume > 0) minOf(1.0, measured / volume) else 0.0
+  fun voiceBeforeVolume(measured: Double, volume: Double): Double =
+    if (volume > 0) minOf(1.0, measured / maxOf(volume, QUIETEST_UNDONE_VOLUME)) else 0.0
+
+  private const val QUIETEST_UNDONE_VOLUME = 0.1
 
   private fun isAudio(stat: LevelStat) = stat.values["kind"] == "audio" || stat.values["mediaType"] == "audio"
 

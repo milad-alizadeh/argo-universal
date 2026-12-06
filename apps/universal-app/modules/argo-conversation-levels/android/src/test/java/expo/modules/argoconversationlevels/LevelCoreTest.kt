@@ -61,6 +61,11 @@ class LevelCoreTest {
   }
 
   @Test
+  fun aVeryQuietVolumeIsUndoneOnlyToATenth() {
+    assertEquals(0.04, LevelCore.voiceBeforeVolume(0.004, 0.01), 1e-9)
+  }
+
+  @Test
   fun aSilencedVoiceReadsAsSilence() {
     assertEquals(0.0, LevelCore.voiceBeforeVolume(0.0, 0.0), 0.0)
     assertEquals(0.0, LevelCore.voiceBeforeVolume(0.2, -1.0), 0.0)

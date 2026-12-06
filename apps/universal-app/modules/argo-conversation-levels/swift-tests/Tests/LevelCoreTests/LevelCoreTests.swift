@@ -72,6 +72,10 @@ final class LevelCoreTests: XCTestCase {
     XCTAssertEqual(LevelCore.voiceBeforeVolume(0.6, volume: 0.46), 1)
   }
 
+  func testAVeryQuietVolumeIsUndoneOnlyToATenth() {
+    XCTAssertEqual(LevelCore.voiceBeforeVolume(0.004, volume: 0.01), 0.04, accuracy: 1e-9)
+  }
+
   func testASilencedVoiceReadsAsSilence() {
     XCTAssertEqual(LevelCore.voiceBeforeVolume(0, volume: 0), 0)
     XCTAssertEqual(LevelCore.voiceBeforeVolume(0.2, volume: -1), 0)

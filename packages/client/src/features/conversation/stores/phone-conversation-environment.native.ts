@@ -45,6 +45,7 @@ interface LevelsNative {
     publish: typeof onLevels,
   ) => void;
   setMicrophoneMuted: (peerConnectionId: number, muted: boolean) => void;
+  // Missing from native builds made before it; their glow reads the voice after its volume.
   setVoiceVolume?: (peerConnectionId: number, volume: number) => void;
   stop: (peerConnectionId: number) => void;
   supportsDiagnostics?: () => boolean;
@@ -244,7 +245,7 @@ class PhonePlayback implements VoicePlayback {
 
   public constructor(private readonly stream: PhoneStream) {}
 
-  // libwebrtc measures the voice after this volume, so the levels are told it and follow the voice as it arrives.
+  // The levels undo this volume, so the glow follows the voice as it arrives.
   public setVolume(volume: number): void {
     for (const track of this.stream.getAudioTracks()) {
       track._setVolume(volume);

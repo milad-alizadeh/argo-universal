@@ -117,10 +117,7 @@ public final class ArgoConversationLevelsModule: Module {
     if peer == benchmarkPeer {
       if let mode = benchmarkMode, mode != "resting" {
         queue.sync {
-          self.latest.withLock {
-          $0.muted = microphoneMuted
-          $0.voiceVolume = 1
-        }
+          self.resetReading(microphoneMuted: microphoneMuted)
           self.startBenchmark(speaking: mode == "speaking", emit: emit)
         }
       }
@@ -130,11 +127,16 @@ public final class ArgoConversationLevelsModule: Module {
       throw WebRTCModuleMissingException()
     }
     queue.sync {
-      self.latest.withLock {
-          $0.muted = microphoneMuted
-          $0.voiceVolume = 1
-        }
+      self.resetReading(microphoneMuted: microphoneMuted)
       self.startReading(peer, in: webRTC, emit: emit)
+    }
+  }
+
+  // A new reading starts at full volume; the voice's playback sets its own once the voice arrives, after the offer.
+  private func resetReading(microphoneMuted: Bool) {
+    latest.withLock {
+      $0.muted = microphoneMuted
+      $0.voiceVolume = 1
     }
   }
 
