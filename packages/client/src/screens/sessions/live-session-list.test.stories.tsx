@@ -237,6 +237,49 @@ export const SameProjectOnTwoPairedServers: Story = {
   },
 };
 
+// One list per Server: a Session changing on the Mac mini leaves the MacBook Pro's open list, and every row in it, undrawn.
+export const AChangeOnOneServerLeavesTheOtherServersListAlone: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const fixture = twoServerFixture();
+
+    await mount(
+      <Profiler id={renders.id} onRender={renders.onRender}>
+        <TwoServerSessionListPreview fixture={fixture} pairedPhone />
+      </Profiler>,
+    );
+    const canvas = within(canvasElement);
+
+    await expect(await canvas.findAllByText(firstTitle)).not.toHaveLength(0);
+    await waitFor(() => expect(fixture.macMini.listReads()).toBe(1));
+    await waitFor(() => expect(fixture.macMini.listFetching()).toBe(0));
+
+    const counts = await renders.during(canvasElement, async () => {
+      fixture.macMini.sendSession({ ...miniSession, title: 'Renamed on the mini' });
+      // The hidden tab draws nothing, so the rename is seen landing in the cache the lists read.
+      await waitFor(() =>
+        expect(
+          JSON.stringify(fixture.macMini.queryClient.getQueriesData({})),
+        ).toContain('Renamed on the mini'),
+      );
+      await nextFrame();
+    });
+
+    const shownListDrew = (counts.SessionListView?.updates ?? []).filter(
+      (props) =>
+        'serverUnavailable' in props &&
+        'sessions' in props &&
+        Array.isArray(props.sessions) &&
+        props.sessions.some(
+          (session: { listedServerId?: string }) =>
+            session.listedServerId === 'macbook-pro',
+        ),
+    );
+
+    await expect(shownListDrew).toHaveLength(0);
+    await expect(counts.SessionTreeRow?.updates ?? []).toHaveLength(0);
+  },
+};
+
 export const ReorderedRowsAskTheirOwnServers: Story = {
   play: async ({ mount, canvasElement }) => {
     await settleLayout('wide');

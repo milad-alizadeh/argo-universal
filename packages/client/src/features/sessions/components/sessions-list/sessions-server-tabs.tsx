@@ -200,12 +200,13 @@ function tabOptions(
   name: string,
   state: AppServerState,
   needsAttention: boolean,
+  wide: boolean,
 ): MaterialTopTabNavigationOptions {
   return {
     title: name,
-    swipeEnabled: false,
-    // A press replaces the Server's list without sliding rows through the pane.
-    animationEnabled: false,
+    // A phone slides between Servers, by a swipe or a press. In the wide sidebar a press replaces the Server's list without sliding rows through the pane (#2983).
+    swipeEnabled: !wide,
+    animationEnabled: !wide,
     tabBarScrollEnabled: true,
     tabBarItemStyle: { width: 'auto' },
     tabBarStyle: { backgroundColor: 'transparent', elevation: 0 },
@@ -231,12 +232,10 @@ interface ServerTabNavigation {
   descriptors: MaterialTopTabBarProps['descriptors'];
 }
 
-function tabDescriptors({
-  servers,
-  states,
-  renderServer,
-  selected,
-}: ServerTabsProps): ServerTabNavigation {
+function tabDescriptors(
+  { servers, states, renderServer, selected }: ServerTabsProps,
+  wide: boolean,
+): ServerTabNavigation {
   const pages = servers.map(({ id, name, needsAttention = false }) => ({
     key: routeKey(id),
     id,
@@ -254,7 +253,7 @@ function tabDescriptors({
       key,
       {
         route: { key: undefined, name: key },
-        options: tabOptions(name, state, needsAttention),
+        options: tabOptions(name, state, needsAttention, wide),
         render: (): ReactElement => (
           <ServerTabScene selected={selected === id}>
             {renderServer(id)}
@@ -271,8 +270,9 @@ export function SessionsServerTabs(props: ServerTabsProps): ReactElement {
   const theme = use(ThemeContext);
   const direction = use(LocaleDirContext);
   const dark = useColorScheme() === 'dark';
+  const wide = useWide();
 
-  const { routes, descriptors } = tabDescriptors(props);
+  const { routes, descriptors } = tabDescriptors(props, wide);
 
   const selectedKey = routeKey(props.selected);
 
