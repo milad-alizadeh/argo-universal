@@ -11,6 +11,7 @@ import {
   liveSessionListFixture,
   restoreWindowFocus,
 } from '../../../mocks/sessions/live-session-list.mocks';
+import { threeServerFixture } from '../../../mocks/sessions/three-server-session-list.mocks';
 import {
   addNewRows,
   largeTwoServerFixture,
@@ -442,6 +443,49 @@ export const TruncatesALongServerNameAndKeepsEveryDot: Story = {
         await expect(box.right).toBeLessThanOrEqual(strip.right);
       }
     });
+  },
+};
+
+// Each tab is at most half the bar, so three Servers overflow it and the strip scrolls to the selected tab.
+export const ScrollsTheSelectedServerTabIntoView: Story = {
+  play: async ({ mount, canvasElement }) => {
+    await settleLayout('phone');
+    await mount(
+      <View style={{ width: layoutWidths.phone, height: 700 }}>
+        <TwoServerSessionListPreview
+          fixture={threeServerFixture()}
+          pairedPhone
+          pairedServerName={longPairedServerName}
+        />
+      </View>,
+    );
+
+    const canvas = within(canvasElement);
+
+    const tabs = await canvas.findByRole('tablist');
+
+    const first = await canvas.findByRole('tab', { name: /^MacBook Pro/ });
+
+    const last = await canvas.findByRole('tab', { name: /^Mac Studio/ });
+
+    await waitFor(() =>
+      expect(tabs.scrollWidth).toBeGreaterThan(tabs.clientWidth),
+    );
+    await expect(tabs.scrollLeft).toBe(0);
+
+    first.focus();
+    await userEvent.keyboard('{End}');
+    await expect(last).toHaveAttribute(selectedAttribute, 'true');
+    await waitFor(async () => {
+      await expect(tabs.scrollLeft).toBeGreaterThan(0);
+      await expect(last.getBoundingClientRect().right).toBeLessThanOrEqual(
+        tabs.getBoundingClientRect().right + 1,
+      );
+    });
+
+    await userEvent.keyboard('{Home}');
+    await expect(first).toHaveAttribute(selectedAttribute, 'true');
+    await waitFor(() => expect(tabs.scrollLeft).toBe(0));
   },
 };
 
