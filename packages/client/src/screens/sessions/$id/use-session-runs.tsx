@@ -75,47 +75,75 @@ function showDraftError({ message }: { message: string }): void {
   });
 }
 
-export function useSessionRuns(
-  sessionId: string,
-  active: boolean,
-): SessionRuns {
-  const trpc = useTRPC();
-  const status = useRunStatus(sessionId, active);
-  const start = useMutation(trpc.run.start.mutationOptions());
-  const stop = useMutation(trpc.run.stop.mutationOptions());
-  const restart = useMutation(trpc.run.restart.mutationOptions());
+type RunCommands = Pick<SessionRuns, 'onStart' | 'onStop' | 'onRestart'> & {
+  error: string | undefined;
+};
 
-  const draft = useMutation(
+// Each mutation is taken apart so the commands stay the same between renders: a mutation's result is a new object each time, while `mutate` is not.
+function useRunCommands(sessionId: string): RunCommands {
+  const trpc = useTRPC();
+
+  const { mutate: startRun, error: startError } = useMutation(
+    trpc.run.start.mutationOptions(),
+  );
+
+  const { mutate: stopRun, error: stopError } = useMutation(
+    trpc.run.stop.mutationOptions(),
+  );
+
+  const { mutate: restartRun, error: restartError } = useMutation(
+    trpc.run.restart.mutationOptions(),
+  );
+
+  return {
+    onStart: (name) => startRun({ sessionId, name }),
+    onStop: (name) => stopRun({ sessionId, name }),
+    onRestart: (name) => restartRun({ sessionId, name }),
+    error: startError?.message ?? stopError?.message ?? restartError?.message,
+  };
+}
+
+// A Checkout with no Run Configurations offers to draft one.
+function useRunDraft(
+  sessionId: string,
+  offered: boolean,
+): SessionRuns['draft'] {
+  const trpc = useTRPC();
+
+  const { mutate, isPending } = useMutation(
     trpc.run.draft.mutationOptions({
       onError: showDraftError,
     }),
   );
 
-  const shells = useShellControls(sessionId, active, status.shells);
+  return offered
+    ? { pending: isPending, onPress: () => mutate({ sessionId }) }
+    : undefined;
+}
 
-  const message =
-    status.configurationError ??
-    start.error?.message ??
-    stop.error?.message ??
-    restart.error?.message ??
-    shells.failure;
+export function useSessionRuns(
+  sessionId: string,
+  active: boolean,
+): SessionRuns {
+  const status = useRunStatus(sessionId, active);
+  const { error, ...commands } = useRunCommands(sessionId);
+
+  const draft = useRunDraft(
+    sessionId,
+    active && status.configurationMissing === true,
+  );
+
+  const shells = useShellControls(sessionId, active, status.shells);
+  const message = status.configurationError ?? error ?? shells.failure;
 
   useErrorToast(message ? { title: 'Runs', message } : undefined);
 
   return {
     runs: status.configurations,
-    draft:
-      active && status.configurationMissing
-        ? {
-            pending: draft.isPending,
-            onPress: () => draft.mutate({ sessionId }),
-          }
-        : undefined,
+    draft,
     defaultGroup: useRunGroupControls(sessionId, status.defaultGroup),
     ...shells.controls,
-    onStart: (name) => start.mutate({ sessionId, name }),
-    onStop: (name) => stop.mutate({ sessionId, name }),
-    onRestart: (name) => restart.mutate({ sessionId, name }),
+    ...commands,
     renderTerminal: (run, visible, compact) => (
       <ConnectedTerminal
         key={sessionId}
@@ -143,17 +171,23 @@ function useShellControls(
   shells: SessionRuns['shells'],
 ): ShellControls {
   const trpc = useTRPC();
-  const open = useMutation(trpc.terminal.open.mutationOptions());
-  const close = useMutation(trpc.terminal.close.mutationOptions());
+
+  const { mutate: open, error: openError } = useMutation(
+    trpc.terminal.open.mutationOptions(),
+  );
+
+  const { mutate: close, error: closeError } = useMutation(
+    trpc.terminal.close.mutationOptions(),
+  );
 
   return {
-    failure: open.error?.message ?? close.error?.message,
+    failure: openError?.message ?? closeError?.message,
     controls: {
       shells,
       openShell: active
-        ? (opened) => open.mutate({ sessionId }, { onSuccess: opened })
+        ? (opened) => open({ sessionId }, { onSuccess: opened })
         : undefined,
-      closeShell: (shellId) => close.mutate({ sessionId, shellId }),
+      closeShell: (shellId) => close({ sessionId, shellId }),
       renderShell: (shell, visible, compact) => (
         <ConnectedTerminal
           key={shell.id}
@@ -174,12 +208,21 @@ function useRunGroupControls(
   status: RunStatusResult['defaultGroup'],
 ): SessionRuns['defaultGroup'] {
   const trpc = useTRPC();
-  const start = useMutation(trpc.run.startGroup.mutationOptions());
-  const stop = useMutation(trpc.run.stopGroup.mutationOptions());
-  const failedMember = start.data?.members.find((member) => 'error' in member);
+
+  const {
+    mutate: startGroup,
+    data: started,
+    error: startError,
+  } = useMutation(trpc.run.startGroup.mutationOptions());
+
+  const { mutate: stopGroup, error: stopError } = useMutation(
+    trpc.run.stopGroup.mutationOptions(),
+  );
+
+  const failedMember = started?.members.find((member) => 'error' in member);
 
   const message =
-    start.error?.message ?? stop.error?.message ?? failedMember?.error;
+    startError?.message ?? stopError?.message ?? failedMember?.error;
 
   useErrorToast(message ? { title: 'Runs', message } : undefined);
 
@@ -187,8 +230,8 @@ function useRunGroupControls(
 
   return {
     status,
-    onStart: () => start.mutate({ sessionId, name: status.name }),
-    onStop: () => stop.mutate({ sessionId, name: status.name }),
+    onStart: () => startGroup({ sessionId, name: status.name }),
+    onStop: () => stopGroup({ sessionId, name: status.name }),
   };
 }
 

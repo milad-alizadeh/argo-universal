@@ -59,7 +59,7 @@ function openedSchedule(
       state="open"
       {...task}
       header={{ ...task.header, title: opened.name }}
-      drawHeader={(page) => <SessionPageHeader {...page} />}
+      drawHeader={(page) => <SessionPageHeader page={page} />}
     />
   );
 }

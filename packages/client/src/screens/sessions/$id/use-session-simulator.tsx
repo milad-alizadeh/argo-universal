@@ -153,6 +153,10 @@ function useScreen(
 
   useSimulatorErrorToast([tap, swipe]);
 
+  // Taken apart so the screen stays the same between renders: a mutation's result is a new object each time, while `mutate` is not.
+  const { mutate: tapScreen } = tap;
+  const { mutate: swipeScreen } = swipe;
+
   const listen = useCallback<SimulatorScreenProps['listen']>(
     (receive) => {
       if (!frameDevice) return (): void => {};
@@ -171,10 +175,10 @@ function useScreen(
     <SimulatorScreen
       listen={listen}
       onTap={({ x, y }) => {
-        if (inputReady) tap.mutate({ sessionId, x, y });
+        if (inputReady) tapScreen({ sessionId, x, y });
       }}
       onSwipe={(from, to, durationMs) => {
-        if (inputReady) swipe.mutate({ sessionId, from, to, durationMs });
+        if (inputReady) swipeScreen({ sessionId, from, to, durationMs });
       }}
     />
   );
@@ -221,6 +225,7 @@ function useSimulatorLaunch(
 
   const udid = status.selected ?? undefined;
   const { mutate: selectDevice } = select;
+  const { mutate: playApp } = play;
 
   const open = useCallback(() => {
     if (!openingFromRun.current) selectDevice({ sessionId });
@@ -229,11 +234,11 @@ function useSimulatorLaunch(
   return {
     select,
     play,
-    onSelect: (device) => select.mutate({ sessionId, udid: device }),
+    onSelect: (device) => selectDevice({ sessionId, udid: device }),
     onOpen: open,
     onPlay: (runName) => {
       openingFromRun.current = true;
-      play.mutate(
+      playApp(
         {
           sessionId,
           udid,
@@ -252,6 +257,51 @@ function useSimulatorLaunch(
 
 const waitToOpen = (): void => {};
 
+type DeviceCommands<Name extends keyof SessionSimulator> = Pick<
+  SessionSimulator,
+  Name
+> & { error: { message: string } | null };
+
+// Each mutation is taken apart so the commands stay the same between renders: a mutation's result is a new object each time, while `mutate` is not.
+function useDeviceLifecycle(
+  sessionId: string,
+  rebuilds: boolean,
+): DeviceCommands<'onRebuildNative' | 'onShutdown'> {
+  const trpc = useTRPC();
+  const rebuild = useMutation(trpc.simulator.rebuildNative.mutationOptions());
+  const shutdown = useMutation(trpc.simulator.shutdown.mutationOptions());
+  const { mutate: rebuildNative } = rebuild;
+  const { mutate: shutdownDevice } = shutdown;
+
+  return {
+    onRebuildNative: rebuilds ? () => rebuildNative({ sessionId }) : undefined,
+    onShutdown: (device) => shutdownDevice({ sessionId, udid: device }),
+    error: rebuild.error ?? shutdown.error,
+  };
+}
+
+// Who drives the device: the person takes control from the Agent, and hands it back.
+function useDeviceControl(
+  sessionId: string,
+  inputReady: boolean,
+): DeviceCommands<'onTakeControl' | 'onHandBack'> {
+  const trpc = useTRPC();
+  const takeControl = useMutation(trpc.simulator.takeControl.mutationOptions());
+  const handBack = useMutation(trpc.simulator.handBack.mutationOptions());
+  const { mutate: takeDeviceControl } = takeControl;
+  const { mutate: handDeviceBack } = handBack;
+
+  return {
+    onTakeControl: () => {
+      if (inputReady) takeDeviceControl({ sessionId });
+    },
+    onHandBack: () => {
+      if (inputReady) handDeviceBack({ sessionId });
+    },
+    error: takeControl.error ?? handBack.error,
+  };
+}
+
 /*
  * The Checkout's Simulator. It watches the Server while the Session is shown. The page supplies `onOpenTerminal`, since it
  * holds the panels a Run's Terminal opens in.
@@ -266,26 +316,23 @@ export function useSessionSimulator(
   );
 
   const launch = useSimulatorLaunch(sessionId, status);
+  const { onOpen, onPlay, onSelect } = launch;
 
-  const rebuild = useMutation(
-    useTRPC().simulator.rebuildNative.mutationOptions(),
+  const { error: lifecycleError, ...lifecycle } = useDeviceLifecycle(
+    sessionId,
+    status.build === 'metro',
   );
 
-  const shutdown = useMutation(useTRPC().simulator.shutdown.mutationOptions());
-
-  const takeControl = useMutation(
-    useTRPC().simulator.takeControl.mutationOptions(),
+  const { error: controlError, ...control } = useDeviceControl(
+    sessionId,
+    inputReady,
   );
-
-  const handBack = useMutation(useTRPC().simulator.handBack.mutationOptions());
 
   useSimulatorErrorToast([
     launch.select,
     launch.play,
-    rebuild,
-    shutdown,
-    takeControl,
-    handBack,
+    { error: lifecycleError },
+    { error: controlError },
   ]);
 
   const udid = status.selected ?? undefined;
@@ -293,21 +340,12 @@ export function useSessionSimulator(
   return {
     status,
     skin: useSimulatorSkin(udid),
-    onOpen: autoOpenReady ? launch.onOpen : waitToOpen,
-    onPlay: launch.onPlay,
-    onSelect: launch.onSelect,
-    onRebuildNative:
-      status.build === 'metro'
-        ? () => rebuild.mutate({ sessionId })
-        : undefined,
-    onShutdown: (device) => shutdown.mutate({ sessionId, udid: device }),
-    onTakeControl: () => {
-      if (inputReady) takeControl.mutate({ sessionId });
-    },
-    onHandBack: () => {
-      if (inputReady) handBack.mutate({ sessionId });
-    },
-    onReconnect: () => udid && launch.onSelect(udid),
+    onOpen: autoOpenReady ? onOpen : waitToOpen,
+    onPlay,
+    onSelect,
+    ...lifecycle,
+    ...control,
+    onReconnect: () => udid && onSelect(udid),
     onOpenTerminal: () => {},
     renderScreen: useScreen(sessionId, frameDevice, inputReady),
   };

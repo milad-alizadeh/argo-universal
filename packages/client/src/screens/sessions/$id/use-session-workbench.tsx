@@ -1,5 +1,10 @@
 import { SizeClass } from '@repo/kit/size-class/size-class';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  useCallback,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import type { SessionBarProps, SessionPanels } from '#features/sessions';
 import { useScreenFocused } from '#lib/product/navigation/navigation';
 import type { SessionInspectorContent } from './session-inspector-content';
@@ -20,8 +25,10 @@ export function useSessionWorkbench(
 
   if (open && !focused) setOpen(false);
 
+  const show = useCallback((): void => setOpen(true), []);
+
   return {
-    open: (): void => setOpen(true),
+    open: show,
     sheet: compactSheet({
       content,
       bar,

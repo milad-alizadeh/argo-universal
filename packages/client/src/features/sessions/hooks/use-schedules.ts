@@ -27,6 +27,9 @@ export interface ScheduleControls {
   manage: (id: string, action: 'pause' | 'resume' | 'delete') => void;
 }
 
+// What a Session lists until its Schedules have come: one array, so the list is not new with each render.
+const noSchedules: ScheduleList = [];
+
 export function useSchedules(
   sessionId: string,
   shown: boolean,
@@ -59,7 +62,7 @@ export function useSchedules(
 
   const change = useChangeSchedule(sessionId);
 
-  return { items: query.data ?? [], canCreate, ...change };
+  return { items: query.data ?? noSchedules, canCreate, ...change };
 }
 
 // A change reaches the list through the Server's push; marking the list stale also covers a push missed while the subscription was down.
@@ -76,25 +79,27 @@ function useChangeSchedule(
       }),
   };
 
-  const mutation = useMutation(session.manageSchedule.mutationOptions(changed));
+  // Taken apart so the controls stay the same between renders: a mutation's result is a new object each time, while `mutate` and `mutateAsync` are not.
+  const manage = useMutation(session.manageSchedule.mutationOptions(changed));
 
   const create = useMutation(session.schedulePrompt.mutationOptions(changed));
 
   useErrorToast(
-    scheduleError(
-      mutation.variables?.action === 'setEnd' ? null : mutation.error,
-    ),
+    scheduleError(manage.variables?.action === 'setEnd' ? null : manage.error),
   );
 
+  const { mutate, mutateAsync } = manage;
+  const { mutateAsync: createAsync } = create;
+
   return {
-    disabled: mutation.isPending || create.isPending,
+    disabled: manage.isPending || create.isPending,
     create: async (input) => {
-      await create.mutateAsync({ ...input, sessionId });
+      await createAsync({ ...input, sessionId });
     },
     setEnd: async (id, endsAt) => {
-      await mutation.mutateAsync({ sessionId, id, action: 'setEnd', endsAt });
+      await mutateAsync({ sessionId, id, action: 'setEnd', endsAt });
     },
-    manage: (id, action): void => mutation.mutate({ sessionId, id, action }),
+    manage: (id, action): void => mutate({ sessionId, id, action }),
   };
 }
 

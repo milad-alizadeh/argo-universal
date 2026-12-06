@@ -5,7 +5,7 @@ import {
 import { NativeInspectorPlace } from '@repo/kit/primitives/scaffolds/inspector';
 import { SizeClass } from '@repo/kit/size-class/size-class';
 import type * as React from 'react';
-import { use } from 'react';
+import { use, useMemo } from 'react';
 import type { ComposerProps } from '#features/composer';
 import { Feed, type FeedProps } from '#features/feed';
 import type { ElicitationFormProps } from '#features/requests';
@@ -25,11 +25,13 @@ import { useContentWide } from '#lib/product/content-layout';
 import type { DroppedFiles } from '#lib/product/file-drop/file-drop-pane';
 import { SessionLayout } from '#lib/product/session-layout';
 import { BlankSession } from './blank-session';
+import { sessionWorkbench } from './sections/session-sections';
 import { simulatorTabKey } from './sections/simulator-section';
 import {
   SessionInspector,
   type SessionInspectorContent,
 } from './session-inspector';
+import { useInspectorContent } from './session-inspector-content';
 import { sessionParts } from './session-layout-parts';
 import { PhoneTerminal } from './session-phone-terminal';
 import { runTabKey, terminalTabOf } from './session-terminal-tabs';
@@ -81,7 +83,22 @@ function failureToast(props: SessionDetailViewProps): ErrorToast | undefined {
   };
 }
 
-type DrawHeader = (props: SessionDetailViewProps) => React.ReactNode;
+// What the header draws of an open Session. It leaves out the Feed, which changes with each chunk of a reply, but for whether the Feed opens at its start.
+type OpenHeaderPage = { state: 'open' } & Pick<
+  OpenSessionViewProps,
+  | 'header'
+  | 'runs'
+  | 'simulator'
+  | 'inspectorPanels'
+  | 'onOpenWorkbench'
+  | 'phoneVisible'
+> & { opensAtStart: boolean };
+
+export type SessionHeaderPage =
+  | Exclude<SessionDetailViewProps, { state: 'open' }>
+  | OpenHeaderPage;
+
+type DrawHeader = (page: SessionHeaderPage) => React.ReactNode;
 
 const noHeader: DrawHeader = () => null;
 
@@ -115,14 +132,20 @@ type PhoneSheet = ReturnType<typeof usePhoneSheet>;
 // The header and the Session body share the phone sheet's presentation state.
 function OpenSessionView(session: HeadedSession): React.JSX.Element {
   const { drawHeader, ...opened } = session;
-  const phone = usePhoneSheet(useInspectorPanels(opened));
-  const props = withTerminalLink(opened, phone.panels);
+  const content = useInspectorContent(opened);
 
+  const phone = usePhoneSheet(
+    useInspectorPanels(content, opened.inspectorPanels),
+  );
+
+  const linked = useTerminalLink(opened, phone.panels);
+  const props = { ...opened, ...linked };
   const workbench = useSessionWorkbench(props, phone.panels, props.bar);
+  const header = useOpenHeader(props, phone, workbench);
 
   return (
     <>
-      {drawHeader(openHeader(props, phone, workbench))}
+      {drawHeader(header)}
       <OpenSessionBody {...props} phone={phone} />
       {workbench.sheet}
     </>
@@ -130,50 +153,63 @@ function OpenSessionView(session: HeadedSession): React.JSX.Element {
 }
 
 // A failed start offers the Run's own Terminal, which opens in the panels this view holds.
-const withTerminalLink = (
-  props: OpenSessionViewProps,
+function useTerminalLink(
+  { simulator, runs }: Pick<OpenSessionViewProps, 'simulator' | 'runs'>,
   panels: SessionPanels,
-): OpenSessionViewProps => {
-  const { simulator, runs } = props;
+): Pick<OpenSessionViewProps, 'simulator' | 'runs'> {
+  return useMemo(() => {
+    if (!simulator) return { simulator, runs };
 
-  if (!simulator) return props;
-
-  return {
-    ...props,
-    simulator: {
-      ...simulator,
-      onOpenTerminal: (name) => panels.select(runTabKey(name)),
-    },
-    // Play on the Run that starts the app's Metro opens the app in the Simulator, which starts that Run itself.
-    runs: runs && {
-      ...runs,
-      simulatorRuns: simulator.status.appRuns?.map(({ name }) => name),
-      onStart: (name) => {
-        const { appRun, appRuns } = simulator.status;
-
-        if (
-          appRuns ? !appRuns.some((run) => run.name === name) : name !== appRun
-        )
-          return runs.onStart(name);
-
-        simulator.onPlay(appRuns ? name : undefined);
-        panels.select(simulatorTabKey);
+    return {
+      simulator: {
+        ...simulator,
+        onOpenTerminal: (name: string) => panels.select(runTabKey(name)),
       },
-    },
-  };
-};
+      // Play on the Run that starts the app's Metro opens the app in the Simulator, which starts that Run itself.
+      runs: runs && {
+        ...runs,
+        simulatorRuns: simulator.status.appRuns?.map(({ name }) => name),
+        onStart: (name: string) => {
+          const { appRun, appRuns } = simulator.status;
 
-const openHeader = (
-  props: OpenSessionViewProps,
+          if (
+            appRuns
+              ? !appRuns.some((run) => run.name === name)
+              : name !== appRun
+          )
+            return runs.onStart(name);
+
+          simulator.onPlay(appRuns ? name : undefined);
+          panels.select(simulatorTabKey);
+        },
+      },
+    };
+  }, [simulator, runs, panels]);
+}
+
+function useOpenHeader(
+  { header, runs, simulator, feed }: OpenSessionViewProps,
   phone: PhoneSheet,
   workbench: ReturnType<typeof useSessionWorkbench>,
-): SessionDetailViewProps => ({
-  ...props,
-  state: 'open',
-  inspectorPanels: phone.panels,
-  phoneVisible: phone.visible,
-  onOpenWorkbench: workbench.open,
-});
+): OpenHeaderPage {
+  const { panels, visible } = phone;
+  const { opensAtStart = false } = feed;
+  const { open } = workbench;
+
+  return useMemo(
+    () => ({
+      state: 'open',
+      header,
+      runs,
+      simulator,
+      inspectorPanels: panels,
+      phoneVisible: visible,
+      onOpenWorkbench: open,
+      opensAtStart,
+    }),
+    [header, runs, simulator, panels, visible, open, opensAtStart],
+  );
+}
 
 type SessionBodyProps = OpenSessionViewProps & { phone: PhoneSheet };
 
@@ -190,8 +226,18 @@ function OpenSessionBody({
     !nativeInspector && phone.visible,
   );
 
+  const content = useInspectorContent(withOpenSubagent(props, work));
+
+  const bar = props.bar;
+  const panels = phone.panels;
+
+  const workbench = useMemo(
+    () => sessionWorkbench(content, panels, bar),
+    [content, panels, bar],
+  );
+
   const layout = withPhoneTerminal(
-    sessionParts(withWork(props, work), phone.panels, wide),
+    sessionParts(withWork(props, work), { panels, workbench, wide }),
     props,
     phone,
   );
@@ -199,23 +245,15 @@ function OpenSessionBody({
   return (
     <>
       <SessionLayout {...layout} />
-      {sessionInspector(props, work, phone)}
+      <SessionInspector
+        {...content}
+        panels={panels}
+        phoneVisible={phone.visible}
+      />
       {work.sheets}
     </>
   );
 }
-
-const sessionInspector = (
-  props: OpenSessionViewProps,
-  work: ReturnType<typeof useWorkPanels>,
-  phone: ReturnType<typeof usePhoneSheet>,
-): React.JSX.Element => (
-  <SessionInspector
-    {...withOpenSubagent(props, work)}
-    panels={phone.panels}
-    phoneVisible={phone.visible}
-  />
-);
 
 // The Inspector's Agents tab lists the same Subagents, and opens the one the Session has open.
 const withOpenSubagent = (

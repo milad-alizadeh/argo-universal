@@ -1,9 +1,10 @@
 import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
-import { use, useCallback } from 'react';
+import { use, useCallback, useMemo } from 'react';
 import { useInstalledAgents } from '#features/agents';
 import { useBlobUrl } from '#features/connection';
 import {
   closePanel,
+  type SessionSimulator,
   type SessionPanelState,
   useListedTitle,
   useSessionPanelState,
@@ -15,7 +16,7 @@ import type { SessionPluginCard } from './sections/plugin-card-section';
 import type { SessionDetailViewProps } from './session-detail-view';
 import {
   type SessionDetailViewSources,
-  toSessionViewProps,
+  useSessionDetailProps,
 } from './session-detail-view-props';
 import { withListedTitle } from './session-page-title';
 import { offeredWith, withPluginCards } from './session-plugin-cards';
@@ -144,17 +145,6 @@ function useSessionViewProps(
   );
 }
 
-// What the view draws, from the Session's own sources and everything the page read around it.
-const pageProps = (
-  sessionId: string,
-  sources: ConnectedFeed,
-  around: Pick<
-    SessionDetailViewSources,
-    SessionSurroundings | 'options' | 'callouts'
-  >,
-): SessionDetailViewProps =>
-  toSessionViewProps({ sessionId, ...sources, ...around });
-
 function usePageCallout(
   sessionId: string,
   sources: ConnectedFeed,
@@ -198,17 +188,23 @@ function useCheckoutWork(
   const runs = useSessionRuns(sessionId, active);
   const simulator = useSessionSimulator(sessionId, active);
   const metro = runs.runs.find(({ name }) => name === simulator.status.appRun);
+  const { onStart } = runs;
 
-  return {
-    runs,
-    simulator: {
-      ...simulator,
-      metroRun: metro && {
+  const metroRun = useMemo(
+    (): SessionSimulator['metroRun'] =>
+      metro && {
         status: metro.status,
-        onStart: () => runs.onStart(metro.name),
+        onStart: () => onStart(metro.name),
       },
-    },
-  };
+    [metro, onStart],
+  );
+
+  const withMetro = useMemo(
+    () => ({ ...simulator, metroRun }),
+    [simulator, metroRun],
+  );
+
+  return { runs, simulator: withMetro };
 }
 
 function usePageProps(
@@ -239,7 +235,13 @@ function usePageProps(
 
   const reads = usePageCallout(sessionId, sources, surroundings.agents);
 
-  const props = pageProps(sessionId, sources, { ...surroundings, ...reads });
+  // What the view draws, from the Session's own sources and everything the page read around it.
+  const props = useSessionDetailProps({
+    sessionId,
+    ...sources,
+    ...surroundings,
+    ...reads,
+  });
 
   return props.state === 'open' ? { ...props, runs, simulator } : props;
 }

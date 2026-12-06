@@ -1,5 +1,6 @@
 import type { PluginList } from '@repo/contracts/plugins';
 import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { useTRPC } from '#features/connection';
 import {
   type NavigationSection,
@@ -40,11 +41,16 @@ function usePluginList(): PluginListState {
   const trpc = useTRPC();
   const { data, isSuccess } = useQuery(trpc.plugin.list.queryOptions());
 
-  const sections = (data?.plugins ?? noPlugins)
-    .filter((plugin) => plugin.enabled)
-    .flatMap(({ manifest, iconMarkup }) =>
-      pluginSections(manifest, iconMarkup),
-    );
+  // The same sections until the list changes: they reach every Plugin page opener, and a new array with each render would redraw what holds them.
+  const sections = useMemo(
+    () =>
+      (data?.plugins ?? noPlugins)
+        .filter((plugin) => plugin.enabled)
+        .flatMap(({ manifest, iconMarkup }) =>
+          pluginSections(manifest, iconMarkup),
+        ),
+    [data],
+  );
 
   return { sections, loaded: isSuccess };
 }

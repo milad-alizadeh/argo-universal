@@ -30,7 +30,7 @@ export function LatestScheduledRun(): ReactElement {
       state="open"
       {...idleSession}
       header={{ ...idleSession.header, title: latestSchedule.name }}
-      drawHeader={(page) => <SessionPageHeader {...page} />}
+      drawHeader={(page) => <SessionPageHeader page={page} />}
     />
   );
 }
@@ -65,7 +65,7 @@ export function NewlyScheduledSession(): ReactElement {
       state="open"
       {...createdScheduleSession}
       header={{ ...createdScheduleSession.header, title: firstSchedule.name }}
-      drawHeader={(page) => <SessionPageHeader {...page} />}
+      drawHeader={(page) => <SessionPageHeader page={page} />}
     />
   );
 }

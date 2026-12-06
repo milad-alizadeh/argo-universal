@@ -2,6 +2,7 @@ import {
   type SessionHeaderTarget,
   sessionHeaderSlot,
 } from '@repo/contracts/plugins/declared-slots';
+import { useMemo } from 'react';
 import { useDeclaredItems, usePluginOpener } from '#features/plugins';
 import {
   type DeclaredHeaderAction,
@@ -64,11 +65,17 @@ export function usePluginHeaderActions({
   toggleCard,
   filled,
 }: HeaderPlacement): SessionPluginActions {
-  const opener = { open: usePluginOpener(), sessionId, toggleCard };
+  const open = usePluginOpener();
   const { shows } = useSlotVisibility(sessionHeaderSlot.id);
+  const declared = useDeclaredHeaderActions();
 
-  return placeSessionHeaderActions(
-    useDeclaredHeaderActions().map(withPress(opener)),
-    { phone: compact, shows, filled },
+  // The same actions until what places them changes: a chunk of a streaming reply changes none of it, and new actions would redraw the title bar the Frame holds.
+  return useMemo(
+    () =>
+      placeSessionHeaderActions(
+        declared.map(withPress({ open, sessionId, toggleCard })),
+        { phone: compact, shows, filled },
+      ),
+    [declared, open, sessionId, toggleCard, compact, shows, filled],
   );
 }

@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { type Dispatch, type SetStateAction, useMemo } from 'react';
 import {
   noSessionPanels as noPanels,
   type SessionPanelsState,
@@ -153,15 +153,43 @@ export type SessionPanelState = [
 export const useSessionPanelState = (sessionId?: string): SessionPanelState =>
   useFrameSessionMemory('tabs', sessionId);
 
+/*
+ * The tabs the Session offers as one array until they differ. The page builds the offer again with each render, and a
+ * new array each time would make new panels, and redraw whatever holds them, with each chunk of a streaming reply.
+ */
+function useOfferedTabs(offered: readonly string[]): readonly string[] {
+  // A tab key holds no NUL, so the offer joined by it names the offer.
+  const key = offered.join('\0');
+
+  return useMemo((): string[] => (key ? key.split('\0') : []), [key]);
+}
+
+/*
+ * The panels for the remembered tabs, limited to the offered ones: the same object until a tab or the offer changes,
+ * so what draws them is not drawn again with each render of the page.
+ */
+export function useOfferedPanels(
+  state: SessionPanelState,
+  offered: readonly string[],
+): SessionPanels {
+  const [remembered, setState] = state;
+  const tabs = useOfferedTabs(offered);
+
+  return useMemo(
+    () => sessionPanelActions([remembered, setState], tabs),
+    [remembered, setState, tabs],
+  );
+}
+
 // The Inspector's tabs for one open Session, limited to the sections it offers.
 export function useSessionPanels(
   offered: readonly string[],
   sessionId?: string,
 ): SessionPanels {
-  return sessionPanelActions(useSessionPanelState(sessionId), offered);
+  return useOfferedPanels(useSessionPanelState(sessionId), offered);
 }
 
-export function sessionPanelActions(
+function sessionPanelActions(
   [remembered, setState]: SessionPanelState,
   offered: readonly string[],
 ): SessionPanels {

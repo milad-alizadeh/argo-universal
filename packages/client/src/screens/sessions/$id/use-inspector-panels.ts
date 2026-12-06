@@ -5,9 +5,10 @@ import {
 } from './session-inspector';
 
 export function useInspectorPanels(
-  props: SessionInspectorContent & { inspectorPanels?: SessionPanels },
+  content: SessionInspectorContent,
+  inspectorPanels?: SessionPanels,
 ): SessionPanels {
-  const panels = useSessionPanels(offeredSessionPanels(props));
+  const panels = useSessionPanels(offeredSessionPanels(content));
 
-  return props.inspectorPanels ?? panels;
+  return inspectorPanels ?? panels;
 }

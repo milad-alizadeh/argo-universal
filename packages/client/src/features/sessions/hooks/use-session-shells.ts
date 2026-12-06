@@ -101,10 +101,11 @@ export function useSessionShells(
 
 function useStopShell(sessionId: string): ShellPanelProps['onStop'] {
   const trpc = useTRPC();
-  const stop = useMutation(trpc.shell.stop.mutationOptions());
-  useShellFailure("Couldn't stop Background Task", stop.error);
+  // Taken apart so the handler stays the same between renders: the mutation's result is a new object each time, while `mutate` is not.
+  const { mutate, error } = useMutation(trpc.shell.stop.mutationOptions());
+  useShellFailure("Couldn't stop Background Task", error);
 
-  return (shell) => stop.mutate({ sessionId, shellId: shell.id });
+  return (shell) => mutate({ sessionId, shellId: shell.id });
 }
 
 function useShellFailure(
