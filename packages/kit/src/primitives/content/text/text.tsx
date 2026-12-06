@@ -29,10 +29,40 @@ const textRoles = {
   'row-detail': 'type-row-detail',
 } as const satisfies Record<TextRole, string>;
 
-export function useTextStyle(
-  role: TextRole,
-): ReturnType<typeof useResolveClassNames> {
-  return useResolveClassNames(cn('font-sans', textRoles[role]));
+type TextStyle = ReturnType<typeof useResolveClassNames>;
+
+const bodyClassName = cn('font-sans', textRoles.body);
+
+// The body style, resolved once for the App, which every `useTextStyle('body')` under it reads.
+const BodyTextStyleContext = React.createContext<TextStyle | null>(null);
+
+/*
+ * Resolving a class reads the page's styles and draws its component twice at every mount, too much for a screen
+ * a Session opens afresh. Above those, this resolves the body style once, and again when the theme or size changes.
+ */
+export function BodyTextStyleProvider({
+  children,
+}: React.PropsWithChildren): ReactElement {
+  return (
+    <BodyTextStyleContext value={useResolveClassNames(bodyClassName)}>
+      {children}
+    </BodyTextStyleContext>
+  );
+}
+
+/*
+ * The style a role draws with. A caller that needs it only sometimes passes no role the rest of the time, and the
+ * body style comes from the provider above where there is one; either way nothing is resolved here.
+ */
+export function useTextStyle(role: TextRole | undefined): TextStyle {
+  const shared = React.useContext(BodyTextStyleContext);
+  const provided = role === 'body' ? shared : null;
+
+  const own = useResolveClassNames(
+    role && !provided ? cn('font-sans', textRoles[role]) : '',
+  );
+
+  return provided ?? own;
 }
 
 const TextClassContext = React.createContext<string | undefined>(undefined);

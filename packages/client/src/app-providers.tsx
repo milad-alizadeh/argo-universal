@@ -1,3 +1,4 @@
+import { BodyTextStyleProvider } from '@repo/kit/primitives/content/text';
 import {
   focusManager,
   QueryClient,
@@ -63,17 +64,19 @@ export function AppProviders(props: AppProvidersProps): React.JSX.Element {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <FollowUpDismissalProvider>
-        <FrameSessionMemoryProvider>
-          <AppServers
-            store={store}
-            openServer={props.openServer}
-            conversation={props.conversation}
-          >
-            {props.children}
-          </AppServers>
-        </FrameSessionMemoryProvider>
-      </FollowUpDismissalProvider>
+      <BodyTextStyleProvider>
+        <FollowUpDismissalProvider>
+          <FrameSessionMemoryProvider>
+            <AppServers
+              store={store}
+              openServer={props.openServer}
+              conversation={props.conversation}
+            >
+              {props.children}
+            </AppServers>
+          </FrameSessionMemoryProvider>
+        </FollowUpDismissalProvider>
+      </BodyTextStyleProvider>
     </QueryClientProvider>
   );
 }
