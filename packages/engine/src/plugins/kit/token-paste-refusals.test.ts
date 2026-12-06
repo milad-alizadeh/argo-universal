@@ -10,6 +10,7 @@ const argo: TokenPasteArgo = {
   changed: vi.fn<() => void>(),
   accounts: {
     add: vi.fn<() => Promise<string>>(() => Promise.resolve('account')),
+    get: vi.fn<() => Promise<null>>(() => Promise.resolve(null)),
     provide: vi.fn<() => Promise<void>>(() => Promise.resolve()),
   },
   secrets: {

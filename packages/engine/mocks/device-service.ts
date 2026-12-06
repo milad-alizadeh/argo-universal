@@ -103,6 +103,14 @@ const accountsOf = (
 
     return Promise.resolve('account-1');
   },
+  // The one Account the fake mints, once a sign-in has added it.
+  get: (host) => {
+    const kept = added.find((account) => account.host === host);
+
+    return Promise.resolve(
+      kept ? { id: 'account-1', providedBy: 'fake', ...kept } : null,
+    );
+  },
   provide: (_host, _header, handler) => {
     handlers.push(handler);
 

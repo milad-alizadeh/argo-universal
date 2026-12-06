@@ -174,6 +174,9 @@ type Keeping = {
   secrets: Pick<Argo['secrets'], 'set'>;
 };
 
+// Where a kit sign-in stands once the person is signed in.
+type SignedIn = { kind: 'signed-in'; label: string; accountId: string };
+
 // Who signed in, with the token the service gave for them.
 type SignedInPerson = { host: string; label: string; token: KeptToken };
 
@@ -184,10 +187,42 @@ type SignedInPerson = { host: string; label: string; token: KeptToken };
 export async function keepSignIn(
   argo: Keeping,
   { host, label, token }: SignedInPerson,
-): Promise<{ kind: 'signed-in'; label: string; accountId: string }> {
+): Promise<SignedIn> {
   const accountId = await argo.accounts.add(host, { label });
 
   await argo.secrets.set(accountId, secretOf(token));
 
   return { kind: 'signed-in', label, accountId };
+}
+
+/*
+ * The sign-in its Account still records: a flow holds its state in memory, so after a restart it reads the Account
+ * back rather than asking the person to sign in again (ADR-0036: `get` is how a sign-in page decides). A failed read
+ * leaves the flow as it was.
+ */
+async function savedSignIn(
+  accounts: Pick<Argo['accounts'], 'get'>,
+  host: string,
+): Promise<SignedIn | null> {
+  const account = await accounts.get(host).catch(() => null);
+
+  return account
+    ? { kind: 'signed-in', label: account.label, accountId: account.id }
+    : null;
+}
+
+// Registers the provider, then restores the sign-in the Account records.
+export async function provideAndRestore(
+  accounts: Pick<Argo['accounts'], 'get'>,
+  host: string,
+  {
+    provide,
+    restore,
+  }: { provide: () => Promise<void>; restore: (state: SignedIn) => void },
+): Promise<void> {
+  await provide();
+
+  const saved = await savedSignIn(accounts, host);
+
+  if (saved) restore(saved);
 }
