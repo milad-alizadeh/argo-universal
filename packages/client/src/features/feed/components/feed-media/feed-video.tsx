@@ -1,7 +1,7 @@
 import type { BlobRef } from '@repo/contracts';
 import type * as React from 'react';
 import { useState } from 'react';
-import { drawsFirstFrame } from '#lib/product/first-frame';
+import { drawsFirstFrame } from '../../../../lib/product/first-frame';
 import { useFeedMedia } from '../../hooks/feed-media-context';
 import type {
   FeedVideoSource,
