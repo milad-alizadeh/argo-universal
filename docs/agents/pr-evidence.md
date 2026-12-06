@@ -30,6 +30,7 @@ capture is blocked, state what is missing, why, and what would complete it.
 - Phone screenshots go in at half size, never full width: `<img width="300" src="…">`. Desktop screenshots go in around 600: `<img width="600" src="…">`.
 - Put before and after side by side in a table, one row per changed state, before on the left.
 - Embed a video by putting its bare `user-attachments` URL on its own line. Never wrap it in a link.
+- Attach every video as a small H.264 MP4, never WebM, which iPhones cannot play. [Screen recordings for a PR](storybook.md#screen-recordings-for-a-pr) says how to make one.
 - Remove evidence that proves nothing: an identical pair, a loading spinner, a shot of the wrong state.
 
 ## Done
