@@ -91,6 +91,7 @@ export type FeedEvent =
       request: number;
       summary: ChangesSummary;
     }
+  | { type: 'feed.changesRead'; summary: ChangesSummary }
   | { type: 'feed.flush' };
 
 type FeedChangeApplied = {

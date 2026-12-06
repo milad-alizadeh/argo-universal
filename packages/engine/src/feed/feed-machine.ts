@@ -11,7 +11,7 @@ import {
 import { findMachineActor } from '../lib/machine-actor';
 import { databaseWriterId, writerMachine } from '../storage';
 import { prepareAcpFeedApplication } from './acp/application';
-import { settledEditRefresh } from './changes-refresh';
+import { settledWriteRefresh } from './changes-refresh';
 import { prepareFeedApplication } from './feed-application';
 import type {
   FeedBatch,
@@ -99,7 +99,7 @@ export const feedMachine = setup({
       enqueue.assign(result.state);
       raiseFeedEvents(result.events, (raised) => enqueue.raise(raised));
 
-      raiseFeedEvents(settledEditRefresh(event, result.state.rows), (raised) =>
+      raiseFeedEvents(settledWriteRefresh(event, result.state.rows), (raised) =>
         enqueue.raise(raised),
       );
 
@@ -249,6 +249,13 @@ export const feedMachine = setup({
           guard: ({ context, event }): boolean =>
             event.request === context.changesRequest,
           actions: assign({ changes: ({ event }) => event.summary }),
+        },
+        // A newer reading than any still on its way, such as the Changes panel's, so those are dropped when they arrive.
+        'feed.changesRead': {
+          actions: assign({
+            changes: ({ event }) => event.summary,
+            changesRequest: ({ context }) => context.changesRequest + 1,
+          }),
         },
         ...sessionRowTransitions,
         'feed.change': { actions: 'applyChange' },
