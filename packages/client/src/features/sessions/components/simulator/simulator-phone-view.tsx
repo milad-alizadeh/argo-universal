@@ -19,7 +19,7 @@ const isLive = ({ status }: SessionSimulator): boolean =>
   status.streaming ?? status.phase?.kind === 'live';
 
 // Who holds the device's input, in words.
-export const holderLine = ({ status }: SessionSimulator): string =>
+const holderLine = ({ status }: SessionSimulator): string =>
   status.control === 'person' ? 'You’re in control' : 'The Agent is in control';
 
 function Bar({

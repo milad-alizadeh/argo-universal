@@ -74,7 +74,7 @@ export const bootedFirst = (devices: SimulatorDevice[]): SimulatorDevice[] => [
   ...devices.filter(({ booted }) => !booted),
 ];
 
-export const toBase64 = (data: Uint8Array): string =>
+const toBase64 = (data: Uint8Array): string =>
   Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64');
 
 export const refusal = (message: string): TRPCError =>
