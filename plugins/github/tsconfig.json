@@ -12,6 +12,7 @@
     "github-cli-fixture.ts",
     "github-fixture-automation.ts",
     "github-fixture-budget.ts",
+    "github-fixture-graphql.ts",
     "github-fixture-rest.ts",
     "github-fixture-types.ts",
     "github-fixture.ts",
