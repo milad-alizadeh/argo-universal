@@ -33,8 +33,9 @@ export function ComposerTypography({
 function useComposerVariables(
   compact: boolean | undefined,
 ): Record<string, string | number> {
-  const body = useTextStyle('body');
-  const control = useResolveClassNames('text-sm leading-5');
+  // A compact Composer takes the control size and a wide one the body size, so each resolves only its own.
+  const body = useTextStyle(compact ? undefined : 'body');
+  const control = useResolveClassNames(compact ? 'text-sm leading-5' : '');
   const roles = compact ? ['control', 'badge'] : composerRoles;
 
   return roleVariables(compact ? control : body, roles);
