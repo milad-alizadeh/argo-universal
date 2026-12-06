@@ -35,7 +35,7 @@ export type FeedHearing = {
   snapshotted?: (snapshot: SessionSnapshot) => void;
 };
 
-// How long an Agent message outside any Turn must stop growing before the voice hears it.
+// How long an Agent message must stop growing before the voice hears it.
 const quietMs = 800;
 
 /*

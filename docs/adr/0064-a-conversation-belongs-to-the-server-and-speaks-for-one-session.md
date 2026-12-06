@@ -179,3 +179,11 @@ Proposed 2026-12-05, pending Milad's approval. It would change "nothing is dropp
 - **The voice gets at most two pieces of one Agent message.** The second ends with "The rest is in the Feed." when the message was cut. The Feed keeps the whole message.
 - **It still applies to results, progress and typed Prompts alike.**
 - **Not covered:** many short messages in a row still queue. A limit on the queue as a whole is a separate decision.
+
+## Proposed: the voice hears an Agent message once it stops growing, inside a Turn too
+
+Proposed 2026-12-06, pending Milad's approval. It extends "What the Agent says outside a Turn is read whole" to messages inside a Turn. An Agent message in a Turn settles only when the Turn ends (ADR-0024), and the voice was told it only then. In a live Conversation one Turn ran for seven minutes while the Agent watched helpers and took each spoken request into the same Turn. Every answer it gave in that time, such as the two questions the person asked for, waited, so the voice said only its filler. When the Turn ended the voice was handed 22 pieces at once and summed them up in its own words.
+
+- **An Agent message is heard once it stops growing.** Inside or outside a Turn, the voice is told a message once nothing more arrives for it for a moment, once the Agent starts another row, or once it settles, whichever comes first. Each message is told once.
+- **The marks still decide what is said.** A result is spoken, progress is background, silent analysis stays silent, and an unmarked message still counts as progress until the Turn ends.
+- **The Feed is unchanged.** Rows still settle when their Turn ends.

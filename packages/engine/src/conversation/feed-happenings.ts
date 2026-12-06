@@ -41,15 +41,15 @@ const happeningOf = (
   return message;
 };
 
-// An Agent message with no Turn is written settled at once and keeps growing while the Agent streams into it (ADR-0024).
-const growsUnsettled = (seen: Tracked): boolean =>
-  seen.kind === 'agent' && seen.turnId === null;
+// An Agent message grows while the Agent streams into it. One outside any Turn is written settled at once (ADR-0024);
+// one inside a Turn settles only when the Turn ends, which can be minutes after the Agent finished saying it.
+const grows = (seen: Tracked): boolean => seen.kind === 'agent';
 
 /*
- * Reads a Session's Feed changes as the words the voice cares about: a settled Agent message and a Prompt the person
- * typed. Each row is reported once, when it settles; Tool calls, thoughts and Notices are not reported at all. A Turn's
- * end comes from the Session, not from its Feed. An Agent message outside any Turn has no settling to wait for, so it is
- * held while it grows and reported once it goes quiet or another row starts.
+ * Reads a Session's Feed changes as the words the voice cares about: an Agent message and a Prompt the person typed.
+ * Each row is reported once; Tool calls, thoughts and Notices are not reported at all. A Turn's end comes from the
+ * Session, not from its Feed. An Agent message is held while it grows and reported once it goes quiet, another row
+ * starts or it settles, so a Turn that runs on after its answer does not keep that answer from the voice.
  */
 export class FeedHappenings {
   private readonly rows = new Map<string, Tracked>();
@@ -61,7 +61,7 @@ export class FeedHappenings {
     return events.flatMap((event) => this.one(event));
   }
 
-  // Whether an Agent message outside any Turn is still held, waiting to go quiet.
+  // Whether an Agent message is still held, waiting to go quiet.
   public get holding(): boolean {
     return this.growing.size > 0;
   }
@@ -80,9 +80,7 @@ export class FeedHappenings {
   private patch(
     event: Extract<FeedStreamEvent, { type: 'row.patch' }>,
   ): SessionHappening[] {
-    return event.set['state'] === 'settled' && !this.growing.has(event.id)
-      ? this.settle(event.id)
-      : [];
+    return event.set['state'] === 'settled' ? this.release(event.id) : [];
   }
 
   private upsert(row: Row): SessionHappening[] {
@@ -102,7 +100,7 @@ export class FeedHappenings {
   }
 
   private taken(row: Row, seen: Tracked): SessionHappening[] {
-    if (growsUnsettled(seen)) return this.hold(row.id);
+    if (grows(seen)) return this.hold(row.id);
 
     return row.state === 'settled' ? this.settle(row.id) : [];
   }
