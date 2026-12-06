@@ -188,8 +188,15 @@ export { liveUpdatesStopped } from './utils/live-updates-stopped';
 
 export {
   mergeServerSessions,
+  type ScopedSession,
   serverListKey,
+  type SessionScope,
 } from './utils/merged-server-sessions';
+
+export {
+  type ServerSessionRows,
+  selectServerSessions,
+} from './utils/select-server-sessions';
 
 export {
   type QueryProgress,
