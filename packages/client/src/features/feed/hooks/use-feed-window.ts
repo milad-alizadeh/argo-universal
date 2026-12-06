@@ -1,9 +1,4 @@
-import type {
-  FeedPageInput,
-  FeedPageOutput,
-  SessionSnapshot,
-  SessionUpdate,
-} from '@repo/contracts';
+import type { SessionSnapshot, SessionUpdate } from '@repo/contracts';
 import {
   type UseMutationResult,
   type UseQueryResult,
@@ -15,19 +10,13 @@ import {
 import { useEffect, useMemo, useRef } from 'react';
 import { useTRPCClient } from '#features/connection';
 import { useServerScope } from '#lib/product/server-scope';
+import { feedKey, snapshotKey, snapshotQueryDefaults } from '../api/feed-query';
 import {
-  feedKey,
-  feedPageSize,
-  feedQueryDefaults,
-  snapshotKey,
-  snapshotQueryDefaults,
-} from '../api/feed-query';
-import {
-  emptyFeed,
-  type FeedState,
-  mergeNewestPage,
-  mergeOlderPage,
-} from '../view/feed-state';
+  type FeedPageReader,
+  feedWindowQuery,
+  sessionPageReader,
+} from '../api/feed-window-query';
+import { emptyFeed, type FeedState, mergeOlderPage } from '../view/feed-state';
 import type { FeedView } from '../view/feed-view';
 import { shownRows } from '../view/held-plan';
 import { keepUnchangedItems } from '../view/keep-unchanged-items';
@@ -41,23 +30,13 @@ export type FeedViewTranslator = (
   previous?: readonly TranslatedTurn[],
 ) => TranslatedFeed;
 
-type FeedPageCursor = Pick<FeedPageInput, 'direction' | 'cursor' | 'epoch'>;
-
-// Reads a page of the Feed's rows: the Session's own, or a subagent's reports.
-export type FeedPageReader = (
-  cursor: FeedPageCursor,
-) => Promise<FeedPageOutput>;
+export type { FeedPageReader } from '../api/feed-window-query';
 
 // The Session's own pages, `feed.page`.
 export function useSessionPages(sessionId: string | undefined): FeedPageReader {
   const client = useTRPCClient();
 
-  return (cursor) =>
-    client.feed.page.query({
-      sessionId: sessionId ?? '',
-      limit: feedPageSize,
-      ...cursor,
-    });
+  return sessionPageReader(client, sessionId ?? '');
 }
 
 interface FeedWindowOptions {
@@ -86,18 +65,8 @@ export function useFeedWindow(
   const queryClient = useQueryClient();
   const serverId = useServerScope().id;
 
-  const query = useQuery<FeedState>({
-    ...feedQueryDefaults,
-    queryKey: feedKey(serverId, cacheId),
-    queryFn: async (): Promise<FeedState> => {
-      const page = await readPage({ direction: 'tail' });
-
-      return mergeNewestPage(
-        queryClient.getQueryData<FeedState>(feedKey(serverId, cacheId)) ??
-          emptyFeed,
-        page,
-      );
-    },
+  const query = useQuery({
+    ...feedWindowQuery(queryClient, { serverId, cacheId }, readPage),
     enabled: sessionId !== undefined && readsPage,
   });
 

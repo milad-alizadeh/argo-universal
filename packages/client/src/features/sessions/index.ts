@@ -116,6 +116,8 @@ export { useConnectionDropped } from './hooks/use-connection-dropped';
 
 export { useSessionListUpdates } from './hooks/use-session-list-updates';
 
+export { useListedTitle } from './hooks/use-listed-title';
+
 export { opensOnReconnect } from './utils/new-session-attempt';
 
 export { canOpenSession } from './utils/open-session';

@@ -2,9 +2,11 @@ import { renderCounter } from '@repo/kit/mocks/render-counts';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import { activeSessions, projectsList } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { router } from 'expo-router';
 import { Profiler } from 'react';
 import { View } from 'react-native';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
+import { FeedSessionRowProvider } from '#features/plugins';
 import {
   type LiveSessionListFixture,
   LiveSessionListPreview,
@@ -662,5 +664,61 @@ export const ShowsMergedPullRequestAttachedWhilePairedServerIsOpen: Story = {
     await userEvent.click(mini);
     await expect(mini).toHaveAttribute(selectedAttribute, 'true');
     await waitFor(() => expect(remoteRow().getByText(number)).toBeVisible());
+  },
+};
+
+// Pressing a row starts reading its Session's Feed and snapshot on its Server, while its page is still being pushed.
+export const PressingARowStartsReadingItsFeed: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const fixture = liveSessionListFixture();
+    const canvas = await openedList(mount, canvasElement, fixture);
+    const [listed] = activeSessions.sessions;
+    const navigate = spyOn(router, 'navigate').mockImplementation(() => {});
+
+    if (!listed) throw new Error('The fixture lists no Session');
+
+    try {
+      const [row] = await canvas.findAllByRole('button', {
+        name: (name: string) => name.startsWith(listed.title),
+      });
+
+      if (!row) throw new Error('The list draws no row for the Session');
+
+      await userEvent.click(row);
+
+      await expect(navigate).toHaveBeenCalledOnce();
+      await expect(fixture.sessionReads()).toEqual(
+        expect.arrayContaining([
+          { path: 'feed.page', sessionId: listed.sessionId },
+          { path: 'session.get', sessionId: listed.sessionId },
+        ]),
+      );
+    } finally {
+      navigate.mockRestore();
+    }
+  },
+};
+
+// A Session page draws its Started Sessions' rows from the list's own live updates: opening one starts no second subscription, which the Server would answer by sending every listed Session again.
+export const ASessionPageOpensNoSecondListSubscription: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const fixture = liveSessionListFixture();
+
+    await mount(
+      <LiveSessionListPreview fixture={fixture}>
+        <FeedSessionRowProvider onOpenPluginPage={() => {}}>
+          {null}
+        </FeedSessionRowProvider>
+      </LiveSessionListPreview>,
+    );
+
+    const canvas = within(canvasElement);
+
+    await expect(await canvas.findAllByText(firstTitle)).not.toHaveLength(0);
+    await waitFor(() =>
+      expect(fixture.listUpdatesStarted()).toBeGreaterThan(0),
+    );
+    await waitFor(() => expect(fixture.listFetching()).toBe(0));
+    await expect(fixture.listUpdatesStarted()).toBe(1);
   },
 };

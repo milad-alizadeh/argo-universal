@@ -5,6 +5,7 @@ import { useBlobUrl } from '#features/connection';
 import {
   closePanel,
   type SessionPanelState,
+  useListedTitle,
   useSessionPanelState,
   useSessionWork,
 } from '#features/sessions';
@@ -16,6 +17,7 @@ import {
   type SessionDetailViewSources,
   toSessionViewProps,
 } from './session-detail-view-props';
+import { withListedTitle } from './session-page-title';
 import { offeredWith, withPluginCards } from './session-plugin-cards';
 import { useConnectedFeed, type ConnectedFeed } from './use-connected-feed';
 import { useFeedRequests } from './use-feed-requests';
@@ -134,7 +136,12 @@ function useSessionViewProps(
     ? sources.schedules
     : undefined;
 
-  return withPluginCards(withAgentFeed(changes), cards, schedules);
+  const listedTitle = useListedTitle(sessionId);
+
+  return withListedTitle(
+    withPluginCards(withAgentFeed(changes), cards, schedules),
+    listedTitle,
+  );
 }
 
 // What the view draws, from the Session's own sources and everything the page read around it.
