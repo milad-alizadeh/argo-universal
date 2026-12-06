@@ -16,7 +16,10 @@ import {
 import { claudeDescribedRequest } from '../../../../mocks/requests/elicitation/claude-elicitation';
 import { SessionDetailView } from './session-detail-view';
 import { sessionPageBar } from './session-detail-view-bar.mocks';
-import { changedSession } from './session-detail-view-changes-pill.mocks';
+import {
+  changedLongSession,
+  changedSession,
+} from './session-detail-view-changes-pill.mocks';
 import { ConversationRehearsal } from './session-detail-view-conversation-rehearsal.mocks';
 import {
   ElicitationPreview,
@@ -216,6 +219,12 @@ export const PluginActionsOnPhone: Story = {
 // The Checkout has changes: the Composer's Changes pill shows their files and lines, centred above it.
 export const ChangesPill: Story = {
   args: changedSession,
+  render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
+};
+
+// A long Feed scrolled to its end: the last row rests above the Changes pill, and Jump to latest is gone.
+export const ChangesPillAtFeedEnd: Story = {
+  args: changedLongSession,
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
 };
 

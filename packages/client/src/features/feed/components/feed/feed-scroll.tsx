@@ -13,7 +13,7 @@ import {
 import { useScrollEndGap } from '@repo/kit/scroll-surface';
 import type * as React from 'react';
 import { type RefObject, useCallback } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, useWindowDimensions, View } from 'react-native';
 import { useFeedEndClearance } from '#lib/product/composer-cover';
 import { useFeedFade } from '#lib/product/feed-fade';
 import { feedRowViewability } from '../feed-row-visibility';
@@ -131,8 +131,12 @@ function FeedStart({ loading }: { loading: boolean }): React.JSX.Element {
 function FeedEnd(): React.JSX.Element {
   const { endSpace } = useFeedEndClearance();
   const sheetGap = useScrollEndGap();
+  // The Feed counts as at its end within the threshold, and Jump to latest shows past it: the last row stays above Jump's band until it does.
+  const nearEnd = Math.ceil(useWindowDimensions().height * endThreshold);
 
-  return <View style={{ height: endSpace + Math.max(0, sheetGap) }} />;
+  return (
+    <View style={{ height: endSpace + nearEnd + Math.max(0, sheetGap) }} />
+  );
 }
 
 const feedEnd = <FeedEnd />;
