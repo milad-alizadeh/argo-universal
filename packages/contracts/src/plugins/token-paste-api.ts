@@ -2,7 +2,7 @@ import type { Argo } from './argo-api';
 
 // What a token paste calls: the Account it adds, the token it keeps, and the page it redraws.
 export type TokenPasteArgo = Pick<Argo, 'changed'> & {
-  accounts: Pick<Argo['accounts'], 'add' | 'provide'>;
+  accounts: Pick<Argo['accounts'], 'add' | 'get' | 'provide'>;
   secrets: Pick<Argo['secrets'], 'set' | 'get'>;
 };
 

@@ -6,6 +6,7 @@ import type {
   TokenPastePattern,
   TokenPasteState,
 } from '@repo/contracts/plugins/token-paste-api';
+import { provideAndRestore } from './kept-token';
 import { flowCredential } from './sign-in-credentials';
 import { checkedFields, inputOf, type Input } from './token-paste-fields';
 
@@ -61,8 +62,21 @@ function pasteFlow(given: Given, register: TokenPaste['provide']): TokenPaste {
     start: (token, values = {}) =>
       pasted(held, given, inputOf(fields, token, values)),
     cancel: () => forget(held, given.argo),
-    provide: register,
+    provide: () =>
+      provideAndRestore(given.argo.accounts, given.options.host, {
+        provide: register,
+        restore: (state) => restore(held, given.argo, state),
+      }),
   };
+}
+
+// The sign-in a Server restart forgot, read back from its Account; a paste already being checked wins.
+function restore(
+  held: Held,
+  argo: TokenPasteArgo,
+  state: TokenPasteState,
+): void {
+  if (held.paste === null && held.state === idle) settle(held, argo, state);
 }
 
 function forget(held: Held, argo: TokenPasteArgo): TokenPasteState {

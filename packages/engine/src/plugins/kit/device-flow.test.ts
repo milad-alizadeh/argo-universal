@@ -188,3 +188,60 @@ it('hands a borrower the token it kept, in the header it names', async () => {
     },
   ]);
 });
+
+// The Account a sign-in before the last restart added, as Argo keeps it.
+const saved = {
+  id: 'account-1',
+  host: service.host,
+  label: 'octocat',
+  providedBy: 'issue-tracker',
+};
+
+type Saved = typeof saved;
+
+const savedAccount = (): Promise<Saved> => Promise.resolve(saved);
+
+const refusedRead = (): Promise<never> =>
+  Promise.reject(new Error('Account is unavailable'));
+
+it('reads a sign-in back from its Account when the Plugin starts again', async () => {
+  const fake = fakeDevice(approved);
+  const accounts = { ...fake.argo.accounts, get: savedAccount };
+  const flow = deviceFlow({ ...fake.argo, accounts }, service);
+
+  await flow.provide();
+
+  expect(flow.state()).toEqual({
+    kind: 'signed-in',
+    label: saved.label,
+    accountId: saved.id,
+  });
+});
+
+it('leaves a sign-in under way as it is when the Account is read back', async () => {
+  const fake = fakeDevice({ ...approved, [service.tokenUrl]: [pending] });
+  const read = Promise.withResolvers<Saved>();
+  const get = (): Promise<Saved> => read.promise;
+  const accounts = { ...fake.argo.accounts, get };
+  const flow = deviceFlow({ ...fake.argo, accounts }, service);
+  const provided = flow.provide();
+
+  await flow.start();
+  read.resolve(saved);
+  await provided;
+
+  expect(flow.state()).toMatchObject({ kind: 'code' });
+});
+
+it('stays signed out when no Account is kept, or the read fails', async () => {
+  const fake = fakeDevice(approved);
+  const accounts = { ...fake.argo.accounts, get: refusedRead };
+  const failing = deviceFlow({ ...fake.argo, accounts }, service);
+  const empty = deviceFlow(fake.argo, service);
+
+  await failing.provide();
+  await empty.provide();
+
+  expect(failing.state()).toEqual({ kind: 'idle' });
+  expect(empty.state()).toEqual({ kind: 'idle' });
+});

@@ -25,6 +25,7 @@ function fakeArgo(addGates: Map<string, Gate>): Fake {
 
         return `account-${label}`;
       },
+      get: () => Promise.resolve(null),
       provide: vi.fn<() => Promise<void>>(() => Promise.resolve()),
     },
     secrets: {

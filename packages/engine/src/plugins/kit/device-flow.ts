@@ -17,7 +17,12 @@ import {
 } from './device-poll';
 import { deviceRefresh } from './device-token';
 import { heldSignIn, type HeldSignIn } from './held-sign-in';
-import { keepSignIn, provideKept, type KeptToken } from './kept-token';
+import {
+  keepSignIn,
+  provideAndRestore,
+  provideKept,
+  type KeptToken,
+} from './kept-token';
 import { sleep } from './scheduler';
 
 const slowDownMs = 5000;
@@ -119,7 +124,11 @@ export const deviceFlow: DeviceFlowPattern = (argo, options) => {
     start: () => start(held, argo, options),
     cancel: held.cancel,
     provide: () =>
-      provideKept(argo, options, deviceRefresh(argo.fetch, options)),
+      provideAndRestore(argo.accounts, options.host, {
+        provide: () =>
+          provideKept(argo, options, deviceRefresh(argo.fetch, options)),
+        restore: held.restore,
+      }),
   });
 };
 
