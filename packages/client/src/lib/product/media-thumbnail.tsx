@@ -45,12 +45,12 @@ export function MediaThumbnail(props: MediaThumbnailProps): React.JSX.Element {
 
 type Status = 'loading' | 'loaded' | 'failed';
 
-const large = 'rounded-lg';
+const cardCorners = 'rounded-lg';
 
 const edges: Record<ThumbnailSize, string> = {
-  feed: large,
-  video: large,
-  grid: large,
+  feed: cardCorners,
+  video: cardCorners,
+  grid: cardCorners,
   row: 'rounded-sm',
   stack: 'rounded-xs',
 };

@@ -26,23 +26,23 @@ export function FirstFrame({
 
   useEffect(() => {
     const player = createVideoPlayer(uri);
-    let drawn = true;
+    let current = true;
 
     player
       .generateThumbnailsAsync(0)
       .then(([made]) => {
-        if (!drawn) return;
+        if (!current) return;
 
         if (made) setFrame(made);
         else failed();
       })
       .catch(() => {
-        if (drawn) failed();
+        if (current) failed();
       })
       .finally(() => player.release());
 
     return (): void => {
-      drawn = false;
+      current = false;
     };
   }, [uri]);
 

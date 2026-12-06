@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { View } from 'react-native';
 import { FeedMediaContext } from '../../hooks/feed-media-context';
-import { storyFeedMedia } from '../feed-media/feed-media.mocks';
+import { storyFeedMediaWithoutPoster } from '../feed-media/feed-media.mocks';
 import { AgentMessage } from './agent-message';
 import {
   answeredMessage,
@@ -41,12 +41,7 @@ export const MediaAnswerWithoutPoster: Story = {
   args: mediaAnswer,
   decorators: [
     (Story) => (
-      <FeedMediaContext
-        value={{
-          ...storyFeedMedia,
-          useVideoPoster: (blob) => (blob ? null : undefined),
-        }}
-      >
+      <FeedMediaContext value={storyFeedMediaWithoutPoster}>
         <Story />
       </FeedMediaContext>
     ),

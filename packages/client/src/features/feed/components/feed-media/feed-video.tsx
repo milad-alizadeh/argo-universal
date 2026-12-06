@@ -57,18 +57,22 @@ function StoredVideo({ blob, name }: StoredVideoProps): React.JSX.Element {
   const posterBlob = media.useVideoPoster(blob);
   const poster = media.useImageSource(posterBlob ?? undefined);
 
-  const framed =
+  const showsFirstFrame =
     posterBlob === null && blob !== undefined && drawsFirstFrame(blob.mime);
 
-  const start = media.useVideoStart(framed ? blob : undefined);
+  const firstFrameUri = media.useVideoStart(showsFirstFrame ? blob : undefined);
 
   return (
     <>
       <VideoThumbnail
         name={name}
         poster={poster}
-        firstFrame={framed && start !== null ? start : undefined}
-        unavailable={posterBlob === null && (!framed || start === null)}
+        firstFrame={
+          showsFirstFrame && firstFrameUri !== null ? firstFrameUri : undefined
+        }
+        unavailable={
+          posterBlob === null && (!showsFirstFrame || firstFrameUri === null)
+        }
         onPress={blob ? () => setOpen(true) : undefined}
       />
       <OpenStoredVideo

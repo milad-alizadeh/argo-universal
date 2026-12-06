@@ -75,15 +75,10 @@ function videoStartUrl(media: ChannelMedia): BlobUrl {
 }
 
 // The Server on this Device has URLs for its Blobs, but a video's start is still read as one range and held on the Device.
-export function useServerVideoStartUrl(
+export const createVideoStartUrl = (
   read: BlobRead,
   serverId: string,
-): BlobUrl {
-  return useMemo(
-    () => videoStartUrl(new ChannelMedia(read, createMediaStore(serverId))),
-    [read, serverId],
-  );
-}
+): BlobUrl => videoStartUrl(new ChannelMedia(read, createMediaStore(serverId)));
 
 // Where an image the Server stores is fetched: its `/blobs/:id` route, or a story's mock.
 export function useBlobUrl(): BlobUrl {

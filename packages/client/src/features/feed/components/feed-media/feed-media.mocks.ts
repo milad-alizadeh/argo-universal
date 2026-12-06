@@ -92,3 +92,9 @@ export const storyFeedMedia: FeedMedia = {
   useVideoStart: (blob) => (blob ? storyClipUri : ''),
   useVideoUri: (blob) => (blob ? storyClipUri : ''),
 };
+
+// The same, from a Server that could make no poster, so each video draws its own first frame.
+export const storyFeedMediaWithoutPoster: FeedMedia = {
+  ...storyFeedMedia,
+  useVideoPoster: (blob) => (blob ? null : undefined),
+};

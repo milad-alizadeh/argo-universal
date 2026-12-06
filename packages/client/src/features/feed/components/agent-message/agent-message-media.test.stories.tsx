@@ -6,7 +6,7 @@ import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { FeedMediaContext } from '../../hooks/feed-media-context';
 import {
   storyClipUri,
-  storyFeedMedia,
+  storyFeedMediaWithoutPoster,
   storyPosterUri,
 } from '../feed-media/feed-media.mocks';
 import { AgentMessage } from './agent-message';
@@ -89,12 +89,7 @@ export const VideoCardSize: Story = {
 export const FirstFrameWithoutPoster: Story = {
   decorators: [
     (Story): React.JSX.Element => (
-      <FeedMediaContext
-        value={{
-          ...storyFeedMedia,
-          useVideoPoster: (blob) => (blob ? null : undefined),
-        }}
-      >
+      <FeedMediaContext value={storyFeedMediaWithoutPoster}>
         <Story />
       </FeedMediaContext>
     ),

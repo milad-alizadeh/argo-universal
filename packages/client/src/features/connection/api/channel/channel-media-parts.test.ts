@@ -119,17 +119,27 @@ it('keeps the whole file from a Server that does not serve ranges, asking once',
   expect(isVideo(cache.kept())).toBe(true);
 });
 
-// Bytes as a URL, so a test can read back what was kept.
-const heldBytes = new Map<string, Uint8Array>();
+interface HeldStore {
+  store: MediaStore;
+  held: (url: string) => Uint8Array | undefined;
+}
 
-const testUrls = {
-  make: (bytes: Uint8Array): string => {
-    const url = `memory:${heldBytes.size}`;
-    heldBytes.set(url, bytes);
+// A store that keeps bytes behind a URL, so a test can read back what was kept.
+function heldStore(): HeldStore {
+  const held = new Map<string, Uint8Array>();
 
-    return url;
-  },
-};
+  const urls = {
+    make: (bytes: Uint8Array): string => {
+      const url = `memory:${held.size}`;
+
+      held.set(url, bytes);
+
+      return url;
+    },
+  };
+
+  return { store: memoryMedia(urls).store(''), held: (url) => held.get(url) };
+}
 
 function started(media: ChannelMedia): Promise<void> {
   return new Promise((resolve) => {
@@ -139,12 +149,13 @@ function started(media: ChannelMedia): Promise<void> {
 
 it('reads only the start of a video for its first frame, in one range', async () => {
   const { read, ranges } = server(true);
-  const media = new ChannelMedia(read, memoryMedia(testUrls).store(''));
+  const { store, held } = heldStore();
+  const media = new ChannelMedia(read, store);
 
   await started(media);
 
   expect(ranges).toEqual([`bytes=0-${videoStartBytes - 1}`]);
-  const kept = heldBytes.get(media.urlFor(videoStartPath(videoPath)));
+  const kept = held(media.urlFor(videoStartPath(videoPath)));
 
   expect(kept?.length).toBe(videoStartBytes);
   expect(kept?.every((byte, index) => byte === video[index])).toBe(true);
@@ -153,11 +164,12 @@ it('reads only the start of a video for its first frame, in one range', async ()
 
 it('keeps only the start from a Server that sends the whole file', async () => {
   const { read } = server(false);
-  const media = new ChannelMedia(read, memoryMedia(testUrls).store(''));
+  const { store, held } = heldStore();
+  const media = new ChannelMedia(read, store);
 
   await started(media);
 
-  const kept = heldBytes.get(media.urlFor(videoStartPath(videoPath)));
+  const kept = held(media.urlFor(videoStartPath(videoPath)));
 
   expect(kept?.length).toBe(videoStartBytes);
 });

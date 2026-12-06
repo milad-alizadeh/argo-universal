@@ -9,7 +9,7 @@ import {
   createServerBlobUrl,
   createServerMediaUrl,
   useChannelUrls,
-  useServerVideoStartUrl,
+  createVideoStartUrl,
   VideoStartUrlContext,
   VideoUrlContext,
 } from '#features/connection';
@@ -30,12 +30,7 @@ export function ServerUrls({
   children,
 }: ServerUrlsProps): React.JSX.Element {
   const channel = useChannelUrls(read, server.id);
-  const loopback = useLoopbackUrls(server.url);
-
-  const loopbackStart = useServerVideoStartUrl(
-    loopback?.read ?? noRead,
-    server.id,
-  );
+  const loopback = useLoopbackUrls(server.url, server.id);
 
   if (channel && read)
     return (
@@ -46,32 +41,28 @@ export function ServerUrls({
 
   if (!loopback) throw new Error('A Server with no URL needs a channel');
 
-  return (
-    <UrlProviders {...loopback} videoStartUrl={loopbackStart}>
-      {children}
-    </UrlProviders>
-  );
+  return <UrlProviders {...loopback}>{children}</UrlProviders>;
 }
-
-const noRead: BlobRead = () =>
-  Promise.reject(new Error('A Server with no URL has nothing to read'));
 
 function useLoopbackUrls(
   serverUrl: string | undefined,
-): Omit<LoopbackUrls, 'videoStartUrl'> | undefined {
+  serverId: string,
+): LoopbackUrls | undefined {
   return useMemo(() => {
     if (serverUrl === undefined) return;
 
     const blobUrl = createServerBlobUrl(serverUrl);
+    const read = createServerBlobRead(serverUrl);
 
     return {
       blobUrl,
       // The loopback route serves ranges, so the player reads and seeks the Blob itself.
       videoUrl: blobUrl,
+      videoStartUrl: createVideoStartUrl(read, serverId),
       mediaUrl: createServerMediaUrl(serverUrl),
-      read: createServerBlobRead(serverUrl),
+      read,
     };
-  }, [serverUrl]);
+  }, [serverUrl, serverId]);
 }
 
 function UrlProviders({
