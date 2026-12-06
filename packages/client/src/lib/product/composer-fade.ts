@@ -21,12 +21,12 @@ interface ComposerFadeInput {
 // Fades the Feed out from the Composer card's top down: below that band it is hidden, above the Composer nothing fades.
 function behindComposer(
   depth: number,
-  composerTop: number,
+  cardTop: number,
   gradual: boolean | undefined,
 ): ComposerFade {
-  const band = Math.min(depth, composerTop);
+  const band = Math.min(depth, cardTop);
 
-  return { inset: composerTop - band, depth: band, gradual };
+  return { inset: cardTop - band, depth: band, gradual };
 }
 
 /*
