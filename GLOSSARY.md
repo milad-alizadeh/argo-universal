@@ -665,7 +665,7 @@ How tightly a List or a Card draws its content: `regular` or `compact`. A compac
 _Avoid_: Size, dense, condensed
 
 **Nested row**:
-A ListItem written inside another ListItem, its parent. A wide desktop or web window draws it one tree lane further in, with a rail from its parent, and folds it under its parent's chevron; phones draw it flat, right after its parent.
+A ListItem written inside another ListItem, its parent. A wide desktop or web window draws it one tree lane further in, with a rail from its parent; phones draw it flat, right after its parent. It always shows: a parent never folds.
 _Avoid_: Sub-item, child row, tree item
 
 **Pill**:

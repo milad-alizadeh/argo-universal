@@ -26,7 +26,7 @@ function foldedProps(
 }
 
 /*
- * A collapsible Section folds as a parent row does, by the List's own folding: it starts open, and its title folds it
+ * A collapsible Section folds by the List's own folding: it starts open, and its title folds it
  * under a closed folder, as the Sessions list's Projects do.
  */
 const foldable = (

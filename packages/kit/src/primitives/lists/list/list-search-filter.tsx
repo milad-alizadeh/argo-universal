@@ -102,7 +102,6 @@ function hasAppQuery(
 const allOpen = (): TreeFolding => ({
   folded: new Set<string>(),
   toggle: (): void => {},
-  drawn: false,
   kept: keptContents(),
 });
 
