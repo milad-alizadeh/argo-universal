@@ -12,8 +12,13 @@ const slow = 30_000;
 
 const wait = 10_000;
 
-// Holds every GitHub call until the returned function lets them through.
-function stallGitHub(run: Journey): () => void {
+/*
+ * Holds every GitHub call from now on until the returned function lets them through. Calls already on their way land
+ * first: a held call keeps the clock's `tick` waiting, so one caught half-way would stop the test for good.
+ */
+async function stallGitHub(run: Journey): Promise<() => void> {
+  await run.test.settled();
+
   const { promise, resolve } = Promise.withResolvers<void>();
 
   run.github.stall.until = promise;
@@ -29,6 +34,9 @@ it(
   async () => {
     const run = await attached(1);
 
+    // Calls take a moment to reach GitHub, as on a loaded runner, so some are still on their way when it goes slow.
+    run.github.latency.ms = 150;
+
     // An open list holds Argo's clock, which is what makes a read due.
     await openChanges(run).next();
     changePull(run, 1, { title: 'First' });
@@ -37,7 +45,7 @@ it(
       .poll(() => changesOf(run), { timeout: wait })
       .toMatchObject([{ title: 'First' }]);
 
-    const answer = stallGitHub(run);
+    const answer = await stallGitHub(run);
 
     changePull(run, 1, { title: 'Renamed' });
     await tick(run);
@@ -61,7 +69,7 @@ it(
     await attach(run, '#12');
     await restart(run);
 
-    const answer = stallGitHub(run);
+    const answer = await stallGitHub(run);
 
     changePull(run, 12, { title: 'Renamed' });
 

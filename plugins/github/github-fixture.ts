@@ -51,6 +51,8 @@ export type GitHubFixture = FixtureServices & {
   };
   // Set to hold every call to `api.github.com` until the promise settles: a GitHub that answers slowly.
   stall: { until: Promise<void> | null };
+  // Set to make every call to `api.github.com` take this many real milliseconds to arrive at GitHub: a loaded runner's delay.
+  latency: { ms: number };
   // The repository each fork was made from, by `owner/repository`.
   parents: Map<string, string>;
   // The default branch GitHub reports, by `owner/repository`; one not set is `main`.
@@ -139,6 +141,7 @@ async function answerOf(
   held: Held,
   call: FixtureRequest,
 ): Promise<FixtureAnswer> {
+  await new Promise((resolve) => setTimeout(resolve, held.latency.ms));
   await held.stall.until;
 
   if (!held.accepted.has(bearerOf(call)))
@@ -174,6 +177,7 @@ const heldOf = (): Held & Pick<GitHubFixture, 'budget'> => ({
   defaultBranches: new Map(),
   failWith: { status: null },
   stall: { until: null },
+  latency: { ms: 0 },
   checks: new Map(),
   checksFailWith: new Map(),
   comments: new Map(),
