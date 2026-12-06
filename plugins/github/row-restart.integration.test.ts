@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { pullOf } from './github-fixture';
 import { attach, attributedRowItemsOf } from './journey-calls-fixture';
 import { journey, restart, type Journey } from './journey-fixture';
-import { openChanges } from './journey-watch-fixture';
+import { openChanges, stallGitHub } from './journey-watch-fixture';
 
 const slow = 30_000;
 
@@ -15,18 +15,6 @@ const icon = { sf: 'arrow.triangle.pull', material: 'merge_type' } as const;
 
 const rowOf = async (run: Journey): Promise<object[]> =>
   (await attributedRowItemsOf(run)).map(({ item }) => item);
-
-// Holds every GitHub call until the returned function lets them through.
-function stallGitHub(run: Journey): () => void {
-  const { promise, resolve } = Promise.withResolvers<void>();
-
-  run.github.stall.until = promise;
-
-  return () => {
-    run.github.stall.until = null;
-    resolve();
-  };
-}
 
 const openRow = (title: string): SessionRowItem => ({
   icon,
@@ -45,7 +33,7 @@ it(
     await attach(run, '#7');
     await restart(run);
 
-    const answer = stallGitHub(run);
+    const answer = await stallGitHub(run);
 
     run.github.pulls.set(...pullOf(repository, 7, { title: 'Renamed' }));
 

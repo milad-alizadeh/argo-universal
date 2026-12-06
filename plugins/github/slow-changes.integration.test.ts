@@ -1,28 +1,17 @@
 import { expect, it } from 'vitest';
 import { attach, changesOf } from './journey-calls-fixture';
-import { journey, restart, type Journey } from './journey-fixture';
+import { journey, restart } from './journey-fixture';
 import {
   attached,
   changePull,
   openChanges,
+  stallGitHub,
   tick,
 } from './journey-watch-fixture';
 
 const slow = 30_000;
 
 const wait = 10_000;
-
-// Holds every GitHub call until the returned function lets them through.
-function stallGitHub(run: Journey): () => void {
-  const { promise, resolve } = Promise.withResolvers<void>();
-
-  run.github.stall.until = promise;
-
-  return () => {
-    run.github.stall.until = null;
-    resolve();
-  };
-}
 
 it(
   'answers a Change as it was last read while GitHub is slow on the clock, then shows what GitHub answers',
@@ -37,7 +26,7 @@ it(
       .poll(() => changesOf(run), { timeout: wait })
       .toMatchObject([{ title: 'First' }]);
 
-    const answer = stallGitHub(run);
+    const answer = await stallGitHub(run);
 
     changePull(run, 1, { title: 'Renamed' });
     await tick(run);
@@ -61,7 +50,7 @@ it(
     await attach(run, '#12');
     await restart(run);
 
-    const answer = stallGitHub(run);
+    const answer = await stallGitHub(run);
 
     changePull(run, 12, { title: 'Renamed' });
 

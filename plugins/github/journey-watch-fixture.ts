@@ -91,6 +91,23 @@ export async function tick({ test }: Journey): Promise<void> {
   await test.clock.advance(refreshMs);
 }
 
+/*
+ * Holds every GitHub call until the returned function lets them through. It first lets the reads in flight land: one
+ * that reached GitHub after the stall would hold a later settle, such as `tick`'s, open until the test's own timeout.
+ */
+export async function stallGitHub(run: Journey): Promise<() => void> {
+  await run.test.settled();
+
+  const { promise, resolve } = Promise.withResolvers<void>();
+
+  run.github.stall.until = promise;
+
+  return () => {
+    run.github.stall.until = null;
+    resolve();
+  };
+}
+
 // What `argo run github.refresh` answers: the retry.
 export async function refreshed(
   { test }: Journey,
