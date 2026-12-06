@@ -3,6 +3,7 @@ import type { Database } from '@repo/db';
 import type { InstalledAgents } from '../agents';
 import type { FeedDeps } from '../feed';
 import type { ArchiveTerminals } from './archive/archive-terminals';
+import type { ReadBaseBranch } from './changes-selection';
 import type { OpenSessions } from './open-sessions';
 import type { OpenSessionsActorRef } from './open-sessions-machine';
 import type { createSessionReader } from './session-record';
@@ -25,6 +26,8 @@ export interface SessionSources extends Pick<
   slashCommandsWaitMs?: number;
   // Plugin Hooks on starting a Session and submitting a prompt (ADR-0027).
   hooks: CoreHooks;
+  // The branch a Plugin names for a Session's work to merge into; its Changes are compared against it (ADR-0052).
+  baseBranch?: ReadBaseBranch;
 }
 
 // The Session sources a handler reads beside the open Sessions, which stand in for their actor.

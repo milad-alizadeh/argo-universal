@@ -103,6 +103,17 @@ Considered and rejected: keeping the `gh` read for links no Plugin holds a recor
 
 Not decided here: dropping the record of a pull request once no feed shows its link, and the hover card reading the record too.
 
+## A Session's Changes count against its pull request's base
+
+Proposed, pending the owner's approval, 2026-12-06. A Session whose pull request targets a feature branch showed 69 files and +3701 -184 where GitHub showed 5 files and +20 -5, because the Checkout was always compared against the Project's main branch, and the feature branch already held other merged work. Where this section conflicts with the sections above, this section holds.
+
+- **A versioned add-only items Slot, `argo/session/comparison/v1`,** names the branch a Session's work merges into. Its context is `{ sessionId, projectId }`, keyed by Session id like the row, and an item is `{ branch }`, at most one per Plugin. The first Plugin in Slot order that names one stands. Argo draws nothing of it.
+- **The default comparison follows that branch.** When a Plugin names one, the Checkout's Changes, the Session row's totals, `session.changes`, `session.diff` and a changed file's images are measured from the merge-base with that branch on the main branch's remote (`origin/<branch>`), else the local branch of that name; `mainBranch` names it. With no branch named, or one the repository does not hold, the Project's main branch stands as before. `main`, which the App sends by default, is that default; a comparison against `uncommitted` or another branch never asks.
+- **Core still keeps no PR model.** The Engine asks the Slot each time it reads a Session's Changes, starting a Plugin that fills it as an open list does, and stores nothing of the answer; Argo's kept Slot answers stand until the Plugin calls `argo.changed()`, as for every Slot. The totals are still the Checkout's, never a PR's.
+- **The GitHub Plugin answers from the pull request record alone,** like the row, so asking never reads GitHub. It names the base of the Session's open attached pull request, the latest attached when several are open; with none open, the base of the most recently merged one, so a merged Session still counts against the branch it merged into. A pull request closed without merging, or never read, names nothing, so with no other the Project's main branch stands. The record keeps when a pull request merged for this.
+
+Considered and rejected: the Engine reading the Changes Slot's `base`, which runs `sync` behind every answer and so would read GitHub at every Turn end for Sessions nobody looks at; and storing the base branch on the core Session row, which gives core a PR model.
+
 ## Reconciling #1300
 
 Spec #1300 proposed a core Change module with a Forge port and a `gh` adapter, plus automated Reviews. Spec #2024 chose a different boundary for the first increment: the GitHub Plugin supplies PR data and core only draws it. This ADR is that boundary, so the ownership and production GitHub transport parts of #1300 point here: core has no GitHub client and no `gh pr` integration. The Review proposals in #1300 stay future work, and this change does not close it.

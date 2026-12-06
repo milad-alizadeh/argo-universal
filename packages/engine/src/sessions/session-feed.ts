@@ -50,9 +50,13 @@ const findUnaddressedPlan = (
 const refreshChanges = (
   context: SessionContext,
 ): ReturnType<typeof readSessionChanges> => {
-  const { database, writer } = context.input;
+  const { database, writer, baseBranch } = context.input;
 
-  return readSessionChanges({ database, writer }, context.sessionId, context);
+  return readSessionChanges(
+    { database, writer, baseBranch },
+    context.sessionId,
+    context,
+  );
 };
 
 // The Session's Feed reads stored and queued rows from its opened position.

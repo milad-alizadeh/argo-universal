@@ -11,6 +11,7 @@ import {
 import type { AcpResources, InstalledAgents } from '../agents';
 import type { WriterActorRef } from '../storage';
 import type { ArchiveTerminals } from './archive/archive-terminals';
+import type { ReadBaseBranch } from './changes-selection';
 import { createSessionActorInput } from './session-actor-input';
 import { serverStoppingEvent } from './session-context';
 import type { SessionCreationInput } from './session-data';
@@ -43,6 +44,8 @@ export interface OpenSessionsInput {
   installedAgents: InstalledAgents;
   // Plugin Hooks each Session runs on Permission requests and settled Turns.
   hooks: CoreHooks;
+  // The branch a Plugin names for a Session's work to merge into (ADR-0052).
+  baseBranch?: ReadBaseBranch;
   // Handed to every Session: the Engine starts the writer before the open Sessions.
   writer: WriterActorRef;
   // Overrides how long an archive can be undone (tests).

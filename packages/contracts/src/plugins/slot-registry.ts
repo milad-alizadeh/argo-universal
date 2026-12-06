@@ -19,6 +19,8 @@ export const sessionChangesSlotId = 'argo/session/changes/v1';
 
 export const linkMarkSlotId = 'argo/link/mark/v1';
 
+export const sessionComparisonSlotId = 'argo/session/comparison/v1';
+
 export const toolCallSlotId = 'argo/feed/tool-call/v1';
 
 export const messageSlotId = 'argo/feed/message/v1';
@@ -136,6 +138,19 @@ const SessionRowContext = z.strictObject({
   projectId: z.string().min(1),
 });
 
+// Git allows longer branch names, but none a forge offers as a base.
+const branchNameLimit = 255;
+
+/*
+ * The branch a Session's work merges into, such as the base of the pull request its branch belongs to (ADR-0052). Argo
+ * compares the Session's Changes against it in place of the Project's main branch, and draws nothing of it.
+ */
+export const SessionComparisonItem = z.strictObject({
+  branch: z.string().trim().min(1).max(branchNameLimit),
+});
+
+export type SessionComparisonItem = z.infer<typeof SessionComparisonItem>;
+
 // A Project details context: the Project's id, which is also the key one batched call answers by.
 const ProjectDetailsContext = z.strictObject({
   projectId: z.string().min(1),
@@ -171,6 +186,12 @@ export const addOnlySlots = [
     key: 'sessionId',
     item: Change,
     ...sessionChangesSlot,
+  }),
+  // The first Plugin's branch stands; Argo asks it when it reads a Session's Changes and keeps none of it (ADR-0052).
+  itemsSlotEntry(sessionComparisonSlotId, SessionRowContext, {
+    key: 'sessionId',
+    item: SessionComparisonItem,
+    limit: { phone: 1, desktop: 1, perPlugin: 1 },
   }),
   // The state beside a link to a pull request or an Issue, from the record its Plugin keeps (ADR-0052); one Plugin answers a link.
   itemsSlotEntry(linkMarkSlotId, LinkMarkContext, {

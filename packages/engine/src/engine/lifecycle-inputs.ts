@@ -66,6 +66,7 @@ type SessionsSource = {
     | 'acpResources'
     | 'installationPorts'
     | 'hookPort'
+    | 'baseBranchPort'
     | 'archiveUndoMs'
   >;
 };
@@ -114,8 +115,9 @@ export const sessionsInput = ({
 
 const sessionPolicies = (
   context: SessionsSource['context'],
-): Pick<OpenSessionsInput, 'hooks' | 'archiveUndoMs'> => ({
+): Pick<OpenSessionsInput, 'hooks' | 'baseBranch' | 'archiveUndoMs'> => ({
   hooks: context.hookPort.hooks,
+  baseBranch: context.baseBranchPort.read,
   archiveUndoMs: context.archiveUndoMs,
 });
 

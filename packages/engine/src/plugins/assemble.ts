@@ -17,6 +17,7 @@ import type { PluginNetwork } from './services/plugin-fetch';
 import { osSecretStore, type SecretStore } from './services/secret-store';
 import type { SessionActs } from './session-acts';
 import { PluginSettings } from './settings/plugin-settings';
+import { BaseBranchPort } from './slots/base-branch-port';
 
 export type PluginServerOptions = {
   firstPartyPluginsDirectory?: string;
@@ -37,6 +38,8 @@ export type PluginsOptions = PluginServerOptions & {
   sessions: OpenSessionsActorRef;
   // Where Sessions reach Plugin Hooks; the runtime attaches to it while the server runs.
   hookPort?: HookPort;
+  // Where Sessions ask Plugins for their base branch; the runtime attaches to it while the server runs.
+  baseBranchPort?: BaseBranchPort;
   // What `argo.sessions.archive` reaches; the Engine attaches the App's archive to it.
   sessionActs?: SessionActs;
 };
@@ -52,6 +55,7 @@ export type Assembled = {
   listChanges: PluginListChanges;
   runtime: PluginRuntime;
   hookPort: HookPort;
+  baseBranchPort: BaseBranchPort;
 };
 
 export type Foundations = {
@@ -135,5 +139,6 @@ export function assemble(options: PluginsOptions): Assembled {
     accounts: parts.accounts,
     listChanges: parts.listChanges,
     hookPort: parts.hookPort,
+    baseBranchPort: options.baseBranchPort ?? new BaseBranchPort(),
   };
 }

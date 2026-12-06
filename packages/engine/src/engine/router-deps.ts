@@ -117,7 +117,11 @@ function createStoredChangesReader(
 ): FeedDeps['readStoredChangesSummary'] {
   return (sessionId) =>
     readSessionChanges(
-      { database: input.database, writer: sources.findWriter() },
+      {
+        database: input.database,
+        writer: sources.findWriter(),
+        baseBranch: input.baseBranch,
+      },
       sessionId,
       readSession(sessionId),
     );

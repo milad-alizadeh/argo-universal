@@ -36,7 +36,7 @@ type UseChangesDiffs = (paths: readonly string[]) => ChangesDiffReads;
 
 export interface ChangesViewProps {
   comparison: ChangesComparison;
-  // The branch the Project's main checkout has checked out; unknown until the first page of files arrives.
+  // The default comparison's branch: the Session's pull request base, else the Project's main branch; unknown until the first page of files arrives.
   mainBranch?: string;
   branches: ChangesBranches;
   onComparisonChange: (comparison: ChangesComparison) => void;

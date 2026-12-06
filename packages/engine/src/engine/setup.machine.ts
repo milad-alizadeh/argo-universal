@@ -16,6 +16,7 @@ import { findMachineActor } from '../lib/machine-actor';
 import type { NotificationOptions } from '../notifications';
 import type { OperationWaitClock, SessionTokens } from '../operations';
 import {
+  BaseBranchPort,
   HookPort,
   type SecretStore,
   type PluginNetwork,
@@ -124,6 +125,8 @@ export interface EngineContext extends EngineInput {
   commandAdmission: AbortController;
   // Sessions reach Plugin Hooks through this before the Plugin runtime starts with the HTTP server.
   hookPort: HookPort;
+  // Sessions ask Plugins for their base branch through this before the Plugin runtime starts with the HTTP server.
+  baseBranchPort: BaseBranchPort;
 }
 
 type EngineEvent =
@@ -252,4 +255,5 @@ export const createEngineContext = (
   failure: null,
   commandAdmission: new AbortController(),
   hookPort: new HookPort(),
+  baseBranchPort: new BaseBranchPort(),
 });

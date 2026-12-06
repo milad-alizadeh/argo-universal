@@ -3,6 +3,7 @@ import { onTestFinished } from 'vitest';
 import {
   caller,
   changesSlot,
+  comparisonSlot,
   project,
   rowSlot,
   sessionId,
@@ -53,7 +54,7 @@ export async function detach(
   });
 }
 
-type SlotId = typeof changesSlot | typeof rowSlot;
+type SlotId = typeof changesSlot | typeof rowSlot | typeof comparisonSlot;
 
 type Answer =
   ReturnType<PluginTest['slotItems']> extends AsyncGenerator<infer Item>
@@ -96,6 +97,12 @@ export const attributedChangesOf = (
   run: Journey,
   session: Caller = caller,
 ): Promise<Attributed[]> => attributedOf(run, session, changesSlot);
+
+// The base branch the Plugin names for one Session, as Argo reads it to compare the Session's Changes.
+export const comparisonOf = (
+  run: Journey,
+  session: Caller = caller,
+): Promise<Attributed[]> => attributedOf(run, session, comparisonSlot);
 
 // What the Session row's Slot answers for one Session: each item with the Plugin that sent it, in Slot order.
 export const attributedRowItemsOf = (

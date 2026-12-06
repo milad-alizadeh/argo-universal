@@ -1,4 +1,5 @@
 export {
+  followsBaseBranch,
   listComparisonBranches,
   type ChangesSelection,
   type Comparison,
