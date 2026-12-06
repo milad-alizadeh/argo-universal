@@ -8,10 +8,10 @@ import {
 import { sameElement } from './list-child-identity';
 import { sectionNodeOf } from './list-entries';
 
-// How a List flattens its tree of ListItems: which parents are folded, and whether a wide window draws the tree at all.
+// How a List reads its tree of ListItems and its Sections: which collapsible Sections are folded, and whether a wide window draws the tree at all.
 export interface TreeFolding {
   folded: ReadonlySet<string>;
-  // Folds or opens the parent row at `key`; one function for the List's life.
+  // Folds or opens the collapsible Section at `key`; one function for the List's life.
   toggle: (key: string) => void;
   drawn: boolean;
   // Each tree row's content as last drawn, held by the props it was drawn from.
@@ -82,13 +82,9 @@ export function holdsTree(
   });
 }
 
-// Where a phone or narrow window draws the tree flat, every parent stays open: there is no chevron to unfold it.
-const isOpen = (key: string, folding: TreeFolding): boolean =>
-  !folding.drawn || !folding.folded.has(key);
-
 /*
- * Each row with its child ListItems after it, open ones only, each holding its place in the tree. A parent loses its
- * children once they are rows of their own, so it never draws them twice.
+ * Each row with its child ListItems after it, each holding its place in the tree. A parent never folds, so its children
+ * always follow it. A parent loses its children once they are rows of their own, so it never draws them twice.
  */
 export function treeChildren(
   children: readonly ReactNode[],
@@ -121,34 +117,30 @@ function rowAndChildren(
   place: Place,
 ): TreeChild[] {
   const rows = childRows(child);
-  const tree = treeRow(rows, folding, place);
+  const tree = treeRow(rows, place);
   const { key, level } = place;
   const content = keptContent(folding.kept, key, { child, tree, rows });
   const row: TreeChild = { child, key, content, nested: level.depth > 0 };
 
-  if (!tree.parent?.open) return [row];
+  if (rows.length === 0) return [row];
 
   return [row, ...treeChildren(rows, folding, nextLevel(tree, place.key))];
 }
 
-function treeRow(
-  rows: readonly ReactNode[],
-  folding: TreeFolding,
-  { level, key, last }: Place,
-): TreeRow {
-  const parent =
-    rows.length > 0
-      ? { open: isOpen(key, folding), key, toggle: folding.toggle }
-      : undefined;
-
-  return { depth: level.depth, through: level.through, last, parent };
+function treeRow(rows: readonly ReactNode[], { level, last }: Place): TreeRow {
+  return {
+    depth: level.depth,
+    through: level.through,
+    last,
+    startsRail: rows.length > 0,
+  };
 }
 
 // Where a row sits in the tree, as one value: a row drawn in the same place draws as it did.
 const placeOf = (
   key: string,
-  { depth, last, parent, through }: TreeRow,
-): string => [key, depth, last, parent?.open, ...through].join();
+  { depth, last, startsRail, through }: TreeRow,
+): string => [key, depth, last, startsRail, ...through].join();
 
 interface Drawn {
   child: ReactNode;

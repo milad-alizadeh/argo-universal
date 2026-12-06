@@ -76,7 +76,7 @@ function shownEntries(look: ListLook, blocks: ListBlock[]): ListChild[] {
 
 const noneFolded: ReadonlySet<string> = new Set();
 
-// The List owns which parents are folded: every parent starts open, and its chevron folds it.
+// The List owns which collapsible Sections are folded: every Section starts open, and its header folds it.
 function useFolding(): TreeFolding {
   const [folded, setFolded] = useState(noneFolded);
   const [kept] = useState(keptContents);

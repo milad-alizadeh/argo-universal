@@ -48,6 +48,8 @@ What the native rows give that Argo's can't match is small:
 
   Owner amendment, 2026-12-03. Nested Session rows always show their Started Sessions on every platform. Keep the existing indentation and connector lines wherever the tree is drawn. Session rows have no fold chevron or fold state. A parent Session is just a parent. Collapsing it adds nothing, and the chevrons clutter the list.
 
+  Proposed 2026-12-06, pending Milad's approval: no nested row folds. Every parent `ListItem`, such as a Workflow row in the Agents list, always shows its children, and the kit draws no fold chevron and keeps no fold state. Its rail starts in its own lane, as a parent Session's does. This replaces the fold chevron and the kit's fold state in the 2026-10-27 amendment. Collapsible `List.Section`s still fold.
+
   Owner amendment, 2026-12-03. The Sessions filter menu no longer offers Compact rows. The density choice did not earn its place. Sessions use one anatomy everywhere, with the title above its metadata. During a Conversation, the waveform occupies the status slot and the live timer appears in the metadata.
 
   `ListItem` has one kit-only node slot, `control`, added for the owner's request of 2026-10-19 that the Effort slider span the full row (#1069). It takes a control such as a Slider and draws it on its own line under the title and value, as wide as the row's content, on every platform. It is a slot for content, not a layout prop, and it is not in the Contracts schema.
