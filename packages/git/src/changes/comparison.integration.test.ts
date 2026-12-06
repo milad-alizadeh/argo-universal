@@ -22,12 +22,14 @@ async function remoteCheckout(): Promise<{
 }
 
 it('lists local and remote-tracking branches with distinct refs', async () => {
-  const { checkout } = await remoteCheckout();
+  const { directory, checkout } = await remoteCheckout();
 
-  expect(await listComparisonBranches(checkout)).toEqual([
+  expect(
+    await listComparisonBranches({ checkout, projectCheckout: directory }),
+  ).toEqual([
+    { name: 'main', ref: 'refs/heads/main' },
     { name: 'argo/session-1', ref: 'refs/heads/argo/session-1' },
     { name: 'feature', ref: 'refs/heads/feature' },
-    { name: 'main', ref: 'refs/heads/main' },
     { name: 'origin/feature', ref: remoteFeatureRef },
   ]);
 });

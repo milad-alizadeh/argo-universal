@@ -1,8 +1,11 @@
 import { git } from '../git';
-
-const headsPrefix = 'refs/heads/';
-
-const remotesPrefix = 'refs/remotes/';
+import {
+  defaultRemote,
+  headsPrefix,
+  refName,
+  remoteOf,
+  remotesPrefix,
+} from './refs';
 
 const listRefsCommand = 'for-each-ref';
 
@@ -42,8 +45,6 @@ async function branchUpstreams(checkout: string): Promise<Map<string, string>> {
   return new Map(output.split('\n').map(upstreamPair));
 }
 
-const defaultRemote = 'origin';
-
 async function mainComparisonRef(
   projectCheckout: string,
   baseBranch: string | undefined,
@@ -69,13 +70,6 @@ function baseRef(
   if (refs.has(remote)) return remote;
 
   return refs.has(`${headsPrefix}${baseBranch}`) ? baseBranch : undefined;
-}
-
-// The remote a remote-tracking ref belongs to, such as `origin` for `refs/remotes/origin/main`.
-function remoteOf(ref: string | null): string | undefined {
-  if (!ref?.startsWith(remotesPrefix)) return undefined;
-
-  return ref.slice(remotesPrefix.length).split('/')[0];
 }
 
 function trackedUpstream(
@@ -152,35 +146,4 @@ export async function comparisonBase(
 }
 
 const branchLabel = (ref: string | null): string | null =>
-  ref?.startsWith('refs/') ? ref.slice(refPrefix(ref).length) : ref;
-
-// The branches a Checkout can be compared against: local and remote-tracking, by name and full ref.
-export async function listComparisonBranches(
-  checkout: string,
-): Promise<{ name: string; ref: string }[]> {
-  const lines = (
-    await git(checkout, [
-      listRefsCommand,
-      '--format=%(refname)%09%(symref)',
-      headsPrefix,
-      remotesPrefix,
-    ])
-  ).split('\n');
-
-  return lines
-    .flatMap(comparisonBranch)
-    .sort((left, right) => left.name.localeCompare(right.name));
-}
-
-function comparisonBranch(line: string): { ref: string; name: string }[] {
-  const [ref, symref] = line.split('\t');
-
-  if (!ref || symref) return [];
-  const prefix = refPrefix(ref);
-
-  return [{ ref, name: ref.slice(prefix.length) }];
-}
-
-function refPrefix(ref: string): string {
-  return ref.startsWith(headsPrefix) ? headsPrefix : remotesPrefix;
-}
+  ref?.startsWith('refs/') ? refName(ref) : ref;
