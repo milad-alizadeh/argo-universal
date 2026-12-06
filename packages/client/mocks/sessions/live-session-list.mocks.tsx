@@ -25,7 +25,7 @@ import {
   type TRPCLink,
 } from '@trpc/client';
 import { observable, type Observer } from '@trpc/server/observable';
-import { type JSX, useEffect, useState } from 'react';
+import { type JSX, type ReactNode, useEffect, useState } from 'react';
 import {
   type Connection,
   ConnectionContext,
@@ -297,8 +297,11 @@ export const restoreWindowFocus = (): void =>
 
 export function LiveSessionListPreview({
   fixture,
+  children,
 }: {
   fixture: LiveSessionListFixture;
+  // What the Server's screens draw beside the list, such as a Session page.
+  children?: ReactNode;
 }): JSX.Element {
   const [shown, show] = useState(true);
 
@@ -315,6 +318,7 @@ export function LiveSessionListPreview({
           keyPrefix={ownServerId}
         >
           {shown ? <OneServerList /> : null}
+          {children}
         </TRPCProvider>
       </QueryClientProvider>
     </ConnectionContext.Provider>

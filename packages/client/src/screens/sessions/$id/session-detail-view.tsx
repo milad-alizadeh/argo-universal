@@ -63,7 +63,8 @@ export interface OpenSessionViewProps extends SessionInspectorContent {
 }
 
 export type SessionDetailViewProps =
-  | { state: 'opening' }
+  // Opening, titled by the Sessions list row it was opened from, when one drew it.
+  | { state: 'opening'; title?: string }
   // The Session couldn't load or open; the reason is the Server's, when it gave one.
   | { state: 'failed'; reason?: string }
   // The Server has no Session with the id: the page says so and leads back to the Sessions list.

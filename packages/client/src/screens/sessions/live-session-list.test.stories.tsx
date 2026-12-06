@@ -5,6 +5,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Profiler } from 'react';
 import { View } from 'react-native';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { FeedSessionRowProvider } from '#features/plugins';
 import {
   type LiveSessionListFixture,
   LiveSessionListPreview,
@@ -662,5 +663,29 @@ export const ShowsMergedPullRequestAttachedWhilePairedServerIsOpen: Story = {
     await userEvent.click(mini);
     await expect(mini).toHaveAttribute(selectedAttribute, 'true');
     await waitFor(() => expect(remoteRow().getByText(number)).toBeVisible());
+  },
+};
+
+// A Session page draws its Started Sessions' rows from the list's own live updates: opening one starts no second subscription, which the Server would answer by sending every listed Session again.
+export const ASessionPageOpensNoSecondListSubscription: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const fixture = liveSessionListFixture();
+
+    await mount(
+      <LiveSessionListPreview fixture={fixture}>
+        <FeedSessionRowProvider onOpenPluginPage={() => {}}>
+          {null}
+        </FeedSessionRowProvider>
+      </LiveSessionListPreview>,
+    );
+
+    const canvas = within(canvasElement);
+
+    await expect(await canvas.findAllByText(firstTitle)).not.toHaveLength(0);
+    await waitFor(() =>
+      expect(fixture.listUpdatesStarted()).toBeGreaterThan(0),
+    );
+    await waitFor(() => expect(fixture.listFetching()).toBe(0));
+    await expect(fixture.listUpdatesStarted()).toBe(1);
   },
 };

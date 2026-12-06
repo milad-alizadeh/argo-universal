@@ -19,6 +19,7 @@ import {
   sessionHeaderActions,
   sessionTitleBarActions,
 } from './session-header-actions';
+import { sessionPageTitle } from './session-page-title';
 import { terminalEntry } from './session-terminal-entry';
 import { runTabKey, shellTabKey } from './session-terminal-keys';
 import {
@@ -191,14 +192,11 @@ const menuOf = (
   | Extract<SessionDetailViewProps, { state: 'open' }>['header']['menu']
   | undefined => (props.state === 'open' ? props.header.menu : undefined);
 
-const titleOf = (props: SessionDetailViewProps): string =>
-  props.state === 'open' ? props.header.title : 'Session';
-
 // A phone keeps the Session's actions under ⋯ in its stack header.
 function compactHeader(props: SessionDetailViewProps): React.JSX.Element {
   return (
     <ScreenStackHeader
-      title={titleOf(props)}
+      title={sessionPageTitle(props)}
       actions={sessionHeaderActions(menuOf(props), pluginActionsOf(props), {
         workbench: props.state === 'open' ? props.onOpenWorkbench : undefined,
         terminal: [
@@ -230,7 +228,7 @@ function wideHeader(
     <ScreenStackHeader
       inTitleBar
       headingColumn={headingColumn}
-      title={titleOf(props)}
+      title={sessionPageTitle(props)}
       titleMenu={titleMenu}
       actions={actions}
     />
