@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { View } from 'react-native';
+import { FeedMediaContext } from '../../hooks/feed-media-context';
+import { storyFeedMedia } from '../feed-media/feed-media.mocks';
 import { AgentMessage } from './agent-message';
 import {
   answeredMessage,
@@ -33,6 +35,23 @@ export const Streaming: Story = { args: streamingMessage };
 
 // The videos and images an answer names draw under it as thumbnails; one that cannot load keeps its name.
 export const MediaAnswer: Story = { args: mediaAnswer };
+
+// The Server could make no poster for a recording, so its own first frame stands in.
+export const MediaAnswerWithoutPoster: Story = {
+  args: mediaAnswer,
+  decorators: [
+    (Story) => (
+      <FeedMediaContext
+        value={{
+          ...storyFeedMedia,
+          useVideoPoster: (blob) => (blob ? null : undefined),
+        }}
+      >
+        <Story />
+      </FeedMediaContext>
+    ),
+  ],
+};
 
 // The Feed gives its Agent message the row's width in every rendering state.
 const feedWidth: Story['decorators'] = [
