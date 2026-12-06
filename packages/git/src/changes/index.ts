@@ -1,9 +1,15 @@
 export {
   followsBaseBranch,
-  listComparisonBranches,
   type ChangesSelection,
   type Comparison,
 } from './comparison';
+
+export {
+  listComparisonBranches,
+  recentComparisonBranchLimit,
+  type BranchesSelection,
+  type ComparisonBranch,
+} from './comparison-branches';
 
 export { readFileDiff, type FileDiff } from './diff';
 

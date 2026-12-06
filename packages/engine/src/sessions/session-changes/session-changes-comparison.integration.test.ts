@@ -43,9 +43,9 @@ it('lists Compare Against branches through the Session procedure', async () => {
 
   expect(await host.caller.session.listBranches({ sessionId })).toEqual({
     branches: [
+      { name: 'trunk', ref: 'refs/heads/trunk' },
       { name: branch, ref: `refs/heads/${branch}` },
       { name: 'feature', ref: 'refs/heads/feature' },
-      { name: 'trunk', ref: 'refs/heads/trunk' },
     ],
   });
 });
