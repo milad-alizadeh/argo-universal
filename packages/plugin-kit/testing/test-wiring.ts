@@ -61,6 +61,6 @@ export function wireTest(
   return {
     accountStore,
     runtime,
-    service: serviceFor(home, options, { runtime, accounts }),
+    service: serviceFor(home, options, { runtime }),
   };
 }

@@ -32,6 +32,8 @@ type Dependencies = {
   secretStore: SecretStore;
   manifest: (pluginId: string) => Promise<PluginManifest>;
   firstParty: (pluginId: string) => Promise<boolean>;
+  // Where each Account added or removed is written with its cause; never a token.
+  log: (line: string) => void;
 };
 
 // Durable inventory and Grants. Tokens remain in the providing Plugin's secret store namespace.
@@ -70,14 +72,18 @@ export class PluginAccounts {
     await this.requireProvider(pluginId, host);
     const fields = { host, label, providedBy: pluginId };
 
-    await this.write({
-      action: 'add',
-      account: { id: randomUUID(), ...fields },
-    });
+    const minted = randomUUID();
+
+    await this.write({ action: 'add', account: { id: minted, ...fields } });
 
     const account = sameAccount(this.deps.database, fields);
 
     if (!account) throw new Error('Account is unavailable');
+    this.deps.log(
+      account.id === minted
+        ? `Account ${account.id} for ${host} added by Plugin ${pluginId}: signed in`
+        : `Account ${account.id} for ${host} kept by Plugin ${pluginId}: signed in again`,
+    );
 
     return account.id;
   }
@@ -148,17 +154,9 @@ export class PluginAccounts {
       id,
     );
     await this.write({ action: 'signOut', id });
-  }
-
-  async removePlugin(pluginId: string): Promise<void> {
-    for (const account of this.list().filter(
-      (row) => row.providedBy === pluginId,
-    ))
-      await this.deps.secretStore.delete(
-        pluginSecretService(pluginId),
-        account.id,
-      );
-    await this.write({ action: 'removePlugin', pluginId });
+    this.deps.log(
+      `Account ${id} for ${account.host} from Plugin ${account.providedBy} removed: signed out`,
+    );
   }
 
   private write(change: AccountChange): Promise<void> {
