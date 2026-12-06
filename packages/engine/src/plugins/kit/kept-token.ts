@@ -174,6 +174,9 @@ type Keeping = {
   secrets: Pick<Argo['secrets'], 'set'>;
 };
 
+// Where a kit sign-in stands once the person is signed in.
+type SignedIn = { kind: 'signed-in'; label: string; accountId: string };
+
 // Who signed in, with the token the service gave for them.
 type SignedInPerson = { host: string; label: string; token: KeptToken };
 
@@ -184,15 +187,13 @@ type SignedInPerson = { host: string; label: string; token: KeptToken };
 export async function keepSignIn(
   argo: Keeping,
   { host, label, token }: SignedInPerson,
-): Promise<{ kind: 'signed-in'; label: string; accountId: string }> {
+): Promise<SignedIn> {
   const accountId = await argo.accounts.add(host, { label });
 
   await argo.secrets.set(accountId, secretOf(token));
 
   return { kind: 'signed-in', label, accountId };
 }
-
-type SignedIn = { kind: 'signed-in'; label: string; accountId: string };
 
 /*
  * The sign-in its Account still records: a flow holds its state in memory, so after a restart it reads the Account

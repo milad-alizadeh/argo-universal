@@ -233,15 +233,20 @@ it('leaves a sign-in under way as it is when the Account is read back', async ()
   expect(flow.state()).toMatchObject({ kind: 'code' });
 });
 
-it('stays signed out when no Account is kept, or the read fails', async () => {
+it('stays signed out when no Account is kept', async () => {
+  const flow = deviceFlow(fakeDevice(approved).argo, service);
+
+  await flow.provide();
+
+  expect(flow.state()).toEqual({ kind: 'idle' });
+});
+
+it('stays signed out when the Account cannot be read', async () => {
   const fake = fakeDevice(approved);
   const accounts = { ...fake.argo.accounts, get: refusedRead };
-  const failing = deviceFlow({ ...fake.argo, accounts }, service);
-  const empty = deviceFlow(fake.argo, service);
+  const flow = deviceFlow({ ...fake.argo, accounts }, service);
 
-  await failing.provide();
-  await empty.provide();
+  await flow.provide();
 
-  expect(failing.state()).toEqual({ kind: 'idle' });
-  expect(empty.state()).toEqual({ kind: 'idle' });
+  expect(flow.state()).toEqual({ kind: 'idle' });
 });
