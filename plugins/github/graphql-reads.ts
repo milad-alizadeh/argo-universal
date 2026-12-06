@@ -1,8 +1,12 @@
-import { isObject, valueAt, type Json } from './json';
+import { commentsReadOf } from './graphql-comments-read';
+import { repositoryReadOf } from './graphql-repository-reads';
+import { nodesOf, valueAt, type Json } from './json';
 import { checksPageSize } from './pull-checks';
 
 /*
- * The REST reads GitHub also answers through GraphQL, each as one query: a pull request, and the Checks of one commit.
+ * The REST reads GitHub also answers through GraphQL, each as one query: a pull request, the Checks of one commit, its
+ * review comments, a repository, the pull requests of one branch, and the signed-in login. A pull request's files stay
+ * REST's alone, as GraphQL gives no patch.
  * GraphQL has its own rate limit, so while REST's `core` limit is spent these reads still reach GitHub. Each answer is
  * turned back into the REST answer's shape, so the reads that parse it are the same either way.
  */
@@ -87,12 +91,6 @@ function restPull(pull: Json): Json {
   };
 }
 
-const nodesOf = (value: Json | undefined): Json[] => {
-  const nodes = isObject(value) ? value.nodes : undefined;
-
-  return Array.isArray(nodes) ? nodes : [];
-};
-
 const restRun = (run: Json): Json => ({
   id: valueAt(run, ['databaseId']) ?? null,
   name: valueAt(run, ['name']) ?? null,
@@ -157,5 +155,5 @@ export function graphqlReadOf(endpoint: string): GraphqlRead | undefined {
       },
     };
 
-  return undefined;
+  return commentsReadOf(endpoint) ?? repositoryReadOf(endpoint);
 }

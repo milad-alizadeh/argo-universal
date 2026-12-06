@@ -12,6 +12,7 @@ import {
   type FixtureRepository,
 } from './github-fixture-automation';
 import { budgetOf, metered, type FixtureBudget } from './github-fixture-budget';
+import { graphqlReadAnswer } from './github-fixture-graphql';
 import {
   filesPath,
   listPath,
@@ -132,8 +133,14 @@ const deviceCode = (): FixtureAnswer => ({
 const bearerOf = ({ headers }: Pick<FixtureRequest, 'headers'>): string =>
   String(headers.authorization).replace(/^Bearer /, '');
 
+// A spent REST limit refuses `/user` too; any other refusal `failWith` sets is for the repository endpoints only.
+const restSpent = ({ failWith }: Held): boolean =>
+  failWith.headers?.['x-ratelimit-remaining'] === '0';
+
 const restAnswer = (held: Held, path: string): FixtureAnswer =>
-  path === '/user' ? { json: { login: 'octocat' } } : rest(held, path);
+  path === '/user' && !restSpent(held)
+    ? { json: { login: 'octocat' } }
+    : rest(held, path);
 
 async function answerOf(
   held: Held,
@@ -144,7 +151,8 @@ async function answerOf(
   if (!held.accepted.has(bearerOf(call)))
     return refusal('Bad credentials', unauthorized);
 
-  if (call.path === graphqlPath) return graphqlAnswer(held, call);
+  if (call.path === graphqlPath)
+    return graphqlReadAnswer(held, call) ?? graphqlAnswer(held, call);
 
   return restAnswer(held, call.path);
 }
