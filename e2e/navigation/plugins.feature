@@ -141,6 +141,7 @@ Feature: Plugin navigation
     Then the Session Workbench has no Plugin card "Counter card"
     When I press "Toggle Counter card" in the Session header menu
     Then the Session Workbench shows the Plugin card "Counter card"
+    And the Inspector has no tab "Counter card"
 
   @web-only
   Scenario: The phone Workbench opens a live Plugin card's full view

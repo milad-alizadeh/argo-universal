@@ -79,8 +79,14 @@ export function useWorkbenchCards(
     open,
     filled: (pluginId, cardId) =>
       filled.includes(pluginCardKey(pluginId, cardId)),
-    toggle: (pluginId, cardId) =>
-      setClosed((keys) => toggled(keys, pluginCardKey(pluginId, cardId))),
+    toggle: (pluginId, cardId) => {
+      const key = pluginCardKey(pluginId, cardId);
+
+      // A card closed by hand takes its Inspector tab with it, so opening the card again leaves the Inspector closed.
+      if (!closed.includes(key)) closeTab?.(key);
+
+      setClosed((keys) => toggled(keys, key));
+    },
     follows: live.map((opening) => (
       <PluginPageFollow key={JSON.stringify(opening)} opening={opening} />
     )),
