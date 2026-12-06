@@ -8,6 +8,7 @@ import {
   deviceGroup,
   ExampleSettingsLayout,
   exampleSections,
+  exampleChoicesSection,
   exampleLastSection,
   noScreens,
   lastGroup,
@@ -146,3 +147,34 @@ export const LastSectionAloneIsNotEmpty = at(layoutWidths.wide, {
     await expect(canvas.queryByRole('link')).not.toBeInTheDocument();
   },
 });
+
+/*
+ * A Link in the choices group is the same row as the pages above it: a link with a disclosure, selected while its page is
+ * shown. Its page is the one shown, so the story opens it by its href.
+ */
+const choiceLinkRow = (initial: string | undefined): Story =>
+  at(layoutWidths.wide, {
+    render: () => (
+      <ExampleSettingsLayout
+        initial={initial}
+        lastSection={exampleChoicesSection}
+      />
+    ),
+    play: async ({ canvas }) => {
+      const alerts = await canvas.findByRole('link', { name: /^Alerts/ });
+      const page = row(canvas, 'Projects');
+
+      await expect(alerts.className).toBe(page.className);
+      await expect(alerts.getAttribute('data-testid')).toBe(
+        page.getAttribute('data-testid'),
+      );
+
+      await (initial === 'notifications'
+        ? expect(alerts).toHaveAttribute(current, 'page')
+        : expect(alerts).not.toHaveAttribute(current));
+    },
+  });
+
+export const ChoicesLinkIsAPageRowSelected = choiceLinkRow('notifications');
+
+export const ChoicesLinkIsAPageRowUnselected = choiceLinkRow('projects');

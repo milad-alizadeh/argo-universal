@@ -87,6 +87,28 @@ export const exampleLastSection = (
   </FieldGroup.Section>
 );
 
+const noop = (): void => {};
+
+// A last group of choices, as Settings' This Device: a Picker and a Link whose href is its page's row id, the value `selected` holds.
+export const exampleChoicesSection = (
+  <FieldGroup.Section title="Choices">
+    <FieldGroup.Picker
+      title="Theme"
+      leading="appearance"
+      presentation="menu"
+      value="system"
+      options={[{ value: 'system', label: 'System' }]}
+      onValueChange={noop}
+    />
+    <FieldGroup.Link
+      title="Alerts"
+      leading="notifications"
+      href="notifications"
+      onPress={noop}
+    />
+  </FieldGroup.Section>
+);
+
 interface ExampleProps {
   initial?: string;
   sections?: SettingsLayoutProps['sections'];

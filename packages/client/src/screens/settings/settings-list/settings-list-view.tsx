@@ -15,6 +15,7 @@ import type * as React from 'react';
 import {
   matchesSearch,
   settingsGroups,
+  openablePages,
   settingsRows,
 } from './settings-list-data';
 import { settingsItem, shownRow } from './settings-list-items';
@@ -103,7 +104,7 @@ function settingsPagesProps(
       medium: everyPage,
       wide: everyPage,
     },
-    selected: shownRow(settingsRows(props, true), props.selectedPath)?.href,
+    selected: shownRow(openablePages(props), props.selectedPath)?.href,
     onSelect: selectPage(props),
   };
 }
@@ -125,7 +126,7 @@ function NoMatchingSettings({
 const selectPage =
   (props: SettingsListViewProps) =>
   (href: string): void => {
-    const row = settingsRows(props, true).find((item) => item.href === href);
+    const row = openablePages(props).find((item) => item.href === href);
 
     if (row) props.onSelect(row.href);
   };
