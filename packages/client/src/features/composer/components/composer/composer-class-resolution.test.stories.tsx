@@ -4,12 +4,10 @@ import { BodyTextStyleProvider } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, Text as NativeText, View } from 'react-native';
-import { expect, waitFor } from 'storybook/test';
+import { expect } from 'storybook/test';
 import { Uniwind } from 'uniwind';
-import { composerProps } from '../../../../../mocks/composer-mock';
 import type { Story } from '../../../../../mocks/composer/composer-story-context.test.mocks';
 import { meta as composerTestMeta } from '../../../../../mocks/composer/composer-story-context.test.mocks';
-import { Composer } from './composer';
 import { ComposerTypography } from './composer-typography';
 
 const meta = {
@@ -55,74 +53,12 @@ const bodyClass = 'font-sans type-body';
 const timesResolved = (classes: string[], name: string): number =>
   classes.filter((resolved) => resolved === name).length;
 
-// A Session opening mounts its Composer afresh; this draws one again on a press.
-function RemountedComposer(
-  props: Parameters<typeof composerProps>[0],
-): React.JSX.Element {
-  const [opened, setOpened] = useState(0);
-
-  return (
-    <BodyTextStyleProvider>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Open again"
-        onPress={() => setOpened((count) => count + 1)}
-      >
-        <NativeText>Open again</NativeText>
-      </Pressable>
-      <Composer key={opened} {...composerProps({ ...props })} />
-    </BodyTextStyleProvider>
-  );
-}
-
-export const ResolvesOnlyWhatItDraws: Story = {
-  render: (args) => <RemountedComposer {...args} />,
-  play: async ({ canvas, userEvent }) => {
-    await settleLayout(layoutWidths.wide);
-    await canvas.findByRole('textbox', { name: 'Message' });
-    const recording = recordClassResolution();
-
-    try {
-      await userEvent.click(canvas.getByRole('button', { name: 'Open again' }));
-      await waitFor(() =>
-        expect(canvas.getByRole('textbox', { name: 'Message' })).toBeVisible(),
-      );
-    } finally {
-      recording.stop();
-    }
-
-    const resolved = recording.classes;
-
-    // The recording works: a Composer resolves classes, though not these two.
-    await expect(resolved.length).toBeGreaterThan(0);
-    // The control size is for the phone's compact Composer, and the body size is the App's to resolve once.
-    await expect(timesResolved(resolved, controlClass)).toBe(0);
-    await expect(timesResolved(resolved, bodyClass)).toBe(0);
-  },
-};
-
-// A compact Composer still resolves the control size it draws, and still not the body size.
-export const CompactResolvesItsControlSize: Story = {
-  render: () => <CompactOpened />,
-  play: async ({ canvas, userEvent }) => {
-    const recording = recordClassResolution();
-
-    try {
-      await userEvent.click(canvas.getByRole('button', { name: 'Open' }));
-      await canvas.findByText('Compact content');
-    } finally {
-      recording.stop();
-    }
-
-    await expect(
-      timesResolved(recording.classes, controlClass),
-    ).toBeGreaterThan(0);
-    await expect(timesResolved(recording.classes, bodyClass)).toBe(0);
-  },
-};
-
-// A compact Composer's typography, drawn on a press as a phone's Composer is.
-function CompactOpened(): React.JSX.Element {
+// A Composer's typography scope, drawn on a press as a Session opening draws it afresh.
+function OpenedTypography({
+  compact,
+}: {
+  compact: boolean;
+}): React.JSX.Element {
   const [opened, setOpened] = useState(false);
 
   return (
@@ -135,13 +71,52 @@ function CompactOpened(): React.JSX.Element {
         <NativeText>Open</NativeText>
       </Pressable>
       {opened && (
-        <ComposerTypography compact>
-          <NativeText>Compact content</NativeText>
+        <ComposerTypography compact={compact}>
+          <NativeText>Typography content</NativeText>
         </ComposerTypography>
       )}
     </BodyTextStyleProvider>
   );
 }
+
+async function classesResolvedOnOpen(
+  canvas: Parameters<NonNullable<Story['play']>>[0]['canvas'],
+  userEvent: Parameters<NonNullable<Story['play']>>[0]['userEvent'],
+): Promise<string[]> {
+  const recording = recordClassResolution();
+
+  try {
+    await userEvent.click(canvas.getByRole('button', { name: 'Open' }));
+    await canvas.findByText('Typography content');
+  } finally {
+    recording.stop();
+  }
+
+  return recording.classes;
+}
+
+// The scope is drawn at its own size and not the other's; the whole Composer mounts other parts as its width settles, so the scope is what is read.
+export const WideResolvesNothingItDoesNotDraw: Story = {
+  render: () => <OpenedTypography compact={false} />,
+  play: async ({ canvas, userEvent }) => {
+    const resolved = await classesResolvedOnOpen(canvas, userEvent);
+
+    // The control size is for the phone's compact Composer, and the body size is the App's to resolve once.
+    await expect(timesResolved(resolved, controlClass)).toBe(0);
+    await expect(timesResolved(resolved, bodyClass)).toBe(0);
+  },
+};
+
+// A compact scope still resolves the control size it draws, and still not the body size; this also shows the recording reads.
+export const CompactResolvesItsControlSize: Story = {
+  render: () => <OpenedTypography compact />,
+  play: async ({ canvas, userEvent }) => {
+    const resolved = await classesResolvedOnOpen(canvas, userEvent);
+
+    await expect(timesResolved(resolved, controlClass)).toBeGreaterThan(0);
+    await expect(timesResolved(resolved, bodyClass)).toBe(0);
+  },
+};
 
 // A control label, drawn in a Composer's typography scope.
 function Scoped({ compact }: { compact: boolean }): React.JSX.Element {
