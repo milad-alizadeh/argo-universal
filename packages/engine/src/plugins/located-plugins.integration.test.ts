@@ -66,11 +66,6 @@ async function serviceOf(
     firstPartyPluginsDirectory: join(home, shippedFolder),
     located: cache,
     pluginRuntime,
-    pluginAccounts: {
-      list: (): never[] => [],
-      grants: (): never[] => [],
-      removePlugin: vi.fn<() => Promise<void>>(),
-    },
     pluginSettings: settingsOf(new Map()),
   });
 

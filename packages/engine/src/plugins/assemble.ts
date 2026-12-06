@@ -1,4 +1,5 @@
 import type { Database } from '@repo/db';
+import { writeLog } from '@repo/machine-log';
 import type { OpenSessionsActorRef } from '../sessions';
 import type { WriterActorRef } from '../storage';
 import { PluginAccounts } from './accounts/plugin-accounts';
@@ -78,6 +79,7 @@ function accountsFor(
     ...options,
     secretStore,
     manifest: (pluginId) => pluginManifest(discovery, pluginId),
+    log: (line) => writeLog({ home: options.home, label: 'plugins', line }),
     firstParty: async (pluginId) =>
       (await discoverPlugins(discovery)).plugins.some(
         (plugin) => plugin.manifest.id === pluginId && plugin.firstParty,
@@ -121,7 +123,6 @@ function foundations(options: PluginsOptions): Foundations {
 function serviceFor(parts: Foundations, runtime: PluginRuntime): PluginService {
   return new PluginService({
     ...parts.discovery,
-    pluginAccounts: parts.accounts,
     pluginRuntime: runtime,
     pluginSettings: parts.settings,
   });

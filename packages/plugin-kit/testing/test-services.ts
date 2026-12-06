@@ -24,15 +24,12 @@ const managedEnablement = (): PluginServiceDeps['pluginSettings'] => {
   };
 };
 
-export type ServiceParts = {
-  runtime: PluginRuntime;
-  accounts: PluginServiceDeps['pluginAccounts'];
-};
+export type ServiceParts = { runtime: PluginRuntime };
 
 export function serviceFor(
   home: string,
   options: ConfiguredTest,
-  { runtime, accounts }: ServiceParts,
+  { runtime }: ServiceParts,
 ): PluginService {
   return new PluginService({
     home,
@@ -40,6 +37,5 @@ export function serviceFor(
     firstPartyPluginsDirectory: resolve(options.directory),
     pluginRuntime: runtime,
     pluginSettings: managedEnablement(),
-    pluginAccounts: accounts,
   });
 }
