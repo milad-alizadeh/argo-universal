@@ -121,16 +121,22 @@ What to record and how to embed it is in [PR evidence](pr-evidence.md); this sec
 
 Start the dev server, App or Storybook first and wait until the screen you will record has fully loaded: no bundling, splash or loading spinner. Then start recording just before the first action, and stop after the final visible result. Never record dev server start-up or load times; trim them if they slip in. Use the running App when the flow depends on App wiring. Play back each recording to check that it shows the full interaction.
 
-Every clip goes in as a small H.264 MP4, because iPhones cannot play WebM. `tools/pr-clip.sh` makes one with macOS's own `screencapture` and `avconvert`, so there is nothing to install. It fits the clip in 960x540 at 30 fps, about 1 Mbps: a minute of a busy desktop window is about 7 MB and its text stays readable. Keep each clip in a temporary folder outside the checkout, attach only the MP4, and delete the rest.
+Every clip goes in as a small H.264 MP4, because iPhones cannot play WebM. `tools/pr-clip.sh` makes one with macOS's own `screencapture` and `avconvert`, so there is nothing to install. It fits the clip within 960x540 at 30 fps, about 1 Mbps: a minute of a busy 1280-wide window came out 784x540 and 7 MB, with its text readable. The terminal that runs it needs Screen Recording in System Settings under Privacy & Security; the script says so when the capture comes back empty. Keep each clip in a temporary folder outside the checkout, attach only the MP4, and delete the rest.
 
-- **Desktop and web**. Record only the window of the App, Electron or browser you started, never the full screen or a region, which would pick up other apps. Load the screen first, then record the window of that process for as long as the flow takes while you drive it:
+- **Desktop and web**. Record only the window of the App, Electron or browser you started, never the full screen or a region, which would pick up other apps. Load the screen first. `record` blocks for the seconds you give it, so start it in the background, drive the flow while it runs, then wait for it to compress:
 
   ```sh
-  tools/pr-clip.sh windows <pid>                    # check that it lists exactly one window
-  tools/pr-clip.sh record <pid> /tmp/<name>.mp4 30  # 30 seconds, then compresses
+  tools/pr-clip.sh windows <pid>                      # must list exactly one window
+  tools/pr-clip.sh record <pid> /tmp/<name>.mp4 30 &  # records 30 seconds, then compresses
+  # drive the flow here
+  wait
   ```
 
-  `<pid>` is the process that owns the window: for a headed Playwright browser, the child of your script that `tools/pr-clip.sh windows` lists a window for. The script refuses a process with no window or several. Never use Playwright's `recordVideo` for a PR clip; it writes WebM.
+  `<pid>` is the process that owns the window: Electron's main process, or the browser process of a headed Playwright browser. `pgrep -P <your script's pid>` lists the candidates; pick the one `windows` lists a window for. The script refuses a process with no window or several, and deletes the raw recording itself. Never use Playwright's `recordVideo` for a PR clip; it writes WebM.
 - **iOS Simulator**. Run `xcrun simctl io "$OWNED_UDID" recordVideo --codec=h264 /tmp/argo-ios.mp4` for your Simulator, and stop it with Ctrl-C or `kill -INT <pid>`.
 - **Android Emulator**. Run `adb -s "$OWNED_SERIAL" shell screenrecord /sdcard/argo-pr.mp4` for your Emulator. Stop it with Ctrl-C, then run `adb -s "$OWNED_SERIAL" pull /sdcard/argo-pr.mp4 /tmp/argo-android.mp4`.
-- **Large phone clips**. A Simulator or Emulator clip is already MP4. When it is over 10 MB, shrink it with `tools/pr-clip.sh compress /tmp/argo-ios.mp4 /tmp/argo-ios-small.mp4` and attach the small one; a portrait phone clip comes out 720 tall.
+- **Large phone clips**. A Simulator or Emulator clip is already MP4. When it is over 10 MB, shrink it, attach the small one and delete the original; a portrait phone clip comes out 720 tall:
+
+  ```sh
+  tools/pr-clip.sh compress /tmp/argo-ios.mp4 /tmp/argo-ios-small.mp4 && rm /tmp/argo-ios.mp4
+  ```
