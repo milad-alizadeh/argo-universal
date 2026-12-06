@@ -13,26 +13,6 @@ const slow = 30_000;
 
 const wait = 10_000;
 
-<<<<<<< HEAD
-/*
- * Holds every GitHub call from now on until the returned function lets them through. Calls already on their way land
- * first: a held call keeps the clock's `tick` waiting, so one caught half-way would stop the test for good.
- */
-async function stallGitHub(run: Journey): Promise<() => void> {
-  await run.test.settled();
-
-  const { promise, resolve } = Promise.withResolvers<void>();
-
-  run.github.stall.until = promise;
-
-  return () => {
-    run.github.stall.until = null;
-    resolve();
-  };
-}
-
-=======
->>>>>>> origin/main
 it(
   'answers a Change as it was last read while GitHub is slow on the clock, then shows what GitHub answers',
   async () => {
