@@ -50,12 +50,31 @@ export function selectPanel(
   return { ...state, tabs: [...state.tabs, panel], shown: panel };
 }
 
-// Closing the shown tab shows the last one left; closing a tab that is not open changes nothing.
+// Closing the shown tab shows the last one left; a closed Inspector forgets the tab; any other tab changes nothing.
 export function closePanel(
   state: SessionPanelsState,
   panel: string,
 ): SessionPanelsState {
-  return state.tabs.includes(panel) ? closeOpenPanel(state, panel) : state;
+  if (state.tabs.includes(panel)) return closeOpenPanel(state, panel);
+
+  return state.hidden?.tabs.includes(panel)
+    ? closeHiddenPanel(state, state.hidden, panel)
+    : state;
+}
+
+function closeHiddenPanel(
+  state: SessionPanelsState,
+  hidden: HiddenPanels,
+  panel: string,
+): SessionPanelsState {
+  const { hidden: _, ...rest } = state;
+  const tabs = hidden.tabs.filter((tab) => tab !== panel);
+
+  if (tabs.length === 0) return rest;
+
+  const shown = hidden.shown === panel ? tabs.at(-1) : hidden.shown;
+
+  return { ...rest, hidden: { tabs, shown } };
 }
 
 function closeOpenPanel(
