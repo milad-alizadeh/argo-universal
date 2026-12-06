@@ -45,6 +45,7 @@ interface LevelsNative {
     publish: typeof onLevels,
   ) => void;
   setMicrophoneMuted: (peerConnectionId: number, muted: boolean) => void;
+  setVoiceVolume?: (peerConnectionId: number, volume: number) => void;
   stop: (peerConnectionId: number) => void;
   supportsDiagnostics?: () => boolean;
 }
@@ -243,8 +244,12 @@ class PhonePlayback implements VoicePlayback {
 
   public constructor(private readonly stream: PhoneStream) {}
 
+  // libwebrtc measures the voice after this volume, so the levels are told it and follow the voice as it arrives.
   public setVolume(volume: number): void {
-    for (const track of this.stream.getAudioTracks()) track._setVolume(volume);
+    for (const track of this.stream.getAudioTracks()) {
+      track._setVolume(volume);
+      levels?.setVoiceVolume?.(track._peerConnectionId, volume);
+    }
   }
 
   // The phone's own route decides.

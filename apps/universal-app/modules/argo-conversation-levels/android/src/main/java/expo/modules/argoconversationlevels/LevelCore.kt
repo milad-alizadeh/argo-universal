@@ -28,6 +28,12 @@ object LevelCore {
     return levels
   }
 
+  /**
+   * The voice's level as it arrives. libwebrtc measures a received voice after the volume the person chose, so a quiet volume would hold the
+   * glow still while the voice speaks; the glow follows the voice itself, as the web's meter does. A silenced voice reads as silence.
+   */
+  fun voiceBeforeVolume(measured: Double, volume: Double): Double = if (volume > 0) minOf(1.0, measured / volume) else 0.0
+
   private fun isAudio(stat: LevelStat) = stat.values["kind"] == "audio" || stat.values["mediaType"] == "audio"
 
   private fun levelOf(stat: LevelStat): Double {

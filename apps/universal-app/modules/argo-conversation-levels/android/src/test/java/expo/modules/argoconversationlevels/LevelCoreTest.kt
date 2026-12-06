@@ -52,6 +52,20 @@ class LevelCoreTest {
     }
   }
 
+  // libwebrtc measures the voice after the person's volume, so the glow undoes it to follow the voice as it arrives.
+  @Test
+  fun theVoiceReadsAsItArrivesAtAnyVolume() {
+    assertEquals(0.5, LevelCore.voiceBeforeVolume(0.23, 0.46), 1e-9)
+    assertEquals(0.23, LevelCore.voiceBeforeVolume(0.23, 1.0), 1e-9)
+    assertEquals(1.0, LevelCore.voiceBeforeVolume(0.6, 0.46), 0.0)
+  }
+
+  @Test
+  fun aSilencedVoiceReadsAsSilence() {
+    assertEquals(0.0, LevelCore.voiceBeforeVolume(0.0, 0.0), 0.0)
+    assertEquals(0.0, LevelCore.voiceBeforeVolume(0.2, -1.0), 0.0)
+  }
+
   @Test
   fun aLevelThatIsNotFiniteReadsAsSilence() {
     val stats = listOf(audio("media-source", Double.NaN), audio("inbound-rtp", Double.POSITIVE_INFINITY))

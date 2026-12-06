@@ -24,11 +24,17 @@ public final class ArgoConversationLevelsModule: Module {
   private var reading: (peer: Int, stop: () -> Void)?
   private var diagnosticEvents: ConversationDiagnosticEvents?
 
-  private let latest = OSAllocatedUnfairLock(initialState: (levels: ConversationLevels.silent, muted: false))
+  // The voice's volume is what the person chose for the voice, which libwebrtc folds into the voice's level.
+  private let latest = OSAllocatedUnfairLock(
+    initialState: (levels: ConversationLevels.silent, muted: false, voiceVolume: 1.0))
 
   /// The most recent native reading, or silence while the source is stopped.
   public var latestLevels: (input: Double, output: Double) {
-    latest.withLock { ($0.muted ? 0 : $0.levels.input, $0.levels.output) }
+    latest.withLock { Self.heard($0.levels, muted: $0.muted, voiceVolume: $0.voiceVolume) }
+  }
+
+  private static func heard(_ levels: ConversationLevels, muted: Bool, voiceVolume: Double) -> (input: Double, output: Double) {
+    (muted ? 0 : levels.input, LevelCore.voiceBeforeVolume(levels.output, volume: voiceVolume))
   }
 
   public func definition() -> ModuleDefinition {
@@ -75,6 +81,14 @@ public final class ArgoConversationLevelsModule: Module {
       }
     }
 
+    Function("setVoiceVolume") { (peerConnectionId: Int, volume: Double) in
+      self.queue.sync {
+        if self.reading?.peer == peerConnectionId {
+          self.latest.withLock { $0.voiceVolume = volume }
+        }
+      }
+    }
+
     // A stop for a connection that is not the one being read leaves the reading alone.
     Function("stop") { (peerConnectionId: Int) in
       self.queue.sync {
@@ -94,16 +108,19 @@ public final class ArgoConversationLevelsModule: Module {
     publish: ((Double, Double) -> Void)? = nil
   ) throws {
     let emit: (ConversationLevels) -> Void = { [latest] levels in
-      let input = latest.withLock { snapshot in
+      let heard = latest.withLock { snapshot in
         snapshot.levels = levels
-        return snapshot.muted ? 0 : levels.input
+        return Self.heard(levels, muted: snapshot.muted, voiceVolume: snapshot.voiceVolume)
       }
-      publish?(input, levels.output)
+      publish?(heard.input, heard.output)
     }
     if peer == benchmarkPeer {
       if let mode = benchmarkMode, mode != "resting" {
         queue.sync {
-          self.latest.withLock { $0.muted = microphoneMuted }
+          self.latest.withLock {
+          $0.muted = microphoneMuted
+          $0.voiceVolume = 1
+        }
           self.startBenchmark(speaking: mode == "speaking", emit: emit)
         }
       }
@@ -113,7 +130,10 @@ public final class ArgoConversationLevelsModule: Module {
       throw WebRTCModuleMissingException()
     }
     queue.sync {
-      self.latest.withLock { $0.muted = microphoneMuted }
+      self.latest.withLock {
+          $0.muted = microphoneMuted
+          $0.voiceVolume = 1
+        }
       self.startReading(peer, in: webRTC, emit: emit)
     }
   }
