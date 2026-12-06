@@ -12,6 +12,7 @@ export type Held = Pick<
   | 'defaultBranches'
   | 'failWith'
   | 'stall'
+  | 'latency'
   | 'checks'
   | 'checksFailWith'
   | 'comments'

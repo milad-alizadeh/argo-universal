@@ -18,6 +18,9 @@ it(
   async () => {
     const run = await attached(1);
 
+    // Calls take a moment to reach GitHub, as on a loaded runner, so some are still on their way when it goes slow.
+    run.github.latency.ms = 150;
+
     // An open list holds Argo's clock, which is what makes a read due.
     await openChanges(run).next();
     changePull(run, 1, { title: 'First' });
