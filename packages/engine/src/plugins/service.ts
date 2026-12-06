@@ -30,7 +30,7 @@ import {
 } from '@repo/contracts/plugins/wire';
 import type { RpcConnection } from '../rpc';
 import type { BaseBranchSession } from '../sessions';
-import { discoverWithAccounts } from './accounts/removed-plugins';
+import { discoverPlugins } from './discovery/loader';
 import { startsWithServer } from './discovery/plugin-contributions';
 import { callerOf } from './hooks/hook-rules';
 import { LocatedCache } from './located-cache';
@@ -65,7 +65,7 @@ export class PluginService {
   }
 
   async list(): Promise<PluginList> {
-    const result = await discoverWithAccounts(this.deps);
+    const result = await discoverPlugins(this.deps);
 
     applyEnabled(result, this.deps.pluginSettings);
     applyStatus(result, this.deps.pluginRuntime);

@@ -44,7 +44,7 @@ const changesHeader = (
   summary,
 });
 
-// The Server advances this revision for settled edits even when line totals are unchanged.
+// The Server advances this revision for each settled Tool call that may have written the Checkout, even when line totals are unchanged.
 function useCheckoutRevision({
   snapshot,
   workRevision,

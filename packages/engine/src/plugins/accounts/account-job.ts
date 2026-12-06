@@ -17,8 +17,7 @@ export type AccountChange =
   | { action: 'grant'; grant: PluginAccountGrant }
   | { action: 'defaultGrant'; grant: PluginAccountGrant }
   | ({ action: 'choose' } & AccountChoice)
-  | { action: 'signOut'; id: string }
-  | { action: 'removePlugin'; pluginId: string };
+  | { action: 'signOut'; id: string };
 
 type Action = AccountChange['action'];
 
@@ -72,16 +71,6 @@ const commits: Commits = {
   },
   signOut: (transaction, { id }) => {
     transaction.delete(pluginAccount).where(eq(pluginAccount.id, id)).run();
-  },
-  removePlugin: (transaction, { pluginId }) => {
-    transaction
-      .delete(pluginAccountGrant)
-      .where(eq(pluginAccountGrant.plugin, pluginId))
-      .run();
-    transaction
-      .delete(pluginAccount)
-      .where(eq(pluginAccount.providedBy, pluginId))
-      .run();
   },
 };
 

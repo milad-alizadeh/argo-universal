@@ -3,7 +3,13 @@ import type {
   OAuthFlowOptions,
   OAuthFlowPattern,
 } from '@repo/contracts/plugins/oauth-flow-api';
-import { bearer, provideKept, tokenLender, type Refresh } from './kept-token';
+import {
+  bearer,
+  provideAndRestore,
+  provideKept,
+  tokenLender,
+  type Refresh,
+} from './kept-token';
 import { browserFlow } from './oauth-browser';
 import { oauthRefresh } from './oauth-token';
 import { flowCredential } from './sign-in-credentials';
@@ -22,11 +28,17 @@ export const oauthFlow: OAuthFlowPattern = (argo, options) => {
 
   const given = { argo: { ...argo, secrets: credential.keeping }, options };
 
+  const { restore, ...browser } = browserFlow(given);
+
   return credential.attach(
     Object.freeze({
       serverDevice: true,
-      ...browserFlow(given),
-      provide: () => provideKept(argo, options, refresh),
+      ...browser,
+      provide: () =>
+        provideAndRestore(argo.accounts, options.host, {
+          provide: () => provideKept(argo, options, refresh),
+          restore,
+        }),
     }),
   );
 };

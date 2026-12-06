@@ -5,7 +5,7 @@ import type {
   MediaUrl,
 } from '@repo/kit/primitives/content/media-url';
 import { createContext, useContext, useMemo } from 'react';
-import { ChannelMedia } from '../channel/channel-media';
+import { ChannelMedia, videoStartPath } from '../channel/channel-media';
 import { createMediaStore } from '../channel/media-store';
 import { serverHttpUrl } from './create-trpc-client';
 
@@ -28,6 +28,20 @@ export const BlobUrlContext = createContext<BlobUrl | null>(null);
  */
 export const VideoUrlContext = createContext<BlobUrl | null>(null);
 
+/*
+ * Where a video's first frame is drawn from when the Server made no poster: its first bytes, read in one range from the
+ * Server on this Device or through a paired Server's channel. A player given the whole file reads far more than a frame.
+ */
+export const VideoStartUrlContext = createContext<BlobUrl | null>(null);
+
+export function useVideoStartUrl(): BlobUrl {
+  const videoStartUrl = useContext(VideoStartUrlContext);
+
+  if (!videoStartUrl) throw new Error('useVideoStartUrl needs AppProviders');
+
+  return videoStartUrl;
+}
+
 export function useVideoUrl(): BlobUrl {
   const videoUrl = useContext(VideoUrlContext);
 
@@ -48,6 +62,23 @@ export function useBlobRead(): BlobRead {
 
   return read;
 }
+
+const startOf = (blobId: string): string => videoStartPath(blobPath(blobId));
+
+// The first bytes of each video `media` reads, kept apart from the whole file.
+function videoStartUrl(media: ChannelMedia): BlobUrl {
+  return Object.assign((blob: BlobRef) => media.urlFor(startOf(blob.blobId)), {
+    watch: (blobId: string, changed: () => void) =>
+      media.watch(startOf(blobId), changed),
+    failed: (blobId: string) => media.failedFor(startOf(blobId)),
+  });
+}
+
+// The Server on this Device has URLs for its Blobs, but a video's start is still read as one range and held on the Device.
+export const createVideoStartUrl = (
+  read: BlobRead,
+  serverId: string,
+): BlobUrl => videoStartUrl(new ChannelMedia(read, createMediaStore(serverId)));
 
 // Where an image the Server stores is fetched: its `/blobs/:id` route, or a story's mock.
 export function useBlobUrl(): BlobUrl {
@@ -76,6 +107,7 @@ export function createServerMediaUrl(serverUrl: string): MediaUrl {
 export interface ServerUrls {
   blobUrl: BlobUrl;
   videoUrl: BlobUrl;
+  videoStartUrl: BlobUrl;
   mediaUrl: MediaUrl;
 }
 
@@ -112,6 +144,7 @@ export function useChannelUrls(
               media.watchInParts(blobPath(blobId), changed),
           },
         ),
+        videoStartUrl: videoStartUrl(media),
         mediaUrl: Object.assign(
           (asset: MediaAsset) => media.urlFor(pluginAssetPath(asset)),
           {

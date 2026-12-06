@@ -1,5 +1,4 @@
 import type { PluginList, PluginManifest } from '@repo/contracts/plugins';
-import type { PluginAccounts } from './accounts/plugin-accounts';
 import { discoverPlugins, type PluginsDeps } from './discovery/loader';
 import type { LocatedCache } from './located-cache';
 import { locationFor } from './runtime/location-for';
@@ -19,11 +18,6 @@ export type ServiceSettings = Pick<
   'enabled' | 'setEnabled' | 'values' | 'change'
 >;
 
-export type ServiceAccounts = Pick<
-  PluginAccounts,
-  'list' | 'grants' | 'removePlugin'
->;
-
 // Discovery reads from disk each time unless the Server hands it a cache.
 export type CachedDeps = PluginsDeps & { located?: LocatedCache };
 
@@ -31,7 +25,6 @@ export type CachedDeps = PluginsDeps & { located?: LocatedCache };
 export type LocateDeps = CachedDeps & { pluginSettings: ServiceSettings };
 
 export type PluginServiceDeps = LocateDeps & {
-  pluginAccounts: ServiceAccounts;
   pluginRuntime: PluginRuntime;
 };
 

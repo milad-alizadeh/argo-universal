@@ -11,6 +11,7 @@ export type HeldSignIn<S> = {
   state: () => S;
   begin: () => HeldAttempt<S>;
   cancel: () => S;
+  restore: (state: S) => void;
 };
 
 type Held<S> = { state: S; attempt: symbol | null };
@@ -48,6 +49,13 @@ export function heldSignIn<S>(argo: Changes, idle: S): HeldSignIn<S> {
   return {
     state: () => held.state,
     begin: () => begin(held, argo),
+    // The sign-in a Server restart forgot, read back from its Account; an attempt already under way wins.
+    restore(state) {
+      if (held.attempt !== null || held.state !== idle) return;
+
+      held.state = state;
+      argo.changed();
+    },
     cancel() {
       held.attempt = null;
       held.state = idle;

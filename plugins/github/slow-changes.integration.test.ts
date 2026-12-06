@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
 import { attach, changesOf } from './journey-calls-fixture';
-import { journey, restart, type Journey } from './journey-fixture';
+import { journey, restart } from './journey-fixture';
 import {
   attached,
   changePull,
   openChanges,
+  stallGitHub,
   tick,
 } from './journey-watch-fixture';
 
@@ -12,6 +13,7 @@ const slow = 30_000;
 
 const wait = 10_000;
 
+<<<<<<< HEAD
 /*
  * Holds every GitHub call from now on until the returned function lets them through. Calls already on their way land
  * first: a held call keeps the clock's `tick` waiting, so one caught half-way would stop the test for good.
@@ -29,6 +31,8 @@ async function stallGitHub(run: Journey): Promise<() => void> {
   };
 }
 
+=======
+>>>>>>> origin/main
 it(
   'answers a Change as it was last read while GitHub is slow on the clock, then shows what GitHub answers',
   async () => {

@@ -1,6 +1,7 @@
 import type { BlobRef } from '@repo/contracts';
 import type * as React from 'react';
 import { useState } from 'react';
+import { drawsFirstFrame } from '../../../../lib/product/first-frame';
 import { useFeedMedia } from '../../hooks/feed-media-context';
 import type {
   FeedVideoSource,
@@ -46,19 +47,32 @@ interface StoredVideoProps {
   name: string;
 }
 
-// A video the Server holds: its poster is a frame the Server made from the file.
+/*
+ * A video the Server holds: its poster is a frame the Server made from the file. When it could make none, the video's own
+ * first frame draws instead, read from the start of the file.
+ */
 function StoredVideo({ blob, name }: StoredVideoProps): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const media = useFeedMedia();
   const posterBlob = media.useVideoPoster(blob);
   const poster = media.useImageSource(posterBlob ?? undefined);
 
+  const showsFirstFrame =
+    posterBlob === null && blob !== undefined && drawsFirstFrame(blob.mime);
+
+  const firstFrameUri = media.useVideoStart(showsFirstFrame ? blob : undefined);
+
   return (
     <>
       <VideoThumbnail
         name={name}
         poster={poster}
-        unavailable={posterBlob === null}
+        firstFrame={
+          showsFirstFrame && firstFrameUri !== null ? firstFrameUri : undefined
+        }
+        unavailable={
+          posterBlob === null && (!showsFirstFrame || firstFrameUri === null)
+        }
         onPress={blob ? () => setOpen(true) : undefined}
       />
       <OpenStoredVideo

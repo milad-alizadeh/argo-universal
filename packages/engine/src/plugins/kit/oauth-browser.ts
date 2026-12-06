@@ -46,7 +46,8 @@ function remember(opening: Opening, state: string): () => void {
   };
 }
 
-type BrowserFlow = Pick<OAuthFlow, 'state' | 'start' | 'cancel'>;
+type BrowserFlow = Pick<OAuthFlow, 'state' | 'start' | 'cancel'> &
+  Pick<HeldSignIn<OAuthFlowState>, 'restore'>;
 
 export function browserFlow(given: Given): BrowserFlow {
   const held = heldSignIn<OAuthFlowState>(given.argo, idle);
@@ -61,6 +62,7 @@ export function browserFlow(given: Given): BrowserFlow {
       return opening.attempt;
     },
     cancel: () => cancelBrowser(held, given.argo, opening),
+    restore: held.restore,
   };
 }
 
