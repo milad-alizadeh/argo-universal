@@ -33,6 +33,7 @@ type ServerSource = {
     | 'startedAt'
     | 'database'
     | 'hookPort'
+    | 'baseBranchPort'
     | 'operationWaitClock'
     | 'slashCommandsWaitMs'
     | 'discoveryName'
@@ -78,6 +79,7 @@ export const serverInput: ServerInput = ({ context, self }) => ({
   acp: context.acp,
   userHome: context.userHome,
   hookPort: context.hookPort,
+  baseBranchPort: context.baseBranchPort,
   operationWaitClock: context.operationWaitClock,
   slashCommandsWaitMs: context.slashCommandsWaitMs,
   terminalSpawner: context.terminalSpawner,

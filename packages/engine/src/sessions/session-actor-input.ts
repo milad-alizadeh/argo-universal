@@ -60,6 +60,7 @@ export const createSessionActorInput = ({
   createId: context.createId,
   acp: createAcpSessionDependencies(context),
   hooks: context.hooks,
+  baseBranch: context.baseBranch,
   writer: context.writer,
   archiveUndoMs: context.archiveUndoMs,
   sessionId: event.sessionId,

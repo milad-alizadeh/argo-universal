@@ -4,7 +4,10 @@ import { session } from '@repo/db/schema';
 import { readChangesSummary } from '@repo/git';
 import { eq } from 'drizzle-orm';
 import type { StorageTransaction, WriterActorRef, WriterJob } from '../storage';
-import { sessionChangesSelection } from './changes-selection';
+import {
+  sessionChangesSelection,
+  type ReadBaseBranch,
+} from './changes-selection';
 import { readSessionRow } from './session-record';
 import type { QueuedSessionChange } from './session-storage';
 import type { AnnouncedJob, WriterChange } from './writer-changes';
@@ -84,6 +87,8 @@ interface ChangesStoreSources {
   writer: WriterActorRef | undefined;
 }
 
+type ChangesReadSources = ChangesStoreSources & { baseBranch?: ReadBaseBranch };
+
 // Queues the totals for the Writer unless the row, as the Writer will leave it, already holds them.
 export function storeSessionChanges(
   sources: ChangesStoreSources,
@@ -107,12 +112,12 @@ type ChangesCheckout = { projectId: string; checkout: { path: string } };
 
 // The Checkout's totals against the default comparison, stored for the Session list as they are read.
 export async function readSessionChanges(
-  sources: ChangesStoreSources,
+  sources: ChangesReadSources,
   sessionId: string,
   session: ChangesCheckout,
 ): Promise<ChangesSummary> {
   const changes = await readChangesSummary(
-    sessionChangesSelection(sources.database, session),
+    await sessionChangesSelection(sources, { ...session, sessionId }),
   );
 
   storeSessionChanges(sources, sessionId, changes);

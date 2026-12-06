@@ -13,23 +13,26 @@ import { TRPCError } from '@trpc/server';
 import { sessionChangesSelection } from './changes-selection';
 import type { SessionSources } from './session-sources';
 
-type ChangeSources = Pick<SessionSources, 'readSession' | 'database'>;
+type ChangeSources = Pick<
+  SessionSources,
+  'readSession' | 'database' | 'baseBranch'
+>;
 
 const selection = (
   sources: ChangeSources,
   input: SessionChangesInput | SessionDiffInput,
-): ChangesSelection =>
+): Promise<ChangesSelection> =>
   sessionChangesSelection(
-    sources.database,
-    sources.readSession(input.sessionId),
+    sources,
+    { ...sources.readSession(input.sessionId), sessionId: input.sessionId },
     input.comparison,
   );
 
-export const readSessionChanges = (
+export const readSessionChanges = async (
   sources: ChangeSources,
   input: SessionChangesInput,
 ): Promise<SessionChangesOutput> =>
-  readChangedFiles(selection(sources, input), input);
+  readChangedFiles(await selection(sources, input), input);
 
 const missingDiff = (path: string): TRPCError =>
   new TRPCError({ code: 'NOT_FOUND', message: `No changed file ${path}` });
@@ -39,7 +42,7 @@ export async function readSessionDiff(
   input: SessionDiffInput,
 ): Promise<SessionDiffOutput> {
   const diff = await readFileDiff(
-    { ...selection(sources, input), path: input.path },
+    { ...(await selection(sources, input)), path: input.path },
     input,
   );
 

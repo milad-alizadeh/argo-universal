@@ -27,6 +27,7 @@ import type { LocalSubmission } from './acp/prompts/submission';
 import type { ElicitationAnswerContent } from './acp/requests/elicitation-types';
 import type { AgentWorkCommand, AgentWorkState } from './agent-work';
 import type { ArchiveTerminals } from './archive/archive-terminals';
+import type { ReadBaseBranch } from './changes-selection';
 import type {
   SessionCreationReceipt,
   SessionCreationSettled,
@@ -78,6 +79,8 @@ export type SessionMachineInput = SessionInput & {
   archiveUndoMs?: number;
   // Plugin Hooks on Permission requests and settled Turns (ADR-0027).
   hooks: CoreHooks;
+  // The branch a Plugin names for the Session's work to merge into; its Changes are compared against it (ADR-0052).
+  baseBranch?: ReadBaseBranch;
 };
 
 export type SessionCommand =

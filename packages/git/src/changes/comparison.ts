@@ -9,11 +9,16 @@ const listRefsCommand = 'for-each-ref';
 // The default follows the main Checkout branch's upstream when available; explicit comparisons keep their selected ref.
 export type Comparison = 'main' | 'uncommitted' | { branch: string };
 
-// Which Checkout to read, and what to compare it against; the main comparison when none is given.
+/*
+ * Which Checkout to read, and what to compare it against; the main comparison when none is given. `baseBranch` names the
+ * branch the Session's work merges into, such as a pull request's base; the main comparison then follows it, on the
+ * main branch's remote when it has one there, in place of the main Checkout's branch.
+ */
 export type ChangesSelection = {
   checkout: string;
   projectCheckout: string;
   comparison?: Comparison;
+  baseBranch?: string;
 };
 
 const upstreamPair = (line: string): [string, string] => {
@@ -33,17 +38,40 @@ async function branchUpstreams(checkout: string): Promise<Map<string, string>> {
   return new Map(output.split('\n').map(upstreamPair));
 }
 
+const defaultRemote = 'origin';
+
 async function mainComparisonRef(
   projectCheckout: string,
+  baseBranch: string | undefined,
 ): Promise<string | null> {
   const branch = (
     await git(projectCheckout, ['branch', '--show-current'])
   ).trim();
 
-  if (!branch) return null;
   const refs = await branchUpstreams(projectCheckout);
+  const main = branch ? (trackedUpstream(branch, refs) ?? branch) : null;
 
-  return trackedUpstream(branch, refs) ?? branch;
+  return (baseBranch && baseRef(baseBranch, main, refs)) ?? main;
+}
+
+// The base branch on the main branch's remote, else the local branch; undefined when the repository has neither.
+function baseRef(
+  baseBranch: string,
+  main: string | null,
+  refs: ReadonlyMap<string, string>,
+): string | undefined {
+  const remote = `${remotesPrefix}${remoteOf(main) ?? defaultRemote}/${baseBranch}`;
+
+  if (refs.has(remote)) return remote;
+
+  return refs.has(`${headsPrefix}${baseBranch}`) ? baseBranch : undefined;
+}
+
+// The remote a remote-tracking ref belongs to, such as `origin` for `refs/remotes/origin/main`.
+function remoteOf(ref: string | null): string | undefined {
+  if (!ref?.startsWith(remotesPrefix)) return undefined;
+
+  return ref.slice(remotesPrefix.length).split('/')[0];
 }
 
 function trackedUpstream(
@@ -105,7 +133,10 @@ async function requireBranch(
 export async function comparisonBase(
   selection: ChangesSelection,
 ): Promise<{ main: string | null; base: string }> {
-  const main = await mainComparisonRef(selection.projectCheckout);
+  const main = await mainComparisonRef(
+    selection.projectCheckout,
+    selection.baseBranch,
+  );
 
   const base = await baseCommit(
     selection.checkout,

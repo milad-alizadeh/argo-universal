@@ -7,6 +7,7 @@ import { LoaderPages } from './pages';
 import type { PluginsRouterDeps } from './router';
 import type { PluginRuntime } from './runtime/plugin-runtime';
 import { SessionActs } from './session-acts';
+import type { BaseBranchPort } from './slots/base-branch-port';
 import { startBackgroundPlugins } from './start-background';
 import {
   discoverPullRequests,
@@ -16,6 +17,7 @@ import {
 // Engine owns the lifetime. This module owns Plugin assembly and the ordering of its finite operations.
 export class Plugins {
   readonly hooks: HookPort['hooks'];
+  readonly baseBranch: BaseBranchPort['read'];
   readonly router: PluginsRouterDeps;
   private readonly parts: Assembled;
   private readonly unwatchTurns: () => void;
@@ -28,6 +30,7 @@ export class Plugins {
     this.home = options.home;
     this.parts = assemble({ ...options, sessionActs: this.sessionActs });
     this.hooks = this.parts.hookPort.hooks;
+    this.baseBranch = this.parts.baseBranchPort.read;
     this.router = this.routerDeps(options.sessions);
     this.attachHooks();
 
@@ -65,6 +68,7 @@ export class Plugins {
     this.unwatchTurns();
     this.unwatchTurnEnds();
     this.parts.hookPort.detach();
+    this.parts.baseBranchPort.detach();
     this.parts.listChanges.close();
     this.router.pages.close();
     await this.parts.runtime.close();
@@ -114,6 +118,9 @@ export class Plugins {
       run: (name, event) => this.parts.service.runHooks(name, event),
       log: (line) => writeLog({ home: this.home, label: 'plugins', line }),
     });
+    this.parts.baseBranchPort.attach((session) =>
+      this.parts.service.baseBranch(session),
+    );
   }
 }
 

@@ -4,7 +4,7 @@ import type { HandlerSources } from '../session-sources';
 import { SessionSnapshotReader } from './reader';
 
 type SnapshotSources = HandlerSources<
-  'database' | 'findFeed' | 'findWriter',
+  'database' | 'findFeed' | 'findWriter' | 'baseBranch',
   'session'
 >;
 
@@ -38,7 +38,11 @@ async function withStoredChanges(
 ): Promise<SessionGetOutput> {
   try {
     const changes = await readSessionChanges(
-      { database: sources.database, writer: sources.findWriter() },
+      {
+        database: sources.database,
+        writer: sources.findWriter(),
+        baseBranch: sources.baseBranch,
+      },
       sessionId,
       snapshot,
     );

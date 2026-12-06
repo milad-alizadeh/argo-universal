@@ -28,6 +28,8 @@ export {
   sessionChangesSlotId,
   sessionRowSlotId,
   linkMarkSlotId,
+  sessionComparisonSlotId,
+  SessionComparisonItem,
   slotItemsListLimit,
   toolCallSlotId,
   type ItemsSlot,

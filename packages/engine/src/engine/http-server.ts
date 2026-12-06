@@ -15,7 +15,12 @@ import {
 import type { PairingRegistrations } from '../pairing/registrations';
 import type { PairingTickets } from '../pairing/tickets';
 import type { Keypair } from '../pairing/x25519';
-import type { HookPort, PluginServerOptions, Plugins } from '../plugins';
+import type {
+  BaseBranchPort,
+  HookPort,
+  PluginServerOptions,
+  Plugins,
+} from '../plugins';
 import type { Runs } from '../runs';
 import type { TerminalSpawner } from '../runs';
 import type { OpenSessionsActorRef } from '../sessions';
@@ -55,6 +60,8 @@ export interface HttpServerOptions extends PluginServerOptions {
   operationWaitClock?: OperationWaitClock;
   // Where Sessions reach Plugin Hooks; the Plugin runtime attaches to it while the server runs.
   hookPort?: HookPort;
+  // Where Sessions ask Plugins for their base branch; the Plugin runtime attaches to it while the server runs.
+  baseBranchPort?: BaseBranchPort;
   // What an App lists this Server by; the computer's name unless a test says otherwise.
   discoveryName?: string;
   // How a Run's terminal starts; tests substitute one that runs nothing.

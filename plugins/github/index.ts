@@ -5,6 +5,7 @@ import { registerProjectAccess } from './project-access';
 import { createAutoArchive } from './pull-auto-archive';
 import { createAutoFix } from './pull-auto-fix';
 import { defineAutomationReads } from './pull-automation-reads';
+import { baseBranchBySession } from './pull-base-branch';
 import type { ChangeItem } from './pull-change';
 import { changesBySession, type ChangesSource } from './pull-changes';
 import { checkoutIdentity, markCheckout } from './pull-checkout';
@@ -102,13 +103,18 @@ function registerLinkMarks(argo: Argo, pulls: Pulls): void {
 }
 
 /*
- * The pull requests of a Session on its row, before the Issues (ADR-0035), from the record the Changes read too. A row
- * never asks GitHub (ADR-0052): the open Session's Changes and the Watch keep the record, so a sidebar of many Sessions
- * spends no rate limit.
+ * The pull requests of a Session on its row, before the Issues (ADR-0035), and the branch its work merges into, which
+ * Argo compares its Changes against, both from the record the Changes read too. Neither asks GitHub (ADR-0052): the open
+ * Session's Changes and the Watch keep the record, so a sidebar of many Sessions spends no rate limit.
  */
-function registerRowItems(argo: Argo, { source }: Parts): void {
+function registerRecordSlots(argo: Argo, { source }: Parts): void {
   argo.slots.register('argo/session/row/v1', async ({ contexts }) =>
     rowItemsBySession(await source.records.of(await linksOf(source, contexts))),
+  );
+  argo.slots.register('argo/session/comparison/v1', async ({ contexts }) =>
+    baseBranchBySession(
+      await source.records.of(await linksOf(source, contexts)),
+    ),
   );
 }
 
@@ -140,7 +146,7 @@ export function register(host: Argo): void {
   registerOperations(argo, { source, pulls });
   registerFiles(argo, { source, pulls });
   registerChanges(argo, { source, pulls });
-  registerRowItems(argo, { source, pulls });
+  registerRecordSlots(argo, { source, pulls });
   registerLinkMarks(argo, pulls);
   registerWatch(argo, { source, pulls });
 }

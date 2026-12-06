@@ -29,6 +29,7 @@ import {
   type SlotItemsInput,
 } from '@repo/contracts/plugins/wire';
 import type { RpcConnection } from '../rpc';
+import type { BaseBranchSession } from '../sessions';
 import { discoverWithAccounts } from './accounts/removed-plugins';
 import { startsWithServer } from './discovery/plugin-contributions';
 import { callerOf } from './hooks/hook-rules';
@@ -43,6 +44,7 @@ import {
 } from './located-plugins';
 import { pluginInstructions } from './plugin-instructions';
 import { startOrderedPlugins } from './plugin-order';
+import { readBaseBranch } from './slots/base-branch';
 import { declaredItems } from './slots/declared-items';
 import { renderSlot } from './slots/render-slot';
 import { slotItemsFor } from './slots/slot-streams';
@@ -126,6 +128,11 @@ export class PluginService {
     );
 
     return hooks.run({ ...started, exempt }, name, event);
+  }
+
+  // The branch a Plugin names for the Session's work to merge into; its Changes are compared against it (ADR-0052).
+  baseBranch(session: BaseBranchSession): Promise<string | null> {
+    return readBaseBranch(this.deps, session);
   }
 
   slotItems(

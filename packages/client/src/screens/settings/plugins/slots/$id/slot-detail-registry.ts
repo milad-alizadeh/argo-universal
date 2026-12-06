@@ -7,6 +7,7 @@ import {
   projectDetailsSlotId,
   sessionBarSlotId,
   sessionChangesSlotId,
+  sessionComparisonSlotId,
   sessionRowSlotId,
 } from '@repo/contracts/plugins/wire';
 import { sessionBarSlot } from './session-bar-slot';
@@ -28,6 +29,8 @@ const declared = {
   [sessionChangesSlotId]: null,
   // Argo draws the mark beside the link; there is nothing to choose.
   [linkMarkSlotId]: null,
+  // Argo compares a Session's Changes against the branch; there is nothing to choose.
+  [sessionComparisonSlotId]: null,
   [sessionHeaderSlotId]: sessionHeaderSlot,
   [sessionWorkbenchSlotId]: sessionWorkbenchSlot,
 } satisfies Record<SlotDetailId, SlotDetail | null>;

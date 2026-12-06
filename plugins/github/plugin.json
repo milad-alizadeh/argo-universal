@@ -25,6 +25,7 @@
       "argo/project/details/v1",
       "argo/session/changes/v1",
       "argo/session/row/v1",
+      "argo/session/comparison/v1",
       "argo/link/mark/v1"
     ],
     "instructions": "instructions.md",

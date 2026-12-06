@@ -14,6 +14,8 @@ export type { StartedSessionObservation } from './opened-sessions';
 
 export type { SessionSources } from './session-sources';
 
+export type { BaseBranchSession, ReadBaseBranch } from './changes-selection';
+
 export { type SessionData } from './session-data';
 
 export {

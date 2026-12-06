@@ -16,10 +16,13 @@ import { eq } from 'drizzle-orm';
 import { type BlobUploadDeps, saveMetadata } from '../blob';
 import { type OutputBlob, writeBlobFile } from '../feed';
 import { readProjectPath } from '../projects';
+import type { ReadBaseBranch } from '../sessions';
 import { imageBlob, type LocalImageDeps, readLocalImage } from './local-media';
 import { mediaKindOf } from './media-kinds';
 
-export type DiffImagesDeps = BlobUploadDeps & LocalImageDeps;
+// `baseBranch` keeps the images on the same comparison as the Changes list they are drawn in.
+export type DiffImagesDeps = BlobUploadDeps &
+  LocalImageDeps & { baseBranch?: ReadBaseBranch };
 
 const noImages: DiffImages = { old: null, new: null };
 
@@ -89,25 +92,32 @@ export async function readDiffImages(
   return { old: oldBlob, new: newBlob };
 }
 
-// The selection a Session's Changes list reads: its Checkout, against the comparison asked for, or the Project's main branch.
-function sessionSelection(
+// The selection a Session's Changes list reads: its Checkout, against the comparison asked for, or its default comparison.
+async function sessionSelection(
   deps: DiffImagesDeps,
   input: DiffImagesInput,
-): (ChangesSelection & { path: string }) | undefined {
+): Promise<(ChangesSelection & { path: string }) | undefined> {
   const row = deps.database
     .select({ projectId: session.projectId, checkout: session.checkoutPath })
     .from(session)
     .where(eq(session.id, input.sessionId))
     .get();
 
-  return (
-    row && {
-      checkout: row.checkout,
-      projectCheckout: readProjectPath(deps.database, row.projectId),
-      comparison: input.comparison,
-      path: input.path,
-    }
-  );
+  if (!row) return undefined;
+
+  // Git follows the base branch for the default comparison only, as the Changes list does.
+  const baseBranch = await deps.baseBranch?.({
+    sessionId: input.sessionId,
+    projectId: row.projectId,
+  });
+
+  return {
+    checkout: row.checkout,
+    projectCheckout: readProjectPath(deps.database, row.projectId),
+    comparison: input.comparison,
+    path: input.path,
+    ...(baseBranch && { baseBranch }),
+  };
 }
 
 // The images of a changed file in a Session's Checkout; none for a Session the Server does not know.
@@ -115,7 +125,7 @@ export async function readSessionDiffImages(
   deps: DiffImagesDeps,
   input: DiffImagesInput,
 ): Promise<DiffImages> {
-  const selection = sessionSelection(deps, input);
+  const selection = await sessionSelection(deps, input);
 
   return selection
     ? readDiffImages(deps, { sessionId: input.sessionId, selection })

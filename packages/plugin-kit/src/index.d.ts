@@ -144,6 +144,7 @@ export type {
 export type {
   ProjectDetailsItem,
   SessionBarItem,
+  SessionComparisonItem,
   SessionRowItem,
 } from '@repo/contracts/plugins/wire';
 
