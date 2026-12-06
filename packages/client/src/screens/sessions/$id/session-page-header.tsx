@@ -162,7 +162,7 @@ function terminalActions(
   ];
 }
 
-// The Simulator icon shows or hides the device preview. With no app a Simulator can open, there is nothing to toggle.
+// The Simulator icon shows or hides the device preview; on a phone it opens the Simulator's own screen. With no app a Simulator can open, there is nothing to toggle.
 function simulatorActions(
   props: SessionHeaderPage,
   compact: boolean,
@@ -172,6 +172,17 @@ function simulatorActions(
   if (!props.simulator?.status.available) return [];
 
   const panels = props.inspectorPanels;
+
+  // A phone pushes the Simulator as a screen of its own, which Back leaves, so there is nothing to toggle.
+  if (compact && props.onShowSimulator)
+    return [
+      <Action
+        key="simulator"
+        label="Show Simulator"
+        icon="phone"
+        onPress={props.onShowSimulator}
+      />,
+    ];
 
   const live =
     compact && props.phoneVisible === false ? undefined : panels.state.shown;

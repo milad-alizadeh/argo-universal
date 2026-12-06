@@ -218,7 +218,10 @@ async function revisitWithStatusHeld(page: Page, title: string): Promise<void> {
 When(
   'I revisit {string} with the Simulator status held',
   async ({ page }, title: string) => {
-    await page.getByRole('button', { name: 'Hide Simulator' }).click();
+    await page.goBack();
+    await expect(
+      page.getByRole('button', { name: 'Show Simulator' }),
+    ).toBeVisible();
     await revisitWithStatusHeld(page, title);
   },
 );
@@ -281,7 +284,9 @@ Then('the Simulator has made one automatic open request', async ({ page }) => {
 });
 
 Then('the held empty Simulator does not open a device', async ({ page }) => {
-  await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
+  await expect(
+    page.getByText('Simulator', { exact: true }).first(),
+  ).toBeVisible();
   expect(prepared(page).opens).toBe(0);
 });
 

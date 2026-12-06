@@ -40,7 +40,7 @@ const meta = {
   title: 'Sessions/SimulatorPhoneView',
   component: SimulatorPhoneView,
   render: Frame,
-  args: { simulator, onClose: fn(), onMinimize: fn() },
+  args: { simulator },
   argTypes: { simulator: { control: false } },
 } satisfies Meta<typeof SimulatorPhoneView>;
 
