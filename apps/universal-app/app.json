@@ -94,6 +94,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "miladalizadeh",
+    "extra": {
+      "eas": {
+        "projectId": "b84bf355-d986-47cc-b68d-6a20c46f314b"
+      }
     }
   }
 }
