@@ -21,18 +21,20 @@ import {
 
 const noop = (): void => {};
 
+export const offlineUrl = 'ws://127.0.0.1:1';
+
 const macBookPro: AppServer = {
   id: 'macbook-pro',
   name: 'MacBook Pro',
   serverDevice: true,
-  url: 'ws://127.0.0.1:1',
+  url: offlineUrl,
 };
 
 const macMini: AppServer = {
   id: 'mac-mini',
   name: 'Mac mini',
   serverDevice: false,
-  url: 'ws://127.0.0.1:1',
+  url: offlineUrl,
 };
 
 const miniProjectId = 'mini-project';
@@ -73,9 +75,14 @@ const miniSessions: SessionInfo[] = [
   },
 ];
 
+// Which Servers' tabs carry an attention dot.
+export type ServerAttention = 'none' | 'paired' | 'every';
+
 export interface TwoServerFixture {
   macBookPro: LiveSessionListFixture;
   macMini: LiveSessionListFixture;
+  // A third paired Server, for strips with more tabs than the bar fits.
+  third?: { server: AppServer; source: LiveSessionListFixture };
 }
 
 export function twoServerFixture(sharedProject = false): TwoServerFixture {
@@ -184,6 +191,29 @@ export function addNewRows(
     server.sendSession(session);
 }
 
+function heldConnections(
+  fixture: TwoServerFixture,
+): React.ContextType<typeof ServerConnectionsContext> {
+  const sources: [string, LiveSessionListFixture][] = [
+    [macBookPro.id, fixture.macBookPro],
+    [macMini.id, fixture.macMini],
+  ];
+
+  if (fixture.third)
+    sources.push([fixture.third.server.id, fixture.third.source]);
+
+  return new Map(
+    sources.map(([id, source]) => [
+      id,
+      {
+        client: source.client,
+        connection: source.connection,
+        close: () => Promise.resolve(),
+      },
+    ]),
+  );
+}
+
 function useHeldServers({
   fixture,
   look,
@@ -204,6 +234,7 @@ function useHeldServers({
         servers: [
           { ...macBookPro, serverDevice: !pairedPhone },
           { ...macMini, name: pairedServerName },
+          ...(fixture.third ? [fixture.third.server] : []),
         ],
         lookingAt: macBookPro.id,
         look: (id) => {
@@ -212,21 +243,7 @@ function useHeldServers({
         add: noop,
         remove: noop,
       },
-      connections: new Map(
-        (
-          [
-            [macBookPro.id, fixture.macBookPro],
-            [macMini.id, fixture.macMini],
-          ] as const
-        ).map(([id, source]) => [
-          id,
-          {
-            client: source.client,
-            connection: source.connection,
-            close: () => Promise.resolve(),
-          },
-        ]),
-      ),
+      connections: heldConnections(fixture),
     }),
     [fixture, look, pairedPhone, pairedServerName],
   );
@@ -238,7 +255,7 @@ export function TwoServerSessionListPreview({
   view = defaultSessionsView,
   pairedPhone = false,
   pairedServerName = macMini.name,
-  pairedServerNeedsAttention = false,
+  attention = 'none',
   look = noop,
   navigate,
 }: {
@@ -246,7 +263,7 @@ export function TwoServerSessionListPreview({
   view?: SessionsView;
   pairedPhone?: boolean;
   pairedServerName?: string;
-  pairedServerNeedsAttention?: boolean;
+  attention?: ServerAttention;
   look?: (id: string) => void;
   navigate?: Navigate;
 }): JSX.Element {
@@ -269,10 +286,7 @@ export function TwoServerSessionListPreview({
                   navigate={navigate}
                 />
               ) : (
-                <StandaloneList
-                  view={view}
-                  pairedServerNeedsAttention={pairedServerNeedsAttention}
-                />
+                <StandaloneList view={view} attention={attention} />
               )}
             </ServerScope>
           </QueryClientProvider>
@@ -284,10 +298,10 @@ export function TwoServerSessionListPreview({
 
 function StandaloneList({
   view,
-  pairedServerNeedsAttention,
+  attention,
 }: {
   view: SessionsView;
-  pairedServerNeedsAttention: boolean;
+  attention: ServerAttention;
 }): JSX.Element {
   const filter = useSessionsServerFilter();
 
@@ -295,7 +309,9 @@ function StandaloneList({
     ...filter,
     servers: filter.servers.map((server) => ({
       ...server,
-      needsAttention: server.id === macMini.id && pairedServerNeedsAttention,
+      needsAttention:
+        attention === 'every' ||
+        (attention === 'paired' && server.id === macMini.id),
     })),
   };
 

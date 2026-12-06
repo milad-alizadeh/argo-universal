@@ -12,6 +12,7 @@ import {
   liveSessionListFixture,
   restoreWindowFocus,
 } from '../../../mocks/sessions/live-session-list.mocks';
+import { threeServerFixture } from '../../../mocks/sessions/three-server-session-list.mocks';
 import {
   addNewRows,
   largeTwoServerFixture,
@@ -399,13 +400,61 @@ export const ScrolledBackRowsKeepTheirPluginItems: Story = {
 
 const selectedAttribute = 'aria-selected';
 
-export const ScrollsToTheFullServerName: Story = {
+export const TruncatesALongServerNameAndKeepsEveryDot: Story = {
   play: async ({ mount, canvasElement }) => {
     await settleLayout('phone');
     await mount(
       <View style={{ width: layoutWidths.phone, height: 700 }}>
         <TwoServerSessionListPreview
           fixture={twoServerFixture()}
+          pairedPhone
+          pairedServerName={longPairedServerName}
+          attention="every"
+        />
+      </View>,
+    );
+
+    const canvas = within(canvasElement);
+
+    const tabs = await canvas.findByRole('tablist');
+
+    const paired = await canvas.findByRole('tab', {
+      name: `${longPairedServerName}, Connected, Needs attention`,
+    });
+
+    const [label] = within(paired).getAllByText(longPairedServerName);
+
+    if (!label) throw new Error('The paired Server tab has no visible label');
+
+    // Text that overflows its own box is what the ellipsis hides.
+    await waitFor(async () => {
+      const strip = tabs.getBoundingClientRect();
+
+      await expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+      await expect(tabs.scrollWidth).toBeLessThanOrEqual(tabs.clientWidth + 1);
+      await expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(
+        strip.right,
+      );
+
+      for (const dot of canvas.getAllByTestId('server-tab-status')) {
+        const box = dot.getBoundingClientRect();
+
+        await expect(box.width).toBeGreaterThan(0);
+        await expect(box.left).toBeGreaterThanOrEqual(strip.left);
+        await expect(box.right).toBeLessThanOrEqual(strip.right);
+      }
+    });
+  },
+};
+
+// Each tab is at most half the bar, so three Servers overflow it and the strip scrolls to the selected tab.
+export const ScrollsTheSelectedServerTabIntoView: Story = {
+  play: async ({ mount, canvasElement }) => {
+    await settleLayout('phone');
+    await mount(
+      <View style={{ width: layoutWidths.phone, height: 700 }}>
+        <TwoServerSessionListPreview
+          fixture={threeServerFixture()}
           pairedPhone
           pairedServerName={longPairedServerName}
         />
@@ -416,35 +465,27 @@ export const ScrollsToTheFullServerName: Story = {
 
     const tabs = await canvas.findByRole('tablist');
 
-    const local = await canvas.findByRole('tab', { name: /^MacBook Pro/ });
+    const first = await canvas.findByRole('tab', { name: /^MacBook Pro/ });
 
-    const paired = await canvas.findByRole('tab', {
-      name: `${longPairedServerName}, Connected`,
-    });
+    const last = await canvas.findByRole('tab', { name: /^Mac Studio/ });
 
-    const [label] = within(paired).getAllByText(longPairedServerName);
+    await waitFor(() =>
+      expect(tabs.scrollWidth).toBeGreaterThan(tabs.clientWidth),
+    );
+    await expect(tabs.scrollLeft).toBe(0);
 
-    if (!label) throw new Error('The paired Server tab has no visible label');
-
-    const name = label.ownerDocument.createRange();
-    name.selectNodeContents(label);
-
-    await waitFor(async () => {
-      await expect(name.getClientRects()).toHaveLength(1);
-      await expect(label.scrollWidth).toBeLessThanOrEqual(
-        label.clientWidth + 1,
-      );
-      await expect(tabs.clientWidth).toBeLessThanOrEqual(layoutWidths.phone);
-      await expect(tabs.scrollWidth).toBeGreaterThan(tabs.clientWidth);
-    });
-
-    local.focus();
+    first.focus();
     await userEvent.keyboard('{End}');
-    await expect(paired).toHaveAttribute(selectedAttribute, 'true');
-    await waitFor(() => expect(tabs.scrollLeft).toBeGreaterThan(0));
+    await expect(last).toHaveAttribute(selectedAttribute, 'true');
+    await waitFor(async () => {
+      await expect(tabs.scrollLeft).toBeGreaterThan(0);
+      await expect(last.getBoundingClientRect().right).toBeLessThanOrEqual(
+        tabs.getBoundingClientRect().right + 1,
+      );
+    });
 
     await userEvent.keyboard('{Home}');
-    await expect(local).toHaveAttribute(selectedAttribute, 'true');
+    await expect(first).toHaveAttribute(selectedAttribute, 'true');
     await waitFor(() => expect(tabs.scrollLeft).toBe(0));
   },
 };
@@ -454,7 +495,7 @@ export const ReportsAttentionInTheServerStatus: Story = {
     await mount(
       <TwoServerSessionListPreview
         fixture={twoServerFixture()}
-        pairedServerNeedsAttention
+        attention="paired"
       />,
     );
 

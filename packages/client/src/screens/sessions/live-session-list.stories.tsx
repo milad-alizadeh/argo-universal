@@ -3,6 +3,7 @@ import { type ReactElement, useState } from 'react';
 import type { SessionsView } from '#features/sessions';
 import {
   longPairedServerName,
+  type ServerAttention,
   TwoServerSessionListPreview,
   twoServerFixture,
 } from '../../../mocks/sessions/two-server-session-list.mocks';
@@ -31,7 +32,11 @@ export const BothMacsInOneList: Story = {
   render: () => <TwoServers view={{ group: 'none', status: 'active' }} />,
 };
 
-function ServerNeedsAttention(): ReactElement {
+function LongServerName({
+  attention,
+}: {
+  attention: ServerAttention;
+}): ReactElement {
   const [fixture] = useState(twoServerFixture);
 
   return (
@@ -39,11 +44,21 @@ function ServerNeedsAttention(): ReactElement {
       fixture={fixture}
       pairedPhone
       pairedServerName={longPairedServerName}
-      pairedServerNeedsAttention
+      attention={attention}
     />
   );
 }
 
+// On a phone, a paired Server's long name ends in an ellipsis inside its tab.
+export const LongPairedServerName: Story = {
+  render: () => <LongServerName attention="none" />,
+};
+
 export const PairedServerNeedsAttention: Story = {
-  render: () => <ServerNeedsAttention />,
+  render: () => <LongServerName attention="paired" />,
+};
+
+// Both Servers carry an attention dot; each dot stays in the strip and the long name still truncates.
+export const EveryServerNeedsAttention: Story = {
+  render: () => <LongServerName attention="every" />,
 };
