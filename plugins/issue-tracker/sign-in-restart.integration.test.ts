@@ -39,6 +39,7 @@ async function restartHome(): Promise<string> {
   return home;
 }
 
+// Starts a Server twice, which takes more than vitest's default 5s on a busy CI runner.
 it('still shows the Account connected after the Server restarts', async () => {
   const home = await restartHome();
   const secretStore = new KeptSecrets();
@@ -55,4 +56,4 @@ it('still shows the Account connected after the Server restarts', async () => {
   ]);
   expect(page.findText(signInLabel)).toBeUndefined();
   expect(page.findText(signedInText)).toBeDefined();
-});
+}, 20_000);
