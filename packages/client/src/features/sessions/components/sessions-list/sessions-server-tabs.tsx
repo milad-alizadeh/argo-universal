@@ -172,14 +172,15 @@ function ServerTabLabel({
       <View className="shrink-0">
         <Icon name="computer" tone={focused ? 'neutral' : 'muted'} />
       </View>
-      <Text
-        role="body"
-        tone={focused ? 'neutral' : 'muted'}
-        numberOfLines={1}
-        className="shrink"
-      >
-        {name}
-      </Text>
+      <View className="min-w-0 shrink">
+        <Text
+          role="body"
+          tone={focused ? 'neutral' : 'muted'}
+          numberOfLines={1}
+        >
+          {name}
+        </Text>
+      </View>
     </View>
   );
 }
