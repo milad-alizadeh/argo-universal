@@ -1,4 +1,4 @@
-import type { SessionUpdate } from '@repo/contracts';
+import type { SessionUpdate, ToolKind } from '@repo/contracts';
 import { acpToolCallRowId } from './acp/tools';
 import type {
   FeedContext,
@@ -9,7 +9,7 @@ import type {
 type AcpUpdate = Extract<FeedEvent, { type: 'feed.acpUpdate' }>;
 
 // Tool kinds that only look; every other kind, a shell command among them, may have changed the Checkout.
-const lookingKinds = new Set([
+const lookingKinds = new Set<ToolKind>([
   'read',
   'search',
   'think',

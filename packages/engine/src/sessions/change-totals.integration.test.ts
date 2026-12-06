@@ -8,15 +8,17 @@ import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 
 type Host = Awaited<ReturnType<typeof startAcpEngine>>;
 
+type SurfaceTotals = {
+  row: ChangesSummary | null | undefined;
+  header: ChangesSummary;
+  panel: ChangesSummary;
+};
+
 // What each surface shows: the Session list row, the Session page's header and the Changes panel.
 async function readTotals(
   host: Host,
   sessionId: string,
-): Promise<{
-  row: ChangesSummary | null | undefined;
-  header: ChangesSummary;
-  panel: ChangesSummary;
-}> {
+): Promise<SurfaceTotals> {
   const [list, snapshot, changes] = await Promise.all([
     host.caller.session.list({}),
     host.caller.session.get({ sessionId }),
@@ -31,17 +33,20 @@ async function readTotals(
   };
 }
 
-const sameTotals = (totals: ChangesSummary) => ({
+const sameTotals = (totals: ChangesSummary): SurfaceTotals => ({
   row: totals,
   header: totals,
   panel: totals,
 });
 
-const gate = (): {
+// A point the scripted Turn waits at until the test releases it.
+type Gate = {
   step: ScriptedStep;
   entered: Promise<void>;
   release: () => void;
-} => {
+};
+
+const gate = (): Gate => {
   const entered = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
 
@@ -67,6 +72,7 @@ const settledCommand: ScriptedStep = {
 it('shows a shell command’s changes on the row, the header and the Changes alike before the Turn ends', async () => {
   const command = gate();
   const turnEnd = gate();
+
   const host = await startAcpEngine({
     steps: [command.step, settledCommand, turnEnd.step],
   });

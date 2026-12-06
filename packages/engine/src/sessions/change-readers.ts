@@ -56,7 +56,8 @@ export async function readSessionChanges(
     input,
   );
 
-  if (followsBaseBranch(input.comparison))
+  // Every page carries the whole comparison's totals; the first one shares them.
+  if (followsBaseBranch(input.comparison) && !input.cursor)
     shareTotals(sources, input.sessionId, changes.summary);
 
   return changes;
