@@ -21,6 +21,10 @@ export type ChangesSelection = {
   baseBranch?: string;
 };
 
+// Whether a comparison is the default one, the only comparison a named base branch moves.
+export const followsBaseBranch = (comparison?: Comparison): boolean =>
+  comparison === undefined || comparison === 'main';
+
 const upstreamPair = (line: string): [string, string] => {
   const [ref = '', upstream = ''] = line.split('\t');
 

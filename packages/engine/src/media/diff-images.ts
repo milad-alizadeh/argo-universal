@@ -7,6 +7,7 @@ import {
 } from '@repo/contracts';
 import { session } from '@repo/db/schema';
 import {
+  followsBaseBranch,
   type ChangesSelection,
   type CommittedFile,
   readCommittedFile,
@@ -105,11 +106,13 @@ async function sessionSelection(
 
   if (!row) return undefined;
 
-  // Git follows the base branch for the default comparison only, as the Changes list does.
-  const baseBranch = await deps.baseBranch?.({
-    sessionId: input.sessionId,
-    projectId: row.projectId,
-  });
+  // Only the default comparison asks for the base branch, as the Changes list does.
+  const baseBranch =
+    followsBaseBranch(input.comparison) &&
+    (await deps.baseBranch?.({
+      sessionId: input.sessionId,
+      projectId: row.projectId,
+    }));
 
   return {
     checkout: row.checkout,
