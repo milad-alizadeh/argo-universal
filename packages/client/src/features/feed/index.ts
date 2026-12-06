@@ -6,8 +6,6 @@ export { useFeedLive } from './hooks/use-feed-live';
 
 export { useSessionFeed } from './hooks/use-session-feed';
 
-export { usePrefetchSessionFeed } from './hooks/use-prefetch-session-feed';
-
 export { FullToolOutputProvider } from './hooks/use-full-tool-output-query';
 
 export { FeedMediaProvider } from './hooks/use-feed-media-query';

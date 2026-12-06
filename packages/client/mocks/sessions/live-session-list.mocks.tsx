@@ -38,7 +38,6 @@ import { keepServerLists, keepServerQueries } from '../../src/query-cache';
 import { LiveSessionList } from '../../src/screens/sessions/live-session-list';
 import { useSessionsServerFilter } from '../../src/screens/sessions/use-sessions-server-filter';
 import { keyedTrpc } from '../keyed-trpc.mocks';
-import { countSessionRead, type SessionRead } from './session-reads.mocks';
 
 const noop = (): void => {};
 
@@ -103,8 +102,6 @@ export interface LiveSessionListFixture {
   listFetching: () => number;
   // How many `session.listUpdates` subscriptions started.
   listUpdatesStarted: () => number;
-  // The reads of one Session that reached the Server, in order: its Feed's page, its snapshot, its open.
-  sessionReads: () => readonly SessionRead[];
   // Ends the open `session.listUpdates` subscription with an error, as a dropped socket does.
   dropListUpdates: () => void;
   // Holds `agent.list` unanswered until `releaseAgents`, as a slow Server does.
@@ -121,7 +118,6 @@ export interface LiveSessionListFixture {
 }
 
 interface ServerState {
-  sessionReads: SessionRead[];
   listReads: number;
   rowContexts: readonly RowContext[];
   rowWire: Wire | undefined;
@@ -145,10 +141,8 @@ const answer = (wire: Wire, data: Answer): void => {
 function serverLink(state: ServerState): TRPCLink<AppRouter> {
   const forward: OperationLink<AppRouter> = ({
     op,
-  }): ReturnType<OperationLink<AppRouter>> => {
-    countSessionRead(state, op);
-
-    return observable((wire: Wire): (() => void) | undefined => {
+  }): ReturnType<OperationLink<AppRouter>> =>
+    observable((wire: Wire): (() => void) | undefined => {
       switch (op.path) {
         case 'session.listUpdates':
           state.updatesStarted += 1;
@@ -190,7 +184,6 @@ function serverLink(state: ServerState): TRPCLink<AppRouter> {
 
       return undefined;
     });
-  };
 
   return () => forward;
 }
@@ -248,7 +241,6 @@ export function liveSessionListFixture(
   const link: Link = { state: 'open', listeners: new Set() };
 
   const state: ServerState = {
-    sessionReads: [],
     listReads: 0,
     rowContexts: [],
     rowWire: undefined,
@@ -280,7 +272,6 @@ export function liveSessionListFixture(
     rowContexts: () => state.rowContexts,
     listFetching: () => queryClient.isFetching(trpc.session.list.pathFilter()),
     listUpdatesStarted: () => state.updatesStarted,
-    sessionReads: () => state.sessionReads,
     dropListUpdates: () =>
       state.updatesWire?.error(TRPCClientError.from(new Error('Socket lost'))),
     holdAgents: () => {

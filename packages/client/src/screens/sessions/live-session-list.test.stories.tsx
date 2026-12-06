@@ -2,10 +2,9 @@ import { renderCounter } from '@repo/kit/mocks/render-counts';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import { activeSessions, projectsList } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { router } from 'expo-router';
 import { Profiler } from 'react';
 import { View } from 'react-native';
-import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { FeedSessionRowProvider } from '#features/plugins';
 import {
   type LiveSessionListFixture,
@@ -664,39 +663,6 @@ export const ShowsMergedPullRequestAttachedWhilePairedServerIsOpen: Story = {
     await userEvent.click(mini);
     await expect(mini).toHaveAttribute(selectedAttribute, 'true');
     await waitFor(() => expect(remoteRow().getByText(number)).toBeVisible());
-  },
-};
-
-// Pressing a row starts reading its Session's Feed on its Server while its page is still being pushed. It reads no Session snapshot: navigating reads none (`project-schedule.feature`), and the Feed's subscription brings it.
-export const PressingARowStartsReadingItsFeed: Story = {
-  play: async ({ mount, canvasElement }) => {
-    const fixture = liveSessionListFixture();
-    const canvas = await openedList(mount, canvasElement, fixture);
-    const [listed] = activeSessions.sessions;
-    const navigate = spyOn(router, 'navigate').mockImplementation(() => {});
-
-    if (!listed) throw new Error('The fixture lists no Session');
-
-    try {
-      const [row] = await canvas.findAllByRole('button', {
-        name: (name: string) => name.startsWith(listed.title),
-      });
-
-      if (!row) throw new Error('The list draws no row for the Session');
-
-      await userEvent.click(row);
-
-      await expect(navigate).toHaveBeenCalledOnce();
-      await expect(fixture.sessionReads()).toContainEqual({
-        path: 'feed.page',
-        sessionId: listed.sessionId,
-      });
-      await expect(
-        fixture.sessionReads().filter(({ path }) => path === 'session.get'),
-      ).toEqual([]);
-    } finally {
-      navigate.mockRestore();
-    }
   },
 };
 

@@ -8,7 +8,6 @@ import {
   useTRPC,
   useTRPCClient,
 } from '#features/connection';
-import { usePrefetchSessionFeed } from '#features/feed';
 import { useSessionRowPlugins } from '#features/plugins';
 import {
   ArchiveSessionAlert,
@@ -97,18 +96,15 @@ function useLiveUpdatesStopped(listed: boolean): boolean {
   return liveUpdatesStopped(listUpdates.status, useConnectionState());
 }
 
-// Opening a row's Session explicitly starts its opted-in Runs, on the Server it runs on, and starts reading its Feed while its page is pushed.
+// Opening a row's Session explicitly starts its opted-in Runs, on the Server it runs on.
 function useOpenOnServer(): ServerSessions['onOpen'] {
   const client = useTRPCClient();
-  const prefetchFeed = usePrefetchSessionFeed();
 
   return useMemo(
     () =>
-      (sessionId: string): void => {
-        prefetchFeed(sessionId);
-        void client.session.open.mutate({ sessionId }).catch(() => {});
-      },
-    [client, prefetchFeed],
+      (sessionId: string): void =>
+        void client.session.open.mutate({ sessionId }).catch(() => {}),
+    [client],
   );
 }
 
