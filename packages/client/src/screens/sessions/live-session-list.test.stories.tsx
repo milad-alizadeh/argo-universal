@@ -667,7 +667,7 @@ export const ShowsMergedPullRequestAttachedWhilePairedServerIsOpen: Story = {
   },
 };
 
-// Pressing a row starts reading its Session's Feed and snapshot on its Server, while its page is still being pushed.
+// Pressing a row starts reading its Session's Feed on its Server while its page is still being pushed. It reads no Session snapshot: navigating reads none (`project-schedule.feature`), and the Feed's subscription brings it.
 export const PressingARowStartsReadingItsFeed: Story = {
   play: async ({ mount, canvasElement }) => {
     const fixture = liveSessionListFixture();
@@ -687,12 +687,13 @@ export const PressingARowStartsReadingItsFeed: Story = {
       await userEvent.click(row);
 
       await expect(navigate).toHaveBeenCalledOnce();
-      await expect(fixture.sessionReads()).toEqual(
-        expect.arrayContaining([
-          { path: 'feed.page', sessionId: listed.sessionId },
-          { path: 'session.get', sessionId: listed.sessionId },
-        ]),
-      );
+      await expect(fixture.sessionReads()).toContainEqual({
+        path: 'feed.page',
+        sessionId: listed.sessionId,
+      });
+      await expect(
+        fixture.sessionReads().filter(({ path }) => path === 'session.get'),
+      ).toEqual([]);
     } finally {
       navigate.mockRestore();
     }
