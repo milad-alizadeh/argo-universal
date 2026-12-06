@@ -32,7 +32,7 @@ function Field(): ReactElement {
   );
 }
 
-// A folded parent row: the row labels itself, and so does the chevron that folds it.
+// A parent row with its child: each row labels itself.
 function Tree(): ReactElement {
   return (
     <List appearance="grouped" fit>

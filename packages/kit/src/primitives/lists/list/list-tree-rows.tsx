@@ -8,12 +8,11 @@ import {
 import { sameElement } from './list-child-identity';
 import { sectionNodeOf } from './list-entries';
 
-// How a List reads its tree of ListItems and its Sections: which collapsible Sections are folded, and whether a wide window draws the tree at all.
+// How a List reads its tree of ListItems and its Sections: which collapsible Sections are folded.
 export interface TreeFolding {
   folded: ReadonlySet<string>;
   // Folds or opens the collapsible Section at `key`; one function for the List's life.
   toggle: (key: string) => void;
-  drawn: boolean;
   // Each tree row's content as last drawn, held by the props it was drawn from.
   kept: KeptContents;
 }

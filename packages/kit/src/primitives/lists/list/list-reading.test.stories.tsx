@@ -27,7 +27,7 @@ const reader = (children: ReactNode): Parameters<typeof readList>[1] => ({
   prefix: 'list',
   tree: listTree(
     children,
-    { folded: new Set(), toggle: () => {}, drawn: false, kept: keptContents() },
+    { folded: new Set(), toggle: () => {}, kept: keptContents() },
     true,
   ),
 });
