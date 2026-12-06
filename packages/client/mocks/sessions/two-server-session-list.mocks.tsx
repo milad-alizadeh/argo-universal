@@ -73,6 +73,9 @@ const miniSessions: SessionInfo[] = [
   },
 ];
 
+// Which Servers' tabs carry an attention dot.
+export type ServerAttention = 'none' | 'paired' | 'every';
+
 export interface TwoServerFixture {
   macBookPro: LiveSessionListFixture;
   macMini: LiveSessionListFixture;
@@ -238,8 +241,7 @@ export function TwoServerSessionListPreview({
   view = defaultSessionsView,
   pairedPhone = false,
   pairedServerName = macMini.name,
-  pairedServerNeedsAttention = false,
-  everyServerNeedsAttention = false,
+  attention = 'none',
   look = noop,
   navigate,
 }: {
@@ -247,8 +249,7 @@ export function TwoServerSessionListPreview({
   view?: SessionsView;
   pairedPhone?: boolean;
   pairedServerName?: string;
-  pairedServerNeedsAttention?: boolean;
-  everyServerNeedsAttention?: boolean;
+  attention?: ServerAttention;
   look?: (id: string) => void;
   navigate?: Navigate;
 }): JSX.Element {
@@ -271,11 +272,7 @@ export function TwoServerSessionListPreview({
                   navigate={navigate}
                 />
               ) : (
-                <StandaloneList
-                  view={view}
-                  pairedServerNeedsAttention={pairedServerNeedsAttention}
-                  everyServerNeedsAttention={everyServerNeedsAttention}
-                />
+                <StandaloneList view={view} attention={attention} />
               )}
             </ServerScope>
           </QueryClientProvider>
@@ -287,12 +284,10 @@ export function TwoServerSessionListPreview({
 
 function StandaloneList({
   view,
-  pairedServerNeedsAttention,
-  everyServerNeedsAttention,
+  attention,
 }: {
   view: SessionsView;
-  pairedServerNeedsAttention: boolean;
-  everyServerNeedsAttention: boolean;
+  attention: ServerAttention;
 }): JSX.Element {
   const filter = useSessionsServerFilter();
 
@@ -301,8 +296,8 @@ function StandaloneList({
     servers: filter.servers.map((server) => ({
       ...server,
       needsAttention:
-        everyServerNeedsAttention ||
-        (server.id === macMini.id && pairedServerNeedsAttention),
+        attention === 'every' ||
+        (attention === 'paired' && server.id === macMini.id),
     })),
   };
 

@@ -100,17 +100,17 @@ const sidebarTabInset = 10;
  * rather than at the screen edge. With more Servers each tab keeps that half and the strip scrolls.
  * The cap sits on the label: the tab's own wrappers size to the unwrapped name, whatever the tab's width.
  */
-const sharedTabs = 2;
+const tabsPerBar = 2;
 
 // The tab bar's own inset on each side of a tab's label.
 const tabPadding = 10;
 
-const ServerTabLabelWidth = createContext<number | undefined>(undefined);
+const ServerTabLabelMaxWidth = createContext<number | undefined>(undefined);
 
 function labelWidth(barWidth: number, tabs: number): number | undefined {
-  if (barWidth === 0 || tabs === 0) return undefined;
+  if (barWidth === 0) return undefined;
 
-  return barWidth / Math.min(tabs, sharedTabs) - tabPadding * 2;
+  return barWidth / Math.min(tabs, tabsPerBar) - tabPadding * 2;
 }
 
 function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
@@ -129,13 +129,13 @@ function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
           style={held ? { paddingLeft: sidebarTabInset } : undefined}
         >
           <View onLayout={measure}>
-            <ServerTabLabelWidth
+            <ServerTabLabelMaxWidth
               value={labelWidth(width, props.state.routes.length)}
             >
               <LinkingContext value={tabLinks}>
                 <MaterialTopTabBar {...props} />
               </LinkingContext>
-            </ServerTabLabelWidth>
+            </ServerTabLabelMaxWidth>
           </View>
         </View>
       </View>
@@ -156,7 +156,7 @@ function ServerTabLabel({
   needsAttention,
   focused,
 }: ServerTabLabelProps): ReactElement {
-  const maxWidth = use(ServerTabLabelWidth);
+  const maxWidth = use(ServerTabLabelMaxWidth);
 
   return (
     <View

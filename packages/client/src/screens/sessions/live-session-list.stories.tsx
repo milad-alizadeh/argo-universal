@@ -3,6 +3,7 @@ import { type ReactElement, useState } from 'react';
 import type { SessionsView } from '#features/sessions';
 import {
   longPairedServerName,
+  type ServerAttention,
   TwoServerSessionListPreview,
   twoServerFixture,
 } from '../../../mocks/sessions/two-server-session-list.mocks';
@@ -31,12 +32,10 @@ export const BothMacsInOneList: Story = {
   render: () => <TwoServers view={{ group: 'none', status: 'active' }} />,
 };
 
-type Attention = 'none' | 'paired' | 'every';
-
 function LongServerName({
   attention,
 }: {
-  attention: Attention;
+  attention: ServerAttention;
 }): ReactElement {
   const [fixture] = useState(twoServerFixture);
 
@@ -45,8 +44,7 @@ function LongServerName({
       fixture={fixture}
       pairedPhone
       pairedServerName={longPairedServerName}
-      pairedServerNeedsAttention={attention === 'paired'}
-      everyServerNeedsAttention={attention === 'every'}
+      attention={attention}
     />
   );
 }

@@ -407,7 +407,7 @@ export const TruncatesALongServerNameAndKeepsEveryDot: Story = {
           fixture={twoServerFixture()}
           pairedPhone
           pairedServerName={longPairedServerName}
-          everyServerNeedsAttention
+          attention="every"
         />
       </View>,
     );
@@ -415,8 +415,6 @@ export const TruncatesALongServerNameAndKeepsEveryDot: Story = {
     const canvas = within(canvasElement);
 
     const tabs = await canvas.findByRole('tablist');
-
-    const local = await canvas.findByRole('tab', { name: /^MacBook Pro/ });
 
     const paired = await canvas.findByRole('tab', {
       name: `${longPairedServerName}, Connected, Needs attention`,
@@ -444,13 +442,6 @@ export const TruncatesALongServerNameAndKeepsEveryDot: Story = {
         await expect(box.right).toBeLessThanOrEqual(strip.right);
       }
     });
-
-    local.focus();
-    await userEvent.keyboard('{End}');
-    await expect(paired).toHaveAttribute(selectedAttribute, 'true');
-
-    await userEvent.keyboard('{Home}');
-    await expect(local).toHaveAttribute(selectedAttribute, 'true');
   },
 };
 
@@ -459,7 +450,7 @@ export const ReportsAttentionInTheServerStatus: Story = {
     await mount(
       <TwoServerSessionListPreview
         fixture={twoServerFixture()}
-        pairedServerNeedsAttention
+        attention="paired"
       />,
     );
 

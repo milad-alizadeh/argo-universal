@@ -73,7 +73,7 @@ function TwoServerSessions(): ReactElement {
     <TwoServerSessionListPreview
       fixture={fixture}
       pairedServerName="Paired MacBook Pro"
-      pairedServerNeedsAttention
+      attention="paired"
     />
   );
 }
