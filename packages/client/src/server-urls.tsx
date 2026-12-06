@@ -9,6 +9,8 @@ import {
   createServerBlobUrl,
   createServerMediaUrl,
   useChannelUrls,
+  useServerVideoStartUrl,
+  VideoStartUrlContext,
   VideoUrlContext,
 } from '#features/connection';
 import type { AppServer } from '#features/servers';
@@ -30,6 +32,11 @@ export function ServerUrls({
   const channel = useChannelUrls(read, server.id);
   const loopback = useLoopbackUrls(server.url);
 
+  const loopbackStart = useServerVideoStartUrl(
+    loopback?.read ?? noRead,
+    server.id,
+  );
+
   if (channel && read)
     return (
       <UrlProviders {...channel} read={read}>
@@ -39,12 +46,19 @@ export function ServerUrls({
 
   if (!loopback) throw new Error('A Server with no URL needs a channel');
 
-  return <UrlProviders {...loopback}>{children}</UrlProviders>;
+  return (
+    <UrlProviders {...loopback} videoStartUrl={loopbackStart}>
+      {children}
+    </UrlProviders>
+  );
 }
+
+const noRead: BlobRead = () =>
+  Promise.reject(new Error('A Server with no URL has nothing to read'));
 
 function useLoopbackUrls(
   serverUrl: string | undefined,
-): LoopbackUrls | undefined {
+): Omit<LoopbackUrls, 'videoStartUrl'> | undefined {
   return useMemo(() => {
     if (serverUrl === undefined) return;
 
@@ -63,6 +77,7 @@ function useLoopbackUrls(
 function UrlProviders({
   blobUrl,
   videoUrl,
+  videoStartUrl,
   mediaUrl,
   read,
   children,
@@ -73,11 +88,13 @@ function UrlProviders({
   return (
     <BlobUrlContext.Provider value={blobUrl}>
       <VideoUrlContext.Provider value={videoUrl}>
-        <BlobReadContext.Provider value={read}>
-          <MediaUrlContext.Provider value={mediaUrl}>
-            <LinkPreviewProvider>{children}</LinkPreviewProvider>
-          </MediaUrlContext.Provider>
-        </BlobReadContext.Provider>
+        <VideoStartUrlContext.Provider value={videoStartUrl}>
+          <BlobReadContext.Provider value={read}>
+            <MediaUrlContext.Provider value={mediaUrl}>
+              <LinkPreviewProvider>{children}</LinkPreviewProvider>
+            </MediaUrlContext.Provider>
+          </BlobReadContext.Provider>
+        </VideoStartUrlContext.Provider>
       </VideoUrlContext.Provider>
     </BlobUrlContext.Provider>
   );
@@ -86,6 +103,7 @@ function UrlProviders({
 interface ServerUrlFns {
   blobUrl: ReturnType<typeof createServerBlobUrl>;
   videoUrl: ReturnType<typeof createServerBlobUrl>;
+  videoStartUrl: ReturnType<typeof createServerBlobUrl>;
   mediaUrl: ReturnType<typeof createServerMediaUrl>;
 }
 

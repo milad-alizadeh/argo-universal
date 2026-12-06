@@ -1,5 +1,8 @@
 import type { FeedSubscribeInput, FeedSubscribeOutput } from '@repo/contracts';
-import type { OpenSocket } from '../src/features/connection/api/channel/byte-socket';
+import type {
+  ByteSocket,
+  OpenSocket,
+} from '../src/features/connection/api/channel/byte-socket';
 import {
   createChannelTransport,
   opener,
@@ -26,7 +29,35 @@ export interface Phone {
   fetch: typeof fetch;
   // How many sockets, and so Noise handshakes, the phone has opened so far.
   handshakes: () => number;
+  // How many bytes have come down every socket so far, ciphertext and framing included.
+  received: () => number;
   close: () => Promise<void> | void;
+}
+
+// The same socket, counting each chunk that arrives before its reader sees it.
+function countingDown(
+  socket: ByteSocket,
+  count: (bytes: number) => void,
+): ByteSocket {
+  return {
+    write: (data) => socket.write(data),
+    close: () => socket.close(),
+    get onData() {
+      return socket.onData;
+    },
+    set onData(read) {
+      socket.onData = (chunk): void => {
+        count(chunk.length);
+        read(chunk);
+      };
+    },
+    get onClose() {
+      return socket.onClose;
+    },
+    set onClose(closed) {
+      socket.onClose = closed;
+    },
+  };
 }
 
 /*
@@ -39,11 +70,14 @@ export async function phoneOn(
   const platform = nodeChannelPlatform(await pairedNodeDevice(host));
   const { host: address, port, serverPublicKey } = await endpointOf(host);
   let opened = 0;
+  let received = 0;
 
   const counting: OpenSocket = async (to, headers) => {
     opened += 1;
 
-    return platform.openSocket(to, headers);
+    return countingDown(await platform.openSocket(to, headers), (bytes) => {
+      received += bytes;
+    });
   };
 
   const target = { address: { host: address, port }, serverPublicKey };
@@ -71,6 +105,7 @@ export async function phoneOn(
       }),
     fetch: transport.fetch,
     handshakes: () => opened,
+    received: () => received,
     close: trpc.close,
   };
 }

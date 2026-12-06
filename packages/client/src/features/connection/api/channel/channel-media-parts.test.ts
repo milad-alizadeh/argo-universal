@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { ChannelMedia, videoPartBytes } from './channel-media';
+import {
+  ChannelMedia,
+  videoPartBytes,
+  videoStartBytes,
+  videoStartPath,
+} from './channel-media';
+import { memoryMedia } from './media-store-core';
 import type { MediaStore } from './media-store-core';
 
 const videoPath = '/blobs/video';
@@ -111,4 +117,47 @@ it('keeps the whole file from a Server that does not serve ranges, asking once',
 
   expect(ranges).toHaveLength(1);
   expect(isVideo(cache.kept())).toBe(true);
+});
+
+// Bytes as a URL, so a test can read back what was kept.
+const heldBytes = new Map<string, Uint8Array>();
+
+const testUrls = {
+  make: (bytes: Uint8Array): string => {
+    const url = `memory:${heldBytes.size}`;
+    heldBytes.set(url, bytes);
+
+    return url;
+  },
+};
+
+function started(media: ChannelMedia): Promise<void> {
+  return new Promise((resolve) => {
+    media.watch(videoStartPath(videoPath), resolve);
+  });
+}
+
+it('reads only the start of a video for its first frame, in one range', async () => {
+  const { read, ranges } = server(true);
+  const media = new ChannelMedia(read, memoryMedia(testUrls).store(''));
+
+  await started(media);
+
+  expect(ranges).toEqual([`bytes=0-${videoStartBytes - 1}`]);
+  const kept = heldBytes.get(media.urlFor(videoStartPath(videoPath)));
+
+  expect(kept?.length).toBe(videoStartBytes);
+  expect(kept?.every((byte, index) => byte === video[index])).toBe(true);
+  expect(media.urlFor(videoPath)).toBe('');
+});
+
+it('keeps only the start from a Server that sends the whole file', async () => {
+  const { read } = server(false);
+  const media = new ChannelMedia(read, memoryMedia(testUrls).store(''));
+
+  await started(media);
+
+  const kept = heldBytes.get(media.urlFor(videoStartPath(videoPath)));
+
+  expect(kept?.length).toBe(videoStartBytes);
 });

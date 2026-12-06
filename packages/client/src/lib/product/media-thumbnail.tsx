@@ -4,12 +4,16 @@ import { Image } from 'expo-image';
 import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { FirstFrame } from './first-frame';
 
-export type ThumbnailSize = 'feed' | 'grid' | 'row' | 'stack';
+// `video` is the one 16:9 card a video poster draws in, 120 pt high.
+export type ThumbnailSize = 'feed' | 'grid' | 'row' | 'stack' | 'video';
 
 interface MediaThumbnailProps {
   name: string;
   uri?: string;
+  // Set when `uri` is a video, whose first frame draws in place of an image.
+  video?: boolean;
   unavailable?: boolean;
   size?: ThumbnailSize;
   action?: {
@@ -27,6 +31,7 @@ interface MediaThumbnailProps {
 
 const sizes: Record<ThumbnailSize, string> = {
   feed: 'h-21 w-30 rounded-lg',
+  video: 'aspect-video h-30 rounded-lg',
   grid: 'h-21 w-full max-w-30 rounded-lg',
   row: 'size-7.5 rounded-sm',
   stack: 'size-7 rounded-sm border-2 border-card',
@@ -40,17 +45,30 @@ export function MediaThumbnail(props: MediaThumbnailProps): React.JSX.Element {
 
 type Status = 'loading' | 'loaded' | 'failed';
 
+const large = 'rounded-lg';
+
 const edges: Record<ThumbnailSize, string> = {
-  feed: 'rounded-lg',
-  grid: 'rounded-lg',
+  feed: large,
+  video: large,
+  grid: large,
   row: 'rounded-sm',
   stack: 'rounded-xs',
 };
 
 function Thumbnail(props: MediaThumbnailProps): React.JSX.Element {
-  const { uri, onLoad, onError } = props;
+  const { uri, video, onLoad, onError } = props;
   const [status, setStatus] = useState<Status>('loading');
   const preview = props.unavailable ? 'failed' : status;
+
+  const failed = (): void => {
+    setStatus('failed');
+    onError?.();
+  };
+
+  const loaded = (size: { width: number; height: number }): void => {
+    setStatus('loaded');
+    onLoad?.(size);
+  };
 
   return (
     <ThumbnailFrame
@@ -58,22 +76,44 @@ function Thumbnail(props: MediaThumbnailProps): React.JSX.Element {
       status={preview}
       image={
         uri && preview !== 'failed' ? (
-          <Image
-            source={uri}
-            accessible={false}
-            contentFit="cover"
-            recyclingKey={uri}
-            style={fill}
-            onError={() => {
-              setStatus('failed');
-              onError?.();
-            }}
-            onLoad={({ source }) => {
-              setStatus('loaded');
-              onLoad?.({ width: source.width, height: source.height });
-            }}
+          <ThumbnailImage
+            uri={uri}
+            video={video}
+            onLoad={loaded}
+            onError={failed}
           />
         ) : null
+      }
+    />
+  );
+}
+
+interface ThumbnailImageProps {
+  uri: string;
+  video: MediaThumbnailProps['video'];
+  onLoad: (size: { width: number; height: number }) => void;
+  onError: () => void;
+}
+
+// An image, or a video's first frame.
+function ThumbnailImage({
+  uri,
+  video,
+  onLoad,
+  onError,
+}: ThumbnailImageProps): React.JSX.Element {
+  if (video) return <FirstFrame uri={uri} onLoad={onLoad} onError={onError} />;
+
+  return (
+    <Image
+      source={uri}
+      accessible={false}
+      contentFit="cover"
+      recyclingKey={uri}
+      style={fill}
+      onError={onError}
+      onLoad={({ source }) =>
+        onLoad({ width: source.width, height: source.height })
       }
     />
   );

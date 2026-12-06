@@ -2,7 +2,12 @@ import type { BlobRef } from '@repo/contracts';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import type * as React from 'react';
 import { createContext, use } from 'react';
-import { useBlobUrl, useTRPC, useVideoUrl } from '#features/connection';
+import {
+  useBlobUrl,
+  useTRPC,
+  useVideoStartUrl,
+  useVideoUrl,
+} from '#features/connection';
 import {
   type FeedMedia,
   FeedMediaContext,
@@ -72,6 +77,9 @@ function useHostedPreview(href: string | undefined): HostedPreview | undefined {
 const useImageSource = (blob: BlobRef | undefined): string | null =>
   useBlobRefSource(useBlobUrl(), blob);
 
+const useVideoStart = (blob: BlobRef | undefined): string | null =>
+  useBlobRefSource(useVideoStartUrl(), blob);
+
 const useVideoUri = (blob: BlobRef | undefined): string =>
   useBlobRefUri(useVideoUrl(), blob);
 
@@ -81,6 +89,7 @@ const feedMedia: FeedMedia = {
   useMessageImage,
   useHostedPreview,
   useImageSource,
+  useVideoStart,
   useVideoUri,
 };
 

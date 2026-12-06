@@ -89,5 +89,6 @@ export const storyFeedMedia: FeedMedia = {
       ? { title: 'Designing for the Dynamic Island', image: storyPosterBlob }
       : {},
   useImageSource: storyImageUri,
+  useVideoStart: (blob) => (blob ? storyClipUri : ''),
   useVideoUri: (blob) => (blob ? storyClipUri : ''),
 };
