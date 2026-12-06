@@ -50,8 +50,10 @@ export const expoPushSystem: PushSystem = {
     });
   },
   async readExpoToken() {
+    // A Release build reads its embedded app config, where easConfig is the whole config, so read extra.eas first.
     const projectId =
       process.env.EXPO_PUBLIC_ARGO_EXPO_PROJECT_ID ??
+      Constants.expoConfig?.extra?.eas?.projectId ??
       Constants.easConfig?.projectId;
 
     if (!projectId) throw new Error('No Expo project id');
