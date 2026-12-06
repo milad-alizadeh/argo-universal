@@ -79,3 +79,26 @@ it('leaves the cache as it was when the Server cannot be read', async () => {
     queryClient.getQueryData(snapshotKey(serverId, sessionId)),
   ).toBeUndefined();
 });
+
+it('keeps a snapshot the subscription wrote while its own read was on its way', async () => {
+  const queryClient = createQueryClient(serverId);
+  const client = reader();
+  const answer = Promise.withResolvers<typeof streamed.snapshot>();
+  const live = { ...streamed.snapshot, title: 'Written by the subscription' };
+
+  client.session.get.query = (): Promise<typeof streamed.snapshot> =>
+    answer.promise;
+
+  const prefetched = prefetchSessionFeed(
+    { queryClient, serverId, client },
+    sessionId,
+  );
+
+  queryClient.setQueryData(snapshotKey(serverId, sessionId), live);
+  answer.resolve(streamed.snapshot);
+  await prefetched;
+
+  expect(queryClient.getQueryData(snapshotKey(serverId, sessionId))).toEqual(
+    live,
+  );
+});

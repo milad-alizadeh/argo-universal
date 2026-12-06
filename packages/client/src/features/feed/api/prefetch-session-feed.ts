@@ -1,15 +1,14 @@
-import type {
-  FeedPageInput,
-  FeedPageOutput,
-  SessionSnapshot,
-} from '@repo/contracts';
+import type { SessionSnapshot } from '@repo/contracts';
 import type { QueryClient } from '@tanstack/react-query';
 import { snapshotKey, snapshotQueryDefaults } from './feed-query';
-import { feedWindowQuery, sessionPageReader } from './feed-window-query';
+import {
+  type FeedPageClient,
+  feedWindowQuery,
+  sessionPageReader,
+} from './feed-window-query';
 
 // The two reads a Session's page opens with, as the Server's tRPC client offers them.
-export interface SessionFeedReader {
-  feed: { page: { query: (input: FeedPageInput) => Promise<FeedPageOutput> } };
+export interface SessionFeedReader extends FeedPageClient {
   session: {
     get: { query: (input: { sessionId: string }) => Promise<SessionSnapshot> };
   };
@@ -41,7 +40,16 @@ export async function prefetchSessionFeed(
     queryClient.prefetchQuery({
       ...snapshotQueryDefaults,
       queryKey: snapshotKey(serverId, sessionId),
-      queryFn: () => client.session.get.query({ sessionId }),
+      queryFn: async (): Promise<SessionSnapshot> => {
+        const read = await client.session.get.query({ sessionId });
+
+        // The page's subscription may have written a newer snapshot while this read was on its way.
+        return (
+          queryClient.getQueryData<SessionSnapshot>(
+            snapshotKey(serverId, sessionId),
+          ) ?? read
+        );
+      },
     }),
   ]);
 }

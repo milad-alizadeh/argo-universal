@@ -10,16 +10,14 @@ export type FeedPageReader = (
   cursor: FeedPageCursor,
 ) => Promise<FeedPageOutput>;
 
+// The part of a Server's tRPC client that reads `feed.page`.
+export interface FeedPageClient {
+  feed: { page: { query: (input: FeedPageInput) => Promise<FeedPageOutput> } };
+}
+
 // The Session's own pages, `feed.page`, as its Server's client reads them.
 export const sessionPageReader =
-  (
-    client: {
-      feed: {
-        page: { query: (input: FeedPageInput) => Promise<FeedPageOutput> };
-      };
-    },
-    sessionId: string,
-  ): FeedPageReader =>
+  (client: FeedPageClient, sessionId: string): FeedPageReader =>
   (cursor) =>
     client.feed.page.query({ sessionId, limit: feedPageSize, ...cursor });
 
