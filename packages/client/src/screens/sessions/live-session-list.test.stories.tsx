@@ -400,31 +400,58 @@ export const ScrolledBackRowsKeepTheirPluginItems: Story = {
 
 const selectedAttribute = 'aria-selected';
 
-export const TruncatesALongServerNameAndKeepsEveryDot: Story = {
+async function longNameTabs(
+  mount: Mount,
+  canvasElement: HTMLElement,
+  layout: 'phone' | 'wide',
+): Promise<{ tabs: HTMLElement; label: HTMLElement; canvas: ReturnType<typeof within> }> {
+  await settleLayout(layout);
+  await mount(
+    <View style={{ width: layout === 'phone' ? layoutWidths.phone : 312, height: 700 }}>
+      <TwoServerSessionListPreview
+        fixture={twoServerFixture()}
+        pairedPhone={layout === 'phone'}
+        pairedServerName={longPairedServerName}
+        attention="every"
+      />
+    </View>,
+  );
+
+  const canvas = within(canvasElement);
+
+  const tabs = await canvas.findByRole('tablist');
+
+  const paired = await canvas.findByRole('tab', {
+    name: `${longPairedServerName}, Connected, Needs attention`,
+  });
+
+  const [label] = within(paired).getAllByText(longPairedServerName);
+
+  if (!label) throw new Error('The paired Server tab has no visible label');
+
+  return { tabs, label, canvas };
+}
+
+// A phone shows every Server's whole name: the strip grows past the screen and slides left and right instead.
+export const ShowsALongServerNameInFullOnAPhone: Story = {
   play: async ({ mount, canvasElement }) => {
-    await settleLayout('phone');
-    await mount(
-      <View style={{ width: layoutWidths.phone, height: 700 }}>
-        <TwoServerSessionListPreview
-          fixture={twoServerFixture()}
-          pairedPhone
-          pairedServerName={longPairedServerName}
-          attention="every"
-        />
-      </View>,
-    );
+    const { tabs, label } = await longNameTabs(mount, canvasElement, 'phone');
 
-    const canvas = within(canvasElement);
-
-    const tabs = await canvas.findByRole('tablist');
-
-    const paired = await canvas.findByRole('tab', {
-      name: `${longPairedServerName}, Connected, Needs attention`,
+    await waitFor(async () => {
+      await expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+      await expect(tabs.scrollWidth).toBeGreaterThan(tabs.clientWidth);
     });
+  },
+};
 
-    const [label] = within(paired).getAllByText(longPairedServerName);
-
-    if (!label) throw new Error('The paired Server tab has no visible label');
+// The wide sidebar keeps each tab to half its bar, so a long name ends in an ellipsis and every dot stays in the strip.
+export const TruncatesALongServerNameInTheWideSidebar: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const { tabs, label, canvas } = await longNameTabs(
+      mount,
+      canvasElement,
+      'wide',
+    );
 
     // Text that overflows its own box is what the ellipsis hides.
     await waitFor(async () => {
@@ -447,7 +474,7 @@ export const TruncatesALongServerNameAndKeepsEveryDot: Story = {
   },
 };
 
-// Each tab is at most half the bar, so three Servers overflow it and the strip scrolls to the selected tab.
+// Three Servers with whole names overflow a phone's bar, so the strip scrolls to the selected tab.
 export const ScrollsTheSelectedServerTabIntoView: Story = {
   play: async ({ mount, canvasElement }) => {
     await settleLayout('phone');

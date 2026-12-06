@@ -2,6 +2,7 @@ import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
 import { useSidebarGutterHeld } from '@repo/kit/sidebar-gutter';
+import { useWide } from '@repo/kit/use-wide/use-wide';
 import { DarkTheme, DefaultTheme } from 'expo-router';
 import {
   MaterialTopTabBar,
@@ -96,8 +97,9 @@ function moveTab(event: KeyDownEvent): void {
 const sidebarTabInset = 10;
 
 /*
- * Two Servers share the bar, so a tab is never wider than half of it and a long name ends in an ellipsis
- * rather than at the screen edge. With more Servers each tab keeps that half and the strip scrolls.
+ * In the wide sidebar two Servers share the bar, so a tab is never wider than half of it and a long name ends in an
+ * ellipsis rather than at the column's edge. With more Servers each tab keeps that half and the strip scrolls.
+ * A phone shows every name in full and the strip slides left and right instead.
  * The cap sits on the label: the tab's own wrappers size to the unwrapped name, whatever the tab's width.
  */
 const tabsPerBar = 2;
@@ -107,14 +109,19 @@ const tabPadding = 10;
 
 const ServerTabLabelMaxWidth = createContext<number | undefined>(undefined);
 
-function labelWidth(barWidth: number, tabs: number): number | undefined {
-  if (barWidth === 0) return undefined;
+function labelWidth(
+  barWidth: number,
+  tabs: number,
+  wide: boolean,
+): number | undefined {
+  if (!wide || barWidth === 0) return undefined;
 
   return barWidth / Math.min(tabs, tabsPerBar) - tabPadding * 2;
 }
 
 function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
   const held = useSidebarGutterHeld();
+  const wide = useWide();
   const [width, setWidth] = useState(0);
 
   const measure = (event: LayoutChangeEvent): void =>
@@ -130,7 +137,7 @@ function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
         >
           <View onLayout={measure}>
             <ServerTabLabelMaxWidth
-              value={labelWidth(width, props.state.routes.length)}
+              value={labelWidth(width, props.state.routes.length, wide)}
             >
               <LinkingContext value={tabLinks}>
                 <MaterialTopTabBar {...props} />
