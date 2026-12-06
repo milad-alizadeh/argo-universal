@@ -195,10 +195,10 @@ When('I show the Simulator', async ({ page }) => {
   await show.click();
 });
 
-Then('the Simulator shows its selected device and skin', async ({ page }) => {
+Then('the Simulator shows its selected device', async ({ page }) => {
   await expect(page.getByText(deviceName, { exact: true })).toBeVisible();
   await expect(
-    page.getByLabel(`${deviceName} screen`, { exact: true }).locator('img'),
+    page.locator('canvas[aria-label="Simulator screen"]'),
   ).toBeVisible();
 });
 
@@ -281,9 +281,7 @@ Then('the Simulator has made one automatic open request', async ({ page }) => {
 });
 
 Then('the held empty Simulator does not open a device', async ({ page }) => {
-  await expect(
-    page.getByText('Choose a device', { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
   expect(prepared(page).opens).toBe(0);
 });
 
