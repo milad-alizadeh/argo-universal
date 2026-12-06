@@ -21,7 +21,8 @@ const selectedAttribute = 'aria-selected';
 
 const sidebarLayout = (): Promise<void> => settleLayout(1420, 940);
 
-export const ScrollsTheSelectedServerTabIntoView: Story = {
+// Two Servers share the sidebar's strip: each long name truncates, so neither tab runs past the edge.
+export const FitsBothServerTabsInTheStrip: Story = {
   ...SessionsOnTwoServers,
   play: async ({ canvas }) => {
     await sidebarLayout();
@@ -30,20 +31,18 @@ export const ScrollsTheSelectedServerTabIntoView: Story = {
     const strip = canvas.getByRole('tablist');
 
     await expect(own).toHaveAttribute(selectedAttribute, 'true');
-    await expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
-
-    await page.getByRole('tab', { name: pairedName }).click();
     await waitFor(async () => {
-      await expect(paired).toHaveAttribute(selectedAttribute, 'true');
-      await expect(strip.scrollLeft).toBeGreaterThan(0);
+      await expect(strip.scrollWidth).toBeLessThanOrEqual(
+        strip.clientWidth + 1,
+      );
       await expect(paired.getBoundingClientRect().right).toBeLessThanOrEqual(
         strip.getBoundingClientRect().right + 1,
       );
     });
 
-    await page.getByRole('tab', { name: ownName }).click();
+    await page.getByRole('tab', { name: pairedName }).click();
     await waitFor(async () => {
-      await expect(own).toHaveAttribute(selectedAttribute, 'true');
+      await expect(paired).toHaveAttribute(selectedAttribute, 'true');
       await expect(strip.scrollLeft).toBe(0);
     });
   },

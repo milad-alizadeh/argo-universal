@@ -16,10 +16,11 @@ import {
   ThemeContext,
   ThemeProvider,
 } from 'expo-router/react-navigation';
-import { type ReactElement, use } from 'react';
+import { createContext, type ReactElement, use, useState } from 'react';
 import {
   I18nManager,
   type KeyDownEvent,
+  type LayoutChangeEvent,
   useColorScheme,
   View,
 } from 'react-native';
@@ -94,8 +95,30 @@ function moveTab(event: KeyDownEvent): void {
  */
 const sidebarTabInset = 10;
 
+/*
+ * Two Servers share the bar, so a tab is never wider than half of it and a long name ends in an ellipsis
+ * rather than at the screen edge. With more Servers each tab keeps that half and the strip scrolls.
+ * The cap sits on the label: the tab's own wrappers size to the unwrapped name, whatever the tab's width.
+ */
+const sharedTabs = 2;
+
+// The tab bar's own inset on each side of a tab's label.
+const tabPadding = 10;
+
+const ServerTabLabelWidth = createContext<number | undefined>(undefined);
+
+function labelWidth(barWidth: number, tabs: number): number | undefined {
+  if (barWidth === 0 || tabs === 0) return undefined;
+
+  return barWidth / Math.min(tabs, sharedTabs) - tabPadding * 2;
+}
+
 function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
   const held = useSidebarGutterHeld();
+  const [width, setWidth] = useState(0);
+
+  const measure = (event: LayoutChangeEvent): void =>
+    setWidth(event.nativeEvent.layout.width);
 
   return (
     <View onKeyDown={moveTab}>
@@ -105,11 +128,58 @@ function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
           className={held ? undefined : 'pl-2 wide:pl-1.5'}
           style={held ? { paddingLeft: sidebarTabInset } : undefined}
         >
-          <LinkingContext value={tabLinks}>
-            <MaterialTopTabBar {...props} />
-          </LinkingContext>
+          <View onLayout={measure}>
+            <ServerTabLabelWidth
+              value={labelWidth(width, props.state.routes.length)}
+            >
+              <LinkingContext value={tabLinks}>
+                <MaterialTopTabBar {...props} />
+              </LinkingContext>
+            </ServerTabLabelWidth>
+          </View>
         </View>
       </View>
+    </View>
+  );
+}
+
+interface ServerTabLabelProps {
+  name: string;
+  state: AppServerState;
+  needsAttention: boolean;
+  focused: boolean;
+}
+
+function ServerTabLabel({
+  name,
+  state,
+  needsAttention,
+  focused,
+}: ServerTabLabelProps): ReactElement {
+  const maxWidth = use(ServerTabLabelWidth);
+
+  return (
+    <View
+      className="min-w-0 shrink flex-row items-center gap-2"
+      style={maxWidth === undefined ? undefined : { maxWidth }}
+    >
+      <View className="shrink-0">
+        <StatusDot
+          tone={needsAttention ? 'info' : serverStateTone(state)}
+          testID="server-tab-status"
+        />
+      </View>
+      <View className="shrink-0">
+        <Icon name="computer" tone={focused ? 'neutral' : 'muted'} />
+      </View>
+      <Text
+        role="body"
+        tone={focused ? 'neutral' : 'muted'}
+        numberOfLines={1}
+        className="shrink"
+      >
+        {name}
+      </Text>
     </View>
   );
 }
@@ -138,16 +208,12 @@ function tabOptions(
       ...(needsAttention ? ['Needs attention'] : []),
     ].join(', '),
     tabBarLabel: ({ focused }) => (
-      <View className="shrink-0 flex-row items-center gap-2">
-        <StatusDot
-          tone={needsAttention ? 'info' : serverStateTone(state)}
-          testID="server-tab-status"
-        />
-        <Icon name="computer" tone={focused ? 'neutral' : 'muted'} />
-        <Text role="body" tone={focused ? 'neutral' : 'muted'}>
-          {name}
-        </Text>
-      </View>
+      <ServerTabLabel
+        name={name}
+        state={state}
+        needsAttention={needsAttention}
+        focused={focused}
+      />
     ),
   };
 }

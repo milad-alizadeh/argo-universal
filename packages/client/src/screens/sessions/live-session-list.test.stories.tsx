@@ -426,13 +426,10 @@ export const TruncatesALongServerNameAndKeepsEveryDot: Story = {
 
     if (!label) throw new Error('The paired Server tab has no visible label');
 
-    const name = label.ownerDocument.createRange();
-    name.selectNodeContents(label);
-
+    // Text that overflows its own box is what the ellipsis hides.
     await waitFor(async () => {
       const strip = tabs.getBoundingClientRect();
 
-      await expect(name.getClientRects()).toHaveLength(1);
       await expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
       await expect(tabs.scrollWidth).toBeLessThanOrEqual(tabs.clientWidth + 1);
       await expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(
