@@ -13,24 +13,47 @@ const sessionFades: (ComposerFade | undefined)[] = [
 
 const composerTops = [48, 96, 140];
 
+// The pill row over the card: none, or a row of 44 or 56.
+const pillRows = [0, 44, 56];
+
 const depths = [24, 48];
 
-describe('the Feed fade on a phone', () => {
-  test('stays behind the Composer: it never reaches above its top', () => {
-    for (const composerTop of composerTops)
-      for (const depth of depths)
-        for (const sessionFade of sessionFades) {
-          const fade = composerFade({
-            phone: true,
-            composerTop,
-            depth,
-            sessionFade,
-          });
+interface Case {
+  composerTop: number;
+  depth: number;
+  sessionFade: ComposerFade | undefined;
+  pills: number;
+}
 
-          expect(top(fade)).toBeLessThanOrEqual(composerTop);
-          expect(fade.inset).toBeGreaterThanOrEqual(0);
-          expect(fade.depth).toBeGreaterThan(0);
-        }
+function cases(): Case[] {
+  const grid = composerTops.flatMap((composerTop) =>
+    depths.map((depth) => ({ composerTop, depth })),
+  );
+
+  const fades = sessionFades.flatMap((sessionFade) =>
+    pillRows.map((pills) => ({ sessionFade, pills })),
+  );
+
+  return grid.flatMap((cell) => fades.map((fade) => ({ ...cell, ...fade })));
+}
+
+describe('the Feed fade on a phone', () => {
+  test('stays behind the Composer card: it never reaches above its top, with pills or without', () => {
+    for (const { composerTop, depth, sessionFade, pills } of cases()) {
+      const cardTop = Math.max(composerTop - pills, 0);
+
+      const fade = composerFade({
+        phone: true,
+        composerTop,
+        cardTop,
+        depth,
+        sessionFade,
+      });
+
+      expect(top(fade)).toBeLessThanOrEqual(cardTop);
+      expect(fade.inset).toBeGreaterThanOrEqual(0);
+      expect(fade.depth).toBeGreaterThanOrEqual(cardTop > 0 ? 1 : 0);
+    }
   });
 
   test('keeps a Conversation fade gradual', () => {
@@ -38,6 +61,7 @@ describe('the Feed fade on a phone', () => {
       composerFade({
         phone: true,
         composerTop: 48,
+        cardTop: 48,
         depth: 24,
         sessionFade: { inset: 18, depth: 39, gradual: true },
       }).gradual,
@@ -50,7 +74,13 @@ describe('the Feed fade on a wide window', () => {
     const sessionFade = { inset: 18, depth: 39, gradual: true };
 
     expect(
-      composerFade({ phone: false, composerTop: 48, depth: 24, sessionFade }),
+      composerFade({
+        phone: false,
+        composerTop: 48,
+        cardTop: 24,
+        depth: 24,
+        sessionFade,
+      }),
     ).toEqual(sessionFade);
   });
 });

@@ -10,31 +10,34 @@ interface ComposerFadeInput {
   phone: boolean;
   // How far above the Feed's bottom edge the Composer's top lies.
   composerTop: number;
+  // How far above the Feed's bottom edge the Composer card's own top lies, below any pills and trays.
+  cardTop: number;
   // How deep the Feed fades where nothing else says.
   depth: number;
   // The fade a Conversation's Session or the measured glass card asks for.
   sessionFade: ComposerFade | undefined;
 }
 
-// Fades the Feed out from the Composer's top down: below that band it is hidden, above the Composer nothing fades.
+// Fades the Feed out from the Composer card's top down: below that band it is hidden, above the Composer nothing fades.
 function behindComposer(
   depth: number,
-  composerTop: number,
+  cardTop: number,
   gradual: boolean | undefined,
 ): ComposerFade {
-  const band = Math.min(depth, composerTop);
+  const band = Math.min(depth, cardTop);
 
-  return { inset: composerTop - band, depth: band, gradual };
+  return { inset: cardTop - band, depth: band, gradual };
 }
 
 /*
  * As on a wide window, a phone's Feed fades out behind the Composer only: the rows above it, Jump to latest and the
  * Composer's own controls stay clear of the fade. A phone takes only the depth of a Session's fade: its band always
- * starts at the Composer's top.
+ * starts at the card's top, below its pills and trays.
  */
 export function composerFade({
   phone,
   composerTop,
+  cardTop,
   depth,
   sessionFade,
 }: ComposerFadeInput): ComposerFade {
@@ -42,7 +45,7 @@ export function composerFade({
 
   return behindComposer(
     sessionFade?.depth ?? depth,
-    composerTop,
+    cardTop,
     sessionFade?.gradual,
   );
 }

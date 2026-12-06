@@ -2,17 +2,13 @@ interface FeedEndSpaceOptions {
   cover: number;
   gap: number;
   gradualFadeEnd?: number;
-  hasPhoneTray: boolean;
 }
 
+// The Feed's last row rests at least one gap above what covers its end, and below a gradual fade's end.
 export function feedEndSpace({
   cover,
   gap,
-  gradualFadeEnd,
-  hasPhoneTray,
+  gradualFadeEnd = 0,
 }: FeedEndSpaceOptions): number {
-  const composerEnd = cover + gap;
-  const fadeEnd = gradualFadeEnd ?? composerEnd;
-
-  return hasPhoneTray ? Math.max(composerEnd, fadeEnd) : fadeEnd;
+  return Math.max(cover + gap, gradualFadeEnd);
 }

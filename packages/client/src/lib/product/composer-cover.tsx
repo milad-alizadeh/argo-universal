@@ -63,6 +63,8 @@ export interface FeedEndClearance {
   endSpace: number;
   // How far above the Feed's bottom edge the Composer's top lies, with its pills and trays, which the Feed's fade ends at.
   composerTop: number;
+  // How far above the Feed's bottom edge the Composer card's own top lies, below its pills and trays, which the Feed's fade starts at.
+  cardTop: number;
   // The `bottom` of Jump to latest: one gap above the Composer's top and above the pill, when there is one.
   floatingBottom: number;
   // The `bottom` of a pill: one gap above the Composer's top, whatever lifts.
@@ -82,15 +84,15 @@ export function useFeedEndClearance(): FeedEndClearance {
       : undefined;
 
   return {
-    // The measured cover already reaches the top of the phone tray.
+    // The measured cover already reaches the top of the phone tray; the pill's lift clears the pill above it.
     endSpace:
       feedEndSpace({
         cover,
         gap,
         gradualFadeEnd,
-        hasPhoneTray: Boolean(pills),
       }) + lift,
     composerTop: cover,
+    cardTop: Math.max(cover - (pills ?? 0), 0),
     floatingBottom: cover + lift + overlayGap,
     pillBottom: cover + overlayGap,
   };
@@ -137,7 +139,7 @@ export function useReportComposerPills(): (event: LayoutChangeEvent) => void {
 
 // Where the Feed fades out under the Composer; on a phone, behind the Composer only.
 export function useComposerFade(atEnd: boolean): ComposerFade {
-  const { composerTop } = useFeedEndClearance();
+  const { composerTop, cardTop } = useFeedEndClearance();
   const wide = useContentWide();
   const depth = useComposerFadeDepth(atEnd);
   const sessionFade = useContext(ComposerFeedFade);
@@ -145,6 +147,7 @@ export function useComposerFade(atEnd: boolean): ComposerFade {
   return composerFade({
     phone: Platform.OS !== 'web' && !wide,
     composerTop,
+    cardTop,
     depth,
     sessionFade,
   });
