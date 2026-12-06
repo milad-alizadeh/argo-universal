@@ -8,13 +8,23 @@ import type {
 
 type AcpUpdate = Extract<FeedEvent, { type: 'feed.acpUpdate' }>;
 
-const isEdit = (row: SessionUpdate): boolean =>
-  row.sessionUpdate === 'tool_call_update' && row.kind === 'edit';
+// Tool kinds that only look; every other kind, a shell command among them, may have changed the Checkout.
+const lookingKinds = new Set([
+  'read',
+  'search',
+  'think',
+  'fetch',
+  'switch_mode',
+]);
 
-const isSettledEditRow = (row: SessionUpdate | undefined): boolean =>
-  row !== undefined && isEdit(row) && row.state === 'settled';
+const mayWrite = (row: SessionUpdate): boolean =>
+  row.sessionUpdate === 'tool_call_update' &&
+  !lookingKinds.has(row.kind ?? 'other');
 
-const settledEdit = (
+const isSettledWriteRow = (row: SessionUpdate | undefined): boolean =>
+  row !== undefined && mayWrite(row) && row.state === 'settled';
+
+const settledWrite = (
   event: AcpUpdate,
   rows: FeedContext['rows'] | undefined,
 ): boolean => {
@@ -22,13 +32,14 @@ const settledEdit = (
 
   if (update.sessionUpdate !== 'tool_call_update') return false;
 
-  return isSettledEditRow(
+  return isSettledWriteRow(
     rows?.[acpToolCallRowId(event.acpSessionId, update.toolCallId)],
   );
 };
 
-export const settledEditRefresh = (
+// The Checkout's totals are read again as soon as a Tool call that may have written it settles, not only when the Turn ends.
+export const settledWriteRefresh = (
   event: AcpUpdate,
   rows: FeedContext['rows'] | undefined,
 ): FeedInternalEvent[] =>
-  settledEdit(event, rows) ? [{ type: 'feed.refreshChanges' }] : [];
+  settledWrite(event, rows) ? [{ type: 'feed.refreshChanges' }] : [];
