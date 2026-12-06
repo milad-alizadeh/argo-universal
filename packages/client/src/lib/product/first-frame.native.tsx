@@ -24,17 +24,23 @@ export function FirstFrame({
   // The handlers change each draw; the frame depends on the file alone.
   const failed = useEffectEvent(onError);
 
+  const made = useEffectEvent((frame: VideoThumbnail) =>
+    onLoad({ width: frame.width, height: frame.height }),
+  );
+
   useEffect(() => {
     const player = createVideoPlayer(uri);
     let current = true;
 
     player
       .generateThumbnailsAsync(0)
-      .then(([made]) => {
+      .then(([thumbnail]) => {
         if (!current) return;
 
-        if (made) setFrame(made);
-        else failed();
+        if (!thumbnail) return failed();
+        setFrame(thumbnail);
+        // An image drawn from a thumbnail reports no load of its own, so the frame counts as drawn once it is made.
+        made(thumbnail);
       })
       .catch(() => {
         if (current) failed();
@@ -54,7 +60,6 @@ export function FirstFrame({
       accessible={false}
       contentFit="cover"
       style={fill}
-      onLoad={() => onLoad({ width: frame.width, height: frame.height })}
       onError={onError}
     />
   );
