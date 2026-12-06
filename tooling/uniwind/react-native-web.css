@@ -390,52 +390,6 @@
   }
 }
 
-/* A horizontal scroll view fades its leading and trailing edges the same way, along its inline scroll. */
-@property --scroll-fade-leading {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@property --scroll-fade-trailing {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-.scroll-fade-inline > * {
-  --scroll-fade-leading: calc(
-    var(--scroll-fade-leading-rest) +
-      (var(--scroll-fade-leading-depth) - var(--scroll-fade-leading-rest)) *
-      var(--scroll-fade-leading-progress, 0)
-  );
-  --scroll-fade-trailing: calc(
-    var(--scroll-fade-trailing-rest) +
-      (var(--scroll-fade-trailing-depth) - var(--scroll-fade-trailing-rest)) *
-      var(--scroll-fade-trailing-progress, 0)
-  );
-  /* A row that scrolls sideways hides its scrollbar, so the whole row fades. */
-  mask-position: left top;
-  mask-size: 100% 100%;
-  mask-image: linear-gradient(
-    to right,
-    transparent var(--scroll-fade-leading-inset),
-    rgb(0 0 0 / 0.15)
-      calc(var(--scroll-fade-leading-inset) + var(--scroll-fade-leading) / 2),
-    black calc(var(--scroll-fade-leading-inset) + var(--scroll-fade-leading)),
-    black
-      calc(
-        100% - var(--scroll-fade-trailing-inset) - var(--scroll-fade-trailing)
-      ),
-    rgb(0 0 0 / 0.15)
-      calc(
-        100% - var(--scroll-fade-trailing-inset) - var(--scroll-fade-trailing) /
-          2
-      ),
-    transparent calc(100% - var(--scroll-fade-trailing-inset))
-  );
-  transition: none;
-}
-
 /* Radix positions a wrapper around native-web Content; tips opened from sheets share their layer. */
 [data-radix-popper-content-wrapper]:has(.popover-content) {
   z-index: 50 !important;

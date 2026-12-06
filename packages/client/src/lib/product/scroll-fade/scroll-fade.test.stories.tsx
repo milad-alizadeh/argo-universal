@@ -3,7 +3,7 @@ import { List } from '@repo/kit/primitives/lists/list';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { View } from 'react-native';
 import { type MockInstance, expect, spyOn, waitFor } from 'storybook/test';
-import { fadedEdges, fadedInlineEdges } from '../../../../mocks/scroll-fade';
+import { fadedEdges } from '../../../../mocks/scroll-fade';
 import { ScrollFadeView } from './scroll-fade';
 import {
   ScrollFadePreview,
@@ -56,37 +56,20 @@ export const NoFadeWhenContentFits: Story = {
   },
 };
 
-export const HorizontalFadesFollowScroll: Story = {
+export const HorizontalRowNeverFades: Story = {
   render: () => <ScrollFadeRowPreview />,
   play: async ({ canvas }) => {
     const row = await canvas.findByTestId('scroll-fade-row');
-    // At rest only the trailing edge hides content.
-    await waitFor(() =>
-      expect(fadedInlineEdges(row)).toEqual({ leading: false, trailing: true }),
-    );
+    await expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+    await expect(getComputedStyle(row).maskImage).toBe('none');
     row.scrollLeft = 40;
-    await waitFor(() =>
-      expect(fadedInlineEdges(row)).toEqual({ leading: true, trailing: true }),
-    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expect(getComputedStyle(row).maskImage).toBe('none');
     row.scrollLeft = row.scrollWidth;
-    await waitFor(() =>
-      expect(fadedInlineEdges(row)).toEqual({ leading: true, trailing: false }),
-    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expect(getComputedStyle(row).maskImage).toBe('none');
     // The row is no taller than its content: the vertical fade's end gap never pads it.
     await expect(row.scrollHeight).toBe(row.clientHeight);
-  },
-};
-
-export const NoHorizontalFadeWhenRowFits: Story = {
-  render: () => <ScrollFadeRowPreview labels={['All']} />,
-  play: async ({ canvas }) => {
-    await canvas.findByText('All');
-    const row = canvas.getByTestId('scroll-fade-row');
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    await expect(fadedInlineEdges(row)).toEqual({
-      leading: false,
-      trailing: false,
-    });
   },
 };
 

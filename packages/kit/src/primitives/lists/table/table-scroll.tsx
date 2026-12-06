@@ -2,7 +2,6 @@ import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import { ScrollFadeView } from '../../../scroll-fade/scroll-fade';
 import { trayClassName } from '../../../tray-surface';
-import { useSpacing } from '../../../use-spacing';
 import { CellContent, columnClass, scrolledColumnStyle } from './table-cell';
 import { HeaderCell } from './table-header';
 import type { TableColumn, TableProps } from './table-props';
@@ -99,13 +98,9 @@ function PinnedCell({ column, row }: CellRowProps): ReactElement {
 
 // Scrolled cells stay in the accessibility tree, including their links and controls.
 function ScrolledColumns(props: ScrollProps): ReactElement {
-  const fade = useSpacing('--spacing-8');
-
   return (
     <ScrollFadeView
       horizontal
-      surfaceClassName="bg-card"
-      depth={{ leading: fade, trailing: fade }}
       className="flex-1"
       contentContainerClassName="pl-4 pr-3"
     >

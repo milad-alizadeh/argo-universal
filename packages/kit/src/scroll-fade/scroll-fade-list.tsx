@@ -92,8 +92,6 @@ interface FadingList<T> {
 const noEdgeFades = {
   top: 'never',
   bottom: 'never',
-  leading: 'never',
-  trailing: 'never',
 } as const;
 
 // The frame's props and the list's own, wired so the fade follows the scroll.
