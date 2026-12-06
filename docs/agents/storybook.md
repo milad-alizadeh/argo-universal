@@ -121,6 +121,16 @@ What to record and how to embed it is in [PR evidence](pr-evidence.md); this sec
 
 Start the dev server, App or Storybook first and wait until the screen you will record has fully loaded: no bundling, splash or loading spinner. Then start recording just before the first action, and stop after the final visible result. Never record dev server start-up or load times; trim them if they slip in. Use the running App when the flow depends on App wiring. Play back each recording to check that it shows the full interaction.
 
-- **iOS Simulator**. Run `xcrun simctl io "$OWNED_UDID" recordVideo /tmp/argo-ios.mp4` for your Simulator. Press Ctrl-C to finish.
-- **Android Emulator**. Run `adb -s "$OWNED_SERIAL" shell screenrecord /sdcard/argo-pr.mp4` for your Emulator. Press Ctrl-C, then run `adb -s "$OWNED_SERIAL" pull /sdcard/argo-pr.mp4 /tmp/argo-android.mp4`.
-- **Desktop**. On macOS, press Shift-Command-5 and select Record Selected Portion. Frame the App, click Record, then use the menu bar Stop button when the flow ends. Save the recording outside the checkout.
+Every clip goes in as a small H.264 MP4, because iPhones cannot play WebM. `tools/pr-clip.sh` makes one with macOS's own `screencapture` and `avconvert`, so there is nothing to install. It fits the clip in 960x540 at 30 fps, about 1 Mbps: a minute of a busy desktop window is about 7 MB and its text stays readable. Keep each clip in a temporary folder outside the checkout, attach only the MP4, and delete the rest.
+
+- **Desktop and web**. Record only the window of the App, Electron or browser you started, never the full screen or a region, which would pick up other apps. Load the screen first, then record the window of that process for as long as the flow takes while you drive it:
+
+  ```sh
+  tools/pr-clip.sh windows <pid>                    # check that it lists exactly one window
+  tools/pr-clip.sh record <pid> /tmp/<name>.mp4 30  # 30 seconds, then compresses
+  ```
+
+  `<pid>` is the process that owns the window: for a headed Playwright browser, the child of your script that `tools/pr-clip.sh windows` lists a window for. The script refuses a process with no window or several. Never use Playwright's `recordVideo` for a PR clip; it writes WebM.
+- **iOS Simulator**. Run `xcrun simctl io "$OWNED_UDID" recordVideo --codec=h264 /tmp/argo-ios.mp4` for your Simulator, and stop it with Ctrl-C or `kill -INT <pid>`.
+- **Android Emulator**. Run `adb -s "$OWNED_SERIAL" shell screenrecord /sdcard/argo-pr.mp4` for your Emulator. Stop it with Ctrl-C, then run `adb -s "$OWNED_SERIAL" pull /sdcard/argo-pr.mp4 /tmp/argo-android.mp4`.
+- **Large phone clips**. A Simulator or Emulator clip is already MP4. When it is over 10 MB, shrink it with `tools/pr-clip.sh compress /tmp/argo-ios.mp4 /tmp/argo-ios-small.mp4` and attach the small one; a portrait phone clip comes out 720 tall.
