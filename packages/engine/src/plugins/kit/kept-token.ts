@@ -200,7 +200,7 @@ export async function keepSignIn(
  * back rather than asking the person to sign in again (ADR-0036: `get` is how a sign-in page decides). A failed read
  * leaves the flow as it was.
  */
-export async function savedSignIn(
+async function savedSignIn(
   accounts: Pick<Argo['accounts'], 'get'>,
   host: string,
 ): Promise<SignedIn | null> {
