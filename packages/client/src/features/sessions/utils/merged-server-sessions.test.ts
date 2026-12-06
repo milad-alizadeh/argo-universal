@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { mergeServerSessions, serverListKey } from './merged-server-sessions';
+import {
+  mergeServerSessions,
+  type ScopedSession,
+  scopeSession,
+  type ServerSessionPages,
+  serverListKey,
+} from './merged-server-sessions';
 
 interface Listed {
   sessionId: string;
   activityAt: number;
+  projectId?: string;
 }
 
 const session = (sessionId: string, activityAt: number): Listed => ({
@@ -11,7 +18,19 @@ const session = (sessionId: string, activityAt: number): Listed => ({
   activityAt,
 });
 
-const ids = (sessions: readonly Listed[]): string[] =>
+// What a Server's source hands the merge: its Sessions, already keyed to it.
+const server = (
+  serverId: string,
+  sessions: Listed[],
+  remoteServerName?: string,
+): ServerSessionPages<ScopedSession<Listed>> => ({
+  serverId,
+  sessions: sessions.map((listed) =>
+    scopeSession(listed, { serverId, remoteServerName }),
+  ),
+});
+
+const ids = (sessions: readonly { sessionId: string }[]): string[] =>
   sessions.map(({ sessionId }) => sessionId);
 
 const originalIds = (
@@ -21,14 +40,8 @@ const originalIds = (
 describe('mergeServerSessions', () => {
   it('lists both Macs’ Sessions together, most recently active first', () => {
     const merged = mergeServerSessions([
-      {
-        serverId: 'macbook',
-        sessions: [session('perf', 90), session('chore', 40)],
-      },
-      {
-        serverId: 'mini',
-        sessions: [session('voice', 70), session('lights', 10)],
-      },
+      server('macbook', [session('perf', 90), session('chore', 40)]),
+      server('mini', [session('voice', 70), session('lights', 10)]),
     ]);
 
     expect(originalIds(merged.sessions)).toEqual([
@@ -41,8 +54,8 @@ describe('mergeServerSessions', () => {
 
   it('names the Server each Session runs on', () => {
     const merged = mergeServerSessions([
-      { serverId: 'macbook', sessions: [session('perf', 90)] },
-      { serverId: 'mini', sessions: [session('voice', 70)] },
+      server('macbook', [session('perf', 90)]),
+      server('mini', [session('voice', 70)]),
     ]);
 
     expect(merged.serverIdOf.get(serverListKey('macbook', 'perf'))).toBe(
@@ -55,18 +68,16 @@ describe('mergeServerSessions', () => {
     const project = { id: 'same-checkout', name: 'argo-universal' };
 
     const merged = mergeServerSessions([
-      {
-        serverId: 'macbook',
-        remoteServerName: 'MacBook Pro',
-        sessions: [
-          { ...session('macbook-session', 90), projectId: project.id },
-        ],
-      },
-      {
-        serverId: 'mini',
-        remoteServerName: 'Mac mini',
-        sessions: [{ ...session('mini-session', 80), projectId: project.id }],
-      },
+      server(
+        'macbook',
+        [{ ...session('macbook-session', 90), projectId: project.id }],
+        'MacBook Pro',
+      ),
+      server(
+        'mini',
+        [{ ...session('mini-session', 80), projectId: project.id }],
+        'Mac mini',
+      ),
     ]);
 
     expect(new Set(merged.sessions.map((row) => row.projectId)).size).toBe(2);
@@ -83,18 +94,9 @@ describe('mergeServerSessions', () => {
 
   it('lists a Server reached twice once and keeps overlapping Session ids distinct', () => {
     const merged = mergeServerSessions([
-      {
-        serverId: 'macbook',
-        sessions: [session('same', 90)],
-      },
-      {
-        serverId: 'mini',
-        sessions: [session('same', 80)],
-      },
-      {
-        serverId: 'mini',
-        sessions: [session('same', 80)],
-      },
+      server('macbook', [session('same', 90)]),
+      server('mini', [session('same', 80)]),
+      server('mini', [session('same', 80)]),
     ]);
 
     expect(merged.sessions).toHaveLength(2);
@@ -105,15 +107,12 @@ describe('mergeServerSessions', () => {
   });
 
   it('keeps older Sessions from a paired Server when another Server’s rows arrive', () => {
-    const mini = {
-      serverId: 'mini',
-      sessions: [session('voice', 70), session('lights', 10)],
-    };
+    const mini = server('mini', [session('voice', 70), session('lights', 10)]);
 
-    const macbook = {
-      serverId: 'macbook',
-      sessions: [session('perf', 90), session('chore', 60)],
-    };
+    const macbook = server('macbook', [
+      session('perf', 90),
+      session('chore', 60),
+    ]);
 
     expect(originalIds(mergeServerSessions([mini]).sessions)).toEqual([
       'voice',
@@ -129,10 +128,17 @@ describe('mergeServerSessions', () => {
 
   it('lists Sessions while another Server has loaded nothing yet', () => {
     const merged = mergeServerSessions([
-      { serverId: 'macbook', sessions: [] },
-      { serverId: 'mini', sessions: [session('voice', 70)] },
+      server('macbook', []),
+      server('mini', [session('voice', 70)]),
     ]);
 
     expect(originalIds(merged.sessions)).toEqual(['voice']);
+  });
+
+  it('hands on the objects the Servers listed, not copies', () => {
+    const macbook = server('macbook', [session('perf', 90)]);
+    const merged = mergeServerSessions([macbook]);
+
+    expect(merged.sessions[0]).toBe(macbook.sessions[0]);
   });
 });

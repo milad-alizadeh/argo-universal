@@ -1,6 +1,7 @@
 import type { AgentServer } from '@repo/contracts';
 import type { QueryProgress, SessionsListPlugins } from '#features/sessions';
 import type { SessionListViewProps } from './session-list-view';
+import type { SessionPages } from './use-session-pages';
 
 export type SessionsSearch = Pick<SessionListViewProps, 'view' | 'query'>;
 
@@ -8,7 +9,8 @@ export type SessionsSearch = Pick<SessionListViewProps, 'view' | 'query'>;
 export interface ServerSessions {
   serverId: string;
   remoteServerName?: string;
-  sessions: SessionListViewProps['sessions'];
+  // Keyed to this Server for the merged list; they keep their objects while other Sessions change.
+  sessions: SessionPages['scoped'];
   progress: QueryProgress;
   // Undefined until the Server lists them; they group its rows.
   projects: SessionListViewProps['projects'] | undefined;

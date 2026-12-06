@@ -110,6 +110,7 @@ function useOpenOnServer(): ServerSessions['onOpen'] {
 
 interface ServerSessionsInput {
   serverId: string;
+  remoteServerName: string | undefined;
   pages: SessionPages;
   rename: RenameSession;
   archive: ArchiveSession;
@@ -134,10 +135,8 @@ function useServerRows({
 }
 
 function useServerSessions(input: ServerSessionsInput): ServerSessions {
-  const { serverId, pages, rename, archive } = input;
+  const { serverId, remoteServerName, pages, rename, archive } = input;
   const rows = useServerRows(input);
-  const { name, serverDevice } = useServerScope();
-  const remoteServerName = serverDevice ? undefined : name;
   const onOpen = useOpenOnServer();
   const { failed, pending } = pages.progress;
 
@@ -146,7 +145,7 @@ function useServerSessions(input: ServerSessionsInput): ServerSessions {
       ...rows,
       serverId,
       remoteServerName,
-      sessions: pages.sessions,
+      sessions: pages.scoped,
       progress: { failed, pending },
       loadMoreFailed: pages.loadMoreFailed,
       isFetchingNextPage: pages.isFetchingNextPage,
@@ -160,7 +159,7 @@ function useServerSessions(input: ServerSessionsInput): ServerSessions {
       rows,
       serverId,
       remoteServerName,
-      pages.sessions,
+      pages.scoped,
       failed,
       pending,
       pages.loadMoreFailed,
@@ -185,10 +184,19 @@ export const ServerSessionsSource = memo(function ServerSessionsSource({
   onSessions,
   onGone,
 }: ServerSessionsSourceProps): React.JSX.Element {
-  const pages = useSessionPages(search);
+  const { name, serverDevice } = useServerScope();
+  const remoteServerName = serverDevice ? undefined : name;
+  const pages = useSessionPages(search, { serverId, remoteServerName });
   const rename = useRenameSession(pages.sessions);
   const archive = useArchiveSession();
-  const sessions = useServerSessions({ serverId, pages, rename, archive });
+
+  const sessions = useServerSessions({
+    serverId,
+    remoteServerName,
+    pages,
+    rename,
+    archive,
+  });
 
   useEffect(() => onSessions(sessions), [sessions, onSessions]);
   useEffect(() => (): void => onGone(serverId), [serverId, onGone]);
