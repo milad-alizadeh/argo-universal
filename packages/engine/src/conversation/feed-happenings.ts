@@ -41,8 +41,10 @@ const happeningOf = (
   return message;
 };
 
-// An Agent message grows while the Agent streams into it. One outside any Turn is written settled at once (ADR-0024);
-// one inside a Turn settles only when the Turn ends, which can be minutes after the Agent finished saying it.
+/*
+ * An Agent message grows while the Agent streams into it. One outside any Turn is written settled at once (ADR-0024);
+ * one inside a Turn settles only when the Turn ends, which can be minutes after the Agent finished saying it.
+ */
 const grows = (row: Row, seen: Tracked): boolean =>
   seen.kind === 'agent' && (seen.turnId === null || row.state === 'open');
 

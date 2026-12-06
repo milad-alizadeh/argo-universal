@@ -18,6 +18,7 @@ const spoken = (work: ConversationWork): string[] =>
 describe('a result said while the Turn runs on', () => {
   it('is read out when the Agent says it, not when its Turn ends', async () => {
     const release = Promise.withResolvers<void>();
+
     const work = await startConversationWork([
       {
         prompt: job,
