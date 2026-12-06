@@ -4,7 +4,24 @@ import { memoryMedia, objectUrls, type MediaStore } from './media-store-core';
 // How much of a video one ranged read asks for: small enough to hold in memory, large enough that the channel's per-request cost is small.
 export const videoPartBytes = 4_194_304;
 
+/*
+ * How much of a video's start is read to draw its first frame when the Server made no poster. A recording written as it
+ * plays, such as WebM, or an MP4 with its index first, shows its first frame within this.
+ */
+export const videoStartBytes = 1_048_576;
+
+const startSuffix = '?start';
+
+// Where the first bytes of the video at `path` are kept, apart from the whole video.
+export const videoStartPath = (path: string): string => `${path}${startSuffix}`;
+
 const partialContent = 206;
+
+const mimeOf = (response: Response): string =>
+  response.headers.get('content-type') ?? unknownMime;
+
+const notOk = (response: Response): Error =>
+  new Error(`The Server answered ${response.status}`);
 
 // `bytes 0-4194303/18874368` names the whole file's length after the slash.
 function totalBytes(response: Response): number {
@@ -32,7 +49,11 @@ export class ChannelMedia {
   private readonly listeners = new Map<string, Set<() => void>>();
 
   public constructor(
-    private readonly read: typeof fetch,
+    // A Server path read as `fetch` reads it, through the channel or over loopback HTTP.
+    private readonly read: (
+      path: string,
+      init?: RequestInit,
+    ) => Promise<Response>,
     private readonly store: MediaStore = memoryMedia(objectUrls).store(''),
   ) {}
 
@@ -121,15 +142,33 @@ export class ChannelMedia {
   }
 
   private async fetchAndKeep(path: string, signal: AbortSignal): Promise<void> {
+    if (path.endsWith(startSuffix)) return this.fetchStartAndKeep(path, signal);
+
     if (this.inParts.has(path) && this.store.keepParts)
       return this.fetchPartsAndKeep(path, signal, this.store.keepParts);
     const response = await this.read(path, { signal });
 
-    if (!response.ok) throw new Error(`The Server answered ${response.status}`);
-    const mime = response.headers.get('content-type') ?? unknownMime;
+    if (!response.ok) throw notOk(response);
+    const mime = mimeOf(response);
     const bytes = new Uint8Array(await response.arrayBuffer());
 
     await this.store.keep(path, bytes, mime);
+  }
+
+  // One range from the start; a Server that ignores ranges sends the whole file, and only its start is read.
+  private async fetchStartAndKeep(
+    path: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const response = await this.read(path.slice(0, -startSuffix.length), {
+      signal,
+      headers: { range: `bytes=0-${videoStartBytes - 1}` },
+    });
+
+    if (!response.ok) throw notOk(response);
+    const mime = mimeOf(response);
+
+    await this.store.keep(path, await firstBytes(response), mime);
   }
 
   // The first part says the file's length and type. Each later part is asked for once the store has the one before, so one part at a time is held in memory.
@@ -176,8 +215,27 @@ export class ChannelMedia {
       headers: { range: rangeOf(start) },
     });
 
-    if (!response.ok) throw new Error(`The Server answered ${response.status}`);
+    if (!response.ok) throw notOk(response);
 
     return response;
   }
+}
+
+// At most `videoStartBytes` of the body; the rest is not read.
+async function firstBytes(response: Response): Promise<Uint8Array> {
+  const reader = response.body?.getReader();
+  const bytes = new Uint8Array(videoStartBytes);
+  let length = 0;
+
+  for (let read = await reader?.read(); read && !read.done;) {
+    const part = read.value.subarray(0, videoStartBytes - length);
+
+    bytes.set(part, length);
+    length += part.length;
+    read = length < videoStartBytes ? await reader?.read() : undefined;
+  }
+
+  await reader?.cancel();
+
+  return bytes.slice(0, length);
 }

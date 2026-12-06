@@ -23,6 +23,8 @@ export interface FeedMedia {
   useHostedPreview: (href: string | undefined) => HostedPreview | undefined;
   // Where an image Blob draws from, or null after a failed read.
   useImageSource: (blob: BlobRef | undefined) => string | null;
+  // Where a video's first frame is drawn from when the Server made no poster, or null after a failed read.
+  useVideoStart: (blob: BlobRef | undefined) => string | null;
   // Where a video Blob plays from; only an opened player asks, so only it starts a paired Server's read.
   useVideoUri: (blob: BlobRef | undefined) => string;
 }
@@ -38,6 +40,7 @@ const nothingKnown: FeedMedia = {
   useMessageImage: () => null,
   useHostedPreview: notKnown,
   useImageSource: noUri,
+  useVideoStart: noUri,
   useVideoUri: noUri,
 };
 

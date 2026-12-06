@@ -3,7 +3,12 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { View } from 'react-native';
 import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test';
-import { storyPosterUri } from '../feed-media/feed-media.mocks';
+import { FeedMediaContext } from '../../hooks/feed-media-context';
+import {
+  storyClipUri,
+  storyFeedMediaWithoutPoster,
+  storyPosterUri,
+} from '../feed-media/feed-media.mocks';
 import { AgentMessage } from './agent-message';
 import { imageAnswer, mediaAnswer } from './agent-message-fixtures';
 
@@ -63,6 +68,46 @@ export const NothingPlaysAtRest: Story = {
     ).toBeVisible();
     await expect(players(canvasElement.ownerDocument)).toBe(0);
     await thumbnailsInside(canvasElement);
+  },
+};
+
+// Every video draws as one 16:9 card 120 pt high, larger than an image tile.
+export const VideoCardSize: Story = {
+  play: async ({ canvas }: PlayContext): Promise<void> => {
+    await settleLayout(layoutWidths.phone);
+
+    for (const name of [recording, hosted]) {
+      const box = canvas.getByRole('button', { name }).getBoundingClientRect();
+
+      await expect(box.height).toBeCloseTo(120);
+      await expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
+    }
+  },
+};
+
+// A Server that could make no poster: the recording's own first frame draws, from a muted video that never plays.
+export const FirstFrameWithoutPoster: Story = {
+  decorators: [
+    (Story): React.JSX.Element => (
+      <FeedMediaContext value={storyFeedMediaWithoutPoster}>
+        <Story />
+      </FeedMediaContext>
+    ),
+  ],
+  play: async ({ canvas }: PlayContext): Promise<void> => {
+    const card = canvas.getByRole('button', { name: recording });
+    const frame = card.querySelector('video');
+
+    await expect(frame).toHaveAttribute('src', storyClipUri);
+    await expect(frame).toHaveAttribute('preload', 'metadata');
+    await expect(frame?.muted).toBe(true);
+    await expect(frame?.autoplay).toBe(false);
+    await waitFor(() => expect(frame?.readyState).toBeGreaterThanOrEqual(2), {
+      timeout: 10_000,
+    });
+    await expect(frame?.paused).toBe(true);
+    await expect(within(card).queryByText('Unavailable')).toBeNull();
+    await expect(card).toBeEnabled();
   },
 };
 

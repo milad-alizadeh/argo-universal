@@ -89,5 +89,12 @@ export const storyFeedMedia: FeedMedia = {
       ? { title: 'Designing for the Dynamic Island', image: storyPosterBlob }
       : {},
   useImageSource: storyImageUri,
+  useVideoStart: (blob) => (blob ? storyClipUri : ''),
   useVideoUri: (blob) => (blob ? storyClipUri : ''),
+};
+
+// The same, from a Server that could make no poster, so each video draws its own first frame.
+export const storyFeedMediaWithoutPoster: FeedMedia = {
+  ...storyFeedMedia,
+  useVideoPoster: (blob) => (blob ? null : undefined),
 };
