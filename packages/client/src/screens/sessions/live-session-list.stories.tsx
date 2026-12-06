@@ -31,7 +31,13 @@ export const BothMacsInOneList: Story = {
   render: () => <TwoServers view={{ group: 'none', status: 'active' }} />,
 };
 
-function ServerNeedsAttention(): ReactElement {
+type Attention = 'none' | 'paired' | 'every';
+
+function LongServerName({
+  attention,
+}: {
+  attention: Attention;
+}): ReactElement {
   const [fixture] = useState(twoServerFixture);
 
   return (
@@ -39,11 +45,22 @@ function ServerNeedsAttention(): ReactElement {
       fixture={fixture}
       pairedPhone
       pairedServerName={longPairedServerName}
-      pairedServerNeedsAttention
+      pairedServerNeedsAttention={attention === 'paired'}
+      everyServerNeedsAttention={attention === 'every'}
     />
   );
 }
 
+// On a phone, a paired Server's long name ends in an ellipsis inside its tab.
+export const LongPairedServerName: Story = {
+  render: () => <LongServerName attention="none" />,
+};
+
 export const PairedServerNeedsAttention: Story = {
-  render: () => <ServerNeedsAttention />,
+  render: () => <LongServerName attention="paired" />,
+};
+
+// Both Servers carry an attention dot; each dot stays in the strip and the long name still truncates.
+export const EveryServerNeedsAttention: Story = {
+  render: () => <LongServerName attention="every" />,
 };
