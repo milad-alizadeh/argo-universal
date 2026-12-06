@@ -1,3 +1,4 @@
+import type { SimulatorFrame } from '@repo/contracts';
 import { expect, it } from 'vitest';
 import { decoderPage, frameScript } from './native-decoder-page';
 
@@ -6,7 +7,7 @@ const sps = [0, 0, 1, 0x67, 0x64, 0x00, 0x28];
 const base64 = (bytes: number[]): string =>
   Buffer.from(bytes).toString('base64');
 
-const frame = (keyframe: boolean, bytes: number[]) => ({
+const frame = (keyframe: boolean, bytes: number[]): SimulatorFrame => ({
   width: 1206,
   height: 2622,
   keyframe,

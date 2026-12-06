@@ -20,6 +20,7 @@ import {
   type SessionSimulator,
   type SimulatorScreenProps,
 } from '#features/sessions';
+import { useDeviceTyping } from './use-device-typing';
 
 // Until the Server answers, nothing in the Checkout can open in a Simulator, so no toggle shows.
 const unavailable: SimulatorStatus = {
@@ -182,22 +183,6 @@ function useScreen(
       }}
     />
   );
-}
-
-// What the person types goes to the device's keyboard; typing takes input like a tap does.
-function useDeviceTyping(
-  sessionId: string,
-  inputReady: boolean,
-): Pick<SessionSimulator, 'onType'> & { error: { message: string } | null } {
-  const type = useMutation(useTRPC().simulator.type.mutationOptions());
-  const { mutate: typeText } = type;
-
-  return {
-    onType: (text) => {
-      if (inputReady) typeText({ sessionId, text });
-    },
-    error: type.error,
-  };
 }
 
 // The chrome never changes for a device, so it is read once. A failed read draws the plain frame.

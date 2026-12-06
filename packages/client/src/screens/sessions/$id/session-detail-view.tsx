@@ -18,7 +18,6 @@ import {
   type SessionHeaderProps,
   type SessionPanels,
   SimulatorPhoneView,
-  SimulatorView,
   type TerminalSignInProps,
 } from '#features/sessions';
 import { ComposerCover } from '#lib/product/composer-cover';

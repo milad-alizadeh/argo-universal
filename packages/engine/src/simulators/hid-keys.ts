@@ -12,37 +12,41 @@ const digitOne = 30;
 
 const digitZero = 39;
 
-const plain: Record<string, number> = {
-  '\n': 40,
-  '\b': 42,
-  '\t': 43,
-  ' ': 44,
-  '-': 45,
-  '=': 46,
-  '[': 47,
-  ']': 48,
-  '\\': 49,
-  ';': 51,
-  "'": 52,
-  '`': 53,
-  ',': 54,
-  '.': 55,
-  '/': 56,
-};
+const plain = new Map(
+  Object.entries({
+    '\n': 40,
+    '\b': 42,
+    '\t': 43,
+    ' ': 44,
+    '-': 45,
+    '=': 46,
+    '[': 47,
+    ']': 48,
+    '\\': 49,
+    ';': 51,
+    "'": 52,
+    '`': 53,
+    ',': 54,
+    '.': 55,
+    '/': 56,
+  }),
+);
 
-const shifted: Record<string, number> = {
-  _: 45,
-  '+': 46,
-  '{': 47,
-  '}': 48,
-  '|': 49,
-  ':': 51,
-  '"': 52,
-  '~': 53,
-  '<': 54,
-  '>': 55,
-  '?': 56,
-};
+const shifted = new Map(
+  Object.entries({
+    _: 45,
+    '+': 46,
+    '{': 47,
+    '}': 48,
+    '|': 49,
+    ':': 51,
+    '"': 52,
+    '~': 53,
+    '<': 54,
+    '>': 55,
+    '?': 56,
+  }),
+);
 
 const shiftedDigits = '!@#$%^&*(';
 
@@ -64,11 +68,11 @@ function keystrokeOf(char: string): Keystroke | undefined {
 
   if (digit >= 0) return { keycode: digitOne + digit, shift: true };
 
-  const bare = plain[char];
+  const bare = plain.get(char);
 
   if (bare !== undefined) return { keycode: bare, shift: false };
 
-  const upper = shifted[char];
+  const upper = shifted.get(char);
 
   return upper === undefined ? undefined : { keycode: upper, shift: true };
 }

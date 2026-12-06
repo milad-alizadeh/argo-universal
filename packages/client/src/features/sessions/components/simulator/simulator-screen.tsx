@@ -28,93 +28,6 @@ const secureOrigin = 'https://argo.invalid';
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 
-/*
- * The phone's live picture: a web view decodes the device's H264 into a canvas (ADR-0070 has no native decoder), laid out
- * at the device's own ratio, centred in the space it has. A press and release over it become a tap or one swipe.
- */
-export function SimulatorScreen({
-  listen,
-  onTap,
-  onSwipe,
-}: SimulatorScreenProps): ReactElement {
-  const web = useRef<ComponentRef<typeof WebView>>(null);
-  const press = useRef<Press>(null);
-  const [ready, setReady] = useState(false);
-  const [room, setRoom] = useState<Size>();
-  const [device, setDevice] = useState<Size>();
-  const source = useMemo(
-    () => ({ html: decoderPage(), baseUrl: secureOrigin }),
-    [],
-  );
-
-  useEffect(() => {
-    if (!ready) return;
-
-    return listen((frame) => {
-      setDevice((known) =>
-        known?.width === frame.width && known.height === frame.height
-          ? known
-          : { width: frame.width, height: frame.height },
-      );
-      web.current?.injectJavaScript(frameScript(frame));
-    });
-  }, [ready, listen]);
-
-  const fitted = fit(room, device);
-
-  const pointOf = (event: GestureResponderEvent): ScreenPoint => ({
-    x: clamp(event.nativeEvent.locationX / fitted.width),
-    y: clamp(event.nativeEvent.locationY / fitted.height),
-  });
-
-  return (
-    <View
-      className="flex-1 items-center justify-center bg-scrim"
-      onLayout={(event: LayoutChangeEvent) => setRoom(event.nativeEvent.layout)}
-    >
-      <View
-        accessibilityLabel="Simulator screen"
-        style={fitted}
-        onStartShouldSetResponder={() => true}
-        onResponderGrant={(event) => {
-          press.current = {
-            from: pointOf(event),
-            at: event.nativeEvent.timestamp,
-          };
-        }}
-        onResponderRelease={(event) => {
-          const start = press.current;
-          press.current = null;
-
-          if (!start) return;
-
-          const gesture = gestureOf(
-            start.from,
-            pointOf(event),
-            event.nativeEvent.timestamp - start.at,
-          );
-
-          if (gesture.kind === 'tap') onTap(gesture.at);
-          else onSwipe(gesture.from, gesture.to, gesture.durationMs);
-        }}
-      >
-        <WebView
-          ref={web}
-          source={source}
-          originWhitelist={['*']}
-          pointerEvents="none"
-          scrollEnabled={false}
-          bounces={false}
-          style={{ backgroundColor: 'black' }}
-          onLoadEnd={() => setReady(true)}
-          onContentProcessDidTerminate={() => setReady(false)}
-          onRenderProcessGone={() => setReady(false)}
-        />
-      </View>
-    </View>
-  );
-}
-
 // The largest box of the device's ratio that fits the room; the room itself until a frame names the ratio.
 function fit(room: Size | undefined, device: Size | undefined): Size {
   if (!room) return { width: 1, height: 1 };
@@ -127,4 +40,121 @@ function fit(room: Size | undefined, device: Size | undefined): Size {
   );
 
   return { width: device.width * scale, height: device.height * scale };
+}
+
+interface DecodedFrames {
+  web: React.RefObject<ComponentRef<typeof WebView> | null>;
+  device: Size | undefined;
+  loaded: () => void;
+  lost: () => void;
+}
+
+// Frames go into the page once it has loaded, and again after the system ends its process. The device's size is the latest frame's.
+function useDecodedFrames(
+  listen: SimulatorScreenProps['listen'],
+): DecodedFrames {
+  const web = useRef<ComponentRef<typeof WebView>>(null);
+  const [ready, setReady] = useState(false);
+  const [device, setDevice] = useState<Size>();
+
+  useEffect(() => {
+    if (!ready) return;
+
+    return listen((frame) => {
+      setDevice((known) =>
+        known?.width === frame.width && known.height === frame.height
+          ? known
+          : { width: frame.width, height: frame.height },
+      );
+
+      web.current?.injectJavaScript(frameScript(frame));
+    });
+  }, [ready, listen]);
+
+  return {
+    web,
+    device,
+    loaded: () => setReady(true),
+    lost: () => setReady(false),
+  };
+}
+
+// A press and release over the picture, as fractions of its box.
+function usePress(
+  fitted: Size,
+  { onTap, onSwipe }: Pick<SimulatorScreenProps, 'onTap' | 'onSwipe'>,
+): Pick<
+  React.ComponentProps<typeof View>,
+  'onStartShouldSetResponder' | 'onResponderGrant' | 'onResponderRelease'
+> {
+  const press = useRef<Press>(null);
+
+  const pointOf = (event: GestureResponderEvent): ScreenPoint => ({
+    x: clamp(event.nativeEvent.locationX / fitted.width),
+    y: clamp(event.nativeEvent.locationY / fitted.height),
+  });
+
+  return {
+    onStartShouldSetResponder: () => true,
+    onResponderGrant: (event) => {
+      press.current = { from: pointOf(event), at: event.nativeEvent.timestamp };
+    },
+    onResponderRelease: (event) => {
+      const start = press.current;
+      press.current = null;
+
+      if (!start) return;
+
+      const gesture = gestureOf(
+        start.from,
+        pointOf(event),
+        event.nativeEvent.timestamp - start.at,
+      );
+
+      if (gesture.kind === 'tap') onTap(gesture.at);
+      else onSwipe(gesture.from, gesture.to, gesture.durationMs);
+    },
+  };
+}
+
+/*
+ * The phone's live picture: a web view decodes the device's H264 into a canvas (ADR-0070 has no native decoder), laid out
+ * at the device's own ratio, centred in the space it has. A press and release over it become a tap or one swipe.
+ */
+export function SimulatorScreen({
+  listen,
+  onTap,
+  onSwipe,
+}: SimulatorScreenProps): ReactElement {
+  const [room, setRoom] = useState<Size>();
+  const { web, device, loaded, lost } = useDecodedFrames(listen);
+  const fitted = fit(room, device);
+  const press = usePress(fitted, { onTap, onSwipe });
+
+  const source = useMemo(
+    () => ({ html: decoderPage(), baseUrl: secureOrigin }),
+    [],
+  );
+
+  return (
+    <View
+      className="flex-1 items-center justify-center bg-scrim"
+      onLayout={(event: LayoutChangeEvent) => setRoom(event.nativeEvent.layout)}
+    >
+      <View accessibilityLabel="Simulator screen" style={fitted} {...press}>
+        <WebView
+          ref={web}
+          source={source}
+          originWhitelist={['*']}
+          pointerEvents="none"
+          scrollEnabled={false}
+          bounces={false}
+          style={{ backgroundColor: 'black' }}
+          onLoadEnd={loaded}
+          onContentProcessDidTerminate={lost}
+          onRenderProcessGone={lost}
+        />
+      </View>
+    </View>
+  );
 }

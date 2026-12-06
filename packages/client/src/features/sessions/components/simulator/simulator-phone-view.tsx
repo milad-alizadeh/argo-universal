@@ -93,6 +93,30 @@ function Controls({
   );
 }
 
+const floatingGap = 12;
+
+// The buttons over the picture's foot, above the home indicator and the keyboard.
+function Floating({
+  simulator,
+  lift,
+  onKeyboard,
+}: {
+  simulator: SessionSimulator;
+  lift: number;
+  onKeyboard: () => void;
+}): ReactElement {
+  const { bottom } = useSafeAreaInsets();
+
+  return (
+    <View
+      className="absolute inset-x-0"
+      style={{ bottom: Math.max(bottom, lift) + floatingGap }}
+    >
+      <Controls simulator={simulator} onKeyboard={onKeyboard} />
+    </View>
+  );
+}
+
 /*
  * The Simulator on a phone, full screen as a remote screen is: a bar with the device and who holds input, the device's picture
  * edge to edge below it, and the control and keyboard buttons floating over its foot. Close hands input back and leaves;
@@ -109,7 +133,7 @@ export function SimulatorPhoneView({
 }): ReactElement {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const keyboardHeight = useKeyboardHeight();
-  const { top, bottom } = useSafeAreaInsets();
+  const { top } = useSafeAreaInsets();
   const { status } = simulator;
   const open = status.devices.find(({ udid }) => udid === status.selected);
 
@@ -137,15 +161,11 @@ export function SimulatorPhoneView({
         <SimulatorStage simulator={simulator} compact />
       </View>
       {isLive(simulator) && (
-        <View
-          className="absolute inset-x-0"
-          style={{ bottom: Math.max(bottom, keyboardHeight) + 12 }}
-        >
-          <Controls
-            simulator={simulator}
-            onKeyboard={() => input.current?.focus()}
-          />
-        </View>
+        <Floating
+          simulator={simulator}
+          lift={keyboardHeight}
+          onKeyboard={() => input.current?.focus()}
+        />
       )}
       <KeyboardInput input={input} onType={simulator.onType} />
     </View>

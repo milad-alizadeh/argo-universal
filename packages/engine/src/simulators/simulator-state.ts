@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import type {
   SimulatorControl,
+  SimulatorFrame,
+  SimulatorInputResult,
   SimulatorDevice,
   SimulatorPhase,
   SimulatorStatus,
@@ -173,4 +175,40 @@ export function deviceToOpen(
   if (!chosen) throw refusal('This Mac has no iOS Simulator devices.');
 
   return chosen.udid;
+}
+
+interface InputSource {
+  state: CheckoutSimulator;
+  actor: SimulatorControl;
+  takeInput: () => void;
+}
+
+// Input to the open device. The Agent's is refused while a person holds input; a person's takes it.
+export async function sendInput(
+  { state, actor, takeInput }: InputSource,
+  send: (link: DeviceConnection) => Promise<void>,
+): Promise<SimulatorInputResult> {
+  if (actor === 'agent' && state.control === 'person')
+    return { accepted: false, control: 'person' };
+
+  const link = state.connection;
+
+  if (!link) throw refusal('The Simulator is not open.');
+
+  if (actor === 'person') takeInput();
+
+  await send(link);
+
+  return { accepted: true, control: state.control };
+}
+
+// Video for one viewer: the link's frames as the App takes them, nothing while no link is open.
+export async function* framesOf(
+  link: DeviceConnection | undefined,
+  signal: AbortSignal,
+): AsyncGenerator<SimulatorFrame> {
+  if (!link) return;
+
+  for await (const { keyframe, data } of link.frames(signal))
+    yield { ...link.size, keyframe, data: toBase64(data) };
 }
