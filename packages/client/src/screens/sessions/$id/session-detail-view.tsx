@@ -84,7 +84,7 @@ function failureToast(props: SessionDetailViewProps): ErrorToast | undefined {
 }
 
 // What the header draws of an open Session. It leaves out the Feed, which changes with each chunk of a reply, but for whether the Feed opens at its start.
-export type OpenHeaderPage = { state: 'open' } & Pick<
+type OpenHeaderPage = { state: 'open' } & Pick<
   OpenSessionViewProps,
   | 'header'
   | 'runs'

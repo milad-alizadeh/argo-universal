@@ -247,7 +247,7 @@ const withPluginActions = (
     : props;
 
 // The Session the header belongs to, and the Workbench cards its actions toggle.
-export interface HeaderCards {
+interface HeaderCards {
   sessionId: string;
   cards: WorkbenchCards;
 }

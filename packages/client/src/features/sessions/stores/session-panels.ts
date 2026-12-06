@@ -157,7 +157,7 @@ export const useSessionPanelState = (sessionId?: string): SessionPanelState =>
  * The tabs the Session offers as one array until they differ. The page builds the offer again with each render, and a
  * new array each time would make new panels, and redraw whatever holds them, with each chunk of a streaming reply.
  */
-export function useOfferedTabs(offered: readonly string[]): readonly string[] {
+function useOfferedTabs(offered: readonly string[]): readonly string[] {
   // A tab key holds no NUL, so the offer joined by it names the offer.
   const key = offered.join('\0');
 
@@ -189,7 +189,7 @@ export function useSessionPanels(
   return useOfferedPanels(useSessionPanelState(sessionId), offered);
 }
 
-export function sessionPanelActions(
+function sessionPanelActions(
   [remembered, setState]: SessionPanelState,
   offered: readonly string[],
 ): SessionPanels {
