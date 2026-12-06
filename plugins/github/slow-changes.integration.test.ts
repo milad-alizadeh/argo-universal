@@ -12,8 +12,13 @@ const slow = 30_000;
 
 const wait = 10_000;
 
-// Holds every GitHub call until the returned function lets them through.
-function stallGitHub(run: Journey): () => void {
+/*
+ * Holds every GitHub call until the returned function lets them through. It first lets the reads in flight land: one
+ * that reached GitHub after the stall would hold `tick`'s settle open until the test's own timeout.
+ */
+async function stallGitHub(run: Journey): Promise<() => void> {
+  await run.test.settled();
+
   const { promise, resolve } = Promise.withResolvers<void>();
 
   run.github.stall.until = promise;
@@ -37,7 +42,7 @@ it(
       .poll(() => changesOf(run), { timeout: wait })
       .toMatchObject([{ title: 'First' }]);
 
-    const answer = stallGitHub(run);
+    const answer = await stallGitHub(run);
 
     changePull(run, 1, { title: 'Renamed' });
     await tick(run);
@@ -61,7 +66,7 @@ it(
     await attach(run, '#12');
     await restart(run);
 
-    const answer = stallGitHub(run);
+    const answer = await stallGitHub(run);
 
     changePull(run, 12, { title: 'Renamed' });
 
