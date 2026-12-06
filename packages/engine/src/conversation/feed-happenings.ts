@@ -43,7 +43,8 @@ const happeningOf = (
 
 // An Agent message grows while the Agent streams into it. One outside any Turn is written settled at once (ADR-0024);
 // one inside a Turn settles only when the Turn ends, which can be minutes after the Agent finished saying it.
-const grows = (seen: Tracked): boolean => seen.kind === 'agent';
+const grows = (row: Row, seen: Tracked): boolean =>
+  seen.kind === 'agent' && (seen.turnId === null || row.state === 'open');
 
 /*
  * Reads a Session's Feed changes as the words the voice cares about: an Agent message and a Prompt the person typed.
@@ -100,7 +101,7 @@ export class FeedHappenings {
   }
 
   private taken(row: Row, seen: Tracked): SessionHappening[] {
-    if (grows(seen)) return this.hold(row.id);
+    if (grows(row, seen)) return this.hold(row.id);
 
     return row.state === 'settled' ? this.settle(row.id) : [];
   }
