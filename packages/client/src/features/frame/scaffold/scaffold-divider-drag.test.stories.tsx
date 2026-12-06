@@ -69,6 +69,17 @@ async function waitForZeroWidth(canvas: Canvas, testId: string): Promise<void> {
   );
 }
 
+// A closed Inspector keeps its open width for its next slide in: it waits hidden past the window's edge.
+async function waitForClosedInspector(canvas: Canvas): Promise<void> {
+  await waitFor(async () => {
+    const inspector = canvas.getByTestId(inspectorId);
+    await expect(inspector).not.toBeVisible();
+    await expect(inspector.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      window.innerWidth,
+    );
+  });
+}
+
 export const DragToCollapseExpandAndReopen: ScaffoldStory = {
   play: controlledPlay(async (context, controlled) => {
     const { canvas } = context;
@@ -98,7 +109,7 @@ export const DragToCollapseExpandAndReopen: ScaffoldStory = {
     await expect(
       canvas.getByRole('button', { name: moreActionsLabel }),
     ).toBeVisible();
-    await waitForZeroWidth(canvas, inspectorId);
+    await waitForClosedInspector(canvas);
   }),
 };
 
@@ -113,7 +124,7 @@ export const ReopeningTheInspectorRestoresItsDraggedWidth: ScaffoldStory = {
     const inspector = canvas.getByTestId(inspectorId);
     const width = inspector.getBoundingClientRect().width;
     await pressInspectorButton(context, controlled, 'closed');
-    await waitForZeroWidth(canvas, inspectorId);
+    await waitForClosedInspector(canvas);
     await controlled.render({ inspectorState: 'open' });
     await waitFor(() =>
       expect(inspector.getBoundingClientRect().width).toBe(width),

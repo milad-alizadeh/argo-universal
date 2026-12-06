@@ -4,7 +4,6 @@ import { Platform, ScrollView, View, type ViewProps } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { bandWorkbench } from '#lib/product/window-band';
 import { useStableContentWidth } from '../components/frame-pane/stable-content-width';
-import type { ViewElement } from '../hooks/frame-slide-types';
 import { useFrameSlide } from '../hooks/use-frame-offset';
 import type { PartReads, ScaffoldLayout } from './use-scaffold-layout';
 
@@ -14,9 +13,7 @@ type WorkbenchLayoutReads = Pick<ScaffoldLayout, WorkbenchLayout>;
 
 // Cards keep their Slot and mounted tree as the width budget changes their placement.
 export function ScaffoldWorkbench(
-  parts: PartReads<'band', WorkbenchLayout> & {
-    onCardBody?: (node: ViewElement | null) => void;
-  },
+  parts: PartReads<'band', WorkbenchLayout>,
 ): ReactElement | null {
   const { scaffold, layout } = parts;
   const workbench = bandWorkbench(scaffold.band);
@@ -26,10 +23,7 @@ export function ScaffoldWorkbench(
   if (Platform.OS === 'web') {
     return (
       <View className="flex-1" {...visibilityProps(layout.workbench.width > 0)}>
-        <WorkbenchScroll
-          onCardBody={parts.onCardBody}
-          panelWidth={layout.workbench.width}
-        >
+        <WorkbenchScroll panelWidth={layout.workbench.width}>
           {workbench}
         </WorkbenchScroll>
       </View>
@@ -118,12 +112,10 @@ const scrollProps = {
  * cards reach, and shrinks to it once they reach further.
  */
 function WorkbenchScroll({
-  onCardBody,
   panelWidth,
   children,
 }: {
   children: ReactNode;
-  onCardBody?: (node: ViewElement | null) => void;
   panelWidth?: number;
 }): ReactElement {
   // The iPad panel can cover the Feed. Give its text an opaque backing.
@@ -133,12 +125,9 @@ function WorkbenchScroll({
   return (
     <View pointerEvents="auto" className="max-h-full">
       <Surface kind={material} fill={Platform.OS === 'web'}>
+        {/* A hidden panel keeps its last width and stays opaque: the Inspector's edge, not a fade, hides it. */}
         <View
-          ref={onCardBody}
-          style={{
-            width: panelWidth === undefined ? undefined : width,
-            opacity: Number(panelWidth !== 0),
-          }}
+          style={{ width: panelWidth === undefined ? undefined : width }}
           className="min-h-0 shrink overflow-hidden rounded-2xl"
         >
           <ScrollView {...scrollProps}>{children}</ScrollView>
