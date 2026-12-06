@@ -34,8 +34,8 @@ it('lists comparison branches for a Session through an Operation', async () => {
     }),
   ).toEqual({
     branches: [
-      { name: 'feature', ref: 'refs/heads/feature' },
       { name: 'main', ref: 'refs/heads/main' },
+      { name: 'feature', ref: 'refs/heads/feature' },
       { name: 'review', ref: 'refs/heads/review' },
     ],
   });

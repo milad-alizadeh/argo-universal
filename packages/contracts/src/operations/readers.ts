@@ -111,7 +111,7 @@ export const readerOperations = {
     label: 'List Session branches',
     icon: 'branch',
     description:
-      'List the branches a Session Checkout can be compared against, with their full Git refs: main, the pull request base and the Session branch with their upstreams, then recent live branches.',
+      'List the live branches a Session Checkout can be compared against, with their full Git refs.',
     params: SessionBranchesInput,
     result: SessionBranchesOutput,
     tier: 'read',
