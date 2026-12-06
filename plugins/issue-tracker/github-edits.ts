@@ -14,13 +14,13 @@ import {
   labelOverGraphql,
   listOverGraphql,
   statusOverGraphql,
+  type Located,
+  type Target,
 } from './github-edits-graphql';
 import { labelColor, type IssueLabel, type IssueStatus } from './github-issues';
 import { isObject, nonEmpty, pick, type Json } from './json';
 
 type Fetch = Argo['fetch'];
-
-type Target = { repository: string; projectId: string };
 
 // What a person can put on an Issue: the repository's labels, in GitHub's colours, and the people it can be assigned to.
 export type Choices = { labels: IssueLabel[]; assignees: string[] };
@@ -120,8 +120,6 @@ const states = {
   open: { state: 'open', state_reason: 'reopened' },
   closed: { state: 'closed', state_reason: 'completed' },
 } as const;
-
-type Located = Target & { number: number };
 
 // One call of an edit: the REST call, and the same call through GraphQL for while REST's limit is spent.
 type Step = { rest: GitHubRequest; graphql: () => Promise<void> };

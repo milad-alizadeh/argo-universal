@@ -33,8 +33,12 @@ const coreSpent = (): Awaited<ReturnType<Fetch>> => {
 };
 
 // What GitHub's GraphQL answers each read the edits make; mutations answer an empty object.
-const graphqlAnswer = ({ query }: Asked): JsonObject => {
-  if (query.includes('mutation')) return { data: { done: { ok: true } } };
+const graphqlAnswer = (
+  { query }: Asked,
+  { labelMissing }: Options,
+): JsonObject => {
+  if (query.includes('mutation'))
+    return { data: { done: { label: { id: 'L_new' } } } };
 
   if (query.includes('(first: 100'))
     return {
@@ -57,17 +61,21 @@ const graphqlAnswer = ({ query }: Asked): JsonObject => {
       repository: {
         id: 'R_1',
         issue: { id: 'I_7' },
-        label: { id: 'L_bug' },
+        label: labelMissing ? null : { id: 'L_bug' },
       },
       user: { id: 'U_ada' },
     },
   };
 };
 
-function restSpentTracker(): {
+type Options = { labelMissing?: boolean };
+
+type Spent = {
   asked: Asked[];
   tracker: ReturnType<typeof createGitHubTracker>;
-} {
+};
+
+function restSpentTracker(options: Options = {}): Spent {
   const asked: Asked[] = [];
 
   const fetch: Fetch = (url, init) => {
@@ -77,7 +85,7 @@ function restSpentTracker(): {
 
     asked.push(body);
 
-    return Promise.resolve(reply(200, graphqlAnswer(body)));
+    return Promise.resolve(reply(200, graphqlAnswer(body, options)));
   };
 
   const tracker = createGitHubTracker(fetch, {
@@ -89,9 +97,11 @@ function restSpentTracker(): {
 }
 
 const mutationsOf = (asked: Asked[]): string[] =>
-  asked
-    .map(({ query }) => /mutation[^{]*\{\s*done:\s*(\w+)/.exec(query)?.[1])
-    .filter((name) => name !== undefined);
+  asked.flatMap(({ query }) => {
+    const name = /mutation[^{]*\{\s*done:\s*(\w+)/.exec(query)?.[1];
+
+    return name === undefined ? [] : [name];
+  });
 
 it('reads the labels and assignable people through GraphQL while the REST limit is spent', async () => {
   const { tracker } = restSpentTracker();
@@ -123,6 +133,14 @@ it.each([
     expect(mutationsOf(asked)).toEqual(expected);
   },
 );
+
+it('makes a label the repository lacks before putting it on, as REST does, while the REST limit is spent', async () => {
+  const { asked, tracker } = restSpentTracker({ labelMissing: true });
+
+  await tracker.edit(7, { kind: 'label', name: 'new', on: true });
+
+  expect(mutationsOf(asked)).toEqual(['createLabel', 'addLabelsToLabelable']);
+});
 
 it('closes an Issue as completed through GraphQL, as the REST edit does', async () => {
   const { asked, tracker } = restSpentTracker();

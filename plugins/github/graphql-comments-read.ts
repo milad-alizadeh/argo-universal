@@ -1,5 +1,5 @@
 import type { GraphqlRead } from './graphql-reads';
-import { isObject, valueAt, type Json } from './json';
+import { nodesOf, valueAt, type Json } from './json';
 import { queryParam } from './query-params';
 
 // A pull request's review comments page, as the Plugin asks REST for them.
@@ -23,12 +23,6 @@ const commentsQuery = `query($owner: String!, $name: String!, $number: Int!) {
     }
   }
 }`;
-
-const nodesOf = (value: Json | undefined): Json[] => {
-  const nodes = isObject(value) ? value.nodes : undefined;
-
-  return Array.isArray(nodes) ? nodes : [];
-};
 
 const whole = (connection: Json | undefined): boolean =>
   connection !== undefined &&

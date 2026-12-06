@@ -1,6 +1,6 @@
 import { commentsReadOf } from './graphql-comments-read';
 import { repositoryReadOf } from './graphql-repository-reads';
-import { isObject, valueAt, type Json } from './json';
+import { nodesOf, valueAt, type Json } from './json';
 import { checksPageSize } from './pull-checks';
 
 /*
@@ -90,12 +90,6 @@ function restPull(pull: Json): Json {
     auto_merge: valueAt(pull, ['autoMergeRequest']) ?? null,
   };
 }
-
-const nodesOf = (value: Json | undefined): Json[] => {
-  const nodes = isObject(value) ? value.nodes : undefined;
-
-  return Array.isArray(nodes) ? nodes : [];
-};
 
 const restRun = (run: Json): Json => ({
   id: valueAt(run, ['databaseId']) ?? null,

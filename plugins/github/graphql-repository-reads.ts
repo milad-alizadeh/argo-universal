@@ -1,5 +1,5 @@
 import type { GraphqlRead } from './graphql-reads';
-import { isObject, valueAt, type Json } from './json';
+import { nodesOf, valueAt, type Json } from './json';
 import { queryParam } from './query-params';
 
 /*
@@ -43,12 +43,6 @@ const headListQuery = (
 
 const named = (value: Json | undefined): Json =>
   typeof value === 'string' ? { full_name: value } : null;
-
-const nodesOf = (value: Json | undefined): Json[] => {
-  const nodes = isObject(value) ? value.nodes : undefined;
-
-  return Array.isArray(nodes) ? nodes : [];
-};
 
 const found = (value: Json | undefined): Json | undefined =>
   value === null ? undefined : value;

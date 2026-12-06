@@ -85,7 +85,16 @@ function headListAnswer(
   });
 }
 
-const commentNode = (comment: FixtureComment) => ({
+type CommentNode = {
+  databaseId: number;
+  path: string;
+  line: number | null;
+  body: string;
+  authorAssociation: string;
+  author: { __typename: string };
+};
+
+const commentNode = (comment: FixtureComment): CommentNode => ({
   databaseId: comment.id,
   path: comment.path,
   line: comment.line,

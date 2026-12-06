@@ -11,6 +11,8 @@ const forbidden = 403;
 
 const reference = 'owner/repository#12';
 
+const upstream = 'upstream/repository';
+
 // GitHub's answer once the REST `core` limit is spent; GraphQL keeps its own limit.
 const coreSpent = {
   status: forbidden,
@@ -49,18 +51,19 @@ it(
   "discovers a fork's pull request on its upstream through GraphQL while the REST limit is spent",
   async () => {
     const run = await journey();
-    const [key, pull] = pullOf('upstream/repository', 4, {
+
+    const [key, pull] = pullOf(upstream, 4, {
       head: headFrom('owner', 'feature-12'),
     });
 
     run.github.pulls.set(key, pull);
-    run.github.parents.set('owner/repository', 'upstream/repository');
+    run.github.parents.set('owner/repository', upstream);
     spendRest(run);
 
     expect(await discover(run)).toMatchObject({
       result: 'found',
       pullRequests: expect.arrayContaining([
-        { repository: 'upstream/repository', number: 4 },
+        { repository: upstream, number: 4 },
       ]),
     });
   },

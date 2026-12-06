@@ -10,9 +10,9 @@ import { at, nonEmpty, pick, type Json } from './json';
 
 type Fetch = Argo['fetch'];
 
-type Target = { repository: string; projectId: string };
+export type Target = { repository: string; projectId: string };
 
-type Located = Target & { number: number };
+export type Located = Target & { number: number };
 
 // GitHub's largest page, and as many pages as the REST read takes.
 const perPage = 100;
@@ -98,11 +98,7 @@ const assigneeMutation = (on: boolean): string =>
     'assignableId: $subject, assigneeIds: [$user]',
   );
 
-const createLabelMutation = mutation(
-  '$repository: ID!, $name: String!, $color: String!',
-  'createLabel',
-  'repositoryId: $repository, name: $name, color: $color',
-);
+const createLabelMutation = `mutation($repository: ID!, $name: String!, $color: String!) { done: createLabel(input: { repositoryId: $repository, name: $name, color: $color }) { label { id } } }`;
 
 // Closed as completed, and reopened, as the REST edit records them.
 const closeMutation = mutation(
@@ -125,12 +121,19 @@ const send = async (
   await graphqlData(fetch, projectId, graphqlRequest(...request));
 };
 
+// As REST does, a label put on an Issue is made first when the repository has none of that name.
 export async function labelOverGraphql(
   fetch: Fetch,
   target: Located,
   { name, on }: { name: string; on: boolean },
 ): Promise<void> {
   const ids = await idsOf(fetch, target, { label: name });
+
+  if (on && ids.label === '')
+    ids.label = await createLabel(fetch, target, {
+      repository: ids.repository,
+      name,
+    });
 
   await send(fetch, target.projectId, [
     labelMutation(on),
@@ -157,6 +160,24 @@ export async function assigneeOverGraphql(
   ]);
 }
 
+async function createLabel(
+  fetch: Fetch,
+  target: Located,
+  { repository, name }: { repository: string; name: string },
+): Promise<string> {
+  const data = await graphqlData(
+    fetch,
+    target.projectId,
+    graphqlRequest(createLabelMutation, {
+      repository: required(repository, target.repository),
+      name,
+      color: defaultLabelColor,
+    }),
+  );
+
+  return idAt(data, 'done', 'label', 'id');
+}
+
 export async function createLabelOverGraphql(
   fetch: Fetch,
   target: Located,
@@ -164,14 +185,7 @@ export async function createLabelOverGraphql(
 ): Promise<void> {
   const ids = await idsOf(fetch, target, {});
 
-  await send(fetch, target.projectId, [
-    createLabelMutation,
-    {
-      repository: required(ids.repository, target.repository),
-      name,
-      color: defaultLabelColor,
-    },
-  ]);
+  await createLabel(fetch, target, { repository: ids.repository, name });
 }
 
 export async function statusOverGraphql(
