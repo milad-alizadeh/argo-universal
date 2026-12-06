@@ -82,7 +82,7 @@ export function useWorkbenchCards(
     toggle: (pluginId, cardId) => {
       const key = pluginCardKey(pluginId, cardId);
 
-      // A card the user closes takes its Inspector tab for good, so opening it again does not bring the Inspector back.
+      // A card closed by hand takes its Inspector tab with it, so opening the card again leaves the Inspector closed.
       if (!closed.includes(key)) closeTab?.(key);
 
       setClosed((keys) => toggled(keys, key));
