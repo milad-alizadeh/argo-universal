@@ -19,12 +19,17 @@ type SimulatorSources = {
 export function createSimulatorInput(
   { runs, simulators }: SimulatorSources,
   actor: SimulatorControl,
-): Pick<SimulatorImplementations, 'simulator.tap' | 'simulator.swipe'> {
+): Pick<
+  SimulatorImplementations,
+  'simulator.tap' | 'simulator.swipe' | 'simulator.type'
+> {
   return {
     'simulator.tap': ({ sessionId, x, y }) =>
       simulators.tap(runs.sessions.checkout(sessionId), { x, y }, actor),
     'simulator.swipe': ({ sessionId, ...swipe }) =>
       simulators.swipe(runs.sessions.checkout(sessionId), swipe, actor),
+    'simulator.type': ({ sessionId, text }) =>
+      simulators.type(runs.sessions.checkout(sessionId), text, actor),
   };
 }
 

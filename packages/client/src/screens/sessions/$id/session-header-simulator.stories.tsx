@@ -28,6 +28,7 @@ const simulator = {
   onShutdown: fn(),
   onTakeControl: fn(),
   onHandBack: fn(),
+  onType: fn(),
   onOpenTerminal: fn(),
   onReconnect: fn(),
   renderScreen: (): ReactElement => <StillScreen />,

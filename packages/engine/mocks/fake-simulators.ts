@@ -32,6 +32,7 @@ export const ipad: SimulatorDevice = {
 interface FakeLink extends DeviceConnection {
   udid: string;
   taps: DevicePoint[];
+  typed: string[];
   swipes: { from: DevicePoint; to: DevicePoint; durationMs: number }[];
   isClosed: () => boolean;
   // Loses the link the way a dropped companion does.
@@ -80,6 +81,7 @@ function createLink(udid: string): FakeLink {
     udid,
     size: { width: 1206, height: 2622 },
     taps: [],
+    typed: [],
     swipes: [],
     closed: closing,
     isClosed: () => closed,
@@ -90,6 +92,9 @@ function createLink(udid: string): FakeLink {
     },
     tap: async (point) => {
       link.taps.push(point);
+    },
+    type: async (text) => {
+      link.typed.push(text);
     },
     swipe: async (from, to, durationMs) => {
       link.swipes.push({ from, to, durationMs });

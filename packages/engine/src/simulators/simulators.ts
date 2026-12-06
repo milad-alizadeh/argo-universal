@@ -191,6 +191,14 @@ export class Simulators {
     );
   }
 
+  public type(
+    checkout: RunCheckout,
+    text: string,
+    actor: SimulatorControl,
+  ): Promise<SimulatorInputResult> {
+    return this.act(checkout, actor, (link) => link.type(text));
+  }
+
   // Video for one viewer, from a keyframe. It ends when the link does; the viewer asks again once the preview is live.
   public async *frames(
     checkout: RunCheckout,

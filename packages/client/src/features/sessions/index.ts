@@ -346,6 +346,7 @@ export {
 export {
   SimulatorScreen,
   type SimulatorScreenProps,
+  SimulatorPhoneView,
   SimulatorView,
   type SessionSimulator,
 } from './components/simulator';

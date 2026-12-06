@@ -212,6 +212,21 @@ export const SimulatorSwipeParams = z.strictObject({
 
 export type SimulatorSwipeParams = z.infer<typeof SimulatorSwipeParams>;
 
+const longestTyping = 1_000;
+
+export const SimulatorTypeParams = z.strictObject({
+  sessionId,
+  text: z
+    .string()
+    .min(1)
+    .max(longestTyping)
+    .describe(
+      'Typed on the device’s keyboard; a newline is Return, a backspace is \\b.',
+    ),
+});
+
+export type SimulatorTypeParams = z.infer<typeof SimulatorTypeParams>;
+
 export const SimulatorInputResult = z.strictObject({
   // False when a person holds input and the Agent's was refused.
   accepted: z.boolean(),

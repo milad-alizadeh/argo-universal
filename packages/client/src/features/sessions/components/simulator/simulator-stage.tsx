@@ -71,7 +71,7 @@ function Message({
 const hasPicture = ({ phase, streaming }: SimulatorStatus): boolean =>
   (streaming ?? phase?.kind === 'live') || phase?.kind === 'reconnecting';
 
-// A phone shows a dark message full-bleed; a picture keeps its device frame.
+// A phone shows the picture or a dark message edge to edge; a wide window keeps the picture in its device frame.
 function Screen({
   simulator,
   compact,
@@ -102,7 +102,7 @@ export function SimulatorStage({
 }): ReactElement {
   const { status } = simulator;
   const open = status.devices.find(({ udid }) => udid === status.selected);
-  const fullBleed = compact && !hasPicture(status);
+  const fullBleed = compact;
   const frame = bezel[open?.family ?? 'iphone'];
 
   if (fullBleed)

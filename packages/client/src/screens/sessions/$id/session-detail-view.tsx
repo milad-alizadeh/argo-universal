@@ -17,6 +17,7 @@ import {
   sessionOpenFailedTitle,
   type SessionHeaderProps,
   type SessionPanels,
+  SimulatorPhoneView,
   SimulatorView,
   type TerminalSignInProps,
 } from '#features/sessions';
@@ -284,7 +285,13 @@ function phoneView(
   const { shown } = panels.state;
 
   if (shown === simulatorTabKey && simulator?.status.available)
-    return <SimulatorView simulator={simulator} compact />;
+    return (
+      <SimulatorPhoneView
+        simulator={simulator}
+        onClose={panels.hide}
+        onMinimize={panels.hide}
+      />
+    );
 
   if (runs && shown && terminalTabOf(runs, shown))
     return <PhoneTerminal controls={runs} panels={panels} tabKey={shown} />;

@@ -3,6 +3,7 @@ import * as grpc from '@grpc/grpc-js';
 import { loadSync } from '@grpc/proto-loader';
 import { z } from 'zod';
 import { isKeyframe } from './h264';
+import { keystrokesOf, shiftKeycode } from './hid-keys';
 import type { DeviceFrame, DevicePoint } from './simulator-ports';
 
 // The proto is idb's own at the v1.7.8 tag, the companion Homebrew ships (ADR-0070); main's has fields that binary rejects.
@@ -43,15 +44,19 @@ export interface IdbClient {
   // Points on the screen, not fractions.
   tap: (point: DevicePoint) => Promise<void>;
   swipe: (from: DevicePoint, to: DevicePoint, seconds: number) => Promise<void>;
+  // Types text on the device's keyboard.
+  type: (text: string) => Promise<void>;
   video: (signal: AbortSignal) => AsyncGenerator<DeviceFrame>;
   close: () => void;
 }
 
 type Touch = { touch: { point: DevicePoint } };
 
+type Key = { key: { keycode: number } };
+
 // One HID event: a press of a touch, or a whole swipe.
 type HidEvent =
-  | { press: { action: Touch; direction: 'DOWN' | 'UP' } }
+  | { press: { action: Touch | Key; direction: 'DOWN' | 'UP' } }
   | {
       swipe: {
         start: DevicePoint;
@@ -128,6 +133,19 @@ function serviceConstructor(): ServiceConstructor {
 const press = (point: DevicePoint, direction: 'DOWN' | 'UP'): HidEvent => ({
   press: { action: { touch: { point } }, direction },
 });
+
+const keyPress = (keycode: number, direction: 'DOWN' | 'UP'): HidEvent => ({
+  press: { action: { key: { keycode } }, direction },
+});
+
+// Each key goes down and up, with Shift held round it for a capital or a symbol.
+const keyEvents = (text: string): HidEvent[] =>
+  keystrokesOf(text).flatMap(({ keycode, shift }) => [
+    ...(shift ? [keyPress(shiftKeycode, 'DOWN')] : []),
+    keyPress(keycode, 'DOWN'),
+    keyPress(keycode, 'UP'),
+    ...(shift ? [keyPress(shiftKeycode, 'UP')] : []),
+  ]);
 
 function sendEvents(service: Service, events: HidEvent[]): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -253,6 +271,7 @@ export function connectIdb(address: string): IdbClient {
       sendEvents(service, [
         { swipe: { start, end, delta: swipeDelta, duration } },
       ]),
+    type: (text) => sendEvents(service, keyEvents(text)),
     video: (signal) => videoOf(service, signal),
     close: () => service.close(),
   };

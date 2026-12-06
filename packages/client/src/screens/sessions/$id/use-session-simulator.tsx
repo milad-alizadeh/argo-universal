@@ -184,6 +184,22 @@ function useScreen(
   );
 }
 
+// What the person types goes to the device's keyboard; typing takes input like a tap does.
+function useDeviceTyping(
+  sessionId: string,
+  inputReady: boolean,
+): Pick<SessionSimulator, 'onType'> & { error: { message: string } | null } {
+  const type = useMutation(useTRPC().simulator.type.mutationOptions());
+  const { mutate: typeText } = type;
+
+  return {
+    onType: (text) => {
+      if (inputReady) typeText({ sessionId, text });
+    },
+    error: type.error,
+  };
+}
+
 // The chrome never changes for a device, so it is read once. A failed read draws the plain frame.
 function useSimulatorSkin(
   udid: string | undefined,
@@ -328,11 +344,17 @@ export function useSessionSimulator(
     inputReady,
   );
 
+  const { error: typingError, ...typing } = useDeviceTyping(
+    sessionId,
+    inputReady,
+  );
+
   useSimulatorErrorToast([
     launch.select,
     launch.play,
     { error: lifecycleError },
     { error: controlError },
+    { error: typingError },
   ]);
 
   const udid = status.selected ?? undefined;
@@ -345,6 +367,7 @@ export function useSessionSimulator(
     onSelect,
     ...lifecycle,
     ...control,
+    ...typing,
     onReconnect: () => udid && onSelect(udid),
     onOpenTerminal: () => {},
     renderScreen: useScreen(sessionId, frameDevice, inputReady),
