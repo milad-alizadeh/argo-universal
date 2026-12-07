@@ -20,6 +20,7 @@ import {
   type SessionSimulator,
   type SimulatorScreenProps,
 } from '#features/sessions';
+import { useDeviceTyping } from './use-device-typing';
 
 // Until the Server answers, nothing in the Checkout can open in a Simulator, so no toggle shows.
 const unavailable: SimulatorStatus = {
@@ -328,11 +329,17 @@ export function useSessionSimulator(
     inputReady,
   );
 
+  const { error: typingError, ...typing } = useDeviceTyping(
+    sessionId,
+    inputReady,
+  );
+
   useSimulatorErrorToast([
     launch.select,
     launch.play,
     { error: lifecycleError },
     { error: controlError },
+    { error: typingError },
   ]);
 
   const udid = status.selected ?? undefined;
@@ -345,6 +352,7 @@ export function useSessionSimulator(
     onSelect,
     ...lifecycle,
     ...control,
+    ...typing,
     onReconnect: () => udid && onSelect(udid),
     onOpenTerminal: () => {},
     renderScreen: useScreen(sessionId, frameDevice, inputReady),

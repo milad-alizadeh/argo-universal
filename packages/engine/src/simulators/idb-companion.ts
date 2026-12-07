@@ -140,6 +140,7 @@ function linkOf(
         inPoints(to, size),
         durationMs / secondMs,
       ),
+    type: (text) => client.type(text),
     // Ends the companion, never the device: it runs without --headless, so the device's life is not tied to it.
     close: () => {
       client.close();

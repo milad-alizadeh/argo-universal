@@ -20,6 +20,7 @@ import {
 } from './session-detail-view-props';
 import { withListedTitle } from './session-page-title';
 import { offeredWith, withPluginCards } from './session-plugin-cards';
+import { useSimulatorScreen } from './simulator-screen-page';
 import { useConnectedFeed, type ConnectedFeed } from './use-connected-feed';
 import { useFeedRequests } from './use-feed-requests';
 import { useMarkSeen } from './use-mark-seen';
@@ -220,6 +221,7 @@ function usePageProps(
     shown && !preview && sources,
   );
 
+  const onShowSimulator = useSimulatorScreen(simulator);
   const runNames = runs.runs.map(({ name }) => name);
   const terminalIds = runs.shells?.map(({ id }) => id);
 
@@ -243,5 +245,7 @@ function usePageProps(
     ...reads,
   });
 
-  return props.state === 'open' ? { ...props, runs, simulator } : props;
+  return props.state === 'open'
+    ? { ...props, runs, simulator, onShowSimulator }
+    : props;
 }

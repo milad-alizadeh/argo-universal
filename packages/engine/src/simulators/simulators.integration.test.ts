@@ -420,3 +420,22 @@ it('refuses to shut down anything simctl did not list', async () => {
 
   expect(fake.calls).toEqual([]);
 });
+
+it('types text on the device, and refuses the Agent’s typing while a person holds input', async () => {
+  const { fake, simulators } = setup();
+  await simulators.select(checkout, { udid: iphone.udid });
+
+  await expect(simulators.type(checkout, 'hi', 'agent')).resolves.toEqual({
+    accepted: true,
+    control: 'agent',
+  });
+
+  await simulators.type(checkout, 'yo', 'person');
+
+  await expect(simulators.type(checkout, 'no', 'agent')).resolves.toEqual({
+    accepted: false,
+    control: 'person',
+  });
+
+  expect(fake.links[0]?.typed).toEqual(['hi', 'yo']);
+});

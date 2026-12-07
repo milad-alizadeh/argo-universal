@@ -22,6 +22,8 @@ export interface SessionSimulator {
   onShutdown: (udid: string) => void;
   onTakeControl: () => void;
   onHandBack: () => void;
+  // Types on the open device's keyboard. A newline is Return and a backspace is Delete.
+  onType: (text: string) => void;
   // Focuses the failed Run's existing Terminal.
   onOpenTerminal: (runName: string) => void;
   // Asks the same device again while the link is down.

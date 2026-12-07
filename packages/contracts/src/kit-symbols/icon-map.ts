@@ -91,6 +91,7 @@ export const iconSymbols = {
     material: 'adjust',
   },
   key: { sf: 'key', material: 'key_vertical' },
+  keyboard: { sf: 'keyboard', material: 'keyboard' },
   maps: {
     sf: 'point.topleft.down.curvedto.point.bottomright.up',
     material: 'route',

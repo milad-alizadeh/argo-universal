@@ -9,6 +9,7 @@ import {
   SimulatorStatus,
   SimulatorSwipeParams,
   SimulatorTapParams,
+  SimulatorTypeParams,
 } from '../simulators/simulator';
 import type { OperationDefinition } from './index';
 
@@ -137,5 +138,16 @@ export const simulatorOperations = {
     tier: 'act',
     policy: 'allow',
     keywords: [...deviceWords, 'scroll', 'drag', 'gesture'],
+  },
+  'simulator.type': {
+    id: 'simulator.type',
+    label: 'Type into Simulator',
+    icon: 'phone',
+    description: 'Type on the device’s keyboard. Requires Agent control.',
+    params: SimulatorTypeParams,
+    result: SimulatorInputResult,
+    tier: 'act',
+    policy: 'allow',
+    keywords: [...deviceWords, 'keyboard', 'input', 'text', 'enter'],
   },
 } as const satisfies Record<string, OperationDefinition>;

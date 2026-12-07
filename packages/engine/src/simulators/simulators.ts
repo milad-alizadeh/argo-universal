@@ -30,10 +30,11 @@ import {
   type Opening,
   type PlayRequest,
   refusal,
+  sendInput,
   startingAt,
   takenDevice,
   type Swipe,
-  toBase64,
+  framesOf,
 } from './simulator-state';
 
 /*
@@ -191,18 +192,20 @@ export class Simulators {
     );
   }
 
+  public type(
+    checkout: RunCheckout,
+    text: string,
+    actor: SimulatorControl,
+  ): Promise<SimulatorInputResult> {
+    return this.act(checkout, actor, (link) => link.type(text));
+  }
+
   // Video for one viewer, from a keyframe. It ends when the link does; the viewer asks again once the preview is live.
-  public async *frames(
+  public frames(
     checkout: RunCheckout,
     signal: AbortSignal,
   ): AsyncGenerator<SimulatorFrame> {
-    const link = this.stateOf(checkout).connection;
-
-    if (!link) return;
-
-    for await (const { keyframe, data } of link.frames(signal)) {
-      yield { ...link.size, keyframe, data: toBase64(data) };
-    }
+    return framesOf(this.stateOf(checkout).connection, signal);
   }
 
   private stateOf(checkout: RunCheckout): CheckoutSimulator {
@@ -256,25 +259,15 @@ export class Simulators {
     return state.generation;
   }
 
-  private async act(
+  private act(
     checkout: RunCheckout,
     actor: SimulatorControl,
     send: (link: DeviceConnection) => Promise<void>,
   ): Promise<SimulatorInputResult> {
     const state = this.stateOf(checkout);
+    const takeInput = (): void => this.setControl(checkout, 'person');
 
-    if (actor === 'agent' && state.control === 'person')
-      return { accepted: false, control: 'person' };
-
-    const link = state.connection;
-
-    if (!link) throw refusal('The Simulator is not open.');
-
-    if (actor === 'person') this.setControl(checkout, 'person');
-
-    await send(link);
-
-    return { accepted: true, control: state.control };
+    return sendInput({ state, actor, takeInput }, send);
   }
 
   private async open(

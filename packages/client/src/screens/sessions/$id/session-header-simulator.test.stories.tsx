@@ -24,6 +24,7 @@ const simulator = {
   onShutdown: fn(),
   onTakeControl: fn(),
   onHandBack: fn(),
+  onType: fn(),
   onOpenTerminal: fn(),
   onReconnect: fn(),
   renderScreen: (): null => null,
@@ -37,19 +38,20 @@ const runs = {
   renderTerminal: (): ReactElement => <div>terminal</div>,
 };
 
-type Props = { simulator?: SessionSimulator };
+type Props = { simulator?: SessionSimulator; onShowSimulator?: () => void };
 
 const meta = {
   title: 'Tests/Screens/Sessions/Session/HeaderSimulator',
   parameters: { screenPreview: true },
   decorators: [withStack()],
   beforeEach: (): Promise<void> => settleLayout(2560),
-  render: ({ simulator: shown }: Props): ReactElement => (
+  render: ({ simulator: shown, onShowSimulator }: Props): ReactElement => (
     <FramedSessionPreview
       state="open"
       {...idleSession}
       runs={runs}
       simulator={shown}
+      onShowSimulator={onShowSimulator}
     />
   ),
   args: { simulator },
@@ -105,6 +107,21 @@ export const OmitsTheToggleWhenNoRunCanUseASimulator: Story = {
     ).toBeVisible();
     await expect(
       canvas.queryByRole('button', { name: /Simulator$/ }),
+    ).toBeNull();
+  },
+};
+
+// A phone leaves the Simulator to its own pushed screen, so the icon only opens it and never reads as lit.
+export const OpensTheSimulatorScreenOnAPhone: Story = {
+  args: { onShowSimulator: fn() },
+  beforeEach: (): Promise<void> => settleLayout(390),
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: showSimulator }),
+    );
+    await expect(args.onShowSimulator).toHaveBeenCalledTimes(1);
+    await expect(
+      canvas.queryByRole('button', { name: hideSimulator }),
     ).toBeNull();
   },
 };

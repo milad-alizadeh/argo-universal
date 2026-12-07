@@ -17,7 +17,6 @@ import {
   sessionOpenFailedTitle,
   type SessionHeaderProps,
   type SessionPanels,
-  SimulatorView,
   type TerminalSignInProps,
 } from '#features/sessions';
 import { ComposerCover } from '#lib/product/composer-cover';
@@ -49,6 +48,8 @@ export interface OpenSessionViewProps extends SessionInspectorContent {
   onOpenWorkbench?: () => void;
   // Whether a phone shows the Session's views now, which a blur dismisses.
   phoneVisible?: boolean;
+  // Pushes the Simulator as its own screen on a phone's stack.
+  onShowSimulator?: () => void;
   // Files dropped on the Session's pane attach to the draft.
   onDropFiles: (dropped: DroppedFiles) => void;
   elicitation?: ElicitationFormProps;
@@ -92,6 +93,7 @@ type OpenHeaderPage = { state: 'open' } & Pick<
   | 'inspectorPanels'
   | 'onOpenWorkbench'
   | 'phoneVisible'
+  | 'onShowSimulator'
 > & { opensAtStart: boolean };
 
 export type SessionHeaderPage =
@@ -154,9 +156,15 @@ function OpenSessionView(session: HeadedSession): React.JSX.Element {
 
 // A failed start offers the Run's own Terminal, which opens in the panels this view holds.
 function useTerminalLink(
-  { simulator, runs }: Pick<OpenSessionViewProps, 'simulator' | 'runs'>,
+  {
+    simulator,
+    runs,
+    onShowSimulator,
+  }: Pick<OpenSessionViewProps, 'simulator' | 'runs' | 'onShowSimulator'>,
   panels: SessionPanels,
 ): Pick<OpenSessionViewProps, 'simulator' | 'runs'> {
+  const wide = useContentWide();
+
   return useMemo(() => {
     if (!simulator) return { simulator, runs };
 
@@ -180,15 +188,17 @@ function useTerminalLink(
             return runs.onStart(name);
 
           simulator.onPlay(appRuns ? name : undefined);
-          panels.select(simulatorTabKey);
+
+          if (!wide && onShowSimulator) onShowSimulator();
+          else panels.select(simulatorTabKey);
         },
       },
     };
-  }, [simulator, runs, panels]);
+  }, [simulator, runs, panels, wide, onShowSimulator]);
 }
 
 function useOpenHeader(
-  { header, runs, simulator, feed }: OpenSessionViewProps,
+  { header, runs, simulator, feed, onShowSimulator }: OpenSessionViewProps,
   phone: PhoneSheet,
   workbench: ReturnType<typeof useSessionWorkbench>,
 ): OpenHeaderPage {
@@ -204,10 +214,20 @@ function useOpenHeader(
       simulator,
       inspectorPanels: panels,
       phoneVisible: visible,
+      onShowSimulator,
       onOpenWorkbench: open,
       opensAtStart,
     }),
-    [header, runs, simulator, panels, visible, open, opensAtStart],
+    [
+      header,
+      runs,
+      simulator,
+      panels,
+      visible,
+      open,
+      opensAtStart,
+      onShowSimulator,
+    ],
   );
 }
 
@@ -276,15 +296,12 @@ const withWork = (
   subagents: work.subagents,
 });
 
-// The view that takes the Feed's place on a phone: the Simulator, or the Terminal its panels hold.
+// The view that takes the Feed's place on a phone: the Terminal its panels hold. The Simulator is its own pushed screen.
 function phoneView(
-  { runs, simulator }: Pick<SessionInspectorContent, 'runs' | 'simulator'>,
+  { runs }: Pick<SessionInspectorContent, 'runs'>,
   { panels }: PhoneSheet,
 ): React.ReactElement | undefined {
   const { shown } = panels.state;
-
-  if (shown === simulatorTabKey && simulator?.status.available)
-    return <SimulatorView simulator={simulator} compact />;
 
   if (runs && shown && terminalTabOf(runs, shown))
     return <PhoneTerminal controls={runs} panels={panels} tabKey={shown} />;

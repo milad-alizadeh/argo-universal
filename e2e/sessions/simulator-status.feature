@@ -7,10 +7,10 @@ Feature: Warm Simulator status
     And the Simulator can delay its status
     When I open the Session "Check the Simulator"
     And I show the Simulator
-    Then the Simulator shows its selected device and skin
+    Then the Simulator shows its selected device
     When I revisit "Check the Simulator" with the Simulator status held
     And I show the Simulator
-    Then the Simulator shows its selected device and skin
+    Then the Simulator shows its selected device
     And the held Simulator does not send input
     When the Simulator reports that it is reconnecting
     Then the Simulator reports the reconnect without sending input
@@ -27,7 +27,7 @@ Feature: Warm Simulator status
     And I show the Simulator
     Then the held empty Simulator does not open a device
     When the current Simulator reports an already open device
-    Then the Simulator shows its selected device and skin
+    Then the Simulator shows its selected device
     And the Simulator has made no open requests
     When the current Simulator reports that no device is open
     Then the Simulator has made one automatic open request

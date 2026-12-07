@@ -1,3 +1,5 @@
+export { SimulatorPhoneView } from './simulator-phone-view';
+
 export { SimulatorView } from './simulator-view';
 
 export { SimulatorScreen } from './simulator-screen';
