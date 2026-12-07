@@ -6,8 +6,10 @@ import type {
 } from '../../agents';
 import type { DeferredAgentLaunch, InstalledAgents } from '../../agents';
 import { requireInstalledAgent } from '../../agents';
+import { serverDeviceFacts } from '../../system';
 import type { BackgroundWork } from '../background-work';
 import type { SessionData } from '../session-data';
+import { devicesMarkdown } from '../session-starter';
 import type { Shells } from '../shells';
 import type { WorkflowRecorder } from '../workflows';
 import {
@@ -141,6 +143,7 @@ export class AcpSessionLifetime {
       launch,
       sessionId: session.sessionId,
       opening: selectSessionOpening(session),
+      devices: devicesMarkdown(serverDeviceFacts(), session.startedFrom),
       destination,
       signal: this.controller.signal,
     });

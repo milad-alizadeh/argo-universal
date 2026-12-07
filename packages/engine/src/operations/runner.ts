@@ -5,12 +5,15 @@ import {
 } from '@repo/contracts/operations/paired-servers';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import { TRPCError } from '@trpc/server';
+import type { RpcIdentity } from '../rpc';
 import type { ScreenSight } from '../screen-sight';
 import {
   userOrigin,
   type NativeStartRequest,
   type SessionDirectory,
   type SessionOperationCall,
+  type SessionOrigin,
+  type StartingDevice,
 } from '../sessions';
 import { requireAppCaller } from './app-only';
 import {
@@ -55,6 +58,12 @@ import { wireJson } from './wire-json';
 
 export type { AppRun, UserRun, SessionRun } from './implementations';
 
+// The `argo` CLI's user token is the Server Device's own.
+const cliOrigin: SessionOrigin = {
+  ...userOrigin,
+  startedFrom: { type: 'cli' },
+};
+
 type SessionContext = { caller: SessionCaller; call: SessionOperationCall };
 
 type RunnerPorts = {
@@ -67,13 +76,17 @@ type RunnerPorts = {
   scope: SessionScope;
   directory: SessionDirectory;
   screenSight: ScreenSight;
+  // The Device an App's Connection proved, as a Session it starts records it.
+  startingDevice: (identity: RpcIdentity) => StartingDevice | undefined;
 };
 
 // Every caller runs an Operation here; its kind picks its steps before the implementation runs and its result is parsed.
 export class OperationRunner {
   private readonly plain: PlainImplementations;
   private readonly native: NativeStartImplementations;
-  private readonly app: CallerImplementations<[signal?: AbortSignal]>;
+  private readonly app: CallerImplementations<
+    [signal?: AbortSignal, identity?: RpcIdentity]
+  >;
   public constructor(
     implementations: OperationImplementations,
     private readonly ports: RunnerPorts,
@@ -84,8 +97,8 @@ export class OperationRunner {
       ...this.ports.appRunStarts,
       ...this.ports.appSimulatorInput,
       'session.archive': this.ports.archive.app,
-      ...eachNativeStart((id, params) =>
-        acceptedResult(this.native[id](params, userOrigin)),
+      ...eachNativeStart((id, params, ...call) =>
+        acceptedResult(this.native[id](params, this.appOrigin(call[1]))),
       ),
     };
   }
@@ -204,7 +217,7 @@ export class OperationRunner {
               title: 'Agent on a paired Server',
             },
           }
-        : userOrigin;
+        : { ...userOrigin, startedFrom: { type: 'paired-server' } };
 
     const started = await this.begin(id, params, origin);
 
@@ -216,7 +229,13 @@ export class OperationRunner {
   private runApp<Id extends OperationId>(
     run: AppRun<Id>,
   ): Promise<OperationResult<Id>> {
-    return this.app[run.id](run.params, run.connectionSignal);
+    return this.app[run.id](run.params, run.connectionSignal, run.identity);
+  }
+  // A person's start through an App names the Device its Connection proved.
+  private appOrigin(identity: RpcIdentity | undefined): SessionOrigin {
+    const startedFrom = identity && this.ports.startingDevice(identity);
+
+    return startedFrom ? { ...userOrigin, startedFrom } : userOrigin;
   }
   private async runUser(run: UserRun): Promise<OperationRunResult> {
     const { id, params, admission } = run;
@@ -226,7 +245,7 @@ export class OperationRunner {
       return answer(await this.invoke(id, params));
 
     return admission.admit((signal) =>
-      this.begin(id, params, { ...userOrigin, signal }),
+      this.begin(id, params, { ...cliOrigin, signal }),
     );
   }
   private requireCliAdmission({ id, params }: UserRun): void {

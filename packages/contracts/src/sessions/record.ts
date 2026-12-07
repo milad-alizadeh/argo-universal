@@ -5,6 +5,7 @@ import { sessionColumns } from '../columns';
 export const SessionRecord = sessionColumns.partial({
   checkoutType: true,
   remoteStarterSessionId: true,
+  startedFrom: true,
 });
 
 export type SessionRecord = z.infer<typeof SessionRecord>;

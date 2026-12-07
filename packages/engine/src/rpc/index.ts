@@ -22,6 +22,6 @@ export {
   type RpcContext,
 } from './connection';
 
-export { serverDeviceIdentity } from './identity';
+export { serverDeviceIdentity, type RpcIdentity } from './identity';
 
 export { Queue } from './queue';

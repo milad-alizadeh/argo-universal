@@ -1,10 +1,13 @@
 import type { SentPromptSender, PromptSender } from '@repo/contracts';
+import type { SessionStarter } from './session-starter';
 
 // Who starts native work: the Session that started a new Session, and who sent its Prompt.
 export type SessionOrigin = {
   startedBySessionId: string | null;
   sender: PromptSender;
   remoteStarterSessionId?: string;
+  // Where a person's start came from; other starters are told by their sender.
+  startedFrom?: SessionStarter;
 };
 
 // A caller's origin, with the signal that stops its admission.

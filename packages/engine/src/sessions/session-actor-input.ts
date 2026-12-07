@@ -41,6 +41,7 @@ const createSessionCreationInput = (
   turnId: event.turnId,
   startedBySessionId: event.startedBySessionId,
   remoteStarterSessionId: event.remoteStarterSessionId,
+  startedFrom: event.startedFrom,
   rememberCheckout: event.rememberCheckout,
   keep: event.keep,
 });
