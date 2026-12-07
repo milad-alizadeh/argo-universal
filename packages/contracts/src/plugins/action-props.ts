@@ -20,6 +20,13 @@ export const actionProps = z.object({
     .describe(
       `The leading icon: one of ${productName}’s, or an SF Symbol and Material Symbol pair, such as a Plugin’s own; a Screen header shows only Actions with one as buttons.`,
     ),
+  subtitle: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'A second line under the label in a menu, such as where a choice lives; header buttons and Alerts leave it out.',
+    ),
   shortcut: shortcutProps
     .optional()
     .describe('Desktop shortcut; Plugins cannot take reserved keys.'),

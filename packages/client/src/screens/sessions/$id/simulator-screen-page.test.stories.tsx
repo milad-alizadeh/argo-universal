@@ -1,3 +1,4 @@
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { Button } from '@repo/kit/primitives/actions/button';
 import { withStack } from '@repo/kit/story-stack';
@@ -5,9 +6,9 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useNavigationState } from 'expo-router/react-navigation';
 import type { ReactElement } from 'react';
 import { Text } from 'react-native';
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, screen, waitFor } from 'storybook/test';
 import type { SessionSimulator } from '#features/sessions';
-import { agentDriving } from './session-simulator-fixtures';
+import { agentDriving, poolLeases } from './session-simulator-fixtures';
 import { useSimulatorScreen } from './simulator-screen-page';
 
 const simulator = {
@@ -94,5 +95,32 @@ export const BackLeavesAnAgentDrivenSimulatorAlone: Story = {
     await userEvent.click(await canvas.findByRole('link', { name: /back/i }));
     await expect(await canvas.findByText(stackDepthOne)).toBeVisible();
     await expect(args.held.onHandBack).not.toHaveBeenCalled();
+  },
+};
+
+const heldHere = 'Fix onboarding dots';
+
+// The header's title opens the device menu: each row keeps its second line, and picking one opens that device.
+export const SwitchesDeviceFromTheHeaderTitle: Story = {
+  args: { held: { ...simulator, status: poolLeases } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', showSimulator));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: heldHere }),
+    );
+
+    const checked = await screen.findByRole('menuitemradio', {
+      checked: true,
+    });
+
+    await expect(checked).toHaveTextContent(heldHere);
+    await expect(checked).toHaveTextContent(/In use now · argo-universal/u);
+
+    const spare = screen.getByRole('menuitemradio', { name: /Argo Pool 3/u });
+    await expect(spare).toHaveTextContent(/Spare · iPhone 18 Pro/u);
+
+    await settleOverlays(spare);
+    await userEvent.click(spare);
+    await expect(args.held.onSelect).toHaveBeenCalledWith('argo-pool-3');
   },
 };
