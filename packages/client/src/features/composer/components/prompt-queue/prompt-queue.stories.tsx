@@ -10,6 +10,7 @@ import {
   steerablePrompts,
   steerableWithDelegatedResult,
   editingElsewhere,
+  imagePrompts,
 } from './prompt-queue-fixtures';
 import { QueueComposerExample } from './queue-composer.mocks';
 
@@ -43,6 +44,8 @@ type Story = StoryObj<typeof meta>;
 export const Queued: Story = {};
 
 export const Attachment: Story = { args: attachmentOnly };
+
+export const Images: Story = { args: imagePrompts };
 
 export const DelegatedResults: Story = { args: delegatedResults };
 

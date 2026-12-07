@@ -1,6 +1,6 @@
 import { agentReportsCommand, type Plan } from '@repo/contracts';
 import type { ComposerProps } from '#features/composer';
-import { composerStatus } from '#features/sessions';
+import { composerStatus, openPlan } from '#features/sessions';
 import type { OpenSession } from './session-composer-props';
 
 const writtenPlan = (plan: Plan | null): ComposerProps['writtenPlan'] =>
@@ -20,7 +20,7 @@ export function sessionStatusProps({
   'permissionRequest' | 'writtenPlan' | 'status'
 > {
   const status = composerStatus(
-    view.plan,
+    openPlan(view.plan, snapshot.state === 'idle'),
     snapshot.usage ?? undefined,
     usageLimits,
   );

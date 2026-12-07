@@ -152,7 +152,7 @@ export {
 
 export { toNewSessionInput } from './utils/open-session';
 
-export { composerStatus } from './utils/composer-status';
+export { composerStatus, openPlan } from './utils/composer-status';
 
 export { toSendError } from './utils/send-error';
 
