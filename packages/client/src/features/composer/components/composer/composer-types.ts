@@ -133,7 +133,7 @@ export interface ComposerLayout {
   modifiedSend: () => void;
 }
 
-export interface ComposerScreenShare {
+interface ComposerScreenShare {
   sharing: boolean;
   onStart: () => void;
   onStop: () => void;
