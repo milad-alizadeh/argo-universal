@@ -30,7 +30,7 @@ const longLines = 400;
 
 const pageLines = 80;
 
-export const filePath = (index: number): string =>
+const filePath = (index: number): string =>
   `/repo/src/module-${String(index + 1).padStart(3, '0')}/index.ts`;
 
 export const firstFile = filePath(0);
@@ -106,7 +106,7 @@ function diffAnswer(input: SessionDiffInput): SessionDiffOutput {
 }
 
 // A Server that answers every diff page at once and records the path of each page it was asked for.
-export interface DiffServer {
+interface DiffServer {
   client: ReturnType<typeof createTRPCClient<AppRouter>>;
   reads: string[];
 }

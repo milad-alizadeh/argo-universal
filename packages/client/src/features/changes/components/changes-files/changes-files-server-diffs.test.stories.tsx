@@ -55,11 +55,15 @@ async function settled(): Promise<void> {
   );
 }
 
-// The files whose rows the list drew again: a row with no file is the list's own separator.
-const redrawnFiles = (count?: RenderCount): string[] => [
+/*
+ * The files whose header the list drew again. Headers are always drawn (#1895), so a header that draws is drawn
+ * again, never recycled for a row scrolling into view as the fold shortens the list.
+ */
+const redrawnHeaders = (count?: RenderCount): string[] => [
   ...new Set(
     (count?.updates ?? []).flatMap((props) => {
-      const path = JSON.parse(JSON.stringify(props)).item?.file?.path;
+      const { item } = JSON.parse(JSON.stringify(props));
+      const path = item?.kind === 'header' ? item.file?.path : undefined;
 
       return typeof path === 'string' ? [path] : [];
     }),
@@ -67,8 +71,8 @@ const redrawnFiles = (count?: RenderCount): string[] => [
 ];
 
 /*
- * Among 250 open files, folding one and opening it again draws that file's rows, and those of a file whose next page
- * lands meanwhile, as the long file above it may. Every other file's header and end stay drawn (#1895), so each one
+ * Among 250 open files, folding one and opening it again draws that file's header, and no other file's header but
+ * one whose next page lands meanwhile, as the long file above it may. Every header stays drawn (#1895), so each one
  * drawn again costs the press. Only the pressed file's diff is watched again.
  */
 export const OneFileOfManyFoldsAlone: Story = {
@@ -86,9 +90,11 @@ export const OneFileOfManyFoldsAlone: Story = {
       const after = serverWork();
       const paged = after.reads.slice(before.reads.length);
 
-      await expect(new Set(redrawnFiles(counts.ChangesRow))).toEqual(
-        new Set([shortFileOnScreen, ...paged]),
-      );
+      const allowed = new Set([shortFileOnScreen, ...paged]);
+      const headers = redrawnHeaders(counts.ChangesRow);
+
+      await expect(headers).toContain(shortFileOnScreen);
+      await expect(headers.filter((path) => !allowed.has(path))).toEqual([]);
       await expect(after.observersAdded - before.observersAdded).toBe(
         open ? 1 : 0,
       );

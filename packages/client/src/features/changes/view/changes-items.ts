@@ -55,7 +55,7 @@ export interface ChangesItems {
  * What a file's header shows of the reader's choices. They sit on the header's own item, so a press changes that one
  * item and the list draws that one row again; every other header and end stays drawn as it was (#1895).
  */
-export interface HeaderMarks {
+interface HeaderMarks {
   open: boolean;
   viewed: boolean;
   // An SVG shown as its lines rather than drawn.
