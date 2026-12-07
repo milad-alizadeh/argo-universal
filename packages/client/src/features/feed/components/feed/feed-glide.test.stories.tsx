@@ -1,4 +1,4 @@
-import type { SessionUpdate } from '@repo/contracts';
+import type { ConversationPartial, SessionUpdate } from '@repo/contracts';
 import { reduceMotion } from '@repo/kit/mocks/reduced-motion';
 import {
   type RenderCounts,
@@ -67,6 +67,8 @@ const lastRow = longTail.at(-1);
 
 if (!lastRow) throw new Error('Recorded catalog needs a Long Feed');
 
+const { sessionId } = lastRow;
+
 // Each chunk is a paragraph of its own, so each one makes the answer taller.
 const answerText = (chunks: number): string =>
   Array.from({ length: chunks }, (_unused, index) => paragraph(index)).join(
@@ -100,7 +102,11 @@ function viewAfter(chunks: number): FeedView {
 const renders = renderCounter();
 
 // The Long Feed with one answer that grows by a paragraph each time the story sends a chunk.
-function StreamingFeed(): React.JSX.Element {
+function StreamingFeed({
+  partials,
+}: {
+  partials?: readonly ConversationPartial[];
+}): React.JSX.Element {
   const [chunks, setChunks] = useState(1);
   useEffect(() => {
     stream.send = (): void => setChunks((sent) => sent + 1);
@@ -115,6 +121,7 @@ function StreamingFeed(): React.JSX.Element {
     <Profiler id={renders.id} onRender={renders.onRender}>
       <Feed
         {...feedArgs}
+        {...(partials && { sessionId, partials })}
         items={viewAfter(chunks).items}
         liveHeader={workingHeader}
         now={liveHeaderNow}
@@ -258,6 +265,27 @@ export const TheFirstOverflowGlides: Story = {
       canvas.getByRole('button', { name: 'Append paragraph' }).click();
       await canvas.findByText(wholeText(paragraph(paragraphsBeforeOverflow)));
     });
+  },
+};
+
+// On a Conversation the voice reads the answer out while the Agent still writes it, and its words are drawn after the answer.
+const voiceReadingOut: ConversationPartial[] = [
+  {
+    speaker: 'voice',
+    id: 'reading-out',
+    rowId: 'call-1:voice:reading-out',
+    text: 'The answer so far',
+  },
+];
+
+export const AnAnswerTheVoiceReadsOutGlides: Story = {
+  render: () => <StreamingFeed partials={voiceReadingOut} />,
+  play: async ({ canvas, canvasElement }) => {
+    const reader = await openAtEnd(canvas, canvasElement);
+    await canvas.findByText(wholeText('The answer so far'));
+
+    await sendChunk(canvas, 1);
+    await glided(reader, 1);
   },
 };
 
