@@ -4,6 +4,7 @@ import {
   fillMaxWidth,
 } from '@expo/ui/jetpack-compose/modifiers';
 import { buttonDefaults } from '@repo/contracts/kit-tokens';
+import { Platform } from 'react-native';
 import type { IconSize } from '../../../symbols/icon-size';
 import type { ButtonProps } from './button';
 
@@ -59,14 +60,15 @@ export const sizes = {
 
 /*
  * Compose fills on the Button; SwiftUI draws its capsule round the label, so the label takes the frame;
- * flexible Spacers centre the label, which the web's Row would otherwise start-align.
+ * flexible Spacers centre the label, which the web's Row would otherwise start-align. SwiftUI's frame centres it
+ * already, and its Spacers keep a minimum length that leaves a half-width button's label too little room.
  */
 export const widths = {
   true: {
     host: { matchContents: { vertical: true }, style: { width: '100%' } },
     modifiers: [fillMaxWidth()],
     label: [swiftFillWidth],
-    edge: <Spacer flexible />,
+    edge: Platform.OS === 'ios' ? null : <Spacer flexible />,
   },
   false: {
     host: { matchContents: true },

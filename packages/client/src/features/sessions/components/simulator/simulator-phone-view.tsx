@@ -19,7 +19,8 @@ const isLive = ({ status }: SessionSimulator): boolean =>
   status.streaming ?? status.phase?.kind === 'live';
 
 interface KeyboardToggle {
-  open: boolean;
+  // The system keyboard's height while it shows, 0 while it is closed.
+  height: number;
   onPress: () => void;
 }
 
@@ -45,7 +46,7 @@ function Controls({
       </View>
       <View className="min-w-0 flex-1">
         <Button
-          label={keyboard.open ? 'Hide keyboard' : 'Keyboard'}
+          label="Keyboard"
           icon="keyboard"
           variant="secondary"
           fullWidth
@@ -59,14 +60,13 @@ function Controls({
 // The keyboard's button opens the system keyboard on the hidden field, and closes it while it shows; its height lifts the buttons.
 function useKeyboardToggle(
   input: RefObject<ComponentRef<typeof TextInput> | null>,
-): KeyboardToggle & { height: number } {
+): KeyboardToggle {
   const height = useKeyboardHeight();
-  const open = height > 0;
 
   return {
-    open,
     height,
-    onPress: () => (open ? input.current?.blur() : input.current?.focus()),
+    onPress: () =>
+      height > 0 ? input.current?.blur() : input.current?.focus(),
   };
 }
 
@@ -75,11 +75,9 @@ const floatingGap = 12;
 // The buttons fixed at the screen's foot over the picture, above the home indicator and the keyboard.
 function Floating({
   simulator,
-  lift,
   keyboard,
 }: {
   simulator: SessionSimulator;
-  lift: number;
   keyboard: KeyboardToggle;
 }): ReactElement {
   const { bottom } = useSafeAreaInsets();
@@ -87,7 +85,7 @@ function Floating({
   return (
     <View
       className="absolute inset-x-0"
-      style={{ bottom: Math.max(bottom, lift) + floatingGap }}
+      style={{ bottom: Math.max(bottom, keyboard.height) + floatingGap }}
     >
       <Controls simulator={simulator} keyboard={keyboard} />
     </View>
@@ -132,11 +130,7 @@ export function SimulatorPhoneView({
         <SimulatorStage simulator={simulator} compact />
       </SimulatorPictureFillContext>
       {isLive(simulator) && (
-        <Floating
-          simulator={simulator}
-          lift={keyboard.height}
-          keyboard={keyboard}
-        />
+        <Floating simulator={simulator} keyboard={keyboard} />
       )}
       <KeyboardInput input={input} onType={simulator.onType} />
     </View>
