@@ -104,6 +104,10 @@ _Avoid_: Permission level, risk level
 A typed link to a Screen on one Server, such as `argo://open/<Server id>/session/<Session id>`, or `/open/...` on the web's own origin. It names a destination by stable ids, never by an address of the App's routes, and only navigates: it never prompts, pairs, grants access or runs an Operation. The `app.open` Operation sends a destination to the one desktop App on the Server Device and answers `delivered` or `not_opened`; `delivered` never claims the Screen opened.
 _Avoid_: Deep link (for the typed form), URL scheme, route
 
+**Apple Handoff**:
+The place an App is showing on one Server, offered to the person's other Apple Devices so they can pick up there: between an iPhone or iPad and a Mac, in either direction. It carries the place only, never unsent text. It is not a Screen link, and not the Session menu's Handoff action, which starts a fresh Session from a summary.
+_Avoid_: Handoff (alone)
+
 **Operation work**:
 What an Operation started that its caller can wait for by a wait id: a Session opening, a Turn, or the Operation's own Tool call. A wait gives up after ninety seconds and never stops the work.
 _Avoid_: Job, task
