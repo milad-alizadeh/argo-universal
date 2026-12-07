@@ -9,7 +9,7 @@ import { menuEntries, scheduleSubtitle } from './schedule-row-actions';
 import type {
   NestedEntry,
   ScheduleEntry,
-  ScheduledListViewProps,
+  ScheduledRowsProps,
 } from './scheduled-list-view';
 
 export function NativeScheduleRows({
@@ -18,7 +18,7 @@ export function NativeScheduleRows({
   empty,
 }: {
   entries: readonly ScheduleEntry[];
-  props: ScheduledListViewProps;
+  props: ScheduledRowsProps;
   empty: ReactNode;
 }): ReactElement {
   const [pausedExpanded, setPausedExpanded] = useState(true);
@@ -49,7 +49,7 @@ export function NativeScheduleRows({
 
 function nativeScheduleRow(
   entry: NestedEntry,
-  props: ScheduledListViewProps,
+  props: ScheduledRowsProps,
 ): SidebarRow {
   const { session } = entry;
 

@@ -4,6 +4,7 @@ import type {
   SessionInfo,
   SessionListOutput,
 } from '@repo/contracts';
+import type { ProjectSchedule } from '@repo/contracts/operations';
 import {
   sessionRowSlotId,
   type SlotItems,
@@ -128,9 +129,14 @@ interface ServerState {
   waitingForAgents: Wire[];
   projects: ProjectsListOutput;
   sessions: SessionListOutput;
+  schedules?: ProjectSchedule[];
 }
 
-type Answer = SessionListOutput | ProjectsListOutput | typeof agentsList;
+type Answer =
+  | SessionListOutput
+  | ProjectsListOutput
+  | ProjectSchedule[]
+  | typeof agentsList;
 
 const answer = (wire: Wire, data: Answer): void => {
   wire.next({ result: { type: 'data', data } });
@@ -155,6 +161,9 @@ function serverLink(state: ServerState): TRPCLink<AppRouter> {
           break;
         case 'project.list':
           answer(wire, state.projects);
+          break;
+        case 'project.scheduleList':
+          answer(wire, state.schedules ?? []);
           break;
         case 'agent.list':
           if (state.agentsHeld) state.waitingForAgents.push(wire);
@@ -225,6 +234,8 @@ function serverChanges(
 export interface ServerListing {
   sessions: SessionListOutput;
   projects: ProjectsListOutput;
+  // The Server's Schedules; none when left out.
+  schedules?: ProjectSchedule[];
 }
 
 const exampleListing: ServerListing = {

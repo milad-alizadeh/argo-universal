@@ -2,12 +2,9 @@ import type { AgentServer, SessionInfo } from '@repo/contracts';
 import type { ProjectSchedule } from '@repo/contracts/operations';
 import { ListTreeContext } from '@repo/kit/list-tree';
 import { NativeSidebarHeader } from '@repo/kit/native-sidebar';
-import { Action } from '@repo/kit/primitives/actions/action';
 import { List, ListSectionHeader } from '@repo/kit/primitives/lists/list';
 import { ListItem } from '@repo/kit/primitives/lists/list-item';
 import { Menu, MenuTrigger } from '@repo/kit/primitives/overlays/menu';
-import { Screen } from '@repo/kit/primitives/scaffolds/screen';
-import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import { useSidebarGutterHeld } from '@repo/kit/sidebar-gutter';
 import { use, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
@@ -28,6 +25,11 @@ import {
   scheduleSubtitle,
   type ScheduleMenuProps,
 } from './schedule-row-actions';
+import {
+  ScheduledEmptyState,
+  type ScheduledListStatus,
+  ScheduledRootScreen,
+} from './scheduled-root-screen';
 
 export type ScheduleRowAction = 'edit' | 'pause' | 'resume' | 'run' | 'delete';
 
@@ -40,60 +42,37 @@ export interface ScheduledListViewProps {
   agents?: AgentServer[];
   onOpenStarted?: (schedule: ProjectSchedule, sessionId: string) => void;
   onEndReached?: () => void;
-  status?: 'loading' | 'failed';
+  status?: ScheduledListStatus;
   onCreate: () => void;
   onOpen: (schedule: ProjectSchedule) => void;
   onAction?: (schedule: ProjectSchedule, action: ScheduleRowAction) => void;
 }
 
 export function ScheduledListView(props: ScheduledListViewProps): ReactElement {
-  const header = use(NativeSidebarHeader);
-
-  if (header)
-    return (
-      <>
-        {header({
-          actions: [
-            {
-              title: 'New Schedule',
-              icon: 'new-session',
-              onPress: props.onCreate,
-            },
-          ],
-        })}
-        <NativeScheduleRows
-          entries={scheduleEntries(props, true)}
-          props={props}
-          empty={<EmptyState title={emptyTitle(props.status)} />}
-        />
-      </>
-    );
-
   return (
-    <Screen
-      title="Scheduled"
-      primaryAction={
-        <Action
-          label="New Schedule"
-          icon="new-session"
-          onPress={props.onCreate}
-        />
-      }
-    >
-      {props.schedules.length > 0 && <ScheduleRows {...props} />}
-      {props.schedules.length === 0 && (
-        <EmptyState title={emptyTitle(props.status)} />
-      )}
-    </Screen>
+    <ScheduledRootScreen onCreate={props.onCreate}>
+      <ScheduledRows {...props} />
+    </ScheduledRootScreen>
   );
 }
 
-function emptyTitle(status: ScheduledListViewProps['status']): string {
-  if (status === 'loading') return 'Loading Schedules';
+export type ScheduledRowsProps = Omit<ScheduledListViewProps, 'onCreate'>;
 
-  if (status === 'failed') return 'Could not load Schedules';
+// One Server's Schedules, or what the list says without them.
+export function ScheduledRows(props: ScheduledRowsProps): ReactElement {
+  const header = use(NativeSidebarHeader);
+  const empty = <ScheduledEmptyState status={props.status} />;
 
-  return 'No Schedules';
+  if (header)
+    return (
+      <NativeScheduleRows
+        entries={scheduleEntries(props, true)}
+        props={props}
+        empty={empty}
+      />
+    );
+
+  return props.schedules.length > 0 ? <ScheduleRows {...props} /> : empty;
 }
 
 type ScheduleSection = 'Active' | 'Paused';
@@ -117,7 +96,7 @@ export type NestedEntry = ReturnType<
 export type ScheduleEntry = ScheduleSection | NestedEntry;
 
 function scheduleEntries(
-  props: ScheduledListViewProps,
+  props: ScheduledRowsProps,
   pausedExpanded: boolean,
 ): ScheduleEntry[] {
   const sessions = props.taskSessions ?? [];
@@ -203,7 +182,7 @@ function entrySections(
   return (entry) => sections.get(entry);
 }
 
-function ScheduleRows(props: ScheduledListViewProps): ReactElement {
+function ScheduleRows(props: ScheduledRowsProps): ReactElement {
   const gutterHeld = useSidebarGutterHeld();
   const [pausedExpanded, setPausedExpanded] = useState(true);
   const items = scheduleEntries(props, pausedExpanded);
@@ -248,7 +227,7 @@ function ScheduleRows(props: ScheduledListViewProps): ReactElement {
 
 function nestedRow(
   entry: NestedEntry,
-  props: ScheduledListViewProps,
+  props: ScheduledRowsProps,
 ): ReactElement {
   const { session, tree } = entry;
 
