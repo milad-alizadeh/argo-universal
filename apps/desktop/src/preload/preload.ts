@@ -131,6 +131,19 @@ const desktopBridge = {
   },
   appleHandoff:
     process.platform === 'darwin' ? appleHandoffBridge(ipcRenderer) : undefined,
+  screenShare:
+    process.platform === 'darwin'
+      ? {
+          onLocked: (listener): (() => void) => {
+            const locked = (): void => listener();
+            ipcRenderer.on('screen-share:locked', locked);
+
+            return (): void => {
+              ipcRenderer.off('screen-share:locked', locked);
+            };
+          },
+        }
+      : undefined,
   chartPreview: {
     capture: (draft: ChartPreviewDraft): Promise<ChartPreviewAnswer> =>
       ipcRenderer.invoke('chart:preview', draft),
