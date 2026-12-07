@@ -64,7 +64,10 @@ describe('simulatorCardRows', () => {
 
   it('has no rows when no app in the Checkout can open in a Simulator', () => {
     const rows = simulatorCardRows(
-      status({ available: false, devices: [device('3', { use: lease(true) })] }),
+      status({
+        available: false,
+        devices: [device('3', { use: lease(true) })],
+      }),
     );
 
     expect(rows).toEqual([]);

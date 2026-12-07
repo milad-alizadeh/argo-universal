@@ -50,16 +50,14 @@ const detailOf = ({ modelName, name, iosVersion }: SimulatorDevice): string =>
 export function simulatorCardRows(status: SimulatorStatus): SimulatorCardRow[] {
   if (!status.available) return [];
 
-  return status.devices
-    .filter(leasedHere)
-    .map((device) => ({
-      udid: device.udid,
-      title: device.name,
-      detail: detailOf(device) || undefined,
-      icon: deviceIcon(device.family),
-      status: statusOf(device, status),
-      selected: device.udid === status.selected,
-    }));
+  return status.devices.filter(leasedHere).map((device) => ({
+    udid: device.udid,
+    title: device.name,
+    detail: detailOf(device) || undefined,
+    icon: deviceIcon(device.family),
+    status: statusOf(device, status),
+    selected: device.udid === status.selected,
+  }));
 }
 
 // A device that is booting or booted is live work, badged as a running Background Task is.

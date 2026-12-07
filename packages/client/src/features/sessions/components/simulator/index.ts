@@ -15,7 +15,4 @@ export {
   type SimulatorCardRow,
 } from './simulator-card-rows';
 
-export {
-  simulatorRowMark,
-  WorkbenchSimulators,
-} from './workbench-simulators';
+export { simulatorRowMark, WorkbenchSimulators } from './workbench-simulators';

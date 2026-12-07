@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect, fn, screen, within } from 'storybook/test';
 import { failedShell } from '../../../features/sessions/components/shell-list/shell-list.mocks';
 import { subagentStates } from '../../../features/sessions/components/subagent-list/subagent-list.mocks';
+import { leasedSimulator } from './session-simulator-fixtures';
 import {
   followUps,
   issueFullView,
@@ -11,7 +12,6 @@ import {
   populated,
 } from './session-workbench-sheet-fixtures';
 import { WorkbenchSheetPreview } from './session-workbench-sheet.mocks';
-import { leasedSimulator } from './session-simulator-fixtures';
 
 const meta = {
   title: 'Tests/Screens/Sessions/Session/WorkbenchSheet',
@@ -239,9 +239,9 @@ export const OpensTheSimulatorFromItsRow: Story = {
     const sheet = await openSheet();
 
     await expect(
-      sheet.getByText('Runs').compareDocumentPosition(
-        sheet.getByText('Simulators'),
-      ),
+      sheet
+        .getByText('Runs')
+        .compareDocumentPosition(sheet.getByText('Simulators')),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
     await press(sheet, userEvent, 'Argo Pool 1');

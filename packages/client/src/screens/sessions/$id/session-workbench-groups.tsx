@@ -20,13 +20,13 @@ import { agentsFacts } from './sections/agents-facts';
 import { changesFacts } from './sections/changes-facts';
 import { createRunFileLabel } from './sections/runs-section';
 import { schedulesSection } from './sections/schedules-section';
+import { shellsFacts } from './sections/shells-facts';
 import {
   openSimulator,
   openSimulators,
   simulatorsCardTitle,
   workbenchSimulatorsKey,
 } from './sections/simulator-section';
-import { shellsFacts } from './sections/shells-facts';
 import type { SessionInspectorContent } from './session-inspector-content';
 import { runTabKey, shellTabKey } from './session-terminal-keys';
 import {

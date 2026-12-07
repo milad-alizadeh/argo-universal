@@ -2,14 +2,8 @@ import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect, fn } from 'storybook/test';
 import { runActions } from '../session-run-inspector-fixtures';
-import {
-  leasedSimulator,
-  poolLeases,
-} from '../session-simulator-fixtures';
-import sections, {
-  AllSections,
-  Simulators,
-} from './session-sections.stories';
+import { leasedSimulator, poolLeases } from '../session-simulator-fixtures';
+import sections, { AllSections, Simulators } from './session-sections.stories';
 
 const meta = {
   title: 'Tests/Screens/Sessions/Session/Sections/Simulators',
