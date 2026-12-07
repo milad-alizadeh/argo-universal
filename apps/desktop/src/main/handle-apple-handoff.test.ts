@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import type { AppleHandoffPlace, AppleHandoffUserInfo } from '@repo/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { appleHandoffBridge } from '../preload/apple-handoff';
-import { connectAppleHandoff } from './apple-handoff';
+import { handleAppleHandoff } from './handle-apple-handoff';
 
 const appOrigin = 'app://app';
 
@@ -19,36 +19,49 @@ interface Wired {
   arrive: () => void;
   // The user info macOS was given as the current activity, or `null` when it was cleared.
   told: unknown[];
+  // The App's window is made, focused and closed.
+  openAndCloseWindow: () => void;
 }
 
 // The main process and the preload joined as Electron joins them: a message reaches only its channel's listeners.
-function wired(pageOrigin = appOrigin): Wired {
+function wired({
+  pageOrigin = appOrigin,
+  platform = 'darwin',
+}: { pageOrigin?: string; platform?: NodeJS.Platform } = {}): Wired {
+  const app = new EventEmitter();
+  const ipcMain = new EventEmitter();
   const system = new EventEmitter();
-  const main = new EventEmitter();
-  const page = new EventEmitter();
+  const renderer = new EventEmitter();
   const heard: AppleHandoffUserInfo[] = [];
   const told: unknown[] = [];
 
-  connectAppleHandoff(
+  handleAppleHandoff(
     {
-      onMessage: (channel, listener) => void main.on(channel, listener),
-      onPageCreated: (listener) => void system.on('page-created', listener),
-      send: (channel, userInfo) => void page.emit(channel, {}, userInfo),
-      onOffer: (listener) => void main.on('apple-handoff:offer', listener),
-      onContinueActivity: (listener) =>
-        void system.on('continue-activity', listener),
-      setUserActivity: (_type, userInfo) => void told.push(userInfo),
-      invalidateCurrentActivity: () => void told.push(null),
-      isWindowFocused: () => true,
-      onWindowFocus: (listener) => void system.on('window-focus', listener),
+      platform,
+      app: Object.assign(app, {
+        setUserActivity: (_type: string, userInfo: AppleHandoffPlace) =>
+          void told.push(userInfo),
+        invalidateCurrentActivity: () => void told.push(null),
+      }),
+      ipcMain,
+      windows: { getFocusedWindow: () => ({}) },
+      pageEvents: {
+        onMessage: (channel, listener) => void ipcMain.on(channel, listener),
+        onPageCreated: (listener) => void system.on('page-created', listener),
+      },
+      send: (channel, userInfo) => void renderer.emit(channel, {}, userInfo),
     },
     { windowOrigin: appOrigin, showWindow: vi.fn<() => void>() },
   );
 
   const bridge = appleHandoffBridge({
-    on: (channel, listener) => void page.on(channel, listener),
+    on: (channel, listener) => void renderer.on(channel, listener),
     send: (channel, value) =>
-      void main.emit(channel, { senderFrame: { origin: pageOrigin } }, value),
+      void ipcMain.emit(
+        channel,
+        { senderFrame: { origin: pageOrigin } },
+        value,
+      ),
   });
 
   return {
@@ -57,12 +70,18 @@ function wired(pageOrigin = appOrigin): Wired {
     heard,
     hear: (userInfo) => void heard.push(userInfo),
     arrive: () =>
-      void system.emit(
+      void app.emit(
         'continue-activity',
         { preventDefault: vi.fn<() => void>() },
         'dev.argo.app.place',
         place,
       ),
+    openAndCloseWindow: () => {
+      const page = new EventEmitter();
+      system.emit('page-created', page);
+      app.emit('browser-window-focus');
+      page.emit('destroyed');
+    },
   };
 }
 
@@ -77,7 +96,9 @@ describe('Apple Handoff between the main process and the page', () => {
   });
 
   it('gives nothing to a page of another origin', () => {
-    const { bridge, heard, hear, arrive } = wired('https://example.com');
+    const { bridge, heard, hear, arrive } = wired({
+      pageOrigin: 'https://example.com',
+    });
 
     arrive();
     bridge.onContinue(hear);
@@ -105,7 +126,7 @@ describe('Apple Handoff between the main process and the page', () => {
   });
 
   it('takes no offer from a page of another origin', () => {
-    const { bridge, told } = wired('https://example.com');
+    const { bridge, told } = wired({ pageOrigin: 'https://example.com' });
 
     bridge.offer(place);
 
@@ -120,4 +141,18 @@ describe('Apple Handoff between the main process and the page', () => {
 
     expect(told).toEqual([null]);
   });
+
+  // Only macOS has user activities; Electron has no such functions to call anywhere else.
+  it.each(['linux', 'win32'] as const)(
+    'touches no user activity on %s',
+    (platform) => {
+      const { bridge, told, openAndCloseWindow } = wired({ platform });
+
+      bridge.offer(place);
+      bridge.offer(null);
+      openAndCloseWindow();
+
+      expect(told).toEqual([]);
+    },
+  );
 });

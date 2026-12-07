@@ -73,6 +73,9 @@ async function linkOutcome(
   return openLinkOutcome({ ...facts, link, stray: false, projects });
 }
 
+export const showRefusal: Moves['refuse'] = (message) =>
+  showToast({ tone: 'danger', title: 'Link not opened', message });
+
 function useMoves(navigate: Navigate): Moves {
   const lookAt = useLookAtForNavigation();
 
@@ -80,8 +83,7 @@ function useMoves(navigate: Navigate): Moves {
     () => ({
       navigate: (href) => navigate(href),
       lookAt,
-      refuse: (message) =>
-        showToast({ tone: 'danger', title: 'Link not opened', message }),
+      refuse: showRefusal,
     }),
     [navigate, lookAt],
   );

@@ -37,7 +37,7 @@ export interface Page {
     event: 'did-start-navigation',
     listener: (navigation: Navigation) => void,
   ): void;
-  on(event: 'destroyed', listener: () => void): void;
+  on(event: 'did-navigate' | 'destroyed', listener: () => void): void;
 }
 
 // A new document or a closed window drops the page's listener; a move between Screens keeps it.

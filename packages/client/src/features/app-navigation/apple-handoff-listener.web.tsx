@@ -29,3 +29,8 @@ function AppleHandoff({
 
   return null;
 }
+
+// The desktop App and the web App always hold the Server on their own Device.
+export function AppleHandoffWithoutServer(): null {
+  return null;
+}

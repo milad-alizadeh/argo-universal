@@ -1,7 +1,11 @@
 import { EventEmitter } from 'node:events';
 import type { AppleHandoffPlace, AppleHandoffUserInfo } from '@repo/contracts';
 import { describe, expect, it, vi } from 'vitest';
-import { followContinuedActivities, followOfferedPlace } from './apple-handoff';
+import {
+  followContinuedActivities,
+  followOfferedPlace,
+  followOfferingPage,
+} from './apple-handoff';
 import { followPage, PageInbox } from './page-inbox';
 
 const place = { version: 1, serverId: 'server-id', path: '/scheduled' };
@@ -121,7 +125,7 @@ function offered(): Offered {
     onWindowFocus: (listener) => void window.on('focus', listener),
   });
 
-  followPage(page, { stopListening: offer.withdraw });
+  followOfferingPage(page, offer.withdraw);
 
   return {
     told,
@@ -192,22 +196,29 @@ describe('followOfferedPlace', () => {
     const { told, page, report } = offered();
     report(scheduled);
 
+    page.emit('did-navigate');
+
+    expect(told).toEqual([scheduled, null]);
+  });
+
+  // `will-navigate` cancels a navigation after it started, and the page that offered the place stays.
+  it('keeps the offer when a navigation is cancelled', () => {
+    const { told, page, report } = offered();
+    report(scheduled);
+
     page.emit('did-start-navigation', {
       isMainFrame: true,
       isSameDocument: false,
     });
 
-    expect(told).toEqual([scheduled, null]);
+    expect(told).toEqual([scheduled]);
   });
 
   it('keeps the offer through a move between Screens', () => {
     const { told, page, report } = offered();
     report(scheduled);
 
-    page.emit('did-start-navigation', {
-      isMainFrame: true,
-      isSameDocument: true,
-    });
+    page.emit('did-navigate-in-page');
 
     expect(told).toEqual([scheduled]);
   });

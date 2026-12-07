@@ -60,3 +60,21 @@ export async function openContinuedPlace(
 ): Promise<void> {
   present(await resolved(placeOutcome(userInfo, readFacts)), moves);
 }
+
+// An App that holds no Server holds none a place could be on. No place names the empty id.
+const holdingNoServer: ServerFacts = {
+  serverId: '',
+  serverHandle: '',
+  otherServers: new Map(),
+};
+
+// Says why a continued place opens nothing in an App with no Server; nothing keeps it for a later Pairing.
+export const refuseContinuedPlace = (
+  userInfo: AppleHandoffUserInfo,
+  refuse: Moves['refuse'],
+): Promise<void> =>
+  openContinuedPlace(userInfo, () => Promise.resolve(holdingNoServer), {
+    navigate: (): void => undefined,
+    lookAt: (): void => undefined,
+    refuse,
+  });

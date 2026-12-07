@@ -2,8 +2,8 @@ import type { AppleHandoffPlace, AppleHandoffUserInfo } from '@repo/contracts';
 import { appleHandoffActivityType } from '@repo/contracts/product-identity';
 import { z } from 'zod';
 import {
-  followPage,
   listenWhenPageAsks,
+  type Page,
   type PageEvents,
   PageInbox,
 } from './page-inbox';
@@ -76,6 +76,15 @@ export function followOfferedPlace(system: OfferingSystem): OfferedPlace {
   return { report, withdraw: (): void => report(null) };
 }
 
+/*
+ * The offer goes with the page that made it. `did-navigate` says a new document replaced it; a navigation that only
+ * started can still be cancelled, which leaves that page and its offer.
+ */
+export function followOfferingPage(page: Page, withdraw: () => void): void {
+  page.on('did-navigate', withdraw);
+  page.on('destroyed', withdraw);
+}
+
 // What a page sends is read here; anything that is not a place offers nothing.
 const OfferedByPage = z
   .object({ version: z.literal(1), serverId: z.string(), path: z.string() })
@@ -126,6 +135,6 @@ export function connectAppleHandoff(
       offered.report(OfferedByPage.parse(sent));
   });
   system.onPageCreated((page): void =>
-    followPage(page, { stopListening: offered.withdraw }),
+    followOfferingPage(page, offered.withdraw),
   );
 }

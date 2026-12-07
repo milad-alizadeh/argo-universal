@@ -2,6 +2,7 @@ import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { type JSX, useContext, useEffect, useEffectEvent } from 'react';
 import {
   AppleHandoffListener,
+  AppleHandoffWithoutServer,
   DesktopNavigationListener,
 } from './features/app-navigation';
 import {
@@ -11,7 +12,7 @@ import {
   useNotificationForeground,
   useNotifications,
 } from './features/notifications';
-import { ServerConnectionsContext } from './features/servers';
+import { ServerConnectionsContext, useShowsServer } from './features/servers';
 import {
   type Navigate,
   useNavigate,
@@ -34,9 +35,14 @@ export function AppServerListeners(): JSX.Element | null {
     if (foreground) signalForeground();
   }, [foreground]);
 
-  return connections.size > 0 ? (
-    <ConnectedListeners foreground={foreground} />
-  ) : null;
+  // The App draws only once its kept Servers are read, so showing none means it holds none to open anything on.
+  const showsServer = useShowsServer();
+
+  if (connections.size > 0)
+    return <ConnectedListeners foreground={foreground} />;
+
+  // A held Server whose Connection is not open yet keeps a continued place waiting for it.
+  return showsServer ? null : <AppleHandoffWithoutServer />;
 }
 
 function ConnectedListeners({

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { ServerAddress } from '@repo/contracts';
-import { app, BrowserWindow, dialog, Menu, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, session } from 'electron';
 import { createActor } from 'xstate';
 import {
   appOrigin,
@@ -13,6 +13,7 @@ import { handleDockBadge } from './dock-badge';
 import { handleAppleHandoff } from './handle-apple-handoff';
 import { handleChartPreview } from './handle-chart-preview';
 import { handleExternalLinks } from './handle-external-links';
+import { pageEvents, sendToWindow } from './handle-page-inbox';
 import { handleScreenCapture } from './handle-screen-capture';
 import { launchMode } from './launch-mode';
 import { adoptLoginShellPath } from './login-path';
@@ -133,7 +134,17 @@ const links = handleExternalLinks(windowOrigin, {
 });
 
 // Registered before `ready`, so the activity that starts a cold launch is not lost.
-handleAppleHandoff(windowOrigin, openClosedWindow);
+handleAppleHandoff(
+  {
+    platform: process.platform,
+    app,
+    ipcMain,
+    windows: BrowserWindow,
+    pageEvents,
+    send: sendToWindow,
+  },
+  { windowOrigin, showWindow: openClosedWindow },
+);
 
 // The Server is listening: its page's media loads carry no Origin, so this process proves them with the user token (#1696).
 function serverReady(address: ServerAddress): void {
