@@ -18,7 +18,7 @@ class ArgoSpinView(context: Context, appContext: AppContext) : ExpoView(context,
   private var spinning = false
 
   private val turn = ObjectAnimator.ofFloat(this, View.ROTATION, 0f, fullTurnDegrees).apply {
-    duration = defaultPeriodMilliseconds
+    duration = periodMilliseconds
     interpolator = LinearInterpolator()
     repeatCount = ValueAnimator.INFINITE
   }
@@ -26,14 +26,6 @@ class ArgoSpinView(context: Context, appContext: AppContext) : ExpoView(context,
   fun setSpinning(spinning: Boolean) {
     this.spinning = spinning
     update()
-  }
-
-  fun setPeriod(milliseconds: Double) {
-    val period = milliseconds.toLong()
-
-    if (period <= 0 || period == turn.duration) return
-
-    turn.duration = period
   }
 
   override fun onAttachedToWindow() {
@@ -65,6 +57,7 @@ class ArgoSpinView(context: Context, appContext: AppContext) : ExpoView(context,
 
   private companion object {
     const val fullTurnDegrees = 360f
-    const val defaultPeriodMilliseconds = 3000L
+    // One turn every three seconds, as the iOS view and the web's `animate-turn`.
+    const val periodMilliseconds = 3000L
   }
 }

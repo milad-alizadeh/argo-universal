@@ -69,6 +69,7 @@ export const exemptFolders = {
   'status/count-badge': 'App-only badge on rail and drawer items.',
   'status/orb': 'App-only for now; a Plugin sends a Spinner.',
   'status/selected-check': 'The check a selected row draws.',
+  'status/spin': "The turn of a running Session's logo; App-only.",
   'status/skeleton':
     'App-only for now (ADR-0020, ADR-0040): it works its placeholders out from what its children draw, so it has no props for a Plugin to send.',
   'status/voice-glow':

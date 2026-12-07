@@ -26,7 +26,6 @@
     "./pushed-screen/routes": "./src/pushed-screen/routes.tsx",
     "./story-stack": "./src/story-stack/index.ts",
     "./story-stack/routes": "./src/story-stack/routes.tsx",
-    "./spin": "./src/spin/index.ts",
     "./tinted-avatar": "./src/tinted-avatar.tsx",
     "./stage-marks": "./src/stage-marks.ts",
     "./tone-mark": "./src/tone-mark.tsx",

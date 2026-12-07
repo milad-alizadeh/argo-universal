@@ -9,7 +9,6 @@ class ArgoSpinModule : Module() {
 
     View(ArgoSpinView::class) {
       Prop("spinning") { view: ArgoSpinView, spinning: Boolean -> view.setSpinning(spinning) }
-      Prop("period") { view: ArgoSpinView, period: Double -> view.setPeriod(period) }
     }
   }
 }

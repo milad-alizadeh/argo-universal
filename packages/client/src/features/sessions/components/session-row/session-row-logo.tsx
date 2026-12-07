@@ -1,6 +1,5 @@
 import type { SessionInfo } from '@repo/contracts';
-import { Spin } from '@repo/kit/spin';
-import { useIconBox } from '@repo/kit/symbols/icon-size';
+import { Spin } from '@repo/kit/primitives/status/spin';
 import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
 import type * as React from 'react';
 import { AgentLogo } from '#features/agents';
@@ -22,7 +21,7 @@ export function SessionLogo(props: SessionLogoProps): React.JSX.Element {
   return (
     <Spin
       spinning={props.status === 'running' && !reducedMotion}
-      style={useIconBox(props.size)}
+      size={props.size}
     >
       <AgentLogo
         logo={props.logo}

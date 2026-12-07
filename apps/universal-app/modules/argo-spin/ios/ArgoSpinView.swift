@@ -15,21 +15,14 @@ public final class ArgoSpinView: ExpoView {
   // A slow turn looks the same at 60 frames a second as at ProMotion's 120, for half the drawing.
   private static let frameRates = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
 
+  // One turn every three seconds: a slow mark that something is running, not a loading spinner. The web's
+  // `animate-turn` (tooling/uniwind/theme.css) and the Android view keep the same period.
+  private static let period: CFTimeInterval = 3
+
   private var spinning = false
-  private var period: CFTimeInterval = 3
 
   func setSpinning(_ spinning: Bool) {
     self.spinning = spinning
-    update()
-  }
-
-  func setPeriod(milliseconds: Double) {
-    let period = milliseconds / 1000
-
-    guard period > 0, period != self.period else { return }
-
-    self.period = period
-    layer.removeAnimation(forKey: Self.turnKey)
     update()
   }
 
@@ -51,10 +44,10 @@ public final class ArgoSpinView: ExpoView {
 
     turn.fromValue = 0
     turn.toValue = 2 * Double.pi
-    turn.duration = period
+    turn.duration = Self.period
     turn.repeatCount = .infinity
     turn.timingFunction = CAMediaTimingFunction(name: .linear)
-    // Kept across the App's background, where Core Animation pauses it, rather than dropped.
+    // Core Animation drops a layer's animations when the App goes to the background unless they are kept.
     turn.isRemovedOnCompletion = false
     turn.preferredFrameRateRange = Self.frameRates
 
