@@ -40,7 +40,9 @@ const refused = (message: string): OpenLinkOutcome => ({
 
 const loading: OpenLinkOutcome = { status: 'loading' };
 
-const malformed = refused(`That link is not one ${productName} can open.`);
+export const malformed = refused(
+  `That link is not one ${productName} can open.`,
+);
 
 const open = (href: Href): OpenLinkOutcome => ({ status: 'open', href });
 
@@ -91,29 +93,48 @@ export function destinationOutcome(
   return open(listHrefs[destination.screen]);
 }
 
-type ReadLink = Extract<ScreenLinkParse, { ok: true }>;
+export type ServerFacts = Pick<
+  OpenLinkFacts,
+  'serverId' | 'serverHandle' | 'otherServers'
+>;
 
-function forThisServer(link: ReadLink, facts: OpenLinkFacts): OpenLinkOutcome {
+/*
+ * What something on the Server with this id does: `then` says it for a Server the App holds, naming it by the App's
+ * handle and saying whether it is the one looked at. One on a Server the App does not hold is refused.
+ */
+export function onHeldServer(
+  serverId: string,
+  facts: ServerFacts,
+  then: (serverHandle: string, lookedAt: boolean) => OpenLinkOutcome,
+): OpenLinkOutcome {
   if (facts.serverId === undefined) return loading;
 
-  if (link.serverId === facts.serverId)
-    return destinationOutcome(link.destination, facts);
+  if (serverId === facts.serverId) return then(facts.serverHandle, true);
 
   if (facts.otherServers === undefined) return loading;
 
-  const other = facts.otherServers.get(link.serverId);
+  const other = facts.otherServers.get(serverId);
 
   if (other === undefined) return refused('That link is for another Server.');
 
-  if (link.destination.screen === 'session')
-    return open(sessionHref(link.destination.sessionId, other));
-
-  return {
-    status: 'look',
-    serverId: other,
-    href: screenLinkPath(link.serverId, link.destination),
-  };
+  return then(other, false);
 }
+
+type ReadLink = Extract<ScreenLinkParse, { ok: true }>;
+
+const forServer = (link: ReadLink, facts: OpenLinkFacts): OpenLinkOutcome =>
+  onHeldServer(link.serverId, facts, (serverHandle, lookedAt) => {
+    if (lookedAt) return destinationOutcome(link.destination, facts);
+
+    if (link.destination.screen === 'session')
+      return open(sessionHref(link.destination.sessionId, serverHandle));
+
+    return {
+      status: 'look',
+      serverId: serverHandle,
+      href: screenLinkPath(link.serverId, link.destination),
+    };
+  });
 
 // The `/open` route's catch-all segments as the path they name.
 export const openRoutePath = (segments: readonly string[]): string =>
@@ -133,5 +154,5 @@ const linkOf = ({ link, stray }: OpenLinkFacts): ScreenLinkParse =>
 export function openLinkOutcome(facts: OpenLinkFacts): OpenLinkOutcome {
   const link = linkOf(facts);
 
-  return link.ok ? forThisServer(link, facts) : malformed;
+  return link.ok ? forServer(link, facts) : malformed;
 }
