@@ -26,7 +26,7 @@ function ComposerActions({
         onAttachCamera: fn(),
         onAttachFiles: fn(),
         screenShare: shareable
-          ? { sharing: false, onStart: startShare, onStop: fn() }
+          ? { sharing: false, active: false, onStart: startShare, onStop: fn() }
           : undefined,
         configuration: {
           ...configuration,
