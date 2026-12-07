@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { ComposerProps } from '#features/composer';
 import type { FeedProps, useSessionFeed } from '#features/feed';
-import { useScreenShare } from '#features/screen-sight';
+import { useComposerScreenShare } from '#features/screen-sight';
 import {
   openFailureText,
   sessionMissing,
@@ -202,17 +202,6 @@ function usePullRequestPart(
   );
 }
 
-// The Composer's Screen share choice, absent where this Device cannot share its screen.
-function useScreenSharePart(
-  sessionId: string | undefined,
-): ComposerProps['screenShare'] {
-  const { offered, sharing, start, stop } = useScreenShare(sessionId ?? '');
-
-  return offered && sessionId
-    ? { sharing, onStart: start, onStop: stop }
-    : undefined;
-}
-
 /*
  * What the header, the Workbench and the Inspector draw from an open Session, each the same object until what it is made
  * of changes. The page is built again with each chunk of a streaming reply; these parts are none of the chunk, so what
@@ -224,7 +213,7 @@ function useOpenParts(
   const header = useHeaderPart(open?.sessionId, open?.snapshot);
   const subagents = useSubagentsPart(open?.snapshot);
   const createPullRequest = usePullRequestPart(open);
-  const screenShare = useScreenSharePart(open?.sessionId);
+  const screenShare = useComposerScreenShare(open?.sessionId);
 
   return (
     header && subagents && { header, subagents, createPullRequest, screenShare }

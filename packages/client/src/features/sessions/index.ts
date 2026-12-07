@@ -371,8 +371,3 @@ export {
   SessionsServerTabs,
   type SessionsServerFilter,
 } from './components/sessions-list/sessions-server-tabs';
-
-export {
-  ScreenShareCallout,
-  type ScreenShareCalloutProps,
-} from './components/screen-share-callout/screen-share-callout';

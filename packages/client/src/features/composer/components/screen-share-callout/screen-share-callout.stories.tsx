@@ -3,7 +3,7 @@ import { fn } from 'storybook/test';
 import { ScreenShareCallout } from './screen-share-callout';
 
 const meta = {
-  title: 'Sessions/ScreenShareCallout',
+  title: 'Composer/ScreenShareCallout',
   component: ScreenShareCallout,
   argTypes: { onStop: { control: false } },
   args: { onStop: fn() },

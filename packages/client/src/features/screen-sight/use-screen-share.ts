@@ -88,13 +88,15 @@ export interface ScreenShareControls {
   offered: boolean;
   // Whether this Device shares its screen with this Session now.
   sharing: boolean;
+  // Whether this Device shares its screen with any Session.
+  active: boolean;
   // Asks the system's consent, then shares; nothing happens when the person declines.
   start: () => void;
   stop: () => void;
 }
 
-// What the Composer's plus menu offers a Session: share this Device's screen with it, or stop.
-export function useScreenShare(sessionId: string): ScreenShareControls {
+// What a Composer offers: share this Device's screen with its Session, if it has one, or stop a running share.
+export function useScreenShare(sessionId?: string): ScreenShareControls {
   const cache = useQueryClient();
   const client = useTRPCClient();
   const share = useQuery(screenShareQuery).data;
@@ -108,7 +110,7 @@ export function useScreenShare(sessionId: string): ScreenShareControls {
 
   // One consent prompt at a time; a declined prompt leaves any running share as it was.
   const start = async (): Promise<void> => {
-    if (!screenCapturer || asking.current) return;
+    if (!screenCapturer || !sessionId || asking.current) return;
     asking.current = true;
 
     const allowed = await screenCapturer.start().finally(() => {
@@ -126,7 +128,8 @@ export function useScreenShare(sessionId: string): ScreenShareControls {
 
   return {
     offered: screenCapturer !== null,
-    sharing: share?.sessionId === sessionId,
+    sharing: sessionId !== undefined && share?.sessionId === sessionId,
+    active: Boolean(share),
     start: () => void start(),
     stop: () => stopShare(cache, client),
   };
@@ -184,4 +187,27 @@ function useConversationEnd(
   if (next !== seen) setSeen(next);
 
   return sharedIn !== undefined && seen === sharedIn && talking !== sharedIn;
+}
+
+export interface ComposerShare {
+  sharing: boolean;
+  active: boolean;
+  onStart?: () => void;
+  onStop: () => void;
+}
+
+// The Composer's Screen share: absent where this Device cannot share; on a page with no Session, it only shows and stops.
+export function useComposerScreenShare(
+  sessionId?: string,
+): ComposerShare | undefined {
+  const { offered, sharing, active, start, stop } = useScreenShare(sessionId);
+
+  if (!offered) return undefined;
+
+  return {
+    sharing,
+    active,
+    onStart: sessionId ? start : undefined,
+    onStop: stop,
+  };
 }

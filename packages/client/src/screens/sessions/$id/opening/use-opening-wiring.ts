@@ -2,6 +2,7 @@ import { useUsageLimits } from '#features/agents';
 import { useAttachmentDraft } from '#features/composer';
 import { useConnectionState } from '#features/connection';
 import { useNewSessionConversation } from '#features/conversation';
+import { useComposerScreenShare } from '#features/screen-sight';
 import { useNavigate } from '#lib/product/navigation/navigation';
 import type { NewSessionWiring } from './new-session-wiring';
 import { type NewSessionData, useNewSessionData } from './use-new-session-data';
@@ -30,7 +31,11 @@ export function useOpeningWiring(
     sessionOpening,
   };
 
-  return { ...base, conversation: useOpeningConversation(sessionOpening) };
+  return {
+    ...base,
+    conversation: useOpeningConversation(sessionOpening),
+    screenShare: useComposerScreenShare(),
+  };
 }
 
 // New Session's Usage limits are the chosen Agent's, so they follow a change of Agent.
