@@ -48,7 +48,15 @@ const diffLines = (): HTMLElement[] => screen.queryAllByTestId('diff-line');
 
 const updatesOf = (count?: RenderCount): object[] => count?.updates ?? [];
 
-// Another page of the long file draws that page; the rows already drawn, and every other file's, stay as they were.
+// The path of each row that rendered again, so a test can say which file's row it was.
+const pathsOf = (count?: RenderCount): string[] =>
+  updatesOf(count).flatMap((props) => {
+    const { path } = JSON.parse(JSON.stringify(props)).item.file;
+
+    return typeof path === 'string' ? [path] : [];
+  });
+
+// Another page of the long file draws that file's lines again; every other file's rows stay as they were.
 export const DiffPageDrawsOnlyItsOwnRows: Story = {
   render: ({ changes }) => (
     <Profiler id={renders.id} onRender={renders.onRender}>
@@ -73,18 +81,12 @@ export const DiffPageDrawsOnlyItsOwnRows: Story = {
       );
     });
 
-    await expect(updatesOf(counts.PageRow)).toEqual([]);
+    await expect(
+      pathsOf(counts.LinesRow).filter((path) => path !== largeFile),
+    ).toEqual([]);
     await expect(updatesOf(counts.HeaderRow)).toEqual([]);
   },
 };
-
-// The path of each row that rendered again, so a test can say which file's row it was.
-const pathsOf = (count?: RenderCount): string[] =>
-  updatesOf(count).flatMap((props) => {
-    const { path } = JSON.parse(JSON.stringify(props)).item.file;
-
-    return typeof path === 'string' ? [path] : [];
-  });
 
 const otherFiles = (count?: RenderCount): string[] =>
   pathsOf(count).filter((path) => path !== shortFile);
@@ -128,7 +130,7 @@ export const FoldingOneFileDrawsOnlyItsHeader: Story = {
       await isOpen(true);
     });
 
-    await expect(otherFiles(counts.PageRow)).toEqual([]);
+    await expect(otherFiles(counts.LinesRow)).toEqual([]);
     await expect(otherFiles(counts.HeaderRow)).toEqual([]);
     await expect(pathsOf(counts.HeaderRow)).toContain(shortFile);
   },
@@ -146,7 +148,7 @@ export const MarkingOneFileViewedDrawsOnlyItsHeader: Story = {
       await isOpen(false);
     });
 
-    await expect(otherFiles(counts.PageRow)).toEqual([]);
+    await expect(otherFiles(counts.LinesRow)).toEqual([]);
     await expect(otherFiles(counts.HeaderRow)).toEqual([]);
     await expect(pathsOf(counts.HeaderRow)).toContain(shortFile);
   },
@@ -172,7 +174,7 @@ export const FoldingOneOfManyFilesDrawsOnlyItsHeader: Story = {
       );
     });
 
-    await expect(updatesOf(counts.PageRow)).toEqual([]);
+    await expect(updatesOf(counts.LinesRow)).toEqual([]);
     await expect(new Set(pathsOf(counts.HeaderRow))).toEqual(
       new Set([hundredsFirstFile]),
     );

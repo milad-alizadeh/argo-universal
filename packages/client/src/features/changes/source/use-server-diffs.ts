@@ -6,7 +6,7 @@ import {
   replaceEqualDeep,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { type ClientError, useTRPC } from '#features/connection';
 import { toFileDiffs } from '#features/feed';
 import type {
@@ -28,6 +28,12 @@ type DiffObserver = Pick<
 type DiffStore = {
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => ChangesDiffReads['diffs'];
+  // Makes a reader for each open path without one; called while drawing, as TanStack's own hooks make their observer.
+  read: (paths: readonly string[]) => void;
+  // Listens to the open paths' reads, and lets go of the folded ones.
+  watch: (paths: readonly string[]) => void;
+  // Stops listening, keeping each reader for a later `watch`.
+  close: () => void;
   onLoadDiff: ChangesDiffReads['onLoadDiff'];
 };
 
@@ -85,33 +91,86 @@ function diffOf(reader: DiffObserver): FileDiffPages {
   };
 }
 
-// useQueries creates ordinary observers. Each open file needs an infinite observer with its own next-page action.
-function watchDiffs(
+type Readers = Pick<DiffStore, 'read' | 'watch' | 'close'> & {
+  readers: ReadonlyMap<string, DiffObserver>;
+};
+
+/*
+ * useQueries creates ordinary observers. Each open file needs an infinite observer with its own next-page action.
+ * An open file keeps its observer while it stays open, as TanStack's QueriesObserver keeps one per query, so a fold
+ * or an open touches that one file's observer: building them all again ran every file's `select`, which parses its
+ * patch.
+ */
+function openReaders(
   connection: Connection,
   query: ChangesQuery,
-  paths: readonly string[],
-): DiffStore {
-  const readers = new Map(
-    paths.map((path) => [path, observeDiff(connection, query, path)]),
-  );
+  notify: () => void,
+): Readers {
+  const readers = new Map<string, DiffObserver>();
+  const watched = new Map<string, () => void>();
+
+  const read = (paths: readonly string[]): void => {
+    for (const path of paths)
+      if (!readers.has(path))
+        readers.set(path, observeDiff(connection, query, path));
+  };
+
+  const stopWatching = (path: string): void => {
+    watched.get(path)?.();
+    watched.delete(path);
+  };
+
+  const startWatching = (path: string): void => {
+    const reader = readers.get(path);
+
+    if (!reader || watched.has(path)) return;
+
+    watched.set(path, reader.subscribe(notify));
+    reader.updateResult();
+  };
+
+  return {
+    readers,
+    read,
+    watch(paths) {
+      const open = new Set(paths);
+
+      read(paths);
+
+      for (const path of readers.keys()) {
+        if (open.has(path)) continue;
+
+        stopWatching(path);
+        readers.delete(path);
+      }
+
+      for (const path of paths) startWatching(path);
+      notify();
+    },
+    close() {
+      for (const path of watched.keys()) stopWatching(path);
+    },
+  };
+}
+
+function watchDiffs(connection: Connection, query: ChangesQuery): DiffStore {
+  const listeners = new Set<() => void>();
+
+  const notify = notifyManager.batchCalls((): void => {
+    for (const listener of listeners) listener();
+  });
+
+  const { readers, ...reading } = openReaders(connection, query, notify);
 
   let entries: ReadonlyArray<readonly [string, FileDiffPages]> = [];
   let snapshot: ChangesDiffReads['diffs'] = {};
 
   return {
+    ...reading,
     subscribe(listener: () => void): () => void {
-      const notify = notifyManager.batchCalls(listener);
+      listeners.add(listener);
 
-      const unsubscribe = Array.from(readers.values(), (reader) => {
-        const stop = reader.subscribe(notify);
-        reader.updateResult();
-
-        return stop;
-      });
-
-      return (): void => {
-        for (const stop of unsubscribe) stop();
-      };
+      return (): void => void listeners.delete(listener);
     },
     getSnapshot(): ChangesDiffReads['diffs'] {
       const next = Array.from(
@@ -130,13 +189,13 @@ function watchDiffs(
     },
     onLoadDiff(path: string, pages: number): void {
       const reader = readers.get(path);
-      const read = reader?.getCurrentResult();
+      const current = reader?.getCurrentResult();
 
       if (
         query.open &&
-        read?.hasNextPage &&
-        read.data?.length === pages - 1 &&
-        !read.isFetching
+        current?.hasNextPage &&
+        current.data?.length === pages - 1 &&
+        !current.isFetching
       )
         void reader?.fetchNextPage({ cancelRefetch: false });
     },
@@ -160,10 +219,14 @@ export function useServerDiffs(
       watchDiffs(
         { client, trpc },
         { sessionId, comparison: kind === 'branch' ? { branch } : kind, open },
-        paths,
       ),
-    [client, trpc, sessionId, kind, branch, open, paths],
+    [client, trpc, sessionId, kind, branch, open],
   );
+
+  store.read(paths);
+
+  useEffect(() => store.close, [store]);
+  useEffect(() => store.watch(paths), [store, paths]);
 
   const diffs = useSyncExternalStore(
     store.subscribe,
