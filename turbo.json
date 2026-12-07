@@ -89,6 +89,16 @@
       ],
       "outputs": [".vite/build/**"]
     },
+    // Argo.app: the packaged, checked macOS bundle. Never cached, because the 300 MB out/ stays out of the cache.
+    // `^build` gives it the universal app's web export, which the bundle carries.
+    "package:mac": {
+      "dependsOn": [
+        "^transit",
+        "^build",
+        "@repo/contracts#generate:plugin-kit"
+      ],
+      "cache": false
+    },
     // No package has this script; it only carries dependency hashes so a change in a dependency misses its dependents' test cache.
     // A package's own tests feed its test hash; leaving them out here keeps a dependency's test edit from missing its dependents' cache.
     "transit": {

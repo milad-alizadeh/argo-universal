@@ -606,6 +606,10 @@ jobs:
             e2e/test-results/
           retention-days: 30
 
+      # Argo.app is a macOS bundle, so only a Mac can build it and read what it declares.
+      - name: Build and smoke-test Argo.app
+        run: pnpm package:mac && pnpm --filter @repo/desktop exec vitest run src/packaging
+
   # Branch protection requires this one check, so splitting or renaming the jobs above never changes the required checks.
   # A skipped job passes it; a failed choice fails it.
   ci:

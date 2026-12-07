@@ -2529,7 +2529,8 @@
         "packages/engine/src/simulators/idb-companion.ts",
         "packages/engine/src/simulators/simctl-host.ts",
         "packages/engine/src/simulators/skin-host.ts",
-        "apps/desktop/scripts/storybook-mac.mts"
+        "apps/desktop/scripts/storybook-mac.mts",
+        "apps/desktop/scripts/check-bundle.mts"
       ],
       "rules": { "argo/child-process": "error" }
     },

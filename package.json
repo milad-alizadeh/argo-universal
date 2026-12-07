@@ -13,6 +13,7 @@
     "dev:storybook:all": "pnpm generate:plugin-kit && EXPO_PUBLIC_STORYBOOK_ANDROID_WS_HOST=10.0.2.2 node tools/start-storybook-previews.mts",
     "format": "oxfmt",
     "postinstall": "sherif && pnpm generate:plugin-kit",
+    "package:mac": "turbo run package:mac --filter=@repo/desktop",
     "new:story": "node --import tsx tools/new-story.mts",
     "check:story-renders": "node --import tsx tools/check-story-renders.mts",
     "quality:dead-code": "NODE_ENV=production knip --no-progress --max-issues 0",
