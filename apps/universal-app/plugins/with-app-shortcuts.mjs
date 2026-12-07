@@ -41,6 +41,7 @@ export function intentSource(source, scheme) {
 
 function addIntent(config) {
   const projectName = config.modRequest.projectName;
+
   const target = path.join(
     config.modRequest.platformProjectRoot,
     projectName,

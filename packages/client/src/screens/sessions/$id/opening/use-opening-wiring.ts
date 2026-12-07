@@ -32,14 +32,10 @@ export function useOpeningWiring(
     sessionOpening,
   };
 
-  const conversation = useOpeningConversation(sessionOpening);
-  useRequestedConversation(
-    conversationRequested,
-    conversation,
-    sessionOpening.session.canOpen,
-  );
-
-  return { ...base, conversation };
+  return {
+    ...base,
+    conversation: useOpeningConversation(sessionOpening, conversationRequested),
+  };
 }
 
 // New Session's Usage limits are the chosen Agent's, so they follow a change of Agent.
@@ -48,12 +44,17 @@ const usageSubject = ({
 }: NewSessionData): { agent: string } | undefined =>
   choices.agent && { agent: choices.agent.id };
 
+// The voice button, pressed for the person when New Session was opened to start a Conversation.
 function useOpeningConversation(
   opening: ReturnType<typeof useSessionOpening>,
+  requested: boolean,
 ): ReturnType<typeof useNewSessionConversation> {
-  const { store } = opening.session;
+  const { store, canOpen } = opening.session;
+  const conversation = useNewSessionConversation((start) => store.call(start));
 
-  return useNewSessionConversation((start) => store.call(start));
+  useRequestedConversation(requested, conversation, canOpen);
+
+  return conversation;
 }
 
 function useNewSessionDraft(

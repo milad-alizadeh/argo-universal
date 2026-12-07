@@ -15,6 +15,7 @@ function useExpired(requested: boolean): boolean {
 
   useEffect(() => {
     if (!requested) return;
+
     const timer = setTimeout(
       () => setExpired(true),
       requestedConversationWaitMs,
@@ -63,6 +64,7 @@ export function useRequestedConversation(
 
     // Only the focused page may change the URL's params; a page left behind just forgets the request.
     if (focused) router.setParams(clearedParam);
+
     if (step === 'press' && slot?.kind === 'start') slot.onStart();
   }, [requested, focused, expired, ready, slot]);
 }

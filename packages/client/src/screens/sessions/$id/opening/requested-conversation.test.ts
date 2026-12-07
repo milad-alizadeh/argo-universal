@@ -1,15 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   type RequestedConversationFacts,
   requestedConversation,
 } from './requested-conversation';
 
-const start = { kind: 'start', onStart: () => undefined } as const;
+const start = { kind: 'start', onStart: vi.fn<() => void>() } as const;
 
 const elsewhere = {
   kind: 'elsewhere',
   title: 'Fix the build',
-  onOpen: () => undefined,
+  onOpen: vi.fn<() => void>(),
 } as const;
 
 const ready: RequestedConversationFacts = {
