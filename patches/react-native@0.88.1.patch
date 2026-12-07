@@ -20,7 +20,7 @@ index e5c8994b1b876f3e91fada747248c732387b653d..92346794cd6d8632eb54f31382236dbb
 +    // that needs this cache. On iOS, text measurement creates an
 +    // NSTextStorage whose editing notification can wait for the main queue,
 +    // while the main thread waits for this lock to measure text.
-+    // Argo patch of react/react-native#59614 for issue #59613: delete the
++    // Backport of react/react-native#59614 for issue #59613: delete the
 +    // patch once a React Native release ships the fix.
 +    auto value = generator();
  
