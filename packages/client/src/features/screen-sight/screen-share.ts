@@ -6,6 +6,7 @@ export const screenShareIdleMs = 300_000;
 /*
  * This Device's running Screen share: the Session it was shared with, whether a Conversation with that Session ran
  * when it started (its end then stops the share), and when a frame was last asked for. Null when nothing is shared.
+ * It is this App's own state, kept in the query cache as the screen sight preference is, so every reader sees one value.
  */
 export interface ScreenShare {
   sessionId: string;
@@ -22,18 +23,6 @@ export const screenShareQuery = queryOptions<ScreenShare | null>({
   networkMode: 'always',
 });
 
-export type ScreenShareStop = 'idle' | 'conversation-ended';
-
-// Why a running share must stop now, or null while it may go on.
-export function screenShareStop(
-  share: ScreenShare,
-  now: number,
-  conversationSessionId: string | null,
-): ScreenShareStop | null {
-  if (now - share.lastAskedAt >= screenShareIdleMs) return 'idle';
-
-  if (share.inConversation && conversationSessionId !== share.sessionId)
-    return 'conversation-ended';
-
-  return null;
-}
+// Whether a running share has gone unused for the idle period, so it stops by itself.
+export const screenShareStop = (share: ScreenShare, now: number): boolean =>
+  now - share.lastAskedAt >= screenShareIdleMs;

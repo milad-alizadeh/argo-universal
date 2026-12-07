@@ -191,3 +191,22 @@ it('refuses a share from a browser tab, which cannot be asked', async () => {
   expect(await sight.capture(agent)).toEqual({ status: 'not_opened' });
   expect(tab.asked).toBe(0);
 });
+
+it('never shows another Session the share, even when it names the Device', async () => {
+  const sight = new ScreenSight();
+
+  const mac = connect(sight, {
+    deviceId: 'mac',
+    platform: 'desktop',
+    answer: frame,
+  });
+
+  await settled();
+
+  sight.share(mac.connection, { sessionId: 'session-b' });
+
+  expect(await sight.capture(agent, 'mac')).toMatchObject({
+    status: 'not_available',
+  });
+  expect(mac.asked).toBe(0);
+});

@@ -1,4 +1,7 @@
-import type { ScreenCaptureAnswer } from '@repo/contracts/operations';
+import type {
+  ScreenCaptureAnswer,
+  ScreenRequester,
+} from '@repo/contracts/operations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
 import { useEffect } from 'react';
@@ -27,15 +30,18 @@ const capture = (): Promise<ScreenCaptureAnswer> =>
  * Takes one capture and answers the request with it: the running Screen share's newest frame, else the desktop App's
  * own picture, which it refuses itself unless this Device turned screen sight on.
  */
-function useAnswer(): (requestId: string) => Promise<void> {
+function useAnswer(): (
+  requestId: string,
+  requester: ScreenRequester,
+) => Promise<void> {
   const trpc = useTRPC();
   const cache = useQueryClient();
   const { mutate } = useMutation(trpc.screenSight.answer.mutationOptions());
 
-  return async (requestId) =>
+  return async (requestId, requester) =>
     mutate({
       requestId,
-      answer: (await sharedFrame(cache)) ?? (await capture()),
+      answer: (await sharedFrame(cache, requester)) ?? (await capture()),
     });
 }
 
@@ -56,7 +62,8 @@ export function useScreenSight(): void {
   const subscription = useSubscription({
     ...trpc.screenSight.requests.subscriptionOptions(),
     enabled: isDesktopApp(),
-    onData: (event) => event.type === 'capture' && void answer(event.requestId),
+    onData: (event) =>
+      event.type === 'capture' && void answer(event.requestId, event.requester),
   });
 
   useResubscribeOnReconnect(subscription);

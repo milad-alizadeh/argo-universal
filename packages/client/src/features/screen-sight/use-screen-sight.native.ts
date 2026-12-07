@@ -1,6 +1,7 @@
 import {
   maxMobileScreenImageLength,
   type ScreenCaptureAnswer,
+  type ScreenRequester,
 } from '@repo/contracts/operations';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
@@ -55,10 +56,13 @@ export function useScreenSight(): void {
   useQuery({ ...screenSightPreference, enabled: windowCapture !== null });
   useScreenShareRules();
 
-  // A running Screen share is the person's consent for its frames; without one, the switch decides.
-  const answer = async (requestId: string): Promise<void> => {
+  // A running Screen share is the person's consent for its frames, to its own Session; otherwise the switch decides.
+  const answer = async (
+    requestId: string,
+    requester: ScreenRequester,
+  ): Promise<void> => {
     const result =
-      (await sharedFrame(cache)) ??
+      (await sharedFrame(cache, requester)) ??
       (await capture(
         () => cache.getQueryData(screenSightPreference.queryKey) === true,
       ));
@@ -71,7 +75,7 @@ export function useScreenSight(): void {
     enabled: listens,
     onData: (event) => {
       if (event.type === 'capture')
-        void answer(event.requestId).catch(() => {
+        void answer(event.requestId, event.requester).catch(() => {
           console.error(
             'Could not answer the Server’s screen capture request.',
           );
