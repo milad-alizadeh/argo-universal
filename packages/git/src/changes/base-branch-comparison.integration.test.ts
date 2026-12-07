@@ -16,8 +16,20 @@ const switchTo = (git: TestGit, ...branch: string[]): Promise<string> =>
 const pushed = (git: TestGit, ref: string): Promise<string> =>
   git('update-ref', ref, 'HEAD');
 
+// A merge commits, so it names its author as `commit` does; CI has no git identity.
 const mergeSession = (git: TestGit): Promise<string> =>
-  git('merge', '-q', '--no-ff', '-m', 'Merge', 'argo/session-1');
+  git(
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.com',
+    'merge',
+    '-q',
+    '--no-ff',
+    '-m',
+    'Merge',
+    'argo/session-1',
+  );
 
 type MergeTarget = { directory: string; git: TestGit; checkout: string };
 
