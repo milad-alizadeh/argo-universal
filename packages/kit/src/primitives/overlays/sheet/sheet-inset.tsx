@@ -16,6 +16,13 @@ function sheetInsetClass(
   return props.top ? 'px-4 ios:py-4 pt-4' : 'px-4 ios:py-4';
 }
 
+// The inset's 16, which on iOS pads the page's top too (`ios:py-4`).
+const insetSize = 16;
+
+// How far below the page's edge its content starts on iOS.
+export const sheetInsetTop = (inset: boolean | undefined): number =>
+  inset ? insetSize : 0;
+
 interface SheetInsetProps {
   inset?: boolean;
   // Nothing sits above the content, so the inset pads its top too.

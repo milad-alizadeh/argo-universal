@@ -1,29 +1,39 @@
 import { describe, expect, it, vi } from 'vitest';
 import { headerClaims } from './sheet-header-claim';
 
+const onClaimed = (): ReturnType<typeof vi.fn<(claimed: boolean) => void>> =>
+  vi.fn<(claimed: boolean) => void>();
+
 describe('a sheet page taking its header back', () => {
   it('floats the header while a scroller starts at the top', () => {
-    const onClaimed = vi.fn<(claimed: boolean) => void>();
-    const claims = headerClaims(onClaimed);
-    claims.claim('list', true);
-    expect(onClaimed).toHaveBeenLastCalledWith(true);
+    const claimed = onClaimed();
+    headerClaims(claimed).claim('list', 0);
+    expect(claimed).toHaveBeenLastCalledWith(true);
   });
 
   it('keeps the header inset when text sits above the scroller', () => {
-    const onClaimed = vi.fn<(claimed: boolean) => void>();
-    const claims = headerClaims(onClaimed);
-    claims.claim('feed', false);
-    expect(onClaimed).toHaveBeenLastCalledWith(false);
+    const claimed = onClaimed();
+    headerClaims(claimed).claim('feed', 22);
+    expect(claimed).toHaveBeenLastCalledWith(false);
   });
 
   it('gives the header back once its last scroller at the top leaves', () => {
-    const onClaimed = vi.fn<(claimed: boolean) => void>();
-    const claims = headerClaims(onClaimed);
-    claims.claim('list', true);
-    claims.claim('search', true);
-    claims.claim('list', false);
-    expect(onClaimed).toHaveBeenLastCalledWith(true);
-    claims.claim('search', false);
-    expect(onClaimed).toHaveBeenLastCalledWith(false);
+    const claimed = onClaimed();
+    const claims = headerClaims(claimed);
+    claims.claim('list', 0);
+    claims.claim('search', 0);
+    claims.release('list');
+    expect(claimed).toHaveBeenLastCalledWith(true);
+    claims.release('search');
+    expect(claimed).toHaveBeenLastCalledWith(false);
+  });
+
+  it('lets a scroller lead a page the kit insets from its padded top', () => {
+    const claimed = onClaimed();
+    const claims = headerClaims(claimed, 16);
+    claims.claim('fields', 16);
+    expect(claimed).toHaveBeenLastCalledWith(true);
+    claims.claim('fields', 40);
+    expect(claimed).toHaveBeenLastCalledWith(false);
   });
 });

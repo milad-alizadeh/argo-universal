@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import {
   type LayoutChangeEvent,
   type StyleProp,
@@ -118,12 +118,14 @@ function useFrameLayout(
   metrics: ScrollFadeMetrics | undefined,
 ): (event: LayoutChangeEvent) => void {
   const claimHeader = useSheetHeaderClaim();
-  const viewport = measureViewport(metrics);
 
-  return (event) => {
-    viewport(event);
-    claimHeader?.(event);
-  };
+  return useCallback(
+    (event) => {
+      measureViewport(metrics)(event);
+      claimHeader?.(event);
+    },
+    [metrics, claimHeader],
+  );
 }
 
 const fadedEdges = ['top', 'bottom'] as const;

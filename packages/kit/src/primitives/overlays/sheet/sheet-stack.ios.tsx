@@ -15,6 +15,7 @@ import {
 import { useEffect, useState, type ReactElement } from 'react';
 import { hasLiquidGlass } from '#kit/native-header';
 import { useNativeTheme } from '#kit/native-theme';
+import type { OnHeaderClaim } from '#kit/sheet-header-claim';
 import { SheetContent } from './sheet-content.ios';
 import { isDismissible } from './sheet-dismissible';
 import type { SheetProps, SheetScreenSearch } from './sheet-props';
@@ -99,10 +100,15 @@ const canFloatHeader = ({ popoverWidth, page }: ScreenProps): boolean =>
  * Content runs under the glass header only where it scrolls clear of it. The sheet's own scroller does; a page
  * that scrolls itself keeps below the header unless a scroller at its top claims it (ADR-0078).
  */
+interface ContentHeader {
+  underHeader: boolean;
+  onHeaderClaim?: OnHeaderClaim;
+}
+
 function useFloatsHeader(
   props: ScreenProps,
   contentScrolls: boolean | undefined,
-): Pick<ContentHeader, 'underHeader' | 'onHeaderClaim'> {
+): ContentHeader {
   const [claimed, setClaimed] = useState(false);
 
   if (!canFloatHeader(props)) return { underHeader: false };
@@ -112,19 +118,15 @@ function useFloatsHeader(
   return { underHeader: claimed, onHeaderClaim: setClaimed };
 }
 
-type ContentHeader = {
-  underHeader: boolean;
-  onHeaderClaim?: (claimed: boolean) => void;
-};
-
 function ScreenBody(props: ScreenProps): ReactElement {
   const contentScrolls = props.page.contentScrolls ?? props.contentScrolls;
+  const header = useFloatsHeader(props, contentScrolls);
 
   return (
     <Group modifiers={useScreenModifiers(props.page)}>
       <SheetContent
         {...props}
-        {...useFloatsHeader(props, contentScrolls)}
+        {...header}
         contentScrolls={contentScrolls}
         fill={!props.popoverWidth}
         width={props.popoverWidth}

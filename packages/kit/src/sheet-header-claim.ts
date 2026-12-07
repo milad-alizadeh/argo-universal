@@ -20,16 +20,26 @@ export interface SheetHeaderClaim {
   page: () => SheetPageView | null;
   // Given to the page's content view as its ref.
   attach: (view: SheetPageView | null) => void;
-  claim: (scroller: string, atTop: boolean) => void;
+  // Reports a scroller's top, measured from the page's.
+  claim: (scroller: string, top: number) => void;
+  // The scroller has gone, or can't be measured, so it can't lead the page.
+  release: (scroller: string) => void;
 }
+
+// Tells the page whether a scroller at its top takes the header back.
+export type OnHeaderClaim = (claimed: boolean) => void;
 
 export const SheetHeaderClaimContext = createContext<SheetHeaderClaim | null>(
   null,
 );
 
-// The page's claims: it takes the header back while any of its scrollers starts at its top.
+/*
+ * The page's claims: it takes the header back while any of its scrollers starts at its top. A page the kit insets
+ * starts its content `leadingGap` below its edge, so a scroller there still leads it.
+ */
 export function headerClaims(
-  onClaimed: (claimed: boolean) => void,
+  onClaimed: OnHeaderClaim,
+  leadingGap = 0,
 ): SheetHeaderClaim {
   const atTop = new Set<string>();
   let page: SheetPageView | null = null;
@@ -40,9 +50,13 @@ export function headerClaims(
       page = view;
     },
     claim: (scroller, top): void => {
-      if (top) atTop.add(scroller);
+      if (top <= leadingGap + 1) atTop.add(scroller);
       else atTop.delete(scroller);
 
+      onClaimed(atTop.size > 0);
+    },
+    release: (scroller): void => {
+      atTop.delete(scroller);
       onClaimed(atTop.size > 0);
     },
   };
@@ -56,7 +70,7 @@ export function useSheetHeaderClaim():
   const scroller = useId();
 
   useEffect(
-    () => (sheet ? (): void => sheet.claim(scroller, false) : undefined),
+    () => (sheet ? (): void => sheet.release(scroller) : undefined),
     [sheet, scroller],
   );
 
@@ -81,7 +95,7 @@ function measureTop(
 
   frame.measureLayout(
     page,
-    (_left: number, top: number) => sheet.claim(scroller, top < 1),
-    () => sheet.claim(scroller, false),
+    (_left: number, top: number) => sheet.claim(scroller, top),
+    () => sheet.release(scroller),
   );
 }
