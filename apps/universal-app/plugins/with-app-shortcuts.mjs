@@ -25,7 +25,8 @@ const template = path.join(
 export function linkScheme(scheme) {
   const first = Array.isArray(scheme) ? scheme[0] : scheme;
 
-  if (!first) throw new Error('The App Shortcut needs the App to have a scheme');
+  if (!first)
+    throw new Error('The App Shortcut needs the App to have a scheme');
 
   return first;
 }
