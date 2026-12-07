@@ -93,6 +93,8 @@ export const LogoHoldsStillUnderReduceMotion: Story = {
   render: (args) => <ControlledLogo row={args} initiallyMoving />,
   play: async ({ canvas }) => {
     await canvas.findByTestId('session-logo');
+    // Reanimated reads the setting when its module loads; the live reading takes over a moment after mount.
+    await waitFor(() => expect(logoAngle(canvas)).toBe(restingAngle));
 
     const angles = await sampleEachFrame(
       () => {},
