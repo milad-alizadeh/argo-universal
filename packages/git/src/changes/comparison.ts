@@ -45,11 +45,13 @@ async function branchUpstreams(checkout: string): Promise<Map<string, string>> {
   return new Map(output.split('\n').map(upstreamPair));
 }
 
-// The main branch, and the named base branch's ref when the repository holds one.
-async function mainComparisonRefs(
+// The main branch, and the ref of the base branch a Plugin named when the repository holds one other than main.
+type ComparisonRefs = { main: string | null; baseBranch: string | undefined };
+
+async function comparisonRefs(
   projectCheckout: string,
   baseBranch: string | undefined,
-): Promise<{ main: string | null; named: string | undefined }> {
+): Promise<ComparisonRefs> {
   const branch = (
     await git(projectCheckout, ['branch', '--show-current'])
   ).trim();
@@ -58,7 +60,7 @@ async function mainComparisonRefs(
   const main = branch ? (trackedUpstream(branch, refs) ?? branch) : null;
   const named = baseBranch ? baseRef(baseBranch, main, refs) : undefined;
 
-  return { main, named: named === main ? undefined : named };
+  return { main, baseBranch: named === main ? undefined : named };
 }
 
 // The base branch on the main branch's remote, else the local branch; undefined when the repository has neither.
@@ -129,29 +131,41 @@ async function requireBranch(
   if (!local.includes(ref)) throw new Error(`No branch ${branch}`);
 }
 
-/*
- * The default comparison's branch: the named base branch, unless it forks from the Session before the main branch does.
- * Such a branch, like a snapshot of main that the Session's merged pull request went into and main has since left
- * behind, would count main's own later work as the Session's, so main stands (ADR-0052).
- */
+// The named base branch, unless main has left it behind (ADR-0052).
 async function defaultComparisonRef(
   checkout: string,
-  { main, named }: { main: string | null; named: string | undefined },
+  { main, baseBranch }: ComparisonRefs,
 ): Promise<string | null> {
-  if (!named || !main) return named ?? main;
+  if (!baseBranch || !main) return baseBranch ?? main;
 
-  const [namedBase, mainBase] = await Promise.all([
-    baseCommit(checkout, 'main', named),
-    baseCommit(checkout, 'main', main),
+  return (await leftBehindByMain(checkout, baseBranch, main))
+    ? main
+    : baseBranch;
+}
+
+const forkPoint = (checkout: string, branch: string): Promise<string | null> =>
+  baseCommit(checkout, 'main', branch).catch(() => null);
+
+// Whether the branch forks from the Session before main does, or shares no history with it while main does.
+async function leftBehindByMain(
+  checkout: string,
+  branch: string,
+  main: string,
+): Promise<boolean> {
+  const [branchFork, mainFork] = await Promise.all([
+    forkPoint(checkout, branch),
+    forkPoint(checkout, main),
   ]);
 
-  if (namedBase === mainBase) return named;
+  if (!mainFork || branchFork === mainFork) return false;
 
-  const earlier = (
-    await git(checkout, ['merge-base', namedBase, mainBase])
+  if (!branchFork) return true;
+
+  const olderFork = (
+    await git(checkout, ['merge-base', branchFork, mainFork])
   ).trim();
 
-  return earlier === namedBase ? main : named;
+  return olderFork === branchFork;
 }
 
 // The comparison commit and the default comparison's branch name, including the remote when it tracks one.
@@ -160,7 +174,7 @@ export async function comparisonBase(
 ): Promise<{ main: string | null; base: string }> {
   const main = await defaultComparisonRef(
     selection.checkout,
-    await mainComparisonRefs(selection.projectCheckout, selection.baseBranch),
+    await comparisonRefs(selection.projectCheckout, selection.baseBranch),
   );
 
   const base = await baseCommit(

@@ -189,3 +189,20 @@ it('reads no diff against a base branch the Session has left behind', async () =
 
   expect(diff).toBeNull();
 });
+
+it('compares against the main branch when the base branch shares no history with the Session', async () => {
+  const { directory, git, checkout } = await featureSession();
+
+  await git('switch', '-q', '--orphan', 'unrelated');
+  await addCommit(git, directory, 'unrelated.txt');
+  await git('switch', '-q', 'main');
+
+  const changes = await readChangedFiles({
+    checkout,
+    projectCheckout: directory,
+    baseBranch: 'unrelated',
+  });
+
+  expect(changes.mainBranch).toBe('main');
+  expect(changes.summary.files).toBe(2);
+});
