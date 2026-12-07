@@ -89,7 +89,7 @@ interface PagePolicy {
   bounded: boolean;
 }
 
-// The screen keeps its place in the tree at every width. Its page freezes in the background; the stack around it never does.
+// The screen keeps its place in the tree at every width. The freeze stays inside the page, below the stack (see BackgroundFreeze).
 function layout(
   { children, options, route }: ScreenLayoutProps,
   { allServers, hideOlderPages, bounded }: PagePolicy,
