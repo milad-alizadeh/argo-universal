@@ -8,7 +8,7 @@ import type {
 } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { openDevelopmentBuild, type BuildSurface } from './development-build';
-import { chooseDevice } from './device-choice';
+import { chooseShownDevice } from './device-choice';
 import { listDevices } from './device-use';
 import { appRunsOf, DeviceOwners } from './play-choice';
 import { SimulatorLeases } from './simulator-leases';
@@ -282,9 +282,10 @@ export class Simulators {
 
     if (!app) throw refusal('No app in this Checkout can open in a Simulator.');
 
-    const device = await chooseDevice(this.input, checkout, {
+    const device = await chooseShownDevice(this.input, checkout, {
       named: request.udid,
-      selected: state.selected,
+      state,
+      show: (phase) => this.show(checkout, state, phase),
     });
 
     const generation = this.moveOn(

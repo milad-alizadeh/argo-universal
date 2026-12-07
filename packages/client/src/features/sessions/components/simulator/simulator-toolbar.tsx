@@ -10,7 +10,6 @@ import { View } from 'react-native';
 import {
   deviceIcon,
   deviceRows,
-  deviceTitle,
   type DeviceRow,
 } from './simulator-device-rows';
 import type { SessionSimulator } from './simulator-types';
@@ -61,14 +60,14 @@ function deviceActions({
   });
 }
 
-// The chip above the preview: iPhone and iPad together, booted first.
+// The chip above the preview names the open device as its checked row does, so the two always agree.
 function DeviceChip({
   simulator,
 }: {
   simulator: SessionSimulator;
 }): ReactElement {
   const { status } = simulator;
-  const open = status.devices.find(({ udid }) => udid === status.selected);
+  const open = deviceRows(status).find(({ selected }) => selected);
 
   return (
     <Menu
@@ -76,7 +75,7 @@ function DeviceChip({
       align="start"
       trigger={
         <MenuTrigger
-          label={open ? deviceTitle(open) : 'Choose a device'}
+          label={open ? open.title : 'Choose a device'}
           icon={deviceIcon(open?.family)}
         />
       }
