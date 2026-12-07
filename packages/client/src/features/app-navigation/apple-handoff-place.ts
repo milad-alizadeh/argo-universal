@@ -23,17 +23,13 @@ export const appleHandoffPlaceVersion = 1;
  * The place an App is showing on one Server, as it travels to the person's other Apple Devices (ADR-0076). The
  * Server travels as the id its Screen links use, never as this App's handle for it.
  */
-export interface AppleHandoffPlace {
-  version: number;
-  serverId: string;
-  path: string;
-}
-
-const Place = z.strictObject({
+export const AppleHandoffPlace = z.strictObject({
   version: z.literal(appleHandoffPlaceVersion),
   serverId: z.string().min(1),
   path: z.string().startsWith('/'),
 });
+
+export type AppleHandoffPlace = z.infer<typeof AppleHandoffPlace>;
 
 /*
  * Reads what a continued activity carried, where the system hands it over. A place a newer or older App wrote to
@@ -41,7 +37,7 @@ const Place = z.strictObject({
  */
 export const isAppleHandoffPlace = (
   carried: unknown,
-): carried is AppleHandoffPlace => Place.safeParse(carried).success;
+): carried is AppleHandoffPlace => AppleHandoffPlace.safeParse(carried).success;
 
 // A place written to a format this build does not know, which only a newer or older App sends.
 const unreadable: OpenLinkOutcome = {
@@ -52,14 +48,15 @@ const unreadable: OpenLinkOutcome = {
 // Nothing in a place is an address, so any base reads one as a path and its query.
 const placeBase = 'app://place';
 
-interface Shown {
+interface ShownRoute {
+  // The path with its search params, the Server's handle taken out.
   path: string;
   pathname: string;
   // The handle a route carries for the Server it belongs to (ADR-0073), which names another Server on another Device.
   handle: string | undefined;
 }
 
-function shownRoute(path: string): Shown {
+function readPath(path: string): ShownRoute {
   const url = new URL(path, placeBase);
   const handle = url.searchParams.get('server') ?? undefined;
 
@@ -72,11 +69,9 @@ function shownRoute(path: string): Shown {
   };
 }
 
-const pathnameOf = (path: string): string => new URL(path, placeBase).pathname;
-
 // A pushed Screen is drawn from memory, so the Screen under it is the place the App offers.
-const shownPath = (paths: readonly string[]): string | undefined =>
-  paths.findLast((path) => !isPushedScreen(pathnameOf(path)));
+const shownRoute = (paths: readonly string[]): ShownRoute | undefined =>
+  paths.map(readPath).findLast(({ pathname }) => !isPushedScreen(pathname));
 
 const idForHandle = (
   handle: string,
@@ -90,7 +85,7 @@ const idForHandle = (
 
 // The Server the shown route belongs to: the one a route names by its handle, or the Looked-at Server.
 const serverIdOf = (
-  { handle }: Shown,
+  { handle }: ShownRoute,
   servers: HeldServers,
 ): string | undefined =>
   handle === undefined ? servers.serverId : idForHandle(handle, servers);
@@ -106,10 +101,9 @@ export function appleHandoffPlaceOffered({
   paths,
   servers,
 }: AppleHandoffOffer): AppleHandoffPlace | undefined {
-  const last = shownPath(paths);
+  const shown = shownRoute(paths);
 
-  if (last === undefined) return undefined;
-  const shown = shownRoute(last);
+  if (shown === undefined) return undefined;
 
   if (appleHandoffRouteOf(shown.pathname).kind !== 'offered') return undefined;
   const serverId = serverIdOf(shown, servers);
@@ -135,7 +129,7 @@ const sessionIdOf = (
  * itself, so it opens without the App looking at the Server first, as a Screen link for a Session does.
  */
 function opened(
-  shown: Shown,
+  shown: ShownRoute,
   handle: string,
   lookedAt: boolean,
 ): OpenLinkOutcome {
@@ -160,7 +154,7 @@ export function appleHandoffPlaceOutcome(
   servers: HeldServers,
 ): OpenLinkOutcome {
   if (place === undefined) return unreadable;
-  const shown = shownRoute(place.path);
+  const shown = readPath(place.path);
 
   return onHeldServer(place.serverId, servers, (handle, lookedAt) =>
     opened(shown, handle, lookedAt),

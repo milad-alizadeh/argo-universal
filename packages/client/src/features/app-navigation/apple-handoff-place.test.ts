@@ -1,6 +1,8 @@
 import { productName } from '@repo/contracts/product-identity';
+import type { Href } from 'expo-router';
 import { describe, expect, it } from 'vitest';
 import {
+  type AppleHandoffPlace,
   appleHandoffPlaceOffered,
   appleHandoffPlaceOutcome,
   appleHandoffPlaceVersion,
@@ -17,6 +19,14 @@ const laptopId = 'laptop-id';
 const laptopKey = 'laptop-key';
 
 const sessionPath = '/sessions/s1';
+
+const pairedHandle = 'mini-paired';
+
+// The Session route as the App addresses it, with the receiver's own handle for the Server.
+const sessionOn = (handle: string): Href => ({
+  pathname: '/sessions/[id]',
+  params: { id: 's1', server: handle },
+});
 
 const sessionsPath = '/sessions';
 
@@ -143,7 +153,7 @@ describe('a pushed in-memory Screen', () => {
 });
 
 describe('a place that arrives from another Device', () => {
-  const place = {
+  const place: AppleHandoffPlace = {
     version: appleHandoffPlaceVersion,
     serverId: miniId,
     path: settingsPath,
@@ -161,10 +171,7 @@ describe('a place that arrives from another Device', () => {
       appleHandoffPlaceOutcome({ ...place, path: sessionPath }, servers),
     ).toEqual({
       status: 'open',
-      href: {
-        pathname: '/sessions/[id]',
-        params: { id: 's1', server: ownHandle },
-      },
+      href: sessionOn(ownHandle),
     });
   });
 
@@ -185,10 +192,28 @@ describe('a place that arrives from another Device', () => {
       ),
     ).toEqual({
       status: 'open',
-      href: {
-        pathname: '/sessions/[id]',
-        params: { id: 's1', server: laptopKey },
-      },
+      href: sessionOn(laptopKey),
+    });
+  });
+
+  it("opens on the Mac's Own Server what the phone offered for its Paired Server", () => {
+    const phone = {
+      serverId: 'phone-id',
+      serverHandle: 'phone-own',
+      otherServers: new Map([[miniId, pairedHandle]]),
+    };
+
+    expect(
+      appleHandoffPlaceOutcome(
+        appleHandoffPlaceOffered({
+          paths: [`${sessionPath}?server=${pairedHandle}`],
+          servers: phone,
+        }),
+        servers,
+      ),
+    ).toEqual({
+      status: 'open',
+      href: sessionOn(ownHandle),
     });
   });
 
@@ -209,7 +234,10 @@ describe('a place that arrives from another Device', () => {
 });
 
 describe('a place this build cannot land on', () => {
-  const place = { version: appleHandoffPlaceVersion, serverId: miniId };
+  const place = {
+    version: appleHandoffPlaceVersion,
+    serverId: miniId,
+  } satisfies Omit<AppleHandoffPlace, 'path'>;
 
   it("opens the Server's Sessions for a route this App does not know", () => {
     expect(

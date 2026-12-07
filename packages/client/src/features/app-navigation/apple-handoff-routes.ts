@@ -59,7 +59,7 @@ const pushedScreenRoute = '/screen/[id]';
 
 export type AppleHandoffRoute =
   | { kind: 'offered'; route: string }
-  | { kind: 'excluded'; route: string }
+  | { kind: 'excluded' }
   | { kind: 'unknown' };
 
 // A path's segments, with the empty one a leading or trailing slash leaves dropped.
@@ -93,7 +93,7 @@ function matches(route: string, segments: readonly string[]): boolean {
   );
 }
 
-const fixed = (route: string): boolean => !route.includes('[');
+const allFixed = (route: string): boolean => !route.includes('[');
 
 // A route whose segments are all fixed answers its address before any route with a dynamic segment does.
 const routeFor = (segments: readonly string[]): string | undefined => {
@@ -101,7 +101,7 @@ const routeFor = (segments: readonly string[]): string | undefined => {
   const fits = (route: string): boolean => matches(route, segments);
 
   return (
-    candidates.find((route) => fixed(route) && fits(route)) ??
+    candidates.find((route) => allFixed(route) && fits(route)) ??
     candidates.find(fits)
   );
 };
@@ -109,12 +109,11 @@ const routeFor = (segments: readonly string[]): string | undefined => {
 const kindOf = (route: string): AppleHandoffRoute =>
   appleHandoffRoutes.includes(route)
     ? { kind: 'offered', route }
-    : { kind: 'excluded', route };
+    : { kind: 'excluded' };
 
 // Which route of the App a path is an address of, and whether Apple Handoff offers it.
 export function appleHandoffRouteOf(path: string): AppleHandoffRoute {
-  if (path === newSessionPath)
-    return { kind: 'excluded', route: newSessionPath };
+  if (path === newSessionPath) return { kind: 'excluded' };
   const route = routeFor(segmentsOf(path));
 
   return route === undefined ? { kind: 'unknown' } : kindOf(route);
