@@ -237,6 +237,52 @@ export const SameProjectOnTwoPairedServers: Story = {
   },
 };
 
+// One list per Server: a Session changing on the Mac mini leaves the MacBook Pro's open list, and every row in it, undrawn.
+export const AChangeOnOneServerLeavesTheOtherServersListAlone: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const fixture = twoServerFixture();
+
+    await mount(
+      <Profiler id={renders.id} onRender={renders.onRender}>
+        <TwoServerSessionListPreview fixture={fixture} pairedPhone />
+      </Profiler>,
+    );
+    const canvas = within(canvasElement);
+
+    await expect(await canvas.findAllByText(firstTitle)).not.toHaveLength(0);
+    await waitFor(() => expect(fixture.macMini.listReads()).toBe(1));
+    await waitFor(() => expect(fixture.macMini.listFetching()).toBe(0));
+
+    const counts = await renders.during(canvasElement, async () => {
+      fixture.macMini.sendSession({
+        ...miniSession,
+        title: 'Renamed on the mini',
+      });
+      // The hidden tab draws nothing, so the rename is seen landing in the cache the lists read.
+      await waitFor(() =>
+        expect(
+          JSON.stringify(fixture.macMini.queryClient.getQueriesData({})),
+        ).toContain('Renamed on the mini'),
+      );
+      await nextFrame();
+    });
+
+    const shownListDrew = (counts.SessionListView?.updates ?? []).filter(
+      (props) =>
+        'serverUnavailable' in props &&
+        'sessions' in props &&
+        Array.isArray(props.sessions) &&
+        props.sessions.some(
+          (session: { listedServerId?: string }) =>
+            session.listedServerId === 'macbook-pro',
+        ),
+    );
+
+    await expect(shownListDrew).toHaveLength(0);
+    await expect(counts.SessionTreeRow?.updates ?? []).toHaveLength(0);
+  },
+};
+
 export const ReorderedRowsAskTheirOwnServers: Story = {
   play: async ({ mount, canvasElement }) => {
     await settleLayout('wide');
@@ -400,31 +446,70 @@ export const ScrolledBackRowsKeepTheirPluginItems: Story = {
 
 const selectedAttribute = 'aria-selected';
 
-export const TruncatesALongServerNameAndKeepsEveryDot: Story = {
+// The desktop sidebar's default width.
+const sidebarWidth = 312;
+
+async function longNameTabs(
+  mount: Mount,
+  canvasElement: HTMLElement,
+  layout: 'phone' | 'wide',
+): Promise<{
+  tabs: HTMLElement;
+  label: HTMLElement;
+  canvas: ReturnType<typeof within>;
+}> {
+  await settleLayout(layout);
+  await mount(
+    <View
+      style={{
+        width: layout === 'phone' ? layoutWidths.phone : sidebarWidth,
+        height: 700,
+      }}
+    >
+      <TwoServerSessionListPreview
+        fixture={twoServerFixture()}
+        pairedPhone={layout === 'phone'}
+        pairedServerName={longPairedServerName}
+        attention="every"
+      />
+    </View>,
+  );
+
+  const canvas = within(canvasElement);
+
+  const tabs = await canvas.findByRole('tablist');
+
+  const paired = await canvas.findByRole('tab', {
+    name: `${longPairedServerName}, Connected, Needs attention`,
+  });
+
+  const [label] = within(paired).getAllByText(longPairedServerName);
+
+  if (!label) throw new Error('The paired Server tab has no visible label');
+
+  return { tabs, label, canvas };
+}
+
+// A phone shows every Server's whole name: the strip grows past the screen and slides left and right instead.
+export const ShowsALongServerNameInFullOnAPhone: Story = {
   play: async ({ mount, canvasElement }) => {
-    await settleLayout('phone');
-    await mount(
-      <View style={{ width: layoutWidths.phone, height: 700 }}>
-        <TwoServerSessionListPreview
-          fixture={twoServerFixture()}
-          pairedPhone
-          pairedServerName={longPairedServerName}
-          attention="every"
-        />
-      </View>,
-    );
+    const { tabs, label } = await longNameTabs(mount, canvasElement, 'phone');
 
-    const canvas = within(canvasElement);
-
-    const tabs = await canvas.findByRole('tablist');
-
-    const paired = await canvas.findByRole('tab', {
-      name: `${longPairedServerName}, Connected, Needs attention`,
+    await waitFor(async () => {
+      await expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+      await expect(tabs.scrollWidth).toBeGreaterThan(tabs.clientWidth);
     });
+  },
+};
 
-    const [label] = within(paired).getAllByText(longPairedServerName);
-
-    if (!label) throw new Error('The paired Server tab has no visible label');
+// The wide sidebar keeps each tab to half its bar, so a long name ends in an ellipsis and every dot stays in the strip.
+export const TruncatesALongServerNameInTheWideSidebar: Story = {
+  play: async ({ mount, canvasElement }) => {
+    const { tabs, label, canvas } = await longNameTabs(
+      mount,
+      canvasElement,
+      'wide',
+    );
 
     // Text that overflows its own box is what the ellipsis hides.
     await waitFor(async () => {
@@ -447,7 +532,7 @@ export const TruncatesALongServerNameAndKeepsEveryDot: Story = {
   },
 };
 
-// Each tab is at most half the bar, so three Servers overflow it and the strip scrolls to the selected tab.
+// Three Servers with whole names overflow a phone's bar, so the strip scrolls to the selected tab.
 export const ScrollsTheSelectedServerTabIntoView: Story = {
   play: async ({ mount, canvasElement }) => {
     await settleLayout('phone');

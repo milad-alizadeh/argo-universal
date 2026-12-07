@@ -1,3 +1,4 @@
+import { ScreenInlineTitleContext } from '@repo/kit/primitives/scaffolds/screen';
 import { useCallback, type ReactElement } from 'react';
 import { useLookAtForNavigation } from '#features/servers';
 import type { SessionsViewState } from '#features/sessions';
@@ -27,14 +28,17 @@ export function SessionsSectionList({
     [selected, look, navigate],
   );
 
+  // The Server tabs head the list under the title, so the title stays inline and never draws over them.
   return (
-    <SessionsRootScreen {...sessions} onNewSession={onNewSession}>
-      <LiveSessionList
-        query={sessions.query}
-        onQueryChange={sessions.onQueryChange}
-        view={sessions.view}
-        {...{ selectedSessionId, serverFilter, onNewSession }}
-      />
-    </SessionsRootScreen>
+    <ScreenInlineTitleContext value={serverFilter.servers.length > 1}>
+      <SessionsRootScreen {...sessions} onNewSession={onNewSession}>
+        <LiveSessionList
+          query={sessions.query}
+          onQueryChange={sessions.onQueryChange}
+          view={sessions.view}
+          {...{ selectedSessionId, serverFilter, onNewSession }}
+        />
+      </SessionsRootScreen>
+    </ScreenInlineTitleContext>
   );
 }
