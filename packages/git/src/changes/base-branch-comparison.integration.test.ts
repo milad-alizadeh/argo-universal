@@ -216,5 +216,8 @@ it('compares against the main branch when the base branch shares no history with
   });
 
   expect(changes.mainBranch).toBe('main');
-  expect(changes.summary.files).toBe(2);
+  expect(changes.files.map((file) => file.path)).toEqual([
+    mergedPath,
+    'own.txt',
+  ]);
 });

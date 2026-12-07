@@ -46,7 +46,7 @@ async function branchUpstreams(checkout: string): Promise<Map<string, string>> {
 }
 
 // The main branch, and the ref of the base branch a Plugin named when the repository holds one other than main.
-type ComparisonRefs = { main: string | null; baseBranch: string | undefined };
+type ComparisonRefs = { main: string | null; base: string | undefined };
 
 async function comparisonRefs(
   projectCheckout: string,
@@ -60,7 +60,7 @@ async function comparisonRefs(
   const main = branch ? (trackedUpstream(branch, refs) ?? branch) : null;
   const named = baseBranch ? baseRef(baseBranch, main, refs) : undefined;
 
-  return { main, baseBranch: named === main ? undefined : named };
+  return { main, base: named === main ? undefined : named };
 }
 
 // The base branch on the main branch's remote, else the local branch; undefined when the repository has neither.
@@ -134,13 +134,11 @@ async function requireBranch(
 // The named base branch, unless main has left it behind (ADR-0052).
 async function defaultComparisonRef(
   checkout: string,
-  { main, baseBranch }: ComparisonRefs,
+  { main, base }: ComparisonRefs,
 ): Promise<string | null> {
-  if (!baseBranch || !main) return baseBranch ?? main;
+  if (!base || !main) return base ?? main;
 
-  return (await leftBehindByMain(checkout, baseBranch, main))
-    ? main
-    : baseBranch;
+  return (await leftBehindByMain(checkout, base, main)) ? main : base;
 }
 
 const forkPoint = (checkout: string, branch: string): Promise<string | null> =>
