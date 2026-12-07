@@ -61,6 +61,14 @@ function addIntent(config) {
       project: config.modResults,
     });
 
+  // Xcode reads an App's App Shortcuts only from a target that links AppIntents itself; Swift's auto-linking is not enough.
+  const app = configPlugins.IOSConfig.XcodeUtils.getApplicationNativeTarget({
+    project: config.modResults,
+    projectName,
+  });
+
+  config.modResults.addFramework('AppIntents.framework', { target: app.uuid });
+
   return config;
 }
 
