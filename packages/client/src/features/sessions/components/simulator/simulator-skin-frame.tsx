@@ -2,6 +2,7 @@ import type { SimulatorSkin } from '@repo/contracts';
 import { Image } from 'expo-image';
 import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { Size } from './simulator-types';
 
 const wholePercent = 100;
 
@@ -18,7 +19,7 @@ export function SimulatorSkinFrame({
   skin: SimulatorSkin;
   label: string;
   // The chrome's drawn size, at the skin's own ratio.
-  size: { width: number; height: number };
+  size: Size;
   children: ReactNode;
 }): ReactElement {
   const { screen } = skin;

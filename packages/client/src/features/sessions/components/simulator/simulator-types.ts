@@ -35,3 +35,9 @@ export interface SessionSimulator {
   // The live video of the open device, which takes the person's touches.
   renderScreen: () => ReactNode;
 }
+
+// A drawn box: the space the pane gives the device, or the device drawn in it.
+export interface Size {
+  width: number;
+  height: number;
+}

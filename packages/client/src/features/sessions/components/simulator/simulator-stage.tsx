@@ -7,7 +7,7 @@ import {
   StartupFailure,
   StartupStatus,
 } from './simulator-stage-states';
-import type { SessionSimulator } from './simulator-types';
+import type { SessionSimulator, Size } from './simulator-types';
 
 // An iPhone is tall, an iPad a thin-bezel tablet. The aspect is the device's own screen ratio.
 const iphoneWidth = 1206;
@@ -25,11 +25,6 @@ const bezel = {
   },
   ipad: { className: 'rounded-3xl border-8', ratio: ipadWidth / ipadHeight },
 } as const;
-
-interface Size {
-  width: number;
-  height: number;
-}
 
 // The largest box of this width-to-height ratio that fits the space, as wide as the pane allows.
 const fitted = (space: Size, ratio: number): Size => {

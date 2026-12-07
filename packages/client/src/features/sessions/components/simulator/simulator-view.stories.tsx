@@ -81,6 +81,25 @@ export const InstalledBuild: Story = {
 
 export const PoolLeases: Story = { args: withStatus(poolLeases) };
 
+// A wide window's Inspector dragged wide: the device fills the pane.
+function WideFrame({ simulator }: Props): ReactElement {
+  return (
+    <View className="h-200 w-185 bg-card">
+      <SimulatorView simulator={simulator} />
+    </View>
+  );
+}
+
+export const WideInspectorPoolLeases: Story = {
+  args: withStatus(poolLeases),
+  render: WideFrame,
+};
+
+export const WideInspectorTablet: Story = {
+  args: withStatus(tablet),
+  render: WideFrame,
+};
+
 export const Tablet: Story = { args: withStatus(tablet) };
 
 export const Starting: Story = { args: withStatus(startingNative) };

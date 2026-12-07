@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import { expect, fn, screen, within } from 'storybook/test';
-import type { SessionSimulator } from './simulator-types';
+import type { SessionSimulator, Size } from './simulator-types';
 import { SimulatorView } from './simulator-view';
 import {
   AppScreen,
@@ -60,7 +60,10 @@ const deviceActionsLabel = 'Device actions';
 
 const frameLabel = 'Checkout QA screen';
 
-const mySession = 'Fix onboarding carousel dots';
+const heldSessionTitle = 'Fix onboarding carousel dots';
+
+// The frame appears after the pane is measured; its contents lay out a few frames later.
+const layoutSettleMs = 300;
 
 export const ShowsOnlyTheCurrentStartupStage: Story = {
   args: { simulator: { ...simulator, status: startingNative } },
@@ -92,7 +95,7 @@ export const StartsMetroFromBelowTheLiveDevice: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     const frame = await canvas.findByLabelText(frameLabel);
-    await settleLayout(300);
+    await settleLayout(layoutSettleMs);
     const start = canvas.getByRole('button', { name: 'Start Run' });
     await expect(start.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       frame.getBoundingClientRect().bottom,
@@ -154,7 +157,7 @@ const poolPlay: Story['play'] = async ({ canvas, userEvent }) => {
   const tops = rows.map((row) => row.getBoundingClientRect().top);
 
   // This Checkout's device first, then another Checkout's, then the devices nobody holds.
-  await expect(mark(mine)).toContain(mySession);
+  await expect(mark(mine)).toContain(heldSessionTitle);
   await expect(mark(at(rows, 1))).toContain('Add Android Maestro flow');
   await expect(tops).toEqual([...tops].sort((a, b) => a - b));
   await expect(mark(at(rows, rows.length - 1))).toContain(
@@ -181,7 +184,7 @@ const poolPlay: Story['play'] = async ({ canvas, userEvent }) => {
   }
 
   // A held row is two lines of text: its detail sits under its title.
-  const title = within(mine).getByText(mySession);
+  const title = within(mine).getByText(heldSessionTitle);
   const detail = within(mine).getByText(/^In use now · /u);
   await expect(detail.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     title.getBoundingClientRect().bottom,
@@ -213,7 +216,7 @@ export const NamesTheOpenPoolDeviceAsItsCheckedRow: Story = {
       checked: true,
     });
 
-    const title = within(checked).getByText(mySession);
+    const title = within(checked).getByText(heldSessionTitle);
 
     await expect(picker).toHaveTextContent(title.textContent ?? '');
   },
@@ -224,43 +227,45 @@ const tallPane = { width: 480, height: 1400 };
 
 const widePane = { width: 1400, height: 600 };
 
-const paneEdge = 1;
+// A pixel of rounding either way.
+const edge = 1;
+
+// The fixture's open device is an iPhone, drawn at an iPhone screen's width to height.
+const iphoneRatio = 1206 / 2622;
+
+const ratioDigits = 2;
 
 const inPane =
-  (pane: { width: number; height: number }) =>
+  (pane: Size) =>
   (Story: () => ReactElement): ReactElement => (
-    <View style={pane}>
+    <View testID="pane" style={pane}>
       <Story />
     </View>
   );
 
-// The device fills the pane: as wide as it allows until the height runs out, never a small fixed size.
-export const FillsTheWidthOfATallPane: Story = {
-  decorators: [inPane(tallPane)],
-  play: async ({ canvas }) => {
-    const frame = await canvas.findByLabelText(frameLabel);
-    await settleLayout(300);
-    const stage = frame.parentElement?.getBoundingClientRect();
+// Whatever the pane's shape, the device stays inside it at the device's own ratio.
+const staysInsideThePane: Story['play'] = async ({ canvas }) => {
+  const frame = await canvas.findByLabelText(frameLabel);
+  await settleLayout(layoutSettleMs);
 
-    await expect(stage).toBeDefined();
-    await expect(frame.getBoundingClientRect().width).toBeGreaterThanOrEqual(
-      (stage?.width ?? 0) - paneEdge,
-    );
-  },
+  const box = frame.getBoundingClientRect();
+  const pane = canvas.getByTestId('pane').getBoundingClientRect();
+
+  await expect(box.left).toBeGreaterThanOrEqual(pane.left - edge);
+  await expect(box.right).toBeLessThanOrEqual(pane.right + edge);
+  await expect(box.top).toBeGreaterThanOrEqual(pane.top - edge);
+  await expect(box.bottom).toBeLessThanOrEqual(pane.bottom + edge);
+  await expect(box.width / box.height).toBeCloseTo(iphoneRatio, ratioDigits);
 };
 
-export const FillsTheHeightOfAWidePane: Story = {
-  decorators: [inPane(widePane)],
-  play: async ({ canvas }) => {
-    const frame = await canvas.findByLabelText(frameLabel);
-    await settleLayout(300);
-    const stage = frame.parentElement?.getBoundingClientRect();
+export const KeepsTheDeviceInsideATallPane: Story = {
+  decorators: [inPane(tallPane)],
+  play: staysInsideThePane,
+};
 
-    await expect(stage).toBeDefined();
-    await expect(frame.getBoundingClientRect().height).toBeGreaterThanOrEqual(
-      (stage?.height ?? 0) - paneEdge,
-    );
-  },
+export const KeepsTheDeviceInsideAWidePane: Story = {
+  decorators: [inPane(widePane)],
+  play: staysInsideThePane,
 };
 
 export const TakesControlFromTheHeader: Story = {
@@ -378,7 +383,7 @@ export const DrawsTheLiveScreenInsideTheSkinsScreen: Story = {
   args: { simulator: { ...simulator, skin: placeholderSkin } },
   play: async ({ canvas }) => {
     const frame = await canvas.findByLabelText(frameLabel);
-    await settleLayout(300);
+    await settleLayout(layoutSettleMs);
     const content = canvas.getByText(screenTitle);
     const box = frame.getBoundingClientRect();
     const inner = content.getBoundingClientRect();
