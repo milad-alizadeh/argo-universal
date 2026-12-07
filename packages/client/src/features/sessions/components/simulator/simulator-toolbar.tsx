@@ -7,11 +7,7 @@ import {
 } from '@repo/kit/primitives/overlays/menu';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
-import {
-  deviceRows,
-  deviceTitle,
-  type DeviceRow,
-} from './simulator-device-rows';
+import { deviceRows, type DeviceRow } from './simulator-device-rows';
 import type { SessionSimulator } from './simulator-types';
 
 // A held device or a spare: two lines. The status dot sits on the row's icon; system menus draw the title and subtitle alone.
@@ -60,14 +56,14 @@ function deviceActions({
   });
 }
 
-// The chip above the preview: iPhone and iPad together, booted first.
+// The chip above the preview names the open device as its checked row does, so the two always agree.
 function DeviceChip({
   simulator,
 }: {
   simulator: SessionSimulator;
 }): ReactElement {
   const { status } = simulator;
-  const open = status.devices.find(({ udid }) => udid === status.selected);
+  const open = deviceRows(status).find(({ selected }) => selected);
 
   return (
     <Menu
@@ -75,7 +71,7 @@ function DeviceChip({
       align="start"
       trigger={
         <MenuTrigger
-          label={open ? deviceTitle(open) : 'Choose a device'}
+          label={open ? open.title : 'Choose a device'}
           icon={open?.family === 'ipad' ? 'ipad' : 'phone'}
         />
       }

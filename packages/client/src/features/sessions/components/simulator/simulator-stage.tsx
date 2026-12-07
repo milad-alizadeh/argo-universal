@@ -1,6 +1,6 @@
 import type { SimulatorPhase, SimulatorStatus } from '@repo/contracts';
-import type { ReactElement, ReactNode } from 'react';
-import { View } from 'react-native';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { View, type LayoutChangeEvent } from 'react-native';
 import { SimulatorSkinFrame } from './simulator-skin-frame';
 import {
   MetroStopped,
@@ -18,14 +18,50 @@ const ipadWidth = 3;
 
 const ipadHeight = 4;
 
-const iphoneRatio = { aspectRatio: iphoneWidth / iphoneHeight };
-
-const ipadRatio = { aspectRatio: ipadWidth / ipadHeight };
-
 const bezel = {
-  iphone: { className: 'rounded-sheet border-4', style: iphoneRatio },
-  ipad: { className: 'rounded-3xl border-8', style: ipadRatio },
+  iphone: {
+    className: 'rounded-sheet border-4',
+    ratio: iphoneWidth / iphoneHeight,
+  },
+  ipad: { className: 'rounded-3xl border-8', ratio: ipadWidth / ipadHeight },
 } as const;
+
+interface Size {
+  width: number;
+  height: number;
+}
+
+// The largest box of this width-to-height ratio that fits the space, as wide as the pane allows.
+const fitted = (space: Size, ratio: number): Size => {
+  const width = Math.min(space.width, space.height * ratio);
+
+  return { width, height: width / ratio };
+};
+
+// Fills the pane with the device at its own ratio: full width until the height runs out.
+function Fit({
+  ratio,
+  children,
+}: {
+  ratio: number;
+  children: (size: Size) => ReactNode;
+}): ReactElement {
+  const [space, setSpace] = useState<Size | null>(null);
+
+  const onLayout = ({ nativeEvent }: LayoutChangeEvent): void =>
+    setSpace({
+      width: nativeEvent.layout.width,
+      height: nativeEvent.layout.height,
+    });
+
+  return (
+    <View className="min-h-0 flex-1 px-4 pb-4">
+      <View className="min-h-0 flex-1 items-center" onLayout={onLayout}>
+        {space && children(fitted(space, ratio))}
+      </View>
+    </View>
+  );
+}
 
 // The card on the dark screen while the app has no picture to show.
 function Message({
@@ -115,24 +151,30 @@ export function SimulatorStage({
   const label = open ? `${open.name} screen` : 'Simulator screen';
 
   // The device's own chrome when the Server has it, else the plain frame.
-  if (simulator.skin)
+  const { skin } = simulator;
+
+  if (skin)
     return (
-      <View className="min-h-0 flex-1 items-center px-4 pb-4">
-        <SimulatorSkinFrame skin={simulator.skin} label={label}>
-          <Screen simulator={simulator} />
-        </SimulatorSkinFrame>
-      </View>
+      <Fit ratio={skin.width / skin.height}>
+        {(size) => (
+          <SimulatorSkinFrame skin={skin} label={label} size={size}>
+            <Screen simulator={simulator} />
+          </SimulatorSkinFrame>
+        )}
+      </Fit>
     );
 
   return (
-    <View className="min-h-0 flex-1 items-center px-4 pb-4">
-      <View
-        className={`max-h-full w-full max-w-xs overflow-hidden border-scrim bg-scrim/90 ${frame.className}`}
-        style={frame.style}
-        accessibilityLabel={label}
-      >
-        <Screen simulator={simulator} />
-      </View>
-    </View>
+    <Fit ratio={frame.ratio}>
+      {(size) => (
+        <View
+          className={`overflow-hidden border-scrim bg-scrim/90 ${frame.className}`}
+          style={size}
+          accessibilityLabel={label}
+        >
+          <Screen simulator={simulator} />
+        </View>
+      )}
+    </Fit>
   );
 }

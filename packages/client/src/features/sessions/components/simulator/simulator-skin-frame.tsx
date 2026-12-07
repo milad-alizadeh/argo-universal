@@ -1,6 +1,6 @@
 import type { SimulatorSkin } from '@repo/contracts';
 import { Image } from 'expo-image';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 const wholePercent = 100;
@@ -12,22 +12,20 @@ const percent = (part: number, whole: number): `${number}%` =>
 export function SimulatorSkinFrame({
   skin,
   label,
+  size,
   children,
 }: {
   skin: SimulatorSkin;
   label: string;
+  // The chrome's drawn size, at the skin's own ratio.
+  size: { width: number; height: number };
   children: ReactNode;
 }): ReactElement {
-  const [width, setWidth] = useState(0);
   const { screen } = skin;
+  const { width } = size;
 
   return (
-    <View
-      className="max-h-full w-full max-w-xs"
-      style={{ aspectRatio: skin.width / skin.height }}
-      accessibilityLabel={label}
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-    >
+    <View style={size} accessibilityLabel={label}>
       <Image
         source={{ uri: skin.image }}
         contentFit="fill"

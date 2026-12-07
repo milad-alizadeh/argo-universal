@@ -1,10 +1,6 @@
 import type { SimulatorDevice, SimulatorStatus } from '@repo/contracts';
 
-export function deviceTitle({
-  name,
-  modelName,
-  iosVersion,
-}: SimulatorDevice): string {
+function deviceTitle({ name, modelName, iosVersion }: SimulatorDevice): string {
   const title =
     modelName && modelName !== name ? `${name} · ${modelName}` : name;
 
