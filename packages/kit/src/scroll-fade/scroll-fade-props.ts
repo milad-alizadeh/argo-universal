@@ -168,7 +168,7 @@ export function useScrollFade<
 >(props: P): ScrollFade<P> {
   const { options, rest } = splitOptions(props);
   const horizontal = Boolean(props.horizontal);
-  const tracking = useScrollFadeTracking(horizontal);
+  const tracking = useScrollFadeTracking();
   const scroll = useScrollProps(rest, tracking);
   const depth = fadeDepth(options.depth);
 

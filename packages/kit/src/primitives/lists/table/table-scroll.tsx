@@ -17,7 +17,7 @@ const trayClass = `relative overflow-hidden ${trayClassName}`;
 
 /*
  * compactLayout "scroll", a Markdown pipe table's: the grid stays at compact widths, its first column pinned and the
- * rest scrolling sideways in the tray, fading at each edge with more to show. Separators run unbroken over the fades.
+ * rest scrolling sideways in the tray. Separators run unbroken across the scrolled columns.
  * Both sides expose their contents so links remain available to assistive technology.
  */
 export function TableScroll(props: ScrollProps): ReactElement {

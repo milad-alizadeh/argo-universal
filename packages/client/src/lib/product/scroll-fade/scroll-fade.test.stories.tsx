@@ -63,10 +63,12 @@ export const HorizontalRowNeverFades: Story = {
     await expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
     await expect(getComputedStyle(row).maskImage).toBe('none');
     row.scrollLeft = 40;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await waitFor(() => expect(row.scrollLeft).toBeGreaterThan(0));
     await expect(getComputedStyle(row).maskImage).toBe('none');
     row.scrollLeft = row.scrollWidth;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await waitFor(() =>
+      expect(row.scrollLeft + row.clientWidth).toBe(row.scrollWidth),
+    );
     await expect(getComputedStyle(row).maskImage).toBe('none');
     // The row is no taller than its content: the vertical fade's end gap never pads it.
     await expect(row.scrollHeight).toBe(row.clientHeight);

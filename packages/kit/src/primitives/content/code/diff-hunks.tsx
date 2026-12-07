@@ -156,7 +156,6 @@ export function DiffScroll(props: HunksProps): React.JSX.Element {
     <VerticalScroll inline={props.inline}>
       <ScrollFadeView
         horizontal
-        surfaceClassName={props.inline ? 'bg-card' : 'bg-content'}
         className="min-w-0 grow-0 shrink-0"
         contentContainerClassName="min-w-full"
       >

@@ -101,13 +101,7 @@ function OldPathParts(props: {
 }): React.JSX.Element {
   return (
     <>
-      <PathText
-        path={props.path}
-        quiet
-        scroll={props.scroll}
-        surfaceClassName={headerSurface}
-        {...noTip}
-      />
+      <PathText path={props.path} quiet scroll={props.scroll} {...noTip} />
       <Text selectable={false} aria-hidden>
         →
       </Text>
@@ -138,11 +132,7 @@ function PathToggle(
   return props.scroll ? (
     <FileHeaderToggle {...toggle}>
       {oldPath !== undefined && <OldPathArrow path={oldPath} scroll />}
-      <PathText
-        path={props.file.path}
-        scroll
-        surfaceClassName={headerSurface}
-      />
+      <PathText path={props.file.path} scroll />
     </FileHeaderToggle>
   ) : (
     <WidePathToggle {...props} />

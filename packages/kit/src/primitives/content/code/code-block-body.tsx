@@ -83,7 +83,6 @@ function HorizontalCode(props: CodeTextProps): React.JSX.Element {
     <ScrollFadeView
       horizontal
       className="grow-0 shrink-0"
-      surfaceClassName={trayCardSurface}
       contentContainerClassName="px-3 py-2.5"
     >
       <CodeText {...props} />
