@@ -17,7 +17,7 @@ const native =
   requireOptionalNativeModule<NativeScreenShare>('ArgoScreenShare');
 
 const nativeCapturer = (share: NativeScreenShare): ScreenCapturer => ({
-  start: () => share.start(),
+  start: async () => ((await share.start()) ? 'shared' : 'declined'),
   frame: () => share.frame(),
   stop: () => share.stop(),
   onStopped: (listener) => {
