@@ -24,7 +24,11 @@ private class WebRTCModuleMissingException :
 /** The peer connection being read and how to stop its timer. */
 private class Reading(val peer: Int, val stop: () -> Unit)
 
-private data class Snapshot(val levels: ConversationLevels, val microphoneMuted: Boolean)
+// The voice's volume is what the person chose for the voice, which libwebrtc folds into the voice's level.
+private data class Snapshot(val levels: ConversationLevels, val microphoneMuted: Boolean, val voiceVolume: Double) {
+  val input get() = if (microphoneMuted) 0.0 else levels.input
+  val output get() = LevelCore.voiceBeforeVolume(levels.output, voiceVolume)
+}
 
 /** Reads a Conversation's levels from the native peer connection for VoiceGlow. */
 class ArgoConversationLevelsModule : Module() {
@@ -33,12 +37,11 @@ class ArgoConversationLevelsModule : Module() {
 
   // The Compose glow reads this snapshot on the main thread.
   @Volatile
-  private var latest = Snapshot(ConversationLevels.silent, false)
+  private var latest = Snapshot(ConversationLevels.silent, false, 1.0)
 
   fun readGlowLevel(): Float {
     val snapshot = latest
-    val input = if (snapshot.microphoneMuted) 0.0 else snapshot.levels.input
-    return maxOf(input, snapshot.levels.output).toFloat()
+    return maxOf(snapshot.input, snapshot.output).toFloat()
   }
 
   // One Conversation's levels at a time.
@@ -86,6 +89,12 @@ class ArgoConversationLevelsModule : Module() {
       }
     }
 
+    Function("setVoiceVolume") { peerConnectionId: Int, volume: Double ->
+      thread.execute {
+        if (reading?.peer == peerConnectionId) latest = latest.copy(voiceVolume = volume)
+      }
+    }
+
     // A stop for a connection that is not the one being read leaves the reading alone.
     Function("stop") { peerConnectionId: Int ->
       thread.execute { if (reading?.peer == peerConnectionId) stopReading() }
@@ -103,14 +112,15 @@ class ArgoConversationLevelsModule : Module() {
     publish: ((Double, Double) -> Unit)? = null,
   ) {
     val emit: (ConversationLevels) -> Unit = { levels ->
-      latest = latest.copy(levels = levels)
-      publish?.invoke(if (latest.microphoneMuted) 0.0 else levels.input, levels.output)
+      val snapshot = latest.copy(levels = levels)
+      latest = snapshot
+      publish?.invoke(snapshot.input, snapshot.output)
     }
     if (peerConnectionId == BENCHMARK_PEER) {
       val mode = benchmarkMode()
       if (mode == "silent" || mode == "speaking") {
         thread.execute {
-          latest = latest.copy(microphoneMuted = microphoneMuted)
+          resetReading(microphoneMuted)
           startBenchmark(mode == "speaking", emit)
         }
       }
@@ -118,10 +128,15 @@ class ArgoConversationLevelsModule : Module() {
       val react = appContext.reactContext as? ReactContext
       val webRTC = react?.getNativeModule(WebRTCModule::class.java) ?: throw WebRTCModuleMissingException()
       thread.execute {
-        latest = latest.copy(microphoneMuted = microphoneMuted)
+        resetReading(microphoneMuted)
         startReading(peerConnectionId, webRTC, emit)
       }
     }
+  }
+
+  // A new reading starts at full volume; the voice's playback sets its own once the voice arrives, after the offer.
+  private fun resetReading(microphoneMuted: Boolean) {
+    latest = latest.copy(microphoneMuted = microphoneMuted, voiceVolume = 1.0)
   }
 
   private fun startBenchmark(speaking: Boolean, emit: (ConversationLevels) -> Unit) {

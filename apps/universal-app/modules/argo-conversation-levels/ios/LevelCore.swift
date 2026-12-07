@@ -32,6 +32,16 @@ enum LevelCore {
     return levels
   }
 
+  /// The voice's level as it arrives. libwebrtc measures a received voice after the volume the person chose, so a quiet volume would hold
+  /// the glow still while the voice speaks; the glow follows the voice itself, as the web's meter does. A silenced voice reads as silence,
+  /// and a volume under a tenth is undone only that far, so its noise never reads as a loud voice.
+  static func voiceBeforeVolume(_ measured: Double, volume: Double) -> Double {
+    guard volume > 0 else { return 0 }
+    return min(1, measured / max(volume, quietestUndoneVolume))
+  }
+
+  static let quietestUndoneVolume = 0.1
+
   private static func isAudio(_ stat: LevelStat) -> Bool {
     stat.values["kind"] as? String == "audio" || stat.values["mediaType"] as? String == "audio"
   }
