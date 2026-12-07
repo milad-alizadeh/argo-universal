@@ -1,6 +1,9 @@
 import type { setAudioModeAsync } from 'expo-audio';
 import { expect, it, vi } from 'vitest';
-import { openPhoneCapture } from './phone-conversation-audio';
+import {
+  configureConversationAudio,
+  openPhoneCapture,
+} from './phone-conversation-audio';
 
 it('configures background recording and playback before iPhone microphone capture', async () => {
   const mode = Promise.withResolvers<void>();
@@ -19,4 +22,58 @@ it('configures background recording and playback before iPhone microphone captur
 
   mode.resolve();
   await expect(opening).resolves.toBe('stream');
+});
+
+// iOS keeps haptics silent while a session records; a call records the whole time it runs, so each setup allows them.
+it('allows haptics during recording once each audio setup has applied', async () => {
+  const mode = Promise.withResolvers<void>();
+  const order: string[] = [];
+
+  const configure = vi.fn<typeof setAudioModeAsync>(() => {
+    order.push('configure');
+
+    return mode.promise;
+  });
+
+  const configuring = configureConversationAudio(configure, () =>
+    order.push('allow haptics'),
+  );
+
+  expect(order).toEqual(['configure']);
+  mode.resolve();
+  await configuring;
+
+  expect(order).toEqual(['configure', 'allow haptics']);
+});
+
+it('allows haptics again once WebRTC has opened the microphone', async () => {
+  const order: string[] = [];
+
+  const configure = vi.fn<typeof setAudioModeAsync>(async () => {
+    order.push('configure');
+  });
+
+  const capture = async (): Promise<string> => {
+    order.push('capture');
+
+    return 'stream';
+  };
+
+  await openPhoneCapture(configure, capture, () => order.push('allow'));
+
+  expect(order).toEqual(['configure', 'allow', 'capture', 'allow']);
+});
+
+it('leaves haptics as they were when the audio setup failed', async () => {
+  const configure = vi
+    .fn<typeof setAudioModeAsync>()
+    .mockRejectedValue(new Error('Session busy'));
+
+  const allow = vi.fn<() => void>();
+  const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+  await configureConversationAudio(configure, allow);
+
+  expect(allow).not.toHaveBeenCalled();
+  reported.mockRestore();
 });

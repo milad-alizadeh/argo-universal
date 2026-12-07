@@ -134,7 +134,11 @@ describe("a Session's view of the Conversation", () => {
     mutes?.onMicrophone();
     mutes?.onSpeaker();
     expect(mutes).toMatchObject({ microphone: true, speaker: false });
-    expect(asked).toEqual(['microphone:false', 'speaker:true']);
+    expect(asked).toEqual([
+      'haptic:unmute',
+      'microphone:false',
+      'speaker:true',
+    ]);
   });
 
   it('draws the same mutes in another Session as in this one, because the connection holds them', () => {
@@ -148,24 +152,6 @@ describe("a Session's view of the Conversation", () => {
     expect(mutesOf(here)).toMatchObject(muted);
     expect(away.composer?.kind).toBe('elsewhere');
     expect(mutesOf(back)).toMatchObject(muted);
-  });
-
-  it('starts and ends the call as the person asks', () => {
-    const asked: Asked = [];
-
-    const idle = sessionConversation(
-      inputOf(statusOf(null), 's1', asked),
-    ).composer;
-
-    press(idle);
-
-    const running = sessionConversation(
-      inputOf(statusOf(callIn('s1')), 's1', asked),
-    );
-
-    press(running.composer);
-
-    expect(asked).toEqual(['start', 'end:call-1']);
   });
 
   it('hands over what is being said only for the Session the call is in', () => {
@@ -202,4 +188,30 @@ describe("a Session's view of the Conversation", () => {
       });
     },
   );
+});
+
+// Each press on the voice slot is felt as the phone's haptic for it, then asked of the App.
+describe('pressing the voice slot', () => {
+  it('starts and ends the call as the person asks', () => {
+    const asked: Asked = [];
+
+    const idle = sessionConversation(
+      inputOf(statusOf(null), 's1', asked),
+    ).composer;
+
+    press(idle);
+
+    const running = sessionConversation(
+      inputOf(statusOf(callIn('s1')), 's1', asked),
+    );
+
+    press(running.composer);
+
+    expect(asked).toEqual([
+      'haptic:start',
+      'start',
+      'haptic:end',
+      'end:call-1',
+    ]);
+  });
 });

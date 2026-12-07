@@ -3,6 +3,7 @@ import { sessionHref } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
 import { useServerScope } from '#lib/product/server-scope';
 import { useConversationConnection } from '../stores/conversation-connection-context';
+import { playConversationHaptic } from '../stores/conversation-haptics';
 import type { ConversationConnection } from '../types/conversation-connection';
 import {
   type NewSessionConversationInput,
@@ -39,6 +40,7 @@ function useInput(
   return {
     status,
     titleOf: (id) => (id === callSession ? title : undefined),
+    haptic: playConversationHaptic,
     actions: useActions(connection, openForCall),
   };
 }

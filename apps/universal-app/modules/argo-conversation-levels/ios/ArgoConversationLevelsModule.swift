@@ -1,3 +1,4 @@
+import AVFoundation
 import ExpoModulesCore
 import ExpoModulesWorklets
 import Foundation
@@ -48,6 +49,11 @@ public final class ArgoConversationLevelsModule: Module {
       }
     }
     OnStopObserving("conversationDiagnostic") { self.diagnosticEvents = nil }
+
+    // iOS mutes haptics while the audio session records, which a call does the whole time it runs. Off by default.
+    Function("allowHapticsDuringRecording") {
+      _ = try? AVAudioSession.sharedInstance().setAllowHapticsAndSystemSoundsDuringRecording(true)
+    }
 
     Function("benchmarkMode") { benchmarkMode }
 

@@ -2,6 +2,7 @@ import type { Conversation, ConversationStatus } from '@repo/contracts';
 import { useKeepAwake } from 'expo-keep-awake';
 import {
   useEffect,
+  useEffectEvent,
   useMemo,
   useSyncExternalStore,
   type JSX,
@@ -17,7 +18,9 @@ import {
   toggleMicrophone,
   type ConversationConnection,
 } from '../types/conversation-connection';
+import type { ConversationMoment } from '../utils/conversation-haptics';
 import { followConversation } from '../utils/follow-conversation';
+import { playConversationHaptic } from './conversation-haptics';
 import {
   ConversationLiveActivity,
   type ConversationLiveActivityProps,
@@ -52,6 +55,8 @@ interface HostProps {
   onHangUp?: (conversation: Conversation) => void;
   // Ends the Server's call as failed, with this as the Notice, when its voice never connected.
   onUnreached?: (conversation: Conversation, failure: string) => void;
+  // Plays a call's haptic; the phone's own, unless a test listens.
+  haptic?: (moment: ConversationMoment) => void;
 }
 
 function useAppActive(): boolean {
@@ -104,6 +109,7 @@ export function ConversationConnectionHost({
   onHangUp,
   onIdle,
   onUnreached,
+  haptic = playConversationHaptic,
 }: HostProps): JSX.Element {
   const active = useAppActive();
   const { id: serverId } = useServerScope();
@@ -118,6 +124,7 @@ export function ConversationConnectionHost({
     follower,
     call: status.conversation,
     onUnreached,
+    haptic,
   });
 
   useEffect(
@@ -138,6 +145,8 @@ export function ConversationConnectionHost({
     follower,
     onIdle,
   });
+
+  useConnectedHaptic(owned, haptic);
 
   return (
     <ConversationSystemControls
@@ -172,6 +181,21 @@ function useCarriedConversation({
   const call = status.conversation;
 
   return call?.conversationId === answered && !failed ? call : null;
+}
+
+// The call this App carries is felt once as it connects, when the person can start talking without looking.
+function useConnectedHaptic(
+  owned: Conversation | null,
+  haptic: (moment: ConversationMoment) => void,
+): void {
+  const connected =
+    owned?.status === 'connected' ? owned.conversationId : undefined;
+
+  const feel = useEffectEvent(() => haptic('connected'));
+
+  useEffect(() => {
+    if (connected) feel();
+  }, [connected]);
 }
 
 export function ConversationFrame({

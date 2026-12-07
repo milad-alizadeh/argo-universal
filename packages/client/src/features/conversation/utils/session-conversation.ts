@@ -10,6 +10,7 @@ import type {
 } from '#features/composer';
 import type { ConversationEdgeProps } from '../components/conversation-edge/conversation-edge';
 import type { ConversationMutes } from '../types/conversation-connection';
+import type { ConversationMoment } from './conversation-haptics';
 
 // What the view asks of the App when the person presses something.
 export interface SessionConversationActions {
@@ -34,6 +35,8 @@ export interface SessionConversationInput {
   mutes: ConversationMutes;
   // A Session's title as the Sessions list reads it, when it is known.
   titleOf: (sessionId: string) => string | undefined;
+  // Answers a press with the phone's haptic for it.
+  haptic: (moment: ConversationMoment) => void;
   actions: SessionConversationActions;
 }
 
@@ -55,13 +58,31 @@ const fallbackTitle = 'another Session';
 const conversationOffered = (status: ConversationStatus): boolean =>
   status.enabled && status.availability.usable;
 
-function mutesOf(
-  mutes: ConversationMutes,
-  actions: SessionConversationActions,
-): ComposerConversationMutes {
+// A press is felt first, then asked of the App.
+const withHaptic =
+  (
+    haptic: SessionConversationInput['haptic'],
+    moment: ConversationMoment,
+    press: () => void,
+  ) =>
+  (): void => {
+    haptic(moment);
+    press();
+  };
+
+function mutesOf({
+  mutes,
+  actions,
+  haptic,
+}: SessionConversationInput): ComposerConversationMutes {
+  const microphoneMuted = !mutes.microphone;
+
+  // The microphone's mute is the one the person feels; the speaker's has no haptic in the research's table.
   return {
     ...mutes,
-    onMicrophone: () => actions.setMicrophoneMuted(!mutes.microphone),
+    onMicrophone: withHaptic(haptic, microphoneMuted ? 'mute' : 'unmute', () =>
+      actions.setMicrophoneMuted(microphoneMuted),
+    ),
     onSpeaker: () => actions.setSpeakerMuted(!mutes.speaker),
   };
 }
@@ -81,10 +102,12 @@ function hereSlotOf(
   call: Conversation,
   input: SessionConversationInput,
 ): ComposerConversation {
-  const onEnd = (): void => input.actions.end(call.conversationId);
+  const onEnd = withHaptic(input.haptic, 'end', () =>
+    input.actions.end(call.conversationId),
+  );
 
   return call.status === 'connected'
-    ? { kind: 'connected', onEnd, mutes: mutesOf(input.mutes, input.actions) }
+    ? { kind: 'connected', onEnd, mutes: mutesOf(input) }
     : { kind: 'connecting', onEnd };
 }
 
@@ -93,7 +116,10 @@ const idleSlotOf = (
   input: NewSessionConversationInput,
 ): ComposerConversation | undefined =>
   conversationOffered(input.status)
-    ? { kind: 'start', onStart: input.actions.start }
+    ? {
+        kind: 'start',
+        onStart: withHaptic(input.haptic, 'start', input.actions.start),
+      }
     : undefined;
 
 // The Composer's one voice slot, resolved here so the Composer only draws it.
@@ -115,7 +141,7 @@ function composerOf(
 // What New Session needs for its slot: there is no Session yet, so nothing runs here and nothing is muted.
 export type NewSessionConversationInput = Pick<
   SessionConversationInput,
-  'status' | 'titleOf'
+  'status' | 'titleOf' | 'haptic'
 > & {
   actions: Pick<SessionConversationActions, 'start' | 'open'>;
 };

@@ -76,6 +76,61 @@ describe('starting a call from a Session page', () => {
   });
 });
 
+// Starts a call and counts how often it reported a failed start.
+const startWith = async (
+  connection: FakeConversationConnection,
+  send: ServerStart['send'],
+  signal?: AbortSignal,
+): Promise<number> => {
+  let failures = 0;
+
+  await app.start(connection, {
+    send,
+    end: noEnd,
+    resumeFeed: noFeed,
+    onFailed: () => (failures += 1),
+    ...(signal && { signal }),
+  });
+
+  return failures;
+};
+
+describe('telling the person a start failed', () => {
+  it('says nothing when the Server answers', async () => {
+    await expect(
+      startWith(new FakeConversationConnection(), answered),
+    ).resolves.toBe(0);
+  });
+
+  it('says so once when the Server refuses the start', async () => {
+    await expect(
+      startWith(new FakeConversationConnection(), refused),
+    ).resolves.toBe(1);
+  });
+
+  it('says so once when the microphone is refused', async () => {
+    const connection = new FakeConversationConnection(
+      Promise.reject(new Error('Microphone access is needed to talk.')),
+    );
+
+    await expect(startWith(connection, answered)).resolves.toBe(1);
+  });
+
+  it('says nothing when the person ended the call before it started', async () => {
+    const ended = new AbortController();
+
+    const send = (): Promise<never> => {
+      ended.abort();
+
+      return refused();
+    };
+
+    await expect(
+      startWith(new FakeConversationConnection(), send, ended.signal),
+    ).resolves.toBe(0);
+  });
+});
+
 it('ends the Conversation on the previous Server before starting on another Server', async () => {
   const live = new Set<string>();
 

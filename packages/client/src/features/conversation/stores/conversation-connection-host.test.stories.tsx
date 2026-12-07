@@ -6,6 +6,7 @@ import { expect, waitFor } from 'storybook/test';
 import { ConversationFrameContext } from '#lib/product/conversation-frame-context';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
 import { unreachedFailure } from '../hooks/use-ends-unreached';
+import type { ConversationMoment } from '../utils/conversation-haptics';
 import { callIn, statusOf } from '../utils/session-conversation.test.mocks';
 import {
   ConversationConnectionHost,
@@ -23,6 +24,8 @@ interface StoryApp {
   environment: FakeEnvironment;
   connection: ReturnType<typeof createWebRtcConversationConnection>;
   unreached: Unreached[];
+  // The haptics the host played, in order.
+  haptics: ConversationMoment[];
 }
 
 // Each story gets its own, so nothing leaks from one run into the next.
@@ -30,6 +33,7 @@ const app: StoryApp = {
   environment: new FakeEnvironment(),
   connection: createWebRtcConversationConnection(new FakeEnvironment()),
   unreached: [],
+  haptics: [],
 };
 
 const freshApp = (): void => {
@@ -39,9 +43,12 @@ const freshApp = (): void => {
     connectLimitMs,
   );
   app.unreached = [];
+  app.haptics = [];
 };
 
 const endLabel = 'End the call on the Server';
+
+const joinLabel = 'The provider joins the call';
 
 const glowLabel = 'Window glow active';
 
@@ -53,7 +60,9 @@ function FrameSignal(): React.JSX.Element | null {
 
 // The App at its root with Settings shown and no Session page: the Server's call ends while the person is elsewhere.
 function AppOnSettings(): React.JSX.Element {
-  const [status, setStatus] = useState(statusOf(callIn('s1')));
+  const [status, setStatus] = useState(
+    statusOf(callIn('s1', { status: 'connecting' })),
+  );
 
   return (
     <ConversationFrame connection={app.connection}>
@@ -63,6 +72,7 @@ function AppOnSettings(): React.JSX.Element {
         onUnreached={({ conversationId }, failure) =>
           app.unreached.push({ conversationId, failure })
         }
+        haptic={(moment) => app.haptics.push(moment)}
       />
       <FrameSignal />
       <Text>Settings</Text>
@@ -71,6 +81,12 @@ function AppOnSettings(): React.JSX.Element {
         onPress={() => setStatus(statusOf(null))}
       >
         <Text>{endLabel}</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setStatus(statusOf(callIn('s1')))}
+      >
+        <Text>{joinLabel}</Text>
       </Pressable>
     </ConversationFrame>
   );
@@ -126,5 +142,33 @@ export const EndsACallWhoseVoiceNeverConnects: Story = {
     );
     await expect(app.environment.microphone.stopped).toBe(true);
     await expect(app.environment.peer.closed).toBe(true);
+    await expect(app.haptics).toEqual(['failed']);
+  },
+};
+
+// The phone confirms the moment the person can talk, once a call, and not while it still connects.
+export const FeelsTheCallConnectOnce: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await app.connection.createOffer();
+    await app.connection.accept('answer', callIn('s1').conversationId);
+    app.environment.peer.connect();
+    await canvas.findByText(glowLabel);
+    await expect(app.haptics).toEqual([]);
+
+    await userEvent.click(canvas.getByRole('button', { name: joinLabel }));
+    await waitFor(() => expect(app.haptics).toEqual(['connected']));
+
+    await userEvent.click(canvas.getByRole('button', { name: joinLabel }));
+    await expect(app.haptics).toEqual(['connected']);
+  },
+};
+
+// A call this App does not carry is another device's to feel.
+export const LeavesAnotherDevicesCallAlone: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: joinLabel }));
+    await canvas.findByText('Settings');
+
+    await expect(app.haptics).toEqual([]);
   },
 };

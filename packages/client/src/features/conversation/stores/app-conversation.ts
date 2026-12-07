@@ -11,6 +11,8 @@ interface CallStart {
   resumeFeed: () => void;
   refresh?: () => Promise<void>;
   signal?: AbortSignal;
+  // The call did not start, and not because the person ended it: the microphone, the offer or the Server's start failed.
+  onFailed?: () => void;
 }
 
 interface StartedConversation {
@@ -71,17 +73,23 @@ export class AppConversation {
     await this.offer(connection, call);
   }
 
-  private offer(
+  private async offer(
     connection: ConversationConnection,
     call: CallStart,
-  ): Promise<void> | undefined {
+  ): Promise<void> {
     call.followServer?.();
+    let answered = false;
 
-    return offerTo(
+    await offerTo(
       connection,
-      (offer) => this.connect(connection, call, offer),
+      async (offer) => {
+        await this.connect(connection, call, offer);
+        answered = true;
+      },
       call.signal,
     );
+
+    if (!answered && !call.signal?.aborted) call.onFailed?.();
   }
 
   private async connect(

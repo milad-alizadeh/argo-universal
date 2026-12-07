@@ -52,6 +52,7 @@ export function inputOf(
     now,
     mutes: { microphone: false, speaker: false },
     titleOf: (id) => (id === 's-call' ? 'Fix the build' : undefined),
+    haptic: (moment) => asked.push(`haptic:${moment}`),
     actions: {
       start: () => asked.push('start'),
       end: (id) => asked.push(`end:${id}`),

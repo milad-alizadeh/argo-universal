@@ -8,6 +8,7 @@ import { sessionHref } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
 import { useServerScope } from '#lib/product/server-scope';
 import { useConversationConnection } from '../stores/conversation-connection-context';
+import { playConversationHaptic } from '../stores/conversation-haptics';
 import {
   placedConversation,
   placingConversationId,
@@ -142,6 +143,7 @@ function useInput(
     ),
     mutes: mutes.mutes,
     titleOf: useTitleOf(status, sessionId),
+    haptic: playConversationHaptic,
     actions: useActions({ sessionId, resumeFeed }, connection, mutes),
   };
 }
