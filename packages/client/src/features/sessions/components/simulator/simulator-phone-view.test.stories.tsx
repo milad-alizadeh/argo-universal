@@ -94,3 +94,17 @@ export const OpensTheDeviceTheServerPicksWhenNoneIsOpen: Story = {
     await waitFor(() => expect(args.simulator.onOpen).toHaveBeenCalledTimes(1));
   },
 };
+
+const pictureFoot = 'Save routes offline and see who else is out today.';
+
+// The picture ends above the floating control row, so the buttons never cover the device's own screen.
+export const KeepsThePictureClearOfTheControls: Story = {
+  play: async ({ canvas }) => {
+    const foot = await canvas.findByText(pictureFoot);
+    const controls = canvas.getByRole('button', takeControl);
+
+    await expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      controls.getBoundingClientRect().top,
+    );
+  },
+};

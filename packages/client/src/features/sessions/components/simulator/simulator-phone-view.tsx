@@ -1,3 +1,4 @@
+import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
 import { Button } from '@repo/kit/primitives/actions/button';
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import { useEffect, useRef, type ComponentRef, type ReactElement } from 'react';
@@ -48,6 +49,10 @@ function Controls({
 
 const floatingGap = 12;
 
+// The room the floating row takes at the screen's foot: a gap either side of its buttons, above the home indicator and the keyboard.
+const controlsRoom = (bottom: number, lift: number): number =>
+  Math.max(bottom, lift) + floatingGap * 2 + barButton.diameter;
+
 // The buttons over the picture's foot, above the home indicator and the keyboard.
 function Floating({
   simulator,
@@ -70,9 +75,32 @@ function Floating({
   );
 }
 
+// The black room the picture is fitted in, ending above the floating row while there is one.
+function PictureRoom({
+  simulator,
+  lift,
+}: {
+  simulator: SessionSimulator;
+  lift: number;
+}): ReactElement {
+  const { bottom } = useSafeAreaInsets();
+
+  return (
+    <View
+      className="min-h-0 flex-1 bg-scrim"
+      style={{
+        paddingBottom: isLive(simulator) ? controlsRoom(bottom, lift) : bottom,
+      }}
+    >
+      <SimulatorStage simulator={simulator} compact />
+    </View>
+  );
+}
+
 /*
  * The Simulator on a phone, full screen as a remote screen is, inside the pushed screen whose native header names the
- * device and leads Back: the device's picture edge to edge, and the control and keyboard buttons floating over its foot.
+ * device and leads Back. The header floats over the page's own background; below it the device's picture is fitted on
+ * black, clear of the control and keyboard buttons that float at the foot.
  */
 export function SimulatorPhoneView({
   simulator,
@@ -81,6 +109,7 @@ export function SimulatorPhoneView({
 }): ReactElement {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const keyboardHeight = useKeyboardHeight();
+  const headerHeight = useFloatingHeaderHeight();
   const { status } = simulator;
   const open = status.devices.find(({ udid }) => udid === status.selected);
   const { onOpen } = simulator;
@@ -94,7 +123,7 @@ export function SimulatorPhoneView({
   }, [empty, onOpen]);
 
   return (
-    <View className="flex-1 bg-scrim">
+    <View className="flex-1" style={{ paddingTop: headerHeight }}>
       {status.phase?.kind === 'reconnecting' && (
         <ReconnectingStrip
           deviceName={open?.name ?? 'the device'}
@@ -102,9 +131,7 @@ export function SimulatorPhoneView({
           onRetry={simulator.onReconnect}
         />
       )}
-      <View className="min-h-0 flex-1">
-        <SimulatorStage simulator={simulator} compact />
-      </View>
+      <PictureRoom simulator={simulator} lift={keyboardHeight} />
       {isLive(simulator) && (
         <Floating
           simulator={simulator}
