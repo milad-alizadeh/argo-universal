@@ -8,7 +8,10 @@ import { ComposerFeedBlur } from '#lib/product/composer-cover';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
 import { composerFieldControlSize } from './composer-control-sizes';
-import { ConversationComposerSurface } from './composer-conversation-surface';
+import {
+  callStandsBesideField,
+  ConversationComposerSurface,
+} from './composer-conversation-surface';
 import { ComposerDraftScroll } from './composer-draft-scroll';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
 import {
@@ -99,7 +102,10 @@ function MobileComposerSurface(
     composerFieldControlSize.hitSize,
   );
 
-  const keyboardOpen = useKeyboardState((state) => state.isVisible);
+  // A call open here with nothing written keeps the Composer's size: the keyboard opens over it without resizing it.
+  const keyboardOpen =
+    useKeyboardState((state) => state.isVisible) &&
+    !callStandsBesideField(props.layout);
 
   const measure = (event: LayoutChangeEvent): void =>
     setFieldHeight(event.nativeEvent.layout.height);

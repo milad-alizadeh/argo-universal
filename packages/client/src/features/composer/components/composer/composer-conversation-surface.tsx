@@ -68,6 +68,11 @@ const geometry = {
   },
 } as const;
 
+// A call open here with nothing written: End and the microphone stand beside the field.
+export const callStandsBesideField = (layout: CardLayout): boolean =>
+  conversationIsOpenHere(layout.props.conversation) &&
+  !conversationHasDraft(layout.props.draft);
+
 /*
  * The field's own primary control is Send, Stop, the voice button or the pointer to a call elsewhere, so typing
  * swaps one glyph for another and the field keeps its size. Only a call open here, with nothing written, stands
@@ -79,9 +84,7 @@ export function ConversationComposerSurface(
   const { platform, layout, conversation } = props;
   const size = geometry[platform];
 
-  const callOutside =
-    conversationIsOpenHere(conversation) &&
-    !conversationHasDraft(layout.props.draft);
+  const callOutside = callStandsBesideField(layout);
 
   const muteCount = platform === 'ios' && layout.wide ? 2 : 1;
   const trailingSlots = conversation?.kind === 'connected' ? muteCount : 0;
@@ -194,6 +197,7 @@ function ConversationDraft(props: DraftProps): JSX.Element {
       <ComposerAttachments {...layout} />
       <ComposerKeyboardField
         rowHeight={geometry[platform].call}
+        expandsWithKeyboard={!callStandsBesideField(layout)}
         onFieldLayout={measure}
         leading={
           layout.props.queueEdit ? (

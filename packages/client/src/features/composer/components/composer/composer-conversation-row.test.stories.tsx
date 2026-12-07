@@ -345,3 +345,40 @@ export const IosKeyboardKeepsTheEditor =
 export const AndroidKeyboardKeepsTheEditor = keyboardKeepsTheEditor(
   AndroidConversationIdle,
 );
+
+// A call open here holds the Composer's size: the keyboard opening neither widens nor grows the field.
+function callKeepsItsSize(phone: Story): Story {
+  const render = phone.render;
+
+  if (!render)
+    throw new Error('The phone Conversation story needs a render function.');
+
+  return {
+    ...phone,
+    render: (args, context) => (
+      <WithKeyboardProgress>{render(args, context)}</WithKeyboardProgress>
+    ),
+    play: async ({ canvas, userEvent }) => {
+      await settleLayout('phone');
+      const field = canvas.getByTestId(conversationFieldId);
+      await userEvent.click(canvas.getByRole('textbox', messageLabel));
+      const before = field.getBoundingClientRect();
+
+      await fireEvent.click(
+        canvas.getByRole('button', { name: 'Toggle keyboard progress' }),
+      );
+
+      await settleLayout('phone');
+      const after = field.getBoundingClientRect();
+      await expect(after.width).toBe(before.width);
+      await expect(after.height).toBe(before.height);
+    },
+  };
+}
+
+export const IosCallKeepsItsSizeWithKeyboard =
+  callKeepsItsSize(IosConversationIdle);
+
+export const AndroidCallKeepsItsSizeWithKeyboard = callKeepsItsSize(
+  AndroidConversationIdle,
+);
