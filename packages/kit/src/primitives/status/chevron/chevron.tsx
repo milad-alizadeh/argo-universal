@@ -4,8 +4,11 @@ import Animated, { ReduceMotion, withTiming } from 'react-native-reanimated';
 import { Icon, useIconSize } from '#primitives/content/icon';
 import { useAnimatedStyle, useDerivedValue } from '../../../animated-hooks';
 import { motionDuration, quarterTurnDegrees } from '../../../motion';
-import { iosChevronScale } from '../../../symbols/chevron-scale';
-import { useIconBox } from '../../../symbols/icon-size';
+import {
+  iosChevronScale,
+  nativeChevronBoxShare,
+} from '../../../symbols/chevron-scale';
+import { type IconSizeValue, useIconPixels } from '../../../symbols/icon-size';
 import { cn } from '../../../utils';
 import type { ChevronProps } from './chevron-props';
 
@@ -15,7 +18,7 @@ const iconNames = {
   right: 'chevron-right',
 } as const;
 
-// Every chevron in Argo is drawn here, so its size and its per-platform scale have one owner.
+// Every chevron in Argo is drawn here, so its size, its box and its per-platform scale have one owner.
 export function Chevron(props: ChevronProps): React.JSX.Element {
   const chevron = <ChevronGlyph {...props} />;
 
@@ -25,27 +28,42 @@ export function Chevron(props: ChevronProps): React.JSX.Element {
 }
 
 /*
- * A chevron takes the size of the icon beside it. Material's fills about half its box; SF's fills most of it, so the
- * Mac draws SF chevrons smaller (the glyph drawing) and iOS draws this one at half the icon.
+ * A chevron takes the size of the icon beside it. The web and desktop draw it in that icon's box; the Mac draws SF
+ * chevrons smaller (the glyph drawing).
  */
 function ChevronGlyph(props: ChevronProps): React.JSX.Element {
-  if (Platform.OS === 'ios') return <HalfChevron {...props} />;
+  if (Platform.OS === 'web') return <ChevronIcon {...props} />;
 
-  return <ChevronIcon {...props} />;
+  return <NativeChevron {...props} />;
 }
 
-// The chevron keeps the box of the icon beside it, so rows and headers lay out as they do with Material.
-function HalfChevron(props: ChevronProps): React.JSX.Element {
+/*
+ * A phone draws the chevron at the icon's size but in a narrower square (nativeChevronBoxShare), so the row's gap
+ * spaces it as it spaces the other glyphs. iOS shrinks SF's chevron to Material's (iosChevronScale).
+ */
+function NativeChevron(props: ChevronProps): React.JSX.Element {
+  const glyph = <ChevronIcon {...props} />;
+
   return (
     <View
-      style={useIconBox(useIconSize(props.beside))}
+      style={useChevronBox(useIconSize(props.beside))}
       className="items-center justify-center"
     >
-      <View style={{ transform: [{ scale: iosChevronScale }] }}>
-        <ChevronIcon {...props} />
-      </View>
+      {Platform.OS === 'ios' ? (
+        <View style={{ transform: [{ scale: iosChevronScale }] }}>{glyph}</View>
+      ) : (
+        glyph
+      )}
     </View>
   );
+}
+
+function useChevronBox(
+  size: IconSizeValue,
+): Pick<ViewStyle, 'width' | 'height'> {
+  const side = useIconPixels(size) * nativeChevronBoxShare;
+
+  return { width: side, height: side };
 }
 
 function ChevronIcon(props: ChevronProps): React.JSX.Element {
