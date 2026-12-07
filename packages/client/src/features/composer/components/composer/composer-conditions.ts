@@ -46,7 +46,7 @@ function editableForSend(props: ComposerProps): boolean {
 export const conversationHasDraft = (draft: ComposerDraft): boolean =>
   draft.text.length > 0 || draft.attachments.length > 0;
 
-// A call open here with nothing written: End and the microphone stand beside the field, and the keyboard leaves its size alone.
+// A call open here with nothing written: End and the microphone stand beside the field.
 export const callStandsBesideField = ({
   conversation,
   draft,

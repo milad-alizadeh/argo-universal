@@ -339,11 +339,12 @@ function keyboardKeepsTheEditor(phone: Story): Story {
   };
 }
 
+// With no call the keyboard opens the controls' row below the text; a call holds one row (`callHoldsOneRow`).
 export const IosKeyboardKeepsTheEditor =
-  keyboardKeepsTheEditor(IosConversationIdle);
+  keyboardKeepsTheEditor(IosConversationReady);
 
 export const AndroidKeyboardKeepsTheEditor = keyboardKeepsTheEditor(
-  AndroidConversationIdle,
+  AndroidConversationReady,
 );
 
 // A call open here holds the Composer's size: the keyboard opening neither widens nor grows the field.
@@ -380,3 +381,57 @@ export const IosCallKeepsItsSizeWithKeyboard =
 export const AndroidCallKeepsItsSizeWithKeyboard = callKeepsItsSize(
   AndroidConversationIdle,
 );
+
+const longDraft =
+  'Write enough here that it would wrap onto a second and a third line in a field this narrow';
+
+/*
+ * While a call is open here the field holds one row: tapping in, the keyboard opening, typing past the field's
+ * width and deleting back to nothing never make it taller, and an empty draft brings back the resting row exactly.
+ */
+function callHoldsOneRow(phone: Story): Story {
+  const render = phone.render;
+
+  if (!render)
+    throw new Error('The phone Conversation story needs a render function.');
+
+  return {
+    ...phone,
+    render: (args, context) => (
+      <WithKeyboardProgress>{render(args, context)}</WithKeyboardProgress>
+    ),
+    play: async ({ canvas, userEvent }) => {
+      await settleLayout('phone');
+      const field = canvas.getByTestId(conversationFieldId);
+      const input = canvas.getByRole('textbox', messageLabel);
+      const attach = canvas.getByRole('button', { name: 'Attach' });
+      const rest = boxOf(field);
+      const end = boxOf(canvas.getByTestId(endButtonId));
+
+      await userEvent.click(input);
+      await fireEvent.click(
+        canvas.getByRole('button', { name: 'Toggle keyboard progress' }),
+      );
+      await settleLayout('phone');
+      await expect(boxOf(field)).toEqual(rest);
+
+      await userEvent.type(input, longDraft);
+      await settleLayout('phone');
+      await expect(field.getBoundingClientRect().height).toBe(rest.height);
+      await expect(attach.getBoundingClientRect().top).toBeLessThan(
+        input.getBoundingClientRect().bottom,
+      );
+
+      await userEvent.clear(input);
+      await expectCallControlsVisible(canvas);
+      await waitFor(async () => {
+        await expect(boxOf(field)).toEqual(rest);
+        await expect(boxOf(canvas.getByTestId(endButtonId))).toEqual(end);
+      });
+    },
+  };
+}
+
+export const IosCallHoldsOneRow = callHoldsOneRow(IosConversationIdle);
+
+export const AndroidCallHoldsOneRow = callHoldsOneRow(AndroidConversationIdle);
