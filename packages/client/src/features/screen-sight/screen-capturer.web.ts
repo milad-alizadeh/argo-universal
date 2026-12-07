@@ -43,7 +43,7 @@ function desktopCapturer(bridge: ShareBridge): ScreenCapturer {
   const stoppedListeners = new Set<() => void>();
 
   const end = (): void => {
-    shared?.stream.getTracks().forEach((track) => track.stop());
+    for (const track of shared?.stream.getTracks() ?? []) track.stop();
     shared = null;
   };
 
