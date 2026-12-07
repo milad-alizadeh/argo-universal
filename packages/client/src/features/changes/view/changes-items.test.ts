@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type ChangesItems, changesItems, diffsLoading } from './changes-items';
-import type { ChangedFile } from './changes-view-props';
+import type { ChangedFile, FileDiffPages } from './changes-view-props';
 
 const loading = { pages: [], loading: true };
 
@@ -36,6 +36,7 @@ const file = (path: string): ChangedFile => ({
 const listOf = (paths: string[], folded: string[]): ChangesItems =>
   changesItems(paths.map(file), {
     folded: new Set(folded),
+    viewed: new Set(),
     diffs: Object.fromEntries(paths.map((path) => [path, settled])),
     lines: new Set(),
   });
@@ -65,10 +66,65 @@ describe('sticky items', () => {
 });
 
 // A row the list has not drawn can neither stick nor push the stuck header off (#1895).
-it("keeps every header and every opened file's end drawn", () => {
+it('keeps every header and every end drawn', () => {
   expect(listOf(['/a', '/b'], ['/a']).drawn).toEqual([
     'header:/a',
+    'end:/a',
     'header:/b',
     'end:/b',
   ]);
+});
+
+const keysOf = (items: ChangesItems): string[] =>
+  items.items.map(({ key }) => key);
+
+
+const pagedDiff = (more: boolean): FileDiffPages => ({
+  pages: [
+    [
+      {
+        header: '@@ -1 +1 @@',
+        lines: [{ kind: 'added', number: 1, text: 'line' }],
+      },
+    ],
+  ],
+  more,
+});
+
+/*
+ * A row moved to a new place in the list draws again, so a fold, an opening or a landing page must leave every other
+ * row where it was: with hundreds of files each press drew every header and end (#1895 keeps them drawn).
+ */
+describe('places in the list', () => {
+  const paths = ['/a', '/b', '/c'];
+
+  it('stay the same when a file folds', () => {
+    expect(keysOf(listOf(paths, ['/b']))).toEqual(keysOf(listOf(paths, [])));
+  });
+
+  it("stay the same when a file's last page lands", () => {
+    const listWith = (diff: FileDiffPages): ChangesItems =>
+      changesItems(paths.map(file), {
+        folded: new Set(),
+        viewed: new Set(),
+        diffs: { '/a': settled, '/b': diff, '/c': settled },
+        lines: new Set(),
+      });
+
+    expect(keysOf(listWith(pagedDiff(false)))).toEqual(
+      keysOf(listWith(pagedDiff(true))),
+    );
+  });
+
+  it('hold a folded file as its header and empty places', () => {
+    const { items } = listOf(['/a'], ['/a']);
+
+    expect(items.map(({ kind }) => kind)).toEqual([
+      'header',
+      'gap',
+      'gap',
+      'gap',
+      'end',
+    ]);
+  });
 });

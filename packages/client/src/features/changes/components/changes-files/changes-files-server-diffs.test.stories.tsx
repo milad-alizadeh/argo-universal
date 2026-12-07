@@ -1,0 +1,97 @@
+import { type RenderCount, renderCounter } from '@repo/kit/mocks/render-counts';
+import { settleLayout } from '@repo/kit/mocks/story-layout';
+import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { type JSX, Profiler } from 'react';
+import { expect, screen, userEvent, waitFor } from 'storybook/test';
+import {
+  changedFileCount,
+  firstFile,
+  freshServerChanges,
+  ServerChangesStory,
+  serverWork,
+  shortFileOnScreen,
+} from '../../source/server-diffs.test.mocks';
+
+const renders = renderCounter();
+
+const meta = {
+  title: 'Tests/Features/Changes/ChangesFiles/ServerDiffs',
+  globals: { mode: 'light' },
+  render: (): JSX.Element => (
+    <Profiler id={renders.id} onRender={renders.onRender}>
+      <ServerChangesStory />
+    </Profiler>
+  ),
+  beforeEach: async (): Promise<void> => {
+    freshServerChanges();
+    await settleLayout('phone');
+  },
+} satisfies Meta;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const fileHeader = (path: string): HTMLElement =>
+  screen.getByRole('button', { name: `Diff for ${path}` });
+
+const isOpen = (path: string, open: boolean): Promise<void> =>
+  waitFor(() =>
+    expect(fileHeader(path)).toHaveAttribute('aria-expanded', String(open)),
+  );
+
+// Every file's first page is read once, then nothing more is asked for.
+async function settled(): Promise<void> {
+  await isOpen(firstFile, true);
+  await waitFor(
+    () =>
+      expect(new Set(serverWork().reads).size).toBeGreaterThanOrEqual(
+        changedFileCount,
+      ),
+    { timeout: 10_000 },
+  );
+  await waitFor(() =>
+    expect(screen.queryAllByRole('progressbar')).toHaveLength(0),
+  );
+}
+
+// The files whose rows the list drew again: a row with no file is the list's own separator.
+const redrawnFiles = (count?: RenderCount): string[] => [
+  ...new Set(
+    (count?.updates ?? []).flatMap((props) => {
+      const path = JSON.parse(JSON.stringify(props)).item?.file?.path;
+
+      return typeof path === 'string' ? [path] : [];
+    }),
+  ),
+];
+
+/*
+ * Among 250 open files, folding one and opening it again draws that file's rows, and those of a file whose next page
+ * lands meanwhile, as the long file above it may. Every other file's header and end stay drawn (#1895), so each one
+ * drawn again costs the press. Only the pressed file's diff is watched again.
+ */
+export const OneFileOfManyFoldsAlone: Story = {
+  play: async ({ canvasElement }) => {
+    await settled();
+
+    for (const open of [false, true]) {
+      const before = serverWork();
+
+      const counts = await renders.during(canvasElement, async () => {
+        await userEvent.click(fileHeader(shortFileOnScreen));
+        await isOpen(shortFileOnScreen, open);
+      });
+
+      const after = serverWork();
+      const paged = after.reads.slice(before.reads.length);
+
+      await expect(new Set(redrawnFiles(counts.ChangesRow))).toEqual(
+        new Set([shortFileOnScreen, ...paged]),
+      );
+      await expect(after.observersAdded - before.observersAdded).toBe(
+        open ? 1 : 0,
+      );
+    }
+  },
+};
