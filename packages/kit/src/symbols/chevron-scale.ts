@@ -7,8 +7,9 @@ import type { SFSymbol } from 'expo-symbols';
 export const iosChevronScale = 0.7;
 
 /*
- * On a phone a chevron sits in a square this share of the icon beside it, which holds its ink turned either way. In
- * the icon's own box the chevron's ink left a third of the box empty on each side, which widened the gap before it.
+ * On iOS and Android a chevron sits in a square about two thirds of the icon beside it, which holds its ink turned
+ * either way. In the icon's own box the chevron's ink left a third of the box empty on each side, which widened the gap
+ * before it.
  */
 export const nativeChevronBoxShare = 0.67;
 

@@ -28,8 +28,8 @@ export function Chevron(props: ChevronProps): React.JSX.Element {
 }
 
 /*
- * A chevron takes the size of the icon beside it. The web and desktop draw it in that icon's box; the Mac draws SF
- * chevrons smaller (the glyph drawing).
+ * A chevron takes the size of the icon beside it. The web, Electron's desktop among it, draws it in that icon's box;
+ * the glyph drawing shrinks the Mac's SF chevrons there (desktopChevronScale).
  */
 function ChevronGlyph(props: ChevronProps): React.JSX.Element {
   if (Platform.OS === 'web') return <ChevronIcon {...props} />;
@@ -38,7 +38,7 @@ function ChevronGlyph(props: ChevronProps): React.JSX.Element {
 }
 
 /*
- * A phone draws the chevron at the icon's size but in a narrower square (nativeChevronBoxShare), so the row's gap
+ * iOS and Android draw the chevron at the icon's size but in a narrower square (nativeChevronBoxShare), so the row's gap
  * spaces it as it spaces the other glyphs. iOS shrinks SF's chevron to Material's (iosChevronScale).
  */
 function NativeChevron(props: ChevronProps): React.JSX.Element {
