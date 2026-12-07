@@ -1,13 +1,17 @@
 // Holds React Native's text-measure cache to react/react-native#59614 (issue #59613), patched in patches/react-native@0.88.1.patch.
 // A cache miss runs its generator; on iOS 27 that generator waits for the main thread, and the main thread reads the cache.
 // Exits 0 when another thread can read the cache while a generator runs, 1 when that thread waits for the lock.
-#include <react/utils/SimpleThreadSafeCache.h>
-
+// The header leans on libc++ to include std::optional and friends; include them first so libstdc++ on CI compiles it too.
 #include <chrono>
 #include <cstdio>
 #include <future>
+#include <optional>
 #include <string>
 #include <thread>
+#include <type_traits>
+#include <utility>
+
+#include <react/utils/SimpleThreadSafeCache.h>
 
 int main() {
   facebook::react::SimpleThreadSafeCache<int, std::string, 3> cache;
