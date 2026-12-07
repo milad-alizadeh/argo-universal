@@ -43,3 +43,7 @@ Opening the Simulator starts or reuses the Run when one configured app is availa
 If more than one app is available, the Simulator opens and the person can use the device or Play an app from Runs.
 If discovery finds only scripts or app folders, opening the Simulator does not save a Run Configuration.
 The Simulator has no app chooser.
+
+## Proposed amendment: a swipe is sent as touches (pending Milad's approval)
+
+The Input decision sends a drag as one `HIDSwipe`. idb_companion 1.7.8 plays an `HIDSwipe` with the finger resting on its end point before it lifts, which its source says is there to avoid inertial scroll. iOS then reads a finger that stopped: a list still scrolls by the distance, but a pager, tab bar or carousel springs back, so a person's horizontal swipe in the Simulator view did nothing. A drag is still one request and one canned swipe, but the Server sends it as touch presses `10` points apart with `HIDEvent.delay` pauses between them, and lifts on the last one at once. The protocol still has no live drag and no multi-touch.

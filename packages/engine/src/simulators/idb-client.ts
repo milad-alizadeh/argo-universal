@@ -54,17 +54,10 @@ type Touch = { touch: { point: DevicePoint } };
 
 type Key = { key: { keycode: number } };
 
-// One HID event: a press of a touch, or a whole swipe.
-type HidEvent =
+// A pause's duration is in seconds.
+export type HidEvent =
   | { press: { action: Touch | Key; direction: 'DOWN' | 'UP' } }
-  | {
-      swipe: {
-        start: DevicePoint;
-        end: DevicePoint;
-        delta: number;
-        duration: number;
-      };
-    };
+  | { delay: { duration: number } };
 
 interface VideoRequest {
   start: {
@@ -137,6 +130,40 @@ const press = (point: DevicePoint, direction: 'DOWN' | 'UP'): HidEvent => ({
 const keyPress = (keycode: number, direction: 'DOWN' | 'UP'): HidEvent => ({
   press: { action: { key: { keycode } }, direction },
 });
+
+const along = (
+  from: DevicePoint,
+  to: DevicePoint,
+  part: number,
+): DevicePoint => ({
+  x: from.x + (to.x - from.x) * part,
+  y: from.y + (to.y - from.y) * part,
+});
+
+/*
+ * A swipe as touches `swipeDelta` points apart, spread over its time, lifted on the last one at once. idb's own HIDSwipe rests
+ * the finger on its end point before lifting ("to avoid inertial scroll"), so the device reads a finger that stopped: a list
+ * still scrolls by the distance, but a pager or carousel springs back instead of turning the page.
+ */
+export function swipeEvents(
+  start: DevicePoint,
+  end: DevicePoint,
+  seconds: number,
+): HidEvent[] {
+  const steps = Math.max(
+    1,
+    Math.trunc(Math.hypot(end.x - start.x, end.y - start.y) / swipeDelta),
+  );
+
+  const pause: HidEvent = { delay: { duration: seconds / steps } };
+
+  const moves = Array.from({ length: steps }, (_, step): HidEvent[] => [
+    pause,
+    press(along(start, end, (step + 1) / steps), 'DOWN'),
+  ]);
+
+  return [press(start, 'DOWN'), ...moves.flat(), press(end, 'UP')];
+}
 
 // Each key goes down and up, with Shift held round it for a capital or a symbol.
 const keyEvents = (text: string): HidEvent[] =>
@@ -268,9 +295,7 @@ export function connectIdb(address: string): IdbClient {
     tap: (point) =>
       sendEvents(service, [press(point, 'DOWN'), press(point, 'UP')]),
     swipe: (start, end, duration) =>
-      sendEvents(service, [
-        { swipe: { start, end, delta: swipeDelta, duration } },
-      ]),
+      sendEvents(service, swipeEvents(start, end, duration)),
     type: (text) => sendEvents(service, keyEvents(text)),
     video: (signal) => videoOf(service, signal),
     close: () => service.close(),
