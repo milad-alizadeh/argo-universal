@@ -4,7 +4,10 @@ import { type JSX, useEffect, useRef } from 'react';
 import { useServerIdOf } from '#features/servers';
 import { useServerScope } from '#lib/product/server-scope';
 import { appleHandoffNative } from './apple-handoff-native';
-import { type AppleHandoffPlace, appleHandoffPlace } from './apple-handoff-place';
+import {
+  type AppleHandoffPlace,
+  appleHandoffPlace,
+} from './apple-handoff-place';
 
 type Offer = NonNullable<typeof appleHandoffNative>['offer'];
 
@@ -25,26 +28,26 @@ function OfferedPlace({ offer }: { offer: Offer }): null {
   const href = useUnstableGlobalHref();
   const { id: serverHandle } = useServerScope();
   const serverIdOf = useServerIdOf();
-  const offered = useRef<AppleHandoffPlace>(undefined);
+  const offered = useRef<{ place?: AppleHandoffPlace }>({});
 
   useEffect(() => {
     const place = appleHandoffPlace({
       href,
       serverHandle,
       serverIdOf,
-      previous: offered.current,
+      previous: offered.current.place,
     });
 
-    if (samePlace(place, offered.current)) return;
+    if (samePlace(place, offered.current.place)) return;
 
-    offered.current = place;
+    offered.current = { place };
     void offer(appleHandoffActivityType, place ?? null);
   }, [href, serverHandle, serverIdOf, offer]);
 
   // Mounted only while the App holds a Server, so unmounting means there is nothing to offer.
   useEffect(
     () => (): void => {
-      offered.current = undefined;
+      offered.current = {};
       void offer(appleHandoffActivityType, null);
     },
     [offer],

@@ -38,9 +38,7 @@ export function handleExternalLinks(
   windowOrigin: string,
   { ownsScheme, showWindow }: ExternalLinksHost,
 ): ExternalLinks {
-  const inbox = new LinkInbox((link): void =>
-    sendToWindow('links:open', link),
-  );
+  const inbox = new LinkInbox((link): void => sendToWindow('links:open', link));
 
   const receive = (link: string): void => {
     if (inbox.receive(link)) showWindow();

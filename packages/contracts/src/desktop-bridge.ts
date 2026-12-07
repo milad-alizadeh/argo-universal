@@ -3,6 +3,13 @@ import type { DevicePlatform } from './devices/device';
 import type { ScreenCaptureAnswer } from './operations';
 import type { ChartPreviewAnswer, ChartPreviewDraft } from './operations/chart';
 
+// What a continued activity carries, as the system hands it over; the page reads it before it trusts any of it.
+export interface AppleHandoffUserInfo {
+  readonly version?: unknown;
+  readonly serverId?: unknown;
+  readonly path?: unknown;
+}
+
 export interface DesktopBridge {
   serverUrl: string | null;
   pairing?: {
@@ -45,7 +52,7 @@ export interface DesktopBridge {
   // Apple Handoff (ADR-0076), which only the Mac has.
   appleHandoff?: {
     // Calls the listener with each continued activity's user info, the ones held for the page first; returns the unsubscribe.
-    onContinue(listener: (userInfo: unknown) => void): () => void;
+    onContinue(listener: (userInfo: AppleHandoffUserInfo) => void): () => void;
   };
   // One still picture of the main display for screen sight: the desktop App owns the capture and says why when it cannot.
   screen?: {

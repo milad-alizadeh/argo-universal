@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import { followPage, type PageInbox } from './page-inbox';
 import { isTrustedWindow } from './trusted-window';
 
-export const sendToWindow = (channel: string, item: unknown): void => {
+export const sendToWindow = <Item>(channel: string, item: Item): void => {
   BrowserWindow.getAllWindows()[0]?.webContents.send(channel, item);
 };
 

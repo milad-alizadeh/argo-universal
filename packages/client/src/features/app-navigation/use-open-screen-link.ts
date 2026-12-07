@@ -1,3 +1,4 @@
+import type { AppleHandoffUserInfo } from '@repo/contracts';
 import type { ScreenDestination } from '@repo/contracts/navigation';
 import { productName } from '@repo/contracts/product-identity';
 import { showToast } from '@repo/kit/primitives/overlays/toast';
@@ -123,7 +124,15 @@ function useOpenHandedOver<Handed>(
 
       present(await resolved(outcomeOf(handed, queries)), { navigate, lookAt });
     },
-    [outcomeOf, client, trpc, learnOtherServers, navigate, lookAt, serverHandle],
+    [
+      outcomeOf,
+      client,
+      trpc,
+      learnOtherServers,
+      navigate,
+      lookAt,
+      serverHandle,
+    ],
   );
 }
 
@@ -136,7 +145,7 @@ export const useOpenScreenLink = (): ((link: string) => Promise<void>) =>
   useOpenHandedOver(linkOutcome);
 
 const placeOutcome = async (
-  userInfo: unknown,
+  userInfo: AppleHandoffUserInfo,
   queries: Queries,
 ): Promise<OpenLinkOutcome> =>
   appleHandoffOutcome(
@@ -146,7 +155,7 @@ const placeOutcome = async (
 
 // Opens a place continued by Apple Handoff, from the user info its activity carried; refused the same way as a link.
 export const useOpenAppleHandoffPlace = (): ((
-  userInfo: unknown,
+  userInfo: AppleHandoffUserInfo,
 ) => Promise<void>) => useOpenHandedOver(placeOutcome);
 
 // An app.open request is already a typed destination from this scope's Server.

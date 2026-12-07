@@ -1,3 +1,4 @@
+import type { AppleHandoffUserInfo } from '@repo/contracts';
 import { type JSX, useEffect, useEffectEvent } from 'react';
 import { useOpenAppleHandoffPlace } from './use-open-screen-link';
 
@@ -13,7 +14,7 @@ export function AppleHandoffListener(): JSX.Element | null {
 function ContinuedPlaces(): null {
   const open = useOpenAppleHandoffPlace();
 
-  const openContinued = useEffectEvent((userInfo: unknown) => {
+  const openContinued = useEffectEvent((userInfo: AppleHandoffUserInfo) => {
     globalThis.window?.argo?.window.show();
     void open(userInfo);
   });

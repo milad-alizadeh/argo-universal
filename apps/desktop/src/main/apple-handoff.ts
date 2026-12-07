@@ -1,19 +1,15 @@
+import type { AppleHandoffUserInfo } from '@repo/contracts';
 import { appleHandoffActivityType } from '@repo/contracts/product-identity';
 import type { PageInbox } from './page-inbox';
 
-interface ContinueActivityEvents {
-  on(
-    event: 'continue-activity',
-    listener: (
-      event: { preventDefault(): void },
-      type: string,
-      userInfo: unknown,
-    ) => void,
-  ): void;
-}
+export type ContinueActivityListener = (
+  event: { preventDefault(): void },
+  type: string,
+  userInfo: AppleHandoffUserInfo,
+) => void;
 
 export interface ContinuedActivitiesHost {
-  inbox: PageInbox<unknown>;
+  inbox: PageInbox<AppleHandoffUserInfo>;
   showWindow: () => void;
 }
 
@@ -22,10 +18,10 @@ export interface ContinuedActivitiesHost {
  * is ready. Its user info goes to the page as it is; the page reads it and decides where to go (ADR-0076).
  */
 export function followContinuedActivities(
-  app: ContinueActivityEvents,
+  onContinueActivity: (listener: ContinueActivityListener) => void,
   { inbox, showWindow }: ContinuedActivitiesHost,
 ): void {
-  app.on('continue-activity', (event, type, userInfo): void => {
+  onContinueActivity((event, type, userInfo): void => {
     if (type !== appleHandoffActivityType) return;
 
     event.preventDefault();

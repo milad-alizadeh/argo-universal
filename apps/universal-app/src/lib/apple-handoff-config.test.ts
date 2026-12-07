@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import appConfig from '../../app.config';
 import appJson from '../../app.json';
 
-const activityTypes = (): unknown => {
+type InfoPlist = NonNullable<ExpoConfig['ios']>['infoPlist'];
+
+const infoPlist = (): InfoPlist => {
   const config: ExpoConfig = {
     name: appJson.expo.name,
     slug: appJson.expo.slug,
@@ -15,7 +17,7 @@ const activityTypes = (): unknown => {
     projectRoot: '',
     staticConfigPath: null,
     packageJsonPath: '',
-  }).ios?.infoPlist?.NSUserActivityTypes;
+  }).ios?.infoPlist;
 };
 
 describe('the iOS App and Apple Handoff', () => {
@@ -26,7 +28,9 @@ describe('the iOS App and Apple Handoff', () => {
     (variant) => {
       vi.stubEnv('APP_VARIANT', variant);
 
-      expect(activityTypes()).toEqual(['dev.argo.app.place']);
+      expect(infoPlist()).toMatchObject({
+        NSUserActivityTypes: ['dev.argo.app.place'],
+      });
     },
   );
 });

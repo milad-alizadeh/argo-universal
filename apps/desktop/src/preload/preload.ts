@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 
-import type { DesktopBridge } from '@repo/contracts';
+import type { AppleHandoffUserInfo, DesktopBridge } from '@repo/contracts';
 import type { ScreenCaptureAnswer } from '@repo/contracts/operations';
 import type {
   ChartPreviewAnswer,
@@ -80,11 +80,14 @@ ipcRenderer.on('links:open', (_event, link: string): void => {
 });
 
 // Main sends each place Apple Handoff continues here; the first listener tells main the page can take the ones held.
-const continuedListeners = new Set<(userInfo: unknown) => void>();
+const continuedListeners = new Set<(userInfo: AppleHandoffUserInfo) => void>();
 
-ipcRenderer.on('apple-handoff:continue', (_event, userInfo: unknown): void => {
-  for (const listener of continuedListeners) listener(userInfo);
-});
+ipcRenderer.on(
+  'apple-handoff:continue',
+  (_event, userInfo: AppleHandoffUserInfo): void => {
+    for (const listener of continuedListeners) listener(userInfo);
+  },
+);
 
 // ADR-0002 permits native sharing of text and URLs alongside window controls and system symbols.
 const desktopBridge = {
