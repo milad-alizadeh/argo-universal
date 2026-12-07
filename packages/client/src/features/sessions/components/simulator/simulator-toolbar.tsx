@@ -8,6 +8,7 @@ import {
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import {
+  deviceIcon,
   deviceRows,
   deviceTitle,
   type DeviceRow,
@@ -39,7 +40,7 @@ function deviceActions({
     return {
       id,
       label: title,
-      icon: family === 'ipad' ? 'ipad' : 'phone',
+      icon: deviceIcon(family),
       iconInCheckPlace: true,
       ...(row.mark !== 'none' && {
         iconBadge: row.mark === 'current' ? 'solid' : 'ring',
@@ -76,7 +77,7 @@ function DeviceChip({
       trigger={
         <MenuTrigger
           label={open ? deviceTitle(open) : 'Choose a device'}
-          icon={open?.family === 'ipad' ? 'ipad' : 'phone'}
+          icon={deviceIcon(open?.family)}
         />
       }
       actions={deviceActions(simulator)}
