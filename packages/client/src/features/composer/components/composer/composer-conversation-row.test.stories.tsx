@@ -272,6 +272,10 @@ export const AndroidKeepsTheEditorAcrossStartAndEnd: Story = {
   play: keepsEditorAcrossStartAndEnd,
 };
 
+const missingRender = 'The phone Conversation story needs a render function.';
+
+const toggleKeyboard = { name: 'Toggle keyboard progress' };
+
 function WithKeyboardProgress({
   children,
 }: {
@@ -295,8 +299,7 @@ function WithKeyboardProgress({
 function keyboardKeepsTheEditor(phone: Story): Story {
   const render = phone.render;
 
-  if (!render)
-    throw new Error('The phone Conversation story needs a render function.');
+  if (!render) throw new Error(missingRender);
 
   const draftText = 'Keep this draft';
 
@@ -312,9 +315,7 @@ function keyboardKeepsTheEditor(phone: Story): Story {
       const editor = canvas.getByRole('textbox', messageLabel);
       const attach = canvas.getByRole('button', { name: 'Attach' });
 
-      const toggle = canvas.getByRole('button', {
-        name: 'Toggle keyboard progress',
-      });
+      const toggle = canvas.getByRole('button', toggleKeyboard);
 
       await userEvent.click(editor);
       await expect(editor).toHaveFocus();
@@ -351,8 +352,7 @@ export const AndroidKeyboardKeepsTheEditor = keyboardKeepsTheEditor(
 function callKeepsItsSize(phone: Story): Story {
   const render = phone.render;
 
-  if (!render)
-    throw new Error('The phone Conversation story needs a render function.');
+  if (!render) throw new Error(missingRender);
 
   return {
     ...phone,
@@ -365,9 +365,7 @@ function callKeepsItsSize(phone: Story): Story {
       await userEvent.click(canvas.getByRole('textbox', messageLabel));
       const before = boxOf(field);
 
-      await fireEvent.click(
-        canvas.getByRole('button', { name: 'Toggle keyboard progress' }),
-      );
+      await fireEvent.click(canvas.getByRole('button', toggleKeyboard));
 
       await settleLayout('phone');
       await expect(boxOf(field)).toEqual(before);
@@ -392,8 +390,7 @@ const longDraft =
 function callHoldsOneRow(phone: Story): Story {
   const render = phone.render;
 
-  if (!render)
-    throw new Error('The phone Conversation story needs a render function.');
+  if (!render) throw new Error(missingRender);
 
   return {
     ...phone,
@@ -409,9 +406,7 @@ function callHoldsOneRow(phone: Story): Story {
       const end = boxOf(canvas.getByTestId(endButtonId));
 
       await userEvent.click(input);
-      await fireEvent.click(
-        canvas.getByRole('button', { name: 'Toggle keyboard progress' }),
-      );
+      await fireEvent.click(canvas.getByRole('button', toggleKeyboard));
       await settleLayout('phone');
       await expect(boxOf(field)).toEqual(rest);
 

@@ -151,11 +151,7 @@ function PlainField({
           <Text
             numberOfLines={1}
             ellipsizeMode="tail"
-            className={cn(
-              plainFieldClassName,
-              props.fieldClassName,
-              hintColor,
-            )}
+            className={cn(plainFieldClassName, props.fieldClassName, hintColor)}
           >
             {hint}
           </Text>
