@@ -37,8 +37,9 @@ export function sessionStarter(origin: SessionOrigin): SessionStarter | null {
   switch (origin.sender.type) {
     case 'user':
       return origin.startedFrom ?? null;
+    // A handoff's new Session keeps the starter of the Session it continues.
     case 'session':
-      return { type: 'agent' };
+      return origin.startedFrom ?? { type: 'agent' };
     case 'remote-agent':
     case 'schedule':
     case 'plugin':

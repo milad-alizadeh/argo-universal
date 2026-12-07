@@ -51,3 +51,19 @@ it('names only the Server Device for a Session made before Argo kept who started
     `## Devices\n\nArgo's Server runs on "Studio", a Mac.`,
   );
 });
+
+it("keeps the person's Device on a handoff, which continues another Session", () => {
+  expect(
+    devicesFor({
+      ...sessionOrigin('source', 'Fix the build'),
+      startedFrom: {
+        type: 'device',
+        name: 'Studio',
+        platform: 'macos',
+        serverDevice: true,
+      },
+    }),
+  ).toBe(
+    `## Devices\n\nArgo's Server runs on "Studio", a Mac. The person started this Session on that same Mac. That is where the Session started; the person may move to another Device later.`,
+  );
+});

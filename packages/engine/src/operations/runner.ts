@@ -97,8 +97,8 @@ export class OperationRunner {
       ...this.ports.appRunStarts,
       ...this.ports.appSimulatorInput,
       'session.archive': this.ports.archive.app,
-      ...eachNativeStart((id, params, ...call) =>
-        acceptedResult(this.native[id](params, this.appOrigin(call[1]))),
+      ...eachNativeStart((id, params, ...[, identity]) =>
+        acceptedResult(this.native[id](params, this.appOrigin(identity))),
       ),
     };
   }
