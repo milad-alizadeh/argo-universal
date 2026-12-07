@@ -85,6 +85,12 @@ export const ShownLogoResumes: Story = {
   },
 };
 
+/*
+ * Reanimated reads the setting when its module loads, before the story turns it on; the live reading stops the logo a
+ * moment after mount. The logo must be at rest for the last of these frames.
+ */
+const sampledFrames = 90;
+
 const stillFrames = 20;
 
 // Under Reduce Motion a running Session's logo holds still, as the shimmer and the retry arrow do.
@@ -93,16 +99,14 @@ export const LogoHoldsStillUnderReduceMotion: Story = {
   render: (args) => <ControlledLogo row={args} initiallyMoving />,
   play: async ({ canvas }) => {
     await canvas.findByTestId('session-logo');
-    // Reanimated reads the setting when its module loads; the live reading takes over a moment after mount.
-    await waitFor(() => expect(logoAngle(canvas)).toBe(restingAngle));
 
     const angles = await sampleEachFrame(
       () => {},
       () => (logoAngle(canvas) === restingAngle ? 0 : 1),
-      stillFrames,
+      sampledFrames,
     );
 
-    await expect(new Set(angles)).toEqual(new Set([0]));
+    await expect(new Set(angles.slice(-stillFrames))).toEqual(new Set([0]));
   },
 };
 
