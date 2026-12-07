@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
-import type { AppleHandoffUserInfo } from '@repo/contracts';
+import type { AppleHandoffPlace, AppleHandoffUserInfo } from '@repo/contracts';
 import { describe, expect, it, vi } from 'vitest';
-import { followContinuedActivities } from './apple-handoff';
+import { followContinuedActivities, followOfferedPlace } from './apple-handoff';
 import { followPage, PageInbox } from './page-inbox';
 
 const place = { version: 1, serverId: 'server-id', path: '/scheduled' };
@@ -93,5 +93,122 @@ describe('followContinuedActivities', () => {
     expect(arrive('NSUserActivityTypeBrowsingWeb', {})).toBe(false);
     expect(sent).toEqual([]);
     expect(windowsShown()).toBe(0);
+  });
+});
+
+interface Offered {
+  // What macOS was told, in order: the user info set as the current activity, or `null` when it was cleared.
+  told: (AppleHandoffPlace | null)[];
+  report: (place: AppleHandoffPlace | null) => void;
+  focus: () => void;
+  blur: () => void;
+  page: EventEmitter;
+}
+
+function offered(): Offered {
+  const window = new EventEmitter();
+  const page = new EventEmitter();
+  const told: (AppleHandoffPlace | null)[] = [];
+  let focused = true;
+
+  const offer = followOfferedPlace({
+    setUserActivity: (type, userInfo) => {
+      expect(type).toBe(activityType);
+      told.push(userInfo);
+    },
+    invalidateCurrentActivity: () => void told.push(null),
+    isWindowFocused: () => focused,
+    onWindowFocus: (listener) => void window.on('focus', listener),
+  });
+
+  followPage(page, { stopListening: offer.withdraw });
+
+  return {
+    told,
+    page,
+    report: offer.report,
+    focus: () => {
+      focused = true;
+      window.emit('focus');
+    },
+    blur: () => {
+      focused = false;
+    },
+  };
+}
+
+describe('followOfferedPlace', () => {
+  const scheduled: AppleHandoffPlace = {
+    version: 1,
+    serverId: 'server-id',
+    path: '/scheduled',
+  };
+
+  const settings: AppleHandoffPlace = { ...scheduled, path: '/settings' };
+
+  it('offers the place the focused window shows, and follows it', () => {
+    const { told, report } = offered();
+
+    report(scheduled);
+    report(settings);
+
+    expect(told).toEqual([scheduled, settings]);
+  });
+
+  it('offers a place reported to an unfocused window once it is focused', () => {
+    const { told, report, focus, blur } = offered();
+    blur();
+
+    report(scheduled);
+    expect(told).toEqual([]);
+
+    focus();
+
+    expect(told).toEqual([scheduled]);
+  });
+
+  it('clears the offer when there is no place, focused or not', () => {
+    const { told, report, focus, blur } = offered();
+    report(scheduled);
+    blur();
+
+    report(null);
+    focus();
+
+    expect(told).toEqual([scheduled, null]);
+  });
+
+  it('clears the offer when the window closes, and offers nothing to the next one’s focus', () => {
+    const { told, page, report, focus } = offered();
+    report(scheduled);
+
+    page.emit('destroyed');
+    focus();
+
+    expect(told).toEqual([scheduled, null]);
+  });
+
+  it('clears the offer when the window loads a new document', () => {
+    const { told, page, report } = offered();
+    report(scheduled);
+
+    page.emit('did-start-navigation', {
+      isMainFrame: true,
+      isSameDocument: false,
+    });
+
+    expect(told).toEqual([scheduled, null]);
+  });
+
+  it('keeps the offer through a move between Screens', () => {
+    const { told, page, report } = offered();
+    report(scheduled);
+
+    page.emit('did-start-navigation', {
+      isMainFrame: true,
+      isSameDocument: true,
+    });
+
+    expect(told).toEqual([scheduled]);
   });
 });

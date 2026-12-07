@@ -1,3 +1,4 @@
+import type { AppleHandoffPlace } from '@repo/contracts';
 import { sessionRoute } from '@repo/contracts/session-route';
 import type { Href } from 'expo-router';
 import { z } from 'zod';
@@ -11,15 +12,6 @@ import {
   type OpenLinkOutcome,
   type ServerFacts,
 } from './open-link-outcome';
-
-// The place an Apple Handoff activity carries in its user info (ADR-0076).
-export interface AppleHandoffPlace {
-  version: 1;
-  // The id the Server gives its Screen links, never the App's own handle for it.
-  serverId: string;
-  // The route path with its search params.
-  path: string;
-}
 
 const pushedRoute = '/screen/[id]';
 

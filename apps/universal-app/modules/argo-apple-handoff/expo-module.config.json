@@ -1,6 +1,7 @@
 {
   "platforms": ["apple"],
   "apple": {
-    "modules": ["ArgoAppleHandoffModule"]
+    "modules": ["ArgoAppleHandoffModule"],
+    "appDelegateSubscribers": ["ArgoAppleHandoffAppDelegateSubscriber"]
   }
 }

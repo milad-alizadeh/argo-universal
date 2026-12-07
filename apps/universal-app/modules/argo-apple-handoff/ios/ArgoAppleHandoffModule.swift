@@ -3,12 +3,32 @@ import OSLog
 
 private let logger = Logger(subsystem: "dev.argo.app", category: "apple-handoff")
 
-// Holds the App's one user activity for Apple Handoff (ADR-0076). JavaScript decides what it carries.
+/*
+ * Apple Handoff on iOS (ADR-0076): holds the App's one user activity, whose content JavaScript decides, and gives
+ * JavaScript the activity the App was continued with.
+ */
 public final class ArgoAppleHandoffModule: Module {
   private var activity: NSUserActivity?
 
   public func definition() -> ModuleDefinition {
     Name("ArgoAppleHandoff")
+
+    Events("onContinue")
+
+    // Synchronous, so a listener that goes away cannot lose what it asked for.
+    Function("takeContinued") { (activityType: String) -> [String: Any]? in
+      ContinuedActivities.shared.take(activityType)
+    }
+
+    OnStartObserving {
+      ContinuedActivities.shared.listen { [weak self] in
+        self?.sendEvent("onContinue")
+      }
+    }
+
+    OnStopObserving {
+      ContinuedActivities.shared.listen(nil)
+    }
 
     AsyncFunction("offer") { (activityType: String, userInfo: [String: Any]?) in
       self.offer(activityType, userInfo)
@@ -20,6 +40,7 @@ public final class ArgoAppleHandoffModule: Module {
     }
 
     OnDestroy {
+      ContinuedActivities.shared.listen(nil)
       self.activity?.invalidate()
     }
   }

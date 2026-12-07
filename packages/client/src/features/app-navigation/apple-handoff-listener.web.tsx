@@ -1,25 +1,31 @@
-import type { AppleHandoffUserInfo } from '@repo/contracts';
-import { type JSX, useEffect, useEffectEvent } from 'react';
-import { useOpenAppleHandoffPlace } from './use-open-screen-link';
+import type { JSX } from 'react';
+import { useContinuedPlaces } from './use-continued-places';
+import { useOfferedPlace } from './use-offered-place';
 
-type AppleHandoffBridge = NonNullable<Window['argo']>['appleHandoff'];
+type AppleHandoffBridge = NonNullable<
+  NonNullable<Window['argo']>['appleHandoff']
+>;
 
-// Only the Mac's desktop App receives Apple Handoff; a browser page, and the web e2e harness, has no bridge for it.
-const bridge = (): AppleHandoffBridge => globalThis.window?.argo?.appleHandoff;
+// Only the Mac's desktop App has Apple Handoff; a browser page, and the web e2e harness, has no bridge for it.
+const bridge = (): AppleHandoffBridge | undefined =>
+  globalThis.window?.argo?.appleHandoff;
 
 export function AppleHandoffListener(): JSX.Element | null {
-  return bridge() ? <ContinuedPlaces /> : null;
+  const appleHandoff = bridge();
+
+  return appleHandoff ? <AppleHandoff appleHandoff={appleHandoff} /> : null;
 }
 
-function ContinuedPlaces(): null {
-  const open = useOpenAppleHandoffPlace();
-
-  const openContinued = useEffectEvent((userInfo: AppleHandoffUserInfo) => {
-    globalThis.window?.argo?.window.show();
-    void open(userInfo);
-  });
-
-  useEffect(() => bridge()?.onContinue((info) => openContinued(info)), []);
+function AppleHandoff({
+  appleHandoff,
+}: {
+  appleHandoff: AppleHandoffBridge;
+}): null {
+  useOfferedPlace((place) => appleHandoff.offer(place));
+  useContinuedPlaces(
+    (open) => appleHandoff.onContinue(open),
+    () => globalThis.window?.argo?.window.show(),
+  );
 
   return null;
 }

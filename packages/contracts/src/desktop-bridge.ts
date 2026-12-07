@@ -3,6 +3,15 @@ import type { DevicePlatform } from './devices/device';
 import type { ScreenCaptureAnswer } from './operations';
 import type { ChartPreviewAnswer, ChartPreviewDraft } from './operations/chart';
 
+// The place an App offers by Apple Handoff, as its activity's user info (ADR-0076).
+export interface AppleHandoffPlace {
+  version: 1;
+  // The id the Server gives its Screen links, never the App's own handle for it.
+  serverId: string;
+  // The route path with its search params.
+  path: string;
+}
+
 // What a continued activity carries, as the system hands it over; the page reads it before it trusts any of it.
 export interface AppleHandoffUserInfo {
   readonly version?: unknown;
@@ -53,6 +62,8 @@ export interface DesktopBridge {
   appleHandoff?: {
     // Calls the listener with each continued activity's user info, the ones held for the page first; returns the unsubscribe.
     onContinue(listener: (userInfo: AppleHandoffUserInfo) => void): () => void;
+    // The place the page shows, which the Mac offers while its window is focused; `null` offers nothing.
+    offer(place: AppleHandoffPlace | null): void;
   };
   // One still picture of the main display for screen sight: the desktop App owns the capture and says why when it cannot.
   screen?: {

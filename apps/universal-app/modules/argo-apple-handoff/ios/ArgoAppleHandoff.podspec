@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name = 'ArgoAppleHandoff'
   s.version = '1.0.0'
-  s.summary = 'Offer the shown place to Apple Handoff'
+  s.summary = 'Offer the shown place to Apple Handoff, and receive one'
   s.license = 'MIT'
   s.author = 'Argo'
   s.homepage = 'https://github.com/milad-alizadeh/argo-universal'

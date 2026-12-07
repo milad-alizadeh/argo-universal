@@ -1,6 +1,13 @@
-import type { AppleHandoffUserInfo } from '@repo/contracts';
+import type { AppleHandoffPlace, AppleHandoffUserInfo } from '@repo/contracts';
 import { appleHandoffActivityType } from '@repo/contracts/product-identity';
-import { listenWhenPageAsks, type PageEvents, PageInbox } from './page-inbox';
+import { z } from 'zod';
+import {
+  followPage,
+  listenWhenPageAsks,
+  type PageEvents,
+  PageInbox,
+} from './page-inbox';
+import { isTrustedWindow } from './trusted-window';
 
 export type ContinueActivityListener = (
   event: { preventDefault(): void },
@@ -30,13 +37,68 @@ export function followContinuedActivities(
   });
 }
 
+// What offering a place needs of the system.
+export interface OfferingSystem {
+  setUserActivity(type: string, place: AppleHandoffPlace): void;
+  invalidateCurrentActivity(): void;
+  isWindowFocused(): boolean;
+  onWindowFocus(listener: () => void): void;
+}
+
+export interface OfferedPlace {
+  // The place the App's page shows now, or `null` for none.
+  report: (place: AppleHandoffPlace | null) => void;
+  // The page that reported it is gone.
+  withdraw: () => void;
+}
+
+/*
+ * The place the App's one window offers to the person's other Apple Devices. macOS offers the current activity of
+ * the app in front, so a place is made current only while the window is focused, and again each time it is.
+ */
+export function followOfferedPlace(system: OfferingSystem): OfferedPlace {
+  let offered: AppleHandoffPlace | null = null;
+
+  const makeCurrent = (): void => {
+    if (offered && system.isWindowFocused())
+      system.setUserActivity(appleHandoffActivityType, offered);
+  };
+
+  const report = (place: AppleHandoffPlace | null): void => {
+    offered = place;
+
+    if (place) makeCurrent();
+    else system.invalidateCurrentActivity();
+  };
+
+  system.onWindowFocus(makeCurrent);
+
+  return { report, withdraw: (): void => report(null) };
+}
+
+// What a page sends is read here; anything that is not a place offers nothing.
+const OfferedByPage = z
+  .object({ version: z.literal(1), serverId: z.string(), path: z.string() })
+  .nullable()
+  .catch(null);
+
 // What the main process needs of the system for Apple Handoff.
-export interface AppleHandoffSystem extends PageEvents {
+export interface AppleHandoffSystem extends PageEvents, OfferingSystem {
+  // What a page sends as the place it shows, as unread as an activity's user info.
+  onOffer(
+    listener: (
+      event: Parameters<typeof isTrustedWindow>[0],
+      sent: AppleHandoffUserInfo,
+    ) => void,
+  ): void;
   send(channel: string, userInfo: AppleHandoffUserInfo): void;
   onContinueActivity(listener: ContinueActivityListener): void;
 }
 
-// Opens a place continued by Apple Handoff in the running App, or in the one the activity started.
+/*
+ * Opens a place continued by Apple Handoff in the running App, or in the one the activity started, and offers the
+ * place the App's page shows.
+ */
 export function connectAppleHandoff(
   system: AppleHandoffSystem,
   {
@@ -55,5 +117,15 @@ export function connectAppleHandoff(
   followContinuedActivities(
     (listener): void => system.onContinueActivity(listener),
     { inbox, showWindow },
+  );
+
+  const offered = followOfferedPlace(system);
+
+  system.onOffer((event, sent): void => {
+    if (isTrustedWindow(event, windowOrigin))
+      offered.report(OfferedByPage.parse(sent));
+  });
+  system.onPageCreated((page): void =>
+    followPage(page, { stopListening: offered.withdraw }),
   );
 }

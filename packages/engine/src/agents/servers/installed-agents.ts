@@ -4,7 +4,7 @@ import {
   type AgentServerEnvironment,
 } from '@repo/contracts';
 import type { Database } from '@repo/db';
-import { shellEnvironment } from '@repo/process';
+import { shellEnvironment } from '@repo/process/login-environment';
 import { TRPCError } from '@trpc/server';
 import { readProjectPath } from '../../projects';
 import type { AcpResources } from '../acp';

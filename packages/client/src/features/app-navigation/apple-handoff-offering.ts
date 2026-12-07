@@ -1,8 +1,5 @@
-import {
-  type AppleHandoffPlace,
-  appleHandoffPlace,
-  type ShownPlace,
-} from './apple-handoff-place';
+import type { AppleHandoffPlace } from '@repo/contracts';
+import { appleHandoffPlace, type ShownPlace } from './apple-handoff-place';
 
 export interface AppleHandoffOffering {
   // Told each time the shown route, the Looked-at Server or what is known of the Servers changes.

@@ -1,6 +1,6 @@
 import { delimiter } from 'node:path';
 import { productCompatibility } from '@repo/contracts/product-identity';
-import { shellEnvironment } from '@repo/process';
+import { shellEnvironment } from '@repo/process/login-environment';
 import type { AgentLaunch } from '../agent-launch';
 import { vendorEnvironment, vendorSessionEnvironment } from '../vendor';
 

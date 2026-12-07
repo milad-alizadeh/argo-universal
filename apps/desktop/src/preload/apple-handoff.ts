@@ -1,4 +1,8 @@
-import type { AppleHandoffUserInfo, DesktopBridge } from '@repo/contracts';
+import type {
+  AppleHandoffPlace,
+  AppleHandoffUserInfo,
+  DesktopBridge,
+} from '@repo/contracts';
 import type { IpcRendererEvent } from 'electron';
 
 type Bridge = NonNullable<DesktopBridge['appleHandoff']>;
@@ -11,7 +15,7 @@ export interface AppleHandoffRenderer {
     channel: string,
     listener: (event: IpcRendererEvent, userInfo: AppleHandoffUserInfo) => void,
   ): void;
-  send(channel: string): void;
+  send(channel: string, place?: AppleHandoffPlace | null): void;
 }
 
 /*
@@ -32,6 +36,7 @@ export function appleHandoffBridge(renderer: AppleHandoffRenderer): Bridge {
   );
 
   return {
+    offer: (place) => renderer.send('apple-handoff:offer', place),
     onContinue: (listener) => {
       listeners.add(listener);
 

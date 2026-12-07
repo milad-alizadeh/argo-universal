@@ -1,6 +1,6 @@
+import type { AppleHandoffPlace } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import { appleHandoffOffering } from './apple-handoff-offering';
-import type { AppleHandoffPlace } from './apple-handoff-place';
 
 const serverIds = new Map([['laptop', 'server-id']]);
 
