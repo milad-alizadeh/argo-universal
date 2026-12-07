@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { SimulatorPhoneView } from './simulator-phone-view';
 import type { SessionSimulator } from './simulator-types';
 import {
@@ -80,5 +80,17 @@ export const OffersNoControlsWhileTheDeviceStarts: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole('button', takeControl)).toBeNull();
     await expect(canvas.queryByRole('button', { name: 'Keyboard' })).toBeNull();
+  },
+};
+
+export const OpensTheDeviceTheServerPicksWhenNoneIsOpen: Story = {
+  args: {
+    simulator: {
+      ...simulator,
+      status: { ...agentDriving, phase: null, selected: null },
+    },
+  },
+  play: async ({ args }) => {
+    await waitFor(() => expect(args.simulator.onOpen).toHaveBeenCalledTimes(1));
   },
 };

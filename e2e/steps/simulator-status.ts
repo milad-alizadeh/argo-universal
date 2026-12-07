@@ -222,6 +222,9 @@ When(
   async ({ page }, title: string) => {
     await page.goBack();
     await expect(page.getByRole('button', showSimulatorButton)).toBeVisible();
+    // Leaving the Simulator hands input back to the Agent once; the held revisit counts from zero.
+    await expect.poll(() => prepared(page).inputs).toBe(1);
+    prepared(page).inputs = 0;
     await revisitWithStatusHeld(page, title);
   },
 );

@@ -1,6 +1,6 @@
 import { Button } from '@repo/kit/primitives/actions/button';
 import { IconButton } from '@repo/kit/primitives/actions/icon-button';
-import { useRef, type ComponentRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactElement } from 'react';
 import { TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardInput, useKeyboardHeight } from './simulator-keyboard';
@@ -83,6 +83,15 @@ export function SimulatorPhoneView({
   const keyboardHeight = useKeyboardHeight();
   const { status } = simulator;
   const open = status.devices.find(({ udid }) => udid === status.selected);
+  const { onOpen } = simulator;
+
+  const empty =
+    status.available && status.phase === null && status.selected === null;
+
+  // Showing the Simulator with nothing open opens the device the Server picks.
+  useEffect(() => {
+    if (empty) onOpen();
+  }, [empty, onOpen]);
 
   return (
     <View className="flex-1 bg-scrim">
