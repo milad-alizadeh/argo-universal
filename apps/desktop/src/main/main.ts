@@ -13,6 +13,7 @@ import { handleDockBadge } from './dock-badge';
 import { handleChartPreview } from './handle-chart-preview';
 import { handleExternalLinks } from './handle-external-links';
 import { handleScreenCapture } from './handle-screen-capture';
+import { launchMode } from './launch-mode';
 import { adoptLoginShellPath } from './login-path';
 import { answerAppPermissionRequests } from './microphone-permission';
 import { handleNotificationSettings } from './notification-settings';
@@ -49,15 +50,15 @@ const userDataDirectory = process.env.ARGO_USER_DATA_DIRECTORY;
 
 if (userDataDirectory) app.setPath('userData', userDataDirectory);
 
-// Tests open the window hidden and keep the app out of the Dock, so a run never takes focus.
-const runsInBackground = process.env.ARGO_BACKGROUND === '1';
+const { runsInBackground, staysHidden, ownsScheme, adoptsLoginPath } =
+  launchMode({
+    packaged: app.isPackaged,
+    background: process.env.ARGO_BACKGROUND,
+  });
 
 if (runsInBackground && process.platform === 'darwin') {
   app.setActivationPolicy('accessory');
 }
-
-// The packaged app's smoke test runs it in the background, where it takes neither focus nor the system's links over.
-const staysHidden = app.isPackaged && runsInBackground;
 
 registerAppScheme();
 
@@ -120,7 +121,7 @@ let currentUrl: string | null = null;
 
 // Screen links the system opens in this app (`argo://`), kept apart from `app://app`, which serves its assets.
 const links = handleExternalLinks(windowOrigin, {
-  ownsScheme: app.isPackaged && !staysHidden,
+  ownsScheme,
   showWindow: (): void => {
     if (currentUrl && BrowserWindow.getAllWindows().length === 0)
       showAppWindow(currentUrl);
@@ -193,9 +194,9 @@ if (app.requestSingleInstanceLock()) {
     window.focus();
   });
 
-  const path = app.isPackaged ? adoptLoginShellPath() : undefined;
+  const loginPath = adoptsLoginPath ? adoptLoginShellPath() : undefined;
 
-  void Promise.all([app.whenReady(), path]).then(start);
+  void Promise.all([app.whenReady(), loginPath]).then(start);
 } else {
   app.quit();
 }

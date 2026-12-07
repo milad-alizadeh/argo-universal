@@ -1,6 +1,14 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -36,22 +44,36 @@ const ownerExecutable = 0o700;
 
 const quitLimitMs = 45_000;
 
+const launchLimitMs = 60_000;
+
 export interface Sandbox {
   home: string;
   env: NodeJS.ProcessEnv;
+  // Each `node` command run from the login shell's PATH, whether or not it stayed running.
+  nodeRuns: () => string[];
+  remove: () => void;
 }
 
-// A login shell whose rc file puts this Node on PATH, as the person's does.
-function writeLoginShell(directory: string): string {
-  const shell = path.join(directory, 'login-shell');
+function writeScript(file: string, body: string): string {
+  writeFileSync(file, `#!/bin/sh\n${body}\n`);
+  chmodSync(file, ownerExecutable);
 
-  writeFileSync(
-    shell,
-    `#!/bin/sh\nexport PATH="${path.dirname(process.execPath)}:/usr/bin:/bin"\neval "$4"\n`,
+  return file;
+}
+
+// A login shell whose rc file puts a `node` on PATH, as the person's does; this one notes what it is asked to run.
+function writeLoginShell(directory: string, nodeLog: string): string {
+  const bin = path.join(directory, 'bin');
+  mkdirSync(bin);
+  writeScript(
+    path.join(bin, 'node'),
+    `echo "$@" >> "${nodeLog}"\nexec "${process.execPath}" "$@"`,
   );
-  chmodSync(shell, ownerExecutable);
 
-  return shell;
+  return writeScript(
+    path.join(directory, 'login-shell'),
+    `export PATH="${bin}:/usr/bin:/bin"\neval "$4"`,
+  );
 }
 
 /*
@@ -62,6 +84,7 @@ export async function createSandbox(): Promise<Sandbox> {
   const directory = mkdtempSync(path.join(tmpdir(), 'argo-app-smoke-'));
   const home = path.join(directory, 'server-home');
   const projects = path.join(directory, 'projects');
+  const nodeLog = path.join(directory, 'node-runs.log');
   mkdirSync(projects);
 
   return {
@@ -70,15 +93,26 @@ export async function createSandbox(): Promise<Sandbox> {
       HOME: process.env.HOME,
       USER: process.env.USER,
       PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
-      SHELL: writeLoginShell(directory),
+      SHELL: writeLoginShell(directory, nodeLog),
       ARGO_HOME: home,
       ARGO_PROJECTS_DIR: projects,
       ARGO_SERVER_PORT: String(await availablePort()),
       ARGO_USER_DATA_DIRECTORY: path.join(directory, 'user-data'),
       ARGO_BACKGROUND: '1',
     },
+    nodeRuns: () =>
+      existsSync(nodeLog) ? readFileSync(nodeLog, 'utf8').split('\n') : [],
+    remove: () => rmSync(directory, { recursive: true, force: true }),
   };
 }
+
+// For a child that is laid over this process's environment: removes all of it, leaving the sandbox's.
+export const onlyEnvironment = (sandbox: Sandbox): NodeJS.ProcessEnv => ({
+  ...Object.fromEntries(
+    Object.keys(process.env).map((name) => [name, undefined]),
+  ),
+  ...sandbox.env,
+});
 
 // The mock keychain keeps an unsigned build from asking to read the person's Keychain.
 const switches = ['--use-mock-keychain'];
@@ -94,10 +128,17 @@ function debuggerAddress(child: ChildProcess): Promise<string> {
   if (!stderr) throw new Error('Argo.app has no stderr');
 
   return new Promise((resolve, reject): void => {
+    const late = setTimeout(
+      () => reject(new Error('Argo.app opened no debugger in time')),
+      launchLimitMs,
+    );
+
     createInterface({ input: stderr }).on('line', (line): void => {
       const url = /DevTools listening on (ws:\/\/\S+)/.exec(line)?.[1];
 
-      if (url) resolve(url);
+      if (!url) return;
+      clearTimeout(late);
+      resolve(url);
     });
     child.once('error', reject);
     child.once('exit', (code): void =>
@@ -124,6 +165,18 @@ async function quitProcess(child: ChildProcess): Promise<void> {
   clearTimeout(forced);
 }
 
+// A launch that fails leaves no app behind; a dialog it opened would hold a polite quit.
+async function connect(child: ChildProcess): Promise<Browser> {
+  try {
+    return await chromium.connectOverCDP(await debuggerAddress(child), {
+      timeout: launchLimitMs,
+    });
+  } catch (error) {
+    child.kill('SIGKILL');
+    throw error;
+  }
+}
+
 // The fuses turn Node's inspector off, so the page is driven over Chromium's own debugger.
 export async function launchApp(sandbox: Sandbox): Promise<RunningApp> {
   const child = spawn(executable, [...switches, '--remote-debugging-port=0'], {
@@ -131,7 +184,7 @@ export async function launchApp(sandbox: Sandbox): Promise<RunningApp> {
     stdio: ['ignore', 'ignore', 'pipe'],
   });
 
-  const browser = await chromium.connectOverCDP(await debuggerAddress(child));
+  const browser = await connect(child);
 
   return {
     page: () => firstPage(browser),
@@ -152,7 +205,12 @@ export async function launchAgain(
     stdio: 'ignore',
   });
 
-  await once(child, 'exit');
+  try {
+    await once(child, 'exit', { signal: AbortSignal.timeout(launchLimitMs) });
+  } catch (error) {
+    child.kill('SIGKILL');
+    throw new Error('The second launch did not exit', { cause: error });
+  }
 }
 
 export const commandOf = (pid: number): string =>

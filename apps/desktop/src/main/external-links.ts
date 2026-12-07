@@ -40,3 +40,22 @@ export class LinkInbox {
     this.listening = false;
   }
 }
+
+interface Navigation {
+  isMainFrame: boolean;
+  isSameDocument: boolean;
+}
+
+interface Page {
+  on: (
+    event: 'did-start-navigation',
+    listener: (navigation: Navigation) => void,
+  ) => void;
+}
+
+// Only a new document drops the page's listener; a move between Screens keeps it.
+export function followPage(page: Page, inbox: LinkInbox): void {
+  page.on('did-start-navigation', ({ isMainFrame, isSameDocument }): void => {
+    if (isMainFrame && !isSameDocument) inbox.stopListening();
+  });
+}

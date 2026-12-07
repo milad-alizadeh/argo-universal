@@ -20,6 +20,7 @@ import {
   infoPlist,
   launchAgain,
   launchApp,
+  onlyEnvironment,
   resources,
   type RunningApp,
   type Sandbox,
@@ -100,6 +101,10 @@ describe('the built bundle', () => {
   });
 });
 
+// The Supervisors the App itself tried to start, including one that lost the lock and exited.
+const supervisorStarts = (sandbox: Sandbox): string[] =>
+  sandbox.nodeRuns().filter((run) => run.endsWith('argo.mjs server'));
+
 // A second launch carries a Screen link to the running App.
 async function opensScreenLinks(sandbox: Sandbox, page: Page): Promise<void> {
   const link = await sessionsLink(sandbox);
@@ -107,6 +112,17 @@ async function opensScreenLinks(sandbox: Sandbox, page: Page): Promise<void> {
   await page.waitForURL(/\/settings/);
 
   expect(page.url()).toMatch(/^app:\/\/app\/settings/);
+}
+
+// Quits whether or not the window loads, so no App is left to start another Supervisor.
+async function openAndQuit(sandbox: Sandbox): Promise<void> {
+  const app = await launchApp(sandbox);
+
+  try {
+    await loadsWebExport(app);
+  } finally {
+    await app.quit();
+  }
 }
 
 describe('a launch with the PATH the Dock gives', () => {
@@ -127,6 +143,7 @@ describe('a launch with the PATH the Dock gives', () => {
     const left = readServerAddress(sandbox.home);
 
     if (left) await stopProcess(left.pid, supervisorStopGraceMs);
+    sandbox.remove();
   });
 
   it('starts the Server it carries, loads the web export, and opens Screen links', async () => {
@@ -150,23 +167,24 @@ describe('a launch with the PATH the Dock gives', () => {
     await expect
       .poll(() => isAlive(server.pid), { timeout: supervisorStopGraceMs })
       .toBe(false);
+    expect(supervisorStarts(sandbox)).toHaveLength(1);
   });
 
   it('adopts a Supervisor that already runs, and leaves it running', async () => {
     const supervisor = startService(
-      supervisorCommand(path.join(resources, 'cli'), sandbox.env),
+      supervisorCommand(path.join(resources, 'cli'), onlyEnvironment(sandbox)),
     );
 
-    const running = await publishedServer(sandbox);
+    try {
+      const running = await publishedServer(sandbox);
 
-    app = await launchApp(sandbox);
-    await loadsWebExport(app);
+      await openAndQuit(sandbox);
 
-    expect(readServerAddress(sandbox.home)).toEqual(running);
-
-    await quitApp();
-
-    expect(isAlive(running.pid)).toBe(true);
-    await supervisor.stop(supervisorStopGraceMs);
+      expect(readServerAddress(sandbox.home)).toEqual(running);
+      expect(isAlive(running.pid)).toBe(true);
+      expect(supervisorStarts(sandbox)).toEqual([]);
+    } finally {
+      await supervisor.stop(supervisorStopGraceMs);
+    }
   });
 });

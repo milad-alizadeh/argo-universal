@@ -1,5 +1,10 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
-import { externalScheme, LinkInbox, screenLinkIn } from './external-links';
+import {
+  externalScheme,
+  followPage,
+  LinkInbox,
+  screenLinkIn,
+} from './external-links';
 import { isTrustedWindow } from './trusted-window';
 
 export interface ExternalLinksHost {
@@ -22,12 +27,9 @@ function listenWhenPageAsks(inbox: LinkInbox, windowOrigin: string): void {
   ipcMain.on('links:ready', (event): void => {
     if (isTrustedWindow(event, windowOrigin)) inbox.listen();
   });
-  app.on('browser-window-created', (_event, window): void => {
-    // Only a new document drops the page's listener; a move between Screens keeps it.
-    window.webContents.on('did-start-navigation', (details): void => {
-      if (details.isMainFrame && !details.isSameDocument) inbox.stopListening();
-    });
-  });
+  app.on('browser-window-created', (_event, window): void =>
+    followPage(window.webContents, inbox),
+  );
 }
 
 // macOS hands a link over as an event, and does so before `ready` on a cold start.
