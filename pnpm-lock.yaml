@@ -858,6 +858,9 @@ importers:
       '@repo/typescript':
         specifier: workspace:*
         version: link:../../tooling/typescript
+      '@repo/universal-app':
+        specifier: workspace:*
+        version: link:../universal-app
       '@repo/vitest':
         specifier: workspace:*
         version: link:../../tooling/vitest

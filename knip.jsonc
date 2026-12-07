@@ -41,7 +41,9 @@
         "src/storybook/storybook-window.ts"
       ],
       // A shell builtin in the dev and start scripts, not an npm binary.
-      "ignoreBinaries": ["unset"]
+      "ignoreBinaries": ["unset"],
+      // Listed so Turborepo builds the web export before packaging and hashes it into Argo.app; the bundle carries it as a resource, not an import.
+      "ignoreDependencies": ["@repo/universal-app"]
     },
     "packages/process": {
       // The lifecycle tests launch these by path.
