@@ -1,4 +1,8 @@
 import { QueuedPromptId, type QueuedPrompt } from '@repo/contracts';
+import {
+  recordedImageUrl,
+  recordedUserMessage,
+} from '../../../../lib/product/feed-message.mocks';
 import type { PromptQueueProps } from './prompt-queue';
 
 const first = {
@@ -116,6 +120,45 @@ export const steerableWithDelegatedResult: Omit<PromptQueueProps, 'command'> = {
         'Spec review',
         'The change matches the issue. No findings.',
       ),
+    ],
+    pauseReason: null,
+  },
+};
+
+const recordedImage = recordedUserMessage(
+  'agent-1',
+  'image-prompt',
+).content.find((block) => block.type === 'image');
+
+if (!recordedImage) throw new Error('Recorded image prompt needs an image');
+
+// 20:05 on the day the photos were queued, so the times read the same in every run.
+const now = new Date(2026, 11, 7, 20, 5).getTime();
+
+const minute = 60_000;
+
+const imagePrompt = (
+  id: string,
+  minutesAgo: number,
+  text?: string,
+): QueuedPrompt => ({
+  id: QueuedPromptId.parse(id),
+  revision: 0,
+  queuedAt: now - minutesAgo * minute,
+  prompt: text
+    ? [{ type: 'text', text }, recordedImage]
+    : [{ ...recordedImage, name: 'IMG_4127.jpeg' }],
+});
+
+// A photo sent on its own, and one with words, as the person queues them from a phone.
+export const imagePrompts: Omit<PromptQueueProps, 'command'> = {
+  ...steerablePrompts,
+  imageUrl: recordedImageUrl,
+  now,
+  queue: {
+    items: [
+      imagePrompt('photo', 4),
+      imagePrompt('photo-with-words', 1, 'What is this error on the screen?'),
     ],
     pauseReason: null,
   },
