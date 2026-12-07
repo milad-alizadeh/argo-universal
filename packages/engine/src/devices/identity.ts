@@ -1,7 +1,7 @@
 import type { Database } from '@repo/db';
 import type { Keypair } from '../pairing/x25519';
 import type { WriterActorRef } from '../storage';
-import { readSystemInfo } from '../system';
+import { readSystemInfo, serverPlatform } from '../system';
 import { ensureServerDevice } from './server-device';
 import { ensureServerKeypair, serverPublicKey } from './static-key';
 
@@ -17,12 +17,6 @@ type ServerIdentityOptions = {
 export interface ServerIdentity {
   readonly keypair: Keypair;
   readonly publicKey: string;
-}
-
-function serverPlatform(): 'macos' | 'windows' | 'linux' {
-  if (process.platform === 'darwin') return 'macos';
-
-  return process.platform === 'win32' ? 'windows' : 'linux';
 }
 
 // The static key and the Server Device's row are made together, once, and kept; answers the keypair the handshake runs on and the public half the QR carries.
