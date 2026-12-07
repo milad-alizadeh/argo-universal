@@ -32,7 +32,8 @@ const val EXTRA_RESULT_DATA = "resultData"
 /*
  * The foreground service Android requires while a MediaProjection runs. It holds the projection, a virtual display at
  * most 1,280 px on its long side and an ImageReader that keeps the newest frame; it ends when the person stops the
- * share, from Argo or the status bar chip, or the screen locks.
+ * share, from Argo or the status bar chip, or the screen locks, which ends every projection. The display keeps the
+ * orientation the share started in.
  */
 class ScreenShareService : Service() {
   private var projection: MediaProjection? = null
@@ -51,6 +52,8 @@ class ScreenShareService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    // Android requires startForeground soon after startForegroundService, even for a start that goes nowhere.
+    startInForeground()
     val data = intent?.let { resultData(it) }
     val code = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
     if (data == null) {
@@ -58,7 +61,8 @@ class ScreenShareService : Service() {
       return START_NOT_STICKY
     }
 
-    startInForeground()
+    // A new consent replaces a running share in this same service, so nothing of the old one outlives it.
+    release()
     val manager = getSystemService(MediaProjectionManager::class.java)
     val next = manager.getMediaProjection(code, data)
     if (next == null) {
@@ -145,6 +149,11 @@ class ScreenShareService : Service() {
   }
 
   override fun onDestroy() {
+    release()
+    super.onDestroy()
+  }
+
+  private fun release() {
     display?.release()
     reader?.close()
     projection?.unregisterCallback(ended)
@@ -155,7 +164,6 @@ class ScreenShareService : Service() {
     projection = null
     thread = null
     SharedFrame.clear()
-    super.onDestroy()
   }
 
   companion object {

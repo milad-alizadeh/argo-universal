@@ -34,10 +34,13 @@ class ArgoScreenShareModule : Module() {
 
     AsyncFunction("start") { promise: Promise ->
       val activity = appContext.currentActivity
-      if (activity == null || consent != null) {
+      if (activity == null) {
         promise.resolve(false)
         return@AsyncFunction
       }
+
+      // A dialog that never answered, because its Activity went away, gives way to the new ask.
+      consent?.resolve(false)
 
       val manager = activity.getSystemService(MediaProjectionManager::class.java)
       consent = promise
@@ -55,8 +58,7 @@ class ArgoScreenShareModule : Module() {
         return@OnActivityResult
       }
 
-      // A token is good for one projection, so a running share gives way to the new one.
-      ScreenShareService.stop(activity)
+      // A token is good for one projection; the running service swaps its share for the new one.
       ScreenShareService.start(activity, payload.resultCode, data)
       promise.resolve(true)
     }
