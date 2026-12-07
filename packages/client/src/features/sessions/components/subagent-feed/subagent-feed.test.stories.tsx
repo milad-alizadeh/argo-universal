@@ -2,6 +2,7 @@ import { eachLayout, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { StoryObj } from '@storybook/react-native-web-vite';
 import { View } from 'react-native';
 import { expect, fn, screen, waitFor } from 'storybook/test';
+import { subagentMetrics } from '../subagent-list/subagent-format';
 import { SubagentFeed } from './subagent-feed';
 import { subagentFeedBackLabel } from './subagent-feed-header';
 import { subagentFeedMeta } from './subagent-feed-meta';
@@ -77,6 +78,27 @@ export const AsAPageSheet: Story = {
     );
     await waitFor(() =>
       expect(screen.queryByRole('heading', subagentHeading)).toBeNull(),
+    );
+  },
+};
+
+// The model and tokens are the page header's subtitle: once, under the Subagent's title, within the header Back sits in.
+export const ModelAndTokensUnderTheTitle: Story = {
+  render: (args) => <SubagentFeedSheet {...args} />,
+  play: async () => {
+    await settleLayout('phone');
+    const metrics = subagentMetrics(runningSubagent);
+    const heading = await screen.findByRole('heading', subagentHeading);
+    const subtitle = await screen.findByText(metrics);
+    const back = screen.getByRole('button', { name: subagentFeedBackLabel });
+    const subtitleBox = subtitle.getBoundingClientRect();
+
+    await expect(screen.getAllByText(metrics)).toHaveLength(1);
+    await expect(subtitleBox.top).toBeGreaterThanOrEqual(
+      heading.getBoundingClientRect().bottom - 1,
+    );
+    await expect(subtitleBox.top).toBeLessThan(
+      back.getBoundingClientRect().bottom,
     );
   },
 };

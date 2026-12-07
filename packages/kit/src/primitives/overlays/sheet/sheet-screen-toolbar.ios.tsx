@@ -1,5 +1,13 @@
-import { Button, Toolbar, ToolbarItem } from '@expo/ui/swift-ui';
-import { type ModifierConfig, tint } from '@expo/ui/swift-ui/modifiers';
+import { Button, Text, Toolbar, ToolbarItem, VStack } from '@expo/ui/swift-ui';
+import {
+  type ModifierConfig,
+  accessibilityAddTraits,
+  accessibilityElement,
+  font,
+  foregroundStyle,
+  lineLimit,
+  tint,
+} from '@expo/ui/swift-ui/modifiers';
 import type { ReactElement } from 'react';
 import { useNativeTheme } from '#kit/native-theme';
 import { nativeIconName } from '../../../symbols/native-icon-name';
@@ -35,6 +43,15 @@ function toolbarItems(props: ToolbarProps): ReactElement[] {
   const { action } = props.page;
 
   return [
+    ...(props.page.title && props.page.subtitle
+      ? [
+          <TitleItem
+            key="title"
+            title={props.page.title}
+            subtitle={props.page.subtitle}
+          />,
+        ]
+      : []),
     ...(action ? [<ScreenAction key="action" action={action} />] : []),
     ...(props.onClose
       ? [
@@ -47,6 +64,38 @@ function toolbarItems(props: ToolbarProps): ReactElement[] {
       : []),
     ...(action ? [<ScreenAction key="action" action={action} />] : []),
   ];
+}
+
+/*
+ * SwiftUI exposes no navigationSubtitle here, so a page with a subtitle draws its inline title in the principal
+ * slot: the title in the bar's headline style with the subtitle below it, as Mail and Messages stack theirs. The
+ * page keeps its navigationTitle, which still names it to Back on the page above.
+ */
+function TitleItem(props: { title: string; subtitle: string }): ReactElement {
+  return (
+    <ToolbarItem placement="principal">
+      <VStack
+        spacing={0}
+        modifiers={[
+          accessibilityElement('combine'),
+          accessibilityAddTraits(['isHeader']),
+        ]}
+      >
+        <Text modifiers={[font({ textStyle: 'headline' }), lineLimit(1)]}>
+          {props.title}
+        </Text>
+        <Text
+          modifiers={[
+            font({ textStyle: 'caption' }),
+            foregroundStyle('secondary'),
+            lineLimit(1),
+          ]}
+        >
+          {props.subtitle}
+        </Text>
+      </VStack>
+    </ToolbarItem>
+  );
 }
 
 /*

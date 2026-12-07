@@ -4,7 +4,10 @@ export { SessionBandClaim } from './components/session-band-claim';
 
 export { SubagentList } from './components/subagent-list/subagent-list';
 
-export { subagentStateLabel } from './components/subagent-list/subagent-format';
+export {
+  subagentMetrics,
+  subagentStateLabel,
+} from './components/subagent-list/subagent-format';
 
 export { sessionAgentsRunning } from './components/subagent-list/agent-count';
 
