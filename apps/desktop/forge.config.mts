@@ -7,7 +7,7 @@ import { appleHandoffActivityType } from '@repo/contracts/product-identity';
 import { addAppResources } from './scripts/app-resources';
 import {
   bundleId,
-  checkSignedApp,
+  keepAcceptedApp,
   minimumSystemVersion,
 } from './scripts/signed-app';
 import { argoSigning } from './scripts/signing';
@@ -21,7 +21,7 @@ const config: ForgeConfig = {
     // The bundle's name only: the app data folder follows package.json's productName, as in development.
     name: 'Argo',
     appBundleId: bundleId,
-    // Throws here, before anything is built, when the keychain has no identity for the team.
+    // Throws as Forge reads this config, so nothing is packaged without the team's identity.
     ...(buildingApp && { osxSign: argoSigning() }),
     // The system opens `argo://` Screen links in this app; `app://app` stays internal.
     protocols: [{ name: 'Argo', schemes: ['argo'] }],
@@ -43,7 +43,7 @@ const config: ForgeConfig = {
       if (!buildingApp) return;
 
       for (const output of outputPaths)
-        checkSignedApp(path.join(output, 'Argo.app'));
+        keepAcceptedApp(path.join(output, 'Argo.app'));
     },
   },
   // Release packaging is out of scope for now, so the generated makers are removed.

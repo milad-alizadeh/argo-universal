@@ -35,6 +35,14 @@ describe('the identity that signs Argo.app', () => {
     expect(signingIdentity(listing, certificates)).toBe(argoTeam);
   });
 
+  it('is the first listed when the keychain has several for the team', () => {
+    const renewed = 'D'.repeat(40);
+    const both = `${listing}\n  4) ${renewed} "Apple Development: Someone (YYYYYYYYYY)"`;
+    const held = [...certificates, certificate(renewed, '47PZ65GHW6')];
+
+    expect(signingIdentity(both, held)).toBe(argoTeam);
+  });
+
   it('is refused plainly when the keychain has none for the team', () => {
     expect(() => signingIdentity(listing, certificates.slice(0, 2))).toThrow(
       missing,

@@ -44,10 +44,13 @@ const security = (args: string[]): string =>
 
 const pem = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g;
 
-export const keychainSigningIdentity = (): string =>
+// `-v` lists only what the keychain can sign with: no expired certificate, none without its key.
+export const keychainSigningIdentity = (
+  run: (args: string[]) => string = security,
+): string =>
   signingIdentity(
-    security(['find-identity', '-v', '-p', 'codesigning']),
-    (security(['find-certificate', '-a', '-p']).match(pem) ?? []).map(
+    run(['find-identity', '-v', '-p', 'codesigning']),
+    (run(['find-certificate', '-a', '-p']).match(pem) ?? []).map(
       (certificate) => new X509Certificate(certificate),
     ),
   );

@@ -1,16 +1,11 @@
 import type { ForgeConfig } from '@electron-forge/shared-types';
+import { appEntitlements } from './signed-app';
 import { keychainSigningIdentity } from './signing-identity';
 
 type Signing = Extract<
   NonNullable<ForgeConfig['packagerConfig']>['osxSign'],
   object
 >;
-
-// What V8 needs to compile, and the microphone a Conversation listens through.
-const entitlements = [
-  'com.apple.security.cs.allow-jit',
-  'com.apple.security.device.audio-input',
-];
 
 // These helpers keep the entitlements Electron's signer gives them.
 const ownEntitlements = /\((GPU|Plugin|Renderer)\)\.app/;
@@ -32,6 +27,6 @@ export const argoSigning = (): Signing => ({
   ignore: (file: string): boolean => carried.test(file),
   optionsForFile: (file: string) => ({
     timestamp: 'none',
-    ...(!ownEntitlements.test(file) && { entitlements: [...entitlements] }),
+    ...(!ownEntitlements.test(file) && { entitlements: [...appEntitlements] }),
   }),
 });

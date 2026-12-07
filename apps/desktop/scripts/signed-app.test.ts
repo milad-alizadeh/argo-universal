@@ -5,8 +5,21 @@ import { type AppFacts, signedAppProblems } from './signed-app';
 const signature = [
   'Identifier=dev.argo.desktop',
   'Format=app bundle with Mach-O thin (arm64)',
+  'CodeDirectory v=20500 size=444 flags=0x10000(runtime) hashes=3+7 location=embedded',
   'TeamIdentifier=47PZ65GHW6',
 ].join('\n');
+
+const jit = { 'com.apple.security.cs.allow-jit': true };
+
+const listening = { ...jit, 'com.apple.security.device.audio-input': true };
+
+const app = { signature, entitlements: listening };
+
+const helper = { signature, entitlements: listening };
+
+const renderer = { signature, entitlements: jit };
+
+const unhardened = signature.replace('0x10000(runtime)', '0x0(none)');
 
 const info = {
   CFBundleIdentifier: 'dev.argo.desktop',
@@ -16,7 +29,14 @@ const info = {
 };
 
 const problems = (facts: Partial<AppFacts>): string[] =>
-  signedAppProblems({ signature, info, ...facts });
+  signedAppProblems({ info, app, helper, renderer, ...facts });
+
+const appSigned = (changed: string): Partial<AppFacts> => ({
+  app: { ...app, signature: changed },
+});
+
+const notAsEntitled =
+  'The app is not entitled to exactly com.apple.security.cs.allow-jit, com.apple.security.device.audio-input.';
 
 describe('the check of the built Argo.app', () => {
   it('passes the app as it should be', () => {
@@ -26,17 +46,17 @@ describe('the check of the built Argo.app', () => {
   it.each([
     [
       'another team',
-      { signature: signature.replace('47PZ65GHW6', 'QQQQQQQQQQ') },
+      appSigned(signature.replace('47PZ65GHW6', 'QQQQQQQQQQ')),
       'It is not signed by team 47PZ65GHW6.',
     ],
     [
       'no team, as an ad hoc signature has',
-      { signature: signature.replace('47PZ65GHW6', 'not set') },
+      appSigned(signature.replace('47PZ65GHW6', 'not set')),
       'It is not signed by team 47PZ65GHW6.',
     ],
     [
       'another signed identifier',
-      { signature: signature.replace('dev.argo.desktop', 'Electron') },
+      appSigned(signature.replace('dev.argo.desktop', 'Electron')),
       'Its signature is not for dev.argo.desktop.',
     ],
     [
@@ -58,6 +78,54 @@ describe('the check of the built Argo.app', () => {
       'another minimum system version',
       { info: { ...info, LSMinimumSystemVersion: '12.0' } },
       'Its minimum system version is not 15.0.',
+    ],
+    [
+      'no hardened runtime',
+      appSigned(unhardened),
+      'The app runs without the hardened runtime.',
+    ],
+    [
+      'a Renderer helper without the hardened runtime',
+      { renderer: { ...renderer, signature: unhardened } },
+      'The Renderer helper runs without the hardened runtime.',
+    ],
+    [
+      'no microphone entitlement',
+      { app: { ...app, entitlements: jit } },
+      notAsEntitled,
+    ],
+    [
+      'no JIT entitlement',
+      {
+        app: {
+          ...app,
+          entitlements: { 'com.apple.security.device.audio-input': true },
+        },
+      },
+      notAsEntitled,
+    ],
+    [
+      'an entitlement nobody decided on',
+      {
+        app: {
+          ...app,
+          entitlements: {
+            ...listening,
+            'com.apple.security.automation.apple-events': true,
+          },
+        },
+      },
+      notAsEntitled,
+    ],
+    [
+      'a helper that cannot listen',
+      { helper: { ...helper, entitlements: jit } },
+      'The helper is not entitled to exactly com.apple.security.cs.allow-jit, com.apple.security.device.audio-input.',
+    ],
+    [
+      'a Renderer helper with the app’s entitlements',
+      { renderer: { ...renderer, entitlements: listening } },
+      'The Renderer helper is not entitled to exactly com.apple.security.cs.allow-jit.',
     ],
   ])('fails an app with %s', (_name, facts, problem) => {
     expect(problems(facts)).toEqual([problem]);
