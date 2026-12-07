@@ -1,7 +1,15 @@
+import type { SimulatorPhase } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { holderKey } from './simulator-pool-plan';
 import type { DevicePool, SimulatorsInput } from './simulator-ports';
-import { deviceToOpen, refusal } from './simulator-state';
+import { StartFailure } from './simulator-start';
+import {
+  type CheckoutSimulator,
+  deviceToOpen,
+  failureOf,
+  refusal,
+  startingAt,
+} from './simulator-state';
 
 interface Choice {
   // The device the request names, if any.
@@ -39,7 +47,7 @@ async function stillMine(
  * already shows, unless that is a pool device it no longer leases; otherwise the pool lends one, which is the one it leases when
  * it has one. Without a pool, the first booted iPhone opens, as before the pool.
  */
-export async function chooseDevice(
+async function chooseDevice(
   { host, pool, play }: Pick<SimulatorsInput, 'host' | 'pool' | 'play'>,
   checkout: RunCheckout,
   { named, selected }: Choice,
@@ -73,4 +81,35 @@ export async function chooseDevice(
   return pool.lease(checkout).catch((error: Error) => {
     throw refusal(error.message);
   });
+}
+
+interface ShownChoice {
+  named: string | undefined;
+  state: CheckoutSimulator;
+  show: (phase: SimulatorPhase) => void;
+}
+
+/*
+ * A pool lease can wait for a free device. While nothing shows yet, the device step shows meanwhile, and a refusal
+ * shows why on the failure card as well as to the caller.
+ */
+export async function chooseShownDevice(
+  input: Pick<SimulatorsInput, 'host' | 'pool' | 'play'>,
+  checkout: RunCheckout,
+  { named, state, show }: ShownChoice,
+): Promise<string> {
+  const blank = state.phase === null;
+
+  if (blank && input.pool) show(startingAt('boot'));
+
+  try {
+    return await chooseDevice(input, checkout, {
+      named,
+      selected: state.selected,
+    });
+  } catch (error) {
+    if (blank) show(failureOf(new StartFailure('boot', error), null));
+
+    throw error;
+  }
 }

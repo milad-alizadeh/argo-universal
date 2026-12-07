@@ -228,3 +228,55 @@ it("tells another Checkout's device from this one's, and names a holder with no 
     current: true,
   });
 });
+
+const third = { projectId: 'project', checkoutPath: '/third' };
+
+it('shows why on the failure card when the pool has no device to lend', async () => {
+  const { simulators } = setup();
+
+  await simulators.select(mine, {});
+  await simulators.select(theirs, {});
+  await expect(simulators.select(third, {})).rejects.toThrow('No device');
+
+  expect((await simulators.status(third)).phase).toEqual({
+    kind: 'failed',
+    step: 'boot',
+    reason: 'No device',
+    runName: null,
+  });
+});
+
+it('shows the device step while the lease waits for a free device', async () => {
+  const fake = createFakeSimulators([iphone, secondIphone, ipad], {
+    bundleId: 'dev.argo.fixture',
+    build: 'installed',
+    metro: { runName: 'expo', ready: true },
+  });
+
+  const pool = stubPool();
+  let lend: ((udid: string) => void) | undefined;
+
+  const waiting: DevicePool = {
+    ...pool,
+    lease: () =>
+      new Promise((resolve) => {
+        lend = resolve;
+      }),
+  };
+
+  const simulators = new Simulators({ ...fake.input, pool: waiting, holders });
+  const opened = simulators.select(mine, {});
+
+  await expect
+    .poll(async () => (await simulators.status(mine)).phase)
+    .toMatchObject({
+      kind: 'starting',
+      steps: expect.arrayContaining([
+        expect.objectContaining({ step: 'boot', state: 'current' }),
+      ]),
+    });
+
+  lend?.(secondIphone.udid);
+  await opened;
+  expect((await simulators.status(mine)).selected).toBe(secondIphone.udid);
+});
