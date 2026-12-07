@@ -1,7 +1,7 @@
 import type { SessionInfo } from '@repo/contracts';
 import { activeSessions, projectsList, sessionRows } from '@repo/mocks/app';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { type JSX, useMemo } from 'react';
+import { type JSX, type ReactNode, useMemo } from 'react';
 import {
   ServerScopeContext,
   type AppServer,
@@ -37,7 +37,7 @@ const macMini: AppServer = {
   url: offlineUrl,
 };
 
-const miniProjectId = 'mini-project';
+export const miniProjectId = 'mini-project';
 
 export const longPairedServerName =
   'Mac mini in the downstairs studio and workshop';
@@ -267,28 +267,40 @@ export function TwoServerSessionListPreview({
   look?: (id: string) => void;
   navigate?: Navigate;
 }): JSX.Element {
-  const held = useHeldServers({ fixture, look, pairedPhone, pairedServerName });
+  return (
+    <HeldServers {...{ fixture, look, pairedPhone, pairedServerName }}>
+      {navigate ? (
+        <SessionsSectionList
+          sessions={{
+            query: '',
+            onQueryChange: noop,
+            view,
+            onViewChange: noop,
+          }}
+          navigate={navigate}
+        />
+      ) : (
+        <StandaloneList view={view} attention={attention} />
+      )}
+    </HeldServers>
+  );
+}
+
+// An App on the MacBook Pro holding a Connection to the Mac mini, looking at the MacBook Pro.
+export function HeldServers({
+  children,
+  ...servers
+}: Parameters<typeof useHeldServers>[0] & {
+  children: ReactNode;
+}): JSX.Element {
+  const held = useHeldServers(servers);
 
   return (
     <ServersContext.Provider value={held.servers}>
       <ServerConnectionsContext.Provider value={held.connections}>
         <ServerScopeContext.Provider value={ServerScope}>
-          <QueryClientProvider client={fixture.macBookPro.queryClient}>
-            <ServerScope serverId={macBookPro.id}>
-              {navigate ? (
-                <SessionsSectionList
-                  sessions={{
-                    query: '',
-                    onQueryChange: noop,
-                    view,
-                    onViewChange: noop,
-                  }}
-                  navigate={navigate}
-                />
-              ) : (
-                <StandaloneList view={view} attention={attention} />
-              )}
-            </ServerScope>
+          <QueryClientProvider client={servers.fixture.macBookPro.queryClient}>
+            <ServerScope serverId={macBookPro.id}>{children}</ServerScope>
           </QueryClientProvider>
         </ServerScopeContext.Provider>
       </ServerConnectionsContext.Provider>

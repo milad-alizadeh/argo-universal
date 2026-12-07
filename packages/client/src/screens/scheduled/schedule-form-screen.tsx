@@ -12,8 +12,10 @@ import {
   useCreateProjectSchedule,
   useEditProjectSchedule,
 } from '#features/project-schedules';
+import { useLookAtForNavigation } from '#features/servers';
 import { sessionMissing } from '#features/sessions';
 import { useNavigate } from '#lib/product/navigation/navigation';
+import { useServerScope } from '#lib/product/server-scope';
 import { ScheduleFormView } from './schedule-form-view';
 import { scheduleHref } from './schedule-href';
 import { useScheduleTiming } from './use-schedule-timing';
@@ -172,10 +174,13 @@ function useSaveSchedule(
   'onSubmit' | 'saving' | 'error'
 > {
   const navigate = useNavigate();
+  const look = useLookAtForNavigation();
+  const { id: serverId } = useServerScope();
 
+  // A Schedule saved from another Server's tab opens on that Server.
   const create = useCreateProjectSchedule((schedule) => {
     onClose();
-    navigate(scheduleHref(schedule));
+    look(serverId, () => navigate(scheduleHref(schedule)));
   });
 
   const edit = useEditProjectSchedule(onClose);
