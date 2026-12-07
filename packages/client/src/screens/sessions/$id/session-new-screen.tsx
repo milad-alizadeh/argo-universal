@@ -8,17 +8,24 @@ export interface SessionNewScreenProps {
   projectId?: string;
   // The Composer text a Plugin opened this page with, in place of the kept draft.
   draft?: string;
+  // Opened to start a Conversation at once, as the App Shortcut does.
+  conversationRequested?: boolean;
 }
 
 export function SessionNewScreen({
   projectId,
   draft,
+  conversationRequested = false,
 }: SessionNewScreenProps): React.JSX.Element {
   // The header stays empty until the first prompt starts the Session and gives it a title.
   return (
     <>
       <ScreenStackHeader />
-      <EmptySessionOpening projectId={projectId} draft={draft}>
+      <EmptySessionOpening
+        projectId={projectId}
+        draft={draft}
+        conversationRequested={conversationRequested}
+      >
         {(props) => <SessionNewView {...props} />}
       </EmptySessionOpening>
     </>

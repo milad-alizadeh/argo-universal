@@ -82,6 +82,7 @@
       ],
       "./plugins/with-custom-symbols.mjs",
       "./plugins/with-font-scale-config-change.mjs",
+      "./plugins/with-app-shortcuts.mjs",
       [
         "expo-splash-screen",
         {

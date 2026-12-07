@@ -48,6 +48,8 @@ export interface SessionDetailScreenProps {
   projectId?: string;
   // New Session's Composer text, when a Plugin opened it with one.
   draft?: string;
+  // New Session was opened to start a Conversation at once, as the App Shortcut does.
+  conversationRequested?: boolean;
 }
 
 // One Session, or New Session for the id no Session has: the first prompt's hand-off only changes the id, so the route keeps its screen. A new id starts every piece of state over.
@@ -55,12 +57,18 @@ export function SessionDetailScreen({
   id,
   projectId,
   draft,
+  conversationRequested,
 }: SessionDetailScreenProps): React.ReactNode {
   const { id: serverId } = useServerScope();
 
   if (id === newSessionId)
     return (
-      <SessionNewScreen key={serverId} projectId={projectId} draft={draft} />
+      <SessionNewScreen
+        key={serverId}
+        projectId={projectId}
+        draft={draft}
+        conversationRequested={conversationRequested}
+      />
     );
 
   return (

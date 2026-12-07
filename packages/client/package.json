@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./session-relaunch": "./src/lib/product/navigation/session-relaunch.ts",
+    "./start-conversation-path": "./src/lib/product/navigation/start-conversation-path.ts",
     "./storybook": "./src/preview-config.ts",
     "./size-class": "./src/size-class.ts"
   },
