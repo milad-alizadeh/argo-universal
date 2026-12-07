@@ -20,6 +20,7 @@ import {
   type SessionSimulator,
   type SimulatorScreenProps,
 } from '#features/sessions';
+import { readinessOf, type SimulatorReadiness } from './simulator-readiness';
 import { useDeviceTyping } from './use-device-typing';
 
 // Until the Server answers, nothing in the Checkout can open in a Simulator, so no toggle shows.
@@ -35,11 +36,8 @@ const unavailable: SimulatorStatus = {
 
 const statusKeptFor = 300_000;
 
-interface WatchedSimulator {
+interface WatchedSimulator extends SimulatorReadiness {
   status: SimulatorStatus;
-  frameDevice: string | null;
-  inputReady: boolean;
-  autoOpenReady: boolean;
 }
 
 function useSimulatorStatus(
@@ -82,22 +80,7 @@ function useSimulatorStatus(
 
   return {
     status: status ?? unavailable,
-    // Play can change the phase while the current device still sends frames.
-    frameDevice:
-      live &&
-      (live.streaming ?? live.phase?.kind === 'live') &&
-      live.selected === status?.selected
-        ? live.selected
-        : null,
-    // A kept empty status does not say that the Server still needs to open a device.
-    autoOpenReady:
-      live?.available === true && live.phase === null && live.selected === null,
-    inputReady:
-      live?.phase?.kind === 'live' &&
-      status?.phase?.kind === 'live' &&
-      live.selected !== null &&
-      live.selected === status.selected &&
-      live.control === status.control,
+    ...readinessOf(live, status),
   };
 }
 
