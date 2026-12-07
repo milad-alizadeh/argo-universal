@@ -1,4 +1,5 @@
 import {
+  use,
   useEffect,
   useMemo,
   useRef,
@@ -13,6 +14,10 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { decoderPage, frameScript } from './native-decoder-page';
+import {
+  SimulatorPictureFillContext,
+  type SimulatorPictureFill,
+} from './simulator-picture-fill';
 import type {
   ScreenPoint,
   SimulatorScreenProps,
@@ -28,16 +33,23 @@ const secureOrigin = 'https://argo.invalid';
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 
-// The largest box of the device's ratio that fits the room; the room itself until a frame names the ratio.
-function fit(room: Size | undefined, device: Size | undefined): Size {
+/*
+ * A box of the device's ratio: the largest that fits the room, or as wide as the room however tall that makes it; the
+ * room itself until a frame names the ratio.
+ */
+function fit(
+  room: Size | undefined,
+  device: Size | undefined,
+  fill: SimulatorPictureFill,
+): Size {
   if (!room) return { width: 1, height: 1 };
 
   if (!device) return room;
 
-  const scale = Math.min(
-    room.width / device.width,
-    room.height / device.height,
-  );
+  const across = room.width / device.width;
+
+  const scale =
+    fill === 'width' ? across : Math.min(across, room.height / device.height);
 
   return { width: device.width * scale, height: device.height * scale };
 }
@@ -119,7 +131,7 @@ function usePress(
 
 /*
  * The phone's live picture: a web view decodes the device's H264 into a canvas (ADR-0070 has no native decoder), laid out
- * at the device's own ratio, centred in the space it has. A press and release over it become a tap or one swipe.
+ * at the device's own ratio, centred in the space it has or as wide as it from its top (`SimulatorPictureFillContext`). A press and release over it become a tap or one swipe.
  */
 export function SimulatorScreen({
   listen,
@@ -128,7 +140,8 @@ export function SimulatorScreen({
 }: SimulatorScreenProps): ReactElement {
   const [room, setRoom] = useState<Size>();
   const { web, device, loaded, lost } = useDecodedFrames(listen);
-  const fitted = fit(room, device);
+  const fill = use(SimulatorPictureFillContext);
+  const fitted = fit(room, device, fill);
   const press = usePress(fitted, { onTap, onSwipe });
 
   const source = useMemo(
@@ -138,7 +151,7 @@ export function SimulatorScreen({
 
   return (
     <View
-      className="flex-1 items-center justify-center bg-scrim"
+      className={`flex-1 items-center overflow-hidden bg-scrim ${fill === 'width' ? 'justify-start' : 'justify-center'}`}
       onLayout={(event: LayoutChangeEvent) => setRoom(event.nativeEvent.layout)}
     >
       <View accessibilityLabel="Simulator screen" style={fitted} {...press}>

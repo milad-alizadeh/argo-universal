@@ -7,6 +7,7 @@ import { pairLinkEnabled } from '@/lib/pair-link';
 import { appRoutes, reachableRoutes } from '@/navigation/reachable-routes';
 import {
   pushedScreen,
+  pushedSheet,
   rootScreenLayout,
   useHeaderTint,
 } from '@/navigation/section-stack';
@@ -55,6 +56,7 @@ const guardedScreens = (showsServer: boolean): React.JSX.Element[] => {
     <Stack.Protected key="app" guard={reachesApp} redirectTo="/pair">
       <Stack.Screen name="(frame)" />
       <Stack.Screen {...pushedScreen} />
+      <Stack.Screen {...pushedSheet} />
       <Stack.Screen name="open/[...link]" />
     </Stack.Protected>,
     <Stack.Protected key="pair" guard={reachesPairing} redirectTo="/">

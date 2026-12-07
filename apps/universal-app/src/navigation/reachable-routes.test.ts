@@ -11,7 +11,12 @@ describe('the routes a phone can reach', () => {
   it('reaches the App, and not Pairing, once it holds a Server', () => {
     const routes = reachableRoutes({ showsServer: true, pairLink: false });
 
-    expect(routes).toEqual(['(frame)', 'screen/[id]', 'open/[...link]']);
+    expect(routes).toEqual([
+      '(frame)',
+      'screen/[id]',
+      'sheet/[id]',
+      'open/[...link]',
+    ]);
   });
 
   it('reaches Pairing beside the App when a build carries the code in its link', () => {

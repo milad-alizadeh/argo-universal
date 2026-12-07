@@ -29,7 +29,8 @@ export function Chevron(props: ChevronProps): React.JSX.Element {
  * Mac draws SF chevrons smaller (the glyph drawing) and iOS draws this one at half the icon.
  */
 function ChevronGlyph(props: ChevronProps): React.JSX.Element {
-  if (Platform.OS === 'ios') return <HalfChevron {...props} />;
+  if (Platform.OS === 'ios' && !props.fullSize)
+    return <HalfChevron {...props} />;
 
   return <ChevronIcon {...props} />;
 }

@@ -6,5 +6,7 @@ export interface ChevronProps {
   open?: boolean;
   // The size of the icon beside the chevron, sm unless it stands beside a row's md icon.
   beside?: IconSize;
+  // Draws the chevron as an icon of its own at that size, as a phone header's title menu does, rather than at half of it on iOS.
+  fullSize?: boolean;
   className?: string;
 }
