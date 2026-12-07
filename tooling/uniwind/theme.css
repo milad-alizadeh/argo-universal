@@ -1,6 +1,8 @@
 @theme static {
   /* Streamed words fading in on the web, on ChatGPT's curve. */
   --ease-streaming-text: cubic-bezier(0.37, 0.55, 0.86, 0.88);
+  /* A running Session's logo on the web: one slow turn every three seconds, as `spinPeriodMilliseconds` in the kit. */
+  --animate-turn: spin 3s linear infinite;
   /* Text that holds its place unseen while a copy of it fades in. One part in 255: Android draws a wholly transparent text colour as none. */
   --color-unseen: #00000001;
 

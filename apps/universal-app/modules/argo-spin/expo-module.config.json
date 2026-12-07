@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["ArgoSpinModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.argospin.ArgoSpinModule"]
+  }
+}

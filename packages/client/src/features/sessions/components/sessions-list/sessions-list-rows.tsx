@@ -32,7 +32,6 @@ export type SessionListRowProps = Pick<
   SessionRowProps,
   | 'session'
   | 'logo'
-  | 'logoMotion'
   | 'selected'
   | 'age'
   | 'plugins'

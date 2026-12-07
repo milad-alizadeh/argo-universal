@@ -1,6 +1,5 @@
 import type { SessionInfo } from '@repo/contracts';
 import type { SessionRowItem } from '@repo/contracts/plugins/wire';
-import type { SharedValue } from 'react-native-reanimated';
 import { sessionStatusLabels } from '../../session-status-dot';
 import type { ChangeStageProps } from '../change-stage/change-stage';
 
@@ -13,7 +12,6 @@ export type ListedSessionInfo = SessionInfo & {
 export interface SessionRowProps {
   session: ListedSessionInfo;
   logo: string;
-  logoMotion?: SharedValue<boolean>;
   selected?: boolean;
   pullRequest?: ChangeStageProps;
   // How long ago the Session was last active: it ends a quiet Session's title line.

@@ -125,14 +125,9 @@ function useRowCall(
   }, [call, serverId, motion]);
 }
 
-// The running logos and the Conversation's waveform hold still together while the Session screen covers the list.
-function useCoveredListMotion(): Pick<
-  SessionListViewProps,
-  'call' | 'logoMotion'
-> {
-  const logoMotion = useSessionsLogoMotion();
-
-  return { call: useRowCall(logoMotion), logoMotion };
+// The Conversation's waveform holds still while the Session screen covers the list; the running logos stop by themselves.
+function useCoveredListMotion(): Pick<SessionListViewProps, 'call'> {
+  return { call: useRowCall(useSessionsLogoMotion()) };
 }
 
 interface ServerSessionsSources {

@@ -1,10 +1,8 @@
 import { pressTarget } from '@repo/kit/mocks/press-target';
 import { reduceMotion } from '@repo/kit/mocks/reduced-motion';
-import { sampleEachFrame } from '@repo/kit/mocks/sample-each-frame';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import { sessionRows } from '@repo/mocks/app';
 import { type JSX, useState } from 'react';
-import { useSharedValue } from 'react-native-reanimated';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { statusDots } from '../../../../../mocks/session-row/session-row-status-dots.test.mocks';
 import {
@@ -35,78 +33,27 @@ export default meta;
 
 export const Running = running;
 
-function ControlledLogo({
-  row,
-  initiallyMoving,
-}: {
-  row: SessionRowProps;
-  initiallyMoving: boolean;
-}): JSX.Element {
-  const motion = useSharedValue(initiallyMoving);
-
-  return (
-    <>
-      <button onClick={(): void => motion.set(false)}>Cover list</button>
-      <button onClick={(): void => motion.set(true)}>Show list</button>
-      <SessionRow {...row} logoMotion={motion} />
-    </>
-  );
-}
-
-const restingAngle = 'rotate(0deg)';
-
-function logoAngle(
+// The animation turning the logo's box; `none` when it is at rest.
+function logoAnimation(
   canvas: Parameters<NonNullable<Story['play']>>[0]['canvas'],
 ): string {
   const container = canvas.getByTestId('session-logo').parentElement;
 
-  return container?.style.transform ?? '';
+  return container ? getComputedStyle(container).animationName : 'none';
 }
 
-export const CoveredLogoStops: Story = {
-  render: (args) => <ControlledLogo row={args} initiallyMoving />,
-  play: async ({ canvas, userEvent }) => {
-    await waitFor(() =>
-      expect(logoAngle(canvas)).toMatch(/^rotate\((?!0deg\))/),
-    );
-    await userEvent.click(canvas.getByRole('button', { name: 'Cover list' }));
-    await waitFor(() => expect(logoAngle(canvas)).toBe(restingAngle));
+// A running Session's logo turns with a CSS animation, which the compositor draws without a script per frame.
+export const RunningLogoTurns: Story = {
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(logoAnimation(canvas)).toBe('spin'));
   },
 };
-
-export const ShownLogoResumes: Story = {
-  render: (args) => <ControlledLogo row={args} initiallyMoving={false} />,
-  play: async ({ canvas, userEvent }) => {
-    await waitFor(() => expect(logoAngle(canvas)).toBe(restingAngle));
-    await userEvent.click(canvas.getByRole('button', { name: 'Show list' }));
-    await waitFor(() =>
-      expect(logoAngle(canvas)).toMatch(/^rotate\((?!0deg\))/),
-    );
-  },
-};
-
-/*
- * Reanimated reads the setting when its module loads, before the story turns it on; the live reading stops the logo a
- * moment after mount. The logo must be at rest for the last of these frames.
- */
-const sampledFrames = 90;
-
-const stillFrames = 20;
 
 // Under Reduce Motion a running Session's logo holds still, as the shimmer and the retry arrow do.
 export const LogoHoldsStillUnderReduceMotion: Story = {
   beforeEach: reduceMotion,
-  render: (args) => <ControlledLogo row={args} initiallyMoving />,
   play: async ({ canvas }) => {
-    await canvas.findByTestId('session-logo');
-
-    const angles = await sampleEachFrame(
-      () => {},
-      () => (logoAngle(canvas) === restingAngle ? 0 : 1),
-      sampledFrames,
-    );
-
-    await expect(new Set(angles.slice(-stillFrames))).toEqual(new Set([0]));
+    await waitFor(() => expect(logoAnimation(canvas)).toBe('none'));
   },
 };
 

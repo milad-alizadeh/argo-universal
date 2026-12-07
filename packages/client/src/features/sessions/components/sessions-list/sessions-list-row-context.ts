@@ -12,7 +12,6 @@ import type { SessionListRowProps } from './sessions-list-rows';
 export interface SessionRowContext {
   agentLogos: Map<string, string>;
   selectedSessionId?: string;
-  logoMotion?: SessionsListProps['logoMotion'];
   // The time each row's age counts to.
   ageFrom: number;
   // Rows that mount while the list reorders fade in.
@@ -69,24 +68,20 @@ function useRowAge(): Pick<SessionRowContext, 'ageFrom'> {
 export interface ListRowData {
   agents: AgentServer[];
   selectedSessionId?: string;
-  logoMotion?: SessionsListProps['logoMotion'];
   plugins?: SessionsListPlugins;
 }
 
 // One memo for the list's redraws and the rows' context, so a change to any of these redraws the rows once.
 export function useListRowData(props: SessionsListProps): ListRowData {
-  const { agents, selectedSessionId, plugins, logoMotion } = props;
+  const { agents, selectedSessionId, plugins } = props;
 
   return useMemo(
-    () => ({ agents, selectedSessionId, plugins, logoMotion }),
-    [agents, selectedSessionId, plugins, logoMotion],
+    () => ({ agents, selectedSessionId, plugins }),
+    [agents, selectedSessionId, plugins],
   );
 }
 
-type RowData = Pick<
-  RowInputs,
-  'agentLogos' | 'selectedSessionId' | 'plugins' | 'logoMotion'
->;
+type RowData = Pick<RowInputs, 'agentLogos' | 'selectedSessionId' | 'plugins'>;
 
 const rowData = (
   { agents: _agents, ...drawing }: ListRowData,
@@ -156,7 +151,6 @@ export function sessionRowProps(
     logo: context.agentLogos.get(item.session.agent) ?? '',
     selected: context.selectedSessionId === item.id,
     age: sessionAge(item.session, context.ageFrom),
-    logoMotion: context.logoMotion,
     ...rowPlugins(item.session.sessionId, context.plugins),
     ...rowMotion(item.session.projectId, context),
     ...rowActions(context),
