@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { ElicitationSheet, PermissionRequest } from '#features/requests';
 import { filledClass, useSessionFill } from '#lib/product/session-fill';
 import { PromptQueue } from '../prompt-queue/prompt-queue';
+import { ScreenShareCallout } from '../screen-share-callout/screen-share-callout';
 import {
   composerTopTrayTuckClass,
   composerTrayClass,
@@ -122,7 +123,22 @@ function PhoneRequest(layout: ComposerLayout): React.JSX.Element | null {
   );
 }
 
-function requestContent({ props }: ComposerLayout): React.ReactNode {
+// A running Screen share shows above whatever else the tray holds, so the person can always see it and stop it.
+function requestContent(layout: ComposerLayout): React.ReactNode {
+  const share = layout.props.screenShare;
+  const content = trayRequest(layout);
+
+  if (!share?.active) return content;
+
+  return (
+    <>
+      <ScreenShareCallout onStop={share.onStop} />
+      {content}
+    </>
+  );
+}
+
+function trayRequest({ props }: ComposerLayout): React.ReactNode {
   if (props.permissionRequest)
     return <PermissionRequest {...props.permissionRequest} />;
 

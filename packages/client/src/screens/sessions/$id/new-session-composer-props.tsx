@@ -33,6 +33,7 @@ export const promptComposerProps = (
   sendable: props.canOpen,
   callout: props.calloutInConfiguration ? undefined : calloutOf(props),
   conversation: props.conversation,
+  screenShare: props.screenShare,
   ...attachmentErrorOf(props),
 });
 

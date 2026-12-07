@@ -22,3 +22,5 @@ export { useFollowUpDismissal } from './stores/follow-up-dismissal';
 export { sessionMessagePlaceholder } from './components/composer/composer-card';
 
 export { conversationIsOpenHere } from './components/composer/composer-edge';
+
+export { calloutCardClass } from './utils/callout-card';

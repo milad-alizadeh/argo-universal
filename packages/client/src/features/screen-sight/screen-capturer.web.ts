@@ -25,14 +25,29 @@ function drawFrame(video: HTMLVideoElement): string | null {
   return canvas.toDataURL('image/jpeg', jpegQuality).split(',')[1] || null;
 }
 
-async function playing(stream: MediaStream): Promise<HTMLVideoElement> {
+// The share's video, playing muted off screen so a frame can be drawn from it; null when it cannot play.
+async function playing(stream: MediaStream): Promise<HTMLVideoElement | null> {
   const video = document.createElement('video');
   video.muted = true;
   video.srcObject = stream;
-  await video.play();
 
-  return video;
+  try {
+    await video.play();
+
+    return video;
+  } catch {
+    video.srcObject = null;
+
+    return null;
+  }
 }
+
+const askForScreen = (): Promise<MediaStream | null> =>
+  navigator.mediaDevices.getDisplayMedia(request).catch(() => null);
+
+const stopTracks = (stream: MediaStream): void => {
+  for (const track of stream.getTracks()) track.stop();
+};
 
 /*
  * The desktop App's Screen share on macOS: the page holds the one stream the system picker granted, and draws a frame
@@ -40,10 +55,13 @@ async function playing(stream: MediaStream): Promise<HTMLVideoElement> {
  */
 function desktopCapturer(bridge: ShareBridge): ScreenCapturer {
   let shared: { stream: MediaStream; video: HTMLVideoElement } | null = null;
+  let asking = false;
   const stoppedListeners = new Set<() => void>();
 
   const end = (): void => {
-    for (const track of shared?.stream.getTracks() ?? []) track.stop();
+    if (!shared) return;
+    stopTracks(shared.stream);
+    shared.video.srcObject = null;
     shared = null;
   };
 
@@ -55,18 +73,36 @@ function desktopCapturer(bridge: ShareBridge): ScreenCapturer {
 
   bridge.onLocked(endedBySystem);
 
+  // The share starts once its video plays; a stream that ended or cannot play is stopped, never left running.
+  const keep = async (stream: MediaStream): Promise<boolean> => {
+    const track = stream.getVideoTracks()[0];
+    track?.addEventListener('ended', endedBySystem);
+
+    const video = await playing(stream);
+
+    if (!video || track?.readyState === 'ended') {
+      stopTracks(stream);
+
+      return false;
+    }
+
+    end();
+    shared = { stream, video };
+
+    return true;
+  };
+
   return {
+    // One system picker at a time.
     start: async () => {
-      const stream = await navigator.mediaDevices
-        .getDisplayMedia(request)
-        .catch(() => null);
+      if (asking) return false;
+      asking = true;
 
-      if (!stream) return false;
-      end();
-      shared = { stream, video: await playing(stream) };
-      stream.getVideoTracks()[0]?.addEventListener('ended', endedBySystem);
+      const stream = await askForScreen().finally(() => {
+        asking = false;
+      });
 
-      return true;
+      return stream ? keep(stream) : false;
     },
     frame: () => Promise.resolve(shared && drawFrame(shared.video)),
     stop: end,

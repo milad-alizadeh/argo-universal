@@ -97,7 +97,7 @@ export interface ComposerProps {
   onAttachCamera?: () => void;
   onAttachFiles?: () => void;
   onCreateGoal?: () => void;
-  // Sharing this Device's screen with the Session; absent where the Device cannot share it.
+  // Sharing this Device's screen; absent where the Device cannot share it.
   screenShare?: ComposerScreenShare;
   onSend: (draft: ComposerDraft) => void;
   onSteer?: (draft: ComposerDraft) => void;
@@ -134,7 +134,11 @@ export interface ComposerLayout {
 }
 
 interface ComposerScreenShare {
+  // This Device shares its screen with this Session.
   sharing: boolean;
-  onStart: () => void;
+  // This Device shares its screen with any Session, so every Composer shows it and can stop it.
+  active: boolean;
+  // Absent where no Session exists yet to share with.
+  onStart?: () => void;
   onStop: () => void;
 }

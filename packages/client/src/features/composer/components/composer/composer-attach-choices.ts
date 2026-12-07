@@ -72,15 +72,16 @@ function screenShareChoice(
 ): AttachChoice[] {
   const share = props.screenShare;
 
-  if (!share) return [];
+  if (share?.sharing)
+    return [
+      {
+        label: 'Stop sharing screen',
+        icon: 'share-screen',
+        onPress: share.onStop,
+      },
+    ];
 
-  return share.sharing
-    ? [
-        {
-          label: 'Stop sharing screen',
-          icon: 'share-screen',
-          onPress: share.onStop,
-        },
-      ]
-    : [{ label: 'Share screen', icon: 'share-screen', onPress: share.onStart }];
+  return share?.onStart
+    ? [{ label: 'Share screen', icon: 'share-screen', onPress: share.onStart }]
+    : [];
 }

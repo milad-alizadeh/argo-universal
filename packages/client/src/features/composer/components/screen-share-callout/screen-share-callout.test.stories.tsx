@@ -4,7 +4,7 @@ import { expect, fn } from 'storybook/test';
 import { ScreenShareCallout } from './screen-share-callout';
 
 const meta = {
-  title: 'Tests/Sessions/ScreenShareCallout',
+  title: 'Tests/Composer/ScreenShareCallout',
   component: ScreenShareCallout,
   args: { onStop: fn() },
 } satisfies Meta<typeof ScreenShareCallout>;

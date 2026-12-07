@@ -2,7 +2,7 @@ import { Button } from '@repo/kit/primitives/actions/button';
 import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { View } from 'react-native';
-import { calloutCardClass } from '../../utils/callout-card';
+import { calloutCardClass } from '#features/composer';
 
 export interface StoppedTurnCalloutProps {
   // Why the Turn stopped, in the Server's or the Agent's words.

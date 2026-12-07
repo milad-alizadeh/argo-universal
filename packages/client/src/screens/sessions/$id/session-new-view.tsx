@@ -76,6 +76,7 @@ export interface ReadySessionNewViewProps {
   signInTerminal?: TerminalSignInProps;
   // The voice button, which opens the Session and starts a call in it, or the pointer to a running call.
   conversation?: ComposerConversation;
+  screenShare?: ComposerProps['screenShare'];
 }
 
 export type SessionNewViewProps =
