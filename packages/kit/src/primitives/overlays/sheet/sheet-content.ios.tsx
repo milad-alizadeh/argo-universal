@@ -10,6 +10,7 @@ type ContentProps = SheetProps & {
   // A popover's page width; a fitted sheet's page takes the screen's.
   width?: number;
   underHeader?: boolean;
+  onHeaderClaim?: (claimed: boolean) => void;
   children: ReactNode;
 };
 

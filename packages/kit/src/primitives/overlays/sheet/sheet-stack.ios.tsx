@@ -12,7 +12,7 @@ import {
   navigationTitle,
   searchable,
 } from '@expo/ui/swift-ui/modifiers';
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { hasLiquidGlass } from '#kit/native-header';
 import { useNativeTheme } from '#kit/native-theme';
 import { SheetContent } from './sheet-content.ios';
@@ -92,17 +92,41 @@ function StackScreen(props: ScreenProps): ReactElement {
   );
 }
 
-const floatsHeader = ({ popoverWidth, page }: ScreenProps): boolean =>
+const canFloatHeader = ({ popoverWidth, page }: ScreenProps): boolean =>
   hasLiquidGlass && popoverWidth === undefined && !page.keepsHeaderInset;
 
+/*
+ * Content runs under the glass header only where it scrolls clear of it. The sheet's own scroller does; a page
+ * that scrolls itself keeps below the header unless a scroller at its top claims it (ADR-0078).
+ */
+function useFloatsHeader(
+  props: ScreenProps,
+  contentScrolls: boolean | undefined,
+): Pick<ContentHeader, 'underHeader' | 'onHeaderClaim'> {
+  const [claimed, setClaimed] = useState(false);
+
+  if (!canFloatHeader(props)) return { underHeader: false };
+
+  if (!contentScrolls) return { underHeader: true };
+
+  return { underHeader: claimed, onHeaderClaim: setClaimed };
+}
+
+type ContentHeader = {
+  underHeader: boolean;
+  onHeaderClaim?: (claimed: boolean) => void;
+};
+
 function ScreenBody(props: ScreenProps): ReactElement {
+  const contentScrolls = props.page.contentScrolls ?? props.contentScrolls;
+
   return (
     <Group modifiers={useScreenModifiers(props.page)}>
       <SheetContent
         {...props}
-        contentScrolls={props.page.contentScrolls ?? props.contentScrolls}
+        {...useFloatsHeader(props, contentScrolls)}
+        contentScrolls={contentScrolls}
         fill={!props.popoverWidth}
-        underHeader={floatsHeader(props)}
         width={props.popoverWidth}
       >
         {props.page.content}

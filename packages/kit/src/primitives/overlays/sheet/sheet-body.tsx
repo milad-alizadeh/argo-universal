@@ -1,4 +1,4 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import {
   Platform,
   ScrollView,
@@ -13,6 +13,11 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { ScrollEndGapContext, SheetScrollContext } from '#kit/scroll-surface';
+import {
+  SheetHeaderClaimContext,
+  headerClaims,
+  type SheetHeaderClaim,
+} from '#kit/sheet-header-claim';
 import { cn } from '#kit/utils';
 import { isDismissible } from './sheet-dismissible';
 import { fittedSheetHeight } from './sheet-fitted-height';
@@ -34,6 +39,8 @@ type BodyProps = Pick<
   // The page fills the sheet's height, as a sheet with detents gives it.
   fill: boolean;
   underHeader?: boolean;
+  // iOS: whether a scroller at the top of a page that scrolls itself takes the header back.
+  onHeaderClaim?: (claimed: boolean) => void;
   viewportHeight?: number;
   children: ReactNode;
 };
@@ -170,15 +177,33 @@ function escape(props: Pick<BodyProps, 'dismissible' | 'onOpenChange'>): void {
 
 // A page that scrolls itself, such as a long list, gets no second scroller around it.
 function ScreenContent(props: BodyProps & { gap: number }): ReactElement {
+  const claim = useHeaderClaim(props.onHeaderClaim);
+
   if (!props.contentScrolls) return <ScreenScroll {...props} />;
 
-  return (
+  const page = (
     <SheetInset
+      attach={claim?.attach}
       inset={props.inset}
       className={cn(props.fill && 'min-h-0 flex-1')}
     >
       {props.children}
     </SheetInset>
+  );
+
+  if (!claim) return page;
+
+  return (
+    <SheetHeaderClaimContext value={claim}>{page}</SheetHeaderClaimContext>
+  );
+}
+
+function useHeaderClaim(
+  onHeaderClaim: BodyProps['onHeaderClaim'],
+): SheetHeaderClaim | undefined {
+  return useMemo(
+    () => onHeaderClaim && headerClaims(onHeaderClaim),
+    [onHeaderClaim],
   );
 }
 
