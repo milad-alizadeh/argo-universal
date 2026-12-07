@@ -31,6 +31,12 @@ import { ScheduledRootScreen } from './scheduled-root-screen';
 
 const noop = (): void => {};
 
+const tabPanel = (list: ReactElement): ReactElement => (
+  <View role="tabpanel" className="flex-1">
+    {list}
+  </View>
+);
+
 // A Server the App lists but holds no Connection to.
 const unavailable = (
   <ScheduledRows schedules={[]} status="unavailable" onOpen={noop} />
@@ -112,18 +118,20 @@ export function ScheduledLists({
 
   return (
     <ScheduledRootScreen
-      onCreate={() =>
-        setOpen({ serverId: selected, overlay: { type: 'create' } })
-      }
+      onCreate={() => {
+        // A Server with no Connection cannot save one, so its tab hands New Schedule to the looked-at Server.
+        const serverId = connected.has(selected) ? selected : lookingAt;
+
+        if (tabbed) filter.select(serverId);
+        setOpen({ serverId, overlay: { type: 'create' } });
+      }}
     >
       {tabbed ? (
         <SessionsServerTabs
           {...filter}
-          renderServer={(serverId) => (
-            <View role="tabpanel" className="flex-1">
-              {connected.has(serverId) ? scene(serverId) : unavailable}
-            </View>
-          )}
+          renderServer={(serverId) =>
+            tabPanel(connected.has(serverId) ? scene(serverId) : unavailable)
+          }
         />
       ) : (
         scene(lookingAt)
