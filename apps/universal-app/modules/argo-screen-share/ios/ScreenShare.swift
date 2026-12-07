@@ -39,8 +39,8 @@ final class ScreenShare: NSObject, SCContentSharingPickerObserver, SCStreamDeleg
   }
 
   func stop() {
-    stream?.stopCapture(completionHandler: nil)
     end()
+    finishStart(false)
   }
 
   // The newest frame as a base64 JPEG, or nil when none has arrived yet.
@@ -66,6 +66,7 @@ final class ScreenShare: NSObject, SCContentSharingPickerObserver, SCStreamDeleg
   }
 
   private func end() {
+    stream?.stopCapture(completionHandler: nil)
     picker.isActive = false
     picker.remove(self)
     stream = nil
@@ -95,18 +96,29 @@ final class ScreenShare: NSObject, SCContentSharingPickerObserver, SCStreamDeleg
     return configuration
   }
 
+  // The picker may call from any queue; the share's state is only touched on main.
   func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
-    end()
-    finishStart(false)
+    DispatchQueue.main.async { [weak self] in self?.declined() }
   }
 
   func contentSharingPickerStartDidFailWithError(_ error: Error) {
+    DispatchQueue.main.async { [weak self] in self?.declined() }
+  }
+
+  func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
+    DispatchQueue.main.async { [weak self] in self?.allowed(filter) }
+  }
+
+  private func declined() {
+    guard started != nil else { return }
+
     end()
     finishStart(false)
   }
 
-  func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
-    guard self.stream == nil else { return }
+  // iOS shares the whole display only, so a share already streaming keeps its one stream.
+  private func allowed(_ filter: SCContentFilter) {
+    guard stream == nil, started != nil else { return }
 
     let next = SCStream(filter: filter, configuration: configuration(for: filter), delegate: self)
 
