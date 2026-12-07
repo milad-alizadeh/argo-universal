@@ -136,3 +136,56 @@ it('keeps an explicitly chosen comparison over the base branch', async () => {
 
   expect(changes.summary.files).toBe(2);
 });
+
+const snapshot = 'argo/main-wip-snapshot';
+
+/*
+ * A pull request merged into a snapshot of main that was then left behind: main moved on with other work, and the
+ * Session's branch now matches main, so the Session has nothing of its own left.
+ */
+async function sessionMergedIntoStaleSnapshot(): Promise<MergeTarget> {
+  const { directory, git } = await repository(false);
+
+  await git('branch', snapshot);
+  const checkout = await sessionWorktree(directory, git, snapshot);
+  const session = gitIn(checkout);
+
+  await addCommit(session, checkout, 'own.txt');
+  await git('switch', '-q', snapshot);
+  await git('merge', '-q', '--no-ff', '-m', 'Merge', 'argo/session-1');
+  await git('update-ref', `refs/remotes/origin/${snapshot}`, 'HEAD');
+  await git('switch', '-q', 'main');
+  await git('merge', '-q', '--no-ff', '-m', 'Merge', 'argo/session-1');
+  for (const path of ['later-1.txt', 'later-2.txt', 'later-3.txt'])
+    await addCommit(git, directory, path);
+  await session('reset', '-q', '--hard', 'main');
+
+  return { directory, git, checkout };
+}
+
+it('compares against the main branch when the base branch forks from the Session before main does', async () => {
+  const { directory, checkout } = await sessionMergedIntoStaleSnapshot();
+
+  const changes = await readChangedFiles({
+    checkout,
+    projectCheckout: directory,
+    baseBranch: snapshot,
+  });
+
+  expect(changes.mainBranch).toBe('main');
+  expect(changes.summary).toEqual({ files: 0, additions: 0, deletions: 0 });
+  expect(changes.files).toEqual([]);
+});
+
+it('reads no diff against a base branch the Session has left behind', async () => {
+  const { directory, checkout } = await sessionMergedIntoStaleSnapshot();
+
+  const diff = await readFileDiff({
+    checkout,
+    projectCheckout: directory,
+    baseBranch: snapshot,
+    path: 'later-1.txt',
+  });
+
+  expect(diff).toBeNull();
+});

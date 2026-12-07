@@ -45,18 +45,20 @@ async function branchUpstreams(checkout: string): Promise<Map<string, string>> {
   return new Map(output.split('\n').map(upstreamPair));
 }
 
-async function mainComparisonRef(
+// The main branch, and the named base branch's ref when the repository holds one.
+async function mainComparisonRefs(
   projectCheckout: string,
   baseBranch: string | undefined,
-): Promise<string | null> {
+): Promise<{ main: string | null; named: string | undefined }> {
   const branch = (
     await git(projectCheckout, ['branch', '--show-current'])
   ).trim();
 
   const refs = await branchUpstreams(projectCheckout);
   const main = branch ? (trackedUpstream(branch, refs) ?? branch) : null;
+  const named = baseBranch ? baseRef(baseBranch, main, refs) : undefined;
 
-  return (baseBranch && baseRef(baseBranch, main, refs)) ?? main;
+  return { main, named: named === main ? undefined : named };
 }
 
 // The base branch on the main branch's remote, else the local branch; undefined when the repository has neither.
@@ -127,13 +129,38 @@ async function requireBranch(
   if (!local.includes(ref)) throw new Error(`No branch ${branch}`);
 }
 
+/*
+ * The default comparison's branch: the named base branch, unless it forks from the Session before the main branch does.
+ * Such a branch, like a snapshot of main that the Session's merged pull request went into and main has since left
+ * behind, would count main's own later work as the Session's, so main stands (ADR-0052).
+ */
+async function defaultComparisonRef(
+  checkout: string,
+  { main, named }: { main: string | null; named: string | undefined },
+): Promise<string | null> {
+  if (!named || !main) return named ?? main;
+
+  const [namedBase, mainBase] = await Promise.all([
+    baseCommit(checkout, 'main', named),
+    baseCommit(checkout, 'main', main),
+  ]);
+
+  if (namedBase === mainBase) return named;
+
+  const earlier = (
+    await git(checkout, ['merge-base', namedBase, mainBase])
+  ).trim();
+
+  return earlier === namedBase ? main : named;
+}
+
 // The comparison commit and the default comparison's branch name, including the remote when it tracks one.
 export async function comparisonBase(
   selection: ChangesSelection,
 ): Promise<{ main: string | null; base: string }> {
-  const main = await mainComparisonRef(
-    selection.projectCheckout,
-    selection.baseBranch,
+  const main = await defaultComparisonRef(
+    selection.checkout,
+    await mainComparisonRefs(selection.projectCheckout, selection.baseBranch),
   );
 
   const base = await baseCommit(
