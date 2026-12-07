@@ -25,8 +25,11 @@ const pushedRoute = '/screen/[id]';
 
 const serverRoute = '/settings/servers/[id]';
 
-// Stays behind: the sender's Server handle, unsent text, the way back, and a Row detail held only in memory.
-const leftBehind = ['server', 'draft', 'returnTo', 'row'];
+/*
+ * Stays behind: the sender's Server handle, unsent text, the way back, and a Row detail held only in memory. A
+ * section's list built under a page carries that page's `id` too, which can be a Server handle.
+ */
+const leftBehind = ['server', 'draft', 'returnTo', 'row', 'id'];
 
 type Pattern =
   (typeof appleHandoffRoutes)[keyof typeof appleHandoffRoutes][number];
@@ -55,9 +58,23 @@ function fits(pattern: Pattern, segments: readonly string[]): boolean {
 }
 
 // A route's own name wins over a param that would also take it, as `/settings/projects/new` does over `[name]`.
-const patternOf = (pathname: string): Pattern | undefined =>
-  patterns.find((pattern) => pattern === pathname) ??
-  patterns.find((pattern) => fits(pattern, segmentsOf(pathname)));
+function patternOf(pathname: string): Pattern | undefined {
+  const segments = segmentsOf(pathname);
+  // Without a trailing or doubled slash, which names the same route.
+  const name = `/${segments.join('/')}`;
+
+  return (
+    patterns.find((pattern) => pattern === name) ??
+    patterns.find((pattern) => fits(pattern, segments))
+  );
+}
+
+/*
+ * The router parses an href as a URL, which turns `\` into `/`, drops tabs and newlines and trims the ends before it
+ * resolves `..`. A path it would rewrite like that could reach another route than the one it reads as here.
+ */
+const rewritten = (pathname: string): boolean =>
+  /[\\\p{Cc}]/u.test(pathname) || pathname !== pathname.trim();
 
 // A segment as the route reads it; none for one the router could resolve to another route, such as `..`.
 function decoded(segment: string): string | undefined {
@@ -84,7 +101,8 @@ function routeOf(href: string): AppRoute | undefined {
   const segments = segmentsOf(pathname).map(decoded);
   const pattern = patternOf(pathname);
 
-  if (!pattern || segments.includes(undefined)) return undefined;
+  if (!pattern || rewritten(pathname) || segments.includes(undefined))
+    return undefined;
 
   return {
     pattern,

@@ -79,6 +79,19 @@ describe('a place on the Looked-at Server', () => {
     );
   });
 
+  it('replaces a handle in a received Server page’s path', () => {
+    expect(received('/settings/servers/their-key')).toEqual(
+      open(`/settings/servers/${ownHandle}`),
+    );
+  });
+
+  it('never takes the sender’s way back or a list’s carried handle', () => {
+    expect(received(`${composer}?returnTo=%2Fpair`)).toEqual(open(composer));
+    expect(received('/settings/servers?id=their-key')).toEqual(
+      open('/settings/servers'),
+    );
+  });
+
   it('never takes a handle or unsent text from the sender', () => {
     expect(received(`${sessionPath}?server=theirs`)).toEqual(
       open(session(ownHandle)),
@@ -149,7 +162,14 @@ describe('a place this App does not know', () => {
     '/open/mac-id/settings',
     '/plugins/%2E%2E/pair',
     'https://example.com',
-  ])('opens that Server’s Sessions for %s', (path) => {
+    // The router's URL parser turns `\` into `/` and drops tabs and newlines before it resolves `..`.
+    '/plugins/x\\..\\..\\pair?invite=t',
+    '/plugins/.\t./pair?invite=t',
+    '/plugins/.\n./pair?invite=t',
+    '/plugins/x\\..\\..\\open\\srv\\settings',
+    '/plugins/x/.. ',
+    '/settings/servers/add/',
+  ])('opens that Server’s Sessions for %j', (path) => {
     expect(received(path)).toEqual(open(sessions));
     expect(received(path, otherId)).toEqual(look(sessions));
   });

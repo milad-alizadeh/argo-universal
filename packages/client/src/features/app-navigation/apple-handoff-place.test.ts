@@ -100,8 +100,23 @@ describe('what is offered', () => {
     '/story-stack/a/b',
     '/nowhere',
     '/plugins/%2E%2E/pair',
-  ])('offers nothing for %s', (href) => {
+    '/plugins/x\\..\\..\\pair',
+    '/settings/servers/add/',
+    '/pair/',
+  ])('offers nothing for %j', (href) => {
     expect(shown(href)).toBeUndefined();
+  });
+
+  // A section's list built under a page carries that page's params, here a Server's handle.
+  it.each([
+    ['/settings?id=mini-key', '/settings'],
+    ['/settings/servers?id=mini-key', '/settings/servers'],
+  ])('never carries the handle %s holds', (href, path) => {
+    expect(shown(href)).toEqual(onMac(path));
+  });
+
+  it('offers nothing for a pushed Screen with nothing offered before it', () => {
+    expect(shown('/screen/1')).toBeUndefined();
   });
 
   it('keeps offering the Screen under a pushed Screen', () => {
