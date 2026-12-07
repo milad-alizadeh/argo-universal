@@ -60,10 +60,10 @@ export const BackToTheList: Story = {
   },
 };
 
-// The pushed page draws the Subagent's title and Back, and goes back to the list.
+// Opened on the Subagent's Feed, the sheet draws its title and Close: no list was shown, so there is no Back (ADR-0077).
 export const AsAPageSheet: Story = {
   render: (args) => <SubagentFeedSheet {...args} />,
-  play: async ({ userEvent }) => {
+  play: async () => {
     await settleLayout('phone');
     await expect(
       await screen.findByRole('heading', subagentHeading),
@@ -72,12 +72,10 @@ export const AsAPageSheet: Story = {
     await waitFor(() =>
       expect(screen.getAllByText(incomingMessage)[0]).toBeVisible(),
     );
-    await userEvent.click(
-      screen.getByRole('button', { name: subagentFeedBackLabel }),
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole('heading', subagentHeading)).toBeNull(),
-    );
+    await expect(screen.getByRole('button', { name: 'Close' })).toBeVisible();
+    await expect(
+      screen.queryByRole('button', { name: subagentFeedBackLabel }),
+    ).toBeNull();
   },
 };
 
