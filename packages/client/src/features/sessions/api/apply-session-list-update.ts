@@ -1,4 +1,5 @@
 import {
+  listedSessionFacts,
   matchesTaskSessions,
   type SessionInfo,
   SessionListInput,
@@ -177,20 +178,15 @@ function matchedOutcome(
   return isLoaded(data, session) ? 'asks' : 'unaffected';
 }
 
-// What a row shows: everything but when its Session was last written, which no list draws.
-const listedFacts = ({ updatedAt: _written, ...facts }: SessionInfo): string =>
-  JSON.stringify(facts);
-
-/*
- * A running Session's row moves `updatedAt` about once a second, and an older Server sends each move. Placing one
- * would hand every row of the list a new page and draw the list again, once a second per running Session.
- */
+// An older Server sends each move of `updatedAt`; placing one would draw the whole list again for nothing.
 function sameAsShown(data: ListPages, session: SessionInfo): boolean {
   const row = data.pages
     .flatMap((page) => page.sessions)
     .find((listed) => listed.sessionId === session.sessionId);
 
-  return row !== undefined && listedFacts(row) === listedFacts(session);
+  return (
+    row !== undefined && listedSessionFacts(row) === listedSessionFacts(session)
+  );
 }
 
 function replaced(data: ListPages, session: SessionInfo): ListPages {

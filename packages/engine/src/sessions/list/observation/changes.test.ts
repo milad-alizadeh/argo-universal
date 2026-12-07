@@ -1,5 +1,6 @@
 import type { SessionInfo } from '@repo/contracts';
 import { expect, it } from 'vitest';
+import type { SessionListState } from '../state';
 import { selectSessionChanges } from './changes';
 
 const session: SessionInfo = {
@@ -25,9 +26,7 @@ const session: SessionInfo = {
   pullRequest: null,
 };
 
-const listed = (
-  information: SessionInfo,
-): Parameters<ReturnType<typeof selectSessionChanges>>[0] => [
+const listed = (information: SessionInfo): SessionListState => [
   { information, running: true },
 ];
 

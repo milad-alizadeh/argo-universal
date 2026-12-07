@@ -1,4 +1,8 @@
-import type { SessionCounts, SessionListUpdate } from '@repo/contracts';
+import {
+  listedSessionFacts,
+  type SessionCounts,
+  type SessionListUpdate,
+} from '@repo/contracts';
 import type { SessionListState } from './machine';
 
 type Listed = { row: SessionListState[number]; json: string };
@@ -35,20 +39,10 @@ function listedRows(
   );
 }
 
-/*
- * A running Session's row is read again each time its Feed is written, which moves `updatedAt` about once a second while
- * nothing a list shows has changed. Publishing those woke every App's list once a second per running Session,
- * so the comparison leaves the write time out; a row that does change still carries its latest one.
- */
-const listedFacts = ({
-  updatedAt: _written,
-  ...facts
-}: SessionListState[number]['information']): object => facts;
-
 function listed(row: SessionListState[number], before?: Listed): Listed {
   return before?.row === row
     ? before
-    : { row, json: JSON.stringify(listedFacts(row.information)) };
+    : { row, json: listedSessionFacts(row.information) };
 }
 
 function changedSessions(
