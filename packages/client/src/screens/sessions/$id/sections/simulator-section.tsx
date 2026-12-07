@@ -1,10 +1,16 @@
-import type { SessionSimulator } from '#features/sessions';
-import { SimulatorView } from '#features/sessions';
+import {
+  type SessionPanels,
+  type SessionSimulator,
+  simulatorCardRows,
+  SimulatorView,
+  WorkbenchSimulators,
+  type WorkbenchSection,
+} from '#features/sessions';
 import type { SessionSection } from './session-section';
 
 export const simulatorTabKey = 'simulator';
 
-// The Simulator is a sibling Inspector tab beside the Terminals; it has no Workbench card of its own.
+// The Simulator is a sibling Inspector tab beside the Terminals; the Simulators card lists its devices.
 export function simulatorSection(
   simulator: SessionSimulator | undefined,
   key: string,
@@ -25,3 +31,42 @@ export function simulatorSection(
 const simulatorTitle = ({ status }: SessionSimulator): string =>
   status.devices.find(({ udid }) => udid === status.selected)?.name ??
   'Simulator';
+
+// Opens a device where the App opens the Simulator, switching the view to it first when another device is open.
+export function openSimulator(
+  simulator: SessionSimulator,
+  udid: string,
+  showTab: () => void,
+): void {
+  if (udid !== simulator.status.selected) simulator.onSelect(udid);
+
+  (simulator.onShow ?? showTab)();
+}
+
+export const simulatorsCardTitle = 'Simulators';
+
+// The Simulators open for the Session, as the Runs card lists its Runs; no card while none is open.
+export function simulatorsCard(
+  simulator: SessionSimulator | undefined,
+  panels: SessionPanels,
+): WorkbenchSection[] {
+  const rows = simulator ? simulatorCardRows(simulator.status) : [];
+
+  if (!simulator || !rows.length) return [];
+
+  return [
+    {
+      key: 'simulators',
+      title: simulatorsCardTitle,
+      summary: (
+        <WorkbenchSimulators
+          rows={rows}
+          shown={panels.state.shown === simulatorTabKey}
+          onOpen={(udid) =>
+            openSimulator(simulator, udid, () => panels.select(simulatorTabKey))
+          }
+        />
+      ),
+    },
+  ];
+}

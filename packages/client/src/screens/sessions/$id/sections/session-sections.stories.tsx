@@ -24,6 +24,7 @@ import { attachedIssuesBar } from '../session-detail-view-bar.mocks';
 import { offeredSessionPanels, SessionInspector } from '../session-inspector';
 import type { SessionInspectorContent } from '../session-inspector-content';
 import { runActions } from '../session-run-inspector-fixtures';
+import { leasedSimulator } from '../session-simulator-fixtures';
 import {
   shellTerminal,
   shellTerminalActions,
@@ -112,6 +113,16 @@ export const AllSections: Story = {};
 const includingRuns = { ...everySection, runs: runActions };
 
 export const Runs: Story = { args: { content: includingRuns } };
+
+// The Simulator Pool device lent to the Checkout, listed under the Runs as the Runs card lists its Runs.
+export const Simulators: Story = {
+  args: {
+    content: {
+      ...includingRuns,
+      simulator: { ...leasedSimulator, onSelect: fn(), onShow: fn() },
+    },
+  },
+};
 
 // No .argo/run.json yet: the Runs card offers to create one, drawn like the Follow-ups card's action below it.
 export const RunSetup: Story = {

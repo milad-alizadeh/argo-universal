@@ -11,13 +11,20 @@ import {
   schedulePreviewValue,
   scheduleTitle,
   type SessionRuns,
+  type SessionSimulator,
   showMoreLabel,
+  simulatorCardRows,
+  simulatorStatusLabel,
   subagentIsWorking,
 } from '#features/sessions';
 import { agentsFacts } from './sections/agents-facts';
 import { changesFacts } from './sections/changes-facts';
 import { createRunFileLabel } from './sections/runs-section';
 import { schedulesSection } from './sections/schedules-section';
+import {
+  openSimulator,
+  simulatorsCardTitle,
+} from './sections/simulator-section';
 import { shellsFacts } from './sections/shells-facts';
 import type { SessionInspectorContent } from './session-inspector-content';
 import { runTabKey, shellTabKey } from './session-terminal-keys';
@@ -59,6 +66,7 @@ export function workbenchGroups(
     agentsGroup(content, onVisit),
     tasksGroup(content, onVisit),
     ...runsGroup(content.runs, onOpenTerminal),
+    ...simulatorsGroup(content.simulator),
     ...schedulesGroup(content),
     ...(content.pluginCards ?? []).map(pluginGroup),
   ];
@@ -220,6 +228,33 @@ function runsGroup(
   ];
 
   return [{ key: workbenchRunsKey, title: 'Runs', rows }];
+}
+
+// Each Simulator open for the Session opens the phone's Simulator view, as the header's Simulator button does.
+function simulatorsGroup(
+  simulator: SessionSimulator | undefined,
+): WorkbenchGroup[] {
+  const rows = simulator ? simulatorCardRows(simulator.status) : [];
+  const show = simulator?.onShow;
+
+  if (!simulator || !show || !rows.length) return [];
+
+  return [
+    {
+      key: 'simulators',
+      title: simulatorsCardTitle,
+      rows: rows.map((row) => ({
+        key: `simulator:${row.udid}`,
+        label: row.title,
+        leading: row.icon,
+        status: {
+          label: simulatorStatusLabel[row.status],
+          tone: runStatusTone[row.status],
+        },
+        navigate: () => openSimulator(simulator, row.udid, show),
+      })),
+    },
+  ];
 }
 
 type Schedules = NonNullable<SessionInspectorContent['schedules']>;

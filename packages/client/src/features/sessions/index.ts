@@ -350,6 +350,11 @@ export {
   SimulatorView,
   simulatorDeviceMenu,
   type SessionSimulator,
+  simulatorCardRows,
+  simulatorStatusLabel,
+  type SimulatorCardRow,
+  simulatorRowDetail,
+  WorkbenchSimulators,
 } from './components/simulator';
 
 export { ShellTerminalInspector } from './components/shell-terminal-inspector';
