@@ -18,6 +18,7 @@ export function appleHandoffOffering(
   offer: (place: AppleHandoffPlace | null) => void,
 ): AppleHandoffOffering {
   let offered: AppleHandoffPlace | undefined;
+  let lookedAt: string | undefined;
 
   const change = (place?: AppleHandoffPlace): void => {
     if (samePlace(place, offered)) return;
@@ -27,7 +28,12 @@ export function appleHandoffOffering(
   };
 
   return {
-    show: (shown) => change(appleHandoffPlace({ ...shown, previous: offered })),
+    show: (shown) => {
+      // A pushed Screen keeps offering what is under it only while the same Server is looked at.
+      const previous = shown.serverHandle === lookedAt ? offered : undefined;
+      lookedAt = shown.serverHandle;
+      change(appleHandoffPlace({ ...shown, previous }));
+    },
     withdraw: () => change(),
   };
 }

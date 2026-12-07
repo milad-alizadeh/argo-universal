@@ -54,17 +54,29 @@ function continued(): Continued {
 }
 
 describe('followContinuedActivities', () => {
-  it('holds an activity that arrives before the window is ready, then delivers it once', () => {
-    const { inbox, sent, windowsShown, arrive } = continued();
+  it('holds an activity that arrives before the window is ready', () => {
+    const { sent, arrive } = continued();
 
     expect(arrive(activityType, place)).toBe(true);
     expect(sent).toEqual([]);
-    expect(windowsShown()).toBe(1);
+  });
+
+  it('delivers a held activity once, however often the page listens', () => {
+    const { inbox, sent, arrive } = continued();
+    arrive(activityType, place);
 
     inbox.listen();
     inbox.listen();
 
     expect(sent).toEqual([place]);
+  });
+
+  it('shows the window for a continued activity', () => {
+    const { windowsShown, arrive } = continued();
+
+    arrive(activityType, place);
+
+    expect(windowsShown()).toBe(1);
   });
 
   it('delivers at once to a page that is listening', () => {
@@ -150,10 +162,18 @@ describe('followOfferedPlace', () => {
 
   const settings: AppleHandoffPlace = { ...scheduled, path: '/settings' };
 
-  it('offers the place the focused window shows, and follows it', () => {
+  it('offers the place the focused window shows', () => {
     const { told, report } = offered();
 
     report(scheduled);
+
+    expect(told).toEqual([scheduled]);
+  });
+
+  it('follows the window to its next place', () => {
+    const { told, report } = offered();
+    report(scheduled);
+
     report(settings);
 
     expect(told).toEqual([scheduled, settings]);
@@ -182,11 +202,20 @@ describe('followOfferedPlace', () => {
     expect(told).toEqual([scheduled, null]);
   });
 
-  it('clears the offer when the window closes, and offers nothing to the next one’s focus', () => {
-    const { told, page, report, focus } = offered();
+  it('clears the offer when the window closes', () => {
+    const { told, page, report } = offered();
     report(scheduled);
 
     page.emit('destroyed');
+
+    expect(told).toEqual([scheduled, null]);
+  });
+
+  it('offers nothing to a focus after the window closed', () => {
+    const { told, page, report, focus } = offered();
+    report(scheduled);
+    page.emit('destroyed');
+
     focus();
 
     expect(told).toEqual([scheduled, null]);

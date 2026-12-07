@@ -1,16 +1,8 @@
+import type { AppleHandoffPlace } from './apple-handoff';
 import type { DesktopShare } from './desktop-share';
 import type { DevicePlatform } from './devices/device';
 import type { ScreenCaptureAnswer } from './operations';
 import type { ChartPreviewAnswer, ChartPreviewDraft } from './operations/chart';
-
-// The place an App offers by Apple Handoff, as its activity's user info (ADR-0076).
-export interface AppleHandoffPlace {
-  version: 1;
-  // The id the Server gives its Screen links, never the App's own handle for it.
-  serverId: string;
-  // The route path with its search params.
-  path: string;
-}
 
 // What a continued activity carries, as the system hands it over; the page reads it before it trusts any of it.
 export interface AppleHandoffUserInfo {

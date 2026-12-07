@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type { AppleHandoffUserInfo } from '@repo/contracts';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   type ContinuedActivitySource,
   receiveContinuedPlaces,
@@ -50,12 +50,8 @@ function native(): Native {
     listen: () =>
       receiveContinuedPlaces(source, (userInfo) => void heard.push(userInfo)),
     listenWithoutServer: () =>
-      receiveContinuedPlaces(
-        source,
-        (userInfo) =>
-          void refuseContinuedPlace(userInfo, (message) =>
-            refusals.push(message),
-          ),
+      receiveContinuedPlaces(source, (userInfo) =>
+        refuseContinuedPlace(userInfo, (message) => refusals.push(message)),
       ),
     refusals,
   };
@@ -103,18 +99,31 @@ describe('receiveContinuedPlaces', () => {
     expect(heard).toEqual([place]);
   });
 
-  it('refuses a place that reaches an App with no Server, and never opens it after a Pairing', async () => {
-    const { heard, arrive, listen, listenWithoutServer, refusals } = native();
+  it('refuses a place that reaches an App with no Server', () => {
+    const { arrive, listenWithoutServer, refusals } = native();
     arrive(place);
 
-    const stop = listenWithoutServer();
-    await Promise.resolve();
-    stop();
+    listenWithoutServer();
+
+    expect(refusals).toEqual(['That link is for another Server.']);
+  });
+
+  it('never opens a refused place after a Pairing', () => {
+    const { heard, arrive, listen, listenWithoutServer } = native();
+    arrive(place);
+    listenWithoutServer()();
+
     listen();
 
-    await vi.waitFor(() =>
-      expect(refusals).toEqual(['That link is for another Server.']),
-    );
     expect(heard).toEqual([]);
+  });
+
+  it('refuses user info that is no place as one it cannot open', () => {
+    const { arrive, listenWithoutServer, refusals } = native();
+    listenWithoutServer();
+
+    arrive({});
+
+    expect(refusals).toEqual(['That link is not one Argo can open.']);
   });
 });

@@ -23,6 +23,8 @@ interface Offering {
   // What the native module was told, in order.
   sent: (AppleHandoffPlace | null)[];
   show: (href: string, known?: typeof serverIdOf) => void;
+  // The Looked-at Server changes to this one before the route is shown.
+  lookAt: (serverHandle: string, href: string) => void;
   withdraw: () => void;
 }
 
@@ -34,6 +36,8 @@ function offering(): Offering {
     sent,
     show: (href, known = serverIdOf) =>
       offer.show({ href, serverHandle: 'laptop', serverIdOf: known }),
+    lookAt: (serverHandle, href) =>
+      offer.show({ href, serverHandle, serverIdOf }),
     withdraw: offer.withdraw,
   };
 }
@@ -95,6 +99,16 @@ describe('appleHandoffOffering', () => {
     show(sessions);
 
     expect(sent).toEqual([at(scheduled), at(sessions)]);
+  });
+
+  it('withdraws the offer when the Looked-at Server changes under a pushed Screen', () => {
+    const { sent, show, lookAt } = offering();
+
+    show(scheduled);
+    show(picker);
+    lookAt('studio', picker);
+
+    expect(sent).toEqual([at(scheduled), null]);
   });
 
   it('offers the shown place once the Server has said which one it is', () => {

@@ -30,9 +30,8 @@ export function AppleHandoffWithoutServer(): null {
   useEffect(
     () =>
       appleHandoffNative
-        ? receiveContinuedPlaces(
-            appleHandoffNative,
-            (userInfo) => void refuseContinuedPlace(userInfo, showRefusal),
+        ? receiveContinuedPlaces(appleHandoffNative, (userInfo) =>
+            refuseContinuedPlace(userInfo, showRefusal),
           )
         : undefined,
     [],

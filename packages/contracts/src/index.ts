@@ -1,5 +1,7 @@
 export * from './agents';
 
+export * from './apple-handoff';
+
 export * from './desktop-bridge';
 
 export * from './blob';

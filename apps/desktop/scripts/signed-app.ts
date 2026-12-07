@@ -4,11 +4,14 @@ import path from 'node:path';
 import {
   appleHandoffActivityType,
   productCompatibility,
+  productName,
 } from '@repo/contracts/product-identity';
 import { z } from 'zod';
 import { appleTeam } from './signing-identity';
 
 export const bundleId = 'dev.argo.desktop';
+
+export const appFile = `${productName}.app`;
 
 // Argo runs on macOS 15 and later, the oldest system with SF Symbols 6.0 (ADR-0029).
 export const minimumSystemVersion = '15.0';
@@ -157,8 +160,8 @@ export function checkSignedApp(app: string): void {
   const problems = signedAppProblems({
     info: infoPlist(app),
     app: signedCode(app),
-    helper: helper('Argo Helper'),
-    renderer: helper('Argo Helper (Renderer)'),
+    helper: helper(`${productName} Helper`),
+    renderer: helper(`${productName} Helper (Renderer)`),
   });
 
   if (problems.length > 0)

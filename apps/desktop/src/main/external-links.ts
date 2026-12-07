@@ -12,12 +12,27 @@ export const screenLinkIn = (argv: readonly string[]): string | undefined =>
   argv.find(accepted);
 
 // Screen links the system opened in this app. Only a well-formed one is kept; the page checks it again.
-export class LinkInbox extends PageInbox<string> {
-  public override receive(link: string): boolean {
+export class LinkInbox {
+  private readonly inbox: PageInbox<string>;
+
+  public constructor(send: (link: string) => void) {
+    this.inbox = new PageInbox(send);
+  }
+
+  // Says whether the link was kept.
+  public receive(link: string): boolean {
     if (!accepted(link)) return false;
 
-    super.receive(link);
+    this.inbox.receive(link);
 
     return true;
+  }
+
+  public listen(): void {
+    this.inbox.listen();
+  }
+
+  public stopListening(): void {
+    this.inbox.stopListening();
   }
 }

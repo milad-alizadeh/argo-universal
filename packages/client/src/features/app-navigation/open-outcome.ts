@@ -5,7 +5,12 @@ import {
   appleHandoffOutcome,
   ReceivedAppleHandoffPlace,
 } from './apple-handoff-place';
-import type { OpenLinkOutcome, ServerFacts } from './open-link-outcome';
+import {
+  anotherServer,
+  malformed,
+  type OpenLinkOutcome,
+  type ServerFacts,
+} from './open-link-outcome';
 
 export interface Moves {
   navigate: (href: Href) => void;
@@ -61,20 +66,13 @@ export async function openContinuedPlace(
   present(await resolved(placeOutcome(userInfo, readFacts)), moves);
 }
 
-// An App that holds no Server holds none a place could be on. No place names the empty id.
-const holdingNoServer: ServerFacts = {
-  serverId: '',
-  serverHandle: '',
-  otherServers: new Map(),
-};
-
 // Says why a continued place opens nothing in an App with no Server; nothing keeps it for a later Pairing.
-export const refuseContinuedPlace = (
+export function refuseContinuedPlace(
   userInfo: AppleHandoffUserInfo,
   refuse: Moves['refuse'],
-): Promise<void> =>
-  openContinuedPlace(userInfo, () => Promise.resolve(holdingNoServer), {
-    navigate: (): void => undefined,
-    lookAt: (): void => undefined,
-    refuse,
-  });
+): void {
+  const { success } = ReceivedAppleHandoffPlace.safeParse(userInfo);
+
+  // An App that holds no Server holds none the place could be on.
+  refuse((success ? anotherServer : malformed).message);
+}

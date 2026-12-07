@@ -1,4 +1,4 @@
-import type { AppleHandoffPlace } from '@repo/contracts';
+import { AppleHandoffPlace } from '@repo/contracts';
 import { sessionRoute } from '@repo/contracts/session-route';
 import type { Href } from 'expo-router';
 import { z } from 'zod';
@@ -179,11 +179,9 @@ export type ReceivedAppleHandoffPlace = z.infer<
   typeof ReceivedAppleHandoffPlace
 >;
 
-const Known = z.object({ version: z.literal(1), path: z.string() });
-
 // The route a received place names, when this App knows it and Apple Handoff may carry it.
 function receivedRoute(place: ReceivedAppleHandoffPlace): AppRoute | undefined {
-  const path = Known.safeParse(place).data?.path;
+  const path = AppleHandoffPlace.safeParse(place).data?.path;
 
   if (!isAppPath(path)) return undefined;
 
@@ -193,9 +191,7 @@ function receivedRoute(place: ReceivedAppleHandoffPlace): AppRoute | undefined {
 }
 
 // A route with this App's own handle for the Server wherever the route names one.
-function hrefOn(route: AppRoute | undefined, serverHandle: string): Href {
-  if (!route) return '/sessions';
-
+function hrefOn(route: AppRoute, serverHandle: string): Href | undefined {
   if (isSession(route))
     return sessionHref(
       route.id,
@@ -210,7 +206,7 @@ function hrefOn(route: AppRoute | undefined, serverHandle: string): Href {
       ? carried.replace('[id]', encodeURIComponent(serverHandle))
       : carried;
 
-  return isAppPath(path) ? path : '/sessions';
+  return isAppPath(path) ? path : undefined;
 }
 
 /*
@@ -227,7 +223,7 @@ export function appleHandoffOutcome(
   const route = receivedRoute(place);
 
   return onHeldServer(place.serverId, facts, (serverHandle, lookedAt) => {
-    const href = hrefOn(route, serverHandle);
+    const href = (route && hrefOn(route, serverHandle)) ?? '/sessions';
 
     // A Session's page looks at the Server its route names itself.
     return lookedAt || (route && isSession(route))

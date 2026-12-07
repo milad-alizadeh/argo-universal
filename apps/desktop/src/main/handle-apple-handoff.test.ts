@@ -116,10 +116,18 @@ describe('Apple Handoff between the main process and the page', () => {
     expect(heard).toEqual([place]);
   });
 
-  it('makes the place the page offers the current activity, and clears it', () => {
+  it('makes the place the page offers the current activity', () => {
     const { bridge, told } = wired();
 
     bridge.offer(place);
+
+    expect(told).toEqual([place]);
+  });
+
+  it('clears the activity when the page offers nothing', () => {
+    const { bridge, told } = wired();
+    bridge.offer(place);
+
     bridge.offer(null);
 
     expect(told).toEqual([place, null]);

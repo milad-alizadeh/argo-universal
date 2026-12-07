@@ -13,17 +13,19 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { productName } from '@repo/contracts/product-identity';
 import { type Browser, chromium, type Page } from 'playwright';
+import { appFile } from '../scripts/signed-app';
 
 // `ARGO_APP_PATH` points the smoke test at an installed copy, such as /Applications/Argo.app.
 export const appBundle =
   process.env.ARGO_APP_PATH ??
   path.resolve(
     import.meta.dirname,
-    `../out/Argo-darwin-${process.arch}/Argo.app`,
+    `../out/${productName}-darwin-${process.arch}/${appFile}`,
   );
 
-const executable = path.join(appBundle, 'Contents/MacOS/Argo');
+const executable = path.join(appBundle, 'Contents/MacOS', productName);
 
 export const resources = path.join(appBundle, 'Contents/Resources');
 

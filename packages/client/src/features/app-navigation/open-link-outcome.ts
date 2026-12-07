@@ -33,7 +33,9 @@ export interface OpenLinkFacts {
   otherServers: ReadonlyMap<string, string> | undefined;
 }
 
-const refused = (message: string): OpenLinkOutcome => ({
+type Refusal = Extract<OpenLinkOutcome, { status: 'refused' }>;
+
+const refused = (message: string): Refusal => ({
   status: 'refused',
   message,
 });
@@ -45,6 +47,8 @@ export const malformed = refused(
 );
 
 const open = (href: Href): OpenLinkOutcome => ({ status: 'open', href });
+
+export const anotherServer = refused('That link is for another Server.');
 
 type Destination<Screen extends ScreenDestination['screen']> = Extract<
   ScreenDestination,
@@ -115,7 +119,7 @@ export function onHeldServer(
 
   const other = facts.otherServers.get(serverId);
 
-  if (other === undefined) return refused('That link is for another Server.');
+  if (other === undefined) return anotherServer;
 
   return then(other, false);
 }

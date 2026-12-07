@@ -1,6 +1,6 @@
-import type { AppleHandoffPlace, AppleHandoffUserInfo } from '@repo/contracts';
+import type { AppleHandoffUserInfo } from '@repo/contracts';
+import { AppleHandoffPlace } from '@repo/contracts/apple-handoff';
 import { appleHandoffActivityType } from '@repo/contracts/product-identity';
-import { z } from 'zod';
 import {
   listenWhenPageAsks,
   type Page,
@@ -86,10 +86,7 @@ export function followOfferingPage(page: Page, withdraw: () => void): void {
 }
 
 // What a page sends is read here; anything that is not a place offers nothing.
-const OfferedByPage = z
-  .object({ version: z.literal(1), serverId: z.string(), path: z.string() })
-  .nullable()
-  .catch(null);
+const OfferedByPage = AppleHandoffPlace.nullable().catch(null);
 
 // What the main process needs of the system for Apple Handoff.
 export interface AppleHandoffSystem extends PageEvents, OfferingSystem {

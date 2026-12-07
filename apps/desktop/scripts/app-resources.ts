@@ -103,7 +103,7 @@ function addRuntime(runtime: string): void {
 export function addAppResources(resources: string): void {
   if (!existsSync(path.join(webExport, 'index.html')))
     throw new Error(
-      `No web export in ${webExport}. Build Argo.app with \`pnpm build:app\`.`,
+      `No web export in ${webExport}. Build it with \`pnpm build:app\`.`,
     );
 
   cpSync(webExport, path.join(resources, 'universal-app/dist'), {

@@ -80,13 +80,28 @@ describe('the built bundle', () => {
     expect(() => checkSignedApp(appBundle)).not.toThrow();
   });
 
-  it('is Argo, for macOS 15 and later, opening argo:// links and saying why it listens', () => {
+  it('is named Argo', () => {
     expect(infoPlist(appBundle)).toMatchObject({
       CFBundleName: 'Argo',
       CFBundleDisplayName: 'Argo',
+    });
+  });
+
+  it('needs macOS 15 or later', () => {
+    expect(infoPlist(appBundle)).toMatchObject({
       LSMinimumSystemVersion: '15.0',
+    });
+  });
+
+  it('says why it listens', () => {
+    expect(infoPlist(appBundle)).toMatchObject({
       NSMicrophoneUsageDescription:
         'Argo listens through the microphone while you talk in a Conversation.',
+    });
+  });
+
+  it('opens argo:// links', () => {
+    expect(infoPlist(appBundle)).toMatchObject({
       CFBundleURLTypes: [
         { CFBundleURLName: 'Argo', CFBundleURLSchemes: ['argo'] },
       ],
@@ -109,31 +124,24 @@ describe('the built bundle', () => {
 const supervisorStarts = (sandbox: Sandbox): string[] =>
   sandbox.nodeRuns().filter((run) => run.endsWith('argo.mjs server'));
 
-// A second launch carries a Screen link to the running App.
-async function opensScreenLinks(sandbox: Sandbox, page: Page): Promise<void> {
-  const link = await sessionsLink(sandbox);
-  await launchAgain(sandbox, link.replace(/sessions$/, 'settings'));
-  await page.waitForURL(/\/settings/);
-
-  expect(page.url()).toMatch(/^app:\/\/app\/settings/);
+interface DockLaunch {
+  sandbox: () => Sandbox;
+  // Starts the App without waiting for its window.
+  open: () => Promise<void>;
+  launch: () => Promise<Page>;
+  quit: () => Promise<void>;
 }
 
-// Quits whether or not the window loads, so no App is left to start another Supervisor.
-async function openAndQuit(sandbox: Sandbox): Promise<void> {
-  const app = await launchApp(sandbox);
-
-  try {
-    await loadsWebExport(app);
-  } finally {
-    await app.quit();
-  }
-}
-
-describe('a launch with the PATH the Dock gives', () => {
+// A sandbox for each test, with whatever it left running stopped after it.
+function useDockLaunch(): DockLaunch {
   let sandbox: Sandbox;
   let app: RunningApp | undefined;
 
-  const quitApp = async (): Promise<void> => {
+  const open = async (): Promise<void> => {
+    app = await launchApp(sandbox);
+  };
+
+  const quit = async (): Promise<void> => {
     await app?.quit();
     app = undefined;
   };
@@ -143,52 +151,98 @@ describe('a launch with the PATH the Dock gives', () => {
   });
 
   afterEach(async () => {
-    await quitApp();
+    await quit();
     const left = readServerAddress(sandbox.home);
 
     if (left) await stopProcess(left.pid, supervisorStopGraceMs);
     sandbox.remove();
   });
 
-  it('starts the Server it carries, loads the web export, and opens Screen links', async () => {
+  const launch = async (): Promise<Page> => {
     app = await launchApp(sandbox);
-    const server = await publishedServer(sandbox);
+
+    return loadsWebExport(app);
+  };
+
+  return { sandbox: () => sandbox, open, launch, quit };
+}
+
+describe('a launch with the PATH the Dock gives', () => {
+  const dock = useDockLaunch();
+
+  it('starts the Server it carries', async () => {
+    await dock.open();
+    const server = await publishedServer(dock.sandbox());
 
     expect(commandOf(server.pid)).toContain(path.join(resources, 'runtime'));
+  });
 
-    const page = await loadsWebExport(app);
+  it('loads the web export', async () => {
+    const page = await dock.launch();
 
-    // The app data folder follows this name, which the development App shares.
+    expect(page.url()).toMatch(/^app:\/\/app\//);
+  });
+
+  // The app data folder follows this name, which the development App shares.
+  it('keeps its data where the development App does', async () => {
+    const page = await dock.launch();
+
     expect(await page.evaluate(() => navigator.userAgent)).toContain(
       'ArgoUniversal/',
     );
+  });
 
-    await opensScreenLinks(sandbox, page);
+  it('opens a Screen link a second launch carries', async () => {
+    const page = await dock.launch();
+    const link = await sessionsLink(dock.sandbox());
 
-    await quitApp();
+    await launchAgain(dock.sandbox(), link.replace(/sessions$/, 'settings'));
+    await page.waitForURL(/\/settings/);
 
-    // It started that Supervisor, so quitting stops it.
+    expect(page.url()).toMatch(/^app:\/\/app\/settings/);
+  });
+
+  it('stops the Server it started as it quits', async () => {
+    await dock.launch();
+    const server = await publishedServer(dock.sandbox());
+
+    await dock.quit();
+
     await expect
       .poll(() => isAlive(server.pid), { timeout: supervisorStopGraceMs })
       .toBe(false);
-    expect(supervisorStarts(sandbox)).toHaveLength(1);
+    expect(supervisorStarts(dock.sandbox())).toHaveLength(1);
+  });
+});
+
+describe('a launch with a Supervisor already running', () => {
+  const dock = useDockLaunch();
+  let supervisor: ReturnType<typeof startService>;
+  let running: ServerAddress;
+
+  beforeEach(async () => {
+    const cli = path.join(resources, 'cli');
+    supervisor = startService(
+      supervisorCommand(cli, onlyEnvironment(dock.sandbox())),
+    );
+    running = await publishedServer(dock.sandbox());
   });
 
-  it('adopts a Supervisor that already runs, and leaves it running', async () => {
-    const supervisor = startService(
-      supervisorCommand(path.join(resources, 'cli'), onlyEnvironment(sandbox)),
-    );
+  afterEach(() => supervisor.stop(supervisorStopGraceMs));
 
-    try {
-      const running = await publishedServer(sandbox);
+  it('adopts it', async () => {
+    await dock.launch();
+    await dock.quit();
 
-      await openAndQuit(sandbox);
+    expect(readServerAddress(dock.sandbox().home)).toEqual(running);
+    expect(supervisorStarts(dock.sandbox())).toEqual([]);
+  });
 
-      expect(readServerAddress(sandbox.home)).toEqual(running);
-      expect(isAlive(running.pid)).toBe(true);
-      expect(supervisorStarts(sandbox)).toEqual([]);
-    } finally {
-      await supervisor.stop(supervisorStopGraceMs);
-    }
+  it('leaves it running as it quits', async () => {
+    await dock.launch();
+
+    await dock.quit();
+
+    expect(isAlive(running.pid)).toBe(true);
   });
 });
