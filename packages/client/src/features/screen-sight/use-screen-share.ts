@@ -83,7 +83,7 @@ export async function sharedFrame(
   };
 }
 
-export interface ScreenShareControls {
+interface ScreenShareControls {
   // Whether this Device can share its screen at all: iOS 27 and later, Android, and the Mac desktop App.
   offered: boolean;
   // Whether this Device shares its screen with this Session now.
@@ -96,7 +96,7 @@ export interface ScreenShareControls {
 }
 
 // What a Composer offers: share this Device's screen with its Session, if it has one, or stop a running share.
-export function useScreenShare(sessionId?: string): ScreenShareControls {
+function useScreenShare(sessionId?: string): ScreenShareControls {
   const cache = useQueryClient();
   const client = useTRPCClient();
   const share = useQuery(screenShareQuery).data;

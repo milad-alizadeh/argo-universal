@@ -1,5 +1,5 @@
 // The long side of a shared frame, as for every mobile capture: small enough for an Agent, and under the size limit.
-export const frameLongSide = 1_280;
+const frameLongSide = 1_280;
 
 export interface FrameSize {
   width: number;
