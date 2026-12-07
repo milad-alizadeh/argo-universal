@@ -3,6 +3,7 @@ import {
   createContext,
   isValidElement,
   useContext,
+  useEffect,
   useMemo,
   type Dispatch,
   type ReactElement,
@@ -25,7 +26,12 @@ import type {
   SheetScreenSearch,
   SheetProps,
 } from './sheet-props';
-import { popScreen, useLatest, type SheetReports } from './sheet-state';
+import {
+  pagesFromFirst,
+  popScreen,
+  useLatest,
+  type SheetReports,
+} from './sheet-state';
 
 // Marks one page of a sheet; each platform's stack draws it.
 export function SheetScreen(props: SheetScreenProps): ReactNode {
@@ -106,11 +112,28 @@ export interface SheetStack {
   pages: SheetScreenEntry[];
   // Whether the sheet keeps a common height for its pages, including runtime drills when requested.
   paged: boolean;
-  // The pages pushed over the root, in order.
+  // The pages pushed over the first page, in order.
   path: string[];
   setPath: Dispatch<SetStateAction<string[]>>;
   navigation: SheetNavigation;
   reports: SheetReports;
+  // Whether the sheet is still opening: a page pushed until its pages are drawn is the one it opens on.
+  opening: boolean;
+  opened: () => void;
+}
+
+/*
+ * Each platform's pages end the opening once they are drawn. Content pushes from its layout effects, which run
+ * before this effect in the same commit, so a page its content pushes as the sheet opens is the first page.
+ */
+export function useSheetOpened(
+  stack: Pick<SheetStack, 'opening' | 'opened'>,
+): void {
+  const { opening, opened } = stack;
+
+  useEffect(() => {
+    if (opening) opened();
+  }, [opening, opened]);
 }
 
 export function useSheetStack(props: SheetProps): SheetStack {
@@ -119,16 +142,24 @@ export function useSheetStack(props: SheetProps): SheetStack {
 
   const navigation = useSheetNavigation({
     setPath: presentation.setPath,
+    push: presentation.push,
     latest,
     setDestinations: presentation.setDestinations,
   });
 
   const declared = sheetScreens(props.children);
-  const pages = [...declared, ...presentation.destinations];
-  useScreenExits(props.open, presentation.path, pages);
+  const pages = pagesFromFirst(
+    [...declared, ...presentation.destinations],
+    presentation.first,
+  );
+  useScreenExits(props.open, presentation.path, pages, presentation.first);
 
   return {
-    ...presentation,
+    path: presentation.path,
+    setPath: presentation.setPath,
+    reports: presentation.reports,
+    opening: presentation.opening,
+    opened: presentation.opened,
     pages,
     paged: props.keepPageHeight === true || declared.length > 1,
     navigation,
@@ -137,26 +168,28 @@ export function useSheetStack(props: SheetProps): SheetStack {
 
 type NavigationOwners = {
   setPath: Dispatch<SetStateAction<string[]>>;
+  push: (name: string) => void;
   latest: () => SheetProps;
   setDestinations: Dispatch<SetStateAction<SheetScreenEntry[]>>;
 };
 
 function useSheetNavigation(owners: NavigationOwners): SheetNavigation {
-  const { setPath, latest, setDestinations } = owners;
+  const { setPath, push, latest, setDestinations } = owners;
 
   return useMemo(
-    () => navigationFor({ setPath, latest, setDestinations }),
-    [setPath, latest, setDestinations],
+    () => navigationFor({ setPath, push, latest, setDestinations }),
+    [setPath, push, latest, setDestinations],
   );
 }
 
 function navigationFor({
   setPath,
+  push,
   latest,
   setDestinations,
 }: NavigationOwners): SheetNavigation {
   return {
-    push: (page): void => pushDestination(setDestinations, setPath, page),
+    push: (page): void => pushDestination(setDestinations, push, page),
     standby: (page): void => registerDestination(setDestinations, page),
     update: (page): void => updateDestination(setDestinations, page),
     back: (): void => setPath(popScreen),

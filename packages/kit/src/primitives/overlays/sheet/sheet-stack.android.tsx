@@ -4,7 +4,7 @@ import { View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { cn } from '#kit/utils';
 import { CompactScope } from '../../../use-size-class/compact-scope';
 import { SheetBody } from './sheet-body';
-import type { SheetScreenEntry } from './sheet-screens';
+import { type SheetScreenEntry, useSheetOpened } from './sheet-screens';
 import {
   sheetModifiers,
   viewportModifiers,
@@ -26,6 +26,8 @@ import { useSlide, type Slide } from './sheet-slide.android';
  * — there is no Compose scroller between the finger and the rows to hand the drag to (owner, 2026-10-20).
  */
 export function SheetScreens(props: ScreensProps): ReactElement {
+  useSheetOpened(props.stack);
+
   const sizing = sheetSizing({
     detents: props.detents,
     paged: props.stack.paged,

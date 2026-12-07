@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { SheetDetent, SheetProps } from './sheet-props';
+import type { SheetScreenEntry } from './sheet-screens';
 
 export function pushScreen(path: string[], name: string): string[] {
   return path.at(-1) === name ? path : [...path, name];
@@ -7,6 +8,45 @@ export function pushScreen(path: string[], name: string): string[] {
 
 export function popScreen(path: string[]): string[] {
   return path.slice(0, -1);
+}
+
+/*
+ * Where an open sheet's pages stand. Its first page closes the sheet and only a page pushed over it goes
+ * back, so a page pushed while the sheet opens, as a Feed row opening an Agent's Feed does, is the page
+ * it opens on: nothing was below it to go back to (owner, 2026-12-07).
+ */
+export interface SheetPages {
+  // The pages pushed over the first, in order.
+  path: string[];
+  // The page pushed while the sheet opened, which stands in for the root; the root itself when unset.
+  first?: string;
+  // Until the opening has been drawn, a push names the page the sheet opens on.
+  opening: boolean;
+}
+
+export const openingPages: SheetPages = { path: [], opening: true };
+
+export function pushPage(pages: SheetPages, name: string): SheetPages {
+  if (pages.opening && pages.path.length === 0)
+    return { ...pages, first: name };
+
+  return { ...pages, path: pushScreen(pages.path, name) };
+}
+
+export function settledPages(pages: SheetPages): SheetPages {
+  return pages.opening ? { ...pages, opening: false } : pages;
+}
+
+// The sheet's pages with the one it opened on first, so every platform draws it as the root, with Close.
+export function pagesFromFirst(
+  pages: SheetScreenEntry[],
+  first: string | undefined,
+): SheetScreenEntry[] {
+  const opened = pages.find((page) => page.name === first);
+
+  if (!opened || opened === pages[0]) return pages;
+
+  return [opened, ...pages.filter((page) => page !== opened)];
 }
 
 export interface SheetReports {
