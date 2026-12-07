@@ -1,7 +1,7 @@
 import type { LiveHeader } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import type { FeedViewItem } from '../../view/feed-view';
-import { isStreamingEntry, withLiveHeader } from './feed-entry';
+import { isStreamingEntry, nextOfTurn, withLiveHeader } from './feed-entry';
 
 const thought: LiveHeader = {
   text: 'Moving temp directory',
@@ -163,5 +163,44 @@ describe('isStreamingEntry', () => {
 
   it('does not hold for a settled message', () => {
     expect(isStreamingEntry(message('settled'))).toBe(false);
+  });
+});
+
+const said = (
+  sessionUpdate: 'person_transcript' | 'voice_transcript',
+): FeedViewItem => ({
+  type: 'row',
+  row: {
+    id: `call-1:${sessionUpdate}`,
+    sessionId: 'session-1',
+    turnId: null,
+    position: 2,
+    revision: 2,
+    state: 'open',
+    sessionUpdate,
+    messageId: sessionUpdate,
+    content: [{ type: 'text', text: 'Both builds passed' }],
+  },
+});
+
+describe('nextOfTurn', () => {
+  // The voice reads an answer out while the Agent writes it, and its words are drawn after the answer.
+  it('passes over words said on a Conversation', () => {
+    const entries = [
+      message('open'),
+      said('voice_transcript'),
+      said('person_transcript'),
+    ];
+
+    expect(nextOfTurn(entries, 0)).toBeUndefined();
+    expect(isStreamingEntry(message('open'), nextOfTurn(entries, 0))).toBe(
+      true,
+    );
+  });
+
+  it('stops at what the Agent wrote after them', () => {
+    const entries = [message('open'), said('voice_transcript'), openGroup];
+
+    expect(nextOfTurn(entries, 0)).toBe(openGroup);
   });
 });

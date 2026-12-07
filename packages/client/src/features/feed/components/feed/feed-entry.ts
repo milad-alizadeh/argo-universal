@@ -134,6 +134,24 @@ const isOpenAgentMessage = (entry: FeedEntry): boolean =>
 const endsFeed = (next?: FeedEntry): boolean =>
   !next || next.type === 'live_header' || next.type === 'delegated';
 
+// What the person and the voice say on a Conversation, which lands among the Turn's rows while the Agent still writes.
+const isConversationWords = (entry: FeedEntry | undefined): boolean =>
+  entry?.type === 'row' &&
+  (entry.row.sessionUpdate === 'person_transcript' ||
+    entry.row.sessionUpdate === 'voice_transcript');
+
+// The entry after `index` that the Agent wrote or is writing, past any words said on a Conversation.
+export function nextOfTurn(
+  entries: readonly FeedEntry[],
+  index: number,
+): FeedEntry | undefined {
+  let next = index + 1;
+
+  while (next < entries.length && isConversationWords(entries[next])) next++;
+
+  return entries[next];
+}
+
 export function newestKeyOf(drawnItems: readonly FeedViewItem[]): string {
   const newestItem = drawnItems.at(-1);
 

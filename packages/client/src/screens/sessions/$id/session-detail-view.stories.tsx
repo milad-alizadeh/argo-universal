@@ -21,6 +21,7 @@ import {
   changedSession,
 } from './session-detail-view-changes-pill.mocks';
 import { ConversationRehearsal } from './session-detail-view-conversation-rehearsal.mocks';
+import { ConversationReplayView } from './session-detail-view-conversation-replay.mocks';
 import {
   ElicitationPreview,
   elicitationSession,
@@ -162,6 +163,12 @@ export const DraggingFiles: Story = {
 export const ConversationStartsAndEnds: Story = {
   args: { state: 'open', ...idleSession },
   render: (): React.JSX.Element => <ConversationRehearsal />,
+};
+
+// A call replayed at the Feed's end: the person's words, the answer streaming in bursts, and the voice reading it out.
+export const ConversationReplay: Story = {
+  args: { state: 'open', ...idleSession },
+  render: (): React.JSX.Element => <ConversationReplayView />,
 };
 
 export const Opening: Story = { args: { state: 'opening' } };

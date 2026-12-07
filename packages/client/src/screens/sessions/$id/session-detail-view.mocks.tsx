@@ -135,10 +135,12 @@ export const emptySession = openSessionProps(
 );
 
 // Every recording in turn, so the Feed scrolls.
-export const longSession = openSessionProps({
+export const longFeedMock: FeedMock = {
   ...editAndCommand,
   rows: copyRecordings(recordedFeedMocks),
-});
+};
+
+export const longSession = openSessionProps(longFeedMock);
 
 // Several screens in either direction for fast fling and reversal checks.
 export const fastFlingSession = openSessionProps({
