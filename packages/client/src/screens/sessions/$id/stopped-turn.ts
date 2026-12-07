@@ -1,4 +1,4 @@
-import type { ContentBlock } from '@repo/contracts';
+import type { ContentBlock, PromptQueue } from '@repo/contracts';
 import type { FeedViewItem } from '#features/feed';
 
 type TurnEnding = Extract<FeedViewItem, { type: 'turn_end' }>;
@@ -6,7 +6,6 @@ type TurnEnding = Extract<FeedViewItem, { type: 'turn_end' }>;
 export interface StoppedTurn {
   ending: TurnEnding;
   prompt: ContentBlock[];
-  turnId: string;
 }
 
 const promptOf = (item: FeedViewItem): ContentBlock[] =>
@@ -22,32 +21,37 @@ const isTurnEdge = (item: FeedViewItem): boolean =>
 const isErrorEnding = (item?: FeedViewItem): item is TurnEnding =>
   item?.type === 'turn_end' && item.end.stopReason === 'error';
 
-const turnOf = (item: FeedViewItem): string | null | undefined =>
-  item.type === 'row' ? item.row.turnId : undefined;
-
-// Only the person's own prompt of the stopped Turn: a Turn another sender started has none, and an older prompt of the person's ran already.
+// A Turn another sender started has no prompt of the person's, and the person's older prompt ran already.
 function withPrompt(
   ending: TurnEnding,
   earlier: readonly FeedViewItem[],
 ): StoppedTurn | undefined {
   const { turnId } = ending.row;
 
-  const message =
-    turnId &&
-    earlier.findLast((item) => isPrompt(item) && turnOf(item) === turnId);
+  if (!turnId) return undefined;
 
-  return message ? { ending, prompt: promptOf(message), turnId } : undefined;
+  const message = earlier.findLast(
+    (item) =>
+      item.type === 'row' && item.row.turnId === turnId && isPrompt(item),
+  );
+
+  return message && { ending, prompt: promptOf(message) };
 }
 
-// The Feed's last Turn when it ended in an error, with the prompt that began it. A prompt on an older page, or a Turn already retried, leaves nothing to retry.
+/*
+ * The Feed's last Turn when it ended in an error, with the prompt that began it. A prompt on an older page leaves nothing to retry.
+ * Queued work hides it: a retried prompt waits in the queue, outside the Feed, so the stopped Turn stays last and every further Retry would queue it again, on every Device.
+ */
 export function stoppedTurn(
   items: readonly FeedViewItem[],
-  retriedTurnId?: string,
+  promptQueue: PromptQueue,
 ): StoppedTurn | undefined {
+  if (promptQueue.items.length > 0) return undefined;
+
   const at = items.findLastIndex(isTurnEdge);
   const ending = items[at];
 
-  return isErrorEnding(ending) && ending.row.turnId !== retriedTurnId
+  return isErrorEnding(ending)
     ? withPrompt(ending, items.slice(0, at))
     : undefined;
 }

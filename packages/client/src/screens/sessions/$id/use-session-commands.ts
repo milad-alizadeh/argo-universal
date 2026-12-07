@@ -37,9 +37,8 @@ export type SessionCommands = Omit<
   queueCommand: QueueCommandSender;
   contextCommand: (name: 'compact' | 'clear') => void;
   sendDraft: (sent: ComposerDraft, steer?: boolean) => Promise<void>;
-  // Sends a stopped Turn's prompt again, once, and leaves the draft as it is.
-  retryPrompt: (prompt: ContentBlock[], turnId: string) => void;
-  retriedTurnId?: string;
+  // Sends a stopped Turn's prompt again and leaves the draft as it is.
+  retryPrompt: (prompt: ContentBlock[]) => void;
 };
 
 interface SessionCommandTarget {
@@ -99,9 +98,12 @@ function useDraftCommands(target: SessionCommandTarget): DraftCommands {
   const followUp = useFollowUpCommands(target.sessionId);
   const draft = usePromptDraft(target, followUp.followUpSuggestions === true);
 
-  const retry = useRetryPrompt(target.sessionId, target.resumeAfterCommand);
+  const retryPrompt = useRetryPrompt(
+    target.sessionId,
+    target.resumeAfterCommand,
+  );
 
-  return { ...draft, ...followUp, ...retry };
+  return { ...draft, ...followUp, retryPrompt };
 }
 
 function useFollowUpCommands(
@@ -123,7 +125,7 @@ function useFollowUpCommands(
 function usePromptDraft(
   target: SessionCommandTarget,
   followUpSuggestions: boolean,
-): Omit<DraftCommands, 'retryPrompt' | 'retriedTurnId'> {
+): Omit<DraftCommands, 'retryPrompt'> {
   const { clearDraft, uploadDraftAsPrompt, ...draft } = useAttachmentDraft({
     type: 'session',
     sessionId: target.sessionId,

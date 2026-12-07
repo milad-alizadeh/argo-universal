@@ -112,15 +112,15 @@ const canPromptIdleSession = (open: OpenSessionSources): boolean =>
 
 const retryableTurn = (open: OpenSessionSources): StoppedTurn | undefined =>
   canPromptIdleSession(open)
-    ? stoppedTurn(open.view.items, open.commands.retriedTurnId)
+    ? stoppedTurn(open.view.items, open.snapshot.promptQueue)
     : undefined;
 
 const stoppedTurnProps = (
   open: OpenSession,
-  { ending, prompt, turnId }: StoppedTurn,
+  { ending, prompt }: StoppedTurn,
 ): OpenSessionViewProps['stoppedTurn'] => ({
   reason: ending.end.error?.message,
-  onRetry: () => open.commands.retryPrompt(prompt, turnId),
+  onRetry: () => open.commands.retryPrompt(prompt),
 });
 
 // The card above the Composer says how the Turn ended, so the Feed leaves its own line out.
