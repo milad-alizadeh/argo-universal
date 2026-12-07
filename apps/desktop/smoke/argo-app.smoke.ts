@@ -13,11 +13,11 @@ import { isAlive, startService, stopProcess } from '@repo/process';
 import type { Page } from 'playwright';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { checkSignedApp, infoPlist } from '../scripts/signed-app';
 import {
   appBundle,
   commandOf,
   createSandbox,
-  infoPlist,
   launchAgain,
   launchApp,
   onlyEnvironment,
@@ -76,8 +76,12 @@ async function publishedServer(sandbox: Sandbox): Promise<ServerAddress> {
 }
 
 describe('the built bundle', () => {
+  it('is signed by the iOS App’s team, with everything it carries sealed', () => {
+    expect(() => checkSignedApp(appBundle)).not.toThrow();
+  });
+
   it('is Argo, for macOS 15 and later, opening argo:// links and saying why it listens', () => {
-    expect(infoPlist()).toMatchObject({
+    expect(infoPlist(appBundle)).toMatchObject({
       CFBundleName: 'Argo',
       CFBundleDisplayName: 'Argo',
       LSMinimumSystemVersion: '15.0',

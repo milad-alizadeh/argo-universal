@@ -2530,6 +2530,8 @@
         "packages/engine/src/simulators/skin-host.ts",
         "apps/desktop/scripts/storybook-mac.mts",
         "apps/desktop/scripts/app-resources.ts",
+        "apps/desktop/scripts/signed-app.ts",
+        "apps/desktop/scripts/signing-identity.ts",
         "apps/desktop/smoke/packaged-app.ts"
       ],
       "rules": { "argo/child-process": "error" }

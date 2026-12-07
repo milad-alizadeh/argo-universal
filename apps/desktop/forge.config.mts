@@ -3,18 +3,31 @@ import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import type { ForgeConfig } from '@electron-forge/shared-types';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
+import { appleHandoffActivityType } from '@repo/contracts/product-identity';
 import { addAppResources } from './scripts/app-resources';
+import {
+  bundleId,
+  checkSignedApp,
+  minimumSystemVersion,
+} from './scripts/signed-app';
+import { argoSigning } from './scripts/signing';
+
+// `pnpm build:app` builds Argo.app; a plain `package` builds the main process for tests, unsigned.
+const buildingApp = process.env.ARGO_BUILD_APP === '1';
 
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
     // The bundle's name only: the app data folder follows package.json's productName, as in development.
     name: 'Argo',
+    appBundleId: bundleId,
+    // Throws here, before anything is built, when the keychain has no identity for the team.
+    ...(buildingApp && { osxSign: argoSigning() }),
     // The system opens `argo://` Screen links in this app; `app://app` stays internal.
     protocols: [{ name: 'Argo', schemes: ['argo'] }],
-    // Argo runs on macOS 15 and later, the oldest system with SF Symbols 6.0 (ADR-0029).
     extendInfo: {
-      LSMinimumSystemVersion: '15.0',
+      LSMinimumSystemVersion: minimumSystemVersion,
+      NSUserActivityTypes: [appleHandoffActivityType],
       // Asked the first time a Conversation listens.
       NSMicrophoneUsageDescription:
         'Argo listens through the microphone while you talk in a Conversation.',
@@ -22,10 +35,15 @@ const config: ForgeConfig = {
   },
   rebuildConfig: {},
   hooks: {
-    // `pnpm build:app` adds what Argo.app runs; a plain `package` builds the main process for tests.
+    // Adds what Argo.app runs, before it is signed.
     packageAfterCopy: async (_config, appPath): Promise<void> => {
-      if (process.env.ARGO_BUILD_APP === '1')
-        addAppResources(path.dirname(appPath));
+      if (buildingApp) addAppResources(path.dirname(appPath));
+    },
+    postPackage: async (_config, { outputPaths }): Promise<void> => {
+      if (!buildingApp) return;
+
+      for (const output of outputPaths)
+        checkSignedApp(path.join(output, 'Argo.app'));
     },
   },
   // Release packaging is out of scope for now, so the generated makers are removed.

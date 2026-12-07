@@ -14,7 +14,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { type Browser, chromium, type Page } from 'playwright';
-import { z } from 'zod';
 
 // `ARGO_APP_PATH` points the smoke test at an installed copy, such as /Applications/Argo.app.
 export const appBundle =
@@ -114,7 +113,7 @@ export const onlyEnvironment = (sandbox: Sandbox): NodeJS.ProcessEnv => ({
   ...sandbox.env,
 });
 
-// The mock keychain keeps an unsigned build from asking to read the person's Keychain.
+// The mock keychain keeps a run from asking to read the person's Keychain.
 const switches = ['--use-mock-keychain'];
 
 export interface RunningApp {
@@ -217,22 +216,3 @@ export const commandOf = (pid: number): string =>
   execFileSync('/bin/ps', ['-o', 'command=', '-p', String(pid)], {
     encoding: 'utf8',
   });
-
-const Plist = z.record(z.string(), z.json());
-
-export const infoPlist = (): z.infer<typeof Plist> =>
-  Plist.parse(
-    JSON.parse(
-      execFileSync(
-        '/usr/bin/plutil',
-        [
-          '-convert',
-          'json',
-          '-o',
-          '-',
-          path.join(appBundle, 'Contents/Info.plist'),
-        ],
-        { encoding: 'utf8' },
-      ),
-    ),
-  );
