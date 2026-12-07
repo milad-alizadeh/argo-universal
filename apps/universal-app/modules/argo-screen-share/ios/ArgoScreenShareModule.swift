@@ -1,0 +1,65 @@
+import ExpoModulesCore
+import ScreenCaptureKit
+
+/*
+ * A Screen share from the iPhone (ADR-0064, proposed): iOS 27 and later only, through ScreenCaptureKit and the
+ * system's own picker. Below 27 it reports itself unavailable, and the App offers no share.
+ */
+public final class ArgoScreenShareModule: Module {
+  private var share: AnyObject?
+
+  public func definition() -> ModuleDefinition {
+    Name("ArgoScreenShare")
+
+    Events("onStopped")
+
+    Function("isAvailable") { () -> Bool in
+      if #available(iOS 27.0, *) { return SCContentSharingPicker.shared.isAvailable }
+
+      return false
+    }
+
+    AsyncFunction("start") { (promise: Promise) in
+      guard #available(iOS 27.0, *) else {
+        promise.resolve(false)
+
+        return
+      }
+
+      // The system has one picker, so a running share stops before the next one is asked for.
+      self.stopShare()
+
+      let next = ScreenShare(onStopped: { [weak self] in
+        self?.share = nil
+        self?.sendEvent("onStopped")
+      })
+
+      self.share = next
+      next.start { [weak self] allowed in
+        if !allowed, self?.share === next { self?.share = nil }
+
+        promise.resolve(allowed)
+      }
+    }.runOnQueue(.main)
+
+    AsyncFunction("frame") { () -> String? in
+      guard #available(iOS 27.0, *) else { return nil }
+
+      return (self.share as? ScreenShare)?.frame()
+    }
+
+    Function("stop") {
+      self.stopShare()
+    }.runOnQueue(.main)
+
+    OnDestroy {
+      self.stopShare()
+    }
+  }
+
+  private func stopShare() {
+    if #available(iOS 27.0, *) { (share as? ScreenShare)?.stop() }
+
+    share = nil
+  }
+}

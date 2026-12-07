@@ -12,6 +12,7 @@ import {
 } from '../composer-configuration/configuration-values';
 import { ModeContents } from '../composer-configuration/mode-choices';
 import { usePendingChoices } from '../composer-configuration/use-pending-choices';
+import { screenShareChoice } from './composer-attach-choices';
 import { composerFieldControlSize } from './composer-control-sizes';
 import { slashCommandsChoice } from './composer-slash-commands-choice';
 import type { AttachLayout } from './composer-toolbar-types';
@@ -143,6 +144,7 @@ function ActionGroups({
           <Action title="Goal" run={props.onCreateGoal} close={close} />
         )}
       </FieldGroup.Section>
+      <ScreenShareSection layout={layout} close={close} />
     </FieldGroup>
   );
 }
@@ -163,6 +165,27 @@ function Action({
       disabled={!run}
       onPress={() => close(run)}
     />
+  );
+}
+
+// Where the Device can share its screen: the system asks each time a share starts, and the same row stops it.
+function ScreenShareSection({
+  layout,
+  close,
+}: Omit<ActionGroupsProps, 'permission'>): ReactElement | null {
+  const [choice] = screenShareChoice(layout.props);
+
+  if (!choice) return null;
+
+  return (
+    <FieldGroup.Section>
+      <FieldGroup.Link
+        title={choice.label}
+        leading={choice.icon}
+        action
+        onPress={() => close(choice.onPress)}
+      />
+    </FieldGroup.Section>
   );
 }
 

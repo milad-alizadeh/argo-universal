@@ -13,7 +13,8 @@
       "bundleIdentifier": "dev.argo.app",
       "infoPlist": {
         "NSSupportsLiveActivities": true,
-        "UIBackgroundModes": ["audio"],
+        "UIBackgroundModes": ["audio", "screen-capture"],
+        "NSScreenCaptureUsageDescription": "Argo shares your screen with the Session you chose, so its Agent can see it when it asks. Your Agent's provider receives each picture the Agent looks at.",
         "NSBonjourServices": ["_argo._tcp"],
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true,
