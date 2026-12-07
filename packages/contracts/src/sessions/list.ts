@@ -82,6 +82,18 @@ export const SessionInfo = z.strictObject({
 
 export type SessionInfo = z.infer<typeof SessionInfo>;
 
+/*
+ * What a Session's row shows, as a key two readings of it compare by: everything but `updatedAt`, which no list draws.
+ * A running Session's row is read again on each write to its Feed, which moves `updatedAt` about once a second while
+ * nothing shown has changed; the Server publishes, and the App draws, a row only when this key changes.
+ */
+export function listedSessionFacts({
+  updatedAt: _written,
+  ...facts
+}: SessionInfo): string {
+  return JSON.stringify(facts);
+}
+
 export const SessionListOutput = z.strictObject({
   sessions: z.array(SessionInfo),
   nextCursor: z.string().nullable(),
