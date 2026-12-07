@@ -40,7 +40,6 @@ describe('what is offered', () => {
     '/settings/notifications',
     '/settings/plugins',
     '/settings/plugins/github',
-    '/settings/plugins/sign-in/github?page=%2Fsign-in',
     '/settings/plugins/slots/session%2Frow',
     '/settings/projects',
     '/settings/projects/argo?projectId=p-1',
@@ -92,6 +91,8 @@ describe('what is offered', () => {
     '/pair',
     '/pair?invite=ticket',
     '/settings/servers/add',
+    // Opening it starts the Plugin, and a handed-off place only navigates.
+    '/settings/plugins/sign-in/github?page=%2Fsign-in',
     '/open/mac-id/settings',
     '/storybook',
     '/story-stack/a',

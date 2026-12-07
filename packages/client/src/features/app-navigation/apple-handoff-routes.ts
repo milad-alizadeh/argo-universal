@@ -23,7 +23,6 @@ export const appleHandoffRoutes = {
     '/settings/notifications',
     '/settings/plugins',
     '/settings/plugins/[id]',
-    '/settings/plugins/sign-in/[id]',
     '/settings/plugins/slots/[id]',
     '/settings/projects',
     '/settings/projects/[name]',
@@ -37,6 +36,8 @@ export const appleHandoffRoutes = {
     // Pairing, in and out of Settings: either can carry a Pairing Ticket.
     '/pair',
     '/settings/servers/add',
+    // Opening it starts the Plugin, and a handed-off place only navigates.
+    '/settings/plugins/sign-in/[id]',
     // A pushed Screen exists only in memory.
     '/screen/[id]',
     // Dev tools.
