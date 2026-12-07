@@ -19,6 +19,8 @@ type SimulatorSkin = NonNullable<
 
 type TouchResult = Awaited<ReturnType<SimulatorClient['tap']['mutate']>>;
 
+const showSimulatorButton = { name: 'Show Simulator' };
+
 const deviceName = 'Preview iPhone';
 
 const initial: SimulatorStatus = {
@@ -189,7 +191,7 @@ async function capture(page: Page, name: string): Promise<void> {
 }
 
 When('I show the Simulator', async ({ page }) => {
-  const show = page.getByRole('button', { name: 'Show Simulator' });
+  const show = page.getByRole('button', showSimulatorButton);
 
   await expect(show).toBeVisible();
   await show.click();
@@ -219,9 +221,7 @@ When(
   'I revisit {string} with the Simulator status held',
   async ({ page }, title: string) => {
     await page.goBack();
-    await expect(
-      page.getByRole('button', { name: 'Show Simulator' }),
-    ).toBeVisible();
+    await expect(page.getByRole('button', showSimulatorButton)).toBeVisible();
     await revisitWithStatusHeld(page, title);
   },
 );
@@ -229,9 +229,7 @@ When(
 When(
   'I reopen {string} from the Feed with Simulator status held',
   async ({ page }, title: string) => {
-    await expect(
-      page.getByRole('button', { name: 'Show Simulator' }),
-    ).toBeVisible();
+    await expect(page.getByRole('button', showSimulatorButton)).toBeVisible();
     await revisitWithStatusHeld(page, title);
   },
 );

@@ -37,12 +37,18 @@ function Opener({ held }: { held: SessionSimulator }): ReactElement {
   );
 }
 
+const showSimulator = { name: 'Show Simulator' };
+
+const stackDepthOne = 'stack depth 1';
+
+const takeControl = { name: 'Take control' };
+
 const personInControl = { ...agentDriving, control: 'person' } as const;
 
 type Props = { held: SessionSimulator };
 
 const meta = {
-  title: 'Tests/Screens/Sessions/Session/SimulatorScreen',
+  title: 'Tests/Screens/Sessions/Session/SimulatorScreenPage',
   parameters: { screenPreview: true },
   decorators: [withStack()],
   beforeEach: (): Promise<void> => settleLayout(390),
@@ -57,24 +63,18 @@ type Story = StoryObj<typeof meta>;
 // A push adds an entry above the Session page, and Back takes it away: no replace.
 export const PushesAnEntryAndBackPopsIt: Story = {
   play: async ({ canvas, userEvent }) => {
-    await expect(await canvas.findByText('stack depth 1')).toBeVisible();
+    await expect(await canvas.findByText(stackDepthOne)).toBeVisible();
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Show Simulator' }),
-    );
+    await userEvent.click(canvas.getByRole('button', showSimulator));
     await waitFor(() =>
-      expect(
-        canvas.getByRole('button', { name: 'Take control' }),
-      ).toBeVisible(),
+      expect(canvas.getByRole('button', takeControl)).toBeVisible(),
     );
     // The Session page is still in the stack under the Simulator.
     await expect(canvas.getByText('stack depth 2')).toBeInTheDocument();
 
     await userEvent.click(canvas.getByRole('link', { name: /back/i }));
-    await expect(await canvas.findByText('stack depth 1')).toBeVisible();
-    await expect(
-      canvas.getByRole('button', { name: 'Show Simulator' }),
-    ).toBeVisible();
+    await expect(await canvas.findByText(stackDepthOne)).toBeVisible();
+    await expect(canvas.getByRole('button', showSimulator)).toBeVisible();
   },
 };
 
@@ -82,9 +82,7 @@ export const PushesAnEntryAndBackPopsIt: Story = {
 export const BackHandsInputBackOnlyWhenThePersonHeldIt: Story = {
   args: { held: { ...simulator, status: personInControl } },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(
-      await canvas.findByRole('button', { name: 'Show Simulator' }),
-    );
+    await userEvent.click(await canvas.findByRole('button', showSimulator));
     await userEvent.click(await canvas.findByRole('link', { name: /back/i }));
     await waitFor(() => expect(args.held.onHandBack).toHaveBeenCalledTimes(1));
   },
@@ -92,11 +90,9 @@ export const BackHandsInputBackOnlyWhenThePersonHeldIt: Story = {
 
 export const BackLeavesAnAgentDrivenSimulatorAlone: Story = {
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(
-      await canvas.findByRole('button', { name: 'Show Simulator' }),
-    );
+    await userEvent.click(await canvas.findByRole('button', showSimulator));
     await userEvent.click(await canvas.findByRole('link', { name: /back/i }));
-    await expect(await canvas.findByText('stack depth 1')).toBeVisible();
+    await expect(await canvas.findByText(stackDepthOne)).toBeVisible();
     await expect(args.held.onHandBack).not.toHaveBeenCalled();
   },
 };

@@ -44,14 +44,14 @@ const meta = {
 
 export default meta;
 
+const takeControl = { name: 'Take control' };
+
 type Story = StoryObj<typeof meta>;
 
 export const TakesControlFromTheAgent: Story = {
   play: async ({ args, canvas, userEvent }) => {
-    await expect(
-      canvas.getByRole('button', { name: 'Take control' }),
-    ).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Take control' }));
+    await expect(canvas.getByRole('button', takeControl)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', takeControl));
     await expect(args.simulator.onTakeControl).toHaveBeenCalledTimes(1);
   },
 };
@@ -78,9 +78,7 @@ export const TypesIntoTheDeviceFromTheKeyboardField: Story = {
 export const OffersNoControlsWhileTheDeviceStarts: Story = {
   args: { simulator: { ...simulator, status: startingNative } },
   play: async ({ canvas }) => {
-    await expect(
-      canvas.queryByRole('button', { name: 'Take control' }),
-    ).toBeNull();
+    await expect(canvas.queryByRole('button', takeControl)).toBeNull();
     await expect(canvas.queryByRole('button', { name: 'Keyboard' })).toBeNull();
   },
 };
