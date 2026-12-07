@@ -87,6 +87,18 @@ Feature: Desktop pairing
     When I go Back in the desktop window
     Then the Feed shows "Plan the release" instead of "Check the Mac mini"
 
+  Scenario: Back still reaches the other Server's Session after the App returns from the background
+    Given a Session named "Plan the release"
+    And a second Server with a Session named "Check the Mac mini"
+    When I pair with the second Server from the desktop Servers page
+    And I show This computer's Sessions from its Server page
+    And I open the Session "Plan the release"
+    And I open the Session "Check the Mac mini" in the second Server's tab
+    And the App goes to the background and comes back
+    Then the Feed shows "Check the Mac mini" instead of "Plan the release"
+    When I go Back in the desktop window
+    Then the Feed shows "Plan the release" instead of "Check the Mac mini"
+
   Scenario: A connected Server tab shows attention while another tab is selected
     Given a second Server with an Unread Session named "Remote completion"
     When I pair with the second Server from the desktop Servers page

@@ -23,6 +23,12 @@ export const loadingEarlier = {
   loadingOlder: true,
 } satisfies FeedProps;
 
+// The Long Feed's Tool call groups on their own, so their headers stand one under another.
+export const toolCalls = {
+  ...feedArgs,
+  items: feedArgs.items.filter((item) => item.type === 'group'),
+} satisfies FeedProps;
+
 export const subagentActions = {
   ...feedArgs,
   items: [

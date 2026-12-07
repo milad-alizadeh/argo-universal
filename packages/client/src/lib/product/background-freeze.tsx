@@ -15,6 +15,10 @@ const inBackground = (): boolean => AppState.currentState === 'background';
  * nothing: the cache still takes every update, and one draw catches up when the App comes back. React Native Screens
  * freezes a blurred screen the same way. An inactive App, behind Control Center or a permission prompt, still shows and
  * keeps drawing.
+ *
+ * It goes around a page, never around a navigator: freezing hides the tree as Suspense does, which runs its layout
+ * effects' cleanup, and Expo Router unregisters a navigator in one. The App then lost its place and came back on the
+ * Sessions list.
  */
 export function BackgroundFreeze({
   children,

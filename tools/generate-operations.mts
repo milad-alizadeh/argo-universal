@@ -20,7 +20,7 @@ const routers = nouns
         const verb = id.split('.')[1];
         const procedure = procedureName({ tier, policy });
 
-        return `'${verb}': ${procedure}.input(operations['${id}'].params).output(operations['${id}'].result).${tier === 'read' ? 'query' : 'mutation'}(({ input, ctx }) => runner.run({ kind: 'app', id: '${id}', params: input, connectionSignal: ctx.connection.signal })),`;
+        return `'${verb}': ${procedure}.input(operations['${id}'].params).output(operations['${id}'].result).${tier === 'read' ? 'query' : 'mutation'}(({ input, ctx }) => runner.run({ kind: 'app', id: '${id}', params: input, connectionSignal: ctx.connection.signal, identity: ctx.identity })),`;
       })
       .join('\n');
 

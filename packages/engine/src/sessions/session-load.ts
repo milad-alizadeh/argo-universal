@@ -17,6 +17,7 @@ import type { WriterActorRef } from '../storage';
 import type { SessionContext } from './session-context';
 import type { SessionData, SessionInput } from './session-data';
 import { readSessionRow } from './session-record';
+import { SessionStarter } from './session-starter';
 
 const storedConfigValues = z.array(InitialConfigOption);
 
@@ -80,6 +81,8 @@ const storedValues = (row: SessionRecord): StoredValues => ({
   projectId: row.projectId,
   agent: row.agent,
   checkout: { path: row.checkoutPath, branch: row.checkoutBranch },
+  // A stored value Argo no longer understands says nothing, rather than failing the opening.
+  startedFrom: SessionStarter.safeParse(row.startedFrom).data ?? null,
   configValues: storedConfigValues.parse(row.configValues),
   heldConfig: storedConfigValues.parse(row.heldConfig),
   epoch: row.epoch,

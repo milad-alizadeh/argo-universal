@@ -35,6 +35,7 @@ const dataForCheckout = (
   agent: input.agent,
   vendorSessionId: null,
   checkout,
+  startedFrom: input.startedFrom ?? null,
   configValues: input.configOptions,
   heldConfig: [],
   activityAt: Date.now(),
@@ -171,6 +172,7 @@ export function toSessionInsert(
       titleSource: 'prompt',
       startedBySessionId: input.startedBySessionId ?? null,
       remoteStarterSessionId: input.remoteStarterSessionId ?? null,
+      startedFrom: input.startedFrom ?? null,
     },
     // An independent Schedule has its own saved Checkout choice.
     checkoutChoice:

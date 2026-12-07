@@ -103,7 +103,10 @@ export {
   userOrigin,
   type NativeStart,
   type NativeStartRequest,
+  type SessionOrigin,
 } from './prompt-sender';
+
+export { type StartingDevice } from './session-starter';
 
 export { OpenSessions } from './open-sessions';
 

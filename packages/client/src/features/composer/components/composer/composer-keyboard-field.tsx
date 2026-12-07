@@ -23,7 +23,7 @@ interface ComposerKeyboardFieldProps {
 const inputInset = 14;
 
 // iOS sets a line's text low in its line box, so its field sits 2 points higher to centre the text on the controls.
-const textInset = Platform.OS === 'ios' ? 'pt-1 pb-3' : 'py-2';
+const textInset = Platform.OS === 'ios' ? 'pt-1.5 pb-2.5' : 'py-2';
 
 // The editor stays mounted. Its side insets make space for the controls at rest, and keyboard progress opens a row below it.
 export function ComposerKeyboardField(

@@ -1,4 +1,10 @@
-export { readSystemInfo, type SystemDeps } from './info';
+export {
+  readSystemInfo,
+  serverDeviceFacts,
+  serverPlatform,
+  type ServerDeviceFacts,
+  type SystemDeps,
+} from './info';
 
 export { createSystemRouter } from './router';
 

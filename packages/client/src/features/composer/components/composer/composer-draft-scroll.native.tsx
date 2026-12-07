@@ -25,6 +25,8 @@ export function ComposerDraftScroll(
   return (
     <Animated.ScrollView
       {...caret}
+      // iOS bounces a vertical ScrollView even when nothing overflows, which drags the plus, field and controls.
+      alwaysBounceVertical={false}
       className={cn('min-h-0 grow-0 shrink', props.followsCaret && 'max-h-72')}
       keyboardShouldPersistTaps="handled"
       nestedScrollEnabled

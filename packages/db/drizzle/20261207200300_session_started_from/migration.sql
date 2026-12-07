@@ -1,0 +1,1 @@
+ALTER TABLE `session` ADD `started_from` text;

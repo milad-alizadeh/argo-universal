@@ -11,7 +11,9 @@ import {
   schedulePreviewValue,
   scheduleTitle,
   type SessionRuns,
+  type SessionSimulator,
   showMoreLabel,
+  simulatorRowMark,
   subagentIsWorking,
 } from '#features/sessions';
 import { agentsFacts } from './sections/agents-facts';
@@ -19,6 +21,12 @@ import { changesFacts } from './sections/changes-facts';
 import { createRunFileLabel } from './sections/runs-section';
 import { schedulesSection } from './sections/schedules-section';
 import { shellsFacts } from './sections/shells-facts';
+import {
+  openSimulator,
+  openSimulators,
+  simulatorsCardTitle,
+  workbenchSimulatorsKey,
+} from './sections/simulator-section';
 import type { SessionInspectorContent } from './session-inspector-content';
 import { runTabKey, shellTabKey } from './session-terminal-keys';
 import {
@@ -59,6 +67,7 @@ export function workbenchGroups(
     agentsGroup(content, onVisit),
     tasksGroup(content, onVisit),
     ...runsGroup(content.runs, onOpenTerminal),
+    ...simulatorsGroup(content.simulator),
     ...schedulesGroup(content),
     ...(content.pluginCards ?? []).map(pluginGroup),
   ];
@@ -220,6 +229,28 @@ function runsGroup(
   ];
 
   return [{ key: workbenchRunsKey, title: 'Runs', rows }];
+}
+
+// Each Simulator open for the Session opens the phone's Simulator view, as the header's Simulator button does.
+function simulatorsGroup(
+  simulator: SessionSimulator | undefined,
+): WorkbenchGroup[] {
+  const open = openSimulators(simulator);
+
+  if (!open) return [];
+
+  return [
+    {
+      key: workbenchSimulatorsKey,
+      title: simulatorsCardTitle,
+      rows: open.rows.map((row) => ({
+        key: `simulator:${row.udid}`,
+        label: row.title,
+        leadingMark: simulatorRowMark(row),
+        navigate: () => openSimulator(open, row.udid),
+      })),
+    },
+  ];
 }
 
 type Schedules = NonNullable<SessionInspectorContent['schedules']>;

@@ -15,6 +15,7 @@ import type { SessionPluginCard } from './sections/plugin-card-section';
 import { detachableIssuesBar } from './session-detail-view-bar.mocks';
 import type { SessionInspectorContent } from './session-inspector-content';
 import { runActions } from './session-run-inspector-fixtures';
+import { leasedSimulator } from './session-simulator-fixtures';
 
 const noop = (): void => {};
 
@@ -104,4 +105,10 @@ export const populated: SessionInspectorContent = {
 export const populatedSheet = {
   content: { ...populated, pluginCards: undefined },
   bar: detachableIssuesBar,
+};
+
+// The phone's Workbench with the Checkout's Simulator open, listed after the Runs.
+export const simulatorSheet = {
+  ...populatedSheet,
+  content: { ...populatedSheet.content, simulator: leasedSimulator },
 };
