@@ -69,8 +69,24 @@ function addIntent(config) {
   });
 
   config.modResults.addFramework('AppIntents.framework', { target: app.uuid });
+  keepCodeInTheApp(config.modResults, app.target);
 
   return config;
+}
+
+/*
+ * A Debug build moves the App's code into `Argo.debug.dylib` for Xcode Previews, which leaves the App Shortcut's
+ * provider out of the App's own executable, and iOS then lists no App Shortcut. Argo uses no Previews.
+ */
+function keepCodeInTheApp(project, target) {
+  const configurations =
+    configPlugins.IOSConfig.XcodeUtils.getBuildConfigurationsForListId(
+      project,
+      target.buildConfigurationList,
+    );
+
+  for (const [, { buildSettings }] of configurations)
+    buildSettings.ENABLE_DEBUG_DYLIB = 'NO';
 }
 
 export default function withAppShortcuts(config) {
