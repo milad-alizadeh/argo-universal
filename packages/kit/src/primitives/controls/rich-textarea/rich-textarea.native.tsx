@@ -40,12 +40,15 @@ function useFieldMaxHeight(props: RichTextareaProps): number | undefined {
 
   return props.scrollWithParent || lineHeight === undefined
     ? undefined
-    : maximumVisibleLines * lineHeight * Math.max(1, fontScale);
+    : (props.maxLines ?? maximumVisibleLines) *
+        lineHeight *
+        Math.max(1, fontScale);
 }
 
 // What the text field takes: the drawing's own props stay out of it.
 const textFieldProps = ({
   scrollWithParent: _scrollWithParent,
+  maxLines: _maxLines,
   onSubmit: _onSubmit,
   onModifiedSubmit: _onModifiedSubmit,
   disabled: _disabled,
@@ -82,6 +85,12 @@ const fieldClassName = (props: RichTextareaProps): string =>
     props.disabled === true && 'opacity-50',
   );
 
+// The placeholder's own colour, for the line drawn over the field.
+const hintColor =
+  Platform.OS === 'ios'
+    ? 'text-placeholder/85!'
+    : 'text-muted-foreground/70! dark:text-muted-foreground!';
+
 const fieldLook = {
   multiline: true,
   textAlignVertical: 'top',
@@ -111,6 +120,14 @@ function PlainField({
 
   const plain = usePlainFieldProps(props);
 
+  /*
+   * A one-line field draws its placeholder on one line, cut short at its end: the text area would wrap it and grow.
+   * The text area keeps it, see-through, so a screen reader still hears it.
+   */
+  const hint =
+    suggestion ??
+    (props.maxLines === 1 && !props.value ? plain.placeholder : undefined);
+
   return (
     <View className="relative">
       <TextInput
@@ -118,23 +135,25 @@ function PlainField({
         {...plain}
         {...fieldProps}
         placeholder={suggestion ? undefined : plain.placeholder}
+        placeholderTextColorClassName={
+          hint && !suggestion
+            ? 'accent-transparent'
+            : plain.placeholderTextColorClassName
+        }
       />
-      {suggestion && (
+      {hint && (
         <View
           pointerEvents="none"
           accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
           className="absolute inset-0 justify-center"
         >
           <Text
             numberOfLines={1}
             ellipsizeMode="tail"
-            className={cn(
-              plainFieldClassName,
-              props.fieldClassName,
-              'text-placeholder/85!',
-            )}
+            className={cn(plainFieldClassName, props.fieldClassName, hintColor)}
           >
-            {suggestion}
+            {hint}
           </Text>
         </View>
       )}

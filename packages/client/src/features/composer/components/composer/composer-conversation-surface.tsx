@@ -32,6 +32,7 @@ import {
 } from './composer-control-sizes';
 import { ComposerCallPointer } from './composer-conversation-pointer';
 import { ComposerDraftScroll } from './composer-draft-scroll';
+import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
 import { ComposerKeyboardField } from './composer-keyboard-field';
 import { sendButtonAction } from './composer-primary-action';
@@ -182,6 +183,8 @@ function ConversationField(props: DraftProps): JSX.Element {
 function ConversationDraft(props: DraftProps): JSX.Element {
   const { platform, layout, field, primaryInField } = props;
   const hasAttachments = layout.props.draft.attachments.length > 0;
+  // A call open here holds the field to one row, whatever is written and whatever the keyboard does.
+  const holdsOneRow = conversationIsOpenHere(layout.props.conversation);
 
   // Measured while empty, at one line: the call's buttons take its height.
   const measure =
@@ -194,7 +197,7 @@ function ConversationDraft(props: DraftProps): JSX.Element {
       <ComposerAttachments {...layout} />
       <ComposerKeyboardField
         rowHeight={geometry[platform].call}
-        expandsWithKeyboard={!callStandsBesideField(layout.props)}
+        expandsWithKeyboard={!holdsOneRow}
         onFieldLayout={measure}
         leading={
           layout.props.queueEdit ? (
@@ -209,6 +212,7 @@ function ConversationDraft(props: DraftProps): JSX.Element {
           {...field}
           hideNativeText={platform === 'android' && !primaryInField}
           scrollWithParent={hasAttachments}
+          maxLines={holdsOneRow ? 1 : undefined}
         />
       </ComposerKeyboardField>
     </ComposerDraftScroll>

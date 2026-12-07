@@ -12,7 +12,7 @@ import Animated from 'react-native-reanimated';
 
 interface ComposerKeyboardFieldProps {
   rowHeight: number;
-  // False while a call is open here: the field then holds its resting layout whatever the keyboard does.
+  // False while a call is open here: the field then holds its resting row whatever the keyboard does.
   expandsWithKeyboard: boolean;
   leading: ReactNode;
   trailing: ReactNode;

@@ -50,6 +50,8 @@ export interface RichTextareaProps {
   onResourcesChange?: (resources: readonly SuggestionResource[]) => void;
   // Padding for the field itself, so a press anywhere in its padded area focuses the editor.
   fieldClassName?: string;
+  // How many lines the field shows before it scrolls: six on a phone and ten on the web unless set. One keeps the placeholder on one line too.
+  maxLines?: number;
   // Let the parent scroll the field together with adjacent content.
   scrollWithParent?: boolean;
   // Focus the field when it mounts; the web editor only, as a phone keyboard should not open unasked.
