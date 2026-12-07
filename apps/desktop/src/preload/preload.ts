@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 
-import type { AppleHandoffUserInfo, DesktopBridge } from '@repo/contracts';
+import type { DesktopBridge } from '@repo/contracts';
 import type { ScreenCaptureAnswer } from '@repo/contracts/operations';
 import type {
   ChartPreviewAnswer,
@@ -12,6 +12,7 @@ import { productCompatibility } from '@repo/contracts/product-identity';
  * https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
  */
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
+import { appleHandoffBridge } from './apple-handoff';
 import { pairingChannel } from './pairing-channel';
 
 // Page zoom resizes the CSS viewport, while native traffic lights keep their size.
@@ -79,16 +80,6 @@ ipcRenderer.on('links:open', (_event, link: string): void => {
   for (const listener of linkListeners) listener(link);
 });
 
-// Main sends each place Apple Handoff continues here; the first listener tells main the page can take the ones held.
-const continuedListeners = new Set<(userInfo: AppleHandoffUserInfo) => void>();
-
-ipcRenderer.on(
-  'apple-handoff:continue',
-  (_event, userInfo: AppleHandoffUserInfo): void => {
-    for (const listener of continuedListeners) listener(userInfo);
-  },
-);
-
 // ADR-0002 permits native sharing of text and URLs alongside window controls and system symbols.
 const desktopBridge = {
   serverUrl,
@@ -139,18 +130,7 @@ const desktopBridge = {
     },
   },
   appleHandoff:
-    process.platform === 'darwin'
-      ? {
-          onContinue: (listener): (() => void) => {
-            continuedListeners.add(listener);
-            ipcRenderer.send('apple-handoff:ready');
-
-            return (): void => {
-              continuedListeners.delete(listener);
-            };
-          },
-        }
-      : undefined,
+    process.platform === 'darwin' ? appleHandoffBridge(ipcRenderer) : undefined,
   chartPreview: {
     capture: (draft: ChartPreviewDraft): Promise<ChartPreviewAnswer> =>
       ipcRenderer.invoke('chart:preview', draft),

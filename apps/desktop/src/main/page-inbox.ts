@@ -1,3 +1,5 @@
+import { isTrustedWindow } from './trusted-window';
+
 /*
  * What the system handed this app for its page. It waits until the window's page is listening, so a cold start
  * loses nothing.
@@ -30,7 +32,7 @@ interface Navigation {
   isSameDocument: boolean;
 }
 
-interface Page {
+export interface Page {
   on(
     event: 'did-start-navigation',
     listener: (navigation: Navigation) => void,
@@ -47,4 +49,25 @@ export function followPage(
     if (isMainFrame && !isSameDocument) inbox.stopListening();
   });
   page.on('destroyed', (): void => inbox.stopListening());
+}
+
+// The two things the system tells the main process about the App's pages.
+export interface PageEvents {
+  onMessage(
+    channel: string,
+    listener: (event: Parameters<typeof isTrustedWindow>[0]) => void,
+  ): void;
+  onPageCreated(listener: (page: Page) => void): void;
+}
+
+// The App's own page asks on `ready` once it listens, and a reload stops it until it asks again.
+export function listenWhenPageAsks(
+  events: PageEvents,
+  inbox: Pick<PageInbox<never>, 'listen' | 'stopListening'>,
+  { ready, windowOrigin }: { ready: string; windowOrigin: string },
+): void {
+  events.onMessage(ready, (event): void => {
+    if (isTrustedWindow(event, windowOrigin)) inbox.listen();
+  });
+  events.onPageCreated((page): void => followPage(page, inbox));
 }

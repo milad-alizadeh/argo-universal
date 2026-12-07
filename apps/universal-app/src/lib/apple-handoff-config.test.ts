@@ -1,3 +1,4 @@
+import { appleHandoffActivityType } from '@repo/client/apple-handoff-routes';
 import type { ExpoConfig } from 'expo/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import appConfig from '../../app.config';
@@ -29,7 +30,7 @@ describe('the iOS App and Apple Handoff', () => {
       vi.stubEnv('APP_VARIANT', variant);
 
       expect(infoPlist()).toMatchObject({
-        NSUserActivityTypes: ['dev.argo.app.place'],
+        NSUserActivityTypes: [appleHandoffActivityType],
       });
     },
   );

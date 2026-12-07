@@ -45,3 +45,6 @@ export const appleHandoffRoutes = {
     '/storybook',
   ],
 } as const;
+
+// The App declares this type in its config and may not import Contracts itself.
+export { appleHandoffActivityType } from '@repo/contracts/product-identity';

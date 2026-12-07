@@ -39,6 +39,7 @@ public final class ArgoAppleHandoffModule: Module {
     current.userInfo = userInfo
     current.becomeCurrent()
     activity = current
-    logger.debug("Offering \(current.activityType, privacy: .public) \(String(describing: userInfo), privacy: .public)")
+    // The place names a Server and what is on it, so it stays private in the log.
+    logger.debug("Offering \(current.activityType, privacy: .public) \(String(describing: userInfo), privacy: .private)")
   }
 }

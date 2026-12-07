@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import { externalScheme, LinkInbox, screenLinkIn } from './external-links';
-import { listenWhenPageAsks, sendToWindow } from './handle-page-inbox';
+import { pageEvents, sendToWindow } from './handle-page-inbox';
+import { listenWhenPageAsks } from './page-inbox';
 
 export interface ExternalLinksHost {
   // Makes this app the one the system opens `argo://` links in.
@@ -47,7 +48,10 @@ export function handleExternalLinks(
   // Packaged builds own the scheme; a development run would register the bare Electron binary.
   if (ownsScheme) app.setAsDefaultProtocolClient(externalScheme);
 
-  listenWhenPageAsks(inbox, 'links:ready', windowOrigin);
+  listenWhenPageAsks(pageEvents, inbox, {
+    ready: 'links:ready',
+    windowOrigin,
+  });
 
   handleOpenUrl(receive);
 
