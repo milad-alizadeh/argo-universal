@@ -13,7 +13,7 @@ export function popScreen(path: string[]): string[] {
 /*
  * Where an open sheet's pages stand. Its first page closes the sheet and only a page pushed over it goes
  * back, so a page pushed while the sheet opens, as a Feed row opening an Agent's Feed does, is the page
- * it opens on: nothing was below it to go back to (owner, 2026-12-07).
+ * it opens on: nothing was below it to go back to (ADR-0077).
  */
 export interface SheetPages {
   // The pages pushed over the first, in order.
@@ -27,8 +27,11 @@ export interface SheetPages {
 export const openingPages: SheetPages = { path: [], opening: true };
 
 export function pushPage(pages: SheetPages, name: string): SheetPages {
-  if (pages.opening && pages.path.length === 0)
+  if (pages.opening && pages.first === undefined)
     return { ...pages, first: name };
+
+  // The page the sheet opened on is already shown, so pushing it again leaves the sheet as it is.
+  if (pages.path.length === 0 && name === pages.first) return pages;
 
   return { ...pages, path: pushScreen(pages.path, name) };
 }
@@ -37,16 +40,22 @@ export function settledPages(pages: SheetPages): SheetPages {
   return pages.opening ? { ...pages, opening: false } : pages;
 }
 
-// The sheet's pages with the one it opened on first, so every platform draws it as the root, with Close.
+/*
+ * The sheet's pages with the one it opened on in the root's place, so every platform draws it as the root,
+ * with Close. The root is never shown, but its content may be what pushed the page and keeps it up to date,
+ * so `carry` folds the root into the opened page, which keeps it mounted out of sight.
+ */
 export function pagesFromFirst(
   pages: SheetScreenEntry[],
   first: string | undefined,
+  carry: (opened: SheetScreenEntry, root: SheetScreenEntry) => SheetScreenEntry,
 ): SheetScreenEntry[] {
-  const opened = pages.find((page) => page.name === first);
+  const [root, ...rest] = pages;
+  const opened = rest.find((page) => page.name === first);
 
-  if (!opened || opened === pages[0]) return pages;
+  if (!root || !opened) return pages;
 
-  return [opened, ...pages.filter((page) => page !== opened)];
+  return [carry(opened, root), ...rest.filter((page) => page !== opened)];
 }
 
 export interface SheetReports {

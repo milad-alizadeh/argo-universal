@@ -65,20 +65,20 @@ export function pushDestination(
 // Back, swipe-back and dismissal complete each visited field once, the page the sheet opened on among them.
 export function useScreenExits(
   open: boolean,
-  path: string[],
+  visited: string[],
   pages: SheetScreenEntry[],
-  first?: string,
 ): void {
   const previous = useRef<SheetScreenEntry[]>([]);
 
   useLayoutEffect(() => {
-    const visited = first === undefined ? path : [first, ...path];
     const active = open
       ? pages.filter((page) => visited.includes(page.name))
       : [];
+
     reportExits(previous.current, active);
+
     previous.current = active;
-  }, [open, path, pages, first]);
+  }, [open, visited, pages]);
   useLayoutEffect(() => (): void => reportExits(previous.current, []), []);
 }
 

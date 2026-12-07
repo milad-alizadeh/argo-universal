@@ -60,7 +60,12 @@ describe('sheet pages', () => {
   });
 });
 
-const page = (name: string): SheetScreenEntry => ({ name, content: null });
+const page = (name: string): SheetScreenEntry => ({ name, content: name });
+
+const carry = (
+  opened: SheetScreenEntry,
+  root: SheetScreenEntry,
+): SheetScreenEntry => ({ ...opened, content: [opened.content, root.content] });
 
 describe('the page a sheet opens on', () => {
   it('opens on a page pushed while it opens, with nothing below it', () => {
@@ -82,12 +87,23 @@ describe('the page a sheet opens on', () => {
     expect(pushed.first).toBeUndefined();
   });
 
-  it('leads with the page it opened on', () => {
-    const pages = [page('agents'), page('feed')];
-    expect(pagesFromFirst(pages, 'feed').map(({ name }) => name)).toEqual([
-      'feed',
-      'agents',
+  it('leaves the page it opened on in place when it is pushed again', () => {
+    const opened = settledPages(pushPage(openingPages, 'feed'));
+    expect(pushPage(opened, 'feed')).toBe(opened);
+  });
+
+  it('pushes a second page over the first while it opens', () => {
+    const pushed = pushPage(pushPage(openingPages, 'feed'), 'details');
+    expect(pushed.first).toBe('feed');
+    expect(pushed.path).toEqual(['details']);
+  });
+
+  it('draws the page it opened on in the root place, carrying the root', () => {
+    const pages = [page('agents'), page('feed'), page('details')];
+    expect(pagesFromFirst(pages, 'feed', carry)).toEqual([
+      { name: 'feed', content: ['feed', 'agents'] },
+      page('details'),
     ]);
-    expect(pagesFromFirst(pages, undefined)).toBe(pages);
+    expect(pagesFromFirst(pages, undefined, carry)).toBe(pages);
   });
 });

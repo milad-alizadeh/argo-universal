@@ -11,6 +11,8 @@ const ignore = (): void => {};
 
 const detailsScreen = { name: 'Details' };
 
+const showDetails = { name: 'Show details' };
+
 // Content that draws its own header, such as the Inspector's, pushing a page of its own.
 function PushesDetails(): ReactElement {
   const sheet = useSheet();
@@ -81,7 +83,7 @@ export const UntitledRootPushesAScreen: Story = {
     await settleLayout('phone');
     await screen.findByRole('dialog', { name: 'Inspector' });
     await expect(screen.queryByRole('heading')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Show details' }));
+    await userEvent.click(screen.getByRole('button', showDetails));
     await expect(
       await screen.findByRole('heading', detailsScreen),
     ).toBeVisible();
@@ -89,9 +91,7 @@ export const UntitledRootPushesAScreen: Story = {
     await waitFor(() =>
       expect(screen.queryByRole('heading', detailsScreen)).toBeNull(),
     );
-    await expect(
-      screen.getByRole('button', { name: 'Show details' }),
-    ).toBeVisible();
+    await expect(screen.getByRole('button', showDetails)).toBeVisible();
   },
 };
 
@@ -106,7 +106,7 @@ export const OpensOnAPushedScreen: Story = {
     ).toBeVisible();
     await expect(screen.getByRole('button', { name: 'Close' })).toBeVisible();
     await expect(screen.queryByRole('button', { name: /^Back/ })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Show details' }));
+    await userEvent.click(screen.getByRole('button', showDetails));
     await expect(
       await screen.findByRole('heading', detailsScreen),
     ).toBeVisible();

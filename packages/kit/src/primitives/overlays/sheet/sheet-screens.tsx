@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
+import { View } from 'react-native';
 import { ListItem } from '../../lists/list-item/list-item';
 import {
   pushDestination,
@@ -17,7 +18,7 @@ import {
   updateDestination,
   useScreenExits,
 } from './sheet-destinations';
-import { usePresentation } from './sheet-presentation';
+import { usePresentation, type Presentation } from './sheet-presentation';
 import type {
   SheetLinkProps,
   SheetNavigation,
@@ -136,6 +137,33 @@ export function useSheetOpened(
   }, [opening, opened]);
 }
 
+// The pages the person has seen: the one the sheet opened on, when it was pushed, and those pushed over it.
+function useVisited({
+  path,
+  first,
+}: Pick<Presentation, 'path' | 'first'>): string[] {
+  return useMemo(
+    () => (first === undefined ? path : [first, ...path]),
+    [path, first],
+  );
+}
+
+// The root's content stays mounted, unseen and unread, inside the page the sheet opened on in its place.
+const carryRoot = (
+  opened: SheetScreenEntry,
+  root: SheetScreenEntry,
+): SheetScreenEntry => ({
+  ...opened,
+  content: (
+    <>
+      {opened.content}
+      <View className="hidden" aria-hidden>
+        {root.content}
+      </View>
+    </>
+  ),
+});
+
 export function useSheetStack(props: SheetProps): SheetStack {
   const latest = useLatest(props);
   const presentation = usePresentation(props.open, latest);
@@ -148,11 +176,14 @@ export function useSheetStack(props: SheetProps): SheetStack {
   });
 
   const declared = sheetScreens(props.children);
+
   const pages = pagesFromFirst(
     [...declared, ...presentation.destinations],
     presentation.first,
+    carryRoot,
   );
-  useScreenExits(props.open, presentation.path, pages, presentation.first);
+
+  useScreenExits(props.open, useVisited(presentation), pages);
 
   return {
     path: presentation.path,
