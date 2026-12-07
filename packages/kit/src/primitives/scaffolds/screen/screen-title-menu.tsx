@@ -16,6 +16,8 @@ interface TitleMenuProps {
   groups: ActionGroup[];
   inlineToolbar?: boolean;
   role?: TitleRole;
+  // A native header's room for the title, past which its name ends in an ellipsis rather than pushing the bar's items.
+  maxWidth?: number;
 }
 
 /*
@@ -27,7 +29,7 @@ interface TitleMenuProps {
  */
 export function TitleMenu(props: TitleMenuProps): ReactElement {
   return (
-    <View {...headingOf(props.level)}>
+    <View {...headingOf(props.level)} style={{ maxWidth: props.maxWidth }}>
       <ActionMenu
         groups={props.groups}
         label={props.title}

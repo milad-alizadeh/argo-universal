@@ -1,7 +1,7 @@
 // Android keeps the stock Toolbar and search; its primary Action is the Material FAB (page-accessory).
 import { type NativeStackNavigationOptions, Stack } from 'expo-router';
 import type { ReactElement } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import {
   isSubmenu,
   type ActionGroup,
@@ -20,6 +20,7 @@ import { useScreenMenu } from './screen-menu-context';
 import type { PageOptions, ScreenHeaderInput } from './screen-props';
 import { ScreenSearchBar } from './screen-search-bar.android';
 import { TitleMenu } from './screen-title-menu';
+import { toolbarTitleWidth, trailingItemCount } from './screen-title-width';
 
 export const screenTitleOptions = { headerTitleAlign: 'left' } as const;
 
@@ -58,16 +59,19 @@ function ToolbarTitle(props: { children?: string }): ReactElement {
 type TitleDrawing = (props: { children?: string }) => ReactElement;
 
 // A title with a menu is the menu's button, opening the stock DropdownMenu below it, as the header's own menus do.
-function titleOf(groups: ActionGroup[]): TitleDrawing {
+function titleOf(groups: ActionGroup[], trailing: number): TitleDrawing {
   if (!groups.length) return ToolbarTitle;
 
   return function ToolbarTitleMenu(props) {
+    const { width } = useWindowDimensions();
+
     return (
       <TitleMenu
         title={props.children ?? ''}
         level={1}
         groups={groups}
         inlineToolbar
+        maxWidth={toolbarTitleWidth('android', width, trailing)}
       />
     );
   };
@@ -80,7 +84,10 @@ const toolbarOptions = (
   headerRight: () => (
     <ToolbarActions header={props.headers.native} options={props.pageOptions} />
   ),
-  headerTitle: titleOf(props.titleGroups),
+  headerTitle: titleOf(
+    props.titleGroups,
+    trailingItemCount(props.headers.native, props.pageOptions, false),
+  ),
   ...leading,
 });
 

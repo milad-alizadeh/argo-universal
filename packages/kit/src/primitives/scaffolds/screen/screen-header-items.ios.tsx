@@ -1,6 +1,7 @@
 // iOS draws the Screen's Actions as UIKit bar items and its search as the stock search bar.
 import { Stack } from 'expo-router';
 import { type ReactElement, use } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { useNativeTheme } from '#kit/native-theme';
 import { iconSymbols } from '#kit/symbols/icon-names';
 import type { ActionGroup, ScreenHeader } from '#primitives/actions/action';
@@ -10,6 +11,7 @@ import { toolbarOptionsButton } from './screen-options-item.ios';
 import type { PageOptions, ScreenHeaderInput } from './screen-props';
 import { ScreenSearchBar } from './screen-search-bar.ios';
 import { TitleMenu } from './screen-title-menu';
+import { toolbarTitleWidth, trailingItemCount } from './screen-title-width';
 import {
   overflowMenu,
   toolbarButton,
@@ -31,7 +33,11 @@ export function ScreenHeaderItems(
 
   return (
     <>
-      <TitleItem title={props.title} groups={props.titleGroups} />
+      <TitleItem
+        title={props.title}
+        groups={props.titleGroups}
+        trailing={trailingItemCount(header, props.pageOptions, true)}
+      />
       <MenuItem />
       <HeaderItems header={header} options={props.pageOptions} />
       {props.search ? <ScreenSearchBar {...props} /> : null}
@@ -39,17 +45,27 @@ export function ScreenHeaderItems(
   );
 }
 
-type TitleProps = { title?: string; groups: ActionGroup[] };
+type TitleProps = { title?: string; groups: ActionGroup[]; trailing: number };
 
 type TitleDrawing = (() => ReactElement) | undefined;
 
 // A title with a menu is the menu's button; with none, the bar draws its own title, so a menu set before goes.
-function titleDrawing({ title, groups }: TitleProps): TitleDrawing {
+function titleDrawing({ title, groups, trailing }: TitleProps): TitleDrawing {
   if (!title || !groups.length) return undefined;
 
   return function TitleMenuDrawing() {
+    const { width } = useWindowDimensions();
+
     // Match the inline UIKit title and keep enlarged text within the toolbar.
-    return <TitleMenu title={title} level={1} groups={groups} inlineToolbar />;
+    return (
+      <TitleMenu
+        title={title}
+        level={1}
+        groups={groups}
+        inlineToolbar
+        maxWidth={toolbarTitleWidth('ios', width, trailing)}
+      />
+    );
   };
 }
 
