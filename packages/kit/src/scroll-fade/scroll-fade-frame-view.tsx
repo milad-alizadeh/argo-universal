@@ -26,14 +26,13 @@ import {
   type ScrollFadeTracking,
   edgeInset,
   edgeMode,
-  fadeEdgesFor,
   isStartEdge,
   scrollFadeRamp,
 } from './scroll-fade-options';
 
 export interface ScrollFadeFrameProps extends Omit<ScrollFadeOptions, 'depth'> {
   depth: Required<PerEdge<number>>;
-  // Its scroll view scrolls sideways, so its leading and trailing edges fade rather than its top and bottom.
+  // Its scroll view scrolls sideways, so nothing fades: only a vertical one does.
   horizontal?: boolean;
   // From useScrollFadeTracking, also wired to the scroll view.
   tracking: ScrollFadeTracking;
@@ -109,26 +108,35 @@ function EdgeFade({
 
 // The frame's length along the scroll's axis.
 const measureViewport =
-  (metrics: ScrollFadeMetrics | undefined, horizontal: boolean | undefined) =>
+  (metrics: ScrollFadeMetrics | undefined) =>
   ({ nativeEvent: { layout } }: LayoutChangeEvent): void =>
-    metrics?.viewport.set(horizontal ? layout.width : layout.height);
+    metrics?.viewport.set(layout.height);
+
+const fadedEdges = ['top', 'bottom'] as const;
 
 function EdgeFades({
   metrics,
   options,
 }: Omit<EdgeFadeProps, 'edge'>): React.JSX.Element[] {
-  return fadeEdgesFor(options.horizontal).map((edge) => (
+  return fadedEdges.map((edge) => (
     <EdgeFade key={edge} edge={edge} metrics={metrics} options={options} />
   ));
 }
 
-// Around a scroll view: native draws a gradient in the surface colour over each edge that fades.
+// Around a scroll view: native draws a gradient in the surface colour over each edge that fades. A horizontal one fades nothing.
 export function ScrollFadeFrame(
   props: ScrollFadeFrameProps,
 ): React.JSX.Element {
   const { tracking, className, style, children, ...options } = props;
-  const onLayout = measureViewport(tracking.metrics, options.horizontal);
+  const onLayout = measureViewport(tracking.metrics);
   const frameClassName = cn('relative', className);
+
+  if (options.horizontal)
+    return (
+      <View className={frameClassName} style={style}>
+        <OfferColumn>{children}</OfferColumn>
+      </View>
+    );
 
   return (
     <View className={frameClassName} style={style} onLayout={onLayout}>

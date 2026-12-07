@@ -18,7 +18,6 @@ export function TableOverflow(props: GridProps): ReactElement {
   return (
     <ScrollFadeView
       horizontal
-      surfaceClassName="bg-card"
       className="w-full"
       contentContainerStyle={{ width: '100%', minWidth }}
     >

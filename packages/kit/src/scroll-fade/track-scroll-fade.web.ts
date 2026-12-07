@@ -3,7 +3,6 @@ import {
   type ScrollFadeEdgeName,
   type ScrollFadeOptions,
   edgeMode,
-  fadeEdgesFor,
   scrollFadeRamp,
 } from './scroll-fade-options';
 
@@ -12,18 +11,8 @@ interface TrackedEdges {
   end?: ScrollFadeEdgeName;
 }
 
-const scrollOffset = (scroll: HTMLElement, horizontal: boolean): number =>
-  horizontal ? Math.abs(scroll.scrollLeft) : scroll.scrollTop;
-
-function endDistance(
-  scroll: HTMLElement,
-  horizontal: boolean,
-  offset: number,
-): number {
-  return horizontal
-    ? scroll.scrollWidth - scroll.clientWidth - offset
-    : scroll.scrollHeight - scroll.clientHeight - offset;
-}
+const endDistance = (scroll: HTMLElement, offset: number): number =>
+  scroll.scrollHeight - scroll.clientHeight - offset;
 
 // Each edge's progress as last written, so a scroll that leaves it unchanged writes nothing.
 type Written = Map<string, string>;
@@ -50,14 +39,13 @@ function write(
 function updateFade(
   scroll: HTMLElement,
   written: Written,
-  { horizontal, start, end }: TrackOptions,
+  { start, end }: TrackOptions,
 ): void {
-  const offset = scrollOffset(scroll, horizontal);
+  const offset = scroll.scrollTop;
 
   if (start) write(scroll, written, [start, offset]);
 
-  if (end)
-    write(scroll, written, [end, endDistance(scroll, horizontal, offset)]);
+  if (end) write(scroll, written, [end, endDistance(scroll, offset)]);
 }
 
 function observeChildren(
@@ -106,7 +94,6 @@ function observeSize(
 }
 
 interface TrackOptions extends TrackedEdges {
-  horizontal: boolean;
   virtualized: boolean;
 }
 
@@ -143,7 +130,6 @@ function trackScrollFade(
 type FadeRef = (frame: HTMLDivElement | null) => (() => void) | undefined;
 
 interface FadeTrackingOptions extends Pick<ScrollFadeOptions, 'edges'> {
-  horizontal?: boolean;
   virtualized?: boolean;
 }
 
@@ -172,16 +158,14 @@ function attachFade(
 
 export function useTrackScrollFade({
   edges,
-  horizontal = false,
   virtualized = false,
 }: FadeTrackingOptions): FadeRef {
-  const [startEdge, endEdge] = fadeEdgesFor(horizontal);
-  const start = trackedEdge(startEdge, edges);
-  const end = trackedEdge(endEdge, edges);
+  const start = trackedEdge('top', edges);
+  const end = trackedEdge('bottom', edges);
 
   return useCallback(
     (frame: HTMLDivElement | null) =>
-      attachFade(frame, { horizontal, virtualized, start, end }),
-    [horizontal, virtualized, start, end],
+      attachFade(frame, { virtualized, start, end }),
+    [virtualized, start, end],
   );
 }
