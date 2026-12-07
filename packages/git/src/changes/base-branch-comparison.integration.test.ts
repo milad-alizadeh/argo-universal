@@ -9,6 +9,16 @@ const featureRef = 'refs/remotes/origin/feature';
 
 const mergedPath = 'merged.txt';
 
+const switchTo = (git: TestGit, ...branch: string[]): Promise<string> =>
+  git('switch', '-q', ...branch);
+
+// The current commit as `ref`, as if pushed there.
+const pushed = (git: TestGit, ref: string): Promise<string> =>
+  git('update-ref', ref, 'HEAD');
+
+const mergeSession = (git: TestGit): Promise<string> =>
+  git('merge', '-q', '--no-ff', '-m', 'Merge', 'argo/session-1');
+
 type MergeTarget = { directory: string; git: TestGit; checkout: string };
 
 async function addCommit(
@@ -28,10 +38,10 @@ async function addCommit(
 async function featureSession(): Promise<MergeTarget> {
   const { directory, git } = await repository(false);
 
-  await git('switch', '-q', '-c', 'feature');
+  await switchTo(git, '-c', 'feature');
   await addCommit(git, directory, mergedPath);
-  await git('update-ref', featureRef, 'HEAD');
-  await git('switch', '-q', 'main');
+  await pushed(git, featureRef);
+  await switchTo(git, 'main');
 
   const checkout = await sessionWorktree(directory, git, 'feature');
 
@@ -151,13 +161,15 @@ async function sessionMergedIntoStaleSnapshot(): Promise<MergeTarget> {
   const session = gitIn(checkout);
 
   await addCommit(session, checkout, 'own.txt');
-  await git('switch', '-q', snapshot);
-  await git('merge', '-q', '--no-ff', '-m', 'Merge', 'argo/session-1');
-  await git('update-ref', `refs/remotes/origin/${snapshot}`, 'HEAD');
-  await git('switch', '-q', 'main');
-  await git('merge', '-q', '--no-ff', '-m', 'Merge', 'argo/session-1');
+  await switchTo(git, snapshot);
+  await mergeSession(git);
+  await pushed(git, `refs/remotes/origin/${snapshot}`);
+  await switchTo(git, 'main');
+  await mergeSession(git);
+
   for (const path of ['later-1.txt', 'later-2.txt', 'later-3.txt'])
     await addCommit(git, directory, path);
+
   await session('reset', '-q', '--hard', 'main');
 
   return { directory, git, checkout };
@@ -193,9 +205,9 @@ it('reads no diff against a base branch the Session has left behind', async () =
 it('compares against the main branch when the base branch shares no history with the Session', async () => {
   const { directory, git, checkout } = await featureSession();
 
-  await git('switch', '-q', '--orphan', 'unrelated');
+  await switchTo(git, '--orphan', 'unrelated');
   await addCommit(git, directory, 'unrelated.txt');
-  await git('switch', '-q', 'main');
+  await switchTo(git, 'main');
 
   const changes = await readChangedFiles({
     checkout,
