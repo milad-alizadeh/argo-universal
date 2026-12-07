@@ -28,15 +28,25 @@ function useWhere(): Where {
   return useMemo(() => ({ place, wide }), [place, wide]);
 }
 
-// A List resolves its look once, from what it declares and where it sits, and provides it to everything it draws.
+/*
+ * A List resolves its look once, from what it declares and where it sits, and provides it to everything it draws. The
+ * phone overrides are read by their fields: a caller that builds them afresh on each draw would otherwise hand every
+ * row a new look, and every row would draw again. A field added to `PhoneOverrides` is read here as well.
+ */
 export function useDeclaredListLook(declared: Declared): ListLook {
-  const { appearance, density, onPhones, fit } = declared;
+  const { appearance, density, fit } = declared;
+  const phoneAppearance = declared.onPhones?.appearance;
+  const phonePadding = declared.onPhones?.padding;
   const where = useWhere();
 
-  return useMemo(
-    () => lookOf({ appearance, density, onPhones, fit }, where, true),
-    [appearance, density, onPhones, fit, where],
-  );
+  return useMemo(() => {
+    const onPhones =
+      phoneAppearance === undefined
+        ? undefined
+        : { appearance: phoneAppearance, padding: phonePadding };
+
+    return lookOf({ appearance, density, onPhones, fit }, where, true);
+  }, [appearance, density, phoneAppearance, phonePadding, fit, where]);
 }
 
 const outsideLooks = new Map<string, ListLook>();
