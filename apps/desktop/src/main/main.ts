@@ -13,6 +13,7 @@ import { handleDockBadge } from './dock-badge';
 import { handleChartPreview } from './handle-chart-preview';
 import { handleExternalLinks } from './handle-external-links';
 import { handleScreenCapture } from './handle-screen-capture';
+import { answerAppScreenShareRequests } from './handle-screen-share';
 import { answerAppPermissionRequests } from './microphone-permission';
 import { handleNotificationSettings } from './notification-settings';
 import { handlePairingChannel } from './pairing-channel';
@@ -159,6 +160,7 @@ const start = (): void => {
   answerAppPermissionRequests(session.defaultSession, windowOrigin);
   // The screen picture for screen sight, taken here and handed to the App's own page only.
   handleScreenCapture(windowOrigin);
+  answerAppScreenShareRequests(session.defaultSession);
 
   listenToServer();
   server.start();

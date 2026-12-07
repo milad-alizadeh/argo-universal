@@ -48,6 +48,14 @@ export interface DesktopBridge {
     // Tells the desktop App whether this Device turned screen sight on; it refuses every capture until told yes.
     setEnabled(enabled: boolean): void;
   };
+  /*
+   * A Screen share from the desktop App on macOS: the page asks with getDisplayMedia, and the system's own picker asks
+   * the person each time. Absent where the system has no picker, so the App offers no share there.
+   */
+  screenShare?: {
+    // Calls the listener when the screen locks, which ends a share; returns the unsubscribe.
+    onLocked(listener: () => void): () => void;
+  };
   chartPreview?: {
     capture(draft: ChartPreviewDraft): Promise<ChartPreviewAnswer>;
   };
