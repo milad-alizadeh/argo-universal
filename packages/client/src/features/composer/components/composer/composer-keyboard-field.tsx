@@ -12,6 +12,8 @@ import Animated from 'react-native-reanimated';
 
 interface ComposerKeyboardFieldProps {
   rowHeight: number;
+  // False while a call is open here: the field then holds its resting layout whatever the keyboard does.
+  expandsWithKeyboard: boolean;
   leading: ReactNode;
   trailing: ReactNode;
   children: ReactNode;
@@ -33,7 +35,10 @@ export function ComposerKeyboardField(
   const { rowHeight } = props;
 
   const layout = useAnimatedStyle<ViewStyle>(() => {
-    const expanded = Math.min(1, Math.max(0, progress.get()));
+    const expanded = props.expandsWithKeyboard
+      ? Math.min(1, Math.max(0, progress.get()))
+      : 0;
+
     const rest = 1 - expanded;
 
     return {
@@ -41,7 +46,7 @@ export function ComposerKeyboardField(
       paddingEnd: trailing * rest + inputInset * expanded,
       paddingBottom: rowHeight * expanded,
     };
-  }, [leading, trailing, rowHeight, progress]);
+  }, [leading, trailing, rowHeight, progress, props.expandsWithKeyboard]);
 
   return (
     <Animated.View

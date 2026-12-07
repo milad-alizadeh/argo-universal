@@ -21,7 +21,10 @@ import { ComposerAndroidCallSlot } from './composer-android-call-slot';
 import { CallButtons } from './composer-call-buttons';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
-import { conversationHasDraft } from './composer-conditions';
+import {
+  callStandsBesideField,
+  conversationHasDraft,
+} from './composer-conditions';
 import {
   composerFieldControlSize,
   conversationControlGap,
@@ -29,7 +32,6 @@ import {
 } from './composer-control-sizes';
 import { ComposerCallPointer } from './composer-conversation-pointer';
 import { ComposerDraftScroll } from './composer-draft-scroll';
-import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
 import { ComposerKeyboardField } from './composer-keyboard-field';
 import { sendButtonAction } from './composer-primary-action';
@@ -79,9 +81,7 @@ export function ConversationComposerSurface(
   const { platform, layout, conversation } = props;
   const size = geometry[platform];
 
-  const callOutside =
-    conversationIsOpenHere(conversation) &&
-    !conversationHasDraft(layout.props.draft);
+  const callOutside = callStandsBesideField(layout.props);
 
   const muteCount = platform === 'ios' && layout.wide ? 2 : 1;
   const trailingSlots = conversation?.kind === 'connected' ? muteCount : 0;
@@ -194,6 +194,7 @@ function ConversationDraft(props: DraftProps): JSX.Element {
       <ComposerAttachments {...layout} />
       <ComposerKeyboardField
         rowHeight={geometry[platform].call}
+        expandsWithKeyboard={!callStandsBesideField(layout.props)}
         onFieldLayout={measure}
         leading={
           layout.props.queueEdit ? (
