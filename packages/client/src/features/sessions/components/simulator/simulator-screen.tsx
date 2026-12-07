@@ -1,3 +1,4 @@
+import { cn } from '@repo/kit/utils';
 import {
   use,
   useEffect,
@@ -151,7 +152,10 @@ export function SimulatorScreen({
 
   return (
     <View
-      className={`flex-1 items-center overflow-hidden bg-scrim ${fill === 'width' ? 'justify-start' : 'justify-center'}`}
+      className={cn(
+        'flex-1 items-center overflow-hidden bg-scrim',
+        fill === 'width' ? 'justify-start' : 'justify-center',
+      )}
       onLayout={(event: LayoutChangeEvent) => setRoom(event.nativeEvent.layout)}
     >
       <View accessibilityLabel="Simulator screen" style={fitted} {...press}>

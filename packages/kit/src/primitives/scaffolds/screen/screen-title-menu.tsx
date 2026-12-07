@@ -74,7 +74,7 @@ const triggerClassName = cn(
   tintTransitionClassName,
 );
 
-// A phone's title menu shows its chevron as an icon at full size, which the half chevron of a row left too small to see (Milad, 2026-12-07).
+// A phone's title menu shows its chevron as an icon at full size, which the half chevron of a row left too small to see (owner, 2026-12-07).
 const nativeTitle = Platform.OS !== 'web';
 
 function TitleTrigger(options: TitleTriggerProps): ReactElement {

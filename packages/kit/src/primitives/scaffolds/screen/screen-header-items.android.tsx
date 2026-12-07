@@ -86,7 +86,7 @@ const toolbarOptions = (
   ),
   headerTitle: titleOf(
     props.titleGroups,
-    trailingItemCount(props.headers.native, props.pageOptions, false),
+    trailingItemCount('android', props.headers.native, props.pageOptions),
   ),
   ...leading,
 });

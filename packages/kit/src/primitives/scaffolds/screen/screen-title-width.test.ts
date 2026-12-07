@@ -16,7 +16,15 @@ describe('a phone header title’s room', () => {
     );
   });
 
+  it('leaves an iPhone title the bar less its edges and the wider side’s items, twice', () => {
+    expect(toolbarTitleWidth('ios', 402, 2)).toBe(402 - 2 * (16 + 2 * 44));
+  });
+
+  it('leaves an Android title the bar less its edges, the leading button and the trailing items', () => {
+    expect(toolbarTitleWidth('android', 412, 2)).toBe(412 - 32 - 3 * 48);
+  });
+
   it('keeps the start of the name on a crowded bar', () => {
-    expect(toolbarTitleWidth('android', 360, 8)).toBeGreaterThan(0);
+    expect(toolbarTitleWidth('android', 360, 8)).toBe(96);
   });
 });

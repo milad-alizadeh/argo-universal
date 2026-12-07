@@ -6,10 +6,12 @@ import type { PageOptions } from './screen-props';
  * and the primary Action too, which Android draws as its FAB instead.
  */
 export function trailingItemCount(
+  platform: keyof typeof barItem,
   header: ScreenHeader,
   options: PageOptions | null,
-  barHoldsPrimary: boolean,
 ): number {
+  const barHoldsPrimary = platform === 'ios';
+
   return [
     options !== null,
     ...header.direct.map(() => true),

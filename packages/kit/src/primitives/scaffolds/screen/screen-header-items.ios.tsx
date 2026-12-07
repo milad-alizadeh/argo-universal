@@ -36,7 +36,7 @@ export function ScreenHeaderItems(
       <TitleItem
         title={props.title}
         groups={props.titleGroups}
-        trailing={trailingItemCount(header, props.pageOptions, true)}
+        trailing={trailingItemCount('ios', header, props.pageOptions)}
       />
       <MenuItem />
       <HeaderItems header={header} options={props.pageOptions} />

@@ -97,7 +97,7 @@ function Floating({
 /*
  * The Simulator on a phone, in the full-size sheet whose native header names the device and closes it. Below the header
  * the device's picture fills the width from its top, edge to edge, and the control and keyboard buttons stay fixed over
- * its foot (Milad, 2026-12-07): a same-shaped device is taller at that width than the room below the header.
+ * its foot (owner, 2026-12-07): a same-shaped device is taller at that width than the room below the header.
  */
 export function SimulatorPhoneView({
   simulator,
