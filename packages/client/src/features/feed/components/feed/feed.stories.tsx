@@ -8,6 +8,7 @@ import {
   messageWithThreeImages,
   startedSessions,
   subagentActions,
+  toolCalls,
 } from './feed-fixtures';
 
 const meta = {
@@ -23,6 +24,9 @@ type Story = StoryObj<typeof meta>;
 export const LoadingEarlier: Story = { args: loadingEarlier };
 
 export const MessageWithThreeImages: Story = { args: messageWithThreeImages };
+
+// Tool call headers, each with its icon, title and chevron; a header opens its group.
+export const ToolCalls: Story = { args: toolCalls };
 
 export const SubagentActions: Story = {
   args: { ...subagentActions, onOpenSubagent: () => {} },

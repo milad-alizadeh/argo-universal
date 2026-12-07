@@ -48,16 +48,23 @@ function withSessionMcp(
 
   if (!takesSystemPrompt) return { ...input, opening };
 
-  return { ...input, opening: withArgoInstructions(opening, choices) };
+  return {
+    ...input,
+    opening: withArgoInstructions(opening, choices, input.devices),
+  };
 }
 
 function withArgoInstructions(
   opening: AcpSessionOpening,
   choices: ArgoInstructionChoices,
+  devices: string | undefined,
 ): AcpSessionOpening {
+  const instructions = argoInstructionsMarkdown(choices);
+  const text = devices ? `${instructions}\n\n${devices}` : instructions;
+
   const systemPrompt: AcpSystemPrompt = {
     mode: 'append',
-    content: [{ type: 'text', text: argoInstructionsMarkdown(choices) }],
+    content: [{ type: 'text', text }],
   };
 
   return withParams(opening, { systemPrompt });

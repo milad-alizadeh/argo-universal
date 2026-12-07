@@ -1,4 +1,5 @@
 import type { SimulatorStatus } from '@repo/contracts';
+import type { SessionSimulator } from '#features/sessions';
 
 // A Checkout whose app is open on an iPhone, with the Agent driving.
 export const agentDriving: SimulatorStatus = {
@@ -71,4 +72,22 @@ export const poolLeases: SimulatorStatus = {
     },
   ],
   selected: 'argo-pool-1',
+};
+
+const noop = (): void => {};
+
+// This Checkout's pool device, live in the Simulator view, as the Workbench lists it.
+export const leasedSimulator: SessionSimulator = {
+  status: poolLeases,
+  onOpen: noop,
+  onSelect: noop,
+  onPlay: noop,
+  onShutdown: noop,
+  onTakeControl: noop,
+  onHandBack: noop,
+  onType: noop,
+  onOpenTerminal: noop,
+  onReconnect: noop,
+  onShow: noop,
+  renderScreen: () => null,
 };

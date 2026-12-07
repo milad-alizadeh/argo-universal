@@ -25,7 +25,11 @@ import {
   type SessionSection,
 } from './session-section';
 import { shellsSection } from './shells-section';
-import { simulatorSection, simulatorTabKey } from './simulator-section';
+import {
+  simulatorsCard,
+  simulatorSection,
+  simulatorTabKey,
+} from './simulator-section';
 
 // Argo's own Sections, in the order the Workbench stacks them by default.
 const builtInSections: readonly SessionSection[] = [
@@ -119,7 +123,12 @@ export const sessionWorkbench = (
   sections: [
     ...sessionSections(content).flatMap((section) => [
       ...workbenchCard(content, panels, section),
-      ...(section === shellsSection ? runsCard(content.runs, panels) : []),
+      ...(section === shellsSection
+        ? [
+            ...runsCard(content.runs, panels),
+            ...simulatorsCard(content.simulator, panels),
+          ]
+        : []),
     ]),
     ...sessionBarCards(bar),
   ],

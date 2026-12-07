@@ -1,4 +1,5 @@
 import {
+  BackgroundFreeze,
   Frame,
   FramePage,
   type FrameSections,
@@ -62,7 +63,9 @@ function NarrowDrawerContent({
 const contentAt = (framed: boolean, frame: FrameSections, pick: PickSection) =>
   function SectionsContent(drawer: DrawerContent): React.JSX.Element {
     return framed ? (
-      <FrameSidebar onSectionChange={(section) => pick(drawer, section)} />
+      <BackgroundFreeze>
+        <FrameSidebar onSectionChange={(section) => pick(drawer, section)} />
+      </BackgroundFreeze>
     ) : (
       <NarrowDrawerContent drawer={drawer} frame={frame} pick={pick} />
     );

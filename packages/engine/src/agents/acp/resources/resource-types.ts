@@ -93,6 +93,8 @@ export type AcpOpenInput = {
   discardOnClose?: true;
   launch: DeferredAgentLaunch;
   opening: AcpSessionOpening;
+  // The Devices section a system prompt carries after the Argo instructions (ADR-0053).
+  devices?: string;
   destination: AcpSessionDestination;
   signal?: AbortSignal;
 };

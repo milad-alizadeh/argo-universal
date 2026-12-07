@@ -1,4 +1,5 @@
 import { storedOperationGrants } from '../agent-access';
+import { startingDevice } from '../devices';
 import { createImplementations } from './implementations';
 import { OperationArchive } from './operation-archive';
 import type { OperationsDeps } from './operations';
@@ -21,6 +22,7 @@ export function createRunner(
     appRunStarts: createRunStarts(deps, true),
     appSimulatorInput: createSimulatorInput(deps, 'person'),
     screenSight: deps.screenSight,
+    startingDevice: (identity) => startingDevice(deps.database, identity),
     requireClearTarget: (sessionId) =>
       deps.sessions.requireClearTarget(sessionId),
     archive: new OperationArchive(deps.sessions.archives),
