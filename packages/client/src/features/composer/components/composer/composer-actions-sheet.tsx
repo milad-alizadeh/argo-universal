@@ -123,29 +123,7 @@ function ActionGroups({
 
   return (
     <FieldGroup>
-      <FieldGroup.Section>
-        <Action
-          title="Camera"
-          icon="camera"
-          run={props.onAttachCamera}
-          close={close}
-        />
-        <Action
-          title="Add files"
-          icon="folder"
-          run={
-            props.onAttachFiles ??
-            (layout.wide ? props.onAttachImages : undefined)
-          }
-          close={close}
-        />
-        <Action
-          title="Photos"
-          icon="photos"
-          run={props.onAttachImages}
-          close={close}
-        />
-      </FieldGroup.Section>
+      <AttachSection layout={layout} close={close} />
       {permission !== undefined && (
         <FieldGroup.Section>
           <PermissionLink {...permission} />
@@ -168,6 +146,39 @@ function ActionGroups({
         )}
       </FieldGroup.Section>
     </FieldGroup>
+  );
+}
+
+function AttachSection({
+  layout,
+  close,
+}: Omit<ActionGroupsProps, 'permission'>): ReactElement {
+  const { props } = layout;
+
+  return (
+    <FieldGroup.Section>
+      <Action
+        title="Camera"
+        icon="camera"
+        run={props.onAttachCamera}
+        close={close}
+      />
+      <Action
+        title="Add files"
+        icon="folder"
+        run={
+          props.onAttachFiles ??
+          (layout.wide ? props.onAttachImages : undefined)
+        }
+        close={close}
+      />
+      <Action
+        title="Photos"
+        icon="photos"
+        run={props.onAttachImages}
+        close={close}
+      />
+    </FieldGroup.Section>
   );
 }
 
