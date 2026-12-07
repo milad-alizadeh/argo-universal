@@ -26,6 +26,8 @@ export interface SessionSimulator {
   onType: (text: string) => void;
   // Focuses the failed Run's existing Terminal.
   onOpenTerminal: (runName: string) => void;
+  // Shows the Simulator where the App opens it: its Inspector tab, or a phone's own Simulator view. The page supplies it.
+  onShow?: () => void;
   // Asks the same device again while the link is down.
   onReconnect: () => void;
   // Builds the native app again, even when the cached build fits. Only a development build has one.
