@@ -13,6 +13,7 @@ import { handleDockBadge } from './dock-badge';
 import { handleChartPreview } from './handle-chart-preview';
 import { handleExternalLinks } from './handle-external-links';
 import { handleScreenCapture } from './handle-screen-capture';
+import { adoptLoginShellPath } from './login-path';
 import { answerAppPermissionRequests } from './microphone-permission';
 import { handleNotificationSettings } from './notification-settings';
 import { handlePairingChannel } from './pairing-channel';
@@ -55,6 +56,9 @@ if (runsInBackground && process.platform === 'darwin') {
   app.setActivationPolicy('accessory');
 }
 
+// The packaged app's smoke test runs it in the background, where it takes neither focus nor the system's links over.
+const staysHidden = app.isPackaged && runsInBackground;
+
 registerAppScheme();
 
 const serverUrl = (address: ServerAddress): string =>
@@ -90,7 +94,7 @@ const showAppWindow = (url: string): void =>
 
 handleWindowControls(windowOrigin);
 
-handleWindowShow(windowOrigin);
+if (!staysHidden) handleWindowShow(windowOrigin);
 
 handleNotificationSettings(windowOrigin);
 
@@ -115,9 +119,12 @@ let serverStarted = false;
 let currentUrl: string | null = null;
 
 // Screen links the system opens in this app (`argo://`), kept apart from `app://app`, which serves its assets.
-const links = handleExternalLinks(windowOrigin, (): void => {
-  if (currentUrl && BrowserWindow.getAllWindows().length === 0)
-    showAppWindow(currentUrl);
+const links = handleExternalLinks(windowOrigin, {
+  ownsScheme: app.isPackaged && !staysHidden,
+  showWindow: (): void => {
+    if (currentUrl && BrowserWindow.getAllWindows().length === 0)
+      showAppWindow(currentUrl);
+  },
 });
 
 // The Server is listening: its page's media loads carry no Origin, so this process proves them with the user token (#1696).
@@ -179,14 +186,16 @@ if (app.requestSingleInstanceLock()) {
     links.receiveLaunch(argv);
     const window = BrowserWindow.getAllWindows()[0];
 
-    if (!window) return;
+    if (!window || staysHidden) return;
 
     if (window.isMinimized()) window.restore();
     window.show();
     window.focus();
   });
 
-  void app.whenReady().then(start);
+  const path = app.isPackaged ? adoptLoginShellPath() : undefined;
+
+  void Promise.all([app.whenReady(), path]).then(start);
 } else {
   app.quit();
 }

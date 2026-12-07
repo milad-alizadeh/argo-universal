@@ -17,6 +17,8 @@ export {
   releaseProcessGroup,
 } from './group';
 
+export { shellEnvironment } from './login-environment';
+
 export { once } from './once';
 
 export { pollUntil } from './poll';

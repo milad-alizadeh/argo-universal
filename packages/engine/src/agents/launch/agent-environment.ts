@@ -1,8 +1,8 @@
 import { delimiter } from 'node:path';
 import { productCompatibility } from '@repo/contracts/product-identity';
+import { shellEnvironment } from '@repo/process';
 import type { AgentLaunch } from '../agent-launch';
 import { vendorEnvironment, vendorSessionEnvironment } from '../vendor';
-import { shellEnvironment } from './shell-env';
 
 // A sign-in terminal's launch message carries only the names that have values.
 export const definedEnvironment = (

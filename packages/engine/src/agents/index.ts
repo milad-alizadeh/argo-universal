@@ -16,7 +16,7 @@ export type { FetchAgents } from './registry/fetch-agents';
 
 export { defaultInstallPorts } from './launch/default-ports';
 
-export { shellEnvironment } from './launch/shell-env';
+export { shellEnvironment } from '@repo/process';
 
 export { ensureSpawnHelper } from './auth/terminal-process';
 

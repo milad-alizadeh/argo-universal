@@ -1,11 +1,15 @@
+import path from 'node:path';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import type { ForgeConfig } from '@electron-forge/shared-types';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
+import { addAppResources } from './scripts/app-resources';
 
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    // The bundle's name only: the app data folder follows package.json's productName, as in development.
+    name: 'Argo',
     // The system opens `argo://` Screen links in this app; `app://app` stays internal.
     protocols: [{ name: 'Argo', schemes: ['argo'] }],
     // Argo runs on macOS 15 and later, the oldest system with SF Symbols 6.0 (ADR-0029).
@@ -17,6 +21,13 @@ const config: ForgeConfig = {
     },
   },
   rebuildConfig: {},
+  hooks: {
+    // `pnpm build:app` adds what Argo.app runs; a plain `package` builds the main process for tests.
+    packageAfterCopy: async (_config, appPath): Promise<void> => {
+      if (process.env.ARGO_BUILD_APP === '1')
+        addAppResources(path.dirname(appPath));
+    },
+  },
   // Release packaging is out of scope for now, so the generated makers are removed.
   makers: [],
   plugins: [

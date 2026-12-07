@@ -8,7 +8,7 @@ const fallbackEnvironment = (
   cause: unknown,
 ): NodeJS.ProcessEnv => {
   console.error(
-    `Could not read login-shell environment in ${cwd}; using Engine environment`,
+    `Could not read login-shell environment in ${cwd}; using this process's environment`,
     cause instanceof Error ? cause.message : String(cause),
   );
 
@@ -48,7 +48,7 @@ const capturedEnvironment = (stdout: string): Record<string, string> => {
   );
 };
 
-// Starting from the Engine's env keeps its Node type; only the names the login shell printed survive.
+// Starting from this process's env keeps its Node type; only the names the login shell printed survive.
 const loginOnly = (captured: Record<string, string>): NodeJS.ProcessEnv => {
   const environment = { ...process.env };
 

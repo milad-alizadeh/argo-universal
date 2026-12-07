@@ -2,6 +2,12 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import { externalScheme, LinkInbox, screenLinkIn } from './external-links';
 import { isTrustedWindow } from './trusted-window';
 
+export interface ExternalLinksHost {
+  // Makes this app the one the system opens `argo://` links in.
+  ownsScheme: boolean;
+  showWindow: () => void;
+}
+
 export interface ExternalLinks {
   receive: (link: string) => void;
   receiveLaunch: (argv: string[]) => void;
@@ -17,9 +23,10 @@ function listenWhenPageAsks(inbox: LinkInbox, windowOrigin: string): void {
     if (isTrustedWindow(event, windowOrigin)) inbox.listen();
   });
   app.on('browser-window-created', (_event, window): void => {
-    window.webContents.on('did-start-loading', (): void =>
-      inbox.stopListening(),
-    );
+    // Only a new document drops the page's listener; a move between Screens keeps it.
+    window.webContents.on('did-start-navigation', (details): void => {
+      if (details.isMainFrame && !details.isSameDocument) inbox.stopListening();
+    });
   });
 }
 
@@ -46,7 +53,7 @@ const launchLinks =
  */
 export function handleExternalLinks(
   windowOrigin: string,
-  showWindow: () => void,
+  { ownsScheme, showWindow }: ExternalLinksHost,
 ): ExternalLinks {
   const inbox = new LinkInbox(sendToWindow);
 
@@ -55,7 +62,7 @@ export function handleExternalLinks(
   };
 
   // Packaged builds own the scheme; a development run would register the bare Electron binary.
-  if (app.isPackaged) app.setAsDefaultProtocolClient(externalScheme);
+  if (ownsScheme) app.setAsDefaultProtocolClient(externalScheme);
 
   listenWhenPageAsks(inbox, windowOrigin);
 
