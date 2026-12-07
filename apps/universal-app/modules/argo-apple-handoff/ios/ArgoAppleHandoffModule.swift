@@ -20,8 +20,8 @@ public final class ArgoAppleHandoffModule: Module {
       ContinuedActivities.shared.take(activityType)
     }
 
-    OnStartObserving {
-      ContinuedActivities.shared.listen { [weak self] in
+    OnStartObserving { [weak self] in
+      ContinuedActivities.shared.listen {
         self?.sendEvent("onContinue")
       }
     }
