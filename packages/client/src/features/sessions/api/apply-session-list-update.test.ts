@@ -82,6 +82,20 @@ const shown = (client: QueryClient): SessionInfo[] =>
     client.getQueryData<InfiniteData<SessionListOutput>>(listKey)?.pages ?? []
   ).flatMap((page): SessionInfo[] => page.sessions);
 
+// A running Session's row moves `updatedAt` about once a second; redrawing the whole list for it heated phones.
+it('keeps the loaded list as it is when only the row write time moved', () => {
+  const client = listWith([session('b', 2), session('a', 1)], null);
+  const before = client.getQueryData(listKey);
+
+  const asks = applySessionListUpdate(client, list, {
+    type: 'changed',
+    session: session('b', 2, { updatedAt: sessionRows.idle.updatedAt + 1 }),
+  });
+
+  expect(asks).toBe(false);
+  expect(client.getQueryData(listKey)).toBe(before);
+});
+
 describe('applying a live update to the loaded Sessions list', () => {
   it('refreshes ordinary query results while updating infinite rows', () => {
     const client = listWith([session('a', 1)], null);

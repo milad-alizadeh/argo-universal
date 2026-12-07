@@ -151,7 +151,7 @@ function applyToPages(
     );
   }
 
-  if (outcome === 'placed')
+  if (outcome === 'placed' && !sameAsShown(data, session))
     client.setQueryData(query.queryKey, replaced(data, session));
 
   // Even for an older row, a pending page may answer from before the update.
@@ -175,6 +175,22 @@ function matchedOutcome(
   if (shown) return 'placed';
 
   return isLoaded(data, session) ? 'asks' : 'unaffected';
+}
+
+// What a row shows: everything but when its Session was last written, which no list draws.
+const listedFacts = ({ updatedAt: _written, ...facts }: SessionInfo): string =>
+  JSON.stringify(facts);
+
+/*
+ * A running Session's row moves `updatedAt` about once a second, and an older Server sends each move. Placing one
+ * would hand every row of the list a new page and draw the list again, once a second per running Session.
+ */
+function sameAsShown(data: ListPages, session: SessionInfo): boolean {
+  const row = data.pages
+    .flatMap((page) => page.sessions)
+    .find((listed) => listed.sessionId === session.sessionId);
+
+  return row !== undefined && listedFacts(row) === listedFacts(session);
 }
 
 function replaced(data: ListPages, session: SessionInfo): ListPages {
