@@ -49,6 +49,8 @@ interface LevelsNative {
   setVoiceVolume?: (peerConnectionId: number, volume: number) => void;
   stop: (peerConnectionId: number) => void;
   supportsDiagnostics?: () => boolean;
+  // Missing from native builds made before it; their calls play no haptics while recording.
+  allowHapticsDuringRecording?: () => void;
 }
 
 const levels = requireOptionalNativeModule<LevelsNative>(
@@ -78,6 +80,9 @@ function recordNativeDiagnostic(
   const { kind, state, at } = parsed.data;
   record({ kind, state }, at);
 }
+
+const allowHapticsDuringRecording = (): void =>
+  levels?.allowHapticsDuringRecording?.();
 
 const silentBands: VoiceBands = { user: [0], agent: [0] };
 
@@ -239,7 +244,11 @@ class PhonePlayback implements VoicePlayback {
   private readonly cancelSpeakerRoute =
     Platform.OS === 'ios'
       ? requestPhoneSpeakerRoute(
-          () => void configureConversationAudio(setAudioModeAsync),
+          () =>
+            void configureConversationAudio(
+              setAudioModeAsync,
+              allowHapticsDuringRecording,
+            ),
         )
       : undefined;
 
@@ -274,7 +283,11 @@ const capturePhoneMicrophone = (): Promise<PhoneStream> =>
 const environment: ConversationEnvironment<PhoneStream> = {
   openMicrophone: async () => {
     const stream = await (Platform.OS === 'ios'
-      ? openPhoneCapture(setAudioModeAsync, capturePhoneMicrophone)
+      ? openPhoneCapture(
+          setAudioModeAsync,
+          capturePhoneMicrophone,
+          allowHapticsDuringRecording,
+        )
       : capturePhoneMicrophone());
 
     return new PhoneMicrophone(stream);

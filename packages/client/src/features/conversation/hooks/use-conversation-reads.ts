@@ -8,6 +8,7 @@ import { useTRPC, useTRPCClient } from '#features/connection';
 import { useServerScope } from '#lib/product/server-scope';
 import { appConversation } from '../stores/app-conversation';
 import { PinConversationServerContext } from '../stores/conversation-connection-context';
+import { playConversationHaptic } from '../stores/conversation-haptics';
 import {
   placedConversation,
   type ConversationPlacement,
@@ -80,6 +81,7 @@ async function placeCall(
     followServer: placing.followServer,
     refresh: placing.refresh,
     signal: placement.signal,
+    onFailed: () => playConversationHaptic('failed'),
   });
   placedConversation.finish(placement);
 

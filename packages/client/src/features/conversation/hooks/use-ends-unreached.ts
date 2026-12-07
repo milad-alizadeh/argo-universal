@@ -2,6 +2,7 @@ import type { Conversation } from '@repo/contracts';
 import { useEffect, useSyncExternalStore } from 'react';
 import { placedConversation } from '../stores/placed-conversation';
 import type { ConversationConnection } from '../types/conversation-connection';
+import type { ConversationMoment } from '../utils/conversation-haptics';
 import type { followConversation } from '../utils/follow-conversation';
 
 export const unreachedFailure =
@@ -14,6 +15,7 @@ export function useEndsUnreached({
   follower,
   call,
   onUnreached,
+  haptic,
 }: {
   serverId: string;
   connection: Pick<
@@ -25,6 +27,8 @@ export function useEndsUnreached({
   onUnreached:
     | ((conversation: Conversation, failure: string) => void)
     | undefined;
+  // Tells the person by feel that the call could not connect.
+  haptic: (moment: ConversationMoment) => void;
 }): void {
   const unreached = useSyncExternalStore(
     connection.subscribe,
@@ -37,6 +41,7 @@ export function useEndsUnreached({
 
     placedConversation.release(serverId, call.sessionId);
     follower.hangUp();
+    haptic('failed');
     onUnreached?.(call, unreachedFailure);
-  }, [follower, call, unreached, onUnreached, serverId]);
+  }, [follower, call, unreached, onUnreached, serverId, haptic]);
 }

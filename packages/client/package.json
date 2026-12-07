@@ -45,6 +45,7 @@
     "expo-crypto": "catalog:",
     "expo-document-picker": "catalog:",
     "expo-file-system": "catalog:",
+    "expo-haptics": "catalog:",
     "expo-image": "catalog:",
     "expo-image-picker": "catalog:",
     "expo-keep-awake": "catalog:",
