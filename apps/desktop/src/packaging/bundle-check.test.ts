@@ -5,6 +5,8 @@ const soundBundle: BundleFacts = {
   bundleIdentifier: 'dev.argo.desktop',
   displayName: 'Argo',
   minimumSystemVersion: '15.0',
+  microphoneUsage:
+    'Argo listens through the microphone while you talk in a Conversation.',
   urlSchemes: ['argo'],
   activityTypes: ['dev.argo.app.place'],
   resources: ['cli/bin/argo.mjs', 'universal-app/dist/index.html'],
@@ -33,6 +35,14 @@ describe('bundleProblems', () => {
     expect(
       bundleProblems({ ...soundBundle, minimumSystemVersion: '11.0' }),
     ).toEqual(['LSMinimumSystemVersion is 11.0, not 15.0']);
+  });
+
+  it('reports a bundle that would ask for the microphone without saying why', () => {
+    expect(
+      bundleProblems({ ...soundBundle, microphoneUsage: undefined }),
+    ).toEqual([
+      'NSMicrophoneUsageDescription is undefined, not Argo listens through the microphone while you talk in a Conversation.',
+    ]);
   });
 
   it('reports a bundle the system would not open Screen links in', () => {

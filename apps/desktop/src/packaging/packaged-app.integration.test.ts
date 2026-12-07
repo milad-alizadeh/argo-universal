@@ -8,7 +8,8 @@ import { readServerAddress } from '@repo/engine/server-runtime';
 import { pollUntil, stopProcess } from '@repo/process';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
-import { bundleDisplayName, builtBundlePath } from './bundle-identity';
+import { bundleDisplayName } from './bundle-identity';
+import { builtBundlePath } from './bundle-paths';
 
 /*
  * The packaged Argo.app, launched the way a person launches it from /Applications: no dev server, no Metro and no

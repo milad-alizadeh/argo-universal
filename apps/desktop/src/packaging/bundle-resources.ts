@@ -2,29 +2,13 @@ import { existsSync } from 'node:fs';
 import { cp, mkdir, rm, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { productCompatibility } from '@repo/contracts/product-identity';
+import { resourceFolders } from './bundle-identity';
+import { repositoryRoot, stagingDirectory } from './bundle-paths';
 
 /*
- * The desktop main process looks for the CLI and the universal app's web export beside its app path, which inside a
- * packaged bundle is Contents/Resources. `extraResource` copies a folder there under its own name, so the two folders
- * are laid out here first, before packaging, and arrive as `cli` and `universal-app`.
+ * Lays out the folders `extraResource` copies into Contents/Resources, so the main process finds the CLI and the
+ * universal app's web export beside its app path.
  */
-
-const desktopDirectory = path.resolve(import.meta.dirname, '../..');
-
-const repositoryRoot = path.resolve(desktopDirectory, '../..');
-
-/*
- * Beside the packaged bundle rather than under .vite, which the Vite plugin empties in the same build step that
- * lays these out.
- */
-const stagingDirectory = path.join(desktopDirectory, 'out/bundle-resources');
-
-const resourceNames = ['cli', 'universal-app'] as const;
-
-// The folders `packagerConfig.extraResource` copies into Contents/Resources.
-export const bundleResourcePaths = resourceNames.map((name): string =>
-  path.join(stagingDirectory, name),
-);
 
 const webExportDirectory = path.join(repositoryRoot, 'apps/universal-app/dist');
 
@@ -36,10 +20,8 @@ async function stageWebExport(): Promise<void> {
 
   await cp(
     webExportDirectory,
-    path.join(stagingDirectory, 'universal-app/dist'),
-    {
-      recursive: true,
-    },
+    path.join(stagingDirectory, resourceFolders.webExport, 'dist'),
+    { recursive: true },
   );
 }
 
@@ -49,7 +31,7 @@ async function stageWebExport(): Promise<void> {
  * live; a self-contained Server is a later release task (spec #3088).
  */
 async function stageCli(): Promise<void> {
-  const cli = path.join(stagingDirectory, 'cli');
+  const cli = path.join(stagingDirectory, resourceFolders.cli);
   const modules = path.join(cli, 'node_modules');
   const launcher = `${productCompatibility.command}.mjs`;
 

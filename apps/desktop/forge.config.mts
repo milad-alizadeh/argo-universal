@@ -7,12 +7,11 @@ import {
   bundleIdentifier,
   bundleUrlScheme,
   handoffActivityType,
+  microphoneUsage,
   minimumSystemVersion,
 } from './src/packaging/bundle-identity';
-import {
-  bundleResourcePaths,
-  stageBundleResources,
-} from './src/packaging/bundle-resources';
+import { bundleResourcePaths } from './src/packaging/bundle-paths';
+import { stageBundleResources } from './src/packaging/bundle-resources';
 
 const config: ForgeConfig = {
   packagerConfig: {
@@ -27,9 +26,7 @@ const config: ForgeConfig = {
     extendInfo: {
       // Argo runs on macOS 15 and later, the oldest system with SF Symbols 6.0 (ADR-0029).
       LSMinimumSystemVersion: minimumSystemVersion,
-      // Asked the first time a Conversation listens.
-      NSMicrophoneUsageDescription:
-        'Argo listens through the microphone while you talk in a Conversation.',
+      NSMicrophoneUsageDescription: microphoneUsage,
       // Declared so Apple Handoff can reach this app; behaviour arrives with it (ADR-0076).
       NSUserActivityTypes: [handoffActivityType],
     },
@@ -38,9 +35,7 @@ const config: ForgeConfig = {
   // Release packaging is out of scope for now, so the generated makers are removed.
   makers: [],
   hooks: {
-    prePackage: async (): Promise<void> => {
-      await stageBundleResources();
-    },
+    prePackage: stageBundleResources,
   },
   plugins: [
     new VitePlugin({
