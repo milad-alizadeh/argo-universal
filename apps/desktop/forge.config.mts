@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { VitePlugin } from '@electron-forge/plugin-vite';
@@ -18,10 +20,39 @@ import { appIdentity } from './scripts/signing';
 // `pnpm build:app` builds the signed app; a plain `package` builds the main process for tests, unsigned.
 const buildingApp = process.env.ARGO_BUILD_APP === '1';
 
+const desktopDirectory = import.meta.dirname;
+
+// The macOS Screen share helper: Apple's content sharing picker and ScreenCaptureKit, built with the system's Swift.
+const screenShareHelper = path.join(
+  desktopDirectory,
+  '.native/argo-screen-share',
+);
+
+const architecture = process.arch === 'arm64' ? 'arm64' : 'x86_64';
+
+// Builds the helper on macOS, the only system with the picker; elsewhere the App offers no share.
+function buildScreenShareHelper(): void {
+  if (process.platform !== 'darwin') return;
+  mkdirSync(path.dirname(screenShareHelper), { recursive: true });
+  execFileSync('/usr/bin/xcrun', [
+    'swiftc',
+    '-O',
+    '-swift-version',
+    '5',
+    '-target',
+    `${architecture}-apple-macos15.0`,
+    path.join(desktopDirectory, 'native/screen-share/main.swift'),
+    '-o',
+    screenShareHelper,
+  ]);
+}
+
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
     ...appIdentity(buildingApp),
+    // The macOS Screen share helper ships beside the app's code, outside the asar archive.
+    extraResource: process.platform === 'darwin' ? [screenShareHelper] : [],
     // The system opens `argo://` Screen links in this app; `app://app` stays internal.
     protocols: [{ name: productName, schemes: ['argo'] }],
     extendInfo: {
@@ -33,6 +64,8 @@ const config: ForgeConfig = {
   },
   rebuildConfig: {},
   hooks: {
+    // Runs before both `start` and `package`, so a development run has the helper too.
+    generateAssets: async (): Promise<void> => buildScreenShareHelper(),
     // Adds what the app runs, before it is signed.
     packageAfterCopy: async (_config, appPath): Promise<void> => {
       if (buildingApp) addAppResources(path.dirname(appPath));

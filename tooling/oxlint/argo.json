@@ -2529,11 +2529,13 @@
         "packages/engine/src/simulators/simctl-host.ts",
         "packages/engine/src/simulators/skin-host.ts",
         "apps/desktop/scripts/storybook-mac.mts",
+        "apps/desktop/forge.config.mts",
         "apps/desktop/scripts/app-resources.ts",
         "apps/desktop/scripts/provisioning-profile.ts",
         "apps/desktop/scripts/signed-app.ts",
         "apps/desktop/scripts/signing-identity.ts",
-        "apps/desktop/smoke/packaged-app.ts"
+        "apps/desktop/smoke/packaged-app.ts",
+        "apps/desktop/src/main/handle-screen-share.ts"
       ],
       "rules": { "argo/child-process": "error" }
     },

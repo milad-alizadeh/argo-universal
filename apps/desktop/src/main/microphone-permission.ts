@@ -52,11 +52,6 @@ const allowsMicrophone = (request: Request, windowOrigin: string): boolean =>
   request.audioOnly &&
   request.requestingOrigin === windowOrigin;
 
-// The App's own page may ask to share the screen; the macOS system picker then asks the person (screen-share.ts).
-const allowsScreenShare = (request: Request, windowOrigin: string): boolean =>
-  request.permission === 'display-capture' &&
-  request.requestingOrigin === windowOrigin;
-
 // A refusal on macOS answers the page as a refusal; other systems leave the say to the page's origin alone.
 const systemAllows = (system: MicrophoneSystem): Promise<boolean> =>
   system.platform === 'darwin'
@@ -71,8 +66,6 @@ function answerRequest(
   context: Context,
   answer: Answer,
 ): void {
-  if (allowsScreenShare(request, context.windowOrigin)) return answer(true);
-
   if (!allowsMicrophone(request, context.windowOrigin)) return answer(false);
 
   void systemAllows(context.system).then(answer, () => answer(false));

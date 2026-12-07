@@ -92,17 +92,4 @@ describe('microphone permission', () => {
     ])
       expect(refused).toEqual({ granted: false, systemAsked: 0 });
   });
-
-  it('lets only the App page ask to share the screen, leaving the person’s say to the system picker', async () => {
-    const stranger = { ...microphone, requestingUrl: 'https://example.com/' };
-
-    expect(await ask('display-capture', microphone)).toEqual({
-      granted: true,
-      systemAsked: 0,
-    });
-    expect(await ask('display-capture', stranger)).toEqual({
-      granted: false,
-      systemAsked: 0,
-    });
-  });
 });
