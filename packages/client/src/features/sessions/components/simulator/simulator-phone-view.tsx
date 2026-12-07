@@ -1,5 +1,6 @@
 import { useFloatingHeaderHeight } from '@repo/kit/floating-header';
 import { Button } from '@repo/kit/primitives/actions/button';
+import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import {
   useEffect,
   useRef,
@@ -24,7 +25,14 @@ interface KeyboardToggle {
   onPress: () => void;
 }
 
-// Control and the keyboard, side by side across the screen's width; the keyboard's button closes it again.
+// The keyboard's circle, as tall as the control's full-width Button beside it.
+const keyboardButton = {
+  diameter: 52,
+  hitSize: 52,
+  material: 'dark-glass',
+} as const;
+
+// Control fills the row beside the keyboard's circle, which closes the keyboard again.
 function Controls({
   simulator,
   keyboard,
@@ -35,7 +43,7 @@ function Controls({
   const person = simulator.status.control === 'person';
 
   return (
-    <View className="flex-row gap-3 px-4">
+    <View className="flex-row items-center gap-3 px-4">
       <View className="min-w-0 flex-1">
         <Button
           label={person ? 'Return control' : 'Take control'}
@@ -44,15 +52,13 @@ function Controls({
           onPress={person ? simulator.onHandBack : simulator.onTakeControl}
         />
       </View>
-      <View className="min-w-0 flex-1">
-        <Button
-          label="Keyboard"
-          icon="keyboard"
-          variant="secondary"
-          fullWidth
-          onPress={keyboard.onPress}
-        />
-      </View>
+      <IconButton
+        accessibilityLabel="Keyboard"
+        icon="keyboard"
+        size="sm"
+        insetCircle={keyboardButton}
+        onPress={keyboard.onPress}
+      />
     </View>
   );
 }

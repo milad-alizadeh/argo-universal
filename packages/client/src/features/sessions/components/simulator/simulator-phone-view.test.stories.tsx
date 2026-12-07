@@ -97,7 +97,7 @@ export const OpensTheDeviceTheServerPicksWhenNoneIsOpen: Story = {
 
 const keyboardButton = { name: 'Keyboard' };
 
-// The two controls stand side by side on one row, control first, with the keyboard's at the end.
+// Control fills the row, with the keyboard's circle beside it at the end.
 export const SetsTheControlsSideBySide: Story = {
   play: async ({ canvas }) => {
     const control = canvas
@@ -109,6 +109,7 @@ export const SetsTheControlsSideBySide: Story = {
       .getBoundingClientRect();
 
     await expect(control.right).toBeLessThanOrEqual(keyboard.left);
+    await expect(control.width).toBeGreaterThan(keyboard.width);
     await expect(control.top).toBeLessThan(keyboard.bottom);
     await expect(keyboard.top).toBeLessThan(control.bottom);
   },
