@@ -2,7 +2,6 @@ import { useAnimatedStyle } from '@repo/kit/animated-hooks';
 import type * as React from 'react';
 import { View } from 'react-native';
 import Animated, { type SharedValue } from 'react-native-reanimated';
-import type { SpectrumSource } from '../../types/conversation-connection';
 import type { BandFrame } from './band-frame';
 import {
   type BarLayout,
@@ -14,7 +13,7 @@ import {
 } from './band-layout';
 import type { BandState } from './band-motion';
 import { bandStateOf, type BandCall } from './band-state';
-import { useBandFrame } from './use-band-frame';
+import { type BandSources, useBandFrame } from './use-band-frame';
 
 interface BarProps {
   index: number;
@@ -61,9 +60,8 @@ function Bar(props: BarProps): React.JSX.Element {
   );
 }
 
-interface StripProps {
+interface StripProps extends BandSources {
   state: BandState;
-  spectrum?: SpectrumSource;
 }
 
 interface BarsProps extends StripProps {
@@ -86,12 +84,12 @@ const barsOf = (
     />
   ));
 
-function Bars({ width, state, spectrum, scale }: BarsProps): React.JSX.Element {
+function Bars(props: BarsProps): React.JSX.Element {
+  const { width, state, spectrum, scale, motion } = props;
   const layout = barLayoutOf(width);
+  const frame = useBandFrame(state, layout.count, { spectrum, motion });
 
-  return (
-    <>{barsOf(layout, useBandFrame(state, layout.count, spectrum), scale)}</>
-  );
+  return <>{barsOf(layout, frame, scale)}</>;
 }
 
 const miniScale = 0.5;
@@ -100,15 +98,15 @@ const miniBarCount = 5;
 
 const miniWidth = (miniBarCount - 1) * barPitch + barWidth;
 
-export interface MiniConversationBandProps {
+export interface MiniConversationBandProps extends BandSources {
   call: BandCall;
-  spectrum?: SpectrumSource;
 }
 
 // The Session row gives the same band five bars in a fixed space beside the timer.
 export function MiniConversationBand({
   call,
   spectrum,
+  motion,
 }: MiniConversationBandProps): React.JSX.Element {
   return (
     <View
@@ -120,6 +118,7 @@ export function MiniConversationBand({
         scale={miniScale}
         state={bandStateOf(call)}
         spectrum={spectrum}
+        motion={motion}
       />
     </View>
   );

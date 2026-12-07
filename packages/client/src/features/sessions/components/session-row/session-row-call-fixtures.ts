@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from 'react';
+import type { SharedValue } from 'react-native-reanimated';
 import { MiniConversationBand } from '#features/conversation';
 import { syntheticVoiceAudio } from '../../../../../mocks/conversation/synthetic-voice-audio';
 import type { SessionRowCall } from './session-row-call';
@@ -8,10 +9,14 @@ const { spectrum } = syntheticVoiceAudio();
 
 type Spectrum = typeof spectrum;
 
-export const talkingIndicator = (readSpectrum: Spectrum): ReactNode =>
+export const talkingIndicator = (
+  readSpectrum: Spectrum,
+  motion?: SharedValue<boolean>,
+): ReactNode =>
   createElement(MiniConversationBand, {
     call: { state: 'talking', trouble: null, microphoneMuted: false },
     spectrum: readSpectrum,
+    motion,
   });
 
 export const silentSpeech = (): ReturnType<Spectrum> => {
