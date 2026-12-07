@@ -111,7 +111,9 @@ const canPromptIdleSession = (open: OpenSessionSources): boolean =>
   ].every(Boolean);
 
 const retryableTurn = (open: OpenSessionSources): StoppedTurn | undefined =>
-  canPromptIdleSession(open) ? stoppedTurn(open.view.items) : undefined;
+  canPromptIdleSession(open)
+    ? stoppedTurn(open.view.items, open.snapshot.promptQueue)
+    : undefined;
 
 const stoppedTurnProps = (
   open: OpenSession,
