@@ -13,7 +13,10 @@ import {
 import { ModeContents } from '../composer-configuration/mode-choices';
 import { usePendingChoices } from '../composer-configuration/use-pending-choices';
 import { composerFieldControlSize } from './composer-control-sizes';
-import { slashCommandsChoice } from './composer-slash-commands-choice';
+import {
+  slashCommandsChoice,
+  type AttachChoice,
+} from './composer-slash-commands-choice';
 import type { AttachLayout } from './composer-toolbar-types';
 
 const permissionPage = 'mode';
@@ -120,45 +123,80 @@ function ActionGroups({
 
   return (
     <FieldGroup>
-      <FieldGroup.Section>
-        <Action title="Camera" run={props.onAttachCamera} close={close} />
-        <Action
-          title="Add files"
-          run={
-            props.onAttachFiles ??
-            (layout.wide ? props.onAttachImages : undefined)
-          }
-          close={close}
-        />
-        <Action title="Photos" run={props.onAttachImages} close={close} />
-      </FieldGroup.Section>
+      <AttachSection layout={layout} close={close} />
       {permission !== undefined && (
         <FieldGroup.Section>
           <PermissionLink {...permission} />
         </FieldGroup.Section>
       )}
       <FieldGroup.Section>
-        <Action title={commands.label} run={commands.onPress} close={close} />
+        <Action
+          title={commands.label}
+          icon={commands.icon}
+          run={commands.onPress}
+          close={close}
+        />
         {layout.wide && (
-          <Action title="Goal" run={props.onCreateGoal} close={close} />
+          <Action
+            title="Goal"
+            icon="goal"
+            run={props.onCreateGoal}
+            close={close}
+          />
         )}
       </FieldGroup.Section>
     </FieldGroup>
   );
 }
 
+function AttachSection({
+  layout,
+  close,
+}: Omit<ActionGroupsProps, 'permission'>): ReactElement {
+  const { props } = layout;
+
+  return (
+    <FieldGroup.Section>
+      <Action
+        title="Camera"
+        icon="camera"
+        run={props.onAttachCamera}
+        close={close}
+      />
+      <Action
+        title="Add files"
+        icon="folder"
+        run={
+          props.onAttachFiles ??
+          (layout.wide ? props.onAttachImages : undefined)
+        }
+        close={close}
+      />
+      <Action
+        title="Photos"
+        icon="photos"
+        run={props.onAttachImages}
+        close={close}
+      />
+    </FieldGroup.Section>
+  );
+}
+
 function Action({
   title,
+  icon,
   run,
   close,
 }: {
   title: string;
+  icon: AttachChoice['icon'];
   run?: () => void;
   close: ActionGroupsProps['close'];
 }): ReactElement {
   return (
     <FieldGroup.Link
       title={title}
+      leading={icon}
       action
       disabled={!run}
       onPress={() => close(run)}
@@ -180,6 +218,7 @@ function PermissionLink({
   return (
     <FieldGroup.Link
       title="Permission"
+      leading="rules"
       value={value}
       status={
         unrestricted
