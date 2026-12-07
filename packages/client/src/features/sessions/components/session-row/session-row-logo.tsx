@@ -2,6 +2,7 @@ import type { SessionInfo } from '@repo/contracts';
 import { useAnimatedStyle } from '@repo/kit/animated-hooks';
 import { fullTurnDegrees } from '@repo/kit/motion';
 import { useIconBox } from '@repo/kit/symbols/icon-size';
+import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
 import type * as React from 'react';
 import { useEffect } from 'react';
 import type { ViewStyle } from 'react-native';
@@ -35,14 +36,17 @@ function useLogoRotation(
   motion?: SharedValue<boolean>,
 ): ReturnType<typeof useAnimatedStyle<ViewStyle>> {
   const logoRotation = useSharedValue(0);
+  // A running logo holds still under Reduce Motion, as the shimmer and the retry arrow do.
+  const reducedMotion = useReducedMotionNow();
+  const spins = status === 'running' && !reducedMotion;
   useAnimatedReaction(
-    () => status === 'running' && (motion?.get() ?? true),
+    () => spins && (motion?.get() ?? true),
     (spinning, previous) => {
       if (spinning === previous) return;
 
       logoRotation.set(spinning ? spinForever() : 0);
     },
-    [status, logoRotation, motion],
+    [spins, logoRotation, motion],
   );
   useEffect(() => (): void => cancelAnimation(logoRotation), [logoRotation]);
 
