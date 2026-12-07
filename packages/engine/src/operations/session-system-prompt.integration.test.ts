@@ -21,9 +21,15 @@ const takesSystemPrompt = {
   },
 };
 
-// What the test Engine's own App start says, after the Argo instructions; the Server Device is this computer, a Mac.
+// The test Engine's Server Device is the computer the tests run on: a Mac locally, Linux on CI.
+const serverKind =
+  process.platform === 'darwin'
+    ? { long: 'a Mac', short: 'Mac' }
+    : { long: 'a Linux computer', short: 'computer' };
+
+// What the test Engine's own App start says, after the Argo instructions.
 const fromServerDevice = (serverName: string): string =>
-  `## Devices\n\nArgo's Server runs on "${serverName}", a Mac. The person started this Session on that same Mac. That is where the Session started; the person may move to another Device later.`;
+  `## Devices\n\nArgo's Server runs on "${serverName}", ${serverKind.long}. The person started this Session on that same ${serverKind.short}. That is where the Session started; the person may move to another Device later.`;
 
 const systemPromptOf = (text: string): z.infer<typeof SystemPrompt> => ({
   mode: 'append',
@@ -106,7 +112,7 @@ it('tells the Agent which paired Device the person started the Session from', as
     sentSystemPrompt(firstProcess(host), newSession),
   ).resolves.toEqual(
     systemPromptOf(
-      `${argoInstructionsMarkdown()}\n\n## Devices\n\nArgo's Server runs on "${name}", a Mac. The person started this Session from "Milad's iPhone", an iPhone or iPad, not from the Server's computer. That is where the Session started; the person may move to another Device later.`,
+      `${argoInstructionsMarkdown()}\n\n## Devices\n\nArgo's Server runs on "${name}", ${serverKind.long}. The person started this Session from "Milad's iPhone", an iPhone or iPad, not from the Server's computer. That is where the Session started; the person may move to another Device later.`,
     ),
   );
 
@@ -205,7 +211,7 @@ it("tells a Schedule's Agent that no person's Device started its Session", async
     sentSystemPrompt(firstProcess(host), newSession),
   ).resolves.toEqual(
     systemPromptOf(
-      `${argoInstructionsMarkdown()}\n\n## Devices\n\nArgo's Server runs on "${name}", a Mac. A Schedule started this Session, so no person's Device started it.`,
+      `${argoInstructionsMarkdown()}\n\n## Devices\n\nArgo's Server runs on "${name}", ${serverKind.long}. A Schedule started this Session, so no person's Device started it.`,
     ),
   );
 }, 30_000);
