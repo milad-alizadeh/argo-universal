@@ -76,6 +76,20 @@ describe('a link for another Server this App holds', () => {
     });
   });
 
+  it('looks at that Server before it opens anything but a Session', () => {
+    expect(
+      openLinkOutcome({
+        ...facts,
+        otherServers,
+        link: at([miniLinkId, 'agents']),
+      }),
+    ).toEqual({
+      status: 'look',
+      serverId: 'mini-key',
+      href: `/open/${miniLinkId}/agents`,
+    });
+  });
+
   it('waits to learn the other Servers before refusing a link', () => {
     expect(
       openLinkOutcome({
