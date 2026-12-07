@@ -2,6 +2,7 @@ import {
   type SessionPanels,
   type SessionSimulator,
   simulatorCardRows,
+  type SimulatorCardRow,
   SimulatorView,
   WorkbenchSimulators,
   type WorkbenchSection,
@@ -34,37 +35,56 @@ const simulatorTitle = ({ status }: SessionSimulator): string =>
 
 // Opens a device where the App opens the Simulator, switching the view to it first when another device is open.
 export function openSimulator(
-  simulator: SessionSimulator,
+  { simulator, show }: OpenSimulators,
   udid: string,
-  showTab: () => void,
 ): void {
   if (udid !== simulator.status.selected) simulator.onSelect(udid);
 
-  (simulator.onShow ?? showTab)();
+  show();
 }
 
+export const workbenchSimulatorsKey = 'simulators';
+
 export const simulatorsCardTitle = 'Simulators';
+
+export interface OpenSimulators {
+  simulator: SessionSimulator;
+  rows: SimulatorCardRow[];
+  // The page's way to show the Simulator: its Inspector tab, or a phone's own Simulator view.
+  show: () => void;
+}
+
+// The Simulators the Session has open, or none, which draws no card.
+export function openSimulators(
+  simulator: SessionSimulator | undefined,
+  showTab?: () => void,
+): OpenSimulators | undefined {
+  const show = simulator?.onShow ?? showTab;
+  const rows = simulator ? simulatorCardRows(simulator.status) : [];
+
+  return simulator && show && rows.length
+    ? { simulator, rows, show }
+    : undefined;
+}
 
 // The Simulators open for the Session, as the Runs card lists its Runs; no card while none is open.
 export function simulatorsCard(
   simulator: SessionSimulator | undefined,
   panels: SessionPanels,
 ): WorkbenchSection[] {
-  const rows = simulator ? simulatorCardRows(simulator.status) : [];
+  const open = openSimulators(simulator, () => panels.select(simulatorTabKey));
 
-  if (!simulator || !rows.length) return [];
+  if (!open) return [];
 
   return [
     {
-      key: 'simulators',
+      key: workbenchSimulatorsKey,
       title: simulatorsCardTitle,
       summary: (
         <WorkbenchSimulators
-          rows={rows}
-          shown={panels.state.shown === simulatorTabKey}
-          onOpen={(udid) =>
-            openSimulator(simulator, udid, () => panels.select(simulatorTabKey))
-          }
+          rows={open.rows}
+          viewShown={panels.state.shown === simulatorTabKey}
+          onOpen={(udid) => openSimulator(open, udid)}
         />
       ),
     },

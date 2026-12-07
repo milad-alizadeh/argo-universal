@@ -54,20 +54,9 @@ describe('simulatorCardRows', () => {
     expect(rows.map(({ udid }) => udid)).toEqual(['3']);
   });
 
-  it('also lists the booted device the viewer has open, once', () => {
+  it('leaves out the device the viewer shows when the Checkout does not lease it', () => {
     const rows = simulatorCardRows(
-      status({
-        selected: '4',
-        devices: [device('3', { use: lease(true) }), device('4')],
-      }),
-    );
-
-    expect(rows.map(({ udid }) => udid)).toEqual(['3', '4']);
-  });
-
-  it('leaves out a shut-down device the viewer last showed', () => {
-    const rows = simulatorCardRows(
-      status({ selected: '4', devices: [device('4', { booted: false })] }),
+      status({ selected: '4', devices: [device('4')] }),
     );
 
     expect(rows).toEqual([]);
@@ -108,6 +97,14 @@ describe('simulatorCardRows', () => {
     );
 
     expect(row?.status).toBe(state);
+  });
+
+  it('shows a shut-down lent device as stopped', () => {
+    const [row] = simulatorCardRows(
+      status({ devices: [device('3', { use: lease(true), booted: false })] }),
+    );
+
+    expect(row?.status).toBe('stopped');
   });
 
   it('shows a booted device the viewer does not have open as ready', () => {

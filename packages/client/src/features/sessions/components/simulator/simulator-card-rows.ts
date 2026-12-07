@@ -12,7 +12,6 @@ export interface SimulatorCardRow {
   title: string;
   detail: string | undefined;
   icon: ReturnType<typeof deviceIcon>;
-  // Drawn as a Run's status is, so the two cards read alike.
   status: RunConfigurationStatus;
   // Whether the Simulator view has this device open.
   selected: boolean;
@@ -45,17 +44,14 @@ const detailOf = ({ modelName, name, iosVersion }: SimulatorDevice): string =>
     .join(' · ');
 
 /*
- * The Simulators open for the Session: the Simulator Pool device lent to its Checkout (ADR-0074), and the booted device
- * the Simulator view has open, once each. None while no app in the Checkout can open in a Simulator.
+ * The Simulators open for the Session: the Simulator Pool device lent to its Checkout (ADR-0074), which every Session on
+ * that Checkout shares. None while no app in the Checkout can open in a Simulator.
  */
 export function simulatorCardRows(status: SimulatorStatus): SimulatorCardRow[] {
   if (!status.available) return [];
 
   return status.devices
-    .filter(
-      (device) =>
-        leasedHere(device) || (device.udid === status.selected && device.booted),
-    )
+    .filter(leasedHere)
     .map((device) => ({
       udid: device.udid,
       title: device.name,
@@ -66,10 +62,14 @@ export function simulatorCardRows(status: SimulatorStatus): SimulatorCardRow[] {
     }));
 }
 
-// A row's second line opens with its status in a Run's words, except where the Simulator has its own.
+// A device that is booting or booted is live work, badged as a running Background Task is.
+export const simulatorIsRunning = ({ status }: SimulatorCardRow): boolean =>
+  status === 'starting' || status === 'ready';
+
+// What a row's mark says to a screen reader.
 export const simulatorStatusLabel: Record<RunConfigurationStatus, string> = {
   starting: 'Starting',
-  ready: 'Ready',
+  ready: 'Running',
   crashed: 'Could not start',
   stopped: 'Shut down',
   lost: 'Lost',

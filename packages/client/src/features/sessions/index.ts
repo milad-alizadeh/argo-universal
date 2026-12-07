@@ -351,9 +351,8 @@ export {
   simulatorDeviceMenu,
   type SessionSimulator,
   simulatorCardRows,
-  simulatorStatusLabel,
   type SimulatorCardRow,
-  simulatorRowDetail,
+  simulatorRowMark,
   WorkbenchSimulators,
 } from './components/simulator';
 

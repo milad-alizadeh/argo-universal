@@ -13,8 +13,7 @@ import {
   type SessionRuns,
   type SessionSimulator,
   showMoreLabel,
-  simulatorCardRows,
-  simulatorStatusLabel,
+  simulatorRowMark,
   subagentIsWorking,
 } from '#features/sessions';
 import { agentsFacts } from './sections/agents-facts';
@@ -23,7 +22,9 @@ import { createRunFileLabel } from './sections/runs-section';
 import { schedulesSection } from './sections/schedules-section';
 import {
   openSimulator,
+  openSimulators,
   simulatorsCardTitle,
+  workbenchSimulatorsKey,
 } from './sections/simulator-section';
 import { shellsFacts } from './sections/shells-facts';
 import type { SessionInspectorContent } from './session-inspector-content';
@@ -234,24 +235,19 @@ function runsGroup(
 function simulatorsGroup(
   simulator: SessionSimulator | undefined,
 ): WorkbenchGroup[] {
-  const rows = simulator ? simulatorCardRows(simulator.status) : [];
-  const show = simulator?.onShow;
+  const open = openSimulators(simulator);
 
-  if (!simulator || !show || !rows.length) return [];
+  if (!open) return [];
 
   return [
     {
-      key: 'simulators',
+      key: workbenchSimulatorsKey,
       title: simulatorsCardTitle,
-      rows: rows.map((row) => ({
+      rows: open.rows.map((row) => ({
         key: `simulator:${row.udid}`,
         label: row.title,
-        leading: row.icon,
-        status: {
-          label: simulatorStatusLabel[row.status],
-          tone: runStatusTone[row.status],
-        },
-        navigate: () => openSimulator(simulator, row.udid, show),
+        leadingMark: simulatorRowMark(row),
+        navigate: () => openSimulator(open, row.udid),
       })),
     },
   ];

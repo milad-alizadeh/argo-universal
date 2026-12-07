@@ -12,11 +12,10 @@ export type { SessionSimulator } from './simulator-types';
 
 export {
   simulatorCardRows,
-  simulatorStatusLabel,
   type SimulatorCardRow,
 } from './simulator-card-rows';
 
 export {
-  simulatorRowDetail,
+  simulatorRowMark,
   WorkbenchSimulators,
 } from './workbench-simulators';
