@@ -13,9 +13,21 @@ export const ScreenImage = z.strictObject({
 
 export type ScreenImage = z.infer<typeof ScreenImage>;
 
+/*
+ * What a picture shows: the screen the person is sharing from the Composer, the foreground Argo window on a phone, or
+ * the Server Device's whole display, taken by the desktop App.
+ */
+export const ScreenSource = z.enum(['shared_screen', 'argo_window', 'desktop']);
+
+export type ScreenSource = z.infer<typeof ScreenSource>;
+
 // What the App answers a capture request with. It never claims a picture it did not take.
 export const ScreenCaptureAnswer = z.discriminatedUnion('status', [
-  z.strictObject({ status: z.literal('captured'), image: ScreenImage }),
+  z.strictObject({
+    status: z.literal('captured'),
+    image: ScreenImage,
+    source: ScreenSource.optional(),
+  }),
   // The person has not turned screen sight on for this Device.
   z.strictObject({
     status: z.literal('refused'),
@@ -61,6 +73,16 @@ export const ScreenSightStreamEvent = z.discriminatedUnion('type', [
 ]);
 
 export type ScreenSightStreamEvent = z.infer<typeof ScreenSightStreamEvent>;
+
+/*
+ * What an App tells the Server about its Screen share: the Session the person shared their screen with, or `null`
+ * once the share stopped. Only the newest frame stays on the Device; the Server learns only where to ask.
+ */
+export const ScreenShareState = z.strictObject({
+  sessionId: z.string().min(1).nullable(),
+});
+
+export type ScreenShareState = z.infer<typeof ScreenShareState>;
 
 export const ScreenSightReply = z.strictObject({
   requestId: z.string().min(1),

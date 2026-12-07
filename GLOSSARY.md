@@ -489,7 +489,11 @@ _Avoid_: Voice provider, realtime provider, voice backend
 
 **Screen sight**:
 Letting an Agent or the voice of a Voice call see the Server Device’s whole screen as one still picture, taken by the desktop App when asked. An Agent can also ask for one picture of the foreground Argo window on a selected iOS or Android Paired Device. Nothing asks the person before a capture. Off until the person turns it on for the Device, shown to the person as one Notice, and never stored. The person reads it as "Screen sharing", the label of its switch on the Agent access page; "Screen sight" is the term in code and docs.
-_Avoid_: Screen share, screen capture, screenshot (for the feature; `app.screenshot` is the Operation); "Screen sight" in any text the person reads
+_Avoid_: Screen share (that is the person's own, below), screen capture, screenshot (for the feature; `app.screenshot` is the Operation); "Screen sight" in any text the person reads
+
+**Screen share**:
+The person sharing one Device's whole screen with one Session, started from the Composer's plus menu. The system asks for consent each time it starts. While it runs, the Device keeps only the newest frame in memory, and the Session's Agent sees that frame through `app.screenshot` when it asks. Nothing streams to the Server and nothing is stored. It stops when the person stops it, when the screen locks, when the Conversation it started in ends, and after an idle period with no frame asked for. iOS 27 and later, Android and the Mac desktop App. Proposed, pending Milad's approval.
+_Avoid_: Screen sight (the no-prompt capture behind the Settings switch), broadcast, screen recording, stream
 
 **Stored Turn**:
 A Turn as read back from storage, before the Writer's queued changes are laid over it.

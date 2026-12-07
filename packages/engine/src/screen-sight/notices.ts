@@ -13,6 +13,9 @@ type NotCaptured = Exclude<AppScreenshotResult, { status: 'captured' }>;
 
 type Asker = Exclude<ScreenRequester, { kind: 'person' }>;
 
+// Where a capture was asked: the Server Device's desktop App, a selected Paired Device, or the App sharing its screen with the Session.
+export type CaptureTarget = 'desktop' | 'device' | 'share';
+
 // Why no picture was taken, in the words the person reads in the Feed.
 const missWords = {
   refused: 'No picture was taken: screen sharing is off on this Device.',
@@ -24,20 +27,35 @@ const missWords = {
 const askerOf = (requester: Asker): string =>
   requester.kind === 'voice' ? 'The voice' : 'The Agent';
 
+const capturedWords = (
+  result: Extract<AppScreenshotResult, { status: 'captured' }>,
+  target: CaptureTarget,
+): string => {
+  if (result.source === 'shared_screen')
+    return 'a picture of your shared screen';
+
+  return target === 'desktop'
+    ? 'a picture of your screen'
+    : 'a picture of Argo on the selected Device';
+};
+
 // The one Notice an Agent's or the voice's attempt leaves: that a capture was taken, or why none was.
 export const noticeFor = (
   requester: Asker,
   result: AppScreenshotResult,
-  mobile: boolean,
+  target: CaptureTarget,
 ): ScreenNotice =>
   result.status === 'captured'
     ? {
         title: 'Screen captured',
-        description: mobile
-          ? `${askerOf(requester)} looked at a picture of Argo on the selected Device.`
-          : `${askerOf(requester)} looked at a picture of your screen.`,
+        description: `${askerOf(requester)} looked at ${capturedWords(result, target)}.`,
       }
-    : missedNotice(requester, result, mobile);
+    : missedNotice(requester, result, target);
+
+const shareMiss = (result: NotCaptured): string =>
+  result.status === 'not_opened'
+    ? 'No picture was taken: the Device sharing its screen could not be reached.'
+    : 'No picture was taken: the shared screen could not be captured.';
 
 const mobileMiss = (result: NotCaptured): string => {
   if (result.status === 'not_opened')
@@ -49,11 +67,17 @@ const mobileMiss = (result: NotCaptured): string => {
   return missWords.refused;
 };
 
+const missFor = (result: NotCaptured, target: CaptureTarget): string => {
+  if (target === 'share') return shareMiss(result);
+
+  return target === 'device' ? mobileMiss(result) : missWords[result.status];
+};
+
 const missedNotice = (
   requester: Asker,
   result: NotCaptured,
-  mobile: boolean,
+  target: CaptureTarget,
 ): ScreenNotice => ({
   title: 'Screen not captured',
-  description: `${askerOf(requester)} asked to see your screen. ${mobile ? mobileMiss(result) : missWords[result.status]}`,
+  description: `${askerOf(requester)} asked to see your screen. ${missFor(result, target)}`,
 });

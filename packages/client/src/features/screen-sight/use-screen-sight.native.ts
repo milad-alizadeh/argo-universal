@@ -11,7 +11,9 @@ import {
   useTRPCClient,
 } from '#features/connection';
 import { windowCapture } from './native-window-capture';
+import { screenCapturer } from './screen-capturer';
 import { screenSightPreference } from './screen-sight-preference';
+import { sharedFrame, useScreenShareRules } from './use-screen-share';
 
 const off = { status: 'refused', reason: 'off' } as const;
 
@@ -37,26 +39,36 @@ async function capture(isEnabled: () => boolean): Promise<ScreenCaptureAnswer> {
       reason: 'The selected App’s picture exceeded the size limit.',
     };
 
-  return { status: 'captured', image: { mimeType: 'image/jpeg', data } };
+  return {
+    status: 'captured',
+    image: { mimeType: 'image/jpeg', data },
+    source: 'argo_window',
+  };
 }
+
+const listens = windowCapture !== null || screenCapturer !== null;
 
 export function useScreenSight(): void {
   const trpc = useTRPC();
   const client = useTRPCClient();
   const cache = useQueryClient();
   useQuery({ ...screenSightPreference, enabled: windowCapture !== null });
+  useScreenShareRules();
 
+  // A running Screen share is the person's consent for its frames; without one, the switch decides.
   const answer = async (requestId: string): Promise<void> => {
-    const result = await capture(
-      () => cache.getQueryData(screenSightPreference.queryKey) === true,
-    );
+    const result =
+      (await sharedFrame(cache)) ??
+      (await capture(
+        () => cache.getQueryData(screenSightPreference.queryKey) === true,
+      ));
 
     await client.screenSight.answer.mutate({ requestId, answer: result });
   };
 
   const subscription = useSubscription({
     ...trpc.screenSight.requests.subscriptionOptions(),
-    enabled: windowCapture !== null,
+    enabled: listens,
     onData: (event) => {
       if (event.type === 'capture')
         void answer(event.requestId).catch(() => {

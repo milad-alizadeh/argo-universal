@@ -36,7 +36,9 @@ export {
   maxMobileScreenImageLength,
   ScreenImage,
   ScreenRequester,
+  ScreenShareState,
   ScreenSightReply,
+  ScreenSource,
   ScreenSightStreamEvent,
 } from './screen-sight';
 

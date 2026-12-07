@@ -1,13 +1,13 @@
 import { Queue, type RpcConnection } from '../rpc';
 
-interface Receiver<Event> {
+export interface Receiver<Event> {
   connection: RpcConnection;
   signal: AbortSignal;
   send: (event: Event) => void;
 }
 
 // Only the desktop App on the Server Device can receive requests (ADR-0022).
-const isLocalDesktop = ({ identity, surface }: RpcConnection): boolean =>
+export const isLocalDesktop = ({ identity, surface }: RpcConnection): boolean =>
   identity?.serverDevice === true && surface?.platform === 'desktop';
 
 export class ConnectionRequests<Event> {
@@ -25,6 +25,11 @@ export class ConnectionRequests<Event> {
     return [...this.receivers].findLast(
       ({ connection, signal }) => !signal.aborted && matches(connection),
     );
+  }
+
+  // Every receiver still listening, oldest first.
+  public live(): Receiver<Event>[] {
+    return [...this.receivers].filter(({ signal }) => !signal.aborted);
   }
 
   // Resolves with the latest receiver. One that left within `milliseconds`, or that the caller saw drop, is waited for, because its App is likely reconnecting; with none seen lately it answers at once.

@@ -32,6 +32,7 @@ function wideChoices(layout: AttachLayout): AttachChoice[] {
       icon: 'folder',
       onPress: props.onAttachFiles ?? props.onAttachImages,
     },
+    ...screenShareChoice(props),
     slashCommandsChoice(layout),
     { label: 'Goal', icon: 'goal', onPress: props.onCreateGoal },
   ];
@@ -44,6 +45,7 @@ function phoneChoices(layout: AttachLayout): AttachChoice[] {
     ...cameraChoice(props),
     { label: 'Photos', icon: 'photos', onPress: props.onAttachImages },
     ...fileChoice(props),
+    ...screenShareChoice(props),
     slashCommandsChoice(layout),
   ];
 }
@@ -62,4 +64,23 @@ function fileChoice(
   return props.onAttachFiles
     ? [{ label: 'Files', icon: 'folder', onPress: props.onAttachFiles }]
     : [];
+}
+
+// The system asks the person each time a share starts; while one runs, the same row stops it.
+function screenShareChoice(
+  props: Pick<ComposerProps, 'screenShare'>,
+): AttachChoice[] {
+  const share = props.screenShare;
+
+  if (!share) return [];
+
+  return share.sharing
+    ? [
+        {
+          label: 'Stop sharing screen',
+          icon: 'share-screen',
+          onPress: share.onStop,
+        },
+      ]
+    : [{ label: 'Share screen', icon: 'share-screen', onPress: share.onStart }];
 }

@@ -1,4 +1,5 @@
 import {
+  ScreenShareState,
   ScreenSightReply,
   ScreenSightStreamEvent,
 } from '@repo/contracts/operations';
@@ -24,6 +25,13 @@ export const createScreenSightRouter = routerFactory(
         .output(z.void())
         .mutation(({ ctx, input }): void =>
           screenSight.answer(ctx.connection, input),
+        ),
+      // The App's Screen share started for a Session, or stopped; the frames stay on the Device.
+      share: publicProcedure
+        .input(ScreenShareState)
+        .output(z.void())
+        .mutation(({ ctx, input }): void =>
+          screenSight.share(ctx.connection, input),
         ),
     }),
 );
