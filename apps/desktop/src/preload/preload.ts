@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 
-import type { DesktopBridge } from '@repo/contracts';
+import type { DesktopBridge, ScreenSharePick } from '@repo/contracts';
 import type { ScreenCaptureAnswer } from '@repo/contracts/operations';
 import type {
   ChartPreviewAnswer,
@@ -131,12 +131,17 @@ const desktopBridge = {
   screenShare:
     process.platform === 'darwin'
       ? {
-          onLocked: (listener): (() => void) => {
-            const locked = (): void => listener();
-            ipcRenderer.on('screen-share:locked', locked);
+          pick: (): Promise<ScreenSharePick> =>
+            ipcRenderer.invoke('screen-share:pick'),
+          frame: (): Promise<string | null> =>
+            ipcRenderer.invoke('screen-share:frame'),
+          stop: (): void => ipcRenderer.send('screen-share:stop'),
+          onStopped: (listener): (() => void) => {
+            const stopped = (): void => listener();
+            ipcRenderer.on('screen-share:stopped', stopped);
 
             return (): void => {
-              ipcRenderer.off('screen-share:locked', locked);
+              ipcRenderer.off('screen-share:stopped', stopped);
             };
           },
         }

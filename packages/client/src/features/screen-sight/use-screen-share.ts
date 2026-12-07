@@ -3,6 +3,7 @@ import {
   type ScreenCaptureAnswer,
   type ScreenRequester,
 } from '@repo/contracts/operations';
+import { showToast } from '@repo/kit/primitives/overlays/toast';
 import {
   useQuery,
   useQueryClient,
@@ -20,6 +21,13 @@ import {
 } from './screen-share';
 
 type Client = ReturnType<typeof useTRPCClient>;
+
+// The system could not ask; a Cancel in its own prompt needs no word from Argo.
+const notShared = {
+  tone: 'danger',
+  title: 'Screen not shared',
+  message: 'The screen could not be shared. Try again.',
+} as const;
 
 const keep = (cache: QueryClient, share: ScreenShare): void => {
   cache.setQueryData(screenShareQuery.queryKey, () => share);
@@ -113,11 +121,13 @@ function useScreenShare(sessionId?: string): ScreenShareControls {
     if (!screenCapturer || !sessionId || asking.current) return;
     asking.current = true;
 
-    const allowed = await screenCapturer.start().finally(() => {
+    const started = await screenCapturer.start().finally(() => {
       asking.current = false;
     });
 
-    if (!allowed) return;
+    if (started === 'failed') return showToast(notShared);
+
+    if (started === 'declined') return;
     keep(cache, {
       sessionId,
       inConversation: talking.current === sessionId,

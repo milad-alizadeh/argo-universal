@@ -3,6 +3,9 @@ import type { DevicePlatform } from './devices/device';
 import type { ScreenCaptureAnswer } from './operations';
 import type { ChartPreviewAnswer, ChartPreviewDraft } from './operations/chart';
 
+// How a Screen share's pick ended: the person shared, cancelled, or the system could not show the picker.
+export type ScreenSharePick = 'shared' | 'declined' | 'failed';
+
 export interface DesktopBridge {
   serverUrl: string | null;
   pairing?: {
@@ -49,12 +52,17 @@ export interface DesktopBridge {
     setEnabled(enabled: boolean): void;
   };
   /*
-   * A Screen share from the desktop App on macOS: the page asks with getDisplayMedia, and the system's own picker asks
-   * the person each time. Absent where the system has no picker, so the App offers no share there.
+   * A Screen share from the desktop App on macOS: Apple's own content sharing picker asks the person each time, and a
+   * picture is taken only when asked. Absent where the system has no picker, so the App offers no share there.
    */
   screenShare?: {
-    // Calls the listener when the screen locks, which ends a share; returns the unsubscribe.
-    onLocked(listener: () => void): () => void;
+    // Shows the picker and answers with the person's Share or Cancel, however long they take.
+    pick(): Promise<ScreenSharePick>;
+    // A picture of what the person picked, as a base64 JPEG no longer than 1,280 px; null when nothing is shared.
+    frame(): Promise<string | null>;
+    stop(): void;
+    // Calls the listener when the share ends without the page asking, such as on a locked screen; returns the unsubscribe.
+    onStopped(listener: () => void): () => void;
   };
   chartPreview?: {
     capture(draft: ChartPreviewDraft): Promise<ChartPreviewAnswer>;
