@@ -5,11 +5,7 @@ import {
   QueryClientProvider,
   type QueryCacheNotifyEvent,
 } from '@tanstack/react-query';
-import {
-  createTRPCClient,
-  TRPCClientError,
-  type TRPCLink,
-} from '@trpc/client';
+import { createTRPCClient, TRPCClientError, type TRPCLink } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { type JSX, useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -18,10 +14,7 @@ import { ownServerId } from '#lib/product/server-scope';
 import { ChangesFiles } from '../components/changes-files/changes-files';
 import { initialChangesState, setOpen } from '../state/changes-state';
 import type { ChangesComparison } from '../view/changes-comparison';
-import type {
-  ChangedFile,
-  ChangesViewProps,
-} from '../view/changes-view-props';
+import type { ChangedFile, ChangesViewProps } from '../view/changes-view-props';
 import type { ChangesQuery } from './changes-source';
 import { useServerDiffs } from './use-server-diffs';
 
@@ -69,10 +62,12 @@ if (
 // One page of a file's patch: a hunk of removed and added lines, as `git diff` prints it.
 function patchPage(path: string, lines: number, cursor: number): string {
   const count = Math.min(pageLines, lines - cursor);
+
   const removed = Array.from(
     { length: count },
     (_, line) => `-const old${cursor + line} = ${cursor + line};`,
   );
+
   const added = Array.from(
     { length: count },
     (_, line) => `+const value${cursor + line} = ${cursor + line};`,
@@ -124,7 +119,9 @@ function diffServer(): DiffServer {
     ({ op }) =>
       observable((observer) => {
         if (op.path !== 'session.diff') {
-          observer.error(TRPCClientError.from(new Error(`Unanswered ${op.path}`)));
+          observer.error(
+            TRPCClientError.from(new Error(`Unanswered ${op.path}`)),
+          );
 
           return;
         }
@@ -166,10 +163,12 @@ function drawnStory(): Story {
 }
 
 // What the story's cache and Server have done so far: each diff observer started and each page's path, in order.
-export const serverWork = (): {
+export interface ServerWork {
   observersAdded: number;
   reads: readonly string[];
-} => {
+}
+
+export const serverWork = (): ServerWork => {
   const { observersAdded, server } = drawnStory();
 
   return { observersAdded, reads: [...server.reads] };

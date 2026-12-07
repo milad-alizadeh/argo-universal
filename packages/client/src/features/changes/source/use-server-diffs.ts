@@ -91,45 +91,82 @@ function diffOf(reader: DiffObserver): FileDiffPages {
   };
 }
 
+type Readers = Pick<DiffStore, 'read' | 'watch' | 'close'> & {
+  readers: ReadonlyMap<string, DiffObserver>;
+};
+
 /*
  * useQueries creates ordinary observers. Each open file needs an infinite observer with its own next-page action.
  * An open file keeps its observer while it stays open, as TanStack's QueriesObserver keeps one per query, so a fold
  * or an open touches that one file's observer: building them all again ran every file's `select`, which parses its
  * patch.
  */
-function watchDiffs(connection: Connection, query: ChangesQuery): DiffStore {
+function openReaders(
+  connection: Connection,
+  query: ChangesQuery,
+  notify: () => void,
+): Readers {
   const readers = new Map<string, DiffObserver>();
   const watched = new Map<string, () => void>();
-  const listeners = new Set<() => void>();
 
-  let entries: ReadonlyArray<readonly [string, FileDiffPages]> = [];
-  let snapshot: ChangesDiffReads['diffs'] = {};
+  const read = (paths: readonly string[]): void => {
+    for (const path of paths)
+      if (!readers.has(path))
+        readers.set(path, observeDiff(connection, query, path));
+  };
 
-  const notify = notifyManager.batchCalls((): void => {
-    for (const listener of listeners) listener();
-  });
+  const stopWatching = (path: string): void => {
+    watched.get(path)?.();
+    watched.delete(path);
+  };
 
-  function startWatching(path: string): void {
+  const startWatching = (path: string): void => {
     const reader = readers.get(path);
 
     if (!reader || watched.has(path)) return;
 
     watched.set(path, reader.subscribe(notify));
     reader.updateResult();
-  }
-
-  function stopWatching(path: string): void {
-    watched.get(path)?.();
-    watched.delete(path);
-  }
-
-  function read(paths: readonly string[]): void {
-    for (const path of paths)
-      if (!readers.has(path))
-        readers.set(path, observeDiff(connection, query, path));
-  }
+  };
 
   return {
+    readers,
+    read,
+    watch(paths) {
+      const open = new Set(paths);
+
+      read(paths);
+
+      for (const path of readers.keys()) {
+        if (open.has(path)) continue;
+
+        stopWatching(path);
+        readers.delete(path);
+      }
+
+      for (const path of paths) startWatching(path);
+      notify();
+    },
+    close() {
+      for (const path of watched.keys()) stopWatching(path);
+    },
+  };
+}
+
+function watchDiffs(connection: Connection, query: ChangesQuery): DiffStore {
+  const listeners = new Set<() => void>();
+
+  const notify = notifyManager.batchCalls((): void => {
+    for (const listener of listeners) listener();
+  });
+
+  const { readers, ...reading } = openReaders(connection, query, notify);
+
+  let entries: ReadonlyArray<readonly [string, FileDiffPages]> = [];
+  let snapshot: ChangesDiffReads['diffs'] = {};
+
+  return {
+    ...reading,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
 
@@ -149,25 +186,6 @@ function watchDiffs(connection: Connection, query: ChangesQuery): DiffStore {
       }
 
       return snapshot;
-    },
-    read,
-    watch(paths: readonly string[]): void {
-      const open = new Set(paths);
-
-      read(paths);
-
-      for (const path of [...readers.keys()]) {
-        if (open.has(path)) continue;
-
-        stopWatching(path);
-        readers.delete(path);
-      }
-
-      for (const path of paths) startWatching(path);
-      notify();
-    },
-    close(): void {
-      for (const path of [...watched.keys()]) stopWatching(path);
     },
     onLoadDiff(path: string, pages: number): void {
       const reader = readers.get(path);

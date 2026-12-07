@@ -15,7 +15,7 @@ import {
 const renders = renderCounter();
 
 const meta = {
-  title: 'Tests/Features/Changes/ChangesFiles/ServerDiffs',
+  title: 'Tests/Changes/ChangesFiles/ServerDiffs',
   globals: { mode: 'light' },
   render: (): JSX.Element => (
     <Profiler id={renders.id} onRender={renders.onRender}>
