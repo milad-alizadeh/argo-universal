@@ -1,4 +1,5 @@
 import { attachmentLimitBytes } from '@repo/contracts';
+import { conversationIsOpenHere } from './composer-edge';
 import type {
   ComposerProps,
   ComposerDraft,
@@ -44,6 +45,13 @@ function editableForSend(props: ComposerProps): boolean {
 // Mirror what is visibly in the message field, even before whitespace is sendable.
 export const conversationHasDraft = (draft: ComposerDraft): boolean =>
   draft.text.length > 0 || draft.attachments.length > 0;
+
+// A call open here with nothing written: End and the microphone stand beside the field, and the keyboard leaves its size alone.
+export const callStandsBesideField = ({
+  conversation,
+  draft,
+}: Pick<ComposerProps, 'conversation' | 'draft'>): boolean =>
+  conversationIsOpenHere(conversation) && !conversationHasDraft(draft);
 
 function hasDraftContent({ draft }: Pick<ComposerProps, 'draft'>): boolean {
   return draft.text.trim().length > 0 || draft.attachments.length > 0;

@@ -362,16 +362,14 @@ function callKeepsItsSize(phone: Story): Story {
       await settleLayout('phone');
       const field = canvas.getByTestId(conversationFieldId);
       await userEvent.click(canvas.getByRole('textbox', messageLabel));
-      const before = field.getBoundingClientRect();
+      const before = boxOf(field);
 
       await fireEvent.click(
         canvas.getByRole('button', { name: 'Toggle keyboard progress' }),
       );
 
       await settleLayout('phone');
-      const after = field.getBoundingClientRect();
-      await expect(after.width).toBe(before.width);
-      await expect(after.height).toBe(before.height);
+      await expect(boxOf(field)).toEqual(before);
     },
   };
 }

@@ -7,11 +7,9 @@ import { useKeyboardState } from 'react-native-keyboard-controller';
 import { ComposerFeedBlur } from '#lib/product/composer-cover';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
+import { callStandsBesideField } from './composer-conditions';
 import { composerFieldControlSize } from './composer-control-sizes';
-import {
-  callStandsBesideField,
-  ConversationComposerSurface,
-} from './composer-conversation-surface';
+import { ConversationComposerSurface } from './composer-conversation-surface';
 import { ComposerDraftScroll } from './composer-draft-scroll';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
 import {
@@ -105,7 +103,7 @@ function MobileComposerSurface(
   // A call open here with nothing written keeps the Composer's size: the keyboard opens over it without resizing it.
   const keyboardOpen =
     useKeyboardState((state) => state.isVisible) &&
-    !callStandsBesideField(props.layout);
+    !callStandsBesideField(props.layout.props);
 
   const measure = (event: LayoutChangeEvent): void =>
     setFieldHeight(event.nativeEvent.layout.height);

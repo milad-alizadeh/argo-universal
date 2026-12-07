@@ -21,7 +21,10 @@ import { ComposerAndroidCallSlot } from './composer-android-call-slot';
 import { CallButtons } from './composer-call-buttons';
 import { ComposerAttachments } from './composer-card-attachments';
 import type { CardLayout } from './composer-card-types';
-import { conversationHasDraft } from './composer-conditions';
+import {
+  callStandsBesideField,
+  conversationHasDraft,
+} from './composer-conditions';
 import {
   composerFieldControlSize,
   conversationControlGap,
@@ -29,7 +32,6 @@ import {
 } from './composer-control-sizes';
 import { ComposerCallPointer } from './composer-conversation-pointer';
 import { ComposerDraftScroll } from './composer-draft-scroll';
-import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
 import { ComposerKeyboardField } from './composer-keyboard-field';
 import { sendButtonAction } from './composer-primary-action';
@@ -68,11 +70,6 @@ const geometry = {
   },
 } as const;
 
-// A call open here with nothing written: End and the microphone stand beside the field.
-export const callStandsBesideField = (layout: CardLayout): boolean =>
-  conversationIsOpenHere(layout.props.conversation) &&
-  !conversationHasDraft(layout.props.draft);
-
 /*
  * The field's own primary control is Send, Stop, the voice button or the pointer to a call elsewhere, so typing
  * swaps one glyph for another and the field keeps its size. Only a call open here, with nothing written, stands
@@ -84,7 +81,7 @@ export function ConversationComposerSurface(
   const { platform, layout, conversation } = props;
   const size = geometry[platform];
 
-  const callOutside = callStandsBesideField(layout);
+  const callOutside = callStandsBesideField(layout.props);
 
   const muteCount = platform === 'ios' && layout.wide ? 2 : 1;
   const trailingSlots = conversation?.kind === 'connected' ? muteCount : 0;
@@ -197,7 +194,7 @@ function ConversationDraft(props: DraftProps): JSX.Element {
       <ComposerAttachments {...layout} />
       <ComposerKeyboardField
         rowHeight={geometry[platform].call}
-        expandsWithKeyboard={!callStandsBesideField(layout)}
+        expandsWithKeyboard={!callStandsBesideField(layout.props)}
         onFieldLayout={measure}
         leading={
           layout.props.queueEdit ? (
