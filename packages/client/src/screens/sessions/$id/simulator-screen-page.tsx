@@ -1,9 +1,16 @@
 import { Screen } from '@repo/kit/primitives/scaffolds/screen';
 import { usePushedScreen } from '@repo/kit/pushed-screen';
+import { Stack } from 'expo-router';
 import type { ReactElement } from 'react';
 import { SimulatorPhoneView, type SessionSimulator } from '#features/sessions';
 
 // The native header names the open device, as the Inspector's tab does.
+// The picture is black edge to edge, so the header's title and Back draw light over it.
+const lightHeader = {
+  headerTintColor: '#ffffff',
+  headerTitleStyle: { color: '#ffffff' },
+} as const;
+
 const titleOf = ({ status }: SessionSimulator): string =>
   status.devices.find(({ udid }) => udid === status.selected)?.name ??
   'Simulator';
@@ -17,6 +24,7 @@ export function useSimulatorScreen(simulator: SessionSimulator): () => void {
   return usePushedScreen({
     content: (): ReactElement => (
       <Screen title={titleOf(simulator)}>
+        <Stack.Screen options={lightHeader} />
         <SimulatorPhoneView simulator={simulator} />
       </Screen>
     ),

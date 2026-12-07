@@ -1,0 +1,102 @@
+import { settleLayout } from '@repo/kit/mocks/story-layout';
+import { Button } from '@repo/kit/primitives/actions/button';
+import { withStack } from '@repo/kit/story-stack';
+import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { useNavigationState } from 'expo-router/react-navigation';
+import type { ReactElement } from 'react';
+import { Text } from 'react-native';
+import { expect, fn, waitFor } from 'storybook/test';
+import type { SessionSimulator } from '#features/sessions';
+import { agentDriving } from './session-simulator-fixtures';
+import { useSimulatorScreen } from './simulator-screen-page';
+
+const simulator = {
+  status: agentDriving,
+  onOpen: fn(),
+  onSelect: fn(),
+  onPlay: fn(),
+  onShutdown: fn(),
+  onTakeControl: fn(),
+  onHandBack: fn(),
+  onType: fn(),
+  onOpenTerminal: fn(),
+  onReconnect: fn(),
+  renderScreen: (): null => null,
+} satisfies SessionSimulator;
+
+// The Session page's stand-in: the Simulator icon's press, and how deep the stack is.
+function Opener({ held }: { held: SessionSimulator }): ReactElement {
+  const open = useSimulatorScreen(held);
+  const depth = useNavigationState((state) => state.routes.length);
+
+  return (
+    <>
+      <Text>{`stack depth ${depth}`}</Text>
+      <Button label="Show Simulator" onPress={open} />
+    </>
+  );
+}
+
+const personInControl = { ...agentDriving, control: 'person' } as const;
+
+type Props = { held: SessionSimulator };
+
+const meta = {
+  title: 'Tests/Screens/Sessions/Session/SimulatorScreen',
+  parameters: { screenPreview: true },
+  decorators: [withStack()],
+  beforeEach: (): Promise<void> => settleLayout(390),
+  render: ({ held }: Props): ReactElement => <Opener held={held} />,
+  args: { held: simulator },
+} satisfies Meta<Props>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+// A push adds an entry above the Session page, and Back takes it away: no replace.
+export const PushesAnEntryAndBackPopsIt: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText('stack depth 1')).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Show Simulator' }),
+    );
+    await waitFor(() =>
+      expect(
+        canvas.getByRole('button', { name: 'Take control' }),
+      ).toBeVisible(),
+    );
+    // The Session page is still in the stack under the Simulator.
+    await expect(canvas.getByText('stack depth 2')).toBeInTheDocument();
+
+    await userEvent.click(canvas.getByRole('link', { name: /back/i }));
+    await expect(await canvas.findByText('stack depth 1')).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Show Simulator' }),
+    ).toBeVisible();
+  },
+};
+
+// Leaving hands input back to the Agent when the person held it, and not when the Agent drove.
+export const BackHandsInputBackOnlyWhenThePersonHeldIt: Story = {
+  args: { held: { ...simulator, status: personInControl } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Show Simulator' }),
+    );
+    await userEvent.click(await canvas.findByRole('link', { name: /back/i }));
+    await waitFor(() => expect(args.held.onHandBack).toHaveBeenCalledTimes(1));
+  },
+};
+
+export const BackLeavesAnAgentDrivenSimulatorAlone: Story = {
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Show Simulator' }),
+    );
+    await userEvent.click(await canvas.findByRole('link', { name: /back/i }));
+    await expect(await canvas.findByText('stack depth 1')).toBeVisible();
+    await expect(args.held.onHandBack).not.toHaveBeenCalled();
+  },
+};
