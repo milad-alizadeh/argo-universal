@@ -15,6 +15,15 @@ export type OpenLinkOutcome =
   | { status: 'look'; serverId: string; href: Href }
   | { status: 'refused'; message: string };
 
+/*
+ * The Servers the App holds, as every place for one Server is judged against: the one it is looking at, and the
+ * others by the id each gives its links.
+ */
+export type HeldServers = Pick<
+  OpenLinkFacts,
+  'otherServers' | 'serverHandle' | 'serverId'
+>;
+
 export interface OpenLinkFacts {
   // The Screen link as the system hands it over (`argo://open/...`) or as the App's `/open` path.
   link: string;
@@ -91,29 +100,50 @@ export function destinationOutcome(
   return open(listHrefs[destination.screen]);
 }
 
+// What a place for a Server the App does not hold is refused with, wherever the place came from.
+export const notThisServerMessage = 'That link is for another Server.';
+
+/*
+ * The handle the App holds one Server by, handed to `found` with whether it is the Server the App is looking at:
+ * the one shared answer for a place that names a Server by its id, be it a Screen link or an Apple Handoff place.
+ */
+export function onHeldServer(
+  serverId: string,
+  servers: HeldServers,
+  found: (handle: string, lookedAt: boolean) => OpenLinkOutcome,
+): OpenLinkOutcome {
+  if (servers.serverId === undefined) return loading;
+
+  if (serverId === servers.serverId) return found(servers.serverHandle, true);
+
+  if (servers.otherServers === undefined) return loading;
+
+  const other = servers.otherServers.get(serverId);
+
+  return other === undefined
+    ? refused(notThisServerMessage)
+    : found(other, false);
+}
+
 type ReadLink = Extract<ScreenLinkParse, { ok: true }>;
 
-function forThisServer(link: ReadLink, facts: OpenLinkFacts): OpenLinkOutcome {
-  if (facts.serverId === undefined) return loading;
-
-  if (link.serverId === facts.serverId)
-    return destinationOutcome(link.destination, facts);
-
-  if (facts.otherServers === undefined) return loading;
-
-  const other = facts.otherServers.get(link.serverId);
-
-  if (other === undefined) return refused('That link is for another Server.');
-
+function onOtherServer(link: ReadLink, handle: string): OpenLinkOutcome {
   if (link.destination.screen === 'session')
-    return open(sessionHref(link.destination.sessionId, other));
+    return open(sessionHref(link.destination.sessionId, handle));
 
   return {
     status: 'look',
-    serverId: other,
+    serverId: handle,
     href: screenLinkPath(link.serverId, link.destination),
   };
 }
+
+const forThisServer = (link: ReadLink, facts: OpenLinkFacts): OpenLinkOutcome =>
+  onHeldServer(link.serverId, facts, (handle, lookedAt) =>
+    lookedAt
+      ? destinationOutcome(link.destination, facts)
+      : onOtherServer(link, handle),
+  );
 
 // The `/open` route's catch-all segments as the path they name.
 export const openRoutePath = (segments: readonly string[]): string =>
