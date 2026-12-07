@@ -108,6 +108,7 @@ const millisecondsPerSecond = 1000;
 const longestFrame = 0.1;
 
 interface Running {
+  motion?: SharedValue<boolean>;
   settings: SharedValue<BandSettings>;
   voices: SharedValue<VoiceBands>;
   sim: SharedValue<BandSim>;
@@ -117,6 +118,8 @@ interface Running {
 // One frame on the UI thread: steps the sim from the latest settings and voices, and publishes the bars.
 function nextStep(run: Running, info: FrameInfo): void {
   'worklet';
+
+  if (run.motion?.get() === false) return;
 
   const { reduced, ...scene } = run.settings.get();
   const dt = (info.timeSincePreviousFrame ?? 0) / millisecondsPerSecond;
@@ -160,6 +163,13 @@ function useSettings(
   return shared;
 }
 
+// Where the band's sound comes from, and whether anything shows it.
+export interface BandSources {
+  spectrum?: SpectrumSource;
+  // False while nothing shows the band, as when the Session screen covers the Sessions list: the bars hold still and no frame lays them out.
+  motion?: SharedValue<boolean>;
+}
+
 /*
  * Runs the band on the UI thread: each frame steps the sim from the latest settings and voices and writes the bars'
  * heights and fills to a shared value that every bar's animated style reads. React only renders when the call's state,
@@ -168,14 +178,14 @@ function useSettings(
 export function useBandFrame(
   state: BandState,
   count: number,
-  spectrum?: SpectrumSource,
+  { spectrum, motion }: BandSources,
 ): SharedValue<BandFrame> {
   const settings = useSettings(state, count);
   const voices = useVoices(spectrum);
   const frame = useSharedValue(emptyFrame);
   const sim = useSharedValue(newSim());
 
-  useFrameStep({ settings, voices, sim, frame });
+  useFrameStep({ motion, settings, voices, sim, frame });
 
   return frame;
 }

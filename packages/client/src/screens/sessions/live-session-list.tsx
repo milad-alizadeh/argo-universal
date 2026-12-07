@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { View } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 import {
   MiniConversationBand,
   useListedConversation,
@@ -104,7 +105,9 @@ function useSessionsNavigation({
   );
 }
 
-function useRowCall(): SessionRowCall | null {
+function useRowCall(
+  motion: SharedValue<boolean> | undefined,
+): SessionRowCall | null {
   const call = useListedConversation();
   const { id: serverId } = useServerScope();
 
@@ -117,9 +120,19 @@ function useRowCall(): SessionRowCall | null {
       sessionId: serverListKey(serverId, sessionId),
       startedAt,
       muted: band.call.microphoneMuted,
-      indicator: <MiniConversationBand {...band} />,
+      indicator: <MiniConversationBand {...band} motion={motion} />,
     };
-  }, [call, serverId]);
+  }, [call, serverId, motion]);
+}
+
+// The running logos and the Conversation's waveform hold still together while the Session screen covers the list.
+function useCoveredListMotion(): Pick<
+  SessionListViewProps,
+  'call' | 'logoMotion'
+> {
+  const logoMotion = useSessionsLogoMotion();
+
+  return { call: useRowCall(logoMotion), logoMotion };
 }
 
 interface ServerSessionsSources {
@@ -198,8 +211,7 @@ function useSessionsViewProps(
     ...list,
     selectedSessionId,
     plugins: useMemo(() => ({ ...plugins, openPage }), [plugins, openPage]),
-    call: useRowCall(),
-    logoMotion: useSessionsLogoMotion(),
+    ...useCoveredListMotion(),
     ...useSessionsNavigation({ serverOf, originalIdOf, projectOf }),
   };
 }

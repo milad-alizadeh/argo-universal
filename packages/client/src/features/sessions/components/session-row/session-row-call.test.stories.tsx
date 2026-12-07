@@ -1,5 +1,7 @@
+import { sampleEachFrame } from '@repo/kit/mocks/sample-each-frame';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type * as React from 'react';
+import { makeMutable } from 'react-native-reanimated';
 import { expect, waitFor } from 'storybook/test';
 import {
   meta as sessionRowTestMeta,
@@ -64,6 +66,54 @@ export const LiveVoice: Story = {
       await waitFor(() => expect(tallestBar()).toBeGreaterThan(restingHeight));
     } finally {
       speech.output.fill(0);
+    }
+  },
+};
+
+const coveredSpeech = silentSpeech();
+
+// The Session screen over the Sessions list sets this false, as it does for the running logos.
+const listMotion = makeMutable(false);
+
+const coveredCall = {
+  ...liveConversation,
+  indicator: talkingIndicator(() => coveredSpeech, listMotion),
+};
+
+// Without the hold, speaking bars take a new height on nearly every one of these frames.
+const heldFrames = 20;
+
+/*
+ * While the list is covered the bars hold still, whatever the Conversation says: no frame steps them, so no frame
+ * lays them out again. They move again once the list shows.
+ */
+export const CoveredListHoldsTheBars: Story = {
+  decorators: [onCall(coveredCall)],
+  play: async ({ canvas }) => {
+    listMotion.set(false);
+    coveredSpeech.output.fill(0);
+    await settleLayout(layoutWidths.wide);
+    const bars = canvas.getAllByTestId('conversation-band-bar');
+
+    const tallestBar = (): number =>
+      Math.max(...bars.map((bar) => bar.getBoundingClientRect().height));
+
+    const resting = tallestBar();
+
+    try {
+      const heights = await sampleEachFrame(
+        () => coveredSpeech.output.fill(1),
+        tallestBar,
+        heldFrames,
+      );
+
+      await expect(new Set(heights)).toEqual(new Set([resting]));
+
+      listMotion.set(true);
+      await waitFor(() => expect(tallestBar()).toBeGreaterThan(resting));
+    } finally {
+      coveredSpeech.output.fill(0);
+      listMotion.set(false);
     }
   },
 };
