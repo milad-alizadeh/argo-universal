@@ -254,7 +254,10 @@ export const AChangeOnOneServerLeavesTheOtherServersListAlone: Story = {
     await waitFor(() => expect(fixture.macMini.listFetching()).toBe(0));
 
     const counts = await renders.during(canvasElement, async () => {
-      fixture.macMini.sendSession({ ...miniSession, title: 'Renamed on the mini' });
+      fixture.macMini.sendSession({
+        ...miniSession,
+        title: 'Renamed on the mini',
+      });
       // The hidden tab draws nothing, so the rename is seen landing in the cache the lists read.
       await waitFor(() =>
         expect(
@@ -443,14 +446,26 @@ export const ScrolledBackRowsKeepTheirPluginItems: Story = {
 
 const selectedAttribute = 'aria-selected';
 
+// The desktop sidebar's default width.
+const sidebarWidth = 312;
+
 async function longNameTabs(
   mount: Mount,
   canvasElement: HTMLElement,
   layout: 'phone' | 'wide',
-): Promise<{ tabs: HTMLElement; label: HTMLElement; canvas: ReturnType<typeof within> }> {
+): Promise<{
+  tabs: HTMLElement;
+  label: HTMLElement;
+  canvas: ReturnType<typeof within>;
+}> {
   await settleLayout(layout);
   await mount(
-    <View style={{ width: layout === 'phone' ? layoutWidths.phone : 312, height: 700 }}>
+    <View
+      style={{
+        width: layout === 'phone' ? layoutWidths.phone : sidebarWidth,
+        height: 700,
+      }}
+    >
       <TwoServerSessionListPreview
         fixture={twoServerFixture()}
         pairedPhone={layout === 'phone'}

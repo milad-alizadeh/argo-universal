@@ -2,7 +2,7 @@ import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
 import { StatusDot } from '@repo/kit/primitives/status/status-dot';
 import { useSidebarGutterHeld } from '@repo/kit/sidebar-gutter';
-import { useWide } from '@repo/kit/use-wide/use-wide';
+import { SizeClass } from '@repo/kit/size-class/size-class';
 import { DarkTheme, DefaultTheme } from 'expo-router';
 import {
   MaterialTopTabBar,
@@ -119,9 +119,16 @@ function labelWidth(
   return barWidth / Math.min(tabs, tabsPerBar) - tabPadding * 2;
 }
 
-function ServerTabBar(props: MaterialTopTabBarProps): ReactElement {
+// Whether the tabs head the wide sidebar's list rather than a phone's page.
+interface ServerTabsLayout {
+  wide: boolean;
+}
+
+function ServerTabBar({
+  wide,
+  ...props
+}: MaterialTopTabBarProps & ServerTabsLayout): ReactElement {
   const held = useSidebarGutterHeld();
-  const wide = useWide();
   const [width, setWidth] = useState(0);
 
   const measure = (event: LayoutChangeEvent): void =>
@@ -192,14 +199,22 @@ function ServerTabLabel({
   );
 }
 
-const serverTabBar = (props: MaterialTopTabBarProps): ReactElement => (
-  <ServerTabBar {...props} />
+const phoneTabBar = (props: MaterialTopTabBarProps): ReactElement => (
+  <ServerTabBar {...props} wide={false} />
 );
 
+const wideTabBar = (props: MaterialTopTabBarProps): ReactElement => (
+  <ServerTabBar {...props} wide />
+);
+
+interface ServerTabPage {
+  name: string;
+  state: AppServerState;
+  needsAttention: boolean;
+}
+
 function tabOptions(
-  name: string,
-  state: AppServerState,
-  needsAttention: boolean,
+  { name, state, needsAttention }: ServerTabPage,
   wide: boolean,
 ): MaterialTopTabNavigationOptions {
   return {
@@ -253,7 +268,7 @@ function tabDescriptors(
       key,
       {
         route: { key: undefined, name: key },
-        options: tabOptions(name, state, needsAttention, wide),
+        options: tabOptions({ name, state, needsAttention }, wide),
         render: (): ReactElement => (
           <ServerTabScene selected={selected === id}>
             {renderServer(id)}
@@ -267,10 +282,21 @@ function tabDescriptors(
 }
 
 export function SessionsServerTabs(props: ServerTabsProps): ReactElement {
+  return (
+    <SizeClass
+      compact={<ServerTabs {...props} wide={false} />}
+      wide={<ServerTabs {...props} wide />}
+    />
+  );
+}
+
+function ServerTabs({
+  wide,
+  ...props
+}: ServerTabsProps & ServerTabsLayout): ReactElement {
   const theme = use(ThemeContext);
   const direction = use(LocaleDirContext);
   const dark = useColorScheme() === 'dark';
-  const wide = useWide();
 
   const { routes, descriptors } = tabDescriptors(props, wide);
 
@@ -299,7 +325,7 @@ export function SessionsServerTabs(props: ServerTabsProps): ReactElement {
             emitter={emitter}
             navigateToTab={select}
             navigateToTabSync={select}
-            tabBar={serverTabBar}
+            tabBar={wide ? wideTabBar : phoneTabBar}
             safeAreaInsets={{ left: 0, right: 0 }}
           />
         </ServerTabArea>
