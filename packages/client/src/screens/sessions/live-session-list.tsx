@@ -163,18 +163,22 @@ function useServerSessionsBySource(
   return { servers, onSessions, onGone };
 }
 
+const noServers: readonly ServerSessions[] = [];
+
 function useSessionsViewProps(
   props: LiveSessionListProps,
   servers: readonly ServerSessions[],
   selected: string | undefined,
 ): SessionListViewProps {
-  const filtered = useMemo(
-    () =>
-      selected === undefined
-        ? servers
-        : servers.filter(({ serverId }) => serverId === selected),
-    [selected, servers],
-  );
+  const own =
+    selected === undefined
+      ? undefined
+      : servers.find(({ serverId }) => serverId === selected);
+
+  // A Server's tab keeps its list while another Server's Sessions change.
+  const ownList = useMemo(() => (own ? [own] : noServers), [own]);
+
+  const filtered = selected === undefined ? servers : ownList;
 
   // Hidden tabs can still receive Session updates and report new viewable rows.
   const reportsRows =

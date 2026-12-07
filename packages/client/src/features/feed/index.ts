@@ -20,6 +20,8 @@ export type { SessionFeed } from './hooks/session-feed';
 
 export { toFeedView } from './view/to-feed-view';
 
+export { keepUnchangedItems } from './view/keep-unchanged-items';
+
 export { toParentResults } from './view/to-parent-results';
 
 export { toSubagentFeedView } from './view/to-subagent-feed-view';
@@ -32,7 +34,7 @@ export { toFileDiffs, type FileDiff } from './view/file-diff';
 
 export { findLiveToolCall } from './view/live-tool-call';
 
-export type { FeedDelegated, FeedViewItem } from './view/feed-view';
+export type { FeedDelegated, FeedView, FeedViewItem } from './view/feed-view';
 
 export { FileHeader as DiffFileHeader } from './components/diff-view/diff-file-header';
 

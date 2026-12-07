@@ -2,6 +2,10 @@ import { Screen } from '@repo/kit/primitives/scaffolds/screen';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { type ReactElement, useState } from 'react';
 import { action } from 'storybook/actions';
+import {
+  TwoServerScheduledPreview,
+  twoServerScheduleFixture,
+} from '../../../../mocks/scheduled/two-server-scheduled.mocks';
 import { SessionsPreviewMock } from '../../../../mocks/sessions-preview-mock';
 import {
   TwoServerSessionListPreview,
@@ -95,6 +99,17 @@ export const Scheduled: Story = {
       />
     ),
   },
+};
+
+function TwoServerScheduled(): ReactElement {
+  const [fixture] = useState(twoServerScheduleFixture);
+
+  return <TwoServerScheduledPreview fixture={fixture} />;
+}
+
+// The Scheduled list of an App holding two Servers: a tab for each, as in Sessions, each listing its own Schedules.
+export const ScheduledOnTwoServers: Story = {
+  args: { selectedSection: 'scheduled', list: <TwoServerScheduled /> },
 };
 
 // The Settings list: its search in the heading, groups with no glyph, and the Theme group's rows at the end.

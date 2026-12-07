@@ -7,13 +7,19 @@ import { idle, settled } from './diff-pages-state';
  * a header per file, a separator between files, and under an opened file one row of every loaded page of its diff, so
  * the whole file scrolls sideways as one, then a status row when the load failed or the file has no lines to show. A
  * drawn `more` row, where a file's next page would go, asks for that page: the list draws rows only near the viewport.
- * Headers are always drawn, so they ask for nothing. An opened file ends with an empty `end` row, where its header
- * stops sticking.
+ * Headers are always drawn, so they ask for nothing. Each file ends with an empty `end` row, where an opened file's
+ * header stops sticking.
+ *
+ * Every file holds the same rows whether it is open or folded and however many pages have loaded: a row with nothing
+ * to show is an empty `gap`. A fold or a page then moves no other row to a new place in the list, and the list draws
+ * again only the rows whose items changed. A row moved to a new place draws again, and every header and end is always
+ * drawn (#1895), so with hundreds of files one press drew them all.
  */
 export type ChangesItem =
   | { kind: 'separator'; key: string }
-  | { kind: 'end'; key: string }
-  | { kind: 'header'; key: string; file: ChangedFile }
+  | { kind: 'end'; key: string; path: string }
+  | { kind: 'gap'; key: string }
+  | ({ kind: 'header'; key: string; file: ChangedFile } & HeaderMarks)
   | {
       kind: 'lines';
       key: string;
@@ -41,14 +47,26 @@ export interface ChangesItems {
   items: ChangesItem[];
   // The places in `items` of the opened files' headers and ends.
   sticky: number[];
-  // The rows the list keeps drawn, wherever it is scrolled: every header and every opened file's end.
+  // The rows the list keeps drawn, wherever it is scrolled: every header and every end.
   drawn: string[];
+}
+
+/*
+ * What a file's header shows of the reader's choices. They sit on the header's own item, so a press changes that one
+ * item and the list draws that one row again; every other header and end stays drawn as it was (#1895).
+ */
+interface HeaderMarks {
+  open: boolean;
+  viewed: boolean;
+  // An SVG shown as its lines rather than drawn.
+  lines: boolean;
 }
 
 type Diffs = Readonly<Record<string, FileDiffPages>>;
 
 export type Lists = {
   folded: ReadonlySet<string>;
+  viewed: ReadonlySet<string>;
   diffs: Diffs;
   // The SVGs shown as their lines rather than drawn.
   lines: ReadonlySet<string>;
@@ -61,72 +79,85 @@ const hasLines = (diff: FileDiffPages): boolean =>
 const needsStatus = (diff: FileDiffPages): boolean =>
   diff.loadError !== undefined || (settled(diff) && !hasLines(diff));
 
-// The pages so far in one row: each new page grows it, and its lines scroll sideways with the rest of the file.
-const linesItems = (file: ChangedFile, diff: FileDiffPages): ChangesItem[] =>
-  hasLines(diff)
-    ? [{ kind: 'lines', key: `lines:${file.path}`, file, pages: diff.pages }]
-    : [];
-
-const moreItems = (file: ChangedFile, diff: FileDiffPages): ChangesItem[] =>
-  idle(diff) && diff.more
-    ? [
-        {
-          kind: 'more',
-          key: `more:${file.path}`,
-          file,
-          nextPages: diff.pages.length + 1,
-        },
-      ]
-    : [];
-
-const statusItems = (file: ChangedFile, diff: FileDiffPages): ChangesItem[] =>
-  needsStatus(diff)
-    ? [{ kind: 'status', key: `status:${file.path}`, file, diff }]
-    : [];
-
-const diffItems = (file: ChangedFile, diff?: FileDiffPages): ChangesItem[] =>
-  diff
-    ? [
-        ...linesItems(file, diff),
-        ...moreItems(file, diff),
-        ...statusItems(file, diff),
-      ]
-    : [];
+// A file's place for one kind of row, empty while that row has nothing to show.
+const gap = (slot: string, path: string): ChangesItem => ({
+  kind: 'gap',
+  key: `${slot}:${path}`,
+});
 
 export const headerKey = (path: string): string => `header:${path}`;
 
 const separatorBefore = (file: ChangedFile, index: number): ChangesItem[] =>
   index > 0 ? [{ kind: 'separator', key: `separator:${file.path}` }] : [];
 
-const headerItem = (file: ChangedFile): ChangesItem => ({
+const headerItem = (file: ChangedFile, lists: Lists): ChangesItem => ({
   kind: 'header',
   key: headerKey(file.path),
   file,
+  open: !lists.folded.has(file.path),
+  viewed: lists.viewed.has(file.path),
+  lines: lists.lines.has(file.path),
 });
 
 // An image is drawn in place of its diff, unless it is an SVG asked to show its lines.
 const drawsImage = (path: string, lines: ReadonlySet<string>): boolean =>
   isImagePath(path) && !(isSvgPath(path) && lines.has(path));
 
-// The image row carries its file's diff, so a failed image falls back to the row the diff would have drawn.
-const imageItems = (file: ChangedFile, diff?: FileDiffPages): ChangesItem[] =>
-  diff ? [{ kind: 'image', key: `image:${file.path}`, file, diff }] : [];
+/*
+ * The pages so far in one row, so a new page grows it and its lines scroll sideways with the rest of the file. A
+ * changed image is drawn there instead, carrying its file's diff so a failed image falls back to the row the diff
+ * would have drawn.
+ */
+function bodyItem(
+  file: ChangedFile,
+  diff: FileDiffPages,
+  image: boolean,
+): ChangesItem {
+  const key = `body:${file.path}`;
+
+  if (image) return { kind: 'image', key, file, diff };
+
+  return hasLines(diff)
+    ? { kind: 'lines', key, file, pages: diff.pages }
+    : gap('body', file.path);
+}
+
+const moreItem = (file: ChangedFile, diff: FileDiffPages): ChangesItem =>
+  idle(diff) && diff.more
+    ? {
+        kind: 'more',
+        key: `more:${file.path}`,
+        file,
+        nextPages: diff.pages.length + 1,
+      }
+    : gap('more', file.path);
+
+const statusItem = (file: ChangedFile, diff: FileDiffPages): ChangesItem =>
+  needsStatus(diff)
+    ? { kind: 'status', key: `status:${file.path}`, file, diff }
+    : gap('status', file.path);
 
 // Where an opened file's header is pushed off and stops sticking, so it never hangs over the folded files below.
 const endItem = (file: ChangedFile): ChangesItem => ({
   kind: 'end',
   key: `end:${file.path}`,
+  path: file.path,
 });
 
-function openedItems(file: ChangedFile, lists: Lists): ChangesItem[] {
-  if (lists.folded.has(file.path)) return [];
-  const diff = lists.diffs[file.path];
+// What an opened file's diff shows under its header; a folded file, or one still loading, holds the same places empty.
+function diffItems(file: ChangedFile, lists: Lists): ChangesItem[] {
+  const { path } = file;
+  const diff = lists.diffs[path];
+
+  if (lists.folded.has(path) || !diff)
+    return [gap('body', path), gap('more', path), gap('status', path)];
+
+  const image = drawsImage(path, lists.lines);
 
   return [
-    ...(drawsImage(file.path, lists.lines)
-      ? imageItems(file, diff)
-      : diffItems(file, diff)),
-    endItem(file),
+    bodyItem(file, diff, image),
+    image ? gap('more', path) : moreItem(file, diff),
+    image ? gap('status', path) : statusItem(file, diff),
   ];
 }
 
@@ -149,8 +180,9 @@ function firstPageReady(diff: FileDiffPages | undefined): boolean {
 const allItems = (files: readonly ChangedFile[], lists: Lists): ChangesItem[] =>
   files.flatMap((file, index): ChangesItem[] => [
     ...separatorBefore(file, index),
-    headerItem(file),
-    ...openedItems(file, lists),
+    headerItem(file, lists),
+    ...diffItems(file, lists),
+    endItem(file),
   ]);
 
 // No SVG shows its lines: every one is drawn.
@@ -200,7 +232,7 @@ const alwaysDrawn = (item: ChangesItem): boolean =>
   item.kind === 'header' || item.kind === 'end';
 
 const sticks = (item: ChangesItem, folded: ReadonlySet<string>): boolean =>
-  item.kind === 'end' ||
+  (item.kind === 'end' && !folded.has(item.path)) ||
   (item.kind === 'header' && !folded.has(item.file.path));
 
 /*

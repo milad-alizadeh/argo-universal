@@ -7,7 +7,11 @@ import {
 } from '@repo/kit/primitives/overlays/menu';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
-import { deviceRows, type DeviceRow } from './simulator-device-rows';
+import {
+  deviceIcon,
+  deviceRows,
+  type DeviceRow,
+} from './simulator-device-rows';
 import type { SessionSimulator } from './simulator-types';
 
 // A held device or a spare: two lines. The status dot sits on the row's icon; system menus draw the title and subtitle alone.
@@ -35,7 +39,7 @@ function deviceActions({
     return {
       id,
       label: title,
-      icon: family === 'ipad' ? 'ipad' : 'phone',
+      icon: deviceIcon(family),
       iconInCheckPlace: true,
       ...(row.mark !== 'none' && {
         iconBadge: row.mark === 'current' ? 'solid' : 'ring',
@@ -72,7 +76,7 @@ function DeviceChip({
       trigger={
         <MenuTrigger
           label={open ? open.title : 'Choose a device'}
-          icon={open?.family === 'ipad' ? 'ipad' : 'phone'}
+          icon={deviceIcon(open?.family)}
         />
       }
       actions={deviceActions(simulator)}

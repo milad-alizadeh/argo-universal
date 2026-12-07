@@ -115,6 +115,15 @@ const feedListProps = {
   ...platformProps,
 } satisfies Partial<LegendListProps<FeedRowData>>;
 
+/*
+ * The Feed follows its end once a row has measured, never on the data change that adds it. On a data change a new
+ * row is only Legend's estimate (138pt on a phone), so the list scrolled that far and then back by the difference
+ * when the row measured: the Feed jumped up and down at its end with every row (iOS Simulator, ConversationReplay).
+ */
+const followEnd = {
+  on: { itemLayout: true, layout: true, footerLayout: true },
+} as const;
+
 // SessionColumn owns each row's side gutter, and the footer clears the Composer, so the content adds neither.
 const contentStyle = { paddingBottom: 0 } as const;
 
@@ -189,7 +198,7 @@ function useFeedList(props: FeedScrollProps): LegendListProps<FeedRowData> {
     data: useFeedRowData(props.entries),
     renderItem: useRenderRow(props),
     getFixedItemSize: useFeedRowSize(),
-    maintainScrollAtEnd: !props.opensAtStart,
+    maintainScrollAtEnd: props.opensAtStart ? false : followEnd,
     alignItemsAtEnd: props.alignItemsAtEnd ?? false,
     onStartReached: props.onStartReached,
     onScroll: useFeedOnScroll(props.sessionId, props.list),

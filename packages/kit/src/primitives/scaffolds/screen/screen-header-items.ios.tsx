@@ -1,9 +1,10 @@
 // iOS draws the Screen's Actions as UIKit bar items and its search as the stock search bar.
 import { Stack } from 'expo-router';
-import type { ReactElement } from 'react';
+import { type ReactElement, use } from 'react';
 import { useNativeTheme } from '#kit/native-theme';
 import { iconSymbols } from '#kit/symbols/icon-names';
 import type { ActionGroup, ScreenHeader } from '#primitives/actions/action';
+import { ScreenInlineTitleContext } from './screen-inline-title-context';
 import { useScreenMenu } from './screen-menu-context';
 import { toolbarOptionsButton } from './screen-options-item.ios';
 import type { PageOptions, ScreenHeaderInput } from './screen-props';
@@ -56,16 +57,19 @@ function titleDrawing({ title, groups }: TitleProps): TitleDrawing {
  * Every draw sets the title's options, since a navigator keeps what an earlier draw set: a title with a menu draws in
  * the bar's title place as the menu's button, inline, as a large title is UIKit's own text and could not open it; a
  * narrow root without one, which ☰ opens from, has the system's large title, and pushed pages keep the inline one.
+ * A root that heads its content with a bar of its own keeps the inline title too, since a large title grows and shrinks
+ * with the scroll and would draw over that bar.
  */
 function TitleItem(props: TitleProps): ReactElement {
   const headerTitle = titleDrawing(props);
   const root = useScreenMenu() !== null;
+  const inline = use(ScreenInlineTitleContext);
 
   return (
     <Stack.Screen
       options={{
         headerTitle,
-        headerLargeTitleEnabled: root && headerTitle === undefined,
+        headerLargeTitleEnabled: root && !inline && headerTitle === undefined,
       }}
     />
   );

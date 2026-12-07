@@ -127,3 +127,38 @@ it("compares against the Project's main branch when no Plugin names a base branc
   expect(changes.mainBranch).toBe('main');
   expect(changes.files.map(({ path }) => path)).toEqual([mergedFile, ownFile]);
 });
+
+// A snapshot of main that main has since left behind with work the Session's branch already holds.
+function leaveSnapshotBehind(project: string): void {
+  gitAt(project, 'branch', 'snapshot');
+  writeFileSync(join(project, mergedFile), 'later work on main\n');
+  gitAt(project, 'add', mergedFile);
+  gitAt(project, 'commit', '-q', '-m', 'Later work on main');
+}
+
+it('compares against main when the named base branch was left behind by main', async () => {
+  const host = await startAcpEngine({
+    steps: [],
+    installPlugins: comparisonPlugin('snapshot'),
+  });
+
+  leaveSnapshotBehind(await projectPath(host));
+
+  const { sessionId } = await host.caller.session.new({
+    ...emptySessionInput,
+    checkout: { type: 'worktree', baseBranch: 'main' },
+  });
+
+  await waitForAcpSnapshot(
+    host,
+    sessionId,
+    (value) => value.checkout.path !== '',
+  );
+
+  expect(await host.caller.session.changes({ sessionId })).toEqual({
+    mainBranch: 'main',
+    summary: { files: 0, additions: 0, deletions: 0 },
+    files: [],
+    nextCursor: null,
+  });
+});

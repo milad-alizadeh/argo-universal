@@ -7,6 +7,11 @@ function deviceTitle({ name, modelName, iosVersion }: SimulatorDevice): string {
   return iosVersion ? `${title} · iOS ${iosVersion}` : title;
 }
 
+// A device's icon in the chip and the menus: an iPad's own, else a phone.
+export const deviceIcon = (
+  family: SimulatorDevice['family'] | undefined,
+): 'ipad' | 'phone' => (family === 'ipad' ? 'ipad' : 'phone');
+
 // The dot's look: solid for the device this Checkout leases, a ring for another Checkout's, none for the rest.
 type DeviceMark = 'current' | 'other' | 'none';
 

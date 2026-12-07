@@ -408,7 +408,7 @@ What a Plugin last read of one pull request, kept in its own storage: the pull r
 _Avoid_: PR cache, PR status, snapshot
 
 **Comparison**:
-What a Checkout's changed files are measured against: `main`, `uncommitted`, or another branch. `main`, the default, is the branch a Plugin names for the Session's work to merge into, such as its pull request's base, and otherwise the Project's main branch. That branch is the pull request's base branch in git's and GitHub's sense; never call the Comparison itself the base.
+What a Checkout's changed files are measured against: `main`, `uncommitted`, or another branch. `main`, the default, is the branch a Plugin names for the Session's work to merge into, such as its pull request's base, unless main has left that branch behind; otherwise the Project's main branch. That branch is the pull request's base branch in git's and GitHub's sense; never call the Comparison itself the base.
 _Avoid_: Base, diff target
 
 **Composer**:

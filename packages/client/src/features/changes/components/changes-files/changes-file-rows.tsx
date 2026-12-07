@@ -24,10 +24,11 @@ export interface ShownLines {
   setLines: (path: string, lines: boolean) => void;
 }
 
-export type RowContext = Pick<ChangesViewProps, 'viewed' | 'onViewedChange'> &
+// What every row reads beside its own item: actions and a label, the same from one press to the next.
+export type RowContext = Pick<ChangesViewProps, 'onViewedChange'> &
   Pick<ChangesDiffReads, 'onLoadDiff'> &
-  OpenFiles &
-  ShownLines & {
+  Pick<OpenFiles, 'setOpen'> &
+  Pick<ShownLines, 'setLines'> & {
     // The name over a changed image's old side.
     oldLabel: string;
   };
@@ -53,8 +54,8 @@ const assertNever = (value: never): never => {
 };
 
 /*
- * The React Compiler skips a row whose props are unchanged. A press on one file hands every drawn row a new context,
- * but a header is given only its own file's open and Viewed marks, so only that file's header takes in the change.
+ * A header's open, Viewed and lines marks are on its item, so a press changes one item and the context stays the same:
+ * the list draws again only the rows whose items changed.
  */
 export function ChangesRow({
   item,
@@ -64,14 +65,12 @@ export function ChangesRow({
     case 'separator':
       return <SeparatorRow />;
     case 'end':
+    case 'gap':
       return <View />;
     case 'header':
       return (
         <HeaderRow
           item={item}
-          open={!context.folded.has(item.file.path)}
-          viewed={context.viewed.includes(item.file.path)}
-          lines={context.lines.has(item.file.path)}
           setOpen={context.setOpen}
           setLines={context.setLines}
           onViewedChange={context.onViewedChange}
@@ -108,10 +107,7 @@ function SeparatorRow(): React.JSX.Element {
   return <View className="bg-border" style={{ height: pageBoundaryHeight }} />;
 }
 
-interface HeaderState {
-  open: boolean;
-  viewed: boolean;
-  lines: boolean;
+interface HeaderActions {
   setOpen: RowContext['setOpen'];
   setLines: RowContext['setLines'];
   onViewedChange: RowContext['onViewedChange'];
@@ -120,18 +116,16 @@ interface HeaderState {
 // Marking a file Viewed folds it; clearing the mark opens it again, as on GitHub.
 function HeaderRow({
   item,
-  open,
-  viewed,
-  lines,
   setOpen,
   setLines,
   onViewedChange,
-}: HeaderState & { item: ItemOf<'header'> }): React.JSX.Element {
-  const { path } = item.file;
+}: HeaderActions & { item: ItemOf<'header'> }): React.JSX.Element {
+  const { file, open, viewed, lines } = item;
+  const { path } = file;
 
   return (
     <DiffFileHeader
-      file={item.file}
+      file={file}
       open={open}
       onOpenChange={(next) => setOpen(path, next)}
       viewed={viewed}

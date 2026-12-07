@@ -23,3 +23,52 @@ export const agentDriving: SimulatorStatus = {
   phase: { kind: 'live' },
   control: 'agent',
 };
+
+const poolModel = 'iPhone 18 Pro';
+
+// Pool devices: this Checkout's, another Session's, and a spare nobody holds.
+export const poolLeases: SimulatorStatus = {
+  ...agentDriving,
+  devices: [
+    {
+      udid: 'argo-pool-1',
+      name: 'Argo Pool 1',
+      modelName: poolModel,
+      family: 'iphone',
+      booted: true,
+      iosVersion: '27.2',
+      use: {
+        kind: 'leased',
+        current: true,
+        project: 'argo-universal',
+        session: 'Fix onboarding dots',
+        checkout: 'calm-river',
+      },
+    },
+    {
+      udid: 'argo-pool-2',
+      name: 'Argo Pool 2',
+      modelName: poolModel,
+      family: 'iphone',
+      booted: true,
+      iosVersion: '27.2',
+      use: {
+        kind: 'leased',
+        current: false,
+        project: 'argo-universal',
+        session: 'Add Android Maestro flow',
+        checkout: 'bold-fern',
+      },
+    },
+    {
+      udid: 'argo-pool-3',
+      name: 'Argo Pool 3',
+      modelName: poolModel,
+      family: 'iphone',
+      booted: false,
+      iosVersion: '27.2',
+      use: { kind: 'spare' },
+    },
+  ],
+  selected: 'argo-pool-1',
+};

@@ -65,6 +65,22 @@ final class LevelCoreTests: XCTestCase {
     XCTAssertEqual(LevelCore.levels(of: stats), .silent)
   }
 
+  // libwebrtc measures the voice after the person's volume, so the glow undoes it to follow the voice as it arrives.
+  func testTheVoiceReadsAsItArrivesAtAnyVolume() {
+    XCTAssertEqual(LevelCore.voiceBeforeVolume(0.23, volume: 0.46), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(LevelCore.voiceBeforeVolume(0.23, volume: 1), 0.23, accuracy: 1e-9)
+    XCTAssertEqual(LevelCore.voiceBeforeVolume(0.6, volume: 0.46), 1)
+  }
+
+  func testAVeryQuietVolumeIsUndoneOnlyToATenth() {
+    XCTAssertEqual(LevelCore.voiceBeforeVolume(0.004, volume: 0.01), 0.04, accuracy: 1e-9)
+  }
+
+  func testASilencedVoiceReadsAsSilence() {
+    XCTAssertEqual(LevelCore.voiceBeforeVolume(0, volume: 0), 0)
+    XCTAssertEqual(LevelCore.voiceBeforeVolume(0.2, volume: -1), 0)
+  }
+
   func testEachTickEmitsTheLevelsItRead() {
     let reads = Reads()
 

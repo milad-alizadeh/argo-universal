@@ -74,7 +74,7 @@ export function FileList(props: FileListProps): React.JSX.Element {
 
   // A long scrolled file must never stand in for the height of the unmeasured diffs above it.
   const getFixedItemSize = (item: ChangesItem): number | undefined => {
-    if (item.kind === 'end') return 0;
+    if (item.kind === 'end' || item.kind === 'gap') return 0;
 
     if (item.kind === 'separator' || item.kind === 'more')
       return pageBoundaryHeight;
@@ -91,8 +91,15 @@ export function FileList(props: FileListProps): React.JSX.Element {
       {...listEnd({ ...props, ...reads }, open.folded)}
       header={props.header}
       getFixedItemSize={getFixedItemSize}
-      // Legend List invalidates fixed sizes from extraData when pages or spacing change.
-      extraData={{ context: rows.extraData, diffs: reads.diffs, diffHeight }}
+      /*
+       * Legend List draws every row again and forgets every fixed size when this changes, so it holds only what all
+       * rows read: their context and the line spacing. A landing page changes its own file's lines item, whose size
+       * the list reads again as that row lays out; pages load only for a file whose lines are drawn.
+       */
+      extraData={useMemo(
+        () => ({ context: rows.extraData, diffHeight }),
+        [rows.extraData, diffHeight],
+      )}
     />
   );
 }
@@ -125,38 +132,17 @@ interface Rows {
   renderItem: (item: ChangesItem) => React.JSX.Element;
 }
 
-// Only what a row reads: a landing diff page changes none of it, so the rows it does not touch stay as drawn.
+// Only what every row reads beside its item: the same until an action or the comparison's label changes.
 const useRowContext = ({
-  viewed,
   onViewedChange,
   onLoadDiff,
-  folded,
   setOpen,
-  lines,
   setLines,
   oldLabel,
 }: RowContext): RowContext =>
   useMemo(
-    () => ({
-      viewed,
-      onViewedChange,
-      onLoadDiff,
-      folded,
-      setOpen,
-      lines,
-      setLines,
-      oldLabel,
-    }),
-    [
-      viewed,
-      onViewedChange,
-      onLoadDiff,
-      folded,
-      setOpen,
-      lines,
-      setLines,
-      oldLabel,
-    ],
+    () => ({ onViewedChange, onLoadDiff, setOpen, setLines, oldLabel }),
+    [onViewedChange, onLoadDiff, setOpen, setLines, oldLabel],
   );
 
 // SVGs start drawn; the choice of lines lasts while the list does.
@@ -195,7 +181,6 @@ function useRows(
   const context = useRowContext({
     ...props,
     ...shown,
-    folded: open.folded,
     setOpen,
     oldLabel: oldSideLabel(props.comparison, props.mainBranch),
   });
@@ -211,21 +196,24 @@ function useRows(
 }
 
 function useListItems(
-  props: Pick<FileListProps, 'files'> & Pick<ChangesDiffReads, 'diffs'>,
+  props: Pick<FileListProps, 'files' | 'viewed'> &
+    Pick<ChangesDiffReads, 'diffs'>,
   folded: ReadonlySet<string>,
   lines: ReadonlySet<string>,
 ): ChangesItems {
   const [keep] = useState(itemKeeper);
+  const viewed = useMemo(() => new Set(props.viewed), [props.viewed]);
 
   return useMemo(() => {
     const lists = changesItems(props.files, {
       folded,
+      viewed,
       diffs: props.diffs,
       lines,
     });
 
     return { ...lists, items: keep(lists.items) };
-  }, [keep, props.files, folded, props.diffs, lines]);
+  }, [keep, props.files, folded, viewed, props.diffs, lines]);
 }
 
 type EndProps = Pick<FileListProps, 'moreFiles' | 'onLoadMoreFiles'> &

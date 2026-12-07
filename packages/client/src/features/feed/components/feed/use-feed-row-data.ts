@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import {
   type FeedEntry,
   isStreamingEntry,
+  nextOfTurn,
   spaceBelowEntry,
 } from './feed-entry';
 import type { FeedRowData } from './feed-row-data';
@@ -35,14 +36,15 @@ const spaceBefore = (
 
 function placedRow(
   entry: FeedEntry,
-  previous: FeedEntry | undefined,
-  next: FeedEntry | undefined,
+  entries: FeedEntry[],
+  index: number,
 ): FeedRowData {
   return {
     entry,
-    spaceBelow: spaceBelow(entry, next),
-    spaceBefore: spaceBefore(entry, previous),
-    streaming: isStreamingEntry(entry, next),
+    spaceBelow: spaceBelow(entry, entries[index + 1]),
+    spaceBefore: spaceBefore(entry, entries[index - 1]),
+    // The voice reads an answer out while the Agent writes it, so the words said after it leave it being written.
+    streaming: isStreamingEntry(entry, nextOfTurn(entries, index)),
   };
 }
 
@@ -66,10 +68,7 @@ function rowData(
   };
 
   return entries.map((entry, index) =>
-    reuseRow(
-      placedRow(entry, entries[index - 1], entries[index + 1]),
-      heldFor(entry, index),
-    ),
+    reuseRow(placedRow(entry, entries, index), heldFor(entry, index)),
   );
 }
 
