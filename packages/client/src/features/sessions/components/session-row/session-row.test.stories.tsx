@@ -1,4 +1,6 @@
 import { pressTarget } from '@repo/kit/mocks/press-target';
+import { reduceMotion } from '@repo/kit/mocks/reduced-motion';
+import { sampleEachFrame } from '@repo/kit/mocks/sample-each-frame';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import { sessionRows } from '@repo/mocks/app';
 import { type JSX, useState } from 'react';
@@ -51,6 +53,8 @@ function ControlledLogo({
   );
 }
 
+const restingAngle = 'rotate(0deg)';
+
 function logoAngle(
   canvas: Parameters<NonNullable<Story['play']>>[0]['canvas'],
 ): string {
@@ -66,18 +70,43 @@ export const CoveredLogoStops: Story = {
       expect(logoAngle(canvas)).toMatch(/^rotate\((?!0deg\))/),
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Cover list' }));
-    await waitFor(() => expect(logoAngle(canvas)).toBe('rotate(0deg)'));
+    await waitFor(() => expect(logoAngle(canvas)).toBe(restingAngle));
   },
 };
 
 export const ShownLogoResumes: Story = {
   render: (args) => <ControlledLogo row={args} initiallyMoving={false} />,
   play: async ({ canvas, userEvent }) => {
-    await waitFor(() => expect(logoAngle(canvas)).toBe('rotate(0deg)'));
+    await waitFor(() => expect(logoAngle(canvas)).toBe(restingAngle));
     await userEvent.click(canvas.getByRole('button', { name: 'Show list' }));
     await waitFor(() =>
       expect(logoAngle(canvas)).toMatch(/^rotate\((?!0deg\))/),
     );
+  },
+};
+
+/*
+ * Reanimated reads the setting when its module loads, before the story turns it on; the live reading stops the logo a
+ * moment after mount. The logo must be at rest for the last of these frames.
+ */
+const sampledFrames = 90;
+
+const stillFrames = 20;
+
+// Under Reduce Motion a running Session's logo holds still, as the shimmer and the retry arrow do.
+export const LogoHoldsStillUnderReduceMotion: Story = {
+  beforeEach: reduceMotion,
+  render: (args) => <ControlledLogo row={args} initiallyMoving />,
+  play: async ({ canvas }) => {
+    await canvas.findByTestId('session-logo');
+
+    const angles = await sampleEachFrame(
+      () => {},
+      () => (logoAngle(canvas) === restingAngle ? 0 : 1),
+      sampledFrames,
+    );
+
+    await expect(new Set(angles.slice(-stillFrames))).toEqual(new Set([0]));
   },
 };
 
