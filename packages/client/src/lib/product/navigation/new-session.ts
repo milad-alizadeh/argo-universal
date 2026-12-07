@@ -1,5 +1,3 @@
-export { startConversationParam } from '@repo/contracts/session-route';
-
 // The Session id New Session's URL carries; Session ids are UUIDs, so none is ever this.
 export const newSessionId = 'new';
 

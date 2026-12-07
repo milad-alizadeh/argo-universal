@@ -1,3 +1,4 @@
+import { startConversationParam } from '@repo/contracts/session-route';
 import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import type * as React from 'react';
@@ -8,10 +9,7 @@ import {
   useServerScopeComponent,
 } from '#features/servers';
 import { Screen } from '#lib/product/screen/screen';
-import {
-  newSessionId,
-  startConversationParam,
-} from '../../../lib/product/navigation/new-session';
+import { newSessionId } from '../../../lib/product/navigation/new-session';
 import { SessionDetailScreen } from './session-detail-screen';
 
 export function SessionRoute(): React.JSX.Element | null {

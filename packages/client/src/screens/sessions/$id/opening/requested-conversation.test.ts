@@ -15,6 +15,7 @@ const elsewhere = {
 const ready: RequestedConversationFacts = {
   requested: true,
   focused: true,
+  expired: false,
   ready: true,
   slot: start,
 };
@@ -36,7 +37,13 @@ describe('a Conversation New Session was opened to start', () => {
     expect(requestedConversation({ ...ready, slot: undefined })).toBe('wait');
   });
 
-  it('drops the request when a call already runs in another Session', () => {
+  it('drops the request once it has waited too long, so no Conversation starts by surprise later', () => {
+    expect(
+      requestedConversation({ ...ready, ready: false, expired: true }),
+    ).toBe('drop');
+  });
+
+  it('drops the request when a Conversation already runs in another Session', () => {
     expect(requestedConversation({ ...ready, slot: elsewhere })).toBe('drop');
   });
 
