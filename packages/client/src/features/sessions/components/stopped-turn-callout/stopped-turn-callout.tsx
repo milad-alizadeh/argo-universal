@@ -12,7 +12,6 @@ export interface StoppedTurnCalloutProps {
 
 const title = 'The Agent stopped early';
 
-
 function StoppedTurnText({
   reason,
 }: Pick<StoppedTurnCalloutProps, 'reason'>): React.JSX.Element {
