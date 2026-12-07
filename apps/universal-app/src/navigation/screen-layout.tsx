@@ -1,4 +1,8 @@
-import { ScreenBesideList, PhoneConnectionBanner } from '@repo/client';
+import {
+  BackgroundFreeze,
+  ScreenBesideList,
+  PhoneConnectionBanner,
+} from '@repo/client';
 import { useWide } from '@repo/client/size-class';
 import { ModalBackdropPage, useStackTopPage } from '@repo/kit/use-shown-page';
 import type { Stack } from 'expo-router';
@@ -85,7 +89,7 @@ interface PagePolicy {
   bounded: boolean;
 }
 
-// The screen keeps its place in the tree at every width.
+// The screen keeps its place in the tree at every width. Its page freezes in the background; the stack around it never does.
 function layout(
   { children, options, route }: ScreenLayoutProps,
   { allServers, hideOlderPages, bounded }: PagePolicy,
@@ -97,7 +101,7 @@ function layout(
       bounded={bounded}
     >
       <ScreenBesideList value={!nestedScreen(route)}>
-        {children}
+        <BackgroundFreeze>{children}</BackgroundFreeze>
       </ScreenBesideList>
       <NarrowBanner
         overHeader={options.headerTransparent === true}
