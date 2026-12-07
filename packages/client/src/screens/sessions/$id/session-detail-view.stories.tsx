@@ -29,7 +29,6 @@ import {
 import {
   ConfigurationOverFeed as configurationOverFeed,
   estimatedContext,
-  FinishedTodos as finishedTodos,
   estimateSources,
 } from './session-detail-view-fixtures';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
@@ -255,11 +254,6 @@ export const ChangesAndTodos: Story = {
     state: 'open',
     composer: { ...idleSession.composer, status: { plan: composerTodos } },
   },
-  render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
-};
-
-export const FinishedTodos: Story = {
-  args: finishedTodos,
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
 };
 
