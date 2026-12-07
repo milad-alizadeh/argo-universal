@@ -12,9 +12,14 @@ import {
 import { useNavigate } from '#lib/product/navigation/navigation';
 import { useServerScope } from '#lib/product/server-scope';
 import {
+  appleHandoffOutcome,
+  ReceivedAppleHandoffPlace,
+} from './apple-handoff-place';
+import {
   destinationOutcome,
   type OpenLinkOutcome,
   openLinkOutcome,
+  type ServerFacts,
 } from './open-link-outcome';
 
 type Navigate = ReturnType<typeof useNavigate>;
@@ -45,32 +50,40 @@ function useStableNavigate(): Navigate {
   return useCallback<Navigate>((href) => latest.current(href), []);
 }
 
-async function settled(
-  link: string,
-  { client, trpc, learnOtherServers, serverHandle }: Queries,
-): Promise<OpenLinkOutcome> {
-  const [server, projects, others] = await Promise.all([
+async function serverFacts({
+  client,
+  trpc,
+  learnOtherServers,
+  serverHandle,
+}: Queries): Promise<ServerFacts> {
+  const [server, otherServers] = await Promise.all([
     client.fetchQuery(trpc.navigation.server.queryOptions()),
-    client.fetchQuery(trpc.project.list.queryOptions()),
     learnOtherServers(),
   ]);
 
-  return openLinkOutcome({
-    link,
-    stray: false,
-    serverId: server.serverId,
-    serverHandle,
-    projects,
-    otherServers: others,
-  });
+  return { serverId: server.serverId, serverHandle, otherServers };
 }
 
-async function resolved(
+async function linkOutcome(
   link: string,
   queries: Queries,
 ): Promise<OpenLinkOutcome> {
+  const { client, trpc } = queries;
+
+  const [facts, projects] = await Promise.all([
+    serverFacts(queries),
+    client.fetchQuery(trpc.project.list.queryOptions()),
+  ]);
+
+  return openLinkOutcome({ ...facts, link, stray: false, projects });
+}
+
+// A Server that cannot be read leaves the App where it is.
+async function resolved(
+  outcome: Promise<OpenLinkOutcome>,
+): Promise<OpenLinkOutcome> {
   try {
-    return await settled(link, queries);
+    return await outcome;
   } catch {
     return { status: 'loading' };
   }
@@ -93,12 +106,10 @@ function present(outcome: OpenLinkOutcome, { navigate, lookAt }: Moves): void {
   });
 }
 
-/*
- * Opens a Screen link in the running App through the one resolver the `/open` route uses, with the Server's id and
- * Projects read first. A link for another Server the App holds moves the App there; a refusal is a toast and
- * navigates nowhere.
- */
-export function useOpenScreenLink(): (link: string) => Promise<void> {
+// Resolves what the system handed over against the Server looked at and the others held, then shows the outcome.
+function useOpenHandedOver<Handed>(
+  outcomeOf: (handed: Handed, queries: Queries) => Promise<OpenLinkOutcome>,
+): (handed: Handed) => Promise<void> {
   const client = useQueryClient();
   const serverHandle = useServerScope().id;
   const trpc = useTRPC();
@@ -107,17 +118,36 @@ export function useOpenScreenLink(): (link: string) => Promise<void> {
   const learnOtherServers = useOtherServersByLinkId().learn;
 
   return useCallback(
-    async (link) =>
-      present(
-        await resolved(link, { client, trpc, learnOtherServers, serverHandle }),
-        {
-          navigate,
-          lookAt,
-        },
-      ),
-    [client, trpc, learnOtherServers, navigate, lookAt, serverHandle],
+    async (handed) => {
+      const queries = { client, trpc, learnOtherServers, serverHandle };
+
+      present(await resolved(outcomeOf(handed, queries)), { navigate, lookAt });
+    },
+    [outcomeOf, client, trpc, learnOtherServers, navigate, lookAt, serverHandle],
   );
 }
+
+/*
+ * Opens a Screen link in the running App through the one resolver the `/open` route uses, with the Server's id and
+ * Projects read first. A link for another Server the App holds moves the App there; a refusal is a toast and
+ * navigates nowhere.
+ */
+export const useOpenScreenLink = (): ((link: string) => Promise<void>) =>
+  useOpenHandedOver(linkOutcome);
+
+const placeOutcome = async (
+  userInfo: unknown,
+  queries: Queries,
+): Promise<OpenLinkOutcome> =>
+  appleHandoffOutcome(
+    ReceivedAppleHandoffPlace.safeParse(userInfo).data,
+    await serverFacts(queries),
+  );
+
+// Opens a place continued by Apple Handoff, from the user info its activity carried; refused the same way as a link.
+export const useOpenAppleHandoffPlace = (): ((
+  userInfo: unknown,
+) => Promise<void>) => useOpenHandedOver(placeOutcome);
 
 // An app.open request is already a typed destination from this scope's Server.
 export function useOpenServerDestination(

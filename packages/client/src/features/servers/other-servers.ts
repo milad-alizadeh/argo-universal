@@ -102,6 +102,21 @@ const linkIdQuery = (
     staleTime: Number.POSITIVE_INFINITY,
   });
 
+// The id a Server the App holds gives its Screen links, by the App's own id for it, once it has answered.
+export function useServerIdOf(): (serverHandle: string) => string | undefined {
+  const servers = useContext(ServersContext)?.servers ?? noServers;
+  const connections = useContext(ServerConnectionsContext);
+
+  const held = servers.filter(({ id }) => connections.has(id));
+
+  const results = useQueries({
+    queries: held.map((server) => linkIdQuery(server, connections)),
+  });
+
+  return (serverHandle) =>
+    results[held.findIndex(({ id }) => id === serverHandle)]?.data?.serverId;
+}
+
 export interface OtherServerLinks {
   // By the id each other Server gives its Screen links; undefined until each has answered or failed to.
   known: ReadonlyMap<string, string> | undefined;

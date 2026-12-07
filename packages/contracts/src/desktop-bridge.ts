@@ -42,6 +42,11 @@ export interface DesktopBridge {
     // Calls the listener with each link, the ones that arrived before the page could listen first; returns the unsubscribe.
     onOpen(listener: (link: string) => void): () => void;
   };
+  // Apple Handoff (ADR-0076), which only the Mac has.
+  appleHandoff?: {
+    // Calls the listener with each continued activity's user info, the ones held for the page first; returns the unsubscribe.
+    onContinue(listener: (userInfo: unknown) => void): () => void;
+  };
   // One still picture of the main display for screen sight: the desktop App owns the capture and says why when it cannot.
   screen?: {
     capture(): Promise<ScreenCaptureAnswer>;

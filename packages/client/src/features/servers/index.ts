@@ -37,6 +37,7 @@ export {
   useLookAtForNavigation,
   useOtherServers,
   useOtherServersByLinkId,
+  useServerIdOf,
 } from './other-servers';
 
 export {

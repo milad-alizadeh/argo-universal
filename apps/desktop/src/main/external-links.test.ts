@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { followPage, LinkInbox, screenLinkIn } from './external-links';
+import { LinkInbox, screenLinkIn } from './external-links';
+import { followPage } from './page-inbox';
 
 const link = 'argo://open/6f1c2a9e-0d6b-4f0b-9a55-3c1f5b0e7a11/sessions';
 

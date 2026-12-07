@@ -1,6 +1,9 @@
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { type JSX, useContext, useEffect, useEffectEvent } from 'react';
-import { DesktopNavigationListener } from './features/app-navigation';
+import {
+  AppleHandoffListener,
+  DesktopNavigationListener,
+} from './features/app-navigation';
 import {
   notificationSessionAt,
   useDeviceNotifications,
@@ -50,6 +53,7 @@ function ConnectedListeners({
   return (
     <>
       <DesktopNavigationListener />
+      <AppleHandoffListener />
       {Array.from(connections.keys(), (serverId) => (
         <ServerScope key={serverId} serverId={serverId}>
           <Notifications

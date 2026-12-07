@@ -1,11 +1,6 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
-import {
-  externalScheme,
-  followPage,
-  LinkInbox,
-  screenLinkIn,
-} from './external-links';
-import { isTrustedWindow } from './trusted-window';
+import { app } from 'electron';
+import { externalScheme, LinkInbox, screenLinkIn } from './external-links';
+import { listenWhenPageAsks, sendToWindow } from './handle-page-inbox';
 
 export interface ExternalLinksHost {
   // Makes this app the one the system opens `argo://` links in.
@@ -16,20 +11,6 @@ export interface ExternalLinksHost {
 export interface ExternalLinks {
   receive: (link: string) => void;
   receiveLaunch: (argv: string[]) => void;
-}
-
-function sendToWindow(link: string): void {
-  BrowserWindow.getAllWindows()[0]?.webContents.send('links:open', link);
-}
-
-// The page asks for links once it listens, and a reload stops it until it asks again.
-function listenWhenPageAsks(inbox: LinkInbox, windowOrigin: string): void {
-  ipcMain.on('links:ready', (event): void => {
-    if (isTrustedWindow(event, windowOrigin)) inbox.listen();
-  });
-  app.on('browser-window-created', (_event, window): void =>
-    followPage(window.webContents, inbox),
-  );
 }
 
 // macOS hands a link over as an event, and does so before `ready` on a cold start.
@@ -57,7 +38,9 @@ export function handleExternalLinks(
   windowOrigin: string,
   { ownsScheme, showWindow }: ExternalLinksHost,
 ): ExternalLinks {
-  const inbox = new LinkInbox(sendToWindow);
+  const inbox = new LinkInbox((link): void =>
+    sendToWindow('links:open', link),
+  );
 
   const receive = (link: string): void => {
     if (inbox.receive(link)) showWindow();
@@ -66,7 +49,7 @@ export function handleExternalLinks(
   // Packaged builds own the scheme; a development run would register the bare Electron binary.
   if (ownsScheme) app.setAsDefaultProtocolClient(externalScheme);
 
-  listenWhenPageAsks(inbox, windowOrigin);
+  listenWhenPageAsks(inbox, 'links:ready', windowOrigin);
 
   handleOpenUrl(receive);
 

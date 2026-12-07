@@ -10,6 +10,7 @@ import {
 import { createWindow, originOf } from './app-window';
 import { applicationMenu } from './application-menu';
 import { handleDockBadge } from './dock-badge';
+import { handleAppleHandoff } from './handle-apple-handoff';
 import { handleChartPreview } from './handle-chart-preview';
 import { handleExternalLinks } from './handle-external-links';
 import { handleScreenCapture } from './handle-screen-capture';
@@ -119,14 +120,20 @@ let serverStarted = false;
 
 let currentUrl: string | null = null;
 
+// A window for what the system hands over after the last one closed; before the Server is ready there is none to make.
+const openClosedWindow = (): void => {
+  if (currentUrl && BrowserWindow.getAllWindows().length === 0)
+    showAppWindow(currentUrl);
+};
+
 // Screen links the system opens in this app (`argo://`), kept apart from `app://app`, which serves its assets.
 const links = handleExternalLinks(windowOrigin, {
   ownsScheme,
-  showWindow: (): void => {
-    if (currentUrl && BrowserWindow.getAllWindows().length === 0)
-      showAppWindow(currentUrl);
-  },
+  showWindow: openClosedWindow,
 });
+
+// Registered before `ready`, so the activity that starts a cold launch is not lost.
+handleAppleHandoff(windowOrigin, openClosedWindow);
 
 // The Server is listening: its page's media loads carry no Origin, so this process proves them with the user token (#1696).
 function serverReady(address: ServerAddress): void {
@@ -173,10 +180,7 @@ const start = (): void => {
   serverStarted = true;
 
   // On macOS, clicking the dock icon with no window open opens one.
-  app.on('activate', (): void => {
-    if (currentUrl && BrowserWindow.getAllWindows().length === 0)
-      showAppWindow(currentUrl);
-  });
+  app.on('activate', openClosedWindow);
 };
 
 // A second launch hands over to the first one, which shows its window, and quits.
