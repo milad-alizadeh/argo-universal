@@ -3,6 +3,7 @@ import {
   type AppScreenshotResult,
   type ScreenImage,
   type ScreenRequester,
+  type ScreenShareEnd,
   type ScreenShareState,
   type ScreenSightReply,
   type ScreenSightStreamEvent,
@@ -15,7 +16,12 @@ import {
   type Receiver as RequestReceiver,
 } from '../local-desktop';
 import type { RpcConnection } from '../rpc';
-import { noticeFor, type CaptureTarget, type ScreenNotice } from './notices';
+import {
+  noticeFor,
+  shareStoppedNotice,
+  type CaptureTarget,
+  type ScreenNotice,
+} from './notices';
 
 type Receiver = RequestReceiver<ScreenSightStreamEvent>;
 
@@ -39,6 +45,30 @@ const notSharing = {
     'The selected Device is not sharing its screen. Ask the person to share it from the Composer’s plus menu.',
 } as const;
 
+// Why a share stopped without the person stopping it, in words both the person and the Agent read.
+const endWords = ({ cause, detail }: ScreenShareEnd): string => {
+  if (cause === 'idle') return 'no picture was asked for in 5 minutes';
+
+  if (cause === 'conversation') return 'the Conversation it started in ended';
+
+  return detail ? `the system ended it (${detail})` : 'the system ended it';
+};
+
+const lostConnection =
+  'the Device sharing it lost its Connection to the Server';
+
+// What the Agent hears instead of a silent picture of the desktop, once, after its Session's share stopped by itself.
+const shareGone = (why: string): AppScreenshotResult => ({
+  status: 'not_available',
+  reason: `The person’s screen share stopped by itself: ${why}. No picture was taken. Ask the person to share their screen again from the Composer’s plus menu.`,
+});
+
+// The Server Device's desktop App takes the whole display; the answer says so, so the Agent never mistakes it for a share.
+const fromDesktop = (result: AppScreenshotResult): AppScreenshotResult =>
+  result.status === 'captured' && result.source === undefined
+    ? { ...result, source: 'desktop' }
+    : result;
+
 const mobileTimeout = {
   milliseconds: 10_000,
   answer: {
@@ -55,6 +85,8 @@ export class ScreenSight {
   );
   // The Session each sharing App Connection shares its screen with; gone when the share stops or the Connection closes.
   private readonly shares = new Map<RpcConnection, string>();
+  // Why each Session's share stopped by itself, until its Agent next asks for a picture or a new share starts.
+  private readonly stopped = new Map<string, string>();
   private readonly pending = new PendingReplies<AppScreenshotResult>('screen-');
 
   // `notify` writes a capture's Notice into the requesting Session's Feed.
@@ -81,9 +113,17 @@ export class ScreenSight {
       return { target: 'share', result: await this.ask(shared, requester) };
 
     if (deviceId === undefined) {
+      const why = this.stoppedFor(requester);
+
+      if (why !== undefined)
+        return { target: 'stopped', result: shareGone(why) };
+
       const desktop = this.desktops.latest();
 
-      return { target: 'desktop', result: await this.ask(desktop, requester) };
+      return {
+        target: 'desktop',
+        result: fromDesktop(await this.ask(desktop, requester)),
+      };
     }
 
     return {
@@ -129,6 +169,16 @@ export class ScreenSight {
     );
   }
 
+  // Why the requester's Session's share stopped by itself, told once.
+  private stoppedFor(requester: ScreenRequester): string | undefined {
+    if (requester.kind === 'person') return undefined;
+
+    const why = this.stopped.get(requester.sessionId);
+    this.stopped.delete(requester.sessionId);
+
+    return why;
+  }
+
   // An App sharing its screen with the requester's Session, on any Device.
   private shareFor(requester: ScreenRequester): Receiver | undefined {
     return [...this.desktops.live(), ...this.paired.live()].findLast(
@@ -168,10 +218,14 @@ export class ScreenSight {
   // An App starts or stops sharing its screen with a Session. Only an App that can be asked for a picture may share.
   public share(
     connection: RpcConnection,
-    { sessionId }: ScreenShareState,
+    { sessionId, ended }: ScreenShareState,
   ): void {
     if (sessionId === null || connection.signal.aborted) {
+      const was = this.shares.get(connection);
       this.shares.delete(connection);
+
+      if (was !== undefined && ended && ended.cause !== 'person')
+        this.stoppedByItself(was, endWords(ended));
 
       return;
     }
@@ -181,10 +235,25 @@ export class ScreenSight {
     if (!this.shares.has(connection))
       connection.signal.addEventListener(
         'abort',
-        () => this.shares.delete(connection),
+        () => this.connectionClosed(connection),
         { once: true },
       );
     this.shares.set(connection, sessionId);
+    this.stopped.delete(sessionId);
+  }
+
+  // The Feed tells the person at once; the Agent hears it the next time it asks for a picture.
+  private stoppedByItself(sessionId: string, why: string): void {
+    this.stopped.set(sessionId, why);
+    this.notify(sessionId, shareStoppedNotice(why));
+  }
+
+  // A reconnecting App tells its share again, which clears this; only the Agent hears it meanwhile.
+  private connectionClosed(connection: RpcConnection): void {
+    const was = this.shares.get(connection);
+    this.shares.delete(connection);
+
+    if (was !== undefined) this.stopped.set(was, lostConnection);
   }
 
   // What an App says to a request: only the Connection that was asked may answer it.

@@ -1,3 +1,4 @@
+import type { ScreenShareEnd } from '@repo/contracts/operations';
 import { queryOptions } from '@tanstack/react-query';
 
 // After five minutes with no frame asked for, a Screen share stops by itself.
@@ -26,3 +27,14 @@ export const screenShareQuery = queryOptions<ScreenShare | null>({
 // Whether a running share has gone unused for the idle period, so it stops by itself.
 export const screenShareStop = (share: ScreenShare, now: number): boolean =>
   now - share.lastAskedAt >= screenShareIdleMs;
+
+// Why a running share stops by itself now, so the Server can tell its Session; null while it keeps running.
+export const screenShareEnd = (
+  share: ScreenShare,
+  now: number,
+  conversationEnded: boolean,
+): ScreenShareEnd | null => {
+  if (conversationEnded) return { cause: 'conversation' };
+
+  return screenShareStop(share, now) ? { cause: 'idle' } : null;
+};

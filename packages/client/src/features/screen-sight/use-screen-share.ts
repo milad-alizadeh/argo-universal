@@ -1,7 +1,9 @@
 import {
   maxMobileScreenImageLength,
+  maxScreenShareEndDetail,
   type ScreenCaptureAnswer,
   type ScreenRequester,
+  type ScreenShareEnd,
 } from '@repo/contracts/operations';
 import { showToast } from '@repo/kit/primitives/overlays/toast';
 import {
@@ -14,8 +16,8 @@ import { useConnectionState, useTRPCClient } from '#features/connection';
 import { useServerConversationStatus } from '#features/conversation';
 import { screenCapturer } from './screen-capturer';
 import {
+  screenShareEnd,
   screenShareQuery,
-  screenShareStop,
   screenShareIdleMs,
   type ScreenShare,
 } from './screen-share';
@@ -36,18 +38,37 @@ const keep = (cache: QueryClient, share: ScreenShare): void => {
 const shareOf = (cache: QueryClient): ScreenShare | null =>
   cache.getQueryData(screenShareQuery.queryKey) ?? null;
 
-const tellServer = (client: Client, sessionId: string | null): void =>
-  void client.screenSight.share.mutate({ sessionId }).catch(() => {
-    console.error('Could not tell the Server about the Screen share.');
-  });
+const tellServer = (
+  client: Client,
+  sessionId: string | null,
+  ended?: ScreenShareEnd,
+): void =>
+  void client.screenSight.share
+    .mutate(ended ? { sessionId, ended } : { sessionId })
+    .catch(() => {
+      console.error('Could not tell the Server about the Screen share.');
+    });
 
-// Ends this Device's Screen share: the capturer drops its frame and the Server stops asking.
-function stopShare(cache: QueryClient, client: Client): void {
+/*
+ * Ends this Device's Screen share: the capturer drops its frame and the Server stops asking. The Server tells the
+ * Session's Feed and Agent why, unless the person stopped it.
+ */
+function stopShare(
+  cache: QueryClient,
+  client: Client,
+  ended: ScreenShareEnd,
+): void {
   if (!shareOf(cache)) return;
   screenCapturer?.stop();
   cache.setQueryData(screenShareQuery.queryKey, null);
-  tellServer(client, null);
+  tellServer(client, null, ended);
 }
+
+// The system ended the share; its words, when it gave any, fit what the Server keeps.
+const systemEnd = (detail?: string): ScreenShareEnd =>
+  detail
+    ? { cause: 'system', detail: detail.slice(0, maxScreenShareEndDetail) }
+    : { cause: 'system' };
 
 // Only the Session the person shared with sees the share; anyone else is answered as if nothing were shared.
 const sharedWith = (share: ScreenShare, requester: ScreenRequester): boolean =>
@@ -141,7 +162,7 @@ function useScreenShare(sessionId?: string): ScreenShareControls {
     sharing: sessionId !== undefined && share?.sessionId === sessionId,
     active: Boolean(share),
     start: () => void start(),
-    stop: () => stopShare(cache, client),
+    stop: () => stopShare(cache, client, { cause: 'person' }),
   };
 }
 
@@ -155,18 +176,22 @@ export function useScreenShareRules(): void {
   const ended = useConversationEnd(share, talking);
 
   useEffect(
-    () => screenCapturer?.onStopped(() => stopShare(cache, client)),
+    () =>
+      screenCapturer?.onStopped((detail) =>
+        stopShare(cache, client, systemEnd(detail)),
+      ),
     [cache, client],
   );
 
   useEffect(() => {
     if (!share) return;
 
-    if (ended || screenShareStop(share, Date.now()))
-      return stopShare(cache, client);
+    const end = screenShareEnd(share, Date.now(), ended);
+
+    if (end) return stopShare(cache, client, end);
 
     const timer = setTimeout(
-      () => stopShare(cache, client),
+      () => stopShare(cache, client, { cause: 'idle' }),
       share.lastAskedAt + screenShareIdleMs - Date.now(),
     );
 

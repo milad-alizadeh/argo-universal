@@ -75,11 +75,28 @@ export const ScreenSightStreamEvent = z.discriminatedUnion('type', [
 export type ScreenSightStreamEvent = z.infer<typeof ScreenSightStreamEvent>;
 
 /*
+ * Why a Screen share stopped: the person stopped it, no frame was asked for during the idle period, the Conversation
+ * it started in ended, or the system ended it (the screen locked, the system's own control, or a system error, named
+ * in `detail`).
+ */
+// The longest system reason a share's end carries.
+export const maxScreenShareEndDetail = 300;
+
+export const ScreenShareEnd = z.strictObject({
+  cause: z.enum(['person', 'idle', 'conversation', 'system']),
+  detail: z.string().min(1).max(maxScreenShareEndDetail).optional(),
+});
+
+export type ScreenShareEnd = z.infer<typeof ScreenShareEnd>;
+
+/*
  * What an App tells the Server about its Screen share: the Session the person shared their screen with, or `null`
- * once the share stopped. Only the newest frame stays on the Device; the Server learns only where to ask.
+ * once the share stopped, with why when the App knows. Only the newest frame stays on the Device; the Server learns
+ * only where to ask.
  */
 export const ScreenShareState = z.strictObject({
   sessionId: z.string().min(1).nullable(),
+  ended: ScreenShareEnd.optional(),
 });
 
 export type ScreenShareState = z.infer<typeof ScreenShareState>;

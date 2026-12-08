@@ -40,16 +40,21 @@ public final class ArgoScreenShareModule: Module {
       // The system has one picker, so a running share stops before the next one is asked for.
       self.stopShare()
 
-      let next = ScreenShare(onStopped: { [weak self] in
+      let next = ScreenShare(onStopped: { [weak self] detail in
         self?.share = nil
-        self?.sendEvent("onStopped")
+        self?.sendEvent("onStopped", ["detail": detail])
       })
 
       self.share = next
-      next.start { [weak self] allowed in
-        if !allowed, self?.share === next { self?.share = nil }
+      next.start { [weak self] outcome in
+        if outcome != .shared, self?.share === next { self?.share = nil }
 
-        promise.resolve(allowed)
+        switch outcome {
+        case .shared: promise.resolve(true)
+        case .declined: promise.resolve(false)
+        // A failure after the person allowed the share is shown to them, never taken for a Cancel.
+        case .failed(let detail): promise.reject("E_SCREEN_SHARE_FAILED", detail)
+        }
       }
     }.runOnQueue(.main)
 

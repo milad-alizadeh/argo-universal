@@ -5,7 +5,7 @@ import type { ScreenCapturer } from './screen-capturer-types';
 interface NativeScreenShare {
   addListener: (
     event: 'onStopped',
-    listener: () => void,
+    listener: (event: { detail?: string }) => void,
   ) => { remove: () => void };
   isAvailable: () => boolean;
   start: () => Promise<boolean>;
@@ -17,7 +17,7 @@ const native =
   requireOptionalNativeModule<NativeScreenShare>('ArgoScreenShare');
 
 const nativeCapturer = (share: NativeScreenShare): ScreenCapturer => ({
-  // The device can still refuse a recording when the person starts one, which is a failure the App shows.
+  // The device can still refuse or fail a recording after the person allowed it, which is a failure the App shows.
   start: () =>
     share.start().then(
       (allowed) => (allowed ? 'shared' : 'declined'),
@@ -26,7 +26,9 @@ const nativeCapturer = (share: NativeScreenShare): ScreenCapturer => ({
   frame: () => share.frame(),
   stop: () => share.stop(),
   onStopped: (listener) => {
-    const subscription = share.addListener('onStopped', listener);
+    const subscription = share.addListener('onStopped', ({ detail }) =>
+      listener(detail),
+    );
 
     return (): void => subscription.remove();
   },

@@ -210,3 +210,97 @@ it('never shows another Session the share, even when it names the Device', async
   });
   expect(mac.asked).toBe(0);
 });
+
+it('tells the Feed and the Agent why a share stopped by itself, instead of showing the desktop', async () => {
+  const notices: ScreenNotice[] = [];
+  const sight = new ScreenSight((_, notice) => notices.push(notice));
+
+  const desktop = connect(sight, {
+    platform: 'desktop',
+    answer: { ...window, source: undefined },
+  });
+
+  const phone = connect(sight, {
+    deviceId: 'phone',
+    platform: 'ios',
+    answer: frame,
+  });
+
+  await settled();
+
+  sight.share(phone.connection, { sessionId: 'session-a' });
+  sight.share(phone.connection, {
+    sessionId: null,
+    ended: { cause: 'system', detail: 'The stream was stopped by the system' },
+  });
+
+  expect(notices).toEqual([
+    {
+      title: 'Screen sharing stopped',
+      description:
+        'Your screen share stopped by itself: the system ended it (The stream was stopped by the system).',
+    },
+  ]);
+
+  expect(await sight.capture(agent)).toEqual({
+    status: 'not_available',
+    reason:
+      'The person’s screen share stopped by itself: the system ended it (The stream was stopped by the system). No picture was taken. Ask the person to share their screen again from the Composer’s plus menu.',
+  });
+  expect(desktop.asked).toBe(0);
+
+  // Said once; after that the Agent sees the desktop again, named as such.
+  expect(await sight.capture(agent)).toEqual({ ...window, source: 'desktop' });
+  expect(desktop.asked).toBe(1);
+});
+
+it('says nothing when the person stops the share', async () => {
+  const notices: ScreenNotice[] = [];
+  const sight = new ScreenSight((_, notice) => notices.push(notice));
+  connect(sight, {
+    platform: 'desktop',
+    answer: { ...window, source: undefined },
+  });
+
+  const phone = connect(sight, {
+    deviceId: 'phone',
+    platform: 'ios',
+    answer: frame,
+  });
+
+  await settled();
+
+  sight.share(phone.connection, { sessionId: 'session-a' });
+  sight.share(phone.connection, {
+    sessionId: null,
+    ended: { cause: 'person' },
+  });
+
+  expect(notices).toEqual([]);
+  expect(await sight.capture(agent)).toMatchObject({
+    status: 'captured',
+    source: 'desktop',
+  });
+});
+
+it('tells the Agent a share is gone when its Device lost the Connection', async () => {
+  const sight = new ScreenSight();
+  const desktop = connect(sight, { platform: 'desktop', answer: window });
+
+  const phone = connect(sight, {
+    deviceId: 'phone',
+    platform: 'ios',
+    answer: frame,
+  });
+
+  await settled();
+
+  sight.share(phone.connection, { sessionId: 'session-a' });
+  closers[1]?.abort();
+
+  expect(await sight.capture(agent)).toMatchObject({
+    status: 'not_available',
+    reason: expect.stringContaining('lost its Connection'),
+  });
+  expect(desktop.asked).toBe(0);
+});

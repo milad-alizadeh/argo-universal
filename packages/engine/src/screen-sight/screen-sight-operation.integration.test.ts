@@ -18,7 +18,7 @@ it('hands the Agent the picture without a Permission request', async () => {
   expect(await agentScreenshot(journey)).toEqual([
     {
       status: 'fulfilled',
-      value: { status: 'captured', image: capturedImage },
+      value: { status: 'captured', image: capturedImage, source: 'desktop' },
     },
   ]);
   expect(journey.app.asked).toMatchObject([
@@ -80,6 +80,7 @@ it('lets the person run it without a second ask, and leaves no Notice', async ()
   expect(await runOperation(user.operations, screenshot)).toEqual({
     status: 'captured',
     image: capturedImage,
+    source: 'desktop',
   });
 
   expect(journey.app.asked).toMatchObject([{ requester: { kind: 'person' } }]);
