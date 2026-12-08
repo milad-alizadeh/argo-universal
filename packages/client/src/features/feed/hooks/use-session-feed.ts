@@ -1,9 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
-import { useServerScope } from '#lib/product/server-scope';
-import { feedKey, feedPageSize } from '../api/feed-query';
+import { useCallback, useState } from 'react';
 import { useRestoreFeed } from '../api/restore-feed';
-import { type FeedState, keepNewestRows } from '../view/feed-state';
 import {
   findLiveToolCall,
   findPermissionToolCall,
@@ -18,39 +14,6 @@ import {
   useOlderHistory,
   useSessionPages,
 } from './use-feed-window';
-
-function useLoadOlder(
-  cacheId: string,
-  readPage: ReturnType<typeof useSessionPages>,
-): Pick<SessionFeed, 'loadingOlder' | 'loadOlder'> {
-  // Taken apart so `loadOlder` stays the same function between renders: the mutation's result is a new object each time, while `mutateAsync` is not, and a new `loadOlder` redraws the Feed on every render of the Session.
-  const { isPending: loadingOlder, mutateAsync: readOlder } = useOlderHistory(
-    cacheId,
-    readPage,
-  );
-
-  const loadOlder = useCallback(async () => {
-    if (!loadingOlder) await readOlder().catch(() => {});
-  }, [loadingOlder, readOlder]);
-
-  return { loadingOlder, loadOlder };
-}
-
-// A Feed whose page is let go keeps only its newest page in memory, as the Device keeps it; what is older pages in again when it is read. A page still drawn, such as the one Back swipes to, keeps all it holds.
-function useNewestPageOnceLetGo(cacheId: string): void {
-  const queryClient = useQueryClient();
-  const serverId = useServerScope().id;
-
-  useEffect(
-    () => (): void => {
-      queryClient.setQueryData<FeedState>(
-        feedKey(serverId, cacheId),
-        (feed) => feed && keepNewestRows(feed, feedPageSize),
-      );
-    },
-    [queryClient, serverId, cacheId],
-  );
-}
 
 // A Session's Feed view, kept in the query cache with its paging and live changes (ADR 0007). While not `shown` the live subscription is closed and nothing is written; showing it again opens the subscription after the newest revision the cache holds.
 export function useSessionFeed(
@@ -70,8 +33,6 @@ export function useSessionFeed(
     { cacheId: sessionId, readPage, readsPage: !shown || refused },
   );
 
-  useNewestPageOnceLetGo(cacheId);
-
   // The subscription opens once what the Device kept of this Feed is in the cache, so it resumes after the stored revision, not cold.
   const restoring = useRestoreFeed(cacheId, feed.epoch !== null);
 
@@ -83,7 +44,15 @@ export function useSessionFeed(
     onRefused: () => setRefused(true),
   });
 
-  const { loadingOlder, loadOlder } = useLoadOlder(cacheId, readPage);
+  // Taken apart so `loadOlder` stays the same function between renders: the mutation's result is a new object each time, while `mutateAsync` is not, and a new `loadOlder` redraws the Feed on every render of the Session.
+  const { isPending: loadingOlder, mutateAsync: readOlder } = useOlderHistory(
+    cacheId,
+    readPage,
+  );
+
+  const loadOlder = useCallback(async () => {
+    if (!loadingOlder) await readOlder().catch(() => {});
+  }, [loadingOlder, readOlder]);
 
   return {
     view,
