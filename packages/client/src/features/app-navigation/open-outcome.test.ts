@@ -2,7 +2,7 @@ import type { AppleHandoffUserInfo } from '@repo/contracts';
 import type { Href } from 'expo-router';
 import { describe, expect, it } from 'vitest';
 import type { ServerFacts } from './open-link-outcome';
-import { openContinuedPlace } from './open-outcome';
+import { openContinuedPlace, readPlaceFacts } from './open-outcome';
 
 const facts: ServerFacts = {
   serverId: 'laptop-id',
@@ -18,7 +18,7 @@ interface Shown {
 
 async function continued(
   userInfo: AppleHandoffUserInfo,
-  readFacts: () => Promise<ServerFacts> = async () => facts,
+  readFacts: (wanted?: string) => Promise<ServerFacts> = async () => facts,
 ): Promise<Shown> {
   const shown: Shown = { navigated: [], lookedAt: [], refused: [] };
 
@@ -83,5 +83,36 @@ describe('openContinuedPlace', () => {
     expect((await continued({})).refused).toEqual([
       'That link is not one Argo can open.',
     ]);
+  });
+});
+
+// A Server that is switched off holds a request until it is back, so a read of it never settles.
+const neverAnswers = (): Promise<never> => new Promise(() => {});
+
+describe('what a continued place is read against', () => {
+  const reads = {
+    serverHandle: 'laptop',
+    readServerId: async (): Promise<{ serverId: string }> => ({
+      serverId: 'laptop-id',
+    }),
+  };
+
+  it('waits on no other Server for a place on the Looked-at one', async () => {
+    const shown = await continued(place('laptop-id'), (wanted) =>
+      readPlaceFacts(wanted, { ...reads, learnOtherServers: neverAnswers }),
+    );
+
+    expect(shown.navigated).toEqual([scheduled]);
+  });
+
+  it('asks the other Servers for a place on one of them', async () => {
+    const shown = await continued(place('studio-id'), (wanted) =>
+      readPlaceFacts(wanted, {
+        ...reads,
+        learnOtherServers: async () => new Map([['studio-id', 'studio']]),
+      }),
+    );
+
+    expect(shown.lookedAt).toEqual(['studio']);
   });
 });

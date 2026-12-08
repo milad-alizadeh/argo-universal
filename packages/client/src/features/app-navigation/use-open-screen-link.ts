@@ -22,6 +22,7 @@ import {
   type Moves,
   openContinuedPlace,
   present,
+  readPlaceFacts,
   resolved,
 } from './open-outcome';
 
@@ -55,20 +56,6 @@ async function serverFacts({
 }: Queries): Promise<ServerFacts> {
   const [server, otherServers] = await Promise.all([
     client.fetchQuery(trpc.navigation.server.queryOptions()),
-    learnOtherServers(),
-  ]);
-
-  return { serverId: server.serverId, serverHandle, otherServers };
-}
-
-// A place arrives as the App returns, so it asks for the Server's id only if none is kept.
-async function placeFacts({
-  readServerId,
-  learnOtherServers,
-  serverHandle,
-}: Queries): Promise<ServerFacts> {
-  const [server, otherServers] = await Promise.all([
-    readServerId(serverHandle),
     learnOtherServers(),
   ]);
 
@@ -154,7 +141,12 @@ const openPlace = (
   queries: Queries,
   moves: Moves,
 ): Promise<void> =>
-  openContinuedPlace(userInfo, () => placeFacts(queries), moves);
+  // A place arrives as the App returns, so the Server's id is asked for only if none is kept.
+  openContinuedPlace(
+    userInfo,
+    (wanted) => readPlaceFacts(wanted, queries),
+    moves,
+  );
 
 export const useOpenAppleHandoffPlace = (): ((
   userInfo: AppleHandoffUserInfo,

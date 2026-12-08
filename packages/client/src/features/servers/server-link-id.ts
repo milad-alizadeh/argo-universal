@@ -15,9 +15,9 @@ export type LinkIdConnections = ReadonlyMap<
 
 async function linkIdOf(
   connections: LinkIdConnections,
-  serverId: string,
+  serverHandle: string,
 ): Promise<LinkId> {
-  const connection = connections.get(serverId);
+  const connection = connections.get(serverHandle);
 
   if (!connection) throw new Error('The App no longer holds this Server');
 
@@ -26,19 +26,19 @@ async function linkIdOf(
 
 // A Server's id never changes, so each is asked once and kept.
 export const linkIdQuery = (
-  serverId: string,
+  serverHandle: string,
   connections: LinkIdConnections,
 ): UseQueryOptions<LinkId> =>
   queryOptions({
-    queryKey: serverKey(serverId, 'otherServerLinkId'),
-    queryFn: () => linkIdOf(connections, serverId),
+    queryKey: serverKey(serverHandle, 'otherServerLinkId'),
+    queryFn: () => linkIdOf(connections, serverHandle),
     staleTime: Number.POSITIVE_INFINITY,
   });
 
 // The kept id asks nothing of a Connection, which a return to the App can find dead.
 export const readKeptServerId = (
   queryClient: QueryClient,
-  serverId: string,
+  serverHandle: string,
   connections: LinkIdConnections,
 ): Promise<LinkId> =>
-  queryClient.fetchQuery(linkIdQuery(serverId, connections));
+  queryClient.fetchQuery(linkIdQuery(serverHandle, connections));

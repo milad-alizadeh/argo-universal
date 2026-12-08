@@ -48,19 +48,40 @@ export function present(
   refuse(outcome.status === 'refused' ? outcome.message : notOpened);
 }
 
-const placeOutcome = async (
+export interface PlaceReads {
+  serverHandle: string;
+  readServerId: (serverHandle: string) => Promise<{ serverId: string }>;
+  learnOtherServers: () => Promise<ReadonlyMap<string, string>>;
+}
+
+// The other Servers are asked only for a place on one of them, so one that is switched off holds nothing else up.
+export async function readPlaceFacts(
+  wanted: string | undefined,
+  { serverHandle, readServerId, learnOtherServers }: PlaceReads,
+): Promise<ServerFacts> {
+  const { serverId } = await readServerId(serverHandle);
+
+  const otherServers =
+    wanted === serverId ? undefined : await learnOtherServers();
+
+  return { serverId, serverHandle, otherServers };
+}
+
+type ReadFacts = (wanted: string | undefined) => Promise<ServerFacts>;
+
+async function placeOutcome(
   userInfo: AppleHandoffUserInfo,
-  readFacts: () => Promise<ServerFacts>,
-): Promise<OpenLinkOutcome> =>
-  appleHandoffOutcome(
-    ReceivedAppleHandoffPlace.safeParse(userInfo).data,
-    await readFacts(),
-  );
+  readFacts: ReadFacts,
+): Promise<OpenLinkOutcome> {
+  const place = ReceivedAppleHandoffPlace.safeParse(userInfo).data;
+
+  return appleHandoffOutcome(place, await readFacts(place?.serverId));
+}
 
 // Opens a place continued by Apple Handoff, from the user info its activity carried; refused the same way as a link.
 export async function openContinuedPlace(
   userInfo: AppleHandoffUserInfo,
-  readFacts: () => Promise<ServerFacts>,
+  readFacts: ReadFacts,
   moves: Moves,
 ): Promise<void> {
   present(await resolved(placeOutcome(userInfo, readFacts)), moves);

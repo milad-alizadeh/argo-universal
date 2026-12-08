@@ -2,8 +2,8 @@ import path from 'node:path';
 import type { ForgeConfig } from '@electron-forge/shared-types';
 import { productName } from '@repo/contracts/product-identity';
 import { macProvisioningProfile } from './provisioning-profile';
-import { appEntitlements, appFile, bundleId } from './signed-app';
-import { keychainSigningIdentities } from './signing-identity';
+import { appEntitlements, appFile } from './signed-app';
+import { keychainSigningIdentities, bundleId } from './signing-identity';
 
 type Packaging = NonNullable<ForgeConfig['packagerConfig']>;
 

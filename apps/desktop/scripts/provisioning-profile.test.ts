@@ -41,18 +41,21 @@ describe('the provisioning profile Argo.app is built with', () => {
     ).toBe('A'.repeat(40));
   });
 
-  it('is the one naming the app over a wildcard, then the one that lasts longest', () => {
+  const longer = named('longer.provisionprofile', {
+    expires: new Date('2028-01-01T00:00:00Z'),
+  });
+
+  it('is the one naming the app over a wildcard that lasts longer', () => {
     const exact = named('exact.provisionprofile', {
       applicationIdentifier: '47PZ65GHW6.dev.argo.desktop',
-    });
-
-    const longer = named('longer.provisionprofile', {
-      expires: new Date('2028-01-01T00:00:00Z'),
     });
 
     expect(provisioningProfile([wildcard, longer, exact], signer).profile).toBe(
       'exact.provisionprofile',
     );
+  });
+
+  it('is the one that lasts longest among equals', () => {
     expect(provisioningProfile([wildcard, longer], signer).profile).toBe(
       'longer.provisionprofile',
     );

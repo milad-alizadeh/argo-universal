@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
@@ -134,11 +134,34 @@ const thisMac = (): string =>
       )?.[1],
     );
 
-// Xcode keeps the profiles it makes here; the iOS ones end in .mobileprovision.
+// One that cannot be read, such as a distribution profile with no Devices, serves no build and is left out.
+export function profilesIn(
+  folder: string,
+  read: (file: string) => ProvisioningProfile,
+): ProvisioningProfile[] {
+  if (!existsSync(folder)) return [];
+
+  return readdirSync(folder)
+    .filter((name) => name.endsWith('.provisionprofile'))
+    .flatMap((name) => {
+      const file = path.join(folder, name);
+
+      try {
+        return [read(file)];
+      } catch (error) {
+        console.warn(
+          `Skipped the provisioning profile ${file}: ${String(error)}`,
+        );
+
+        return [];
+      }
+    });
+}
+
+// Xcode keeps the profiles it makes there; the iOS ones end in .mobileprovision.
 export const macProvisioningProfile = (certificates: string[]): Signable =>
-  provisioningProfile(
-    readdirSync(profilesFolder)
-      .filter((name) => name.endsWith('.provisionprofile'))
-      .map((name) => readProfile(path.join(profilesFolder, name))),
-    { certificates, device: thisMac(), now: new Date() },
-  );
+  provisioningProfile(profilesIn(profilesFolder, readProfile), {
+    certificates,
+    device: thisMac(),
+    now: new Date(),
+  });

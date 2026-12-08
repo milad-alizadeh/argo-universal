@@ -9,8 +9,6 @@ import {
 import { z } from 'zod';
 import { appleTeam, bundleId } from './signing-identity';
 
-export { bundleId };
-
 export const appFile = `${productName}.app`;
 
 // Argo runs on macOS 15 and later, the oldest system with SF Symbols 6.0 (ADR-0029).
