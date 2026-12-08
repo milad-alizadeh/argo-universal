@@ -9,6 +9,34 @@ let frameLongSide: CGFloat = 1280
 // One frame a second is all an Agent that thinks in turns needs; the rest are dropped as they arrive.
 private let keepInterval: CFTimeInterval = 1
 
+// How a start ended: frames arrive, the person cancelled the picker, or the system failed after the person allowed it.
+enum ScreenShareStart: Equatable {
+  case shared
+  case declined
+  case failed(String)
+}
+
+/*
+ * Why the system ended a share or failed to start one, in words the person and the Agent read. The code is logged so
+ * the next stop can be traced.
+ */
+@available(iOS 27.0, *)
+func screenShareWords(_ error: Error) -> String {
+  let error = error as NSError
+
+  NSLog("ArgoScreenShare: stream error %@ %ld %@", error.domain, error.code, error.localizedDescription)
+
+  guard error.domain == SCStreamError.errorDomain else { return "\(error.localizedDescription) (\(error.domain) \(error.code))" }
+
+  switch SCStreamError.Code(rawValue: error.code) {
+  case .userStopped: return "it was stopped from the iPhone’s screen sharing control"
+  case .systemStoppedStream: return "iOS stopped the screen recording"
+  case .missingBackgroundMode: return "iOS stopped it while Argo was in the background"
+  case .attemptToStartStreamState: return "another screen recording was already running"
+  default: return "\(error.localizedDescription) (screen recording error \(error.code))"
+  }
+}
+
 /*
  * One Screen share on iOS 27 and later. The system's content sharing picker asks the person each time; the stream then
  * delivers the display in this process, and only the newest frame is kept, in memory, until a request asks for it. The
@@ -20,18 +48,18 @@ final class ScreenShare: NSObject, SCContentSharingPickerObserver, SCStreamDeleg
   private let queue = DispatchQueue(label: "dev.argo.screen-share", qos: .utility)
   private let context = CIContext(options: [.cacheIntermediates: false])
   private let lock = NSLock()
-  private let onStopped: () -> Void
+  private let onStopped: (String?) -> Void
   private var stream: SCStream?
-  private var started: ((Bool) -> Void)?
+  private var started: ((ScreenShareStart) -> Void)?
   private var latest: CVPixelBuffer?
   private var keptAt: CFTimeInterval = 0
 
-  init(onStopped: @escaping () -> Void) {
+  init(onStopped: @escaping (String?) -> Void) {
     self.onStopped = onStopped
   }
 
   // Shows the system picker for the whole display; `done` hears whether frames are arriving.
-  func start(_ done: @escaping (Bool) -> Void) {
+  func start(_ done: @escaping (ScreenShareStart) -> Void) {
     started = done
     picker.add(self)
     picker.isActive = true
@@ -40,7 +68,7 @@ final class ScreenShare: NSObject, SCContentSharingPickerObserver, SCStreamDeleg
 
   func stop() {
     end()
-    finishStart(false)
+    finishStart(.declined)
   }
 
   // The newest frame as a base64 JPEG, or nil when none has arrived yet.
@@ -75,10 +103,10 @@ final class ScreenShare: NSObject, SCContentSharingPickerObserver, SCStreamDeleg
     lock.unlock()
   }
 
-  private func finishStart(_ allowed: Bool) {
+  private func finishStart(_ outcome: ScreenShareStart) {
     let done = started
     started = nil
-    done?(allowed)
+    done?(outcome)
   }
 
   // Asks the system for frames no larger than Argo keeps, so it never scales a full Retina frame only to shrink it.
@@ -102,7 +130,9 @@ final class ScreenShare: NSObject, SCContentSharingPickerObserver, SCStreamDeleg
   }
 
   func contentSharingPickerStartDidFailWithError(_ error: Error) {
-    DispatchQueue.main.async { [weak self] in self?.declined() }
+    let words = screenShareWords(error)
+
+    DispatchQueue.main.async { [weak self] in self?.failed(words) }
   }
 
   func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
@@ -113,7 +143,14 @@ final class ScreenShare: NSObject, SCContentSharingPickerObserver, SCStreamDeleg
     guard started != nil else { return }
 
     end()
-    finishStart(false)
+    finishStart(.declined)
+  }
+
+  private func failed(_ words: String) {
+    guard started != nil else { return }
+
+    end()
+    finishStart(.failed(words))
   }
 
   // iOS shares the whole display only, so a share already streaming keeps its one stream.
@@ -125,27 +162,35 @@ final class ScreenShare: NSObject, SCContentSharingPickerObserver, SCStreamDeleg
     do {
       try next.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
     } catch {
-      end()
-      finishStart(false)
+      failed(screenShareWords(error))
 
       return
     }
 
     self.stream = next
     next.startCapture { [weak self] error in
+      let words = error.map(screenShareWords)
+
       DispatchQueue.main.async {
-        if error != nil { self?.end() }
-        self?.finishStart(error == nil)
+        guard let words else {
+          self?.finishStart(.shared)
+
+          return
+        }
+
+        self?.failed(words)
       }
     }
   }
 
   func stream(_ stream: SCStream, didStopWithError error: Error) {
+    let words = screenShareWords(error)
+
     DispatchQueue.main.async { [weak self] in
       guard let self, self.stream === stream else { return }
 
       self.end()
-      self.onStopped()
+      self.onStopped(words)
     }
   }
 

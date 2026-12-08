@@ -13,8 +13,11 @@ type NotCaptured = Exclude<AppScreenshotResult, { status: 'captured' }>;
 
 type Asker = Exclude<ScreenRequester, { kind: 'person' }>;
 
-// Where a capture was asked: the Server Device's desktop App, a selected Paired Device, or the App sharing its screen with the Session.
-export type CaptureTarget = 'desktop' | 'device' | 'share';
+/*
+ * Where a capture was asked: the Server Device's desktop App, a selected Paired Device, or the App sharing its screen
+ * with the Session; `stopped` when that share had stopped by itself, so nothing was asked.
+ */
+export type CaptureTarget = 'desktop' | 'device' | 'share' | 'stopped';
 
 // Why no picture was taken, in the words the person reads in the Feed.
 const missWords = {
@@ -68,6 +71,9 @@ const mobileMiss = (result: NotCaptured): string => {
 };
 
 const missFor = (result: NotCaptured, target: CaptureTarget): string => {
+  if (target === 'stopped')
+    return 'No picture was taken: your screen share had stopped.';
+
   if (target === 'share') return shareMiss(result);
 
   return target === 'device' ? mobileMiss(result) : missWords[result.status];
@@ -80,4 +86,10 @@ const missedNotice = (
 ): ScreenNotice => ({
   title: 'Screen not captured',
   description: `${askerOf(requester)} asked to see your screen. ${missFor(result, target)}`,
+});
+
+// The Notice a share leaves when it stops without the person pressing Stop in Argo.
+export const shareStoppedNotice = (why: string): ScreenNotice => ({
+  title: 'Screen sharing stopped',
+  description: `Your screen share stopped: ${why}.`,
 });

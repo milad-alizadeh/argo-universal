@@ -11,6 +11,9 @@ export interface ScreenCapturer {
   // The newest frame as a base64 JPEG no longer than 1,280 px on its long side, or null when there is none.
   frame: () => Promise<string | null>;
   stop: () => void;
-  // The system ended the share itself: the screen locked, or the person stopped it from the system's own control.
-  onStopped: (listener: () => void) => () => void;
+  /*
+   * The system ended the share itself: the screen locked, the person stopped it from the system's own control, or a
+   * system error. `detail` says which in plain words when the platform reports it.
+   */
+  onStopped: (listener: (detail?: string) => void) => () => void;
 }

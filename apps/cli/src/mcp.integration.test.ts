@@ -272,7 +272,10 @@ it('hands an Agent a captured screen as an image, not as text', async () => {
   expect(seen.content).toEqual([
     {
       type: 'text',
-      text: JSON.stringify({ kind: 'result', result: { status: 'captured' } }),
+      text: JSON.stringify({
+        kind: 'result',
+        result: { status: 'captured', source: 'desktop' },
+      }),
     },
     { type: 'image', data: capturedImage.data, mimeType: 'image/png' },
   ]);

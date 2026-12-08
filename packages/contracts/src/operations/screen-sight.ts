@@ -74,12 +74,31 @@ export const ScreenSightStreamEvent = z.discriminatedUnion('type', [
 
 export type ScreenSightStreamEvent = z.infer<typeof ScreenSightStreamEvent>;
 
+// The longest system reason a share's end carries.
+export const maxScreenShareEndDetail = 300;
+
+/*
+ * Why a Screen share stopped: the person stopped it in Argo, or the system ended it (the screen locked, the system's
+ * own control, or a system error, named in `detail` when the platform says). Argo never stops one by itself.
+ */
+export const ScreenShareEnd = z.discriminatedUnion('cause', [
+  z.strictObject({ cause: z.literal('person') }),
+  z.strictObject({
+    cause: z.literal('system'),
+    detail: z.string().min(1).max(maxScreenShareEndDetail).optional(),
+  }),
+]);
+
+export type ScreenShareEnd = z.infer<typeof ScreenShareEnd>;
+
 /*
  * What an App tells the Server about its Screen share: the Session the person shared their screen with, or `null`
- * once the share stopped. Only the newest frame stays on the Device; the Server learns only where to ask.
+ * once the share stopped, with why when the App knows. Only the newest frame stays on the Device; the Server learns
+ * only where to ask.
  */
 export const ScreenShareState = z.strictObject({
   sessionId: z.string().min(1).nullable(),
+  ended: ScreenShareEnd.optional(),
 });
 
 export type ScreenShareState = z.infer<typeof ScreenShareState>;

@@ -1,7 +1,9 @@
 import {
   maxMobileScreenImageLength,
+  maxScreenShareEndDetail,
   type ScreenCaptureAnswer,
   type ScreenRequester,
+  type ScreenShareEnd,
 } from '@repo/contracts/operations';
 import { showToast } from '@repo/kit/primitives/overlays/toast';
 import {
@@ -9,16 +11,10 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useConnectionState, useTRPCClient } from '#features/connection';
-import { useServerConversationStatus } from '#features/conversation';
 import { screenCapturer } from './screen-capturer';
-import {
-  screenShareQuery,
-  screenShareStop,
-  screenShareIdleMs,
-  type ScreenShare,
-} from './screen-share';
+import { screenShareQuery, type ScreenShare } from './screen-share';
 
 type Client = ReturnType<typeof useTRPCClient>;
 
@@ -36,18 +32,37 @@ const keep = (cache: QueryClient, share: ScreenShare): void => {
 const shareOf = (cache: QueryClient): ScreenShare | null =>
   cache.getQueryData(screenShareQuery.queryKey) ?? null;
 
-const tellServer = (client: Client, sessionId: string | null): void =>
-  void client.screenSight.share.mutate({ sessionId }).catch(() => {
-    console.error('Could not tell the Server about the Screen share.');
-  });
+const tellServer = (
+  client: Client,
+  sessionId: string | null,
+  ended?: ScreenShareEnd,
+): void =>
+  void client.screenSight.share
+    .mutate(ended ? { sessionId, ended } : { sessionId })
+    .catch(() => {
+      console.error('Could not tell the Server about the Screen share.');
+    });
 
-// Ends this Device's Screen share: the capturer drops its frame and the Server stops asking.
-function stopShare(cache: QueryClient, client: Client): void {
+/*
+ * Ends this Device's Screen share: the capturer drops its frame and the Server stops asking. The Server tells the
+ * Session's Feed and Agent why, unless the person stopped it.
+ */
+function stopShare(
+  cache: QueryClient,
+  client: Client,
+  ended: ScreenShareEnd,
+): void {
   if (!shareOf(cache)) return;
   screenCapturer?.stop();
   cache.setQueryData(screenShareQuery.queryKey, null);
-  tellServer(client, null);
+  tellServer(client, null, ended);
 }
+
+// The system ended the share; its words, when it gave any, fit what the Server keeps.
+const systemEnd = (detail?: string): ScreenShareEnd =>
+  detail
+    ? { cause: 'system', detail: detail.slice(0, maxScreenShareEndDetail) }
+    : { cause: 'system' };
 
 // Only the Session the person shared with sees the share; anyone else is answered as if nothing were shared.
 const sharedWith = (share: ScreenShare, requester: ScreenRequester): boolean =>
@@ -55,8 +70,7 @@ const sharedWith = (share: ScreenShare, requester: ScreenRequester): boolean =>
 
 /*
  * The newest frame of the running Screen share, as the answer to its own Session's capture request; null when nothing
- * is shared with that Session, so the App answers as it did before. Asking counts as use, so the share does not stop as
- * idle.
+ * is shared with that Session, so the App answers as it did before.
  */
 export async function sharedFrame(
   cache: QueryClient,
@@ -65,10 +79,6 @@ export async function sharedFrame(
   const share = shareOf(cache);
 
   if (!share || !screenCapturer || !sharedWith(share, requester)) return null;
-  keep(cache, {
-    ...share,
-    lastAskedAt: Date.now(),
-  });
 
   const data = await screenCapturer.frame().catch(() => null);
 
@@ -108,13 +118,7 @@ function useScreenShare(sessionId?: string): ScreenShareControls {
   const cache = useQueryClient();
   const client = useTRPCClient();
   const share = useQuery(screenShareQuery).data;
-  const conversation = useServerConversationStatus().conversation;
-  const talking = useRef(conversation?.sessionId);
   const asking = useRef(false);
-
-  useEffect(() => {
-    talking.current = conversation?.sessionId;
-  }, [conversation?.sessionId]);
 
   // One consent prompt at a time; a declined prompt leaves any running share as it was.
   const start = async (): Promise<void> => {
@@ -128,11 +132,7 @@ function useScreenShare(sessionId?: string): ScreenShareControls {
     if (started === 'failed') return showToast(notShared);
 
     if (started === 'declined') return;
-    keep(cache, {
-      sessionId,
-      inConversation: talking.current === sessionId,
-      lastAskedAt: Date.now(),
-    });
+    keep(cache, { sessionId });
     tellServer(client, sessionId);
   };
 
@@ -141,37 +141,24 @@ function useScreenShare(sessionId?: string): ScreenShareControls {
     sharing: sessionId !== undefined && share?.sessionId === sessionId,
     active: Boolean(share),
     start: () => void start(),
-    stop: () => stopShare(cache, client),
+    stop: () => stopShare(cache, client, { cause: 'person' }),
   };
 }
 
-// Stops the share when the system ends it, its Conversation ends, or no frame was asked for a while; and tells a reconnected Server again.
+// Follows the share when the system ends it, and tells a reconnected Server again. Argo never stops it by itself.
 export function useScreenShareRules(): void {
   const cache = useQueryClient();
   const client = useTRPCClient();
   const share = useQuery(screenShareQuery).data;
-  const talking = useServerConversationStatus().conversation?.sessionId;
   const connection = useConnectionState();
-  const ended = useConversationEnd(share, talking);
 
   useEffect(
-    () => screenCapturer?.onStopped(() => stopShare(cache, client)),
+    () =>
+      screenCapturer?.onStopped((detail) =>
+        stopShare(cache, client, systemEnd(detail)),
+      ),
     [cache, client],
   );
-
-  useEffect(() => {
-    if (!share) return;
-
-    if (ended || screenShareStop(share, Date.now()))
-      return stopShare(cache, client);
-
-    const timer = setTimeout(
-      () => stopShare(cache, client),
-      share.lastAskedAt + screenShareIdleMs - Date.now(),
-    );
-
-    return (): void => clearTimeout(timer);
-  }, [share, ended, cache, client]);
 
   // The Server forgets a share when the Connection closes.
   const sharedWith = share?.sessionId ?? null;
@@ -179,24 +166,6 @@ export function useScreenShareRules(): void {
   useEffect(() => {
     if (connection === 'open' && sharedWith) tellServer(client, sharedWith);
   }, [connection, sharedWith, client]);
-}
-
-/*
- * Whether the Conversation a share started in has ended: its Session was seen talking and no longer is. A status still
- * loading reads as no Conversation, so a share is never stopped before its Conversation was seen.
- */
-function useConversationEnd(
-  share: ScreenShare | null | undefined,
-  talking: string | undefined,
-): boolean {
-  const sharedIn = share?.inConversation ? share.sessionId : undefined;
-  const [seen, setSeen] = useState<string>();
-  // React's own pattern for keeping what an earlier render saw: set while rendering, never in an effect.
-  const next = sharedIn === undefined || talking === sharedIn ? sharedIn : seen;
-
-  if (next !== seen) setSeen(next);
-
-  return sharedIn !== undefined && seen === sharedIn && talking !== sharedIn;
 }
 
 export interface ComposerShare {
