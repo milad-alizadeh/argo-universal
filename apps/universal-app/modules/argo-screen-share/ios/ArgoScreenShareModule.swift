@@ -13,8 +13,9 @@ public final class ArgoScreenShareModule: Module {
 
     Events("onStopped")
 
+    // Whether this iOS has the picker at all. Whether the device allows a recording is asked on main, when the person starts one.
     Function("isAvailable") { () -> Bool in
-      if #available(iOS 27.0, *) { return SCContentSharingPicker.shared.isAvailable }
+      if #available(iOS 27.0, *) { return true }
 
       return false
     }
@@ -22,6 +23,16 @@ public final class ArgoScreenShareModule: Module {
     AsyncFunction("start") { (promise: Promise) in
       guard #available(iOS 27.0, *) else {
         promise.resolve(false)
+
+        return
+      }
+
+      let available = SCContentSharingPicker.shared.isAvailable
+
+      NSLog("ArgoScreenShare: picker available %@", available ? "yes" : "no")
+
+      guard available else {
+        promise.reject("E_SCREEN_SHARE_UNAVAILABLE", "Screen recording is not available on this device")
 
         return
       }

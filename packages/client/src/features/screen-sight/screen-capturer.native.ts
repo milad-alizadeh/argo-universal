@@ -17,7 +17,12 @@ const native =
   requireOptionalNativeModule<NativeScreenShare>('ArgoScreenShare');
 
 const nativeCapturer = (share: NativeScreenShare): ScreenCapturer => ({
-  start: async () => ((await share.start()) ? 'shared' : 'declined'),
+  // The device can still refuse a recording when the person starts one, which is a failure the App shows.
+  start: () =>
+    share.start().then(
+      (allowed) => (allowed ? 'shared' : 'declined'),
+      () => 'failed',
+    ),
   frame: () => share.frame(),
   stop: () => share.stop(),
   onStopped: (listener) => {
