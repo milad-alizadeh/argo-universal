@@ -10,7 +10,7 @@ import {
   wide,
   wideFrame,
 } from './frame';
-import { sessionOpenTimeout } from './new-session';
+import { projectPill, sessionOpenTimeout } from './new-session';
 
 export async function expectSettingsList(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/settings$/);
@@ -25,7 +25,7 @@ When('I open New Session by its URL', async ({ page }): Promise<void> => {
   await page.goto('/sessions/new');
   await expect(page).toHaveURL(/\/sessions\/new$/);
   // The load opens its own Connection, as the App's first load did.
-  await expect(page.getByRole('button', { name: /^Project: / })).toBeVisible(
+  await expect(page.getByRole('button', { name: projectPill })).toBeVisible(
     sessionOpenTimeout,
   );
   await expect(page.getByText('Reconnecting…')).toHaveCount(0);
@@ -189,7 +189,7 @@ When('I close the Settings modal', async ({ page }) =>
 Then('the Settings modal sits over New Session', async ({ page }) => {
   await expect(settingsModal(page)).toBeVisible();
   await expect(
-    page.getByRole('button', { name: /^Project: /, includeHidden: true }),
+    page.getByRole('button', { name: projectPill, includeHidden: true }),
   ).toBeVisible();
 });
 

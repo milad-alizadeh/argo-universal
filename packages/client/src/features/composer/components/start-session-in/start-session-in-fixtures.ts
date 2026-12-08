@@ -21,16 +21,6 @@ export const connectedServer = {
   checkout: { branch: 'main', newWorktree: false },
 } satisfies StartSessionInFixture;
 
-// The Project can take a worktree, so the checkout choice is offered rather than fixed.
-export const worktreeCheckout = {
-  ...connectedServer,
-  checkout: {
-    branch: 'main',
-    newWorktree: true,
-    onNewWorktreeChange: (): void => {},
-  },
-} satisfies StartSessionInFixture;
-
 // The Server is not answering: it names itself with a warning dot and says it is reconnecting.
 export const reconnectingServer = {
   ...connectedServer,
