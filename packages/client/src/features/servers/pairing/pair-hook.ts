@@ -1,4 +1,5 @@
 import { showToast } from '@repo/kit/primitives/overlays/toast';
+import { AppState, Platform } from 'react-native';
 import {
   bonjourDeclared,
   browseServers,
@@ -9,6 +10,7 @@ import {
 } from '#features/connection';
 import type { PairDeps, PairFailure } from './pair-with-invite';
 import type { ConnectionFailure, TypedOutcome } from './typed-verdict';
+import { whenActive } from './when-active';
 
 // Where the Add a Server pages are: reading a code, waiting on the owner, or told how it went.
 export type PairPhase =
@@ -35,8 +37,8 @@ export interface Held {
   // The code typed last, kept so a Server that was not found can be asked again without typing it twice.
   lastTyped: Typed | null;
   browsed: boolean;
-  // Cancels a finished pairing still waiting for the App to be on screen.
-  leaving?: () => void;
+  // Cancels an ended attempt still waiting for the App to be on screen to be shown.
+  cancelEnding?: () => void;
 }
 
 // What the owner typed on the Enter code page: the code, and an address when they gave one.
@@ -107,6 +109,17 @@ export interface Ended {
 
 // How an attempt ended: paired, a page of its own that says what to do, or a toast with the entry left for another try.
 export function settle(outcome: TypedOutcome, hook: Hook, ended: Ended): void {
+  hook.held.cancelEnding?.();
+
+  // Every ending closes the waiting alert by taking it off the page, which only iOS needs the App on screen for.
+  if (Platform.OS === 'ios')
+    hook.held.cancelEnding = whenActive(AppState, () =>
+      show(outcome, hook, ended),
+    );
+  else show(outcome, hook, ended);
+}
+
+function show(outcome: TypedOutcome, hook: Hook, ended: Ended): void {
   if (outcome.kind === 'paired') return hook.onPaired(outcome.server);
 
   if (hasPage(outcome))
