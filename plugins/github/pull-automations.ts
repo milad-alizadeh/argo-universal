@@ -20,7 +20,7 @@ export type Offers = (offered: Offered) => AutomationState;
  * One of the Plugin's own automations on a Session's attached pull requests (ADR-0055). What it keeps, what it reads
  * from GitHub and when it acts stay inside; a caller only offers it, sets it, runs it on the Watch and forgets it.
  */
-export type Automation = {
+type Automation = {
   // How the menu offers it on these Sessions' pull requests, read once for them all.
   offers: (sessionIds: readonly string[]) => Promise<Offers>;
   // A person's choice for one attached pull request. Turning on what is on changes nothing; a read it needs that fails refuses.
