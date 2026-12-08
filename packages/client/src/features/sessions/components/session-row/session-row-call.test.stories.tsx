@@ -18,7 +18,12 @@ import {
   talkingIndicator,
   liveConversation,
 } from './session-row-call-fixtures';
-import { idleSession, pluginItemsSession } from './session-row-fixtures';
+import {
+  idleSession,
+  needsInputSession,
+  pluginItemsSession,
+} from './session-row-fixtures';
+import { SidebarRowsProvider } from './session-row-sidebar';
 
 const meta = {
   ...sessionRowTestMeta,
@@ -37,6 +42,70 @@ const onCall =
   );
 
 const callMarkId = 'session-call';
+
+const statusId = 'session-status';
+
+const phoneRows = (Row: React.ComponentType): React.JSX.Element => (
+  <SidebarRowsProvider value={false}>
+    <Row />
+  </SidebarRowsProvider>
+);
+
+const box = (element: Element): DOMRect => element.getBoundingClientRect();
+
+// The drawn glyphs, so a clock's reserved width does not count as its start.
+const glyphStart = (element: HTMLElement): number => {
+  const range = element.ownerDocument.createRange();
+
+  range.selectNodeContents(element);
+
+  return range.getBoundingClientRect().left;
+};
+
+const glyphEnd = (element: HTMLElement): number => {
+  const range = element.ownerDocument.createRange();
+
+  range.selectNodeContents(element);
+
+  return range.getBoundingClientRect().right;
+};
+
+// The words start where the title starts, within a pixel of rounding.
+async function expectAlignedWithTitle(
+  words: HTMLElement,
+  title: HTMLElement,
+): Promise<void> {
+  // Glyph ink sits inside the box by a font's side bearing; a centred clock sits much further in.
+  await expect(
+    Math.abs(glyphStart(words) - glyphStart(title)),
+  ).toBeLessThanOrEqual(2);
+}
+
+// The mark follows the words, on the line under the title.
+async function expectMarkBeside(
+  mark: HTMLElement,
+  words: HTMLElement,
+  title: HTMLElement,
+): Promise<void> {
+  await expect(box(mark).left).toBeGreaterThanOrEqual(glyphEnd(words) - 1);
+  await expect(box(mark).top).toBeGreaterThanOrEqual(box(title).bottom - 1);
+}
+
+// The row's own end stays on the title line, to the right of the title, past the call.
+async function expectEndOnTitleLine(
+  end: HTMLElement,
+  title: HTMLElement,
+  mark: HTMLElement,
+): Promise<void> {
+  const endBox = box(end);
+  const titleBox = box(title);
+  const middle = endBox.top + endBox.height / 2;
+
+  await expect(endBox.left).toBeGreaterThan(titleBox.right);
+  await expect(middle).toBeGreaterThanOrEqual(titleBox.top);
+  await expect(middle).toBeLessThanOrEqual(titleBox.bottom);
+  await expect(box(mark).right).toBeLessThan(endBox.left);
+}
 
 // A bar's box holds still; its caps and middle draw it, so its height is theirs.
 const drawnHeight = (bar: HTMLElement): number => {
@@ -128,26 +197,38 @@ export const CoveredListHoldsTheBars: Story = {
   },
 };
 
-// A live call shows its timer beneath the title and its waveform in the status slot.
-export const LiveCall: Story = {
-  decorators: [onCall(liveConversation)],
-  play: async ({ canvas }) => {
-    await settleLayout(layoutWidths.wide);
-    const timer = canvas.getByText(liveTime);
-    const title = canvas.getByText(idleSession.session.title);
-    const mark = canvas.getByTestId(callMarkId);
+const idleAge = idleSession.age ?? '';
 
-    await expect(timer).toBeVisible();
-    await expect(mark).toBeVisible();
-    await expect(mark).not.toContainElement(timer);
-    await expect(timer.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      title.getBoundingClientRect().bottom,
-    );
-    await expect(
-      canvas.getByRole('button', { name: /, in a Conversation$/ }),
-    ).toBeVisible();
-  },
-};
+// A live call puts its timer on the title's edge, its waveform beside the timer, and leaves the
+// row's time where it was.
+function liveCallAt(phone: boolean): Story {
+  return {
+    decorators: phone
+      ? [onCall(liveConversation), phoneRows]
+      : [onCall(liveConversation)],
+    play: async ({ canvas }) => {
+      await settleLayout(phone ? layoutWidths.phone : layoutWidths.wide);
+      const timer = canvas.getByText(liveTime);
+      const title = canvas.getByText(idleSession.session.title);
+      const mark = canvas.getByTestId(callMarkId);
+      const age = canvas.getByText(idleAge);
+
+      await expect(timer).toBeVisible();
+      await expect(mark).toBeVisible();
+      await expect(mark).not.toContainElement(timer);
+      await expectAlignedWithTitle(timer, title);
+      await expectMarkBeside(mark, timer, title);
+      await expectEndOnTitleLine(age, title, mark);
+      await expect(
+        canvas.getByRole('button', { name: /, in a Conversation$/ }),
+      ).toBeVisible();
+    },
+  };
+}
+
+export const LiveCall: Story = liveCallAt(false);
+
+export const LiveCallOnPhone: Story = liveCallAt(true);
 
 export const TimerKeepsOneLineOnPhone: Story = {
   args: {
@@ -178,26 +259,74 @@ export const TimerKeepsOneLineOnPhone: Story = {
   },
 };
 
-// Muted, the time gives way to "Muted", and the name says the mic is muted.
+const answeredCall = {
+  ...liveConversation,
+  sessionId: needsInputSession.session.sessionId,
+} satisfies SessionRowCall;
+
+const answeredAge = needsInputSession.age ?? '';
+
+// Waiting on you, a call keeps the pie and the time on the title line. The waveform stays under the title.
+function answeredCallAt(phone: boolean): Story {
+  return {
+    args: needsInputSession,
+    decorators: phone
+      ? [onCall(answeredCall), phoneRows]
+      : [onCall(answeredCall)],
+    play: async ({ canvas }) => {
+      await settleLayout(phone ? layoutWidths.phone : layoutWidths.wide);
+      const title = canvas.getByText(needsInputSession.session.title);
+      const mark = canvas.getByTestId(callMarkId);
+      const timer = canvas.getByText(liveTime);
+
+      await expectAlignedWithTitle(timer, title);
+      await expectMarkBeside(mark, timer, title);
+      await expectEndOnTitleLine(canvas.getByText(answeredAge), title, mark);
+      await expectEndOnTitleLine(canvas.getByTestId(statusId), title, mark);
+    },
+  };
+}
+
+export const AnsweredCallKeepsTheRowEnd: Story = answeredCallAt(false);
+
+export const AnsweredCallKeepsTheRowEndOnPhone: Story = answeredCallAt(true);
+
+// Muted, the time gives way to "Muted", the mic sits beside that word, and the name says the mic is muted.
 export const MutedCall: Story = {
   decorators: [onCall(mutedConversation)],
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
-    await expect(canvas.getByText('Muted')).toBeVisible();
+    const muted = canvas.getByText('Muted');
+    const title = canvas.getByText(idleSession.session.title);
+    const mark = canvas.getByTestId(callMarkId);
+
+    await expect(muted).toBeVisible();
     await expect(canvas.queryByText(liveTime)).toBeNull();
+    await expectAlignedWithTitle(muted, title);
+    await expectMarkBeside(mark, muted, title);
+    await expectEndOnTitleLine(canvas.getByText(idleAge), title, mark);
     await expect(
       canvas.getByRole('button', { name: /, in a Conversation, mic muted$/ }),
     ).toBeVisible();
   },
 };
 
-// A call still connecting is marked without a time, never a clock stuck at 0:00.
+// A call still connecting is marked under the title without a time, never a clock stuck at
+// 0:00, and the row keeps its time.
 export const ConnectingCall: Story = {
   decorators: [onCall(connectingConversation)],
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
-    await expect(canvas.getByTestId(callMarkId)).toBeVisible();
+    const title = canvas.getByText(idleSession.session.title);
+    const mark = canvas.getByTestId(callMarkId);
+
+    await expect(mark).toBeVisible();
     await expect(canvas.queryByText('0:00')).toBeNull();
+    await expect(box(mark).top).toBeGreaterThanOrEqual(box(title).bottom - 1);
+    await expect(
+      Math.abs(box(mark).left - glyphStart(title)),
+    ).toBeLessThanOrEqual(2);
+    await expectEndOnTitleLine(canvas.getByText(idleAge), title, mark);
   },
 };
 

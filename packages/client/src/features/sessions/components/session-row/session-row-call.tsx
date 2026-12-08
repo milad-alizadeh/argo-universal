@@ -1,6 +1,6 @@
 import { formatCallTime } from '@repo/kit/format-elapsed';
 import { Icon } from '@repo/kit/primitives/content/icon';
-import { ClockText, Text } from '@repo/kit/primitives/content/text';
+import { Text } from '@repo/kit/primitives/content/text';
 import { useClock } from '@repo/kit/use-clock';
 import type * as React from 'react';
 import { createContext, useContext } from 'react';
@@ -43,14 +43,14 @@ export const withCallLabel = (
   call: SessionRowCall | undefined,
 ): string => (call ? `${label}, ${callWords(call)}` : label);
 
-// The call mark takes the status slot during a Conversation.
-export function SessionRowCallMark({
+// The waveform, or the muted mic, beside the call's words on the meta line.
+function SessionRowCallMark({
   call,
 }: {
   call: SessionRowCall;
 }): React.JSX.Element {
   return (
-    <View testID="session-call" className="flex-row items-center">
+    <View testID="session-call" className="shrink-0 flex-row items-center">
       {call.muted ? (
         <Icon name="voice-off" size="sm" tone="danger" />
       ) : (
@@ -60,15 +60,23 @@ export function SessionRowCallMark({
   );
 }
 
-// While the Conversation connects, the status slot marks it without metadata.
+// The call under the title. Its words start on the title's edge and its mark follows them, so the
+// row's own end stays free. While it connects, only the mark shows.
 export function sessionRowCallDetail(
-  call: Pick<SessionRowCall, 'startedAt' | 'muted' | 'now'> | undefined,
+  call: SessionRowCall | undefined,
 ): React.ReactElement | null {
   if (!call) return null;
 
-  const { startedAt, muted, now } = call;
+  return (
+    <View className="shrink-0 flex-row items-center gap-1.5">
+      {callCaption(call)}
+      <SessionRowCallMark call={call} />
+    </View>
+  );
+}
 
-  if (muted) {
+function callCaption(call: SessionRowCall): React.ReactElement | null {
+  if (call.muted) {
     return (
       <Text role="row-detail" tone="danger">
         Muted
@@ -76,10 +84,14 @@ export function sessionRowCallDetail(
     );
   }
 
-  return startedAt === null ? null : <CallTime {...{ startedAt, now }} />;
+  return call.startedAt === null ? null : (
+    <CallTime startedAt={call.startedAt} now={call.now} />
+  );
 }
 
-// The timer ticks independently of the list.
+// The timer ticks independently of the list. Its digits start at the title: ClockText centres
+// its own so the controls around a call stay put, and a fixed minimum keeps the waveform still
+// while the same number of digits tick.
 function CallTime({
   startedAt,
   now,
@@ -90,8 +102,13 @@ function CallTime({
   const clock = useClock(true, now);
 
   return (
-    <ClockText role="row-detail" tone="muted" numberOfLines={1}>
+    <Text
+      role="row-detail"
+      tone="muted"
+      numberOfLines={1}
+      className="min-w-12 text-left tabular-nums"
+    >
       {formatCallTime(startedAt, clock)}
-    </ClockText>
+    </Text>
   );
 }
