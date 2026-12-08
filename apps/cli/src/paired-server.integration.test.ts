@@ -6,6 +6,7 @@ import {
   emptySessionInput,
   startAcpEngine,
 } from '@repo/engine/mocks/acp-engine';
+import { waitForAcpSessionIdle } from '@repo/engine/mocks/acp-feed';
 import {
   connectAsDevice,
   keepDeviceApp,
@@ -39,13 +40,7 @@ it('starts an Agent’s Session on the destination Server through the paired Con
   publishCliAddress(local.host);
   const mcp = await connectMcp(local.host.home, local.caller.token);
 
-  const run = async (input: Record<string, Json>): Promise<Json> => {
-    const response = await callMcp(mcp, input);
-
-    expect(response.isError).not.toBe(true);
-
-    return z.object({ result: z.json() }).parse(mcpValue(response)).result;
-  };
+  const run = runOver(mcp);
 
   await expect(run({ id: 'server.listPaired' })).resolves.toEqual([
     { id: serverId, name: 'Destination Server' },
@@ -184,6 +179,75 @@ it('returns the destination Session ID while its Agent is still opening', async 
 
   await prompted.promise;
 }, 30_000);
+
+it('renames, archives and restores a Session on the destination Server', async () => {
+  const local = await delegationJourney();
+  const remote = await startAcpEngine();
+  const { paired, serverId } = await connectPairedRelay(local.host.url, remote);
+
+  publishCliAddress(local.host);
+  const mcp = await connectMcp(local.host.home, local.caller.token);
+
+  const run = runOver(mcp);
+
+  const { sessionId } = await remote.caller.session.new({
+    ...emptySessionInput,
+    prompt: [{ type: 'text', text: 'Finish before the archive' }],
+  });
+
+  await waitForAcpSessionIdle(remote, sessionId);
+
+  await run({
+    id: 'session.rename',
+    params: { sessionId, title: 'Renamed from the starter', server: serverId },
+  });
+  await expect(remote.caller.session.get({ sessionId })).resolves.toMatchObject(
+    { title: 'Renamed from the starter' },
+  );
+
+  await run({ id: 'session.archive', params: { sessionId, server: serverId } });
+  await expect
+    .poll(
+      async () => (await remote.caller.session.get({ sessionId })).archivedAt,
+    )
+    .not.toBeNull();
+
+  await run({
+    id: 'session.unarchive',
+    params: { sessionId, server: serverId },
+  });
+  await expect(remote.caller.session.get({ sessionId })).resolves.toMatchObject(
+    { archivedAt: null },
+  );
+
+  await expect(
+    paired.caller.operations.runForwarded.mutate({
+      id: 'session.rename',
+      caller: 'session',
+      params: { title: 'No Session named' },
+    }),
+  ).rejects.toThrow('Pass the destination Server’s sessionId');
+  await expect(
+    paired.caller.operations.runForwarded.mutate({
+      id: 'session.archive',
+      caller: 'session',
+      params: { sessionId, inspectCheckout: true },
+    }),
+  ).rejects.toThrow(
+    'Checkout confirmation requires an authenticated App action',
+  );
+}, 30_000);
+
+// Runs an Operation over MCP and answers its result, failing the test on an error.
+const runOver =
+  (mcp: Awaited<ReturnType<typeof connectMcp>>) =>
+  async (input: Record<string, Json>): Promise<Json> => {
+    const response = await callMcp(mcp, input);
+
+    expect(response.isError).not.toBe(true);
+
+    return z.object({ result: z.json() }).parse(mcpValue(response)).result;
+  };
 
 type Started = {
   sessionId: string;

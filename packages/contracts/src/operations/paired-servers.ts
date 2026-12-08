@@ -9,6 +9,9 @@ export const ForwardedOperationId = z.enum([
   'session.prompt',
   'session.feed',
   'session.get',
+  'session.archive',
+  'session.unarchive',
+  'session.rename',
 ]);
 
 // The forwarded Operations that only read, so a dropped Connection may ask them again; the rest may already have run.
@@ -80,7 +83,7 @@ export const pairedServerOperations = {
     id: 'server.listPaired',
     label: 'List paired Servers',
     description:
-      'List paired Servers. Pass an id as server to agent.list, project.list, session.list, session.new, session.prompt, session.feed or session.get.',
+      'List paired Servers. Pass an id as server to any Operation that takes server?.',
     icon: 'app-window',
     params: z.strictObject({}).default({}),
     result: PairedServers,

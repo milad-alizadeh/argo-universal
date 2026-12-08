@@ -16,6 +16,7 @@ import {
   type StartingDevice,
 } from '../sessions';
 import { requireAppCaller } from './app-only';
+import { newSession, requireForwarded } from './forwarded-policy';
 import {
   answer,
   type CallerImplementations,
@@ -305,44 +306,5 @@ export class OperationRunner {
 
 const getSession = 'session.get';
 
-const newSession = 'session.new';
-
 const hasServer = (params: Json): boolean =>
   params !== null && typeof params === 'object' && 'server' in params;
-
-function requireForwarded({ id, params }: ForwardedOperation): void {
-  if (operationPermission(operations[id].policy, false, true) !== 'allow')
-    throw new TRPCError({
-      code: 'FORBIDDEN',
-      message: 'Operation cannot run on a paired Server',
-    });
-
-  const input = validateParams(id, params);
-
-  if (input.server !== undefined)
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: 'A forwarded Operation cannot select another Server',
-    });
-
-  if ('followThrough' in input && input.followThrough)
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: 'Follow-through requires Sessions on one Server',
-    });
-
-  if ('checkout' in input && input.checkout?.type === 'starter')
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: 'The starter Checkout requires Sessions on one Server',
-    });
-
-  if (
-    (id === 'session.list' || id === newSession) &&
-    (!('projectId' in input) || !input.projectId)
-  )
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: 'Pass the destination Server’s projectId',
-    });
-}

@@ -35,7 +35,7 @@ it('gives the Agent session.new with the one param it needs', () => {
 
 it('puts the Operation catalog before the Argo instructions', () => {
   expect(argoInstructionsMarkdown()).toMatch(
-    /^## Operations\n\n[\s\S]*- session\.rename\(title, sessionId\?\)[\s\S]*## Todo list/,
+    /^## Operations\n\n[\s\S]*- session\.rename\(title, sessionId\?, server\?\)[\s\S]*## Todo list/,
   );
 });
 
