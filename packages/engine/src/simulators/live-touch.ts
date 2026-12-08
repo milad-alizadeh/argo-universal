@@ -74,7 +74,6 @@ class Finger {
     this.idle = setTimeout(() => {
       if (at) void this.lift(at).catch(() => {});
     }, this.idleMs);
-    this.idle.unref?.();
   }
 }
 
