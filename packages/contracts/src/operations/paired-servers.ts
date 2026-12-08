@@ -83,7 +83,7 @@ export const pairedServerOperations = {
     id: 'server.listPaired',
     label: 'List paired Servers',
     description:
-      'List paired Servers. Pass an id as server to agent.list, project.list, session.list, session.new, session.prompt, session.feed or session.get.',
+      'List paired Servers. Pass an id as server to any Operation that takes server?.',
     icon: 'app-window',
     params: z.strictObject({}).default({}),
     result: PairedServers,

@@ -5,7 +5,7 @@ import { requireNonAppArchiveInput } from './operation-archive';
 import { operationPermission } from './operation-permission';
 import { validateParams } from './params';
 
-const newSession = 'session.new';
+export const newSession = 'session.new';
 
 // What a forwarded Operation may carry: both Servers check it, so the origin refuses before it relays.
 export function requireForwarded({ id, params }: ForwardedOperation): void {
@@ -45,7 +45,7 @@ export function requireForwarded({ id, params }: ForwardedOperation): void {
     });
 
   // No Session on the destination runs it, so a rename must name one.
-  if (id === 'session.rename' && !validateParams(id, params).sessionId)
+  if (id === 'session.rename' && !('sessionId' in input && input.sessionId))
     throw new TRPCError({
       code: 'BAD_REQUEST',
       message: 'Pass the destination Server’s sessionId',
