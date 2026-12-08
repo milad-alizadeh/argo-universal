@@ -51,12 +51,22 @@ async function start(): Promise<Started> {
   return { caller, fake, terminals, host, sessionId };
 }
 
+// The Server's answer to an Agent's call: a result, or a refusal's message.
+const AgentAnswer = z.union([
+  z.object({
+    result: z.object({ data: z.object({ result: SimulatorInputResult }) }),
+  }),
+  z.object({ error: z.object({ message: z.string() }) }),
+]);
+
+type AgentAnswer = z.infer<typeof AgentAnswer>;
+
 // The Agent's call: an Operation run with the user token, as the CLI does, which is never the App's.
-async function agentRun(
+async function agentCall(
   host: { url: string; home: string },
   id: 'simulator.tap' | 'simulator.swipe' | 'simulator.touch',
   params: SimulatorTapParams | SimulatorSwipeParams | SimulatorTouchParams,
-): Promise<SimulatorInputResult> {
+): Promise<AgentAnswer> {
   const token = (
     await readFile(join(host.home, 'control.token'), 'utf8')
   ).trim();
@@ -70,11 +80,19 @@ async function agentRun(
     body: JSON.stringify({ id, params }),
   });
 
+  return AgentAnswer.parse(await response.json());
+}
+
+async function agentRun(
+  host: { url: string; home: string },
+  id: 'simulator.tap' | 'simulator.swipe',
+  params: SimulatorTapParams | SimulatorSwipeParams,
+): Promise<SimulatorInputResult> {
   const body = z
     .object({
       result: z.object({ data: z.object({ result: SimulatorInputResult }) }),
     })
-    .parse(await response.json());
+    .parse(await agentCall(host, id, params));
 
   return body.result.data.result;
 }
@@ -138,7 +156,7 @@ it('refuses the Agent’s tap after a person touches, until the person hands bac
   ]);
 });
 
-it('passes a person’s finger to the device live, phase by phase, and takes input', async () => {
+it('passes a person’s finger to the device live, phase by phase, and never an Agent’s', async () => {
   const { caller, fake, host, sessionId } = await start();
 
   await caller.simulator.select({ sessionId, udid: iphone.udid });
@@ -161,13 +179,15 @@ it('passes a person’s finger to the device live, phase by phase, and takes inp
   ]);
 
   await expect(
-    agentRun(host, 'simulator.touch', {
+    agentCall(host, 'simulator.touch', {
       sessionId,
       phase: 'down',
       x: 0.5,
       y: 0.5,
     }),
-  ).resolves.toEqual({ accepted: false, control: 'person' });
+  ).resolves.toMatchObject({
+    error: { message: 'Only an App can run simulator.touch' },
+  });
 });
 
 it('is unavailable for a Session whose Checkout has no app', async () => {

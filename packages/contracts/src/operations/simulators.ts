@@ -145,11 +145,11 @@ export const simulatorOperations = {
     label: 'Touch Simulator',
     icon: 'phone',
     description:
-      'Move one finger live at fractional screen coordinates: down, then any moves, then up, each sent as it happens. Requires Agent control.',
+      'Move the person’s finger live at fractional screen coordinates: down, then any moves, then up, each sent as it happens. Agents tap and swipe instead.',
     params: SimulatorTouchParams,
     result: SimulatorInputResult,
     tier: 'act',
-    policy: 'allow',
+    policy: personOnly,
     keywords: [...deviceWords, 'drag', 'scroll', 'hold', 'long press', 'touch'],
   },
   'simulator.type': {
