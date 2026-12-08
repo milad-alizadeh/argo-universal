@@ -21,3 +21,37 @@ export function keepsSessionPage(
 
   return routes.length - 1 - position < keptPages;
 }
+
+export interface SessionPagePolicy {
+  // Pages below the ones Back reaches next are let go (`keepsSessionPage`).
+  bounded: boolean;
+  // Older pages stay laid out but unseen, as a wide web window shows one page over another.
+  hideOlderPages: boolean;
+  // A Session page covered by another in its stack closes its live Feed and other subscriptions until it is shown again.
+  liveOnlyOnTop: boolean;
+}
+
+interface PagePlace {
+  web: boolean;
+  wide: boolean;
+  routeName: string;
+}
+
+/*
+ * How the Sessions stack holds its pages. A phone or an iPad pushes a page for each Session opened from another, so
+ * deep pages are let go and covered ones go quiet, where each would otherwise keep its whole Feed live. The list
+ * at the root is left as it is.
+ */
+export function sessionPagePolicy({
+  web,
+  wide,
+  routeName,
+}: PagePlace): SessionPagePolicy {
+  const page = routeName === '[id]';
+
+  return {
+    bounded: page && (wide || !web),
+    hideOlderPages: web,
+    liveOnlyOnTop: page && !web,
+  };
+}

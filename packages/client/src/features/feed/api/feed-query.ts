@@ -1,8 +1,15 @@
-import { keptForMs } from '../../../kept-for';
 import { serverKey } from '../../../lib/product/server-key';
 
-// The subscription keeps a Feed current, so it never goes stale on a clock; it is kept long enough that a Session seen today opens from here.
-const feedKeptMs = keptForMs;
+/*
+ * The subscription keeps a Feed current, so it never goes stale on a clock. Memory holds a Feed nobody shows for a quarter
+ * of an hour, enough to go back to one: a phone opens Session after Session, and each window held a day added up. The Device's copy keeps a
+ * Session seen today (`server-cache.ts`), and a Feed read again restores from it.
+ */
+const minuteMs = 60_000;
+
+const feedKeptMinutes = 15;
+
+const feedKeptMs = feedKeptMinutes * minuteMs;
 
 export const feedKeyPrefix = (serverId: string): readonly unknown[] =>
   serverKey(serverId, 'feed', 'window');
