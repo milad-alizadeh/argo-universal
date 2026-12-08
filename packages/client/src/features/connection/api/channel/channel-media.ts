@@ -12,9 +12,6 @@ export const videoStartBytes = 1_048_576;
 
 const startSuffix = '?start';
 
-// Where the first bytes of the video at `path` are kept, apart from the whole video.
-export const videoStartPath = (path: string): string => `${path}${startSuffix}`;
-
 const partialContent = 206;
 
 const mimeOf = (response: Response): string =>
@@ -43,6 +40,10 @@ function videoCachePath(path: string, mime?: string): string {
 }
 
 const requestPath = (path: string): string => path.replace(/#video\.\w+$/, '');
+
+// Where the first bytes of the video at `path` are kept, apart from the whole video; with its `mime`, the first-frame player recognises the file too.
+export const videoStartPath = (path: string, mime?: string): string =>
+  videoCachePath(`${path}${startSuffix}`, mime);
 
 /*
  * The Blobs and Plugin assets of a paired Server, read inside its channel and kept by a `MediaStore`.
@@ -153,11 +154,14 @@ export class ChannelMedia {
   }
 
   private async fetchAndKeep(path: string, signal: AbortSignal): Promise<void> {
-    if (path.endsWith(startSuffix)) return this.fetchStartAndKeep(path, signal);
+    const route = requestPath(path);
+
+    if (route.endsWith(startSuffix))
+      return this.fetchStartAndKeep(path, route, signal);
 
     if (this.inParts.has(path) && this.store.keepParts)
       return this.fetchPartsAndKeep(path, signal, this.store.keepParts);
-    const response = await this.read(requestPath(path), { signal });
+    const response = await this.read(route, { signal });
 
     if (!response.ok) throw notOk(response);
     const mime = mimeOf(response);
@@ -169,9 +173,10 @@ export class ChannelMedia {
   // One range from the start; a Server that ignores ranges sends the whole file, and only its start is read.
   private async fetchStartAndKeep(
     path: string,
+    route: string,
     signal: AbortSignal,
   ): Promise<void> {
-    const response = await this.read(path.slice(0, -startSuffix.length), {
+    const response = await this.read(route.slice(0, -startSuffix.length), {
       signal,
       headers: { range: `bytes=0-${videoStartBytes - 1}` },
     });

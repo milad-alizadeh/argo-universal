@@ -214,3 +214,35 @@ it('keeps only the start from a Server that sends the whole file', async () => {
 
   expect(kept?.length).toBe(videoStartBytes);
 });
+
+it.each([
+  ['video/mp4', 'mp4'],
+  ['video/quicktime', 'mov'],
+])(
+  'keeps the start of a %s with a playable file extension, read from the Server route',
+  async (mime, extension) => {
+    const { read, paths } = server(true);
+    const { store } = heldStore();
+    const files: string[] = [];
+
+    const named: MediaStore = {
+      ...store,
+      keep: (path, bytes, type) => {
+        files.push(safeName(path));
+
+        return store.keep(path, bytes, type);
+      },
+    };
+
+    const media = new ChannelMedia(read, named);
+
+    await new Promise<void>((resolve) => {
+      media.watch(videoStartPath(videoPath, mime), resolve);
+    });
+
+    expect(paths).toEqual([videoPath]);
+    expect(files).toHaveLength(1);
+    expect(files[0]?.endsWith(`.${extension}`)).toBe(true);
+    expect(media.urlFor(videoStartPath(videoPath, mime))).not.toBe('');
+  },
+);
