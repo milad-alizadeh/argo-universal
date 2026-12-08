@@ -78,12 +78,11 @@ export type ScreenSightStreamEvent = z.infer<typeof ScreenSightStreamEvent>;
 export const maxScreenShareEndDetail = 300;
 
 /*
- * Why a Screen share stopped: the person stopped it, no frame was asked for during the idle period, the Conversation
- * it started in ended, or the system ended it (the screen locked, the system's own control, or a system error, named
- * in `detail` when the platform says).
+ * Why a Screen share stopped: the person stopped it in Argo, or the system ended it (the screen locked, the system's
+ * own control, or a system error, named in `detail` when the platform says). Argo never stops one by itself.
  */
 export const ScreenShareEnd = z.discriminatedUnion('cause', [
-  z.strictObject({ cause: z.enum(['person', 'idle', 'conversation']) }),
+  z.strictObject({ cause: z.literal('person') }),
   z.strictObject({
     cause: z.literal('system'),
     detail: z.string().min(1).max(maxScreenShareEndDetail).optional(),

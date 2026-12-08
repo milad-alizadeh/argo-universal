@@ -496,7 +496,7 @@ Letting an Agent or the voice of a Voice call see the Server Device’s whole sc
 _Avoid_: Screen share (that is the person's own, below), screen capture, screenshot (for the feature; `app.screenshot` is the Operation); "Screen sight" in any text the person reads
 
 **Screen share**:
-The person sharing one Device's whole screen with one Session, started from the Composer's plus menu. The system asks for consent each time it starts. While it runs, the Device keeps only the newest frame in memory, and the Session's Agent sees that frame through `app.screenshot` when it asks. Nothing streams to the Server and nothing is stored. It stops when the person stops it, when the screen locks, when the Conversation it started in ends, and after an idle period with no frame asked for. When it stops by itself, the Session's Feed and its Agent are told why. iOS 27 and later, Android and the Mac desktop App. Proposed, pending Milad's approval.
+The person sharing one Device's whole screen with one Session, started from the Composer's plus menu. The system asks for consent each time it starts. While it runs, the Device keeps only the newest frame in memory, and the Session's Agent sees that frame through `app.screenshot` when it asks. Nothing streams to the Server and nothing is stored. It stops only when the person stops it or the system ends it, such as when the screen locks; Argo never stops it by itself. When the system ends it, the Session's Feed and its Agent are told why. iOS 27 and later, Android and the Mac desktop App. Proposed, pending Milad's approval.
 _Avoid_: Screen sight (the no-prompt capture behind the Settings switch), broadcast, screen recording, stream
 
 **Stored Turn**:

@@ -55,11 +55,7 @@ const endWords = (end: ScreenShareEnd): string => {
       ? `the system ended it: ${end.detail}`
       : 'the system ended it';
 
-  if (end.cause === 'idle') return 'no picture was asked for in 5 minutes';
-
-  return end.cause === 'conversation'
-    ? 'the Conversation it started in ended'
-    : 'you stopped it';
+  return 'you stopped it';
 };
 
 /*
