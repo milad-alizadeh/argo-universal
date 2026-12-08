@@ -48,4 +48,14 @@ describe('a Conversation started from New Session', () => {
     expect(start).not.toHaveBeenCalled();
     expect(h.store.getState().attempt.status).toBe('failed');
   });
+
+  it('says it can open a Session only once its choices have settled on a connected Server', () => {
+    expect(h.store.getState().canOpen).toBe(false);
+
+    h.choose(worktree);
+    expect(h.store.getState().canOpen).toBe(true);
+
+    h.store.choose({ input: worktree, connected: false });
+    expect(h.store.getState().canOpen).toBe(false);
+  });
 });

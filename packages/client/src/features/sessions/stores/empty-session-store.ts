@@ -139,6 +139,7 @@ export class EmptySessionStore {
       openSessionId: this.handOff.sessionId,
       opening: this.handOff.phase === 'sending',
       handedOff: this.handOff.phase === 'handedOff',
+      canOpen: this.input !== undefined,
     };
   }
 
