@@ -40,13 +40,7 @@ it('starts an Agent’s Session on the destination Server through the paired Con
   publishCliAddress(local.host);
   const mcp = await connectMcp(local.host.home, local.caller.token);
 
-  const run = async (input: Record<string, Json>): Promise<Json> => {
-    const response = await callMcp(mcp, input);
-
-    expect(response.isError).not.toBe(true);
-
-    return z.object({ result: z.json() }).parse(mcpValue(response)).result;
-  };
+  const run = runOver(mcp);
 
   await expect(run({ id: 'server.listPaired' })).resolves.toEqual([
     { id: serverId, name: 'Destination Server' },
@@ -194,13 +188,7 @@ it('renames, archives and restores a Session on the destination Server', async (
   publishCliAddress(local.host);
   const mcp = await connectMcp(local.host.home, local.caller.token);
 
-  const run = async (input: Record<string, Json>): Promise<Json> => {
-    const response = await callMcp(mcp, input);
-
-    expect(response.isError, JSON.stringify(response.content)).not.toBe(true);
-
-    return z.object({ result: z.json() }).parse(mcpValue(response)).result;
-  };
+  const run = runOver(mcp);
 
   const { sessionId } = await remote.caller.session.new({
     ...emptySessionInput,
@@ -249,6 +237,17 @@ it('renames, archives and restores a Session on the destination Server', async (
     'Checkout confirmation requires an authenticated App action',
   );
 }, 30_000);
+
+// Runs an Operation over MCP and answers its result, failing the test on an error.
+const runOver =
+  (mcp: Awaited<ReturnType<typeof connectMcp>>) =>
+  async (input: Record<string, Json>): Promise<Json> => {
+    const response = await callMcp(mcp, input);
+
+    expect(response.isError).not.toBe(true);
+
+    return z.object({ result: z.json() }).parse(mcpValue(response)).result;
+  };
 
 type Started = {
   sessionId: string;
