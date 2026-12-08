@@ -19,6 +19,15 @@ export interface UsageLimitsRead {
   now: Date;
   // Asks the Server for a fresh reading; the Usage detail calls it each time it opens.
   refresh?: () => void;
+  // The Agent account these limits count against, when it is known.
+  account?: UsageAccount;
+}
+
+export interface UsageAccount {
+  // Such as "Claude Max · you@work.com".
+  line: string;
+  // Opens the Agent's page on the Server the usage came from.
+  onManage: () => void;
 }
 
 const aMinute = 60_000;

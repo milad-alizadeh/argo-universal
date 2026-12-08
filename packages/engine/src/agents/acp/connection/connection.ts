@@ -10,11 +10,13 @@ import type {
 } from '@agentclientprotocol/sdk/unstable';
 import { createRejectionCounter } from '@repo/machine-log';
 import type { AgentLaunch } from '../..';
+import type { AgentAccounts } from '../../account/agent-accounts';
 import type { AuthChanges } from '../../auth/auth-changes';
 import { ConnectionAuthentication } from '../../auth/authenticate';
 import type { UsageLimits } from '../../usage-limits';
 import type { AccountUsageRefresh } from '../../usage-limits/account-refresh';
 import { vendorUsageLimits } from '../../vendor';
+import type { AuthConnection, AuthStatus } from '../account-auth';
 import { authenticationMethods } from '../auth-methods';
 import {
   drainProcessExit,
@@ -62,6 +64,8 @@ type ConnectionHooks = {
   authChanges: AuthChanges;
   usageLimits: UsageLimits;
   accountUsage: AccountUsageRefresh;
+  // Absent on the connection that reads the account, whose own updates prompt no read.
+  accounts?: Pick<AgentAccounts, 'notice' | 'signedIn'>;
 };
 
 type OpeningResponse = Extract<AnyMessage, { result: unknown }>;
@@ -168,6 +172,8 @@ export class AcpConnection {
   private failure: Error | undefined;
   private stopping: Promise<void> | undefined;
   private authentication?: ConnectionAuthentication;
+  // The account generation this process started under; its readings belong to no later one.
+  private usageGeneration = 0;
   public constructor(
     private readonly input: AcpResourceInput,
     private readonly hooks: ConnectionHooks,
@@ -193,6 +199,7 @@ export class AcpConnection {
     launch: AgentLaunch,
     initialization: InitializeResponse,
   ): void {
+    this.usageGeneration = this.hooks.usageLimits.generation(launch.agentId);
     this.initialized = {
       initialization: vendorInitialization(launch, initialization),
       launch,
@@ -218,7 +225,7 @@ export class AcpConnection {
       methods: authenticationMethods(this.requireReady().initialization),
       authenticate: (methodId): Promise<void> => this.authenticate(methodId),
       drop: this.hooks.forget,
-      settled: this.hooks.idle,
+      settled: (outcome): void => this.settleSignIn(launch, outcome.status),
       changed: (change): void =>
         this.hooks.authChanges.publish(
           { agent: launch.agentId, projectId: launch.projectId },
@@ -227,6 +234,23 @@ export class AcpConnection {
       launchTerminal: this.input.launchLoginTerminal,
     });
   }
+  private settleSignIn(launch: AgentLaunch, status: 'ok' | 'failed'): void {
+    if (status === 'ok') this.hooks.accounts?.signedIn(launch.agentId);
+    this.hooks.idle();
+  }
+  // What the account methods are called on.
+  public accountConnection(): AuthConnection {
+    const { connection, initialization } = this.requireReady();
+
+    const readStatus = this.readers['auth/status'];
+
+    return { agent: connection.agent, initialization, readStatus };
+  }
+  private readonly authStatus = (status: AuthStatus): void => {
+    const launch = this.initialized?.launch;
+
+    if (launch) this.hooks.accounts?.notice(launch.agentId, status);
+  };
   private async authenticate(methodId: string): Promise<void> {
     this.readers.authenticate.parse(
       await this.requireReady().connection.agent.request('authenticate', {
@@ -238,6 +262,7 @@ export class AcpConnection {
     return createAgentClient({
       stream: this.registerBeforeDispatch(stream),
       acceptSessionUpdate: this.update,
+      authStatus: this.authStatus,
       requestPermission: this.permission,
       createElicitation: this.elicitation,
       terminalRequests: routeTerminalRequests(
@@ -292,7 +317,11 @@ export class AcpConnection {
       this.usageLimitRejections,
     );
 
-    this.hooks.usageLimits.publish({ agent: launch.agentId }, readings);
+    this.hooks.usageLimits.publish(
+      { agent: launch.agentId },
+      readings,
+      this.usageGeneration,
+    );
   }
   private unknownUpdate(id: string): undefined {
     if (!this.isLoading(id)) this.find(id);

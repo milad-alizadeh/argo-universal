@@ -117,7 +117,11 @@ const launchInstalledAgent = async (
 ): Promise<DeferredAgentLaunch> => {
   const { agent, projectId, signal } = subject;
   const entry = await getRegistryEntry({ ...input, id: agent.id, signal });
-  const cwd = readProjectPath(input.database, projectId);
+
+  // A sign-in started in Settings names no Project, and runs in the Server's home folder.
+  const cwd = projectId
+    ? readProjectPath(input.database, projectId)
+    : input.home;
 
   return {
     agentId: agent.id,

@@ -18,6 +18,7 @@ type AcpResponses = Pick<
   AgentRequestResponsesByMethod,
   | 'initialize'
   | 'authenticate'
+  | 'auth/status'
   | 'session/new'
   | 'session/resume'
   | 'session/load'
@@ -76,6 +77,8 @@ const schemas = {
   authenticate: compileAcpResponseSchema<AcpResponses['authenticate']>(
     'AuthenticateResponse',
   ),
+  authStatus:
+    compileAcpResponseSchema<AcpResponses['auth/status']>('AuthStatusResponse'),
   newSession:
     compileAcpResponseSchema<AcpResponses['session/new']>('NewSessionResponse'),
   resume: compileAcpResponseSchema<AcpResponses['session/resume']>(
@@ -99,7 +102,7 @@ const schemas = {
 
 type SessionResponseReaders = Omit<
   AcpResponseReaders,
-  'initialize' | 'authenticate'
+  'initialize' | 'authenticate' | 'auth/status'
 >;
 
 const createSessionResponseReaders = (
@@ -119,6 +122,7 @@ export const createAcpResponseReaders = (
 ): AcpResponseReaders => ({
   initialize: schemas.initialize.reader(rejectionReporter),
   authenticate: schemas.authenticate.reader(rejectionReporter),
+  'auth/status': schemas.authStatus.reader(rejectionReporter),
   ...createSessionResponseReaders(rejectionReporter),
 });
 

@@ -12,6 +12,7 @@ import type {
 } from '@agentclientprotocol/sdk/unstable';
 import type { AgentLaunch, DeferredAgentLaunch } from '../..';
 import type { LaunchLoginTerminal } from '../..';
+import type { AgentAccounts } from '../../account/agent-accounts';
 import type { AuthChanges } from '../../auth/auth-changes';
 import type { ConnectionAuthentication } from '../../auth/authenticate';
 import type { UsageLimits, UsageLimitsStorage } from '../../usage-limits';
@@ -120,7 +121,8 @@ export type AcpResources = {
     projectId: string,
   ) => Promise<ConnectionAuthentication> | undefined;
   authChanges: Pick<AuthChanges, 'watch'>;
-  usageLimits: Pick<UsageLimits, 'read' | 'watch'>;
+  accounts: Pick<AgentAccounts, 'read' | 'signOut' | 'watch'>;
+  usageLimits: Pick<UsageLimits, 'read' | 'watch' | 'owner'>;
   accountUsage: Pick<AccountUsageRefresh, 'refreshNow'>;
   // The Engine hands over how an Installed Agent's account is reached once its Installed Agents exist.
   provideAccountLaunch: (launchOf: AccountLaunch) => void;

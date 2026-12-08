@@ -34,7 +34,10 @@ import {
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { stoppedOverQueueSession } from './session-detail-view-stopped-queue.mocks';
 import { subagentsSession } from './session-detail-view-subagents.mocks';
-import { usageLimitsSession } from './session-detail-view-usage.mocks';
+import {
+  usageAccountSession,
+  usageLimitsSession,
+} from './session-detail-view-usage.mocks';
 import {
   emptySession,
   idleSession,
@@ -67,6 +70,11 @@ export const Running: Story = { args: { state: 'open', ...runningSession } };
 // The Agent reported a 5-hour window, a weekly window, and monthly spending.
 export const UsageLimits: Story = {
   args: { state: 'open', ...usageLimitsSession },
+};
+
+// The Usage detail names the Agent account the limits count against.
+export const UsageLimitsWithAccount: Story = {
+  args: { state: 'open', ...usageAccountSession },
 };
 
 // The last Turn ended in an error: the Retry card above the Composer, which keeps its prompt.

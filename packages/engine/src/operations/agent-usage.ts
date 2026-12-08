@@ -77,10 +77,12 @@ export function createAgentUsageOperations(
       return servers.map((server): AgentUsage => {
         const { limits } = usageLimits.read({ agent: server.id });
         const observedAt = newest(limits);
+        const label = usageLimits.owner(server.id)?.account?.label;
 
         return {
           agent: server.id,
           name: server.name,
+          ...(label && { account: label }),
           ...(observedAt && { observedAt }),
           reported: limits.length > 0 || canRead(server),
           limits: limits.map(limitOf),

@@ -66,6 +66,30 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      getAccount: publicProcedure
+        .input(operations['agent.getAccount'].params)
+        .output(operations['agent.getAccount'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'agent.getAccount',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      signOut: authenticatedAppProcedure
+        .input(operations['agent.signOut'].params)
+        .output(operations['agent.signOut'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'agent.signOut',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
       getUsage: publicProcedure
         .input(operations['agent.getUsage'].params)
         .output(operations['agent.getUsage'].result)

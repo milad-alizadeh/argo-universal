@@ -5,6 +5,7 @@ import {
 import type { ScriptedStep, ScriptedTurn } from './scripted-types.ts';
 
 export type {
+  ScriptedAccount,
   ScriptedCredentials,
   ScriptedStep,
   ScriptedScenario,

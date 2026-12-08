@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { IconName } from '../kit-symbols';
 import { agentAccessOperations } from './agent-access';
+import { agentAccountOperations } from './agent-account';
 import { agentUsageOperations } from './agent-usage';
 import { appOperations } from './app';
 import { chartOperations } from './chart';
@@ -99,6 +100,7 @@ export interface OperationDefinition {
 
 export const operations = {
   ...agentAccessOperations,
+  ...agentAccountOperations,
   ...agentUsageOperations,
   ...appOperations,
   ...diagramOperations,

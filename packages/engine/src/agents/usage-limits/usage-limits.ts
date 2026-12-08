@@ -1,5 +1,7 @@
 import { EventEmitter, on } from 'node:events';
 import {
+  AgentAccountIdentity,
+  AgentAccountState,
   UsageLimit,
   type AgentUsageLimits,
   type UsageLimitsSubject,
@@ -9,6 +11,7 @@ import { agentUsageLimits } from '@repo/db/schema';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { StorageTransaction, WriterJob } from '../../storage';
+import type { AccountSnapshot } from '../account/agent-accounts';
 
 type UsageLimitsEvent = { agent: string; limits: AgentUsageLimits };
 
@@ -31,13 +34,30 @@ const withoutObservedAt = ({
 
 type Readings = Map<string, UsageLimit>;
 
-type StoredReadings = { acp: Readings; account: Readings };
+type StoredReadings = {
+  acp: Readings;
+  account: Readings;
+  owner: AccountSnapshot | undefined;
+};
 
 const readingsOf = (limits: readonly UsageLimit[]): Readings =>
   new Map(limits.map((limit) => [limitKey(limit), limit]));
 
 // A stored column that no longer reads as Usage limits is a reading lost, not an error.
 const StoredLimits = z.array(UsageLimit).catch([]);
+
+export type OwnerRecord = { dropped: boolean; replaced: boolean };
+
+// A stored owner that no longer reads names nobody.
+const noOwner = (): undefined => {};
+
+const StoredOwner = z
+  .object({
+    state: AgentAccountState,
+    account: AgentAccountIdentity.optional(),
+  })
+  .optional()
+  .catch(noOwner);
 
 function combine(latest: UsageLimit, older: UsageLimit): UsageLimit {
   if (latest.measure.kind !== 'none') return latest;
@@ -53,7 +73,10 @@ function prefer(account: UsageLimit, acp: UsageLimit | undefined): UsageLimit {
     : combine(acp, account);
 }
 
-function mergeReadings({ acp, account }: StoredReadings): AgentUsageLimits {
+function mergeReadings({
+  acp,
+  account,
+}: Pick<StoredReadings, 'acp' | 'account'>): AgentUsageLimits {
   const limits = new Map(acp);
 
   for (const [name, reading] of account)
@@ -85,6 +108,7 @@ function readStored(
   return {
     acp: readingsOf(StoredLimits.parse(row?.acpLimits)),
     account: readingsOf(StoredLimits.parse(row?.accountLimits)),
+    owner: StoredOwner.parse(row?.account ?? undefined),
   };
 }
 
@@ -109,6 +133,7 @@ class PublishJob implements WriterJob {
       agent: this.agent,
       acpLimits: [...next.acp.values()],
       accountLimits: [...next.account.values()],
+      account: next.owner ?? null,
     };
 
     this.before = mergeReadings(stored);
@@ -124,32 +149,81 @@ class PublishJob implements WriterJob {
 // One per Engine: every connection publishes here, so every Device watching an Agent sees the same Usage limits, whatever the Project.
 export class UsageLimits {
   private readonly events: UsageLimitsEvents = new EventEmitter();
+  // Counts each Agent's account changes, so a reading taken under an earlier one is dropped.
+  private readonly generations = new Map<string, number>();
   public constructor(private readonly storage?: UsageLimitsStorage) {
     // Each watching App holds one listener; the count is bounded by open subscriptions.
     this.events.setMaxListeners(0);
   }
+  public generation(agent: string): number {
+    return this.generations.get(agent) ?? 0;
+  }
   public publish(
     { agent }: UsageLimitsSubject,
     readings: readonly UsageLimit[],
+    generation = this.generation(agent),
   ): void {
     if (readings.length === 0) return;
-    void this.write(agent, ({ acp, account }) => {
-      const limits = new Map(acp);
+    void this.write(agent, (stored) => {
+      if (generation !== this.generation(agent)) return stored;
+      const limits = new Map(stored.acp);
 
       for (const reading of readings) limits.set(limitKey(reading), reading);
 
-      return { acp: limits, account };
+      return { ...stored, acp: limits };
     });
   }
   // Settles once the reading is stored, so a caller that waited for it reads it back.
   public publishAccount(
     { agent }: UsageLimitsSubject,
     readings: readonly UsageLimit[],
+    generation = this.generation(agent),
   ): Promise<void> {
-    return this.write(agent, ({ acp }) => ({
-      acp,
-      account: new Map(readings.map((reading) => [limitKey(reading), reading])),
+    return this.write(agent, (stored) =>
+      generation === this.generation(agent)
+        ? { ...stored, account: readingsOf(readings) }
+        : stored,
+    );
+  }
+  public owner(agent: string): AccountSnapshot | undefined {
+    if (!this.storage) return undefined;
+
+    return readStored(this.storage.database(), agent).owner;
+  }
+  /*
+   * Keeps whose readings these are. Readings of any other account, or of one never named, are dropped.
+   * `replaced`: a named account replaced another, which also outdates the connections started under it.
+   */
+  public async recordOwner(
+    agent: string,
+    owner: AccountSnapshot,
+  ): Promise<OwnerRecord> {
+    const record = { dropped: false, replaced: false };
+
+    await this.write(agent, (stored) => {
+      if (JSON.stringify(stored.owner) === JSON.stringify(owner)) return stored;
+      record.dropped = stored.acp.size + stored.account.size > 0;
+      record.replaced = stored.owner !== undefined;
+
+      if (record.replaced) this.outdate(agent);
+
+      return { acp: new Map(), account: new Map(), owner };
+    });
+
+    return record;
+  }
+  // A sign-in changed for an Agent that names no account, so whose the readings are is unknown.
+  public forget(agent: string): Promise<void> {
+    this.outdate(agent);
+
+    return this.write(agent, () => ({
+      acp: new Map(),
+      account: new Map(),
+      owner: undefined,
     }));
+  }
+  private outdate(agent: string): void {
+    this.generations.set(agent, this.generation(agent) + 1);
   }
   private write(agent: string, update: Update): Promise<void> {
     const { storage } = this;

@@ -23,7 +23,7 @@ type AuthenticationInput = {
   methods: AuthenticationMethod[];
   authenticate: (methodId: string) => Promise<void>;
   drop: () => void;
-  settled: () => void;
+  settled: (outcome: AgentAuthenticateOutput) => void;
   changed: (change: AgentAuthChange) => void;
   launchTerminal?: LaunchLoginTerminal;
 };
@@ -105,7 +105,7 @@ export class ConnectionAuthentication {
     this.pending = undefined;
     this.outcome = outcome;
     this.publish();
-    this.input.settled();
+    this.input.settled(outcome);
   }
   private rememberAttempt(
     method: AuthenticationMethod,

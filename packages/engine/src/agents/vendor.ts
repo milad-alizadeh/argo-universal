@@ -28,6 +28,8 @@ type VendorDefaults = {
   terminalSuccess?: Readonly<Record<string, readonly string[]>>;
   // The Agent's ACP package names, and the versions of each that take a steering Prompt during a Turn.
   steering?: { packages: readonly string[]; versions: string };
+  // The Agent's own command line program, which shares its sign-in.
+  cli?: string;
   // The model that predicts Follow-up suggestions until the user picks one; a value from the Agent's own model list.
   suggestionModel?: SuggestionModelChoice;
 };
@@ -46,11 +48,13 @@ const vendors = new Map<string, VendorDefaults>([
       },
       // A suggestion costs about a fiftieth of one on the Session's model, with the same quality (#2150).
       suggestionModel: { type: 'model', value: 'haiku' },
+      cli: 'claude',
     },
   ],
   [
     vendorRegistryIds.codex,
     {
+      cli: 'codex',
       steering: {
         packages: ['@agentclientprotocol/codex-acp', 'codex-acp'],
         versions: '>=2.4.0',
@@ -105,6 +109,12 @@ export const terminalSuccessPatterns = (
   methodId: string,
 ): readonly string[] =>
   defaultsOf(launch.agentId).terminalSuccess?.[methodId] ?? [];
+
+export const accountCliOf = (registryId: string): { cli?: string } => {
+  const { cli } = defaultsOf(registryId);
+
+  return cli ? { cli } : {};
+};
 
 export const defaultSuggestionModel = (
   registryId: string,

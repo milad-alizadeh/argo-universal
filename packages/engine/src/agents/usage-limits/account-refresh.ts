@@ -19,6 +19,12 @@ export type AccountLaunch = (
   signal: AbortSignal,
 ) => Promise<AgentLaunch>;
 
+type UsageRead = {
+  launch: AgentLaunch;
+  reader: NonNullable<ReturnType<typeof accountUsageOf>>;
+  signal: AbortSignal;
+};
+
 type Poll = { turns: number; timer: ReturnType<typeof setInterval> };
 
 function isFresh(limits: readonly UsageLimit[], now: number): boolean {
@@ -36,7 +42,11 @@ export class AccountUsageRefresh {
   private readonly attempts = new Map<string, number>();
   private launchOf: AccountLaunch = () =>
     Promise.reject(new Error('No account launch is provided'));
-  public constructor(private readonly limits: UsageLimits) {}
+  public constructor(
+    private readonly limits: UsageLimits,
+    // Names the account first, so another account's readings are gone before this one's are stored.
+    private readonly checkAccount: (agent: string) => Promise<void>,
+  ) {}
 
   public provideLaunch(launchOf: AccountLaunch): void {
     this.launchOf = launchOf;
@@ -55,17 +65,29 @@ export class AccountUsageRefresh {
     if (isFresh(this.limits.read({ agent }).limits, now))
       return Promise.resolve();
 
-    this.attempts.set(agent, now);
+    return this.start(agent);
+  }
+  // The account changed, so neither the last attempt nor one in flight answers for it.
+  public reread(agent: string): Promise<void> {
+    return this.start(agent);
+  }
+  private start(agent: string): Promise<void> {
+    this.attempts.set(agent, Date.now());
 
-    const read = this.read(agent)
+    const read: Promise<void> = this.read(agent)
       .catch(() => {
         // A failed read leaves the stored reading to answer.
       })
-      .finally(() => this.reads.delete(agent));
+      .finally(() => {
+        if (this.reads.get(agent) === read) this.reads.delete(agent);
+      });
 
     this.reads.set(agent, read);
 
     return read;
+  }
+  public turnsRunning(agent: string): number {
+    return this.polls.get(agent)?.turns ?? 0;
   }
   private async read(agent: string): Promise<void> {
     const signal = AbortSignal.timeout(readDeadlineMs);
@@ -74,13 +96,24 @@ export class AccountUsageRefresh {
     try {
       const reader = accountUsageOf(launch);
 
-      const readings =
-        reader && (await readAccountUsage(launch, reader, signal));
-
-      if (readings) await this.limits.publishAccount({ agent }, readings);
+      if (reader) await this.readUsage(agent, { launch, reader, signal });
     } finally {
       launch.release?.();
     }
+  }
+  private async readUsage(
+    agent: string,
+    { launch, reader, signal }: UsageRead,
+  ): Promise<void> {
+    await this.checkAccount(agent).catch(() => {
+      // An Agent whose account cannot be read still has Usage limits.
+    });
+
+    const generation = this.limits.generation(agent);
+    const readings = await readAccountUsage(launch, reader, signal);
+
+    if (readings)
+      await this.limits.publishAccount({ agent }, readings, generation);
   }
 
   /*

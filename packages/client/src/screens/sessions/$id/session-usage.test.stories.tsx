@@ -2,10 +2,13 @@ import type { ContextUsage } from '@repo/contracts';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
-import { expect, within, waitFor } from 'storybook/test';
+import { expect, fn, within, waitFor } from 'storybook/test';
 import { composerStatus } from '#features/sessions';
 import { SessionDetailView } from './session-detail-view';
-import { usageLimitsSession } from './session-detail-view-usage.mocks';
+import {
+  usageAccountSession,
+  usageLimitsSession,
+} from './session-detail-view-usage.mocks';
 import { idleSession } from './session-detail-view.mocks';
 
 const meta = {
@@ -155,6 +158,24 @@ export const Missing: Story = {
 
 const usageLabel = 'Usage';
 
+// The fixture's account, with this story's own Manage.
+function withManage(
+  session: typeof usageAccountSession,
+  onManage: () => void,
+): typeof usageAccountSession {
+  const { status } = session.composer;
+  const usage = status?.usage;
+  const account = usage?.account && { ...usage.account, onManage };
+
+  return {
+    ...session,
+    composer: {
+      ...session.composer,
+      status: usage && { ...status, usage: { ...usage, account } },
+    },
+  };
+}
+
 const renderUsageLimits = (): React.JSX.Element => (
   <SessionDetailView state="open" {...usageLimitsSession} />
 );
@@ -176,6 +197,28 @@ export const UsageLimitsDesktop: Story = {
     await expect(panel.getByText('Resets in 3d 4h')).toBeVisible();
     await expect(panel.getByText('Monthly extra usage')).toBeVisible();
     await expect(panel.getAllByText(/^Resets in /)).toHaveLength(2);
+  },
+};
+
+const manage = fn();
+
+// The account line sits under the heading, and Manage closes the detail before it leaves.
+export const UsageAccountIsNamedAndManaged: Story = {
+  render: () => (
+    <SessionDetailView
+      state="open"
+      {...withManage(usageAccountSession, manage)}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout(layoutWidths.wide);
+    await userEvent.click(canvas.getByRole('button', { name: usageLabel }));
+    const panel = within(await within(document.body).findByRole('dialog'));
+    await waitFor(() =>
+      expect(panel.getByText('Claude Max · you@work.com')).toBeVisible(),
+    );
+    await userEvent.click(panel.getByRole('button', { name: 'Manage ›' }));
+    await waitFor(() => expect(manage).toHaveBeenCalled());
   },
 };
 
