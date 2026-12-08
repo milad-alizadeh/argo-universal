@@ -36,6 +36,7 @@ it('acts within the caller’s scope', () => {
 it('tells the Agent where a captured picture came from', () => {
   const visibility = operations['app.screenshot'].imageVisibility;
   const image = { data: 'abc', mimeType: 'image/jpeg' } as const;
+
   const shared = {
     status: 'captured',
     image,
