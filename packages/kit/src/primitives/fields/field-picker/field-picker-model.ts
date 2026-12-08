@@ -22,8 +22,8 @@ export type FieldPickerProps = FieldGroupKitProps<'FieldGroup.Picker'> & {
   meter?: FieldPickerMeter;
   // A `pill` trigger only, and the App's own: the pill fills its row's width, so stacked pills share one width and both edges.
   fill?: boolean;
-  // A `pill` trigger only, and the App's own: drawn between the label and the chevron, such as a Server's connection dot.
-  trailing?: ReactElement;
+  // A `pill` trigger only, and the App's own: drawn in the leading icon's place, such as a Server's dot and glyph.
+  leadingMark?: ReactElement;
 };
 
 /*

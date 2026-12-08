@@ -19,8 +19,6 @@ export function StartSessionIn(props: StartSessionInProps): React.JSX.Element {
         name={props.serverName}
         connected={props.serverConnected}
         showsName={!several}
-        // A phone's stacked Server pill carries the dot after the Server's name.
-        showsDot={wide || !several}
       />
       <SessionServerControl props={props} wide={wide} />
       <SessionProjectControl props={props} wide={wide} />

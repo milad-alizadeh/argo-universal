@@ -181,12 +181,23 @@ function Paired(props: StartSessionInProps): React.JSX.Element {
   );
 }
 
-// A device paired to a Server on another computer names that computer.
+// A Server's dot leads its name, as every Server's does: its box ends before the name's begins.
+function leads(dot: Element, name: Element): boolean {
+  return dot.getBoundingClientRect().right <= name.getBoundingClientRect().left;
+}
+
+// A device paired to a Server on another computer names that computer, its dot before the name.
 export const PairedToAnotherComputer: Story = {
   render: (args): React.JSX.Element => <Paired {...args} />,
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(serverInfo.name)).toBeVisible();
-    await expect(canvas.getByRole('img', { name: 'Connected' })).toBeVisible();
+    await settleLayout(layoutWidths.phone);
+
+    const name = canvas.getByText(serverInfo.name);
+    const dot = canvas.getByRole('img', { name: 'Connected' });
+
+    await expect(name).toBeVisible();
+    await expect(dot).toBeVisible();
+    await expect(leads(dot, name)).toBe(true);
   },
 };
 
@@ -200,7 +211,7 @@ function liesWithin(inner: DOMRect, outer: DOMRect): boolean {
   );
 }
 
-// A phone holding two Servers stacks the Server choice, and its connection dot sits in it rather than on a line above.
+// A phone holding two Servers stacks the Server choice, and its dot sits in it before the name, not on a line above.
 export const PairedSeveralServersPhone: Story = {
   args: {
     servers: [
@@ -224,6 +235,9 @@ export const PairedSeveralServersPhone: Story = {
     await expect(
       dot &&
         liesWithin(dot.getBoundingClientRect(), server.getBoundingClientRect()),
+    ).toBe(true);
+    await expect(
+      dot && leads(dot, within(server).getByText(serverInfo.name)),
     ).toBe(true);
   },
 };

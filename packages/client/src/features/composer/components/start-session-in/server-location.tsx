@@ -1,23 +1,24 @@
-import { Icon } from '@repo/kit/primitives/content/icon';
+import { IconSizeContext } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { View } from 'react-native';
+import { ServerMark, ServerStatusDot } from '#features/servers';
 import { useContentWide } from '#lib/product/content-layout';
 import { useServerPaired } from '#lib/product/server-scope';
-import { ServerConnection } from './server-connection';
+import { startServerState, useShowsConnection } from './server-connection';
 
 interface ServerLocationProps {
   name: string;
   connected: boolean;
+  // One Server: the line names it. With several, the Server choice names it and carries its dot.
   showsName: boolean;
-  // False where the Server choice carries the dot itself, as a phone's stacked Server pill does.
-  showsDot: boolean;
 }
 
 interface ServerLayout extends ServerLocationProps {
   wide: boolean;
   paired: boolean;
+  showsDot: boolean;
 }
 
 export function ServerLocation(
@@ -25,14 +26,15 @@ export function ServerLocation(
 ): React.JSX.Element | false {
   const wide = useContentWide();
   const paired = useServerPaired();
-  const layout = { ...props, wide, paired };
+  const showsDot = useShowsConnection(props.connected) && props.showsName;
+  const layout = { ...props, wide, paired, showsDot };
 
   return hasLine(layout) && <ServerDetails {...layout} />;
 }
 
-// Nothing to say: a row with no name, dot or Reconnecting would only push the choices down.
+// Nothing to say: a line with no name, dot or Reconnecting would only push the choices down.
 const hasLine = (layout: ServerLayout): boolean =>
-  !layout.connected || (layout.paired && (layout.showsDot || layout.showsName));
+  !layout.connected || namesServer(layout);
 
 const namesServer = (layout: ServerLayout): boolean =>
   layout.paired && layout.showsName;
@@ -41,41 +43,51 @@ function ServerDetails(props: ServerLayout): React.JSX.Element {
   return (
     <View className={serverClassName(props.wide)}>
       <View className={contentClassName(props.wide)}>
-        {namesServer(props) && (
-          <ServerName name={props.name} wide={props.wide} />
-        )}
-        {props.showsDot && <ServerConnection connected={props.connected} />}
+        <ServerLead {...props} />
         <ServerReconnecting connected={props.connected} />
       </View>
     </View>
   );
 }
 
+/*
+ * The dot always leads: before the computer glyph and name, or alone before Reconnecting where no name is shown.
+ * Reconnecting says the state in words, so the dot beside it stays unspoken, as a Sessions tab's does.
+ */
+function ServerLead(props: ServerLayout): React.JSX.Element | null {
+  const state = startServerState(props.connected);
+
+  if (namesServer(props)) return <ServerName {...props} />;
+
+  return props.showsDot ? (
+    <ServerStatusDot state={state} spoken={props.connected} />
+  ) : null;
+}
+
 // On a phone the name reads at the pills' size; wide, it keeps the row's body size.
-function ServerName({
-  name,
-  wide,
-}: Pick<ServerLayout, 'name' | 'wide'>): React.JSX.Element {
+function ServerName(props: ServerLayout): React.JSX.Element {
   return (
-    <>
-      <Icon
-        name="computer"
-        size={wide ? undefined : 'sm'}
-        className="text-muted-foreground"
+    <IconSizeContext
+      value={props.wide ? undefined : { size: 'sm', fixed: true }}
+    >
+      <ServerMark
+        state={startServerState(props.connected)}
+        spoken={props.connected}
+        iconTone="muted"
       />
       <Text
         numberOfLines={1}
-        role={wide ? 'body' : 'control'}
+        role={props.wide ? 'body' : 'control'}
         className="min-w-0 shrink"
       >
-        {name}
+        {props.name}
       </Text>
-    </>
+    </IconSizeContext>
   );
 }
 
 /*
- * On a phone the line stacks with the Project and checkout pills, so it takes a pill's touch height and its icon and
+ * On a phone the line stacks with the Project and checkout pills, so it takes a pill's touch height and its dot and
  * words start where theirs do: the page's inset, then the pill's own padding and border.
  */
 function serverClassName(wide: boolean): string {
