@@ -1,6 +1,6 @@
 import type { Database } from '@repo/db';
 import { session } from '@repo/db/schema';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lt } from 'drizzle-orm';
 import {
   type WriterActorRef,
   writeDatabaseJobAndWaitForCommit,
@@ -99,25 +99,35 @@ type ArchivedCheckout = Pick<
   'id' | 'projectId' | 'checkoutPath' | 'checkoutBranch'
 >;
 
+type CheckoutRecoveryOptions = {
+  // Archives newer than this are still in their own cleanup.
+  archivedBefore?: number;
+  writer?: WriterActorRef;
+  signal?: AbortSignal;
+};
+
 async function recoverArchivedCheckout(
   database: Database,
   row: ArchivedCheckout,
+  { writer, signal }: CheckoutRecoveryOptions,
 ): Promise<void> {
   try {
-    await removeSessionCheckout(database, {
-      projectId: row.projectId,
-      sessionId: row.id,
-      checkout: { path: row.checkoutPath, branch: row.checkoutBranch },
-    });
+    const checkout = { path: row.checkoutPath, branch: row.checkoutBranch };
+    const target = { projectId: row.projectId, sessionId: row.id, checkout };
+
+    await removeSessionCheckout(database, target, { writer, signal });
   } catch (error) {
     console.error(`Session ${row.id}: archive cleanup deferred`, error);
   }
 }
 
-// Startup owns only cleanup: an old archive never reopens an Agent or its Undo window.
+// Startup and the sweep own only cleanup: an old archive never reopens an Agent or its Undo window.
 export async function recoverArchivedCheckouts(
   database: Database,
+  sweep: CheckoutRecoveryOptions = {},
 ): Promise<void> {
+  const { archivedBefore } = sweep;
+
   const rows = database
     .select({
       id: session.id,
@@ -126,8 +136,20 @@ export async function recoverArchivedCheckouts(
       checkoutBranch: session.checkoutBranch,
     })
     .from(session)
-    .where(and(isNotNull(session.archivedAt), isNull(session.parentSessionId)))
+    .where(
+      and(
+        isNotNull(session.archivedAt),
+        isNull(session.parentSessionId),
+        eq(session.keepCheckout, false),
+        archivedBefore === undefined
+          ? undefined
+          : lt(session.archivedAt, archivedBefore),
+      ),
+    )
     .all();
 
-  for (const row of rows) await recoverArchivedCheckout(database, row);
+  for (const row of rows) {
+    if (sweep.signal?.aborted) return;
+    await recoverArchivedCheckout(database, row, sweep);
+  }
 }

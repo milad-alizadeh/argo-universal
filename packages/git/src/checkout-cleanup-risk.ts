@@ -4,10 +4,11 @@ import { lstat, readlink, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readWorktree } from './changes';
 import { git } from './git';
+import { findIgnoredEnvFiles } from './ignored-env-files';
 import { readMainCheckout } from './repository';
 
 export type CheckoutCleanupRisk =
-  | { kind: 'absent' | 'safe' | 'uncertain' }
+  | { kind: 'absent' | 'safe' | 'uncertain' | 'leftover' }
   | { kind: 'loss'; fingerprint: string; reason: string };
 
 async function belongsToProject(
@@ -79,18 +80,12 @@ async function riskAt(path: string): Promise<CheckoutCleanupRisk> {
 
   if (status || unreachable) return lossAt(path, status, unreachable);
 
-  // Git can remove ignored files even without --force.
-  const ignored = await git(path, [
-    'ls-files',
-    '--others',
-    '--ignored',
-    '--exclude-standard',
-    '--directory',
-    '--no-empty-directory',
-    '-z',
-  ]);
+  // Ignored files are rebuildable output, such as node_modules or a native build; env files are not.
+  const env = await findIgnoredEnvFiles(path);
 
-  return ignored ? { kind: 'uncertain' } : { kind: 'safe' };
+  return env.listed || env.inIgnoredFolder
+    ? { kind: 'uncertain' }
+    : { kind: 'safe' };
 }
 
 async function lossAt(
@@ -116,6 +111,10 @@ function lossReason(status: string): string {
     : 'Removing this Checkout would leave commits unreachable.';
 }
 
+// Git no longer lists the folder; without a `.git` it is what an interrupted `git worktree remove` left.
+const lostItsRepository = (path: string): boolean =>
+  !existsSync(join(path, '.git'));
+
 // Archive keeps branch refs. Detached work is safe only if another durable ref reaches it.
 export async function checkoutCleanupRisk(
   projectPath: string,
@@ -137,7 +136,9 @@ async function projectRisk(
   path: string,
 ): Promise<CheckoutCleanupRisk> {
   if (!(await belongsToProject(projectPath, path)))
-    return { kind: 'uncertain' };
+    return lostItsRepository(path)
+      ? { kind: 'leftover' }
+      : { kind: 'uncertain' };
 
   return riskAt(path);
 }

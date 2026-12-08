@@ -70,6 +70,8 @@ export {
 
 export { recoverArchivedCheckouts } from './archive/archive-operations';
 
+export { ArchivedCheckoutSweep } from './archive/archived-checkout-sweep';
+
 export { recoverShells } from './shells/recovery';
 
 export { releaseShellGroups } from './shells/shell-record';

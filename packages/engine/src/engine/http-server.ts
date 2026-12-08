@@ -23,7 +23,7 @@ import type {
 } from '../plugins';
 import type { Runs } from '../runs';
 import type { TerminalSpawner } from '../runs';
-import type { OpenSessionsActorRef } from '../sessions';
+import type { ArchivedCheckoutSweep, OpenSessionsActorRef } from '../sessions';
 import type { SimulatorPorts, Simulators } from '../simulators';
 import type { WriterActorRef } from '../storage';
 import { announceServer } from './announce-server';
@@ -94,6 +94,7 @@ export type HttpSetup = {
   appNavigation: AppNavigation;
   runs: Runs;
   simulators: Simulators;
+  checkoutSweep: ArchivedCheckoutSweep;
 };
 
 export type RoutedSetup = HttpSetup & {
