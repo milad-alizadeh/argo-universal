@@ -14,6 +14,8 @@ export {
   discardCheckout,
   removeCheckout,
   removeArchivedCheckout,
+  removeArchivedLeftover,
+  removeIgnoredOutput,
 } from './checkout-removal';
 
 export {

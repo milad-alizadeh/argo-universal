@@ -11,6 +11,7 @@ import { PairingRegistrations } from '../pairing/registrations';
 import { PairingTickets } from '../pairing/tickets';
 import { Plugins } from '../plugins';
 import { createRuns, launchTerminal } from '../runs';
+import { ArchivedCheckoutSweep } from '../sessions';
 import { createSimulators, sessionHolderNames } from '../simulators';
 import { readServerId } from '../system';
 import { discoveryNameOf } from './announce-server';
@@ -164,6 +165,10 @@ async function prepareHttpSetup(
     localNetworkAccess: networkAccessOf(options),
     runs,
     simulators,
+    checkoutSweep: new ArchivedCheckoutSweep({
+      database: options.database,
+      writer: options.databaseWriter,
+    }),
   };
 }
 

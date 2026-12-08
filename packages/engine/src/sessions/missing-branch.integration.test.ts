@@ -52,6 +52,7 @@ it('starts a Session in a new worktree when the base branch was deleted on the s
 }, 15000);
 
 type ArchivedSession = {
+  host: Awaited<ReturnType<typeof startAcpEngine>>;
   created: { sessionId: string; path: string };
   read: () => typeof session.$inferSelect | undefined;
 };
@@ -70,7 +71,7 @@ const archivedRow = async (change: BranchChange): Promise<ArchivedSession> => {
       .where(eq(session.id, created.sessionId))
       .get();
 
-  return { created, read };
+  return { host, created, read };
 };
 
 it('archives a Session whose branch was renamed, and removes its worktree', async () => {
@@ -81,10 +82,21 @@ it('archives a Session whose branch was renamed, and removes its worktree', asyn
 }, 15000);
 
 it('archives a Session whose branch was deleted, keeping the worktree Git cannot vouch for', async () => {
-  const { created, read } = await archivedRow(deleteBranch);
+  const { host, created, read } = await archivedRow(deleteBranch);
 
   expect(read()?.archivedAt).not.toBeNull();
-  await expect.poll(() => read()?.keepCheckout).toBe(true);
+  await expect
+    .poll(async () =>
+      (
+        await host.caller.feed.page({
+          sessionId: created.sessionId,
+          direction: 'tail',
+        })
+      ).rows.some((row) => row.sessionUpdate === 'notice'),
+    )
+    .toBe(true);
+  // A later sweep checks it again; only the Project's setting keeps a Checkout for good.
+  expect(read()?.keepCheckout).toBe(false);
   expect(existsSync(created.path)).toBe(true);
 }, 15000);
 

@@ -7,7 +7,7 @@ import { git } from './git';
 import { readMainCheckout } from './repository';
 
 export type CheckoutCleanupRisk =
-  | { kind: 'absent' | 'safe' | 'uncertain' }
+  | { kind: 'absent' | 'safe' | 'uncertain' | 'leftover' }
   | { kind: 'loss'; fingerprint: string; reason: string };
 
 async function belongsToProject(
@@ -79,7 +79,16 @@ async function riskAt(path: string): Promise<CheckoutCleanupRisk> {
 
   if (status || unreachable) return lossAt(path, status, unreachable);
 
-  // Git can remove ignored files even without --force.
+  // Ignored files are rebuildable output, such as node_modules or a native build; env files are not.
+  return (await holdsIgnoredEnvFile(path))
+    ? { kind: 'uncertain' }
+    : { kind: 'safe' };
+}
+
+// Git lists a wholly ignored folder once, so an env file inside an ignored folder is not seen.
+const isEnvFile = (entry: string): boolean => /(?:^|\/)\.env[^/]*$/.test(entry);
+
+async function holdsIgnoredEnvFile(path: string): Promise<boolean> {
   const ignored = await git(path, [
     'ls-files',
     '--others',
@@ -90,7 +99,7 @@ async function riskAt(path: string): Promise<CheckoutCleanupRisk> {
     '-z',
   ]);
 
-  return ignored ? { kind: 'uncertain' } : { kind: 'safe' };
+  return ignored.split('\0').some(isEnvFile);
 }
 
 async function lossAt(
@@ -116,6 +125,10 @@ function lossReason(status: string): string {
     : 'Removing this Checkout would leave commits unreachable.';
 }
 
+// An interrupted `git worktree remove` leaves files with no `.git`, which Git no longer lists.
+const isRemovalLeftover = (path: string): boolean =>
+  !existsSync(join(path, '.git'));
+
 // Archive keeps branch refs. Detached work is safe only if another durable ref reaches it.
 export async function checkoutCleanupRisk(
   projectPath: string,
@@ -137,7 +150,9 @@ async function projectRisk(
   path: string,
 ): Promise<CheckoutCleanupRisk> {
   if (!(await belongsToProject(projectPath, path)))
-    return { kind: 'uncertain' };
+    return isRemovalLeftover(path)
+      ? { kind: 'leftover' }
+      : { kind: 'uncertain' };
 
   return riskAt(path);
 }

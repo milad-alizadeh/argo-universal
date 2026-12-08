@@ -3,6 +3,8 @@ import { project, session } from '@repo/db/schema';
 import {
   checkoutCleanupRisk,
   removeArchivedCheckout,
+  removeArchivedLeftover,
+  removeIgnoredOutput,
   type CheckoutCleanupRisk,
 } from '@repo/git';
 import { eq } from 'drizzle-orm';
@@ -102,11 +104,30 @@ async function attemptCleanup(
 
   if (risk.kind === 'absent') return;
 
+  if (risk.kind === 'leftover')
+    return removeArchivedLeftover(
+      projectPath,
+      data.checkout.path,
+      options.signal,
+    );
+
   if (canRemove(risk, approval)) {
     const removal = { signal: options.signal, force: risk.kind === 'loss' };
 
     return removeArchivedCheckout(projectPath, data.checkout, removal);
   }
+
+  return keepWork(database, { data, risk }, options);
+}
+
+// The work stays for the person; its rebuildable output does not.
+async function keepWork(
+  database: Database,
+  { data, risk }: { data: Target; risk: CheckoutCleanupRisk },
+  options: CleanupOptions,
+): Promise<void> {
+  if (risk.kind === 'loss')
+    await removeIgnoredOutput(data.checkout.path, options.signal);
 
   const target = { sessionId: data.sessionId, reason: keepReason(risk) };
 
@@ -150,7 +171,6 @@ async function cleanupFailed(
   const retention = {
     sessionId,
     reason: 'Git could not safely remove the Checkout.',
-    retry: true as const,
   };
 
   await keepArchivedCheckout(database, retention, writer);

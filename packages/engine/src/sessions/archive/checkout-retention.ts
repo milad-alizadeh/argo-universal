@@ -1,6 +1,6 @@
 import type { Database } from '@repo/db';
-import { session } from '@repo/db/schema';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { feedRow, session } from '@repo/db/schema';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { appendStoredNotice } from '../../feed';
 import {
   writeDatabaseJobAndWaitForCommit,
@@ -11,7 +11,7 @@ import {
 } from '../../storage';
 import type { AnnouncedJob, WriterChange } from '../writer-changes';
 
-type Retention = { sessionId: string; reason: string; retry?: true };
+type Retention = { sessionId: string; reason: string };
 
 class CheckoutRetentionJob implements WriterJob, AnnouncedJob {
   public constructor(private readonly retention: Retention) {}
@@ -21,16 +21,16 @@ class CheckoutRetentionJob implements WriterJob, AnnouncedJob {
   }
 
   public commit(transaction: StorageTransaction): void {
-    const { sessionId, reason, retry } = this.retention;
+    const { sessionId, reason } = this.retention;
+    const id = noticeId(sessionId);
 
-    const archived = readArchived(transaction, sessionId);
+    if (!readArchived(transaction, sessionId)) return;
 
-    if (!archived) return;
-
-    if (!retry) markKept(transaction, sessionId);
+    // A later cleanup retries the Checkout; the Feed says why once, not on every try.
+    if (readReason(transaction, sessionId, id) === reason) return;
 
     appendStoredNotice(transaction, sessionId, {
-      id: `${sessionId}:archive-checkout-kept`,
+      id,
       severity: 'warning',
       title: 'Checkout kept',
       description: reason,
@@ -63,10 +63,18 @@ const readArchived = (
     .where(and(eq(session.id, id), isNotNull(session.archivedAt)))
     .get();
 
-const markKept = (transaction: StorageTransaction, id: string): void => {
+const noticeId = (sessionId: string): string =>
+  `${sessionId}:archive-checkout-kept`;
+
+const readReason = (
+  transaction: StorageTransaction,
+  sessionId: string,
+  id: string,
+): string | undefined =>
   transaction
-    .update(session)
-    .set({ keepCheckout: true })
-    .where(eq(session.id, id))
-    .run();
-};
+    .select({
+      reason: sql<string>`json_extract(${feedRow.payload}, '$.description')`,
+    })
+    .from(feedRow)
+    .where(and(eq(feedRow.sessionId, sessionId), eq(feedRow.id, id)))
+    .get()?.reason;

@@ -34,5 +34,6 @@ async function bindOrCleanUp(
 
 async function abandon(setup: RoutedSetup): Promise<void> {
   setup.notifications.close();
+  await setup.checkoutSweep.close();
   await setup.plugins.close();
 }

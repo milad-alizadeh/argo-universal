@@ -122,3 +122,23 @@ const archiveRemovalArgs = (path: string, force: boolean): string[] => [
   ...(force ? ['--force'] : []),
   path,
 ];
+
+// A folder an interrupted removal left: Git no longer lists it and it has no `.git`, so it holds no repository.
+export async function removeArchivedLeftover(
+  projectPath: string,
+  path: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (!isRemovalLeftover(await listWorktrees(projectPath, signal), path))
+    throw new Error(`${path} is not a leftover of a removed worktree`);
+
+  await rm(path, { recursive: true, force: true });
+}
+
+// Deletes the ignored build output of a Checkout kept for its work. Tracked, untracked and env files stay.
+export async function removeIgnoredOutput(
+  path: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await git(path, ['clean', '-f', '-d', '-X', '-e', '!.env*'], signal);
+}
