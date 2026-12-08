@@ -2,6 +2,7 @@ import { useAnimatedStyle } from '@repo/kit/animated-hooks';
 import type * as React from 'react';
 import { View } from 'react-native';
 import Animated, { type SharedValue } from 'react-native-reanimated';
+import { type BarPiece, barPiecesOf, barPieceStyleOf } from './band-bar-style';
 import type { BandFrame } from './band-frame';
 import {
   type BarLayout,
@@ -22,41 +23,31 @@ interface BarProps {
   frame: SharedValue<BandFrame>;
 }
 
-// A bar's height and colour, set on the UI thread from the shared frame.
-function useBarStyle({
-  index,
-  frame,
-  scale,
-}: Pick<BarProps, 'index' | 'frame' | 'scale'>): ReturnType<
-  typeof useAnimatedStyle
-> {
-  return useAnimatedStyle(() => {
-    const height = frame.get().heights[index] ?? barWidth;
-
-    return {
-      height: height * scale,
-      top: ((stripHeight - height) * scale) / 2,
-      backgroundColor: frame.get().fills[index],
-    };
-  }, [frame, index, scale]);
+// One piece of a bar, set on the UI thread from the shared frame.
+function usePieceStyle(
+  { index, frame, scale }: Pick<BarProps, 'index' | 'frame' | 'scale'>,
+  piece: BarPiece,
+): ReturnType<typeof useAnimatedStyle> {
+  return useAnimatedStyle(
+    () => barPieceStyleOf(piece, { frame: frame.get(), index, scale }),
+    [frame, index, scale, piece],
+  );
 }
 
 function Bar(props: BarProps): React.JSX.Element {
-  const width = barWidth * props.scale;
+  const pieces = barPiecesOf(props.scale);
 
   return (
     <Animated.View
       testID="conversation-band-bar"
-      style={[
-        {
-          position: 'absolute',
-          left: props.left,
-          width,
-          borderRadius: width / 2,
-        },
-        useBarStyle(props),
-      ]}
-    />
+      // Android draws a view's opacity onto each child unless asked to draw the bar as one layer; the caps overlap the middle.
+      needsOffscreenAlphaCompositing
+      style={[pieces.box, { left: props.left }, usePieceStyle(props, 'bar')]}
+    >
+      <Animated.View style={[pieces.cap, usePieceStyle(props, 'topCap')]} />
+      <Animated.View style={[pieces.middle, usePieceStyle(props, 'middle')]} />
+      <Animated.View style={[pieces.cap, usePieceStyle(props, 'bottomCap')]} />
+    </Animated.View>
   );
 }
 
