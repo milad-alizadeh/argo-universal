@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type {
   McpServer,
+  NewSessionRequest,
   SystemPrompt,
 } from '@agentclientprotocol/sdk/unstable';
 import {
@@ -60,15 +61,18 @@ function withSessionMcp(
   const choices = { todoList: entry.access.environment.todoList !== false };
   const server = sessionServer(entry.access, sessionId(input), choices);
   const opening = appendServer(input.opening, server);
-  const text = (): string => instructionsText(choices, input.devices);
 
-  if (route === 'systemPrompt')
-    return { ...input, opening: withSystemPrompt(opening, text()) };
+  if (route === 'none') return { ...input, opening };
 
-  if (route === 'rules')
-    return { ...input, opening: withRules(opening, text()) };
+  const text = instructionsText(choices, input.devices);
 
-  return { ...input, opening };
+  return {
+    ...input,
+    opening:
+      route === 'systemPrompt'
+        ? withSystemPrompt(opening, text)
+        : withRules(opening, text),
+  };
 }
 
 function instructionsText(
@@ -99,12 +103,7 @@ function withRules(
 ): AcpSessionOpening {
   if (opening.method !== newMethod) return opening;
 
-  const params = opening.params;
-
-  return {
-    method: newMethod,
-    params: { ...params, _meta: { ...params._meta, rules } },
-  };
+  return withParams(opening, { _meta: { ...opening.params._meta, rules } });
 }
 
 function sessionId(input: AcpOpenInput): string {
@@ -127,7 +126,11 @@ function appendServer(
 
 function withParams(
   opening: AcpSessionOpening,
-  params: { mcpServers?: McpServer[]; systemPrompt?: SystemPrompt },
+  params: {
+    mcpServers?: McpServer[];
+    systemPrompt?: SystemPrompt;
+    _meta?: NewSessionRequest['_meta'];
+  },
 ): AcpSessionOpening {
   if (opening.method === newMethod)
     return { method: newMethod, params: { ...opening.params, ...params } };
