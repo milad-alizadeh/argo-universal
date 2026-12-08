@@ -70,7 +70,6 @@
     "./mocks/session-access": "./mocks/session-access.ts",
     "./mocks/navigation-app": "./mocks/navigation-app.ts",
     "./mocks/session-delegation": "./mocks/session-delegation.ts",
-    "./mocks/paired-relay": "./mocks/paired-relay.ts",
     "./mocks/operation-waits": "./mocks/operation-waits.ts",
     "./mocks/chart-preview-app": "./mocks/chart-preview-app.ts",
     "./mocks/screen-sight-app": "./mocks/screen-sight-app.ts",

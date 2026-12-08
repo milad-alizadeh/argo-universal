@@ -5,6 +5,7 @@ import type {
   TerminalExitStatus,
 } from '@agentclientprotocol/sdk/unstable';
 import type { Shell, ShellRecord } from '@repo/contracts';
+import { isCommandLine } from './command-line';
 
 type TerminalReference = Extract<ToolCallContent, { type: 'terminal' }>;
 
@@ -16,12 +17,17 @@ type ShellOrigin = Pick<
   command?: string;
 };
 
-// Display only: ACP supplies an executable and argv, never a shell command line.
+// Display only: quotes an executable and argv; a whole command line shows as the Agent sent it.
 const quoteArgument = (argument: string): string =>
   `'${argument.replaceAll("'", "'\\''")}'`;
 
-const terminalCommand = (request: CreateTerminalRequest): string =>
-  [request.command, ...(request.args ?? [])].map(quoteArgument).join(' ');
+const terminalCommand = (
+  request: CreateTerminalRequest,
+  cwd: string,
+): string =>
+  isCommandLine(request, cwd)
+    ? request.command
+    : [request.command, ...(request.args ?? [])].map(quoteArgument).join(' ');
 
 export const shellFromTerminal = (
   request: CreateTerminalRequest,
@@ -30,7 +36,8 @@ export const shellFromTerminal = (
 ): ShellRecord => ({
   ...origin,
   id: terminal.terminalId,
-  command: origin.command ?? terminalCommand(request),
+  command:
+    origin.command ?? terminalCommand(request, request.cwd ?? origin.cwd),
   cwd: request.cwd ?? origin.cwd,
   status: 'running',
   exitCode: null,

@@ -102,8 +102,7 @@ export const sessionOperations = {
     id: 'session.unarchive',
     label: 'Undo Session archive',
     icon: 'archive',
-    description:
-      'Restore an archived Session during its Undo window, before its Checkout is removed.',
+    description: 'Restore an archived Session during its Undo window.',
     params: SessionUnarchiveInput.extend({ server: ServerTarget }),
     result: SessionUnarchiveOutput,
     tier: 'act',

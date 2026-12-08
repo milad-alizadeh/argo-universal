@@ -4,14 +4,13 @@ status: accepted
 
 # Agents reach Servers through the desktop App's Pairing
 
-ADR-0044 scopes Agent coordination to one Server. A desktop App can already hold Connections to other Servers through Pairing (ADR-0022 and ADR-0045). Extend coordination to those Servers by letting the local Engine forward a small set of Operations through the desktop App's existing authenticated Connections. Milad approved this amendment on 2026-12-04.
+ADR-0044 scopes Agent coordination to one Server. A desktop App can already hold Connections to other Servers through Pairing (ADR-0022 and ADR-0045). Extend coordination to those Servers by letting the local Engine forward a small set of Operations through the desktop App's existing authenticated Connections. Milad approved this amendment on 2026-12-04, and on 2026-12-08 approved giving `session.archive`, `session.unarchive` and `session.rename` the `server` id.
 
 ## Operation interface
 
 - `server.listPaired` returns the Server ids and names of paired Servers reachable through the local desktop App. The ids are the ones the destination Servers give their Screen links.
 - `agent.list` and `project.list` accept an optional `server` id so the Caller can discover the destination’s Installed Agents and Projects.
-- `session.list`, `session.new`, `session.prompt`, and `session.feed` accept an optional `server` id. Omit it to use the local Server. Each supplied Project, Agent, and Session id belongs to the destination Server. Require an explicit Project for a remote Session list or start because the originating Session's Project does not supply a remote default.
-- Proposed, pending Milad's approval (#3147): `session.archive`, `session.unarchive` and `session.rename` also accept `server`, so an Agent cleaning up can archive, restore and rename a paired Server's finished Sessions. A forwarded `session.rename` names its Session, since the caller is no Session there, and a forwarded `session.archive` refuses Checkout confirmation, which needs the App on the destination Server.
+- `session.list`, `session.new`, `session.prompt`, `session.feed`, `session.get`, `session.archive`, `session.unarchive`, and `session.rename` accept an optional `server` id. Omit it to use the local Server. Each supplied Project, Agent, and Session id belongs to the destination Server. Require an explicit Project for a remote Session list or start because the originating Session's Project does not supply a remote default. A remote rename names its Session for the same reason. A remote archive is the Agent's archive of another Session: it is never the App's Checkout confirmation, so a Checkout with uncommitted work is kept.
 - MCP and the CLI use their existing Operation discovery and run interfaces. The originating Tool call records the remote reply. A forwarded `session.new` returns the Session id once the destination admits creation. Agent installation, opening and the first Prompt continue on the destination. A forwarded `session.prompt` answers when the destination admits the Prompt. Read the destination Feed to follow the Turn. A timeout does not cancel remote work, and a dropped Connection never triggers an automatic retry of a write.
 
 For example, run `argo run server.listPaired` and use the returned id to discover what the destination Server has.

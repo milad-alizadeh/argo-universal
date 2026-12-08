@@ -16,7 +16,7 @@ import {
   type StartingDevice,
 } from '../sessions';
 import { requireAppCaller } from './app-only';
-import { newSession, requireForwarded } from './forwarded-checks';
+import { newSession, requireForwarded } from './forwarded-policy';
 import {
   answer,
   type CallerImplementations,

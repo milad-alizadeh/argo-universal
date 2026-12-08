@@ -1,6 +1,5 @@
 import { operations } from '@repo/contracts/operations';
 import type { ForwardedOperation } from '@repo/contracts/operations/paired-servers';
-import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import { TRPCError } from '@trpc/server';
 import { requireNonAppArchiveInput } from './operation-archive';
 import { operationPermission } from './operation-permission';
@@ -8,26 +7,7 @@ import { validateParams } from './params';
 
 export const newSession = 'session.new';
 
-function requireForwardedSessionTarget(
-  id: ForwardedOperation['id'],
-  params: Json,
-): void {
-  // The paired Server's App asks its person about a Checkout; a forwarded archive would skip that question.
-  if (id === 'session.archive')
-    requireNonAppArchiveInput(validateParams(id, params));
-
-  // A Session renames itself by default, and the caller is no Session on the paired Server.
-  if (
-    id === 'session.rename' &&
-    validateParams(id, params).sessionId === undefined
-  )
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: 'Pass the Session to rename on a paired Server',
-    });
-}
-
-// What both Servers check of a forwarded Operation (ADR-0071): only what runs there with no local Session or person.
+// What a forwarded Operation may carry: both Servers check it, so the origin refuses before it relays.
 export function requireForwarded({ id, params }: ForwardedOperation): void {
   if (operationPermission(operations[id].policy, false, true) !== 'allow')
     throw new TRPCError({
@@ -49,8 +29,6 @@ export function requireForwarded({ id, params }: ForwardedOperation): void {
       message: 'Follow-through requires Sessions on one Server',
     });
 
-  requireForwardedSessionTarget(id, params);
-
   if ('checkout' in input && input.checkout?.type === 'starter')
     throw new TRPCError({
       code: 'BAD_REQUEST',
@@ -65,4 +43,14 @@ export function requireForwarded({ id, params }: ForwardedOperation): void {
       code: 'BAD_REQUEST',
       message: 'Pass the destination Server’s projectId',
     });
+
+  // No Session on the destination runs it, so a rename must name one.
+  if (id === 'session.rename' && !('sessionId' in input && input.sessionId))
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Pass the destination Server’s sessionId',
+    });
+
+  if (id === 'session.archive')
+    requireNonAppArchiveInput(validateParams(id, params));
 }
