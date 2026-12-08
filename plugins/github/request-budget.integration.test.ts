@@ -7,7 +7,7 @@ import {
   spentOf,
 } from './github-cli-budget-fixture';
 import { sha } from './github-fixture';
-import { attach } from './journey-calls-fixture';
+import { attachAsPerson } from './journey-calls-fixture';
 import { journey, type Journey } from './journey-fixture';
 import { promptsSent } from './journey-prompts-fixture';
 import { changePull, openChanges, tick } from './journey-watch-fixture';
@@ -41,14 +41,14 @@ const minus = (after: Spent, before: Spent): Spent => ({
   cli: after.cli - before.cli,
 });
 
-// Ten open pull requests attached to one Session, with its Changes open in an App, read the CLI way.
+// Ten open pull requests a person attached to one Session, so no automation reads them, with its Changes open in an App, read the CLI way.
 async function tenOpen(): Promise<{ run: Journey; directory: string }> {
   const directory = await cliPullsDirectory(numbers);
   const run = await journey({ path: [directory], settings });
 
   for (const number of numbers) {
     changePull(run, number, {});
-    await attach(run, `#${number}`);
+    await attachAsPerson(run, `#${number}`);
   }
 
   const open = openChanges(run);
