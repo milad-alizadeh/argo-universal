@@ -51,3 +51,27 @@ export function mutedRimPalette(
     behind: mix(live.behind, muted.behind, share),
   };
 }
+
+// Seconds the whole rim takes to turn to red on mute, and back on unmute.
+export const muteTurnSeconds = 0.5;
+
+/*
+ * How far the rim has turned toward its muted colours, from 0 to 1, after `seconds` more. It moves at a steady rate,
+ * so a mute undone halfway turns back from where it is, without a jump; reduced motion turns it at once.
+ */
+export function turnMute(
+  progress: number,
+  {
+    target,
+    seconds,
+    reducedMotion,
+  }: { target: 0 | 1; seconds: number; reducedMotion: boolean },
+): number {
+  if (reducedMotion) return target;
+
+  const reach = seconds / muteTurnSeconds;
+
+  return target > progress
+    ? Math.min(target, progress + reach)
+    : Math.max(target, progress - reach);
+}

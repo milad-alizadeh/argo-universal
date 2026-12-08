@@ -1,5 +1,7 @@
 import { millisecondsPerSecond } from '@repo/kit/format-elapsed';
+import { easingCurve } from '@repo/kit/motion';
 import {
+  bezierEase,
   defaultStyle,
   duration,
   LUMPS,
@@ -10,7 +12,7 @@ import {
   type WaveRenderer,
 } from 'distortion-waves';
 import { createRimDetails } from './conversation-rim-details.web';
-import { mutedRimPalette } from './conversation-rim-palette';
+import { mutedRimPalette, turnMute } from './conversation-rim-palette';
 import {
   rimLayoutOf,
   rippleFields,
@@ -35,13 +37,16 @@ const rimTiming = {
   speechStrength: 0.045,
 };
 
-// Seconds the rim takes to turn most of the way to red on mute, and back on unmute.
-const muteTurn = 0.12;
-
-const muteSettled = 0.005;
-
 // How much stronger the rim draws while muted, so its deep red stays deep over a light window instead of thinning to rose.
 const mutedBoost = 0.8;
+
+// The design system's standard curve, so the turn starts gently and settles gently whichever way it runs.
+const easeMute = bezierEase(
+  easingCurve.standard.x1,
+  easingCurve.standard.y1,
+  easingCurve.standard.x2,
+  easingCurve.standard.y2,
+);
 
 const frameInterval = millisecondsPerSecond / rimTiming.framesPerSecond;
 
@@ -83,6 +88,7 @@ class RimAnimation {
   private last = 0;
   private rimTime = 0;
   private envelope = 0;
+  private muteProgress = 0;
   private muteShare = 0;
   private mutedColour: RGB = [0, 0, 0];
   private previousStrength = -1;
@@ -206,7 +212,7 @@ class RimAnimation {
     );
   }
 
-  // Eases the rim toward red while muted and back to its live colours after; true while it is still turning.
+  // Eases every part of the rim (palette, ripples, specks and strength) toward red while muted and back to its live colours after; true while it is still turning.
   private turnMute(step: number): boolean {
     const colour = this.options.muted();
     const target = colour ? 1 : 0;
@@ -215,13 +221,12 @@ class RimAnimation {
 
     if (colour) this.mutedColour = colour;
 
-    this.muteShare = this.motion.matches
-      ? target
-      : this.muteShare +
-        (target - this.muteShare) * (1 - Math.exp(-step / muteTurn));
-
-    if (Math.abs(target - this.muteShare) < muteSettled)
-      this.muteShare = target;
+    this.muteProgress = turnMute(this.muteProgress, {
+      target,
+      seconds: step,
+      reducedMotion: this.motion.matches,
+    });
+    this.muteShare = easeMute(this.muteProgress);
 
     if (this.muteShare === previous && !recoloured) return false;
 

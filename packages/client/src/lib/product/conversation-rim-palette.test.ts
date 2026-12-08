@@ -1,6 +1,10 @@
 import { defaultStyle, type RGB } from 'distortion-waves';
 import { describe, expect, it } from 'vitest';
-import { mutedRimPalette } from './conversation-rim-palette';
+import {
+  mutedRimPalette,
+  muteTurnSeconds,
+  turnMute,
+} from './conversation-rim-palette';
 
 const live = defaultStyle('vertical').palette;
 
@@ -45,5 +49,35 @@ describe('mutedRimPalette', () => {
     );
 
     expect(inRange).toBe(true);
+  });
+});
+
+describe('turnMute', () => {
+  const frame = 1 / 30;
+  const motion = { seconds: frame, reducedMotion: false };
+
+  it('turns over many frames rather than at once', () => {
+    let progress = 0;
+    let frames = 0;
+
+    while (progress < 1) {
+      progress = turnMute(progress, { ...motion, target: 1 });
+      frames += 1;
+    }
+
+    expect(frames).toBeGreaterThanOrEqual(Math.floor(muteTurnSeconds / frame));
+  });
+
+  it('turns back from where it is when unmuted halfway', () => {
+    const halfway = turnMute(0, { ...motion, seconds: 0.25, target: 1 });
+    const back = turnMute(halfway, { ...motion, target: 0 });
+
+    expect(back).toBeLessThan(halfway);
+    expect(halfway - back).toBeCloseTo(frame / muteTurnSeconds);
+  });
+
+  it('turns at once under reduced motion', () => {
+    expect(turnMute(0, { ...motion, reducedMotion: true, target: 1 })).toBe(1);
+    expect(turnMute(1, { ...motion, reducedMotion: true, target: 0 })).toBe(0);
   });
 });
