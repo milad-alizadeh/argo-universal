@@ -25,15 +25,18 @@ const inputInset = 14;
 // iOS sets a line's text low in its line box, so its field sits 2 points higher to centre the text on the controls.
 const textInset = Platform.OS === 'ios' ? 'pt-1.5 pb-2.5' : 'py-2';
 
-// The editor stays mounted. Its side insets make space for the controls at rest, and keyboard progress opens a row below it.
-export function ComposerKeyboardField({
-  rowHeight,
-  expandsWithKeyboard,
-  leading,
-  trailing,
-  children,
-  onFieldLayout,
-}: ComposerKeyboardFieldProps): JSX.Element {
+// The field's animated layout, and where the controls beside it report their widths.
+interface FieldInsets {
+  layout: ReturnType<typeof useAnimatedStyle<ViewStyle>>;
+  setLeadingWidth: (width: number) => void;
+  setTrailingWidth: (width: number) => void;
+}
+
+// Side insets that make space for the controls at rest, and a row below the editor that keyboard progress opens.
+function useFieldInsets(
+  rowHeight: number,
+  expandsWithKeyboard: boolean,
+): FieldInsets {
   const [leadingWidth, setLeadingWidth] = useState(0);
   const [trailingWidth, setTrailingWidth] = useState(0);
   const { progress } = useReanimatedKeyboardAnimation();
@@ -51,6 +54,23 @@ export function ComposerKeyboardField({
       paddingBottom: rowHeight * expanded,
     };
   }, [leadingWidth, trailingWidth, rowHeight, progress, expandsWithKeyboard]);
+
+  return { layout, setLeadingWidth, setTrailingWidth };
+}
+
+// The editor stays mounted while the controls sit beside it at rest and drop to their own row with the keyboard.
+export function ComposerKeyboardField({
+  rowHeight,
+  expandsWithKeyboard,
+  leading,
+  trailing,
+  children,
+  onFieldLayout,
+}: ComposerKeyboardFieldProps): JSX.Element {
+  const { layout, setLeadingWidth, setTrailingWidth } = useFieldInsets(
+    rowHeight,
+    expandsWithKeyboard,
+  );
 
   return (
     <Animated.View
