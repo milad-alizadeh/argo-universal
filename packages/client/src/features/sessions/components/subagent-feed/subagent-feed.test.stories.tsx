@@ -80,7 +80,7 @@ export const AsAPageSheet: Story = {
   },
 };
 
-// The model and tokens are the page header's subtitle: once, under the Subagent's title, within the header Back sits in.
+// The model and tokens are the page header's subtitle: once, under the Subagent's title, within the header Close sits in (ADR-0077).
 export const ModelAndTokensUnderTheTitle: Story = {
   render: (args) => <SubagentFeedSheet {...args} />,
   play: async () => {
@@ -88,7 +88,7 @@ export const ModelAndTokensUnderTheTitle: Story = {
     const metrics = subagentMetrics(runningSubagent);
     const heading = await screen.findByRole('heading', subagentHeading);
     const subtitle = await screen.findByText(metrics);
-    const back = screen.getByRole('button', { name: subagentFeedBackLabel });
+    const close = screen.getByRole('button', { name: 'Close' });
     const subtitleBox = subtitle.getBoundingClientRect();
 
     await expect(screen.getAllByText(metrics)).toHaveLength(1);
@@ -96,7 +96,7 @@ export const ModelAndTokensUnderTheTitle: Story = {
       heading.getBoundingClientRect().bottom - 1,
     );
     await expect(subtitleBox.top).toBeLessThan(
-      back.getBoundingClientRect().bottom,
+      close.getBoundingClientRect().bottom,
     );
   },
 };
