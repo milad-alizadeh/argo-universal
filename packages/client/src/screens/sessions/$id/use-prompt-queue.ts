@@ -60,9 +60,12 @@ export function queueComposerProps(
 function promptQueueProps({
   snapshot,
   commands,
+  imageUrl,
 }: OpenSession): ComposerProps['promptQueue'] {
   return {
     queue: snapshot.promptQueue,
+    imageUrl,
+    now: Date.now(),
     holds: snapshot.queueHolds,
     canSteer: snapshot.canSteer,
     command: commands.queueCommand,

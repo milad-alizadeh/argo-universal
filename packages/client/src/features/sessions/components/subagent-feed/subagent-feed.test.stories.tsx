@@ -2,6 +2,7 @@ import { eachLayout, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { StoryObj } from '@storybook/react-native-web-vite';
 import { View } from 'react-native';
 import { expect, fn, screen, waitFor } from 'storybook/test';
+import { subagentMetrics } from '../subagent-list/subagent-format';
 import { SubagentFeed } from './subagent-feed';
 import { subagentFeedBackLabel } from './subagent-feed-header';
 import { subagentFeedMeta } from './subagent-feed-meta';
@@ -60,10 +61,10 @@ export const BackToTheList: Story = {
   },
 };
 
-// The pushed page draws the Subagent's title and Back, and goes back to the list.
+// Opened on the Subagent's Feed, the sheet draws its title and Close: no list was shown, so there is no Back (ADR-0077).
 export const AsAPageSheet: Story = {
   render: (args) => <SubagentFeedSheet {...args} />,
-  play: async ({ userEvent }) => {
+  play: async () => {
     await settleLayout('phone');
     await expect(
       await screen.findByRole('heading', subagentHeading),
@@ -72,11 +73,30 @@ export const AsAPageSheet: Story = {
     await waitFor(() =>
       expect(screen.getAllByText(incomingMessage)[0]).toBeVisible(),
     );
-    await userEvent.click(
-      screen.getByRole('button', { name: subagentFeedBackLabel }),
+    await expect(screen.getByRole('button', { name: 'Close' })).toBeVisible();
+    await expect(
+      screen.queryByRole('button', { name: subagentFeedBackLabel }),
+    ).toBeNull();
+  },
+};
+
+// The model and tokens are the page header's subtitle: once, under the Subagent's title, within the header Back sits in.
+export const ModelAndTokensUnderTheTitle: Story = {
+  render: (args) => <SubagentFeedSheet {...args} />,
+  play: async () => {
+    await settleLayout('phone');
+    const metrics = subagentMetrics(runningSubagent);
+    const heading = await screen.findByRole('heading', subagentHeading);
+    const subtitle = await screen.findByText(metrics);
+    const back = screen.getByRole('button', { name: subagentFeedBackLabel });
+    const subtitleBox = subtitle.getBoundingClientRect();
+
+    await expect(screen.getAllByText(metrics)).toHaveLength(1);
+    await expect(subtitleBox.top).toBeGreaterThanOrEqual(
+      heading.getBoundingClientRect().bottom - 1,
     );
-    await waitFor(() =>
-      expect(screen.queryByRole('heading', subagentHeading)).toBeNull(),
+    await expect(subtitleBox.top).toBeLessThan(
+      back.getBoundingClientRect().bottom,
     );
   },
 };

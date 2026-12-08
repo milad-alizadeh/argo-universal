@@ -7,7 +7,11 @@ import type {
 import { TRPCError } from '@trpc/server';
 import { AtomicWriterJob, type WriterJob } from '../storage';
 import type { QueueChange, QueueContext } from './queue-command-types';
-import { appendedPrompt, type AppendCommand } from './queued-prompt-append';
+import {
+  appendedPrompt,
+  type AppendCommand,
+  type QueueRowSources,
+} from './queued-prompt-append';
 import { SessionRowUpdateJob } from './session-storage';
 
 export function queueWrite(
@@ -46,9 +50,9 @@ type QueueChangeCommand = Exclude<QueueCommand, { action: 'steer' }> & {
 export function changePromptQueue(
   context: QueueContext,
   command: QueueChangeCommand,
-  createId: () => string,
+  sources: QueueRowSources,
 ): QueueChange {
-  if (command.action === 'append') return appendRow(context, command, createId);
+  if (command.action === 'append') return appendRow(context, command, sources);
 
   if (command.action === 'resume')
     return {
@@ -185,7 +189,7 @@ const waitingConversationRow = (
 function appendRow(
   context: QueueContext,
   command: AppendChange,
-  createId: () => string,
+  { createId, now }: QueueRowSources,
 ): QueueChange {
   const existing = context.promptQueue.items.find(
     ({ id }) => id === command.queuedId,
@@ -205,7 +209,7 @@ function appendRow(
         prompt: [...waiting.prompt, ...command.prompt],
         revision: waiting.revision + 1,
       }
-    : appendedPrompt(command, command.queuedId ?? createId());
+    : appendedPrompt(command, command.queuedId ?? createId(), now());
 
   command.landed?.(row.id);
 

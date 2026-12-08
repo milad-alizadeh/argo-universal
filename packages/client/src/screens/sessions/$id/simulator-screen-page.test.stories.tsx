@@ -44,6 +44,8 @@ const stackDepthOne = 'stack depth 1';
 
 const takeControl = { name: 'Take control' };
 
+const closeSheet = { name: 'Close' };
+
 const personInControl = { ...agentDriving, control: 'person' } as const;
 
 type Props = { held: SessionSimulator };
@@ -61,8 +63,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-// A push adds an entry above the Session page, and Back takes it away: no replace.
-export const PushesAnEntryAndBackPopsIt: Story = {
+// The sheet adds an entry above the Session page, and its header's Close takes it away: no replace.
+export const OpensAnEntryAndCloseTakesItAway: Story = {
   play: async ({ canvas, userEvent }) => {
     await expect(await canvas.findByText(stackDepthOne)).toBeVisible();
 
@@ -73,26 +75,26 @@ export const PushesAnEntryAndBackPopsIt: Story = {
     // The Session page is still in the stack under the Simulator.
     await expect(canvas.getByText('stack depth 2')).toBeInTheDocument();
 
-    await userEvent.click(canvas.getByRole('link', { name: /back/i }));
+    await userEvent.click(canvas.getByRole('button', closeSheet));
     await expect(await canvas.findByText(stackDepthOne)).toBeVisible();
     await expect(canvas.getByRole('button', showSimulator)).toBeVisible();
   },
 };
 
 // Leaving hands input back to the Agent when the person held it, and not when the Agent drove.
-export const BackHandsInputBackOnlyWhenThePersonHeldIt: Story = {
+export const CloseHandsInputBackOnlyWhenThePersonHeldIt: Story = {
   args: { held: { ...simulator, status: personInControl } },
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', showSimulator));
-    await userEvent.click(await canvas.findByRole('link', { name: /back/i }));
+    await userEvent.click(await canvas.findByRole('button', closeSheet));
     await waitFor(() => expect(args.held.onHandBack).toHaveBeenCalledTimes(1));
   },
 };
 
-export const BackLeavesAnAgentDrivenSimulatorAlone: Story = {
+export const CloseLeavesAnAgentDrivenSimulatorAlone: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', showSimulator));
-    await userEvent.click(await canvas.findByRole('link', { name: /back/i }));
+    await userEvent.click(await canvas.findByRole('button', closeSheet));
     await expect(await canvas.findByText(stackDepthOne)).toBeVisible();
     await expect(args.held.onHandBack).not.toHaveBeenCalled();
   },

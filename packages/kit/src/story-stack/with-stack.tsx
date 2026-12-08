@@ -88,6 +88,7 @@ function routes(): ExpoRootContext {
     ['./_layout.js', { default: StackLayout }],
     ['./index.js', { default: RootRoute }],
     ['./screen/[id].js', { default: PushedScreenRoute }],
+    ['./sheet/[id].js', { default: PushedScreenRoute }],
     ['./[screen].js', { default: ScreenRoute }],
     ['./+not-found.js', { default: NotFoundRoute }],
   ]);

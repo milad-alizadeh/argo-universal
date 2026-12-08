@@ -31,7 +31,7 @@ interface BandSettings {
 
 const noVoices: VoiceBands = { user: [], agent: [] };
 
-const emptyFrame: BandFrame = { heights: [], fills: [] };
+const emptyFrame: BandFrame = { heights: [], fills: [], strengths: [] };
 
 /*
  * The theme's colours the band draws with. The Agent's blue is the `info` token, the person's voice is the `speech`

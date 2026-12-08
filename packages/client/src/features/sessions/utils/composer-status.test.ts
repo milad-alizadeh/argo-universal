@@ -1,6 +1,6 @@
 import type { ContextUsage, Plan, PlanEntry } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
-import { composerStatus } from './composer-status';
+import { composerStatus, openPlan } from './composer-status';
 
 const entries: PlanEntry[] = [
   { content: 'Read the spec', priority: 'medium', status: 'completed' },
@@ -75,5 +75,44 @@ describe('composerStatus', () => {
     },
   ])('shows $case', ({ plan, usage: contextUsage, expected }) => {
     expect(composerStatus(plan, contextUsage)).toEqual(expected);
+  });
+});
+
+describe('openPlan', () => {
+  const unfinished: Plan = {
+    ...itemsPlan,
+    entries: [
+      ...entries,
+      { content: 'Ship it', priority: 'medium', status: 'in_progress' },
+    ],
+  };
+
+  it.each<{ case: string; plan: Plan; turnEnded: boolean; open: boolean }>([
+    {
+      case: 'keeps a finished Plan while its Turn runs',
+      plan: itemsPlan,
+      turnEnded: false,
+      open: true,
+    },
+    {
+      case: 'closes a finished Plan once its Turn has ended',
+      plan: itemsPlan,
+      turnEnded: true,
+      open: false,
+    },
+    {
+      case: 'keeps an unfinished Plan after its Turn',
+      plan: unfinished,
+      turnEnded: true,
+      open: true,
+    },
+    {
+      case: 'keeps a written plan after its Turn',
+      plan: filePlan,
+      turnEnded: true,
+      open: true,
+    },
+  ])('$case', ({ plan, turnEnded, open }) => {
+    expect(openPlan(plan, turnEnded)).toBe(open ? plan : null);
   });
 });

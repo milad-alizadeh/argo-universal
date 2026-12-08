@@ -17,6 +17,8 @@ export const QueuedPrompt = z.strictObject({
   followUpSuggestions: SessionPromptInput.shape.followUpSuggestions,
   // A Plugin's Prompt keeps its sender (ADR-0055); the person's own Prompts carry none.
   sender: SentPromptSender.optional(),
+  // When the Server queued it, in Unix milliseconds; rows queued before it was kept have none.
+  queuedAt: z.int().nonnegative().optional(),
 });
 
 export type QueuedPrompt = z.infer<typeof QueuedPrompt>;

@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import {
   type LayoutChangeEvent,
   type StyleProp,
@@ -12,6 +12,7 @@ import {
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import { OfferColumn } from '#kit/content-column/content-column';
+import { useSheetHeaderClaim } from '#kit/sheet-header-claim';
 import { cn } from '#kit/utils';
 import {
   ScrollFadeGradient,
@@ -112,6 +113,21 @@ const measureViewport =
   ({ nativeEvent: { layout } }: LayoutChangeEvent): void =>
     metrics?.viewport.set(layout.height);
 
+// A vertical frame also tells a sheet page whether it starts at the page's top, so the page can scroll it under the header.
+function useFrameLayout(
+  metrics: ScrollFadeMetrics | undefined,
+): (event: LayoutChangeEvent) => void {
+  const claimHeader = useSheetHeaderClaim();
+
+  return useCallback(
+    (event) => {
+      measureViewport(metrics)(event);
+      claimHeader?.(event);
+    },
+    [metrics, claimHeader],
+  );
+}
+
 const fadedEdges = ['top', 'bottom'] as const;
 
 function EdgeFades({
@@ -128,7 +144,7 @@ export function ScrollFadeFrame(
   props: ScrollFadeFrameProps,
 ): React.JSX.Element {
   const { tracking, className, style, children, ...options } = props;
-  const onLayout = measureViewport(tracking.metrics);
+  const onLayout = useFrameLayout(tracking.metrics);
   const frameClassName = cn('relative', className);
 
   if (options.horizontal)

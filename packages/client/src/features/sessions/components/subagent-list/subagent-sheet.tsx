@@ -6,6 +6,7 @@ import {
 import type * as React from 'react';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { SubagentFeedProps } from '../subagent-feed/subagent-feed';
+import { subagentMetrics } from './subagent-format';
 import { SubagentList, type SubagentListProps } from './subagent-list';
 
 export interface SubagentSheetProps extends SubagentListProps {
@@ -34,6 +35,7 @@ function useFeedDestination(
       feed && {
         name: subagentFeedPage,
         title: feed.subagent.title,
+        subtitle: subagentMetrics(feed.subagent) || undefined,
         contentScrolls: true,
         onExit: feed.onBack,
         children: feed.content,
@@ -46,7 +48,8 @@ type PageProps = SubagentListProps & { feed?: SubagentFeedPage };
 
 /*
  * The Feed is pushed once per Subagent: pushing again on a later render would reopen the page the
- * person just went Back from. While it stays open its content follows the Subagent's own props.
+ * person just went Back from. While it stays open its content follows the Subagent's own props. Pushed
+ * as the sheet opens, from a Feed row, it is the page the sheet opens on, with Close (ADR-0077).
  */
 function useFeedPage(feed: SubagentFeedPage | undefined): void {
   const sheet = useSheet();

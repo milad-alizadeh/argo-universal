@@ -12,14 +12,19 @@ import {
   navigationTitle,
   searchable,
 } from '@expo/ui/swift-ui/modifiers';
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { hasLiquidGlass } from '#kit/native-header';
 import { useNativeTheme } from '#kit/native-theme';
+import type { OnHeaderClaim } from '#kit/sheet-header-claim';
 import { SheetContent } from './sheet-content.ios';
 import { isDismissible } from './sheet-dismissible';
 import type { SheetProps, SheetScreenSearch } from './sheet-props';
 import { SheetScreenToolbar } from './sheet-screen-toolbar.ios';
-import type { SheetScreenEntry, SheetStack } from './sheet-screens';
+import {
+  type SheetScreenEntry,
+  type SheetStack,
+  useSheetOpened,
+} from './sheet-screens';
 import { sheetDetents } from './sheet-state';
 
 // A popover sizes to its pages, so they match their content at the popover's width.
@@ -27,6 +32,8 @@ type ScreensProps = SheetProps & { stack: SheetStack; popoverWidth?: number };
 
 // The sheet's pages: a NavigationStack that pushes with the system slide and titles each page inline.
 export function SheetScreens(props: ScreensProps): ReactElement {
+  useSheetOpened(props.stack);
+
   const [root, ...pushed] = props.stack.pages;
 
   if (!root) return <SingleScreen {...props} />;
@@ -92,17 +99,42 @@ function StackScreen(props: ScreenProps): ReactElement {
   );
 }
 
-const floatsHeader = ({ popoverWidth, page }: ScreenProps): boolean =>
+const canFloatHeader = ({ popoverWidth, page }: ScreenProps): boolean =>
   hasLiquidGlass && popoverWidth === undefined && !page.keepsHeaderInset;
 
+/*
+ * Content runs under the glass header only where it scrolls clear of it. The sheet's own scroller does; a page
+ * that scrolls itself keeps below the header unless a scroller at its top claims it (ADR-0078).
+ */
+interface ContentHeader {
+  underHeader: boolean;
+  onHeaderClaim?: OnHeaderClaim;
+}
+
+function useFloatsHeader(
+  props: ScreenProps,
+  contentScrolls: boolean | undefined,
+): ContentHeader {
+  const [claimed, setClaimed] = useState(false);
+
+  if (!canFloatHeader(props)) return { underHeader: false };
+
+  if (!contentScrolls) return { underHeader: true };
+
+  return { underHeader: claimed, onHeaderClaim: setClaimed };
+}
+
 function ScreenBody(props: ScreenProps): ReactElement {
+  const contentScrolls = props.page.contentScrolls ?? props.contentScrolls;
+  const header = useFloatsHeader(props, contentScrolls);
+
   return (
     <Group modifiers={useScreenModifiers(props.page)}>
       <SheetContent
         {...props}
-        contentScrolls={props.page.contentScrolls ?? props.contentScrolls}
+        {...header}
+        contentScrolls={contentScrolls}
         fill={!props.popoverWidth}
-        underHeader={floatsHeader(props)}
         width={props.popoverWidth}
       >
         {props.page.content}

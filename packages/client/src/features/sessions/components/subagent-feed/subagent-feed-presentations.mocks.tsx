@@ -58,7 +58,7 @@ const sheetProps = {
   onSelect: ignore,
 };
 
-// The phone Sheet: the Subagents list with the open Subagent's Feed pushed over it.
+// The phone Sheet opened on one Subagent's Feed, as a Feed row opens it.
 export function SubagentFeedSheet(props: SubagentFeedProps): React.JSX.Element {
   const { subagent, onBack } = props;
 

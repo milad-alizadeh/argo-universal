@@ -39,7 +39,7 @@ export function run(
     ReturnType<typeof stepBand>
   >((step) => stepBand(step.sim, input(over)), {
     sim: from,
-    frame: { heights: [], fills: [] },
+    frame: { heights: [], fills: [], strengths: [] },
   });
 }
 

@@ -15,7 +15,11 @@ import {
   useSlideEnd,
   type LeavingScreen,
 } from './sheet-screen-motion';
-import type { SheetScreenEntry, SheetStack } from './sheet-screens';
+import {
+  type SheetScreenEntry,
+  type SheetStack,
+  useSheetOpened,
+} from './sheet-screens';
 
 interface StackProps {
   hideRootTitle?: boolean;
@@ -29,6 +33,8 @@ interface StackProps {
 
 // The web's pages: a pushed page slides in from the trailing edge over the one below, and slides back out on Back.
 export function SheetScreenStack(props: StackProps): ReactElement {
+  useSheetOpened(props.stack);
+
   if (props.stack.pages.length === 0)
     return <SheetScreenContent {...props} insetTop={props.hideRootTitle} />;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cssColourOf, mixRgb, rgbOf } from './band-colour';
+import { cssColourOf, cssRgbOf, mixRgb, rgbOf } from './band-colour';
 
 // Colour strings are built here, not written out, as the theme hands them over.
 const fn = (name: string, ...channels: (number | string)[]): string =>
@@ -35,5 +35,9 @@ describe('writing a colour', () => {
       fn('rgba', 10, 21, 30, '0.500'),
     );
     expect(cssColourOf([1, 2, 3], 2)).toBe(fn('rgba', 1, 2, 3, '1.000'));
+  });
+
+  it('writes the rounded channels, opaque', () => {
+    expect(cssRgbOf([10.4, 20.6, 30])).toBe(fn('rgb', 10, 21, 30));
   });
 });

@@ -32,7 +32,9 @@ export function Chevron(props: ChevronProps): React.JSX.Element {
  * the glyph drawing shrinks the Mac's SF chevrons there (desktopChevronScale).
  */
 function ChevronGlyph(props: ChevronProps): React.JSX.Element {
-  if (Platform.OS === 'web') return <ChevronIcon {...props} />;
+  // The web draws in the icon's box; a full-size chevron, such as a phone title menu's, is the whole icon too.
+  if (Platform.OS === 'web' || props.fullSize)
+    return <ChevronIcon {...props} />;
 
   return <NativeChevron {...props} />;
 }

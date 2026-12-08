@@ -1,4 +1,5 @@
 import {
+  listedSessionFacts,
   matchesTaskSessions,
   type SessionInfo,
   SessionListInput,
@@ -151,7 +152,7 @@ function applyToPages(
     );
   }
 
-  if (outcome === 'placed')
+  if (outcome === 'placed' && !sameAsShown(data, session))
     client.setQueryData(query.queryKey, replaced(data, session));
 
   // Even for an older row, a pending page may answer from before the update.
@@ -175,6 +176,17 @@ function matchedOutcome(
   if (shown) return 'placed';
 
   return isLoaded(data, session) ? 'asks' : 'unaffected';
+}
+
+// An older Server sends each move of `updatedAt`; placing one would draw the whole list again for nothing.
+function sameAsShown(data: ListPages, session: SessionInfo): boolean {
+  const row = data.pages
+    .flatMap((page) => page.sessions)
+    .find((listed) => listed.sessionId === session.sessionId);
+
+  return (
+    row !== undefined && listedSessionFacts(row) === listedSessionFacts(session)
+  );
 }
 
 function replaced(data: ListPages, session: SessionInfo): ListPages {
