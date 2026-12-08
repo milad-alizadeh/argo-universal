@@ -1,4 +1,5 @@
 import { useSyncLayout } from '@legendapp/list/react-native';
+import { MarkdownWriting } from '@repo/kit/primitives/content/markdown';
 import { CollapsibleLayoutSyncContext } from '@repo/kit/primitives/layout/collapsible';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
@@ -11,6 +12,7 @@ import { FeedRowVisibility } from '../feed-row-visibility';
 import { type FeedEntry, entryKey } from './feed-entry';
 import { LiveHeaderRow } from './live-header-row';
 import { useGrowthGlide } from './use-growth-glide';
+import { useWrittenRow } from './use-written-row';
 
 export interface EntryDrawing {
   imageUrl: ImageUrl;
@@ -76,7 +78,9 @@ export const FeedRow = memo(function FeedRow(props: FeedRowProps) {
   const { entry, spaceBelow } = props;
   const layoutSync = useLayoutSync();
   const inset = useContext(FeedTrayInset) && feedTrayInsetClass;
-  const row = useGrowthGlide(entryKey(entry), props.streaming);
+  const key = entryKey(entry);
+  const written = useWrittenRow(key, props.streaming);
+  const row = useGrowthGlide(key, written.writing);
 
   return (
     <CollapsibleLayoutSyncContext.Provider value={layoutSync}>
@@ -87,7 +91,9 @@ export const FeedRow = memo(function FeedRow(props: FeedRowProps) {
       >
         {groupGap(props)}
         <FeedRowVisibility>
-          <EntryContent key={contentKey(entry)} {...props} />
+          <MarkdownWriting value={written.onWriting}>
+            <EntryContent key={contentKey(entry)} {...props} />
+          </MarkdownWriting>
         </FeedRowVisibility>
       </SessionColumn>
     </CollapsibleLayoutSyncContext.Provider>
