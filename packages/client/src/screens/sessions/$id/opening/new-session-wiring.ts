@@ -1,5 +1,5 @@
 import type { UsageLimitsRead } from '#features/agents';
-import type { ComposerConversation } from '#features/composer';
+import type { ComposerConversation, ComposerProps } from '#features/composer';
 import type { useSessionOptions, SessionCallouts } from '#features/sessions';
 import type { Navigate } from '#lib/product/navigation/navigation';
 import type { ReadySessionNewViewProps } from '../session-new-view';
@@ -25,6 +25,8 @@ export interface NewSessionWiring {
   sessionOpening: SessionOpening;
   // The voice button, or the pointer to a running call; absent where the App carries no audio.
   conversation: ComposerConversation | undefined;
+  // A Screen share running from this Device, so the page shows it and can stop it.
+  screenShare: ComposerProps['screenShare'];
   callout: SessionCallouts;
 }
 

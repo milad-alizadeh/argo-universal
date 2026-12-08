@@ -30,8 +30,11 @@ const rows = (layout: AttachLayout): [string, boolean][] =>
     Boolean(action.disabled),
   ]);
 
-const share = (sharing: boolean): AttachLayout['props']['screenShare'] => ({
+const share = (
+  sharing: boolean,
+): NonNullable<AttachLayout['props']['screenShare']> => ({
   sharing,
+  active: sharing,
   onStart: vi.fn<() => void>(),
   onStop: vi.fn<() => void>(),
 });
@@ -48,6 +51,15 @@ describe('attachMenuActions', () => {
       ['Stop sharing screen', false],
       [slashCommands, true],
       ['Goal', true],
+    ]);
+  });
+
+  it('offers no new share on a page with no Session yet', () => {
+    const elsewhere = { ...share(false), active: true, onStart: undefined };
+
+    expect(rows(layoutOf(false, { screenShare: elsewhere }))).toEqual([
+      ['Photos', false],
+      [slashCommands, true],
     ]);
   });
 

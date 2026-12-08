@@ -2,6 +2,7 @@ import { Button } from '@repo/kit/primitives/actions/button';
 import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { View } from 'react-native';
+import { calloutCardClass } from '#features/composer';
 
 export interface StoppedTurnCalloutProps {
   // Why the Turn stopped, in the Server's or the Agent's words.
@@ -10,9 +11,6 @@ export interface StoppedTurnCalloutProps {
 }
 
 const title = 'The Agent stopped early';
-
-const cardClass =
-  'mb-2 w-full flex-row items-center gap-3 rounded-2xl bg-card py-2 pr-2 pl-4 shadow-card ios:pr-4 wide:mb-0 wide:rounded-none wide:bg-transparent wide:p-3 wide:shadow-none';
 
 function StoppedTurnText({
   reason,
@@ -37,7 +35,7 @@ export function StoppedTurnCallout(
   props: StoppedTurnCalloutProps,
 ): React.JSX.Element {
   return (
-    <View role="alert" accessibilityLabel={title} className={cardClass}>
+    <View role="alert" accessibilityLabel={title} className={calloutCardClass}>
       <StoppedTurnText reason={props.reason} />
       <Button label="Retry" variant="text" onPress={props.onRetry} />
     </View>

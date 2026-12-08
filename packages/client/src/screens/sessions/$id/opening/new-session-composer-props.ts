@@ -10,12 +10,14 @@ type DraftProps = ReadyProps<
   | 'onDropFiles'
   | 'onSend'
   | 'conversation'
+  | 'screenShare'
 >;
 
 export const draftProps = ({
   attachmentDraft,
   sessionOpening,
   conversation,
+  screenShare,
 }: NewSessionWiring): DraftProps => ({
   draft: attachmentDraft.draft,
   onDraftChange: attachmentDraft.changeDraft,
@@ -25,6 +27,7 @@ export const draftProps = ({
   onDropFiles: (dropped) => void attachmentDraft.attachDroppedFiles(dropped),
   onSend: (sent) => void sessionOpening.sendFirstPrompt(sent),
   conversation,
+  screenShare,
 });
 
 const canOpen = ({

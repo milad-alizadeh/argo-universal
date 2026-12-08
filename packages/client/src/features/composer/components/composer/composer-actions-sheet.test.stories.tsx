@@ -5,7 +5,15 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 import { configuration } from '../composer-configuration/picker-story-fixtures';
 import { ComposerActionsSheet } from './composer-actions-sheet';
 
-function ComposerActions(): ReactElement {
+const actionsButton = 'Composer actions';
+
+const startShare = fn();
+
+function ComposerActions({
+  shareable = false,
+}: {
+  shareable?: boolean;
+}): ReactElement {
   const [permission, setPermission] = useState('auto');
 
   return (
@@ -17,6 +25,9 @@ function ComposerActions(): ReactElement {
         onAttachImages: fn(),
         onAttachCamera: fn(),
         onAttachFiles: fn(),
+        screenShare: shareable
+          ? { sharing: false, active: false, onStart: startShare, onStop: fn() }
+          : undefined,
         configuration: {
           ...configuration,
           configOptions: [
@@ -52,7 +63,7 @@ type Story = StoryObj<typeof meta>;
 export const PermissionShowsConfirmedValue: Story = {
   play: async ({ canvas, userEvent }) => {
     const body = within(document.body);
-    const open = canvas.getByRole('button', { name: 'Composer actions' });
+    const open = canvas.getByRole('button', { name: actionsButton });
 
     await userEvent.click(open);
     await userEvent.click(
@@ -72,13 +83,24 @@ export const PermissionShowsConfirmedValue: Story = {
 export const AttachmentActions: Story = {
   play: async ({ canvas, userEvent }) => {
     const body = within(document.body);
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Composer actions' }),
-    );
+    await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
     await expect(
       await body.findByRole('button', { name: 'Camera' }),
     ).toBeVisible();
     await expect(body.getByRole('button', { name: 'Add files' })).toBeVisible();
     await expect(body.getByRole('button', { name: 'Photos' })).toBeVisible();
+  },
+};
+
+// Where the Device can share its screen, the sheet offers it, and choosing it asks the system.
+export const ShareScreen: Story = {
+  args: { shareable: true },
+  play: async ({ canvas, userEvent }) => {
+    const body = within(document.body);
+    await userEvent.click(canvas.getByRole('button', { name: actionsButton }));
+    await userEvent.click(
+      await body.findByRole('button', { name: 'Share screen' }),
+    );
+    await waitFor(() => expect(startShare).toHaveBeenCalledOnce());
   },
 };

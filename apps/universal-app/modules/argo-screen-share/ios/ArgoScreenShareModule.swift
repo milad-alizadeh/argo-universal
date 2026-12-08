@@ -1,0 +1,77 @@
+import ExpoModulesCore
+import ScreenCaptureKit
+
+/*
+ * A Screen share from the iPhone (ADR-0064, proposed): iOS 27 and later only, through ScreenCaptureKit and the
+ * system's own picker. Below 27 it reports itself unavailable, and the App offers no share.
+ */
+public final class ArgoScreenShareModule: Module {
+  private var share: AnyObject?
+
+  public func definition() -> ModuleDefinition {
+    Name("ArgoScreenShare")
+
+    Events("onStopped")
+
+    // Whether this iOS has the picker at all. Whether the device allows a recording is asked on main, when the person starts one.
+    Function("isAvailable") { () -> Bool in
+      if #available(iOS 27.0, *) { return true }
+
+      return false
+    }
+
+    AsyncFunction("start") { (promise: Promise) in
+      guard #available(iOS 27.0, *) else {
+        promise.resolve(false)
+
+        return
+      }
+
+      let available = SCContentSharingPicker.shared.isAvailable
+
+      NSLog("ArgoScreenShare: picker available %@", available ? "yes" : "no")
+
+      guard available else {
+        promise.reject("E_SCREEN_SHARE_UNAVAILABLE", "Screen recording is not available on this device")
+
+        return
+      }
+
+      // The system has one picker, so a running share stops before the next one is asked for.
+      self.stopShare()
+
+      let next = ScreenShare(onStopped: { [weak self] in
+        self?.share = nil
+        self?.sendEvent("onStopped")
+      })
+
+      self.share = next
+      next.start { [weak self] allowed in
+        if !allowed, self?.share === next { self?.share = nil }
+
+        promise.resolve(allowed)
+      }
+    }.runOnQueue(.main)
+
+    AsyncFunction("frame") { () -> String? in
+      guard #available(iOS 27.0, *) else { return nil }
+
+      return (self.share as? ScreenShare)?.frame()
+    }
+
+    // A synchronous Function runs on the JavaScript thread, so the share's state is touched on main.
+    Function("stop") {
+      DispatchQueue.main.async { self.stopShare() }
+    }
+
+    OnDestroy {
+      self.stopShare()
+    }
+  }
+
+  private func stopShare() {
+    if #available(iOS 27.0, *) { (share as? ScreenShare)?.stop() }
+
+    share = nil
+  }
+}

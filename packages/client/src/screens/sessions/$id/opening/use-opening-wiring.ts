@@ -2,6 +2,7 @@ import { useUsageLimits } from '#features/agents';
 import { useAttachmentDraft } from '#features/composer';
 import { useConnectionState } from '#features/connection';
 import { useNewSessionConversation } from '#features/conversation';
+import { useComposerScreenShare } from '#features/screen-sight';
 import { useNavigate } from '#lib/product/navigation/navigation';
 import type { NewSessionWiring } from './new-session-wiring';
 import { type NewSessionData, useNewSessionData } from './use-new-session-data';
@@ -35,6 +36,7 @@ export function useOpeningWiring(
   return {
     ...base,
     conversation: useOpeningConversation(sessionOpening, conversationRequested),
+    screenShare: useComposerScreenShare(),
   };
 }
 

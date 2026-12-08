@@ -15,6 +15,7 @@ import { handleChartPreview } from './handle-chart-preview';
 import { handleExternalLinks } from './handle-external-links';
 import { pageEvents, sendToWindow } from './handle-page-inbox';
 import { handleScreenCapture } from './handle-screen-capture';
+import { handleScreenShare } from './handle-screen-share';
 import { launchMode } from './launch-mode';
 import { adoptLoginShellPath } from './login-path';
 import { answerAppPermissionRequests } from './microphone-permission';
@@ -185,6 +186,8 @@ const start = (): void => {
   answerAppPermissionRequests(session.defaultSession, windowOrigin);
   // The screen picture for screen sight, taken here and handed to the App's own page only.
   handleScreenCapture(windowOrigin);
+  // A Screen share through Apple's own picker, from the App's own page only.
+  handleScreenShare(windowOrigin);
 
   listenToServer();
   server.start();
