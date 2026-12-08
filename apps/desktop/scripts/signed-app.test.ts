@@ -13,7 +13,12 @@ const jit = { 'com.apple.security.cs.allow-jit': true };
 
 const listening = { ...jit, 'com.apple.security.device.audio-input': true };
 
-const app = { signature, entitlements: listening };
+const identified = {
+  'com.apple.application-identifier': '47PZ65GHW6.dev.argo.desktop',
+  'com.apple.developer.team-identifier': '47PZ65GHW6',
+};
+
+const app = { signature, entitlements: { ...listening, ...identified } };
 
 const helper = { signature, entitlements: listening };
 
@@ -29,14 +34,18 @@ const info = {
 };
 
 const problems = (facts: Partial<AppFacts>): string[] =>
-  signedAppProblems({ info, app, helper, renderer, ...facts });
+  signedAppProblems({ info, profile: true, app, helper, renderer, ...facts });
 
 const appSigned = (changed: string): Partial<AppFacts> => ({
   app: { ...app, signature: changed },
 });
 
 const notAsEntitled =
-  'The app is not entitled to exactly com.apple.security.cs.allow-jit, com.apple.security.device.audio-input.';
+  'The app is not entitled to exactly com.apple.security.cs.allow-jit, com.apple.security.device.audio-input, com.apple.application-identifier=47PZ65GHW6.dev.argo.desktop, com.apple.developer.team-identifier=47PZ65GHW6.';
+
+const entitled = (
+  entitlements: AppFacts['app']['entitlements'],
+): Partial<AppFacts> => ({ app: { ...app, entitlements } });
 
 describe('the check of the built Argo.app', () => {
   it('passes the app as it should be', () => {
@@ -91,31 +100,46 @@ describe('the check of the built Argo.app', () => {
     ],
     [
       'no microphone entitlement',
-      { app: { ...app, entitlements: jit } },
+      entitled({ ...jit, ...identified }),
       notAsEntitled,
     ],
     [
       'no JIT entitlement',
-      {
-        app: {
-          ...app,
-          entitlements: { 'com.apple.security.device.audio-input': true },
-        },
-      },
+      entitled({
+        'com.apple.security.device.audio-input': true,
+        ...identified,
+      }),
       notAsEntitled,
     ],
     [
       'an entitlement nobody decided on',
-      {
-        app: {
-          ...app,
-          entitlements: {
-            ...listening,
-            'com.apple.security.automation.apple-events': true,
-          },
-        },
-      },
+      entitled({
+        ...app.entitlements,
+        'com.apple.security.automation.apple-events': true,
+      }),
       notAsEntitled,
+    ],
+    // macOS then offers its activities without the team, and the iOS App shows nothing.
+    ['no identity entitlements', entitled(listening), notAsEntitled],
+    [
+      'another application identifier',
+      entitled({
+        ...app.entitlements,
+        'com.apple.application-identifier': '47PZ65GHW6.*',
+      }),
+      notAsEntitled,
+    ],
+    [
+      'no provisioning profile',
+      { profile: false },
+      'It carries no provisioning profile, without which macOS will not run its identity entitlements.',
+    ],
+    [
+      'a helper with an identity no profile covers',
+      {
+        helper: { ...helper, entitlements: { ...listening, ...identified } },
+      },
+      'The helper is not entitled to exactly com.apple.security.cs.allow-jit, com.apple.security.device.audio-input.',
     ],
     [
       'a helper that cannot listen',

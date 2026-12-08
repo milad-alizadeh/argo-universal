@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import {
   appleHandoffActivityType,
@@ -7,9 +7,9 @@ import {
   productName,
 } from '@repo/contracts/product-identity';
 import { z } from 'zod';
-import { appleTeam } from './signing-identity';
+import { appleTeam, bundleId } from './signing-identity';
 
-export const bundleId = 'dev.argo.desktop';
+export { bundleId };
 
 export const appFile = `${productName}.app`;
 
@@ -24,6 +24,12 @@ const rendererEntitlements = [jit];
 // And the microphone a Conversation listens through, for the app and its plain helper.
 export const appEntitlements = [jit, 'com.apple.security.device.audio-input'];
 
+// Who the app is, for the app alone: macOS offers its Apple Handoff activities under this team (ADR-0076).
+export const identityEntitlements = {
+  'com.apple.application-identifier': `${appleTeam}.${bundleId}`,
+  'com.apple.developer.team-identifier': appleTeam,
+};
+
 const Info = z.record(z.string(), z.json().optional());
 
 interface SignedCode {
@@ -34,6 +40,8 @@ interface SignedCode {
 
 export interface AppFacts {
   info: z.infer<typeof Info>;
+  // Whether a provisioning profile is embedded.
+  profile: boolean;
   app: SignedCode;
   helper: SignedCode;
   renderer: SignedCode;
@@ -55,27 +63,31 @@ const flags = /flags=0x[0-9a-f]+\(([^)]*)\)/;
 const hardened = (signature: string): boolean =>
   flags.exec(signature)?.[1]?.split(',').includes('runtime') ?? false;
 
+// An entitlement as the check names it: a granted one by its key, one with a value as `key=value`.
+const named = (entitlements: SignedCode['entitlements']): string[] =>
+  Object.entries(entitlements).flatMap(([key, value]) => {
+    if (value === false) return [];
+
+    return value === true ? [key] : [`${key}=${String(value)}`];
+  });
+
 // Hardened, and granted these entitlements and no others.
 function runtimeChecks(
   name: string,
   { signature, entitlements }: SignedCode,
   expected: readonly string[],
 ): Check[] {
-  const granted = Object.keys(entitlements).filter(
-    (key) => entitlements[key] === true,
-  );
-
   return [
     [hardened(signature), `${name} runs without the hardened runtime.`],
     [
-      granted.toSorted().join() === expected.toSorted().join(),
+      named(entitlements).toSorted().join() === expected.toSorted().join(),
       `${name} is not entitled to exactly ${expected.join(', ')}.`,
     ],
   ];
 }
 
 export function signedAppProblems(facts: AppFacts): string[] {
-  const { info, app, helper, renderer } = facts;
+  const { info, profile, app, helper, renderer } = facts;
   const signed = new Set(app.signature.split('\n'));
   const declared = Declared.parse(info);
 
@@ -103,7 +115,14 @@ export function signedAppProblems(facts: AppFacts): string[] {
       info.LSMinimumSystemVersion === minimumSystemVersion,
       `Its minimum system version is not ${minimumSystemVersion}.`,
     ],
-    ...runtimeChecks('The app', app, appEntitlements),
+    [
+      profile,
+      'It carries no provisioning profile, without which macOS will not run its identity entitlements.',
+    ],
+    ...runtimeChecks('The app', app, [
+      ...appEntitlements,
+      ...named(identityEntitlements),
+    ]),
     ...runtimeChecks('The helper', helper, appEntitlements),
     ...runtimeChecks('The Renderer helper', renderer, rendererEntitlements),
   ];
@@ -159,6 +178,7 @@ export function checkSignedApp(app: string): void {
 
   const problems = signedAppProblems({
     info: infoPlist(app),
+    profile: existsSync(path.join(app, 'Contents/embedded.provisionprofile')),
     app: signedCode(app),
     helper: helper(`${productName} Helper`),
     renderer: helper(`${productName} Helper (Renderer)`),

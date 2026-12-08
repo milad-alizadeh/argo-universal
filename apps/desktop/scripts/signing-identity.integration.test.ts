@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { keychainSigningIdentity } from './signing-identity';
+import { keychainSigningIdentities } from './signing-identity';
 
 let directory: string;
 
@@ -63,6 +63,6 @@ describe('the identity read from the keychain', () => {
         : `${listed(expired.hash, ' (CSSMERR_TP_CERT_EXPIRED)')}\n${valid}`;
     };
 
-    expect(keychainSigningIdentity(security)).toBe(current.hash);
+    expect(keychainSigningIdentities(security)).toEqual([current.hash]);
   });
 });

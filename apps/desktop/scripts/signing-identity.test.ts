@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type KeychainCertificate, signingIdentity } from './signing-identity';
+import { type KeychainCertificate, signingIdentities } from './signing-identity';
 
 const otherTeam = 'A'.repeat(40);
 
@@ -30,29 +30,29 @@ const certificates = [
 const missing =
   'No Apple Development signing identity for team 47PZ65GHW6 is in the keychain, so Argo.app was not built.';
 
-describe('the identity that signs Argo.app', () => {
-  it('is the Apple Development one whose certificate belongs to the team', () => {
-    expect(signingIdentity(listing, certificates)).toBe(argoTeam);
+describe('the identities that can sign Argo.app', () => {
+  it('are the Apple Development ones whose certificate belongs to the team', () => {
+    expect(signingIdentities(listing, certificates)).toEqual([argoTeam]);
   });
 
-  it('is the first listed when the keychain has several for the team', () => {
+  it('are all of them, as listed, when the keychain has several for the team', () => {
     const renewed = 'D'.repeat(40);
     const both = `${listing}\n  4) ${renewed} "Apple Development: Someone (YYYYYYYYYY)"`;
     const held = [...certificates, certificate(renewed, '47PZ65GHW6')];
 
-    expect(signingIdentity(both, held)).toBe(argoTeam);
+    expect(signingIdentities(both, held)).toEqual([argoTeam, renewed]);
   });
 
-  it('is refused plainly when the keychain has none for the team', () => {
-    expect(() => signingIdentity(listing, certificates.slice(0, 2))).toThrow(
+  it('are refused plainly when the keychain has none for the team', () => {
+    expect(() => signingIdentities(listing, certificates.slice(0, 2))).toThrow(
       missing,
     );
   });
 
   // A certificate without its private key, or an expired one, is not listed.
-  it('is never a certificate the keychain cannot sign with', () => {
+  it('never include a certificate the keychain cannot sign with', () => {
     expect(() =>
-      signingIdentity('     0 valid identities found', certificates),
+      signingIdentities('     0 valid identities found', certificates),
     ).toThrow(missing);
   });
 });
