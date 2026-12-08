@@ -29,6 +29,7 @@ const connection: Connection = {
   subscribe: () => noop,
   nextAttempt: () => Promise.resolve(),
   watch: noop,
+  background: noop,
   foreground: noop,
   retry: noop,
   refuse: noop,
