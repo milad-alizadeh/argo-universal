@@ -23,7 +23,7 @@ it('lists every Operation an Agent may run on its own line, and no App-only one'
 });
 
 it('names each param, marking the ones an Agent may leave out', () => {
-  expect(lineOf('session.rename')).toContain('(title, sessionId?)');
+  expect(lineOf('session.rename')).toContain('(title, sessionId?, server?)');
   expect(lineOf('session.new')).toMatch(
     /^- session\.new\(.*projectId\?.*agent\?.*prompt\?.*\)/,
   );

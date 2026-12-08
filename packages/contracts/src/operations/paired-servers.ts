@@ -9,6 +9,9 @@ export const ForwardedOperationId = z.enum([
   'session.prompt',
   'session.feed',
   'session.get',
+  'session.archive',
+  'session.unarchive',
+  'session.rename',
 ]);
 
 // The forwarded Operations that only read, so a dropped Connection may ask them again; the rest may already have run.
