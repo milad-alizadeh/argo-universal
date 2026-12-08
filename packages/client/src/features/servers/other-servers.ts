@@ -1,9 +1,4 @@
-import {
-  queryOptions,
-  type UseQueryOptions,
-  useQueries,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import {
   type ComponentType,
   createContext,
@@ -12,10 +7,9 @@ import {
   useContext,
   useMemo,
 } from 'react';
-import type { OpenConnection } from '#features/connection';
-import { serverKey } from '../../lib/product/server-key';
 import type { AppServer } from './app-server';
 import { ServerConnectionsContext } from './server-connections';
+import { type LinkId, linkIdQuery, readKeptServerId } from './server-link-id';
 import { ServersContext } from './servers-context';
 
 export interface ServerScopeProps {
@@ -63,8 +57,6 @@ export function useOtherServers(): readonly AppServer[] {
   );
 }
 
-type LinkId = { serverId: string };
-
 type LinkIdResult = { data?: LinkId };
 
 // The other Servers by the id each gives its Screen links, naming each by the App's own id for it.
@@ -80,27 +72,15 @@ const byLinkId = (
     }),
   );
 
-async function linkIdOf(
-  connections: ReadonlyMap<string, OpenConnection>,
-  serverId: string,
-): Promise<{ serverId: string }> {
-  const connection = connections.get(serverId);
+export function useReadServerId(): (serverHandle: string) => Promise<LinkId> {
+  const queryClient = useQueryClient();
+  const connections = useContext(ServerConnectionsContext);
 
-  if (!connection) throw new Error('The App no longer holds this Server');
-
-  return connection.client.navigation.server.query();
+  return useCallback(
+    (serverHandle) => readKeptServerId(queryClient, serverHandle, connections),
+    [queryClient, connections],
+  );
 }
-
-// A Server's id never changes, so each is asked once and kept.
-const linkIdQuery = (
-  server: AppServer,
-  connections: ReadonlyMap<string, OpenConnection>,
-): UseQueryOptions<LinkId> =>
-  queryOptions({
-    queryKey: serverKey(server.id, 'otherServerLinkId'),
-    queryFn: () => linkIdOf(connections, server.id),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
 
 // The id a Server the App holds gives its Screen links, by the App's own id for it, once it has answered.
 export function useServerIdOf(): (serverHandle: string) => string | undefined {
@@ -110,7 +90,7 @@ export function useServerIdOf(): (serverHandle: string) => string | undefined {
   const held = servers.filter(({ id }) => connections.has(id));
 
   const results = useQueries({
-    queries: held.map((server) => linkIdQuery(server, connections)),
+    queries: held.map(({ id }) => linkIdQuery(id, connections)),
   });
 
   return (serverHandle) =>
@@ -135,7 +115,7 @@ export function useOtherServersByLinkId(): OtherServerLinks {
   const queryClient = useQueryClient();
 
   const queries = useMemo(
-    () => others.map((server) => linkIdQuery(server, connections)),
+    () => others.map(({ id }) => linkIdQuery(id, connections)),
     [others, connections],
   );
 

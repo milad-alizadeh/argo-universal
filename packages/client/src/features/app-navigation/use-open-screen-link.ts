@@ -8,6 +8,7 @@ import {
   type OtherServerLinks,
   useLookAtForNavigation,
   useOtherServersByLinkId,
+  useReadServerId,
 } from '#features/servers';
 import { useNavigate } from '#lib/product/navigation/navigation';
 import { useServerScope } from '#lib/product/server-scope';
@@ -31,6 +32,7 @@ type Queries = {
   client: ReturnType<typeof useQueryClient>;
   trpc: ReturnType<typeof useTRPC>;
   learnOtherServers: OtherServerLinks['learn'];
+  readServerId: ReturnType<typeof useReadServerId>;
 };
 
 // A function that stays the same while it always calls the latest `navigate`.
@@ -53,6 +55,20 @@ async function serverFacts({
 }: Queries): Promise<ServerFacts> {
   const [server, otherServers] = await Promise.all([
     client.fetchQuery(trpc.navigation.server.queryOptions()),
+    learnOtherServers(),
+  ]);
+
+  return { serverId: server.serverId, serverHandle, otherServers };
+}
+
+// A place arrives as the App returns, so it asks for the Server's id only if none is kept.
+async function placeFacts({
+  readServerId,
+  learnOtherServers,
+  serverHandle,
+}: Queries): Promise<ServerFacts> {
+  const [server, otherServers] = await Promise.all([
+    readServerId(serverHandle),
     learnOtherServers(),
   ]);
 
@@ -98,15 +114,24 @@ function useOpenHandedOver<Handed>(
   const trpc = useTRPC();
   const moves = useMoves(useStableNavigate());
   const learnOtherServers = useOtherServersByLinkId().learn;
+  const readServerId = useReadServerId();
 
   return useCallback(
     (handed) =>
       openHanded(
         handed,
-        { client, trpc, learnOtherServers, serverHandle },
+        { client, trpc, learnOtherServers, readServerId, serverHandle },
         moves,
       ),
-    [openHanded, client, trpc, learnOtherServers, moves, serverHandle],
+    [
+      openHanded,
+      client,
+      trpc,
+      learnOtherServers,
+      readServerId,
+      moves,
+      serverHandle,
+    ],
   );
 }
 
@@ -129,7 +154,7 @@ const openPlace = (
   queries: Queries,
   moves: Moves,
 ): Promise<void> =>
-  openContinuedPlace(userInfo, () => serverFacts(queries), moves);
+  openContinuedPlace(userInfo, () => placeFacts(queries), moves);
 
 export const useOpenAppleHandoffPlace = (): ((
   userInfo: AppleHandoffUserInfo,
