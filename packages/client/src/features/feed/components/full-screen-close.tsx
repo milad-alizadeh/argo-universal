@@ -10,8 +10,8 @@ const closeButtonGap = 8;
 const closeButtonSize = 46;
 
 /*
- * How far down the screen the close button reaches, with a gap under it. A native video view takes every touch over
- * it, the close button's included, so a player starts below this.
+ * How far down the screen the close button reaches, with a gap under it.
+ * The Android video surface starts below this band.
  */
 export function useCloseBandHeight(): number {
   return useSafeAreaInsets().top + closeButtonGap * 2 + closeButtonSize;
@@ -25,7 +25,7 @@ export function FullScreenClose(props: {
 
   return (
     <View
-      className="absolute right-4"
+      className="absolute right-4 z-10"
       style={{ top: insets.top + closeButtonGap }}
     >
       <IconButton

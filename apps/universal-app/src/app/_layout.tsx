@@ -13,7 +13,7 @@ import {
   useRestoredThemeChoice,
 } from '@repo/client';
 import '../../global.css';
-import { registerDevMenuItems } from 'expo-dev-client';
+import { registerDevMenuItems, setToolsButtonVisible } from 'expo-dev-client';
 import { router, useUnstableGlobalHref } from 'expo-router';
 import { ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
@@ -43,6 +43,9 @@ export {
 
 // The dev menu exists only in native development builds; on web it throws.
 if (__DEV__ && Platform.OS !== 'web') {
+  // Expo draws its iOS shortcut in a window above the app, including modals.
+  if (Platform.OS === 'ios') setToolsButtonVisible(false);
+
   void registerDevMenuItems([
     {
       name: 'Open Storybook',

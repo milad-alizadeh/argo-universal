@@ -2,7 +2,7 @@ import { Spinner } from '@repo/kit/primitives/status/spinner';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import type * as React from 'react';
 import { lazy, Suspense } from 'react';
-import { Modal, View } from 'react-native';
+import { Modal, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FullScreenClose, useCloseBandHeight } from '../full-screen-close';
 import { HostedPlayerBoundary } from './hosted-player-boundary';
@@ -86,8 +86,7 @@ function FilePlayer({
   name: string;
 }): React.JSX.Element {
   const player = useVideoPlayer(uri, (created) => created.play());
-  // Below the close button, which the native view would otherwise take the touches of.
-  const top = useCloseBandHeight();
+  const closeBand = useCloseBandHeight();
 
   return (
     <VideoView
@@ -96,7 +95,9 @@ function FilePlayer({
       allowsPictureInPicture
       contentFit="contain"
       accessibilityLabel={name}
-      style={{ flex: 1, marginTop: top }}
+      // AVKit positions its top controls inside the safe area. Giving it the
+      // whole screen puts them beside Close. Android keeps a separate band.
+      style={{ flex: 1, marginTop: Platform.OS === 'ios' ? 0 : closeBand }}
     />
   );
 }

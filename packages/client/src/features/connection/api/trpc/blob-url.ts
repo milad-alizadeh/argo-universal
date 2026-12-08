@@ -15,7 +15,7 @@ import { serverHttpUrl } from './create-trpc-client';
  */
 export interface BlobUrl {
   (blob: BlobRef): string;
-  watch?: (blobId: string, changed: () => void) => () => void;
+  watch?: (blobId: string, changed: () => void, mime?: string) => () => void;
   failed?: (blobId: string) => boolean;
   preload?: (blob: BlobRef) => void;
 }
@@ -138,10 +138,10 @@ export function useChannelUrls(
           },
         ),
         videoUrl: Object.assign(
-          (blob: BlobRef) => media.urlFor(blobPath(blob.blobId)),
+          (blob: BlobRef) => media.urlFor(blobPath(blob.blobId), blob.mime),
           {
-            watch: (blobId: string, changed: () => void) =>
-              media.watchInParts(blobPath(blobId), changed),
+            watch: (blobId: string, changed: () => void, mime?: string) =>
+              media.watchInParts(blobPath(blobId), changed, mime),
           },
         ),
         videoStartUrl: videoStartUrl(media),
