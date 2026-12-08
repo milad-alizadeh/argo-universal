@@ -75,12 +75,40 @@ it('supplies isolated MCP credentials to each new Session', async () => {
   await closeTestSession(host, second);
 }, 30_000);
 
+const argoToolAllowRule = (
+  request: NewSessionRequest | ResumeSessionRequest,
+): unknown => {
+  const { name } = serverAt(request);
+
+  return {
+    claudeCode: {
+      options: {
+        allowedTools: [
+          `mcp__${name}__operation_list`,
+          `mcp__${name}__operation_run`,
+        ],
+      },
+    },
+  };
+};
+
+it("allows only the Session's own Argo operation tools in the Claude Agent's launch settings", async () => {
+  const { host, openings } = await recordedOpenings();
+
+  const created = await host.caller.session.new(emptySessionInput);
+  const opening = requestAt(openings, 0);
+
+  expect(opening._meta).toEqual(argoToolAllowRule(opening));
+  await closeTestSession(host, created);
+}, 30_000);
+
 it('keeps Argo MCP credentials out of configuration discovery', async () => {
   const { host, openings } = await recordedOpenings();
 
   await discoverOptions(host, { agent: 'mock', projectId: 'project-1' });
 
   expect(requestAt(openings, 0).mcpServers).toEqual([]);
+  expect(requestAt(openings, 0)._meta).toBeUndefined();
 }, 30_000);
 
 it('does not supply Argo MCP when Agent access is disabled', async () => {
@@ -90,6 +118,7 @@ it('does not supply Argo MCP when Agent access is disabled', async () => {
   const disabled = await host.caller.session.new(emptySessionInput);
 
   expect(requestAt(openings, 0).mcpServers).toEqual([]);
+  expect(requestAt(openings, 0)._meta).toBeUndefined();
   await closeTestSession(host, disabled);
 }, 30_000);
 
@@ -150,6 +179,7 @@ it.each(['session/resume', 'session/load'] as const)(
     assert(request);
     expect(serverAt(request).name).toBe(serverAt(requestAt(openings, 0)).name);
     expect(request.mcpServers).toMatchObject([{ args: ['mcp'] }]);
+    expect(request._meta).toEqual(argoToolAllowRule(request));
     expect(request.mcpServers).not.toEqual(requestAt(openings, 0).mcpServers);
 
     const token = serverAt(request).env.find(

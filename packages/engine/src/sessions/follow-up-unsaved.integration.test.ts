@@ -69,7 +69,9 @@ it('discards the background prediction session when the Agent supports it', asyn
   );
 
   const [main, background] = opened;
-  expect(main?._meta).toBeUndefined();
+  expect(main?._meta).not.toMatchObject({
+    claudeCode: { options: { persistSession: false } },
+  });
   expect(background?._meta).toEqual({
     claudeCode: { options: { persistSession: false } },
   });

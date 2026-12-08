@@ -46,6 +46,26 @@ it('asks despite bypass mode and an auto-allow Plugin, then changes Agent access
   });
 }, 30_000);
 
+it("asks before an ask Operation although the Session's Claude launch settings allow Argo's operation tools", async () => {
+  const journey = await permissionJourney();
+  const [opening] = journey.openings;
+  expect(opening?._meta).toMatchObject({
+    claudeCode: {
+      options: {
+        allowedTools: expect.arrayContaining([
+          expect.stringMatching(/^mcp__argo-[0-9a-f]+__operation_run$/),
+        ]),
+      },
+    },
+  });
+  const { request } = await askAccessChange(journey);
+  expect(request).toMatchObject({ operation: { id: changeAgentAccess.id } });
+  await answerPermission(journey, request, 'reject_once');
+  expect(await journey.host.caller.agent.getAccess()).toEqual({
+    enabled: true,
+  });
+}, 30_000);
+
 it('denies with the exact refusal and records it without changing Agent access', async () => {
   const journey = await permissionJourney();
   const { request, outcome } = await askAccessChange(journey);
