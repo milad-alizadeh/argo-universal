@@ -3,7 +3,10 @@ import { installationPath } from './files';
 
 export const executableMode = 0o755;
 
-export const extractedLimit = 536_870_912;
+// 1 GiB. Cursor's Agent ships its own Node runtime and two single-executable
+// builds, so its 2026.12.04 archives extract to as much as 605 MiB; the cap
+// leaves room for that to grow while still stopping a decompression bomb.
+export const extractedLimit = 1_073_741_824;
 
 const entryLimit = 10_000;
 
