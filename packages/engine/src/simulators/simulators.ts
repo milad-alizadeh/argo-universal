@@ -200,6 +200,18 @@ export class Simulators {
     return this.act(checkout, actor, (link) => link.type(text));
   }
 
+  // One input from an actor: an Agent's is refused while a person holds input, and a person's takes it.
+  public act(
+    checkout: RunCheckout,
+    actor: SimulatorControl,
+    send: (link: DeviceConnection) => Promise<void>,
+  ): Promise<SimulatorInputResult> {
+    const state = this.stateOf(checkout);
+    const takeInput = (): void => this.setControl(checkout, 'person');
+
+    return sendInput({ state, actor, takeInput }, send);
+  }
+
   // Video for one viewer, from a keyframe. It ends when the link does; the viewer asks again once the preview is live.
   public frames(
     checkout: RunCheckout,
@@ -257,17 +269,6 @@ export class Simulators {
     if (!keepConnection) stopWatchingLink(state);
 
     return state.generation;
-  }
-
-  private act(
-    checkout: RunCheckout,
-    actor: SimulatorControl,
-    send: (link: DeviceConnection) => Promise<void>,
-  ): Promise<SimulatorInputResult> {
-    const state = this.stateOf(checkout);
-    const takeInput = (): void => this.setControl(checkout, 'person');
-
-    return sendInput({ state, actor, takeInput }, send);
   }
 
   private async open(

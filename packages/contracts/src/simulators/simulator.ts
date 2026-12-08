@@ -199,6 +199,19 @@ export const SimulatorTapParams = z.strictObject({
 
 export type SimulatorTapParams = z.infer<typeof SimulatorTapParams>;
 
+// A finger's live path: it goes down, moves any number of times and goes up, each sent as it happens.
+export const SimulatorTouchPhase = z.enum(['down', 'move', 'up']);
+
+export type SimulatorTouchPhase = z.infer<typeof SimulatorTouchPhase>;
+
+export const SimulatorTouchParams = z.strictObject({
+  sessionId,
+  phase: SimulatorTouchPhase,
+  ...point.shape,
+});
+
+export type SimulatorTouchParams = z.infer<typeof SimulatorTouchParams>;
+
 const shortestSwipeMs = 50;
 
 const longestSwipeMs = 2_000;

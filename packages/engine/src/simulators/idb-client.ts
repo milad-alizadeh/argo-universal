@@ -44,10 +44,19 @@ export interface IdbClient {
   // Points on the screen, not fractions.
   tap: (point: DevicePoint) => Promise<void>;
   swipe: (from: DevicePoint, to: DevicePoint, seconds: number) => Promise<void>;
+  // Puts one finger down and keeps its HID stream open, so each move reaches the device as it is made.
+  touchDown: (point: DevicePoint) => HeldTouch;
   // Types text on the device's keyboard.
   type: (text: string) => Promise<void>;
   video: (signal: AbortSignal) => AsyncGenerator<DeviceFrame>;
   close: () => void;
+}
+
+// A finger on the screen. The companion runs each event as it reads it, and a press down at a new point moves the finger.
+export interface HeldTouch {
+  move: (point: DevicePoint) => void;
+  // Lifts the finger and settles once the device has taken the whole path.
+  up: (point: DevicePoint) => Promise<void>;
 }
 
 type Touch = { touch: { point: DevicePoint } };
@@ -155,6 +164,35 @@ function sendEvents(service: Service, events: HidEvent[]): Promise<void> {
 
     stream.end();
   });
+}
+
+function holdTouch(service: Service, point: DevicePoint): HeldTouch {
+  let lifted = false;
+  let stream: Writing<HidEvent> | undefined;
+
+  const sent = new Promise<void>((resolve, reject) => {
+    stream = service.hid((error) => (error ? reject(error) : resolve()));
+  });
+
+  // A stream the companion fails is reported when the finger lifts, never as an unhandled rejection.
+  sent.catch(() => {});
+
+  stream?.write(press(point, 'DOWN'));
+
+  return {
+    move: (to) => {
+      if (!lifted) stream?.write(press(to, 'DOWN'));
+    },
+    up: (to) => {
+      if (!lifted) {
+        lifted = true;
+        stream?.write(press(to, 'UP'));
+        stream?.end();
+      }
+
+      return sent;
+    },
+  };
 }
 
 const describeScreen = (service: Service): Promise<ScreenDimensions> =>
@@ -271,6 +309,7 @@ export function connectIdb(address: string): IdbClient {
       sendEvents(service, [
         { swipe: { start, end, delta: swipeDelta, duration } },
       ]),
+    touchDown: (point) => holdTouch(service, point),
     type: (text) => sendEvents(service, keyEvents(text)),
     video: (signal) => videoOf(service, signal),
     close: () => service.close(),

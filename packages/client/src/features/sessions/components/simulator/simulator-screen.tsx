@@ -14,6 +14,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { LiveFinger } from './live-finger';
 import { decoderPage, frameScript } from './native-decoder-page';
 import {
   SimulatorPictureFillContext,
@@ -21,11 +22,9 @@ import {
 } from './simulator-picture-fill';
 import type {
   ScreenPoint,
+  ScreenTouch,
   SimulatorScreenProps,
 } from './simulator-screen-props';
-import { gestureOf } from './touch-gesture';
-
-type Press = { from: ScreenPoint; at: number };
 
 type Size = { width: number; height: number };
 
@@ -92,58 +91,51 @@ function useDecodedFrames(
   };
 }
 
-// A press and release over the picture, as fractions of its box.
-function usePress(
+// A finger over the picture, as fractions of its box, sent to the device live as it goes down, moves and lifts.
+function useFinger(
   fitted: Size,
-  { onTap, onSwipe }: Pick<SimulatorScreenProps, 'onTap' | 'onSwipe'>,
+  onTouch: SimulatorScreenProps['onTouch'],
 ): Pick<
   React.ComponentProps<typeof View>,
-  'onStartShouldSetResponder' | 'onResponderGrant' | 'onResponderRelease'
+  | 'onStartShouldSetResponder'
+  | 'onResponderGrant'
+  | 'onResponderMove'
+  | 'onResponderRelease'
+  | 'onResponderTerminate'
 > {
-  const press = useRef<Press>(null);
+  const finger = useRef(new LiveFinger()).current;
 
   const pointOf = (event: GestureResponderEvent): ScreenPoint => ({
     x: clamp(event.nativeEvent.locationX / fitted.width),
     y: clamp(event.nativeEvent.locationY / fitted.height),
   });
 
+  const send = (touch: ScreenTouch | undefined): void => {
+    if (touch) onTouch(touch);
+  };
+
   return {
     onStartShouldSetResponder: () => true,
-    onResponderGrant: (event) => {
-      press.current = { from: pointOf(event), at: event.nativeEvent.timestamp };
-    },
-    onResponderRelease: (event) => {
-      const start = press.current;
-      press.current = null;
-
-      if (!start) return;
-
-      const gesture = gestureOf(
-        start.from,
-        pointOf(event),
-        event.nativeEvent.timestamp - start.at,
-      );
-
-      if (gesture.kind === 'tap') onTap(gesture.at);
-      else onSwipe(gesture.from, gesture.to, gesture.durationMs);
-    },
+    onResponderGrant: (event) => send(finger.press(pointOf(event))),
+    onResponderMove: (event) => send(finger.move(pointOf(event))),
+    onResponderRelease: (event) => send(finger.release(pointOf(event))),
+    onResponderTerminate: () => send(finger.cancel()),
   };
 }
 
 /*
  * The phone's live picture: a web view decodes the device's H264 into a canvas (ADR-0070 has no native decoder), laid out
- * at the device's own ratio, centred in the space it has or as wide as it from its top (`SimulatorPictureFillContext`). A press and release over it become a tap or one swipe.
+ * at the device's own ratio, centred in the space it has or as wide as it from its top (`SimulatorPictureFillContext`). A finger over it moves on the device live.
  */
 export function SimulatorScreen({
   listen,
-  onTap,
-  onSwipe,
+  onTouch,
 }: SimulatorScreenProps): ReactElement {
   const [room, setRoom] = useState<Size>();
   const { web, device, loaded, lost } = useDecodedFrames(listen);
   const fill = use(SimulatorPictureFillContext);
   const fitted = fit(room, device, fill);
-  const press = usePress(fitted, { onTap, onSwipe });
+  const finger = useFinger(fitted, onTouch);
 
   const source = useMemo(
     () => ({ html: decoderPage(), baseUrl: secureOrigin }),
@@ -158,7 +150,7 @@ export function SimulatorScreen({
       )}
       onLayout={(event: LayoutChangeEvent) => setRoom(event.nativeEvent.layout)}
     >
-      <View accessibilityLabel="Simulator screen" style={fitted} {...press}>
+      <View accessibilityLabel="Simulator screen" style={fitted} {...finger}>
         <WebView
           ref={web}
           source={source}

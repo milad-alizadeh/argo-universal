@@ -15,19 +15,23 @@ type SimulatorSources = {
   simulators: Simulators;
 };
 
-// Taps and swipes as one actor makes them. An Agent's are refused while a person holds input; a person's take it.
+// Taps, swipes and live touches as one actor makes them. An Agent's are refused while a person holds input; a person's take it.
 export function createSimulatorInput(
   { runs, simulators }: SimulatorSources,
   actor: SimulatorControl,
 ): Pick<
   SimulatorImplementations,
-  'simulator.tap' | 'simulator.swipe' | 'simulator.type'
+  'simulator.tap' | 'simulator.swipe' | 'simulator.touch' | 'simulator.type'
 > {
   return {
     'simulator.tap': ({ sessionId, x, y }) =>
       simulators.tap(runs.sessions.checkout(sessionId), { x, y }, actor),
     'simulator.swipe': ({ sessionId, ...swipe }) =>
       simulators.swipe(runs.sessions.checkout(sessionId), swipe, actor),
+    'simulator.touch': ({ sessionId, phase, x, y }) =>
+      simulators.act(runs.sessions.checkout(sessionId), actor, (link) =>
+        link.touch(phase, { x, y }),
+      ),
     'simulator.type': ({ sessionId, text }) =>
       simulators.type(runs.sessions.checkout(sessionId), text, actor),
   };

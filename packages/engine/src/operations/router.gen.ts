@@ -1328,6 +1328,18 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      touch: authenticatedAppProcedure
+        .input(operations['simulator.touch'].params)
+        .output(operations['simulator.touch'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.touch',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
       type: authenticatedAppProcedure
         .input(operations['simulator.type'].params)
         .output(operations['simulator.type'].result)
