@@ -2,16 +2,28 @@ import type { SessionNewInput } from '@repo/contracts';
 import {
   type EmptySessionPorts,
   promptShowTimeoutMs,
+  startingSlowlyMs,
 } from './empty-session-types';
 
-// Choosing the reader's options; then the first prompt goes, the Feed shows it, and the Session page takes over, unless the reader left once the Session existed.
-type Phase = 'choosing' | 'sending' | 'showing' | 'handedOff' | 'left';
+/*
+ * Choosing the reader's options; then the first prompt goes, the Feed shows it, and the Session page takes over, unless the reader left once the Session existed.
+ * A reader who stops waiting on a slow start leaves it `stopped` until the Server answers: Send opens nothing while that Session may still start with the prompt.
+ */
+type Phase =
+  | 'choosing'
+  | 'sending'
+  | 'stopped'
+  | 'showing'
+  | 'handedOff'
+  | 'left';
 
 export interface HandOffHost {
   ports: () => EmptySessionPorts;
   emit: () => void;
   // The prompt went nowhere: it goes back to the Composer.
   failed: (cause: unknown) => void;
+  // The reader stopped waiting: the prompt goes back to the Composer.
+  stoppedWaiting: () => void;
 }
 
 // Starts a Conversation in the Session once it exists.
@@ -26,6 +38,8 @@ export class FirstPromptHandOff {
   // A screen that was left hands nothing on: the Session page that took its place keeps its own Session.
   private stopped = false;
   private showTimer: ReturnType<typeof setTimeout> | undefined;
+  private slowTimer: ReturnType<typeof setTimeout> | undefined;
+  private slow = false;
 
   public constructor(private readonly host: HandOffHost) {}
 
@@ -37,9 +51,15 @@ export class FirstPromptHandOff {
     return this.promptedId;
   }
 
+  // Send has waited past `startingSlowlyMs` and the Server has not answered.
+  public get startingSlowly(): boolean {
+    return this.slow;
+  }
+
   // The Server creates the selected checkout and Session, applies options and sends.
   public create(input: SessionNewInput, call?: CallStart): void {
     this.current = 'sending';
+    this.slowTimer = setTimeout(() => this.startsSlowly(), startingSlowlyMs);
     this.host.emit();
 
     this.host
@@ -53,6 +73,14 @@ export class FirstPromptHandOff {
 
   // A Session opened for a call has no prompt to wait for: the page goes to it at once, and the call starts there.
   private created(sessionId: string, call: CallStart | undefined): void {
+    this.settled();
+
+    if (this.current === 'stopped') {
+      this.startedAfterStop();
+
+      return;
+    }
+
     this.promptedId = sessionId;
 
     if (call) this.promptShown = true;
@@ -71,14 +99,50 @@ export class FirstPromptHandOff {
     this.stopped = false;
   }
 
+  // The reader stops waiting on a start the Server has not answered: the prompt goes back, and Send waits for that answer.
+  public stopWaiting(): void {
+    if (this.current !== 'sending') return;
+    this.settled();
+    this.current = 'stopped';
+    this.host.stoppedWaiting();
+  }
+
   public stop(): void {
     this.stopped = true;
     clearTimeout(this.showTimer);
+    clearTimeout(this.slowTimer);
 
     if (this.current === 'showing') this.leave();
   }
 
+  private startsSlowly(): void {
+    this.slow = true;
+    this.host.emit();
+  }
+
+  private settled(): void {
+    clearTimeout(this.slowTimer);
+    this.slow = false;
+  }
+
+  // The Session the reader stopped waiting for started with the prompt: it stays on the Server, and Composer forgets the sent draft so it is not sent twice.
+  private startedAfterStop(): void {
+    this.current = 'choosing';
+    this.host.ports().forgetSentDraft();
+    this.host.emit();
+  }
+
   private failed(cause: unknown): void {
+    this.settled();
+
+    // The reader stopped waiting and has the prompt back already.
+    if (this.current === 'stopped') {
+      this.current = 'choosing';
+      this.host.emit();
+
+      return;
+    }
+
     this.current = 'choosing';
     this.promptedId = undefined;
     this.promptShown = false;
@@ -116,9 +180,17 @@ export class FirstPromptHandOff {
     const sessionId = this.handOffId();
 
     if (sessionId === undefined) return;
+
+    // New Session's page is gone, so no page took the Session: it stays on the Server, as if the reader had left.
+    if (!this.host.ports().handOff(sessionId)) {
+      this.leave();
+      this.host.emit();
+
+      return;
+    }
+
     this.current = 'handedOff';
     this.host.ports().clearDraft();
-    this.host.ports().handOff(sessionId);
     this.host.emit();
   }
 

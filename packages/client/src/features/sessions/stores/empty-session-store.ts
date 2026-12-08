@@ -32,6 +32,10 @@ export class EmptySessionStore {
       this.fail(cause);
       this.emit();
     },
+    stoppedWaiting: (): void => {
+      this.pending = undefined;
+      this.emit();
+    },
   });
   private input: SessionNewInput | undefined;
   private choiceKey: string | undefined;
@@ -93,6 +97,11 @@ export class EmptySessionStore {
     this.createAgain(cause);
   }
 
+  // Stop waiting on a slow start: the prompt goes back to the Composer, and Send opens nothing until the Server answers the first.
+  public stopWaiting(): void {
+    this.handOff.stopWaiting();
+  }
+
   public feedShowsPrompt(): void {
     this.handOff.feedShowsPrompt();
   }
@@ -138,8 +147,9 @@ export class EmptySessionStore {
       pendingPrompt: this.pending !== undefined,
       openSessionId: this.handOff.sessionId,
       opening: this.handOff.phase === 'sending',
+      startingSlowly: this.handOff.startingSlowly,
       handedOff: this.handOff.phase === 'handedOff',
-      canOpen: this.input !== undefined,
+      canOpen: this.input !== undefined && this.handOff.phase !== 'stopped',
     };
   }
 

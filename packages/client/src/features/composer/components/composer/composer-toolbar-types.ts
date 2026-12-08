@@ -41,6 +41,7 @@ export type SendLayout = Pick<
     ComposerProps,
     | 'disabled'
     | 'onStop'
+    | 'onStopSending'
     | 'queueWhileRunning'
     | 'configuration'
     | 'queueEdit'

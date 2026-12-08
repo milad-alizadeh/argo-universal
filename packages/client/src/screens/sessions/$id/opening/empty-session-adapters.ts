@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { useConnection, useTRPC, useTRPCClient } from '#features/connection';
 import type { EmptySessionPorts } from '#features/sessions';
+import { useHandOffInPlace } from '#lib/product/navigation/use-hand-off-in-place';
 import { useServerScope } from '#lib/product/server-scope';
 
 export type EmptySessionDraftPorts = Pick<
@@ -29,6 +29,7 @@ export function useEmptySessionPorts({
   const { id: server } = useServerScope();
   const queryClient = useQueryClient();
   const projects = useTRPC().project.list.queryFilter();
+  const handOffInPlace = useHandOffInPlace();
 
   return {
     // A sent New Session remembers its Checkout choice on the Project, so the kept Project list is refetched.
@@ -38,9 +39,9 @@ export function useEmptySessionPorts({
 
       return opened;
     },
-    // The shown New Session becomes the Session by its params alone: the same screen, no new page, and its Project and draft left behind.
+    // This New Session page becomes the Session by its params alone, wherever focus has gone: the same screen, no new page, and its Project and draft left behind.
     handOff: (id) =>
-      router.setParams({ id, server, projectId: undefined, draft: undefined }),
+      handOffInPlace({ id, server, projectId: undefined, draft: undefined }),
     clearDraft: useCurrentDraftClear(clearDraft),
     forgetSentDraft,
     connectionState: useConnection().state,

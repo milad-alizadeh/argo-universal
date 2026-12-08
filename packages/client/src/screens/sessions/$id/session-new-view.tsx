@@ -63,6 +63,8 @@ export interface ReadySessionNewViewProps {
   opening: boolean;
   // The sent first prompt and Working, drawn in the Feed while the Session opens.
   starting?: StartingFeed;
+  // Offered once the start runs long: Stop gives the prompt back to the Composer.
+  onStopWaiting?: () => void;
   /*
    * Why the chosen Agent can't start a Session, and how to set it up.
    * An attachment that couldn't be selected or uploaded.

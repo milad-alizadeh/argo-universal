@@ -102,6 +102,8 @@ export interface ComposerProps {
   onSend: (draft: ComposerDraft) => void;
   onSteer?: (draft: ComposerDraft) => void;
   onStop?: () => void;
+  // A sent draft waits on a start that runs long: the one button is Stop, which stops waiting, even while the Composer stands still.
+  onStopSending?: () => void;
   configuration?: ComposerConfigurationProps;
   status?: ComposerStatusProps;
   placeholder?: string;
