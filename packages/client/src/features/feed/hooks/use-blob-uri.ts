@@ -30,7 +30,9 @@ export function useBlobRefSource(
   return useSyncExternalStore(
     subscribe,
     blob
-      ? () => loadImage(blob) || (loadImage.failed?.(blob.blobId) ? null : '')
+      ? () =>
+          loadImage(blob) ||
+          (loadImage.failed?.(blob.blobId, blob.mime) ? null : '')
       : nothing,
   );
 }

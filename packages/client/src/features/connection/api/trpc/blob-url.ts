@@ -16,7 +16,7 @@ import { serverHttpUrl } from './create-trpc-client';
 export interface BlobUrl {
   (blob: BlobRef): string;
   watch?: (blobId: string, changed: () => void, mime?: string) => () => void;
-  failed?: (blobId: string) => boolean;
+  failed?: (blobId: string, mime?: string) => boolean;
   preload?: (blob: BlobRef) => void;
 }
 
@@ -63,15 +63,20 @@ export function useBlobRead(): BlobRead {
   return read;
 }
 
-const startOf = (blobId: string): string => videoStartPath(blobPath(blobId));
+const startOf = (blobId: string, mime?: string): string =>
+  videoStartPath(blobPath(blobId), mime);
 
 // The first bytes of each video `media` reads, kept apart from the whole file.
 function videoStartUrl(media: ChannelMedia): BlobUrl {
-  return Object.assign((blob: BlobRef) => media.urlFor(startOf(blob.blobId)), {
-    watch: (blobId: string, changed: () => void) =>
-      media.watch(startOf(blobId), changed),
-    failed: (blobId: string) => media.failedFor(startOf(blobId)),
-  });
+  return Object.assign(
+    (blob: BlobRef) => media.urlFor(startOf(blob.blobId, blob.mime)),
+    {
+      watch: (blobId: string, changed: () => void, mime?: string) =>
+        media.watch(startOf(blobId, mime), changed),
+      failed: (blobId: string, mime?: string) =>
+        media.failedFor(startOf(blobId, mime)),
+    },
+  );
 }
 
 // The Server on this Device has URLs for its Blobs, but a video's start is still read as one range and held on the Device.
