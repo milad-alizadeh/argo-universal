@@ -64,10 +64,11 @@ class ChannelWebSocket extends EventedSocket {
     private readonly path: string,
   ) {
     super();
-    deps.openChannel().then(
-      (channel) => this.start(channel),
-      (cause: unknown) => this.fail(cause),
-    );
+    // A throw while starting on the channel fails the socket too, so tRPC hears a close and retries.
+    deps
+      .openChannel()
+      .then((channel) => this.start(channel))
+      .catch((cause: unknown) => this.fail(cause));
   }
 
   public send(text: string): void {

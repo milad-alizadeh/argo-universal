@@ -28,10 +28,13 @@ class NativeChannelWebSocket extends EventedSocket {
     private readonly path: string,
   ) {
     super();
-    deps.openChannel().then(
-      (channel) => this.start(channel.stream.handOver(), channel.compressed),
-      (cause: unknown) => this.fail(cause),
-    );
+    // A throw while taking the channel over fails the socket too, so tRPC hears a close and retries.
+    deps
+      .openChannel()
+      .then((channel) =>
+        this.start(channel.stream.handOver(), channel.compressed),
+      )
+      .catch((cause: unknown) => this.fail(cause));
   }
 
   public send(text: string): void {
