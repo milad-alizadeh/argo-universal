@@ -13,6 +13,7 @@ import {
   shellStopAction,
   shellSupporting,
   shellRowMark,
+  subagentMetrics,
   subagentStateLabel,
   workbenchPreviewLimit,
 } from '#features/sessions';
@@ -137,6 +138,7 @@ export const agentRow = (
   onPress: () => content.subagents?.onSelect?.(agent),
   page: {
     title: agent.title,
+    subtitle: subagentMetrics(agent) || undefined,
     children: (
       <AgentDetail agent={agent} renderFeed={content.renderSubagentFeed} />
     ),

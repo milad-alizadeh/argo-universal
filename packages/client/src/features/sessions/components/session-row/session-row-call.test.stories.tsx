@@ -38,6 +38,18 @@ const onCall =
 
 const callMarkId = 'session-call';
 
+// A bar's box holds still; its caps and middle draw it, so its height is theirs.
+const drawnHeight = (bar: HTMLElement): number => {
+  const pieces = [...bar.children].map((piece) =>
+    piece.getBoundingClientRect(),
+  );
+
+  return (
+    Math.max(...pieces.map((piece) => piece.bottom)) -
+    Math.min(...pieces.map((piece) => piece.top))
+  );
+};
+
 const liveTime = '2:43';
 
 const speech = silentSpeech();
@@ -55,8 +67,7 @@ export const LiveVoice: Story = {
     await settleLayout(layoutWidths.wide);
     const bars = canvas.getAllByTestId('conversation-band-bar');
 
-    const tallestBar = (): number =>
-      Math.max(...bars.map((bar) => bar.getBoundingClientRect().height));
+    const tallestBar = (): number => Math.max(...bars.map(drawnHeight));
 
     await waitFor(() => expect(tallestBar()).toBeGreaterThan(0));
     const restingHeight = tallestBar();
@@ -95,8 +106,7 @@ export const CoveredListHoldsTheBars: Story = {
     await settleLayout(layoutWidths.wide);
     const bars = canvas.getAllByTestId('conversation-band-bar');
 
-    const tallestBar = (): number =>
-      Math.max(...bars.map((bar) => bar.getBoundingClientRect().height));
+    const tallestBar = (): number => Math.max(...bars.map(drawnHeight));
 
     const resting = tallestBar();
 

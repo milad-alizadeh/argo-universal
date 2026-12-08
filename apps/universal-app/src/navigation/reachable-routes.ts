@@ -1,4 +1,9 @@
-export const appRoutes = ['(frame)', 'screen/[id]', 'open/[...link]'] as const;
+export const appRoutes = [
+  '(frame)',
+  'screen/[id]',
+  'sheet/[id]',
+  'open/[...link]',
+] as const;
 
 const pairRoutes = ['pair'] as const;
 

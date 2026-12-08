@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 import { closeTestSession } from '#mocks/close-session';
+import { connectAsDevice } from '#mocks/engine-channel';
 import { plain } from '#mocks/plain-feed';
 import {
   requireScriptedProcessAt,
@@ -20,10 +21,28 @@ const takesSystemPrompt = {
   },
 };
 
-const argoSystemPrompt = {
+// The test Engine's Server Device is the computer the tests run on: a Mac locally, Linux on CI.
+const serverKind =
+  process.platform === 'darwin'
+    ? { long: 'a Mac', short: 'Mac' }
+    : { long: 'a Linux computer', short: 'computer' };
+
+// What the test Engine's own App start says, after the Argo instructions.
+const fromServerDevice = (serverName: string): string =>
+  `## Devices\n\nArgo's Server runs on "${serverName}", ${serverKind.long}. The person started this Session on that same ${serverKind.short}. That is where the Session started; the person may move to another Device later.`;
+
+const systemPromptOf = (text: string): z.infer<typeof SystemPrompt> => ({
   mode: 'append',
-  content: [{ type: 'text', text: argoInstructionsMarkdown() }],
-};
+  content: [{ type: 'text', text }],
+});
+
+const argoSystemPrompt = async (
+  host: Awaited<ReturnType<typeof startAcpEngine>>,
+  instructions = argoInstructionsMarkdown(),
+): Promise<z.infer<typeof SystemPrompt>> =>
+  systemPromptOf(
+    `${instructions}\n\n${fromServerDevice((await host.caller.system.info()).name)}`,
+  );
 
 const SystemPrompt = z.object({
   mode: z.string(),
@@ -68,7 +87,34 @@ it('appends the Argo instructions to the system prompt of an Agent that takes on
 
   await expect(
     sentSystemPrompt(firstProcess(host), newSession),
-  ).resolves.toEqual(argoSystemPrompt);
+  ).resolves.toEqual(await argoSystemPrompt(host));
+
+  await closeTestSession(host, created);
+}, 30_000);
+
+it('tells the Agent which paired Device the person started the Session from', async () => {
+  const host = await startAcpEngine({
+    steps: [],
+    responses: { initialize: [{ result: takesSystemPrompt }] },
+  });
+
+  const phone = await connectAsDevice(host, {
+    ticket: (await host.caller.pairing.mint()).invite.ticket,
+    name: "Milad's iPhone",
+    platform: 'ios',
+  });
+
+  const { name } = await host.caller.system.info();
+
+  const created = await phone.caller.session.new.mutate(emptySessionInput);
+
+  await expect(
+    sentSystemPrompt(firstProcess(host), newSession),
+  ).resolves.toEqual(
+    systemPromptOf(
+      `${argoInstructionsMarkdown()}\n\n## Devices\n\nArgo's Server runs on "${name}", ${serverKind.long}. The person started this Session from "Milad's iPhone", an iPhone or iPad, not from the Server's computer. That is where the Session started; the person may move to another Device later.`,
+    ),
+  );
 
   await closeTestSession(host, created);
 }, 30_000);
@@ -107,12 +153,9 @@ it('leaves the Todo list out of the system prompt when the person turned the Tod
 
   await expect(
     sentSystemPrompt(firstProcess(host), newSession),
-  ).resolves.toEqual({
-    mode: 'append',
-    content: [
-      { type: 'text', text: argoInstructionsMarkdown({ todoList: false }) },
-    ],
-  });
+  ).resolves.toEqual(
+    await argoSystemPrompt(host, argoInstructionsMarkdown({ todoList: false })),
+  );
 
   await closeTestSession(host, created);
 }, 30_000);
@@ -145,5 +188,30 @@ it('appends the Argo instructions again when a Session resumes on a new process'
       requireScriptedProcessAt(host.agent.processes, 1),
       'session/resume',
     ),
-  ).resolves.toEqual(argoSystemPrompt);
+  ).resolves.toEqual(await argoSystemPrompt(host));
+}, 30_000);
+
+it("tells a Schedule's Agent that no person's Device started its Session", async () => {
+  const host = await startHost(takesSystemPrompt);
+  const { name } = await host.caller.system.info();
+
+  const schedule = await host.caller.project.scheduleCreate({
+    projectId: emptySessionInput.projectId,
+    agent: emptySessionInput.agent,
+    instructions: 'Review the build',
+    cadence: { type: 'interval', intervalSeconds: 3600 },
+  });
+
+  await host.caller.project.scheduleRunNow({
+    projectId: schedule.projectId,
+    id: schedule.id,
+  });
+
+  await expect(
+    sentSystemPrompt(firstProcess(host), newSession),
+  ).resolves.toEqual(
+    systemPromptOf(
+      `${argoInstructionsMarkdown()}\n\n## Devices\n\nArgo's Server runs on "${name}", ${serverKind.long}. A Schedule started this Session, so no person's Device started it.`,
+    ),
+  );
 }, 30_000);

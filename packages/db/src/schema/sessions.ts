@@ -56,6 +56,8 @@ export const session = snakeCase.table(
     }),
     // A paired Server reports provenance without creating a local Session relationship.
     remoteStarterSessionId: text(),
+    // Who started the Session and from which Device, so every opening tells its Agent where it is; null on Sessions made before it was kept.
+    startedFrom: text({ mode: 'json' }),
     checkoutPath: text().notNull(),
     checkoutBranch: text(),
     checkoutType: text({ enum: ['worktree', 'main', 'starter'] }),

@@ -168,10 +168,16 @@ function useTerminalLink(
   return useMemo(() => {
     if (!simulator) return { simulator, runs };
 
+    const show = (): void => {
+      if (!wide && onShowSimulator) onShowSimulator();
+      else panels.select(simulatorTabKey);
+    };
+
     return {
       simulator: {
         ...simulator,
         onOpenTerminal: (name: string) => panels.select(runTabKey(name)),
+        onShow: show,
       },
       // Play on the Run that starts the app's Metro opens the app in the Simulator, which starts that Run itself.
       runs: runs && {
@@ -188,9 +194,7 @@ function useTerminalLink(
             return runs.onStart(name);
 
           simulator.onPlay(appRuns ? name : undefined);
-
-          if (!wide && onShowSimulator) onShowSimulator();
-          else panels.select(simulatorTabKey);
+          show();
         },
       },
     };

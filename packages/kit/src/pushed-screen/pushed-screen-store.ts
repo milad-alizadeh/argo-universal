@@ -3,7 +3,7 @@ import { listenerSet } from '../listener-set';
 
 /*
  * The pages a component has pushed on the screen's own stack. A route cannot carry a component, so the opener leaves
- * its page here under an id, the route `/screen/[id]` draws it, and the opener keeps it current while it is shown.
+ * its page here under an id, the route `/screen/[id]` (or `/sheet/[id]`) draws it, and the opener keeps it current while it is shown.
  */
 interface Pushed {
   content: ReactNode;

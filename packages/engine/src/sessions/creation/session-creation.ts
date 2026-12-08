@@ -5,6 +5,7 @@ import type { OpenSessionsCommand } from '../open-sessions-machine';
 import type { NativeStart, NativeStartRequest } from '../prompt-sender';
 import type { SessionActorRef } from '../session-machine';
 import type { HandlerSources } from '../session-sources';
+import { sessionStarter } from '../session-starter';
 import {
   observeSessionCreation,
   type AcceptedSessionStart,
@@ -43,6 +44,7 @@ const creationCommand = (
   ...newSession,
   startedBySessionId: origin.startedBySessionId ?? undefined,
   remoteStarterSessionId: origin.remoteStarterSessionId,
+  startedFrom: sessionStarter(origin),
   // Only the person's own choice becomes the Project's; an Agent, Plugin or Schedule start leaves it alone.
   rememberCheckout: origin.sender.type === 'user',
   keep: origin.sender.type === 'schedule',

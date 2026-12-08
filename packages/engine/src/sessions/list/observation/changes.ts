@@ -1,4 +1,8 @@
-import type { SessionCounts, SessionListUpdate } from '@repo/contracts';
+import {
+  listedSessionFacts,
+  type SessionCounts,
+  type SessionListUpdate,
+} from '@repo/contracts';
 import type { SessionListState } from './machine';
 
 type Listed = { row: SessionListState[number]; json: string };
@@ -38,7 +42,7 @@ function listedRows(
 function listed(row: SessionListState[number], before?: Listed): Listed {
   return before?.row === row
     ? before
-    : { row, json: JSON.stringify(row.information) };
+    : { row, json: listedSessionFacts(row.information) };
 }
 
 function changedSessions(

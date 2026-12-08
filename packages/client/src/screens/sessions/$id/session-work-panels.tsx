@@ -65,7 +65,7 @@ const sheetState = (
   onOpenChange: panelOpening(panels, panel),
 });
 
-// A sheet opens on its list, so closing it closes the Agent's Feed too.
+// Closing the sheet closes the Agent's Feed too, whether it opened on the Feed or pushed it over the list.
 const closingFeed = (sheet: WorkSheet, closeFeed: () => void): WorkSheet => ({
   ...sheet,
   onOpenChange: (open) => {

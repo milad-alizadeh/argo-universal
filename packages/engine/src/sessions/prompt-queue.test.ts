@@ -45,7 +45,7 @@ function append(context: QueueContext, sender: SentPromptSender): Landing {
       queuedId: 'q2',
       landed: (id) => (landed = id),
     },
-    () => 'unused',
+    { createId: () => 'unused', now: () => 0 },
   );
 
   return { landed, rows: change.promptQueue.items.length };
@@ -78,4 +78,14 @@ it('never joins a Plugin’s request to the Conversation’s Prompt', () => {
     landed: 'q2',
     rows: 2,
   });
+});
+
+it('records when the Server queued a new row', () => {
+  const change = changePromptQueue(
+    queueOf(waiting()),
+    { action: 'append', prompt: [{ type: 'text', text: 'Then deploy' }] },
+    { createId: () => 'q2', now: () => 1_700_000_000_000 },
+  );
+
+  expect(change.promptQueue.items.at(-1)?.queuedAt).toBe(1_700_000_000_000);
 });

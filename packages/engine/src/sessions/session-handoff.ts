@@ -8,6 +8,7 @@ import { sessionOrigin, userOrigin } from './prompt-sender';
 import { requireWritableSession } from './session-command';
 import { startPromptOn } from './session-prompt';
 import type { HandlerSources } from './session-sources';
+import type { SessionStarter } from './session-starter';
 import type { TurnHappening } from './turn-happenings';
 
 type GenerationSources = HandlerSources<
@@ -28,7 +29,7 @@ export async function handoffSession(
   const source = requireWritableSession(sources.open.queued(sessionId));
 
   try {
-    const path = await generateHandoff(sources, sessionId);
+    const { path, startedFrom } = await generateHandoff(sources, sessionId);
 
     const creation = await startSessionCreation(
       sources,
@@ -44,7 +45,10 @@ export async function handoffSession(
           },
         ],
       },
-      sessionOrigin(sessionId, source.title),
+      {
+        ...sessionOrigin(sessionId, source.title),
+        startedFrom: startedFrom ?? undefined,
+      },
     );
 
     const started = await creation.accepted;
@@ -76,30 +80,42 @@ export async function handoffSession(
 async function generateHandoff(
   sources: GenerationSources,
   sessionId: string,
-): Promise<string> {
+): Promise<{ path: string; startedFrom: SessionStarter | null }> {
   const directory = await mkdtemp(join(tmpdir(), 'session-handoff-'));
   const path = join(directory, 'handoff.md');
 
   try {
-    await runHandoffTurn(sources, sessionId, path);
+    const startedFrom = await runHandoffTurn(sources, sessionId, path);
 
     const document = await lstat(path).catch(() => null);
 
     if (!document?.isFile() || document.size === 0)
       throw handoffFailed('The Agent did not write a handoff document.');
 
-    return path;
+    return { path, startedFrom };
   } catch (cause) {
     await rm(directory, { recursive: true, force: true }).catch(() => {});
     throw cause;
   }
 }
 
+async function awaitFinishedTurn(
+  actor: Awaited<ReturnType<GenerationSources['open']['ready']>>,
+  ended: () => HandoffTurnEnd | undefined,
+): Promise<void> {
+  await waitFor(actor, () => ended() !== undefined, { timeout: Infinity });
+
+  const ending = ended();
+
+  if (ending?.stopReason !== 'end_turn' || ending.error)
+    throw handoffFailed('The Agent did not finish the Handoff Turn.');
+}
+
 async function runHandoffTurn(
   sources: GenerationSources,
   sessionId: string,
   path: string,
-): Promise<void> {
+): Promise<SessionStarter | null> {
   const actor = await sources.open.ready(sessionId, 'session.prompt');
   const turnId = sources.createId();
   let ending: HandoffTurnEnd | undefined;
@@ -132,10 +148,10 @@ async function runHandoffTurn(
     if (result.status === 'dropped')
       throw handoffFailed('The Prompt was dropped.');
 
-    await waitFor(actor, () => ending !== undefined, { timeout: Infinity });
+    await awaitFinishedTurn(actor, () => ending);
 
-    if (ending?.stopReason !== 'end_turn' || ending.error)
-      throw handoffFailed('The Agent did not finish the Handoff Turn.');
+    // The new Session continues this one, so it keeps who started this one.
+    return actor.getSnapshot().context.startedFrom;
   } finally {
     subscription.unsubscribe();
   }

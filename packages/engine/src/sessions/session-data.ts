@@ -1,6 +1,7 @@
 import type { InitialConfigOption, SessionNewInput } from '@repo/contracts';
 import type { Database } from '@repo/db';
 import type { Checkout } from '@repo/git';
+import type { SessionStarter } from './session-starter';
 
 // Prompted creation carries the first Turn's id.
 export type SessionCreationInput = SessionNewInput & {
@@ -8,6 +9,7 @@ export type SessionCreationInput = SessionNewInput & {
   turnId: string;
   startedBySessionId?: string;
   remoteStarterSessionId?: string;
+  startedFrom?: SessionStarter | null;
   rememberCheckout?: boolean;
   // Keeps the Session with no first Prompt: a task Schedule's Session waits for its first occurrence (ADR-0067).
   keep?: boolean;
@@ -27,6 +29,8 @@ export interface SessionData {
   agent: string;
   vendorSessionId: string | null;
   checkout: Checkout;
+  // Who started the Session, for the Devices its Agent is told about at every opening.
+  startedFrom: SessionStarter | null;
   // The values the Agent connects with: the `session.new` choices, then whatever the Agent last reported.
   configValues: InitialConfigOption[];
   heldConfig: InitialConfigOption[];

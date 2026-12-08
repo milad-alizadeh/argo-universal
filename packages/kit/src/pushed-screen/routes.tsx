@@ -17,8 +17,8 @@ import {
 const unknownAddress = '/+not-found';
 
 /*
- * The one route (`/screen/[id]`) every pushed page uses: the App's `app/screen/[id].tsx` and a story's `withStack` both
- * render it. An id no opener has pushed (a link, a reload) names no page, so it goes where any unknown address goes.
+ * The route every pushed page uses, `/screen/[id]`, or `/sheet/[id]` for one presented as a sheet: the App's
+ * `app/screen/[id].tsx` and `app/sheet/[id].tsx` and a story's `withStack` all render it. An id no opener has pushed (a link, a reload) names no page, so it goes where any unknown address goes.
  */
 export function PushedScreenRoute(): ReactNode {
   const { id } = useLocalSearchParams<{ id: string }>();

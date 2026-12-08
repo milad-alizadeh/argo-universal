@@ -4,7 +4,10 @@ export { SessionBandClaim } from './components/session-band-claim';
 
 export { SubagentList } from './components/subagent-list/subagent-list';
 
-export { subagentStateLabel } from './components/subagent-list/subagent-format';
+export {
+  subagentMetrics,
+  subagentStateLabel,
+} from './components/subagent-list/subagent-format';
 
 export { sessionAgentsRunning } from './components/subagent-list/agent-count';
 
@@ -152,7 +155,7 @@ export {
 
 export { toNewSessionInput } from './utils/open-session';
 
-export { composerStatus } from './utils/composer-status';
+export { composerStatus, openPlan } from './utils/composer-status';
 
 export { toSendError } from './utils/send-error';
 
@@ -350,6 +353,10 @@ export {
   SimulatorView,
   simulatorDeviceMenu,
   type SessionSimulator,
+  simulatorCardRows,
+  type SimulatorCardRow,
+  simulatorRowMark,
+  WorkbenchSimulators,
 } from './components/simulator';
 
 export { ShellTerminalInspector } from './components/shell-terminal-inspector';

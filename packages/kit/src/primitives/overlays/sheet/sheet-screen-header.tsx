@@ -22,6 +22,7 @@ export function SheetScreenHeader(
   return (
     <SheetTitleRow
       title={props.page.title}
+      subtitle={props.page.subtitle}
       action={props.page.action}
       closeLabel={props.page.closeLabel}
       backLabel={props.root ? undefined : backLabel(props.stack)}
