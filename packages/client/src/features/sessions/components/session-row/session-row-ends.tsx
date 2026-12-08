@@ -2,11 +2,6 @@ import { Text } from '@repo/kit/primitives/content/text';
 import type { ListItemProps } from '@repo/kit/primitives/lists/list-item';
 import type * as React from 'react';
 import { View } from 'react-native';
-import {
-  type CalledRowProps,
-  SessionRowCallMark,
-  type SessionRowCall,
-} from './session-row-call';
 import { quietAge, type SessionRowProps } from './session-row-props';
 import { rowStatus } from './session-row-status';
 
@@ -34,7 +29,10 @@ const sidebarTimeOf = (age: string | undefined): React.ReactNode =>
     </Text>
   );
 
-// A row ends its title line on the time, while the Session is quiet, then its status: the progress pie or the dot.
+/*
+ * A row ends on the time, while the Session is quiet, then its status: the progress pie or the dot.
+ * A Conversation leaves this end alone; its waveform sits on the meta line.
+ */
 const statusEnds = (props: SessionRowProps, sidebar: boolean): RowEnds => {
   const dot = rowStatus(props.session);
 
@@ -43,15 +41,4 @@ const statusEnds = (props: SessionRowProps, sidebar: boolean): RowEnds => {
     : { titleEnd: endParts(timeOf(quietAge(props)), dot) };
 };
 
-// While a Conversation is attached, its mark ends the title line in place of the status dot and the time.
-const callEnds = (call: SessionRowCall, sidebar: boolean): RowEnds => {
-  const mark = <SessionRowCallMark call={call} />;
-
-  return sidebar ? { trailing: mark } : { titleEnd: mark };
-};
-
-export const rowEnds = (
-  props: SessionRowProps & CalledRowProps,
-  sidebar: boolean,
-): RowEnds =>
-  props.call ? callEnds(props.call, sidebar) : statusEnds(props, sidebar);
+export const rowEnds = statusEnds;

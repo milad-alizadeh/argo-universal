@@ -60,8 +60,8 @@ const drawMore =
     );
 
 /*
- * After any Conversation timer, the meta line shows Argo's parts, then the Plugins' items, as many as fit whole; "+N" is always last and lists
- * every one that did not fit, wherever it came from. None when the row has nothing to show.
+ * A Conversation's words and waveform lead the meta line, then Argo's parts, then the Plugins' items, as many as fit whole; "+N" is always last
+ * and lists every one that did not fit, wherever it came from. None when the row has nothing to show.
  */
 export function sessionMetaLine(
   props: SessionRowProps & CalledRowProps,

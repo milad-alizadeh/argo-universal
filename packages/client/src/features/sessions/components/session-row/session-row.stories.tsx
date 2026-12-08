@@ -76,23 +76,23 @@ export const Running: Story = {
   },
 };
 
+const phoneList = (Row: React.ComponentType): React.JSX.Element => (
+  <SidebarRowsProvider value={false}>
+    <View className="w-full">
+      <List appearance="grouped">
+        <Row />
+      </List>
+    </View>
+  </SidebarRowsProvider>
+);
+
 // A phone draws the sidebar row's anatomy at phone type, in a grouped card: the bare logo, then the progress pie at the end.
 export const PhoneLook: Story = {
   args: {
     ...runningSession,
     session: { ...runningSession.session, plan: { done: 3, total: 5 } },
   },
-  decorators: [
-    (Row) => (
-      <SidebarRowsProvider value={false}>
-        <View className="w-full">
-          <List appearance="grouped">
-            <Row />
-          </List>
-        </View>
-      </SidebarRowsProvider>
-    ),
-  ],
+  decorators: [phoneList],
 };
 
 // The last plan step underway: the pie fills three quarters, never a full ring.
@@ -155,22 +155,28 @@ const onCall =
     </SessionRowCallProvider>
   );
 
-// A Conversation is attached: the waveform takes the status slot and the timer appears below the title.
+// A Conversation is attached: the timer starts on the title, the waveform sits beside it, and the row still ends on its time.
 export const InAConversation: Story = {
   args: idleSession,
   decorators: [onCall(liveConversation)],
 };
 
-// The call is still connecting: the bars show without a time until it connects.
+// The call is still connecting: the waveform sits under the title, with no time until it connects, and the row still ends on its time.
 export const ConversationConnecting: Story = {
   args: idleSession,
   decorators: [onCall(connectingConversation)],
 };
 
-// The call's microphone is muted: mic.slash in the status slot and "Muted" in the metadata.
+// The microphone is muted: "Muted" starts on the title, the muted mic sits beside it, and the row still ends on its time.
 export const ConversationMuted: Story = {
   args: idleSession,
   decorators: [onCall(mutedConversation)],
+};
+
+// A phone draws that same call in a grouped card: the timer and waveform stay on the meta line, and the title line still ends on the time.
+export const PhoneConversation: Story = {
+  args: idleSession,
+  decorators: [onCall(liveConversation), phoneList],
 };
 
 const openPluginPage = action('open Plugin page');
