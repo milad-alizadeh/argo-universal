@@ -1,4 +1,4 @@
-import { unknownMime } from '@repo/contracts';
+import { extensionOfVideoMime, unknownMime } from '@repo/contracts';
 import { memoryMedia, objectUrls, type MediaStore } from './media-store-core';
 
 // How much of a video one ranged read asks for: small enough to hold in memory, large enough that the channel's per-request cost is small.
@@ -34,6 +34,15 @@ function totalBytes(response: Response): number {
 
 const rangeOf = (start: number): string =>
   `bytes=${start}-${start + videoPartBytes - 1}`;
+
+// AVFoundation needs a container extension on local files. The fragment belongs only to the cache key.
+function videoCachePath(path: string, mime?: string): string {
+  const extension = extensionOfVideoMime(mime ?? '');
+
+  return extension === undefined ? path : `${path}#video${extension}`;
+}
+
+const requestPath = (path: string): string => path.replace(/#video\.\w+$/, '');
 
 /*
  * The Blobs and Plugin assets of a paired Server, read inside its channel and kept by a `MediaStore`.
@@ -75,10 +84,12 @@ export class ChannelMedia {
   public readonly watchInParts = (
     path: string,
     changed: () => void,
+    mime?: string,
   ): (() => void) => {
-    this.inParts.add(path);
+    const key = videoCachePath(path, mime);
+    this.inParts.add(key);
 
-    return this.watch(path, changed);
+    return this.watch(key, changed);
   };
 
   // Reads `path` for a caller that cannot watch it, and keeps it whether or not anyone does.
@@ -88,8 +99,8 @@ export class ChannelMedia {
   }
 
   // What has arrived for `path`, or an empty URL. Asking changes nothing.
-  public urlFor(path: string): string {
-    return this.store.find(path) ?? '';
+  public urlFor(path: string, videoMime?: string): string {
+    return this.store.find(videoCachePath(path, videoMime)) ?? '';
   }
 
   public failedFor(path: string): boolean {
@@ -146,7 +157,7 @@ export class ChannelMedia {
 
     if (this.inParts.has(path) && this.store.keepParts)
       return this.fetchPartsAndKeep(path, signal, this.store.keepParts);
-    const response = await this.read(path, { signal });
+    const response = await this.read(requestPath(path), { signal });
 
     if (!response.ok) throw notOk(response);
     const mime = mimeOf(response);
@@ -210,7 +221,7 @@ export class ChannelMedia {
     start: number,
     signal: AbortSignal,
   ): Promise<Response> {
-    const response = await this.read(path, {
+    const response = await this.read(requestPath(path), {
       signal,
       headers: { range: rangeOf(start) },
     });
