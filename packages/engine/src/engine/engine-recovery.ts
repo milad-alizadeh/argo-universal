@@ -8,7 +8,6 @@ import {
 import { recoverTerminals } from '../runs';
 import {
   recoverAfterRestart,
-  recoverArchivedCheckouts,
   recoverShells,
   releaseShellGroups,
 } from '../sessions';
@@ -27,7 +26,6 @@ export async function recoverEngineAfterRestart(
   await recoverTerminals({ ...input, now: Date.now });
   await recoverShells(input);
   recoverAfterRestart(input.database);
-  await recoverArchivedCheckouts(input.database);
   await removeUnusedBlobs(input);
   await removeOrphanAttachments({
     database: input.database,

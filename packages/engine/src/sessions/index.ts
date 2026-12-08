@@ -68,9 +68,10 @@ export {
   createSessionConnections,
 } from './session-connection';
 
-export { recoverArchivedCheckouts } from './archive/archive-operations';
-
-export { ArchivedCheckoutSweep } from './archive/archived-checkout-sweep';
+export {
+  ArchivedCheckoutSweep,
+  type CheckoutRecovery,
+} from './archive/archived-checkout-sweep';
 
 export { recoverShells } from './shells/recovery';
 

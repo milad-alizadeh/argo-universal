@@ -168,6 +168,7 @@ async function prepareHttpSetup(
     checkoutSweep: new ArchivedCheckoutSweep({
       database: options.database,
       writer: options.databaseWriter,
+      recover: options.recoverCheckouts,
     }),
   };
 }

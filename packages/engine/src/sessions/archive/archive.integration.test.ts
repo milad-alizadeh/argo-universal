@@ -101,7 +101,7 @@ describe('Session archive through the composed Engine', () => {
     await host.stop();
     expect(existsSync(created.path)).toBe(true);
     const restarted = await startEngineTestHost({ home: host.home });
-    expect(existsSync(created.path)).toBe(false);
+    await expect.poll(() => existsSync(created.path)).toBe(false);
     expect((await listBranches(projectPath)).branches).toContain(
       sessionBranch(created.sessionId),
     );
