@@ -67,7 +67,7 @@ function fileChoice(
 }
 
 // The system asks the person each time a share starts; while one runs, the same row stops it.
-function screenShareChoice(
+export function screenShareChoice(
   props: Pick<ComposerProps, 'screenShare'>,
 ): AttachChoice[] {
   const share = props.screenShare;
