@@ -76,7 +76,7 @@ function server(ranged: boolean): Server {
   const paths: string[] = [];
 
   const read: typeof fetch = (input, init) => {
-    paths.push(String(input));
+    paths.push(typeof input === 'string' ? input : requestUrl(input));
     const range = rangeHeader(init);
     ranges.push(range);
 
@@ -100,6 +100,9 @@ function server(ranged: boolean): Server {
 
   return { read, ranges, paths };
 }
+
+const requestUrl = (request: URL | Request): string =>
+  request instanceof URL ? request.href : request.url;
 
 function watched(media: ChannelMedia): Promise<void> {
   return new Promise((resolve) => {

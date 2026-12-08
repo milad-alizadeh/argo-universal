@@ -42,6 +42,7 @@ export {
 export {
   type BlobRead,
   BlobReadContext,
+  type BlobUrl,
   BlobUrlContext,
   createServerBlobRead,
   createServerBlobUrl,

@@ -86,6 +86,8 @@ function FilePlayer({
   name: string;
 }): React.JSX.Element {
   const player = useVideoPlayer(uri, (created) => created.play());
+  /* AVKit positions its controls inside the safe area. Giving it the whole
+   * screen puts them beside Close. Android keeps a separate band. */
   const closeBand = useCloseBandHeight();
 
   return (
@@ -95,8 +97,6 @@ function FilePlayer({
       allowsPictureInPicture
       contentFit="contain"
       accessibilityLabel={name}
-      // AVKit positions its top controls inside the safe area. Giving it the
-      // whole screen puts them beside Close. Android keeps a separate band.
       style={{ flex: 1, marginTop: Platform.OS === 'ios' ? 0 : closeBand }}
     />
   );

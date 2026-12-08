@@ -1,12 +1,8 @@
 import type { BlobRef } from '@repo/contracts';
 import { useCallback, useSyncExternalStore } from 'react';
+import type { BlobUrl } from '#features/connection';
 
-// `watch` is there when an image's URL arrives later: it starts the read and tells the readers of that one Blob, and no others, to ask again.
-export interface ImageUrl {
-  (blob: BlobRef): string;
-  watch?: (blobId: string, changed: () => void, mime?: string) => () => void;
-  failed?: (blobId: string) => boolean;
-}
+export type ImageUrl = BlobUrl;
 
 const nobody = (): void => {};
 
