@@ -13,8 +13,8 @@ import {
   setTurn,
   setUncommitted,
 } from './journey-archive-fixture';
-import { detach, discover } from './journey-calls-fixture';
-import { journey, project, restart, sessionId } from './journey-fixture';
+import { attachAsPerson, detach, discover } from './journey-calls-fixture';
+import { journey, restart, sessionId } from './journey-fixture';
 import { attached as attachedAll } from './journey-watch-fixture';
 
 it(
@@ -49,11 +49,7 @@ it(
   async () => {
     const run = await journey();
 
-    await run.test.operations.run({
-      name: 'attach',
-      params: { reference, sessionId },
-      caller: { projectId: project.id, person: true },
-    });
+    await attachAsPerson(run, reference);
     end(run, 12, 'merged');
     await watch(run);
 

@@ -11,7 +11,6 @@ export type NoticeSources = Pick<
 type NoticeWrite = {
   sessionId: string;
   notice: Extract<FeedUpdate, { sessionUpdate: 'notice' }>;
-  // A write that commits with the Notice, or none.
   advance?: WriterJob;
 };
 

@@ -24,7 +24,6 @@ export const guardedInsertOf = (
     link.number,
     new Date().toISOString(),
   ],
-  // The row it returns says this attach is the first.
   method: 'all',
 });
 

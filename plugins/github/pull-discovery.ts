@@ -14,7 +14,7 @@ import type { SessionCaller } from './session-caller';
 type Scope = Pick<Argo, 'fetch' | 'changed'> &
   Pick<Pulls, 'sync'> & {
     store: PullStore;
-    // Called for each pull request discovery attaches for the first time: one of the Session's own branch.
+    // A pull request of the Session's own branch, attached for the first time, is the Session's own work.
     attachedFirst: (link: PullLink) => Promise<void>;
   };
 
