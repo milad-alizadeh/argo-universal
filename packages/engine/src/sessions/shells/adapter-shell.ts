@@ -39,9 +39,15 @@ export class AdapterShell {
   private endAtExitLine(): void {
     if (this.task?.exitCode !== undefined) void this.end();
   }
+  public report(): void {
+    if (!this.ended) this.capture.report();
+  }
+  public get running(): boolean {
+    return !this.ended;
+  }
   // The Agent reports no exit code, so it comes from the task file when that says.
-  public end(): Promise<void> {
-    this.ended ??= this.finish('exited');
+  public end(status: 'exited' | 'stopped' = 'exited'): Promise<void> {
+    this.ended ??= this.finish(status);
 
     return this.ended;
   }

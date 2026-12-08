@@ -1,7 +1,8 @@
-import type { AcpSessionDestination, AsyncTaskUpdate } from '../agents';
-
-// A task in one of these states has not ended; any other state the Agent reports ends it.
-const ongoingStates = new Set(['pending', 'running', 'paused']);
+import {
+  asyncTaskEnded,
+  type AcpSessionDestination,
+  type AsyncTaskUpdate,
+} from '../agents';
 
 // The task type claude-agent-acp gives a Turn Claude Code starts without a prompt.
 const turnTaskType = 'turn';
@@ -57,7 +58,7 @@ export class BackgroundWork {
     if (update.sessionUpdate === 'async_task_spawned') this.spawned(update);
     else if (
       update.sessionUpdate === 'async_task_state_update' &&
-      !ongoingStates.has(update.state)
+      asyncTaskEnded(update.state)
     )
       this.ended(update.asyncTaskId);
   }

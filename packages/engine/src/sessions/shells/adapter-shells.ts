@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import type { AcpSessionDestination } from '../../agents';
+import type { AcpSessionDestination, AsyncTaskUpdate } from '../../agents';
 import { AdapterShell } from './adapter-shell';
+import { AdapterTasks } from './adapter-tasks';
 import type { ShellCaptureInput } from './shell-capture';
 
 type Notification = Parameters<AcpSessionDestination['update']>[0];
@@ -67,12 +68,45 @@ type Input = Omit<
   cwd: () => string;
 };
 
-// Shells of an Agent that runs its own terminals and reports them in Tool call metadata, as claude-agent-acp does. It owns no process, so a Shell here cannot be stopped from Argo.
+// Asks the Agent to stop one of its background tasks.
+export type StopTask = (taskId: string) => Promise<void>;
+
+// Shells of an Agent that runs its own terminals and reports them in Tool call metadata, as claude-agent-acp does. It owns no process, so a Shell here is stopped only through the Agent's background task.
 export class AdapterShells {
   private readonly shells = new Map<string, AdapterShell>();
   // Foreground commands still in their Tool call, which Claude Code may yet move to the background.
   private readonly foreground = new Map<string, Command>();
+  private readonly tasks = new AdapterTasks(
+    (id) => this.shells.get(id)?.report(),
+    (id, status) => {
+      void this.shells.get(id)?.end(status).catch(this.input.failed);
+    },
+  );
+  private stopTask?: StopTask;
   public constructor(private readonly input: Input) {}
+  public configure(stopTask: StopTask | undefined): void {
+    this.stopTask = stopTask;
+  }
+  public task(update: AsyncTaskUpdate): void {
+    this.tasks.observe(update);
+  }
+  public canStop(id: string): boolean {
+    return Boolean(
+      this.stopTask &&
+      this.shells.get(id)?.running &&
+      this.tasks.of(id)?.canStop,
+    );
+  }
+  public stop(id: string): void {
+    const task = this.tasks.of(id);
+
+    if (!task) return;
+
+    // The Shell keeps running if the Agent refuses, so the person can stop it again.
+    void this.stopTask?.(task.id).catch((cause: unknown) =>
+      console.error('Could not stop a background task', cause),
+    );
+  }
   // Whether the notification was only this Shell's end, which nothing else needs: it can come long after its Turn settled.
   public observe({ update }: Notification): boolean {
     const read = ToolUpdate.safeParse(update);
@@ -132,7 +166,9 @@ export class AdapterShells {
 
     if (!shell || !reportsEnd(update)) return false;
 
-    void shell.end().catch(this.input.failed);
+    // An exit reported while the command's task runs is only its launch.
+    if (!this.tasks.of(update.toolCallId))
+      void shell.end().catch(this.input.failed);
 
     return !update.status;
   }

@@ -19,7 +19,11 @@ export type {
 
 export type { TerminalRequests } from './connection/terminal-requests';
 
-export type { AsyncTaskUpdate } from './connection/async-tasks';
+export {
+  asyncTaskEnded,
+  stopAsyncTask,
+  type AsyncTaskUpdate,
+} from './connection/async-tasks';
 
 export { awaitAcpOpening, createAgentClient } from './connection/client';
 

@@ -64,6 +64,10 @@ export class ShellCapture {
 
     return { command, cwd, description, startedAt: this.startedAt };
   }
+  // Reports the record again, for what is read beside it, such as whether it can be stopped.
+  public report(): void {
+    this.enqueue(() => this.save());
+  }
   public end(
     status: ShellRecord['status'],
     exit: TerminalExitStatus,

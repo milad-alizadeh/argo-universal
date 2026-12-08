@@ -5,7 +5,7 @@ import type {
   AcpSessionLease,
 } from '../../agents';
 import type { DeferredAgentLaunch, InstalledAgents } from '../../agents';
-import { requireInstalledAgent } from '../../agents';
+import { requireInstalledAgent, stopAsyncTask } from '../../agents';
 import { serverDeviceFacts } from '../../system';
 import type { BackgroundWork } from '../background-work';
 import type { SessionData } from '../session-data';
@@ -120,9 +120,14 @@ export class AcpSessionLifetime {
     const launch = await this.launchAgent(session);
     this.lease = await this.openLease(session, launch, destination);
     // Shells run with the connection's launch; Agent messages wait for registration, which follows this open.
-    this.work.shells?.configure(session, this.lease.launch);
+    this.configureShells(session, this.lease);
 
     return this.lease;
+  }
+  private configureShells(session: SessionData, lease: AcpSessionLease): void {
+    this.work.shells?.configure(session, lease.launch, (taskId) =>
+      stopAsyncTask(lease, taskId),
+    );
   }
   // Open and Retry launch only an Installed Agent; one removed since shows Send's error.
   private launchAgent(session: SessionData): Promise<DeferredAgentLaunch> {

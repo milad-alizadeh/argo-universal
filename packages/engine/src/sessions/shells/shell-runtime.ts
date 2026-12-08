@@ -3,10 +3,14 @@ import type {
   CreateTerminalResponse,
 } from '@agentclientprotocol/sdk';
 import type { ShellRecord } from '@repo/contracts';
-import type { AcpSessionDestination, AgentLaunch } from '../../agents';
+import type {
+  AcpSessionDestination,
+  AgentLaunch,
+  AsyncTaskUpdate,
+} from '../../agents';
 import type { WriterActorRef } from '../../storage';
 import type { SessionData, SessionInput } from '../session-data';
-import { AdapterShells } from './adapter-shells';
+import { AdapterShells, type StopTask } from './adapter-shells';
 import { shellOutputPath } from './files';
 import { attachShellRuntime } from './shell-acp';
 import type { ShellCaptureInput } from './shell-capture';
@@ -53,7 +57,15 @@ export class ShellRuntime implements Shells {
   ): boolean {
     return !this.closed && this.adapterShells.observe(notification);
   }
-  public configure(session: SessionData, launch: AgentLaunch): void {
+  public task(update: AsyncTaskUpdate): void {
+    if (!this.closed) this.adapterShells.task(update);
+  }
+  public configure(
+    session: SessionData,
+    launch: AgentLaunch,
+    stopTask?: StopTask,
+  ): void {
+    this.adapterShells.configure(stopTask);
     this.launch = launch;
     this.cwd = session.checkout.path;
   }
@@ -138,11 +150,13 @@ export class ShellRuntime implements Shells {
   public canStop(id: string): boolean {
     const terminal = this.terminals.get(id);
 
-    if (!terminal || this.closed) return false;
+    if (this.closed) return false;
 
-    return terminal.canStop();
+    return terminal?.canStop() ?? this.adapterShells.canStop(id);
   }
   public stop(id: string): void {
+    if (this.adapterShells.canStop(id)) return this.adapterShells.stop(id);
+
     this.requireTerminal(id).kill();
   }
   public async close(status: 'lost' | 'stopped'): Promise<void> {

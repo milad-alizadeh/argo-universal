@@ -21,6 +21,10 @@ export const attachShellRuntime = (
 ): AcpSessionDestination => ({
   ...destination,
   terminalRequests: requests(shells),
+  asyncTask: (update): void => {
+    shells.task(update);
+    destination.asyncTask?.(update);
+  },
   update: (notification) => {
     if (shells.observe(notification)) return;
 

@@ -53,7 +53,13 @@ export class WorkflowRecorder {
   public attach(destination: AcpSessionDestination): AcpSessionDestination {
     this.loseEarlierWorkflows();
 
-    return { ...destination, asyncTask: (update) => this.observe(update) };
+    return {
+      ...destination,
+      asyncTask: (update): void => {
+        this.observe(update);
+        destination.asyncTask?.(update);
+      },
+    };
   }
   // Waits for every write, and for output files still being read.
   public async drain(): Promise<void> {
