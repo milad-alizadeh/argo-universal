@@ -13,8 +13,10 @@ const fill = (budget: ArchiveBudget, entries: number, bytes: number): void => {
 };
 
 describe('ArchiveBudget', () => {
-  // Cursor 2026.12.04 for darwin-x64, the largest of its Registry archives:
-  // 439 entries that extract to 634,034,217 bytes.
+  /*
+   * Cursor 2026.12.04 for darwin-x64, the largest of its Registry archives:
+   * 439 entries that extract to 634,034,217 bytes.
+   */
   it("accepts an archive the size of Cursor's Agent", () => {
     expect(() =>
       fill(new ArchiveBudget('/agents/cursor'), 439, 634_034_217),
@@ -38,6 +40,6 @@ describe('ArchiveBudget', () => {
   it('refuses an entry that escapes the installation folder', () => {
     expect(() =>
       new ArchiveBudget('/agents/escape').accept('../outside', 1),
-    ).toThrow();
+    ).toThrow('Launch file escapes the managed installation');
   });
 });
