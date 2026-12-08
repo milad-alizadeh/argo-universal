@@ -1,10 +1,11 @@
 import { useEffect, useRef, type PointerEvent, type ReactElement } from 'react';
 import { FrameDecoder } from './frame-decoder';
+import { LiveFinger } from './live-finger';
 import type {
   ScreenPoint,
+  ScreenTouch,
   SimulatorScreenProps,
 } from './simulator-screen-props';
-import { LiveFinger, type ScreenTouch } from './touch-gesture';
 
 const pointOf = (event: PointerEvent<HTMLCanvasElement>): ScreenPoint => {
   const box = event.currentTarget.getBoundingClientRect();
@@ -43,11 +44,21 @@ export function SimulatorScreen({
 }: SimulatorScreenProps): ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null);
   const finger = useRef(new LiveFinger()).current;
+  // The one pointer that is the finger; a second pointer or button is ignored until it lifts.
+  const pointer = useRef<number | null>(null);
 
   usePaintedFrames(canvas, listen);
 
   const send = (touch: ScreenTouch | undefined): void => {
     if (touch) onTouch(touch);
+  };
+
+  // A cancelled pointer, or one whose capture was lost, lifts the finger where it last was.
+  const cancel = (event: PointerEvent<HTMLCanvasElement>): void => {
+    if (event.pointerId !== pointer.current) return;
+
+    pointer.current = null;
+    send(finger.cancel());
   };
 
   return (
@@ -56,15 +67,24 @@ export function SimulatorScreen({
       aria-label="Simulator screen"
       style={{ width: '100%', height: '100%', touchAction: 'none' }}
       onPointerDown={(event) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || pointer.current !== null) return;
 
+        pointer.current = event.pointerId;
         event.currentTarget.setPointerCapture(event.pointerId);
         send(finger.press(pointOf(event)));
       }}
-      onPointerMove={(event) => send(finger.move(pointOf(event)))}
-      onPointerUp={(event) => send(finger.release(pointOf(event)))}
-      onPointerCancel={() => send(finger.cancel())}
-      onLostPointerCapture={() => send(finger.cancel())}
+      onPointerMove={(event) => {
+        if (event.pointerId === pointer.current)
+          send(finger.move(pointOf(event)));
+      }}
+      onPointerUp={(event) => {
+        if (event.pointerId !== pointer.current) return;
+
+        pointer.current = null;
+        send(finger.release(pointOf(event)));
+      }}
+      onPointerCancel={cancel}
+      onLostPointerCapture={cancel}
     />
   );
 }

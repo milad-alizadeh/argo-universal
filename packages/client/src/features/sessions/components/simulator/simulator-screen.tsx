@@ -14,6 +14,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { LiveFinger } from './live-finger';
 import { decoderPage, frameScript } from './native-decoder-page';
 import {
   SimulatorPictureFillContext,
@@ -21,9 +22,9 @@ import {
 } from './simulator-picture-fill';
 import type {
   ScreenPoint,
+  ScreenTouch,
   SimulatorScreenProps,
 } from './simulator-screen-props';
-import { LiveFinger, type ScreenTouch } from './touch-gesture';
 
 type Size = { width: number; height: number };
 

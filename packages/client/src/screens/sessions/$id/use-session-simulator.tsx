@@ -16,6 +16,7 @@ import {
   useTRPCClient,
 } from '#features/connection';
 import {
+  inOrder,
   SimulatorScreen,
   type SessionSimulator,
   type SimulatorScreenProps,
@@ -153,17 +154,24 @@ function useScreen(
   );
 
   // Sent through the client itself, not a mutation hook: a drag sends a move each frame and must not render the view each time.
+  const send = useMemo(
+    () =>
+      inOrder(async ({ phase, point }) => {
+        await client.simulator.touch
+          .mutate({ sessionId, phase, ...point })
+          .catch(setTouchError);
+      }),
+    [client, sessionId],
+  );
+
+  // Only a press waits for input to be ready; a finger already down still moves and lifts.
   const onTouch = useCallback<SimulatorScreenProps['onTouch']>(
-    ({ phase, point }) => {
-      if (!inputReady) return;
+    (touch) => {
+      if (touch.phase !== 'down' || inputReady) send(touch);
 
-      if (phase === 'down') setTouchError(null);
-
-      client.simulator.touch
-        .mutate({ sessionId, phase, ...point })
-        .catch(setTouchError);
+      if (touch.phase === 'down' && inputReady) setTouchError(null);
     },
-    [client, sessionId, inputReady],
+    [send, inputReady],
   );
 
   return () => <SimulatorScreen listen={listen} onTouch={onTouch} />;

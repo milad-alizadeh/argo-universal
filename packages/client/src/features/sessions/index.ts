@@ -347,6 +347,7 @@ export {
 } from './components/session-workbench-runs';
 
 export {
+  inOrder,
   SimulatorScreen,
   type SimulatorScreenProps,
   SimulatorPhoneView,

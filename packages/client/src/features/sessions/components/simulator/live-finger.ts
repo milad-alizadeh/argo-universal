@@ -1,11 +1,4 @@
-import type { SimulatorTouchPhase } from '@repo/contracts';
-import type { ScreenPoint } from './simulator-screen-props';
-
-// One phase of a finger's live path, sent to the device as it happens (ADR-0070, live touch).
-export interface ScreenTouch {
-  phase: SimulatorTouchPhase;
-  point: ScreenPoint;
-}
+import type { ScreenPoint, ScreenTouch } from './simulator-screen-props';
 
 const samePoint = (a: ScreenPoint, b: ScreenPoint): boolean =>
   a.x === b.x && a.y === b.y;
@@ -42,4 +35,39 @@ export class LiveFinger {
   public cancel(): ScreenTouch | undefined {
     return this.at ? this.release(this.at) : undefined;
   }
+}
+
+/*
+ * Sends touches one at a time and in order, since the Server runs calls side by side and a move must never pass its press.
+ * While one is on its way, only the newest move waits behind it, so a slow link drops stale moves and never builds a backlog.
+ */
+export function inOrder(
+  send: (touch: ScreenTouch) => Promise<void>,
+): (touch: ScreenTouch) => void {
+  const waiting: ScreenTouch[] = [];
+  let sending = false;
+
+  const next = (): void => {
+    if (sending) return;
+
+    const touch = waiting.shift();
+
+    if (!touch) return;
+
+    sending = true;
+    void send(touch)
+      .catch(() => {})
+      .finally(() => {
+        sending = false;
+        next();
+      });
+  };
+
+  return (touch) => {
+    if (touch.phase === 'move' && waiting.at(-1)?.phase === 'move')
+      waiting.pop();
+
+    waiting.push(touch);
+    next();
+  };
 }
