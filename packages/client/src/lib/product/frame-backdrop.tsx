@@ -13,7 +13,7 @@ export function InFrameBackdrop({
   children,
 }: {
   children: ReactNode;
-  conversation?: { active: boolean; level?: () => number };
+  conversation?: { active: boolean; level?: () => number; muted?: boolean };
 }): ReactNode {
   return children;
 }

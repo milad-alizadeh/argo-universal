@@ -528,6 +528,10 @@
          a diff's line numbers. Only ever marks that repeat an adjacent label. */
       --color-tertiary: var(--color-neutral-500);
       --color-danger: var(--color-red-700);
+      /* A deep, true red for a large glow, such as the Conversation rim while
+         the microphone is muted. Tailwind's reds lean orange at hue 25, and
+         danger reads pink once a glow thins it; hue 23 keeps green at blue. */
+      --color-danger-deep: oklch(0.36 0.15 23);
       /* One step darker than muted, so a border shows on a muted fill. */
       --color-border: var(--color-neutral-300);
       /* A focus ring and a link's underline are the only affordance they carry,
@@ -757,6 +761,8 @@
       /* iOS's tertiary label on a dark card, a step up so it clears 3:1. */
       --color-tertiary: var(--color-neutral-500);
       --color-danger: var(--color-red-400);
+      /* The same hue, bright enough to glow on a dark window. */
+      --color-danger-deep: oklch(0.52 0.21 23);
       /* A white alpha, so an edge shows on every surface, muted fills included. */
       --color-border: color-mix(in oklab, var(--color-white) 10%, transparent);
       --color-focus: var(--color-neutral-500);

@@ -4,11 +4,13 @@ import {
   duration,
   LUMPS,
   newFront,
+  type RGB,
   rimLumps,
   waveFront,
   type WaveRenderer,
 } from 'distortion-waves';
 import { createRimDetails } from './conversation-rim-details.web';
+import { mutedRimPalette } from './conversation-rim-palette';
 import {
   rimLayoutOf,
   rippleFields,
@@ -33,6 +35,14 @@ const rimTiming = {
   speechStrength: 0.045,
 };
 
+// Seconds the rim takes to turn most of the way to red on mute, and back on unmute.
+const muteTurn = 0.12;
+
+const muteSettled = 0.005;
+
+// How much stronger the rim draws while muted, so its deep red stays deep over a light window instead of thinning to rose.
+const mutedBoost = 0.8;
+
 const frameInterval = millisecondsPerSecond / rimTiming.framesPerSecond;
 
 const rimResolution = 0.4;
@@ -52,6 +62,8 @@ interface RimOptions {
   dustCanvas: HTMLCanvasElement;
   renderer: () => WaveRenderer | null;
   level: () => number;
+  // The theme's danger colour while the microphone is muted; nothing while it is live.
+  muted: () => RGB | null;
 }
 
 class RimAnimation {
@@ -71,6 +83,8 @@ class RimAnimation {
   private last = 0;
   private rimTime = 0;
   private envelope = 0;
+  private muteShare = 0;
+  private mutedColour: RGB = [0, 0, 0];
   private previousStrength = -1;
   private previousRenderer: WaveRenderer | null = null;
   private resized = true;
@@ -98,6 +112,7 @@ class RimAnimation {
   private readonly restoreDetails = (): void => {
     this.details = createRimDetails(this.options.dustCanvas);
     this.details?.resize(this.width, this.height);
+    this.details?.tint(this.mutedColour, this.muteShare);
   };
 
   private resize(rect: DOMRectReadOnly): void {
@@ -170,16 +185,60 @@ class RimAnimation {
 
     const strength = this.strengthFor(step);
 
-    if (
-      !strength &&
-      strength === this.previousStrength &&
-      !this.resized &&
-      engine === this.previousRenderer
-    )
-      return;
+    if (this.unchanged(step, strength, engine)) return;
 
     this.render(engine, strength, step);
   };
+
+  // Nothing to draw: no voice, no size, colour or renderer change since the last frame.
+  private unchanged(
+    step: number,
+    strength: number,
+    engine: WaveRenderer,
+  ): boolean {
+    const turning = this.turnMute(step);
+
+    return (
+      !strength &&
+      strength === this.previousStrength &&
+      !this.resized &&
+      !turning &&
+      engine === this.previousRenderer
+    );
+  }
+
+  // Eases the rim toward red while muted and back to its live colours after; true while it is still turning.
+  private turnMute(step: number): boolean {
+    const colour = this.options.muted();
+    const target = colour ? 1 : 0;
+    const recoloured = colour !== null && colour !== this.mutedColour;
+    const previous = this.muteShare;
+
+    if (colour) this.mutedColour = colour;
+
+    this.muteShare = this.motion.matches
+      ? target
+      : this.muteShare +
+        (target - this.muteShare) * (1 - Math.exp(-step / muteTurn));
+
+    if (Math.abs(target - this.muteShare) < muteSettled)
+      this.muteShare = target;
+
+    if (this.muteShare === previous && !recoloured) return false;
+
+    this.paintMute();
+
+    return true;
+  }
+
+  private paintMute(): void {
+    this.style.palette = mutedRimPalette(
+      rimStyle.palette,
+      this.mutedColour,
+      this.muteShare,
+    );
+    this.details?.tint(this.mutedColour, this.muteShare);
+  }
 
   private render(engine: WaveRenderer, strength: number, step: number): void {
     const { width, height, front, style, ripples, rimLayout } = this;
@@ -206,7 +265,8 @@ class RimAnimation {
 
     front.rim =
       rimStyle.rimStrength *
-      (rimTiming.quietStrength + rimTiming.speechStrength * strength);
+      (rimTiming.quietStrength + rimTiming.speechStrength * strength) *
+      (1 + mutedBoost * this.muteShare);
     front.time =
       rimTiming.settledFront * duration(rimStyle) +
       rimTiming.strengthAdvance * strength;

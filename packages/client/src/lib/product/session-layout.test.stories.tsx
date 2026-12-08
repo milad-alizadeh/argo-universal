@@ -212,7 +212,9 @@ function FramedConversation(
 
   return (
     <View testID="frame" className="relative min-h-0 flex-1 flex-row">
-      <ConversationFrameContext value={{ active, level: () => 0.5 }}>
+      <ConversationFrameContext
+        value={{ active, muted: false, level: () => 0.5 }}
+      >
         <FrameBackdrop>
           <Pressable accessibilityRole="button" onPress={() => setShown(false)}>
             <Text>Show another Session</Text>
