@@ -28,8 +28,10 @@ export function createSimulatorInput(
       simulators.tap(runs.sessions.checkout(sessionId), { x, y }, actor),
     'simulator.swipe': ({ sessionId, ...swipe }) =>
       simulators.swipe(runs.sessions.checkout(sessionId), swipe, actor),
-    'simulator.touch': ({ sessionId, ...touch }) =>
-      simulators.touch(runs.sessions.checkout(sessionId), touch, actor),
+    'simulator.touch': ({ sessionId, phase, x, y }) =>
+      simulators.act(runs.sessions.checkout(sessionId), actor, (link) =>
+        link.touch(phase, { x, y }),
+      ),
     'simulator.type': ({ sessionId, text }) =>
       simulators.type(runs.sessions.checkout(sessionId), text, actor),
   };

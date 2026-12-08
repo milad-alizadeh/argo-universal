@@ -43,3 +43,12 @@ Opening the Simulator starts or reuses the Run when one configured app is availa
 If more than one app is available, the Simulator opens and the person can use the device or Play an app from Runs.
 If discovery finds only scripts or app folders, opening the Simulator does not save a Run Configuration.
 The Simulator has no app chooser.
+
+## Proposed amendment: Live touch (2026-12-08, pending Milad's approval)
+
+This replaces the **Input** decision above and the Consequence that a phone cannot send a live finger path (#3134).
+
+- **A person's finger is sent live.** The App sends `simulator.touch` for each phase as it happens: down, every move while the finger is down, and up. A pointer that only hovers sends nothing. The Server keeps one idb `hid` stream open for the touch, writes a touch press DOWN at the first point and at each move, and UP when the finger lifts. idb_companion runs each event as it reads it, and a DOWN at a new point while the finger is down moves it: idb's own `HIDSwipe` is built from the same events. Drag and scroll follow the pointer, with momentum, long press and edge swipes, on idb_companion 1.7.8 with no new binary and no helper of Argo's own.
+- **No finger is left down.** A new press lifts a finger still down where it last was, a move or up with no finger down is dropped, and a finger with no event for 15 seconds is lifted, so a viewer lost mid-drag does not keep the device's input.
+- **Still one touch point.** There is no pinch or multi-touch. An Agent keeps `simulator.tap` and `simulator.swipe`, and can also use `simulator.touch`. Input holding is unchanged: a person's touch takes input.
+- **Checked first.** idb_companion's newer v1.8.0 has no touch-move event either, and its stream already moves a held finger. AXe (GPL-3.0 since 2.0.4) uses the same FBSimulatorControl HID path, behind a line protocol on stdin. Radon IDE's simulator-server is closed source and its licence forbids redistribution. serve-sim adds its own Swift helper and MJPEG video. None gives more than the companion Argo already runs.

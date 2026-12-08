@@ -131,6 +131,7 @@ function useScreen(
   inputReady: boolean,
 ): SessionSimulator['renderScreen'] {
   const client = useTRPCClient();
+
   const [touchError, setTouchError] = useState<{ message: string } | null>(
     null,
   );
@@ -160,11 +161,7 @@ function useScreen(
 
       client.simulator.touch
         .mutate({ sessionId, phase, ...point })
-        .catch((error: unknown) =>
-          setTouchError({
-            message: error instanceof Error ? error.message : String(error),
-          }),
-        );
+        .catch(setTouchError);
     },
     [client, sessionId, inputReady],
   );

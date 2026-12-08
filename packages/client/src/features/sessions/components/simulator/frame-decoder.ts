@@ -13,7 +13,11 @@ interface Size {
  * The canvas holds one pixel per screen pixel of the box it is shown in, so the browser never stretches it again after the
  * draw; a canvas not laid out yet holds the frame's own size.
  */
-export function canvasPixels(shown: Size, pixelRatio: number, frame: Size): Size {
+export function canvasPixels(
+  shown: Size,
+  pixelRatio: number,
+  frame: Size,
+): Size {
   if (shown.width <= 0 || shown.height <= 0) return frame;
 
   return {

@@ -5,7 +5,6 @@ import type {
   SimulatorInputResult,
   SimulatorPhase,
   SimulatorStatus,
-  SimulatorTouchPhase,
 } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { openDevelopmentBuild, type BuildSurface } from './development-build';
@@ -193,20 +192,24 @@ export class Simulators {
     );
   }
 
-  public touch(
-    checkout: RunCheckout,
-    { phase, ...point }: { phase: SimulatorTouchPhase } & DevicePoint,
-    actor: SimulatorControl,
-  ): Promise<SimulatorInputResult> {
-    return this.act(checkout, actor, (link) => link.touch(phase, point));
-  }
-
   public type(
     checkout: RunCheckout,
     text: string,
     actor: SimulatorControl,
   ): Promise<SimulatorInputResult> {
     return this.act(checkout, actor, (link) => link.type(text));
+  }
+
+  // One input from an actor: an Agent's is refused while a person holds input, and a person's takes it.
+  public act(
+    checkout: RunCheckout,
+    actor: SimulatorControl,
+    send: (link: DeviceConnection) => Promise<void>,
+  ): Promise<SimulatorInputResult> {
+    const state = this.stateOf(checkout);
+    const takeInput = (): void => this.setControl(checkout, 'person');
+
+    return sendInput({ state, actor, takeInput }, send);
   }
 
   // Video for one viewer, from a keyframe. It ends when the link does; the viewer asks again once the preview is live.
@@ -266,17 +269,6 @@ export class Simulators {
     if (!keepConnection) stopWatchingLink(state);
 
     return state.generation;
-  }
-
-  private act(
-    checkout: RunCheckout,
-    actor: SimulatorControl,
-    send: (link: DeviceConnection) => Promise<void>,
-  ): Promise<SimulatorInputResult> {
-    const state = this.stateOf(checkout);
-    const takeInput = (): void => this.setControl(checkout, 'person');
-
-    return sendInput({ state, actor, takeInput }, send);
   }
 
   private async open(

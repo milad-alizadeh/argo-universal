@@ -5,10 +5,12 @@ import type { DevicePoint } from './simulator-ports';
 
 type Sent = [string, number, number];
 
-function recordingDevice(): {
+interface RecordingDevice {
   sent: Sent[];
   down: (point: DevicePoint) => HeldTouch;
-} {
+}
+
+function recordingDevice(): RecordingDevice {
   const sent: Sent[] = [];
 
   return {
