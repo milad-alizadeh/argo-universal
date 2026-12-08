@@ -1,4 +1,4 @@
-import type { SetSessionConfigOptionRequest } from '@agentclientprotocol/sdk';
+import type { SetSessionConfigOptionRequest } from '@agentclientprotocol/sdk/unstable';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';

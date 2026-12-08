@@ -9,7 +9,7 @@ import type {
   SessionId,
   SessionNotification,
   Stream,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { AgentLaunch, DeferredAgentLaunch } from '../..';
 import type { LaunchLoginTerminal } from '../..';
 import type { AuthChanges } from '../../auth/auth-changes';
@@ -22,19 +22,11 @@ import type {
 import type { AsyncTaskUpdate } from '../connection/async-tasks';
 import type { TerminalRequests } from '../connection/terminal-requests';
 
-// ACP's `systemPrompt` on session/new, resume and load, which the SDK this Engine builds on does not type yet.
-export type AcpSystemPrompt = {
-  mode: 'append';
-  content: [{ type: 'text'; text: string }];
-};
-
-type WithSystemPrompt = { systemPrompt?: AcpSystemPrompt };
-
 export type AcpSessionOpening =
-  | { method: 'session/new'; params: NewSessionRequest & WithSystemPrompt }
+  | { method: 'session/new'; params: NewSessionRequest }
   | {
       method: 'session/resume';
-      params: ResumeSessionRequest & WithSystemPrompt;
+      params: ResumeSessionRequest;
     };
 
 export type AcpSessionDestination = {

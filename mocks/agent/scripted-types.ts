@@ -10,7 +10,7 @@ import type {
   RequestPermissionResponse,
   CreateElicitationResponse,
   JsonRpcId,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type {
   ScriptedResponses,
   ScriptedNotifications,

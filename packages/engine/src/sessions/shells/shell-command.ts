@@ -1,7 +1,7 @@
 import type {
   CreateTerminalRequest,
   TerminalExitStatus,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { z } from 'zod';
 import type { AgentLaunch } from '../../agents';
 import {

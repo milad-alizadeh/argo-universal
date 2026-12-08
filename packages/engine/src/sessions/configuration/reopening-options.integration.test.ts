@@ -1,4 +1,4 @@
-import type { ResumeSessionRequest } from '@agentclientprotocol/sdk';
+import type { ResumeSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import type { AgentOptionsUpdate } from '@repo/contracts';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';

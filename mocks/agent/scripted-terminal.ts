@@ -2,7 +2,7 @@ import type {
   KillTerminalRequest,
   SessionUpdate,
   TerminalOutputResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedStep, ScriptedTurn } from './scripted-types.ts';
 
 type TerminalStep = Extract<ScriptedStep, { type: 'terminal' }>;

@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import { expect, it } from 'vitest';
 import { emptySessionInput } from '#mocks/acp-engine';
 import { promptedArchiveSession } from '#mocks/archive';

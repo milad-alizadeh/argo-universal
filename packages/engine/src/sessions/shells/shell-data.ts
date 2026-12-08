@@ -3,7 +3,7 @@ import type {
   SessionNotification,
   ToolCallContent,
   TerminalExitStatus,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { Shell, ShellRecord } from '@repo/contracts';
 
 type TerminalReference = Extract<ToolCallContent, { type: 'terminal' }>;

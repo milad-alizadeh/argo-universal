@@ -1,6 +1,6 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import { expect, it } from 'vitest';
-import { createScriptedAgentWire } from '#mocks/scripted-agent';
+import { createScriptedAgentWire, initializeWire } from '#mocks/scripted-agent';
 import { createAgentClient } from './client';
 
 it('keeps a cancelled prompt observed until its final content and completion arrive', async () => {
@@ -22,6 +22,8 @@ it('keeps a cancelled prompt observed until its final content and completion arr
     requestPermission: () => ({ outcome: { outcome: 'cancelled' } }),
     createElicitation: () => ({ action: 'cancel' }),
   });
+
+  await initializeWire(connection, peer);
 
   const completion = connection.agent
     .request('session/prompt', {
@@ -90,6 +92,8 @@ it('rejects pending outgoing work when its ACP connection closes', async () => {
     requestPermission: () => ({ outcome: { outcome: 'cancelled' } }),
     createElicitation: () => ({ action: 'cancel' }),
   });
+
+  await initializeWire(connection, peer);
 
   const opening = connection.agent
     .request('session/new', { cwd: '/checkout', mcpServers: [] })

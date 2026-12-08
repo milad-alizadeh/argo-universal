@@ -1,4 +1,4 @@
-import type { AuthMethodTerminal } from '@agentclientprotocol/sdk';
+import type { AuthMethodTerminal } from '@agentclientprotocol/sdk/unstable';
 import { scriptedInitialization } from './scripted-scenario.ts';
 
 const terminalMethod: AuthMethodTerminal & { type: 'terminal' } = {

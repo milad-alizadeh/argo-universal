@@ -4,7 +4,7 @@ import { AgentProcessExitError } from '../src/agents';
 import type { AcpProcess } from '../src/agents';
 import { createScriptedAgentWire } from './scripted-agent-wire';
 
-export { createScriptedAgentWire } from './scripted-agent-wire';
+export { createScriptedAgentWire, initializeWire } from './scripted-agent-wire';
 
 export type ScriptedProcess = ReturnType<typeof createScriptedAgentWire> & {
   launch: AgentLaunch;

@@ -1,7 +1,7 @@
 import type {
   CancelNotification,
   NewSessionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { SessionNewInput } from '@repo/contracts';
 import { turn } from '@repo/db/schema';
 import { appFixtureAgentIds } from '@repo/mocks/agent/app-fixtures';
@@ -103,6 +103,7 @@ describe.each(appFixtureAgentIds)('%s ACP lifecycle', (agentId) => {
     const sessionId = await startTurn(host);
     await host.caller.session.cancel({ sessionId });
     await waitForAcpSessionIdle(host, sessionId);
+    await expect.poll(() => cancels).toHaveLength(1);
     const page = await host.caller.feed.page({ sessionId, direction: 'tail' });
     expect({
       cancels,

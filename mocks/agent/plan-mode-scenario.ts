@@ -3,7 +3,7 @@ import type {
   RequestPermissionResponse,
   SessionConfigOption,
   ToolCallUpdate,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { acpConfiguration } from './acp-configuration.ts';
 import type { ScriptedScenario, ScriptedStep } from './scripted-scenario.ts';
 

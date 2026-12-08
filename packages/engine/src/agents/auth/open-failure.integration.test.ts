@@ -1,4 +1,7 @@
-import { RequestError, type NewSessionRequest } from '@agentclientprotocol/sdk';
+import {
+  RequestError,
+  type NewSessionRequest,
+} from '@agentclientprotocol/sdk/unstable';
 import { protocolSessionLogin } from '@repo/mocks/agent/protocol-login';
 import { expect, it, onTestFinished } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';

@@ -2,7 +2,7 @@ import { existsSync, rmSync } from 'node:fs';
 import type {
   NewSessionRequest,
   ResumeSessionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { project, session } from '@repo/db/schema';
 import { gitIn } from '@repo/git/test-git';
 import { eq } from 'drizzle-orm';

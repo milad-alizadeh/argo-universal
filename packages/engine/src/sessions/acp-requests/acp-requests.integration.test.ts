@@ -1,7 +1,7 @@
 import type {
   CreateElicitationResponse,
   RequestPermissionResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { appFixtureAgentIds } from '@repo/mocks/agent/app-fixtures';
 import {
   askToLeavePlanMode,
@@ -104,9 +104,9 @@ it.each(
 
     await host.caller.session.cancel({ sessionId });
     await waitForTurnEnd(host, sessionId);
-    expect(
-      responseFor(kind, permissionResponses, elicitationResponses),
-    ).toEqual(cancelledOutcome(kind));
+    await expect
+      .poll(() => responseFor(kind, permissionResponses, elicitationResponses))
+      .toEqual(cancelledOutcome(kind));
     await expect(
       kind === 'Permission'
         ? host.caller.session.answerPermission({

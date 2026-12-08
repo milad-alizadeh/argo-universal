@@ -28,7 +28,7 @@ catalog:
   node-pty: 1.1.0
   # Each OS's own secret store, for Plugin Secrets (ADR-0051).
   "@napi-rs/keyring": 2.1.2
-  "@agentclientprotocol/sdk": 1.7.0
+  "@agentclientprotocol/sdk": 2.12.1
   "@legendapp/list": 3.9.2
   # The glow behind the Composer during a Conversation, on web and desktop.
   voice-glow: 0.5.0

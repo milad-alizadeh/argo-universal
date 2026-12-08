@@ -1,4 +1,4 @@
-import type { AuthMethodTerminal } from '@agentclientprotocol/sdk';
+import type { AuthMethodTerminal } from '@agentclientprotocol/sdk/unstable';
 import { terminalLogin } from '@repo/mocks/agent/terminal-login';
 import {
   createTRPCClient,

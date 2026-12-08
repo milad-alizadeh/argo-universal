@@ -1,7 +1,7 @@
 import type {
   ContentBlock,
   InitializeResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { z } from 'zod';
 import { supportsOwnedSteering } from '../../vendor';
 import type { AcpSessionLease } from '../resources/resource-types';

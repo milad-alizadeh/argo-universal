@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import { expect, it, vi } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';
 import { runOperation } from '#mocks/operations';

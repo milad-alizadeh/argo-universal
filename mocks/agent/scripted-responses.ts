@@ -8,7 +8,7 @@ import {
   type PromptResponse,
   type JsonRpcId,
   type ErrorResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import {
   keyedResponse,
   sessionIdOf,

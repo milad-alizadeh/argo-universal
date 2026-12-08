@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { SessionUpdate, SubagentRole } from '@repo/contracts';
 import { feedRow, session as sessionRow } from '@repo/db/schema';
 import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';

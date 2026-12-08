@@ -1,7 +1,7 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import { scenarios } from '@repo/mocks/agent/scenarios';
 import { expect, it, onTestFinished } from 'vitest';
-import { createScriptedAgentWire } from '#mocks/scripted-agent';
+import { createScriptedAgentWire, initializeWire } from '#mocks/scripted-agent';
 import { createAgentClient } from './client';
 
 it.each(
@@ -44,6 +44,8 @@ it.each(
       requestPermission: () => ({ outcome: { outcome: 'cancelled' } }),
       createElicitation: () => ({ action: 'cancel' }),
     });
+
+    await initializeWire(connection, peer);
 
     onTestFinished(async (): Promise<void> => {
       connection.close();

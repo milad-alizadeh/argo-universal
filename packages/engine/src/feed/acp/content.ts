@@ -1,7 +1,7 @@
 import type {
   ContentBlock as AcpContentBlock,
   TextResourceContents,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type {
   ContentBlock,
   EmbeddedResource,

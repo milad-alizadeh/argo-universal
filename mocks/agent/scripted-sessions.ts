@@ -2,7 +2,7 @@ import {
   RequestError,
   type SessionConfigOption,
   type SetSessionConfigOptionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 
 export type ScriptedCancellation = {
   cancelled: Promise<void>;

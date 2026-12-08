@@ -1,4 +1,4 @@
-import type { TerminalOutputResponse } from '@agentclientprotocol/sdk';
+import type { TerminalOutputResponse } from '@agentclientprotocol/sdk/unstable';
 import type { ToolCallUpdate, FeedSubscribeOutput } from '@repo/contracts';
 import type { EngineInput } from '../src/engine/machine';
 import type { OperationWaitClock } from '../src/operations';

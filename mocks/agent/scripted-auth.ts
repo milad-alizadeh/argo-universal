@@ -1,4 +1,4 @@
-import { RequestError, type AgentApp } from '@agentclientprotocol/sdk';
+import { RequestError, type AgentApp } from '@agentclientprotocol/sdk/unstable';
 import type { Script } from './scripted-handlers.ts';
 import type { ScriptedScenario } from './scripted-scenario.ts';
 

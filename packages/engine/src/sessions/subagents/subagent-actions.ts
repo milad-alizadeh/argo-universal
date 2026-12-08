@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type {
   ContentBlock,
   FeedUpdate,
@@ -14,6 +14,13 @@ export type AcpSessionMessage = Extract<
   SessionNotification['update'],
   { sessionUpdate: 'session_message' | 'session_message_chunk' }
 >;
+
+// A chunk only appends to its message; ACP names the participants on `session_message` alone.
+export const participantOf = (
+  update: AcpSessionMessage,
+  key: 'senderSessionId' | 'recipientSessionId',
+): string | null | undefined =>
+  update.sessionUpdate === 'session_message' ? update[key] : undefined;
 
 // `transcriptId` is the ACP id of the transcript a message updates, which names its receiving Session.
 export type MessageRouting = SubagentRouting & {
@@ -113,8 +120,8 @@ const explicitReplier = (
   input: MessageRouting,
   update: AcpSessionMessage,
 ): ChildFeed | undefined =>
-  update.recipientSessionId === input.transcriptId
-    ? ownChild(input, update.senderSessionId)
+  participantOf(update, 'recipientSessionId') === input.transcriptId
+    ? ownChild(input, participantOf(update, 'senderSessionId'))
     : undefined;
 
 const childById = (

@@ -7,7 +7,7 @@ import type {
   JsonRpcId,
   SessionNotification,
   Stream,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { createRejectionCounter } from '@repo/machine-log';
 import type { AgentLaunch } from '../..';
 import type { AuthChanges } from '../../auth/auth-changes';

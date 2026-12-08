@@ -1,4 +1,7 @@
-import { type NewSessionRequest, RequestError } from '@agentclientprotocol/sdk';
+import {
+  type NewSessionRequest,
+  RequestError,
+} from '@agentclientprotocol/sdk/unstable';
 import type { SessionConfigOption } from '@repo/contracts';
 import { agentOptions } from '@repo/db/schema';
 import { acpConfiguration } from '@repo/mocks/agent/acp-configuration';

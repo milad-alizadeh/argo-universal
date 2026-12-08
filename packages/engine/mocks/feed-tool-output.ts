@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { SessionUpdate } from '@agentclientprotocol/sdk';
+import type { SessionUpdate } from '@agentclientprotocol/sdk/unstable';
 import type { SessionUpdate as FeedRow } from '@repo/contracts';
 import type { ToolCallUpdate } from '@repo/contracts';
 import { feedScenario } from '@repo/mocks/agent/feed-scenarios';

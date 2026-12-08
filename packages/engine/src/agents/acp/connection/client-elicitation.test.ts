@@ -1,7 +1,7 @@
 import type {
   CreateElicitationRequest,
   ClientRequestContext,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { expect, it } from 'vitest';
 import { createScriptedAgentWire } from '#mocks/scripted-agent';
 import { createAgentClient } from './client';

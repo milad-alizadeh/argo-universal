@@ -5,7 +5,7 @@ import type {
   NewSessionRequest,
   SetSessionConfigOptionRequest,
   SessionConfigOption,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { SessionNewInput } from '@repo/contracts';
 import { resolveExecutable } from '@repo/executables';
 import type { ScriptedScenario } from '@repo/mocks/agent/scripted-scenario';

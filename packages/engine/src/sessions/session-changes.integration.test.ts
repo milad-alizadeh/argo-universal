@@ -1,6 +1,6 @@
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { NewSessionRequest } from '@agentclientprotocol/sdk';
+import type { NewSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import type { ChangesSummary } from '@repo/contracts';
 import { session } from '@repo/db/schema';
 import { eq } from 'drizzle-orm';

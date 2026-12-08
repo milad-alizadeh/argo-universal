@@ -2,7 +2,7 @@ import type {
   AnyMessage,
   ClientCapabilities,
   ClientContext,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { z } from 'zod';
 import type { RejectionReporter } from './schema-reader';
 

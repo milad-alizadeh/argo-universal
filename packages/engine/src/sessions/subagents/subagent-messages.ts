@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type {
   SessionMessage,
   SessionUpdate,
@@ -10,6 +10,7 @@ import {
   type MessageRouting,
   replyOf,
   sendMessageAction,
+  participantOf,
 } from './subagent-actions';
 import { messageContent } from './subagent-content';
 import { messageMetadata } from './subagent-participants';
@@ -105,7 +106,10 @@ const awaitsParticipant = (
   input: MessageRouting,
   update: AcpSessionMessage,
 ): boolean =>
-  [update.recipientSessionId, update.senderSessionId].some(
+  [
+    participantOf(update, 'recipientSessionId'),
+    participantOf(update, 'senderSessionId'),
+  ].some(
     (id) => id != null && id !== input.transcriptId && !input.children.has(id),
   );
 

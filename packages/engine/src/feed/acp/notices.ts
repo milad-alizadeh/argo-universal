@@ -1,4 +1,4 @@
-import type { Notice as AcpNotice } from '@agentclientprotocol/sdk';
+import type { Notice as AcpNotice } from '@agentclientprotocol/sdk/unstable';
 import { knownNoticeSeverities, type FeedUpdate } from '@repo/contracts';
 import type { AssembledContent } from './assembly';
 import { createAcpContentMetadata } from './content';

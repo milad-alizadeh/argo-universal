@@ -1,7 +1,7 @@
 import type {
   CreateElicitationResponse,
   ElicitationSchema,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { appFixtureAgentIds } from '@repo/mocks/agent/app-fixtures';
 import { describe, expect, it } from 'vitest';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';

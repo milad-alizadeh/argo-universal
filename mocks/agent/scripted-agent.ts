@@ -2,7 +2,7 @@ import {
   agent,
   ndJsonStream,
   type AgentConnection,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { serveScript, type Script } from './scripted-handlers.ts';
 import {
   ScriptedMethodPlayer,

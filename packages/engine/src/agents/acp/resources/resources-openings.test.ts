@@ -1,4 +1,4 @@
-import type { AnyMessage } from '@agentclientprotocol/sdk';
+import type { AnyMessage } from '@agentclientprotocol/sdk/unstable';
 import { expect, it, vi } from 'vitest';
 import {
   createResourceDestination,
@@ -90,7 +90,10 @@ it('an Agent request that reuses a pending opening id leaves that opening regist
   ]);
   await opened.first;
   await opened.second;
-  expect(opened.secondUpdates).toEqual([createResourceUpdate('second')]);
+  // The SDK dispatches one message per task, so an update lands after its response.
+  await expect
+    .poll(() => opened.secondUpdates)
+    .toEqual([createResourceUpdate('second')]);
   await opened.resources.shutdown();
 });
 

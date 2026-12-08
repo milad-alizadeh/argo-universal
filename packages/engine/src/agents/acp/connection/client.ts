@@ -4,7 +4,7 @@ import {
   type ClientRequestHandlersByMethod,
   type SessionNotification,
   type Stream,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import {
   acceptTerminalRequests,
   type TerminalRequests,

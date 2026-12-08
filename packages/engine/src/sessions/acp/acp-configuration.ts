@@ -2,7 +2,7 @@ import type {
   SessionConfigOption as AcpConfigOption,
   SessionConfigSelectOption as AcpSelectOption,
   SessionConfigSelectGroup as AcpSelectGroup,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import {
   ConfigOptionMeta,
   defaultModelAlias,

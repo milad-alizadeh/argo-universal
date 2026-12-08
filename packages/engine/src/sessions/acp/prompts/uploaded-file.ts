@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 import type {
   ContentBlock as AcpContentBlock,
   PromptCapabilities,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import {
   attachmentMime,
   blobPath,

@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import type { PromptSender } from '@repo/contracts';
 import type { PluginCapability } from '@repo/contracts/plugins';
 import { emptySessionInput, startAcpEngine } from './acp-engine';

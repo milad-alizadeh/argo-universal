@@ -1,4 +1,4 @@
-import type { SetSessionConfigOptionRequest } from '@agentclientprotocol/sdk';
+import type { SetSessionConfigOptionRequest } from '@agentclientprotocol/sdk/unstable';
 import type {
   SessionConfigOption,
   SuggestionModelChoice,

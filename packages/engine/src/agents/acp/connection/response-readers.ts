@@ -1,9 +1,9 @@
+import schema from '@agentclientprotocol/sdk/schema/v1/schema.unstable.json' with { type: 'json' };
 import type {
   Usage,
   StateUpdate,
   AgentRequestResponsesByMethod,
-} from '@agentclientprotocol/sdk';
-import schema from '@agentclientprotocol/sdk/schema/schema.json' with { type: 'json' };
+} from '@agentclientprotocol/sdk/unstable';
 import addFormats from 'ajv-formats';
 import { Ajv2020, type Schema, type FormatDefinition } from 'ajv/dist/2020.js';
 import { initializeResponseSchema } from './initialize-response-schema';

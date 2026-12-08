@@ -1,7 +1,7 @@
 import type {
   PromptRequest,
   SessionConfigOption,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { acpConfiguration } from '@repo/mocks/agent/acp-configuration';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';

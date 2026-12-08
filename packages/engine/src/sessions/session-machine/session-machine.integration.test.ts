@@ -2,7 +2,7 @@ import type {
   RequestPermissionResponse,
   CreateElicitationResponse,
   NewSessionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { permissionOptions } from '@repo/contracts';
 import type { FeedSubscribeOutput } from '@repo/contracts';
 import { expect, it } from 'vitest';

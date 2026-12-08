@@ -1,7 +1,7 @@
 import {
   type InitializeResponse,
   type PromptResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedStep, ScriptedTurn } from './scripted-types.ts';
 
 export type {

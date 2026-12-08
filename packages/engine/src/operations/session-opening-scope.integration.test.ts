@@ -1,7 +1,7 @@
 import type {
   NewSessionRequest,
   TerminalOutputResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { SessionNewOutput } from '@repo/contracts';
 import { OperationExecution } from '@repo/contracts/operations';
 import { expect, it, onTestFinished } from 'vitest';

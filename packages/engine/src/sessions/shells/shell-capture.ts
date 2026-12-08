@@ -1,7 +1,7 @@
 import type {
   CreateTerminalRequest,
   TerminalExitStatus,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { ShellRecord } from '@repo/contracts';
 import { terminalOutputBlob, type TerminalOutputBlob } from '../../blob';
 import {

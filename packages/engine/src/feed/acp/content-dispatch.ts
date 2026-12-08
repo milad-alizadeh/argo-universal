@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import { z } from 'zod';
 import type { ContentAssemblyInput, ContentAssemblyResult } from './assembly';
 import { applyCompactionUpdate } from './compaction';

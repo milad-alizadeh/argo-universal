@@ -1,4 +1,4 @@
-import type { NewSessionRequest } from '@agentclientprotocol/sdk';
+import type { NewSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import type { AcpSessionOpening } from '../../agents';
 import type { SessionData } from '../session-data';
 

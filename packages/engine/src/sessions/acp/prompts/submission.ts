@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import type { ContentBlock, PromptSender } from '@repo/contracts';
 import type { Subscription } from 'xstate';
 import type { AcpSessionLease } from '../../../agents';

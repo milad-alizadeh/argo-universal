@@ -1,4 +1,4 @@
-import type { CloseSessionRequest } from '@agentclientprotocol/sdk';
+import type { CloseSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import { runningShellStep } from '@repo/mocks/agent/shell-scenarios';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';

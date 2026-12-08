@@ -42,7 +42,7 @@ it('all wire-earlier content precedes idle and text appends keep the actual bloc
       },
       {
         sessionUpdate: 'plan_update',
-        plan: { type: 'file', planId: 'plan', uri: 'file:///plan.md' },
+        plan: { type: 'markdown', planId: 'plan', content: '# Plan' },
       },
       { sessionUpdate: 'notice', severity: 'info', title: 'Notice' },
       {

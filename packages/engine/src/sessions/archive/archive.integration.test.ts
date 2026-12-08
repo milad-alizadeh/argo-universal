@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
-import type { ResumeSessionRequest } from '@agentclientprotocol/sdk';
+import type { ResumeSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import { listBranches, sessionBranch } from '@repo/git';
 import { assert, describe, expect, it } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';

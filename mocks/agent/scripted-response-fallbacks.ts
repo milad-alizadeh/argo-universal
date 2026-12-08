@@ -4,7 +4,7 @@ import type {
   AgentRequestResponsesByMethod,
   PromptResponse,
   JsonRpcId,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedResponse } from './scripted-responses.ts';
 import type { ScriptedScenario, ScriptedTurn } from './scripted-types.ts';
 

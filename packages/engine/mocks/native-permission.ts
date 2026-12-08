@@ -1,4 +1,4 @@
-import type { TerminalOutputResponse } from '@agentclientprotocol/sdk';
+import type { TerminalOutputResponse } from '@agentclientprotocol/sdk/unstable';
 import type { PendingPermission, ToolCallUpdate } from '@repo/contracts';
 import { assert, expect } from 'vitest';
 import type { OperationWaitClock } from '../src/operations';

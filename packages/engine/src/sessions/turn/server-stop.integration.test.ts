@@ -64,6 +64,9 @@ it('ends a running Turn as cut short by the Server, with its Tool call stopped, 
   });
 
   await running.promise;
+  await expect
+    .poll(() => readFeed(before, sessionId), { timeout: 10_000 })
+    .toEqual(expect.arrayContaining([expect.objectContaining({ toolCallId })]));
   const stopped = before.stop();
   stopping.resolve();
   await stopped;

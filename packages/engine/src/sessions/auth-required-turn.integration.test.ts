@@ -2,7 +2,7 @@ import {
   type PromptRequest,
   RequestError,
   type ResumeSessionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { SessionPromptInput } from '@repo/contracts';
 import type { ScriptedScenario } from '@repo/mocks/agent/scripted-scenario';
 import { expect, it } from 'vitest';
@@ -42,10 +42,17 @@ const startedByResend = async (
   await waitForAcpSessionIdle(host, 'session-1');
   const before = host.agent.processes.length;
 
-  await host.caller.session.prompt({
-    sessionId: 'session-1',
-    prompt: prompt('Resent'),
-  });
+  // A Session closing its own process takes no Prompt until the close is answered.
+  await expect
+    .poll(() =>
+      host.caller.session
+        .prompt({ sessionId: 'session-1', prompt: prompt('Resent') })
+        .then(
+          () => 'sent',
+          () => 'refused',
+        ),
+    )
+    .toBe('sent');
   await expect.poll(() => prompts).toHaveLength(2);
 
   return host.agent.processes.length - before;
