@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { FieldGroupKitProps } from '../../kit-props';
 import type {
   FieldPickerAccessory,
@@ -19,6 +20,10 @@ export type FieldPickerProps = FieldGroupKitProps<'FieldGroup.Picker'> & {
   accessory?: FieldPickerAccessory;
   // The level of what the row chooses, as a glyph before the accessory's lane; drawn where a level is measured, on the web.
   meter?: FieldPickerMeter;
+  // A `pill` trigger only, and the App's own: the pill fills its row's width, so stacked pills share one width and both edges.
+  fill?: boolean;
+  // A `pill` trigger only, and the App's own: drawn between the label and the chevron, such as a Server's connection dot.
+  trailing?: ReactElement;
 };
 
 /*

@@ -19,6 +19,8 @@ function pillTrigger(props: PickerProps): ScreenTrigger {
     <MenuTrigger
       label={summary || props.title}
       icon={props.leading}
+      trailing={props.trailing}
+      fill={props.fill}
       accessibilityLabel={`${props.title}: ${summary || 'None'}`}
       disabled={props.disabled}
     />

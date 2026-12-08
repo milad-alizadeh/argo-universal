@@ -75,6 +75,8 @@ export interface MenuTriggerProps {
   tone?: 'muted' | 'danger';
   // A narrow row, such as the phone Composer's: the label is hidden and read out as the trigger's name, and the chevron goes.
   iconOnly?: boolean;
+  // The pill fills its row's width, as stacked choices do on a phone so they share one width and both edges.
+  fill?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
   testID?: string;

@@ -1,6 +1,7 @@
 import { FieldPicker } from '@repo/kit/primitives/fields/field-picker';
 import type * as React from 'react';
 import { View } from 'react-native';
+import { ServerConnection } from './server-location';
 import type { StartSessionLayout } from './start-session-types';
 
 // Only where the App holds another Server: the Session runs on the Server chosen, with its own Projects and Agents.
@@ -14,7 +15,11 @@ export function SessionServerControl(
   return layout.wide ? control : <View className="px-4">{control}</View>;
 }
 
-function ServerPicker({ props }: StartSessionLayout): React.JSX.Element {
+/*
+ * On a phone the pill fills the row, as the Project and checkout below it do, and carries the chosen Server's
+ * connection dot after its name; wide, the dot stands before the pill in the same row.
+ */
+function ServerPicker({ props, wide }: StartSessionLayout): React.JSX.Element {
   return (
     <FieldPicker
       trigger="pill"
@@ -22,6 +27,12 @@ function ServerPicker({ props }: StartSessionLayout): React.JSX.Element {
       searchable
       title="Server"
       leading="computer"
+      fill={!wide}
+      trailing={
+        wide ? undefined : (
+          <ServerConnection connected={props.serverConnected} />
+        )
+      }
       disabled={props.disabled}
       value={props.serverId}
       options={props.servers.map((server) => ({ ...server, icon: 'computer' }))}

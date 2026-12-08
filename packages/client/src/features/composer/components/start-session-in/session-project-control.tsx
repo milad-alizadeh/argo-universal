@@ -13,8 +13,8 @@ export function SessionProjectControl(
   return layout.wide ? control : <View className="px-4">{control}</View>;
 }
 
-// A searchable picker drawn as a pill (ADR-0042): a popover with a search field on desktop, a page on phones.
-function ProjectPicker({ props }: StartSessionLayout): React.JSX.Element {
+// A searchable picker drawn as a pill (ADR-0042): a popover with a search field on desktop, a page on phones, where it fills the row.
+function ProjectPicker({ props, wide }: StartSessionLayout): React.JSX.Element {
   return (
     <FieldPicker
       trigger="pill"
@@ -22,6 +22,7 @@ function ProjectPicker({ props }: StartSessionLayout): React.JSX.Element {
       searchable
       title="Project"
       leading="folder"
+      fill={!wide}
       disabled={props.disabled}
       value={props.projectId}
       options={projectOptions(props.projects)}

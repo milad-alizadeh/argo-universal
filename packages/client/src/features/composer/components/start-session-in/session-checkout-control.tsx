@@ -27,11 +27,12 @@ export function SessionCheckoutControl(
   );
 }
 
-// Phones only: one stacked row under the Project.
+// Phones only: one stacked row under the Project, filling the row as the pills above it do.
 function checkoutTrigger(props: CheckoutControlProps): React.JSX.Element {
   return (
     <MenuTrigger
       {...checkoutButtonLabels(props)}
+      fill
       disabled={props.disabled || !props.checkout.onNewWorktreeChange}
       accessibilityLabel="Checkout"
     />

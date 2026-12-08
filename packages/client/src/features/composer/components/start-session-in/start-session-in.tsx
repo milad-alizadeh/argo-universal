@@ -11,13 +11,16 @@ export type { StartSessionInProps } from './start-session-types';
 
 export function StartSessionIn(props: StartSessionInProps): React.JSX.Element {
   const wide = useContentWide();
+  const several = props.servers.length > 1;
 
   return (
     <View {...startLocationProps(wide)}>
       <ServerLocation
         name={props.serverName}
         connected={props.serverConnected}
-        showsName={props.servers.length < 2}
+        showsName={!several}
+        // A phone's stacked Server pill carries the dot after the Server's name.
+        showsDot={wide || !several}
       />
       <SessionServerControl props={props} wide={wide} />
       <SessionProjectControl props={props} wide={wide} />

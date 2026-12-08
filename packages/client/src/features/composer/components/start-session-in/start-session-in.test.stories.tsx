@@ -168,21 +168,62 @@ export const ReconnectingOnThisComputer: Story = {
   },
 };
 
+const otherComputer = 'other-computer';
+
+// The App looks at a Server on another computer, which this Device paired with.
+function Paired(props: StartSessionInProps): React.JSX.Element {
+  return (
+    <ServerScopeProvider
+      server={{ id: otherComputer, name: serverInfo.name, serverDevice: false }}
+    >
+      <ChoosingProject {...props} />
+    </ServerScopeProvider>
+  );
+}
+
 // A device paired to a Server on another computer names that computer.
 export const PairedToAnotherComputer: Story = {
-  render: (args): React.JSX.Element => (
-    <ServerScopeProvider
-      server={{
-        id: 'other-computer',
-        name: serverInfo.name,
-        serverDevice: false,
-      }}
-    >
-      <ChoosingProject {...args} />
-    </ServerScopeProvider>
-  ),
+  render: (args): React.JSX.Element => <Paired {...args} />,
   play: async ({ canvas }) => {
     await expect(canvas.getByText(serverInfo.name)).toBeVisible();
     await expect(canvas.getByRole('img', { name: 'Connected' })).toBeVisible();
+  },
+};
+
+// Inside, edge to edge: the dot's box lies within the Server choice's box.
+function liesWithin(inner: DOMRect, outer: DOMRect): boolean {
+  return (
+    inner.left >= outer.left &&
+    inner.right <= outer.right &&
+    inner.top >= outer.top &&
+    inner.bottom <= outer.bottom
+  );
+}
+
+// A phone holding two Servers stacks the Server choice, and its connection dot sits in it rather than on a line above.
+export const PairedSeveralServersPhone: Story = {
+  args: {
+    servers: [
+      { value: otherComputer, label: serverInfo.name },
+      { value: 'mini-key', label: 'Mac mini' },
+    ],
+    serverId: otherComputer,
+  },
+  render: (args): React.JSX.Element => <Paired {...args} />,
+  play: async ({ canvas }) => {
+    await settleLayout(layoutWidths.phone);
+
+    const server = canvas.getByRole('button', {
+      name: `Server: ${serverInfo.name}`,
+    });
+
+    const dots = canvas.getAllByRole('img', { name: 'Connected' });
+    const [dot] = dots;
+
+    await expect(dots).toHaveLength(1);
+    await expect(
+      dot &&
+        liesWithin(dot.getBoundingClientRect(), server.getBoundingClientRect()),
+    ).toBe(true);
   },
 };
