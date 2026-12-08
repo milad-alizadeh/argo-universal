@@ -3,6 +3,7 @@ import { type ReactNode, useContext, useEffect, useState } from 'react';
 import {
   I18nManager,
   type LayoutChangeEvent,
+  Platform,
   useWindowDimensions,
   View,
   type ViewStyle,
@@ -21,6 +22,8 @@ import {
   type Band,
   type BandSlice as Slice,
   shimmerBand,
+  shimmerOffset,
+  type SweepGeometry,
 } from './shimmer-band';
 
 const sweepMilliseconds = 1600;
@@ -69,14 +72,13 @@ type SweepTransforms = {
 };
 
 function useSweepTransforms(
-  width: number,
-  bandWidth: number,
+  geometry: SweepGeometry,
   progress: SharedValue<number>,
 ): SweepTransforms {
   const direction = I18nManager.isRTL ? -1 : 1;
 
-  const offset = useDerivedValue(
-    () => direction * (progress.get() * (width + bandWidth) - bandWidth),
+  const offset = useDerivedValue(() =>
+    shimmerOffset(progress.get(), geometry, direction),
   );
 
   const band = useAnimatedStyle(() => ({
@@ -90,9 +92,29 @@ function useSweepTransforms(
   return { band, content };
 }
 
+function useShimmerBand(
+  width: number,
+  progress: SharedValue<number>,
+): SweepTransforms & { gradient: Band } {
+  const { fontScale, scale } = useWindowDimensions();
+
+  /*
+   * Align the clip edges and opposing translations so iOS composites the
+   * highlighted copies on the resting text's pixel grid.
+   */
+  const pixelScale = Platform.OS === 'ios' ? scale : undefined;
+  const gradient = shimmerBand(fontScale, pixelScale);
+
+  const transforms = useSweepTransforms(
+    { width, bandWidth: gradient.width, pixelScale },
+    progress,
+  );
+
+  return { gradient, ...transforms };
+}
+
 interface BandSliceProps {
   slice: Slice;
-  sliceWidth: number;
   width: number;
   className?: string;
   content: SweepTransforms['content'];
@@ -102,7 +124,6 @@ interface BandSliceProps {
 // One slice of the band: a copy of the line, clipped to the slice and shown at its opacity.
 function BandSlice({
   slice,
-  sliceWidth,
   width,
   className,
   content,
@@ -111,7 +132,7 @@ function BandSlice({
   return (
     <View
       className="absolute inset-y-0 overflow-hidden"
-      style={{ start: slice.start, width: sliceWidth, opacity: slice.opacity }}
+      style={{ start: slice.start, width: slice.width, opacity: slice.opacity }}
     >
       <Animated.View
         className={className}
@@ -137,9 +158,8 @@ export function ShimmerSweep({
   const paused = useShimmerPaused();
   const progress = useSweep(paused);
   const [width, setWidth] = useState(0);
-  const { fontScale } = useWindowDimensions();
-  const gradient: Band = shimmerBand(fontScale);
-  const { band, content } = useSweepTransforms(width, gradient.width, progress);
+  const { gradient, band, content } = useShimmerBand(width, progress);
+
   const resting = shimmerOpacity[emphasized ? 'emphasized' : 'plain'].resting;
   const sweeping = !paused && width > 0;
 
@@ -165,7 +185,6 @@ export function ShimmerSweep({
             <BandSlice
               key={slice.start}
               slice={slice}
-              sliceWidth={gradient.sliceWidth}
               width={width}
               className={className}
               content={content}
