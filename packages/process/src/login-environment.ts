@@ -3,12 +3,15 @@ import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
 
+// Long enough for a slow rc file, short enough that a hanging one does not hold the caller for good.
+const loginShellLimitMs = 10_000;
+
 const fallbackEnvironment = (
   cwd: string,
   cause: unknown,
 ): NodeJS.ProcessEnv => {
   console.error(
-    `Could not read login-shell environment in ${cwd}; using Engine environment`,
+    `Could not read login-shell environment in ${cwd}; using this process's environment`,
     cause instanceof Error ? cause.message : String(cause),
   );
 
@@ -48,7 +51,7 @@ const capturedEnvironment = (stdout: string): Record<string, string> => {
   );
 };
 
-// Starting from the Engine's env keeps its Node type; only the names the login shell printed survive.
+// Starting from this process's env keeps its Node type; only the names the login shell printed survive.
 const loginOnly = (captured: Record<string, string>): NodeJS.ProcessEnv => {
   const environment = { ...process.env };
 
@@ -69,8 +72,13 @@ const parseEnvironment = (stdout: string): NodeJS.ProcessEnv => {
 
 const loginShell = (): string => process.env.SHELL ?? '/bin/sh';
 
-const runLoginShell = async (cwd: string): Promise<string> => {
-  const running = execute(loginShell(), loginShellArguments, { cwd });
+const runLoginShell = async (cwd: string, limitMs: number): Promise<string> => {
+  // An interactive shell ignores SIGTERM, so a shell past its limit is killed outright.
+  const running = execute(loginShell(), loginShellArguments, {
+    cwd,
+    timeout: limitMs,
+    killSignal: 'SIGKILL',
+  });
 
   // An rc file that reads stdin gets end-of-file instead of waiting forever.
   running.child.stdin?.end();
@@ -78,19 +86,25 @@ const runLoginShell = async (cwd: string): Promise<string> => {
   return (await running).stdout;
 };
 
-const readEnvironment = async (cwd: string): Promise<NodeJS.ProcessEnv> => {
+const readEnvironment = async (
+  cwd: string,
+  limitMs: number,
+): Promise<NodeJS.ProcessEnv> => {
   try {
-    return parseEnvironment(await runLoginShell(cwd));
+    return parseEnvironment(await runLoginShell(cwd, limitMs));
   } catch (error) {
     return fallbackEnvironment(cwd, error);
   }
 };
 
-export const shellEnvironment = (cwd: string): Promise<NodeJS.ProcessEnv> => {
+export const shellEnvironment = (
+  cwd: string,
+  limitMs: number = loginShellLimitMs,
+): Promise<NodeJS.ProcessEnv> => {
   const existing = environments.get(cwd);
 
   if (existing) return existing;
-  const environment = readEnvironment(cwd);
+  const environment = readEnvironment(cwd, limitMs);
   environments.set(cwd, environment);
 
   return environment;

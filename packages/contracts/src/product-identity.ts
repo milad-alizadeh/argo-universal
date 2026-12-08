@@ -1,6 +1,9 @@
 // Display identity is independent from the names existing installations and integrations use.
 export const productName = 'Argo';
 
+// The activity type the iOS App and Argo.app declare for Apple Handoff (ADR-0076).
+export const appleHandoffActivityType = 'dev.argo.app.place';
+
 // Changing these values needs a compatibility migration, not a product rename.
 export const productCompatibility = {
   command: 'argo',

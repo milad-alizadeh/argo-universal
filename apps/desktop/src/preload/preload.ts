@@ -12,6 +12,7 @@ import { productCompatibility } from '@repo/contracts/product-identity';
  * https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
  */
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
+import { appleHandoffBridge } from './apple-handoff';
 import { pairingChannel } from './pairing-channel';
 
 // Page zoom resizes the CSS viewport, while native traffic lights keep their size.
@@ -128,6 +129,8 @@ const desktopBridge = {
       };
     },
   },
+  appleHandoff:
+    process.platform === 'darwin' ? appleHandoffBridge(ipcRenderer) : undefined,
   chartPreview: {
     capture: (draft: ChartPreviewDraft): Promise<ChartPreviewAnswer> =>
       ipcRenderer.invoke('chart:preview', draft),

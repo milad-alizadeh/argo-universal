@@ -13,6 +13,7 @@
       "bundleIdentifier": "dev.argo.app",
       "infoPlist": {
         "NSSupportsLiveActivities": true,
+        "NSUserActivityTypes": ["dev.argo.app.place"],
         "UIBackgroundModes": ["audio"],
         "NSBonjourServices": ["_argo._tcp"],
         "NSAppTransportSecurity": {

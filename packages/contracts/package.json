@@ -44,6 +44,7 @@
     ".": "./src/index.ts",
     "./app-web-socket": "./src/app-web-socket.ts",
     "./product-identity": "./src/product-identity.ts",
+    "./apple-handoff": "./src/apple-handoff.ts",
     "./operations": "./src/operations/index.ts",
     "./navigation": "./src/navigation/index.ts",
     "./operations/paired-servers": "./src/operations/paired-servers.ts",
