@@ -5,6 +5,7 @@ import type * as React from 'react';
 import { View } from 'react-native';
 import { useContentWide } from '#lib/product/content-layout';
 import { useServerPaired } from '#lib/product/server-scope';
+import { ServerConnection } from './server-connection';
 
 interface ServerLocationProps {
   name: string;
@@ -26,11 +27,11 @@ export function ServerLocation(
   const paired = useServerPaired();
   const layout = { ...props, wide, paired };
 
-  return shows(layout) && <ServerDetails {...layout} />;
+  return hasLine(layout) && <ServerDetails {...layout} />;
 }
 
 // Nothing to say: a row with no name, dot or Reconnecting would only push the choices down.
-const shows = (layout: ServerLayout): boolean =>
+const hasLine = (layout: ServerLayout): boolean =>
   !layout.connected || (layout.paired && (layout.showsDot || layout.showsName));
 
 const namesServer = (layout: ServerLayout): boolean =>
@@ -70,22 +71,6 @@ function ServerName({
         {name}
       </Text>
     </>
-  );
-}
-
-// The Server's connection, green while it answers and amber while the App retries.
-export function ServerConnection({
-  connected,
-}: Pick<ServerLocationProps, 'connected'>): React.JSX.Element {
-  return (
-    <View
-      role="img"
-      accessibilityLabel={connected ? 'Connected' : 'Reconnecting'}
-      className={cn(
-        'size-1.75 shrink-0 rounded-full',
-        connected ? 'bg-success' : 'bg-warning',
-      )}
-    />
   );
 }
 
