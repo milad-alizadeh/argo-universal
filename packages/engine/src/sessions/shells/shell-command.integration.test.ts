@@ -10,6 +10,8 @@ import { launchShellCommand } from './shell-launch';
 
 const home = mkdtempSync(join(tmpdir(), 'argo-shell-command-'));
 
+const acpSession = 'acp-session';
+
 afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 const run = async (
@@ -23,7 +25,7 @@ const run = async (
     cwd: home,
     launch: { ...resourceLaunch, cwd: home },
     request: {
-      sessionId: 'acp-session',
+      sessionId: acpSession,
       command: process.execPath,
       args: ['-e', script],
       env,
@@ -88,9 +90,29 @@ it('refuses a command whose executable does not exist', async (): Promise<void> 
       home,
       cwd: home,
       launch: { ...resourceLaunch, cwd: home },
-      request: { sessionId: 'acp-session', command: join(home, 'missing') },
+      request: { sessionId: acpSession, command: join(home, 'missing') },
       output: () => {},
     }),
   ).rejects.toThrow('ENOENT');
   expect(await readdir(join(home, 'shell-processes'))).toEqual([]);
+});
+
+it('runs a whole command line an Agent sends without argv through the shell', async (): Promise<void> => {
+  let output = '';
+
+  const command = await launchShellCommand({
+    home,
+    cwd: home,
+    launch: { ...resourceLaunch, cwd: home },
+    request: {
+      sessionId: acpSession,
+      command: "/bin/bash -lc 'echo from-line && exit 4'",
+    },
+    output: (chunk): void => {
+      output += chunk.toString();
+    },
+  });
+
+  await expect(command.exited).resolves.toMatchObject({ exitCode: 4 });
+  expect(output).toContain('from-line');
 });

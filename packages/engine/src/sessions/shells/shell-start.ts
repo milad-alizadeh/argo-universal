@@ -1,6 +1,7 @@
 import type { Readable, Writable } from 'node:stream';
 import { agentEnvironment, applySessionEnvironment } from '../../agents';
 import type { ShellCommandInput } from './shell-command';
+import { isCommandLine } from './shell-data';
 import type { Serializable } from './shell-launch';
 import type { ShellChild } from './shell-launch';
 
@@ -29,6 +30,8 @@ export const shellEnvironment = async (
 type ShellLaunchMessage = {
   command: string;
   args: string[];
+  // Node's shell: `/bin/sh -c` on macOS and Linux, cmd.exe on Windows.
+  shell: boolean;
   cwd: string;
   env: NodeJS.ProcessEnv;
 };
@@ -39,6 +42,7 @@ export const shellLaunchMessage = (
 ): ShellLaunchMessage => ({
   command: input.request.command,
   args: input.request.args ?? [],
+  shell: isCommandLine(input.request),
   cwd: input.request.cwd ?? input.cwd,
   env,
 });

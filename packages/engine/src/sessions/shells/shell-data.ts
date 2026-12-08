@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import type {
   CreateTerminalRequest,
   SessionNotification,
@@ -16,12 +17,25 @@ type ShellOrigin = Pick<
   command?: string;
 };
 
-// Display only: ACP supplies an executable and argv, never a shell command line.
+/*
+ * ACP names an executable and its argv, yet some Agents (Grok Build) send a whole command line as `command`
+ * with no argv, as Zed runs every terminal through the shell. Argo runs such a line through the shell too.
+ * An executable whose own path holds a space still runs as itself.
+ */
+export const isCommandLine = ({
+  command,
+  args,
+}: CreateTerminalRequest): boolean =>
+  !args?.length && /\s/.test(command.trim()) && !existsSync(command);
+
+// Display only: quotes an executable and argv; a whole command line shows as the Agent sent it.
 const quoteArgument = (argument: string): string =>
   `'${argument.replaceAll("'", "'\\''")}'`;
 
 const terminalCommand = (request: CreateTerminalRequest): string =>
-  [request.command, ...(request.args ?? [])].map(quoteArgument).join(' ');
+  isCommandLine(request)
+    ? request.command
+    : [request.command, ...(request.args ?? [])].map(quoteArgument).join(' ');
 
 export const shellFromTerminal = (
   request: CreateTerminalRequest,
