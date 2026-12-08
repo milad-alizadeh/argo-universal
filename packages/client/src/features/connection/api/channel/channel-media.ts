@@ -154,12 +154,14 @@ export class ChannelMedia {
   }
 
   private async fetchAndKeep(path: string, signal: AbortSignal): Promise<void> {
-    if (requestPath(path).endsWith(startSuffix))
-      return this.fetchStartAndKeep(path, signal);
+    const route = requestPath(path);
+
+    if (route.endsWith(startSuffix))
+      return this.fetchStartAndKeep(path, route, signal);
 
     if (this.inParts.has(path) && this.store.keepParts)
       return this.fetchPartsAndKeep(path, signal, this.store.keepParts);
-    const response = await this.read(requestPath(path), { signal });
+    const response = await this.read(route, { signal });
 
     if (!response.ok) throw notOk(response);
     const mime = mimeOf(response);
@@ -171,15 +173,13 @@ export class ChannelMedia {
   // One range from the start; a Server that ignores ranges sends the whole file, and only its start is read.
   private async fetchStartAndKeep(
     path: string,
+    route: string,
     signal: AbortSignal,
   ): Promise<void> {
-    const response = await this.read(
-      requestPath(path).slice(0, -startSuffix.length),
-      {
-        signal,
-        headers: { range: `bytes=0-${videoStartBytes - 1}` },
-      },
-    );
+    const response = await this.read(route.slice(0, -startSuffix.length), {
+      signal,
+      headers: { range: `bytes=0-${videoStartBytes - 1}` },
+    });
 
     if (!response.ok) throw notOk(response);
     const mime = mimeOf(response);

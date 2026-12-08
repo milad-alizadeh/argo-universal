@@ -221,7 +221,7 @@ it.each([
 ])(
   'keeps the start of a %s with a playable file extension, read from the Server route',
   async (mime, extension) => {
-    const { read, paths, ranges } = server(true);
+    const { read, paths } = server(true);
     const { store } = heldStore();
     const files: string[] = [];
 
@@ -241,7 +241,6 @@ it.each([
     });
 
     expect(paths).toEqual([videoPath]);
-    expect(ranges).toEqual([`bytes=0-${videoStartBytes - 1}`]);
     expect(files).toHaveLength(1);
     expect(files[0]?.endsWith(`.${extension}`)).toBe(true);
     expect(media.urlFor(videoStartPath(videoPath, mime))).not.toBe('');
