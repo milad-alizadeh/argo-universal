@@ -2,18 +2,23 @@ import type { ProjectInfo } from '@repo/contracts';
 import { FieldPicker } from '@repo/kit/primitives/fields/field-picker';
 import type * as React from 'react';
 import { View } from 'react-native';
+import { SessionPillMenu, type SessionPillOption } from './session-pill-menu';
 import type { StartSessionLayout } from './start-session-types';
 
 // Wide, it sits in the row after the Server; on phones it is a stacked row on the page's inset.
 export function SessionProjectControl(
   layout: StartSessionLayout,
 ): React.JSX.Element {
-  const control = <ProjectPicker {...layout} />;
+  if (layout.wide) return <ProjectPicker {...layout} />;
 
-  return layout.wide ? control : <View className="px-4">{control}</View>;
+  return (
+    <View className="px-4">
+      <ProjectMenu {...layout} />
+    </View>
+  );
 }
 
-// A searchable picker drawn as a pill (ADR-0042): a popover with a search field on desktop, a page on phones.
+// A desktop window: a searchable picker drawn as a pill (ADR-0042), a popover with a search field.
 function ProjectPicker({ props }: StartSessionLayout): React.JSX.Element {
   return (
     <FieldPicker
@@ -25,6 +30,20 @@ function ProjectPicker({ props }: StartSessionLayout): React.JSX.Element {
       disabled={props.disabled}
       value={props.projectId}
       options={projectOptions(props.projects)}
+      onValueChange={(id) => changeProject(id, props)}
+    />
+  );
+}
+
+// A phone: the pill's own dropdown menu (ADR-0042, proposed amendment 2026-12-08). Its rows carry no path.
+function ProjectMenu({ props }: StartSessionLayout): React.JSX.Element {
+  return (
+    <SessionPillMenu
+      title="Project"
+      leading="folder"
+      disabled={props.disabled}
+      value={props.projectId}
+      options={projectMenuOptions(props.projects)}
       onValueChange={(id) => changeProject(id, props)}
     />
   );
@@ -49,3 +68,10 @@ type ProjectOption = {
   subtitle: string;
   icon: 'folder';
 };
+
+// A Menu row is one line (ADR-0042), so the menu drops the path the picker's page shows under each name.
+function projectMenuOptions(projects: ProjectInfo[]): SessionPillOption[] {
+  return projectOptions(projects).map(
+    ({ subtitle: _path, ...option }) => option,
+  );
+}
