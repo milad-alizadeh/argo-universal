@@ -36,21 +36,20 @@ function useLoadOlder(
   return { loadingOlder, loadOlder };
 }
 
-// A Feed nobody shows keeps only its newest page in memory, as the Device keeps it; what is older pages in again once it is shown.
-function useNewestPageWhileHidden(
-  cacheId: string | undefined,
-  shown: boolean,
-): void {
+// A Feed whose page is let go keeps only its newest page in memory, as the Device keeps it; what is older pages in again when it is read. A page still drawn, such as the one Back swipes to, keeps all it holds.
+function useNewestPageOnceLetGo(cacheId: string): void {
   const queryClient = useQueryClient();
   const serverId = useServerScope().id;
 
-  useEffect(() => {
-    if (shown || cacheId === undefined) return;
-    queryClient.setQueryData<FeedState>(
-      feedKey(serverId, cacheId),
-      (feed) => feed && keepNewestRows(feed, feedPageSize),
-    );
-  }, [queryClient, serverId, cacheId, shown]);
+  useEffect(
+    () => (): void => {
+      queryClient.setQueryData<FeedState>(
+        feedKey(serverId, cacheId),
+        (feed) => feed && keepNewestRows(feed, feedPageSize),
+      );
+    },
+    [queryClient, serverId, cacheId],
+  );
 }
 
 // A Session's Feed view, kept in the query cache with its paging and live changes (ADR 0007). While not `shown` the live subscription is closed and nothing is written; showing it again opens the subscription after the newest revision the cache holds.
@@ -71,7 +70,7 @@ export function useSessionFeed(
     { cacheId: sessionId, readPage, readsPage: !shown || refused },
   );
 
-  useNewestPageWhileHidden(cacheId, shown);
+  useNewestPageOnceLetGo(cacheId);
 
   // The subscription opens once what the Device kept of this Feed is in the cache, so it resumes after the stored revision, not cold.
   const restoring = useRestoreFeed(cacheId, feed.epoch !== null);
