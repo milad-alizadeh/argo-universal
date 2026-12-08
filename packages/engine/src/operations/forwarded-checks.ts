@@ -6,7 +6,7 @@ import { requireNonAppArchiveInput } from './operation-archive';
 import { operationPermission } from './operation-permission';
 import { validateParams } from './params';
 
-const newSession = 'session.new';
+export const newSession = 'session.new';
 
 function requireForwardedSessionTarget(
   id: ForwardedOperation['id'],

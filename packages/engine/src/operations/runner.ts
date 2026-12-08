@@ -16,7 +16,7 @@ import {
   type StartingDevice,
 } from '../sessions';
 import { requireAppCaller } from './app-only';
-import { requireForwarded } from './forwarded-checks';
+import { newSession, requireForwarded } from './forwarded-checks';
 import {
   answer,
   type CallerImplementations,
@@ -306,7 +306,6 @@ export class OperationRunner {
 
 const getSession = 'session.get';
 
-const newSession = 'session.new';
 
 const hasServer = (params: Json): boolean =>
   params !== null && typeof params === 'object' && 'server' in params;
