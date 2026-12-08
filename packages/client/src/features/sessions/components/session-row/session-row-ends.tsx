@@ -29,8 +29,10 @@ const sidebarTimeOf = (age: string | undefined): React.ReactNode =>
     </Text>
   );
 
-// A row ends on the time, while the Session is quiet, then its status: the progress pie or the dot.
-// A Conversation leaves this end alone; its waveform sits on the meta line.
+/*
+ * A row ends on the time, while the Session is quiet, then its status: the progress pie or the dot.
+ * A Conversation leaves this end alone; its waveform sits on the meta line.
+ */
 const statusEnds = (props: SessionRowProps, sidebar: boolean): RowEnds => {
   const dot = rowStatus(props.session);
 

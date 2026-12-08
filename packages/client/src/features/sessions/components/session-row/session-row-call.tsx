@@ -1,6 +1,6 @@
 import { formatCallTime } from '@repo/kit/format-elapsed';
 import { Icon } from '@repo/kit/primitives/content/icon';
-import { Text } from '@repo/kit/primitives/content/text';
+import { ClockText, Text } from '@repo/kit/primitives/content/text';
 import { useClock } from '@repo/kit/use-clock';
 import type * as React from 'react';
 import { createContext, useContext } from 'react';
@@ -60,8 +60,10 @@ function SessionRowCallMark({
   );
 }
 
-// The call under the title. Its words start on the title's edge and its mark follows them, so the
-// row's own end stays free. While it connects, only the mark shows.
+/*
+ * The call under the title. Its words start on the title's edge and its mark follows them, so the
+ * row's own end stays free. While it connects, only the mark shows.
+ */
 export function sessionRowCallDetail(
   call: SessionRowCall | undefined,
 ): React.ReactElement | null {
@@ -89,9 +91,11 @@ function callCaption(call: SessionRowCall): React.ReactElement | null {
   );
 }
 
-// The timer ticks independently of the list. Its digits start at the title: ClockText centres
-// its own so the controls around a call stay put, and a fixed minimum keeps the waveform still
-// while the same number of digits tick.
+/*
+ * The timer ticks independently of the list. Its digits start at the title: ClockText centres
+ * its own so the controls around a call stay put, and a fixed minimum keeps the waveform still
+ * while the same number of digits tick.
+ */
 function CallTime({
   startedAt,
   now,
@@ -102,13 +106,8 @@ function CallTime({
   const clock = useClock(true, now);
 
   return (
-    <Text
-      role="row-detail"
-      tone="muted"
-      numberOfLines={1}
-      className="min-w-12 text-left tabular-nums"
-    >
+    <ClockText align="start" role="row-detail" tone="muted" numberOfLines={1}>
       {formatCallTime(startedAt, clock)}
-    </Text>
+    </ClockText>
   );
 }

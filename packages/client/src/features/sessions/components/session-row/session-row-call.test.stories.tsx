@@ -199,8 +199,10 @@ export const CoveredListHoldsTheBars: Story = {
 
 const idleAge = idleSession.age ?? '';
 
-// A live call puts its timer on the title's edge, its waveform beside the timer, and leaves the
-// row's time where it was.
+/*
+ * A live call puts its timer on the title's edge, its waveform beside the timer, and leaves the
+ * row's time where it was.
+ */
 function liveCallAt(phone: boolean): Story {
   return {
     decorators: phone
@@ -311,8 +313,10 @@ export const MutedCall: Story = {
   },
 };
 
-// A call still connecting is marked under the title without a time, never a clock stuck at
-// 0:00, and the row keeps its time.
+/*
+ * A call still connecting is marked under the title without a time, never a clock stuck at
+ * 0:00, and the row keeps its time.
+ */
 export const ConnectingCall: Story = {
   decorators: [onCall(connectingConversation)],
   play: async ({ canvas }) => {
