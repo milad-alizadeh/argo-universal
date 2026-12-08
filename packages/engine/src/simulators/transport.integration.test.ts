@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   SimulatorInputResult,
   type SimulatorSwipeParams,
+  type SimulatorTouchParams,
   type SimulatorTapParams,
 } from '@repo/contracts';
 import { expect, it, onTestFinished } from 'vitest';
@@ -53,8 +54,8 @@ async function start(): Promise<Started> {
 // The Agent's call: an Operation run with the user token, as the CLI does, which is never the App's.
 async function agentRun(
   host: { url: string; home: string },
-  id: 'simulator.tap' | 'simulator.swipe',
-  params: SimulatorTapParams | SimulatorSwipeParams,
+  id: 'simulator.tap' | 'simulator.swipe' | 'simulator.touch',
+  params: SimulatorTapParams | SimulatorSwipeParams | SimulatorTouchParams,
 ): Promise<SimulatorInputResult> {
   const token = (
     await readFile(join(host.home, 'control.token'), 'utf8')
@@ -135,6 +136,38 @@ it('refuses the Agent’s tap after a person touches, until the person hands bac
     { x: 0.5, y: 0.5 },
     { x: 0.1, y: 0.1 },
   ]);
+});
+
+it('passes a person’s finger to the device live, phase by phase, and takes input', async () => {
+  const { caller, fake, host, sessionId } = await start();
+
+  await caller.simulator.select({ sessionId, udid: iphone.udid });
+
+  for (const [phase, y] of [
+    ['down', 0.8],
+    ['move', 0.6],
+    ['move', 0.3],
+    ['up', 0.3],
+  ] as const)
+    await expect(
+      caller.simulator.touch({ sessionId, phase, x: 0.5, y }),
+    ).resolves.toEqual({ accepted: true, control: 'person' });
+
+  expect(fake.links[0]?.touches).toEqual([
+    { phase: 'down', x: 0.5, y: 0.8 },
+    { phase: 'move', x: 0.5, y: 0.6 },
+    { phase: 'move', x: 0.5, y: 0.3 },
+    { phase: 'up', x: 0.5, y: 0.3 },
+  ]);
+
+  await expect(
+    agentRun(host, 'simulator.touch', {
+      sessionId,
+      phase: 'down',
+      x: 0.5,
+      y: 0.5,
+    }),
+  ).resolves.toEqual({ accepted: false, control: 'person' });
 });
 
 it('is unavailable for a Session whose Checkout has no app', async () => {

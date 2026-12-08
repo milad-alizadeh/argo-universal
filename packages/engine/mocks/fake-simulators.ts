@@ -1,4 +1,4 @@
-import type { SimulatorDevice } from '@repo/contracts';
+import type { SimulatorDevice, SimulatorTouchPhase } from '@repo/contracts';
 import type {
   CheckoutApp,
   DeviceConnection,
@@ -34,6 +34,7 @@ interface FakeLink extends DeviceConnection {
   taps: DevicePoint[];
   typed: string[];
   swipes: { from: DevicePoint; to: DevicePoint; durationMs: number }[];
+  touches: ({ phase: SimulatorTouchPhase } & DevicePoint)[];
   isClosed: () => boolean;
   // Loses the link the way a dropped companion does.
   drop: () => void;
@@ -83,6 +84,7 @@ function createLink(udid: string): FakeLink {
     taps: [],
     typed: [],
     swipes: [],
+    touches: [],
     closed: closing,
     isClosed: () => closed,
     drop: lose,
@@ -98,6 +100,9 @@ function createLink(udid: string): FakeLink {
     },
     swipe: async (from, to, durationMs) => {
       link.swipes.push({ from, to, durationMs });
+    },
+    touch: async (phase, point) => {
+      link.touches.push({ phase, ...point });
     },
     frames: (signal) => framesOf(signal, closing),
   };

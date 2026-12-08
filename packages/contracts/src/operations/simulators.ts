@@ -9,6 +9,7 @@ import {
   SimulatorStatus,
   SimulatorSwipeParams,
   SimulatorTapParams,
+  SimulatorTouchParams,
   SimulatorTypeParams,
 } from '../simulators/simulator';
 import type { OperationDefinition } from './index';
@@ -138,6 +139,18 @@ export const simulatorOperations = {
     tier: 'act',
     policy: 'allow',
     keywords: [...deviceWords, 'scroll', 'drag', 'gesture'],
+  },
+  'simulator.touch': {
+    id: 'simulator.touch',
+    label: 'Touch Simulator',
+    icon: 'phone',
+    description:
+      'Move one finger live at fractional screen coordinates: down, then any moves, then up, each sent as it happens. Requires Agent control.',
+    params: SimulatorTouchParams,
+    result: SimulatorInputResult,
+    tier: 'act',
+    policy: 'allow',
+    keywords: [...deviceWords, 'drag', 'scroll', 'hold', 'long press', 'touch'],
   },
   'simulator.type': {
     id: 'simulator.type',

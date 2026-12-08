@@ -1,33 +1,45 @@
+import type { SimulatorTouchPhase } from '@repo/contracts';
 import type { ScreenPoint } from './simulator-screen-props';
 
-// A finger that moves less than this share of the screen taps; ADR-0070: the protocol has no live drag.
-const tapSlop = 0.02;
+// One phase of a finger's live path, sent to the device as it happens (ADR-0070, live touch).
+export interface ScreenTouch {
+  phase: SimulatorTouchPhase;
+  point: ScreenPoint;
+}
 
-const shortestSwipeMs = 100;
+const samePoint = (a: ScreenPoint, b: ScreenPoint): boolean =>
+  a.x === b.x && a.y === b.y;
 
-const longestSwipeMs = 1_000;
+/*
+ * A pointer over the picture as one finger on the device: a press puts it down, each move while pressed moves it, a release
+ * or cancel lifts it. A pointer that only hovers sends nothing, and a held finger sends no move until it moves.
+ */
+export class LiveFinger {
+  private at: ScreenPoint | undefined;
 
-export type Gesture =
-  | { kind: 'tap'; at: ScreenPoint }
-  | { kind: 'swipe'; from: ScreenPoint; to: ScreenPoint; durationMs: number };
+  public press(point: ScreenPoint): ScreenTouch {
+    this.at = point;
 
-// A press and release become one tap or one canned swipe, since a live finger path cannot be sent.
-export function gestureOf(
-  from: ScreenPoint,
-  to: ScreenPoint,
-  elapsedMs: number,
-): Gesture {
-  const moved = Math.hypot(to.x - from.x, to.y - from.y);
+    return { phase: 'down', point };
+  }
 
-  if (moved < tapSlop) return { kind: 'tap', at: to };
+  public move(point: ScreenPoint): ScreenTouch | undefined {
+    if (!this.at || samePoint(this.at, point)) return undefined;
 
-  return {
-    kind: 'swipe',
-    from,
-    to,
-    durationMs: Math.min(
-      longestSwipeMs,
-      Math.max(shortestSwipeMs, Math.round(elapsedMs)),
-    ),
-  };
+    this.at = point;
+
+    return { phase: 'move', point };
+  }
+
+  public release(point: ScreenPoint): ScreenTouch | undefined {
+    if (!this.at) return undefined;
+
+    this.at = undefined;
+
+    return { phase: 'up', point };
+  }
+
+  public cancel(): ScreenTouch | undefined {
+    return this.at ? this.release(this.at) : undefined;
+  }
 }

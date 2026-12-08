@@ -11,6 +11,7 @@ import {
   socketIn,
 } from './companion-socket';
 import { type IdbClient, connectIdb } from './idb-client';
+import { liveTouch } from './live-touch';
 import type {
   DeviceCompanions,
   DeviceConnection,
@@ -128,6 +129,8 @@ function linkOf(
     child.once('error', () => resolve());
   });
 
+  const touch = liveTouch((point) => client.touchDown(point));
+
   return {
     size,
     closed,
@@ -140,6 +143,7 @@ function linkOf(
         inPoints(to, size),
         durationMs / secondMs,
       ),
+    touch: (phase, point) => touch(phase, inPoints(point, size)),
     type: (text) => client.type(text),
     // Ends the companion, never the device: it runs without --headless, so the device's life is not tied to it.
     close: () => {

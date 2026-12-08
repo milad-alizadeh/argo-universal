@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import type { SimulatorDevice } from '@repo/contracts';
+import type { SimulatorDevice, SimulatorTouchPhase } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import type { PlayPorts, PlayTarget } from './play-ports';
 
@@ -32,6 +32,8 @@ export interface DeviceConnection {
     to: DevicePoint,
     durationMs: number,
   ) => Promise<void>;
+  // One finger's live path, each phase sent as it happens.
+  touch: (phase: SimulatorTouchPhase, point: DevicePoint) => Promise<void>;
   // Types on the device's keyboard, into the focused field.
   type: (text: string) => Promise<void>;
   // Settles when the link is lost; the device itself keeps running.

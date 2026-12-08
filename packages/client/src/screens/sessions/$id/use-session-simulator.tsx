@@ -124,22 +124,18 @@ function keepWatchedStatus(
   };
 }
 
-// The picture of the open device: its frames from the Server's stream, and the person's touches back.
+// The picture of the open device: its frames from the Server's stream, and the person's finger back, live.
 function useScreen(
   sessionId: string,
   frameDevice: string | null,
   inputReady: boolean,
 ): SessionSimulator['renderScreen'] {
   const client = useTRPCClient();
-  const trpc = useTRPC();
-  const tap = useMutation(trpc.simulator.tap.mutationOptions());
-  const swipe = useMutation(trpc.simulator.swipe.mutationOptions());
+  const [touchError, setTouchError] = useState<{ message: string } | null>(
+    null,
+  );
 
-  useSimulatorErrorToast([tap, swipe]);
-
-  // Taken apart so the screen stays the same between renders: a mutation's result is a new object each time, while `mutate` is not.
-  const { mutate: tapScreen } = tap;
-  const { mutate: swipeScreen } = swipe;
+  useSimulatorErrorToast([{ error: touchError }]);
 
   const listen = useCallback<SimulatorScreenProps['listen']>(
     (receive) => {
@@ -155,17 +151,25 @@ function useScreen(
     [client, sessionId, frameDevice],
   );
 
-  return () => (
-    <SimulatorScreen
-      listen={listen}
-      onTap={({ x, y }) => {
-        if (inputReady) tapScreen({ sessionId, x, y });
-      }}
-      onSwipe={(from, to, durationMs) => {
-        if (inputReady) swipeScreen({ sessionId, from, to, durationMs });
-      }}
-    />
+  // Sent through the client itself, not a mutation hook: a drag sends a move each frame and must not render the view each time.
+  const onTouch = useCallback<SimulatorScreenProps['onTouch']>(
+    ({ phase, point }) => {
+      if (!inputReady) return;
+
+      if (phase === 'down') setTouchError(null);
+
+      client.simulator.touch
+        .mutate({ sessionId, phase, ...point })
+        .catch((error: unknown) =>
+          setTouchError({
+            message: error instanceof Error ? error.message : String(error),
+          }),
+        );
+    },
+    [client, sessionId, inputReady],
   );
+
+  return () => <SimulatorScreen listen={listen} onTouch={onTouch} />;
 }
 
 // The chrome never changes for a device, so it is read once. A failed read draws the plain frame.

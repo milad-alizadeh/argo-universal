@@ -5,6 +5,7 @@ import type {
   SimulatorInputResult,
   SimulatorPhase,
   SimulatorStatus,
+  SimulatorTouchPhase,
 } from '@repo/contracts';
 import type { RunCheckout } from '../runs';
 import { openDevelopmentBuild, type BuildSurface } from './development-build';
@@ -190,6 +191,14 @@ export class Simulators {
     return this.act(checkout, actor, (link) =>
       link.swipe(from, to, durationMs),
     );
+  }
+
+  public touch(
+    checkout: RunCheckout,
+    { phase, ...point }: { phase: SimulatorTouchPhase } & DevicePoint,
+    actor: SimulatorControl,
+  ): Promise<SimulatorInputResult> {
+    return this.act(checkout, actor, (link) => link.touch(phase, point));
   }
 
   public type(

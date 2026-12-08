@@ -4,6 +4,24 @@ import { avcCodecOf } from './h264-codec';
 const bytesOf = (data: string): Uint8Array =>
   Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
 
+interface Size {
+  width: number;
+  height: number;
+}
+
+/*
+ * The canvas holds one pixel per screen pixel of the box it is shown in, so the browser never stretches it again after the
+ * draw; a canvas not laid out yet holds the frame's own size.
+ */
+export function canvasPixels(shown: Size, pixelRatio: number, frame: Size): Size {
+  if (shown.width <= 0 || shown.height <= 0) return frame;
+
+  return {
+    width: Math.round(shown.width * pixelRatio),
+    height: Math.round(shown.height * pixelRatio),
+  };
+}
+
 // WebCodecs takes Annex-B H264 when told so; the DOM typings do not list the setting yet.
 const annexB = { format: 'annexb' };
 
@@ -41,14 +59,12 @@ export class FrameDecoder {
     if (this.decoder?.state !== 'closed') this.decoder?.close();
   }
 
-  private start(codec: string, size: { width: number; height: number }): void {
+  private start(codec: string, size: Size): void {
     const context = this.canvas.getContext('2d');
 
     this.decoder = new VideoDecoder({
       output: (frame): void => {
-        this.canvas.width = size.width;
-        this.canvas.height = size.height;
-        context?.drawImage(frame, 0, 0, size.width, size.height);
+        if (context) this.paint(context, frame, size);
         frame.close();
       },
       error: (): void => {
@@ -59,5 +75,26 @@ export class FrameDecoder {
     const config = { codec, avc: annexB };
 
     this.decoder.configure(config);
+  }
+
+  // Scales the frame once, smoothly, to the canvas's screen pixels. Resizing clears the context, so it happens only on change.
+  private paint(
+    context: CanvasRenderingContext2D,
+    frame: VideoFrame,
+    size: Size,
+  ): void {
+    const { width, height } = canvasPixels(
+      { width: this.canvas.clientWidth, height: this.canvas.clientHeight },
+      globalThis.devicePixelRatio || 1,
+      size,
+    );
+
+    if (this.canvas.width !== width) this.canvas.width = width;
+
+    if (this.canvas.height !== height) this.canvas.height = height;
+
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(frame, 0, 0, width, height);
   }
 }
