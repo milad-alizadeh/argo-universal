@@ -13,8 +13,10 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import type { Readable } from 'node:stream';
 import { productName } from '@repo/contracts/product-identity';
 import { type Browser, chromium, type Page } from 'playwright';
+import { z } from 'zod';
 import { appFile } from '../scripts/signed-app';
 
 // `ARGO_APP_PATH` points the smoke test at an installed copy, such as /Applications/Argo.app.
@@ -214,7 +216,7 @@ export async function launchAgain(
   }
 }
 
-const initialize = {
+const initializeRequest = {
   jsonrpc: '2.0',
   id: 1,
   method: 'initialize',
@@ -225,11 +227,39 @@ const initialize = {
   },
 };
 
+// The part of the MCP initialize answer the smoke test reads.
+const InitializeAnswer = z.object({
+  id: z.number(),
+  result: z.object({ serverInfo: z.object({ name: z.string() }) }),
+});
+
+type InitializeAnswer = z.infer<typeof InitializeAnswer>;
+
+// Longer stderr lines are tsx's minified bundle, printed above the error it throws.
+const longestErrorLine = 500;
+
+// The lines of a process's stderr that name an error, read when asked.
+function errorLines(stderr: Readable): () => string {
+  let output = '';
+
+  stderr.on('data', (chunk: Buffer): void => {
+    output += chunk.toString();
+  });
+
+  return () =>
+    output
+      .split('\n')
+      .filter((line) => /Error/.test(line) && line.length < longestErrorLine)
+      .join('\n');
+}
+
 /*
  * Starts `argo mcp` from the app's CLI as an Agent does and sends it an MCP initialize. Answers its first reply,
- * or rejects with what it wrote to stderr when it exits first.
+ * or rejects with the errors it wrote to stderr when it exits first.
  */
-export async function mcpInitialize(sandbox: Sandbox): Promise<unknown> {
+export async function mcpInitialize(
+  sandbox: Sandbox,
+): Promise<InitializeAnswer> {
   const child = spawn(
     process.execPath,
     [path.join(resources, 'cli/bin/argo.mjs'), 'mcp'],
@@ -239,36 +269,41 @@ export async function mcpInitialize(sandbox: Sandbox): Promise<unknown> {
       stdio: ['pipe', 'pipe', 'pipe'],
     },
   );
-  const { stdin, stdout, stderr } = child;
-  let output = '';
-  stderr.on('data', (chunk: Buffer): void => {
-    output += chunk.toString();
-  });
-  // The lines naming an error: tsx prints a whole minified bundle above the one it throws.
-  const errors = (): string =>
-    output
-      .split('\n')
-      .filter((line) => /Error/.test(line) && line.length < 500)
-      .join('\n');
+
+  const errors = errorLines(child.stderr);
+  const { stdin, stdout } = child;
+  const lines = createInterface({ input: stdout });
 
   try {
     return await new Promise((resolve, reject): void => {
+      const fail = (reason: string): void =>
+        reject(new Error(`argo mcp ${reason}\n${errors()}`));
+
       const late = setTimeout(
-        () => reject(new Error(`argo mcp did not answer in time\n${errors()}`)),
+        () => fail('did not answer in time'),
         launchLimitMs,
       );
 
-      createInterface({ input: stdout }).once('line', (line): void => {
+      lines.once('line', (line): void => {
         clearTimeout(late);
-        resolve(JSON.parse(line));
+
+        try {
+          resolve(InitializeAnswer.parse(JSON.parse(line)));
+        } catch (error) {
+          reject(error);
+        }
       });
+      child.once('error', reject);
       child.once('exit', (code): void => {
         clearTimeout(late);
-        reject(new Error(`argo mcp exited (code ${code})\n${errors()}`));
+        fail(`exited (code ${code})`);
       });
-      stdin.write(`${JSON.stringify(initialize)}\n`);
+      // A CLI that has already died closes its stdin; the exit says why.
+      stdin.once('error', () => {});
+      stdin.write(`${JSON.stringify(initializeRequest)}\n`);
     });
   } finally {
+    lines.close();
     await quitProcess(child);
   }
 }
