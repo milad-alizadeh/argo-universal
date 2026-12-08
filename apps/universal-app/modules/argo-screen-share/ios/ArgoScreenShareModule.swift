@@ -48,9 +48,10 @@ public final class ArgoScreenShareModule: Module {
       return (self.share as? ScreenShare)?.frame()
     }
 
+    // A synchronous Function runs on the JavaScript thread, so the share's state is touched on main.
     Function("stop") {
-      self.stopShare()
-    }.runOnQueue(.main)
+      DispatchQueue.main.async { self.stopShare() }
+    }
 
     OnDestroy {
       self.stopShare()
