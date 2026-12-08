@@ -29,9 +29,10 @@ const table =
 export type PullStore = {
   /*
    * Attaching twice is the same association, so the first time stands. A pull request detached from the Session is
-   * left out in the same statement, so a detach that lands while GitHub is asked still wins.
+   * left out in the same statement, so a detach that lands while GitHub is asked still wins. Answers whether this
+   * attach was the first.
    */
-  attach: (link: PullLink) => Promise<void>;
+  attach: (link: PullLink) => Promise<boolean>;
   // Attaches a pull request the person asked for back, and forgets that it was detached.
   attachAgain: (link: PullLink) => Promise<void>;
   // Remembers it was detached, then removes only this association; one that is not there is already detached.
@@ -139,6 +140,14 @@ const detaching =
     await write(deleteOf(link));
   };
 
+const attachingFirst =
+  (argo: Storage, ready: Ready) =>
+  async (link: PullLink): Promise<boolean> => {
+    await ready();
+
+    return (await argo.storage.execute(guardedInsertOf(link))).rows.length > 0;
+  };
+
 const detachedReading =
   (argo: Storage, ready: Ready) =>
   async (link: PullLink): Promise<boolean> => {
@@ -152,7 +161,7 @@ export function createPullStore(argo: Storage): PullStore {
   const write = writing(argo, ready);
 
   return {
-    attach: (link) => write(guardedInsertOf(link)),
+    attach: attachingFirst(argo, ready),
     attachAgain: attachingAgain(write),
     detach: detaching(write),
     detached: detachedReading(argo, ready),

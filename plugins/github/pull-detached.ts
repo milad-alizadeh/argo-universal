@@ -11,7 +11,7 @@ export const detachedTable =
   'CREATE TABLE IF NOT EXISTS pull_detached (project_id TEXT NOT NULL, session_id TEXT NOT NULL, repository TEXT NOT NULL, number INTEGER NOT NULL, detached_at TEXT NOT NULL, PRIMARY KEY (project_id, session_id, repository, number))';
 
 const insertUnlessDetached =
-  'INSERT INTO pull_associations (project_id, session_id, repository, number, attached_at) SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM pull_detached d WHERE d.project_id = ?1 AND d.session_id = ?2 AND d.repository = ?3 AND d.number = ?4) ON CONFLICT(project_id, session_id, repository, number) DO NOTHING';
+  'INSERT INTO pull_associations (project_id, session_id, repository, number, attached_at) SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM pull_detached d WHERE d.project_id = ?1 AND d.session_id = ?2 AND d.repository = ?3 AND d.number = ?4) ON CONFLICT(project_id, session_id, repository, number) DO NOTHING RETURNING 1';
 
 export const guardedInsertOf = (
   link: PullLink,
@@ -24,7 +24,8 @@ export const guardedInsertOf = (
     link.number,
     new Date().toISOString(),
   ],
-  method: 'run',
+  // The row it returns says this attach is the first.
+  method: 'all',
 });
 
 export const keyParams = (link: PullLink): (string | number)[] => [

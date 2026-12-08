@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { attach, changesOf } from './journey-calls-fixture';
+import { attachAsPerson, changesOf } from './journey-calls-fixture';
 import { journey, restart } from './journey-fixture';
 import {
-  attached,
+  attachedByPerson,
   changePull,
   openChanges,
   stallGitHub,
@@ -16,7 +16,7 @@ const wait = 10_000;
 it(
   'answers a Change as it was last read while GitHub is slow on the clock, then shows what GitHub answers',
   async () => {
-    const run = await attached(1);
+    const run = await attachedByPerson(1);
 
     // Calls take a moment to reach GitHub, as on a loaded runner, so some are still on their way when it goes slow.
     run.github.latency.ms = 150;
@@ -50,7 +50,7 @@ it(
   async () => {
     const run = await journey();
 
-    await attach(run, '#12');
+    await attachAsPerson(run, '#12');
     await restart(run);
 
     const answer = await stallGitHub(run);

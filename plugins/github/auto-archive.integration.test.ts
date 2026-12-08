@@ -13,19 +13,64 @@ import {
   setTurn,
   setUncommitted,
 } from './journey-archive-fixture';
-import { detach } from './journey-calls-fixture';
-import { restart, sessionId } from './journey-fixture';
+import { detach, discover } from './journey-calls-fixture';
+import { journey, project, restart, sessionId } from './journey-fixture';
 import { attached as attachedAll } from './journey-watch-fixture';
 
 it(
-  'is off by default and archives nothing for a merged pull request',
+  'is on for a pull request the Session attached itself, and archives the Session once it is merged',
   async () => {
     const run = await attached();
+
+    expect(await archiveOffer(run)).toEqual({ on: true, available: true });
 
     end(run, 12, 'merged');
     await watch(run);
 
+    expect(archivedSessions(run)).toEqual([sessionId]);
+  },
+  slow,
+);
+
+it(
+  "is on for a pull request discovery finds on the Session's branch",
+  async () => {
+    const run = await journey();
+
+    await discover(run);
+
+    expect(await archiveOffer(run)).toEqual({ on: true, available: true });
+  },
+  slow,
+);
+
+it(
+  'stays off for a pull request a person attached',
+  async () => {
+    const run = await journey();
+
+    await run.test.operations.run({
+      name: 'attach',
+      params: { reference, sessionId },
+      caller: { projectId: project.id, person: true },
+    });
+    end(run, 12, 'merged');
+    await watch(run);
+
     expect(archivedSessions(run)).toEqual([]);
+    expect(await archiveOffer(run)).toEqual({ on: false, available: true });
+  },
+  slow,
+);
+
+it(
+  'keeps it off once turned off, when discovery finds the pull request again',
+  async () => {
+    const run = await attached();
+
+    await tapArchive(run, false);
+    await discover(run);
+
     expect(await archiveOffer(run)).toEqual({ on: false, available: true });
   },
   slow,

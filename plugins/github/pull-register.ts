@@ -48,6 +48,7 @@ function registerAttach(argo: Argo, scope: Scope): void {
       {
         reference: params.reference,
         again: params.again === true || caller.person === true,
+        own: caller.person !== true,
       },
       await sessionCaller(argo, params, caller),
     ),

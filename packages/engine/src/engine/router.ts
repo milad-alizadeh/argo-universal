@@ -44,8 +44,8 @@ const createAppProcedures = routerFactory((deps: AppRouterDeps) =>
 // The Plugins' Session acts run through the Session procedures a client calls; a Plugin's archive adds the uncommitted-files refusal.
 function attachSessionActs(deps: AppRouterDeps, sessions: Sessions): void {
   deps.plugins.sessionActs.attach({
-    archive: async (sessionId) => {
-      await sessions.archiveFromPlugin(sessionId);
+    archive: async (sessionId, { title }) => {
+      await sessions.archiveFromPlugin({ sessionId, pluginTitle: title });
     },
     prompt: (sessionId, text, { pluginId, title }) =>
       sessions.promptFromPlugin(

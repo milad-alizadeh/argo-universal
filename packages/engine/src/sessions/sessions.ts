@@ -9,7 +9,10 @@ import type {
 } from '@repo/contracts/plugins/argo-calls';
 import { TRPCError } from '@trpc/server';
 import { readProjectCheckoutChoice } from '../projects';
-import { archiveSessionFromPlugin } from './archive/plugin-archive';
+import {
+  archiveSessionFromPlugin,
+  type PluginArchive,
+} from './archive/plugin-archive';
 import { SessionArchives } from './archive/session-archives';
 import { ConversationSessionWork } from './conversation-session-work';
 import { startSessionCreation } from './creation/session-creation';
@@ -209,9 +212,9 @@ export class Sessions {
   }
   // A Plugin's archive: the App's, refused while the Checkout has uncommitted files (ADR-0055).
   public archiveFromPlugin(
-    sessionId: string,
+    request: PluginArchive,
   ): ReturnType<typeof archiveSessionFromPlugin> {
-    return archiveSessionFromPlugin(this.sources, sessionId);
+    return archiveSessionFromPlugin(this.sources, request);
   }
   public requireClearTarget(sessionId: string): void {
     requireWritableSession(this.sources.readSession(sessionId));

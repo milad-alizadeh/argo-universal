@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  attached,
+  attachedByPerson,
   changePull,
   openChanges,
   type OpenChanges,
@@ -14,7 +14,7 @@ const renamed = 'Renamed';
 it(
   'shares one read per pull request between the Workbench and the Inspector, keeps asking while either is open, and stops when both close',
   async () => {
-    const run = await attached(1);
+    const run = await attachedByPerson(1);
     const workbench = openChanges(run);
     const inspector = openChanges(run);
 
@@ -68,7 +68,7 @@ async function nextWithChanges(open: OpenChanges): Promise<object[]> {
 it(
   'stops reading GitHub while the Plugin is disabled with a list open, and reads again once it is enabled, without the list reopening',
   async () => {
-    const run = await attached(1);
+    const run = await attachedByPerson(1);
     const open = openChanges(run);
 
     await open.next();

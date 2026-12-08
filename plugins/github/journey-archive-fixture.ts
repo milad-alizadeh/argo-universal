@@ -29,6 +29,9 @@ export function archiveRecorder(
   const { archived, running, uncommitted } = archivingOf(github);
 
   return async (sessionId) => {
+    // As core does, a Session already archived answers as archived (#2470).
+    if (archived.includes(sessionId)) return;
+
     if (running.has(sessionId))
       throw new Error(`Session ${sessionId} cannot accept session.archive`);
 

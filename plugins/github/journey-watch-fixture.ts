@@ -2,7 +2,7 @@ import type { PluginTest } from '@argo/plugin-kit/testing';
 import { onTestFinished } from 'vitest';
 import { headFrom, pullOf } from './github-fixture';
 import type { FixturePull } from './github-fixture-types';
-import { attach } from './journey-calls-fixture';
+import { attach, attachAsPerson } from './journey-calls-fixture';
 import {
   caller,
   changesSlot,
@@ -149,6 +149,18 @@ export async function attached(...numbers: number[]): Promise<Journey> {
   for (const number of numbers) {
     changePull(run, number, {});
     await attach(run, `#${number}`);
+  }
+
+  return run;
+}
+
+// The same, attached by a person, so no automation is on and only what is drawn reads GitHub.
+export async function attachedByPerson(...numbers: number[]): Promise<Journey> {
+  const run = await journey();
+
+  for (const number of numbers) {
+    changePull(run, number, {});
+    await attachAsPerson(run, `#${number}`);
   }
 
   return run;

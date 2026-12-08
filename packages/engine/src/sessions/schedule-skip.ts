@@ -1,8 +1,7 @@
 import type { FeedUpdate } from '@repo/contracts';
-import { queuedNoticeJob, readQueuedFeed } from '../feed';
-import { AtomicWriterJob, type WriterJob } from '../storage';
+import type { WriterJob } from '../storage';
 import type { Schedule } from './schedule-store';
-import type { SessionHandlerSources } from './session-sources';
+import { writeSessionNotice, type NoticeSources } from './session-notice';
 import type { AnnouncedJob, WriterChange } from './writer-changes';
 
 export interface ScheduleOccurrence {
@@ -36,50 +35,7 @@ export async function recordScheduleSkip(
     _meta: { argo: { skippedSchedule: { at, reason, timeZone } } },
   } satisfies Extract<FeedUpdate, { sessionUpdate: 'notice' }>;
 
-  await writeScheduleNotice(sources, { sessionId, notice, advance });
-}
-
-type NoticeSources = Pick<
-  SessionHandlerSources,
-  'database' | 'findFeed' | 'findWriter' | 'readSession' | 'open'
->;
-
-type NoticeWrite = {
-  sessionId: string;
-  notice: Extract<FeedUpdate, { sessionUpdate: 'notice' }>;
-  advance: WriterJob;
-};
-
-export async function writeScheduleNotice(
-  sources: NoticeSources,
-  { sessionId, notice, advance }: NoticeWrite,
-): Promise<void> {
-  const feed = sources.findFeed(sessionId);
-
-  if (feed) {
-    const committed = Promise.withResolvers<void>();
-    feed.send({
-      type: 'feed.change',
-      turnId: null,
-      change: { type: 'upsert', update: notice },
-      commitWith: advance,
-      committed,
-    });
-
-    return committed.promise;
-  }
-
-  const queued = readQueuedFeed(sources.findWriter(), sessionId);
-  const { maxRevision } = sources.readSession(sessionId);
-
-  const feedWrite = queuedNoticeJob(sources.database, {
-    sessionId,
-    notice,
-    queued,
-    maxRevision,
-  });
-
-  await sources.open.write(new AtomicWriterJob([feedWrite, advance]));
+  await writeSessionNotice(sources, { sessionId, notice, advance });
 }
 
 export function announceScheduleWrite(

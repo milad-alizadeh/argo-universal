@@ -16,14 +16,14 @@ import { openChanges } from './journey-watch-fixture';
 const pullRequestId = 'PR_owner/repository#12';
 
 it(
-  'offers Auto-merge, Auto-fix and Auto-archive, all off, on an open pull request',
+  'offers Auto-merge and Auto-fix off, and Auto-archive on, for an open pull request the Session attached',
   async () => {
     const run = await attached();
 
     expect(await automationOf(run)).toEqual({
       fix: { on: false, available: true },
       merge: { on: false, available: true },
-      archive: { on: false, available: true },
+      archive: { on: true, available: true },
     });
   },
   slow,

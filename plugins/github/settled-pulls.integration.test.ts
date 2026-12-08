@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  attached,
+  attachedByPerson,
   changePull,
   idOf,
   openChanges,
@@ -14,7 +14,7 @@ const slow = 60_000;
 const pathOf = (number: number): string =>
   `/repos/${repository}/pulls/${number}`;
 
-type Run = Awaited<ReturnType<typeof attached>>;
+type Run = Awaited<ReturnType<typeof attachedByPerson>>;
 
 const readsOf = (run: Run, number: number): number =>
   run.github.pullReads().filter(({ path }) => path === pathOf(number)).length;
@@ -23,7 +23,7 @@ const readsOf = (run: Run, number: number): number =>
 it(
   'asks GitHub nothing more for a Closed pull request when the Changes list is asked again, and for an Open one it does',
   async () => {
-    const run = await attached(1, 2);
+    const run = await attachedByPerson(1, 2);
 
     changePull(run, 1, { state: 'closed' });
     await refreshed(run);
@@ -58,7 +58,7 @@ const unavailable = 503;
 it(
   'asks GitHub nothing more for a Closed pull request whose latest read failed, and shows it as last read',
   async () => {
-    const run = await attached(1, 2);
+    const run = await attachedByPerson(1, 2);
 
     changePull(run, 1, { state: 'closed' });
     await refreshed(run);
