@@ -130,3 +130,12 @@ it('does not count a hand-off that reached no page as handed off', async () => {
   expect(h.calls.clearDraft).toBe(0);
   expect(h.calls.forgetSentDraft).toBe(1);
 });
+
+it('keeps the deadline when the screen is shown again while Send waits', async () => {
+  h.store.send(prompt);
+  h.store.stop();
+  h.store.start();
+  await vi.advanceTimersByTimeAsync(startingSlowlyMs);
+
+  expect(h.store.getState().startingSlowly).toBe(true);
+});

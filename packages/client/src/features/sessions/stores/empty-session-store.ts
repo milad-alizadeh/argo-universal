@@ -149,7 +149,7 @@ export class EmptySessionStore {
       opening: this.handOff.phase === 'sending',
       startingSlowly: this.handOff.startingSlowly,
       handedOff: this.handOff.phase === 'handedOff',
-      canOpen: this.input !== undefined && this.handOff.phase !== 'stopped',
+      canOpen: this.input !== undefined && this.handOff.phase !== 'abandoned',
     };
   }
 

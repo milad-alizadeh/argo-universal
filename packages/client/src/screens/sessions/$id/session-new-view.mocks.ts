@@ -66,7 +66,7 @@ export const startingNewSession: Partial<ReadySessionNewViewProps> = {
 export const startingSlowlyNewSession: Partial<ReadySessionNewViewProps> = {
   ...startingNewSession,
   starting: startingFeed(typedDraft, Date.now() - 25_000, true),
-  onStopWaiting: () => {},
+  onStopSending: () => {},
 };
 
 // A first prompt typed while the Session opens and takes this device's last choices.

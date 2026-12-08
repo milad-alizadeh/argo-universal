@@ -4,12 +4,10 @@ import {
   NavigationRouteContext,
 } from 'expo-router/react-navigation';
 import { use } from 'react';
-import { handOffInPlace } from './hand-off-in-place';
-
-type Params = Record<string, string | undefined>;
+import { handOffInPlace, type InPlaceParams } from './hand-off-in-place';
 
 // The calling page turns into another by its params, even when focus has moved on. Without a navigator, as in a story, the router takes the params.
-export function useHandOffInPlace(): (params: Params) => boolean {
+export function useHandOffInPlace(): (params: InPlaceParams) => boolean {
   const navigation = use(NavigationContext);
   const route = use(NavigationRouteContext);
 

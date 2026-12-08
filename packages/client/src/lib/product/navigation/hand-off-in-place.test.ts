@@ -1,11 +1,13 @@
 import { expect, it } from 'vitest';
-import { type InPlacePage, handOffInPlace } from './hand-off-in-place';
-
-type Params = Record<string, string | undefined>;
+import {
+  type InPlacePage,
+  type InPlaceParams,
+  handOffInPlace,
+} from './hand-off-in-place';
 
 interface Route {
   key: string;
-  params: Params;
+  params: InPlaceParams;
 }
 
 interface Stack {

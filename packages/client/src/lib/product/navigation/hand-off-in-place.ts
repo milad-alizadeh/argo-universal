@@ -1,9 +1,12 @@
+// Route params as a page is handed them; undefined drops one.
+export type InPlaceParams = Record<string, string | undefined>;
+
 // A page's own navigation, which acts on that page wherever focus has gone: the router's `setParams` changes whichever page is in focus.
 export interface InPlacePage {
   key: string;
   navigation: {
     getState: () => { routes: readonly { key: string }[] } | undefined;
-    setParams: (params: Record<string, string | undefined>) => void;
+    setParams: (params: InPlaceParams) => void;
   };
 }
 
@@ -13,7 +16,7 @@ export interface InPlacePage {
  */
 export function handOffInPlace(
   page: InPlacePage,
-  params: Record<string, string | undefined>,
+  params: InPlaceParams,
 ): boolean {
   const routes = page.navigation.getState()?.routes ?? [];
 

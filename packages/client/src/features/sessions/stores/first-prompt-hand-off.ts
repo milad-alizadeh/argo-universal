@@ -7,12 +7,12 @@ import {
 
 /*
  * Choosing the reader's options; then the first prompt goes, the Feed shows it, and the Session page takes over, unless the reader left once the Session existed.
- * A reader who stops waiting on a slow start leaves it `stopped` until the Server answers: Send opens nothing while that Session may still start with the prompt.
+ * A reader who stops waiting on a slow start leaves it `abandoned` until the Server answers: Send opens nothing while that Session may still start with the prompt.
  */
 type Phase =
   | 'choosing'
   | 'sending'
-  | 'stopped'
+  | 'abandoned'
   | 'showing'
   | 'handedOff'
   | 'left';
@@ -59,7 +59,7 @@ export class FirstPromptHandOff {
   // The Server creates the selected checkout and Session, applies options and sends.
   public create(input: SessionNewInput, call?: CallStart): void {
     this.current = 'sending';
-    this.slowTimer = setTimeout(() => this.startsSlowly(), startingSlowlyMs);
+    this.armSlowTimer();
     this.host.emit();
 
     this.host
@@ -75,7 +75,7 @@ export class FirstPromptHandOff {
   private created(sessionId: string, call: CallStart | undefined): void {
     this.settled();
 
-    if (this.current === 'stopped') {
+    if (this.current === 'abandoned') {
       this.startedAfterStop();
 
       return;
@@ -95,15 +95,18 @@ export class FirstPromptHandOff {
     if (this.current === 'showing') this.handOff();
   }
 
+  // A screen shown again while Send waits keeps its deadline.
   public start(): void {
     this.stopped = false;
+
+    if (this.current === 'sending' && !this.slow) this.armSlowTimer();
   }
 
   // The reader stops waiting on a start the Server has not answered: the prompt goes back, and Send waits for that answer.
   public stopWaiting(): void {
     if (this.current !== 'sending') return;
     this.settled();
-    this.current = 'stopped';
+    this.current = 'abandoned';
     this.host.stoppedWaiting();
   }
 
@@ -113,6 +116,11 @@ export class FirstPromptHandOff {
     clearTimeout(this.slowTimer);
 
     if (this.current === 'showing') this.leave();
+  }
+
+  private armSlowTimer(): void {
+    clearTimeout(this.slowTimer);
+    this.slowTimer = setTimeout(() => this.startsSlowly(), startingSlowlyMs);
   }
 
   private startsSlowly(): void {
@@ -136,7 +144,7 @@ export class FirstPromptHandOff {
     this.settled();
 
     // The reader stopped waiting and has the prompt back already.
-    if (this.current === 'stopped') {
+    if (this.current === 'abandoned') {
       this.current = 'choosing';
       this.host.emit();
 
