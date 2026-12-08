@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ScreenDestination } from '../navigation/screen-link';
 import type { ImageVisibility } from './image-visibility';
 import type { OperationDefinition } from './index';
-import { AppScreenshotResult } from './screen-sight';
+import { AppScreenshotResult, ScreenSource } from './screen-sight';
 
 /*
  * `delivered` means one local desktop App's Connection was handed the destination; the App still checks it and
@@ -19,9 +19,14 @@ export type AppOpenResult = z.infer<typeof AppOpenResult>;
 const capturedScreen = z.looseObject({
   status: z.literal('captured'),
   image: z.looseObject({ data: z.string(), mimeType: z.string() }),
+  source: ScreenSource.optional(),
 });
 
-const capturedStatus = { status: 'captured' } as const;
+// The words beside the picture: that it was captured, and from where, as the description promises.
+const capturedSummary = (
+  source: ScreenSource | undefined,
+): { status: 'captured'; source?: ScreenSource } =>
+  source ? { status: 'captured', source } : { status: 'captured' };
 
 const screenVisibility: ImageVisibility = {
   forAgent(result) {
@@ -31,12 +36,17 @@ const screenVisibility: ImageVisibility = {
 
     const { data, mimeType } = capture.data.image;
 
-    return { summary: capturedStatus, image: { data, mimeType } };
+    return {
+      summary: capturedSummary(capture.data.source),
+      image: { data, mimeType },
+    };
   },
   forToolCall(result) {
     const capture = AppScreenshotResult.safeParse(result);
 
-    return capture.data?.status === 'captured' ? capturedStatus : null;
+    return capture.data?.status === 'captured'
+      ? capturedSummary(capture.data.source)
+      : null;
   },
 };
 

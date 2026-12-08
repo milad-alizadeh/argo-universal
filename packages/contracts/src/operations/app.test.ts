@@ -32,3 +32,25 @@ it('answers delivered or not_opened, never opened', () => {
 it('acts within the caller’s scope', () => {
   expect(operations['app.open'].tier).toBe('act');
 });
+
+it('tells the Agent where a captured picture came from', () => {
+  const visibility = operations['app.screenshot'].imageVisibility;
+  const image = { data: 'abc', mimeType: 'image/jpeg' } as const;
+  const shared = {
+    status: 'captured',
+    image,
+    source: 'shared_screen',
+  } as const;
+
+  expect(visibility?.forAgent(shared)?.summary).toEqual({
+    status: 'captured',
+    source: 'shared_screen',
+  });
+  expect(visibility?.forToolCall(shared)).toEqual({
+    status: 'captured',
+    source: 'shared_screen',
+  });
+  expect(
+    visibility?.forAgent({ status: 'captured' as const, image })?.summary,
+  ).toEqual({ status: 'captured' });
+});
