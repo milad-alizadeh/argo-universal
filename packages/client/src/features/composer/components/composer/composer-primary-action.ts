@@ -67,11 +67,13 @@ const startOf = (
   conversation?.kind === 'start' ? conversation.onStart : undefined;
 
 function stopButtonAction(layout: Pick<SendLayout, 'props'>): IconButtonProps {
+  const { onStopSending, onStop, disabled } = layout.props;
+
   return {
     accessibilityLabel: 'Stop',
     icon: 'cancelled',
-    disabled: layout.props.disabled,
-    onPress: (): void => layout.props.onStop?.(),
+    disabled: onStopSending ? false : disabled,
+    onPress: (): void => (onStopSending ?? onStop)?.(),
   };
 }
 

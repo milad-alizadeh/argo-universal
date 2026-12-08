@@ -24,6 +24,8 @@ export interface SessionOpening {
   sending: boolean;
   starting: StartingFeed | undefined;
   sendFirstPrompt: (draft: ComposerDraft) => Promise<void>;
+  // Offered once the start runs long: the prompt goes back to the Composer.
+  stopWaiting: (() => void) | undefined;
   // Retry, or a finished sign-in: the store opens its checkout again, and a New worktree sends the current draft.
   openAgain: () => void;
 }
@@ -37,13 +39,13 @@ interface FirstPromptSend {
 }
 
 // The first prompt as sent, shown in the Feed until the Session has it; a failure clears it and keeps the draft.
-function useSentFirstPrompt(sending: boolean): SentFirstPrompt {
+function useSentFirstPrompt(sending: boolean, slow: boolean): SentFirstPrompt {
   const [sent, setSent] = useState<{ draft: ComposerDraft; at: number }>();
   const shown = sending ? sent : undefined;
 
   const starting = useMemo(
-    () => shown && startingFeed(shown.draft, shown.at),
-    [shown],
+    () => shown && startingFeed(shown.draft, shown.at, slow),
+    [shown, slow],
   );
 
   return {
@@ -87,13 +89,16 @@ function useFirstPrompt(
   forgetSent: FirstPromptSend['forgetSent'],
 ): Omit<SessionOpening, 'session'> {
   const sending = isSending(attachmentDraft, session);
-  const sent = useSentFirstPrompt(sending);
+  const sent = useSentFirstPrompt(sending, session.startingSlowly);
   const send = { attachmentDraft, store: session.store, sent, forgetSent };
 
   return {
     sending,
     starting: sent.starting,
     sendFirstPrompt: (draft) => sendFirstPrompt(send, draft),
+    stopWaiting: session.startingSlowly
+      ? () => session.store.stopWaiting()
+      : undefined,
     openAgain: () => openAgain(send),
   };
 }

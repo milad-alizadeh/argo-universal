@@ -28,6 +28,7 @@ export const promptComposerProps = (
   status: props.status,
   ...attachOf(props),
   onSend: props.onSend,
+  onStopSending: props.onStopSending,
   configuration: configurationOf(props),
   placeholder: placeholderOf(wide),
   sendable: props.canOpen,

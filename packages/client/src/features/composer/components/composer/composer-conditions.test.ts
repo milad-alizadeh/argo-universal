@@ -208,3 +208,35 @@ it.each([
     expect(sendButtonState(props)).toBe(expected);
   },
 );
+
+// New Session while its start runs long: the sent prompt shows in the Feed, the Composer stands empty and still, and the one button stops waiting.
+it('makes the one button an enabled Stop that stops waiting on a slow start', () => {
+  const onStopSending = vi.fn<() => void>();
+
+  const props = composerProps({
+    onDraftChange: noop,
+    onAttachImages: noop,
+    onSend: noop,
+    draft: { text: '', attachments: [] },
+    disabled: true,
+    conversation: { kind: 'start', onStart: noop },
+    onStopSending,
+  });
+
+  expect(sendButtonState(props)).toBe('stop');
+
+  const stop = sendButtonAction(
+    {
+      props,
+      sendState: 'stop',
+      send: noop,
+      wide: false,
+      callPointer: undefined,
+    },
+    true,
+  );
+
+  expect(stop).toMatchObject({ accessibilityLabel: 'Stop', disabled: false });
+  stop.onPress?.();
+  expect(onStopSending).toHaveBeenCalledOnce();
+});
