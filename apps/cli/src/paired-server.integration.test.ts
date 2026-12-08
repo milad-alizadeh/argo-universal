@@ -1,16 +1,14 @@
 import { SessionNewOutput } from '@repo/contracts';
-import type { PairedServerEvent } from '@repo/contracts/operations/paired-servers';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
-import { currentPluginSurface } from '@repo/contracts/plugins/kit';
 import {
   emptySessionInput,
   startAcpEngine,
 } from '@repo/engine/mocks/acp-engine';
+import { connectAsDevice } from '@repo/engine/mocks/engine-channel';
 import {
-  connectAsDevice,
-  keepDeviceApp,
-} from '@repo/engine/mocks/engine-channel';
-import { connectNavigationApp } from '@repo/engine/mocks/navigation-app';
+  connectPairedRelay,
+  type PairedRelay,
+} from '@repo/engine/mocks/paired-relay';
 import { delegationJourney } from '@repo/engine/mocks/session-delegation';
 import { expect, it, onTestFinished } from 'vitest';
 import { z } from 'zod';
@@ -225,71 +223,6 @@ async function expectPairedStart(
 }
 
 type EngineFixture = Awaited<ReturnType<typeof startAcpEngine>>;
-
-type PairedRelay = {
-  app: ReturnType<typeof connectNavigationApp>;
-  paired: Awaited<ReturnType<typeof keepDeviceApp>>;
-  relay: { unsubscribe: () => void };
-  serverId: string;
-};
-
-async function connectPairedRelay(
-  localUrl: string,
-  remote: EngineFixture,
-): Promise<PairedRelay> {
-  const { invite } = await remote.caller.pairing.mint();
-
-  const paired = await keepDeviceApp(
-    await connectAsDevice(remote, { ticket: invite.ticket, platform: 'macos' }),
-    'desktop',
-  );
-
-  onTestFinished(paired.close);
-
-  const { serverId } = await paired.caller.navigation.server.query();
-
-  const app = connectNavigationApp(localUrl, currentPluginSurface('desktop'));
-
-  await app.ready;
-  const ready = Promise.withResolvers<void>();
-
-  const respond = async (event: PairedServerEvent): Promise<void> => {
-    if (event.type === 'ready') return ready.resolve();
-
-    if (event.request.type === 'run' && event.request.server !== serverId) {
-      await app.client.operations.pairedReply.mutate({
-        requestId: event.requestId,
-        answer: { ok: false, message: 'Paired Server is unavailable' },
-      });
-
-      return;
-    }
-
-    const result =
-      event.request.type === 'list'
-        ? [{ id: serverId, name: 'Destination Server' }]
-        : await paired.caller.operations.runForwarded.mutate(
-            event.request.operation,
-          );
-
-    await app.client.operations.pairedReply.mutate({
-      requestId: event.requestId,
-      answer: { ok: true, result },
-    });
-  };
-
-  const relay = app.client.operations.pairedRequests.subscribe(undefined, {
-    onError: ready.reject,
-    onData(event) {
-      void respond(event).catch(ready.reject);
-    },
-  });
-
-  onTestFinished(() => relay.unsubscribe());
-  await ready.promise;
-
-  return { app, paired, relay, serverId };
-}
 
 async function expectPairedPolicies(
   { app, paired }: PairedRelay,

@@ -310,6 +310,25 @@ const newSession = 'session.new';
 const hasServer = (params: Json): boolean =>
   params !== null && typeof params === 'object' && 'server' in params;
 
+function requireForwardedSessionTarget(
+  id: ForwardedOperation['id'],
+  params: Json,
+): void {
+  // The paired Server's App asks its person about a Checkout; a forwarded archive would skip that question.
+  if (id === 'session.archive')
+    requireNonAppArchiveInput(validateParams(id, params));
+
+  // A Session renames itself by default, and the caller is no Session on the paired Server.
+  if (
+    id === 'session.rename' &&
+    validateParams(id, params).sessionId === undefined
+  )
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Pass the Session to rename on a paired Server',
+    });
+}
+
 function requireForwarded({ id, params }: ForwardedOperation): void {
   if (operationPermission(operations[id].policy, false, true) !== 'allow')
     throw new TRPCError({
@@ -330,6 +349,8 @@ function requireForwarded({ id, params }: ForwardedOperation): void {
       code: 'BAD_REQUEST',
       message: 'Follow-through requires Sessions on one Server',
     });
+
+  requireForwardedSessionTarget(id, params);
 
   if ('checkout' in input && input.checkout?.type === 'starter')
     throw new TRPCError({

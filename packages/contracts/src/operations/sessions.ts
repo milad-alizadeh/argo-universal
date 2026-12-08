@@ -92,7 +92,7 @@ export const sessionOperations = {
     icon: 'archive',
     description:
       'Archive a Session. Undo restores it during the Undo window. Cleanup keeps Checkouts with uncommitted work unless the person approves removal in the App.',
-    params: SessionArchiveInput,
+    params: SessionArchiveInput.extend({ server: ServerTarget }),
     result: SessionArchiveOutput,
     tier: 'act',
     policy: 'allow',
@@ -104,7 +104,7 @@ export const sessionOperations = {
     icon: 'archive',
     description:
       'Restore an archived Session during its Undo window, before its Checkout is removed.',
-    params: SessionUnarchiveInput,
+    params: SessionUnarchiveInput.extend({ server: ServerTarget }),
     result: SessionUnarchiveOutput,
     tier: 'act',
     policy: 'allow',
@@ -144,7 +144,7 @@ export const sessionOperations = {
     icon: 'rename',
     description:
       'Set the title shown for a Session in the Sessions list and Feed.',
-    params: SessionRenameParams,
+    params: SessionRenameParams.extend({ server: ServerTarget }),
     result: SessionRenameOutput,
     tier: 'act',
     policy: 'allow',
