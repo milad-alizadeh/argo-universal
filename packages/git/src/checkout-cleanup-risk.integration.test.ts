@@ -104,3 +104,18 @@ it('deletes only ignored build output from a Checkout that holds work', async ()
   expect(existsSync(join(path, '.env'))).toBe(true);
   expect(await checkoutCleanupRisk(directory, path)).toEqual(before);
 });
+
+it('keeps a Checkout whose env file sits inside a wholly ignored folder, and slims nothing there', async () => {
+  const { directory, path } = await ignoringWorktree();
+  build(path);
+  writeFileSync(join(path, 'android', '.env.release'), 'KEY=kept');
+
+  expect(await checkoutCleanupRisk(directory, path)).toEqual({
+    kind: 'uncertain',
+  });
+
+  writeFileSync(join(path, 'notes.md'), 'Unsaved notes');
+  await removeIgnoredOutput(path);
+
+  expect(existsSync(join(path, 'android', '.env.release'))).toBe(true);
+});

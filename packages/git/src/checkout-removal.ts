@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { realpath, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { git } from './git';
+import { findIgnoredEnvFiles } from './ignored-env-files';
 import { listBranches, readMainCheckout, type Checkout } from './repository';
 
 // Removes a worktree that no Turn ran in, with its new branch.
@@ -140,5 +141,8 @@ export async function removeIgnoredOutput(
   path: string,
   signal?: AbortSignal,
 ): Promise<void> {
+  // `git clean -X` removes an ignored folder whole, env files inside it too.
+  if ((await findIgnoredEnvFiles(path)).inIgnoredFolder) return;
+
   await git(path, ['clean', '-f', '-d', '-X', '-e', '!.env*'], signal);
 }

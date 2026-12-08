@@ -8,6 +8,7 @@ import { expect, it, onTestFinished } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';
 import { promptedArchiveSession } from '#mocks/archive';
 import { ArchivedCheckoutSweep } from './archived-checkout-sweep';
+import { removeSessionCheckout } from './checkout-cleanup';
 
 const identity = ['-c', 'user.email=test@example.org', '-c', 'user.name=Test'];
 
@@ -89,3 +90,21 @@ it('keeps unsaved work without its build output, and a later sweep removes it on
 
   expect(existsSync(path)).toBe(false);
 }, 30_000);
+
+it('leaves the Checkout of a Session that is no longer archived when a cleanup reaches it', async () => {
+  const { host, path, sessionId } = await builtSession();
+
+  const row = host.database
+    .select()
+    .from(session)
+    .where(eq(session.id, sessionId))
+    .get();
+
+  await removeSessionCheckout(host.database, {
+    projectId: row?.projectId ?? '',
+    sessionId,
+    checkout: { path, branch: row?.checkoutBranch ?? null },
+  });
+
+  expect(existsSync(join(path, 'node_modules'))).toBe(true);
+}, 20_000);

@@ -99,7 +99,7 @@ type ArchivedCheckout = Pick<
   'id' | 'projectId' | 'checkoutPath' | 'checkoutBranch'
 >;
 
-type CheckoutSweep = {
+type CheckoutRecoveryOptions = {
   // Archives newer than this are still in their own cleanup.
   archivedBefore?: number;
   writer?: WriterActorRef;
@@ -109,7 +109,7 @@ type CheckoutSweep = {
 async function recoverArchivedCheckout(
   database: Database,
   row: ArchivedCheckout,
-  { writer, signal }: CheckoutSweep,
+  { writer, signal }: CheckoutRecoveryOptions,
 ): Promise<void> {
   try {
     const checkout = { path: row.checkoutPath, branch: row.checkoutBranch };
@@ -124,7 +124,7 @@ async function recoverArchivedCheckout(
 // Startup and the sweep own only cleanup: an old archive never reopens an Agent or its Undo window.
 export async function recoverArchivedCheckouts(
   database: Database,
-  sweep: CheckoutSweep = {},
+  sweep: CheckoutRecoveryOptions = {},
 ): Promise<void> {
   const { archivedBefore } = sweep;
 

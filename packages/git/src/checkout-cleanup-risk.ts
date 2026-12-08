@@ -4,6 +4,7 @@ import { lstat, readlink, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readWorktree } from './changes';
 import { git } from './git';
+import { findIgnoredEnvFiles } from './ignored-env-files';
 import { readMainCheckout } from './repository';
 
 export type CheckoutCleanupRisk =
@@ -80,26 +81,11 @@ async function riskAt(path: string): Promise<CheckoutCleanupRisk> {
   if (status || unreachable) return lossAt(path, status, unreachable);
 
   // Ignored files are rebuildable output, such as node_modules or a native build; env files are not.
-  return (await holdsIgnoredEnvFile(path))
+  const env = await findIgnoredEnvFiles(path);
+
+  return env.listed || env.inIgnoredFolder
     ? { kind: 'uncertain' }
     : { kind: 'safe' };
-}
-
-// Git lists a wholly ignored folder once, so an env file inside an ignored folder is not seen.
-const isEnvFile = (entry: string): boolean => /(?:^|\/)\.env[^/]*$/.test(entry);
-
-async function holdsIgnoredEnvFile(path: string): Promise<boolean> {
-  const ignored = await git(path, [
-    'ls-files',
-    '--others',
-    '--ignored',
-    '--exclude-standard',
-    '--directory',
-    '--no-empty-directory',
-    '-z',
-  ]);
-
-  return ignored.split('\0').some(isEnvFile);
 }
 
 async function lossAt(
@@ -125,8 +111,8 @@ function lossReason(status: string): string {
     : 'Removing this Checkout would leave commits unreachable.';
 }
 
-// An interrupted `git worktree remove` leaves files with no `.git`, which Git no longer lists.
-const isRemovalLeftover = (path: string): boolean =>
+// Git no longer lists the folder; without a `.git` it is what an interrupted `git worktree remove` left.
+const lostItsRepository = (path: string): boolean =>
   !existsSync(join(path, '.git'));
 
 // Archive keeps branch refs. Detached work is safe only if another durable ref reaches it.
@@ -150,7 +136,7 @@ async function projectRisk(
   path: string,
 ): Promise<CheckoutCleanupRisk> {
   if (!(await belongsToProject(projectPath, path)))
-    return isRemovalLeftover(path)
+    return lostItsRepository(path)
       ? { kind: 'leftover' }
       : { kind: 'uncertain' };
 

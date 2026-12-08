@@ -60,12 +60,19 @@ export const projectKeepsCheckout = (
     .where(eq(project.id, projectId))
     .get()?.deletes === false;
 
-const sessionKeepsCheckout = (database: Database, sessionId: string): boolean =>
-  database
-    .select({ keep: session.keepCheckout })
+// Read just before cleanup, so a Session unarchived meanwhile keeps its Checkout.
+const sessionKeepsCheckout = (
+  database: Database,
+  sessionId: string,
+): boolean => {
+  const row = database
+    .select({ keep: session.keepCheckout, archivedAt: session.archivedAt })
     .from(session)
     .where(eq(session.id, sessionId))
-    .get()?.keep === true;
+    .get();
+
+  return !row || row.keep || row.archivedAt === null;
+};
 
 export function inspectArchiveCleanup(
   database: Database,
