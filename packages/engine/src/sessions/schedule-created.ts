@@ -1,5 +1,5 @@
 import { AtomicWriterJob, type WriterJob } from '../storage';
-import { writeScheduleNotice } from './schedule-skip';
+import { writeSessionNotice } from './session-notice';
 import { seenAtEndJob } from './session-seen';
 import type { SessionHandlerSources } from './session-sources';
 
@@ -13,7 +13,7 @@ export function scheduleCreatedNotice(
   const { sessionId, instructions } = created;
 
   return (advance) =>
-    writeScheduleNotice(sources, {
+    writeSessionNotice(sources, {
       sessionId,
       advance: new AtomicWriterJob([advance, seenAtEndJob(sessionId)]),
       notice: {

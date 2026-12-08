@@ -62,7 +62,13 @@ export async function discoverFor(
   scope: Scope,
   caller: SessionCaller,
 ): Promise<Discovered> {
-  return discover(scope, await checkoutOf(scope, caller), caller);
+  const checkout = await checkoutOf(scope, caller);
+
+  return discover(
+    { ...scope, attachedFirst: (link) => archiveOwnPull(scope, link) },
+    checkout,
+    caller,
+  );
 }
 
 // Argo's Turn-end run: it looks only while the Session has no pull request, and otherwise does not ask GitHub.
@@ -90,21 +96,33 @@ async function isAttached(
 export type Attached = ReturnType<typeof changeOf>;
 
 /*
- * What an attach names. `again` is set for a person's own attach, and by an Agent only when the person asks for a
- * pull request they detached back (#2470).
+ * What an attach names, and whose it is. `again` is a person's own attach, or an Agent's when the person asks for a
+ * pull request they detached back (#2470); `own` is the Session's Agent attaching its own work.
  */
-export type Attaching = { reference: string; again: boolean };
+export type Attaching = { reference: string; by: 'own' | 'again' };
 
 async function attachLink(
   { store }: Scope,
   link: PullLink,
   again: boolean,
-): Promise<void> {
-  if (again) return store.attachAgain(link);
+): Promise<boolean> {
+  if (again) {
+    await store.attachAgain(link);
+
+    return false;
+  }
 
   if (await store.detached(link)) throw new Error(detachedRefusal);
 
   return store.attach(link);
+}
+
+// Only the first attach turns it on, so a person who turns it off keeps it off (ADR-0055).
+async function archiveOwnPull(
+  { automations }: Pick<Scope, 'automations'>,
+  link: PullLink,
+): Promise<void> {
+  await automations.archive.set(link, true);
 }
 
 const detachedRefusal =
@@ -117,7 +135,7 @@ const detachedRefusal =
  */
 export async function attach(
   scope: Scope,
-  { reference, again }: Attaching,
+  { reference, by }: Attaching,
   caller: SessionCaller,
 ): Promise<Attached> {
   const named = await namedOf(scope, reference, caller);
@@ -134,7 +152,8 @@ export async function attach(
 
   const link = { ...caller, repository: pull.repository, number: pull.number };
 
-  await attachLink(scope, link, again);
+  if ((await attachLink(scope, link, by === 'again')) && by === 'own')
+    await archiveOwnPull(scope, link);
   // The pull request and its Checks are kept before the answer, so every surface shows it at once.
   await scope.sync([caller.sessionId], { link, data: pull });
   scope.changed();

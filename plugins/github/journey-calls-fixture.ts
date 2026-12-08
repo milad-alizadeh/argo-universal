@@ -24,6 +24,19 @@ export async function attach(
   });
 }
 
+// What a person's attach from the App does: Auto-archive stays off, as for a pull request the Session did not open.
+export async function attachAsPerson(
+  { test }: Journey,
+  reference: string,
+  session: Caller = caller,
+): Promise<void> {
+  await test.operations.run({
+    name: 'attach',
+    params: { reference, sessionId: session.sessionId },
+    caller: { projectId: session.projectId, person: true },
+  });
+}
+
 type Identified = { id: string };
 
 const hasId = (item: { id?: unknown }): item is Identified =>

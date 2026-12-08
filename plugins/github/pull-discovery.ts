@@ -7,12 +7,16 @@ import {
 } from './discovery-reads';
 import { RepositoryAccessError } from './pull-reads';
 import { repositoryOfOrigin, type PullReference } from './pull-reference';
-import type { PullStore } from './pull-store';
+import type { PullLink, PullStore } from './pull-store';
 import type { Pulls } from './pull-sync';
 import type { SessionCaller } from './session-caller';
 
 type Scope = Pick<Argo, 'fetch' | 'changed'> &
-  Pick<Pulls, 'sync'> & { store: PullStore };
+  Pick<Pulls, 'sync'> & {
+    store: PullStore;
+    // A pull request of the Session's own branch, attached for the first time, is the Session's own work.
+    attachedFirst: (link: PullLink) => Promise<void>;
+  };
 
 // What discovery found, or why it could not look (`attached`: asked to look only while the Session has none); each is its own answer so an Agent never reads one as another.
 export type Discovered =
@@ -58,12 +62,23 @@ async function look(
   return { found: found.flat(), looked };
 }
 
+async function attachOne(
+  { store, attachedFirst }: Scope,
+  link: PullLink,
+): Promise<void> {
+  if (await store.attach(link)) await attachedFirst(link);
+}
+
 async function remember(
-  { store, sync, changed }: Scope,
+  scope: Scope,
   found: readonly PullReference[],
   caller: SessionCaller,
 ): Promise<void> {
-  await Promise.all(found.map((pull) => store.attach({ ...caller, ...pull })));
+  const { sync, changed } = scope;
+
+  await Promise.all(
+    found.map((pull) => attachOne(scope, { ...caller, ...pull })),
+  );
   // Each one found is read and kept before the answer, so every surface shows it at once.
   await sync([caller.sessionId]);
   changed();
