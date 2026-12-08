@@ -45,13 +45,14 @@ describe('the provisioning profile Argo.app is built with', () => {
     const exact = named('exact.provisionprofile', {
       applicationIdentifier: '47PZ65GHW6.dev.argo.desktop',
     });
+
     const longer = named('longer.provisionprofile', {
       expires: new Date('2028-01-01T00:00:00Z'),
     });
 
-    expect(
-      provisioningProfile([wildcard, longer, exact], signer).profile,
-    ).toBe('exact.provisionprofile');
+    expect(provisioningProfile([wildcard, longer, exact], signer).profile).toBe(
+      'exact.provisionprofile',
+    );
     expect(provisioningProfile([wildcard, longer], signer).profile).toBe(
       'longer.provisionprofile',
     );

@@ -68,7 +68,7 @@ const named = (entitlements: SignedCode['entitlements']): string[] =>
   Object.entries(entitlements).flatMap(([key, value]) => {
     if (value === false) return [];
 
-    return value === true ? [key] : [`${key}=${String(value)}`];
+    return value === true ? [key] : [`${key}=${JSON.stringify(value)}`];
   });
 
 // Hardened, and granted these entitlements and no others.

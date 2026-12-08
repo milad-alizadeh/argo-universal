@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { type KeychainCertificate, signingIdentities } from './signing-identity';
+import {
+  type KeychainCertificate,
+  signingIdentities,
+} from './signing-identity';
 
 const otherTeam = 'A'.repeat(40);
 

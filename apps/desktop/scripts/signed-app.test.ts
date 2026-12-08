@@ -41,7 +41,7 @@ const appSigned = (changed: string): Partial<AppFacts> => ({
 });
 
 const notAsEntitled =
-  'The app is not entitled to exactly com.apple.security.cs.allow-jit, com.apple.security.device.audio-input, com.apple.application-identifier=47PZ65GHW6.dev.argo.desktop, com.apple.developer.team-identifier=47PZ65GHW6.';
+  'The app is not entitled to exactly com.apple.security.cs.allow-jit, com.apple.security.device.audio-input, com.apple.application-identifier="47PZ65GHW6.dev.argo.desktop", com.apple.developer.team-identifier="47PZ65GHW6".';
 
 const entitled = (
   entitlements: AppFacts['app']['entitlements'],

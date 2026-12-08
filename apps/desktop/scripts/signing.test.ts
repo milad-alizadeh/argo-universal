@@ -25,7 +25,7 @@ describe('how Argo.app is signed', () => {
   const signing = argoSigning('IDENTITY', 'argo.provisionprofile');
   const built = '/out/Argo-darwin-arm64/Argo.app';
 
-  const entitlementsOf = (file: string): unknown =>
+  const entitlementsOf = (file: string): string | string[] | undefined =>
     signing.optionsForFile?.(file, { platform: 'darwin' }).entitlements;
 
   it('embeds the provisioning profile', () => {

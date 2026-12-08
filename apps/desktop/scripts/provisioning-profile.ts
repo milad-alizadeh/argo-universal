@@ -33,9 +33,9 @@ const identityUnder = (
 ): string | undefined => {
   const serves =
     profile.platforms.includes('OSX') &&
-  [appIdentifier, `${appleTeam}.*`].includes(profile.applicationIdentifier) &&
-  profile.devices.includes(device) &&
-  profile.expires > now;
+    [appIdentifier, `${appleTeam}.*`].includes(profile.applicationIdentifier) &&
+    profile.devices.includes(device) &&
+    profile.expires > now;
 
   return serves
     ? certificates.find((one) => profile.certificates.includes(one))
