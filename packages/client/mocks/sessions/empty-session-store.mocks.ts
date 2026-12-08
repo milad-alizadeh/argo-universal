@@ -40,6 +40,8 @@ interface Calls {
     call: PromiseWithResolvers<SessionNewOutput>;
   }[];
   handOff: string[];
+  // False once New Session's own page is gone, so a hand-off reaches nothing.
+  handOffLands: boolean;
   // Hand-offs and whatever a test adds, in the order they happened.
   happened: string[];
   clearDraft: number;
@@ -62,8 +64,11 @@ function deferred<Input, Output>(
 const fakePorts = (calls: Calls): EmptySessionPorts => ({
   open: (input) => deferred(calls.open, input),
   handOff: (sessionId) => {
+    if (!calls.handOffLands) return false;
     calls.handOff.push(sessionId);
     calls.happened.push(`handOff:${sessionId}`);
+
+    return true;
   },
   clearDraft: () => {
     calls.clearDraft += 1;
@@ -95,6 +100,7 @@ export interface EmptySessionHarness {
 const noCalls = (): Calls => ({
   open: [],
   handOff: [],
+  handOffLands: true,
   happened: [],
   clearDraft: 0,
   forgetSentDraft: 0,
