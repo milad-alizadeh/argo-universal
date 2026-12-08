@@ -40,4 +40,9 @@ export type AutoFix = Automation & {
   }) => Promise<boolean>;
 };
 
-export type Automations = { fix: AutoFix; archive: Automation };
+// Auto-archive turns itself on for a pull request the Session opened, once discovery attaches it (ADR-0055).
+export type AutoArchive = Automation & {
+  enableOpened: (link: PullLink) => Promise<void>;
+};
+
+export type Automations = { fix: AutoFix; archive: AutoArchive };

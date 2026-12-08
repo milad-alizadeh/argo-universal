@@ -7,12 +7,17 @@ import {
 } from './discovery-reads';
 import { RepositoryAccessError } from './pull-reads';
 import { repositoryOfOrigin, type PullReference } from './pull-reference';
-import type { PullStore } from './pull-store';
+import type { Automations } from './pull-automations';
+import { sameLink } from './pull-kept';
+import type { PullLink, PullStore } from './pull-store';
 import type { Pulls } from './pull-sync';
 import type { SessionCaller } from './session-caller';
 
 type Scope = Pick<Argo, 'fetch' | 'changed'> &
-  Pick<Pulls, 'sync'> & { store: PullStore };
+  Pick<Pulls, 'sync'> & {
+    store: PullStore;
+    automations: Pick<Automations, 'archive'>;
+  };
 
 // What discovery found, or why it could not look (`attached`: asked to look only while the Session has none); each is its own answer so an Agent never reads one as another.
 export type Discovered =
@@ -58,12 +63,41 @@ async function look(
   return { found: found.flat(), looked };
 }
 
+// The ones found that the Session did not have yet: discovery attaches each once.
+async function unattached(
+  { store }: Scope,
+  links: readonly PullLink[],
+  { sessionId }: SessionCaller,
+): Promise<PullLink[]> {
+  const known = await store.forSessions([sessionId]);
+
+  return links.filter((link) => !known.some((had) => sameLink(had, link)));
+}
+
+/*
+ * A pull request the Session opened gets Auto-archive the first time discovery attaches it. Not getting it leaves
+ * Auto-archive off, which the person can still turn on; it never fails the discovery.
+ */
+async function enableArchive(
+  { automations }: Scope,
+  links: readonly PullLink[],
+): Promise<void> {
+  await Promise.allSettled(
+    links.map((link) => automations.archive.enableOpened(link)),
+  );
+}
+
 async function remember(
-  { store, sync, changed }: Scope,
+  scope: Scope,
   found: readonly PullReference[],
   caller: SessionCaller,
 ): Promise<void> {
-  await Promise.all(found.map((pull) => store.attach({ ...caller, ...pull })));
+  const { store, sync, changed } = scope;
+  const links = found.map((pull) => ({ ...caller, ...pull }));
+  const added = await unattached(scope, links, caller);
+
+  await Promise.all(links.map((link) => store.attach(link)));
+  await enableArchive(scope, added);
   // Each one found is read and kept before the answer, so every surface shows it at once.
   await sync([caller.sessionId]);
   changed();
