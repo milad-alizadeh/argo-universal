@@ -120,7 +120,7 @@ function withParams(
   params: {
     mcpServers?: McpServer[];
     systemPrompt?: SystemPrompt;
-    _meta?: Record<string, unknown>;
+    _meta?: AcpSessionOpening['params']['_meta'];
   },
 ): AcpSessionOpening {
   if (opening.method === 'session/new')

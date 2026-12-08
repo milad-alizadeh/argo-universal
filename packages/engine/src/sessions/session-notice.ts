@@ -55,8 +55,8 @@ export async function writeSessionNotice(
 }
 
 // Whether the Session's Feed already holds this row, so a notice said once is not said again.
-export const feedHasRow = (
-  { database }: Pick<NoticeSources, 'database'>,
+export const hasFeedRow = (
+  database: NoticeSources['database'],
   sessionId: string,
   id: string,
 ): boolean =>

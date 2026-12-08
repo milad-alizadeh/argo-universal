@@ -12,8 +12,14 @@ export const autoAllowPlugin = 'auto-allow';
 export const permissionScenario = (
   outputs: TerminalOutputResponse[],
   release: PromiseWithResolvers<void>,
-  operationWaitClock: OperationWaitClock | undefined,
-  openings: NewSessionRequest[] = [],
+  {
+    operationWaitClock,
+    openings,
+  }: {
+    operationWaitClock: OperationWaitClock | undefined;
+    // Receives every `session/new` the Agent is sent.
+    openings: NewSessionRequest[];
+  },
 ): Parameters<typeof startAcpEngine>[0] => ({
   operationWaitClock,
   steps: [],

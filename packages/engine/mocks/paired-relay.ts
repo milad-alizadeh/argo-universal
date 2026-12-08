@@ -15,10 +15,10 @@ export type PairedRelay = {
 };
 
 // The desktop App on the local Server's Device, paired with `remote`: it answers the local relay by running each forwarded Operation there.
-export async function connectPairedRelay(
-  localUrl: string,
-  remote: EngineFixture,
-): Promise<PairedRelay> {
+type PairedApp = PairedRelay['paired'];
+
+// The remote Server's desktop App, paired and kept open for the test.
+async function pairedApp(remote: EngineFixture): Promise<PairedApp> {
   const { invite } = await remote.caller.pairing.mint();
 
   const paired = await keepDeviceApp(
@@ -28,32 +28,41 @@ export async function connectPairedRelay(
 
   onTestFinished(paired.close);
 
-  const { serverId } = await paired.caller.navigation.server.query();
+  return paired;
+}
 
-  const app = connectNavigationApp(localUrl, currentPluginSurface('desktop'));
-
-  await app.ready;
-  const ready = Promise.withResolvers<void>();
-
-  const respond = async (event: PairedServerEvent): Promise<void> => {
+// Answers one relay event: `ready`, a request for another Server, or one this paired Server runs.
+const responder =
+  (
+    { app, paired, serverId }: Omit<PairedRelay, 'relay'>,
+    ready: PromiseWithResolvers<void>,
+  ) =>
+  async (event: PairedServerEvent): Promise<void> => {
     if (event.type === 'ready') return ready.resolve();
 
-    if (event.request.type === 'run' && event.request.server !== serverId) {
-      await app.client.operations.pairedReply.mutate({
-        requestId: event.requestId,
-        answer: { ok: false, message: 'Paired Server is unavailable' },
-      });
-
-      return;
-    }
-
-    const answer = await runOnPaired(event.request, serverId, paired);
+    const answer: Answer =
+      event.request.type === 'run' && event.request.server !== serverId
+        ? { ok: false, message: 'Paired Server is unavailable' }
+        : await runOnPaired(event.request, serverId, paired);
 
     await app.client.operations.pairedReply.mutate({
       requestId: event.requestId,
       answer,
     });
   };
+
+// The desktop App on the local Server's Device, paired with `remote`: it answers the local relay by running each forwarded Operation there.
+export async function connectPairedRelay(
+  localUrl: string,
+  remote: EngineFixture,
+): Promise<PairedRelay> {
+  const paired = await pairedApp(remote);
+  const { serverId } = await paired.caller.navigation.server.query();
+  const app = connectNavigationApp(localUrl, currentPluginSurface('desktop'));
+
+  await app.ready;
+  const ready = Promise.withResolvers<void>();
+  const respond = responder({ app, paired, serverId }, ready);
 
   const relay = app.client.operations.pairedRequests.subscribe(undefined, {
     onError: ready.reject,
@@ -89,6 +98,9 @@ async function runOnPaired(
       ),
     };
   } catch (error) {
-    return { ok: false, message: (error as Error).message };
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : String(error),
+    };
   }
 }

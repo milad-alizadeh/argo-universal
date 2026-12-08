@@ -2,7 +2,7 @@ import type { SessionArchiveOutput } from '@repo/contracts';
 import { hasUncommittedFiles } from '@repo/git';
 import { TRPCError } from '@trpc/server';
 import {
-  feedHasRow,
+  hasFeedRow,
   writeSessionNotice,
   type NoticeSources,
 } from '../session-notice';
@@ -22,7 +22,7 @@ async function noticeUncommitted(
 ): Promise<void> {
   const id = `plugin-archive-uncommitted:${pluginId}`;
 
-  if (feedHasRow(sources, sessionId, id)) return;
+  if (hasFeedRow(sources.database, sessionId, id)) return;
 
   await writeSessionNotice(sources, {
     sessionId,

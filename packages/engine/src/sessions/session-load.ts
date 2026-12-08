@@ -16,6 +16,7 @@ import {
 import type { WriterActorRef } from '../storage';
 import type { SessionContext } from './session-context';
 import type { SessionData, SessionInput } from './session-data';
+import { hasFeedRow } from './session-notice';
 import { readSessionRow } from './session-record';
 import { SessionStarter } from './session-starter';
 
@@ -32,17 +33,6 @@ const readLatestTurn = (
     .orderBy(desc(turn.startedAt))
     .limit(1)
     .get();
-
-const hasFeedRow = (
-  database: Database,
-  sessionId: string,
-  id: string,
-): boolean =>
-  database
-    .select({ id: feedRow.id })
-    .from(feedRow)
-    .where(and(eq(feedRow.sessionId, sessionId), eq(feedRow.id, id)))
-    .get() !== undefined;
 
 type LatestTurn = NonNullable<ReturnType<typeof readLatestTurn>>;
 

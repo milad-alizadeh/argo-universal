@@ -77,7 +77,7 @@ it('supplies isolated MCP credentials to each new Session', async () => {
 
 const argoToolAllowRule = (
   request: NewSessionRequest | ResumeSessionRequest,
-): unknown => {
+): NewSessionRequest['_meta'] => {
   const { name } = serverAt(request);
 
   return {

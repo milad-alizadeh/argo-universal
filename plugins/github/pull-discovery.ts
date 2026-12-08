@@ -5,10 +5,10 @@ import {
   Unavailable,
   type Lookup,
 } from './discovery-reads';
-import { RepositoryAccessError } from './pull-reads';
-import { repositoryOfOrigin, type PullReference } from './pull-reference';
 import type { Automations } from './pull-automations';
 import { sameLink } from './pull-kept';
+import { RepositoryAccessError } from './pull-reads';
+import { repositoryOfOrigin, type PullReference } from './pull-reference';
 import type { PullLink, PullStore } from './pull-store';
 import type { Pulls } from './pull-sync';
 import type { SessionCaller } from './session-caller';

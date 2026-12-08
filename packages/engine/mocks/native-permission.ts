@@ -24,7 +24,7 @@ export async function permissionJourney(
   const release = Promise.withResolvers<void>();
 
   const host = await startAcpEngine(
-    permissionScenario(outputs, release, operationWaitClock, openings),
+    permissionScenario(outputs, release, { operationWaitClock, openings }),
   );
 
   expect(

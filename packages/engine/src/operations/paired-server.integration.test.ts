@@ -24,7 +24,7 @@ async function pairedSession(): Promise<{
   remote: Engine;
   serverId: string;
   sessionId: string;
-  run: (id: string, params: Record<string, Json>) => Promise<unknown>;
+  run: (id: string, params: Record<string, Json>) => Promise<void>;
 }> {
   const local = await startAcpEngine();
   const remote = await startAcpEngine();
@@ -39,8 +39,12 @@ async function pairedSession(): Promise<{
   const { serverId } = await connectPairedRelay(local.url, remote);
   const cli = await operationCaller(local);
 
-  const run = (id: string, params: Record<string, Json>): Promise<unknown> =>
-    cli.operations.run.mutate({ id, params });
+  const run = async (
+    id: string,
+    params: Record<string, Json>,
+  ): Promise<void> => {
+    await cli.operations.run.mutate({ id, params });
+  };
 
   return { local, remote, serverId, sessionId, run };
 }
@@ -95,6 +99,8 @@ it("refuses a paired Server's Checkout confirmation, which needs the App on that
       inspectCheckout: true,
       server: serverId,
     }),
-  ).rejects.toThrow('Checkout confirmation requires an authenticated App action');
+  ).rejects.toThrow(
+    'Checkout confirmation requires an authenticated App action',
+  );
   expect(await archivedAt(remote, sessionId)).toBeNull();
 }, 30_000);
