@@ -68,3 +68,22 @@ it('keeps the settle window for the hourly sweep', async () => {
   expect(seen).toEqual([400_000]);
   await host.stop();
 });
+
+it('serves the Engine while a large backlog is still being removed, and stops promptly on shutdown', async () => {
+  const seen: (number | undefined)[] = [];
+
+  const host = await startEngineTestHost({
+    recoverCheckouts: slowBacklog((archivedBefore) =>
+      seen.push(archivedBefore),
+    ),
+  });
+
+  await expect.poll(() => seen).toEqual([undefined]);
+  expect((await fetch(`${host.url}/health`)).status).toBeLessThan(500);
+  await expect(host.caller.session.list({})).resolves.toBeDefined();
+
+  const started = Date.now();
+
+  await host.stop();
+  expect(Date.now() - started).toBeLessThan(5_000);
+});

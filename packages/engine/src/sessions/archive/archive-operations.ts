@@ -117,6 +117,9 @@ async function recoverArchivedCheckout(
 
     await removeSessionCheckout(database, target, { writer, signal });
   } catch (error) {
+    // A shutdown that stops the pass is not a failed cleanup.
+    if (signal?.aborted) return;
+
     console.error(`Session ${row.id}: archive cleanup deferred`, error);
   }
 }

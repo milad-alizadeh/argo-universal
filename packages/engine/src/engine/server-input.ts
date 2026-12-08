@@ -39,6 +39,7 @@ type ServerSource = {
     | 'discoveryName'
     | 'terminalSpawner'
     | 'simulatorPorts'
+    | 'recoverCheckouts'
   >;
   self: Pick<AnyActorRef, 'system'>;
 };
@@ -84,6 +85,7 @@ export const serverInput: ServerInput = ({ context, self }) => ({
   slashCommandsWaitMs: context.slashCommandsWaitMs,
   terminalSpawner: context.terminalSpawner,
   simulatorPorts: context.simulatorPorts,
+  recoverCheckouts: context.recoverCheckouts,
   ...serverConfiguration(context),
   database: openDatabaseOf(context),
 });

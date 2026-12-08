@@ -7,13 +7,15 @@ const hourMs = 3_600_000;
 // A Session's own cleanup runs just after its Undo window; the sweep leaves it that long and more.
 const settleMs = 600_000;
 
+export type CheckoutRecovery = typeof recoverArchivedCheckouts;
+
 type SweepInput = {
   database: Database;
   writer?: WriterActorRef;
   everyMs?: number;
   now?: () => number;
   // The removal itself; a test slows it down.
-  recover?: typeof recoverArchivedCheckouts;
+  recover?: CheckoutRecovery;
 };
 
 /*

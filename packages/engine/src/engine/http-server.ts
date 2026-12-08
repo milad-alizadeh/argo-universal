@@ -23,7 +23,11 @@ import type {
 } from '../plugins';
 import type { Runs } from '../runs';
 import type { TerminalSpawner } from '../runs';
-import type { ArchivedCheckoutSweep, OpenSessionsActorRef } from '../sessions';
+import type {
+  ArchivedCheckoutSweep,
+  CheckoutRecovery,
+  OpenSessionsActorRef,
+} from '../sessions';
 import type { SimulatorPorts, Simulators } from '../simulators';
 import type { WriterActorRef } from '../storage';
 import { announceServer } from './announce-server';
@@ -68,6 +72,8 @@ export interface HttpServerOptions extends PluginServerOptions {
   terminalSpawner?: TerminalSpawner;
   // How the Simulator reaches devices, companions and the Checkout's app; tests substitute scripted ones.
   simulatorPorts?: SimulatorPorts;
+  // How the restart pass removes archived Checkouts; tests substitute a slow one.
+  recoverCheckouts?: CheckoutRecovery;
 }
 
 export interface HttpServer {

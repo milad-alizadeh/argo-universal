@@ -28,6 +28,7 @@ import {
   type OpenSessionsInput,
   openSessionsMachine,
   openSessionsId,
+  type CheckoutRecovery,
   type OpenSessionsActorRef,
 } from '../sessions';
 import type { SimulatorPorts } from '../simulators';
@@ -114,6 +115,8 @@ export interface EngineInput extends Pick<
   terminalSpawner?: TerminalSpawner;
   // The Simulator's devices, companions and apps; the Server Device's own unless a test says otherwise.
   simulatorPorts?: SimulatorPorts;
+  // How the restart pass removes archived Checkouts; tests substitute a slow one.
+  recoverCheckouts?: CheckoutRecovery;
 }
 
 export interface EngineContext extends EngineInput {
