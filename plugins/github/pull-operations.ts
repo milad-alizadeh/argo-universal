@@ -118,7 +118,7 @@ async function attachLink(
 }
 
 // Only the first attach turns it on, so a person who turns it off keeps it off (ADR-0055).
-export async function archiveOwnPull(
+async function archiveOwnPull(
   { automations }: Pick<Scope, 'automations'>,
   link: PullLink,
 ): Promise<void> {
