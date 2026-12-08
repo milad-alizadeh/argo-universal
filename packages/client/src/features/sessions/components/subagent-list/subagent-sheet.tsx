@@ -46,7 +46,8 @@ type PageProps = SubagentListProps & { feed?: SubagentFeedPage };
 
 /*
  * The Feed is pushed once per Subagent: pushing again on a later render would reopen the page the
- * person just went Back from. While it stays open its content follows the Subagent's own props.
+ * person just went Back from. While it stays open its content follows the Subagent's own props. Pushed
+ * as the sheet opens, from a Feed row, it is the page the sheet opens on, with Close (ADR-0077).
  */
 function useFeedPage(feed: SubagentFeedPage | undefined): void {
   const sheet = useSheet();

@@ -6,11 +6,10 @@ import {
 } from 'react';
 import type { SheetDestination } from './sheet-props';
 import type { SheetScreenEntry } from './sheet-screens';
-import { pushScreen } from './sheet-state';
 
 type SetScreens = Dispatch<SetStateAction<SheetScreenEntry[]>>;
 
-type SetPath = Dispatch<SetStateAction<string[]>>;
+type Push = (name: string) => void;
 
 /*
  * Where a page sits in the sheet is settled the first time the sheet is given it and never moves while the
@@ -54,30 +53,32 @@ export function registerDestination(
 // A field supplies its choices when opened; static Sheet.Link callers push a declared name.
 export function pushDestination(
   setScreens: SetScreens,
-  setPath: SetPath,
+  push: Push,
   page: string | SheetDestination,
 ): void {
   if (typeof page !== 'string')
     setScreens((current) => placedScreen(current, page));
 
-  const name = typeof page === 'string' ? page : page.name;
-
-  setPath((current) => pushScreen(current, name));
+  push(typeof page === 'string' ? page : page.name);
 }
 
-// Back, swipe-back and dismissal complete each visited field once.
+// Back, swipe-back and dismissal complete each visited field once, the page the sheet opened on among them.
 export function useScreenExits(
   open: boolean,
-  path: string[],
+  visited: string[],
   pages: SheetScreenEntry[],
 ): void {
   const previous = useRef<SheetScreenEntry[]>([]);
 
   useLayoutEffect(() => {
-    const active = open ? pages.filter((page) => path.includes(page.name)) : [];
+    const active = open
+      ? pages.filter((page) => visited.includes(page.name))
+      : [];
+
     reportExits(previous.current, active);
+
     previous.current = active;
-  }, [open, path, pages]);
+  }, [open, visited, pages]);
   useLayoutEffect(() => (): void => reportExits(previous.current, []), []);
 }
 

@@ -19,7 +19,11 @@ import { SheetContent } from './sheet-content.ios';
 import { isDismissible } from './sheet-dismissible';
 import type { SheetProps, SheetScreenSearch } from './sheet-props';
 import { SheetScreenToolbar } from './sheet-screen-toolbar.ios';
-import type { SheetScreenEntry, SheetStack } from './sheet-screens';
+import {
+  type SheetScreenEntry,
+  type SheetStack,
+  useSheetOpened,
+} from './sheet-screens';
 import { sheetDetents } from './sheet-state';
 
 // A popover sizes to its pages, so they match their content at the popover's width.
@@ -27,6 +31,8 @@ type ScreensProps = SheetProps & { stack: SheetStack; popoverWidth?: number };
 
 // The sheet's pages: a NavigationStack that pushes with the system slide and titles each page inline.
 export function SheetScreens(props: ScreensProps): ReactElement {
+  useSheetOpened(props.stack);
+
   const [root, ...pushed] = props.stack.pages;
 
   if (!root) return <SingleScreen {...props} />;
