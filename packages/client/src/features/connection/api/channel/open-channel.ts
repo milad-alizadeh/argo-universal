@@ -13,6 +13,9 @@ import { RecordInbox } from './record-inbox';
 import { SecureStream } from './secure-stream';
 import { rawFromStoredPublicKey, type Keypair } from './x25519';
 
+// How long the Server has to answer the handshake once the socket is open. A lossy link can open a socket and then carry nothing, and the Connection only retries once this attempt fails.
+export const handshakeAnswerMs = 10_000;
+
 // What a Device sends before anything else, so the one port can tell a channel from plain HTTP. It must equal the Server's `channelMagic`: a zero byte, then ARGO.
 const channelMagic = concatBytes(new Uint8Array(1), textBytes('ARGO'));
 
@@ -90,7 +93,10 @@ async function answered(
   opening: Opening,
   accept: InitiatorHandshake['accept'],
 ): Promise<OpenedChannel> {
-  const { welcome, cipher } = accept(await opening.inbox.next());
+  const { welcome, cipher } = accept(
+    await answeredWithin(opening.inbox.next(), handshakeAnswerMs),
+  );
+
   const answer = PairingAnswer.parse(JSON.parse(bytesText(welcome)));
 
   if ('asked' in answer) {
@@ -100,6 +106,24 @@ async function answered(
   }
 
   return opened(opening, cipher, answer);
+}
+
+// The Server's first answer, or a failure once it is late. Only the first: after `asked`, the owner may take as long as they like.
+async function answeredWithin<T>(answer: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('The Server did not answer the handshake')),
+      ms,
+    );
+  });
+
+  try {
+    return await Promise.race([answer, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // After an early answer, the welcome is the first record the channel's own cipher seals.

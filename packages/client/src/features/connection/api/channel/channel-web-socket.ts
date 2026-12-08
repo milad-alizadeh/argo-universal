@@ -3,7 +3,7 @@ import { ServerUnreachable } from './channel-route';
 import { abnormalClosure, normalClosure } from './close-codes';
 import { readHead, type HeadAndRest } from './http-exchange';
 import { PairingRefused, type OpenedChannel } from './open-channel';
-import { EventedSocket } from './socket-events';
+import { EventedSocket, startOnChannel } from './socket-events';
 import {
   encodeClientFrame,
   FrameParser,
@@ -64,9 +64,10 @@ class ChannelWebSocket extends EventedSocket {
     private readonly path: string,
   ) {
     super();
-    deps.openChannel().then(
+    startOnChannel(
+      deps.openChannel(),
       (channel) => this.start(channel),
-      (cause: unknown) => this.fail(cause),
+      (cause) => this.fail(cause),
     );
   }
 

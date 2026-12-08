@@ -122,7 +122,7 @@ const elsewhereOf = (
 
 function baseSendState(props: ComposerProps): SendState {
   const candidates = [
-    ['stop', hasStopAction(props)],
+    ['stop', hasStopAction(props) || Boolean(props.onStopSending)],
     ['sending', props.sending],
     ['ready', isSendReady(props)],
   ] as const;

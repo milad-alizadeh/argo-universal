@@ -62,6 +62,13 @@ export const startingNewSession: Partial<ReadySessionNewViewProps> = {
   starting: startingFeed(typedDraft, Date.now()),
 };
 
+// The start has run long: the Feed says it is still starting and Stop gives the prompt back.
+export const startingSlowlyNewSession: Partial<ReadySessionNewViewProps> = {
+  ...startingNewSession,
+  starting: startingFeed(typedDraft, Date.now() - 25_000, true),
+  onStopSending: () => {},
+};
+
 // A first prompt typed while the Session opens and takes this device's last choices.
 export const openingNewSession: Partial<ReadySessionNewViewProps> = {
   draft: typedDraft,

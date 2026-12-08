@@ -44,8 +44,9 @@ const canOpen = ({
 
 export const openingProps = (
   wiring: NewSessionWiring,
-): ReadyProps<'canOpen' | 'opening' | 'starting'> => ({
+): ReadyProps<'canOpen' | 'opening' | 'starting' | 'onStopSending'> => ({
   canOpen: canOpen(wiring),
   opening: wiring.sessionOpening.sending,
   starting: wiring.sessionOpening.starting,
+  onStopSending: wiring.sessionOpening.stopWaiting,
 });
