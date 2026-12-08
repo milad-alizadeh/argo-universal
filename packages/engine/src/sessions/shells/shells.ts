@@ -24,7 +24,7 @@ export type Shells = {
     stopTask?: StopTask,
   ) => void;
   canStop: (id: string) => boolean;
-  stop: (id: string) => void;
+  stop: (id: string) => void | Promise<void>;
   // Kills every running Shell and records it with the status; later requests are refused.
   close: (status: 'lost' | 'stopped') => Promise<void>;
 };

@@ -9,8 +9,8 @@ import type { RejectionReporter } from './schema-reader';
 /*
  * ADR-0016's fourth recorded exception: claude-agent-acp sends JetBrains AIR async task updates to
  * clients that advertise `asyncTasks`, and they are how a background workflow reports itself. The SDK
- * reads none of them, so this reader takes them off the input stream: a workflow's reach its Session,
- * other task types are dropped, and a malformed one is reported and counted.
+ * reads none of them, so this reader takes them off the input stream: each reaches its Session, and a
+ * malformed one is reported and counted.
  * Delete this once ACP carries background tasks.
  */
 const airAsyncTasks = { version: 1, capabilities: ['asyncTasks'] };
@@ -22,15 +22,20 @@ export const advertiseAsyncTasks = (
   _meta: { ...capabilities._meta, jetbrains: { air: airAsyncTasks } },
 });
 
-// Asks the Agent to stop one background task; it reports the task's end as any other.
+const Stopped = z.object({ stopped: z.literal(true) });
+
+// Asks the Agent to stop one async task; it reports the task's end as any other.
 export const stopAsyncTask = async (
   lease: { agent: ClientContext; sessionId: string },
   asyncTaskId: string,
 ): Promise<void> => {
-  await lease.agent.request<unknown>('_session/async_task/stop', {
-    sessionId: lease.sessionId,
-    asyncTaskId,
-  });
+  const response = await lease.agent.request<unknown>(
+    '_session/async_task/stop',
+    { sessionId: lease.sessionId, asyncTaskId },
+  );
+
+  if (!Stopped.safeParse(response).success)
+    throw new Error('The Agent did not stop the task');
 };
 
 // A task in one of these states has not ended; any other state the Agent reports ends it.

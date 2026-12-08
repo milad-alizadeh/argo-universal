@@ -57,8 +57,8 @@ export class ShellRuntime implements Shells {
   ): boolean {
     return !this.closed && this.adapterShells.observe(notification);
   }
-  public task(update: AsyncTaskUpdate): void {
-    if (!this.closed) this.adapterShells.task(update);
+  public observeTask(update: AsyncTaskUpdate): void {
+    if (!this.closed) this.adapterShells.observeTask(update);
   }
   public configure(
     session: SessionData,
@@ -154,7 +154,7 @@ export class ShellRuntime implements Shells {
 
     return terminal?.canStop() ?? this.adapterShells.canStop(id);
   }
-  public stop(id: string): void {
+  public stop(id: string): void | Promise<void> {
     if (this.adapterShells.canStop(id)) return this.adapterShells.stop(id);
 
     this.requireTerminal(id).kill();

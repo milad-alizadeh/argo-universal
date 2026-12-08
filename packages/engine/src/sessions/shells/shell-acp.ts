@@ -22,7 +22,7 @@ export const attachShellRuntime = (
   ...destination,
   terminalRequests: requests(shells),
   asyncTask: (update): void => {
-    shells.task(update);
+    shells.observeTask(update);
     destination.asyncTask?.(update);
   },
   update: (notification) => {

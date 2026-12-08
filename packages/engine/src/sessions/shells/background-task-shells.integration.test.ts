@@ -7,7 +7,9 @@ const call = 'toolu-1';
 
 const task = 'b1';
 
-const launch = async (): Promise<MemoryShells> => {
+const launch = async (
+  beforeResult: (memory: MemoryShells) => void = () => {},
+): Promise<MemoryShells> => {
   const memory = openMemoryShells();
   // The command still runs when a test ends, so its output is no longer read.
   onTestFinished(() => memory.shells.close('lost'));
@@ -22,17 +24,19 @@ const launch = async (): Promise<MemoryShells> => {
     toolCallId: call,
     canStop: true,
   });
+  beforeResult(memory);
   send(launchedResult(call, path));
 
   return memory;
 };
 
-const ending = (memory: MemoryShells, state: string): void =>
+function ending(memory: MemoryShells, state: string): void {
   memory.report({
     sessionUpdate: 'async_task_state_update',
     asyncTaskId: task,
     state,
   });
+}
 
 // Longer than a reported exit waits for the task file's exit line.
 const settle = (): Promise<void> =>
@@ -63,13 +67,28 @@ it.each([
   },
 );
 
-it('stops the command through its task, until the task has ended', async (): Promise<void> => {
+it('stops the command through its task', async (): Promise<void> => {
+  const memory = await launch();
+
+  await memory.shells.stop(call);
+
+  expect(memory.stoppedTasks).toEqual([task]);
+});
+
+it('can stop the command only while its task runs', async (): Promise<void> => {
   const memory = await launch();
   expect(memory.shells.canStop(call)).toBe(true);
 
-  memory.shells.stop(call);
   ending(memory, 'stopped');
 
-  expect(memory.stoppedTasks).toEqual([task]);
   expect(memory.shells.canStop(call)).toBe(false);
+});
+
+it('records a task that ends before its launch result is read as stopped', async (): Promise<void> => {
+  const memory = await launch((reported) => ending(reported, 'stopped'));
+
+  await vi.waitFor(
+    () => expect(memory.changes.at(-1)).toMatchObject({ status: 'stopped' }),
+    { timeout: 3000 },
+  );
 });
