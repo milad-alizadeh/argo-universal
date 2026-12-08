@@ -13,6 +13,7 @@ export type AttachLayout = Pick<
     | 'onAttachFiles'
     | 'slashCommands'
     | 'onCreateGoal'
+    | 'screenShare'
   >;
 };
 

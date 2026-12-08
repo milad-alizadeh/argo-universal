@@ -16,8 +16,12 @@ const retained = new Map<string, readonly string[]>([
     'notifications/router.ts',
     ['attention', 'acknowledge', 'setPushRegistration'],
   ],
-  // A desktop App answers the capture request the Server sent it over its own Connection: App plumbing, and only the Connection that was asked can answer.
-  ['screen-sight/router.ts', ['answer']],
+  /*
+   * A desktop App answers the capture request the Server sent it over its own Connection: App plumbing, and only the
+   * Connection that was asked can answer. An App says which Session its Screen share is with, for its own Connection
+   * only, and the Server forgets it when that Connection closes.
+   */
+  ['screen-sight/router.ts', ['answer', 'share']],
   ['chart-preview/router.ts', ['answer']],
   // An App reports diagnostics for a Conversation it placed. The Server verifies the owning App before logging the report.
   ['conversation/router.ts', ['diagnostics']],

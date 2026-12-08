@@ -1,6 +1,7 @@
 import {
   maxMobileScreenImageLength,
   type ScreenCaptureAnswer,
+  type ScreenRequester,
 } from '@repo/contracts/operations';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
@@ -11,7 +12,9 @@ import {
   useTRPCClient,
 } from '#features/connection';
 import { windowCapture } from './native-window-capture';
+import { screenCapturer } from './screen-capturer';
 import { screenSightPreference } from './screen-sight-preference';
+import { sharedFrame, useScreenShareRules } from './use-screen-share';
 
 const off = { status: 'refused', reason: 'off' } as const;
 
@@ -37,29 +40,42 @@ async function capture(isEnabled: () => boolean): Promise<ScreenCaptureAnswer> {
       reason: 'The selected App’s picture exceeded the size limit.',
     };
 
-  return { status: 'captured', image: { mimeType: 'image/jpeg', data } };
+  return {
+    status: 'captured',
+    image: { mimeType: 'image/jpeg', data },
+    source: 'argo_window',
+  };
 }
+
+const listens = windowCapture !== null || screenCapturer !== null;
 
 export function useScreenSight(): void {
   const trpc = useTRPC();
   const client = useTRPCClient();
   const cache = useQueryClient();
   useQuery({ ...screenSightPreference, enabled: windowCapture !== null });
+  useScreenShareRules();
 
-  const answer = async (requestId: string): Promise<void> => {
-    const result = await capture(
-      () => cache.getQueryData(screenSightPreference.queryKey) === true,
-    );
+  // A running Screen share is the person's consent for its frames, to its own Session; otherwise the switch decides.
+  const answer = async (
+    requestId: string,
+    requester: ScreenRequester,
+  ): Promise<void> => {
+    const result =
+      (await sharedFrame(cache, requester)) ??
+      (await capture(
+        () => cache.getQueryData(screenSightPreference.queryKey) === true,
+      ));
 
     await client.screenSight.answer.mutate({ requestId, answer: result });
   };
 
   const subscription = useSubscription({
     ...trpc.screenSight.requests.subscriptionOptions(),
-    enabled: windowCapture !== null,
+    enabled: listens,
     onData: (event) => {
       if (event.type === 'capture')
-        void answer(event.requestId).catch(() => {
+        void answer(event.requestId, event.requester).catch(() => {
           console.error(
             'Could not answer the Server’s screen capture request.',
           );

@@ -1,9 +1,13 @@
-import type { ScreenCaptureAnswer } from '@repo/contracts/operations';
-import { useMutation } from '@tanstack/react-query';
+import type {
+  ScreenCaptureAnswer,
+  ScreenRequester,
+} from '@repo/contracts/operations';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
 import { useEffect } from 'react';
 import { useResubscribeOnReconnect, useTRPC } from '#features/connection';
 import { loadScreenSightEnabled, tellDesktop } from './screen-sight-preference';
+import { sharedFrame, useScreenShareRules } from './use-screen-share';
 
 const bridge = (): Window['argo'] => globalThis.window?.argo;
 
@@ -22,12 +26,23 @@ const capture = (): Promise<ScreenCaptureAnswer> =>
     reason: 'This App has no way to capture the screen.',
   });
 
-// Takes one capture and answers the request with it; the desktop App refuses it itself unless this Device turned screen sight on.
-function useAnswer(): (requestId: string) => Promise<void> {
+/*
+ * Takes one capture and answers the request with it: the running Screen share's newest frame, else the desktop App's
+ * own picture, which it refuses itself unless this Device turned screen sight on.
+ */
+function useAnswer(): (
+  requestId: string,
+  requester: ScreenRequester,
+) => Promise<void> {
   const trpc = useTRPC();
+  const cache = useQueryClient();
   const { mutate } = useMutation(trpc.screenSight.answer.mutationOptions());
 
-  return async (requestId) => mutate({ requestId, answer: await capture() });
+  return async (requestId, requester) =>
+    mutate({
+      requestId,
+      answer: (await sharedFrame(cache, requester)) ?? (await capture()),
+    });
 }
 
 /*
@@ -37,6 +52,7 @@ function useAnswer(): (requestId: string) => Promise<void> {
 export function useScreenSight(): void {
   const trpc = useTRPC();
   const answer = useAnswer();
+  useScreenShareRules();
 
   // The desktop App starts off; it hears this Device's saved setting as soon as the App is up.
   useEffect(() => {
@@ -46,7 +62,8 @@ export function useScreenSight(): void {
   const subscription = useSubscription({
     ...trpc.screenSight.requests.subscriptionOptions(),
     enabled: isDesktopApp(),
-    onData: (event) => event.type === 'capture' && void answer(event.requestId),
+    onData: (event) =>
+      event.type === 'capture' && void answer(event.requestId, event.requester),
   });
 
   useResubscribeOnReconnect(subscription);

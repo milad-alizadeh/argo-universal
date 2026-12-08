@@ -1,6 +1,8 @@
-// Photos, video and audio: picking an image, the Audio transport's filled play and pause, speaker on and off, and a video that cannot load.
+// Photos, video, audio and the shared screen: picking an image, the Audio transport's filled play and pause, speaker on and off, and a video that cannot load.
 export const mediaSymbols = {
   camera: { sf: 'camera', material: 'photo_camera' },
+  // Sharing this Device's screen with a Session, from the Composer's plus menu.
+  'share-screen': { sf: 'rectangle.on.rectangle', material: 'screen_share' },
   'image-broken': {
     sf: 'photo.badge.exclamationmark',
     material: 'broken_image',

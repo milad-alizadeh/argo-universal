@@ -187,3 +187,18 @@ Proposed 2026-12-06, pending Milad's approval. It extends "What the Agent says o
 - **An Agent message is heard once it stops growing.** Inside or outside a Turn, the voice is told a message once nothing more arrives for it for a moment, once the Agent starts another row, or once it settles, whichever comes first. Each message is told once.
 - **The marks still decide what is said.** A result is spoken, progress is background, silent analysis stays silent, and an unmarked message still counts as progress until the Turn ends.
 - **The Feed is unchanged.** Rows still settle when their Turn ends.
+
+## Proposed: the person shares a Device's screen with a Session
+
+Proposed, pending Milad's approval, 2026-12-07. Milad asked for screen sharing on iPhone (iOS 27), Android and Mac, started from a new choice in the Composer's plus menu. Research: [`docs/research/phone-screen-sharing.md`](../research/phone-screen-sharing.md). This adds to "Screen sight" and "Screen sight on a Paired Device"; it changes nothing they do when no share runs.
+
+- **A Screen share is the person's, per Device and per Session.** "Share screen" in the Composer's plus menu starts one for that Session; the same row stops it while it runs. Argo never starts one by itself.
+- **The system asks every time.** The share starts with the system's own consent: `SCContentSharingPicker` on iOS 27 and later, the MediaProjection dialog on Android, and the macOS content picker in the desktop App. This differs from screen sight's "no permission prompt": a whole phone or Mac screen across other apps is a larger reach than Argo's own window or a desktop the person already trusts, and App Review 2.5.14 and 5.1.2(i) ask for explicit consent and a visible sign.
+- **A running share is its own consent.** While it runs, its frames answer `app.screenshot` even with the Screen sharing switch off. The switch still governs every capture made without a share.
+- **Only the newest frame, only on the Device.** The capturer keeps one small frame in memory, at most 1,280 px on its long side, and replaces it with the next. A frame leaves the Device only as the answer to one capture request, over the existing Connection. Nothing streams to the Server, and nothing is stored, as for every capture above.
+- **The Agent asks with the Operation it has.** The App tells the Server which Session it shares with (`screenSight.share`), and the Server forgets it when the Connection closes. `app.screenshot` with no `deviceId` from that Session's Agent or voice gets the share's newest frame first, else the Server Device's desktop as before. With a `deviceId`, a phone answers with its share while one runs, else its Argo window; a desktop App on a Paired Device answers only while it shares. `captured` names its `source`: `shared_screen`, `argo_window` or `desktop`.
+- **It stops by itself.** When the person stops it, when the screen locks or the system's own control ends it, when the Conversation it started in ends, and after 5 minutes with no frame asked for.
+- **iOS 27 and later only.** The ReplayKit broadcast extension that iOS 18 to 26 would need is deprecated at iOS 27 and is not built; the choice is hidden below 27. ADR-0029's floor of iOS 18 is unchanged for the rest of the App.
+- **The person always sees it and can stop it.** How Argo shows a running share is a design still to choose; the system's own indicators (the Android status chip, the macOS menu bar) are not Argo's to draw.
+- **Nothing runs unless sharing is on.** No capture code, timer or background mode is active while no share runs, so an idle Device spends nothing on it.
+

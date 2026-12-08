@@ -30,7 +30,42 @@ const rows = (layout: AttachLayout): [string, boolean][] =>
     Boolean(action.disabled),
   ]);
 
+const share = (sharing: boolean): AttachLayout['props']['screenShare'] => ({
+  sharing,
+  onStart: vi.fn<() => void>(),
+  onStop: vi.fn<() => void>(),
+});
+
 describe('attachMenuActions', () => {
+  it('offers to share the screen where the Device can, and to stop while it shares', () => {
+    expect(rows(layoutOf(false, { screenShare: share(false) }))).toEqual([
+      ['Photos', false],
+      ['Share screen', false],
+      [slashCommands, true],
+    ]);
+    expect(rows(layoutOf(true, { screenShare: share(true) }))).toEqual([
+      ['Files', false],
+      ['Stop sharing screen', false],
+      [slashCommands, true],
+      ['Goal', true],
+    ]);
+  });
+
+  it('runs the share’s own start and stop', () => {
+    const idle = share(false);
+    const running = share(true);
+
+    attachMenuActions(layoutOf(false, { screenShare: idle }))
+      .find(({ label }) => label === 'Share screen')
+      ?.onPress();
+    attachMenuActions(layoutOf(false, { screenShare: running }))
+      .find(({ label }) => label === 'Stop sharing screen')
+      ?.onPress();
+
+    expect(idle?.onStart).toHaveBeenCalledOnce();
+    expect(running?.onStop).toHaveBeenCalledOnce();
+  });
+
   it('offers a phone the camera, photos, files and Slash Commands', () => {
     const layout = layoutOf(false, {
       onAttachCamera: vi.fn<() => void>(),
