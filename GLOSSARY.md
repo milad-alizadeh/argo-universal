@@ -412,7 +412,7 @@ The code host's own promise to merge an Open pull request once its required Chec
 _Avoid_: Merge when ready (for the concept), auto-land
 
 **Auto-archive**:
-A person's choice, per PR association, that the Session is archived once that pull request is Merged or Closed and the Session has no other Open Change and no uncommitted files. It is off until turned on.
+A person's choice, per PR association, that the Session is archived once that pull request is Merged or Closed and the Session has no other Open Change and no uncommitted files. It turns on by itself for an Open pull request the Session opened, when discovery first attaches it; otherwise it is off until turned on. Either way the person can turn it off. Proposed, pending Milad's approval (#3147).
 _Avoid_: Auto-close, cleanup
 
 **Pull request record**:

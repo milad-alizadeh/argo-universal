@@ -98,7 +98,7 @@ const argoToolNames = (server: McpServer): string[] =>
 
 /*
  * claude-agent-acp passes `_meta.claudeCode.options` to the Claude Agent SDK, whose `allowedTools` skip Claude's own approval and auto-mode classifier.
- * Every Operation goes through these two tools, so Claude cannot see an Operation's policy; Argo's policy is the gate, and `ask` Operations still raise Argo's Permission request (ADR-0053).
+ * Every Operation goes through these two tools, so Claude cannot see an Operation's policy; Argo's policy is the gate, and `ask` Operations still raise Argo's Permission request (ADR-0044).
  * Agents that do not know the key ignore `_meta`.
  */
 function allowArgoTools(

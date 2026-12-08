@@ -27,3 +27,8 @@ This amends [ADR-0030](0030-plugins-get-only-the-capabilities-their-manifest-dec
 
 - A Notification when a Plugin acts with every App closed.
 - Prompting or archiving from Plugin pages, which run as a person's tap and need no new Capability.
+
+## Proposed amendment, 2026-12-08 (pending Milad's approval, #3147)
+
+- **Auto-archive is on for a pull request the Session opened.** Finished Sessions stayed in the list because Auto-archive was off until someone turned it on. When discovery (Argo's own at Turn end, or the Agent's `github.discover`) first attaches a pull request from the Session's branch that is Open and was opened by the Project's GitHub Account, the Plugin turns Auto-archive on for it, as Auto-fix's first enable checks. The person still turns it off from the pull request's menu, and discovery never turns it on again for that association. A pull request attached by its reference, opened by someone else, or already Merged or Closed when found stays off. This replaces "off until turned on" for those pull requests only; archiving after idle time, or a Session with no pull request, is not decided here.
+- **A refused archive says so once.** When core refuses a Plugin's archive because the Checkout has uncommitted files, it puts one warning Notice in the Session's Feed naming the Plugin, instead of the Plugin retrying silently on every Watch. The Plugin still tries again on a later Watch, and later refusals add no Notice.
