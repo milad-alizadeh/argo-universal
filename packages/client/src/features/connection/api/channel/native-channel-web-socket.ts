@@ -8,7 +8,7 @@ import {
   type NativeChannelEvent,
 } from './native-channel';
 import type { HandOver } from './secure-stream';
-import { EventedSocket } from './socket-events';
+import { EventedSocket, startOnChannel } from './socket-events';
 import { acceptFor, upgradeRequest } from './ws-upgrade';
 
 const keyBytes = 16;
@@ -28,9 +28,10 @@ class NativeChannelWebSocket extends EventedSocket {
     private readonly path: string,
   ) {
     super();
-    deps.openChannel().then(
+    startOnChannel(
+      deps.openChannel(),
       (channel) => this.start(channel.stream.handOver(), channel.compressed),
-      (cause: unknown) => this.fail(cause),
+      (cause) => this.fail(cause),
     );
   }
 
