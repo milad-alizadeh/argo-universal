@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import type {
   CreateTerminalRequest,
   SessionNotification,
@@ -6,6 +5,7 @@ import type {
   TerminalExitStatus,
 } from '@agentclientprotocol/sdk/unstable';
 import type { Shell, ShellRecord } from '@repo/contracts';
+import { isCommandLine } from './command-line';
 
 type TerminalReference = Extract<ToolCallContent, { type: 'terminal' }>;
 
@@ -17,23 +17,15 @@ type ShellOrigin = Pick<
   command?: string;
 };
 
-/*
- * ACP names an executable and its argv, yet some Agents (Grok Build) send a whole command line as `command`
- * with no argv, as Zed runs every terminal through the shell. Argo runs such a line through the shell too.
- * An executable whose own path holds a space still runs as itself.
- */
-export const isCommandLine = ({
-  command,
-  args,
-}: CreateTerminalRequest): boolean =>
-  !args?.length && /\s/.test(command.trim()) && !existsSync(command);
-
 // Display only: quotes an executable and argv; a whole command line shows as the Agent sent it.
 const quoteArgument = (argument: string): string =>
   `'${argument.replaceAll("'", "'\\''")}'`;
 
-const terminalCommand = (request: CreateTerminalRequest): string =>
-  isCommandLine(request)
+const terminalCommand = (
+  request: CreateTerminalRequest,
+  cwd: string,
+): string =>
+  isCommandLine(request, cwd)
     ? request.command
     : [request.command, ...(request.args ?? [])].map(quoteArgument).join(' ');
 
@@ -44,7 +36,8 @@ export const shellFromTerminal = (
 ): ShellRecord => ({
   ...origin,
   id: terminal.terminalId,
-  command: origin.command ?? terminalCommand(request),
+  command:
+    origin.command ?? terminalCommand(request, request.cwd ?? origin.cwd),
   cwd: request.cwd ?? origin.cwd,
   status: 'running',
   exitCode: null,

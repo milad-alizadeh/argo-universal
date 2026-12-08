@@ -1,4 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -115,4 +121,26 @@ it('runs a whole command line an Agent sends without argv through the shell', as
 
   await expect(command.exited).resolves.toMatchObject({ exitCode: 4 });
   expect(output).toContain('from-line');
+});
+
+it('runs an executable whose path holds a space as itself', async (): Promise<void> => {
+  const folder = join(home, 'with space');
+  const executable = join(folder, 'tool');
+  mkdirSync(folder);
+  writeFileSync(executable, '#!/bin/sh\necho ran-itself\n');
+  chmodSync(executable, 0o755);
+  let output = '';
+
+  const command = await launchShellCommand({
+    home,
+    cwd: home,
+    launch: { ...resourceLaunch, cwd: home },
+    request: { sessionId: acpSession, command: executable },
+    output: (chunk): void => {
+      output += chunk.toString();
+    },
+  });
+
+  await expect(command.exited).resolves.toMatchObject({ exitCode: 0 });
+  expect(output).toContain('ran-itself');
 });
