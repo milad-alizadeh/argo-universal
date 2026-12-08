@@ -38,6 +38,8 @@ public final class ArgoScreenShareModule: Module {
       }
 
       // The system has one picker, so a running share stops before the next one is asked for.
+      let replaced = self.share != nil
+
       self.stopShare()
 
       let next = ScreenShare(onStopped: { [weak self] detail in
@@ -48,6 +50,11 @@ public final class ArgoScreenShareModule: Module {
       self.share = next
       next.start { [weak self] outcome in
         if outcome != .shared, self?.share === next { self?.share = nil }
+
+        // The share this one replaced is gone even when the new one never started, so the App must not show it running.
+        if outcome != .shared, replaced {
+          self?.sendEvent("onStopped", ["detail": "a new share was asked for and did not start"])
+        }
 
         switch outcome {
         case .shared: promise.resolve(true)

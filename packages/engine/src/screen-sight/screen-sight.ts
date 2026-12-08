@@ -45,22 +45,33 @@ const notSharing = {
     'The selected Device is not sharing its screen. Ask the person to share it from the Composer’s plus menu.',
 } as const;
 
-// Why a share stopped without the person stopping it, in words both the person and the Agent read.
-const endWords = ({ cause, detail }: ScreenShareEnd): string => {
-  if (cause === 'idle') return 'no picture was asked for in 5 minutes';
+// Why a Session's share is gone: the App said why, or its Connection closed.
+type ShareLoss = ScreenShareEnd | { cause: 'connection' };
 
-  if (cause === 'conversation') return 'the Conversation it started in ended';
+// Why a share stopped, in words both the person and the Agent read.
+const endWords = (end: ScreenShareEnd): string => {
+  if (end.cause === 'system')
+    return end.detail
+      ? `the system ended it: ${end.detail}`
+      : 'the system ended it';
 
-  return detail ? `the system ended it (${detail})` : 'the system ended it';
+  if (end.cause === 'idle') return 'no picture was asked for in 5 minutes';
+
+  return end.cause === 'conversation'
+    ? 'the Conversation it started in ended'
+    : 'you stopped it';
 };
 
-const lostConnection =
-  'the Device sharing it lost its Connection to the Server';
-
-// What the Agent hears instead of a silent picture of the desktop, once, after its Session's share stopped by itself.
-const shareGone = (why: string): AppScreenshotResult => ({
+/*
+ * What the Agent hears instead of a silent picture of the desktop, once, after its Session's share was lost. A closed
+ * Connection may come back by itself, so the Agent is told to try again before asking the person.
+ */
+const shareGone = (loss: ShareLoss): AppScreenshotResult => ({
   status: 'not_available',
-  reason: `The person’s screen share stopped by itself: ${why}. No picture was taken. Ask the person to share their screen again from the Composer’s plus menu.`,
+  reason:
+    loss.cause === 'connection'
+      ? 'The Device sharing the person’s screen is not connected to the Server now. No picture was taken. Try again in a moment; if it stays away, ask the person to share their screen again from the Composer’s plus menu.'
+      : `The person’s screen share stopped: ${endWords(loss)}. No picture was taken. Ask the person to share their screen again from the Composer’s plus menu.`,
 });
 
 // The Server Device's desktop App takes the whole display; the answer says so, so the Agent never mistakes it for a share.
@@ -85,8 +96,8 @@ export class ScreenSight {
   );
   // The Session each sharing App Connection shares its screen with; gone when the share stops or the Connection closes.
   private readonly shares = new Map<RpcConnection, string>();
-  // Why each Session's share stopped by itself, until its Agent next asks for a picture or a new share starts.
-  private readonly stopped = new Map<string, string>();
+  // Why each Session's share was lost, until its Agent next asks for a picture or a new share starts.
+  private readonly lost = new Map<string, ShareLoss>();
   private readonly pending = new PendingReplies<AppScreenshotResult>('screen-');
 
   // `notify` writes a capture's Notice into the requesting Session's Feed.
@@ -113,10 +124,9 @@ export class ScreenSight {
       return { target: 'share', result: await this.ask(shared, requester) };
 
     if (deviceId === undefined) {
-      const why = this.stoppedFor(requester);
+      const loss = this.takeLoss(requester);
 
-      if (why !== undefined)
-        return { target: 'stopped', result: shareGone(why) };
+      if (loss) return { target: 'stopped', result: shareGone(loss) };
 
       const desktop = this.desktops.latest();
 
@@ -169,14 +179,14 @@ export class ScreenSight {
     );
   }
 
-  // Why the requester's Session's share stopped by itself, told once.
-  private stoppedFor(requester: ScreenRequester): string | undefined {
+  // Why the requester's Session's share was lost; read once, then forgotten.
+  private takeLoss(requester: ScreenRequester): ShareLoss | undefined {
     if (requester.kind === 'person') return undefined;
 
-    const why = this.stopped.get(requester.sessionId);
-    this.stopped.delete(requester.sessionId);
+    const loss = this.lost.get(requester.sessionId);
+    this.lost.delete(requester.sessionId);
 
-    return why;
+    return loss;
   }
 
   // An App sharing its screen with the requester's Session, on any Device.
@@ -221,11 +231,11 @@ export class ScreenSight {
     { sessionId, ended }: ScreenShareState,
   ): void {
     if (sessionId === null || connection.signal.aborted) {
-      const was = this.shares.get(connection);
+      const sharedWith = this.shares.get(connection);
       this.shares.delete(connection);
 
-      if (was !== undefined && ended && ended.cause !== 'person')
-        this.stoppedByItself(was, endWords(ended));
+      if (sharedWith !== undefined && ended && ended.cause !== 'person')
+        this.stoppedWithout(sharedWith, ended);
 
       return;
     }
@@ -239,21 +249,22 @@ export class ScreenSight {
         { once: true },
       );
     this.shares.set(connection, sessionId);
-    this.stopped.delete(sessionId);
+    this.lost.delete(sessionId);
   }
 
-  // The Feed tells the person at once; the Agent hears it the next time it asks for a picture.
-  private stoppedByItself(sessionId: string, why: string): void {
-    this.stopped.set(sessionId, why);
-    this.notify(sessionId, shareStoppedNotice(why));
+  // A share the person did not stop in Argo: the Feed tells the person at once, the Agent when it next asks.
+  private stoppedWithout(sessionId: string, end: ScreenShareEnd): void {
+    this.lost.set(sessionId, end);
+    this.notify(sessionId, shareStoppedNotice(endWords(end)));
   }
 
   // A reconnecting App tells its share again, which clears this; only the Agent hears it meanwhile.
   private connectionClosed(connection: RpcConnection): void {
-    const was = this.shares.get(connection);
+    const sharedWith = this.shares.get(connection);
     this.shares.delete(connection);
 
-    if (was !== undefined) this.stopped.set(was, lostConnection);
+    if (sharedWith !== undefined)
+      this.lost.set(sharedWith, { cause: 'connection' });
   }
 
   // What an App says to a request: only the Connection that was asked may answer it.

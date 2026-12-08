@@ -88,8 +88,8 @@ const missedNotice = (
   description: `${askerOf(requester)} asked to see your screen. ${missFor(result, target)}`,
 });
 
-// The Notice a share leaves when it stops without the person stopping it.
+// The Notice a share leaves when it stops without the person pressing Stop in Argo.
 export const shareStoppedNotice = (why: string): ScreenNotice => ({
   title: 'Screen sharing stopped',
-  description: `Your screen share stopped by itself: ${why}.`,
+  description: `Your screen share stopped: ${why}.`,
 });
