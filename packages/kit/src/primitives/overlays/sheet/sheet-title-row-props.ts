@@ -4,7 +4,7 @@ import type { SheetScreenEntry } from './sheet-screens';
 
 export type TitleRowProps = Pick<
   SheetScreenEntry,
-  'title' | 'action' | 'closeLabel'
+  'title' | 'subtitle' | 'action' | 'closeLabel'
 > & {
   // A pushed page's way back to the page below it.
   backLabel?: string;

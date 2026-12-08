@@ -2,6 +2,7 @@ import { Group, RNHostView } from '@expo/ui/swift-ui';
 import { ignoreSafeArea } from '@expo/ui/swift-ui/modifiers';
 import type { ReactElement, ReactNode } from 'react';
 import { View, useWindowDimensions } from 'react-native';
+import type { OnHeaderClaim } from '#kit/sheet-header-claim';
 import { SheetBody } from './sheet-body';
 import type { SheetProps } from './sheet-props';
 
@@ -10,6 +11,7 @@ type ContentProps = SheetProps & {
   // A popover's page width; a fitted sheet's page takes the screen's.
   width?: number;
   underHeader?: boolean;
+  onHeaderClaim?: OnHeaderClaim;
   children: ReactNode;
 };
 

@@ -1,6 +1,7 @@
-import { Text, TextButton, TopAppBar } from '@expo/ui/jetpack-compose';
+import { Column, Text, TextButton, TopAppBar } from '@expo/ui/jetpack-compose';
 import { padding } from '@expo/ui/jetpack-compose/modifiers';
 import type { ReactElement } from 'react';
+import { useNativeTheme } from '#kit/native-theme';
 import { HeaderIconButton } from '#primitives/native/header-icon-button';
 import { Host } from '#primitives/native/host';
 import { useMaterialPalette } from '#primitives/native/material-palette';
@@ -26,7 +27,11 @@ export function SheetTitleRow(props: TitleRowProps): ReactElement {
           </TopAppBar.NavigationIcon>
         )}
         <TopAppBar.Title>
-          <Title title={props.title} backLabel={props.backLabel} />
+          <Title
+            title={props.title}
+            subtitle={props.subtitle}
+            backLabel={props.backLabel}
+          />
         </TopAppBar.Title>
         <TopAppBar.Actions>
           {trailing(props.action)}
@@ -47,15 +52,44 @@ const titleStep = 16;
 
 const stackTitleKeyline = [padding(titleStep, 0, 0, 0)];
 
+// A subtitle sits under the title in the bar's supporting style, as Material's two-line top app bar sets it.
 function Title(
-  props: Pick<TitleRowProps, 'title' | 'backLabel'>,
+  props: Pick<TitleRowProps, 'title' | 'subtitle' | 'backLabel'>,
 ): ReactElement {
-  return (
+  const modifiers = props.backLabel ? stackTitleKeyline : undefined;
+
+  const title = (
     <Text
       style={{ typography: 'titleLarge' }}
-      modifiers={props.backLabel ? stackTitleKeyline : undefined}
+      maxLines={1}
+      overflow="ellipsis"
+      modifiers={props.subtitle ? undefined : modifiers}
     >
       {props.title}
+    </Text>
+  );
+
+  if (!props.subtitle) return title;
+
+  return (
+    <Column modifiers={modifiers}>
+      {title}
+      <Subtitle text={props.subtitle} />
+    </Column>
+  );
+}
+
+function Subtitle({ text }: { text: string }): ReactElement {
+  const { colors } = useNativeTheme();
+
+  return (
+    <Text
+      style={{ typography: 'bodyMedium' }}
+      color={colors.mutedForeground}
+      maxLines={1}
+      overflow="ellipsis"
+    >
+      {text}
     </Text>
   );
 }

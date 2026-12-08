@@ -44,6 +44,7 @@ export interface SheetScreenEntry {
   search?: SheetScreenSearch;
   name: string;
   title?: string;
+  subtitle?: string;
   action?: SheetScreenAction;
   placeholder?: ReactNode;
   content: ReactNode;
@@ -61,6 +62,7 @@ function sheetScreens(children: ReactNode): SheetScreenEntry[] {
     .map((page) => ({
       name: page.props.name,
       title: page.props.title,
+      subtitle: page.props.subtitle,
       closeLabel: page.props.closeLabel,
       action: page.props.action,
       search: page.props.search,

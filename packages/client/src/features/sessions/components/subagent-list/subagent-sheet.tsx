@@ -6,6 +6,7 @@ import {
 import type * as React from 'react';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { SubagentFeedProps } from '../subagent-feed/subagent-feed';
+import { subagentMetrics } from './subagent-format';
 import { SubagentList, type SubagentListProps } from './subagent-list';
 
 export interface SubagentSheetProps extends SubagentListProps {
@@ -34,6 +35,7 @@ function useFeedDestination(
       feed && {
         name: subagentFeedPage,
         title: feed.subagent.title,
+        subtitle: subagentMetrics(feed.subagent) || undefined,
         contentScrolls: true,
         onExit: feed.onBack,
         children: feed.content,

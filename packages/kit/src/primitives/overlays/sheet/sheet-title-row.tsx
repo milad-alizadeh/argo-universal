@@ -46,15 +46,26 @@ function trailingWidth(props: TitleRowProps): string {
 }
 
 function Title(props: TitleRowProps): ReactElement {
-  return (
+  const title = (
     <Text
       role="control"
       accessibilityRole="heading"
       numberOfLines={1}
-      className="min-w-0 flex-1 text-center"
+      className={cn('text-center', !props.subtitle && 'min-w-0 flex-1')}
     >
       {props.title}
     </Text>
+  );
+
+  if (!props.subtitle) return title;
+
+  return (
+    <View className="min-w-0 flex-1 items-center">
+      {title}
+      <Text role="secondary" tone="muted" numberOfLines={1}>
+        {props.subtitle}
+      </Text>
+    </View>
   );
 }
 

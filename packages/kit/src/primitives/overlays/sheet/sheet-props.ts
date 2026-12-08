@@ -48,6 +48,8 @@ export interface SheetScreenProps {
   onExit?: () => void;
   // Shown in the page's title row; a pushed page also gets a back button.
   title?: string;
+  // One line under the title in the page's header, such as the model and tokens of the Agent the page shows.
+  subtitle?: string;
   // The page's one header action, at the trailing end of its title row.
   action?: SheetScreenAction;
   // Fixed controls stay below the native header.
