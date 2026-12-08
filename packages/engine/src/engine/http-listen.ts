@@ -13,6 +13,7 @@ export async function listenWithPlugins(
 ): Promise<ServerListener> {
   const listener = await bindOrCleanUp(server, port, setup);
   setup.plugins.listening();
+  setup.checkoutSweep.start();
 
   return listener;
 }

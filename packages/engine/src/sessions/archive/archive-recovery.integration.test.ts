@@ -25,7 +25,7 @@ it('serves after one archived Checkout fails cleanup, removes the others, and re
 
   const restarted = await startEngineTestHost({ home: host.home });
   expect(existsSync(locked.path)).toBe(true);
-  expect(existsSync(removable.path)).toBe(false);
+  await expect.poll(() => existsSync(removable.path)).toBe(false);
   expect(existsSync(projectPath)).toBe(true);
   expect(
     (await restarted.caller.session.list({ archived: true })).sessions,
@@ -45,7 +45,7 @@ it('serves after one archived Checkout fails cleanup, removes the others, and re
     locked.path,
   ]);
   const recovered = await startEngineTestHost({ home: host.home });
-  expect(existsSync(locked.path)).toBe(false);
+  await expect.poll(() => existsSync(locked.path)).toBe(false);
   expect(existsSync(projectPath)).toBe(true);
   await recovered.stop();
 }, 15000);
@@ -59,6 +59,13 @@ it('preserves work written during Undo after restart and records why in the arch
   await host.stop();
 
   const restarted = await startEngineTestHost({ home: host.home });
+  await expect
+    .poll(async () =>
+      (
+        await restarted.caller.feed.page({ ...session, direction: 'tail' })
+      ).rows.some((row) => 'title' in row && row.title === keptTitle),
+    )
+    .toBe(true);
   expect(readFileSync(join(path, 'new-source.ts'), 'utf8')).toBe(
     'export const kept = true;',
   );
@@ -70,10 +77,12 @@ it('preserves work written during Undo after restart and records why in the arch
   ).toContainEqual(
     expect.objectContaining({
       sessionUpdate: 'notice',
-      title: 'Checkout kept',
+      title: keptTitle,
     }),
   );
 }, 15_000);
+
+const keptTitle = 'Checkout kept';
 
 const source = 'source.ts';
 
@@ -129,7 +138,20 @@ it.each([false, true])(
 
     expect(await host.caller.session.archive(session)).toEqual({});
     await host.stop();
-    await startEngineTestHost({ home: host.home });
+    const restarted = await startEngineTestHost({ home: host.home });
+
+    await expect
+      .poll(async () =>
+        hidden
+          ? (
+              await restarted.caller.feed.page({
+                ...session,
+                direction: 'tail',
+              })
+            ).rows.some((row) => 'title' in row && row.title === keptTitle)
+          : !existsSync(path),
+      )
+      .toBe(true);
     expect(existsSync(path)).toBe(hidden);
   },
   15_000,
