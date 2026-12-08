@@ -67,14 +67,21 @@ describe('a Connection lost while the App is in the background', () => {
     expect(bannerShown()).toBe(false);
   });
 
-  it('shows Reconnecting once the reconnect takes longer than the grace, then goes offline', () => {
+  it('shows Reconnecting once the reconnect takes longer than the grace', () => {
     suspend(60_000);
 
     connection.foreground();
     vi.advanceTimersByTime(resumeGraceMs);
 
     expect(connection.state()).toBe('reconnecting');
-    vi.advanceTimersByTime(offlineDelayMs);
+  });
+
+  it('goes offline when it stays lost the offline delay past the grace', () => {
+    suspend(60_000);
+
+    connection.foreground();
+    vi.advanceTimersByTime(resumeGraceMs + offlineDelayMs);
+
     expect(connection.state()).toBe('offline');
   });
 
