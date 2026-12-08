@@ -72,7 +72,9 @@ it('closes, not stays connecting, when the channel ends before the module takes 
   const closes = vi.fn<() => void>();
 
   socket.addEventListener('close', closes);
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await vi.waitFor(() => {
+    expect(closes).toHaveBeenCalled();
+  });
 
   expect({
     readyState: socket.readyState,

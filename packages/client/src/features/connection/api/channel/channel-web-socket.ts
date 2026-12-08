@@ -3,7 +3,7 @@ import { ServerUnreachable } from './channel-route';
 import { abnormalClosure, normalClosure } from './close-codes';
 import { readHead, type HeadAndRest } from './http-exchange';
 import { PairingRefused, type OpenedChannel } from './open-channel';
-import { EventedSocket } from './socket-events';
+import { EventedSocket, startOnChannel } from './socket-events';
 import {
   encodeClientFrame,
   FrameParser,
@@ -64,11 +64,11 @@ class ChannelWebSocket extends EventedSocket {
     private readonly path: string,
   ) {
     super();
-    // A throw while starting on the channel fails the socket too, so tRPC hears a close and retries.
-    deps
-      .openChannel()
-      .then((channel) => this.start(channel))
-      .catch((cause: unknown) => this.fail(cause));
+    startOnChannel(
+      deps.openChannel(),
+      (channel) => this.start(channel),
+      (cause) => this.fail(cause),
+    );
   }
 
   public send(text: string): void {

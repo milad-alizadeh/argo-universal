@@ -8,7 +8,7 @@ import {
   type NativeChannelEvent,
 } from './native-channel';
 import type { HandOver } from './secure-stream';
-import { EventedSocket } from './socket-events';
+import { EventedSocket, startOnChannel } from './socket-events';
 import { acceptFor, upgradeRequest } from './ws-upgrade';
 
 const keyBytes = 16;
@@ -28,13 +28,11 @@ class NativeChannelWebSocket extends EventedSocket {
     private readonly path: string,
   ) {
     super();
-    // A throw while taking the channel over fails the socket too, so tRPC hears a close and retries.
-    deps
-      .openChannel()
-      .then((channel) =>
-        this.start(channel.stream.handOver(), channel.compressed),
-      )
-      .catch((cause: unknown) => this.fail(cause));
+    startOnChannel(
+      deps.openChannel(),
+      (channel) => this.start(channel.stream.handOver(), channel.compressed),
+      (cause) => this.fail(cause),
+    );
   }
 
   public send(text: string): void {

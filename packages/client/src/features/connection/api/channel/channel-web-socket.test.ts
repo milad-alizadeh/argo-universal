@@ -23,13 +23,15 @@ class ReadyStates {
 
 const key = (fill: number): Uint8Array => new Uint8Array(32).fill(fill);
 
+const closedSockets = vi.fn<() => void>();
+
 // The socket went away just after the handshake: the upgrade request cannot be written.
 function deadStream(): SecureStream {
   const socket: ByteSocket = {
     write: () => {
       throw new Error('The socket is closed');
     },
-    close: ignore,
+    close: closedSockets,
     onData: ignore,
     onClose: ignore,
   };
@@ -41,7 +43,7 @@ function deadStream(): SecureStream {
   );
 }
 
-it('closes, not stays connecting, when the channel fails as the socket starts on it', async () => {
+it('closes, not stays connecting, and lets the channel go when it fails as the socket starts on it', async () => {
   vi.stubGlobal('WebSocket', ReadyStates);
   vi.spyOn(console, 'error').mockImplementation(ignore);
 
@@ -59,7 +61,9 @@ it('closes, not stays connecting, when the channel fails as the socket starts on
   const closes = vi.fn<() => void>();
 
   socket.addEventListener('close', closes);
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await vi.waitFor(() => {
+    expect(closes).toHaveBeenCalled();
+  });
 
   expect({
     readyState: socket.readyState,
@@ -68,4 +72,5 @@ it('closes, not stays connecting, when the channel fails as the socket starts on
     readyState: 3,
     closes: 1,
   });
+  expect(closedSockets).toHaveBeenCalled();
 });

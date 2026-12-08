@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ByteSocket } from './byte-socket';
-import { openChannel } from './open-channel';
+import { handshakeAnswerMs, openChannel } from './open-channel';
 import { keypairFromPrivateKey, storedPublicKey } from './x25519';
 
 afterEach(() => {
@@ -50,7 +50,7 @@ it('gives up on a Server that opened the socket but never answers the handshake'
     () => 'gave up',
   );
 
-  await vi.advanceTimersByTimeAsync(60_000);
+  await vi.advanceTimersByTimeAsync(handshakeAnswerMs);
 
   expect(await Promise.race([settled, Promise.resolve('still waiting')])).toBe(
     'gave up',
