@@ -27,6 +27,7 @@ const ownKeys = [
   'leading',
   'trailing',
   'inset',
+  'bare',
 ] as const;
 
 function nativeHandlers(props: PillProps): ComponentProps<typeof Pressable> {
@@ -110,6 +111,7 @@ function surfaceContentClass(props: PillProps & { pressed: boolean }): string {
   return cn(
     pillContentClass(props),
     !props.inset &&
+      !props.bare &&
       appearanceClass[props.appearance ?? pillDefaults.appearance],
     tintTransitionClassName,
     interactionClass(props),

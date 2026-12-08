@@ -35,10 +35,11 @@ function useTrailingContent(props: TrailingProps): ReactNode {
 
   if (status === undefined) return content;
 
+  // The dot leads what it says the state of, as a Server's dot leads its name in a Sessions tab.
   return (
-    <View className="flex-row items-center gap-3">
-      {content}
+    <View className="flex-row items-center gap-2">
       {status}
+      {content}
     </View>
   );
 }
