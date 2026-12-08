@@ -2,7 +2,7 @@ import type {
   DeleteSessionRequest,
   NewSessionRequest,
   PromptRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSnapshot, waitForAcpSessionIdle } from '#mocks/acp-feed';

@@ -1,4 +1,5 @@
 import type { DeferredAgentLaunch } from '../..';
+import type { AgentAccounts } from '../../account/agent-accounts';
 import type { AuthChanges } from '../../auth/auth-changes';
 import type { UsageLimits } from '../../usage-limits';
 import type { AccountUsageRefresh } from '../../usage-limits/account-refresh';
@@ -28,6 +29,7 @@ export class AcpConnections {
       authChanges: AuthChanges;
       usageLimits: UsageLimits;
       accountUsage: AccountUsageRefresh;
+      accounts: AgentAccounts;
     },
   ) {}
   public authenticationEntry(

@@ -3,6 +3,10 @@ import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { requireScriptedProcessAt } from '#mocks/scripted-agent';
 
+const firstCommand = { name: 'first-only', description: 'Only first' };
+
+const secondCommand = { name: 'second-only', description: 'Only second' };
+
 const readCommands = async (
   stream: AsyncIterator<AgentOptionsUpdate>,
 ): Promise<AgentOptionsUpdate['commands'] | undefined> =>
@@ -13,6 +17,24 @@ async function closeStream(
 ): Promise<void> {
   await stream.return?.();
 }
+
+// The Agent and Project snapshot as it stands, for waiting until an update has arrived.
+const latestCommands = async (
+  host: Awaited<ReturnType<typeof startAcpEngine>>,
+): Promise<AgentOptionsUpdate['commands'] | undefined> => {
+  const stream = (
+    await host.caller.session.agentOptions({
+      agent: emptySessionInput.agent,
+      projectId: emptySessionInput.projectId,
+    })
+  )[Symbol.asyncIterator]();
+
+  try {
+    return await readCommands(stream);
+  } finally {
+    await closeStream(stream);
+  }
+};
 
 it('keeps each live Session’s commands separate from the Agent and Project snapshot', async () => {
   const host = await startAcpEngine({ steps: [] });
@@ -32,28 +54,26 @@ it('keeps each live Session’s commands separate from the Agent and Project sna
         type: 'update',
         update: {
           sessionUpdate: 'available_commands_update',
-          availableCommands: [
-            { name: 'first-only', description: 'Only first' },
-          ],
+          availableCommands: [firstCommand],
         },
       },
     ],
     'owned-1',
   );
+  await expect.poll(() => latestCommands(host)).toEqual([firstCommand]);
   await requireScriptedProcessAt(host.agent.processes, 1).play(
     [
       {
         type: 'update',
         update: {
           sessionUpdate: 'available_commands_update',
-          availableCommands: [
-            { name: 'second-only', description: 'Only second' },
-          ],
+          availableCommands: [secondCommand],
         },
       },
     ],
     'owned-2',
   );
+  await expect.poll(() => latestCommands(host)).toEqual([secondCommand]);
 
   const stream = (
     await host
@@ -62,9 +82,7 @@ it('keeps each live Session’s commands separate from the Agent and Project sna
   )[Symbol.asyncIterator]();
 
   try {
-    expect(await readCommands(stream)).toEqual([
-      { name: 'first-only', description: 'Only first' },
-    ]);
+    expect(await readCommands(stream)).toEqual([firstCommand]);
   } finally {
     reader.abort();
     await closeStream(stream);
@@ -75,9 +93,7 @@ it('keeps each live Session’s commands separate from the Agent and Project sna
   ]();
 
   try {
-    expect(await readCommands(latest)).toEqual([
-      { name: 'second-only', description: 'Only second' },
-    ]);
+    expect(await readCommands(latest)).toEqual([secondCommand]);
   } finally {
     await closeStream(latest);
   }

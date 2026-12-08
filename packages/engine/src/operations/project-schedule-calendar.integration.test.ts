@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import {
   ProjectSchedule,
   type ProjectScheduleCadence,

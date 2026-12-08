@@ -1,4 +1,5 @@
 import type { DeferredAgentLaunch } from '../..';
+import { AgentAccounts } from '../../account/agent-accounts';
 import { AuthChanges } from '../../auth/auth-changes';
 import type { ConnectionAuthentication } from '../../auth/authenticate';
 import { UsageLimits } from '../../usage-limits';
@@ -6,7 +7,9 @@ import {
   AccountUsageRefresh,
   type AccountLaunch,
 } from '../../usage-limits/account-refresh';
+import { accountCliOf } from '../../vendor';
 import { awaitAcpOpening } from '../connection/client';
+import { AccountConnections } from './resource-account';
 import { AcpConnections } from './resource-connections';
 import { entryAuthentication } from './resource-entry';
 import { withdrawResolving } from './resource-launch';
@@ -23,18 +26,45 @@ class EngineAcpResources implements AcpResources {
   public readonly authChanges = new AuthChanges();
   public readonly usageLimits: UsageLimits;
   public readonly accountUsage: AccountUsageRefresh;
+  public readonly accounts: AgentAccounts;
   private readonly connections: AcpConnections;
+  private readonly accountConnections: AccountConnections;
   public constructor(input: AcpResourceInput) {
     this.usageLimits = new UsageLimits(input.usageStorage);
-    this.accountUsage = new AccountUsageRefresh(this.usageLimits);
-    this.connections = new AcpConnections(input, {
+    this.accountUsage = new AccountUsageRefresh(this.usageLimits, (agent) =>
+      this.accounts.check(agent),
+    );
+
+    const shared = {
       authChanges: this.authChanges,
       usageLimits: this.usageLimits,
       accountUsage: this.accountUsage,
+    };
+
+    this.accountConnections = new AccountConnections(input, shared);
+    this.accounts = this.createAccounts();
+    this.connections = new AcpConnections(input, {
+      ...shared,
+      accounts: this.accounts,
+    });
+  }
+  private createAccounts(): AgentAccounts {
+    return new AgentAccounts({
+      connect: this.accountConnections.use,
+      stored: (agent) => this.usageLimits.owner(agent),
+      record: (agent, owner) => this.usageLimits.recordOwner(agent, owner),
+      forget: (agent) => this.usageLimits.forget(agent),
+      replaced: (agent) => this.connections.dropAgentConnections(agent),
+      reread: (agent) => void this.accountUsage.reread(agent),
+      describe: (agent) => ({
+        ...accountCliOf(agent),
+        runningSessions: this.accountUsage.turnsRunning(agent),
+      }),
     });
   }
   public provideAccountLaunch(launchOf: AccountLaunch): void {
     this.accountUsage.provideLaunch(launchOf);
+    this.accountConnections.launchOf = launchOf;
   }
   public async open(input: AcpOpenInput): Promise<AcpSessionLease> {
     this.assertOpening(input);
@@ -80,8 +110,11 @@ class EngineAcpResources implements AcpResources {
     this.connections.dropAgentConnections(agentId);
   public isDirectoryInUse = (directory: string): boolean =>
     this.connections.isDirectoryInUse(directory);
-  public shutdown(): Promise<void> {
-    return this.connections.shutdown();
+  public async shutdown(): Promise<void> {
+    await Promise.all([
+      this.connections.shutdown(),
+      this.accountConnections.shutdown(),
+    ]);
   }
 }
 

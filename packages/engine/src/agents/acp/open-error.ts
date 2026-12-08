@@ -1,4 +1,4 @@
-import { RequestError } from '@agentclientprotocol/sdk';
+import { RequestError } from '@agentclientprotocol/sdk/unstable';
 import type { SessionOpenError } from '@repo/contracts';
 import { AgentProcessExitError } from './process';
 

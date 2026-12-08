@@ -1,4 +1,7 @@
-import { RequestError, type PromptRequest } from '@agentclientprotocol/sdk';
+import {
+  RequestError,
+  type PromptRequest,
+} from '@agentclientprotocol/sdk/unstable';
 import { ProjectSchedule } from '@repo/contracts/operations';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';

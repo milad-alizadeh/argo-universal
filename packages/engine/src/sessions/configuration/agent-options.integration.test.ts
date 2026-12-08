@@ -3,7 +3,7 @@ import {
   type CloseSessionRequest,
   type NewSessionRequest,
   type PromptRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { agentOptions, project, session } from '@repo/db/schema';
 import { fixtureAgents } from '@repo/mocks/agent/app-fixtures';
 import { readSessionCheckouts } from '@repo/mocks/git/test-repository';

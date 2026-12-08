@@ -1,4 +1,4 @@
-import type { NewSessionRequest } from '@agentclientprotocol/sdk';
+import type { NewSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import { expect, it, onTestFinished } from 'vitest';
 import { z } from 'zod';
 import { startAcpEngine } from '#mocks/acp-engine';

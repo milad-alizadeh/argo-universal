@@ -3,7 +3,7 @@ import {
   ndJsonStream,
   type AnyMessage,
   type Stream,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import {
   exitNotice,
   missingExecutableIn,

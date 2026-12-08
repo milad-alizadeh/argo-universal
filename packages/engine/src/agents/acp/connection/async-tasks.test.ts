@@ -1,4 +1,4 @@
-import type { AnyMessage } from '@agentclientprotocol/sdk';
+import type { AnyMessage } from '@agentclientprotocol/sdk/unstable';
 import { createRejectionCounter } from '@repo/machine-log';
 import { describe, expect, it, vi } from 'vitest';
 import { advertiseAsyncTasks, createAsyncTaskReader } from './async-tasks';

@@ -1,9 +1,9 @@
-import { useUsageLimits } from '#features/agents';
 import { useAttachmentDraft } from '#features/composer';
 import { useConnectionState } from '#features/connection';
 import { useNewSessionConversation } from '#features/conversation';
 import { useComposerScreenShare } from '#features/screen-sight';
 import { useNavigate } from '#lib/product/navigation/navigation';
+import { useUsageDetail } from '../use-usage-detail';
 import type { NewSessionWiring } from './new-session-wiring';
 import { type NewSessionData, useNewSessionData } from './use-new-session-data';
 import { useRequestedConversation } from './use-requested-conversation';
@@ -20,7 +20,7 @@ export function useOpeningWiring(
   const data = useNewSessionData(projectId);
   const attachmentDraft = useNewSessionDraft(data, draft);
   const sessionOpening = useSessionOpening(attachmentDraft, data, connected);
-  const usageLimits = useUsageLimits(usageSubject(data));
+  const usageLimits = useUsageDetail(usageSubject(data));
   const servers = useStartServers();
 
   const base = {

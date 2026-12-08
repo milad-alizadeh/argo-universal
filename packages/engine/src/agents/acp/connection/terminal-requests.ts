@@ -1,7 +1,7 @@
 import {
   type ClientRequestHandlersByMethod,
   client,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 
 export type TerminalRequests = Pick<
   ClientRequestHandlersByMethod,

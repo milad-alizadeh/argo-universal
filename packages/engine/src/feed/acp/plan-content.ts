@@ -1,7 +1,7 @@
 import type {
   PlanEntry as AcpPlanEntry,
   SessionNotification,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { FeedUpdate, Plan, PlanEntry, PlanUpdate } from '@repo/contracts';
 import { createAcpContentMetadata } from './content';
 import { assignPresentField } from './present-field';

@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { SubagentRole } from '@repo/contracts';
 import { SessionRowUpdateJob } from '../session-storage';
 import {

@@ -1,7 +1,7 @@
 import type {
   PromptRequest,
   ResumeSessionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { AgentOptionsUpdate } from '@repo/contracts';
 import { slashCommandsUpdate } from '@repo/mocks/agent/slash-commands-update';
 import { expect, it } from 'vitest';

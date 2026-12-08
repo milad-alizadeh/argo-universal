@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { FeedRowOutput } from '@repo/contracts';
 import { fixtureRegistryIds } from '@repo/mocks/agent/app-fixtures';
 import { feedScenario } from '@repo/mocks/agent/feed-scenarios';

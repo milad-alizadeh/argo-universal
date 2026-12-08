@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { FeedUpdate, SessionUpdate } from '@repo/contracts';
 import type { AcpContentInput, AssembledContent } from './assembly';
 import { createAcpContentMetadata } from './content';

@@ -1,7 +1,7 @@
 import type {
   SessionNotification,
   ContentBlock,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { FollowUpSuggestion } from '@repo/contracts';
 import { createRejectionCounter } from '@repo/machine-log';
 import { z } from 'zod';

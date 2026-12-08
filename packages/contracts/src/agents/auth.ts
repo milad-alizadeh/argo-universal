@@ -24,7 +24,8 @@ export type AgentAuthTerminalInput = z.infer<typeof AgentAuthTerminalInput>;
 
 export const AgentAuthSubject = z.strictObject({
   agent: z.string().min(1),
-  projectId: z.string().min(1),
+  // Empty names no Project: a sign-in started in the Agent's Settings (ADR-0079).
+  projectId: z.string(),
 });
 
 export const AgentAuthenticateInput = AgentAuthSubject.extend({

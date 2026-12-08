@@ -1,5 +1,8 @@
 import { join } from 'node:path';
-import type { McpServer } from '@agentclientprotocol/sdk';
+import type {
+  McpServer,
+  SystemPrompt,
+} from '@agentclientprotocol/sdk/unstable';
 import {
   argoInstructionsMarkdown,
   type ArgoInstructionChoices,
@@ -16,7 +19,6 @@ import type {
   AcpSessionOpening,
   SessionProcessAccess,
   AcpSessionLease,
-  AcpSystemPrompt,
 } from './resource-types';
 
 export async function openResourceSession(
@@ -62,7 +64,7 @@ function withArgoInstructions(
   const instructions = argoInstructionsMarkdown(choices);
   const text = devices ? `${instructions}\n\n${devices}` : instructions;
 
-  const systemPrompt: AcpSystemPrompt = {
+  const systemPrompt: SystemPrompt = {
     mode: 'append',
     content: [{ type: 'text', text }],
   };
@@ -90,7 +92,7 @@ function appendServer(
 
 function withParams(
   opening: AcpSessionOpening,
-  params: { mcpServers?: McpServer[]; systemPrompt?: AcpSystemPrompt },
+  params: { mcpServers?: McpServer[]; systemPrompt?: SystemPrompt },
 ): AcpSessionOpening {
   if (opening.method === 'session/new')
     return { method: 'session/new', params: { ...opening.params, ...params } };

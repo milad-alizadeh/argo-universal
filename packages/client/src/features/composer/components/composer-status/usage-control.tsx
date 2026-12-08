@@ -1,3 +1,4 @@
+import { Button } from '@repo/kit/primitives/actions/button';
 import { ListSection } from '@repo/kit/primitives/lists/list';
 import { ListItem } from '@repo/kit/primitives/lists/list-item';
 import { useEffect, type JSX } from 'react';
@@ -8,6 +9,15 @@ import { createStatusControlTrigger } from './status-control-trigger';
 import { Meter } from './status-meter';
 import { phoneSheet, StatusSheetList } from './status-surface';
 import { StatusText } from './status-text';
+
+type Usage = NonNullable<ComposerStatusProps['usage']>;
+
+type Close = (after?: () => void) => void;
+
+interface ContentProps {
+  usage: Usage;
+  close: Close;
+}
 
 interface UsageProps {
   usage: NonNullable<ComposerStatusProps['usage']>;
@@ -42,24 +52,67 @@ function UsageLimitRow({ limit }: { limit: UsageLimit }): JSX.Element {
   );
 }
 
-function UsageHeading(): JSX.Element {
+const manageLabel = 'Manage ›';
+
+// Which account the limits count against; Manage leaves for its page once the detail has closed.
+function UsageAccountLine({
+  account,
+  close,
+}: {
+  account: NonNullable<Usage['account']>;
+  close: Close;
+}): JSX.Element {
+  return (
+    <View className="flex-row items-center justify-between gap-3">
+      <StatusText role="secondary" className="select-none shrink">
+        {account.line}
+      </StatusText>
+      <Button
+        label={manageLabel}
+        variant="text"
+        size="sm"
+        onPress={() => close(account.onManage)}
+      />
+    </View>
+  );
+}
+
+function UsageHeading({ usage, close }: ContentProps): JSX.Element {
   return (
     <View className="px-4 gap-1 pb-3">
       <StatusText role={'heading'} className="select-none">
         Usage
       </StatusText>
+      {usage.account && (
+        <UsageAccountLine account={usage.account} close={close} />
+      )}
     </View>
   );
 }
 
 // A phone's sheet: its page header already reads "Usage", and the limits sit in one grouped card, as Settings' rows.
-function UsageSheetContent({ usage }: Pick<UsageProps, 'usage'>): JSX.Element {
+function UsageSheetContent({ usage, close }: ContentProps): JSX.Element {
   return (
     <StatusSheetList>
+      {usage.account && usageAccountSection(usage.account, close)}
       <ListSection>{usage.limits.map(usageLimitItem)}</ListSection>
     </StatusSheetList>
   );
 }
+
+const usageAccountSection = (
+  account: NonNullable<Usage['account']>,
+  close: Close,
+): JSX.Element => (
+  <ListSection>
+    <ListItem
+      title={account.line}
+      value="Manage"
+      disclosure
+      onPress={() => close(account.onManage)}
+    />
+  </ListSection>
+);
 
 function usageLimitItem(limit: UsageLimit): JSX.Element {
   return (
@@ -80,14 +133,14 @@ function useRefreshOnOpen({ onOpen }: UsageProps['usage']): void {
   }, [onOpen]);
 }
 
-function UsageContent({ usage }: Pick<UsageProps, 'usage'>): JSX.Element {
+function UsageContent({ usage, close }: ContentProps): JSX.Element {
   useRefreshOnOpen(usage);
 
-  if (phoneSheet) return <UsageSheetContent usage={usage} />;
+  if (phoneSheet) return <UsageSheetContent usage={usage} close={close} />;
 
   return (
     <View className="pt-1 wide:pt-3">
-      <UsageHeading />
+      <UsageHeading usage={usage} close={close} />
       {usage.limits.map((limit) => (
         <UsageLimitRow key={limit.label} limit={limit} />
       ))}
@@ -112,7 +165,7 @@ export function UsageControl(props: UsageProps): JSX.Element {
       listContent={phoneSheet}
       trigger={createUsageTrigger(props)}
     >
-      {() => <UsageContent usage={props.usage} />}
+      {(close) => <UsageContent usage={props.usage} close={close} />}
     </ComposerPopover>
   );
 }

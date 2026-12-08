@@ -7,6 +7,7 @@ import {
   ownChild,
   previousPrompt,
   sendMessageAction,
+  participantOf,
 } from './subagent-actions';
 import { messageContent } from './subagent-content';
 
@@ -16,7 +17,8 @@ const promptRecipient = (
   update: AcpSessionMessage,
   previous: ChildPrompt | undefined,
 ): ChildFeed | undefined =>
-  previous?.child ?? ownChild(input, update.recipientSessionId);
+  previous?.child ??
+  ownChild(input, participantOf(update, 'recipientSessionId'));
 
 // Only a message the transcript owner says it sent is a prompt; its later patches need not repeat the sender.
 const isOutgoing = (
@@ -24,7 +26,8 @@ const isOutgoing = (
   update: AcpSessionMessage,
   previous: ChildPrompt | undefined,
 ): boolean =>
-  previous !== undefined || update.senderSessionId === input.transcriptId;
+  previous !== undefined ||
+  participantOf(update, 'senderSessionId') === input.transcriptId;
 
 const promptAction = (
   update: AcpSessionMessage,

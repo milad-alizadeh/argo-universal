@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import type { FeedSubscribeOutput, SessionUpdate } from '@repo/contracts';
 import { feedRow, turn } from '@repo/db/schema';
 import { eq } from 'drizzle-orm';

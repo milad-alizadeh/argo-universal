@@ -1,4 +1,4 @@
-import { RequestError } from '@agentclientprotocol/sdk';
+import { RequestError } from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedResponse } from '@repo/mocks/agent/scripted-responses';
 import { expect, it } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';

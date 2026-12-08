@@ -1,4 +1,4 @@
-import type { InitializeResponse } from '@agentclientprotocol/sdk';
+import type { InitializeResponse } from '@agentclientprotocol/sdk/unstable';
 import type { AgentLaunch } from '../../agent-launch';
 
 /*

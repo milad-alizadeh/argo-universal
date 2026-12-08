@@ -1,4 +1,4 @@
-import { type CloseSessionRequest } from '@agentclientprotocol/sdk';
+import { type CloseSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import {
   type SessionAgentOptionsInput,
   type AgentOptionsUpdate,

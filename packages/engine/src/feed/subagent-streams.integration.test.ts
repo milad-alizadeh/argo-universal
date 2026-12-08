@@ -1,4 +1,4 @@
-import type { InitializeRequest } from '@agentclientprotocol/sdk';
+import type { InitializeRequest } from '@agentclientprotocol/sdk/unstable';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSnapshot } from '#mocks/acp-feed';

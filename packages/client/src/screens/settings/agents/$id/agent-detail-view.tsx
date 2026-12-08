@@ -2,7 +2,13 @@ import type { AgentServerEnvironment } from '@repo/contracts';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import { Screen } from '@repo/kit/primitives/scaffolds/screen';
 import type * as React from 'react';
+import { TerminalSignIn } from '#features/sessions';
 import { SettingsLoading, useEnvironmentSection } from '#features/settings';
+import {
+  type AgentAccountPanel,
+  accountSections,
+} from './agent-account-sections';
+import { useSignOutAsk } from './agent-sign-out-alert';
 
 export type AgentLoad =
   | { status: 'loading' }
@@ -13,6 +19,8 @@ export interface AgentDetailViewProps {
   // The Agent's name, or its id until the Installed Agents load.
   title: string;
   agent: AgentLoad;
+  // Absent until the Server has read the Agent account.
+  account?: AgentAccountPanel;
   // The whole launch environment after one change; the Server replaces what it saved.
   onEnvironmentChange: (env: AgentServerEnvironment) => void;
   onBack?: () => void;
@@ -47,7 +55,11 @@ function AgentBody(props: BodyProps): React.JSX.Element {
   if (agent.status === 'missing')
     return <FieldGroup>{missingSection(props.title)}</FieldGroup>;
 
-  return <Environment env={agent.env} onChange={props.onEnvironmentChange} />;
+  return props.account ? (
+    <WithAccount {...props} env={agent.env} account={props.account} />
+  ) : (
+    <Environment env={agent.env} onChange={props.onEnvironmentChange} />
+  );
 }
 
 const missingSection = (title: string): React.JSX.Element => (
@@ -62,9 +74,11 @@ const missingSection = (title: string): React.JSX.Element => (
 type EnvironmentProps = {
   env: AgentServerEnvironment;
   onChange: BodyProps['onEnvironmentChange'];
+  // The sections above Environment.
+  above?: React.ReactNode;
 };
 
-function Environment(props: EnvironmentProps): React.JSX.Element {
+function Environment({ above, ...props }: EnvironmentProps): React.JSX.Element {
   const section = useEnvironmentSection({
     ...props,
     id: environmentTitle,
@@ -72,5 +86,37 @@ function Environment(props: EnvironmentProps): React.JSX.Element {
     footer: environmentFooter,
   });
 
-  return <FieldGroup>{section}</FieldGroup>;
+  return (
+    <FieldGroup>
+      {above}
+      {section}
+    </FieldGroup>
+  );
+}
+
+type WithAccountProps = BodyProps & {
+  env: AgentServerEnvironment;
+  account: AgentAccountPanel;
+};
+
+function WithAccount(props: WithAccountProps): React.JSX.Element {
+  const { account: panel, title: agentName } = props;
+  const [ask, alert] = useSignOutAsk({ ...panel, agentName });
+
+  const onSignOutPress = (): void => {
+    panel.onAskSignOut?.();
+    ask();
+  };
+
+  return (
+    <>
+      <Environment
+        env={props.env}
+        onChange={props.onEnvironmentChange}
+        above={accountSections({ ...panel, agentName, onSignOutPress })}
+      />
+      {alert}
+      {panel.signInTerminal && <TerminalSignIn {...panel.signInTerminal} />}
+    </>
+  );
 }

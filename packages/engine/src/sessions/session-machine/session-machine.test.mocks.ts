@@ -1,7 +1,7 @@
 import type {
   RequestPermissionResponse,
   CreateElicitationResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { permissionOptions } from '@repo/contracts';
 import type { ScriptedScenario } from '@repo/mocks/agent/scripted-scenario';
 

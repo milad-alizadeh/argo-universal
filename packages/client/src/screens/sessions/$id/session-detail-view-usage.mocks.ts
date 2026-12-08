@@ -56,3 +56,20 @@ export const usageLimitsSession = {
     ),
   },
 };
+
+// The same limits under a known Agent account.
+export const usageAccountSession = {
+  ...usageLimitsSession,
+  composer: {
+    ...usageLimitsSession.composer,
+    status: composerStatus(
+      null,
+      { used: 34_000, size: 200_000 },
+      {
+        limits: reportedUsageLimits,
+        now,
+        account: { line: 'Claude Max · you@work.com', onManage: () => {} },
+      },
+    ),
+  },
+};

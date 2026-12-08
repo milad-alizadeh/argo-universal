@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { ShellRecord } from '@repo/contracts';
 import { onTestFinished } from 'vitest';
 import { createActor } from 'xstate';

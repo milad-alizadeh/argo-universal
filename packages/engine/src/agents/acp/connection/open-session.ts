@@ -4,7 +4,7 @@ import type {
   NewSessionResponse,
   ResumeSessionRequest,
   SessionCapabilities,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type {
   AcpSessionOpening,
   AcpSessionLease,

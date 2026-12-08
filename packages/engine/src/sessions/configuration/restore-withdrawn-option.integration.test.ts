@@ -1,7 +1,7 @@
 import type {
   PromptRequest,
   SessionConfigOption,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { InitialConfigOption } from '@repo/contracts';
 import { session } from '@repo/db/schema';
 import { eq } from 'drizzle-orm';

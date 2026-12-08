@@ -38,4 +38,10 @@ export { useAgentEnvironmentChange } from './hooks/use-agent-changes';
 
 export { useRememberedAgent } from './hooks/use-remembered-agent';
 
-export { useUsageLimits, type UsageLimitsRead } from './hooks/use-usage-limits';
+export {
+  useUsageLimits,
+  type UsageAccount,
+  type UsageLimitsRead,
+} from './hooks/use-usage-limits';
+
+export { useAgentAccount } from './hooks/use-agent-account';

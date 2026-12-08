@@ -2,7 +2,7 @@ import type {
   AgentRequestMethod,
   AgentRequestParamsByMethod,
   ContentBlock,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 
 type Params = AgentRequestParamsByMethod[AgentRequestMethod];
 

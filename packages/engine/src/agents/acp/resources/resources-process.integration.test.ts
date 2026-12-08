@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import { scriptedAgentCommand } from '@repo/mocks/agent/scripted-agent-launch';
 import { isAlive } from '@repo/process';
 import { expect, it, onTestFinished, vi } from 'vitest';

@@ -1,6 +1,6 @@
-import { RequestError, type AgentApp } from '@agentclientprotocol/sdk';
+import { RequestError, type AgentApp } from '@agentclientprotocol/sdk/unstable';
 import type { Script } from './scripted-handlers.ts';
-import type { ScriptedScenario } from './scripted-scenario.ts';
+import type { ScriptedAccount, ScriptedScenario } from './scripted-scenario.ts';
 
 type AuthScript = Pick<Script, 'player' | 'scenario'>;
 
@@ -15,9 +15,28 @@ const serveAuthenticate = (
 
     if (scenario.authentication)
       scenario.authentication.credentials.signedIn = true;
+    signIn(scenario.account);
 
     return response;
   });
+};
+
+const signIn = (account: ScriptedAccount | undefined): void => {
+  if (account?.signsInAs) account.status = account.signsInAs;
+};
+
+const serveAccount = (app: AgentApp, { scenario }: AuthScript): AgentApp => {
+  const { account } = scenario;
+
+  if (!account) return app;
+
+  return app
+    .onRequest('auth/status', () => account.status)
+    .onRequest('logout', () => {
+      account.status = { state: 'unauthenticated' };
+
+      return {};
+    });
 };
 
 export const serveOtherMethods = (
@@ -27,7 +46,7 @@ export const serveOtherMethods = (
   const { player, scenario } = script;
   const mode = player.respond('session/set_mode');
 
-  return serveAuthenticate(app, script)
+  return serveAccount(serveAuthenticate(app, script), script)
     .onRequest('session/set_mode', (context) => mode(context, {}))
     .onRequest('session/prompt', (context) => {
       requireTurnAuthentication(scenario);

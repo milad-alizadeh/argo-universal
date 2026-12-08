@@ -2,7 +2,7 @@ import type {
   ClientRequestContext,
   RequestPermissionRequest,
   RequestPermissionResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { acpPermission } from '@repo/mocks/agent/permission-scenario';
 import { expect, it } from 'vitest';
 import { createScriptedAgentWire } from '#mocks/scripted-agent';

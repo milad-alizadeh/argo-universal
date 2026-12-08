@@ -1,7 +1,7 @@
 import type {
   NewSessionRequest,
   NewSessionResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import {
   createResourceOpening,

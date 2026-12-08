@@ -1,7 +1,7 @@
 import type {
   SessionConfigOption,
   StateUpdate,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { StopReason } from '@repo/contracts';
 import { readAcpUsage } from '../../agents';
 import { resolveAcpModelValue } from '../acp/acp-configuration';

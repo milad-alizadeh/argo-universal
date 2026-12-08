@@ -1,4 +1,4 @@
-import type { TerminalExitStatus } from '@agentclientprotocol/sdk';
+import type { TerminalExitStatus } from '@agentclientprotocol/sdk/unstable';
 import { Shell } from '@repo/contracts';
 import { runningShellStep } from '@repo/mocks/agent/shell-scenarios';
 import { expect, it } from 'vitest';

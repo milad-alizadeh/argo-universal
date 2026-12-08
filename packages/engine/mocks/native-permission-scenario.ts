@@ -1,4 +1,4 @@
-import type { TerminalOutputResponse } from '@agentclientprotocol/sdk';
+import type { TerminalOutputResponse } from '@agentclientprotocol/sdk/unstable';
 import type { OperationWaitClock } from '../src/operations';
 import type { startAcpEngine } from './acp-engine';
 import { recordingSource, writeHookPlugins } from './hook-plugins';

@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import { feedScenario } from '@repo/mocks/agent/feed-scenarios';
 import { expect, it, vi } from 'vitest';
 import { startEngineTestHost } from '#mocks/engine';

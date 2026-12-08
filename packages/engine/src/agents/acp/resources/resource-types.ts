@@ -9,9 +9,10 @@ import type {
   SessionId,
   SessionNotification,
   Stream,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { AgentLaunch, DeferredAgentLaunch } from '../..';
 import type { LaunchLoginTerminal } from '../..';
+import type { AgentAccounts } from '../../account/agent-accounts';
 import type { AuthChanges } from '../../auth/auth-changes';
 import type { ConnectionAuthentication } from '../../auth/authenticate';
 import type { UsageLimits, UsageLimitsStorage } from '../../usage-limits';
@@ -22,19 +23,11 @@ import type {
 import type { AsyncTaskUpdate } from '../connection/async-tasks';
 import type { TerminalRequests } from '../connection/terminal-requests';
 
-// ACP's `systemPrompt` on session/new, resume and load, which the SDK this Engine builds on does not type yet.
-export type AcpSystemPrompt = {
-  mode: 'append';
-  content: [{ type: 'text'; text: string }];
-};
-
-type WithSystemPrompt = { systemPrompt?: AcpSystemPrompt };
-
 export type AcpSessionOpening =
-  | { method: 'session/new'; params: NewSessionRequest & WithSystemPrompt }
+  | { method: 'session/new'; params: NewSessionRequest }
   | {
       method: 'session/resume';
-      params: ResumeSessionRequest & WithSystemPrompt;
+      params: ResumeSessionRequest;
     };
 
 export type AcpSessionDestination = {
@@ -128,7 +121,8 @@ export type AcpResources = {
     projectId: string,
   ) => Promise<ConnectionAuthentication> | undefined;
   authChanges: Pick<AuthChanges, 'watch'>;
-  usageLimits: Pick<UsageLimits, 'read' | 'watch'>;
+  accounts: Pick<AgentAccounts, 'read' | 'signOut' | 'watch'>;
+  usageLimits: Pick<UsageLimits, 'read' | 'watch' | 'owner'>;
   accountUsage: Pick<AccountUsageRefresh, 'refreshNow'>;
   // The Engine hands over how an Installed Agent's account is reached once its Installed Agents exist.
   provideAccountLaunch: (launchOf: AccountLaunch) => void;

@@ -1,7 +1,7 @@
 import type {
   CreateElicitationResponse,
   RequestPermissionResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { PendingElicitation, PendingPermission } from '@repo/contracts';
 import {
   type AcpSessionDestination,

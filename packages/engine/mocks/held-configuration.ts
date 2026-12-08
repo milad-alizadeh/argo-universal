@@ -2,7 +2,7 @@ import type {
   PromptRequest,
   SessionConfigOption,
   SetSessionConfigOptionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { acpConfiguration } from '@repo/mocks/agent/acp-configuration';
 import type { ScriptedScenario } from '@repo/mocks/agent/scripted-scenario';
 

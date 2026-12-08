@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import type { FeedSubscribeOutput, SessionUpdate } from '@repo/contracts';
 import { appFixtureAgentIds } from '@repo/mocks/agent/app-fixtures';
 import { describe, expect, it } from 'vitest';
@@ -6,7 +6,10 @@ import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 import { closeTestSession } from '#mocks/close-session';
 import { plain } from '#mocks/plain-feed';
-import { requireScriptedProcessAt } from '#mocks/scripted-agent';
+import {
+  requireScriptedProcessAt,
+  sessionProcessesOf,
+} from '#mocks/scripted-agent';
 
 const isIdleRow = (
   event: FeedSubscribeOutput,
@@ -140,7 +143,7 @@ describe.each(appFixtureAgentIds)('%s ACP lifecycle', (agentId) => {
       'owned-1',
       'owned-1',
     ]);
-    expect(host.agent.processes).toHaveLength(1);
+    expect(sessionProcessesOf(host.agent.processes)).toHaveLength(1);
   });
 });
 

@@ -34,7 +34,10 @@ import {
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { stoppedOverQueueSession } from './session-detail-view-stopped-queue.mocks';
 import { subagentsSession } from './session-detail-view-subagents.mocks';
-import { usageLimitsSession } from './session-detail-view-usage.mocks';
+import {
+  usageAccountSession,
+  usageLimitsSession,
+} from './session-detail-view-usage.mocks';
 import {
   emptySession,
   idleSession,
@@ -67,6 +70,23 @@ export const Running: Story = { args: { state: 'open', ...runningSession } };
 // The Agent reported a 5-hour window, a weekly window, and monthly spending.
 export const UsageLimits: Story = {
   args: { state: 'open', ...usageLimitsSession },
+};
+
+// The closed Usage control draws the same with or without an account, so these stories open its detail.
+const openUsage: Story['play'] = async ({ canvas, userEvent }) => {
+  await userEvent.click(canvas.getByRole('button', { name: 'Usage' }));
+};
+
+// The detail with no Agent account known: the limits alone.
+export const UsageDetail: Story = {
+  args: { state: 'open', ...usageLimitsSession },
+  play: openUsage,
+};
+
+// The detail names the Agent account the limits count against.
+export const UsageDetailWithAccount: Story = {
+  args: { state: 'open', ...usageAccountSession },
+  play: openUsage,
 };
 
 // The last Turn ended in an error: the Retry card above the Composer, which keeps its prompt.

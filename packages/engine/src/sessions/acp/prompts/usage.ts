@@ -2,7 +2,7 @@ import type {
   InitializeResponse,
   PromptResponse,
   UsageUpdate,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { ContextUsage, TurnUsage } from '@repo/contracts';
 import { reportsModelCallContext, promptUsageScope } from '../../../agents';
 

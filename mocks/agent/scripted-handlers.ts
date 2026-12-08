@@ -4,7 +4,7 @@ import type {
   SessionConfigOption,
   CancelNotification,
   NewSessionResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import {
   serveOtherMethods,
   requireScriptedAuthentication,

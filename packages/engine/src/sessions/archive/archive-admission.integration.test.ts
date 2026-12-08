@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import type {
   CloseSessionRequest,
   PromptRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { session } from '@repo/db/schema';
 import { sessionBranch } from '@repo/git';
 import { scriptedInitialization } from '@repo/mocks/agent/scripted-scenario';

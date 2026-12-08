@@ -1,4 +1,4 @@
-import type { SessionUpdate } from '@agentclientprotocol/sdk';
+import type { SessionUpdate } from '@agentclientprotocol/sdk/unstable';
 import { expect, it, onTestFinished } from 'vitest';
 import { createResourceOpening } from '#mocks/acp-resource';
 import { createScriptedAgentLauncher } from '#mocks/scripted-agent';

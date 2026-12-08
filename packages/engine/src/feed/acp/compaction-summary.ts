@@ -1,4 +1,4 @@
-import type { CompactionSummaryChunk } from '@agentclientprotocol/sdk';
+import type { CompactionSummaryChunk } from '@agentclientprotocol/sdk/unstable';
 import type { CompactionUpdate, ContentBlock } from '@repo/contracts';
 import type { AssembledContent } from './assembly';
 import {

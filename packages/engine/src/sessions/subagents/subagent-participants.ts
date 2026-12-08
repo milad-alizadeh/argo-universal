@@ -1,7 +1,7 @@
 import type { SessionMessage } from '@repo/contracts';
 import type { ChildFeed } from './child-feed';
 import type { SubagentRouting } from './routing-types';
-import type { AcpSessionMessage } from './subagent-actions';
+import { type AcpSessionMessage, participantOf } from './subagent-actions';
 
 export type MessageParticipants = SubagentRouting & {
   children: ReadonlyMap<string, ChildFeed>;
@@ -41,7 +41,7 @@ const resolveParticipant = (
   { update, previous }: MessageChange,
   key: Participant,
 ): string | undefined =>
-  suppliedParticipant(input, update[key]) ??
+  suppliedParticipant(input, participantOf(update, key)) ??
   previousParticipant(previous?._meta, key);
 
 export function messageMetadata(

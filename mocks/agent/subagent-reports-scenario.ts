@@ -1,4 +1,4 @@
-import type { ContentBlock } from '@agentclientprotocol/sdk';
+import type { ContentBlock } from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedScenario, ScriptedStep } from './scripted-scenario.ts';
 
 const parent = 'reports-parent';

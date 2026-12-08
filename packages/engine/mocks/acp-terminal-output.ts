@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedScenario } from '@repo/mocks/agent/scripted-scenario';
 
 export const terminalId = 'exec-terminal';

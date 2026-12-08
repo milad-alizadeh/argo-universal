@@ -2,7 +2,7 @@ import type {
   AuthMethod,
   AuthMethodTerminal,
   InitializeResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { AgentAuthState } from '@repo/contracts';
 import { createRejectionCounter } from '@repo/machine-log';
 

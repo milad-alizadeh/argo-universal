@@ -1,4 +1,4 @@
-import type { NewSessionRequest } from '@agentclientprotocol/sdk';
+import type { NewSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import { onTestFinished } from 'vitest';
 import { agentEnvironment } from '../src/agents';
 import { startAcpEngine } from './acp-engine';

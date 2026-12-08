@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type {
   ContentBlock as AcpContentBlock,
   ToolCallContent as AcpToolCallContent,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { OutputBlob } from './tool-output';
 
 type AcpImage = Extract<AcpContentBlock, { type: 'image' }>;

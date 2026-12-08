@@ -3,6 +3,7 @@ import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import type { z } from 'zod';
 import type { NativeStartRequest, SessionOperationCall } from '../sessions';
 import { createAgentAccessOperations } from './agent-access';
+import { createAgentAccountOperations } from './agent-account';
 import { createAgentUsageOperations } from './agent-usage';
 import { createAppOperations } from './app';
 import { createChartOperations } from './chart';
@@ -82,6 +83,7 @@ export function createImplementations(
 ): OperationImplementations {
   return {
     ...createAgentAccessOperations(deps),
+    ...createAgentAccountOperations(deps),
     ...createAgentUsageOperations(deps),
     ...createAppOperations(deps),
     'server.listPaired': () => relay.list(),

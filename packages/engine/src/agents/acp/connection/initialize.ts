@@ -2,7 +2,7 @@ import type {
   ClientCapabilities,
   ClientContext,
   InitializeResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { advertiseAsyncTasks } from './async-tasks';
 import type { createAcpResponseReaders } from './response-readers';
 

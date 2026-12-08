@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';
 import { expect } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';

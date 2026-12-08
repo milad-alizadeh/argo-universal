@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import type { NewSessionRequest } from '@agentclientprotocol/sdk';
+import type { NewSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import { session } from '@repo/db/schema';
 import { resolveExecutable } from '@repo/executables';
 import { sessionBranch } from '@repo/git';

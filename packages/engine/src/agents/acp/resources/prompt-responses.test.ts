@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import { heldPrompt } from '@repo/mocks/agent/cancellable-scenarios';
 import { scenarios } from '@repo/mocks/agent/scenarios';
 import { responseSequence } from '@repo/mocks/agent/scripted-responses';

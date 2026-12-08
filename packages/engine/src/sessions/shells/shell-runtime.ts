@@ -1,7 +1,7 @@
 import type {
   CreateTerminalRequest,
   CreateTerminalResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { ShellRecord } from '@repo/contracts';
 import type {
   AcpSessionDestination,

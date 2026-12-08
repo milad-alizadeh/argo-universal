@@ -18,6 +18,8 @@ export type AgentUsageLimit = z.infer<typeof AgentUsageLimit>;
 export const AgentUsage = z.strictObject({
   agent: z.string().min(1),
   name: z.string(),
+  // The label of the Agent account these were read under, such as "Claude Max".
+  account: z.string().optional(),
   observedAt: UsageLimit.shape.observedAt.optional(),
   reported: z.boolean(),
   limits: z.array(AgentUsageLimit),

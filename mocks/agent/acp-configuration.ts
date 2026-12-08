@@ -1,7 +1,7 @@
 import type {
   SessionConfigOption,
   SessionUpdate,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedStep } from './scripted-scenario.ts';
 
 export const acpConfiguration: SessionConfigOption[] = [

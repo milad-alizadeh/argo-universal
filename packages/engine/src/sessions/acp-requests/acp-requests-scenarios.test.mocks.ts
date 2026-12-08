@@ -1,4 +1,4 @@
-import type { CreateElicitationResponse } from '@agentclientprotocol/sdk';
+import type { CreateElicitationResponse } from '@agentclientprotocol/sdk/unstable';
 import type { FeedRowOutput, Notice } from '@repo/contracts';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 import {

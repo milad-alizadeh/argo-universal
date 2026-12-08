@@ -1,4 +1,4 @@
-import { RequestError } from '@agentclientprotocol/sdk';
+import { RequestError } from '@agentclientprotocol/sdk/unstable';
 import { runQuestion } from './scripted-questions.ts';
 import { runTerminal } from './scripted-terminal.ts';
 import type { ScriptedStep, ScriptedTurn } from './scripted-types.ts';

@@ -13,7 +13,12 @@ export interface ComposerStatusProps {
   subagents?: ComposerWork;
   shells?: ComposerWork;
   // `onOpen` runs each time the Usage detail opens, to ask for a fresh reading.
-  usage?: { limits: UsageLimit[]; onOpen?: () => void };
+  usage?: {
+    limits: UsageLimit[];
+    onOpen?: () => void;
+    // The Agent account the limits count against, and its page.
+    account?: { line: string; onManage: () => void };
+  };
   context?: ComposerContext;
 }
 

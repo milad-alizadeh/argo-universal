@@ -1,4 +1,4 @@
-import type { SessionConfigOption } from '@agentclientprotocol/sdk';
+import type { SessionConfigOption } from '@agentclientprotocol/sdk/unstable';
 import { acpConfiguration } from '@repo/mocks/agent/acp-configuration';
 import type { fixtureAgents } from '@repo/mocks/agent/app-fixtures';
 import type { startAcpEngine } from '#mocks/acp-engine';

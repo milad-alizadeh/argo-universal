@@ -312,6 +312,10 @@ _Avoid_: Agent type, subagent type
 A named run of agents in phases that a Session's Agent starts in the background, as Claude Code's dynamic workflows do. Its agents are not Sessions and have no Feed; the Agents list shows the Workflow as a parent row, its phases as the step bar and its agents nested under it, and each agent counts as one of the Session's Agents. The Server stores each Workflow with its Session and loses one still running when a new Agent connection opens.
 _Avoid_: Background task (that is a Shell), job, pipeline
 
+**Agent account**:
+The account an Installed Agent is signed in to on one Server, as the Agent reports it over ACP: a label such as "Claude Max", and the email or organization when it gives them. Each Server has its own. It is not an **Account**, which is a Plugin sign-in. See ADR-0079.
+_Avoid_: Account (alone, in docs and messages; the Agent page's section title may read Account), login, subscription, profile
+
 **Usage limit**:
 One limit on the plan an Agent is signed in with, such as Claude's 5-hour or weekly window, read from what the Agent reports. Each says how much is used, when it resets and whether it is exhausted; a number the Agent did not report is unknown, never zero. Usage limits belong to the account the Agent is signed in to on the Server's Device, so the Server keeps one set for each Agent, and every Project and Session reads the same one. The shape follows Copilot's quota observations.
 _Avoid_: Quota, rate limit, plan limit, subscription usage
