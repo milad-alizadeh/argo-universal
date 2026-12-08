@@ -20,6 +20,7 @@ import {
   createSandbox,
   launchAgain,
   launchApp,
+  mcpInitialize,
   onlyEnvironment,
   resources,
   type RunningApp,
@@ -116,6 +117,26 @@ describe('the built bundle', () => {
       [FuseV1Options.EnableNodeCliInspectArguments]: FuseState.DISABLE,
       [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: FuseState.ENABLE,
       [FuseV1Options.OnlyLoadAppFromAsar]: FuseState.ENABLE,
+    });
+  });
+});
+
+describe('the CLI it carries', () => {
+  let sandbox: Sandbox;
+
+  beforeEach(async () => {
+    sandbox = await createSandbox();
+  });
+
+  afterEach(() => sandbox.remove());
+
+  // An Agent's Argo MCP server, run outside the repository with none of its node_modules to fall back on.
+  it('answers an MCP initialize', async () => {
+    const answer = await mcpInitialize(sandbox);
+
+    expect(answer).toMatchObject({
+      id: 1,
+      result: { serverInfo: { name: 'argo' } },
     });
   });
 });

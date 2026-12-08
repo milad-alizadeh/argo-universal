@@ -214,6 +214,65 @@ export async function launchAgain(
   }
 }
 
+const initialize = {
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'initialize',
+  params: {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'argo-app-smoke', version: '1' },
+  },
+};
+
+/*
+ * Starts `argo mcp` from the app's CLI as an Agent does and sends it an MCP initialize. Answers its first reply,
+ * or rejects with what it wrote to stderr when it exits first.
+ */
+export async function mcpInitialize(sandbox: Sandbox): Promise<unknown> {
+  const child = spawn(
+    process.execPath,
+    [path.join(resources, 'cli/bin/argo.mjs'), 'mcp'],
+    {
+      cwd: path.dirname(sandbox.home),
+      env: onlyEnvironment(sandbox),
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  );
+  const { stdin, stdout, stderr } = child;
+  let output = '';
+  stderr.on('data', (chunk: Buffer): void => {
+    output += chunk.toString();
+  });
+  // The lines naming an error: tsx prints a whole minified bundle above the one it throws.
+  const errors = (): string =>
+    output
+      .split('\n')
+      .filter((line) => /Error/.test(line) && line.length < 500)
+      .join('\n');
+
+  try {
+    return await new Promise((resolve, reject): void => {
+      const late = setTimeout(
+        () => reject(new Error(`argo mcp did not answer in time\n${errors()}`)),
+        launchLimitMs,
+      );
+
+      createInterface({ input: stdout }).once('line', (line): void => {
+        clearTimeout(late);
+        resolve(JSON.parse(line));
+      });
+      child.once('exit', (code): void => {
+        clearTimeout(late);
+        reject(new Error(`argo mcp exited (code ${code})\n${errors()}`));
+      });
+      stdin.write(`${JSON.stringify(initialize)}\n`);
+    });
+  } finally {
+    await quitProcess(child);
+  }
+}
+
 export const commandOf = (pid: number): string =>
   execFileSync('/bin/ps', ['-o', 'command=', '-p', String(pid)], {
     encoding: 'utf8',

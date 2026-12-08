@@ -97,6 +97,16 @@ function addRuntime(runtime: string): void {
     ],
     runtime,
   );
+
+  /*
+   * A development dependency, so the production install links it nowhere. Linked at the root, every package's
+   * `extends` finds it by walking up; without it tsx stops the CLI before it starts.
+   */
+  mkdirSync(path.join(runtime, 'node_modules/@repo'), { recursive: true });
+  symlinkSync(
+    '../../tooling/typescript',
+    path.join(runtime, 'node_modules/@repo/typescript'),
+  );
 }
 
 // What desktop's main process finds beside its app path: `cli` and `universal-app/dist`.
