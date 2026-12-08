@@ -306,6 +306,5 @@ export class OperationRunner {
 
 const getSession = 'session.get';
 
-
 const hasServer = (params: Json): boolean =>
   params !== null && typeof params === 'object' && 'server' in params;
