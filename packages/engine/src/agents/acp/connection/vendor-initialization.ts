@@ -28,3 +28,14 @@ function withImagePrompts(
     },
   };
 }
+
+/*
+ * Grok advertises no ACP systemPrompt and cuts MCP server instructions off after about 2,000 characters,
+ * but appends `_meta.rules` on session/new to its system prompt and keeps it across session/resume and session/load.
+ * ~/.grok/docs/user-guide/15-agent-mode.md, "Session _meta options"
+ */
+export function takesSessionRules(
+  launch: Pick<AgentLaunch, 'registryId'>,
+): boolean {
+  return launch.registryId === 'grok-build';
+}
