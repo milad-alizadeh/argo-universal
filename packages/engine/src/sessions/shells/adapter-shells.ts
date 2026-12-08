@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import type { AcpSessionDestination } from '../../agents';
+import type { AcpSessionDestination, AsyncTaskUpdate } from '../../agents';
 import { AdapterShell } from './adapter-shell';
+import { AsyncTaskCommands } from './async-task-commands';
 import type { ShellCaptureInput } from './shell-capture';
 
 type Notification = Parameters<AcpSessionDestination['update']>[0];
@@ -67,12 +68,51 @@ type Input = Omit<
   cwd: () => string;
 };
 
-// Shells of an Agent that runs its own terminals and reports them in Tool call metadata, as claude-agent-acp does. It owns no process, so a Shell here cannot be stopped from Argo.
+// Asks the Agent to stop one of its async tasks.
+export type StopTask = (taskId: string) => Promise<void>;
+
+// Shells of an Agent that runs its own terminals and reports them in Tool call metadata, as claude-agent-acp does. It owns no process, so a Shell here is stopped only through the Agent's async task.
 export class AdapterShells {
   private readonly shells = new Map<string, AdapterShell>();
   // Foreground commands still in their Tool call, which Claude Code may yet move to the background.
   private readonly foreground = new Map<string, Command>();
+  private readonly tasks = new AsyncTaskCommands(
+    (id) => this.shells.get(id)?.report(),
+    (id) => this.endWithTask(id),
+  );
+  private stopTask?: StopTask;
   public constructor(private readonly input: Input) {}
+  public configure(stopTask: StopTask | undefined): void {
+    this.stopTask = stopTask;
+  }
+  public observeTask(update: AsyncTaskUpdate): void {
+    this.tasks.observe(update);
+  }
+  public canStop(id: string): boolean {
+    return Boolean(
+      this.stopTask &&
+      this.shells.get(id)?.running &&
+      this.tasks.runningFor(id)?.canStop,
+    );
+  }
+  public async stop(id: string): Promise<void> {
+    const task = this.tasks.runningFor(id);
+
+    if (task) await this.stopTask?.(task.taskId);
+  }
+  /*
+   * A task's end is read off the connection ahead of Tool updates sent before it, so those are let
+   * through first: the Shell then exists and follows its output.
+   */
+  private endWithTask(id: string): void {
+    setImmediate(() => this.endShell(id));
+  }
+  private endShell(id: string): void {
+    void this.shells
+      .get(id)
+      ?.end(this.tasks.endingOf(id))
+      .catch(this.input.failed);
+  }
   // Whether the notification was only this Shell's end, which nothing else needs: it can come long after its Turn settled.
   public observe({ update }: Notification): boolean {
     const read = ToolUpdate.safeParse(update);
@@ -132,7 +172,9 @@ export class AdapterShells {
 
     if (!shell || !reportsEnd(update)) return false;
 
-    void shell.end().catch(this.input.failed);
+    // An exit reported while the command's task runs is only its launch.
+    if (!this.tasks.runningFor(update.toolCallId))
+      this.endShell(update.toolCallId);
 
     return !update.status;
   }

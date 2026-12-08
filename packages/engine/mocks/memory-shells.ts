@@ -4,6 +4,7 @@ import type { SessionNotification } from '@agentclientprotocol/sdk';
 import type { ShellRecord } from '@repo/contracts';
 import { onTestFinished } from 'vitest';
 import { createActor } from 'xstate';
+import type { AsyncTaskUpdate } from '../src/agents';
 import { createShells, type SessionData, type Shells } from '../src/sessions';
 import { writerMachine, type WriterActorRef } from '../src/storage';
 import { resourceLaunch } from './acp-resource';
@@ -60,12 +61,16 @@ export type MemoryShells = {
   claim: (terminalId: string, toolCallId: string) => void;
   // A notification from the Agent, as its Session receives it.
   notify: (notification: SessionNotification) => void;
+  // An async task update from the Agent, and the tasks the Shells asked it to stop.
+  report: (update: AsyncTaskUpdate) => void;
+  stoppedTasks: string[];
 };
 
 const newObservations = (): ShellObservations => ({
   commands: [],
   changes: [],
   forwarded: [],
+  stoppedTasks: [],
 });
 
 export const openMemoryShells = (): MemoryShells => {
@@ -79,7 +84,9 @@ export const openMemoryShells = (): MemoryShells => {
     observations,
   );
 
-  shells.configure(session, resourceLaunch);
+  shells.configure(session, resourceLaunch, async (taskId) => {
+    observations.stoppedTasks.push(taskId);
+  });
 
   return memoryShells(database, shells, observations);
 };
@@ -98,6 +105,7 @@ const memoryShells = (
     terminal: agentSide(destination),
     claim: claimTerminal(destination),
     notify: notifyAgent(destination),
+    report: (update): void => destination.asyncTask?.(update),
   };
 };
 
@@ -105,6 +113,7 @@ type ShellObservations = {
   commands: MemoryShellCommand[];
   changes: ShellRecord[];
   forwarded: SessionNotification[];
+  stoppedTasks: string[];
 };
 
 const fixtureShells = (

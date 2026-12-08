@@ -1,12 +1,16 @@
-import type { AnyMessage, ClientCapabilities } from '@agentclientprotocol/sdk';
+import type {
+  AnyMessage,
+  ClientCapabilities,
+  ClientContext,
+} from '@agentclientprotocol/sdk';
 import { z } from 'zod';
 import type { RejectionReporter } from './schema-reader';
 
 /*
  * ADR-0016's fourth recorded exception: claude-agent-acp sends JetBrains AIR async task updates to
  * clients that advertise `asyncTasks`, and they are how a background workflow reports itself. The SDK
- * reads none of them, so this reader takes them off the input stream: a workflow's reach its Session,
- * other task types are dropped, and a malformed one is reported and counted.
+ * reads none of them, so this reader takes them off the input stream: each reaches its Session, and a
+ * malformed one is reported and counted.
  * Delete this once ACP carries background tasks.
  */
 const airAsyncTasks = { version: 1, capabilities: ['asyncTasks'] };
@@ -17,6 +21,28 @@ export const advertiseAsyncTasks = (
   ...capabilities,
   _meta: { ...capabilities._meta, jetbrains: { air: airAsyncTasks } },
 });
+
+const Stopped = z.object({ stopped: z.literal(true) });
+
+// Asks the Agent to stop one async task; it reports the task's end as any other.
+export const stopAsyncTask = async (
+  lease: { agent: ClientContext; sessionId: string },
+  asyncTaskId: string,
+): Promise<void> => {
+  const response = await lease.agent.request<unknown>(
+    '_session/async_task/stop',
+    { sessionId: lease.sessionId, asyncTaskId },
+  );
+
+  if (!Stopped.safeParse(response).success)
+    throw new Error('The Agent did not stop the task');
+};
+
+// A task in one of these states has not ended; any other state the Agent reports ends it.
+const ongoingStates = new Set(['pending', 'running', 'paused']);
+
+export const asyncTaskEnded = (state: string): boolean =>
+  !ongoingStates.has(state);
 
 const sessionUpdateMethod = 'session/update';
 
@@ -33,6 +59,7 @@ const Spawned = z.object({
   taskType: z.string(),
   description: z.string().nullish(),
   toolCallId: z.string().nullish(),
+  canStop: z.boolean().nullish(),
 });
 
 const Progress = z.object({
@@ -40,6 +67,7 @@ const Progress = z.object({
   asyncTaskId: z.string().min(1),
   description: z.string().nullish(),
   lastToolName: z.string().nullish(),
+  toolCallId: z.string().nullish(),
   usage: z.object({ totalTokens: z.number() }).nullish(),
 });
 
@@ -48,6 +76,7 @@ const StateUpdated = z.object({
   asyncTaskId: z.string().min(1),
   state: z.string(),
   outputFilePath: z.string().nullish(),
+  toolCallId: z.string().nullish(),
 });
 
 const AsyncTaskUpdate = z.discriminatedUnion('sessionUpdate', [
