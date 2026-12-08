@@ -16,10 +16,10 @@ import type { PluginNetwork } from './plugin-fetch';
 // The Plugin a Prompt is sent as; the Feed names it by `title`.
 export type PluginPromptSender = { pluginId: string; title: string };
 
-// The Plugin is named so a refusal the person must act on can say whose archive waits.
+// Archives a Session for a Plugin; a refusal the person can fix names the Plugin in the Feed.
 export type ArchiveSession = (
   sessionId: string,
-  sender: PluginPromptSender,
+  plugin: PluginPromptSender,
 ) => Promise<void>;
 
 export type PromptSession = (

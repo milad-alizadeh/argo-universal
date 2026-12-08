@@ -20,7 +20,7 @@ export type Offers = (offered: Offered) => AutomationState;
  * One of the Plugin's own automations on a Session's attached pull requests (ADR-0055). What it keeps, what it reads
  * from GitHub and when it acts stay inside; a caller only offers it, sets it, runs it on the Watch and forgets it.
  */
-type Automation = {
+export type Automation = {
   // How the menu offers it on these Sessions' pull requests, read once for them all.
   offers: (sessionIds: readonly string[]) => Promise<Offers>;
   // A person's choice for one attached pull request. Turning on what is on changes nothing; a read it needs that fails refuses.
@@ -40,9 +40,4 @@ export type AutoFix = Automation & {
   }) => Promise<boolean>;
 };
 
-// Auto-archive turns itself on for a pull request the Session opened, once discovery attaches it (ADR-0055).
-export type AutoArchive = Automation & {
-  enableOpened: (link: PullLink) => Promise<void>;
-};
-
-export type Automations = { fix: AutoFix; archive: AutoArchive };
+export type Automations = { fix: AutoFix; archive: Automation };

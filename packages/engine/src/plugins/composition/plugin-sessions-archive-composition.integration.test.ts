@@ -1,5 +1,3 @@
-import { rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import { expect, it } from 'vitest';
 import { emptySessionInput } from '#mocks/acp-engine';
@@ -111,48 +109,4 @@ it('refuses, and does not queue, an archive while a Turn runs', async () => {
   await new Promise((done) => setTimeout(done, 200));
 
   expect(archivedAt(host, created.sessionId)).toBeNull();
-}, 20_000);
-
-// The Notices that say an archive could not happen; a Turn's own end Notice is not one.
-const archiveNotices = async (
-  host: Awaited<ReturnType<typeof startWith>>,
-  sessionId: string,
-): Promise<unknown[]> =>
-  (await host.caller.feed.page({ sessionId, direction: 'tail' })).rows.filter(
-    (row) =>
-      row.sessionUpdate === 'notice' &&
-      row.title === 'Session could not be archived',
-  );
-
-it('refuses while the Checkout has uncommitted files and says so in one Feed Notice, however often the Plugin asks', async () => {
-  const host = await startWith(canArchive);
-  const created = await promptedArchiveSession(host);
-  const unsaved = join(created.path, 'unsaved.txt');
-
-  await writeFile(unsaved, 'work in progress');
-
-  await expect(archiveFor(host, created.sessionId)).rejects.toThrow(
-    /uncommitted files/,
-  );
-  await expect(archiveFor(host, created.sessionId)).rejects.toThrow(
-    /uncommitted files/,
-  );
-
-  expect(archivedAt(host, created.sessionId)).toBeNull();
-  await expect
-    .poll(() => archiveNotices(host, created.sessionId))
-    .toEqual([
-      expect.objectContaining({
-        severity: 'warning',
-        title: 'Session could not be archived',
-        description:
-          'Fixture Plugin could not archive this Session because its Checkout has uncommitted files. Commit or discard them, and Fixture Plugin archives it on its next check.',
-      }),
-    ]);
-
-  await rm(unsaved);
-  await expect(archiveFor(host, created.sessionId)).resolves.toEqual({
-    result: { archived: created.sessionId },
-  });
-  expect(await archiveNotices(host, created.sessionId)).toHaveLength(1);
 }, 20_000);

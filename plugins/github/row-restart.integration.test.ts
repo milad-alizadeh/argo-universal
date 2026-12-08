@@ -1,7 +1,7 @@
 import type { SessionRowItem } from '@argo/plugin-kit';
 import { expect, it } from 'vitest';
 import { pullOf } from './github-fixture';
-import { attach, attributedRowItemsOf } from './journey-calls-fixture';
+import { attachAsPerson, attributedRowItemsOf } from './journey-calls-fixture';
 import { journey, restart, type Journey } from './journey-fixture';
 import { openChanges, stallGitHub } from './journey-watch-fixture';
 
@@ -30,7 +30,7 @@ it(
     const run = await journey();
 
     run.github.pulls.set(...pullOf(repository, 7, { title: 'Slow one' }));
-    await attach(run, '#7');
+    await attachAsPerson(run, '#7');
     await restart(run);
 
     const answer = await stallGitHub(run);

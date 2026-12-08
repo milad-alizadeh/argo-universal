@@ -47,7 +47,7 @@ function registerAttach(argo: Argo, scope: Scope): void {
       // A person attaching is asking for it, so only an Agent's run is held back by an earlier detach.
       {
         reference: params.reference,
-        again: params.again === true || caller.person === true,
+        by: params.again === true || caller.person === true ? 'again' : 'own',
       },
       await sessionCaller(argo, params, caller),
     ),

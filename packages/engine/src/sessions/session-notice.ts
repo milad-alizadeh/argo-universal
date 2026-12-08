@@ -1,6 +1,4 @@
 import type { FeedUpdate } from '@repo/contracts';
-import { feedRow } from '@repo/db/schema';
-import { and, eq } from 'drizzle-orm';
 import { queuedNoticeJob, readQueuedFeed } from '../feed';
 import { AtomicWriterJob, type WriterJob } from '../storage';
 import type { SessionHandlerSources } from './session-sources';
@@ -10,16 +8,13 @@ export type NoticeSources = Pick<
   'database' | 'findFeed' | 'findWriter' | 'readSession' | 'open'
 >;
 
-type Notice = Extract<FeedUpdate, { sessionUpdate: 'notice' }>;
-
 type NoticeWrite = {
   sessionId: string;
-  notice: Notice;
-  // Committed with the notice, when the notice records a change of its own.
+  notice: Extract<FeedUpdate, { sessionUpdate: 'notice' }>;
   advance?: WriterJob;
 };
 
-// A Feed Notice through the Session's open Feed, or straight into its stored rows while it is closed.
+// Writes a settled Notice into a Session's Feed outside any Turn, whether the Session is open or closed.
 export async function writeSessionNotice(
   sources: NoticeSources,
   { sessionId, notice, advance }: NoticeWrite,
@@ -32,7 +27,7 @@ export async function writeSessionNotice(
       type: 'feed.change',
       turnId: null,
       change: { type: 'upsert', update: notice },
-      commitWith: advance,
+      ...(advance && { commitWith: advance }),
       committed,
     });
 
@@ -50,18 +45,6 @@ export async function writeSessionNotice(
   });
 
   await sources.open.write(
-    new AtomicWriterJob(advance ? [feedWrite, advance] : [feedWrite]),
+    advance ? new AtomicWriterJob([feedWrite, advance]) : feedWrite,
   );
 }
-
-// Whether the Session's Feed already holds this row, so a notice said once is not said again.
-export const hasFeedRow = (
-  database: NoticeSources['database'],
-  sessionId: string,
-  id: string,
-): boolean =>
-  database
-    .select({ id: feedRow.id })
-    .from(feedRow)
-    .where(and(eq(feedRow.sessionId, sessionId), eq(feedRow.id, id)))
-    .get() !== undefined;

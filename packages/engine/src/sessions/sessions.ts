@@ -11,7 +11,7 @@ import { TRPCError } from '@trpc/server';
 import { readProjectCheckoutChoice } from '../projects';
 import {
   archiveSessionFromPlugin,
-  type ArchivingPlugin,
+  type PluginArchive,
 } from './archive/plugin-archive';
 import { SessionArchives } from './archive/session-archives';
 import { ConversationSessionWork } from './conversation-session-work';
@@ -212,10 +212,9 @@ export class Sessions {
   }
   // A Plugin's archive: the App's, refused while the Checkout has uncommitted files (ADR-0055).
   public archiveFromPlugin(
-    sessionId: string,
-    plugin: ArchivingPlugin,
+    request: PluginArchive,
   ): ReturnType<typeof archiveSessionFromPlugin> {
-    return archiveSessionFromPlugin(this.sources, sessionId, plugin);
+    return archiveSessionFromPlugin(this.sources, request);
   }
   public requireClearTarget(sessionId: string): void {
     requireWritableSession(this.sources.readSession(sessionId));

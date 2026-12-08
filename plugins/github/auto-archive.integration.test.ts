@@ -13,86 +13,60 @@ import {
   setTurn,
   setUncommitted,
 } from './journey-archive-fixture';
-import { detach, discover } from './journey-calls-fixture';
+import { attachAsPerson, detach, discover } from './journey-calls-fixture';
 import { journey, restart, sessionId } from './journey-fixture';
-import { changePull, attached as attachedAll } from './journey-watch-fixture';
-
-// The Session opened pull request 12 from its branch, and discovery, Argo's at Turn end or the Agent's, attached it.
-async function discovered(
-  change?: Parameters<typeof changePull>[2],
-): Promise<Awaited<ReturnType<typeof journey>>> {
-  const run = await journey();
-
-  if (change) changePull(run, 12, change);
-  expect(await discover(run)).toMatchObject({ result: 'found' });
-
-  return run;
-}
+import { attached as attachedAll } from './journey-watch-fixture';
 
 it(
-  'turns itself on for a pull request the Session opened, so the Session archives once it merges',
+  'is on for a pull request the Session attached itself, and archives the Session once it is merged',
   async () => {
-    const run = await discovered();
+    const run = await attached();
 
     expect(await archiveOffer(run)).toEqual({ on: true, available: true });
 
-    await watch(run);
-    expect(archivedSessions(run)).toEqual([]);
-
     end(run, 12, 'merged');
     await watch(run);
+
     expect(archivedSessions(run)).toEqual([sessionId]);
   },
   slow,
 );
 
 it(
-  'stays off for a pull request someone else opened on the branch',
+  "is on for a pull request discovery finds on the Session's branch",
   async () => {
-    const run = await discovered({ user: { login: 'someone-else' } });
+    const run = await journey();
 
-    expect(await archiveOffer(run)).toEqual({ on: false, available: true });
-  },
-  slow,
-);
-
-it(
-  'stays off for a pull request already Merged when it is found, so the Session is not archived at once',
-  async () => {
-    const run = await discovered({ state: 'closed', merged: true });
-
-    expect(await archiveOffer(run)).toEqual({ on: false, available: true });
-    await watch(run);
-    expect(archivedSessions(run)).toEqual([]);
-  },
-  slow,
-);
-
-it(
-  'keeps the person turning it off when discovery runs again',
-  async () => {
-    const run = await discovered();
-
-    await tapArchive(run, false);
     await discover(run);
-    expect(await archiveOffer(run)).toEqual({ on: false, available: true });
 
+    expect(await archiveOffer(run)).toEqual({ on: true, available: true });
+  },
+  slow,
+);
+
+it(
+  'stays off for a pull request a person attached',
+  async () => {
+    const run = await journey();
+
+    await attachAsPerson(run, reference);
     end(run, 12, 'merged');
     await watch(run);
+
     expect(archivedSessions(run)).toEqual([]);
+    expect(await archiveOffer(run)).toEqual({ on: false, available: true });
   },
   slow,
 );
 
 it(
-  'is off for a pull request attached by its reference, and archives nothing when it merges',
+  'keeps it off once turned off, when discovery finds the pull request again',
   async () => {
     const run = await attached();
 
-    end(run, 12, 'merged');
-    await watch(run);
+    await tapArchive(run, false);
+    await discover(run);
 
-    expect(archivedSessions(run)).toEqual([]);
     expect(await archiveOffer(run)).toEqual({ on: false, available: true });
   },
   slow,

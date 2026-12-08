@@ -20,10 +20,10 @@ export class SessionActs {
     this.withdrawer = acts.withdraw;
   }
 
-  public readonly archive: ArchiveSession = async (sessionId, sender) => {
+  public readonly archive: ArchiveSession = async (sessionId, plugin) => {
     if (!this.archiver) throw new Error('Archiving Sessions is not available');
 
-    await this.archiver(sessionId, sender);
+    await this.archiver(sessionId, plugin);
   };
 
   public readonly prompt: PromptSession = (sessionId, text, sender) => {

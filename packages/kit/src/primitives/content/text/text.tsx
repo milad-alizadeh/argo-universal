@@ -189,10 +189,21 @@ function Text(options: TextProps): ReactElement {
   );
 }
 
-export function ClockText(
-  props: Omit<TextProps, 'className' | 'style'>,
-): ReactElement {
-  return <Text {...props} className="min-w-12 text-center tabular-nums" />;
+export function ClockText({
+  align = 'center',
+  ...props
+}: Omit<TextProps, 'className' | 'style'> & {
+  align?: 'start' | 'center';
+}): ReactElement {
+  return (
+    <Text
+      {...props}
+      className={cn(
+        'min-w-12 tabular-nums',
+        align === 'start' ? 'text-left' : 'text-center',
+      )}
+    />
+  );
 }
 
 export { SecondaryTextClassContext, Text, TextClassContext };

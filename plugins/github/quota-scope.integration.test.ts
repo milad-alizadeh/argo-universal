@@ -5,7 +5,7 @@ import { set } from './auto-merge-fixture';
 import { archivedSessions } from './journey-archive-fixture';
 import { caller, rowSlot, type Journey } from './journey-fixture';
 import {
-  attached,
+  attachedByPerson,
   changePull,
   openChanges,
   refreshed,
@@ -29,7 +29,7 @@ const pullCalls = (run: Journey, number: number): string[] =>
 it(
   'asks GitHub nothing for a Session row however long it stays drawn',
   async () => {
-    const run = await attached(12);
+    const run = await attachedByPerson(12);
     const row = openChanges(run, caller, rowSlot);
 
     expect(await row.next()).toMatchObject([{ change: { stage: 'open' } }]);
@@ -55,7 +55,7 @@ it(
 it(
   'reads an open pull request’s auto-merge without GraphQL',
   async () => {
-    const run = await attached(12);
+    const run = await attachedByPerson(12);
     const changes = openChanges(run);
 
     await changes.next();
@@ -75,7 +75,7 @@ it(
 it(
   'reads only the pull request with Auto-fix on when the Watch runs',
   async () => {
-    const run = await attached(12, 13);
+    const run = await attachedByPerson(12, 13);
 
     await set(run, { kind: 'fix', on: true });
 
@@ -94,7 +94,7 @@ it(
 it(
   'leaves a Session unarchived when another pull request it kept as Closed was reopened on GitHub',
   async () => {
-    const run = await attached(12, 13);
+    const run = await attachedByPerson(12, 13);
 
     end(run, 13, 'closed');
     await refreshed(run);
