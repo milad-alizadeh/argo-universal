@@ -1,16 +1,17 @@
 import type {
+  ArchiveSession,
   PromptSession,
   WithdrawPrompt,
 } from './services/plugin-service-options';
 
 // What a Plugin's `argo.sessions` acts reach. Sessions are built after the Plugin runtime, so the Engine attaches them later (ADR-0055).
 export class SessionActs {
-  private archiver: ((sessionId: string) => Promise<void>) | null = null;
+  private archiver: ArchiveSession | null = null;
   private prompter: PromptSession | null = null;
   private withdrawer: WithdrawPrompt | null = null;
 
   public attach(acts: {
-    archive: (sessionId: string) => Promise<void>;
+    archive: ArchiveSession;
     prompt: PromptSession;
     withdraw: WithdrawPrompt;
   }): void {
@@ -19,10 +20,10 @@ export class SessionActs {
     this.withdrawer = acts.withdraw;
   }
 
-  public readonly archive = async (sessionId: string): Promise<void> => {
+  public readonly archive: ArchiveSession = async (sessionId, sender) => {
     if (!this.archiver) throw new Error('Archiving Sessions is not available');
 
-    await this.archiver(sessionId);
+    await this.archiver(sessionId, sender);
   };
 
   public readonly prompt: PromptSession = (sessionId, text, sender) => {
