@@ -18,17 +18,14 @@ export interface RequestedConversationFacts {
 
 export type RequestedConversationStep = 'none' | 'wait' | 'press' | 'drop';
 
-const dropped = ({
-  focused,
-  expired,
-  slot,
-}: RequestedConversationFacts): boolean =>
-  !focused || expired || slot?.kind === 'elsewhere';
+const dropped = ({ focused, expired }: RequestedConversationFacts): boolean =>
+  !focused || expired;
 
 /*
  * What New Session does with a request to start a Conversation: press its own voice button once it is offered and
- * the Session can open, as the person would. A Conversation running in another Session keeps its pointer and starts
- * nothing. Leaving the page or waiting too long forgets the request, so it never starts a Conversation by surprise.
+ * the Session can open, as the person would. A Conversation shown running in another Session keeps its pointer and
+ * the request waits, since an App back from the background shows its last status until the Server answers. Leaving
+ * the page or waiting too long forgets the request, so it never starts a Conversation by surprise.
  */
 export function requestedConversation(
   facts: RequestedConversationFacts,

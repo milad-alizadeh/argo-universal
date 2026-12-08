@@ -43,8 +43,21 @@ describe('a Conversation New Session was opened to start', () => {
     ).toBe('drop');
   });
 
-  it('drops the request when a Conversation already runs in another Session', () => {
-    expect(requestedConversation({ ...ready, slot: elsewhere })).toBe('drop');
+  it('waits while the status says a Conversation runs in another Session, as a resumed App shows its last status until the Server answers', () => {
+    expect(requestedConversation({ ...ready, slot: elsewhere })).toBe('wait');
+  });
+
+  it('presses the voice button once the status shows no Conversation running', () => {
+    const facts = { ...ready, slot: elsewhere };
+
+    expect(requestedConversation(facts)).toBe('wait');
+    expect(requestedConversation({ ...facts, slot: start })).toBe('press');
+  });
+
+  it('drops the request when a Conversation still runs in another Session once it has waited too long', () => {
+    expect(
+      requestedConversation({ ...ready, slot: elsewhere, expired: true }),
+    ).toBe('drop');
   });
 
   it('drops the request once the person has left the page', () => {
