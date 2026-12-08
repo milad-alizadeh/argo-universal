@@ -6,6 +6,7 @@ import {
   connectedServer,
   reconnectingServer,
   severalServers,
+  worktreeCheckout,
 } from './start-session-in-fixtures';
 
 const meta = {
@@ -59,3 +60,6 @@ export const Reconnecting: Story = { args: reconnectingServer };
 
 // The App holds another Server: a Server choice sits before the Project, on the Server the App is looking at.
 export const SeveralServers: Story = { args: severalServers };
+
+// The Project can take a worktree, so the checkout pill offers the choice instead of reading one fixed checkout.
+export const WorktreeCheckout: Story = { args: worktreeCheckout };
