@@ -118,13 +118,16 @@ describe('what is offered', () => {
     expect(shown('/screen/1')).toBeUndefined();
   });
 
-  it('keeps offering the Screen under a pushed Screen', () => {
-    const previous = shown(composer);
+  it.each(['/screen/1', '/sheet/1'])(
+    'keeps offering the Screen under the pushed Screen %s',
+    (href) => {
+      const previous = shown(composer);
 
-    expect(
-      appleHandoffPlace({ ...sender, href: '/screen/1', previous }),
-    ).toEqual(onMac(composer));
-  });
+      expect(appleHandoffPlace({ ...sender, href, previous })).toEqual(
+        onMac(composer),
+      );
+    },
+  );
 
   it('offers nothing with no Server', () => {
     expect(

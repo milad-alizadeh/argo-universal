@@ -38,8 +38,9 @@ export const appleHandoffRoutes = {
     '/settings/servers/add',
     // Opening it starts the Plugin, and a handed-off place only navigates.
     '/settings/plugins/sign-in/[id]',
-    // A pushed Screen exists only in memory.
+    // A pushed Screen, a sheet included, exists only in memory.
     '/screen/[id]',
+    '/sheet/[id]',
     // Dev tools.
     '/story-stack/[story]',
     '/story-stack/[story]/[screen]',

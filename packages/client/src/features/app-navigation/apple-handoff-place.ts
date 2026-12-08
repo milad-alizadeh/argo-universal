@@ -13,7 +13,10 @@ import {
   type ServerFacts,
 } from './open-link-outcome';
 
-const pushedRoute = '/screen/[id]';
+const pushedRoutes: ReadonlySet<string> = new Set([
+  '/screen/[id]',
+  '/sheet/[id]',
+]);
 
 const serverRoute = '/settings/servers/[id]';
 
@@ -161,7 +164,7 @@ export function appleHandoffPlace({
 
   if (!route || serverHandle === undefined) return undefined;
 
-  if (route.pattern === pushedRoute) return previous;
+  if (pushedRoutes.has(route.pattern)) return previous;
 
   return offered.has(route.pattern)
     ? placeOf(route, serverHandle, serverIdOf)
