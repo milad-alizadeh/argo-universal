@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keepsSessionPage } from './session-page-kept';
+import { keepsSessionPage, sessionPagePolicy } from './session-page-kept';
 
 const routes = (keys: string[]): { key: string }[] =>
   keys.map((key) => ({ key }));
@@ -27,5 +27,45 @@ describe('keepsSessionPage', () => {
 
   it('keeps a page the stack does not list', () => {
     expect(keepsSessionPage(routes(['index']), 'unknown')).toBe(true);
+  });
+});
+
+describe('sessionPagePolicy', () => {
+  it("lets go of deep Session pages and covered pages' live work on a phone and an iPad", () => {
+    for (const wide of [false, true])
+      expect(
+        sessionPagePolicy({ web: false, wide, routeName: '[id]' }),
+      ).toEqual({
+        bounded: true,
+        hideOlderPages: false,
+        liveOnlyOnTop: true,
+      });
+  });
+
+  it('bounds a wide web window as before, and leaves a narrow one alone', () => {
+    expect(
+      sessionPagePolicy({ web: true, wide: true, routeName: '[id]' }),
+    ).toEqual({
+      bounded: true,
+      hideOlderPages: true,
+      liveOnlyOnTop: false,
+    });
+    expect(
+      sessionPagePolicy({ web: true, wide: false, routeName: '[id]' }),
+    ).toEqual({
+      bounded: false,
+      hideOlderPages: true,
+      liveOnlyOnTop: false,
+    });
+  });
+
+  it('leaves the Sessions list as it is everywhere', () => {
+    for (const web of [false, true])
+      expect(
+        sessionPagePolicy({ web, wide: false, routeName: 'index' }),
+      ).toMatchObject({
+        bounded: false,
+        liveOnlyOnTop: false,
+      });
   });
 });

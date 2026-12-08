@@ -40,7 +40,7 @@ import { keepServerLists, keepServerQueries } from './query-cache';
  * TanStack's per-query persister: each kept query restores itself the first time it is fetched, so a Feed read is
  * the only Feed read parsed, and each writes a key of its own when it changes.
  *
- * `maxAge` is the Feed's own time in memory (24 hours). A query's `gcTime` need not match it: the whole-cache
+ * `maxAge` is how long the Device keeps a Feed (24 hours); memory lets it go far sooner. A query's `gcTime` need not match it: the whole-cache
  * persister needs that because it saves what memory still holds, but here a query dropped from memory keeps its key
  * until `persisterGc` finds it past `maxAge`, and is restored from it the next time it is read.
  */

@@ -4,6 +4,7 @@ import { useIsPreview } from 'expo-router';
 import {
   createElement,
   memo,
+  use,
   useDeferredValue,
   useMemo,
   useState,
@@ -162,7 +163,8 @@ const RetainedSession = memo(function RetainedSession({
   const page = <ConnectedSession sessionId={address.sessionId} />;
 
   return (
-    <RetainedPageVisibility value={visible}>
+    // A page its stack has covered stays quiet whichever of its Sessions is shown.
+    <RetainedPageVisibility value={use(RetainedPageVisibility) && visible}>
       <View {...retainedProps(visible)}>
         {ServerScope
           ? createElement(ServerScope, { serverId: address.serverId }, page)
