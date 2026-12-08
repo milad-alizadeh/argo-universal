@@ -46,7 +46,7 @@ void main() {
                       sin(to * 5.0 + speck.y * 31.0), fraction) * 2.4;
     centre = vec2(speck.y * size.x + drift, size.y - 7.0 - age * speck.z);
     extent = vec2(speck.w + 0.55);
-    shade = vec4(1.0, 1.0, 1.0, lifetime.y * pow(1.0 - age, 1.35));
+    shade = vec4(mix(vec3(1.0), tint, tintShare), lifetime.y * pow(1.0 - age, 1.35));
   } else {
     float order = (float(gl_InstanceID - ${dustLimit}) + 0.5) / ${rippleCount}.0;
     float perimeter = 2.0 * (size.x + size.y);

@@ -185,19 +185,18 @@ class RimAnimation {
 
     const strength = this.strengthFor(step);
 
-    if (this.unchanged(step, strength, engine)) return;
+    // The mute turns every frame, so it is stepped here and never skipped by the check below.
+    if (this.unchanged(strength, engine, this.turnMute(step))) return;
 
     this.render(engine, strength, step);
   };
 
   // Nothing to draw: no voice, no size, colour or renderer change since the last frame.
   private unchanged(
-    step: number,
     strength: number,
     engine: WaveRenderer,
+    turning: boolean,
   ): boolean {
-    const turning = this.turnMute(step);
-
     return (
       !strength &&
       strength === this.previousStrength &&
