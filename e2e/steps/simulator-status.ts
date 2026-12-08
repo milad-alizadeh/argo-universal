@@ -46,7 +46,12 @@ const skin: SimulatorSkin = {
 const Request = z.object({
   id: z.number(),
   method: z.string(),
-  params: z.object({ path: z.string() }).optional(),
+  params: z
+    .object({
+      path: z.string(),
+      input: z.object({ phase: z.string().optional() }).optional(),
+    })
+    .optional(),
 });
 
 interface Fixture {
@@ -104,6 +109,14 @@ function observeRequest(
       return true;
     case 'simulator.select':
       fixture.opens += 1;
+
+      return true;
+    case 'simulator.touch':
+      // A press is one input, however many moves and the lift that follow it.
+      if (params.input?.phase === 'down') fixture.inputs += 1;
+      reply('data', { accepted: true, control: 'person' });
+
+      if (params.input?.phase === 'down') fixture.watch?.(initial);
 
       return true;
     case 'simulator.tap':
