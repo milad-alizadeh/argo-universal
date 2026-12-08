@@ -24,6 +24,7 @@ const appOnly = new Set([
   'simulator.takeControl',
   'simulator.handBack',
   'simulator.rebuildNative',
+  'simulator.touch',
 ]);
 
 it('lists every Operation but the App-only ones with its description, enabled', () => {
