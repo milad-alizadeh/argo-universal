@@ -28,6 +28,8 @@ it('removes a closed Session and resumes its stored Agent identity on the next p
           args: ['mcp'],
         }),
       ],
+      // The Claude launch setting that allows the Session's own Argo tools; session-mcp tests its value.
+      _meta: { claudeCode: { options: { allowedTools: expect.any(Array) } } },
     },
   ]);
   await expect
@@ -58,6 +60,8 @@ it('opens a stored Session without a Turn, so a Retry never resends one', async 
           args: ['mcp'],
         }),
       ],
+      // The Claude launch setting that allows the Session's own Argo tools; session-mcp tests its value.
+      _meta: { claudeCode: { options: { allowedTools: expect.any(Array) } } },
     },
   ]);
   expect(prompts).toHaveLength(1);
