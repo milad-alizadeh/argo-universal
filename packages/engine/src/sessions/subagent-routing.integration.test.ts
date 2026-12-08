@@ -13,7 +13,10 @@ import {
 import { closeTestSession } from '#mocks/close-session';
 import { startEngineTestHost } from '#mocks/engine';
 import { plain } from '#mocks/plain-feed';
-import { requireScriptedProcessAt } from '#mocks/scripted-agent';
+import {
+  requireScriptedProcessAt,
+  sessionProcessesOf,
+} from '#mocks/scripted-agent';
 
 const backgroundScenario = 'subagent-background';
 
@@ -245,7 +248,7 @@ it('reads the stored Subagent Feed after restart without launching an Agent', as
     'session_message',
     'agent_message',
   ]);
-  expect(host.agent.processes).toHaveLength(1);
+  expect(sessionProcessesOf(host.agent.processes)).toHaveLength(1);
   expect(
     await restarted.caller.session.listAgents({ sessionId }),
   ).toMatchObject([{ sessionId: child.sessionId, state: 'idle' }]);

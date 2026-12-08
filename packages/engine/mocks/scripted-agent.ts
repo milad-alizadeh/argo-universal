@@ -23,6 +23,12 @@ export const requireScriptedProcessAt = (
   return process;
 };
 
+// An account read starts its own Project-less process after a Turn, whenever it gets there.
+export const sessionProcessesOf = (
+  processes: ScriptedProcess[],
+): ScriptedProcess[] =>
+  processes.filter((process) => process.launch.projectId !== '');
+
 interface ScriptedAgentProcesses {
   processes: ScriptedProcess[];
   launchProcess: (launch: AgentLaunch) => Promise<AcpProcess>;

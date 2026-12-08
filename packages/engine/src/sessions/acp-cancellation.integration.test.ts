@@ -9,6 +9,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle, waitForAcpSnapshot } from '#mocks/acp-feed';
+import { sessionProcessesOf } from '#mocks/scripted-agent';
 
 describe.each(appFixtureAgentIds)('%s ACP lifecycle', (agentId) => {
   const sessionInput = { ...emptySessionInput, agent: agentId };
@@ -144,7 +145,7 @@ describe.each(appFixtureAgentIds)('%s ACP lifecycle', (agentId) => {
     release('owned-2');
     await waitForAcpSessionIdle(host, runningSession);
     expect({
-      processes: host.agent.processes.length,
+      processes: sessionProcessesOf(host.agent.processes).length,
       distinctCheckouts: new Set(openings.map((opening) => opening.cwd)).size,
       cancels,
       stillRunning: stillRunning.state,

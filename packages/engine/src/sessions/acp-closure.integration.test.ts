@@ -8,7 +8,10 @@ import { describe, expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 import { closeTestSession } from '#mocks/close-session';
-import { requireScriptedProcessAt } from '#mocks/scripted-agent';
+import {
+  requireScriptedProcessAt,
+  sessionProcessesOf,
+} from '#mocks/scripted-agent';
 import { withoutSessionAccess } from '#mocks/session-access';
 
 describe.each(appFixtureAgentIds)('%s ACP lifecycle', (agentId) => {
@@ -49,7 +52,7 @@ describe.each(appFixtureAgentIds)('%s ACP lifecycle', (agentId) => {
     await waitForAcpSessionIdle(host, sibling.sessionId);
     await host.caller.session.prompt({ ...closed, prompt });
     await waitForAcpSessionIdle(host, closed.sessionId);
-    expect(host.agent.processes).toHaveLength(1);
+    expect(sessionProcessesOf(host.agent.processes)).toHaveLength(1);
     expect(requireScriptedProcessAt(host.agent.processes).terminations).toBe(0);
   });
 
