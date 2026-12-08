@@ -95,16 +95,22 @@ export const OpensTheDeviceTheServerPicksWhenNoneIsOpen: Story = {
   },
 };
 
-const pictureFoot = 'Save routes offline and see who else is out today.';
+const keyboardButton = { name: 'Keyboard' };
 
-// The picture ends above the floating control row, so the buttons never cover the device's own screen.
-export const KeepsThePictureClearOfTheControls: Story = {
+// Control fills the row, with the keyboard's circle beside it at the end.
+export const SetsTheControlsSideBySide: Story = {
   play: async ({ canvas }) => {
-    const foot = await canvas.findByText(pictureFoot);
-    const controls = canvas.getByRole('button', takeControl);
+    const control = canvas
+      .getByRole('button', takeControl)
+      .getBoundingClientRect();
 
-    await expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      controls.getBoundingClientRect().top,
-    );
+    const keyboard = canvas
+      .getByRole('button', keyboardButton)
+      .getBoundingClientRect();
+
+    await expect(control.right).toBeLessThanOrEqual(keyboard.left);
+    await expect(control.width).toBeGreaterThan(keyboard.width);
+    await expect(control.top).toBeLessThan(keyboard.bottom);
+    await expect(keyboard.top).toBeLessThan(control.bottom);
   },
 };
