@@ -1,7 +1,7 @@
 import type * as React from 'react';
-import { View } from 'react-native';
 import { newWorktreeLabel } from '../composer-configuration/configuration-values';
 import { SessionPillMenu, type SessionPillOption } from './session-pill-menu';
+import { StartSessionRow } from './start-session-row';
 import type { StartSessionInProps } from './start-session-types';
 
 type CheckoutControlProps = Pick<StartSessionInProps, 'checkout' | 'disabled'>;
@@ -13,7 +13,7 @@ export function SessionCheckoutControl(
   const newWorktree = props.checkout.newWorktree;
 
   return (
-    <View className="px-4">
+    <StartSessionRow>
       <SessionPillMenu
         title="Checkout"
         leading={newWorktree ? 'branch' : 'folder'}
@@ -23,7 +23,7 @@ export function SessionCheckoutControl(
         options={checkoutOptions}
         onValueChange={(value) => chooseCheckout(props, value)}
       />
-    </View>
+    </StartSessionRow>
   );
 }
 

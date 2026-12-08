@@ -1,24 +1,24 @@
 import type { ProjectInfo } from '@repo/contracts';
 import { FieldPicker } from '@repo/kit/primitives/fields/field-picker';
 import type * as React from 'react';
-import { View } from 'react-native';
 import { SessionPillMenu, type SessionPillOption } from './session-pill-menu';
+import { StartSessionRow } from './start-session-row';
 import type { StartSessionLayout } from './start-session-types';
 
-// Wide, it sits in the row after the Server; on phones it is a stacked row on the page's inset.
+// Wide, it sits in the row after the Server; on phones it is a stacked row, its glyph in the choices' column.
 export function SessionProjectControl(
   layout: StartSessionLayout,
 ): React.JSX.Element {
   if (layout.wide) return <ProjectPicker {...layout} />;
 
   return (
-    <View className="px-4">
+    <StartSessionRow>
       <ProjectMenu {...layout} />
-    </View>
+    </StartSessionRow>
   );
 }
 
-// A desktop window: a searchable picker drawn as a pill (ADR-0042), a popover with a search field.
+// A desktop window: a searchable picker drawn as a bare pill (ADR-0042), a popover with a search field.
 function ProjectPicker({ props }: StartSessionLayout): React.JSX.Element {
   return (
     <FieldPicker
@@ -27,6 +27,7 @@ function ProjectPicker({ props }: StartSessionLayout): React.JSX.Element {
       searchable
       title="Project"
       leading="folder"
+      bare
       disabled={props.disabled}
       value={props.projectId}
       options={projectOptions(props.projects)}

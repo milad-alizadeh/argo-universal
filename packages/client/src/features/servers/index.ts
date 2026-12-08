@@ -37,6 +37,8 @@ export {
   useLookAtForNavigation,
   useOtherServers,
   useOtherServersByLinkId,
+  useReadServerId,
+  useServerIdOf,
 } from './other-servers';
 
 export {
@@ -51,6 +53,8 @@ export type { PairPhase } from './pairing/pair-hook';
 export { type PairServer, usePairServer } from './pairing/use-pair-server';
 
 export { serverStateLabel, serverStateTone } from './server-state-presentation';
+
+export { ServerMark, ServerStatusDot } from './server-mark';
 
 export {
   startServerOptions,

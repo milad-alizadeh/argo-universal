@@ -4,6 +4,7 @@ import {
   type AgentServerEnvironment,
 } from '@repo/contracts';
 import type { Database } from '@repo/db';
+import { shellEnvironment } from '@repo/process/login-environment';
 import { TRPCError } from '@trpc/server';
 import { readProjectPath } from '../../projects';
 import type { AcpResources } from '../acp';
@@ -11,7 +12,6 @@ import type { AgentLaunch, DeferredAgentLaunch } from '../agent-launch';
 import { definedEnvironment } from '../launch/agent-environment';
 import { getEntryCommand, getRegistryEntry } from '../launch/get-command';
 import type { InstallPorts } from '../launch/ports';
-import { shellEnvironment } from '../launch/shell-env';
 import type { CommandInput, RegistryCommand } from '../launch/types';
 import type { RegistryActor } from '../registry/registry-machine';
 import { readAgentServer } from './agent-servers-sql';

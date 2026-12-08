@@ -75,25 +75,31 @@ const answerText = (chunks: number): string =>
     '\n\n',
   );
 
-const answerAfter = (chunks: number): SessionUpdate => ({
+const answerAfter = (chunks: number, finished: boolean): SessionUpdate => ({
   ...recordedAgentMessage('agent-1', 'edit-and-command'),
   id: 'gliding-answer',
   position: lastRow.position + 1,
   revision: longSnapshot.maxRevision + chunks,
-  state: 'open',
+  state: finished ? 'settled' : 'open',
   content: [{ type: 'text', text: answerText(chunks) }],
 });
 
 interface Stream {
   send: (() => void) | null;
+  // Sends the last chunk in the update that finishes the answer, as an Agent's last chunk arrives.
+  finish: (() => void) | null;
   view: FeedView | null;
 }
 
-const stream: Stream = { send: null, view: null };
+const stream: Stream = { send: null, finish: null, view: null };
 
 // What the Session's Feed store does with each chunk: a new view that keeps the items the chunk did not change.
-function viewAfter(chunks: number): FeedView {
-  const next = toFeedView([...longTail, answerAfter(chunks)], longSnapshot);
+function viewAfter(chunks: number, finished: boolean): FeedView {
+  const next = toFeedView(
+    [...longTail, answerAfter(chunks, finished)],
+    longSnapshot,
+  );
+
   stream.view = stream.view ? keepUnchangedItems(stream.view, next) : next;
 
   return stream.view;
@@ -108,11 +114,17 @@ function StreamingFeed({
   partials?: readonly ConversationPartial[];
 }): React.JSX.Element {
   const [chunks, setChunks] = useState(1);
+  const [finished, setFinished] = useState(false);
   useEffect(() => {
     stream.send = (): void => setChunks((sent) => sent + 1);
+    stream.finish = (): void => {
+      setChunks((sent) => sent + 1);
+      setFinished(true);
+    };
 
     return (): void => {
       stream.send = null;
+      stream.finish = null;
       stream.view = null;
     };
   }, []);
@@ -122,7 +134,7 @@ function StreamingFeed({
       <Feed
         {...feedArgs}
         {...(partials && { sessionId, partials })}
-        items={viewAfter(chunks).items}
+        items={viewAfter(chunks, finished).items}
         liveHeader={workingHeader}
         now={liveHeaderNow}
       />
@@ -277,6 +289,25 @@ const voiceReadingOut: ConversationPartial[] = [
     text: 'The answer so far',
   },
 ];
+
+/*
+ * The reveal releases streamed text after the stream, so the answer's last words are drawn after it finished. The
+ * Feed follows them, and they glide as every line before them did.
+ */
+export const TheLastLinesRevealedAfterTheAnswerFinishesGlide: Story = {
+  render: () => <StreamingFeed />,
+  play: async ({ canvas, canvasElement }) => {
+    const reader = await openAtEnd(canvas, canvasElement);
+    await sendChunk(canvas, 1);
+    await glided(reader, 1);
+
+    stream.finish?.();
+    await canvas.findByText(wholeText(paragraph(2)));
+
+    await glided(reader, 2);
+    await waitFor(() => expect(scrolledToEnd(reader.scroll)).toBe(true));
+  },
+};
 
 export const AnAnswerTheVoiceReadsOutGlides: Story = {
   render: () => <StreamingFeed partials={voiceReadingOut} />,

@@ -14,12 +14,12 @@ const sliceCount = 16;
 
 export interface BandSlice {
   start: number;
+  width: number;
   opacity: number;
 }
 
 export interface Band {
   width: number;
-  sliceWidth: number;
   slices: BandSlice[];
 }
 
@@ -31,16 +31,42 @@ function sliceOpacity(index: number): number {
 }
 
 // The band for the reader's text size, so it stays 8em wide as the browser's does.
-export function shimmerBand(fontScale: number): Band {
+export function shimmerBand(fontScale: number, pixelScale?: number): Band {
   const width = bodyBandWidth * fontScale;
   const sliceWidth = width / sliceCount;
 
   return {
-    width,
-    sliceWidth,
-    slices: Array.from({ length: sliceCount }, (_, index) => ({
-      start: index * sliceWidth,
-      opacity: sliceOpacity(index),
-    })),
+    width: alignToPixel(width, pixelScale),
+    slices: Array.from({ length: sliceCount }, (_, index) => {
+      const start = alignToPixel(index * sliceWidth, pixelScale);
+      const end = alignToPixel((index + 1) * sliceWidth, pixelScale);
+
+      return { start, width: end - start, opacity: sliceOpacity(index) };
+    }),
   };
+}
+
+function alignToPixel(value: number, scale?: number): number {
+  'worklet';
+
+  return scale === undefined ? value : Math.round(value * scale) / scale;
+}
+
+export interface SweepGeometry {
+  width: number;
+  bandWidth: number;
+  pixelScale?: number;
+}
+
+export function shimmerOffset(
+  progress: number,
+  { width, bandWidth, pixelScale }: SweepGeometry,
+  direction: 1 | -1,
+): number {
+  'worklet';
+
+  return (
+    direction *
+    alignToPixel(progress * (width + bandWidth) - bandWidth, pixelScale)
+  );
 }

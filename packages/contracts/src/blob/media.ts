@@ -6,6 +6,20 @@ import { SessionComparison } from '../sessions/changes';
 // The type a file is served as when nothing names its own.
 export const unknownMime = 'application/octet-stream';
 
+const videoMimeByExtension: ReadonlyMap<string, string> = new Map([
+  ['.mp4', 'video/mp4'],
+  ['.m4v', 'video/x-m4v'],
+  ['.mov', 'video/quicktime'],
+  ['.webm', 'video/webm'],
+]);
+
+export const videoMimeOfExtension = (extension: string): string | undefined =>
+  videoMimeByExtension.get(extension);
+
+// Quick Look and AVFoundation use the suffix to recognise local videos.
+export const extensionOfVideoMime = (mime: string): string | undefined =>
+  [...videoMimeByExtension].find(([, known]) => known === mime)?.[0];
+
 /*
  * A file an Agent named by its path on the Server Device, such as a screen recording it made. The Server copies it into the
  * Blob store when it may be read (the Session's Checkout, or a temporary folder), so every App draws it by its Blob the way it

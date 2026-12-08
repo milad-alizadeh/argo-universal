@@ -5,6 +5,7 @@ import {
   videoStartBytes,
   videoStartPath,
 } from './channel-media';
+import { safeName } from './file-media-store';
 import { memoryMedia } from './media-store-core';
 import type { MediaStore } from './media-store-core';
 
@@ -26,13 +27,20 @@ interface PartStore {
 }
 
 // The Device's cache, writing a video's parts in order as they come.
-function partStore(): PartStore {
-  let kept: Uint8Array | undefined;
+function partStore(legacyPath?: string): PartStore {
+  const files = new Map<string, Uint8Array>();
+  let latest: Uint8Array | undefined;
+
+  if (legacyPath !== undefined) files.set(safeName(legacyPath), video);
 
   return {
-    kept: () => kept,
+    kept: () => latest,
     store: {
-      find: (path) => (kept ? `file:///cache${path}` : null),
+      find: (path) => {
+        const name = safeName(path);
+
+        return files.has(name) ? `file:///cache/${name}` : null;
+      },
       keep: () => Promise.reject(new Error('A video is kept in parts')),
       keepParts: async (path, parts) => {
         const written = new Uint8Array(video.length);
@@ -43,9 +51,11 @@ function partStore(): PartStore {
           length += part.length;
         }
 
-        kept = written.subarray(0, length);
+        latest = written.subarray(0, length);
+        const name = safeName(path);
+        files.set(name, latest);
 
-        return `file:///cache${path}`;
+        return `file:///cache/${name}`;
       },
     },
   };
@@ -54,6 +64,7 @@ function partStore(): PartStore {
 interface Server {
   read: typeof fetch;
   ranges: (string | null)[];
+  paths: string[];
 }
 
 const rangeHeader = (init: RequestInit | undefined): string | null =>
@@ -62,8 +73,10 @@ const rangeHeader = (init: RequestInit | undefined): string | null =>
 // A Server that serves ranges as `/blobs/:id` does, or, without them, the whole file each time.
 function server(ranged: boolean): Server {
   const ranges: (string | null)[] = [];
+  const paths: string[] = [];
 
-  const read: typeof fetch = (_input, init) => {
+  const read: typeof fetch = (input, init) => {
+    paths.push(typeof input === 'string' ? input : requestUrl(input));
     const range = rangeHeader(init);
     ranges.push(range);
 
@@ -85,8 +98,11 @@ function server(ranged: boolean): Server {
     );
   };
 
-  return { read, ranges };
+  return { read, ranges, paths };
 }
+
+const requestUrl = (request: URL | Request): string =>
+  request instanceof URL ? request.href : request.url;
 
 function watched(media: ChannelMedia): Promise<void> {
   return new Promise((resolve) => {
@@ -106,7 +122,7 @@ it('reads a video in ranged parts, in order, and keeps it whole', async () => {
     `bytes=${videoPartBytes}-${2 * videoPartBytes - 1}`,
   ]);
   expect(isVideo(cache.kept())).toBe(true);
-  expect(media.urlFor(videoPath)).toBe(`file:///cache${videoPath}`);
+  expect(media.urlFor(videoPath)).toBe(`file:///cache/${safeName(videoPath)}`);
 });
 
 it('keeps the whole file from a Server that does not serve ranges, asking once', async () => {
@@ -118,6 +134,31 @@ it('keeps the whole file from a Server that does not serve ranges, asking once',
   expect(ranges).toHaveLength(1);
   expect(isVideo(cache.kept())).toBe(true);
 });
+
+it.each([
+  ['video/mp4', 'mp4'],
+  ['video/quicktime', 'mov'],
+  ['video/x-m4v', 'm4v'],
+  ['video/webm', 'webm'],
+])(
+  'keeps %s with a playable file extension without changing the Server route',
+  async (mime, extension) => {
+    const { read, paths } = server(true);
+    const cache = partStore(videoPath);
+    const media = new ChannelMedia(read, cache.store);
+
+    expect(media.urlFor(videoPath, mime)).toBe('');
+
+    await new Promise<void>((resolve) => {
+      media.watchInParts(videoPath, resolve, mime);
+    });
+
+    expect(paths).toEqual([videoPath, videoPath]);
+    expect(isVideo(cache.kept())).toBe(true);
+    const uri = new ChannelMedia(read, cache.store).urlFor(videoPath, mime);
+    expect(uri.endsWith(`.${extension}`)).toBe(true);
+  },
+);
 
 interface HeldStore {
   store: MediaStore;

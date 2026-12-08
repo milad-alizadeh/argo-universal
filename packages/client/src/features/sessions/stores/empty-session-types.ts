@@ -31,6 +31,8 @@ export interface EmptySessionState extends NewSessionOutcome {
   // True while Send creates the Session.
   opening: boolean;
   handedOff: boolean;
+  // The choices have settled on a connected Server, so Send or the voice button can open the Session.
+  canOpen: boolean;
 }
 
 const stateFields = [
@@ -40,6 +42,7 @@ const stateFields = [
   'openSessionId',
   'opening',
   'handedOff',
+  'canOpen',
 ] as const satisfies readonly (keyof EmptySessionState)[];
 
 export const sameEmptySessionState = (

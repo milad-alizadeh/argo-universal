@@ -46,3 +46,24 @@ export const severalServers = {
   ],
   serverId: 'mini-key',
 } satisfies StartSessionInFixture;
+
+// A phone paired with another computer's Server, on a new worktree: the Server's name and its connection dot head the choices.
+export const pairedServer = {
+  ...connectedServer,
+  serverName: 'MacBook Pro',
+  checkout: {
+    branch: 'main',
+    newWorktree: true,
+    onNewWorktreeChange: (): void => {},
+  },
+} satisfies StartSessionInFixture;
+
+// The paired phone holds a second Server: the Server choice heads the stack, with the chosen Server's connection dot.
+export const pairedSeveralServers = {
+  ...pairedServer,
+  servers: [
+    { value: 'macbook-key', label: 'MacBook Pro' },
+    { value: 'mini-key', label: 'Mac mini' },
+  ],
+  serverId: 'macbook-key',
+} satisfies StartSessionInFixture;

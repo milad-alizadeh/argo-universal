@@ -47,6 +47,7 @@ export function SessionPillMenu(
         <MenuTrigger
           label={summary || props.title}
           icon={props.leading}
+          bare
           disabled={props.disabled}
         />
       }

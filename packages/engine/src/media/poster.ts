@@ -3,7 +3,7 @@ import { link, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
-import { extensionOfVideoMime } from './media-kinds';
+import { extensionOfVideoMime } from '@repo/contracts';
 
 const execFileAsync = promisify(execFile);
 

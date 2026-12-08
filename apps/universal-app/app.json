@@ -13,6 +13,7 @@
       "bundleIdentifier": "dev.argo.app",
       "infoPlist": {
         "NSSupportsLiveActivities": true,
+        "NSUserActivityTypes": ["dev.argo.app.place"],
         "UIBackgroundModes": ["audio"],
         "NSBonjourServices": ["_argo._tcp"],
         "NSAppTransportSecurity": {
@@ -83,6 +84,7 @@
       ],
       "./plugins/with-custom-symbols.mjs",
       "./plugins/with-font-scale-config-change.mjs",
+      "./plugins/with-app-shortcuts.mjs",
       [
         "expo-splash-screen",
         {

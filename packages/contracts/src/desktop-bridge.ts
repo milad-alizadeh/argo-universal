@@ -1,7 +1,15 @@
+import type { AppleHandoffPlace } from './apple-handoff';
 import type { DesktopShare } from './desktop-share';
 import type { DevicePlatform } from './devices/device';
 import type { ScreenCaptureAnswer } from './operations';
 import type { ChartPreviewAnswer, ChartPreviewDraft } from './operations/chart';
+
+// What a continued activity carries, as the system hands it over; the page reads it before it trusts any of it.
+export interface AppleHandoffUserInfo {
+  readonly version?: unknown;
+  readonly serverId?: unknown;
+  readonly path?: unknown;
+}
 
 export interface DesktopBridge {
   serverUrl: string | null;
@@ -41,6 +49,13 @@ export interface DesktopBridge {
   links: {
     // Calls the listener with each link, the ones that arrived before the page could listen first; returns the unsubscribe.
     onOpen(listener: (link: string) => void): () => void;
+  };
+  // Apple Handoff (ADR-0076), which only the Mac has.
+  appleHandoff?: {
+    // Calls the listener with each continued activity's user info, the ones held for the page first; returns the unsubscribe.
+    onContinue(listener: (userInfo: AppleHandoffUserInfo) => void): () => void;
+    // The place the page shows, which the Mac offers while its window is focused; `null` offers nothing.
+    offer(place: AppleHandoffPlace | null): void;
   };
   // One still picture of the main display for screen sight: the desktop App owns the capture and says why when it cannot.
   screen?: {

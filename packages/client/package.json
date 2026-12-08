@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./apple-handoff-routes": "./src/features/app-navigation/apple-handoff-routes.ts",
     "./session-relaunch": "./src/lib/product/navigation/session-relaunch.ts",
+    "./start-conversation-path": "./src/lib/product/navigation/start-conversation-path.ts",
     "./storybook": "./src/preview-config.ts",
     "./size-class": "./src/size-class.ts"
   },

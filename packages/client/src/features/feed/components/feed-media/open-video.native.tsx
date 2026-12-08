@@ -2,8 +2,11 @@ import { Spinner } from '@repo/kit/primitives/status/spinner';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import type * as React from 'react';
 import { lazy, Suspense } from 'react';
-import { Modal, View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Modal, Platform, View } from 'react-native';
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { FullScreenClose, useCloseBandHeight } from '../full-screen-close';
 import { HostedPlayerBoundary } from './hosted-player-boundary';
 import type { OpenVideoProps, PlayableVideo } from './open-video-props';
@@ -11,6 +14,9 @@ import { StayAwake } from './stay-awake';
 
 // The video sites' players come with the WebView library, loaded only when one opens, so a local video never needs it.
 const HostedPlayer = lazy(() => import('./hosted-player'));
+
+// AVKit places its top controls a little closer to the view's edge than Argo's Close.
+const iosPlayerTopGap = 4;
 
 /*
  * The phone's player: the video fills the screen on black with the system's own controls, picture in picture among them.
@@ -46,7 +52,12 @@ export function OpenVideo({
               <Played video={video} name={name} />
             </>
           )}
-          <FullScreenClose onPress={onClose} />
+          <FullScreenClose
+            besideVideoControls={
+              Platform.OS === 'ios' && video.kind === 'file' && video.uri !== ''
+            }
+            onPress={onClose}
+          />
         </View>
       </SafeAreaProvider>
     </Modal>
@@ -86,8 +97,9 @@ function FilePlayer({
   name: string;
 }): React.JSX.Element {
   const player = useVideoPlayer(uri, (created) => created.play());
-  // Below the close button, which the native view would otherwise take the touches of.
-  const top = useCloseBandHeight();
+  const insets = useSafeAreaInsets();
+  const closeBand = useCloseBandHeight();
+  const top = Platform.OS === 'ios' ? insets.top + iosPlayerTopGap : closeBand;
 
   return (
     <VideoView

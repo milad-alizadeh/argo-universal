@@ -1,6 +1,4 @@
-import { Icon } from '@repo/kit/primitives/content/icon';
 import { Text } from '@repo/kit/primitives/content/text';
-import { StatusDot } from '@repo/kit/primitives/status/status-dot';
 import { useSidebarGutterHeld } from '@repo/kit/sidebar-gutter';
 import { SizeClass } from '@repo/kit/size-class/size-class';
 import { DarkTheme, DefaultTheme } from 'expo-router';
@@ -27,8 +25,8 @@ import {
 } from 'react-native';
 import {
   type AppServerState,
+  ServerMark,
   serverStateLabel,
-  serverStateTone,
 } from '#features/servers';
 import { ServerTabArea, ServerTabScene } from './sessions-server-tab-layout';
 
@@ -177,15 +175,13 @@ function ServerTabLabel({
       className="min-w-0 shrink flex-row items-center gap-2"
       style={maxWidth === undefined ? undefined : { maxWidth }}
     >
-      <View className="shrink-0">
-        <StatusDot
-          tone={needsAttention ? 'info' : serverStateTone(state)}
-          testID="server-tab-status"
-        />
-      </View>
-      <View className="shrink-0">
-        <Icon name="computer" tone={focused ? 'neutral' : 'muted'} />
-      </View>
+      <ServerMark
+        state={state}
+        needsAttention={needsAttention}
+        spoken={false}
+        iconTone={focused ? 'neutral' : 'muted'}
+        testID="server-tab-status"
+      />
       <View className="min-w-0 shrink">
         <Text
           role="body"

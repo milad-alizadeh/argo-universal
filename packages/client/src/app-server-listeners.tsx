@@ -1,6 +1,12 @@
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { type JSX, useContext, useEffect, useEffectEvent } from 'react';
-import { DesktopNavigationListener } from './features/app-navigation';
+import { Platform } from 'react-native';
+import {
+  AppleHandoffListener,
+  AppleHandoffWithoutServer,
+  DesktopNavigationListener,
+} from './features/app-navigation';
+import { signalAppForeground } from './features/connection';
 import {
   notificationSessionAt,
   useDeviceNotifications,
@@ -8,7 +14,7 @@ import {
   useNotificationForeground,
   useNotifications,
 } from './features/notifications';
-import { ServerConnectionsContext } from './features/servers';
+import { ServerConnectionsContext, useShowsServer } from './features/servers';
 import {
   type Navigate,
   useNavigate,
@@ -21,19 +27,26 @@ export function AppServerListeners(): JSX.Element | null {
 
   const foreground = useNotificationForeground();
 
-  const signalForeground = useEffectEvent(() => {
-    for (const { connection } of connections.values()) {
-      connection.foreground();
-    }
+  const signalForeground = useEffectEvent((active: boolean) => {
+    signalAppForeground(
+      Array.from(connections.values(), ({ connection }) => connection),
+      active,
+      Platform.OS,
+    );
   });
 
   useEffect(() => {
-    if (foreground) signalForeground();
+    signalForeground(foreground);
   }, [foreground]);
 
-  return connections.size > 0 ? (
-    <ConnectedListeners foreground={foreground} />
-  ) : null;
+  // The App draws only once its kept Servers are read, so showing none means it holds none to open anything on.
+  const showsServer = useShowsServer();
+
+  if (connections.size > 0)
+    return <ConnectedListeners foreground={foreground} />;
+
+  // A held Server whose Connection is not open yet keeps a continued place waiting for it.
+  return showsServer ? null : <AppleHandoffWithoutServer />;
 }
 
 function ConnectedListeners({
@@ -50,6 +63,7 @@ function ConnectedListeners({
   return (
     <>
       <DesktopNavigationListener />
+      <AppleHandoffListener />
       {Array.from(connections.keys(), (serverId) => (
         <ServerScope key={serverId} serverId={serverId}>
           <Notifications

@@ -60,13 +60,15 @@ function hasBadgeContent(badge: NonNullable<BadgeProps['badge']>): boolean {
   return badge.kind !== 'count' || badge.count > 0;
 }
 
-// Paper's SettingsList: a sidebar row's status is a small dot after its value, not a badge on its icon.
+/*
+ * A sidebar row's status is the kit's status dot at its default size before its value, not a badge on its icon: every
+ * status dot stands first, as a Server's does before its name.
+ */
 export function sidebarStatus(badge: BadgeProps['badge']): ReactNode {
   if (typeof badge !== 'object' || badge.kind !== 'status') return undefined;
 
   return (
     <StatusDot
-      size="sm"
       tone={badge.tone}
       pulse={badge.pulse}
       accessibilityLabel={badge.label}
@@ -74,7 +76,7 @@ export function sidebarStatus(badge: BadgeProps['badge']): ReactNode {
   );
 }
 
-// A sidebar row draws its status after its value, so its icon carries no badge.
+// A sidebar row draws its status before its value, so its icon carries no badge.
 export function useLeadingBadge(
   badge: BadgeProps['badge'],
 ): BadgeProps['badge'] {

@@ -1,5 +1,7 @@
 export type { Connection, ConnectionState } from './stores/connection';
 
+export { signalAppForeground } from './stores/app-foreground';
+
 export { holdCacheOnline } from './stores/cache-online';
 
 export {
@@ -40,6 +42,7 @@ export {
 export {
   type BlobRead,
   BlobReadContext,
+  type BlobUrl,
   BlobUrlContext,
   createServerBlobRead,
   createServerBlobUrl,

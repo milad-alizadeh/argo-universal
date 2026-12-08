@@ -1,3 +1,4 @@
+import { startConversationParam } from '@repo/contracts/session-route';
 import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import type * as React from 'react';
@@ -12,11 +13,12 @@ import { newSessionId } from '../../../lib/product/navigation/new-session';
 import { SessionDetailScreen } from './session-detail-screen';
 
 export function SessionRoute(): React.JSX.Element | null {
-  const { id, projectId, draft, server } = useLocalSearchParams<{
+  const { id, projectId, draft, server, conversation } = useLocalSearchParams<{
     id: string;
     projectId?: string;
     draft?: string;
     server?: string;
+    conversation?: string;
   }>();
 
   const { look, lookingAt, servers } = useAppServers();
@@ -44,7 +46,12 @@ export function SessionRoute(): React.JSX.Element | null {
     );
 
   const detail = (
-    <SessionDetailScreen id={id} projectId={projectId} draft={draft} />
+    <SessionDetailScreen
+      id={id}
+      projectId={projectId}
+      draft={draft}
+      conversationRequested={conversation === startConversationParam.value}
+    />
   );
 
   return ServerScope

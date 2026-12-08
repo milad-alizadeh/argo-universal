@@ -12,4 +12,6 @@ export type PillProps = Omit<KitProps<'Pill'>, 'onPress'> &
     leading?: ReactElement;
     trailing?: ReactElement;
     inset?: boolean;
+    // No surface: the pill keeps its padding and press tint but draws no fill, as a plain appearance already does wide.
+    bare?: boolean;
   };
