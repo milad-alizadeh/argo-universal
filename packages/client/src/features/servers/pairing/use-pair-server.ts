@@ -5,6 +5,7 @@ import {
   readPairingInvite,
 } from '@repo/contracts';
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import type { KnownServer, ServerAddress } from '#features/connection';
 import {
   depsOf,
@@ -19,6 +20,7 @@ import {
 import { type PairOutcome, pairWithInvite } from './pair-with-invite';
 import { typeCode } from './type-code';
 import { readTypedAddress } from './typed-address';
+import { whenActive } from './when-active';
 
 export interface PairServer {
   state: PairPhase;
@@ -47,10 +49,25 @@ export function usePairServer(
     browsed: false,
   });
 
-  useEffect((): (() => void) => () => held.running?.abort(), [held]);
+  useEffect(
+    (): (() => void) => () => {
+      held.running?.abort();
+      held.leaving?.();
+    },
+    [held],
+  );
 
-  return { state, ...actionsOf({ held, setState, onPaired }) };
+  return {
+    state,
+    ...actionsOf({ held, setState, onPaired: onceOnScreen(held, onPaired) }),
+  };
 }
+
+const onceOnScreen =
+  (held: Held, onPaired: Hook['onPaired']): Hook['onPaired'] =>
+  (server): void => {
+    held.leaving = whenActive(AppState, () => onPaired(server));
+  };
 
 const misconfiguredMessage = `This build cannot look for Servers: Info.plist needs _${discoveryServiceType}._${discoveryProtocol} under NSBonjourServices. Rebuild the app.`;
 

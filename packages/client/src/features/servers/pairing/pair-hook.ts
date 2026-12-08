@@ -35,6 +35,8 @@ export interface Held {
   // The code typed last, kept so a Server that was not found can be asked again without typing it twice.
   lastTyped: Typed | null;
   browsed: boolean;
+  // Cancels a finished pairing still waiting for the App to be on screen.
+  leaving?: () => void;
 }
 
 // What the owner typed on the Enter code page: the code, and an address when they gave one.
