@@ -62,19 +62,32 @@ type TitleDrawing = (props: { children?: string }) => ReactElement;
 function titleOf(groups: ActionGroup[], trailing: number): TitleDrawing {
   if (!groups.length) return ToolbarTitle;
 
-  return function ToolbarTitleMenu(props) {
-    const { width } = useWindowDimensions();
+  // The stack calls this as a function inside its own header render, so hooks belong to a component it returns.
+  return (props) => (
+    <ToolbarTitleMenu
+      title={props.children ?? ''}
+      groups={groups}
+      trailing={trailing}
+    />
+  );
+}
 
-    return (
-      <TitleMenu
-        title={props.children ?? ''}
-        level={1}
-        groups={groups}
-        inlineToolbar
-        maxWidth={toolbarTitleWidth('android', width, trailing)}
-      />
-    );
-  };
+function ToolbarTitleMenu(props: {
+  title: string;
+  groups: ActionGroup[];
+  trailing: number;
+}): ReactElement {
+  const { width } = useWindowDimensions();
+
+  return (
+    <TitleMenu
+      title={props.title}
+      level={1}
+      groups={props.groups}
+      inlineToolbar
+      maxWidth={toolbarTitleWidth('android', width, props.trailing)}
+    />
+  );
 }
 
 const toolbarOptions = (

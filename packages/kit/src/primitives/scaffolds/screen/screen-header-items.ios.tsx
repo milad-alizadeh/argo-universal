@@ -50,23 +50,30 @@ type TitleProps = { title?: string; groups: ActionGroup[]; trailing: number };
 type TitleDrawing = (() => ReactElement) | undefined;
 
 // A title with a menu is the menu's button; with none, the bar draws its own title, so a menu set before goes.
-function titleDrawing({ title, groups, trailing }: TitleProps): TitleDrawing {
-  if (!title || !groups.length) return undefined;
+function titleDrawing(props: TitleProps): TitleDrawing {
+  if (!props.title || !props.groups.length) return undefined;
 
-  return function TitleMenuDrawing() {
-    const { width } = useWindowDimensions();
+  // The stack calls this as a function inside its own header render, so hooks belong to a component it returns.
+  return () => <TitleMenuDrawing {...props} />;
+}
 
-    // Match the inline UIKit title and keep enlarged text within the toolbar.
-    return (
-      <TitleMenu
-        title={title}
-        level={1}
-        groups={groups}
-        inlineToolbar
-        maxWidth={toolbarTitleWidth('ios', width, trailing)}
-      />
-    );
-  };
+function TitleMenuDrawing({
+  title,
+  groups,
+  trailing,
+}: TitleProps): ReactElement {
+  const { width } = useWindowDimensions();
+
+  // Match the inline UIKit title and keep enlarged text within the toolbar.
+  return (
+    <TitleMenu
+      title={title ?? ''}
+      level={1}
+      groups={groups}
+      inlineToolbar
+      maxWidth={toolbarTitleWidth('ios', width, trailing)}
+    />
+  );
 }
 
 /*
