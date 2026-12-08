@@ -18,6 +18,11 @@ const unsavedWork = 'uncommitted work';
 
 const unsavedFile = 'uncommitted.txt';
 
+// Ignored files are rebuildable output (ADR-0071), except env files, which hold the person's secrets.
+const ignoredEnvFile = '.env.local';
+
+const ignoredEnv = 'ignored env';
+
 it('advertises Session confirmations only during a live Turn while a shared CLI token cannot confirm', async () => {
   const { host, session } = await permissionJourney();
   const idle = await session.caller.operations.list.query();
@@ -102,7 +107,7 @@ it('undoes an Agent archive with the same Checkout and uncommitted work', async 
   expect(readFileSync(file, 'utf8')).toBe(unsavedWork);
 }, 30_000);
 
-it.each(['untracked', 'ignored'] as const)(
+it.each(['untracked', ignoredEnv] as const)(
   'retains %s work after the Undo window for an Agent archive',
   async (work) => {
     const { host, target, file } = await archiveWithWork(work);
@@ -121,16 +126,17 @@ type ArchivedWork = Pick<PermissionJourney, 'host' | 'session' | 'target'> & {
 };
 
 async function archiveWithWork(
-  work: 'untracked' | 'ignored' = 'untracked',
+  work: 'untracked' | typeof ignoredEnv = 'untracked',
 ): Promise<ArchivedWork> {
   const journey = await permissionJourney();
   const { host, session, target } = journey;
   const { checkout } = await host.caller.session.get(target);
 
   assert(checkout.path);
-  const file = join(checkout.path, unsavedFile);
+  const name = work === ignoredEnv ? ignoredEnvFile : unsavedFile;
+  const file = join(checkout.path, name);
 
-  if (work === 'ignored') ignoreWorkFile(host);
+  if (work === ignoredEnv) ignoreWorkFile(host, name);
   writeFileSync(file, unsavedWork);
 
   await beginHeldTurn(host, session.sessionId);
@@ -151,8 +157,8 @@ async function archiveWithWork(
   return { host, session, target, checkout, file };
 }
 
-function ignoreWorkFile(host: PermissionJourney['host']): void {
+function ignoreWorkFile(host: PermissionJourney['host'], name: string): void {
   const excludeFile = join(archiveProjectPath(host), '.git', 'info', 'exclude');
 
-  appendFileSync(excludeFile, `\n${unsavedFile}\n`);
+  appendFileSync(excludeFile, `\n${name}\n`);
 }
