@@ -59,6 +59,9 @@ Expo UI's universal `List` doesn't replace LegendList for data: on web it is a p
       - `fill` makes the pill fill its row's width. Pills stacked on a phone share one width and both edges.
       - `leadingMark` is drawn in the leading icon's place. A Server's pill uses it for the Server's connection dot and computer glyph.
       - Every Server's connection dot is one shared piece, `ServerMark`: the kit's status dot at its default size, in the state's tone. It always comes before the Server's glyph and name, as the Sessions tabs draw it, whether in a tab, a line or a pill.
+      - A desktop Settings sidebar row's status dot follows the same rule. It is the kit's status dot at its default size, before the row's value. That covers the Connection row's dot and an attention dot such as Projects'.
+      - Settings › Servers rows and a Server page's Status row keep their dot before the state word ("● Connected"), since the dot belongs to that word.
+      - No place gains a dot it did not have.
 - **Chevrons mean one thing each** (owner, 2026-10-23):
   - up-down: a picker whose value changes in place. It is iOS's stock glyph, and desktop and web copy it, so a picker looks different from a menu;
   - down: a pill that opens a `Menu` or popover;
