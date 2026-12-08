@@ -6,7 +6,7 @@ import {
   wrappingDraft,
 } from '../../../../mocks/composer/scaled-type.test.mocks';
 import { SessionNewView } from './session-new-view';
-import { exampleProject, readyNewSession } from './session-new-view.mocks';
+import { readyNewSession } from './session-new-view.mocks';
 
 const meta = {
   title: 'Tests/Screens/Sessions/New Session/DynamicType',
@@ -31,9 +31,7 @@ type Story = StoryObj<typeof meta>;
 const keepsTopInRoom = (scaled: boolean): Story => ({
   play: async ({ canvas, canvasElement }) =>
     inRoomAboveKeyboard(scaled, canvasElement, async () => {
-      const project = await canvas.findByRole('button', {
-        name: `Project: ${exampleProject.name}`,
-      });
+      const project = await canvas.findByRole('button', { name: 'Project' });
 
       await expect(project.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         0,
