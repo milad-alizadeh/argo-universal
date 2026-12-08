@@ -7,7 +7,7 @@ import { Spinner } from '@repo/kit/primitives/status/spinner';
 import type * as React from 'react';
 import { View } from 'react-native';
 import { Keyframe } from 'react-native-reanimated';
-import type { ConnectionState } from '../../stores/connection';
+import { type ConnectionState, showsBanner } from '../../stores/connection';
 
 export interface ConnectionBannerProps {
   state: ConnectionState;
@@ -35,7 +35,7 @@ export function ConnectionBanner({
   serverName,
   onRetry,
 }: ConnectionBannerProps): React.JSX.Element | null {
-  if (state !== 'reconnecting' && state !== 'offline') return null;
+  if (!showsBanner(state)) return null;
 
   return (
     <BannerCapsule state={state} serverName={serverName} onRetry={onRetry} />

@@ -38,6 +38,7 @@ const testLink = (link: LinkState): Connection => ({
   },
   nextAttempt: () => Promise.resolve(),
   watch: () => {},
+  background: () => {},
   foreground: () => {},
   retry: () => {},
   refuse: () => {},

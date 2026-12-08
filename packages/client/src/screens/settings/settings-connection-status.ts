@@ -7,5 +7,8 @@ export function connectionStatus(
 ): NonNullable<SettingsListViewProps['status']> {
   if (connection === 'open') return 'ready';
 
-  return connection === 'connecting' ? 'loading' : 'disconnected';
+  // A Connection resuming from the background shows no loss.
+  return connection === 'connecting' || connection === 'resuming'
+    ? 'loading'
+    : 'disconnected';
 }

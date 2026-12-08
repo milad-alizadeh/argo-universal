@@ -1,5 +1,6 @@
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { type JSX, useContext, useEffect, useEffectEvent } from 'react';
+import { Platform } from 'react-native';
 import { DesktopNavigationListener } from './features/app-navigation';
 import {
   notificationSessionAt,
@@ -21,14 +22,16 @@ export function AppServerListeners(): JSX.Element | null {
 
   const foreground = useNotificationForeground();
 
-  const signalForeground = useEffectEvent(() => {
+  // A phone's WebSocket closes while the App is suspended; the Connection takes that loss as no loss to show. A desktop window out of focus keeps its WebSocket, so only phones say they went to the background.
+  const signalForeground = useEffectEvent((active: boolean) => {
     for (const { connection } of connections.values()) {
-      connection.foreground();
+      if (active) connection.foreground();
+      else if (Platform.OS !== 'web') connection.background();
     }
   });
 
   useEffect(() => {
-    if (foreground) signalForeground();
+    signalForeground(foreground);
   }, [foreground]);
 
   return connections.size > 0 ? (
