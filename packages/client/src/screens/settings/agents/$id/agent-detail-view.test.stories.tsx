@@ -134,8 +134,8 @@ export const SignOutAsksFirst: Story = {
 
     const alert = within(await within(document.body).findByRole('dialog'));
 
-    // The running Sessions are counted in the question.
-    await expect(alert.getByText(/2 Sessions/)).toBeVisible();
+    // The running Sessions are counted in the question, which fades in.
+    await waitFor(() => expect(alert.getByText(/2 Sessions/)).toBeVisible());
     await expect(signedIn.onSignOut).not.toHaveBeenCalled();
     await userEvent.click(alert.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(signedIn.onSignOut).toHaveBeenCalledOnce());
