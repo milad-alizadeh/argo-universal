@@ -54,6 +54,8 @@ export { type PairServer, usePairServer } from './pairing/use-pair-server';
 
 export { serverStateLabel, serverStateTone } from './server-state-presentation';
 
+export { ServerMark, ServerStatusDot } from './server-mark';
+
 export {
   startServerOptions,
   type StartServerOption,

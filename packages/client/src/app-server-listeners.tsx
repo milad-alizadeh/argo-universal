@@ -1,10 +1,12 @@
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { type JSX, useContext, useEffect, useEffectEvent } from 'react';
+import { Platform } from 'react-native';
 import {
   AppleHandoffListener,
   AppleHandoffWithoutServer,
   DesktopNavigationListener,
 } from './features/app-navigation';
+import { signalAppForeground } from './features/connection';
 import {
   notificationSessionAt,
   useDeviceNotifications,
@@ -25,14 +27,16 @@ export function AppServerListeners(): JSX.Element | null {
 
   const foreground = useNotificationForeground();
 
-  const signalForeground = useEffectEvent(() => {
-    for (const { connection } of connections.values()) {
-      connection.foreground();
-    }
+  const signalForeground = useEffectEvent((active: boolean) => {
+    signalAppForeground(
+      Array.from(connections.values(), ({ connection }) => connection),
+      active,
+      Platform.OS,
+    );
   });
 
   useEffect(() => {
-    if (foreground) signalForeground();
+    signalForeground(foreground);
   }, [foreground]);
 
   // The App draws only once its kept Servers are read, so showing none means it holds none to open anything on.

@@ -168,21 +168,114 @@ export const ReconnectingOnThisComputer: Story = {
   },
 };
 
-// A device paired to a Server on another computer names that computer.
-export const PairedToAnotherComputer: Story = {
-  render: (args): React.JSX.Element => (
+const otherComputer = 'other-computer';
+
+// The App looks at a Server on another computer, which this Device paired with.
+function Paired(props: StartSessionInProps): React.JSX.Element {
+  return (
     <ServerScopeProvider
-      server={{
-        id: 'other-computer',
-        name: serverInfo.name,
-        serverDevice: false,
-      }}
+      server={{ id: otherComputer, name: serverInfo.name, serverDevice: false }}
     >
-      <ChoosingProject {...args} />
+      <ChoosingProject {...props} />
     </ServerScopeProvider>
-  ),
+  );
+}
+
+// A Server's dot leads its name, as every Server's does: its box ends before the name's begins.
+function leads(dot: Element, name: Element): boolean {
+  return dot.getBoundingClientRect().right <= name.getBoundingClientRect().left;
+}
+
+// A device paired to a Server on another computer names that computer, its dot before the name.
+export const PairedToAnotherComputer: Story = {
+  render: (args): React.JSX.Element => <Paired {...args} />,
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(serverInfo.name)).toBeVisible();
-    await expect(canvas.getByRole('img', { name: 'Connected' })).toBeVisible();
+    await settleLayout(layoutWidths.phone);
+
+    const name = canvas.getByText(serverInfo.name);
+    const dot = canvas.getByRole('img', { name: 'Connected' });
+
+    await expect(name).toBeVisible();
+    await expect(dot).toBeVisible();
+    await expect(leads(dot, name)).toBe(true);
   },
 };
+
+// Labels in one column: each starts at the same left edge, to the pixel.
+function shareLeftEdge(elements: Element[]): boolean {
+  const lefts = elements.map((element) =>
+    Math.round(element.getBoundingClientRect().left),
+  );
+
+  return new Set(lefts).size === 1;
+}
+
+const checkoutLabel = 'New worktree from main';
+
+// One Server: its line's name lines up with the Project's and checkout's labels, its dot in the gutter before them.
+export const PairedChoicesAlignPhone: Story = {
+  render: (args): React.JSX.Element => <Paired {...args} />,
+  play: async ({ canvas }) => {
+    await settleLayout(layoutWidths.phone);
+
+    const project = canvas.getByRole('button', {
+      name: `Project: ${exampleProject.name}`,
+    });
+
+    await expect(
+      shareLeftEdge([
+        canvas.getByText(serverInfo.name),
+        within(project).getByText(exampleProject.name),
+        canvas.getByText(checkoutLabel),
+      ]),
+    ).toBe(true);
+  },
+};
+
+// A phone holding two Servers draws one dot, before the Server choice's name, and the three labels still share a column.
+export const PairedSeveralServersPhone: Story = {
+  args: {
+    servers: [
+      { value: otherComputer, label: serverInfo.name },
+      { value: 'mini-key', label: 'Mac mini' },
+    ],
+    serverId: otherComputer,
+  },
+  render: (args): React.JSX.Element => <Paired {...args} />,
+  play: async ({ canvas }) => {
+    await settleLayout(layoutWidths.phone);
+
+    const server = canvas.getByRole('button', {
+      name: `Server: ${serverInfo.name}`,
+    });
+
+    const project = canvas.getByRole('button', {
+      name: `Project: ${exampleProject.name}`,
+    });
+
+    const serverName = within(server).getByText(serverInfo.name);
+
+    const dots = canvas.getAllByRole('img', { name: 'Connected' });
+    const [dot] = dots;
+
+    await expect(dots).toHaveLength(1);
+    // On the Server's own row, not a line above it.
+    await expect(
+      dot &&
+        Math.abs(
+          centreY(dot.getBoundingClientRect()) -
+            centreY(server.getBoundingClientRect()),
+        ) <= 1,
+    ).toBe(true);
+    await expect(dot && leads(dot, server)).toBe(true);
+    await expect(
+      shareLeftEdge([
+        serverName,
+        within(project).getByText(exampleProject.name),
+        canvas.getByText(checkoutLabel),
+      ]),
+    ).toBe(true);
+  },
+};
+
+const centreY = (box: DOMRect): number => (box.top + box.bottom) / 2;

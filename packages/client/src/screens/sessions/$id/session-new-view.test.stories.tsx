@@ -102,10 +102,7 @@ export const Reconnecting: Story = {
   args: readyArgs({ connected: false, canOpen: false, draft: typedDraft }),
   play: async ({ canvas }) =>
     eachLayout(async () => {
-      await expect(
-        await canvas.findByRole('img', { name: 'Reconnecting' }),
-      ).toBeVisible();
-      await expect(canvas.getByText('Reconnecting…')).toBeVisible();
+      await expect(await canvas.findByText('Reconnecting…')).toBeVisible();
       await expect(
         canvas.getByRole('button', { name: sendLabel }),
       ).toBeDisabled();

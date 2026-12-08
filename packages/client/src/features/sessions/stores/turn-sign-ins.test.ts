@@ -70,6 +70,7 @@ const serverConnection = (): Connection => ({
   subscribe: () => () => {},
   nextAttempt: () => Promise.resolve(),
   watch: () => {},
+  background: () => {},
   foreground: () => {},
   retry: () => {},
   refuse: () => {},

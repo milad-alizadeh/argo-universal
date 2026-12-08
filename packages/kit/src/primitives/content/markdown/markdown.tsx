@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { memo, useMemo, useState } from 'react';
+import { memo, useContext, useLayoutEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { lexMarkdown } from '#kit/lex-markdown';
 import { keepBlockPrefix } from './block-keys';
@@ -13,6 +13,7 @@ import {
   MarkdownSelectable,
   MarkdownTone,
 } from './markdown-tone';
+import { MarkdownWriting } from './markdown-writing';
 import { lexStreamingMarkdown } from './streaming-text';
 import { usePacedText } from './use-paced-text';
 
@@ -69,6 +70,19 @@ function useTokens(
   return blocks;
 }
 
+// Tells whoever draws the Markdown as it starts and stops being written, in the commit it does.
+function useTellWriting(writing: boolean): void {
+  const onWriting = useContext(MarkdownWriting);
+
+  useLayoutEffect(() => {
+    if (!writing || !onWriting) return;
+
+    onWriting(true);
+
+    return (): void => onWriting(false);
+  }, [onWriting, writing]);
+}
+
 function MarkdownContent({
   text,
   streaming = false,
@@ -78,6 +92,7 @@ function MarkdownContent({
   const writing = streaming || shown !== text;
   const tokens = useTokens(shown, writing);
   const arrivals = useArrivals(writing);
+  useTellWriting(writing);
 
   return (
     <View className="max-w-full web:select-text gap-paragraph wide-type:gap-paragraph-wide">

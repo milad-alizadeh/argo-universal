@@ -54,6 +54,7 @@ const states: Record<ConnectionState, AppServerState> = {
   open: 'connected',
   connecting: 'connecting',
   reconnecting: 'connecting',
+  resuming: 'connecting',
   offline: 'unreachable',
   'not-allowed': 'not-allowed',
 };
