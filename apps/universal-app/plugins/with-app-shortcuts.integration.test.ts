@@ -35,7 +35,7 @@ describe('the Start Conversation App Shortcut', () => {
   });
 
   it('refuses an App with no scheme', () => {
-    expect(() => linkScheme()).toThrow(
+    expect(() => linkScheme([])).toThrow(
       'The App Shortcut needs the App to have a scheme',
     );
   });
