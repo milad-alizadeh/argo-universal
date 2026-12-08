@@ -201,17 +201,38 @@ export const PairedToAnotherComputer: Story = {
   },
 };
 
-// Inside, edge to edge: the dot's box lies within the Server choice's box.
-function liesWithin(inner: DOMRect, outer: DOMRect): boolean {
-  return (
-    inner.left >= outer.left &&
-    inner.right <= outer.right &&
-    inner.top >= outer.top &&
-    inner.bottom <= outer.bottom
+// Labels in one column: each starts at the same left edge, to the pixel.
+function shareLeftEdge(elements: Element[]): boolean {
+  const lefts = elements.map((element) =>
+    Math.round(element.getBoundingClientRect().left),
   );
+
+  return new Set(lefts).size === 1;
 }
 
-// A phone holding two Servers stacks the Server choice, and its dot sits in it before the name, not on a line above.
+const checkoutLabel = 'New worktree from main';
+
+// One Server: its line's name lines up with the Project's and checkout's labels, its dot in the gutter before them.
+export const PairedChoicesAlignPhone: Story = {
+  render: (args): React.JSX.Element => <Paired {...args} />,
+  play: async ({ canvas }) => {
+    await settleLayout(layoutWidths.phone);
+
+    const project = canvas.getByRole('button', {
+      name: `Project: ${exampleProject.name}`,
+    });
+
+    await expect(
+      shareLeftEdge([
+        canvas.getByText(serverInfo.name),
+        within(project).getByText(exampleProject.name),
+        canvas.getByText(checkoutLabel),
+      ]),
+    ).toBe(true);
+  },
+};
+
+// A phone holding two Servers draws one dot, before the Server choice's name, and the three labels still share a column.
 export const PairedSeveralServersPhone: Story = {
   args: {
     servers: [
@@ -228,16 +249,33 @@ export const PairedSeveralServersPhone: Story = {
       name: `Server: ${serverInfo.name}`,
     });
 
+    const project = canvas.getByRole('button', {
+      name: `Project: ${exampleProject.name}`,
+    });
+
+    const serverName = within(server).getByText(serverInfo.name);
+
     const dots = canvas.getAllByRole('img', { name: 'Connected' });
     const [dot] = dots;
 
     await expect(dots).toHaveLength(1);
+    // On the Server's own row, not a line above it.
     await expect(
       dot &&
-        liesWithin(dot.getBoundingClientRect(), server.getBoundingClientRect()),
+        Math.abs(
+          centreY(dot.getBoundingClientRect()) -
+            centreY(server.getBoundingClientRect()),
+        ) <= 1,
     ).toBe(true);
+    await expect(dot && leads(dot, server)).toBe(true);
     await expect(
-      dot && leads(dot, within(server).getByText(serverInfo.name)),
+      shareLeftEdge([
+        serverName,
+        within(project).getByText(exampleProject.name),
+        canvas.getByText(checkoutLabel),
+      ]),
     ).toBe(true);
   },
 };
+
+const centreY = (box: DOMRect): number => (box.top + box.bottom) / 2;

@@ -3,10 +3,10 @@ import {
   type MenuTriggerProps,
 } from '@repo/kit/primitives/overlays/menu';
 import type * as React from 'react';
-import { View } from 'react-native';
 import { CheckoutContents } from '../composer-configuration/composer-configuration';
 import { newWorktreeLabel } from '../composer-configuration/configuration-values';
 import { ComposerPopover } from '../composer-popover/composer-popover';
+import { StartSessionRow } from './start-session-row';
 import type { StartSessionInProps } from './start-session-types';
 
 type CheckoutControlProps = Pick<StartSessionInProps, 'checkout' | 'disabled'>;
@@ -15,7 +15,7 @@ export function SessionCheckoutControl(
   props: CheckoutControlProps,
 ): React.JSX.Element {
   return (
-    <View className="px-4">
+    <StartSessionRow>
       <ComposerPopover
         listContent
         label="Checkout"
@@ -23,16 +23,16 @@ export function SessionCheckoutControl(
       >
         {(close) => checkoutContents(props, close)}
       </ComposerPopover>
-    </View>
+    </StartSessionRow>
   );
 }
 
-// Phones only: one stacked row under the Project, filling the row as the pills above it do.
+// Phones only: one stacked row under the Project, bare as the choices above it are.
 function checkoutTrigger(props: CheckoutControlProps): React.JSX.Element {
   return (
     <MenuTrigger
       {...checkoutButtonLabels(props)}
-      fill
+      bare
       disabled={props.disabled || !props.checkout.onNewWorktreeChange}
       accessibilityLabel="Checkout"
     />

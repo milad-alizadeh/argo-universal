@@ -20,7 +20,7 @@ function pillTrigger(props: PickerProps): ScreenTrigger {
       label={summary || props.title}
       icon={props.leading}
       leading={props.leadingMark}
-      fill={props.fill}
+      bare={props.bare}
       accessibilityLabel={`${props.title}: ${summary || 'None'}`}
       disabled={props.disabled}
     />
