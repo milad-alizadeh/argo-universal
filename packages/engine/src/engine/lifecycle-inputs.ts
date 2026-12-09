@@ -123,7 +123,7 @@ const sessionPolicies = (
 });
 
 // The Conversation provider the Engine was given, null for none, or the default ones.
-const conversationProvidersOf = (
+const givenOrDefaultProviders = (
   given: EngineContext['conversationProvider'],
 ): ConversationInput['providers'] =>
   given === undefined
@@ -155,7 +155,7 @@ export const conversationInput = ({
   context,
   self,
 }: ConversationInputArgs): ConversationInput => ({
-  providers: conversationProvidersOf(context.conversationProvider),
+  providers: givenOrDefaultProviders(context.conversationProvider),
   briefing: sessionBriefing({
     database: openDatabaseOf(context),
     findFeed: (sessionId) =>
