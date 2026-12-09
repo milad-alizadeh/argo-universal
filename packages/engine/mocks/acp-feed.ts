@@ -2,6 +2,7 @@ import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type {
   FeedSubscribeOutput,
   SessionSnapshot,
+  SessionUpdate,
   SubagentUpdate,
 } from '@repo/contracts';
 import { feedScenario } from '@repo/mocks/agent/feed-scenarios';
@@ -36,6 +37,22 @@ const matchingSnapshot = (
   if (event.type !== 'snapshot') return undefined;
 
   return matches(event.snapshot) ? event.snapshot : undefined;
+};
+
+// Reads the live Feed, which holds an open row before the Feed stores it, a second after its last change.
+export const waitForAcpRow = async (
+  host: Pick<Awaited<ReturnType<typeof startAcpEngine>>, 'caller'>,
+  sessionId: string,
+  matches: (row: SessionUpdate) => boolean,
+): Promise<SessionUpdate> => {
+  const events = await plain(
+    host.caller.feed.subscribe({ sessionId, after: null }),
+  );
+
+  for await (const event of events)
+    if (event.type === 'row.upsert' && matches(event.row)) return event.row;
+
+  throw new Error('The Feed closed before the expected row');
 };
 
 export const waitForAcpSessionIdle = async (

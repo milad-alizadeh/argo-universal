@@ -7,7 +7,11 @@ import { permissionOptions } from '@repo/contracts';
 import type { FeedSubscribeOutput } from '@repo/contracts';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
-import { waitForAcpSnapshot, waitForAcpSessionIdle } from '#mocks/acp-feed';
+import {
+  waitForAcpRow,
+  waitForAcpSnapshot,
+  waitForAcpSessionIdle,
+} from '#mocks/acp-feed';
 import { plain } from '#mocks/plain-feed';
 import { requireScriptedProcessAt } from '#mocks/scripted-agent';
 import {
@@ -70,13 +74,13 @@ it('rejected ACP requests publish warning Notices while the Turn continues accep
   expect(
     await waitForAcpSnapshot(host, created.sessionId, () => true),
   ).toMatchObject({ state: 'running', usage: null });
-  await expect
-    .poll(async () =>
-      (
-        await host.caller.feed.page({ ...created, direction: 'tail' })
-      ).rows.filter((row) => row.sessionUpdate === 'agent_message'),
-    )
-    .toMatchObject([{ content: [{ text: 'Still accepting content' }] }]);
+  expect(
+    await waitForAcpRow(
+      host,
+      created.sessionId,
+      (row) => row.sessionUpdate === 'agent_message',
+    ),
+  ).toMatchObject({ content: [{ text: 'Still accepting content' }] });
 });
 
 function requireValue<T>(value: T | null, message: string): T {
