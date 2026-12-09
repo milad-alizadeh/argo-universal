@@ -1,5 +1,6 @@
 import type { PendingPermission, SessionUpdate } from '@repo/contracts';
 import { z } from 'zod';
+import { titleFromPrompt } from '../feed';
 import type { SpokenRequest } from './relay-words';
 
 type ToolRow = Extract<SessionUpdate, { sessionUpdate: 'tool_call_update' }>;
@@ -49,12 +50,28 @@ const described = (
  * A waiting Permission request in plain words for the voice (ADR-0064): its title, what kind of thing it asks to do, what
  * it acts on and which Agent asks. The request itself, with its options and ids, never reaches the voice.
  */
+// The voice hears the first line, cut where every other spoken title is cut. A single line is left as it was said.
+const spokenLine = (text: string): string =>
+  text.includes('\n') ? titleFromPrompt([{ type: 'text', text }]) : text;
+
+const spokenTarget = (title: string, target: string): string | null => {
+  const line = spokenLine(target);
+
+  return line && !title.includes(line) ? line : null;
+};
+
 export const spokenRequest = (
   pending: PendingPermission,
   tool: ToolRow | undefined,
   agent: string,
-): SpokenRequest => ({
-  agent,
-  title: pending.title,
-  ...described(pending, tool),
-});
+): SpokenRequest => {
+  const title = spokenLine(pending.title);
+  const details = described(pending, tool);
+
+  const target =
+    details.target && details.target.includes('\n')
+      ? spokenTarget(title, details.target)
+      : details.target;
+
+  return { agent, title, kind: details.kind, target };
+};

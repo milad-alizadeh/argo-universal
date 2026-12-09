@@ -7,13 +7,13 @@ import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { use } from 'react';
 import { View } from 'react-native';
+import { shellRuns } from '#lib/product/shell-code';
 import { useOpenedToolCall } from '../../hooks/full-tool-output-context';
 import { toolCallFacts } from '../../view/feed-row-facts';
 import { fileName } from '../../view/file-edit-label';
 import { mcpToolIdentity } from '../../view/mcp-tool-call';
 import { toolCallImages, withoutImages } from '../../view/tool-call-images';
 import { imageStackAside } from '../feed-image-stack';
-import { shellRuns } from '../shell-runs';
 import {
   ToolCallDisclosure,
   toolCallDisclosureProps,
