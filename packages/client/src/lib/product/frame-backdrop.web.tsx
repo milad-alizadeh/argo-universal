@@ -46,9 +46,11 @@ const hangUpFadeMs = 450;
 function FrameConversationRim({
   active,
   level,
+  muted,
 }: {
   active: boolean;
   level: () => number;
+  muted: boolean;
 }): ReactNode {
   const [held, setHeld] = useState(active);
 
@@ -64,15 +66,17 @@ function FrameConversationRim({
 
   if (!active && !held) return null;
 
-  return <RimLayer active={active} level={level} />;
+  return <RimLayer active={active} level={level} muted={muted} />;
 }
 
 function RimLayer({
   active,
   level,
+  muted,
 }: {
   active: boolean;
   level?: () => number;
+  muted?: boolean;
 }): ReactNode {
   return (
     <div
@@ -82,7 +86,7 @@ function RimLayer({
         transition: `opacity ${hangUpFadeMs}ms ease-out`,
       }}
     >
-      <ConversationRim level={level} focused={active} />
+      <ConversationRim level={level} focused={active} muted={muted} />
     </div>
   );
 }
@@ -97,7 +101,7 @@ export function InFrameBackdrop({
   fadeIn = true,
 }: {
   children: ReactNode;
-  conversation?: { active: boolean; level?: () => number };
+  conversation?: { active: boolean; level?: () => number; muted?: boolean };
   fadeIn?: boolean;
 }): ReactNode {
   const host = useContext(BackdropHost);

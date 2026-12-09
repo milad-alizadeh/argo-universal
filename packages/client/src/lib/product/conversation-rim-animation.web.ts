@@ -1,14 +1,18 @@
 import { millisecondsPerSecond } from '@repo/kit/format-elapsed';
+import { easingCurve } from '@repo/kit/motion';
 import {
+  bezierEase,
   defaultStyle,
   duration,
   LUMPS,
   newFront,
+  type RGB,
   rimLumps,
   waveFront,
   type WaveRenderer,
 } from 'distortion-waves';
 import { createRimDetails } from './conversation-rim-details.web';
+import { mutedRimPalette, turnMute } from './conversation-rim-palette';
 import {
   rimLayoutOf,
   rippleFields,
@@ -33,6 +37,17 @@ const rimTiming = {
   speechStrength: 0.045,
 };
 
+// How much stronger the rim draws while muted, so its deep red stays deep over a light window instead of thinning to rose.
+const mutedBoost = 0.8;
+
+// The design system's standard curve, so the turn starts gently and settles gently whichever way it runs.
+const easeMute = bezierEase(
+  easingCurve.standard.x1,
+  easingCurve.standard.y1,
+  easingCurve.standard.x2,
+  easingCurve.standard.y2,
+);
+
 const frameInterval = millisecondsPerSecond / rimTiming.framesPerSecond;
 
 const rimResolution = 0.4;
@@ -52,6 +67,8 @@ interface RimOptions {
   dustCanvas: HTMLCanvasElement;
   renderer: () => WaveRenderer | null;
   level: () => number;
+  // The theme's danger colour while the microphone is muted; nothing while it is live.
+  muted: () => RGB | null;
 }
 
 class RimAnimation {
@@ -71,6 +88,9 @@ class RimAnimation {
   private last = 0;
   private rimTime = 0;
   private envelope = 0;
+  private muteProgress = 0;
+  private muteShare = 0;
+  private mutedColour: RGB = [0, 0, 0];
   private previousStrength = -1;
   private previousRenderer: WaveRenderer | null = null;
   private resized = true;
@@ -98,6 +118,7 @@ class RimAnimation {
   private readonly restoreDetails = (): void => {
     this.details = createRimDetails(this.options.dustCanvas);
     this.details?.resize(this.width, this.height);
+    this.details?.tint(this.mutedColour, this.muteShare);
   };
 
   private resize(rect: DOMRectReadOnly): void {
@@ -170,16 +191,58 @@ class RimAnimation {
 
     const strength = this.strengthFor(step);
 
-    if (
-      !strength &&
-      strength === this.previousStrength &&
-      !this.resized &&
-      engine === this.previousRenderer
-    )
-      return;
+    // The mute turns every frame, so it is stepped here and never skipped by the check below.
+    if (this.unchanged(strength, engine, this.turnMute(step))) return;
 
     this.render(engine, strength, step);
   };
+
+  // Nothing to draw: no voice, no size, colour or renderer change since the last frame.
+  private unchanged(
+    strength: number,
+    engine: WaveRenderer,
+    turning: boolean,
+  ): boolean {
+    return (
+      !strength &&
+      strength === this.previousStrength &&
+      !this.resized &&
+      !turning &&
+      engine === this.previousRenderer
+    );
+  }
+
+  // Eases every part of the rim (palette, ripples, specks and strength) toward red while muted and back to its live colours after; true while it is still turning.
+  private turnMute(step: number): boolean {
+    const colour = this.options.muted();
+    const target = colour ? 1 : 0;
+    const recoloured = colour !== null && colour !== this.mutedColour;
+    const previous = this.muteShare;
+
+    if (colour) this.mutedColour = colour;
+
+    this.muteProgress = turnMute(this.muteProgress, {
+      target,
+      seconds: step,
+      reducedMotion: this.motion.matches,
+    });
+    this.muteShare = easeMute(this.muteProgress);
+
+    if (this.muteShare === previous && !recoloured) return false;
+
+    this.paintMute();
+
+    return true;
+  }
+
+  private paintMute(): void {
+    this.style.palette = mutedRimPalette(
+      rimStyle.palette,
+      this.mutedColour,
+      this.muteShare,
+    );
+    this.details?.tint(this.mutedColour, this.muteShare);
+  }
 
   private render(engine: WaveRenderer, strength: number, step: number): void {
     const { width, height, front, style, ripples, rimLayout } = this;
@@ -206,7 +269,8 @@ class RimAnimation {
 
     front.rim =
       rimStyle.rimStrength *
-      (rimTiming.quietStrength + rimTiming.speechStrength * strength);
+      (rimTiming.quietStrength + rimTiming.speechStrength * strength) *
+      (1 + mutedBoost * this.muteShare);
     front.time =
       rimTiming.settledFront * duration(rimStyle) +
       rimTiming.strengthAdvance * strength;

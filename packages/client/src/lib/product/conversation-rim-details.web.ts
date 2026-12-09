@@ -17,6 +17,8 @@ const ripplePhaseSpeed = 2.6;
 
 const quadVertexCount = 4;
 
+const channelMax = 255;
+
 interface Geometry {
   width: number;
   height: number;
@@ -25,6 +27,8 @@ interface Geometry {
 interface Details {
   resize: (width: number, height: number) => void;
   draw: (now: number, speech: number) => void;
+  // Turns the edge ripples toward one colour, 0 to 255 a channel, by a share from 0 to 1.
+  tint: (colour: readonly number[], share: number) => void;
   dispose: () => void;
 }
 
@@ -110,6 +114,8 @@ class DetailPass implements Details {
       fraction: this.gl.getUniformLocation(this.program, 'fraction'),
       phase: this.gl.getUniformLocation(this.program, 'phase'),
       speech: this.gl.getUniformLocation(this.program, 'speech'),
+      tint: this.gl.getUniformLocation(this.program, 'tint'),
+      tintShare: this.gl.getUniformLocation(this.program, 'tintShare'),
     };
     this.bind();
   }
@@ -169,6 +175,23 @@ class DetailPass implements Details {
     canvas.height = Math.max(1, Math.round(height * backingScale));
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(this.uniforms.size, width, height);
+    this.dirty = true;
+  }
+
+  public tint(colour: readonly number[], share: number): void {
+    const { gl, uniforms } = this;
+
+    if (gl.isContextLost()) return;
+
+    const [red = 0, green = 0, blue = 0] = colour;
+
+    gl.uniform3f(
+      uniforms.tint,
+      red / channelMax,
+      green / channelMax,
+      blue / channelMax,
+    );
+    gl.uniform1f(uniforms.tintShare, share);
     this.dirty = true;
   }
 

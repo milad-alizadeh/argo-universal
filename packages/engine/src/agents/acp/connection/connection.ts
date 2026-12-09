@@ -44,7 +44,10 @@ import { createAcpResponseReaders } from './response-readers';
 import { supportsSteering } from './steering';
 import { SubagentRoutes } from './subagent-routing';
 import { routeTerminalRequests } from './terminal-requests';
-import { vendorInitialization } from './vendor-initialization';
+import {
+  takesSessionRules,
+  vendorInitialization,
+} from './vendor-initialization';
 
 type AgentSession = {
   destination: AcpSessionDestination;
@@ -564,6 +567,10 @@ export class AcpConnection {
       sessionCapabilities(this.requireReady().initialization) ?? {};
 
     return 'systemPrompt' in capabilities && capabilities.systemPrompt != null;
+  }
+  // An Agent that takes no ACP system prompt but appends `_meta.rules` from session/new to its own.
+  public takesSessionRules(): boolean {
+    return takesSessionRules(this.requireReady().launch);
   }
   private supportsResume(): boolean {
     return !!sessionCapabilities(this.requireReady().initialization)?.resume;

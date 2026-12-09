@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type {
   McpServer,
+  NewSessionRequest,
   SystemPrompt,
 } from '@agentclientprotocol/sdk/unstable';
 import {
@@ -27,7 +28,7 @@ export async function openResourceSession(
   entry: EntryKind,
 ): Promise<AcpSessionLease> {
   const lease = await connection.open(
-    withSessionMcp(input, entry, connection.takesSystemPrompt()),
+    withSessionMcp(input, entry, instructionsRoute(connection)),
   );
 
   const argoTools =
@@ -36,11 +37,24 @@ export async function openResourceSession(
   return { ...lease, connectionKind: entry.kind, argoTools };
 }
 
-// A Session with Agent access gets its Argo MCP server and, when the Agent takes one, the Argo instructions as its system prompt (ADR-0053).
+const newMethod = 'session/new';
+
+// Where an Agent takes the Argo instructions beside its own system prompt, if anywhere.
+type InstructionsRoute = 'systemPrompt' | 'rules' | 'none';
+
+function instructionsRoute(connection: AcpConnection): InstructionsRoute {
+  if (connection.takesSystemPrompt()) return 'systemPrompt';
+
+  if (connection.takesSessionRules()) return 'rules';
+
+  return 'none';
+}
+
+// A Session with Agent access gets its Argo MCP server and, when the Agent takes them, the Argo instructions in its system prompt (ADR-0053).
 function withSessionMcp(
   input: AcpOpenInput,
   entry: EntryKind,
-  takesSystemPrompt: boolean,
+  route: InstructionsRoute,
 ): AcpOpenInput {
   if (entry.kind === 'shared') return input;
 
@@ -48,28 +62,48 @@ function withSessionMcp(
   const server = sessionServer(entry.access, sessionId(input), choices);
   const opening = allowArgoTools(appendServer(input.opening, server), server);
 
-  if (!takesSystemPrompt) return { ...input, opening };
+  if (route === 'none') return { ...input, opening };
+
+  const text = instructionsText(choices, input.devices);
 
   return {
     ...input,
-    opening: withArgoInstructions(opening, choices, input.devices),
+    opening:
+      route === 'systemPrompt'
+        ? withSystemPrompt(opening, text)
+        : withRules(opening, text),
   };
 }
 
-function withArgoInstructions(
-  opening: AcpSessionOpening,
+function instructionsText(
   choices: ArgoInstructionChoices,
   devices: string | undefined,
-): AcpSessionOpening {
+): string {
   const instructions = argoInstructionsMarkdown(choices);
-  const text = devices ? `${instructions}\n\n${devices}` : instructions;
 
+  return devices ? `${instructions}\n\n${devices}` : instructions;
+}
+
+function withSystemPrompt(
+  opening: AcpSessionOpening,
+  text: string,
+): AcpSessionOpening {
   const systemPrompt: SystemPrompt = {
     mode: 'append',
     content: [{ type: 'text', text }],
   };
 
   return withParams(opening, { systemPrompt });
+}
+
+// Grok keeps the rules a Session started with and ignores them on session/resume, so only session/new carries them.
+function withRules(
+  opening: AcpSessionOpening,
+  rules: string,
+): AcpSessionOpening {
+  if (opening.method !== newMethod) return opening;
+
+  return withParams(opening, { _meta: { ...opening.params._meta, rules } });
 }
 
 function sessionId(input: AcpOpenInput): string {
@@ -120,11 +154,11 @@ function withParams(
   params: {
     mcpServers?: McpServer[];
     systemPrompt?: SystemPrompt;
-    _meta?: AcpSessionOpening['params']['_meta'];
+    _meta?: NewSessionRequest['_meta'];
   },
 ): AcpSessionOpening {
-  if (opening.method === 'session/new')
-    return { method: 'session/new', params: { ...opening.params, ...params } };
+  if (opening.method === newMethod)
+    return { method: newMethod, params: { ...opening.params, ...params } };
 
   return {
     method: 'session/resume',

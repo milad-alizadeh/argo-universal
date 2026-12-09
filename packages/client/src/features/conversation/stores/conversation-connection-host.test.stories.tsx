@@ -52,10 +52,14 @@ const joinLabel = 'The provider joins the call';
 
 const glowLabel = 'Window glow active';
 
+const mutedGlowLabel = 'Window glow muted';
+
 function FrameSignal(): React.JSX.Element | null {
-  return useContext(ConversationFrameContext)?.active ? (
-    <Text>{glowLabel}</Text>
-  ) : null;
+  const frame = useContext(ConversationFrameContext);
+
+  if (!frame?.active) return null;
+
+  return <Text>{frame.muted ? mutedGlowLabel : glowLabel}</Text>;
 }
 
 // The App at its root with Settings shown and no Session page: the Server's call ends while the person is elsewhere.
@@ -112,6 +116,24 @@ export const OnlyTheCarryingAppGlows: Story = {
     app.environment.peer.connect();
 
     await expect(await canvas.findByText(glowLabel)).toBeVisible();
+  },
+};
+
+// The window's glow turns to its muted look while the person's microphone is muted, and back when it is not.
+export const WindowGlowFollowsTheMicrophoneMute: Story = {
+  play: async ({ canvas }) => {
+    await app.connection.createOffer();
+    await app.connection.accept('answer', callIn('s1').conversationId);
+    app.environment.peer.connect();
+    await expect(await canvas.findByText(glowLabel)).toBeVisible();
+
+    app.connection.setMicrophoneMuted(true);
+    await expect(await canvas.findByText(mutedGlowLabel)).toBeVisible();
+    await expect(canvas.queryByText(glowLabel)).toBeNull();
+
+    app.connection.setMicrophoneMuted(false);
+    await expect(await canvas.findByText(glowLabel)).toBeVisible();
+    await expect(canvas.queryByText(mutedGlowLabel)).toBeNull();
   },
 };
 

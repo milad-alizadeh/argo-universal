@@ -51,31 +51,62 @@ const SystemPrompt = z.object({
 
 const SentOpening = z.object({
   method: z.string(),
-  params: z.object({ systemPrompt: SystemPrompt.optional() }),
+  params: z.object({
+    systemPrompt: SystemPrompt.optional(),
+    _meta: z.object({ rules: z.string().optional() }).loose().optional(),
+  }),
 });
 
+type SentParams = z.infer<typeof SentOpening>['params'];
+
 // The scripted Agent parses with an SDK that drops `systemPrompt`, so read the request as it crossed the wire.
-async function sentSystemPrompt(
+async function sentOpening(
   process: ScriptedProcess,
   method: string,
-): Promise<z.infer<typeof SystemPrompt> | undefined> {
+): Promise<SentParams> {
   const sent = SentOpening.safeParse(await process.receive());
 
-  if (sent.success && sent.data.method === method)
-    return sent.data.params.systemPrompt;
+  if (sent.success && sent.data.method === method) return sent.data.params;
 
-  return sentSystemPrompt(process, method);
+  return sentOpening(process, method);
 }
 
+const sentSystemPrompt = async (
+  process: ScriptedProcess,
+  method: string,
+): Promise<z.infer<typeof SystemPrompt> | undefined> =>
+  (await sentOpening(process, method)).systemPrompt;
+
 const startHost = (
-  initialization?: typeof takesSystemPrompt,
+  initialization?: typeof takesSystemPrompt | typeof takesNoSystemPrompt,
+  agentId?: string,
 ): ReturnType<typeof startAcpEngine> =>
-  startAcpEngine({
-    steps: [],
-    responses: initialization
-      ? { initialize: [{ result: initialization }] }
-      : {},
-  });
+  startAcpEngine(
+    {
+      steps: [],
+      responses: initialization
+        ? { initialize: [{ result: initialization }] }
+        : {},
+    },
+    undefined,
+    agentId,
+  );
+
+// Grok Build's initialize: resume and load, but no systemPrompt.
+const takesNoSystemPrompt = {
+  protocolVersion: 1,
+  agentCapabilities: {
+    loadSession: true,
+    sessionCapabilities: { close: {}, resume: {} },
+  },
+};
+
+const grokBuild = 'grok-build';
+
+const argoRules = async (
+  host: Awaited<ReturnType<typeof startAcpEngine>>,
+): Promise<string | undefined> =>
+  (await argoSystemPrompt(host)).content[0]?.text;
 
 const firstProcess = (
   host: Awaited<ReturnType<typeof startAcpEngine>>,
@@ -214,4 +245,64 @@ it("tells a Schedule's Agent that no person's Device started its Session", async
       `${argoInstructionsMarkdown()}\n\n## Devices\n\nArgo's Server runs on "${name}", ${serverKind.long}. A Schedule started this Session, so no person's Device started it.`,
     ),
   );
+}, 30_000);
+
+it('sends the Argo instructions to Grok Build as session rules, which it appends to its system prompt', async () => {
+  const host = await startHost(takesNoSystemPrompt, grokBuild);
+
+  const created = await host.caller.session.new({
+    ...emptySessionInput,
+    agent: grokBuild,
+  });
+
+  const sent = await sentOpening(firstProcess(host), newSession);
+
+  expect(sent.systemPrompt).toBeUndefined();
+  expect(sent._meta?.rules).toBe(await argoRules(host));
+
+  await closeTestSession(host, created);
+}, 30_000);
+
+it('sends no session rules when Grok Build resumes a Session, as it keeps the rules it started with', async () => {
+  const host = await startHost(takesNoSystemPrompt, grokBuild);
+
+  const created = await host.caller.session.new({
+    ...emptySessionInput,
+    agent: grokBuild,
+    prompt: [{ type: 'text', text: 'First' }],
+  });
+
+  await waitForAcpSessionIdle(host, created.sessionId);
+
+  const events = await plain(
+    host.caller.feed.subscribe({ ...created, after: null }),
+  );
+
+  firstProcess(host).exited.resolve();
+
+  for await (const event of events) if (event.type === 'closed') break;
+  await host.caller.session.prompt({
+    ...created,
+    prompt: [{ type: 'text', text: 'Again' }],
+  });
+  await waitForAcpSessionIdle(host, created.sessionId);
+
+  const resumed = await sentOpening(
+    requireScriptedProcessAt(host.agent.processes, 1),
+    'session/resume',
+  );
+
+  expect(resumed.systemPrompt).toBeUndefined();
+  expect(resumed._meta?.rules).toBeUndefined();
+}, 30_000);
+
+it('sends no session rules to another Agent that takes no system prompt', async () => {
+  const host = await startHost(takesNoSystemPrompt);
+  const created = await host.caller.session.new(emptySessionInput);
+
+  await expect(
+    sentOpening(firstProcess(host), newSession),
+  ).resolves.not.toHaveProperty('_meta.rules');
+
+  await closeTestSession(host, created);
 }, 30_000);
