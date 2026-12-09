@@ -8,11 +8,9 @@ import {
   waitingRequest,
 } from '#mocks/conversation-answers';
 import { statusOf } from '#mocks/conversation-timing';
-import { storeDelay } from '../feed/feed-machine';
 import { relayWords } from './relay-words';
 
-// An open Tool call is stored `storeDelay` after it changes, and the default poll is that same second.
-const afterStoreDelay = { timeout: storeDelay * 2 };
+const storedOutcome = { timeout: 2_000 };
 
 describe('a Permission request announced during a call', () => {
   it("is announced with its title, kind, target and the Agent's name, and the two answers the voice may take", async () => {
@@ -39,7 +37,7 @@ describe('a Permission request announced during a call', () => {
     await expect
       .poll(replyTo(work, 'answer-turn-allow'))
       .toBe(relayWords.allowedOnce(runDeploy));
-    await expect.poll(outcomeOf(work), afterStoreDelay).toBe('allow_once');
+    await expect.poll(outcomeOf(work), storedOutcome).toBe('allow_once');
     expect(work.prompts).toHaveLength(2);
   });
 
@@ -51,7 +49,7 @@ describe('a Permission request announced during a call', () => {
     await expect
       .poll(replyTo(work, 'answer-turn-reject'))
       .toBe(relayWords.rejected(runDeploy));
-    await expect.poll(outcomeOf(work), afterStoreDelay).toBe('reject_once');
+    await expect.poll(outcomeOf(work), storedOutcome).toBe('reject_once');
     expect(work.prompts).toHaveLength(2);
   });
 
