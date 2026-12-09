@@ -8,10 +8,12 @@ import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import type { SessionSimulator } from './simulator-types';
 
+const proModel = 'iPhone 17 Pro';
+
 const iphone17Pro: SimulatorDevice = {
   udid: 'iphone-17-pro',
   name: 'Checkout QA',
-  modelName: 'iPhone 17 Pro',
+  modelName: proModel,
   family: 'iphone',
   booted: true,
   iosVersion: '27.2',
@@ -57,7 +59,7 @@ const poolDevice = (
 ): SimulatorDevice => ({
   udid: `argo-pool-${n}`,
   name: `Argo Pool ${n}`,
-  modelName: 'iPhone 17 Pro',
+  modelName: proModel,
   family: 'iphone',
   booted: use.kind === 'leased',
   iosVersion: '27.2',
@@ -86,6 +88,17 @@ const poolDevices = [
 
 const devices = [iphone17Pro, iphone17, iphone17ProMax, ipadPro13, ipadMini];
 
+// A Simulator another tool booted, such as arena-mobile's Native Lane, which names its devices after circuits (ADR-0074).
+const outsideDevice = (name: string): SimulatorDevice => ({
+  udid: `outside-${name}`,
+  name,
+  modelName: proModel,
+  family: 'iphone',
+  booted: true,
+  iosVersion: '27.2',
+  use: { kind: 'outside' },
+});
+
 // The app on the device, drawn as a still: the preview's live picture is a slot.
 export function AppScreen(): ReactElement {
   return (
@@ -111,6 +124,25 @@ const live: SimulatorStatus = {
 export const poolLeases: SimulatorStatus = {
   ...live,
   devices: poolDevices,
+  selected: 'argo-pool-1',
+};
+
+/*
+ * This Checkout's lease beside three Simulators booted outside Argo: they count against the Mac's cap, so the device list says
+ * so and the More menu offers to shut each one down (ADR-0074).
+ */
+export const outsideSimulators: SimulatorStatus = {
+  ...live,
+  devices: [
+    poolDevice(
+      1,
+      leasedBy('Fix onboarding carousel dots', 'rapid-tundra', true),
+    ),
+    outsideDevice('Silverstone'),
+    outsideDevice('Baku · spare'),
+    outsideDevice('Zandvoort · spare'),
+    ipadPro13,
+  ],
   selected: 'argo-pool-1',
 };
 

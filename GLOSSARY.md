@@ -367,6 +367,10 @@ _Avoid_: Emulator, preview pane, device (alone), simulator toggle
 The Simulator devices the Engine made, each lent to at most one Checkout at a time and cleared when its lease ends (ADR-0074). Agents lease a device from it and never make their own.
 _Avoid_: Spare simulators, device farm
 
+**Outside Simulator**:
+A booted Simulator on the Server Device that the Simulator Pool does not own: one a person booted, or another tool such as arena-mobile's Native Lane. Argo counts it against the Mac's cap of Simulators in use and names it in the device list and in a refused lease, and never boots, shuts down or deletes one by itself; only a person shuts one down.
+_Avoid_: Foreign simulator, external device, rogue simulator
+
 **Change**:
 One line of work in a Session, named by its branch, at one of five stages: Working, Branch, Open, Merged or Closed. A Session can have several at once.
 _Avoid_: PR, pull request, diff, branch (for the work)

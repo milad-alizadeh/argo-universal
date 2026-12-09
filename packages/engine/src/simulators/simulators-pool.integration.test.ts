@@ -1,3 +1,4 @@
+import type { SimulatorDeviceUse } from '@repo/contracts';
 import { expect, it } from 'vitest';
 import {
   createFakeSimulators,
@@ -9,6 +10,12 @@ import type { RunCheckout } from '../runs';
 import { holderKey } from './simulator-pool-plan';
 import type { DevicePool, HolderNames } from './simulator-ports';
 import { Simulators } from './simulators';
+
+const fixtureApp = {
+  bundleId: 'dev.argo.fixture',
+  build: 'installed' as const,
+  metro: { runName: 'expo', ready: true },
+};
 
 const mine = { projectId: 'project', checkoutPath: '/mine' };
 
@@ -79,12 +86,7 @@ interface Setup {
 }
 
 const setup = (): Setup => {
-  const fake = createFakeSimulators([iphone, secondIphone, ipad], {
-    bundleId: 'dev.argo.fixture',
-    build: 'installed',
-    metro: { runName: 'expo', ready: true },
-  });
-
+  const fake = createFakeSimulators([iphone, secondIphone, ipad], fixtureApp);
   const pool = stubPool();
   const simulators = new Simulators({ ...fake.input, pool, holders });
 
@@ -183,7 +185,7 @@ it('asks the pool to shut down its free devices when the Server closes', async (
   expect(pool.closed).toBe(1);
 });
 
-it("marks each pool device with who holds it, and leaves the person's own devices unmarked", async () => {
+it('marks each pool device with who holds it', async () => {
   const { simulators } = setup();
 
   await simulators.select(mine, {});
@@ -209,8 +211,48 @@ it("marks each pool device with who holds it, and leaves the person's own device
         },
       ],
       [ipad.udid, { kind: 'spare' }],
-      [iphone.udid, undefined],
+      [iphone.udid, { kind: 'outside' }],
     ]),
+  );
+});
+
+const withoutPool = (): Simulators => {
+  const fake = createFakeSimulators([iphone, secondIphone], fixtureApp);
+
+  return new Simulators({
+    ...fake.input,
+    pool: { ...stubPool(), owns: async () => false },
+    holders,
+  });
+};
+
+const useOf = async (
+  simulators: Simulators,
+  udid: string,
+): Promise<SimulatorDeviceUse | undefined> =>
+  (await simulators.status(mine)).devices.find((one) => one.udid === udid)?.use;
+
+it('marks a booted device the pool does not own as booted outside Argo', async () => {
+  expect(await useOf(withoutPool(), iphone.udid)).toEqual({ kind: 'outside' });
+});
+
+it("leaves a shut-down device of the person's unmarked", async () => {
+  expect(await useOf(withoutPool(), secondIphone.udid)).toBeUndefined();
+});
+
+it('shuts down a Simulator booted outside Argo that this Checkout never opened', async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.shutdown(mine, iphone.udid);
+
+  expect(fake.calls).toContain(`shutdown ${iphone.udid}`);
+});
+
+it('refuses to shut down a pool device this Checkout does not hold', async () => {
+  const { simulators } = setup();
+
+  await expect(simulators.shutdown(mine, ipad.udid)).rejects.toThrow(
+    'This Checkout has not opened that Simulator',
   );
 });
 
@@ -256,12 +298,7 @@ it('shows why on the failure card when the pool has no device to lend', async ()
 });
 
 it('shows the device step while the lease waits for a free device', async () => {
-  const fake = createFakeSimulators([iphone, secondIphone, ipad], {
-    bundleId: 'dev.argo.fixture',
-    build: 'installed',
-    metro: { runName: 'expo', ready: true },
-  });
-
+  const fake = createFakeSimulators([iphone, secondIphone, ipad], fixtureApp);
   const pool = stubPool();
   let lend: ((udid: string) => void) | undefined;
 

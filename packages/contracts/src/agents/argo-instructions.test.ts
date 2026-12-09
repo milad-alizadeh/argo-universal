@@ -228,6 +228,16 @@ it('overrides repository simulator tooling and tells the Agent to lease', () => 
   expect(simulators).toContain('second device');
 });
 
+// Native Lane's devices filled the Mac, and an Agent whose lease was refused had nothing to tell the person (ADR-0074).
+it('tells an Agent to report the Simulators booted outside Argo instead of acting on them', () => {
+  const simulators = argoInstructions.find(
+    ({ name }) => name === 'Simulators',
+  )?.text;
+
+  expect(simulators).toContain('booted outside Argo');
+  expect(simulators).toContain('Only a person shuts one down');
+});
+
 // An arena-design-system Session leased nothing: agent-device made its own Simulator and `bun run ios` booted Xcode's default.
 it('points device tools and native builds at the leased Simulator', () => {
   const simulators = argoInstructions.find(

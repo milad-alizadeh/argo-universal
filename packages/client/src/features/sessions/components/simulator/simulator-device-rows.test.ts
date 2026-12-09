@@ -1,6 +1,6 @@
 import type { SimulatorDevice } from '@repo/contracts';
 import { expect, it } from 'vitest';
-import { deviceRows } from './simulator-device-rows';
+import { deviceRows, outsideShutdowns } from './simulator-device-rows';
 
 const poolName = 'Argo Pool 3';
 
@@ -126,4 +126,43 @@ it('marks the shown device selected whatever its group', () => {
     false,
     false,
   ]);
+});
+
+const outside = (udid: string, name: string): SimulatorDevice => ({
+  ...pool(udid),
+  name,
+  use: { kind: 'outside' },
+});
+
+it('says a device booted outside Argo is, and keeps its name so the person can find it', () => {
+  const [row] = deviceRows({
+    selected: null,
+    devices: [outside('lane', 'Silverstone')],
+  });
+
+  expect(row).toMatchObject({
+    title: `Silverstone · ${model} · iOS 27.2`,
+    detail: 'Booted outside Argo',
+    mark: 'none',
+  });
+});
+
+it('offers to shut down each Simulator booted outside Argo, and nothing else', () => {
+  expect(
+    outsideShutdowns({
+      devices: [
+        outside('lane', 'Silverstone'),
+        outside('spareLane', 'Baku · spare'),
+        leased('mine', { ...held, current: true }),
+        pool('person'),
+      ],
+    }),
+  ).toEqual([
+    { udid: 'lane', label: 'Shut down Silverstone', tone: 'danger' },
+    { udid: 'spareLane', label: 'Shut down Baku · spare', tone: 'danger' },
+  ]);
+});
+
+it('offers no shutdown when nothing is booted outside Argo', () => {
+  expect(outsideShutdowns({ devices: [pool('a')] })).toEqual([]);
 });

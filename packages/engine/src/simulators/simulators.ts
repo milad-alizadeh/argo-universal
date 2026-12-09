@@ -9,7 +9,7 @@ import type {
 import type { RunCheckout } from '../runs';
 import { openDevelopmentBuild, type BuildSurface } from './development-build';
 import { chooseShownDevice } from './device-choice';
-import { listDevices } from './device-use';
+import { isOutside, listDevices } from './device-use';
 import { appRunOf, appRunsOf, DeviceOwners } from './play-choice';
 import { SimulatorLeases } from './simulator-leases';
 import { keepSimulatorLinked, stopWatchingLink } from './simulator-link';
@@ -127,24 +127,32 @@ export class Simulators {
     await this.open(checkout, { udid: selected, play: true, rebuild: true });
   }
 
+  /*
+   * Shuts a device down, which is never a Run's Stop. The viewer's own device, and an Outside Simulator, which a person shuts
+   * down to make room for a lease at the Mac's cap (ADR-0074). Argo never shuts one down by itself.
+   */
   public async shutdown(checkout: RunCheckout, udid: string): Promise<void> {
-    const known = (await this.input.host.list()).some(
-      (device) => device.udid === udid,
+    const device = (await this.input.host.list()).find(
+      (one) => one.udid === udid,
     );
 
     // Only a device `simctl` listed: `all` or an option-like value never reaches it.
-    if (!known) throw refusal('That device is not an iOS Simulator here.');
+    if (!device) throw refusal('That device is not an iOS Simulator here.');
 
     const state = this.stateOf(checkout);
 
-    if (
-      state.selected !== udid ||
-      (!state.connection && state.reconnectAttempts === undefined)
-    )
+    const shown =
+      state.selected === udid &&
+      (state.connection !== undefined || state.reconnectAttempts !== undefined);
+
+    // Without a pool nothing is an Outside Simulator, so only the viewer's own device shuts down.
+    if (!shown && !(await isOutside(this.input.pool, device)))
       throw refusal('This Checkout has not opened that Simulator.');
 
-    this.moveOn(state);
-    state.phase = null;
+    if (shown) {
+      this.moveOn(state);
+      state.phase = null;
+    }
 
     await this.input.host.shutdown(udid);
     this.changed(checkout);

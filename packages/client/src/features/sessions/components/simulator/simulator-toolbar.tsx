@@ -10,6 +10,7 @@ import { View } from 'react-native';
 import {
   deviceIcon,
   deviceRows,
+  outsideShutdowns,
   type DeviceRow,
 } from './simulator-device-rows';
 import type { SessionSimulator } from './simulator-types';
@@ -123,6 +124,19 @@ function moreActions({
           },
         ]
       : []),
+    /*
+     * A Simulator booted outside Argo holds a place at this Mac's cap, and Argo never shuts one down itself (ADR-0074), so the
+     * person makes room here.
+     */
+    ...outsideShutdowns(status).map(
+      ({ udid: outside, label, tone }, index) => ({
+        label,
+        tone,
+        icon: 'power' as const,
+        ...(index === 0 && { section: {} }),
+        onPress: () => onShutdown(outside),
+      }),
+    ),
   ];
 }
 

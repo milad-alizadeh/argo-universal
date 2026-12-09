@@ -12,6 +12,7 @@ import {
   installedBuild,
   metroFailed,
   metroStopped,
+  outsideSimulators,
   liveMetroStopped,
   liveMetroCrashed,
   personInControl,
@@ -81,6 +82,8 @@ export const InstalledBuild: Story = {
 
 export const PoolLeases: Story = { args: withStatus(poolLeases) };
 
+export const OutsideSimulators: Story = { args: withStatus(outsideSimulators) };
+
 // A wide window's Inspector dragged wide: the device fills the pane.
 function WideFrame({ simulator }: Props): ReactElement {
   return (
@@ -128,6 +131,10 @@ export const LiveMetroCrashed: Story = {
 
 export const PhonePoolLeases: Story = {
   args: { compact: true, ...withStatus(poolLeases) },
+};
+
+export const PhoneOutsideSimulators: Story = {
+  args: { compact: true, ...withStatus(outsideSimulators) },
 };
 
 export const PhoneAgentDriving: Story = { args: { compact: true } };
