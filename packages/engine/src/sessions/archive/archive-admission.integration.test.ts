@@ -129,9 +129,8 @@ it('never removes the main Checkout during normal archive or restart, even when 
   await host.caller.session.archive({ sessionId: created.sessionId });
   await closeTestSession(host, { sessionId: created.sessionId });
   expect(existsSync(created.path)).toBe(true);
-  await expect(
-    host.caller.session.unarchive({ sessionId: created.sessionId }),
-  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  await host.caller.session.unarchive({ sessionId: created.sessionId });
+  expect(existsSync(created.path)).toBe(true);
   const mainPath = archiveProjectPath(host);
   await host.stop();
   const restarted = await startEngineTestHost({ home: host.home });

@@ -25,6 +25,7 @@ export interface SessionRowProps {
   onSelect: (sessionId: string) => void;
   onRename?: (sessionId: string) => void;
   onArchive?: (sessionId: string) => void;
+  onUnarchive?: (sessionId: string) => void;
 }
 
 // One Plugin item on a Session row, with the Plugin it came from.

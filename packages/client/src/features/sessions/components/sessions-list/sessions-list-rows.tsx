@@ -40,6 +40,7 @@ export type SessionListRowProps = Pick<
   | 'onSelect'
   | 'onRename'
   | 'onArchive'
+  | 'onUnarchive'
 > & {
   tree?: TreeRow;
   // Fades the row in as it mounts.

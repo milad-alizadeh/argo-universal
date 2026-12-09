@@ -379,3 +379,9 @@ export {
   SessionsServerTabs,
   type SessionsServerFilter,
 } from './components/sessions-list/sessions-server-tabs';
+
+export {
+  UnarchiveFeedProvider,
+  useShowUnarchivedSession,
+  useUnarchiveFeed,
+} from './unarchive-feed';

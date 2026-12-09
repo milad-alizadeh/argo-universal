@@ -3,10 +3,15 @@ import { queuedNoticeJob, readQueuedFeed } from '../feed';
 import { AtomicWriterJob, type WriterJob } from '../storage';
 import type { SessionHandlerSources } from './session-sources';
 
-export type NoticeSources = Pick<
+type NoticeSessionSources = Pick<
   SessionHandlerSources,
-  'database' | 'findFeed' | 'findWriter' | 'readSession' | 'open'
+  'database' | 'findFeed' | 'findWriter' | 'readSession'
 >;
+
+// A Notice is written on the feed actor, or through the Writer when that actor is closed.
+export type NoticeSources = NoticeSessionSources & {
+  open: Pick<SessionHandlerSources['open'], 'write'>;
+};
 
 type NoticeWrite = {
   sessionId: string;

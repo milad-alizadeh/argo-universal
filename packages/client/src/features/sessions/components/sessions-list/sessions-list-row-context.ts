@@ -23,6 +23,7 @@ export interface SessionRowContext {
   onSelect: (id: string) => void;
   onRename?: (id: string) => void;
   onArchive?: (id: string) => void;
+  onUnarchive?: (id: string) => void;
 }
 
 function useAgentLogos(agents: AgentServer[]): Map<string, string> {
@@ -36,25 +37,27 @@ type RowInputs = Omit<SessionRowContext, 'animating' | 'closing'>;
 
 type RowActions = Pick<
   SessionRowContext,
-  'onSelect' | 'onRename' | 'onArchive'
+  'onSelect' | 'onRename' | 'onArchive' | 'onUnarchive'
 >;
 
 const rowActions = ({
   onSelect,
   onRename,
   onArchive,
+  onUnarchive,
 }: RowActions): RowActions => ({
   onSelect,
   onRename,
   onArchive,
+  onUnarchive,
 });
 
 function useRowActions(props: SessionsListProps): RowActions {
-  const { onSelect, onRename, onArchive } = props;
+  const { onSelect, onRename, onArchive, onUnarchive } = props;
 
   return useMemo(
-    () => rowActions({ onSelect, onRename, onArchive }),
-    [onSelect, onRename, onArchive],
+    () => rowActions({ onSelect, onRename, onArchive, onUnarchive }),
+    [onSelect, onRename, onArchive, onUnarchive],
   );
 }
 

@@ -175,6 +175,19 @@ export const ReopensAFailedSubscriptionAfterTheNewestCachedRevision: Story = {
   },
 };
 
+// Unarchive reopens a stored Feed on its tail, where the Notice was written after the Feed had closed.
+export const OpensOnTheTailWhenTheFeedIsReloaded: Story = {
+  play: async ({ mount }) => {
+    const fixture = await streamedSession(mount);
+
+    fixture.held()?.reload();
+
+    await waitFor(() => expect(fixture.server.opened).toHaveLength(2));
+    await expect(fixture.server.opened.at(-1)).toBeUndefined();
+    await expect(fixture.server.tailAsked.at(-1)).toBe(true);
+  },
+};
+
 // A closure shows why the Feed closed until the reader retries; the retry opens it again after the newest revision the cache holds.
 export const ShowsWhyTheFeedClosedUntilTheReaderRetries: Story = {
   play: async ({ mount }) => {

@@ -20,5 +20,7 @@ export interface SessionFeed {
   retry: () => void;
   openError: Error | ClientError | null;
   retryOpen: () => void;
+  // Opens the Feed again on its tail. Unarchive does this: the stored Feed had closed, and its Notice is in the tail.
+  reload: () => void;
   resumeAfterCommand: () => void;
 }

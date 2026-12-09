@@ -15,6 +15,12 @@ import {
   useSessionPages,
 } from './use-feed-window';
 
+const feedWorkRevision = (
+  snapshot: { checkoutRevision?: number } | null,
+  rows: Parameters<typeof newestWorkRevision>[0],
+): number =>
+  snapshot?.checkoutRevision === undefined ? newestWorkRevision(rows) : 0;
+
 // A Session's Feed view, kept in the query cache with its paging and live changes (ADR 0007). While not `shown` the live subscription is closed and nothing is written; showing it again opens the subscription after the newest revision the cache holds.
 export function useSessionFeed(
   sessionId: string | undefined,
@@ -59,10 +65,7 @@ export function useSessionFeed(
     snapshot,
     hasOlder: feed.epoch === null || feed.hasOlder,
     revision: feed.revision,
-    workRevision:
-      snapshot?.checkoutRevision === undefined
-        ? newestWorkRevision(feed.rows)
-        : 0,
+    workRevision: feedWorkRevision(snapshot, feed.rows),
     liveToolCall: findLiveToolCall(feed.rows, snapshot),
     permissionToolCall: findPermissionToolCall(feed.rows, snapshot, sessionId),
     ready: feed.epoch !== null && snapshot !== null,
@@ -72,6 +75,7 @@ export function useSessionFeed(
     loadOlder,
     openError: live.openError,
     retryOpen: live.retryOpen,
+    reload: live.reload,
     resumeAfterCommand: () => {
       if (live.closure) live.retryOpen();
     },

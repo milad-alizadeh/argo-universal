@@ -6,7 +6,7 @@ import type { SessionRowProps } from './session-row-props';
 
 type SessionRowMenu = Pick<ListItemProps, 'actions' | 'contextMenu'>;
 
-// A right-click opens Rename and Archive at the pointer, and a double-click renames; an archived Session has neither. A phone's long press opens them under the Session's title; iOS previews the Session above them.
+// A right-click opens Rename and Archive at the pointer, and a double-click renames. An archived Session offers Unarchive only, and a double-click does nothing. A phone's long press opens the same menu under the Session's title; iOS previews the Session above it.
 export function sessionRowMenu(
   props: SessionRowProps,
   serverId: string,
@@ -26,7 +26,8 @@ export function sessionRowMenu(
         !listedServerId || listedServerId === serverId
           ? sessionHref(originalSessionId ?? sessionId, serverId)
           : undefined,
-      onDoubleClick: renameSession(props),
+      onDoubleClick:
+        props.session.archivedAt === null ? renameSession(props) : undefined,
     },
   };
 }
@@ -37,9 +38,15 @@ const renameSession = (props: SessionRowProps): (() => void) | undefined =>
 const archiveSession = (props: SessionRowProps): (() => void) | undefined =>
   props.onArchive && ((): void => props.onArchive?.(props.session.sessionId));
 
+const unarchiveSession = (props: SessionRowProps): (() => void) | undefined =>
+  props.onUnarchive &&
+  ((): void => props.onUnarchive?.(props.session.sessionId));
+
 const sessionMenu = (props: SessionRowProps): SessionMenu => ({
   archived: props.session.archivedAt !== null,
   status: props.session.status,
   onRename: renameSession(props),
   onArchive: archiveSession(props),
+  onUnarchive:
+    props.session.archivedAt === null ? undefined : unarchiveSession(props),
 });

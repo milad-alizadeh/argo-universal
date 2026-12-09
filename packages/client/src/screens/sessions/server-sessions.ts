@@ -26,4 +26,5 @@ export interface ServerSessions {
   onOpen: (sessionId: string) => void;
   onRename: (sessionId: string) => void;
   onArchiveMany: (sessionIds: readonly string[]) => void;
+  onUnarchive: (sessionId: string) => void;
 }
