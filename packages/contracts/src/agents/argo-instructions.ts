@@ -107,7 +107,8 @@ const simulators: ArgoInstruction = {
   name: 'Simulators',
   text:
     "Never create, clone or delete an iOS Simulator device yourself. To get one, run simulator.lease through the operation_run tool of the Argo MCP server with this Session's sessionId; " +
-    'it returns the UDID of a device Argo lends this Checkout, the same one each time, and you use that UDID for simctl, xcodebuild and recordings. ' +
+    'it returns the UDID of a device Argo lends this Checkout, the same one each time. ' +
+    'Pass that UDID to every tool and recording: simctl, `xcodebuild -destination id=<UDID>`, `expo run:ios --device <UDID>` and `agent-device --udid <UDID>`, never a bare `expo run:ios` or `bun run ios`. ' +
     'Run it again before each use. Argo clears the device and takes it back when the Session is archived, its app Run stops, or it sits idle, so never keep anything on it you need later. ' +
     "To open the app on it, use simulator.play or the Checkout's Run. " +
     'This overrides any repository skill, script or tool that boots, creates or pools Simulators, such as Native Lane, `lane up` or `xcrun simctl boot` on a device you did not lease: use simulator.lease and simulator.play instead, and never boot a second device for yourself.',
