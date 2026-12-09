@@ -62,9 +62,10 @@ function opensReadImages(width: number): Story {
         2,
       );
 
-      await userEvent.click(
+      // Its thumbnails are the whole result, so the Read has nothing to open.
+      await expect(
         canvas.getByRole('button', { name: /^Read .*feed-before\.png$/ }),
-      );
+      ).toBeDisabled();
       await expect(canvas.queryByText('Output')).not.toBeInTheDocument();
       await expect(canvas.queryByText(/iVBORw0KGgo/)).not.toBeInTheDocument();
     },

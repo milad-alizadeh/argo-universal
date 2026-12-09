@@ -61,7 +61,7 @@ export const RunningRead: Story = {
     },
     now: runningReadNow,
   },
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas }) => {
     await settleLayout('phone');
 
     const header = canvas.getByRole('button', {
@@ -69,7 +69,11 @@ export const RunningRead: Story = {
     });
 
     await expect(header).toHaveTextContent('Read /project/hello.txt 23s');
-    await userEvent.click(header);
+    // The live call is the group's only row and has no detail, so there is nothing to open.
+    await expect(
+      canvas.queryByTestId('icon-chevron-right'),
+    ).not.toBeInTheDocument();
+    await expect(header).toBeDisabled();
     await expect(
       canvas.getAllByRole('button', { name: readFileTitle }),
     ).toHaveLength(1);

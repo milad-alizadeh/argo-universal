@@ -4,7 +4,7 @@ import { permissionMock } from '../../../../../mocks/requests/recorded-requests'
 import { recordedUserMessage } from '../../../../lib/product/feed-message.mocks';
 import type { FeedActivity, FeedGroup } from '../../view/feed-view';
 import { toFeedView } from '../../view/to-feed-view';
-import { toolCallGroupMock } from '../tool-call.mocks';
+import { runningRead, toolCallGroupMock } from '../tool-call.mocks';
 import type { ToolCallGroupProps } from './tool-call-group';
 
 // A story supplies the activity drawing; a fixture is the group and its clock.
@@ -197,4 +197,15 @@ export const commandLinesGroup = {
     items: failedCommandsGroup.group.items.map(sentAsCommandLines),
   },
   initialOpen: true,
+} satisfies ToolCallGroupFixture;
+
+// A live read that is the group's only row and has no detail yet: its header has nothing to open.
+export const liveCallOnlyGroup = {
+  group: {
+    ...toolCallGroupMock.running,
+    state: 'open',
+    live: { toolCall: runningRead, awaitingApproval: false },
+    items: [{ ...toolCallGroupMock.exploration, toolCalls: [runningRead] }],
+  },
+  now: toolCallGroupMock.now,
 } satisfies ToolCallGroupFixture;

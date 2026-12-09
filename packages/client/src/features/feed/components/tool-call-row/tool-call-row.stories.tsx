@@ -6,6 +6,7 @@ import {
   mcpDetails,
   rawToolCall,
   runningToolCall,
+  toolCallWithoutOutput,
 } from './tool-call-row-fixtures';
 
 const meta = {
@@ -30,6 +31,9 @@ type Story = StoryObj<typeof meta>;
 
 // Still running: the title reads in the present and the row marks itself as working.
 export const Running: Story = { args: runningToolCall };
+
+// Running with nothing reported yet: no chevron, since there is nothing to open.
+export const NothingYet: Story = { args: toolCallWithoutOutput };
 
 // Settled: the title reads in the past and the row opens on its output.
 export const Completed: Story = { args: completedToolCall };

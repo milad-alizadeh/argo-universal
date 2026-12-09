@@ -12,7 +12,7 @@ import { Icon } from '#primitives/content/icon';
 import { Text, TextClassContext } from '#primitives/content/text';
 import { Chevron } from '#primitives/status/chevron';
 import { cn } from '../../../utils';
-import { OpenContext } from './collapsible-context';
+import { DisabledContext, OpenContext } from './collapsible-context';
 import type { CollapsibleHeaderProps } from './collapsible-props';
 
 const HoveredContext = createContext(false);
@@ -43,12 +43,17 @@ function HeaderLabel({ label }: { label: string }): ReactElement {
   );
 }
 
-function HeaderChevron({ hovered }: { hovered: boolean }): ReactElement {
+function HeaderChevron({ hovered }: { hovered: boolean }): ReactElement | null {
+  const open = useContext(OpenContext);
+  const disabled = useContext(DisabledContext);
+
+  if (disabled) return null;
+
   return (
     <LineSlot>
       <Chevron
         direction="right"
-        open={useContext(OpenContext)}
+        open={open}
         className={headerColour(hovered)}
       />
     </LineSlot>

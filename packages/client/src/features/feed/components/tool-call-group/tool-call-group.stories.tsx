@@ -22,6 +22,7 @@ import {
   commandLinesGroup,
   imageReadsExpandedGroup,
   imageReadsGroup,
+  liveCallOnlyGroup,
 } from './tool-call-group-fixtures';
 import { renderRecordedActivity } from './tool-call-group-preview.mocks';
 
@@ -101,3 +102,6 @@ export const ClaudeOperations: Story = {
     ),
   ],
 };
+
+// The live call is the only row and has no detail yet, so the header draws no chevron.
+export const LiveCallOnly: Story = { args: liveCallOnlyGroup };

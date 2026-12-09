@@ -7,6 +7,9 @@ export interface CollapsibleLayoutSync {
 
 export const OpenContext = createContext(false);
 
+// A disabled Collapsible has nothing to open, so its header draws no chevron.
+export const DisabledContext = createContext(false);
+
 export const CollapsibleLayoutSyncContext =
   createContext<CollapsibleLayoutSync | null>(null);
 

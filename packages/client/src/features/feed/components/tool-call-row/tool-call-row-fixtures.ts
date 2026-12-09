@@ -9,6 +9,13 @@ export const runningToolCall = {
   row: runningRead,
 } satisfies ToolCallRowProps;
 
+const { rawInput: _input, rawOutput: _output, ...bareRead } = runningRead;
+
+// A running call that has reported nothing yet: no content, input or output.
+export const toolCallWithoutOutput = {
+  row: { ...bareRead, content: [] },
+} satisfies ToolCallRowProps;
+
 export const completedToolCall = {
   row: completedRead,
 } satisfies ToolCallRowProps;
