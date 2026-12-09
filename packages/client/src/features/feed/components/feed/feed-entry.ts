@@ -130,7 +130,7 @@ export const isStreamingEntry = (entry: FeedEntry, next?: FeedEntry): boolean =>
   isLivePartial(entry) || (isOpenAgentMessage(entry) && endsFeed(next));
 
 // A transcript still being said. Once it is stored it is no longer partial, and it has stopped growing.
-const isLivePartial = (entry: FeedEntry): boolean =>
+export const isLivePartial = (entry: FeedEntry): boolean =>
   entry.type === 'row' && 'partial' in entry && entry.partial === true;
 
 const isOpenAgentMessage = (entry: FeedEntry): boolean =>

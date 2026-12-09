@@ -150,6 +150,19 @@ interface Reader {
   glides: () => number;
 }
 
+// Glides of the Feed's frame from this moment, once the reader is at the end.
+function countGlides(root: HTMLElement, scroll: HTMLElement): Reader {
+  const frame = root.querySelector('.feed-scrollbar');
+  animate?.mockClear();
+
+  return {
+    scroll,
+    glides: () =>
+      animate?.mock.contexts.filter((element) => element === frame).length ??
+      0,
+  };
+}
+
 // The Feed open at its end with the answer's first paragraph drawn, and a count of the glides from here on.
 async function openAtEnd(canvas: Canvas, root: HTMLElement): Promise<Reader> {
   await settleLayout('wide');
@@ -157,14 +170,8 @@ async function openAtEnd(canvas: Canvas, root: HTMLElement): Promise<Reader> {
   await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true), settleWait);
   await waitFor(() => expect(stream.send).not.toBeNull(), settleWait);
   await canvas.findByText(wholeText(paragraph(0)));
-  const frame = root.querySelector('.feed-scrollbar');
-  animate?.mockClear();
 
-  return {
-    scroll,
-    glides: () =>
-      animate?.mock.contexts.filter((element) => element === frame).length ?? 0,
-  };
+  return countGlides(root, scroll);
 }
 
 async function sendChunk(canvas: Canvas, chunk: number): Promise<void> {
@@ -323,7 +330,9 @@ export const AnAnswerTheVoiceReadsOutGlides: Story = {
 // A line that fits the bubble, then a second paragraph, so the row being said grows taller.
 const saidStart = 'Can you check whether the release build passed on iOS?';
 
-const saidMore = `${saidStart}\n\nAnd whether the web build passed before the tag.`;
+const saidNext = 'And whether the web build passed before the tag.';
+
+const saidMore = `${saidStart}\n\n${saidNext}`;
 
 const growingSpeech: { grow: (() => void) | null } = { grow: null };
 
@@ -365,33 +374,16 @@ export const WordsBeingSaidGlideAsTheyWrap: Story = {
     await canvas.findByText(wholeText(saidStart));
     await waitFor(() => expect(growingSpeech.grow).not.toBeNull(), settleWait);
     await afterTwoFrames();
-    const frame = canvasElement.querySelector('.feed-scrollbar');
-    animate?.mockClear();
+    const reader = countGlides(canvasElement, scroll);
     const before = scroll.scrollTop;
 
     growingSpeech.grow?.();
-    // The words arrive on the pacer's ticks, split across the spans a line fades in with.
-    await canvas.findByText(
-      (_content, element) =>
-        element?.textContent?.includes('before the tag') === true &&
-        ![...(element?.children ?? [])].some((child) =>
-          child.textContent?.includes('before the tag'),
-        ),
-      undefined,
-      settleWait,
-    );
+    await canvas.findByText(wholeText(saidNext), undefined, settleWait);
     await waitFor(
       () => expect(scroll.scrollTop).toBeGreaterThan(before),
       settleWait,
     );
-    await waitFor(
-      () =>
-        expect(
-          animate?.mock.contexts.filter((element) => element === frame)
-            .length,
-        ).toBeGreaterThan(0),
-      settleWait,
-    );
+    await waitFor(() => expect(reader.glides()).toBeGreaterThan(0), settleWait);
   },
 };
 
