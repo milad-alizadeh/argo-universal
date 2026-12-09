@@ -1,6 +1,6 @@
-import type { SimulatorStatus } from '@repo/contracts';
+import type { SimulatorPhase, SimulatorStatus } from '@repo/contracts';
 import { expect, it } from 'vitest';
-import { readinessOf } from './simulator-readiness';
+import { beganOpening, readinessOf } from './simulator-readiness';
 
 const device = 'D16642CD-6C9A-4B8D-A1C9-92BEFCC4704A';
 
@@ -74,4 +74,20 @@ it('takes no touches until the kept status agrees on who holds control', () => {
 
 it('takes no touches before the Server has answered', () => {
   expect(readinessOf(undefined, live).inputReady).toBe(false);
+});
+
+const starting: SimulatorPhase = { kind: 'starting', steps: [] };
+
+it('tells when a device begins to open, so the Simulator can show', () => {
+  for (const previous of [undefined, null, { kind: 'live' } as const])
+    expect(beganOpening(previous, starting)).toBe(true);
+});
+
+it('does not tell again as the same opening moves through its steps', () => {
+  expect(beganOpening(starting, { ...starting, steps: [] })).toBe(false);
+});
+
+it('does not tell for a device that is already live or reconnecting', () => {
+  expect(beganOpening(null, { kind: 'live' })).toBe(false);
+  expect(beganOpening(null, { kind: 'reconnecting', attempts: 1 })).toBe(false);
 });

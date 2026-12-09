@@ -49,7 +49,7 @@ const watched = (
 ): AsyncIterator<SimulatorStatus> =>
   simulators.watch(checkout, abort.signal)[Symbol.asyncIterator]();
 
-it('is unavailable when no app in the Checkout can use a Simulator', async () => {
+it('is unavailable when the Checkout has no app and no device', async () => {
   const { simulators } = setup();
   const empty = setup(undefined);
   empty.fake.app.current = undefined;
@@ -62,6 +62,28 @@ it('is unavailable when no app in the Checkout can use a Simulator', async () =>
     available: true,
     selected: null,
   });
+});
+
+it('opens a device with no app, for the Agent to build and install on, and stays available while it shows', async () => {
+  const { fake, simulators, abort } = setup();
+  fake.app.current = undefined;
+  const statuses = watched(simulators, abort);
+
+  await simulators.select(checkout, { udid: secondIphone.udid });
+  const live = await until(statuses, ({ phase }) => phase?.kind === 'live');
+
+  expect(live).toMatchObject({
+    available: true,
+    selected: secondIphone.udid,
+    build: null,
+  });
+  expect(fake.calls).toEqual([
+    `boot ${secondIphone.udid}`,
+    `connect ${secondIphone.udid}`,
+  ]);
+  await expect(simulators.play(checkout, {})).rejects.toThrow(
+    'No app in this Checkout can open in a Simulator.',
+  );
 });
 
 it('lists iPhone and iPad devices, booted first', async () => {

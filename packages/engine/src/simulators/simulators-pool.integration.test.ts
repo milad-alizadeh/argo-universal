@@ -139,15 +139,24 @@ it("ends the lease when the app's Run stops, and not for another Run", async () 
   expect(pool.released).toEqual([secondIphone.udid]);
 });
 
-it('lends the same device to each lease call and leaves the viewer closed', async () => {
+it('lends the same device to each lease call', async () => {
   const { simulators } = setup();
 
   expect(await simulators.leases.lease(mine)).toBe(secondIphone.udid);
   expect(await simulators.leases.lease(mine)).toBe(secondIphone.udid);
-  expect(await simulators.status(mine)).toMatchObject({
-    selected: null,
-    phase: null,
-  });
+});
+
+it("opens the leased device in the Checkout's viewer", async () => {
+  const { fake, simulators } = setup();
+
+  await simulators.leases.lease(mine);
+
+  await expect
+    .poll(async () => simulators.status(mine))
+    .toMatchObject({ selected: secondIphone.udid, phase: { kind: 'live' } });
+
+  await simulators.leases.lease(mine);
+  expect(fake.links).toHaveLength(1);
 });
 
 it('opens a named pool device no Checkout leases', async () => {

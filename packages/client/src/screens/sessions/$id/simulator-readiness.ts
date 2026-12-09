@@ -1,4 +1,10 @@
-import type { SimulatorStatus } from '@repo/contracts';
+import type { SimulatorPhase, SimulatorStatus } from '@repo/contracts';
+
+type Phase = SimulatorPhase | null | undefined;
+
+// A device begins to open, whoever opened it: an Agent's lease, Play or the person's own pick.
+export const beganOpening = (previous: Phase, next: Phase): boolean =>
+  next?.kind === 'starting' && previous?.kind !== 'starting';
 
 export interface SimulatorReadiness {
   frameDevice: string | null;

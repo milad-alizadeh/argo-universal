@@ -125,6 +125,12 @@ export const isShowing = (
     state.connection !== undefined ||
     state.reconnectAttempts !== undefined);
 
+// What the preview draws: a link being restored reads as reconnecting, whatever the viewer last showed.
+export const shownPhase = (state: CheckoutSimulator): SimulatorPhase | null =>
+  state.reconnectAttempts === undefined
+    ? state.phase
+    : { kind: 'reconnecting', attempts: state.reconnectAttempts };
+
 export const isUsingDevice = (
   state: CheckoutSimulator,
   device: string,

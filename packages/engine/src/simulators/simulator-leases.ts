@@ -10,10 +10,11 @@ import {
 // Long enough that a short-lived Server, such as a test's, ends before it sweeps.
 const firstSweepMs = 30_000;
 
-// How the Simulators end a Checkout's viewer: its link and start end, and it is redrawn.
+// How the Simulators open and end a Checkout's viewer: its link and start end, and it is redrawn.
 interface Viewer {
   moveOn: (state: CheckoutSimulator) => void;
   changed: (checkout: RunCheckout) => void;
+  open: (checkout: RunCheckout, udid: string) => Promise<void>;
 }
 
 type LeaseInput = Pick<SimulatorsInput, 'pool' | 'sweepMs' | 'apps' | 'host'>;
@@ -42,7 +43,10 @@ export class SimulatorLeases {
     );
   }
 
-  // The pool device this Checkout leases, lent now when it has none and booted; the viewer is left as it is.
+  /*
+   * The pool device this Checkout leases, lent now when it has none and booted. The viewer opens it too, so the person
+   * sees what the Agent drives; the UDID returns once the device is booted, not once the viewer is live.
+   */
   public async lease(checkout: RunCheckout): Promise<string> {
     const { pool } = this.input;
 
@@ -55,7 +59,21 @@ export class SimulatorLeases {
 
     await this.input.host.boot(udid);
 
+    const state = this.viewers.get(checkoutKey(checkout));
+
+    if (!state || !isUsingDevice(state, udid))
+      void this.viewer.open(checkout, udid).catch(() => void 0);
+
     return udid;
+  }
+
+  // Whether the Checkout has a device: one its viewer opened, or a pool device it leases.
+  public async hasDevice(checkout: RunCheckout): Promise<boolean> {
+    if (this.viewers.get(checkoutKey(checkout))?.selected) return true;
+
+    const leased = await this.input.pool?.leased(checkout).catch(() => void 0);
+
+    return leased !== undefined;
   }
 
   // Ends the Checkout's lease: its viewer closes and the device is cleared and goes back to the pool. It never throws.
