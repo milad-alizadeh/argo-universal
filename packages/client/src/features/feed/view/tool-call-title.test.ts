@@ -66,6 +66,14 @@ describe('toolCallTitle for a command', () => {
     expect(toolCallTitle(command({ title: description }))).toBe(description);
   });
 
+  it('keeps a multi-line title to its first line', () => {
+    const title = 'Execute `set -euo pipefail\ncd "$HOME"';
+
+    expect(toolCallTitle(command({ title }))).toBe(
+      'Execute `set -euo pipefail',
+    );
+  });
+
   it('is the description while awaiting approval', () => {
     const row = command({
       title: 'Terminal',

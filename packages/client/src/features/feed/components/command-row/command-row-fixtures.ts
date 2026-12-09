@@ -1,3 +1,4 @@
+import { shellScriptPermission } from '../../../requests/components/permission-request/permission-request-fixtures';
 import {
   commandNow,
   failedCommand,
@@ -25,4 +26,13 @@ export const failedCommandRow = {
 export const stoppedCommandRow = {
   row: stoppedCommand,
   initialOpen: true,
+} satisfies CommandRowProps;
+
+// A settled command whose title is the whole multi-line script a Permission request can carry.
+export const longTitleCommandRow = {
+  row: {
+    ...longOutputCommand,
+    title: shellScriptPermission.request.title,
+  },
+  initialOpen: false,
 } satisfies CommandRowProps;

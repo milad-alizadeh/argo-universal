@@ -75,13 +75,23 @@ export function namedToolCallTitle(row: ToolCallUpdate): string | undefined {
   return toolCallFacts(row).operation?.label ?? mcpToolTitle(row);
 }
 
+// A title that is the command itself can be dozens of lines. The row keeps the first.
+const oneLine = (title: string): string => {
+  if (!title.includes('\n')) return title;
+
+  const line = title.split('\n').find((part) => part.trim());
+
+  return (line ?? title).trim();
+};
+
 export function toolCallTitle(
   row: ToolCallUpdate,
   awaitingApproval?: boolean,
   showCommand?: boolean,
 ): string {
-  return (
-    namedToolCallTitle(row) ?? fallbackTitle(row, awaitingApproval, showCommand)
+  return oneLine(
+    namedToolCallTitle(row) ??
+      fallbackTitle(row, awaitingApproval, showCommand),
   );
 }
 

@@ -46,6 +46,7 @@ function HeadingText({ title }: Pick<RequestHeadingProps, 'title'>): ReactNode {
       role="heading"
       accessibilityRole="heading"
       aria-level={2}
+      numberOfLines={1}
       className="min-w-0 flex-1 ios:type-nav-title"
     >
       {title}
