@@ -227,3 +227,14 @@ it('overrides repository simulator tooling and tells the Agent to lease', () => 
   expect(simulators).toContain('simulator.play');
   expect(simulators).toContain('second device');
 });
+
+// An arena-design-system Session leased nothing: agent-device made its own Simulator and `bun run ios` booted Xcode's default.
+it('points device tools and native builds at the leased Simulator', () => {
+  const simulators = argoInstructions.find(
+    ({ name }) => name === 'Simulators',
+  )?.text;
+
+  expect(simulators).toContain('agent-device');
+  expect(simulators).toContain('--udid');
+  expect(simulators).toContain('expo run:ios --device');
+});
