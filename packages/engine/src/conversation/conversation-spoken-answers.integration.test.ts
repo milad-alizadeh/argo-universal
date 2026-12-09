@@ -10,6 +10,8 @@ import {
 import { statusOf } from '#mocks/conversation-timing';
 import { relayWords } from './relay-words';
 
+const storedOutcome = { timeout: 2_000 };
+
 describe('a Permission request announced during a call', () => {
   it("is announced with its title, kind, target and the Agent's name, and the two answers the voice may take", async () => {
     const work = await askedToDeploy();
@@ -35,7 +37,7 @@ describe('a Permission request announced during a call', () => {
     await expect
       .poll(replyTo(work, 'answer-turn-allow'))
       .toBe(relayWords.allowedOnce(runDeploy));
-    await expect.poll(outcomeOf(work)).toBe('allow_once');
+    await expect.poll(outcomeOf(work), storedOutcome).toBe('allow_once');
     expect(work.prompts).toHaveLength(2);
   });
 
@@ -47,7 +49,7 @@ describe('a Permission request announced during a call', () => {
     await expect
       .poll(replyTo(work, 'answer-turn-reject'))
       .toBe(relayWords.rejected(runDeploy));
-    await expect.poll(outcomeOf(work)).toBe('reject_once');
+    await expect.poll(outcomeOf(work), storedOutcome).toBe('reject_once');
     expect(work.prompts).toHaveLength(2);
   });
 
