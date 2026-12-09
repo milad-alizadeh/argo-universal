@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
 import { createWebRtcConversationConnection } from '../stores/webrtc-conversation-connection';
 import { toggleMicrophone } from '../types/conversation-connection';
@@ -187,7 +187,11 @@ describe('a press on the Conversation Live Activity', () => {
     expect(environment.microphone.muted).toBe(true);
     expect(connection.mutes().microphone).toBe(true);
 
+    vi.useFakeTimers();
     toggleMicrophone(connection);
+    // The microphone opens once the unmute cue has rung out.
+    vi.runAllTimers();
+    vi.useRealTimers();
     expect(environment.microphone.muted).toBe(false);
     expect(connection.mutes().microphone).toBe(false);
   });

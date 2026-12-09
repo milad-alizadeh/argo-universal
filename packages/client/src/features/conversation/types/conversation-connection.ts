@@ -22,6 +22,8 @@ export interface ConversationConnection {
   failedConversationId: () => string | undefined;
   // The answered Conversation whose voice never connected: no route to the provider from this network.
   unreachedConversationId: () => string | undefined;
+  // Marks the answered call as connected with its cue, once; `close` then plays the ended cue.
+  cueConnected: () => void;
   // Stops the microphone sending sound without ending the call. A connection with no call running ignores it.
   setMicrophoneMuted: (muted: boolean) => void;
   // Sets the voice's output volume to zero, or back, without ending the call. A connection with no call running ignores it.

@@ -81,7 +81,11 @@ describe('WebRTC voice connection', () => {
     expect(environment.microphone.muted).toBe(true);
     expect(environment.peer.microphoneMuted).toBe(true);
     expect(environment.peer.closed).toBe(false);
+    vi.useFakeTimers();
     connection.setMicrophoneMuted(false);
+    // The microphone opens once the unmute cue has rung out.
+    vi.runAllTimers();
+    vi.useRealTimers();
     expect(environment.microphone.muted).toBe(false);
     expect(environment.peer.microphoneMuted).toBe(false);
   });

@@ -47,6 +47,13 @@ export class FakeConversationConnection implements ConversationConnection {
     return undefined;
   }
 
+  // How often the call was marked connected with its cue.
+  public cuedConnected = 0;
+
+  public cueConnected(): void {
+    this.cuedConnected += 1;
+  }
+
   public setMicrophoneMuted(muted: boolean): void {
     this.asked.push(`microphone:${muted}`);
     this.store.change({ microphone: muted });

@@ -24,6 +24,12 @@ export interface VoicePlayback {
   spectrum?: (into: Float32Array) => void;
 }
 
+/*
+ * The short sounds that mark a call's moments: it connected, it ended, and the microphone was muted or unmuted
+ * (docs/research/conversation-call-feedback.md). Each plays where the voice plays, so it follows the chosen speaker.
+ */
+export type ConversationCue = 'start' | 'ended' | 'mute' | 'unmute';
+
 // A peer connection reduced to what a call needs.
 export interface VoicePeer<Stream = MediaStream> {
   observeDiagnostics?: (
@@ -56,6 +62,12 @@ export interface ConversationEnvironment<Stream = MediaStream> {
   playVoice: (stream: Stream, speaker: string | null) => VoicePlayback;
   // Plays a voice's sample from its address on this speaker, or the system's for null.
   playSample: (url: string, speaker: string | null) => VoicePlayback;
+  // Plays a call's cue once on this speaker, or the system's for null, at a volume from 0 to 1. Absent where none plays.
+  playCue?: (
+    cue: ConversationCue,
+    speaker: string | null,
+    volume: number,
+  ) => void;
   bands?: SharedValue<VoiceBands>;
 }
 

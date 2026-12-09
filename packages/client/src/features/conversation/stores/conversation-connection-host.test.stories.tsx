@@ -168,20 +168,23 @@ export const EndsACallWhoseVoiceNeverConnects: Story = {
   },
 };
 
-// The phone confirms the moment the person can talk, once a call, and not while it still connects.
-export const FeelsTheCallConnectOnce: Story = {
+// The App confirms the moment the person can talk, felt and heard, once a call, and not while it still connects.
+export const FeelsAndHearsTheCallConnectOnce: Story = {
   play: async ({ canvas, userEvent }) => {
     await app.connection.createOffer();
     await app.connection.accept('answer', callIn('s1').conversationId);
     app.environment.peer.connect();
     await canvas.findByText(glowLabel);
     await expect(app.haptics).toEqual([]);
+    await expect(app.environment.cues).toEqual([]);
 
     await userEvent.click(canvas.getByRole('button', { name: joinLabel }));
     await waitFor(() => expect(app.haptics).toEqual(['connected']));
+    await expect(app.environment.cues.map(({ cue }) => cue)).toEqual(['start']);
 
     await userEvent.click(canvas.getByRole('button', { name: joinLabel }));
     await expect(app.haptics).toEqual(['connected']);
+    await expect(app.environment.cues.map(({ cue }) => cue)).toEqual(['start']);
   },
 };
 
