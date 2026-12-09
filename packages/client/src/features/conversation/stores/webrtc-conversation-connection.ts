@@ -72,7 +72,9 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     private readonly connectLimitMs = voiceConnectLimitMs,
   ) {}
 
+  // A call that replaces another ends the old one silently: its ended cue would ring into the new microphone.
   public async createOffer(): Promise<string> {
+    this.cued = false;
     this.close();
     this.endPreview();
 

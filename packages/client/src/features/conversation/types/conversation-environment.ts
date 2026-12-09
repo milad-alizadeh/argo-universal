@@ -63,7 +63,11 @@ export interface ConversationEnvironment<Stream = MediaStream> {
   // Plays a voice's sample from its address on this speaker, or the system's for null.
   playSample: (url: string, speaker: string | null) => VoicePlayback;
   // Plays a call's cue once on this speaker, or the system's for null, at a volume from 0 to 1. Absent where none plays.
-  playCue?: (cue: ConversationCue, speaker: string | null, volume: number) => void;
+  playCue?: (
+    cue: ConversationCue,
+    speaker: string | null,
+    volume: number,
+  ) => void;
   bands?: SharedValue<VoiceBands>;
 }
 

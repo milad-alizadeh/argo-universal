@@ -15,7 +15,9 @@
     // The kit's React Native typing for the inert prop, which its components use.
     "../../packages/kit/src/view-inert.d.ts",
     // Prism's DOM-free core, which the package itself leaves untyped.
-    "../../packages/kit/src/primitives/content/code/code-highlight/prism-core.d.ts"
+    "../../packages/kit/src/primitives/content/code/code-highlight/prism-core.d.ts",
+    // A Conversation cue's sound, which Metro and Vite import as an asset.
+    "../../packages/client/src/features/conversation/assets/wav.d.ts"
   ],
   // expo/tsconfig.base excluded these; the shared base does not.
   "exclude": ["node_modules", "android", "ios"]

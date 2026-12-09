@@ -16,6 +16,7 @@ function playerOf(cue: ConversationCue): AudioPlayer {
   const player = createAudioPlayer(conversationCueSources[cue], {
     keepAudioSessionActive: true,
   });
+
   players.set(cue, player);
 
   return player;

@@ -496,7 +496,7 @@ catalogs:
       version: 58.0.10
     expo-keep-awake:
       specifier: ~58.0.3
-      version: 58.0.4
+      version: 58.0.3
     expo-linking:
       specifier: ~58.0.17
       version: 58.0.17

@@ -101,6 +101,15 @@ describe("a call's cues", () => {
     expect(cuesOf(environment)).toEqual(['start', 'ended']);
   });
 
+  it('ends a call silently when a new one replaces it, so no cue rings into the new microphone', async () => {
+    const { environment, connection } = await connected();
+    connection.cueConnected();
+
+    await connection.createOffer();
+
+    expect(cuesOf(environment)).toEqual(['start']);
+  });
+
   it('plays nothing when a call that never connected closes', async () => {
     const { environment, connection } = await connected();
 

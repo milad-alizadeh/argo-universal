@@ -147,7 +147,7 @@ export const EndsACallWhoseVoiceNeverConnects: Story = {
 };
 
 // The App confirms the moment the person can talk, felt and heard, once a call, and not while it still connects.
-export const FeelsTheCallConnectOnce: Story = {
+export const FeelsAndHearsTheCallConnectOnce: Story = {
   play: async ({ canvas, userEvent }) => {
     await app.connection.createOffer();
     await app.connection.accept('answer', callIn('s1').conversationId);
