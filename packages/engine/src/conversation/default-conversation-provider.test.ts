@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MemoryVoices } from '#mocks/memory-voices';
 import { ScriptedAuth } from '#mocks/scripted-auth';
 import { defaultConversationProviders } from './engine-input';
 import { FakeConversationProvider } from './fake-provider';
@@ -23,6 +24,7 @@ describe('the Conversation providers a Server has by default', () => {
     const providers = defaultConversationProviders({
       environment: {},
       auth,
+      voices: new MemoryVoices(),
       readSignIn: () => {
         reads += 1;
 
@@ -38,5 +40,11 @@ describe('the Conversation providers a Server has by default', () => {
     expect(providers.chosen('grok')).toBeInstanceOf(GrokProvider);
     expect(auth.asked).toBe(0);
     expect(reads).toBe(0);
+  });
+
+  it('refuses to build Grok voice without a place to keep the choice', () => {
+    expect(() =>
+      defaultConversationProviders({ environment: { NODE_ENV: 'test' } }),
+    ).toThrow('Grok voice keeps its choice on the Server.');
   });
 });

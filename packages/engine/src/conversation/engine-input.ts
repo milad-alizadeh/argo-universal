@@ -10,7 +10,10 @@ import {
 import type { CodexAuth } from './providers/gpt-live/codex-auth';
 import { createGptLiveProvider } from './providers/gpt-live/gpt-live-provider';
 import type { GrokSignIn } from './providers/grok/grok-credential';
-import { createGrokProvider } from './providers/grok/grok-provider';
+import {
+  createGrokProvider,
+  type GrokProvider,
+} from './providers/grok/grok-provider';
 
 export type DefaultConversationProviders = {
   environment: NodeJS.ProcessEnv;
@@ -19,6 +22,19 @@ export type DefaultConversationProviders = {
   voices?: ProviderVoices;
   readSignIn?: GrokSignIn;
 };
+
+// Production passes the Server's voice store. Tests pass their own. There is no silent in-memory default.
+function grokOf(input: DefaultConversationProviders): GrokProvider {
+  if (input.voices === undefined) {
+    throw new Error('Grok voice keeps its choice on the Server.');
+  }
+
+  return createGrokProvider({
+    environment: input.environment,
+    voices: input.voices,
+    ...(input.readSignIn && { readSignIn: input.readSignIn }),
+  });
+}
 
 // The Conversation providers a Server has unless it is given one: the fake when asked for, otherwise GPT-Live, the default, then Grok voice.
 export function defaultConversationProviders(
@@ -32,11 +48,7 @@ export function defaultConversationProviders(
             ...(input.auth && { auth: input.auth }),
             ...(input.missedPong && { missedPong: input.missedPong }),
           }),
-          createGrokProvider({
-            environment: input.environment,
-            ...(input.voices && { voices: input.voices }),
-            ...(input.readSignIn && { readSignIn: input.readSignIn }),
-          }),
+          grokOf(input),
         ],
   );
 }

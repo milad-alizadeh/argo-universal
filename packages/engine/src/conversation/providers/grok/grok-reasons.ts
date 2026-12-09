@@ -8,6 +8,8 @@ export const grokUnavailableReason = 'Grok voice is unavailable.';
 
 export const grokConnectReason = 'Grok voice could not connect.';
 
+export const grokVoicesReason = 'Grok voice could not read its voices.';
+
 export const grokLimitWhy = 'Grok voice ends a Conversation after 120 minutes.';
 
 export const grokLostWhy = 'The connection to Grok voice was lost.';

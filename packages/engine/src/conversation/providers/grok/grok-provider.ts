@@ -1,4 +1,8 @@
-import type { ConversationAvailability, VoiceLanguage } from '@repo/contracts';
+import type {
+  ConversationAvailability,
+  VoiceLanguage,
+  VoiceOption,
+} from '@repo/contracts';
 import type { ProviderVoices } from '../../conversation-settings';
 import type {
   AccountVoices,
@@ -17,7 +21,12 @@ import {
   type GrokSocket,
   type GrokSocketHandlers,
 } from './grok-socket';
-import { grokVoiceOf, grokVoices, knownGrokVoice } from './grok-voices';
+import {
+  fetchGrokVoices,
+  grokVoiceOf,
+  grokVoicesOf,
+  type GrokVoiceList,
+} from './grok-voices';
 import { createWeriftGrokPeer } from './grok-werift-peer';
 
 const realtimeUrl = 'wss://api.x.ai/v1/realtime?model=grok-voice-latest';
@@ -32,38 +41,14 @@ export type GrokConnect = (
 export type GrokProviderOptions = {
   environment?: NodeJS.ProcessEnv;
   readSignIn?: GrokSignIn;
-  voices?: ProviderVoices;
+  voices: ProviderVoices;
+  readVoices?: GrokVoiceList;
   url?: string;
   limitMs?: number;
   schedule?: GrokSchedule;
   peer?: GrokPeer;
   connect?: GrokConnect;
 };
-
-class MemoryVoices implements ProviderVoices {
-  private readonly kept = new Map<
-    string,
-    { voice: string | null; language: VoiceLanguage }
-  >();
-
-  public read(
-    providerId: string,
-  ): { voice: string | null; language: VoiceLanguage } | undefined {
-    return this.kept.get(providerId);
-  }
-
-  public async write(
-    providerId: string,
-    choice: { voice?: string | null; language?: VoiceLanguage },
-  ): Promise<void> {
-    const current = this.kept.get(providerId) ?? {
-      voice: null,
-      language: 'auto' as const,
-    };
-
-    this.kept.set(providerId, { ...current, ...choice });
-  }
-}
 
 const failureOf = (caught: Error): Error =>
   caught.message === grokUnavailableReason ||
@@ -74,7 +59,7 @@ const failureOf = (caught: Error): Error =>
 type OpenedSocket = {
   call: GrokCall;
   peer: GrokPeer;
-  request: ConversationStartRequest;
+  update: GrokSessionUpdate;
   token: string;
 };
 
@@ -89,19 +74,21 @@ export class GrokProvider implements ConversationProvider {
   private readonly environment: NodeJS.ProcessEnv;
   private readonly readSignIn: GrokSignIn;
   private readonly kept: ProviderVoices;
+  private readonly readVoices: GrokVoiceList;
   private readonly url: string;
   private readonly limitMs: number | undefined;
   private readonly schedule: GrokSchedule | undefined;
   private readonly peer: GrokPeer | undefined;
   private readonly connect: GrokConnect;
 
-  public constructor(options: GrokProviderOptions = {}) {
+  public constructor(options: GrokProviderOptions) {
     this.environment = options.environment ?? blankEnvironment;
     this.readSignIn =
       options.readSignIn ??
       ((): ReturnType<GrokSignIn> =>
         readGrokSignIn(grokSignInFile(this.environment)));
-    this.kept = options.voices ?? new MemoryVoices();
+    this.kept = options.voices;
+    this.readVoices = options.readVoices ?? fetchGrokVoices;
     this.url = options.url ?? realtimeUrl;
     this.limitMs = options.limitMs;
     this.schedule = options.schedule;
@@ -119,16 +106,21 @@ export class GrokProvider implements ConversationProvider {
 
   public async voices(_locale: string): Promise<AccountVoices> {
     const stored = this.kept.read(this.id);
+    const catalog = await this.catalog();
 
     return {
-      voice: grokVoiceOf(stored?.voice),
+      voice: grokVoiceOf(stored?.voice, catalog),
       language: stored?.language ?? 'auto',
-      voices: [...grokVoices],
+      voices: [...catalog],
     };
   }
 
   public async chooseVoice(voice: string): Promise<void> {
-    if (!knownGrokVoice(voice)) throw new Error(`There is no voice ${voice}`);
+    const catalog = await this.catalog();
+
+    if (!catalog.some((option) => option.id === voice)) {
+      throw new Error(`There is no voice ${voice}`);
+    }
 
     await this.kept.write(this.id, { voice });
   }
@@ -162,14 +154,34 @@ export class GrokProvider implements ConversationProvider {
     return new GrokCall(options);
   }
 
-  private updateFor(request: ConversationStartRequest): GrokSessionUpdate {
+  private catalog(): Promise<readonly VoiceOption[]> {
+    return grokVoicesOf(this.environment.XAI_API_KEY, this.readVoices);
+  }
+
+  private async updateFor(
+    request: ConversationStartRequest,
+  ): Promise<GrokSessionUpdate> {
     const stored = this.kept.read(this.id);
+    const catalog = await this.catalog();
 
     return sessionUpdateOf({
       instructions: grokInstructions(request),
-      voice: grokVoiceOf(stored?.voice),
+      voice: grokVoiceOf(stored?.voice, catalog),
       language: stored?.language ?? 'auto',
     });
+  }
+
+  // A failed voice list closes the peer before it answers, and the list's own reason is left as it is.
+  private async sessionFor(
+    peer: GrokPeer,
+    request: ConversationStartRequest,
+  ): Promise<GrokSessionUpdate> {
+    try {
+      return await this.updateFor(request);
+    } catch (caught) {
+      peer.close();
+      throw caught;
+    }
   }
 
   private async openedCall(
@@ -177,10 +189,11 @@ export class GrokProvider implements ConversationProvider {
     request: ConversationStartRequest,
     token: string,
   ): Promise<GrokCall> {
+    const update = await this.sessionFor(peer, request);
     const answer = await this.answered(peer, request.offer);
     const call = this.callFor(peer, answer);
 
-    await this.connectCall({ call, peer, request, token });
+    await this.connectCall({ call, peer, update, token });
 
     return call;
   }
@@ -197,7 +210,7 @@ export class GrokProvider implements ConversationProvider {
         onClose: () => opened.call.lost(),
       });
       opened.call.use(socket);
-      opened.call.opened(this.updateFor(opened.request));
+      opened.call.opened(opened.update);
     } catch (caught) {
       socket?.close();
       opened.peer.close();
@@ -220,5 +233,5 @@ export class GrokProvider implements ConversationProvider {
 }
 
 export const createGrokProvider = (
-  options: GrokProviderOptions = {},
+  options: GrokProviderOptions,
 ): GrokProvider => new GrokProvider(options);

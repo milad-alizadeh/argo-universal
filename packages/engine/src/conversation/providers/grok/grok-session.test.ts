@@ -49,4 +49,28 @@ describe('a Grok voice session', () => {
 
     expect(JSON.stringify(auto)).not.toContain('language_hint');
   });
+
+  it('sends a documented language and omits a code xAI does not list', () => {
+    const chinese = sessionUpdateOf({
+      instructions: 'Speak.',
+      voice: 'eve',
+      language: 'zh',
+    });
+
+    const dutch = sessionUpdateOf({
+      instructions: 'Speak.',
+      voice: 'eve',
+      language: 'nl',
+    });
+
+    const spanish = sessionUpdateOf({
+      instructions: 'Speak.',
+      voice: 'eve',
+      language: 'es',
+    });
+
+    expect(JSON.stringify(chinese)).toContain('"language_hint":"zh"');
+    expect(JSON.stringify(dutch)).not.toContain('language_hint');
+    expect(JSON.stringify(spanish)).not.toContain('language_hint');
+  });
 });

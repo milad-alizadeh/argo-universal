@@ -53,6 +53,25 @@ export const usableVoice: ConversationSettings = {
   options: defaultConversationOptions,
 };
 
+// Grok voice has no ChatGPT account, so the Server keeps the voice and the language (ADR-0064).
+export const grokVoice: ConversationSettings = {
+  ...usableVoice,
+  provider: 'grok',
+  voice: 'eve',
+  providers: [
+    {
+      id: 'grok',
+      label: 'Grok voice',
+      experimental: true,
+      availability: { usable: true },
+    },
+  ],
+  voices: [
+    { id: 'eve', label: 'Eve' },
+    { id: 'ara', label: 'Ara' },
+  ],
+};
+
 export const unusableVoice: ConversationSettings = {
   ...usableVoice,
   providers: [

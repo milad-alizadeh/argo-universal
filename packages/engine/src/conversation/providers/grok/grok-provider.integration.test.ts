@@ -1,8 +1,10 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { Duplex } from 'node:stream';
+import type { VoiceOption } from '@repo/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
+import { MemoryVoices } from '#mocks/memory-voices';
 import type { ConversationProviderEvent } from '../../provider';
 import { ScriptedGrokPeer } from './grok-peer';
 import { createGrokProvider, type GrokProvider } from './grok-provider';
@@ -13,9 +15,22 @@ import {
   grokLostWhy,
   grokSignInReason,
   grokUnavailableReason,
+  grokVoicesReason,
 } from './grok-reasons';
+import { fallbackGrokVoices } from './grok-voices';
 
 const token = 'test-api-key';
+
+type KeptVoices = {
+  voices: MemoryVoices;
+  readVoices: () => Promise<readonly VoiceOption[]>;
+};
+
+const keptVoices = (): KeptVoices => ({
+  voices: new MemoryVoices(),
+  readVoices: (): Promise<readonly VoiceOption[]> =>
+    Promise.resolve(fallbackGrokVoices()),
+});
 
 const bytesOf = (data: Buffer | ArrayBuffer | Buffer[]): Buffer => {
   if (Buffer.isBuffer(data)) return data;
@@ -173,6 +188,7 @@ const providerFor = (
     environment,
     url: server?.url,
     peer,
+    ...keptVoices(),
     readSignIn: () => {
       if (reads) reads.count += 1;
 
@@ -321,6 +337,7 @@ describe('work handed to the Agent', () => {
       environment: { XAI_API_KEY: '   ' },
       url: server.url,
       peer: new ScriptedGrokPeer(),
+      ...keptVoices(),
       readSignIn: () => {
         reads.count += 1;
 
@@ -355,6 +372,7 @@ describe('a refused call, the cap and a stored voice', () => {
     const provider = createGrokProvider({
       environment: { XAI_API_KEY: token },
       peer: broken,
+      ...keptVoices(),
       connect: (): Promise<{ send(): void; close(): void }> => {
         connects += 1;
 
@@ -386,6 +404,7 @@ describe('a refused call, the cap and a stored voice', () => {
       environment: { XAI_API_KEY: token },
       url: server.url,
       peer,
+      ...keptVoices(),
       schedule: (ms, onFire): (() => void) => {
         waited = ms;
         fire = onFire;
@@ -413,6 +432,7 @@ describe('a refused call, the cap and a stored voice', () => {
       url: server.url,
       peer: again,
       limitMs: 5,
+      ...keptVoices(),
       schedule: (_ms, onFire): (() => void) => {
         cap = onFire;
 
@@ -454,6 +474,7 @@ describe('a refused call, the cap and a stored voice', () => {
   it('keeps Eve when nothing is stored, and rejects a voice it does not list', async () => {
     const provider = createGrokProvider({
       environment: { NODE_ENV: 'test' },
+      ...keptVoices(),
     });
 
     expect((await provider.voices('en-US')).voice).toBe('eve');
@@ -462,5 +483,72 @@ describe('a refused call, the cap and a stored voice', () => {
     await expect(provider.chooseVoice('nope')).rejects.toThrow(
       'There is no voice nope',
     );
+  });
+});
+
+describe('a voice list from the endpoint', () => {
+  it('lists the voices the key reads, and the five names when there is no key', async () => {
+    server = new FakeGrokRealtime();
+    await server.listen();
+    let reads = 0;
+
+    const provider = createGrokProvider({
+      environment: { XAI_API_KEY: token, NODE_ENV: 'test' },
+      url: server.url,
+      peer: new ScriptedGrokPeer(),
+      voices: new MemoryVoices(),
+      readVoices: (): Promise<readonly VoiceOption[]> => {
+        reads += 1;
+
+        return Promise.resolve([{ id: 'orion', label: 'Orion' }]);
+      },
+    });
+
+    expect(
+      (await provider.voices('en-US')).voices.map((voice) => voice.id),
+    ).toEqual(['orion']);
+    await provider.chooseVoice('orion');
+    await provider.start({ offer: 'offer', briefing: 'briefing' });
+    await waitFor(() => hasText(server));
+
+    expect(server.incoming.find((message) => !message.binary)?.text).toContain(
+      '"voice":"orion"',
+    );
+    expect(reads).toBeGreaterThan(0);
+
+    let fallbackReads = 0;
+
+    const fallback = createGrokProvider({
+      environment: { NODE_ENV: 'test' },
+      voices: new MemoryVoices(),
+      readVoices: (): Promise<readonly VoiceOption[]> => {
+        fallbackReads += 1;
+
+        return Promise.resolve([]);
+      },
+    });
+
+    expect(
+      (await fallback.voices('en-US')).voices.map((voice) => voice.id),
+    ).toEqual(['eve', 'ara', 'rex', 'sal', 'leo']);
+    expect(fallbackReads).toBe(0);
+  });
+
+  it('closes the peer without answering when the voice list fails', async () => {
+    const peer = new ScriptedGrokPeer();
+
+    const provider = createGrokProvider({
+      environment: { XAI_API_KEY: token, NODE_ENV: 'test' },
+      peer,
+      voices: new MemoryVoices(),
+      readVoices: (): Promise<readonly VoiceOption[]> =>
+        Promise.reject(new Error(grokVoicesReason)),
+    });
+
+    await expect(
+      provider.start({ offer: 'offer', briefing: 'briefing' }),
+    ).rejects.toThrow(grokVoicesReason);
+    expect(peer.closed).toBe(true);
+    expect(peer.offer).toBe('');
   });
 });

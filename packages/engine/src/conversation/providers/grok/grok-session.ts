@@ -1,4 +1,5 @@
 import type { VoiceLanguage } from '@repo/contracts';
+import { grokLanguageHint } from './grok-voices';
 
 const askAgent = {
   type: 'function',
@@ -52,7 +53,9 @@ export function sessionUpdateOf(input: {
   const transcription: GrokSessionUpdate['session']['audio']['input']['transcription'] =
     { model: 'grok-transcribe' };
 
-  if (input.language !== 'auto') transcription.language_hint = input.language;
+  const hint = grokLanguageHint(input.language);
+
+  if (hint !== undefined) transcription.language_hint = hint;
 
   return {
     type: 'session.update',
