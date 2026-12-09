@@ -452,7 +452,9 @@ describe('a refused call, the cap and a stored voice', () => {
   });
 
   it('keeps Eve when nothing is stored, and rejects a voice it does not list', async () => {
-    const provider = createGrokProvider({ environment: {} });
+    const provider = createGrokProvider({
+      environment: { NODE_ENV: 'test' },
+    });
 
     expect((await provider.voices('en-US')).voice).toBe('eve');
     await provider.chooseVoice('leo');

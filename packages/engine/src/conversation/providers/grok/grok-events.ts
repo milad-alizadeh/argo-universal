@@ -5,7 +5,7 @@ import { grokErrorWhy } from './grok-reasons';
 const responseStatus = z.object({ status: z.string().optional() });
 
 // One JSON text frame from the realtime socket. Fields Argo does not read are dropped.
-export const grokFrame = z.object({
+const grokFrame = z.object({
   type: z.string(),
   transcript: z.string().optional(),
   delta: z.string().optional(),

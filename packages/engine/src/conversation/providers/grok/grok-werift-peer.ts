@@ -26,7 +26,7 @@ type AudioTransceiver = ReturnType<
 >[number];
 
 // Answers the App with werift. setLocalDescription gathers host candidates before it resolves, so the answer is complete.
-export class WeriftGrokPeer implements GrokPeer {
+class WeriftGrokPeer implements GrokPeer {
   // werift asks stun.l.google.com when iceServers is empty. The App gathers host candidates only, and so does this peer.
   private readonly connection = new RTCPeerConnection({
     iceServers: [],

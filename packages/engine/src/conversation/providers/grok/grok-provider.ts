@@ -22,6 +22,9 @@ import { createWeriftGrokPeer } from './grok-werift-peer';
 
 const realtimeUrl = 'wss://api.x.ai/v1/realtime?model=grok-voice-latest';
 
+// A provider built with no process environment has no key. NODE_ENV is the one field ProcessEnv requires.
+const blankEnvironment: NodeJS.ProcessEnv = { NODE_ENV: 'test' };
+
 export type GrokConnect = (
   handlers: GrokSocketHandlers,
 ) => Promise<{ send(data: string | Buffer): void; close(): void }>;
@@ -93,7 +96,7 @@ export class GrokProvider implements ConversationProvider {
   private readonly connect: GrokConnect;
 
   public constructor(options: GrokProviderOptions = {}) {
-    this.environment = options.environment ?? {};
+    this.environment = options.environment ?? blankEnvironment;
     this.readSignIn =
       options.readSignIn ??
       ((): ReturnType<GrokSignIn> =>

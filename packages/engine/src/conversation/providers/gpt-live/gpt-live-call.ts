@@ -5,6 +5,7 @@ import type {
   ConversationProviderEvent,
   VoiceReplay,
 } from '../../provider';
+import { CallListeners } from '../../provider-listeners';
 import { ControlLink, type ControlLinkOptions } from './control-link';
 import { LinkReader } from './link-events';
 import { LinkTrail } from './link-trail';
@@ -62,12 +63,11 @@ const onTime = (event: ConversationProviderEvent): ConversationProviderEvent =>
  * The link also carries raw audio, which is dropped unread; audio travels between the App and the service, never through here.
  * What happens to the link goes to the call's trail, for the Server's log.
  */
-export class GptLiveCall implements ConversationProviderCall {
+export class GptLiveCall
+  extends CallListeners
+  implements ConversationProviderCall
+{
   public readonly answer: string;
-  private readonly listeners = new Set<
-    (event: ConversationProviderEvent) => void
-  >();
-  private readonly backlog: ConversationProviderEvent[] = [];
   private readonly reader = new LinkReader();
   private readonly trail = new LinkTrail();
   private readonly link: ControlLink;
@@ -75,6 +75,7 @@ export class GptLiveCall implements ConversationProviderCall {
   private lastNote: string | undefined;
 
   public constructor(options: GptLiveCallOptions) {
+    super();
     this.answer = options.answer;
     this.link = new ControlLink(
       options.link,
@@ -86,16 +87,6 @@ export class GptLiveCall implements ConversationProviderCall {
       },
       options,
     );
-  }
-
-  public listen(
-    listener: (event: ConversationProviderEvent) => void,
-  ): () => void {
-    this.listeners.add(listener);
-
-    for (const event of this.backlog.splice(0)) listener(event);
-
-    return () => this.listeners.delete(listener);
   }
 
   public reply(requestId: string, text: string, delivery: VoiceDelivery): void {
@@ -148,12 +139,6 @@ export class GptLiveCall implements ConversationProviderCall {
     this.deliver(event);
 
     if (event.type === 'closed') this.finish();
-  }
-
-  private deliver(event: ConversationProviderEvent): void {
-    if (this.listeners.size === 0) this.backlog.push(event);
-
-    for (const listener of this.listeners) listener(event);
   }
 
   // A note repeated back to back, as each refused join is, is kept once.

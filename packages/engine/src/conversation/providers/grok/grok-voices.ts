@@ -9,7 +9,7 @@ export const grokVoices = [
   { id: 'leo', label: 'Leo', description: 'Authoritative, strong' },
 ] as const satisfies readonly VoiceOption[];
 
-export const defaultGrokVoice = 'eve';
+const defaultGrokVoice = 'eve';
 
 export const knownGrokVoice = (id: string): boolean =>
   grokVoices.some((voice) => voice.id === id);

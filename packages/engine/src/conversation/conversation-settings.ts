@@ -54,7 +54,7 @@ const voiceChoice = z.object({
 const voiceRecord = z.record(z.string(), z.json());
 
 // A bad or older value is no stored voice. The parse error is not kept: it can echo the stored text.
-export function providerVoicesOf(
+function providerVoicesOf(
   row: typeof serverSettings.$inferSelect | undefined,
 ): Map<string, StoredProviderVoice> {
   const voices = new Map<string, StoredProviderVoice>();

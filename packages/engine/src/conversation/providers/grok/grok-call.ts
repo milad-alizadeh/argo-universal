@@ -4,6 +4,7 @@ import type {
   VoiceDelivery,
   VoiceReplay,
 } from '../../provider';
+import { CallListeners } from '../../provider-listeners';
 import { eventsOf, readGrokText, type GrokFrame } from './grok-events';
 import type { GrokPeer } from './grok-peer';
 import {
@@ -37,7 +38,7 @@ type GrokOutbound =
     }
   | { type: 'response.create' };
 
-export const timeoutSchedule: GrokSchedule = (ms, fire) => {
+const timeoutSchedule: GrokSchedule = (ms, fire) => {
   const timer = setTimeout(fire, ms);
 
   return () => clearTimeout(timer);
@@ -51,12 +52,11 @@ export type GrokCallOptions = {
 };
 
 // One Grok voice call. The credential is not kept here. Local hangup does not emit closed.
-export class GrokCall implements ConversationProviderCall {
+export class GrokCall
+  extends CallListeners
+  implements ConversationProviderCall
+{
   public readonly answer: string;
-  private readonly listeners = new Set<
-    (event: ConversationProviderEvent) => void
-  >();
-  private readonly backlog: ConversationProviderEvent[] = [];
   private readonly peer: GrokPeer;
   private readonly limitMs: number;
   private readonly schedule: GrokSchedule;
@@ -72,21 +72,12 @@ export class GrokCall implements ConversationProviderCall {
   private speak = false;
 
   public constructor(options: GrokCallOptions) {
+    super();
     this.answer = options.answer;
     this.peer = options.peer;
     this.limitMs = options.limitMs ?? grokLimitMs;
     this.schedule = options.schedule ?? timeoutSchedule;
     this.peer.listen((packet) => this.personAudio(packet));
-  }
-
-  public listen(
-    listener: (event: ConversationProviderEvent) => void,
-  ): () => void {
-    this.listeners.add(listener);
-
-    for (const event of this.backlog.splice(0)) listener(event);
-
-    return () => this.listeners.delete(listener);
   }
 
   public reply(requestId: string, text: string, delivery: VoiceDelivery): void {
@@ -253,12 +244,6 @@ export class GrokCall implements ConversationProviderCall {
     this.deliver(event);
 
     if (event.type === 'closed') this.finish();
-  }
-
-  private deliver(event: ConversationProviderEvent): void {
-    if (this.listeners.size === 0) this.backlog.push(event);
-
-    for (const listener of this.listeners) listener(event);
   }
 
   private send(message: GrokOutbound): void {

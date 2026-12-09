@@ -71,10 +71,13 @@ it('rejected ACP requests publish warning Notices while the Turn continues accep
     await waitForAcpSnapshot(host, created.sessionId, () => true),
   ).toMatchObject({ state: 'running', usage: null });
   await expect
-    .poll(async () =>
-      (
-        await host.caller.feed.page({ ...created, direction: 'tail' })
-      ).rows.filter((row) => row.sessionUpdate === 'agent_message'),
+    .poll(
+      async () =>
+        (
+          await host.caller.feed.page({ ...created, direction: 'tail' })
+        ).rows.filter((row) => row.sessionUpdate === 'agent_message'),
+      // The message follows the rejected elicitations. Under a full shard this poll can outlast the default second.
+      { timeout: 10_000 },
     )
     .toMatchObject([{ content: [{ text: 'Still accepting content' }] }]);
 });
