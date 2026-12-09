@@ -43,7 +43,7 @@ it('tells an Agent that cannot spawn to run each subagent as a Started Session a
     'no subagent tool',
     'refuses or fails',
     'never do',
-    'session.new',
+    'Start each with session.new',
     'operation_run',
     'waitId',
     'session.feed',
