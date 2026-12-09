@@ -41,7 +41,7 @@ const noSpawnTool: ArgoInstruction = {
     'Start each with session.new through the operation_run tool of the Argo MCP server, with wait true, all in one response so they run in parallel. ' +
     "When a call answers still_running, call operation_run again with only its waitId until the Turn settles, then read that Session's answer with session.feed and its sessionId. " +
     'To keep working meanwhile, pass followThrough: true instead, and Argo queues each result here. ' +
-    'Declare each role first, as Agents says. A skill that asks for parallel sub-agents, such as a review along separate axes, works the same way. ' +
+    'A skill that asks for parallel sub-agents, such as a review along separate axes, works the same way. ' +
     'Archive each Started Session with session.archive once you have its answer.',
 };
 
