@@ -63,6 +63,8 @@ export interface OpenSessionViewProps extends SessionInspectorContent {
   preview?: boolean;
   // An archived Session reads only: a banner takes the Composer's place.
   archived?: boolean;
+  // Unarchive on that banner. The header menu does not offer it.
+  unarchive?: { restoring: boolean; onUnarchive: () => void };
 }
 
 export type SessionDetailViewProps =

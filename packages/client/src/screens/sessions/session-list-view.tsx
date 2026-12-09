@@ -45,6 +45,8 @@ export interface SessionListViewProps {
   onRename?: (sessionId: string) => void;
   // Archive in a row's context menu.
   onArchive?: (sessionId: string) => void;
+  // Unarchive in an archived row's context menu.
+  onUnarchive?: (sessionId: string) => void;
   onNewSession: () => void;
   onNewSessionInProject: (projectId: string) => void;
   onProjectSettings: (projectName: string, projectId: string) => void;

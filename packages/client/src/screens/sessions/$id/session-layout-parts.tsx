@@ -51,7 +51,13 @@ function sessionBottom(
   props: OpenSessionViewProps,
   phonePill: React.ReactNode,
 ): React.ReactNode {
-  if (props.archived) return <ArchivedBanner />;
+  if (props.archived)
+    return (
+      <ArchivedBanner
+        restoring={props.unarchive?.restoring}
+        onUnarchive={props.unarchive?.onUnarchive}
+      />
+    );
 
   return <SessionComposer {...props} phonePill={phonePill} />;
 }

@@ -100,9 +100,10 @@ export const sessionOperations = {
   },
   'session.unarchive': {
     id: 'session.unarchive',
-    label: 'Undo Session archive',
+    label: 'Unarchive Session',
     icon: 'archive',
-    description: 'Restore an archived Session during its Undo window.',
+    description:
+      'Restore an archived Session. During the Undo window this is Undo. After the window, recreate its Checkout from the saved branch so it can be prompted again. Schedules stay paused.',
     params: SessionUnarchiveInput.extend({ server: ServerTarget }),
     result: SessionUnarchiveOutput,
     tier: 'act',

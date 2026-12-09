@@ -154,6 +154,7 @@ function useServerSessions(input: ServerSessionsInput): ServerSessions {
       onOpen,
       onRename: rename.onRename,
       onArchiveMany: archive.onArchiveMany,
+      onUnarchive: archive.onUnarchive,
     }),
     [
       rows,
@@ -169,6 +170,7 @@ function useServerSessions(input: ServerSessionsInput): ServerSessions {
       onOpen,
       rename.onRename,
       archive.onArchiveMany,
+      archive.onUnarchive,
     ],
   );
 }

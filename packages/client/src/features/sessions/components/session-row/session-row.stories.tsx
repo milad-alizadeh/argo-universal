@@ -144,8 +144,10 @@ export const CheckoutChangesWithShell: Story = {
   render: noChange,
 };
 
-// An archived Session ends its meta line on the Archived pill.
-export const Archived: Story = { args: archivedSession };
+// An archived Session ends its meta line on the Archived pill, and its menu offers Unarchive.
+export const Archived: Story = {
+  args: { ...archivedSession, onUnarchive: action('unarchive Session') },
+};
 
 const onCall =
   (call: SessionRowCall) =>

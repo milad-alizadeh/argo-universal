@@ -12,6 +12,7 @@ type SessionsListFixture = Omit<
   | 'onStartSession'
   | 'onRename'
   | 'onArchive'
+  | 'onUnarchive'
   | 'onEndReached'
   | 'onNewSession'
   | 'onProjectSettings'

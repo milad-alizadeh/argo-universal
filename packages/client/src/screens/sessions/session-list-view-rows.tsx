@@ -41,6 +41,7 @@ type ListActions = Pick<
   | 'onSelect'
   | 'onRename'
   | 'onArchive'
+  | 'onUnarchive'
   | 'onArchiveMany'
   | 'onRefresh'
   | 'onEndReached'
@@ -54,6 +55,7 @@ function listActions(props: SessionListViewProps): ListActions {
     onSelect: props.onSelect,
     onRename: props.onRename,
     onArchive: props.onArchive,
+    onUnarchive: props.onUnarchive,
     onArchiveMany: props.onArchiveMany,
     onRefresh: props.onRefresh,
     onEndReached: props.onLoadMore,

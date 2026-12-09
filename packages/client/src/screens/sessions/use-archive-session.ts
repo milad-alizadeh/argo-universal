@@ -1,14 +1,26 @@
-import { useCallback, useState } from 'react';
-import type { ArchiveSessionAlertProps } from '#features/sessions';
+import { useCallback, useRef, useState } from 'react';
+import {
+  type ArchiveSessionAlertProps,
+  useUnarchiveFeed,
+} from '#features/sessions';
 import { archiveAsksFirst } from './archive-asks-first';
-import { archiveSessions } from './archive-session-mutations';
+import {
+  archiveSessions,
+  unarchiveSessions,
+} from './archive-session-mutations';
 import { useArchivePort } from './use-archive-port';
 import { useKeepsWorktrees } from './use-keeps-worktrees';
 
 export interface ArchiveSession {
   onArchive: (sessionId: string) => void;
   onArchiveMany: (sessionIds: readonly string[]) => void;
+  onUnarchive: (sessionId: string) => void;
   alert: ArchiveSessionAlertProps;
+}
+
+export interface UnarchiveBanner {
+  restoring: boolean;
+  onUnarchive: () => void;
 }
 
 type ArchiveRequest = {
@@ -116,6 +128,7 @@ function archiveAlert(
 export function useArchiveSession(onArchived?: () => void): ArchiveSession {
   const [asking, setAsking] = useState<ArchiveRequest>();
   const port = useArchivePort();
+  const unarchived = useUnarchiveFeed();
   const archive = useRunArchive(port, onArchived);
   const onArchiveMany = useArchiveRequest(port, archive, setAsking);
 
@@ -124,10 +137,51 @@ export function useArchiveSession(onArchived?: () => void): ArchiveSession {
     [onArchiveMany],
   );
 
+  const onUnarchive = useCallback(
+    (id: string) => {
+      void unarchiveSessions(port, [id]).then((restored) => {
+        if (restored) unarchived.show(id);
+      });
+    },
+    [port, unarchived],
+  );
+
   const alert = archiveAlert(asking, archive, {
     close: () => setAsking(undefined),
     keepsWorktree: useKeepsWorktrees(asking?.ids),
   });
 
-  return { onArchive, onArchiveMany, alert };
+  return { onArchive, onArchiveMany, onUnarchive, alert };
+}
+
+export function useUnarchiveBanner(sessionId: string): UnarchiveBanner {
+  const port = useArchivePort();
+  const unarchived = useUnarchiveFeed();
+  const [restoring, setRestoring] = useState(false);
+  const restoringRef = useRef(false);
+
+  const onUnarchive = useCallback(() => {
+    if (restoringRef.current) return;
+
+    restoringRef.current = true;
+    setRestoring(true);
+    void unarchiveSessions(port, [sessionId]).then(
+      (restored) => {
+        if (restored) {
+          unarchived.show(sessionId);
+
+          return;
+        }
+
+        restoringRef.current = false;
+        setRestoring(false);
+      },
+      () => {
+        restoringRef.current = false;
+        setRestoring(false);
+      },
+    );
+  }, [port, sessionId, unarchived]);
+
+  return { restoring, onUnarchive };
 }

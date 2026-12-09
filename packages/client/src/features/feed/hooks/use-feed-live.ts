@@ -48,10 +48,19 @@ export interface FeedLive {
   openError: Error | ClientError | null;
   // Opens live changes again, after a closure.
   retryOpen: () => void;
+  // Opens the Feed again on its tail, which a stored Feed's Unarchive needs for its Notice.
+  reload: () => void;
 }
 
 const eventOf = (received: Received): FeedSubscribeOutput =>
   'type' in received ? received : received.data;
+
+const cleared =
+  (open: () => void, clear: () => void): (() => void) =>
+  (): void => {
+    clear();
+    open();
+  };
 
 // Live changes gather for a frame, then are written once; what arrives after the Session is hidden is dropped.
 function useFrames(
@@ -312,9 +321,10 @@ export function useFeedLive(
     changes,
     closure,
     openError: closure?.error ?? shownError(changes.error, refused),
-    retryOpen: (): void => {
-      setClosure(null);
-      reopen();
-    },
+    retryOpen: cleared(reopen, () => setClosure(null)),
+    reload: cleared(
+      () => resume.reopenCold(),
+      () => setClosure(null),
+    ),
   };
 }

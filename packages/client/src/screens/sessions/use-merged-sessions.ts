@@ -32,7 +32,12 @@ export type MergedSessions = Pick<
 
 type ServerActions = Pick<
   SessionListViewProps,
-  'onLoadMore' | 'onRefresh' | 'onRename' | 'onArchive' | 'onArchiveMany'
+  | 'onLoadMore'
+  | 'onRefresh'
+  | 'onRename'
+  | 'onArchive'
+  | 'onUnarchive'
+  | 'onArchiveMany'
 > & { onRowsDrawn: (sessionIds: readonly string[]) => void };
 
 interface SessionProject {
@@ -170,6 +175,12 @@ function archiveOnServers(ids: readonly string[], latest: Latest): void {
     server.onArchiveMany(own);
 }
 
+function unarchiveOnServers(id: string, latest: Latest): void {
+  const original = latest.originalIdOf(id);
+
+  if (original) latest.serverOf(id)?.onUnarchive(original);
+}
+
 function loadMoreOnServers({ servers }: Latest): void {
   for (const server of servers) server.onLoadMore();
 }
@@ -220,6 +231,7 @@ function useServerActions(
         if (original) latest.current.serverOf(id)?.onRename(original);
       },
       onArchive: (id) => archiveOnServers([id], latest.current),
+      onUnarchive: (id) => unarchiveOnServers(id, latest.current),
       onArchiveMany: (ids) => archiveOnServers(ids, latest.current),
       onRowsDrawn: (ids) => {
         drawnRows.current = ids;

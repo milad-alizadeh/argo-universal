@@ -9,7 +9,7 @@ import type { SessionRowPluginItem } from './session-row-props';
  */
 export type SessionRowFixture = Omit<
   SessionRowProps,
-  'onSelect' | 'onRename' | 'onArchive'
+  'onSelect' | 'onRename' | 'onArchive' | 'onUnarchive'
 >;
 
 const firstAgentLogo = agentsList[0]?.icon ?? '';

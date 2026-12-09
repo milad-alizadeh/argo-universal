@@ -14,7 +14,12 @@ import {
 } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
 import { useServerScope } from '#lib/product/server-scope';
-import { type ArchiveSession, useArchiveSession } from '../use-archive-session';
+import {
+  type ArchiveSession,
+  type UnarchiveBanner,
+  useArchiveSession,
+  useUnarchiveBanner,
+} from '../use-archive-session';
 import {
   type RenamableSession,
   type RenameSession,
@@ -63,6 +68,7 @@ export function useSessionPageMenu(
   props: SessionDetailViewProps,
 ): SessionPageMenu {
   const { page, rename, archive } = useSessionActions(sessionId, props);
+  const unarchive = useUnarchiveBanner(sessionId);
   const handoff = useHandoff(sessionId);
   const { onRename: renameSession } = rename;
   const { onArchive: archiveSession } = archive;
@@ -90,12 +96,24 @@ export function useSessionPageMenu(
   );
 
   return {
-    props:
-      page.props.state === 'open' && header
-        ? { ...page.props, header }
-        : page.props,
+    props: pageMenuProps(page.props, header, unarchive),
     dialogs: sessionDialogs(rename, archive),
   };
+}
+
+type OpenHeader = Extract<SessionDetailViewProps, { state: 'open' }>['header'];
+
+function pageMenuProps(
+  props: SessionDetailViewProps,
+  header: OpenHeader | false | undefined,
+  unarchive: UnarchiveBanner,
+): SessionDetailViewProps {
+  const opened =
+    props.state === 'open' && header ? { ...props, header } : props;
+
+  return opened.state === 'open' && opened.archived
+    ? { ...opened, unarchive }
+    : opened;
 }
 
 function useHandoff(sessionId: string): NonNullable<SessionMenu['handoff']> {

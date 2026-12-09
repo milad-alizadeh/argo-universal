@@ -11,7 +11,7 @@ const archivedMenu = {
   onArchive: fn(),
 } as const;
 
-// An archived Session's Feed stays readable; the banner takes the Composer's place and offers no button.
+// An archived Session's Feed stays readable; the banner takes the Composer's place and offers Unarchive.
 export const archivedIsReadOnly: Story = {
   args: {
     view: {
@@ -33,6 +33,9 @@ export const archivedIsReadOnly: Story = {
         canvas.queryByRole('textbox', { name: 'Message' }),
       ).toBeNull();
       await expect(canvas.queryByRole('button', { name: 'Send' })).toBeNull();
+      await expect(
+        canvas.getByRole('button', { name: 'Unarchive' }),
+      ).toBeVisible();
       await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull();
 
       await expect(

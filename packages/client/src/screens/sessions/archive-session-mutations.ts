@@ -35,14 +35,14 @@ const archivedTitle = (count: number): string =>
   count < 2 ? 'Session archived' : `${count} Sessions archived`;
 
 const failedTitle = (
-  action: 'archive' | 'restore' | 'resume',
+  action: 'archive' | 'restore' | 'unarchive' | 'resume',
   count: number,
 ): string =>
   `Couldn’t ${action} ${counted(count, action === 'resume' ? 'Schedule' : 'Session')}`;
 
 // A refusal leaves the other items alone and shares one failure toast with any other refusals.
 async function sendEach<Item, Result>(
-  action: 'archive' | 'restore' | 'resume',
+  action: 'archive' | 'restore' | 'unarchive' | 'resume',
   items: readonly Item[],
   calls: { send: (item: Item) => Promise<Result>; fail: ArchivePort['fail'] },
 ): Promise<Result[]> {
@@ -60,8 +60,12 @@ async function sendEach<Item, Result>(
   );
 }
 
-async function restore(port: ArchivePort, archived: string[]): Promise<void> {
-  const restored = await sendEach('restore', archived, {
+async function restore(
+  port: ArchivePort,
+  archived: readonly string[],
+  action: 'restore' | 'unarchive' = 'restore',
+): Promise<boolean> {
+  const restored = await sendEach(action, archived, {
     send: port.unarchive,
     fail: port.fail,
   });
@@ -80,12 +84,21 @@ async function restore(port: ArchivePort, archived: string[]): Promise<void> {
   }
 
   await port.refresh();
+
+  return restored.length === archived.length;
+}
+
+export function unarchiveSessions(
+  port: ArchivePort,
+  ids: readonly string[],
+): Promise<boolean> {
+  return restore(port, ids, 'unarchive');
 }
 
 // The archived toast on desktop and the web, and the caller told once the Sessions are sent.
 function announceArchived(
   port: ArchivePort,
-  archived: string[],
+  archived: readonly string[],
   { offerUndo, onArchived }: ArchiveOptions,
 ): void {
   if (offerUndo) {

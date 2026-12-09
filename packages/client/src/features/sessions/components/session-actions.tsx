@@ -4,12 +4,13 @@ import type { ReactElement } from 'react';
 
 // What a Session's menus offer, from its row's right-click or long press, or its page's header.
 export interface SessionMenu {
-  // An archived Session offers neither action.
+  // An archived Session offers Unarchive, and nothing else.
   archived: boolean;
   status: SessionStatus;
   handoff?: { pending: boolean; onPress: () => void };
   onRename?: () => void;
   onArchive?: () => void;
+  onUnarchive?: () => void;
 }
 
 interface SessionActionOptions {
@@ -72,6 +73,18 @@ function handoffAction({
   );
 }
 
+const unarchiveAction = ({
+  onUnarchive,
+}: SessionMenu): ReactElement | undefined =>
+  onUnarchive && (
+    <Action
+      key="unarchive"
+      label="Unarchive"
+      icon="undo"
+      onPress={onUnarchive}
+    />
+  );
+
 const isAction = (action: ReactElement | undefined): action is ReactElement =>
   action !== undefined;
 
@@ -79,7 +92,7 @@ export function sessionActions(
   menu: SessionMenu,
   options: SessionActionOptions = {},
 ): ReactElement[] {
-  if (menu.archived) return [];
+  if (menu.archived) return [unarchiveAction(menu)].filter(isAction);
 
   return [
     handoffAction(menu),

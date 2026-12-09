@@ -9,7 +9,7 @@ import { archiveSession, unarchiveSession } from './archive-commands';
 
 type Host = Awaited<ReturnType<typeof startAcpEngine>>;
 
-function archiveSources(host: Host): Parameters<typeof archiveSession>[0] {
+function archiveSources(host: Host): Parameters<typeof unarchiveSession>[0] {
   const sources = sessionSources(host.openSessions);
 
   return { ...sources, open: new OpenSessions(sources) };

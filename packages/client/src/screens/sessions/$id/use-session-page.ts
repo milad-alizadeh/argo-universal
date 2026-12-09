@@ -9,6 +9,7 @@ import {
   useListedTitle,
   useSessionPanelState,
   useSessionWork,
+  useShowUnarchivedSession,
 } from '#features/sessions';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
 import { renderSubagentFeed } from './connected-subagent-feed';
@@ -57,6 +58,8 @@ export function useSessionPage(page: SessionPage): OpenedSession {
   // A retained page its Session list hides keeps what it holds and does none of its live work.
   const shown = use(RetainedPageVisibility);
   const sources = useConnectedFeed(page.sessionId, shown);
+
+  useShowUnarchivedSession(page.sessionId, sources.feed.reload);
 
   const session = {
     sessionId: page.sessionId,

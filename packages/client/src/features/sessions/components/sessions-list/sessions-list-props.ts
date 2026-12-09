@@ -37,6 +37,7 @@ export interface SessionsListProps {
   // Desktop and the web: renaming from a row's double-click or context menu.
   onRename?: (id: string) => void;
   onArchive?: (id: string) => void;
+  onUnarchive?: (id: string) => void;
   onEndReached: () => void;
   onRefresh?: () => Promise<void>;
   // Desktop and the web only: the List draws no selection mode on a phone.

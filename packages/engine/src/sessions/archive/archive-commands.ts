@@ -10,10 +10,16 @@ import type { HandlerSources } from '../session-sources';
 import { closeBorrowers } from './archive-borrowers';
 import { settleWithin, type Snapshot } from './archive-settle';
 import { approveCheckoutCleanup } from './checkout-cleanup';
+import { restoreArchivedSession } from './restore-archived-session';
 
 type ArchiveSources = HandlerSources<
   'readSession' | 'database' | 'findWriter' | 'archiveTerminals',
   'admit' | 'session' | 'open' | 'live' | 'queued' | 'context'
+>;
+
+type UnarchiveSources = HandlerSources<
+  'readSession' | 'database' | 'findWriter' | 'findFeed' | 'archiveTerminals',
+  'admit' | 'session' | 'open' | 'live' | 'queued' | 'context' | 'write'
 >;
 
 /*
@@ -162,11 +168,15 @@ function requireUndoSucceeded(outcome: Snapshot): void {
 }
 
 export async function unarchiveSession(
-  sources: ArchiveSources,
+  sources: UnarchiveSources,
   sessionId: string,
   limitMs: number = archiveSettleLimitMs,
 ): Promise<SessionUnarchiveOutput> {
   sources.open.admit();
+
+  // No live actor means the Undo window has ended. Put the Session back from its saved branch.
+  if (!sources.open.session(sessionId))
+    return restoreArchivedSession(sources, sessionId);
 
   const outcome = await settleWithin(
     startUndo(sources, sessionId),

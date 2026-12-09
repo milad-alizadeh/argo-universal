@@ -296,6 +296,10 @@ _Avoid_: Harness, provider, vendor, model
 One line of work with one Agent: its Prompts, Turns and Feed, with an Argo id and the Agent's own session id. An App names a Session by its Server and its id.
 _Avoid_: Chat, thread, Conversation (that is the spoken feature)
 
+**Unarchive**:
+An archived Session brought back so it can be prompted, with its Checkout.
+_Avoid_: Undo
+
 **Empty Session**:
 A Session that New Session opened in the Project's main checkout and no prompt has reached yet. It is not listed, and leaving New Session discards it.
 _Avoid_: Draft Session, pending Session
