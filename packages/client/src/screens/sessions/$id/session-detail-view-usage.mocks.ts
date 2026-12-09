@@ -68,7 +68,11 @@ export const usageAccountSession = {
       {
         limits: reportedUsageLimits,
         now,
-        account: { line: 'Claude Max · you@work.com', onManage: () => {} },
+        account: {
+          name: 'you@work.com',
+          plan: 'Claude Max',
+          onManage: () => {},
+        },
       },
     ),
   },

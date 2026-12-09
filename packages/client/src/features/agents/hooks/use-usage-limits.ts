@@ -24,8 +24,10 @@ export interface UsageLimitsRead {
 }
 
 export interface UsageAccount {
-  // Such as "Claude Max · you@work.com".
-  line: string;
+  // Such as "you@work.com".
+  name: string;
+  // Such as "Claude Max", shown under the name.
+  plan?: string;
   // Opens the Agent's page on the Server the usage came from.
   onManage: () => void;
 }
