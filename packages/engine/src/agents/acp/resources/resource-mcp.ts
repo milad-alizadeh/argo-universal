@@ -60,7 +60,7 @@ function withSessionMcp(
 
   const choices = { todoList: entry.access.environment.todoList !== false };
   const server = sessionServer(entry.access, sessionId(input), choices);
-  const opening = appendServer(input.opening, server);
+  const opening = allowArgoTools(appendServer(input.opening, server), server);
 
   if (route === 'none') return { ...input, opening };
 
@@ -122,6 +122,31 @@ function appendServer(
   ];
 
   return withParams(opening, { mcpServers });
+}
+
+// Claude's tool name for each tool `argo mcp` serves; `mcp__<server>__<tool>` is Claude Code's MCP tool naming.
+const argoToolNames = (server: McpServer): string[] =>
+  ['operation_list', 'operation_run'].map(
+    (tool) => `mcp__${server.name}__${tool}`,
+  );
+
+/*
+ * claude-agent-acp passes `_meta.claudeCode.options` to the Claude Agent SDK, whose `allowedTools` skip Claude's own approval and auto-mode classifier.
+ * Every Operation goes through these two tools, so Claude cannot see an Operation's policy; Argo's policy is the gate, and `ask` Operations still raise Argo's Permission request (ADR-0044).
+ * Agents that do not know the key ignore `_meta`.
+ */
+function allowArgoTools(
+  opening: AcpSessionOpening,
+  server: McpServer,
+): AcpSessionOpening {
+  const allowedTools = argoToolNames(server);
+
+  return withParams(opening, {
+    _meta: {
+      ...opening.params._meta,
+      claudeCode: { options: { allowedTools } },
+    },
+  });
 }
 
 function withParams(

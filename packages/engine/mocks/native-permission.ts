@@ -1,4 +1,7 @@
-import type { TerminalOutputResponse } from '@agentclientprotocol/sdk/unstable';
+import type {
+  NewSessionRequest,
+  TerminalOutputResponse,
+} from '@agentclientprotocol/sdk/unstable';
 import type { PendingPermission, ToolCallUpdate } from '@repo/contracts';
 import { assert, expect } from 'vitest';
 import type { OperationWaitClock } from '../src/operations';
@@ -17,10 +20,11 @@ export async function permissionJourney(
   operationWaitClock?: OperationWaitClock,
 ): Promise<PermissionJourney> {
   const outputs: TerminalOutputResponse[] = [];
+  const openings: NewSessionRequest[] = [];
   const release = Promise.withResolvers<void>();
 
   const host = await startAcpEngine(
-    permissionScenario(outputs, release, operationWaitClock),
+    permissionScenario(outputs, release, { operationWaitClock, openings }),
   );
 
   expect(
@@ -31,7 +35,7 @@ export async function permissionJourney(
 
   const target = await openTarget(host);
 
-  return { host, session, target, release, outputs };
+  return { host, session, target, release, outputs, openings };
 }
 
 const openTarget = async (host: Host): Promise<{ sessionId: string }> => {
@@ -54,6 +58,8 @@ export type PermissionJourney = {
   target: { sessionId: string };
   release: PromiseWithResolvers<void>;
   outputs: TerminalOutputResponse[];
+  // Every `session/new` the Agent received, the calling Session's first.
+  openings: NewSessionRequest[];
 };
 
 export const changeAgentAccess = {
