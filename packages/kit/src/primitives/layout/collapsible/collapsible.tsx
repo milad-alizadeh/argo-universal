@@ -10,6 +10,7 @@ import { type OpenState, useOpenState } from '#primitives/overlays/open-state';
 import { CollapsibleContent } from './collapsible-content';
 import {
   CollapsibleLayoutSyncContext,
+  DisabledContext,
   OpenContext,
 } from './collapsible-context';
 import { createCollapsibleHeader } from './collapsible-header';
@@ -41,11 +42,13 @@ function Collapsible(props: CollapsibleProps): ReactElement {
 
   return (
     <OpenContext.Provider value={state.open}>
-      <ToggleContext value={{ ...state, disabled }}>
-        <RadixCollapsible.Root {...state} disabled={disabled}>
-          <View {...viewProps(props)} />
-        </RadixCollapsible.Root>
-      </ToggleContext>
+      <DisabledContext value={disabled}>
+        <ToggleContext value={{ ...state, disabled }}>
+          <RadixCollapsible.Root {...state} disabled={disabled}>
+            <View {...viewProps(props)} />
+          </RadixCollapsible.Root>
+        </ToggleContext>
+      </DisabledContext>
     </OpenContext.Provider>
   );
 }

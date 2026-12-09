@@ -9,6 +9,7 @@ import { Pressable, View } from 'react-native';
 import { CollapsibleContent } from './collapsible-content';
 import {
   CollapsibleLayoutSyncContext,
+  DisabledContext,
   OpenContext,
 } from './collapsible-context';
 import { createCollapsibleHeader } from './collapsible-header';
@@ -54,9 +55,11 @@ function Collapsible(props: CollapsibleProps): ReactElement {
 
   return (
     <OpenContext.Provider value={open}>
-      <ToggleContext value={toggle}>
-        <View {...viewProps(props)} />
-      </ToggleContext>
+      <DisabledContext value={toggle.disabled}>
+        <ToggleContext value={toggle}>
+          <View {...viewProps(props)} />
+        </ToggleContext>
+      </DisabledContext>
     </OpenContext.Provider>
   );
 }

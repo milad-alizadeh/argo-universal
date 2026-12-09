@@ -99,6 +99,7 @@ export function ToolCallGroup(props: ToolCallGroupProps): React.JSX.Element {
       {...groupHeaderProps(props.group, liveHeader, title)}
       entryKey={props.group.id}
       initialOpen={props.initialOpen}
+      disabled={visibleActivities(props.group).length === 0}
       trailing={liveHeader ? undefined : trailing}
       aside={groupImageAside(props.group)}
     >

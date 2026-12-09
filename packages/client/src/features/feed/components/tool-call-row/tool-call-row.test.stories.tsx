@@ -3,7 +3,11 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { expect, waitFor } from 'storybook/test';
 import { completedRead, readMocks } from '../tool-call.mocks';
 import { ToolCallRow } from './tool-call-row';
-import { commandWithoutOutput, rawToolCall } from './tool-call-row-fixtures';
+import {
+  commandWithoutOutput,
+  rawToolCall,
+  toolCallWithoutOutput,
+} from './tool-call-row-fixtures';
 
 const meta = {
   title: 'Tests/Feed/ToolCallRow',
@@ -15,12 +19,14 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const readTitle = 'Read /project/hello.txt';
+
 export const ReadFile: Story = {
   play: async ({ canvas, userEvent }) => {
     await settleLayout('phone');
 
     const row = canvas.getByRole('button', {
-      name: 'Read /project/hello.txt',
+      name: readTitle,
     });
 
     await expect(row).toBeVisible();
@@ -39,6 +45,23 @@ export const ReadFile: Story = {
   },
 };
 
+// A call with nothing to show yet draws no chevron and does not open.
+export const WithoutOutput: Story = {
+  args: toolCallWithoutOutput,
+  play: async ({ canvas }) => {
+    await settleLayout('phone');
+
+    const row = canvas.getByRole('button', {
+      name: readTitle,
+    });
+
+    await expect(
+      canvas.queryByTestId('icon-chevron-right'),
+    ).not.toBeInTheDocument();
+    await expect(row).toBeDisabled();
+  },
+};
+
 export const AgentParity: Story = {
   render: () => (
     <>
@@ -51,7 +74,7 @@ export const AgentParity: Story = {
     await settleLayout('phone');
 
     for (const [label, output] of [
-      ['Read /project/hello.txt', /hello world/],
+      [readTitle, /hello world/],
       ['Read /repo/app.txt', /alpha\nbeta/],
     ] as const) {
       const row = canvas.getByRole('button', { name: label });
