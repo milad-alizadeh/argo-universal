@@ -9,7 +9,10 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState, Platform } from 'react-native';
-import { ConversationFrameContext } from '#lib/product/conversation-frame-context';
+import {
+  ConversationFrameContext,
+  type ConversationFrameSignal,
+} from '#lib/product/conversation-frame-context';
 import { useServerScope } from '#lib/product/server-scope';
 import type { useStartCall } from '../hooks/use-conversation-reads';
 import { useEndsUnreached } from '../hooks/use-ends-unreached';
@@ -63,18 +66,32 @@ function useAppActive(): boolean {
   return useSyncExternalStore(observeAppState, appIsActive, appIsActive);
 }
 
-function useFrameSignal(connection: ConversationConnection): {
-  active: boolean;
-  level: () => number;
-} {
+function useFrameSignal(
+  connection: ConversationConnection,
+): ConversationFrameSignal {
   const placing = usePlacedConversation();
   const failed = useFailedConversation(connection);
   const answered = useAnsweredConversation(connection);
+  const muted = useMicrophoneMuted(connection);
   const active = (answered !== undefined && !failed) || placing !== null;
 
   return useMemo(
-    () => ({ active, level: (): number => conversationLevel(connection) }),
-    [active, connection],
+    () => ({
+      active,
+      muted,
+      level: (): number => conversationLevel(connection),
+    }),
+    [active, muted, connection],
+  );
+}
+
+function useMicrophoneMuted(connection: ConversationConnection): boolean {
+  const microphoneMuted = (): boolean => connection.mutes().microphone;
+
+  return useSyncExternalStore(
+    connection.subscribe,
+    microphoneMuted,
+    microphoneMuted,
   );
 }
 
