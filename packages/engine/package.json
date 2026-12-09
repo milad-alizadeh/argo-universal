@@ -45,6 +45,7 @@
     "react": "catalog:",
     "semver": "catalog:",
     "tar": "catalog:",
+    "werift": "catalog:",
     "ws": "catalog:",
     "xstate": "catalog:",
     "zod": "catalog:"

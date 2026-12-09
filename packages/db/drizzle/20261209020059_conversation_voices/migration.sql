@@ -1,0 +1,1 @@
+ALTER TABLE `server_settings` ADD `conversation_voices` text DEFAULT '{}' NOT NULL;

@@ -199,6 +199,8 @@ catalog:
   # Ranks Operations for operation_list (search.ts).
   minisearch: 7.2.0
   ws: 8.22.0
+  # WebRTC in the Engine for a provider with no peer endpoint (ADR-0064). JavaScript only, no native module.
+  werift: 0.28.0
   # Exact pin: XState may change types in minor releases.
   xstate: 5.33.2
   zod: 4.6.5
