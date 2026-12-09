@@ -85,7 +85,7 @@ export interface ConversationNotice {
 export type SpokenPermissionAnswer = 'allow_once' | 'reject_once';
 
 // How a spoken answer landed: applied, too late because the request no longer waits, or not an option the Agent offered.
-export type SpokenAnswerOutcome = 'answered' | 'settled' | 'not-offered';
+type SpokenAnswerOutcome = 'answered' | 'settled' | 'not-offered';
 
 // A spoken allow on an Elicitation whose form still needs an answer the person would give on screen.
 export type SpokenApplyOutcome = SpokenAnswerOutcome | 'needs-screen';

@@ -84,7 +84,7 @@ export const answerSessionPermissionBySpeech = (
   return request ? answerWaiting(sources, request, answer) : 'settled';
 };
 
-export type SpokenElicitationAnswer = 'allow' | 'reject';
+type SpokenElicitationAnswer = 'allow' | 'reject';
 
 export type SpokenElicitationOutcome = SpokenPermissionOutcome | 'needs-screen';
 
