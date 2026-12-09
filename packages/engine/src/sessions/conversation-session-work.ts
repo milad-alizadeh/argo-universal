@@ -5,7 +5,9 @@ import {
 } from './opened-sessions';
 import { requireTaken, sendPrompt, type TakenPrompt } from './sent-prompt';
 import {
+  answerSessionElicitationBySpeech,
   answerSessionPermissionBySpeech,
+  type SpokenElicitationOutcome,
   type SpokenPermissionOutcome,
 } from './session-answers';
 import type { SessionOperationImplementations } from './session-operations';
@@ -53,6 +55,19 @@ export class ConversationSessionWork {
     kind: 'allow_once' | 'reject_once',
   ): SpokenPermissionOutcome {
     return answerSessionPermissionBySpeech(this.sources, {
+      sessionId,
+      requestId,
+      kind,
+    });
+  }
+
+  // A spoken allow or decline for an Elicitation, through the click's procedure.
+  public answerElicitationFromConversation(
+    sessionId: string,
+    requestId: string,
+    kind: 'allow' | 'reject',
+  ): SpokenElicitationOutcome {
+    return answerSessionElicitationBySpeech(this.sources, {
       sessionId,
       requestId,
       kind,

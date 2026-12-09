@@ -16,6 +16,7 @@ import { EditRow } from './edit-row/edit-row';
 import { FeedImageUrlContext } from './feed-image';
 import { renderRow } from './feed-message-row';
 import { FeedNotice } from './feed-notice/feed-notice';
+import { isLivePartial } from './feed/feed-entry';
 import { renderToolCallSlot } from './replaceable-feed-item';
 import { StartedSessionRows } from './started-sessions/started-session-rows';
 import { SubagentRow } from './subagent-row/subagent-row';
@@ -130,7 +131,7 @@ function renderFeedItem(
   if (item.type === 'delegated') return <DelegatedFeedRow item={item} />;
 
   if (item.type === 'row')
-    return renderRow(item.row, drawing, 'partial' in item && item.partial);
+    return renderRow(item.row, drawing, isLivePartial(item));
 
   return renderNonRow(item, drawing);
 }

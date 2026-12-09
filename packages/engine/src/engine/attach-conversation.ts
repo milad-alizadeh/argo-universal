@@ -5,7 +5,7 @@ import {
 import type { Sessions } from '../sessions';
 import type { AppRouterDeps } from './router-deps';
 
-// What the Conversation does through Sessions: send Prompts, stop a Turn, answer a Permission request, hear Turns end, and, with the screen, ask for a picture of it.
+// What the Conversation does through Sessions: send Prompts, stop a Turn, answer a Permission request or an Elicitation, hear Turns end, and, with the screen, ask for a picture of it.
 const conversationWork = ({
   conversation,
 }: Sessions): Omit<ConversationSessionWork, 'capture'> => ({
@@ -15,6 +15,8 @@ const conversationWork = ({
     conversation.stopFromConversation(sessionId),
   answerFromConversation: (sessionId, requestId, kind) =>
     conversation.answerFromConversation(sessionId, requestId, kind),
+  answerElicitationFromConversation: (sessionId, requestId, kind) =>
+    conversation.answerElicitationFromConversation(sessionId, requestId, kind),
   agentName: (agentId) => conversation.agentName(agentId),
   watchTurns: (sessionId, listener) =>
     conversation.watchTurns(sessionId, listener),

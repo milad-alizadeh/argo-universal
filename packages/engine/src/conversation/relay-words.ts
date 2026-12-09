@@ -74,10 +74,25 @@ export const relayWords = {
     `The Session "${title}" failed: ${error}`,
   startedStopped: (title: string, stopReason: string): string =>
     `The Session "${title}" stopped: ${stopReason}.`,
-  startedWaitingPermission: (title: string, what: string): string =>
-    `The Session "${title}" is waiting for permission: ${what}. The person answers it on screen.`,
-  startedAsking: (title: string, question: string): string =>
-    `The Session "${title}" is asking the person: ${question} The person answers it on screen.`,
+  startedAnswer: (ask: {
+    title: string;
+    request: 'permission' | 'elicitation';
+    what: string;
+    accepts: boolean;
+  }): string =>
+    ask.request === 'permission'
+      ? `The Session "${ask.title}" is waiting for permission: ${ask.what}. Ask the person: allow once, or reject? Hand over their answer in their own words. A yes or no answers only this request. Always allow is only on screen.`
+      : elicitationAsk(ask),
+  startedAlsoWaiting: (ask: {
+    title: string;
+    request: 'permission' | 'elicitation';
+    what: string;
+  }): string =>
+    ask.request === 'permission'
+      ? `The Session "${ask.title}" is also waiting for permission: ${ask.what}. It waits on screen until the request just asked about is answered. A yes or no answers only that request.`
+      : `The Session "${ask.title}" is also asking the person: ${ask.what} It waits on screen until the request just asked about is answered. A yes or no answers only that request.`,
+  startedStillWaiting: (what: string): string =>
+    `Nothing was allowed or rejected. A Started Session is still waiting: ${what}. A yes or no answers only that request.`,
   agentFinished: (title: string | null): string =>
     `${agentNamed(title)} finished.`,
   agentStopped: (title: string | null, stopReason: string): string =>
@@ -94,8 +109,21 @@ export const relayWords = {
     `Nothing was allowed or rejected: Argo did not hear the person answer since the request was announced. Ask them again: allow once, or reject? Still waiting: ${title}.`,
   alreadySettled: (title: string): string =>
     `Nothing was applied: the request for permission to ${title} no longer waits.`,
+  questionSettled: (title: string): string =>
+    `Nothing was applied: the question "${title}" no longer waits.`,
   alwaysAllowOnScreen: (title: string): string =>
     `Nothing was allowed: always allow is only on screen. Ask the person: allow once, or reject? Still waiting: ${title}.`,
   answerNotOffered: (title: string): string =>
     `Nothing was applied: the Agent does not offer that answer. The person answers it on screen. Still waiting: ${title}.`,
+  answerOnScreen: (title: string): string =>
+    `Nothing was applied. This form needs an answer on screen. Still waiting: ${title}.`,
 };
+
+const elicitationAsk = (ask: {
+  title: string;
+  what: string;
+  accepts: boolean;
+}): string =>
+  ask.accepts
+    ? `The Session "${ask.title}" is asking the person: ${ask.what} Ask the person: allow once, or reject? Allow once accepts the form's defaults. A yes or no answers only this request. Always allow is only on screen.`
+    : `The Session "${ask.title}" is asking the person: ${ask.what} Say reject to decline it. The form needs an answer on screen. A yes or no answers only this request.`;

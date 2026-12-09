@@ -9,9 +9,9 @@ import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { use } from 'react';
 import { View } from 'react-native';
+import { ShellCode } from '#lib/product/shell-code';
 import { useOpenedToolCall } from '../../hooks/full-tool-output-context';
 import { useToolCallDuration } from '../../hooks/use-tool-call-duration';
-import { ShellCode } from '../shell-code';
 import {
   ToolCallDisclosure,
   toolCallDisclosureProps,

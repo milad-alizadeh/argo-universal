@@ -528,6 +528,12 @@
          a diff's line numbers. Only ever marks that repeat an adjacent label. */
       --color-tertiary: var(--color-neutral-500);
       --color-danger: var(--color-red-700);
+      /* A filled danger answer in an alert: the same push button as Cancel, in red.
+         `--color-danger` stays the red ink a row's danger word uses. */
+      --color-danger-button: var(--color-red-700);
+      --color-danger-button-hover: var(--color-red-800);
+      --color-danger-button-pressed: var(--color-red-900);
+      --color-danger-button-foreground: var(--color-neutral-50);
       /* A deep, true red for a large glow, such as the Conversation rim while
          the microphone is muted. Tailwind's reds lean orange at hue 25, and
          danger reads pink once a glow thins it; hue 23 keeps green at blue. */
@@ -761,6 +767,12 @@
       /* iOS's tertiary label on a dark card, a step up so it clears 3:1. */
       --color-tertiary: var(--color-neutral-500);
       --color-danger: var(--color-red-400);
+      /* Filled danger answer. A step darker than the ink, so light text clears it,
+         and a step lighter under the pointer, as a dark fill has to. */
+      --color-danger-button: var(--color-red-600);
+      --color-danger-button-hover: var(--color-red-500);
+      --color-danger-button-pressed: var(--color-red-400);
+      --color-danger-button-foreground: var(--color-neutral-50);
       /* The same hue, bright enough to glow on a dark window. */
       --color-danger-deep: oklch(0.52 0.21 23);
       /* A white alpha, so an edge shows on every surface, muted fills included. */

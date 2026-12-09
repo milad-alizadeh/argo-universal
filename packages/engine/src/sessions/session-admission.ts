@@ -40,6 +40,12 @@ export const waitingPermission = (
 ): PendingPermission | undefined =>
   answeredRequest(permissionQueue(actor), requestId);
 
+export const waitingElicitation = (
+  actor: SessionActorRef | undefined,
+  requestId: string,
+): PendingElicitation | undefined =>
+  answeredRequest(elicitationQueue(actor), requestId);
+
 function pendingPermission(
   actor: SessionActorRef | undefined,
   requestId: string,

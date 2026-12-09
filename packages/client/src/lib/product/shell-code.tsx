@@ -32,3 +32,5 @@ export function ShellCode({
     />
   );
 }
+
+export { shellRuns };

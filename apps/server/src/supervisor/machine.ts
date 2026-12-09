@@ -42,7 +42,7 @@ export const backoffBaseMs = 500;
 
 const backoffCapMs = 30_000;
 
-// A busy Mac can hold the Engine's event loop for seconds, and an Engine stopping for a watch restart sends nothing until it has stopped; neither is a hang.
+// A busy Mac can hold the Engine's event loop for seconds before the next heartbeat.
 export const heartbeatTimeoutMs = 30_000;
 
 // Startup repairs the database before serving, and a crowded Mac can stretch that past a minute; a restart only starts it over.
@@ -108,7 +108,9 @@ export const supervisorMachine = setup({
         backoffBaseMs * 2 ** (context.crashTimes.length - 1),
         backoffCapMs,
       ),
-    heartbeatTimeout: heartbeatTimeoutMs,
+    // Node drops the watched Engine's IPC as soon as a file changes, so heartbeats stop through shutdown and the next startup. A pull on 2026-12-08 outlasted one heartbeat and the Supervisor killed the replacement before it listened. Watch mode uses the startup budget for that gap.
+    heartbeatTimeout: ({ context }): number =>
+      context.watch ? readyTimeoutMs : heartbeatTimeoutMs,
     readyTimeout: readyTimeoutMs,
   },
 }).createMachine({

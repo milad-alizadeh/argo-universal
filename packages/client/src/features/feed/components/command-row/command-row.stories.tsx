@@ -3,6 +3,7 @@ import { CommandRow } from './command-row';
 import {
   completedCommandRow,
   failedCommandRow,
+  longTitleCommandRow,
   runningCommandRow,
   stoppedCommandRow,
 } from './command-row-fixtures';
@@ -39,3 +40,6 @@ export const Failed: Story = { args: failedCommandRow };
 
 // You stopped the command, so it settles on Stopped with no outcome mark.
 export const Stopped: Story = { args: stoppedCommandRow };
+
+// The title is the same multi-line shell script a Permission request can be given.
+export const LongTitle: Story = { args: longTitleCommandRow };

@@ -206,9 +206,16 @@ export async function journey(options: JourneyOptions = {}): Promise<Journey> {
   return run;
 }
 
-// A Server restart: the Plugin starts again over the same storage, Accounts and GitHub, with nothing kept in memory.
-export async function restart(run: Journey): Promise<void> {
+/*
+ * A Server restart: the Plugin starts again over the same storage, Accounts and GitHub, with nothing kept in memory.
+ * `whileDown` changes GitHub before the Plugin is back, so the reads it starts with already meet the change.
+ */
+export async function restart(
+  run: Journey,
+  whileDown: () => void = (): void => {},
+): Promise<void> {
   await closeOnce(run.test);
+  whileDown();
   run.test = await startOver(run.github, run.keep, run.sessions);
   // The Server starts every Plugin at launch; this host starts one when it is first used, so wake the provider.
   await run.test.operations.run({ name: 'cancelSignIn', pluginId: provider });
