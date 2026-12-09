@@ -101,6 +101,46 @@ describe("a call's cues", () => {
     expect(cuesOf(environment)).toEqual(['start', 'ended']);
   });
 
+  it('keeps the call audio until the ended cue has played, including when close runs again', async () => {
+    const { environment, connection } = await connected();
+    environment.peer.voiceArrives();
+    connection.cueConnected();
+
+    connection.close();
+    connection.close();
+
+    expect(environment.playback.volume).toBe(0);
+    expect(environment.microphone.stopped).toBe(false);
+    expect(environment.peer.closed).toBe(false);
+    vi.advanceTimersByTime(1_099);
+    expect(environment.peer.closed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(environment.microphone.stopped).toBe(true);
+    expect(environment.peer.closed).toBe(true);
+    expect(cuesOf(environment)).toEqual(['start', 'ended']);
+  });
+
+  it('lets a new call start only after the ended cue has played, so a dropped connection still sounds', async () => {
+    const { environment, connection } = await connected();
+    connection.cueConnected();
+    connection.close();
+
+    let replaced = false;
+
+    const replacing = connection.createOffer().then(() => {
+      replaced = true;
+    });
+
+    await vi.advanceTimersByTimeAsync(1_099);
+    expect(replaced).toBe(false);
+    expect(environment.peer.closed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await replacing;
+    expect(environment.peers[0]?.closed).toBe(true);
+    expect(environment.peer.closed).toBe(false);
+    expect(cuesOf(environment)).toEqual(['start', 'ended']);
+  });
+
   it('ends a call silently when a new one replaces it, so no cue rings into the new microphone', async () => {
     const { environment, connection } = await connected();
     connection.cueConnected();

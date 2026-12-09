@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
 import { createWebRtcConversationConnection } from '../stores/webrtc-conversation-connection';
 import type {
@@ -23,6 +23,58 @@ function app(): App {
 }
 
 const serverRestart = 'server-restart';
+
+const endedCueMs = 1_100;
+
+async function connectedCall(): Promise<
+  App & { follower: ReturnType<typeof followConversation> }
+> {
+  const running = app();
+  const follower = followConversation(running.connection);
+  const call = callIn('s1');
+  await running.connection.createOffer();
+  await running.connection.accept('answer', call.conversationId);
+  running.connection.cueConnected();
+  follower.hear(statusOf(call));
+
+  return { ...running, follower };
+}
+
+describe('a connected call ending', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['the person hangs up', 'person'],
+    ['the voice hangs up', 'agent'],
+    ['the connection drops', 'app-disconnected'],
+  ] as const)(
+    'keeps the call audio for the ended cue when %s',
+    async (_name, reason) => {
+      const { environment, follower } = await connectedCall();
+
+      const ended = {
+        conversationId: 'call-1',
+        sessionId: 's1',
+        reason,
+      };
+
+      if (reason === 'person') follower.hangUp();
+      else follower.hear(statusOf(null, { ended }));
+
+      expect(environment.microphone.stopped).toBe(false);
+      expect(environment.peer.closed).toBe(false);
+      await vi.advanceTimersByTimeAsync(endedCueMs);
+      expect(environment.microphone.stopped).toBe(true);
+      expect(environment.peer.closed).toBe(true);
+    },
+  );
+});
 
 describe("the App's voice connection follows the Server's call", () => {
   it('releases the microphone when the call ends, whatever screen is shown', async () => {

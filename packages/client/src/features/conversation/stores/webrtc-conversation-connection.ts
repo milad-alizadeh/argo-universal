@@ -34,9 +34,16 @@ const voiceConnectLimitMs = 10_000;
 /*
  * How long a cue that plays while the microphone is open stays loud enough to reach it, in milliseconds: past this the
  * cue is below -50 dBFS. The microphone sends silence until then, so the provider never hears it, whatever echo
- * cancellation the platform has. Mute and the ended cue play with the microphone already closed.
+ * cancellation the platform has. Mute plays with the microphone already closed. The ended cue mutes it, and the call's
+ * audio stays up until the cue has played.
  */
 const cueRingMs = { start: 600, unmute: 550 } as const;
+
+/*
+ * `call-ended.wav` is 1.1s. The cue's play() runs after `close` returns, on the call's own audio session, so the
+ * microphone and peer stay until the file has played. Stopping either one deactivates that session and the cue is silent.
+ */
+const endedCueMs = 1_100;
 
 const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
   volume: volume / percent,
@@ -56,6 +63,8 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   private connected = false;
   // The call's connected cue played, so its ended cue plays when it closes.
   private cued = false;
+  // Resolves once the ended cue has played and the call's audio has been let go.
+  private ending: Promise<void> | undefined;
   private connectLimit: ReturnType<typeof setTimeout> | undefined;
   private readonly mediaChanges = listenerSet();
   private held: HeldConversation<Stream> | undefined;
@@ -72,10 +81,12 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     private readonly connectLimitMs = voiceConnectLimitMs,
   ) {}
 
-  // A call that replaces another ends the old one silently: its ended cue would ring into the new microphone.
+  /*
+   * A call that replaces another ends the old one silently: its ended cue would ring into the new microphone.
+   * One that already ended waits out that cue first, so the next microphone does not tear it down.
+   */
   public async createOffer(): Promise<string> {
-    this.cued = false;
-    this.close();
+    await this.letEndedCueFinish();
     this.endPreview();
 
     const microphone = await this.openForOffer();
@@ -286,9 +297,42 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     this.forgetMedia();
     this.mediaChanges.notify();
     this.store.reset();
-    held?.release();
+    this.finish(held, cued);
+  }
 
-    if (cued) this.playCue('ended');
+  // A second close, the voice hanging up after the button, leaves the cue that is already playing.
+  private finish(
+    held: HeldConversation<Stream> | undefined,
+    cued: boolean,
+  ): void {
+    if (!held) return;
+
+    if (!cued) return held.release();
+
+    this.holdForEndedCue(held);
+  }
+
+  // Silence the call, play the cue, then let the audio go. A new call waits on `ending`.
+  private holdForEndedCue(held: HeldConversation<Stream>): void {
+    held.setMicrophoneMuted(true);
+    held.setSpeakerMuted(true);
+    this.playCue('ended');
+    this.ending = new Promise((resolve) => {
+      setTimeout(() => {
+        this.ending = undefined;
+        held.release();
+        resolve();
+      }, endedCueMs);
+    });
+  }
+
+  private async letEndedCueFinish(): Promise<void> {
+    this.cued = false;
+    const ringing = this.ending;
+
+    if (ringing) await ringing;
+
+    this.close();
   }
 }
 
