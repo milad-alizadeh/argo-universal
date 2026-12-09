@@ -158,8 +158,7 @@ function countGlides(root: HTMLElement, scroll: HTMLElement): Reader {
   return {
     scroll,
     glides: () =>
-      animate?.mock.contexts.filter((element) => element === frame).length ??
-      0,
+      animate?.mock.contexts.filter((element) => element === frame).length ?? 0,
   };
 }
 
@@ -334,7 +333,11 @@ const saidNext = 'And whether the web build passed before the tag.';
 
 const saidMore = `${saidStart}\n\n${saidNext}`;
 
-const growingSpeech: { grow: (() => void) | null } = { grow: null };
+interface SpeechGrowth {
+  grow: (() => void) | null;
+}
+
+const growingSpeech: SpeechGrowth = { grow: null };
 
 // The person's words on a call, drawn at the end of the long Feed and then given another line.
 function GrowingSpeech(): React.JSX.Element {

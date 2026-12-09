@@ -129,6 +129,7 @@ function useGlide({
 
   // The answer and a transcript can both be written. The first to stop must not clear the other.
   const writers = useRef(0);
+
   const onWriting = useCallback(
     (isWriting: boolean) => {
       writers.current = Math.max(0, writers.current + (isWriting ? 1 : -1));
