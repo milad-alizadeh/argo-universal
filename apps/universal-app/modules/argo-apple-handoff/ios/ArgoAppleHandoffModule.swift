@@ -1,7 +1,7 @@
 import ExpoModulesCore
 import OSLog
 
-private let logger = Logger(subsystem: "dev.argo.app", category: "apple-handoff")
+private let logger = Logger(subsystem: "app.argo.dev", category: "apple-handoff")
 
 /*
  * Apple Handoff on iOS (ADR-0076): holds the App's one user activity, whose content JavaScript decides, and gives

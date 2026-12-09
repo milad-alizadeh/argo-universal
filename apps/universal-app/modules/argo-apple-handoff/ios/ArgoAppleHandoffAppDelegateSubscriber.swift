@@ -1,7 +1,7 @@
 import ExpoModulesCore
 import OSLog
 
-private let logger = Logger(subsystem: "dev.argo.app", category: "apple-handoff")
+private let logger = Logger(subsystem: "app.argo.dev", category: "apple-handoff")
 
 // Takes the activities of the types the App declares, whether they start it or reach it while it runs.
 public class ArgoAppleHandoffAppDelegateSubscriber: ExpoAppDelegateSubscriber {

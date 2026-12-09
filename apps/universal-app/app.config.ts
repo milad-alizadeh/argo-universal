@@ -1,12 +1,57 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /**
- * `APP_VARIANT=release` gives the iOS App its own bundle id, name under the icon and link scheme, so a
- * Release build installs beside the development build (docs.expo.dev/tutorial/eas/multiple-app-variants).
- * Everything else comes from app.json. The name is set in Info.plist so the Xcode project stays `Argo`.
+ * Three installable variants (docs.expo.dev/build-reference/variants). Each has its own bundle id,
+ * link scheme and home-screen name, so development, preview and production can sit on one device.
+ * `APP_VARIANT=development` keeps `app.argo.dev` from app.json. `APP_VARIANT=preview` is `app.argo.preview`.
+ * Unset, `production` and `release` are `app.argo.production`. `eas build --profile production` leaves the
+ * variable unset. The name stays in Info.plist so the Xcode project stays `Argo`.
  */
+const productionAppGroup = 'group.app.argo.production';
+
+const previewAppGroup = 'group.app.argo.preview';
+
+type AppVariant = 'development' | 'preview' | 'production';
+
+interface VariantIdentity {
+  scheme: string;
+  bundleIdentifier: string;
+  displayName: string;
+  appGroup: string;
+}
+
+const appVariant = (): AppVariant => {
+  if (process.env.APP_VARIANT === 'development') return 'development';
+
+  if (process.env.APP_VARIANT === 'preview') return 'preview';
+
+  return 'production';
+};
+
+const variantIdentity = (
+  variant: Exclude<AppVariant, 'development'>,
+): VariantIdentity => {
+  if (variant === 'preview') {
+    return {
+      scheme: 'argo-preview',
+      bundleIdentifier: 'app.argo.preview',
+      displayName: 'Argo Preview',
+      appGroup: previewAppGroup,
+    };
+  }
+
+  return {
+    scheme: 'argo-release',
+    bundleIdentifier: 'app.argo.production',
+    displayName: 'Argo Release',
+    appGroup: productionAppGroup,
+  };
+};
+
 export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
   const googleServicesFile = process.env.ARGO_ANDROID_GOOGLE_SERVICES_FILE;
+
+  const variant = appVariant();
 
   const app = {
     ...config,
@@ -16,21 +61,28 @@ export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
     },
   };
 
-  if (process.env.APP_VARIANT !== 'release') return app;
+  if (variant === 'development') return app;
+
+  const identity = variantIdentity(variant);
 
   return {
     ...app,
-    scheme: 'argo-release',
+    scheme: identity.scheme,
+    android: {
+      ...app.android,
+      package: identity.bundleIdentifier,
+    },
     ios: {
       ...config.ios,
-      bundleIdentifier: 'dev.argo.app.release',
+      bundleIdentifier: identity.bundleIdentifier,
       entitlements: {
         ...config.ios?.entitlements,
-        'aps-environment': 'production',
+        ...(variant === 'production' && { 'aps-environment': 'production' }),
+        'com.apple.security.application-groups': [identity.appGroup],
       },
       infoPlist: {
         ...config.ios?.infoPlist,
-        CFBundleDisplayName: 'Argo Release',
+        CFBundleDisplayName: identity.displayName,
       },
     },
   };

@@ -3,7 +3,7 @@ import XCTest
 final class LightboxSwipeTests: XCTestCase {
     func testSwipesInBothDirectionsFromMiddleAttachment() {
         continueAfterFailure = false
-        let app = XCUIApplication(bundleIdentifier: "dev.argo.app")
+        let app = XCUIApplication(bundleIdentifier: "app.argo.dev")
         app.activate()
         let thumbnail = app.buttons["Open image, green.png"]
         guard thumbnail.waitForExistence(timeout: 45) else {

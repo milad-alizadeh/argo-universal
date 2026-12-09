@@ -10,7 +10,7 @@ import { followPage, PageInbox } from './page-inbox';
 
 const place = { version: 1, serverId: 'server-id', path: '/scheduled' };
 
-const activityType = 'dev.argo.app.place';
+const activityType = 'app.argo.place';
 
 interface Continued {
   page: EventEmitter;

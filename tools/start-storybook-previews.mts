@@ -177,6 +177,9 @@ if (!stopping && !ready) {
 
 if (!stopping) {
   openBrowser();
+  const previousVariant = process.env.APP_VARIANT;
+
+  process.env.APP_VARIANT = 'development';
   start(
     'pnpm',
     [
@@ -190,4 +193,7 @@ if (!stopping) {
     ],
     onExpoOutput,
   );
+
+  if (previousVariant === undefined) delete process.env.APP_VARIANT;
+  else process.env.APP_VARIANT = previousVariant;
 }
