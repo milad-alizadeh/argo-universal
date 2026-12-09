@@ -74,6 +74,7 @@ function UsageAccountLine({
           <Button
             label={manageLabel}
             variant="text"
+            size="sm"
             control
             onPress={() => close(account.onManage)}
           />
