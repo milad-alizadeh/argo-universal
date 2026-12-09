@@ -237,4 +237,5 @@ it('points device tools and native builds at the leased Simulator', () => {
   expect(simulators).toContain('agent-device');
   expect(simulators).toContain('--udid');
   expect(simulators).toContain('expo run:ios --device');
+  expect(simulators).toContain('never a bare `expo run:ios` or `bun run ios`');
 });
