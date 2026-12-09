@@ -5,8 +5,8 @@ import unmute from '../assets/unmute.wav';
 import type { ConversationCue } from '../types/conversation-environment';
 
 /*
- * Each cue's sound, bundled with the App. The files are the ones chosen by ear, untouched: 16-bit mono WAV at 44.1 kHz,
- * which browsers, Electron, iOS and Android all play.
+ * Each cue's sound, bundled with the App: 16-bit mono WAV at 44.1 kHz, which browsers, Electron, iOS and Android all
+ * play. Raised 7.55 dB so the loudest 400 ms matches the GPT-Live voice previews. The person's volume still scales them.
  */
 export const conversationCueSources: Record<ConversationCue, number | string> =
   {
