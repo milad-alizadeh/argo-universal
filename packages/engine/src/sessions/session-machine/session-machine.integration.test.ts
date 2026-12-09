@@ -25,6 +25,8 @@ import {
   rowUpsertEvent,
 } from './session-machine.test.mocks';
 
+const acceptedText = 'Still accepting content';
+
 it('rejected ACP requests publish warning Notices while the Turn continues accepting content', async () => {
   const host = await startAcpEngine({
     steps: [
@@ -41,7 +43,7 @@ it('rejected ACP requests publish warning Notices while the Turn continues accep
         type: 'update',
         update: {
           sessionUpdate: 'agent_message_chunk',
-          content: { type: 'text', text: 'Still accepting content' },
+          content: { type: 'text', text: acceptedText },
         },
       },
       { type: 'hold' },
@@ -78,9 +80,13 @@ it('rejected ACP requests publish warning Notices while the Turn continues accep
     await waitForAcpRow(
       host,
       created.sessionId,
-      (row) => row.sessionUpdate === 'agent_message',
+      (row) =>
+        row.sessionUpdate === 'agent_message' &&
+        row.content.some(
+          (block) => block.type === 'text' && block.text === acceptedText,
+        ),
     ),
-  ).toMatchObject({ content: [{ text: 'Still accepting content' }] });
+  ).toMatchObject({ content: [{ text: acceptedText }] });
 });
 
 function requireValue<T>(value: T | null, message: string): T {
