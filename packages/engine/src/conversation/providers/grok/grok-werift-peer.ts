@@ -104,7 +104,8 @@ class WeriftGrokPeer implements GrokPeer {
 
   public close(): void {
     this.outbound.stop();
-    this.connection.close();
+    // Hangup does not wait on the transport. A rejection means it is already gone.
+    void this.connection.close().catch(() => {});
   }
 
   private hear(track: MediaStreamTrack): void {

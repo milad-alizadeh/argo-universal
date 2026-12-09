@@ -98,7 +98,7 @@ describe('the Engine WebRTC peer', () => {
     } finally {
       answerer.close();
       microphone.stop();
-      offerer.close();
+      await offerer.close();
     }
   });
 });
