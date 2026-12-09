@@ -73,7 +73,7 @@ function wired({
       void app.emit(
         'continue-activity',
         { preventDefault: vi.fn<() => void>() },
-        'dev.argo.app.place',
+        'app.argo.place',
         place,
       ),
     openAndCloseWindow: () => {

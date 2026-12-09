@@ -29,7 +29,7 @@ const unhardened = signature.replace('0x10000(runtime)', '0x0(none)');
 const info = {
   CFBundleIdentifier: 'dev.argo.desktop',
   LSMinimumSystemVersion: '15.0',
-  NSUserActivityTypes: ['dev.argo.app.place'],
+  NSUserActivityTypes: ['app.argo.place'],
   CFBundleURLTypes: [{ CFBundleURLName: 'Argo', CFBundleURLSchemes: ['argo'] }],
 };
 
@@ -76,7 +76,7 @@ describe('the check of the built Argo.app', () => {
     [
       'no activity types',
       { info: { ...info, NSUserActivityTypes: undefined } },
-      'NSUserActivityTypes does not name dev.argo.app.place.',
+      'NSUserActivityTypes does not name app.argo.place.',
     ],
     [
       'no argo URL scheme',

@@ -38,8 +38,8 @@ const webUrl = `http://127.0.0.1:${webPort}`;
 const webDiagnostics = process.env.ARGO_E2E_WEB_DIAGNOSTICS === '1';
 
 const webCommand = webDiagnostics
-  ? `CI=1 EXPO_PUBLIC_ARGO_PAIR_LINK=1 pnpm --filter @repo/universal-app exec expo start --web --offline --port ${webPort}`
-  : `pnpm --filter @repo/universal-app exec expo serve --port ${webPort}`;
+  ? `CI=1 APP_VARIANT=development EXPO_PUBLIC_ARGO_PAIR_LINK=1 pnpm --filter @repo/universal-app exec expo start --web --offline --port ${webPort}`
+  : `APP_VARIANT=development pnpm --filter @repo/universal-app exec expo serve --port ${webPort}`;
 
 export default defineConfig<AppOptions & ServerOptions>({
   // Specs live in one folder per flow, e2e/<flow>/ (AGENTS.md).

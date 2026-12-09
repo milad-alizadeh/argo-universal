@@ -10,10 +10,10 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "supportsTablet": true,
-      "bundleIdentifier": "dev.argo.app",
+      "bundleIdentifier": "app.argo.dev",
       "infoPlist": {
         "NSSupportsLiveActivities": true,
-        "NSUserActivityTypes": ["dev.argo.app.place"],
+        "NSUserActivityTypes": ["app.argo.place"],
         "UIBackgroundModes": ["audio", "screen-capture"],
         "NSScreenCaptureUsageDescription": "Argo shares your screen with the Session you chose, so its Agent can see it when it asks. Your Agent's provider receives each picture the Agent looks at.",
         "NSBonjourServices": ["_argo._tcp"],
@@ -44,7 +44,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "dev.argo.app"
+      "package": "app.argo.dev"
     },
     "web": {
       "output": "single",

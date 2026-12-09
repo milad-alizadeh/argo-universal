@@ -44,7 +44,7 @@ function native(): Native {
   return {
     heard,
     arrive: (userInfo) => {
-      held.set('dev.argo.app.place', userInfo);
+      held.set('app.argo.place', userInfo);
       module.emit('onContinue');
     },
     listen: () =>
