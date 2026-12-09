@@ -33,11 +33,11 @@ const voiceConnectLimitMs = 10_000;
 
 /*
  * How long a cue that plays while the microphone is open stays loud enough to reach it, in milliseconds: past this the
- * cue is below -50 dBFS. The microphone sends silence until then, so the provider never hears it, whatever echo
- * cancellation the platform has. Mute plays with the microphone already closed. The ended cue mutes it, and the call's
- * audio stays up until the cue has played.
+ * cue is below -50 dBFS. Measured after the cues were raised to the voice's level. The microphone sends silence until
+ * then, so the provider never hears it, whatever echo cancellation the platform has. Mute plays with the microphone
+ * already closed. The ended cue mutes it, and the call's audio stays up until the cue has played.
  */
-const cueRingMs = { start: 600, unmute: 550 } as const;
+const cueRingMs = { start: 800, unmute: 700 } as const;
 
 /*
  * `call-ended.wav` is 1.1s. The cue's play() runs after `close` returns, on the call's own audio session, so the
