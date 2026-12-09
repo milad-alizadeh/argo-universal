@@ -259,23 +259,6 @@ async function buildWithReactNative({
   });
 }
 
-// `flutter run` builds, installs and starts the app on the leased Simulator.
-async function buildWithFlutter({
-  root,
-  udid,
-  env,
-  signal,
-}: Request): Promise<void> {
-  await runBuild({
-    command: 'flutter',
-    args: ['run', '-d', udid, '--no-pub'],
-    cwd: root,
-    udid,
-    env,
-    signal,
-  });
-}
-
 const execute = promisify(execFile);
 
 let tag: Promise<string> | undefined;
@@ -317,13 +300,10 @@ export const nativeToolchain: NativeToolchain = {
     if (!safeWord.test(udid) || !safeWord.test(bundleId))
       return Promise.reject(new Error('That device or app id is not valid.'));
 
-    if (command === undefined) {
-      if (request.kind === 'expo') return buildWithExpo(request);
-
-      if (request.kind === 'flutter') return buildWithFlutter(request);
-
-      return buildWithReactNative(request);
-    }
+    if (command === undefined)
+      return request.kind === 'expo'
+        ? buildWithExpo(request)
+        : buildWithReactNative(request);
 
     return runBuild({
       command: '/bin/sh',

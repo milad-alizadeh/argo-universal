@@ -1,7 +1,7 @@
 import { basename, relative, resolve } from 'node:path';
 import type { RunStatusResult } from '@repo/contracts';
 import type { RunConfigurations } from '../runs/run-configurations';
-import { flutter, reactNative, type MobileApp } from './mobile-apps';
+import { reactNative, type MobileApp } from './mobile-apps';
 import type { PlayTarget } from './play-ports';
 
 const cliPrefix = String.raw`(?:\w+=\S+\s+)*(?:(?:npx(?:\s+--no-install)?|pnpm(?:\s+exec)?|npm\s+exec(?:\s+--)?|yarn)\s+)?`;
@@ -12,7 +12,6 @@ const cliCommand = (invocation: string): RegExp =>
 const devScripts: Record<MobileApp['kind'], RegExp> = {
   expo: cliCommand(String.raw`expo\s+start`),
   [reactNative]: cliCommand(String.raw`(?:react-native|rnx-cli)\s+start`),
-  [flutter]: cliCommand(String.raw`flutter\s+run`),
 };
 
 const standaloneMetro = cliCommand('metro');
@@ -35,17 +34,6 @@ export type Found = { target: PlayTarget; ready: boolean; starting?: boolean };
 const where = (checkoutPath: string, folder: string): string =>
   relative(checkoutPath, folder) || '.';
 
-const sameAppFolder = (left: string, right: string): boolean =>
-  resolve(left) === resolve(right);
-
-const toolchainLabel = (kind: MobileApp['kind']): string => {
-  if (kind === 'expo') return 'Expo';
-
-  if (kind === flutter) return 'Flutter';
-
-  return 'React Native';
-};
-
 const targetOf = (
   app: MobileApp,
   { checkoutPath }: Pick<TargetSources, 'checkoutPath'>,
@@ -62,7 +50,7 @@ const targetOf = (
   const built: PlayTarget = {
     ...target,
     kind: app.kind,
-    label: `${namePrefix}${basename(app.folder)} · ${toolchainLabel(app.kind)}`,
+    label: `${namePrefix}${basename(app.folder)} · ${app.kind === 'expo' ? 'Expo' : 'React Native'}`,
     detail: `${folder} · ${how}`,
     root: app.folder,
     bundleId: app.bundleId,
@@ -77,8 +65,6 @@ const targetOf = (
 // The toolchain a Metro command names, when it names one.
 const commandKind = (command: string): MobileApp['kind'] | undefined => {
   if (/\bexpo\b/u.test(command)) return 'expo';
-
-  if (/\bflutter\b/u.test(command)) return flutter;
 
   return /\b(?:react-native|rnx-cli)\b/u.test(command)
     ? reactNative
@@ -105,7 +91,7 @@ function configuredApp(
 
   return ofKind.find(
     (candidate) =>
-      sameAppFolder(candidate.folder, root) ||
+      candidate.folder === root ||
       (configuration.app === undefined && ofKind.length === 1),
   );
 }
@@ -300,7 +286,6 @@ const discoveredCommands: Record<MobileApp['kind'], string> = {
   expo: 'npx expo start --dev-client --port $PORT',
   // Never fetches a package: a project without react-native installed has nothing to start.
   [reactNative]: 'npx --no-install react-native start --port $PORT',
-  [flutter]: 'flutter run -d "$ARGO_DEVICE_UDID"',
 };
 
 // An app with a development client and nothing that says how to start it, found by looking only.

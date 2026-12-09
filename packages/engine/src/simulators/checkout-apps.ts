@@ -22,9 +22,8 @@ const leadingRun = ([first]: Found[]): CheckoutApp['metro'] =>
     : undefined;
 
 /*
- * The app a Checkout can open in a Simulator, found read-only: an Expo app's bundle id in app.json or app.config.*, a Flutter
- * app's in ios/Runner.xcodeproj, or a bare React Native app's in its Xcode project. A development build leads to the Run
- * that starts Metro and lists the ways Play can open
+ * The app a Checkout can open in a Simulator, found read-only: an Expo app's bundle id in its app.json, or a bare React
+ * Native app's in its Xcode project. A development build leads to the Run that starts Metro and lists the ways Play can open
  * it, explicit Run Configurations first; any other is an installed standalone build.
  */
 export class CheckoutAppFinder implements CheckoutApps {

@@ -10,7 +10,6 @@ import type { RunCheckout } from '../runs';
 import { openDevelopmentBuild, type BuildSurface } from './development-build';
 import { chooseShownDevice } from './device-choice';
 import { listDevices } from './device-use';
-import { hasIosProject } from './ios-project';
 import { appRunOf, appRunsOf, DeviceOwners } from './play-choice';
 import { SimulatorLeases } from './simulator-leases';
 import { keepSimulatorLinked, stopWatchingLink } from './simulator-link';
@@ -75,10 +74,7 @@ export class Simulators {
 
     return {
       appRuns: appRunsOf(app?.targets),
-      available:
-        app !== undefined ||
-        (await this.leases.hasDevice(checkout)) ||
-        (await hasIosProject(checkout.checkoutPath)),
+      available: app !== undefined || (await this.leases.hasDevice(checkout)),
       devices: await listDevices(this.input, checkout),
       selected: state.selected,
       build: state.build,
@@ -280,7 +276,7 @@ export class Simulators {
     const state = this.stateOf(checkout);
     const app = await this.input.apps.find(checkout);
 
-    // With no app found, the device still opens for the Agent's own `xcodebuild` and `simctl`, as a native Swift app needs; only Play needs an app.
+    // With no app, the device still opens to show what the Agent builds and installs on it; only Play needs an app.
     if (!app && request.play)
       throw refusal('No app in this Checkout can open in a Simulator.');
 

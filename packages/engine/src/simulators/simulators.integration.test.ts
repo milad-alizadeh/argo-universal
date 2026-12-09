@@ -1,6 +1,3 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { SimulatorStatus } from '@repo/contracts';
 import { expect, it, onTestFinished } from 'vitest';
 import {
@@ -52,7 +49,7 @@ const watched = (
 ): AsyncIterator<SimulatorStatus> =>
   simulators.watch(checkout, abort.signal)[Symbol.asyncIterator]();
 
-it('is unavailable when the Checkout has no app, no iOS project and no device', async () => {
+it('is unavailable when the Checkout has no app and no device', async () => {
   const { simulators } = setup();
   const empty = setup(undefined);
   empty.fake.app.current = undefined;
@@ -65,19 +62,6 @@ it('is unavailable when the Checkout has no app, no iOS project and no device', 
     available: true,
     selected: null,
   });
-});
-
-it('is available for a native Swift app, which no toolchain discovers', async () => {
-  const path = await mkdtemp(join(tmpdir(), 'argo-swift-'));
-  onTestFinished(() => rm(path, { recursive: true, force: true }));
-  await mkdir(join(path, 'Shop.xcodeproj'));
-
-  const { fake, simulators } = setup();
-  fake.app.current = undefined;
-
-  await expect(
-    simulators.status({ ...checkout, checkoutPath: path }),
-  ).resolves.toMatchObject({ available: true, appRuns: undefined });
 });
 
 it('opens a device with no app, for the Agent to build and install on, and stays available while it shows', async () => {

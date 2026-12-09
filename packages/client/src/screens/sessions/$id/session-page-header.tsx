@@ -162,7 +162,7 @@ function terminalActions(
   ];
 }
 
-// The Simulator icon shows or hides the device preview; on a phone it opens the Simulator's own screen. A Checkout with no app, no iOS project and no device has nothing to toggle.
+// The Simulator icon shows or hides the device preview; on a phone it opens the Simulator's own screen. A Checkout with no app and no device has nothing to toggle.
 function simulatorActions(
   props: SessionHeaderPage,
   compact: boolean,

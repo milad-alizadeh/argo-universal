@@ -94,7 +94,7 @@ export const ShowsAndHidesTheSimulatorBesideTheTerminal: Story = {
   },
 };
 
-export const OmitsTheToggleWhenTheCheckoutHasNoIosWork: Story = {
+export const OmitsTheToggleWhenNoRunCanUseASimulator: Story = {
   args: {
     simulator: {
       ...simulator,

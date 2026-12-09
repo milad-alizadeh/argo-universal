@@ -229,7 +229,7 @@ class AppPlay {
      * `react-native run-ios` launches the app on the default Metro port while it installs, which may be another Checkout's Metro.
      * Ending it now keeps it from staying attached there; it is started again on this Checkout's Metro.
      */
-    if (kind === 'react-native' || kind === 'flutter')
+    if (kind === 'react-native')
       await this.ports.host.terminateApp(this.start.device, bundleId);
 
     // Prebuild and the pod install change the native project, so the build is keyed by the inputs it ended with.
