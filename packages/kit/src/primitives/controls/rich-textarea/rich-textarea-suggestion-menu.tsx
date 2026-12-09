@@ -77,7 +77,6 @@ function itemProps(
 const listProps = {
   appearance: 'plain',
   recycleItems: true,
-  estimatedItemSize: 56,
   keyboardShouldPersistTaps: 'always',
   keyExtractor: (entry: Entry): string => entry.key,
   getItemType: (entry: Entry): string =>

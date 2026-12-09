@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useScrollEndGap } from '#kit/scroll-surface';
 import { Icon } from '#primitives/content/icon';
 import { ListFooter } from '../../../list-footer';
@@ -7,6 +7,7 @@ import type { ListLook } from '../../../list-look';
 import { useListLook } from '../../../list-look-context';
 import { listTestIdProps } from '../../../list-test-id';
 import type { ScrollFadeListProps } from '../../../scroll-fade/scroll-fade-list-props';
+import { legendStreamMeasures } from './list-child-estimate';
 import { ListHeader } from './list-header';
 import type { ListProps } from './list-props';
 
@@ -44,14 +45,25 @@ function scrollBounds<Item>(
   };
 }
 
-function streamProps<Item>(
+function useStreamProps<Item>(
   props: ListProps<Item>,
+  look: ListLook,
 ): Partial<ScrollFadeListProps<Item>> {
+  const { height } = useWindowDimensions();
+  const rows = props.items?.length ?? 0;
+
+  const { drawDistance, estimatedItemSize } = legendStreamMeasures({
+    asked: props,
+    look,
+    rows,
+    height,
+  });
+
   return {
     ...anchorProps(props),
     onStartReached: props.onStartReached,
-    drawDistance: props.drawDistance,
-    estimatedItemSize: props.estimatedItemSize,
+    drawDistance,
+    estimatedItemSize,
     getFixedItemSize: props.getFixedItemSize,
   };
 }
@@ -91,7 +103,7 @@ export function useScrollProps<Item>(
 
   return {
     ...scrollEvents(props),
-    ...streamProps(props),
+    ...useStreamProps(props, look),
     ...listContents(props),
     extraData: props.extraData,
     recycleItems: props.recycleItems ?? false,
@@ -154,6 +166,36 @@ export function ListEnd(
 }
 
 const noEdgeFades = { top: 'never', bottom: 'never' } as const;
+
+// Row size and draw distance every Legend List in a List should share with its parent.
+export type LegendStreamMeasures = Pick<
+  ListProps<never>,
+  'estimatedItemSize' | 'drawDistance' | 'recycleItems'
+>;
+
+export function pickLegendStreamMeasures(
+  props: LegendStreamMeasures,
+): LegendStreamMeasures {
+  return {
+    estimatedItemSize: props.estimatedItemSize,
+    drawDistance: props.drawDistance,
+    recycleItems: props.recycleItems,
+  };
+}
+
+// Item typing for a nested list that draws the same rows as its parent.
+export type LegendStreamForward<Item = never> = LegendStreamMeasures &
+  Pick<ListProps<Item>, 'getItemType' | 'getFixedItemSize'>;
+
+export function legendStreamForward<Item>(
+  props: LegendStreamForward<Item>,
+): LegendStreamForward<Item> {
+  return {
+    ...pickLegendStreamMeasures(props),
+    getItemType: props.getItemType,
+    getFixedItemSize: props.getFixedItemSize,
+  };
+}
 
 const listHeader = <Item,>(props: ListProps<Item>): ReactElement | undefined =>
   props.header == null ? undefined : <ListHeader list={props} />;

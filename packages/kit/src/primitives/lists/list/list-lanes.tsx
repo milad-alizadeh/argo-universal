@@ -10,12 +10,13 @@ import {
 import { OutsideColumn } from '../../../content-column/content-column';
 import { cn } from '../../../utils';
 import { useBoardEnd } from './list-board-end';
+import type { ListChild } from './list-children';
 import { DragScrollView } from './list-drag-scroll-view';
 import { ListHeader } from './list-header';
 import { useLaneDrag, useLaneRefuses } from './list-lane-drag';
 import { LaneRows, type LaneScroll } from './list-lane-rows';
 import { sectionKey } from './list-move-model';
-import { ListEnd } from './list-scroll-props';
+import { legendStreamForward, ListEnd } from './list-scroll-props';
 import { lanesOf, type Lane } from './list-section-entries';
 import type { ListBlock } from './list-section-model';
 import type { ChildDataProps } from './list-section-shelves';
@@ -89,11 +90,12 @@ const boardLook = {
   contentContainerClassName: 'gap-4 px-4',
 } as const;
 
-// Each lane's list fades at its own top and bottom, and keeps the List's keyboard props.
+// Each lane's list fades at its own top and bottom, and keeps the List's keyboard and Legend List stream props.
 const laneScroll = (list: ChildDataProps): LaneScroll => ({
   edges: list.edges,
   keyboardDismissMode: list.keyboardDismissMode,
   keyboardShouldPersistTaps: list.keyboardShouldPersistTaps,
+  ...legendStreamForward<ListChild>(list),
 });
 
 /*

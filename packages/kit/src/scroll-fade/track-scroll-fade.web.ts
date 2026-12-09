@@ -14,6 +14,21 @@ interface TrackedEdges {
 const endDistance = (scroll: HTMLElement, offset: number): number =>
   scroll.scrollHeight - scroll.clientHeight - offset;
 
+// ResizeObserver callbacks that write styles can re-enter the same frame; defer to the next paint.
+function coalesceOnAnimationFrame(callback: () => void): () => void {
+  let scheduled = false;
+
+  return () => {
+    if (scheduled) return;
+
+    scheduled = true;
+    requestAnimationFrame(() => {
+      scheduled = false;
+      callback();
+    });
+  };
+}
+
 // Each edge's progress as last written, so a scroll that leaves it unchanged writes nothing.
 type Written = Map<string, string>;
 
@@ -116,7 +131,11 @@ function trackScrollFade(
   options: TrackOptions,
 ): () => void {
   const written: Written = new Map();
-  const update = (): void => updateFade(scroll, written, options);
+
+  const update = coalesceOnAnimationFrame(() =>
+    updateFade(scroll, written, options),
+  );
+
   const stopObserving = observeTrackedSize(scroll, update, options);
 
   scroll.addEventListener('scroll', update, { passive: true });
