@@ -12,8 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   backoffBaseMs,
   crashWindowMs,
+  heartbeatTimeoutMs,
   maxCrashesInWindow,
   supervisorMachine,
+  watchRestartTimeoutMs,
 } from './machine';
 import {
   createMockEngine,
@@ -74,7 +76,7 @@ describe('supervisor', (): void => {
   const writeOtherServerJson = (): void =>
     writeFileSync(serverJsonPath(), JSON.stringify(otherServerAddress));
 
-  const startSupervisor = (): typeof supervisor => {
+  const startSupervisor = (options?: { watch: boolean }): typeof supervisor => {
     startSupervisorActor(
       supervisorMachine.provide({
         actors: { engine: createMockEngine({ exitsWhenAsked: true }) },
@@ -84,7 +86,7 @@ describe('supervisor', (): void => {
         home,
         version: '1.2.3',
         startedAt: supervisorStartedAt,
-        watch: false,
+        watch: options?.watch ?? false,
       },
     );
 
@@ -135,6 +137,40 @@ describe('supervisor', (): void => {
 
     expect(engines).toHaveLength(1);
     expect(supervisor.getSnapshot().value).toBe('running');
+  });
+
+  // A file change stops heartbeats until the replacement Engine is ready. On 2026-12-08 that gap passed 30 seconds and the Supervisor killed the replacement before it listened.
+  it('keeps a watch-mode Engine silent for a whole restart, then stops a longer silence', (): void => {
+    startSupervisor({ watch: true });
+    latestEngine().send({ type: readyEngineEvent, port: 7337 });
+
+    vi.advanceTimersByTime(watchRestartTimeoutMs - 1);
+
+    expect(supervisor.getSnapshot().value).toBe('running');
+    expect(latestEngine().askedToStop).toBe(false);
+    expect(engines).toHaveLength(1);
+
+    latestEngine().send({ type: readyEngineEvent, port: 7337 });
+
+    expect(engines).toHaveLength(1);
+    expect(supervisor.getSnapshot().value).toBe('running');
+
+    vi.advanceTimersByTime(watchRestartTimeoutMs);
+
+    expect(latestEngine().askedToStop).toBe(true);
+    expect(supervisor.getSnapshot().matches('backingOff')).toBe(true);
+    expect(engines).toHaveLength(1);
+  });
+
+  it('stops an Engine that stays silent for one heartbeat when watch is off', (): void => {
+    startSupervisor();
+    latestEngine().send({ type: readyEngineEvent, port: 7337 });
+
+    vi.advanceTimersByTime(heartbeatTimeoutMs);
+
+    expect(latestEngine().askedToStop).toBe(true);
+    expect(supervisor.getSnapshot().matches('backingOff')).toBe(true);
+    expect(engines).toHaveLength(1);
   });
 
   it('removes its own server.json when asked to stop', (): void => {
