@@ -488,7 +488,7 @@ The voice saying an Agent's result aloud in a Conversation, from the hand-over u
 _Avoid_: Readback, voice summary
 
 **Spoken answer**:
-The person's allow-once or reject to a Permission request, said in a Conversation. Argo reads it from the person's own words, heard after the voice announced the request, and applies it as a click would. Always-allow is never a Spoken answer.
+The person's allow-once or reject, said in a Conversation, to the one request the voice has asked about. That request is the Conversation's own Permission request, or a Permission request or Elicitation of a Session that Conversation's Session started. Argo reads it from the person's own words, heard after the voice announced that request, and applies it as a click would. Always-allow is never a Spoken answer. An Elicitation whose form still needs a value the person would type or choose stays on screen. Proposed, pending Milad's approval.
 _Avoid_: Voice consent, reply form, voice approval
 
 **Conversation provider**:

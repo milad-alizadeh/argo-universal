@@ -62,6 +62,18 @@ export class WaitingPermission {
     return this.waiting?.requestId === requestId;
   }
 
+  // The Session's own Permission request is the one a Spoken answer applies to.
+  public get holding(): boolean {
+    return this.waiting !== null;
+  }
+
+  // A different request is now the spoken target, so a settled one is no longer named.
+  public releaseSettled(): void {
+    if (this.waiting !== null) return;
+    this.last = null;
+    this.settledAt = null;
+  }
+
   // The Turn ended: no spoken answer can name its request any more.
   public turnEnded(): void {
     this.waiting = null;

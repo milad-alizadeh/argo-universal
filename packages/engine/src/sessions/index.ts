@@ -120,3 +120,5 @@ export { namedParam } from './named-param';
 export { hasUnreadTurnResult } from './unread-turn-result';
 
 export { isSessionWorking, type SessionActorSnapshot } from './session-working';
+
+export { spokenElicitationContent } from './spoken-elicitation';
