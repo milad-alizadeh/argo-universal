@@ -20,7 +20,7 @@ import {
 import { subagentMarkDescriptor } from '../../../lib/product/subagents/subagent-role';
 import { pullRequestsOf, summaryOf } from './sections/changes-facts';
 import { withCheckoutFiles } from './sections/checkout-files';
-import { openPullRequest } from './sections/open-pull-request';
+import { openOnCodeHost, openPullRequest } from './sections/open-pull-request';
 import type { AgentFeedSlot } from './session-agents-tab';
 import type { SessionInspectorContent } from './session-inspector-content';
 import {
@@ -116,9 +116,11 @@ type PullRequestDetail = { change: SessionPullRequest; changes: Changes };
 function ChangeDetail({ change, changes }: PullRequestDetail): ReactNode {
   const { push } = useSheet();
 
-  const rows = withCheckoutFiles([change], changes?.onComparisonChange, () =>
-    push(filesPage),
-  );
+  const rows = withCheckoutFiles([change], {
+    compareWith: changes?.onComparisonChange,
+    open: () => push(filesPage),
+    openUrl: openOnCodeHost,
+  });
 
   return (
     <ScrollView className="flex-1">
