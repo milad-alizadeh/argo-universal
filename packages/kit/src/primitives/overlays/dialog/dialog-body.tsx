@@ -9,8 +9,9 @@ import {
 } from '#primitives/overlays/centred-overlay';
 import type { DialogContentProps as ContentProps } from './dialog-props';
 
+// A solid card, as an alert draws. Glass over the scrim washes out to a flat grey.
 const contentClassName =
-  'z-50 mx-auto flex w-full flex-col gap-4 rounded-2xl p-6 min-w-90 sm:max-w-lg web:animate-in web:fade-in-0 web:slide-in-from-top-1 web:max-w-full web:duration-200 native:shadow-raised';
+  'z-50 mx-auto flex w-full flex-col gap-4 rounded-2xl bg-card p-6 min-w-90 sm:max-w-lg web:shadow-card web:animate-in web:fade-in-0 web:slide-in-from-top-1 web:max-w-full web:duration-200 native:shadow-raised';
 
 const closeClassName =
   'absolute right-4 top-4 rounded opacity-70 active:opacity-100 web:transition-opacity web:hover:opacity-100';
@@ -38,7 +39,7 @@ function ContentClose(): React.JSX.Element {
 // The centred card of a dialog, with its close button.
 export function DialogBody(props: ContentProps): React.JSX.Element {
   return (
-    <CentredModal {...modalProps(props)} glass>
+    <CentredModal {...modalProps(props)}>
       <ListPlaceContext value="page">{props.children}</ListPlaceContext>
       {props.showClose === false ? null : <ContentClose />}
     </CentredModal>
