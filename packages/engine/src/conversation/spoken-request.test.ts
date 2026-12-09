@@ -17,15 +17,24 @@ const pending = {
   options: permissionOptions,
 } satisfies PendingPermission;
 
-const tool = {
+const tool: ToolRow = {
+  id: 'call',
+  sessionId: 'session',
+  turnId: 'turn',
+  position: 1,
+  revision: 1,
+  state: 'open',
   sessionUpdate: 'tool_call_update',
   toolCallId: 'call',
+  title: 'Execute',
   kind: 'execute',
+  status: 'pending',
+  content: [],
   rawInput: { command: script },
-} as ToolRow;
+};
 
 describe('spokenRequest', () => {
-  it('speaks the first line of a multi-line command, and does not repeat the command', () => {
+  it('speaks only the first line of a multi-line command', () => {
     const spoken = spokenRequest(pending, tool, 'Grok');
 
     expect(spoken.title).toBe('Execute `set -euo pipefail');
@@ -36,6 +45,7 @@ describe('spokenRequest', () => {
 
   it('speaks the first line of a command the title does not already say', () => {
     const command = 'xcodebuild \\\n  -scheme Argo';
+
     const spoken = spokenRequest(
       { ...pending, title: 'Build the app' },
       { ...tool, rawInput: { command } },

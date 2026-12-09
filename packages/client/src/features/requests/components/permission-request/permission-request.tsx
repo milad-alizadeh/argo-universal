@@ -1,7 +1,7 @@
 import { Text } from '@repo/kit/primitives/content/text';
 import type { ReactNode } from 'react';
 import { Platform, View } from 'react-native';
-import { ShellCode } from '../../../feed/components/shell-code';
+import { ShellCode } from '#lib/product/shell-code';
 import {
   PlanRequest,
   type PlanRequestActions,
@@ -74,6 +74,7 @@ function answering(answers: PermissionAnswers): Answering {
 
 function PermissionBody(props: PermissionRequestProps): ReactNode {
   const input = permissionInput(props);
+
   const command = input
     ? shellCommand(input)
     : commandFromTitle(props.request.title);

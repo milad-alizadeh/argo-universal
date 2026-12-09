@@ -1,4 +1,3 @@
-import { shellScriptPermission } from '../../../requests/components/permission-request/permission-request-fixtures';
 import {
   commandNow,
   failedCommand,
@@ -32,7 +31,8 @@ export const stoppedCommandRow = {
 export const longTitleCommandRow = {
   row: {
     ...longOutputCommand,
-    title: shellScriptPermission.request.title,
+    title:
+      'Execute `set -euo pipefail\ncd "$HOME/Developer/argo/apps/universal-app"',
   },
   initialOpen: false,
 } satisfies CommandRowProps;
