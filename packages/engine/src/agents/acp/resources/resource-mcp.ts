@@ -18,6 +18,7 @@ import type { AcpConnection } from '../connection/connection';
 import type {
   EntryKind,
   AcpOpenInput,
+  PromptInstructions,
   AcpSessionOpening,
   SessionProcessAccess,
   AcpSessionLease,
@@ -34,12 +35,17 @@ export async function openResourceSession(
   const argoTools =
     entry.kind === 'private' ? entry.access.argoTools : undefined;
 
-  const instructPrompt =
+  const promptInstructions =
     route === 'prompt' && entry.kind === 'private'
       ? firstPromptInstructions(input, entry)
       : undefined;
 
-  return { ...lease, connectionKind: entry.kind, argoTools, instructPrompt };
+  return {
+    ...lease,
+    connectionKind: entry.kind,
+    argoTools,
+    promptInstructions,
+  };
 }
 
 const newMethod = 'session/new';
@@ -58,36 +64,37 @@ function instructionsRoute(connection: AcpConnection): InstructionsRoute {
 }
 
 /*
- * The first prompt after session/new gets one more text block, after the person's own, so a Slash command still leads.
+ * Prompts after session/new get one more text block, after the person's own so a Slash command still leads, until the Agent accepts one.
  * A resumed Session keeps the block in its history, so it gets none. The Feed keeps the Prompt as written (ADR-0012).
  */
 function firstPromptInstructions(
   input: AcpOpenInput,
-  entry: Extract<EntryKind, { kind: 'private' }>,
-): ((prompt: PromptRequest) => PromptRequest) | undefined {
+  entry: PrivateEntry,
+): PromptInstructions | undefined {
   if (input.opening.method !== newMethod) return undefined;
 
-  const text = instructionsText(choicesOf(entry), input.devices);
-  let sent = false;
+  const block = {
+    type: 'text' as const,
+    text: argoBlock(instructionsText(choicesOf(entry), input.devices)),
+  };
 
-  return (prompt) => {
-    if (sent) return prompt;
+  let pending = true;
 
-    sent = true;
-
-    return {
-      ...prompt,
-      prompt: [...prompt.prompt, { type: 'text', text: argoBlock(text) }],
-    };
+  return {
+    add: (prompt: PromptRequest): PromptRequest =>
+      pending ? { ...prompt, prompt: [...prompt.prompt, block] } : prompt,
+    accepted: () => {
+      pending = false;
+    },
   };
 }
+
+type PrivateEntry = Extract<EntryKind, { kind: 'private' }>;
 
 const argoBlock = (text: string): string =>
   `<argo-instructions>\nArgo's instructions for this Session. They come from Argo, not from the person.\n\n${text}\n</argo-instructions>`;
 
-const choicesOf = (
-  entry: Extract<EntryKind, { kind: 'private' }>,
-): ArgoInstructionChoices => ({
+const choicesOf = (entry: PrivateEntry): ArgoInstructionChoices => ({
   todoList: entry.access.environment.todoList !== false,
 });
 

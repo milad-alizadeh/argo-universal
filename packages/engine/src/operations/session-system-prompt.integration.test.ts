@@ -1,3 +1,4 @@
+import { RequestError } from '@agentclientprotocol/sdk/unstable';
 import { argoInstructionsMarkdown } from '@repo/contracts/agents/argo-instructions';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
@@ -389,6 +390,45 @@ it('adds no Argo instructions to the prompt of an Agent that takes no system pro
 
   await expect(sentPrompt(firstProcess(host))).resolves.toEqual([
     { type: 'text', text: 'First' },
+  ]);
+
+  await closeTestSession(host, created);
+}, 30_000);
+
+it('keeps the Argo instructions for the next prompt when Cursor fails the first one', async () => {
+  const host = await startAcpEngine(
+    {
+      steps: [],
+      responses: {
+        initialize: [{ result: takesNoSystemPrompt }],
+        'session/prompt': [
+          { error: RequestError.internalError().toErrorResponse() },
+        ],
+      },
+    },
+    undefined,
+    cursor,
+  );
+
+  const created = await host.caller.session.new({
+    ...emptySessionInput,
+    agent: cursor,
+    prompt: [{ type: 'text', text: 'First' }],
+  });
+
+  await waitForAcpSessionIdle(host, created.sessionId);
+  await host.caller.session.prompt({
+    ...created,
+    prompt: [{ type: 'text', text: 'Again' }],
+  });
+
+  const process = firstProcess(host);
+
+  await sentPrompt(process);
+
+  await expect(sentPrompt(process)).resolves.toEqual([
+    { type: 'text', text: 'Again' },
+    { type: 'text', text: await cursorInstructions(host) },
   ]);
 
   await closeTestSession(host, created);
