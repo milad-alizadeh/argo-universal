@@ -1,5 +1,5 @@
 import { SizeClass } from '@repo/kit/size-class/size-class';
-import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
+import { RetainedPageVisibility, useDrawnPage } from '@repo/kit/use-shown-page';
 import { useIsPreview } from 'expo-router';
 import {
   createElement,
@@ -117,7 +117,7 @@ function RetainedSessions({
   const recent = useRecentSessions(shown);
 
   return (
-    <View style={{ flex: 1 }}>
+    <View {...pageProps(useDrawnPage())}>
       {sessionsInDrawOrder(recent).map((address) => (
         <RetainedSession
           key={address.key}
@@ -127,6 +127,22 @@ function RetainedSessions({
       ))}
     </View>
   );
+}
+
+/*
+ * A wide window keeps the page Back returns to laid out under the shown one, which is see-through. The page hides
+ * itself whenever it is not the drawn page, by the same focus that decides which page holds the Frame's header, so
+ * its Feed never shows through the Session in front.
+ */
+function pageProps(drawn: boolean): React.ComponentProps<typeof View> {
+  return drawn
+    ? { style: { flex: 1 } }
+    : {
+        'aria-hidden': true,
+        className: 'web:invisible',
+        pointerEvents: 'none',
+        style: { flex: 1, opacity: 0 },
+      };
 }
 
 const retainedStyle = {
