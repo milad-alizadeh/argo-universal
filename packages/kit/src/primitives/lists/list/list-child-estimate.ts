@@ -1,10 +1,16 @@
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 import type { ListLook } from '../../../list-look';
 import { useListLook } from '../../../list-look-context';
 import type { ListProps } from './list-props';
 
 // The smallest a row draws: a one-line compact or menu row, and a regular row. Under, never over, so Legend List mounts enough rows and not too few.
-const rowEstimates = { oneLine: 36, regular: 56 } as const;
+const nativeRowEstimates = { oneLine: 36, regular: 56 } as const;
+
+// Web rows measure shorter: Sessions 40–44px, Feed history 20–56px (median 32).
+const webRowEstimates = { oneLine: 32, regular: 36 } as const;
+
+const rowEstimates =
+  Platform.OS === 'web' ? webRowEstimates : nativeRowEstimates;
 
 // How far ahead of the window a List of more than a window of rows draws, as the Feed does, so a fling does not outrun its rows.
 const longListDrawDistance = 800;
@@ -17,14 +23,22 @@ type Asked = Pick<ListProps<never>, 'estimatedItemSize' | 'drawDistance'>;
 const lookEstimate = ({ compact, menu }: ListLook): number =>
   compact || menu ? rowEstimates.oneLine : rowEstimates.regular;
 
-function useRowEstimate(asked: Asked): number {
-  const look = useListLook();
-
-  return asked.estimatedItemSize ?? lookEstimate(look);
-}
-
 const drawnAhead = (asked: Asked, outruns: boolean): number | undefined =>
   asked.drawDistance ?? (outruns ? longListDrawDistance : undefined);
+
+export function legendStreamMeasures(
+  asked: Asked,
+  look: ListLook,
+  rows: number,
+  height: number,
+): Measures {
+  const estimate = asked.estimatedItemSize ?? lookEstimate(look);
+
+  return {
+    estimatedItemSize: estimate,
+    drawDistance: drawnAhead(asked, rows * estimate > height),
+  };
+}
 
 /*
  * What a List of children tells Legend List about its rows, which it cannot measure before it draws them: a row size
@@ -37,11 +51,7 @@ export function useChildSizing(
   rows: number,
 ): Measures & { height: number } {
   const { height } = useWindowDimensions();
-  const estimate = useRowEstimate(asked);
+  const look = useListLook();
 
-  return {
-    height,
-    estimatedItemSize: estimate,
-    drawDistance: drawnAhead(asked, rows * estimate > height),
-  };
+  return { height, ...legendStreamMeasures(asked, look, rows, height) };
 }

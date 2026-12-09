@@ -3,6 +3,7 @@ import { useMemo, type ReactElement, type RefObject } from 'react';
 import { RowHighlightProvider } from '../../../row-highlights';
 import { ScrollFadeList } from '../../../scroll-fade/scroll-fade-list';
 import type { ScrollFadeListProps } from '../../../scroll-fade/scroll-fade-list-props';
+import type { LegendStreamForward } from './list-scroll-props';
 import { childIdentity } from './list-child-identity';
 import type { ListChild } from './list-children';
 import { childRenderer, ListGrouping, SectionListRow } from './list-grouping';
@@ -30,7 +31,8 @@ const laneList = {
 export type LaneScroll = Pick<
   ScrollFadeListProps<ListChild>,
   'edges' | 'keyboardDismissMode' | 'keyboardShouldPersistTaps'
->;
+> &
+  LegendStreamForward;
 
 interface LaneRowsProps {
   lane: Lane;
