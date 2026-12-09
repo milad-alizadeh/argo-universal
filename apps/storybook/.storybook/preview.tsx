@@ -6,6 +6,7 @@ import {
   SymbolImagesProvider,
 } from '@repo/client/storybook';
 import type { Decorator, Preview } from '@storybook/react-native-web-vite';
+import '@repo/kit/scroll-fade/suppress-resize-observer-loop-error.web';
 import '../global.css';
 
 /*

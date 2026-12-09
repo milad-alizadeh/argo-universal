@@ -1,3 +1,4 @@
+import '@repo/kit/scroll-fade/suppress-resize-observer-loop-error.web';
 import '@expo/metro-runtime';
 /*
  * Before anything imports Uniwind: its web style scan runs at import, and a first render
