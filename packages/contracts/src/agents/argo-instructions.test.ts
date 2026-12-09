@@ -33,6 +33,31 @@ it('gives the Agent session.new with the one param it needs', () => {
   expect(agents).toContain('session.new with params {"prompt"');
 });
 
+// ADR-0053, 2026-12-09 amendment.
+it('tells an Agent that cannot spawn to run each subagent as a Started Session and read its answer', () => {
+  const noSpawnTool = argoInstructions.find(
+    ({ name }) => name === 'No spawn tool',
+  )?.text;
+
+  for (const phrase of [
+    'no subagent tool',
+    'refuses or fails',
+    'never do',
+    'Start each with session.new',
+    'operation_run',
+    'waitId',
+    'session.feed',
+    'followThrough',
+    'one Started Session per subagent',
+  ])
+    expect(noSpawnTool).toContain(phrase);
+
+  expect(argoInstructions.map(({ name }) => name).slice(1, 3)).toEqual([
+    'Agents',
+    'No spawn tool',
+  ]);
+});
+
 it('puts the Operation catalog before the Argo instructions', () => {
   expect(argoInstructionsMarkdown()).toMatch(
     /^## Operations\n\n[\s\S]*- session\.rename\(title, sessionId\?, server\?\)[\s\S]*## Todo list/,

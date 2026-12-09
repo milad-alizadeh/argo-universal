@@ -32,6 +32,19 @@ const agents: ArgoInstruction = {
     'Never wrap it in a timeout and never retry it, because each retry asks the person again and starts another Session.',
 };
 
+// Grok Build's Auto-review refused every `spawn_subagent`, so /code-review ran both axes inline in one pass; pi has no spawn tool at all (2026-12-09).
+const noSpawnTool: ArgoInstruction = {
+  name: 'No spawn tool',
+  text:
+    'When work calls for subagents and you have no subagent tool, or your harness refuses or fails a spawn, never do their work yourself in one pass: ' +
+    'run one Started Session per subagent, with its brief as the Prompt. ' +
+    'Start each with session.new through the operation_run tool of the Argo MCP server, with wait true, all in one response so they run in parallel. ' +
+    "When a call answers still_running, call operation_run again with only its waitId until the Turn settles, then read that Session's answer with session.feed and its sessionId. " +
+    'To keep working meanwhile, pass followThrough: true instead, and Argo queues each result here. ' +
+    'A skill that asks for parallel sub-agents, such as a review along separate axes, works the same way. ' +
+    'Archive each Started Session with session.archive once you have its answer.',
+};
+
 const followThrough: ArgoInstruction = {
   name: 'Delegated follow-through',
   text:
@@ -126,6 +139,7 @@ const usageLimits: ArgoInstruction = {
 export const argoInstructions: readonly ArgoInstruction[] = [
   todoList,
   agents,
+  noSpawnTool,
   followThrough,
   repositorySkills,
   diagrams,
