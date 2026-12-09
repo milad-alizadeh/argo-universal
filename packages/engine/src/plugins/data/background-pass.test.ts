@@ -34,6 +34,9 @@ function steppedClock(): PluginClock & { advance: (ms: number) => void } {
   };
 }
 
+// Counts no work in flight, as the passes these tests watch need none counted.
+const passThrough = <T>(call: () => Promise<T>): Promise<T> => call();
+
 const tick = async (): Promise<void> => {
   for (let n = 0; n < 10; n += 1) await Promise.resolve();
 };
@@ -70,6 +73,7 @@ it('never has two loads in flight while a Watch overruns its budget', async () =
     draws,
     projectRemoved: () => {},
     replyCounts: (): undefined => {},
+    during: passThrough,
     enter: () => Promise.resolve(() => {}),
   };
 
@@ -112,6 +116,7 @@ it('lets another Project’s pass start once the first have overrun their budget
     kind: 'watch',
     projectRemoved: (): void => {},
     replyCounts: (): undefined => undefined,
+    during: passThrough,
     // Every load waits on its Plugin and never answers.
     draws: {
       load: (_pluginId, { projectId }): Promise<never> => {
@@ -158,6 +163,7 @@ it('says what each Watch pass cost: the replies that spent a rate limit and the 
     },
     projectRemoved: () => {},
     replyCounts: () => ({ ...counts }),
+    during: passThrough,
     enter: () => Promise.resolve(() => {}),
   };
 
@@ -173,4 +179,75 @@ it('says what each Watch pass cost: the replies that spent a rate limit and the 
   expect(lines).toContain(
     'Plugin github: watch cost 2 paid, 5 free (304) (Project project-1)',
   );
+});
+
+/*
+ * A test's `settled()` waits for the work in flight, and a pass is work from its tick until its next tick is
+ * scheduled: one that ended out of sight would let a test count its end as the next tick's.
+ */
+it('counts a pass as work in flight until its next tick is scheduled', async () => {
+  const clock = steppedClock();
+  const finishes: (() => void)[] = [];
+  let inFlight = 0;
+  let loads = 0;
+  // Next ticks scheduled, and how many were when the pass stopped counting as work.
+  let ticks = 0;
+  let ticksAtEnd = 0;
+
+  const services: BackgroundServices & {
+    enter: () => Promise<() => void>;
+  } = {
+    clock: {
+      ...clock,
+      schedule: (run, ms) => {
+        if (ms === 120_000) ticks += 1;
+
+        return clock.schedule(run, ms);
+      },
+    },
+    log: (): void => {},
+    kind: 'watch',
+    draws: {
+      load: (): Promise<{ ok: true }> => {
+        loads += 1;
+
+        return new Promise((resolve) =>
+          finishes.push(() => resolve({ ok: true })),
+        );
+      },
+    },
+    projectRemoved: () => {},
+    replyCounts: (): undefined => {},
+    during: async <T>(call: () => Promise<T>): Promise<T> => {
+      inFlight += 1;
+
+      try {
+        return await call();
+      } finally {
+        inFlight -= 1;
+        ticksAtEnd = ticks;
+      }
+    },
+    enter: () => Promise.resolve(() => {}),
+  };
+
+  const entry: BackgroundEntry = {
+    pluginId: 'github',
+    declaration: { path: '/', interval: 120_000 },
+    activate: () => Promise.resolve(),
+  };
+
+  new BackgroundPass(entry, 'project-1', services).start();
+  await tick();
+  expect(inFlight).toBe(1);
+
+  finishes[0]?.();
+  await tick();
+  expect(inFlight).toBe(0);
+  expect(ticksAtEnd).toBe(1);
+
+  clock.advance(120_000);
+  await tick();
+  expect(loads).toBe(2);
+  expect(inFlight).toBe(1);
 });
