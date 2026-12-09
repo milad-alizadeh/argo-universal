@@ -14,8 +14,8 @@ import {
   crashWindowMs,
   heartbeatTimeoutMs,
   maxCrashesInWindow,
+  readyTimeoutMs,
   supervisorMachine,
-  watchRestartTimeoutMs,
 } from './machine';
 import {
   createMockEngine,
@@ -144,7 +144,7 @@ describe('supervisor', (): void => {
     startSupervisor({ watch: true });
     latestEngine().send({ type: readyEngineEvent, port: 7337 });
 
-    vi.advanceTimersByTime(watchRestartTimeoutMs - 1);
+    vi.advanceTimersByTime(readyTimeoutMs - 1);
 
     expect(supervisor.getSnapshot().value).toBe('running');
     expect(latestEngine().askedToStop).toBe(false);
@@ -155,7 +155,7 @@ describe('supervisor', (): void => {
     expect(engines).toHaveLength(1);
     expect(supervisor.getSnapshot().value).toBe('running');
 
-    vi.advanceTimersByTime(watchRestartTimeoutMs);
+    vi.advanceTimersByTime(readyTimeoutMs);
 
     expect(latestEngine().askedToStop).toBe(true);
     expect(supervisor.getSnapshot().matches('backingOff')).toBe(true);
