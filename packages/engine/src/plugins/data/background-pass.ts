@@ -29,7 +29,10 @@ export const passTerms: Record<PassKind, { name: string; floorMs: number }> = {
   watch: { name: 'watch', floorMs: watchFloorMs },
 };
 
-export type BackgroundServices = Pick<QueryServices, 'clock' | 'log'> & {
+export type BackgroundServices = Pick<
+  QueryServices,
+  'clock' | 'log' | 'during'
+> & {
   kind: PassKind;
   draws: Pick<PluginDraws, 'load'>;
   // A removed Project's kept answers end with its passes.
@@ -66,8 +69,12 @@ export class BackgroundPass {
     private readonly services: PassServices,
   ) {}
 
+  /*
+   * The pass is work in flight from its tick until its next tick is scheduled, so a test's `settled()` waits for it
+   * rather than read the clock while a pass that started on an earlier tick still runs.
+   */
   start(): void {
-    void this.run();
+    void this.services.during(() => this.run());
   }
 
   close(): void {

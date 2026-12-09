@@ -85,8 +85,7 @@ it(
   async () => {
     const run = await attached(1, 2, 3);
 
-    await restart(run);
-    run.github.pulls.delete(`${repository}#2`);
+    await restart(run, () => run.github.pulls.delete(`${repository}#2`));
 
     // The record outlives the worker, so nothing is left out while GitHub cannot be read.
     expect(await listed(run)).toMatchObject({
@@ -111,8 +110,9 @@ it(
     expect(mended).not.toHaveProperty('stale');
 
     // Everything fails on a fresh start: each is still listed as last read, and each says it is stale.
-    await restart(run);
-    run.github.failWith.status = 500;
+    await restart(run, () => {
+      run.github.failWith.status = 500;
+    });
 
     expect(await listed(run)).toMatchObject({
       changes: [{ stale: 'failed' }, { stale: 'failed' }, { stale: 'failed' }],

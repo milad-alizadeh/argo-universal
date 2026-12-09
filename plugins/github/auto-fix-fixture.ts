@@ -60,16 +60,27 @@ const completed = async (run: Journey): Promise<number> =>
 
 const watchIntervalMs = 60_000;
 
+/*
+ * Well inside a Plugin call's 30-second deadline: one move of the clock never reaches the deadline of a read its own
+ * tick started, which would abort that read while it is still being answered.
+ */
+const stepMs = 10_000;
+
+// A Watch's next tick is at most one interval away; twice that leaves room for a pass that ends late.
+const watchWindowMs = 2 * watchIntervalMs;
+
 // Argo's Watch clock ticks once, and the run it starts has finished.
 export async function watch(run: Journey): Promise<void> {
   await run.test.settled();
 
   const before = await completed(run);
 
-  await run.test.clock.advance(watchIntervalMs);
-  await expect
-    .poll(() => completed(run), { timeout: watchIntervalMs })
-    .toBeGreaterThan(before);
+  const ended = await run.test.clock.until(
+    async () => (await completed(run)) > before,
+    { stepMs, steps: watchWindowMs / stepMs },
+  );
+
+  expect(ended).toBe(true);
 }
 
 export const texts = (run: Journey): string[] =>
