@@ -73,8 +73,10 @@ struct ArgoVoiceGlowView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         let snapshot = levels.latestLevels
         return max(snapshot.input, snapshot.output)
       },
+      mood: VoiceGlowRaster.mood,
       active: active,
-      theme: props.dark ? .dark : .light
+      theme: props.dark ? .dark : .light,
+      options: VoiceGlowRaster.options(dark: props.dark)
     ) {
       Color.clear
     }

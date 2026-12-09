@@ -1,3 +1,4 @@
+#if canImport(ScreenCaptureKit)
 import CoreImage
 import CoreMedia
 import QuartzCore
@@ -207,3 +208,4 @@ final class ScreenShare: NSObject, SCContentSharingPickerObserver, SCStreamDeleg
     lock.unlock()
   }
 }
+#endif

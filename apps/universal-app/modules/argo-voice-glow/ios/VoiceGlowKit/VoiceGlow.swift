@@ -34,6 +34,8 @@ public struct VoiceGlow<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var engine = VoiceGlowEngine()
+    @State private var onScreen = false
+    @State private var warmup = VoiceGlowRaster.Warmup()
 
     /// - Parameters:
     ///   - type: host preset — `.standard` (chat input), `.pill`, `.mobile`.
@@ -77,23 +79,30 @@ public struct VoiceGlow<Content: View>: View {
     public var body: some View {
         content.overlay {
             GeometryReader { geo in
-                // 30 frames a second: each frame redraws a full-width shader and
-                // three wide blurs, which kept the GPU busy and the phone hot at 60.
-                TimelineView(
-                    .animation(minimumInterval: 1.0 / 30, paused: !active && !engine.isVisible)
-                ) { timeline in
-                    let config = VoiceGlowConfig(
-                        type: type, options: options, dark: isDark, colorVariant: colorVariant,
-                        cornerRadius: cornerRadius, reducedMotion: reduceMotion
-                    )
-                    let frame = engine.step(
-                        time: timeline.date.timeIntervalSinceReferenceDate,
-                        input: input,
-                        config: config,
-                        size: geo.size
-                    )
-                    if frame.presence > 0.002 {
-                        VoiceGlowLayers(frame: frame, config: config, size: geo.size)
+                ZStack {
+                    VoiceGlowVisibility { shown in
+                        if shown != onScreen { onScreen = shown }
+                    }
+                    // Off-screen the timeline is gone, not paused: a paused one keeps its last frame on the GPU.
+                    if onScreen {
+                        // 30 frames a second. The soft layers are a small offscreen image; the stroke stays full size.
+                        TimelineView(
+                            .animation(minimumInterval: 1.0 / 30, paused: !active && !engine.isVisible)
+                        ) { timeline in
+                            let config = VoiceGlowConfig(
+                                type: type, options: options, dark: isDark, colorVariant: colorVariant,
+                                cornerRadius: cornerRadius, reducedMotion: reduceMotion
+                            )
+                            let sample = input
+                            let now = VoiceGlowRaster.clock(timeline.date)
+                            // A bare call is not a view, so the warmup rides along with the step.
+                            let frame = VoiceGlowRaster.advance(
+                                engine, state: warmup, input: sample, config: config, size: geo.size, time: now
+                            )
+                            if frame.presence > 0.002 {
+                                VoiceGlowLayers(frame: frame, config: config, size: geo.size)
+                            }
+                        }
                     }
                 }
             }
@@ -111,6 +120,12 @@ public struct VoiceGlow<Content: View>: View {
     }
 
     private var input: VoiceGlowInput {
+        let read = liveInput
+        guard let fixed = VoiceGlowRaster.fixedLevel else { return read }
+        return VoiceGlowInput(level: fixed, bands: nil, motion: read.motion, active: read.active, mood: read.mood)
+    }
+
+    private var liveInput: VoiceGlowInput {
         if let meter, meter.isRunning, let read = meter.read() {
             return VoiceGlowInput(level: read.rms, bands: read.bands, motion: motion?() ?? .rest, active: active, mood: mood)
         }

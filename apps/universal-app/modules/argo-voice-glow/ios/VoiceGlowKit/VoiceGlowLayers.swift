@@ -19,40 +19,54 @@ struct VoiceGlowLayers: View {
         let fade = max(40, min(95, (70 * g.softness).rounded())) / 100
         let bloomFade = min(95, fade * 100 + 2) / 100
 
+        let scale = VoiceGlowRaster.scale
         ZStack {
+            // The stroke sits between the inner light and the bloom, so the soft
+            // layers are two images with the full-size stroke between them.
+            soft(scale) { box in
+                layer(
+                    kind: 1, box: box, raster: scale,
+                    lobes: lobes(alpha: 0.46, sw: g.glowWidth * 0.9 * g.innerScale, sh: g.glowHeight * 0.9 * g.innerScale * g.innerHeight, y: 0, box: box, raster: scale),
+                    highlight: [],
+                    mask: edgeMask(170, 64, mid: 0.45, tail: 0.3, box: box, raster: scale),
+                    fade: fade,
+                    opacity: min(1, base * theme.innerOpacity * mono * g.innerOpacity)
+                )
+            }
             layer(
-                kind: 1,
-                lobes: lobes(alpha: 0.46, sw: g.glowWidth * 0.9 * g.innerScale, sh: g.glowHeight * 0.9 * g.innerScale * g.innerHeight, y: 0),
-                highlight: [],
-                mask: edgeMask(170, 64, mid: 0.45, tail: 0.3),
-                fade: fade,
-                opacity: min(1, base * theme.innerOpacity * mono * g.innerOpacity)
-            )
-            layer(
-                kind: 0,
-                lobes: lobes(alpha: 1, sw: g.glowWidth * g.strokeScale, sh: g.glowHeight * g.strokeScale, y: 2),
-                highlight: highlight,
-                mask: edgeMask(170, 64, mid: 0.45, tail: -1),
+                kind: 0, box: size, raster: 1,
+                lobes: lobes(alpha: 1, sw: g.glowWidth * g.strokeScale, sh: g.glowHeight * g.strokeScale, y: 2, box: size, raster: 1),
+                highlight: highlight(box: size, raster: 1),
+                mask: edgeMask(170, 64, mid: 0.45, tail: -1, box: size, raster: 1),
                 fade: fade,
                 opacity: min(1, base * theme.strokeOpacity * mono * g.strokeOpacity)
             )
-            // CSS blurs the bloom's gradients first and masks after.
-            layer(
-                kind: 2,
-                lobes: lobes(alpha: c.dark ? 0.9 : 0.7, sw: g.glowWidth * 1.15 * g.bloomScale, sh: g.glowHeight * 1.5 * g.bloomScale * g.bloomHeight, y: 0),
-                highlight: [],
-                mask: [],
-                fade: bloomFade,
-                opacity: 1
-            )
-            .blur(radius: max(0.5, 10 * g.glowSize))
-            .mask {
-                layer(kind: 3, lobes: [], highlight: [], mask: edgeMask(200, 130, mid: 0.35, tail: -1), fade: 1, opacity: 1)
-            }
-            .opacity(min(1, base * theme.bloomOpacity * mono * g.bloomOpacity))
+            soft(scale) { box in
+                ZStack {
+                    // CSS blurs the bloom's gradients first and masks after.
+                    // The floor is in screen points; the small image then takes its share.
+                    layer(
+                        kind: 2, box: box, raster: scale,
+                        lobes: lobes(alpha: c.dark ? 0.9 : 0.7, sw: g.glowWidth * 1.15 * g.bloomScale, sh: g.glowHeight * 1.5 * g.bloomScale * g.bloomHeight, y: 0, box: box, raster: scale),
+                        highlight: [],
+                        mask: [],
+                        fade: bloomFade,
+                        opacity: 1
+                    )
+                    .blur(radius: max(0.5, 10 * g.glowSize) * scale)
+                    .mask {
+                        layer(
+                            kind: 3, box: box, raster: scale, lobes: [], highlight: [],
+                            mask: edgeMask(200, 130, mid: 0.35, tail: -1, box: box, raster: scale),
+                            fade: 1, opacity: 1
+                        )
+                    }
+                    .opacity(min(1, base * theme.bloomOpacity * mono * g.bloomOpacity))
 
-            VoiceGlowBand(frame: f, config: c, size: size)
-                .opacity(f.presence * c.strength)
+                    VoiceGlowBand(frame: f, config: c, size: box, raster: scale)
+                        .opacity(f.presence * c.strength)
+                }
+            }
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: c.cornerRadius, style: .continuous))
@@ -60,18 +74,36 @@ struct VoiceGlowLayers: View {
 
     // MARK: - Layer inputs
 
-    private var beamX: Double { Double(size.width) / 2 + frame.cx * frame.w }
+    /// Lay the soft content out at `scale` of the view, flatten it, then scale the bitmap back up.
+    /// Full scale skips the flatten, so it is the same drawing as before.
+    @ViewBuilder
+    private func soft<V: View>(_ scale: Double, @ViewBuilder _ content: (CGSize) -> V) -> some View {
+        let box = CGSize(width: max(1, size.width * scale), height: max(1, size.height * scale))
+        if scale >= 0.999 {
+            content(size)
+        } else {
+            content(box)
+                .frame(width: box.width, height: box.height, alignment: .topLeading)
+                .drawingGroup(opaque: false)
+                .scaleEffect(1 / scale, anchor: .topLeading)
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
+        }
+    }
 
-    /// Each lobe as [cx, cy, rx, ry, r, g, b, a].
-    private func lobes(alpha: Double, sw: Double, sh: Double, y: Double) -> [Float] {
-        let W = Double(size.width), H = Double(size.height)
+    private func beamX(_ box: CGSize, _ raster: Double) -> Double {
+        Double(box.width) / 2 + frame.cx * frame.w * raster
+    }
+
+    /// Each lobe as [cx, cy, rx, ry, r, g, b, a]. Lengths are in the canvas's points.
+    private func lobes(alpha: Double, sw: Double, sh: Double, y: Double, box: CGSize, raster: Double) -> [Float] {
+        let width = Double(box.width), height = Double(box.height)
         var out: [Float] = []
         out.reserveCapacity(VoiceGlowStyle.lobes.count * 8)
         for (i, lobe) in VoiceGlowStyle.lobes.enumerated() {
-            let rx = (lobe.w * sw).rounded() * frame.w
-            let ry = (lobe.h * sh).rounded() * frame.h * frame.lobeL[i]
-            let cx = W / 2 + (frame.cx + frame.lobeX[i]) * frame.w
-            let cy = H + y + frame.lobeY[i]
+            let rx = (lobe.w * sw).rounded() * frame.w * raster
+            let ry = (lobe.h * sh).rounded() * frame.h * frame.lobeL[i] * raster
+            let cx = width / 2 + (frame.cx + frame.lobeX[i]) * frame.w * raster
+            let cy = height + (y + frame.lobeY[i]) * raster
             let col = frame.colors[i]
             out += [Float(cx), Float(cy), Float(rx), Float(ry), col.x, col.y, col.z, Float(alpha)]
         }
@@ -80,38 +112,42 @@ struct VoiceGlowLayers: View {
 
     /// The ellipse every layer is masked to: on the beam, growing with the
     /// level, humped by the bend, narrowed into a beam while gathered.
-    private func edgeMask(_ w: Double, _ h: Double, mid: Double, tail: Double) -> [Float] {
+    private func edgeMask(_ w: Double, _ h: Double, mid: Double, tail: Double, box: CGSize, raster: Double) -> [Float] {
         let g = config.g
-        let rx = w * g.rangeWidth * frame.w * frame.maskWidth
-        let ry = h * g.rangeHeight * frame.h + frame.lift
-        return [Float(beamX), Float(Double(size.height) + frame.cy), Float(rx), Float(ry), Float(mid), Float(tail)]
+        let rx = w * g.rangeWidth * frame.w * frame.maskWidth * raster
+        let ry = (h * g.rangeHeight * frame.h + frame.lift) * raster
+        let beam = beamX(box, raster)
+        return [Float(beam), Float(Double(box.height) + frame.cy * raster), Float(rx), Float(ry), Float(mid), Float(tail)]
     }
 
     /// The hot core at the centre of the edge: white on dark, ink on light.
-    private var highlight: [Float] {
+    private func highlight(box: CGSize, raster: Double) -> [Float] {
         let g = config.g
-        let H = Double(size.height)
         let dark = config.dark
-        let rx = (dark ? 30 : 40) * g.coreSize * frame.w
-        let ry = 30 * g.coreSize * frame.h
+        let rx = (dark ? 30 : 40) * g.coreSize * frame.w * raster
+        let ry = 30 * g.coreSize * frame.h * raster
+        let beam = beamX(box, raster)
+        let y = Double(box.height) + (2 + frame.cy) * raster
         let col = VoiceColorMatrix.apply(frame.colorMatrix, dark ? VoiceGlowColor(255, 255, 255) : VoiceGlowColor(0, 0, 0))
         return dark
-            ? [Float(beamX), Float(H + 2 + frame.cy), Float(rx), Float(ry), col.x, col.y, col.z, 0.45, 0.30, 0.14, 0.65]
-            : [Float(beamX), Float(H + 2 + frame.cy), Float(rx), Float(ry), col.x, col.y, col.z, 0.55, 0.35, 0.22, 0.70]
+            ? [Float(beam), Float(y), Float(rx), Float(ry), col.x, col.y, col.z, 0.45, 0.30, 0.14, 0.65]
+            : [Float(beam), Float(y), Float(rx), Float(ry), col.x, col.y, col.z, 0.55, 0.35, 0.22, 0.70]
     }
 
-    private func layer(kind: Int, lobes: [Float], highlight: [Float], mask: [Float], fade: Double, opacity: Double) -> some View {
+    private func layer(
+        kind: Int, box: CGSize, raster: Double, lobes: [Float], highlight: [Float], mask: [Float], fade: Double, opacity: Double
+    ) -> some View {
         let c = config
         let shadow = c.theme.innerShadow
         let shadowColor = VoiceColorMatrix.apply(frame.colorMatrix, shadow.0)
         let params: [Float] = [
-            Float(kind), Float(c.cornerRadius), Float(VoiceGlowStyle.borderWidth), Float(fade),
-            Float(28 * c.g.scale), Float(9 * c.g.scale),
+            Float(kind), Float(c.cornerRadius * raster), Float(VoiceGlowStyle.borderWidth * raster), Float(fade),
+            Float(28 * c.g.scale * raster), Float(9 * c.g.scale * raster),
             shadowColor.x, shadowColor.y, shadowColor.z, Float(shadow.1),
             Float(opacity),
         ]
         let shader = ShaderLibrary.bundle(voiceGlowKitBundle).voiceGlowLayer(
-            .float2(size),
+            .float2(box),
             .floatArray(lobes.isEmpty ? [0] : lobes),
             .floatArray(highlight.isEmpty ? [0] : highlight),
             .floatArray(mask.isEmpty ? [0] : mask),
@@ -130,6 +166,8 @@ struct VoiceGlowBand: View {
     let frame: VoiceGlowFrame
     let config: VoiceGlowConfig
     let size: CGSize
+    /// The canvas is already this fraction of the screen. Point lengths from the driver are multiplied by it.
+    var raster: Double = 1
 
     private static let samples = 56
 
@@ -147,18 +185,18 @@ struct VoiceGlowBand: View {
     private func points(cw: Double, ch: Double) -> [CGPoint] {
         let g = config.g
         let f = frame
-        let centre = cw / 2 + f.cx * f.w
-        let half = VoiceGlowStyle.ceilingHalfWidth * g.rangeWidth * f.w * f.maskWidth
+        let centre = cw / 2 + f.cx * f.w * raster
+        let half = VoiceGlowStyle.ceilingHalfWidth * g.rangeWidth * f.w * f.maskWidth * raster
         let apexCap = ch * 0.82 * min(1, g.scale)
-        let apex = min(apexCap, (VoiceGlowStyle.ceilingHeight * g.rangeHeight * f.h + f.lift) * g.bandPosition)
-        let base = ch - g.bandOffset
+        let apex = min(apexCap, (VoiceGlowStyle.ceilingHeight * g.rangeHeight * f.h + f.lift) * g.bandPosition * raster)
+        let base = ch - g.bandOffset * raster
         let tailT = min(1, f.morph * 4)
         let tail = g.bandTail * (1 - tailT * tailT * (3 - 2 * tailT))
         let withTail = tail > 0.001
-        let over = withTail ? g.bandTailOverflow : 0
+        let over = withTail ? g.bandTailOverflow * raster : 0
         let x0 = withTail ? -over : centre - half
         let x1 = withTail ? cw + over : centre + half
-        let radius = VoiceGlowEngine.paintedRadius(config.cornerRadius, cw, ch)
+        let radius = VoiceGlowEngine.paintedRadius(config.cornerRadius * raster, cw, ch)
         return (0...Self.samples).map { i in
             let x = x0 + (x1 - x0) * Double(i) / Double(Self.samples)
             let t = max(-1, min(1, (x - centre) / max(1, half)))
@@ -206,11 +244,11 @@ struct VoiceGlowBand: View {
         }
         let bw = g.bandWidth * (1 + 0.35 * f.level)
         let split = g.bandAberration * (0.35 + 0.65 * f.level)
-        let dy = (4 + 12 * split) * g.scale
-        let dx = 4 * split * g.scale
+        let dy = (4 + 12 * split) * g.scale * raster
+        let dx = 4 * split * g.scale * raster
         let base = (config.dark ? 0.42 : 0.4) * alpha
-        let thickness = 14 * bw
-        let blur = 3.5 * g.bandWidth / 2
+        let thickness = 14 * bw * raster
+        let blur = 3.5 * g.bandWidth / 2 * raster
         let fadeStop = g.bandTail > 0 ? 0.015 : 0.18
 
         func path(_ ox: Double, _ oy: Double) -> Path {
@@ -255,7 +293,7 @@ struct VoiceGlowBand: View {
                 let p = path(ox, oy)
                 for (wm, am) in ramp {
                     layer.stroke(p, with: shading(col, base * a * am),
-                                 style: StrokeStyle(lineWidth: max(0.6, thickness * wm), lineCap: .round, lineJoin: .round))
+                                 style: StrokeStyle(lineWidth: max(0.6 * raster, thickness * wm), lineCap: .round, lineJoin: .round))
                 }
             }
         }
@@ -278,21 +316,21 @@ struct VoiceGlowBand: View {
         let opacity = f.presence * min(1, f.glow * min(1, coreLight) * (1.6 + 1.4 * boost))
         guard opacity > 0.005 else { return }
 
-        let cx = Double(size.width) / 2 + f.cx * f.w
-        let cy = ch + f.cy
-        let rx = 120 * g.coreLightWidth * grow * g.scale * f.w
-        let ry = 70 * g.coreLightHeight * grow * g.scale * f.h + f.lift
+        let cx = Double(size.width) / 2 + f.cx * f.w * raster
+        let cy = ch + f.cy * raster
+        let rx = 120 * g.coreLightWidth * grow * g.scale * f.w * raster
+        let ry = (70 * g.coreLightHeight * grow * g.scale * f.h + f.lift) * raster
         guard rx > 0, ry > 0 else { return }
 
         var below = Path()
-        below.move(to: CGPoint(x: first.x, y: ch + 40))
+        below.move(to: CGPoint(x: first.x, y: ch + 40 * raster))
         for pt in pts { below.addLine(to: pt) }
-        below.addLine(to: CGPoint(x: last.x, y: ch + 40))
+        below.addLine(to: CGPoint(x: last.x, y: ch + 40 * raster))
         below.closeSubpath()
 
         ctx.drawLayer { layer in
             layer.opacity = opacity
-            layer.addFilter(.blur(radius: max(0.5, 8 * g.glowSize)))
+            layer.addFilter(.blur(radius: max(0.5, 8 * g.glowSize) * raster))
             layer.clip(to: below)
             layer.translateBy(x: cx, y: cy)
             layer.scaleBy(x: 1, y: ry / rx)

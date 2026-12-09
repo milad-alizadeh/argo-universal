@@ -1,9 +1,12 @@
 import ExpoModulesCore
+#if canImport(ScreenCaptureKit)
 import ScreenCaptureKit
+#endif
 
 /*
  * A Screen share from the iPhone (ADR-0064, proposed): iOS 27 and later only, through ScreenCaptureKit and the
- * system's own picker. Below 27 it reports itself unavailable, and the App offers no share.
+ * system's own picker. Below 27, and on a simulator whose SDK has no ScreenCaptureKit, it reports itself
+ * unavailable, and the App offers no share.
  */
 public final class ArgoScreenShareModule: Module {
   private var share: AnyObject?
@@ -15,12 +18,15 @@ public final class ArgoScreenShareModule: Module {
 
     // Whether this iOS has the picker at all. Whether the device allows a recording is asked on main, when the person starts one.
     Function("isAvailable") { () -> Bool in
+      #if canImport(ScreenCaptureKit)
       if #available(iOS 27.0, *) { return true }
+      #endif
 
       return false
     }
 
     AsyncFunction("start") { (promise: Promise) in
+      #if canImport(ScreenCaptureKit)
       guard #available(iOS 27.0, *) else {
         promise.resolve(false)
 
@@ -63,12 +69,19 @@ public final class ArgoScreenShareModule: Module {
         case .failed(let detail): promise.reject("E_SCREEN_SHARE_FAILED", detail)
         }
       }
+      #else
+      promise.resolve(false)
+      #endif
     }.runOnQueue(.main)
 
     AsyncFunction("frame") { () -> String? in
+      #if canImport(ScreenCaptureKit)
       guard #available(iOS 27.0, *) else { return nil }
 
       return (self.share as? ScreenShare)?.frame()
+      #else
+      return nil
+      #endif
     }
 
     // A synchronous Function runs on the JavaScript thread, so the share's state is touched on main.
@@ -82,7 +95,9 @@ public final class ArgoScreenShareModule: Module {
   }
 
   private func stopShare() {
+    #if canImport(ScreenCaptureKit)
     if #available(iOS 27.0, *) { (share as? ScreenShare)?.stop() }
+    #endif
 
     share = nil
   }

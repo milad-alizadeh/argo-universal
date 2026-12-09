@@ -9,7 +9,13 @@ Pod::Spec.new do |s|
   s.source = { git: '' }
   s.static_framework = true
   s.swift_version = '5.9'
-  s.weak_frameworks = 'ScreenCaptureKit'
+  # The simulator SDK has no ScreenCaptureKit. A weak link still fails that link.
+  # A conditional OTHER_LDFLAGS replaces the whole list, so the device flag
+  # lives in its own setting and the shared list only mentions that setting.
+  s.user_target_xcconfig = {
+    'OTHER_LDFLAGS' => '$(ARGO_SCREEN_CAPTURE_WEAK)',
+    'ARGO_SCREEN_CAPTURE_WEAK[sdk=iphoneos*]' => '-weak_framework ScreenCaptureKit'
+  }
 
   s.dependency 'ExpoModulesCore'
   s.source_files = '**/*.swift'
