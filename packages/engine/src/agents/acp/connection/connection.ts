@@ -45,6 +45,7 @@ import { supportsSteering } from './steering';
 import { SubagentRoutes } from './subagent-routing';
 import { routeTerminalRequests } from './terminal-requests';
 import {
+  takesPromptInstructions,
   takesSessionRules,
   vendorInitialization,
 } from './vendor-initialization';
@@ -571,6 +572,10 @@ export class AcpConnection {
   // An Agent that takes no ACP system prompt but appends `_meta.rules` from session/new to its own.
   public takesSessionRules(): boolean {
     return takesSessionRules(this.requireReady().launch);
+  }
+  // An Agent that takes the Argo instructions only as one more block of the first prompt.
+  public takesPromptInstructions(): boolean {
+    return takesPromptInstructions(this.requireReady().launch);
   }
   private supportsResume(): boolean {
     return !!sessionCapabilities(this.requireReady().initialization)?.resume;

@@ -4,6 +4,7 @@ import type {
   InitializeResponse,
   NewSessionRequest,
   NewSessionResponse,
+  PromptRequest,
   ResumeSessionRequest,
   ResumeSessionResponse,
   SessionId,
@@ -54,10 +55,18 @@ export type AcpSessionLease = {
   response: NewSessionResponse | ResumeSessionResponse;
   // A private connection's answer to whether its Agent loaded Argo's tools; a shared one gives none.
   argoTools?: () => ArgoToolsState;
+  // The Argo instructions for an Agent that takes them only in a Prompt, until it accepts one.
+  promptInstructions?: PromptInstructions;
   close: () => Promise<void>;
   // Rethrows a request's failure once a connection closure behind it has reached the Session.
   rejectRequest: (cause: unknown) => Promise<never>;
   readonly released: Promise<void>;
+};
+
+// Adds the Argo instructions to each Prompt until the Agent has accepted one that carried them.
+export type PromptInstructions = {
+  add: (prompt: PromptRequest) => PromptRequest;
+  accepted: () => void;
 };
 
 // What one connection opens; the resources add which kind of connection it runs on.

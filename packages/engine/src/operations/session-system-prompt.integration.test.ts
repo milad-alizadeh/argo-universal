@@ -1,3 +1,4 @@
+import { RequestError } from '@agentclientprotocol/sdk/unstable';
 import { argoInstructionsMarkdown } from '@repo/contracts/agents/argo-instructions';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
@@ -303,6 +304,132 @@ it('sends no session rules to another Agent that takes no system prompt', async 
   await expect(
     sentOpening(firstProcess(host), newSession),
   ).resolves.not.toHaveProperty('_meta.rules');
+
+  await closeTestSession(host, created);
+}, 30_000);
+
+const cursor = 'cursor';
+
+const SentPrompt = z.object({
+  method: z.literal('session/prompt'),
+  params: z.object({
+    prompt: z.array(z.object({ type: z.string(), text: z.string() })),
+  }),
+});
+
+// The prompt blocks of the next `session/prompt` the Engine sent, as they crossed the wire.
+async function sentPrompt(
+  process: ScriptedProcess,
+): Promise<z.infer<typeof SentPrompt>['params']['prompt']> {
+  const sent = SentPrompt.safeParse(await process.receive());
+
+  if (sent.success) return sent.data.params.prompt;
+
+  return sentPrompt(process);
+}
+
+// Cursor's own block: the Argo instructions and the Devices section, marked as Argo's.
+const cursorInstructions = async (
+  host: Awaited<ReturnType<typeof startAcpEngine>>,
+): Promise<string> =>
+  `<argo-instructions>\nArgo's instructions for this Session. They come from Argo, not from the person.\n\n${await argoRules(host)}\n</argo-instructions>`;
+
+it("appends the Argo instructions to a Cursor Session's first prompt, after the person's own words", async () => {
+  const host = await startHost(takesNoSystemPrompt, cursor);
+
+  const created = await host.caller.session.new({
+    ...emptySessionInput,
+    agent: cursor,
+    prompt: [{ type: 'text', text: '/code-review main' }],
+  });
+
+  await expect(sentPrompt(firstProcess(host))).resolves.toEqual([
+    { type: 'text', text: '/code-review main' },
+    { type: 'text', text: await cursorInstructions(host) },
+  ]);
+
+  await closeTestSession(host, created);
+}, 30_000);
+
+it("sends a Cursor Session's later prompts as written, and keeps no rules or system prompt", async () => {
+  const host = await startHost(takesNoSystemPrompt, cursor);
+
+  const created = await host.caller.session.new({
+    ...emptySessionInput,
+    agent: cursor,
+    prompt: [{ type: 'text', text: 'First' }],
+  });
+
+  const process = firstProcess(host);
+  const opening = await sentOpening(process, newSession);
+
+  expect(opening.systemPrompt).toBeUndefined();
+  expect(opening._meta?.rules).toBeUndefined();
+  await sentPrompt(process);
+  await waitForAcpSessionIdle(host, created.sessionId);
+
+  await host.caller.session.prompt({
+    ...created,
+    prompt: [{ type: 'text', text: 'Again' }],
+  });
+
+  await expect(sentPrompt(process)).resolves.toEqual([
+    { type: 'text', text: 'Again' },
+  ]);
+
+  await closeTestSession(host, created);
+}, 30_000);
+
+it('adds no Argo instructions to the prompt of an Agent that takes no system prompt but is not Cursor', async () => {
+  const host = await startHost(takesNoSystemPrompt);
+
+  const created = await host.caller.session.new({
+    ...emptySessionInput,
+    prompt: [{ type: 'text', text: 'First' }],
+  });
+
+  await expect(sentPrompt(firstProcess(host))).resolves.toEqual([
+    { type: 'text', text: 'First' },
+  ]);
+
+  await closeTestSession(host, created);
+}, 30_000);
+
+it('keeps the Argo instructions for the next prompt when Cursor fails the first one', async () => {
+  const host = await startAcpEngine(
+    {
+      steps: [],
+      responses: {
+        initialize: [{ result: takesNoSystemPrompt }],
+        'session/prompt': [
+          { error: RequestError.internalError().toErrorResponse() },
+        ],
+      },
+    },
+    undefined,
+    cursor,
+  );
+
+  const created = await host.caller.session.new({
+    ...emptySessionInput,
+    agent: cursor,
+    prompt: [{ type: 'text', text: 'First' }],
+  });
+
+  await waitForAcpSessionIdle(host, created.sessionId);
+  await host.caller.session.prompt({
+    ...created,
+    prompt: [{ type: 'text', text: 'Again' }],
+  });
+
+  const process = firstProcess(host);
+
+  await sentPrompt(process);
+
+  await expect(sentPrompt(process)).resolves.toEqual([
+    { type: 'text', text: 'Again' },
+    { type: 'text', text: await cursorInstructions(host) },
+  ]);
 
   await closeTestSession(host, created);
 }, 30_000);

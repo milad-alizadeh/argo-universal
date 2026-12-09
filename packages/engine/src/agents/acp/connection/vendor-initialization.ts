@@ -41,3 +41,15 @@ export function takesSessionRules(
 ): boolean {
   return launch.registryId === grokBuild;
 }
+
+/*
+ * Cursor advertises no ACP systemPrompt, reads no `_meta` rules on session/new, and never shows its model the
+ * instructions of the MCP servers a Client passes, so the Argo instructions go in the first prompt (#3173).
+ */
+const cursor = 'cursor';
+
+export function takesPromptInstructions(
+  launch: Pick<AgentLaunch, 'registryId'>,
+): boolean {
+  return launch.registryId === cursor;
+}
