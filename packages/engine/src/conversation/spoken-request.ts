@@ -67,6 +67,7 @@ export const spokenRequest = (
 ): SpokenRequest => {
   const title = spokenLine(pending.title);
   const details = described(pending, tool);
+
   const target =
     details.target && details.target.includes('\n')
       ? spokenTarget(title, details.target)

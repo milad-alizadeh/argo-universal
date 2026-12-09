@@ -98,14 +98,16 @@ function shellScriptStaysReachable(width: number): Story {
 
       const canvas =
         width < wideBreakpoint() ? within(page.getByRole('dialog')) : page;
+
       const heading = canvas.getByRole('heading', {
         name: /set -euo pipefail/,
       });
+
       const command = canvas.getByTestId('code-scroll');
-      const allow = canvas.getByRole('button', { name: 'Allow', exact: true });
+      const allow = canvas.getByRole('button', { name: 'Allow' });
+
       const reject = canvas.getByRole('button', {
         name: 'Reject',
-        exact: true,
       });
 
       await expect(heading).not.toHaveTextContent(laterCommandLine);
