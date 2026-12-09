@@ -187,6 +187,8 @@ it('says what each Watch pass cost: the replies that spent a rate limit and the 
  */
 it('counts a pass as work in flight until its next tick is scheduled', async () => {
   const clock = steppedClock();
+  // Longer than the budget, so the budget's reminder is never taken for the next tick.
+  const intervalMs = 120_000;
   const finishes: (() => void)[] = [];
   let inFlight = 0;
   let loads = 0;
@@ -200,7 +202,7 @@ it('counts a pass as work in flight until its next tick is scheduled', async () 
     clock: {
       ...clock,
       schedule: (run, ms) => {
-        if (ms === 120_000) ticks += 1;
+        if (ms === intervalMs) ticks += 1;
 
         return clock.schedule(run, ms);
       },
@@ -233,7 +235,7 @@ it('counts a pass as work in flight until its next tick is scheduled', async () 
 
   const entry: BackgroundEntry = {
     pluginId: 'github',
-    declaration: { path: '/', interval: 120_000 },
+    declaration: { path: '/', interval: intervalMs },
     activate: () => Promise.resolve(),
   };
 
@@ -246,7 +248,7 @@ it('counts a pass as work in flight until its next tick is scheduled', async () 
   expect(inFlight).toBe(0);
   expect(ticksAtEnd).toBe(1);
 
-  clock.advance(120_000);
+  clock.advance(intervalMs);
   await tick();
   expect(loads).toBe(2);
   expect(inFlight).toBe(1);

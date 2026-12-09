@@ -66,6 +66,9 @@ const watchIntervalMs = 60_000;
  */
 const stepMs = 10_000;
 
+// A Watch's next tick is at most one interval away; twice that leaves room for a pass that ends late.
+const watchWindowMs = 2 * watchIntervalMs;
+
 // Argo's Watch clock ticks once, and the run it starts has finished.
 export async function watch(run: Journey): Promise<void> {
   await run.test.settled();
@@ -74,7 +77,7 @@ export async function watch(run: Journey): Promise<void> {
 
   const ended = await run.test.clock.until(
     async () => (await completed(run)) > before,
-    { stepMs, steps: (2 * watchIntervalMs) / stepMs },
+    { stepMs, steps: watchWindowMs / stepMs },
   );
 
   expect(ended).toBe(true);
