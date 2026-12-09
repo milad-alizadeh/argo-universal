@@ -43,6 +43,7 @@ Opening the Simulator starts or reuses the Run when one configured app is availa
 If more than one app is available, the Simulator opens and the person can use the device or Play an app from Runs.
 If discovery finds only scripts or app folders, opening the Simulator does not save a Run Configuration.
 The Simulator has no app chooser.
+With no app found, as for a native Swift app, the Simulator is still offered when the Checkout has an Xcode project, workspace or Swift package, or holds a device: it opens the device for the Agent to build and install on, and only Play needs an app.
 
 ## Proposed amendment: Live touch (2026-12-08, pending Milad's approval)
 

@@ -194,6 +194,9 @@ catalogs:
     '@electron/fuses':
       specifier: 2.1.3
       version: 2.1.3
+    '@expo/config':
+      specifier: ~58.0.13
+      version: 58.0.13
     '@expo/fingerprint':
       specifier: 0.22.0
       version: 0.22.0
@@ -1652,6 +1655,9 @@ importers:
       '@agentclientprotocol/sdk':
         specifier: 'catalog:'
         version: 2.12.1(zod@4.6.5)
+      '@expo/config':
+        specifier: 'catalog:'
+        version: 58.0.13(supports-color@8.1.1)(typescript@7.0.2)
       '@expo/fingerprint':
         specifier: 'catalog:'
         version: 0.22.0(supports-color@8.1.1)

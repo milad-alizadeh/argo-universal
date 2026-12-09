@@ -69,6 +69,16 @@ export function appRunsOf(
   return runs && runs.length > 1 ? runs : undefined;
 }
 
+// The Run whose Play opens the app: the target last played, else the Run that starts Metro.
+export const appRunOf = (
+  app: CheckoutApp | undefined,
+  candidateId: string | null,
+): string | null =>
+  app?.targets?.find(({ target }) => target.id === candidateId)?.target.run
+    .name ??
+  app?.metro?.runName ??
+  null;
+
 const ownerKey = (device: string, bundleId: string): string =>
   JSON.stringify([device, bundleId]);
 

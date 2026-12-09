@@ -169,11 +169,15 @@ const readApp = (kind: string): ReturnType<typeof readRunConfigurations> =>
     }),
   );
 
-it('reads an app block for Expo or bare React Native, and refuses any other toolchain', () => {
+it('reads an app block for Expo, bare React Native, or Flutter', () => {
   expect(readApp('react-native')).toMatchObject({
     ok: true,
     configurations: [{ app: { kind: 'react-native', platform: 'ios' } }],
   });
   expect(readApp('expo').ok).toBe(true);
-  expect(readApp('flutter').ok).toBe(false);
+  expect(readApp('flutter')).toMatchObject({
+    ok: true,
+    configurations: [{ app: { kind: 'flutter', platform: 'ios' } }],
+  });
+  expect(readApp('capacitor').ok).toBe(false);
 });

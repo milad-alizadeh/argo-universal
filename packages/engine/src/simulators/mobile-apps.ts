@@ -1,10 +1,15 @@
-import { readdir, readFile, realpath } from 'node:fs/promises';
-import { basename, join, sep } from 'node:path';
+import { access, readdir, readFile, realpath } from 'node:fs/promises';
+import { basename, join, resolve, sep } from 'node:path';
 import { z } from 'zod';
+import { expoAppIdentity } from './expo-app-identity';
+import { flutterAppIn } from './flutter-app';
 import { bundleIdFromProject, bundleIdPattern } from './ios-bundle-id';
+import { runAppFolders } from './run-app-folders';
 import { appFolders } from './workspace-folders';
 
 export const reactNative = 'react-native';
+
+export const flutter = 'flutter';
 
 const bundleId = z.string().regex(bundleIdPattern);
 
@@ -26,7 +31,7 @@ const Manifest = z.object({
 });
 
 export interface MobileApp {
-  kind: 'expo' | typeof reactNative;
+  kind: 'expo' | typeof reactNative | typeof flutter;
   folder: string;
   bundleId: string;
   slug: string;
@@ -50,17 +55,50 @@ async function readJson<Schema extends z.ZodType>(
   }
 }
 
-async function expoAppIn(folder: string): Promise<MobileApp | undefined> {
-  const app = await readJson(join(folder, 'app.json'), AppJson);
+const exists = async (path: string): Promise<boolean> =>
+  access(path).then(
+    () => true,
+    () => false,
+  );
 
-  if (!app) return undefined;
+const expoConfigMarkers = [
+  'app.config.ts',
+  'app.config.js',
+  'app.config.mjs',
+  'app.json',
+] as const;
+
+const hasExpoAppConfig = async (folder: string): Promise<boolean> =>
+  (
+    await Promise.all(
+      expoConfigMarkers.map((name) => exists(join(folder, name))),
+    )
+  ).some(Boolean);
+
+async function expoAppIn(folder: string): Promise<MobileApp | undefined> {
+  const fromJson = await readJson(join(folder, 'app.json'), AppJson);
+  const hasMarkers = (await hasExpoAppConfig(folder)) || fromJson !== undefined;
+
+  if (!hasMarkers) return undefined;
+
   const manifest = await readJson(join(folder, 'package.json'), Manifest);
+
+  const identity =
+    expoAppIdentity(folder) ??
+    (fromJson
+      ? {
+          bundleId: fromJson.expo.ios.bundleIdentifier,
+          slug: fromJson.expo.slug ?? basename(folder),
+        }
+      : undefined);
+
+  if (!identity) return undefined;
 
   return {
     kind: 'expo',
     folder,
-    bundleId: app.expo.ios.bundleIdentifier,
-    slug: app.expo.slug ?? basename(folder),
+    bundleId: identity.bundleId,
+    slug: identity.slug,
     devClient: [manifest?.dependencies, manifest?.devDependencies].some(
       (group) => group !== undefined && 'expo-dev-client' in group,
     ),
@@ -110,25 +148,34 @@ async function reactNativeAppIn(
 
 // An Expo app first, since an Expo app that has made its ios folder is still run through Expo.
 const appIn = async (folder: string): Promise<MobileApp | undefined> =>
-  (await expoAppIn(folder)) ?? reactNativeAppIn(folder);
+  (await expoAppIn(folder)) ??
+  (await flutterAppIn(folder)) ??
+  reactNativeAppIn(folder);
 
-// The apps in the folders a Checkout keeps them: its root, `apps`, and its workspaces.
+// An app folder that links out of the Checkout is not the Checkout's app.
+async function inside(
+  real: string,
+  app: MobileApp | undefined,
+): Promise<MobileApp | undefined> {
+  if (!app) return undefined;
+
+  const path = await realpath(app.folder).catch(() => '');
+
+  return path === real || path.startsWith(`${real}${sep}`) ? app : undefined;
+}
+
+// The apps in the folders a Checkout keeps them: its root, `apps`, its workspaces, and `.argo/run.json` app roots.
 export async function mobileApps(checkoutPath: string): Promise<MobileApp[]> {
-  const folders = await appFolders(checkoutPath);
+  const fromWorkspaces = await appFolders(checkoutPath);
+  const fromRuns = await runAppFolders(checkoutPath);
+  const folders = [...new Set([...fromWorkspaces, ...fromRuns])];
   const found = await Promise.all(folders.map(appIn));
   const real = await realpath(checkoutPath).catch(() => checkoutPath);
+  const contained = await Promise.all(found.map((app) => inside(real, app)));
 
-  const contained = await Promise.all(
-    found.map(async (app) => {
-      if (!app) return void 0;
-      const path = await realpath(app.folder).catch(() => '');
-
-      // An app folder that links out of the Checkout is not the Checkout's app.
-      return path === real || path.startsWith(`${real}${sep}`)
-        ? app
-        : undefined;
-    }),
+  const byFolder = new Map(
+    contained.flatMap((app) => (app ? [[resolve(app.folder), app]] : [])),
   );
 
-  return contained.filter((app): app is MobileApp => app !== undefined);
+  return [...byFolder.values()];
 }

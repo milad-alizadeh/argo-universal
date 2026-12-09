@@ -38,6 +38,7 @@ import { useWorkPanels } from './session-work-panels';
 import { useInspectorPanels } from './use-inspector-panels';
 import { usePhoneSheet } from './use-phone-sheet';
 import { useSessionWorkbench } from './use-session-workbench';
+import { useSimulatorFollow } from './use-simulator-follow';
 
 export interface OpenSessionViewProps extends SessionInspectorContent {
   header: SessionHeaderProps;
@@ -141,6 +142,8 @@ function OpenSessionView(session: HeadedSession): React.JSX.Element {
   const phone = usePhoneSheet(
     useInspectorPanels(content, opened.inspectorPanels),
   );
+
+  useSimulatorFollow(opened.simulator?.status.phase, phone.panels);
 
   const linked = useTerminalLink(opened, phone.panels);
   const props = { ...opened, ...linked };

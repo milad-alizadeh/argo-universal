@@ -33,8 +33,10 @@ const Ready = z.union([
 // What a Run that serves a mobile app says about the app it opens in a Simulator.
 const RunApp = z.strictObject({
   kind: z
-    .enum(['expo', 'react-native'])
-    .describe('The toolchain that builds the app: Expo or bare React Native.'),
+    .enum(['expo', 'react-native', 'flutter'])
+    .describe(
+      'The toolchain that builds the app: Expo, bare React Native, or Flutter.',
+    ),
   platform: z
     .literal('ios')
     .default('ios')

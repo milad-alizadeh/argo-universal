@@ -10,7 +10,8 @@ import type { RunCheckout } from '../runs';
 import { openDevelopmentBuild, type BuildSurface } from './development-build';
 import { chooseShownDevice } from './device-choice';
 import { listDevices } from './device-use';
-import { appRunsOf, DeviceOwners } from './play-choice';
+import { hasIosProject } from './ios-project';
+import { appRunOf, appRunsOf, DeviceOwners } from './play-choice';
 import { SimulatorLeases } from './simulator-leases';
 import { keepSimulatorLinked, stopWatchingLink } from './simulator-link';
 import type {
@@ -31,6 +32,7 @@ import {
   type PlayRequest,
   refusal,
   sendInput,
+  shownPhase,
   startingAt,
   takenDevice,
   type Swipe,
@@ -52,6 +54,7 @@ export class Simulators {
     this.leases = new SimulatorLeases(input, this.checkouts, {
       moveOn: (state): number => this.moveOn(state),
       changed: (checkout): void => this.changed(checkout),
+      open: (checkout, udid): Promise<void> => this.select(checkout, { udid }),
     });
   }
 
@@ -72,19 +75,15 @@ export class Simulators {
 
     return {
       appRuns: appRunsOf(app?.targets),
-      available: app !== undefined,
+      available:
+        app !== undefined ||
+        (await this.leases.hasDevice(checkout)) ||
+        (await hasIosProject(checkout.checkoutPath)),
       devices: await listDevices(this.input, checkout),
       selected: state.selected,
       build: state.build,
-      appRun:
-        app?.targets?.find(({ target }) => target.id === state.candidateId)
-          ?.target.run.name ??
-        app?.metro?.runName ??
-        null,
-      phase:
-        state.reconnectAttempts === undefined
-          ? state.phase
-          : { kind: 'reconnecting', attempts: state.reconnectAttempts },
+      appRun: appRunOf(app, state.candidateId),
+      phase: shownPhase(state),
       streaming: state.connection !== undefined,
       control: state.control,
     };
@@ -281,7 +280,9 @@ export class Simulators {
     const state = this.stateOf(checkout);
     const app = await this.input.apps.find(checkout);
 
-    if (!app) throw refusal('No app in this Checkout can open in a Simulator.');
+    // With no app found, the device still opens for the Agent's own `xcodebuild` and `simctl`, as a native Swift app needs; only Play needs an app.
+    if (!app && request.play)
+      throw refusal('No app in this Checkout can open in a Simulator.');
 
     const device = await chooseShownDevice(this.input, checkout, {
       named: request.udid,
@@ -296,9 +297,9 @@ export class Simulators {
         state.connection !== undefined,
     );
 
-    Object.assign(state, { selected: device, build: app.build });
+    Object.assign(state, { selected: device, build: app?.build ?? null });
 
-    if (this.input.play && app.targets)
+    if (this.input.play && app?.targets)
       return openDevelopmentBuild(this.surface, {
         checkout,
         state,
@@ -306,7 +307,7 @@ export class Simulators {
         request: { ...request, device, generation },
       });
 
-    if (app.metro && !app.metro.ready)
+    if (app?.metro && !app.metro.ready)
       return this.show(checkout, state, {
         kind: 'metro-stopped',
         runName: app.metro.runName,
@@ -315,7 +316,7 @@ export class Simulators {
     return this.start(checkout, state, {
       device,
       generation,
-      runName: app.metro?.runName ?? null,
+      runName: app?.metro?.runName ?? null,
       open: (progress) => startApp(this.input, { device, app }, progress),
     });
   }
