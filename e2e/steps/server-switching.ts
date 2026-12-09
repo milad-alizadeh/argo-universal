@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect } from '../fixtures';
 import { openInTab } from './desktop-pairing';
 import { When, Then } from './fixtures';
@@ -24,4 +25,20 @@ Then('at most {int} Feeds are mounted', async ({ page }, most: number) => {
   await expect
     .poll(() => page.getByTestId('feed-scroll').count())
     .toBeLessThanOrEqual(most);
+});
+
+// Drawn as a person sees it: a page kept laid out for Back is see-through or hidden, and draws no Feed.
+const drawnFeeds = (page: Page): Promise<number> =>
+  page.getByTestId('feed-scroll').evaluateAll(
+    (feeds) =>
+      feeds.filter((feed) =>
+        feed.checkVisibility({
+          opacityProperty: true,
+          visibilityProperty: true,
+        }),
+      ).length,
+  );
+
+Then('only the shown Session draws its Feed', async ({ page }) => {
+  await expect.poll(() => drawnFeeds(page)).toBe(1);
 });

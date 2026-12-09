@@ -55,9 +55,11 @@ Feature: Desktop pairing
     And no Session failed to open and nothing was thrown
     When I open the Session "Plan the release" in This computer's tab
     Then the Feed shows "Plan the release" instead of "Check the Mac mini"
+    And only the shown Session draws its Feed
     And no Session failed to open and nothing was thrown
     When I open the Session "Check the Mac mini" in the second Server's tab
     Then the Feed shows "Check the Mac mini" instead of "Plan the release"
+    And only the shown Session draws its Feed
     And no Session failed to open and nothing was thrown
     And the App has handled each navigation action
 
