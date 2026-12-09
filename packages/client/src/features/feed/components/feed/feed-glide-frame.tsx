@@ -5,7 +5,7 @@ import {
 import { easingCurve } from '@repo/kit/motion';
 import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
 import type * as React from 'react';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { ViewInstance } from 'react-native';
 import Animated, {
   type AnimatedRef,
@@ -127,9 +127,18 @@ function useGlide({
     [height, may, offset, view, scroll, writing],
   );
 
+  // The answer and a transcript can both be written. The first to stop must not clear the other.
+  const writers = useRef(0);
+
   const onWriting = useCallback(
-    (isWriting: boolean) =>
-      scheduleOnUI(startReading, { view, height, writing }, isWriting),
+    (isWriting: boolean) => {
+      writers.current = Math.max(0, writers.current + (isWriting ? 1 : -1));
+      scheduleOnUI(
+        startReading,
+        { view, height, writing },
+        writers.current > 0,
+      );
+    },
     [height, view, writing],
   );
 

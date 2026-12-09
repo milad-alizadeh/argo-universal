@@ -150,13 +150,8 @@ interface Reader {
   glides: () => number;
 }
 
-// The Feed open at its end with the answer's first paragraph drawn, and a count of the glides from here on.
-async function openAtEnd(canvas: Canvas, root: HTMLElement): Promise<Reader> {
-  await settleLayout('wide');
-  const scroll = await canvas.findByTestId(feedScrollId);
-  await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true), settleWait);
-  await waitFor(() => expect(stream.send).not.toBeNull(), settleWait);
-  await canvas.findByText(wholeText(paragraph(0)));
+// Glides of the Feed's frame from this moment, once the reader is at the end.
+function countGlides(root: HTMLElement, scroll: HTMLElement): Reader {
   const frame = root.querySelector('.feed-scrollbar');
   animate?.mockClear();
 
@@ -165,6 +160,17 @@ async function openAtEnd(canvas: Canvas, root: HTMLElement): Promise<Reader> {
     glides: () =>
       animate?.mock.contexts.filter((element) => element === frame).length ?? 0,
   };
+}
+
+// The Feed open at its end with the answer's first paragraph drawn, and a count of the glides from here on.
+async function openAtEnd(canvas: Canvas, root: HTMLElement): Promise<Reader> {
+  await settleLayout('wide');
+  const scroll = await canvas.findByTestId(feedScrollId);
+  await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true), settleWait);
+  await waitFor(() => expect(stream.send).not.toBeNull(), settleWait);
+  await canvas.findByText(wholeText(paragraph(0)));
+
+  return countGlides(root, scroll);
 }
 
 async function sendChunk(canvas: Canvas, chunk: number): Promise<void> {
@@ -317,6 +323,70 @@ export const AnAnswerTheVoiceReadsOutGlides: Story = {
 
     await sendChunk(canvas, 1);
     await glided(reader, 1);
+  },
+};
+
+// A line that fits the bubble, then a second paragraph, so the row being said grows taller.
+const saidStart = 'Can you check whether the release build passed on iOS?';
+
+const saidNext = 'And whether the web build passed before the tag.';
+
+const saidMore = `${saidStart}\n\n${saidNext}`;
+
+interface SpeechGrowth {
+  grow: (() => void) | null;
+}
+
+const growingSpeech: SpeechGrowth = { grow: null };
+
+// The person's words on a call, drawn at the end of the long Feed and then given another line.
+function GrowingSpeech(): React.JSX.Element {
+  const [text, setText] = useState(saidStart);
+  useEffect(() => {
+    growingSpeech.grow = (): void => setText(saidMore);
+
+    return (): void => {
+      growingSpeech.grow = null;
+    };
+  }, []);
+
+  return (
+    <Feed
+      {...feedArgs}
+      sessionId={sessionId}
+      items={toFeedView(longTail, longSnapshot).items}
+      partials={[
+        {
+          speaker: 'person',
+          id: 'said-1',
+          rowId: 'call:person:said-1',
+          text,
+        },
+      ]}
+    />
+  );
+}
+
+// Words still being said grow the Feed's end the way an answer's lines do, and that growth glides.
+export const WordsBeingSaidGlideAsTheyWrap: Story = {
+  render: () => <GrowingSpeech />,
+  play: async ({ canvas, canvasElement }) => {
+    await settleLayout('wide');
+    const scroll = await canvas.findByTestId(feedScrollId);
+    await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true), settleWait);
+    await canvas.findByText(wholeText(saidStart));
+    await waitFor(() => expect(growingSpeech.grow).not.toBeNull(), settleWait);
+    await afterTwoFrames();
+    const reader = countGlides(canvasElement, scroll);
+    const before = scroll.scrollTop;
+
+    growingSpeech.grow?.();
+    await canvas.findByText(wholeText(saidNext), undefined, settleWait);
+    await waitFor(
+      () => expect(scroll.scrollTop).toBeGreaterThan(before),
+      settleWait,
+    );
+    await waitFor(() => expect(reader.glides()).toBeGreaterThan(0), settleWait);
   },
 };
 
