@@ -266,7 +266,6 @@ export { type TurnSignInRecord, useTurnSignIn } from './hooks/use-turn-sign-in';
 export {
   ArchivedBanner,
   archivedBannerText,
-  restoringCheckoutText,
 } from './components/archive-session/archived-banner';
 
 export {

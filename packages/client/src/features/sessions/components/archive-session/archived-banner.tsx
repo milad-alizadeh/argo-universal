@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 
 export const archivedBannerText = 'Archived · read-only';
 
-export const restoringCheckoutText = 'Restoring Checkout…';
+const restoringCheckoutText = 'Restoring Checkout…';
 
 export interface ArchivedBannerProps {
   restoring?: boolean;
