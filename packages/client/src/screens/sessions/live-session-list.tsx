@@ -33,6 +33,7 @@ import {
 } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
 import { useServerScope } from '#lib/product/server-scope';
+import { conversationPartOff } from '../../lib/conversation-isolate';
 import type { ServerSessions } from './server-sessions';
 import { ServerSessionsSource } from './server-sessions-source';
 import {
@@ -115,12 +116,16 @@ function useRowCall(
     if (!call) return null;
 
     const { band, sessionId, startedAt } = call;
+    // The row's waveform and its ticking duration. Off, the row still marks the call, and neither runs.
+    const rowOff = conversationPartOff('row');
 
     return {
       sessionId: serverListKey(serverId, sessionId),
-      startedAt,
+      startedAt: rowOff ? null : startedAt,
       muted: band.call.microphoneMuted,
-      indicator: <MiniConversationBand {...band} motion={motion} />,
+      indicator: rowOff ? undefined : (
+        <MiniConversationBand {...band} motion={motion} />
+      ),
     };
   }, [call, serverId, motion]);
 }

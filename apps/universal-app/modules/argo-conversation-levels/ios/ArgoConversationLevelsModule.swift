@@ -65,12 +65,20 @@ public final class ArgoConversationLevelsModule: Module {
       os_signpost(.event, log: benchmarkLog, name: "ArgoVoiceGlowMount")
     }
 
+    // The local measurement list, empty on a normal launch. JavaScript reads it once and the file records it.
+    Function("isolation") {
+      ConversationIsolate.publish()
+      return ConversationIsolate.argument
+    }
+
     // `peerConnectionId` is the id react-native-webrtc keeps the connection under.
     Function("start") { (peerConnectionId: Int, microphoneMuted: Bool) in
+      if ConversationIsolate.disables("levels") { return }
       try self.start(peerConnectionId, microphoneMuted: microphoneMuted)
     }
 
     Function("startWithBands") { (peerConnectionId: Int, microphoneMuted: Bool, onLevels: Worklet) in
+      if ConversationIsolate.disables("levels") { return }
       guard let runtime = self.appContext?._uiRuntime as? WorkletRuntime else {
         throw UIRuntimeMissingException()
       }

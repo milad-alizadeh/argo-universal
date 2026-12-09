@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { conversationPartOff } from '../conversation-isolate';
 import { InFrameBackdrop } from './frame-backdrop';
 import { useKeyboardClearance } from './screen/screen';
 import type { SessionLayoutProps } from './session-layout';
@@ -24,6 +25,8 @@ export function SessionGlow({
   conversation,
   cover,
 }: SessionGlowProps): React.JSX.Element {
+  if (conversationPartOff('glow')) return <View pointerEvents="none" />;
+
   return (
     <InFrameBackdrop
       conversation={{
@@ -98,6 +101,7 @@ export function PhoneSessionGlow({
 }: SessionGlowProps & {
   keyboardInset?: number;
 }): React.JSX.Element {
+  const glowOff = conversationPartOff('glow');
   const clearance = useKeyboardClearance(keyboardInset);
   const { reach, attach, measure } = useScreenReach();
   const { bottom: safeBottom } = useSafeAreaInsets();
@@ -108,6 +112,8 @@ export function PhoneSessionGlow({
       ? -Math.max(reach.bottom, clearance.get() + (keyboardInset ?? 0))
       : -Math.min(reach.bottom, safeBottom),
   }));
+
+  if (glowOff) return <View pointerEvents="none" />;
 
   return (
     <>
