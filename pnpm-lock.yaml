@@ -496,7 +496,7 @@ catalogs:
       version: 58.0.10
     expo-keep-awake:
       specifier: ~58.0.3
-      version: 58.0.3
+      version: 58.0.4
     expo-linking:
       specifier: ~58.0.17
       version: 58.0.17
@@ -1403,6 +1403,9 @@ importers:
       expo:
         specifier: 'catalog:'
         version: 58.1.0(012ec2dc7c2bd2e8eefc222e8ae7cb69)
+      expo-asset:
+        specifier: 'catalog:'
+        version: 58.0.21(expo@58.1.0)(react-native@0.88.1(patch_hash=3a48b0af5f90c600232f3d46332a19761a3def27420ff487cb92273c67aeddc4)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2)
       expo-audio:
         specifier: 'catalog:'
         version: 58.0.12(expo-asset@58.0.21(expo@58.1.0)(react-native@0.88.1(patch_hash=3a48b0af5f90c600232f3d46332a19761a3def27420ff487cb92273c67aeddc4)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2))(expo@58.1.0)(react-native@0.88.1(patch_hash=3a48b0af5f90c600232f3d46332a19761a3def27420ff487cb92273c67aeddc4)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.87.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)

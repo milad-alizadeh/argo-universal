@@ -1,5 +1,6 @@
 import type {
   Microphone,
+  ConversationCue,
   ConversationEnvironment,
   VoicePeer,
   VoicePlayback,
@@ -178,6 +179,28 @@ export class FakeEnvironment implements ConversationEnvironment {
     this.playback.speaker = speaker;
 
     return this.playback;
+  }
+
+  // Every cue played, oldest first, with the speaker and volume it played at.
+  public readonly cues: {
+    cue: ConversationCue;
+    speaker: string | null;
+    volume: number;
+    // Whether the microphone was sending sound as the cue started.
+    microphoneOpen: boolean;
+  }[] = [];
+
+  public playCue(
+    cue: ConversationCue,
+    speaker: string | null,
+    volume: number,
+  ): void {
+    this.cues.push({
+      cue,
+      speaker,
+      volume,
+      microphoneOpen: !this.microphone.muted && !this.microphone.stopped,
+    });
   }
 
   // Every sample played, oldest first, and the playback of the latest.

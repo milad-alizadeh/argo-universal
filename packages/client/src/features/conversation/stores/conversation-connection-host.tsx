@@ -146,7 +146,7 @@ export function ConversationConnectionHost({
     onIdle,
   });
 
-  useConnectedHaptic(owned, haptic);
+  useConnectedFeedback(owned, connection, haptic);
 
   return (
     <ConversationSystemControls
@@ -183,15 +183,19 @@ function useCarriedConversation({
   return call?.conversationId === answered && !failed ? call : null;
 }
 
-// The call this App carries is felt once as it connects, when the person can start talking without looking.
-function useConnectedHaptic(
+// The call this App carries is felt and heard once as it connects, when the person can start talking without looking.
+function useConnectedFeedback(
   owned: Conversation | null,
+  connection: ConversationConnection,
   haptic: (moment: ConversationMoment) => void,
 ): void {
   const connected =
     owned?.status === 'connected' ? owned.conversationId : undefined;
 
-  const feel = useEffectEvent(() => haptic('connected'));
+  const feel = useEffectEvent(() => {
+    haptic('connected');
+    connection.cueConnected();
+  });
 
   useEffect(() => {
     if (connected) feel();

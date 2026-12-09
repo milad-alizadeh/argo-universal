@@ -4,6 +4,7 @@ import type {
   VoicePeer,
   VoicePlayback,
 } from '../types/conversation-environment';
+import { playBrowserCue } from './browser-cue';
 import { BrowserMicrophone } from './browser-microphone';
 import { BrowserSamplePlayback } from './browser-sample';
 import { LevelMeter } from './level-meter';
@@ -104,6 +105,7 @@ export const browserConversationEnvironment: ConversationEnvironment = {
   createPeer: () => new BrowserPeer(),
   playVoice,
   playSample: (url, speaker) => new BrowserSamplePlayback(url, speaker),
+  playCue: playBrowserCue,
 };
 
 // Whether this page can carry a call: it has a microphone to ask for and a peer connection to make.

@@ -9,6 +9,7 @@ import {
 } from '../types/conversation-connection';
 import type {
   Microphone,
+  ConversationCue,
   ConversationEnvironment,
 } from '../types/conversation-environment';
 import { ConnectionPreview } from './connection-preview';
@@ -30,6 +31,13 @@ const percent = 100;
 // Media normally reaches the provider within two seconds of the answer. Past this, the network is blocking it.
 const voiceConnectLimitMs = 10_000;
 
+/*
+ * How long a cue that plays while the microphone is open stays loud enough to reach it, in milliseconds: past this the
+ * cue is below -50 dBFS. The microphone sends silence until then, so the provider never hears it, whatever echo
+ * cancellation the platform has. Mute and the ended cue play with the microphone already closed.
+ */
+const cueRingMs = { start: 600, unmute: 550 } as const;
+
 const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
   volume: volume / percent,
   gain: microphoneGain / percent,
@@ -46,6 +54,8 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   // The answered call's voice never reached the provider, by failure or by the limit.
   private unreached = false;
   private connected = false;
+  // The call's connected cue played, so its ended cue plays when it closes.
+  private cued = false;
   private connectLimit: ReturnType<typeof setTimeout> | undefined;
   private readonly mediaChanges = listenerSet();
   private held: HeldConversation<Stream> | undefined;
@@ -191,10 +201,30 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   public unreachedConversationId = (): string | undefined =>
     this.unreached ? this.answeredId : undefined;
 
+  // Plays once, as the call connects, with the microphone silent until the cue has rung out.
+  public cueConnected(): void {
+    const { held } = this;
+
+    if (!held || this.cued) return;
+    this.cued = true;
+    held.holdMicrophone(cueRingMs.start);
+    this.playCue('start');
+  }
+
+  private playCue(cue: ConversationCue): void {
+    this.environment.playCue?.(cue, this.devices.speaker, this.sound.volume);
+  }
+
+  // Mute closes the microphone before its cue plays; unmute opens it only once its cue has rung out.
   public setMicrophoneMuted(muted: boolean): void {
     if (!this.held) return;
+    const changed = muted !== this.store.read().microphone;
+
+    if (changed && !muted) this.held.holdMicrophone(cueRingMs.unmute);
     this.held.setMicrophoneMuted(muted);
     this.store.change({ microphone: muted });
+
+    if (changed) this.playCue(muted ? 'mute' : 'unmute');
   }
 
   public setSpeakerMuted(muted: boolean): void {
@@ -246,7 +276,8 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   }
 
   public close(): void {
-    const { held } = this;
+    const { held, cued } = this;
+    this.cued = false;
     this.offerSequence += 1;
     this.held = undefined;
     this.answeredId = undefined;
@@ -254,6 +285,8 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     this.mediaChanges.notify();
     this.store.reset();
     held?.release();
+
+    if (cued) this.playCue('ended');
   }
 }
 

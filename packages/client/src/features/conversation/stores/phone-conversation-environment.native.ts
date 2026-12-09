@@ -31,6 +31,7 @@ import {
   configureConversationAudio,
   openPhoneCapture,
 } from './phone-conversation-audio';
+import { playPhoneCue } from './phone-cue';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
 
 interface LevelsNative {
@@ -295,6 +296,8 @@ const environment: ConversationEnvironment<PhoneStream> = {
   createPeer: () => new PhonePeer(),
   playVoice: (stream) => new PhonePlayback(stream),
   playSample: () => noPlayback,
+  // The phone's own route decides the speaker, as it does for the voice.
+  playCue: (cue, _speaker, volume) => playPhoneCue(cue, volume),
   bands,
 };
 
