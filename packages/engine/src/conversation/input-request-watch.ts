@@ -1,4 +1,5 @@
 import type { PendingElicitation, PendingPermission } from '@repo/contracts';
+import { spokenElicitationContent } from '../sessions';
 import type { SpokenRequest } from './relay-words';
 import type { SessionHappening } from './session-link';
 
@@ -69,11 +70,19 @@ const permissionReports = (
   }),
 });
 
+const acceptsDefaults = (pending: PendingElicitation): boolean =>
+  spokenElicitationContent(pending.requestedSchema) !== null;
+
 const elicitationReports: Reports<PendingElicitation> = {
-  waiting: ({ requestId, message }): SessionHappening => ({
+  waiting: (pending): SessionHappening => ({
     type: 'elicitation.waiting',
+    requestId: pending.requestId,
+    message: pending.message,
+    accepts: acceptsDefaults(pending),
+  }),
+  settled: (requestId): SessionHappening => ({
+    type: 'elicitation.settled',
     requestId,
-    message,
   }),
 };
 
