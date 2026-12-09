@@ -8,6 +8,8 @@ import { useSubscription } from '@trpc/tanstack-react-query';
 import { useMemo } from 'react';
 import { useResubscribeOnReconnect, useTRPC } from '#features/connection';
 import { useServerScope } from '#lib/product/server-scope';
+import { conversationPartOff } from '../../../lib/conversation-isolate';
+import { conversationUpdateGate } from '../../../lib/conversation-isolate-parts';
 import {
   usePlacedSession,
   withPlacedConversation,
@@ -28,10 +30,18 @@ const loadingStatus: ConversationStatus = {
 function useConversationUpdate(): ConversationUpdate | undefined {
   const trpc = useTRPC();
   const cache = useQueryClient();
+  // While state is isolated, partials must not become a render. The standing is what may still land.
+
+  const gate = useMemo(
+    () => conversationUpdateGate(conversationPartOff('state')),
+    [],
+  );
 
   const options = trpc.conversation.updates.subscriptionOptions(undefined, {
     onData: (update) => {
-      cache.setQueryData(options.queryKey, update);
+      const next = gate(update);
+
+      if (next) cache.setQueryData(options.queryKey, next);
     },
   });
 

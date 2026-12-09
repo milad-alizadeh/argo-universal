@@ -14,6 +14,7 @@ import {
 } from 'react-native-webrtc';
 import { createSerializable, getUIRuntimeHolder } from 'react-native-worklets';
 import { z } from 'zod';
+import { conversationPartOff } from '../../../lib/conversation-isolate';
 import type { VoiceBands } from '../types/conversation-connection';
 import type {
   ConversationEnvironment,
@@ -168,8 +169,11 @@ class PhonePeer implements VoicePeer<PhoneStream> {
 
     const offer = await offerWithCandidates(this.connection);
 
-    // `_pcId` is the id react-native-webrtc keeps this connection under. A closed peer must not start a reading.
-    if (!this.closed) {
+    /*
+     * `_pcId` is the id react-native-webrtc keeps this connection under. A closed peer must not start a reading.
+     * Levels feed the glow and the row. With them isolated, nothing polls the peer connection.
+     */
+    if (!this.closed && !conversationPartOff('levels')) {
       bands.set(silentBands);
 
       if (levels?.startWithBands) {

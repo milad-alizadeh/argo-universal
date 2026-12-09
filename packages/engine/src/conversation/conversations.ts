@@ -21,6 +21,7 @@ import {
 } from './conversation-answer';
 import { conductOf } from './conversation-conduct';
 import { ConversationDevices } from './conversation-devices';
+import { conversationRelayGate } from './conversation-isolate';
 import { conversationOf } from './conversation-look';
 import type { ConversationSettingsStore } from './conversation-settings';
 import type { ConfirmedReadOut, ConversationEvent } from './conversation-types';
@@ -33,6 +34,23 @@ import { VoiceChoices } from './voice-choices';
 export type { ConversationsPort } from './conversations-port';
 
 type CallStart = Extract<ConversationEvent, { type: 'call.start' }>;
+
+// A quiet relay still runs the call. It only stops telling the App about words, which is what wakes the phone.
+async function* relayedUpdates(
+  changes: Changes,
+  current: () => ConversationUpdate,
+): AsyncGenerator<ConversationUpdate> {
+  const gate = conversationRelayGate();
+  const first = gate(current());
+
+  if (first) yield first;
+
+  while (await changes.next()) {
+    const next = gate(current());
+
+    if (next) yield next;
+  }
+}
 
 const retainedDiagnosticOwners = 8;
 
@@ -248,9 +266,7 @@ export class Conversations implements ConversationsPort {
     const changes = new Changes(this.actor, signal, this.choices);
 
     try {
-      yield this.current();
-
-      while (await changes.next()) yield this.current();
+      yield* relayedUpdates(changes, () => this.current());
     } finally {
       changes.stop();
     }
