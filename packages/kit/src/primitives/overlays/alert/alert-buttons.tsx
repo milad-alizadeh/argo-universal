@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { Pressable, Text, View, type ViewStyle } from 'react-native';
+import { cn } from '#kit/utils';
 import {
   alertActionPress,
   isAlertActionEnabled,
@@ -46,8 +47,8 @@ function AlertButton(props: AlertButtonProps): ReactElement {
       style={(state) => buttonStyle(kind, enabled, state)}
     >
       <Text
-        className="type-control"
-        style={{ color: labelColor(kind, enabled), opacity: enabled ? 1 : 0.4 }}
+        className={cn('type-control', !enabled && 'opacity-40')}
+        style={{ color: labelColor(kind, enabled) }}
       >
         {props.action.label}
       </Text>
