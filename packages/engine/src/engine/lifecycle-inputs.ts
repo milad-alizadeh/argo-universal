@@ -8,7 +8,8 @@ import {
 } from '../agents';
 import { blobsFolderIn } from '../blob';
 import {
-  defaultConversationProvider,
+  defaultConversationProviders,
+  providersOf,
   sessionBriefing,
   type ConversationInput,
 } from '../conversation';
@@ -121,15 +122,15 @@ const sessionPolicies = (
   archiveUndoMs: context.archiveUndoMs,
 });
 
-// A Conversation provider the Engine was given, null included, or the default one.
-const conversationProviderOf = (
+// The Conversation provider the Engine was given, null for none, or the default ones.
+const givenOrDefaultProviders = (
   given: EngineContext['conversationProvider'],
-): ConversationInput['provider'] =>
+): ConversationInput['providers'] =>
   given === undefined
-    ? defaultConversationProvider(process.env, undefined, (): void =>
+    ? defaultConversationProviders(process.env, undefined, (): void =>
         sendEngineMessage({ type: 'missed-voice-pong' }),
       )
-    : given;
+    : providersOf(given);
 
 const conversationLogOf =
   (home: string) =>
@@ -154,7 +155,7 @@ export const conversationInput = ({
   context,
   self,
 }: ConversationInputArgs): ConversationInput => ({
-  provider: conversationProviderOf(context.conversationProvider),
+  providers: givenOrDefaultProviders(context.conversationProvider),
   briefing: sessionBriefing({
     database: openDatabaseOf(context),
     findFeed: (sessionId) =>

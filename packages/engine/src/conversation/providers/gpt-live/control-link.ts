@@ -1,5 +1,5 @@
 import { WebSocket } from 'ws';
-import type { ConversationProviderEvent, VoiceReplay } from '../provider';
+import type { ConversationProviderEvent, VoiceReplay } from '../../provider';
 import { CallGone } from './gpt-live-requests';
 import { textOfFrame } from './link-events';
 import { keepAlive } from './link-keepalive';

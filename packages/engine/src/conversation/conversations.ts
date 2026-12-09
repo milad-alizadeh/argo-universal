@@ -26,7 +26,6 @@ import type { ConversationSettingsStore } from './conversation-settings';
 import type { ConfirmedReadOut, ConversationEvent } from './conversation-types';
 import type { ConversationActorRef } from './conversation.machine';
 import type { ConversationsPort } from './conversations-port';
-import type { ConversationProvider } from './provider';
 import type { ConversationSessions } from './session-link';
 import { noProviderReason, noConversation, unavailable } from './unavailable';
 import { VoiceChoices } from './voice-choices';
@@ -50,7 +49,10 @@ export class Conversations implements ConversationsPort {
     private readonly actor: ConversationActorRef,
     store: ConversationSettingsStore,
   ) {
-    this.choices = new VoiceChoices(store, () => this.provider());
+    this.choices = new VoiceChoices(
+      store,
+      () => this.snapshot().context.providers,
+    );
   }
 
   public async status(): Promise<ConversationStatus> {
@@ -254,12 +256,8 @@ export class Conversations implements ConversationsPort {
     }
   }
 
-  private provider(): ConversationProvider | null {
-    return this.snapshot().context.provider;
-  }
-
   private async availability(): Promise<ConversationAvailability> {
-    const provider = this.provider();
+    const provider = this.choices.provider();
 
     return provider
       ? provider.availability()
@@ -271,12 +269,14 @@ export class Conversations implements ConversationsPort {
     connection?: AbortSignal,
   ): Promise<CallStart> {
     const setup = this.choices.setup();
+    const provider = this.choices.chosenProvider();
 
     return {
       type: 'call.start',
       conversationId: randomUUID(),
       sessionId: input.sessionId,
       offer: input.offer,
+      ...(provider !== undefined && { provider }),
       setup,
       conduct: conductOf(this.choices.options()),
       connection,

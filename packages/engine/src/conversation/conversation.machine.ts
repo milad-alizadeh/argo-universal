@@ -108,6 +108,7 @@ const newCall = (start: CallStartEvent): RunningCall => ({
   conversationId: start.conversationId,
   sessionId: start.sessionId,
   offer: start.offer,
+  ...(start.provider !== undefined && { provider: start.provider }),
   setup: start.setup,
   conduct: start.conduct ?? defaultConduct,
   connection: start.connection,
@@ -404,7 +405,8 @@ const conversationSetup = setup({
     }),
   },
   guards: {
-    hasProvider: ({ context }): boolean => context.provider !== null,
+    hasProvider: ({ context, event }): boolean =>
+      context.providers.chosen(startOf(event).provider ?? null) !== null,
     sessionOpen: ({ context, event }): boolean =>
       context.sessionOpen(startOf(event).sessionId),
     endsThisCall: ({ context, event }): boolean => {

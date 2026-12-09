@@ -1,4 +1,4 @@
-import type { ConversationProviderEvent } from '../provider';
+import type { ConversationProviderEvent } from '../../provider';
 
 /*
  * What GPT-Live's own close of a call means, in plain words for the Notice. Measured live (#2405 probes, 2026-11-19):

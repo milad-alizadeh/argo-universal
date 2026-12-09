@@ -5,7 +5,7 @@ import {
   signedIn,
   type GptLiveFixture,
 } from '#mocks/gpt-live-setup';
-import type { ConversationStartRequest } from '../provider';
+import type { ConversationStartRequest } from '../../provider';
 
 let fixture: GptLiveFixture | undefined;
 

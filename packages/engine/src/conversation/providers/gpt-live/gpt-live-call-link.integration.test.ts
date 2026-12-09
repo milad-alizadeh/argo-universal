@@ -7,7 +7,7 @@ import {
 } from '#mocks/gpt-live-frames';
 import type { SentMessage } from '#mocks/gpt-live-link-message';
 import { heard, startedCall, type GptLiveFixture } from '#mocks/gpt-live-setup';
-import type { ConversationProviderEvent } from '../provider';
+import type { ConversationProviderEvent } from '../../provider';
 
 let fixture: GptLiveFixture | undefined;
 

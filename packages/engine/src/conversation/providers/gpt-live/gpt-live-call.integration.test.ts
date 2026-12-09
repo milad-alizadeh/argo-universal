@@ -20,7 +20,7 @@ import {
   voiceWords,
 } from '#mocks/gpt-live-frames';
 import { heard, startedCall, type GptLiveFixture } from '#mocks/gpt-live-setup';
-import type { ConversationProviderEvent } from '../provider';
+import type { ConversationProviderEvent } from '../../provider';
 
 let fixture: GptLiveFixture | undefined;
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ConversationProviderEvent } from '../provider';
+import type { ConversationProviderEvent } from '../../provider';
 
 // The allowance's standing in a usage report; both fields stayed null on every recorded call (#2405).
 const usageLimit = z

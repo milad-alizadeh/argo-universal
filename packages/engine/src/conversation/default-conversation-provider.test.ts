@@ -1,24 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { ScriptedAuth } from '#mocks/scripted-auth';
-import { defaultConversationProvider } from './engine-input';
+import { defaultConversationProviders } from './engine-input';
 import { FakeConversationProvider } from './fake-provider';
-import { GptLiveProvider } from './gpt-live/gpt-live-provider';
+import { GptLiveProvider } from './providers/gpt-live/gpt-live-provider';
 
-describe('the Conversation provider a Server uses by default', () => {
-  it('is the fake when ARGO_CONVERSATION_PROVIDER asks for it', () => {
-    const provider = defaultConversationProvider({
+describe('the Conversation providers a Server has by default', () => {
+  it('are the fake alone when ARGO_CONVERSATION_PROVIDER asks for it', () => {
+    const providers = defaultConversationProviders({
       ARGO_CONVERSATION_PROVIDER: 'fake',
     });
 
-    expect(provider).toBeInstanceOf(FakeConversationProvider);
+    expect(providers.all).toHaveLength(1);
+    expect(providers.chosen(null)).toBeInstanceOf(FakeConversationProvider);
   });
 
-  it('is GPT-Live otherwise, and building it asks Codex for nothing', () => {
+  it('are GPT-Live alone otherwise, the default, and building it asks Codex for nothing', () => {
     const auth = new ScriptedAuth([]);
 
-    const provider = defaultConversationProvider({}, auth);
+    const providers = defaultConversationProviders({}, auth);
 
-    expect(provider).toBeInstanceOf(GptLiveProvider);
+    expect(providers.all).toHaveLength(1);
+    expect(providers.chosen(null)).toBeInstanceOf(GptLiveProvider);
     expect(auth.asked).toBe(0);
   });
 });

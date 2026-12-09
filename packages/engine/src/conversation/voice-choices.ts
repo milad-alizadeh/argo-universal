@@ -3,7 +3,6 @@ import type {
   ConversationOptionsChange,
   ConversationSettings,
   ConversationSettingsChange,
-  VoiceLanguage,
   VoiceList,
 } from '@repo/contracts';
 import type {
@@ -11,9 +10,11 @@ import type {
   ConversationSettingsStore,
 } from './conversation-settings';
 import type { ConversationSetup, ConversationProvider } from './provider';
+import type { ConversationProviders } from './providers/conversation-providers';
 import { unavailable, noProviderReason } from './unavailable';
 import {
   accountVoicesOf,
+  changedProvider,
   kept,
   requireProvider,
   requireVoice,
@@ -35,14 +36,24 @@ export interface VoiceChoicesPort {
   ) => Promise<ConversationSettings>;
 }
 
-// The person's Conversation settings against the Server's provider: read, changed, and heard when they change.
+// The person's Conversation settings against the Server's providers: read, changed, and heard when they change.
 export class VoiceChoices implements VoiceChoicesPort {
   private readonly listeners = new Set<() => void>();
 
   public constructor(
-    private readonly store: ConversationSettingsStore,
-    private readonly provider: () => ConversationProvider | null,
+    private readonly store: Pick<ConversationSettingsStore, 'read' | 'write'>,
+    private readonly providers: () => ConversationProviders,
   ) {}
+
+  // The provider the next call speaks through: the one the person chose, or the Server's default.
+  public provider(): ConversationProvider | null {
+    return this.providers().chosen(this.store.read().provider);
+  }
+
+  // The id the person chose, for the next call to start on; left out while nothing is chosen.
+  public chosenProvider(): string | undefined {
+    return this.store.read().provider ?? undefined;
+  }
 
   public listen(listener: () => void): () => void {
     this.listeners.add(listener);
@@ -55,22 +66,28 @@ export class VoiceChoices implements VoiceChoicesPort {
   }
 
   public settings(locale?: string): Promise<ConversationSettings> {
-    return settingsOf(this.store.read(), this.provider(), locale);
+    return settingsOf(this.store.read(), this.providers(), locale);
   }
 
   // The voice and the language go to the account, as Codex desktop keeps them; the rest is the Server's.
   public async change(
     change: ConversationSettingsChange,
   ): Promise<ConversationSettings> {
-    const provider = this.provider();
-    requireProvider(change.provider, provider);
+    const providers = this.providers();
+    requireProvider(change.provider, providers);
+    const stored = this.store.read();
+    const provider = changedProvider(stored, change, providers);
 
     if (change.language !== undefined)
-      await this.chooseLanguage(change.language);
+      await requiredProvider(provider).chooseLanguage(change.language);
 
     if (change.voice !== undefined)
-      await this.chooseVoice(change.voice, change.locale);
-    await this.keep(kept(this.store.read(), change, provider));
+      await chooseVoice(
+        requiredProvider(provider),
+        change.voice,
+        change.locale,
+      );
+    await this.keep(kept(stored, change, providers));
 
     return this.settings(change.locale);
   }
@@ -107,31 +124,27 @@ export class VoiceChoices implements VoiceChoicesPort {
     return setupOf(this.store.read());
   }
 
-  private requiredProvider(): ConversationProvider {
-    const provider = this.provider();
-
-    if (!provider) throw unavailable(noProviderReason);
-
-    return provider;
-  }
-
-  private async chooseVoice(
-    voice: string,
-    locale = serverLocale(),
-  ): Promise<void> {
-    const provider = this.requiredProvider();
-    const { voices } = await provider.voices(locale);
-    requireVoice(voice, voices);
-    await provider.chooseVoice(voice);
-  }
-
-  private chooseLanguage(language: VoiceLanguage): Promise<void> {
-    return this.requiredProvider().chooseLanguage(language);
-  }
-
   private async keep(stored: StoredConversationSettings): Promise<void> {
     await this.store.write(stored);
 
     for (const listener of this.listeners) listener();
   }
+}
+
+function requiredProvider(
+  provider: ConversationProvider | null,
+): ConversationProvider {
+  if (!provider) throw unavailable(noProviderReason);
+
+  return provider;
+}
+
+async function chooseVoice(
+  provider: ConversationProvider,
+  voice: string,
+  locale = serverLocale(),
+): Promise<void> {
+  const { voices } = await provider.voices(locale);
+  requireVoice(voice, voices);
+  await provider.chooseVoice(voice);
 }

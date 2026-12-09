@@ -49,7 +49,7 @@ type FakeAccount = {
 };
 
 export class FakeConversationProvider implements ConversationProvider {
-  public readonly id = 'fake';
+  public readonly id: string = 'fake';
   public readonly label = 'Fake Conversation provider';
   public readonly experimental = true;
   public readonly calls: FakeConversation[] = [];

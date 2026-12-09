@@ -5,6 +5,7 @@ import type { ConnectionWatch, SessionWatch } from './conversation-watchers';
 import { conversationMachine } from './conversation.machine';
 import { FakeConversationProvider } from './fake-provider';
 import { heldSpeechTiming } from './held-speech';
+import { providersOf } from './providers/conversation-providers';
 import { relayWords } from './relay-words';
 import {
   detachedSessions,
@@ -59,7 +60,7 @@ async function connected(prompt = detachedSessions.prompt): Promise<Call> {
 
   voice = createActor(machine, {
     input: {
-      provider,
+      providers: providersOf(provider),
       briefing: () => '',
       idleMs: 60_000,
       log: (line) => log.push(line),

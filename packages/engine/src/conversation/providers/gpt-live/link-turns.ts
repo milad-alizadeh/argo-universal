@@ -1,4 +1,4 @@
-import type { ConversationProviderEvent } from '../provider';
+import type { ConversationProviderEvent } from '../../provider';
 
 export type Speaker = 'person' | 'voice';
 

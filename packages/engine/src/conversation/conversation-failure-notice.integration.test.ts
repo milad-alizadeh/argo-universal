@@ -14,6 +14,7 @@ import {
 import { conversationMachine } from './conversation.machine';
 import { FakeConversationProvider } from './fake-provider';
 import type { ProviderCallInput } from './provider-call';
+import { providersOf } from './providers/conversation-providers';
 import type { ConversationSessions } from './session-link';
 
 // The actors that would send events back are stubs: a test sends every event itself, and the machine's own rules decide.
@@ -31,7 +32,7 @@ const machine = conversationMachine.provide({
 });
 
 const input: ConversationInput = {
-  provider: new FakeConversationProvider(),
+  providers: providersOf(new FakeConversationProvider()),
   briefing: () => '',
   idleMs: 60_000,
   log: () => {},

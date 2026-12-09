@@ -203,3 +203,22 @@ Proposed, pending Milad's approval, 2026-12-07. Milad asked for screen sharing o
 - **The person always sees it and can stop it.** How Argo shows a running share is a design still to choose; the system's own indicators (the Android status chip, the macOS menu bar) are not Argo's to draw.
 - **Nothing runs unless sharing is on.** No capture code, timer or background mode is active while no share runs, so an idle Device spends nothing on it.
 
+
+## Proposed: Grok voice, a second Conversation provider whose audio goes through the Engine
+
+Proposed 2026-12-09, pending Milad's approval. Milad approved starting Grok voice as a second Conversation provider beside GPT-Live. GPT-Live stays the default and keeps working exactly as it does now. This changes "The App carries only sound" and "The voice and its language belong to the ChatGPT account" for providers other than GPT-Live. It changes nothing about GPT-Live.
+
+xAI's realtime voice is one WebSocket that carries both audio and control. It has no endpoint that answers a WebRTC offer, and no documented way for a second socket to join a session. Its own WebRTC sample relays through a server. The App could open that socket itself, but then web, Electron, iOS and Android would each need a second audio connection with playback, interruption flushing, echo cancellation and device choice, and the App would have to forward control events to the Engine. Relaying in the Engine keeps the App's one WebRTC connection for every provider.
+
+- **A Server has several Conversation providers, and the person chooses one.** The Engine keeps them in one list, and the first is the default. Settings › Conversation lists them all. The choice applies from the next Conversation; a running Conversation keeps its provider. A stored choice the Server no longer has falls back to the default. Built ahead of this amendment, since it changes no behaviour with one provider.
+- **A provider with no peer endpoint relays audio through the Engine.** Its module answers the App's offer with a WebRTC peer of its own in the Engine and passes audio between that peer and the provider's socket. The audio passes through memory and is never written, logged or kept. When the person interrupts, the Engine drops the audio it has not played yet. GPT-Live keeps its direct path.
+- **The relay costs a hop.** On the home network it is negligible. A phone away from home sends its audio through the Mac over Tailscale, which adds about the phone-to-Mac round trip. That cost is measured before Grok voice leaves experimental.
+- **Grok voice uses the person's own Grok sign-in.** It reads the sign-in Grok Build keeps for the person, holds the token in memory for the length of one Conversation, and never writes, logs or passes it on. No API key and no other client's identity (ADR-0004). xAI does not document this use of the sign-in, so Settings labels Grok voice experimental, and a refused sign-in shows as Grok voice being unavailable, never as a broken Session.
+- **A provider without an account keeps its voice in Argo.** Grok voice offers xAI's fixed list of voices. The Server stores the chosen voice under the provider's id. GPT-Live's voice and language stay on the ChatGPT account.
+- **The voice does no work itself.** Grok voice is given one function that hands the person's request to the Session's Agent. xAI's web search, X search and remote MCP tools stay off, so work goes to the Agent and is not billed by xAI.
+
+Consequences:
+
+- xAI bills the realtime API per minute, and with server-side turn detection a whole Conversation is billed, silence included. A probe with Milad's sign-in suggested the sign-in carries the person's xAI team, so Conversations may bill that team's API credits instead of a Grok subscription. Milad confirms the billing before Grok voice is relied on.
+- xAI caps a session at 120 minutes. Grok voice closes the Conversation then and says why.
+- The Engine needs a WebRTC stack in Node, and possibly an Opus codec. The first Grok slice settles which.

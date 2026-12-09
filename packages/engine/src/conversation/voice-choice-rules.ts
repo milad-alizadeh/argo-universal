@@ -11,6 +11,7 @@ import type {
   ConversationSetup,
   ConversationProvider,
 } from './provider';
+import type { ConversationProviders } from './providers/conversation-providers';
 
 export const refuse = (message: string): TRPCError =>
   new TRPCError({ code: 'BAD_REQUEST', message });
@@ -62,25 +63,28 @@ const optionOf = async (
 });
 
 async function offered(
-  provider: ConversationProvider,
+  providers: ConversationProviders,
+  chosen: ConversationProvider,
   locale: string,
 ): Promise<Offered> {
-  const option = await optionOf(provider);
+  const options = await Promise.all(providers.all.map(optionOf));
 
-  const account = option.availability.usable
-    ? await accountVoicesOf(provider, locale)
-    : noVoices;
+  const usable = options.find(({ id }) => id === chosen.id)?.availability
+    .usable;
 
-  return { provider: provider.id, providers: [option], ...account };
+  const account = usable ? await accountVoicesOf(chosen, locale) : noVoices;
+
+  return { provider: chosen.id, providers: options, ...account };
 }
 
 // The settings as the person sees them: what the Server keeps, with the account's voice and language.
 export async function settingsOf(
   stored: StoredConversationSettings,
-  provider: ConversationProvider | null,
+  providers: ConversationProviders,
   locale = serverLocale(),
 ): Promise<ConversationSettings> {
-  const choices = provider ? await offered(provider, locale) : noChoices;
+  const chosen = providers.chosen(stored.provider);
+  const choices = chosen ? await offered(providers, chosen, locale) : noChoices;
   const { enabled, instructions, options } = stored;
 
   return { enabled, ...choices, instructions, options };
@@ -97,14 +101,12 @@ export const setupOf = (
   opening: unless(stored.options.opening),
 });
 
-const listed = (id: string, provider: ConversationProvider | null): boolean =>
-  id === provider?.id;
-
+// A provider the Server has, when the change names one.
 export function requireProvider(
   id: string | undefined,
-  provider: ConversationProvider | null,
+  providers: ConversationProviders,
 ): void {
-  if (id !== undefined && !listed(id, provider))
+  if (id !== undefined && !providers.has(id))
     throw refuse(`There is no Conversation provider ${id}`);
 }
 
@@ -113,13 +115,21 @@ export function requireVoice(id: string, voices: VoiceOption[]): void {
   if (!voices.some((voice) => voice.id === id)) throw noSuchVoice(id);
 }
 
+// The provider a change is about: the one it names, otherwise the one chosen before.
+export const changedProvider = (
+  stored: StoredConversationSettings,
+  change: ConversationSettingsChange,
+  providers: ConversationProviders,
+): ConversationProvider | null =>
+  providers.chosen(change.provider ?? stored.provider);
+
 // What the Server keeps once the change is applied; the voice and the language go to the account instead.
 export const kept = (
   stored: StoredConversationSettings,
   change: ConversationSettingsChange,
-  provider: ConversationProvider | null,
+  providers: ConversationProviders,
 ): StoredConversationSettings => ({
   ...stored,
   enabled: change.enabled ?? stored.enabled,
-  provider: provider?.id ?? null,
+  provider: changedProvider(stored, change, providers)?.id ?? null,
 });

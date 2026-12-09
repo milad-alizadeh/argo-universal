@@ -492,7 +492,7 @@ The person's allow-once or reject to a Permission request, said in a Conversatio
 _Avoid_: Voice consent, reply form, voice approval
 
 **Conversation provider**:
-A service or local model that runs a Conversation.
+A service or local model that runs a Conversation. A Server can have several; the person picks one in Settings › Conversation, and GPT-Live is the default.
 _Avoid_: Voice provider, realtime provider, voice backend
 
 **Screen sight**:

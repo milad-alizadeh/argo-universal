@@ -3,6 +3,7 @@ import { createActor, type Actor } from 'xstate';
 import { start } from '#mocks/conversation-events';
 import { modelMachine, voiceModelInput } from '#mocks/conversation-model';
 import type { ConversationInput } from './conversation-types';
+import { providersOf } from './providers/conversation-providers';
 
 const conversationWith = (
   input: Partial<ConversationInput> = {},
@@ -13,7 +14,11 @@ const conversationWith = (
 
 // Starting and ending the one call a Server runs, with data the model's fixtures do not vary.
 it.each([
-  ['no Conversation provider is configured', { provider: null }, 'no-provider'],
+  [
+    'no Conversation provider is configured',
+    { providers: providersOf(null) },
+    'no-provider',
+  ],
   [
     'its Session is not open',
     { sessionOpen: (): boolean => false },
