@@ -2,6 +2,7 @@ import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type {
   FeedSubscribeOutput,
   SessionSnapshot,
+  SessionUpdate,
   SubagentUpdate,
 } from '@repo/contracts';
 import { feedScenario } from '@repo/mocks/agent/feed-scenarios';
@@ -11,32 +12,56 @@ import { plain } from './plain-feed';
 
 export type AcpFeedUpdates = SessionNotification['update'][];
 
-export const waitForAcpSnapshot = async (
-  host: Pick<Awaited<ReturnType<typeof startAcpEngine>>, 'caller'>,
+type AcpFeedCaller = Pick<Awaited<ReturnType<typeof startAcpEngine>>, 'caller'>;
+
+const waitForFeedEvent = async <Found>(
+  host: AcpFeedCaller,
   sessionId: string,
-  matches: (snapshot: SessionSnapshot) => boolean,
-): Promise<SessionSnapshot> => {
+  {
+    pick,
+    expected,
+  }: {
+    pick: (event: FeedSubscribeOutput) => Found | undefined;
+    expected: string;
+  },
+): Promise<Found> => {
   const events = await plain(
     host.caller.feed.subscribe({ sessionId, after: null }),
   );
 
   for await (const event of events) {
-    const snapshot = matchingSnapshot(event, matches);
+    const found = pick(event);
 
-    if (snapshot) return snapshot;
+    if (found) return found;
   }
 
-  throw new Error('The Feed closed before the expected Session snapshot');
+  throw new Error(`The Feed closed before the expected ${expected}`);
 };
 
-const matchingSnapshot = (
-  event: FeedSubscribeOutput,
+export const waitForAcpSnapshot = (
+  host: AcpFeedCaller,
+  sessionId: string,
   matches: (snapshot: SessionSnapshot) => boolean,
-): SessionSnapshot | undefined => {
-  if (event.type !== 'snapshot') return undefined;
+): Promise<SessionSnapshot> =>
+  waitForFeedEvent(host, sessionId, {
+    pick: (event) =>
+      event.type === 'snapshot' && matches(event.snapshot)
+        ? event.snapshot
+        : undefined,
+    expected: 'Session snapshot',
+  });
 
-  return matches(event.snapshot) ? event.snapshot : undefined;
-};
+// feed.page shows an unsettled row only once the Feed stores it, a second after its last change; feed.subscribe shows it at once.
+export const waitForAcpRow = (
+  host: AcpFeedCaller,
+  sessionId: string,
+  matches: (row: SessionUpdate) => boolean,
+): Promise<SessionUpdate> =>
+  waitForFeedEvent(host, sessionId, {
+    pick: (event) =>
+      event.type === 'row.upsert' && matches(event.row) ? event.row : undefined,
+    expected: 'Session update',
+  });
 
 export const waitForAcpSessionIdle = async (
   host: Pick<Awaited<ReturnType<typeof startAcpEngine>>, 'caller'>,

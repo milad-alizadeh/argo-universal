@@ -7,7 +7,11 @@ import { permissionOptions } from '@repo/contracts';
 import type { FeedSubscribeOutput } from '@repo/contracts';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
-import { waitForAcpSnapshot, waitForAcpSessionIdle } from '#mocks/acp-feed';
+import {
+  waitForAcpRow,
+  waitForAcpSnapshot,
+  waitForAcpSessionIdle,
+} from '#mocks/acp-feed';
 import { plain } from '#mocks/plain-feed';
 import { requireScriptedProcessAt } from '#mocks/scripted-agent';
 import {
@@ -20,6 +24,8 @@ import {
   snapshotEvent,
   rowUpsertEvent,
 } from './session-machine.test.mocks';
+
+const acceptedText = 'Still accepting content';
 
 it('rejected ACP requests publish warning Notices while the Turn continues accepting content', async () => {
   const host = await startAcpEngine({
@@ -37,7 +43,7 @@ it('rejected ACP requests publish warning Notices while the Turn continues accep
         type: 'update',
         update: {
           sessionUpdate: 'agent_message_chunk',
-          content: { type: 'text', text: 'Still accepting content' },
+          content: { type: 'text', text: acceptedText },
         },
       },
       { type: 'hold' },
@@ -70,16 +76,17 @@ it('rejected ACP requests publish warning Notices while the Turn continues accep
   expect(
     await waitForAcpSnapshot(host, created.sessionId, () => true),
   ).toMatchObject({ state: 'running', usage: null });
-  await expect
-    .poll(
-      async () =>
-        (
-          await host.caller.feed.page({ ...created, direction: 'tail' })
-        ).rows.filter((row) => row.sessionUpdate === 'agent_message'),
-      // The message follows the rejected elicitations. Under a full shard this poll can outlast the default second.
-      { timeout: 10_000 },
-    )
-    .toMatchObject([{ content: [{ text: 'Still accepting content' }] }]);
+  expect(
+    await waitForAcpRow(
+      host,
+      created.sessionId,
+      (row) =>
+        row.sessionUpdate === 'agent_message' &&
+        row.content.some(
+          (block) => block.type === 'text' && block.text === acceptedText,
+        ),
+    ),
+  ).toMatchObject({ content: [{ text: acceptedText }] });
 });
 
 function requireValue<T>(value: T | null, message: string): T {
