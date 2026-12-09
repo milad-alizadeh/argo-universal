@@ -107,9 +107,12 @@ async function watchTerminalSockets(
   session.on('Network.webSocketFrameReceived', (event: SocketFrame): void => {
     countReceived(page, event.response.payloadData, requests);
   });
-  session.on('Network.webSocketClosed', (event: { requestId: string }): void => {
-    closeSocket(page, event.requestId, requests);
-  });
+  session.on(
+    'Network.webSocketClosed',
+    (event: { requestId: string }): void => {
+      closeSocket(page, event.requestId, requests);
+    },
+  );
 }
 
 Given(
