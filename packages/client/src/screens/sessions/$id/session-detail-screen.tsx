@@ -116,8 +116,10 @@ function RetainedSessions({
   const shown = useDeferredValue(address);
   const recent = useRecentSessions(shown);
 
+  const drawn = useDrawnPage();
+
   return (
-    <View {...pageProps(useDrawnPage())}>
+    <View {...shownOrHidden(drawn, coveredStyle)}>
       {sessionsInDrawOrder(recent).map((address) => (
         <RetainedSession
           key={address.key}
@@ -132,19 +134,11 @@ function RetainedSessions({
 /*
  * A wide window keeps the page Back returns to laid out under the shown one, which is see-through. The page hides
  * itself whenever it is not the drawn page, by the same focus that decides which page holds the Frame's header, so
- * its Feed never shows through the Session in front.
+ * its Feed never shows through the Session in front. It keeps its place, so Back finds its Feed where it was left.
  */
-function pageProps(drawn: boolean): React.ComponentProps<typeof View> {
-  return drawn
-    ? { style: { flex: 1 } }
-    : {
-        'aria-hidden': true,
-        className: 'web:invisible',
-        pointerEvents: 'none',
-        style: { flex: 1, opacity: 0 },
-      };
-}
+const coveredStyle = { flex: 1, opacity: 0 } as const;
 
+// A kept Session page lies over the shown one, unseen, so mounting it never moves the shown page.
 const retainedStyle = {
   position: 'absolute',
   width: '100%',
@@ -152,18 +146,16 @@ const retainedStyle = {
   opacity: 0,
 } as const;
 
-const sessionStyle = (visible: boolean): ViewStyle =>
-  visible ? { flex: 1 } : retainedStyle;
-
-const sessionPointer = (visible: boolean): 'auto' | 'none' =>
-  visible ? 'auto' : 'none';
-
-function retainedProps(visible: boolean): React.ComponentProps<typeof View> {
+// Shown, or kept mounted but unseen, unread and unclickable.
+function shownOrHidden(
+  shown: boolean,
+  hiddenStyle: ViewStyle,
+): React.ComponentProps<typeof View> {
   return {
-    'aria-hidden': !visible,
-    className: visible ? undefined : 'web:invisible',
-    pointerEvents: sessionPointer(visible),
-    style: sessionStyle(visible),
+    'aria-hidden': !shown,
+    className: shown ? undefined : 'web:invisible',
+    pointerEvents: shown ? 'auto' : 'none',
+    style: shown ? { flex: 1 } : hiddenStyle,
   };
 }
 
@@ -181,7 +173,7 @@ const RetainedSession = memo(function RetainedSession({
   return (
     // A page its stack has covered stays quiet whichever of its Sessions is shown.
     <RetainedPageVisibility value={use(RetainedPageVisibility) && visible}>
-      <View {...retainedProps(visible)}>
+      <View {...shownOrHidden(visible, retainedStyle)}>
         {ServerScope
           ? createElement(ServerScope, { serverId: address.serverId }, page)
           : page}
