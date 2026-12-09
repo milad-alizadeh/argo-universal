@@ -113,13 +113,14 @@ export const promptAcp = async (
     throw new Error('No admitted ACP prompt');
 
   const lease = context.acpLease;
+  const prompt = lease.instructPrompt?.(context.acpPrompt) ?? context.acpPrompt;
 
   const endTurn = lease.trackTurn();
 
   try {
     return context.acpResponseReaders['session/prompt'].parse(
       await lease.agent
-        .request<unknown>('session/prompt', context.acpPrompt)
+        .request<unknown>('session/prompt', prompt)
         .catch(lease.rejectRequest),
     );
   } finally {

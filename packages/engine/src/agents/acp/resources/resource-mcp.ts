@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type {
   McpServer,
   NewSessionRequest,
+  PromptRequest,
   SystemPrompt,
 } from '@agentclientprotocol/sdk/unstable';
 import {
@@ -27,28 +28,68 @@ export async function openResourceSession(
   input: AcpOpenInput,
   entry: EntryKind,
 ): Promise<AcpSessionLease> {
-  const lease = await connection.open(
-    withSessionMcp(input, entry, instructionsRoute(connection)),
-  );
+  const route = instructionsRoute(connection);
+  const lease = await connection.open(withSessionMcp(input, entry, route));
 
   const argoTools =
     entry.kind === 'private' ? entry.access.argoTools : undefined;
 
-  return { ...lease, connectionKind: entry.kind, argoTools };
+  const instructPrompt =
+    route === 'prompt' && entry.kind === 'private'
+      ? firstPromptInstructions(input, entry)
+      : undefined;
+
+  return { ...lease, connectionKind: entry.kind, argoTools, instructPrompt };
 }
 
 const newMethod = 'session/new';
 
 // Where an Agent takes the Argo instructions beside its own system prompt, if anywhere.
-type InstructionsRoute = 'systemPrompt' | 'rules' | 'none';
+type InstructionsRoute = 'systemPrompt' | 'rules' | 'prompt' | 'none';
 
 function instructionsRoute(connection: AcpConnection): InstructionsRoute {
   if (connection.takesSystemPrompt()) return 'systemPrompt';
 
   if (connection.takesSessionRules()) return 'rules';
 
+  if (connection.takesPromptInstructions()) return 'prompt';
+
   return 'none';
 }
+
+/*
+ * The first prompt after session/new gets one more text block, after the person's own, so a Slash command still leads.
+ * A resumed Session keeps the block in its history, so it gets none. The Feed keeps the Prompt as written (ADR-0012).
+ */
+function firstPromptInstructions(
+  input: AcpOpenInput,
+  entry: Extract<EntryKind, { kind: 'private' }>,
+): ((prompt: PromptRequest) => PromptRequest) | undefined {
+  if (input.opening.method !== newMethod) return undefined;
+
+  const text = instructionsText(choicesOf(entry), input.devices);
+  let sent = false;
+
+  return (prompt) => {
+    if (sent) return prompt;
+
+    sent = true;
+
+    return {
+      ...prompt,
+      prompt: [...prompt.prompt, { type: 'text', text: argoBlock(text) }],
+    };
+  };
+}
+
+const argoBlock = (text: string): string =>
+  `<argo-instructions>\nArgo's instructions for this Session. They come from Argo, not from the person.\n\n${text}\n</argo-instructions>`;
+
+const choicesOf = (
+  entry: Extract<EntryKind, { kind: 'private' }>,
+): ArgoInstructionChoices => ({
+  todoList: entry.access.environment.todoList !== false,
+});
 
 // A Session with Agent access gets its Argo MCP server and, when the Agent takes them, the Argo instructions in its system prompt (ADR-0053).
 function withSessionMcp(
@@ -58,11 +99,11 @@ function withSessionMcp(
 ): AcpOpenInput {
   if (entry.kind === 'shared') return input;
 
-  const choices = { todoList: entry.access.environment.todoList !== false };
+  const choices = choicesOf(entry);
   const server = sessionServer(entry.access, sessionId(input), choices);
   const opening = allowArgoTools(appendServer(input.opening, server), server);
 
-  if (route === 'none') return { ...input, opening };
+  if (route === 'none' || route === 'prompt') return { ...input, opening };
 
   const text = instructionsText(choices, input.devices);
 
