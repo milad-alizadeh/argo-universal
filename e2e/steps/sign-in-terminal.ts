@@ -1,4 +1,4 @@
-import type { Locator, Page, WebSocket } from '@playwright/test';
+import type { CDPSession, Locator, Page } from '@playwright/test';
 import { z } from 'zod';
 import { expect, test } from '../fixtures';
 import { Given, Then, When } from './fixtures';
@@ -20,40 +20,110 @@ const Stop = z.object({
   method: z.literal('subscription.stop'),
 });
 
-type Requests = { subscriptions: number; polls: number; active: Set<number> };
-
-const requestsOf = new WeakMap<Page, Requests>();
-
-function observeTerminal(socket: WebSocket, requests: Requests): void {
-  socket.on('framesent', ({ payload }) => {
-    for (const request of framesMatching(payload, OutputSubscription)) {
-      requests.subscriptions += 1;
-      requests.active.add(request.id);
-    }
-
-    requests.polls += framesMatching(payload, Poll).length;
-
-    for (const request of framesMatching(payload, Stop))
-      requests.active.delete(request.id);
-  });
-  socket.on('close', () => requests.active.clear());
-  socket.on('framereceived', ({ payload }) => {
-    for (const reply of framesMatching(payload, SubscriptionStopped))
-      requests.active.delete(reply.id);
-  });
-}
-
 const SubscriptionStopped = z.object({
   id: z.number(),
   result: z.object({ type: z.literal('stopped') }),
 });
 
-Given('sign-in terminal requests are observed', ({ page }) => {
-  const requests = { subscriptions: 0, polls: 0, active: new Set<number>() };
+type Requests = {
+  subscriptions: number;
+  polls: number;
+  active: Set<number>;
+  // Keeps the DevTools session alive for the page; nothing else reads it.
+  session?: CDPSession;
+};
 
-  requestsOf.set(page, requests);
-  page.on('websocket', (socket) => observeTerminal(socket, requests));
-});
+type SocketFrame = { requestId: string; response: { payloadData: string } };
+
+const requestsOf = new WeakMap<Page, Requests>();
+
+const subscriptionsBySocket = new WeakMap<Page, Map<string, Set<number>>>();
+
+function socketSubscriptions(page: Page, requestId: string): Set<number> {
+  const sockets =
+    subscriptionsBySocket.get(page) ?? new Map<string, Set<number>>();
+
+  subscriptionsBySocket.set(page, sockets);
+  const ids = sockets.get(requestId) ?? new Set<number>();
+
+  sockets.set(requestId, ids);
+
+  return ids;
+}
+
+function forgetSubscription(page: Page, id: number, requests: Requests): void {
+  requests.active.delete(id);
+
+  for (const ids of subscriptionsBySocket.get(page)?.values() ?? [])
+    ids.delete(id);
+}
+
+function countSent(page: Page, event: SocketFrame, requests: Requests): void {
+  for (const request of framesMatching(
+    event.response.payloadData,
+    OutputSubscription,
+  )) {
+    requests.subscriptions += 1;
+    requests.active.add(request.id);
+    socketSubscriptions(page, event.requestId).add(request.id);
+  }
+
+  requests.polls += framesMatching(event.response.payloadData, Poll).length;
+
+  for (const request of framesMatching(event.response.payloadData, Stop))
+    forgetSubscription(page, request.id, requests);
+}
+
+function countReceived(page: Page, payload: string, requests: Requests): void {
+  for (const reply of framesMatching(payload, SubscriptionStopped))
+    forgetSubscription(page, reply.id, requests);
+}
+
+function closeSocket(page: Page, requestId: string, requests: Requests): void {
+  const ids = subscriptionsBySocket.get(page)?.get(requestId);
+
+  if (!ids) return;
+
+  for (const id of ids) requests.active.delete(id);
+
+  subscriptionsBySocket.get(page)?.delete(requestId);
+}
+
+/*
+ * The App's socket is already open when counting starts. page.on('websocket')
+ * never fires for that socket, so the subscription it sends afterwards is missed.
+ */
+async function watchTerminalSockets(
+  page: Page,
+  requests: Requests,
+): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+
+  requests.session = session;
+  await session.send('Network.enable');
+  session.on('Network.webSocketFrameSent', (event: SocketFrame): void => {
+    countSent(page, event, requests);
+  });
+  session.on('Network.webSocketFrameReceived', (event: SocketFrame): void => {
+    countReceived(page, event.response.payloadData, requests);
+  });
+  session.on(
+    'Network.webSocketClosed',
+    (event: { requestId: string }): void => {
+      closeSocket(page, event.requestId, requests);
+    },
+  );
+}
+
+Given(
+  'sign-in terminal requests are observed',
+  async ({ page }): Promise<void> => {
+    const requests = { subscriptions: 0, polls: 0, active: new Set<number>() };
+
+    requestsOf.set(page, requests);
+    await watchTerminalSockets(page, requests);
+  },
+);
 
 const terminal = (page: Page): Locator =>
   page.getByRole('region', { name: 'Agent sign-in terminal' });
