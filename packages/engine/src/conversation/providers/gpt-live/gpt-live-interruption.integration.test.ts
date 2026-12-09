@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { interruptedCall } from '#mocks/gpt-live-interruption-frames';
 import { heard, startedCall, type GptLiveFixture } from '#mocks/gpt-live-setup';
-import type { ConversationProviderEvent } from '../provider';
-import { isTranscript, type TranscriptEvent } from '../transcript';
+import type { ConversationProviderEvent } from '../../provider';
+import { isTranscript, type TranscriptEvent } from '../../transcript';
 
 let fixture: GptLiveFixture | undefined;
 

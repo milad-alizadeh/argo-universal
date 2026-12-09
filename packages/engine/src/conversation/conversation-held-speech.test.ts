@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { providersOf } from './providers/conversation-providers';
 import { createActor, fromCallback, type Actor } from 'xstate';
 import type { ConversationEvent } from './conversation-types';
 import type { ConnectionWatch, SessionWatch } from './conversation-watchers';
@@ -59,7 +60,7 @@ async function connected(prompt = detachedSessions.prompt): Promise<Call> {
 
   voice = createActor(machine, {
     input: {
-      provider,
+      providers: providersOf(provider),
       briefing: () => '',
       idleMs: 60_000,
       log: (line) => log.push(line),

@@ -4,7 +4,7 @@ import type {
   AccountVoices,
   ConversationProvider,
   ConversationStartRequest,
-} from '../provider';
+} from '../../provider';
 import { codexAppServerAuth, type CodexAuth } from './codex-auth';
 import { ChatGptAccount } from './gpt-live-account';
 import { GptLiveCall } from './gpt-live-call';

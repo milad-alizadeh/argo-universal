@@ -4,7 +4,7 @@ import type {
   ConversationProviderCall,
   ConversationProviderEvent,
   VoiceReplay,
-} from '../provider';
+} from '../../provider';
 import { ControlLink, type ControlLinkOptions } from './control-link';
 import { LinkReader } from './link-events';
 import { LinkTrail } from './link-trail';

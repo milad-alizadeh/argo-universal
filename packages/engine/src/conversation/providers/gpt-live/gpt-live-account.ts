@@ -1,7 +1,7 @@
 import { VoiceLanguage, type VoiceOption } from '@repo/contracts';
 import { createRejectionCounter } from '@repo/machine-log';
 import { z } from 'zod';
-import type { AccountVoices } from '../provider';
+import type { AccountVoices } from '../../provider';
 
 /*
  * The voice and the spoken language the person's ChatGPT account keeps, read and written as Codex desktop does

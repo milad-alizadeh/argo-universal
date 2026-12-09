@@ -1,4 +1,5 @@
 import type { ConversationStatus, ConversationUpdate } from '@repo/contracts';
+import { providersOf } from './providers/conversation-providers';
 import { ConversationDevices } from './conversation-devices';
 import { defaultConversationSettings } from './conversation-settings';
 import type { ConversationsPort } from './conversations';
@@ -36,7 +37,7 @@ export const noConversations: ConversationsPort = {
   },
   attach: () => {},
   choices: {
-    settings: () => settingsOf(defaultConversationSettings, null),
+    settings: () => settingsOf(defaultConversationSettings, providersOf(null)),
     change: refused,
     voices: () => Promise.resolve({ voices: [] }),
     setInstructions: refused,

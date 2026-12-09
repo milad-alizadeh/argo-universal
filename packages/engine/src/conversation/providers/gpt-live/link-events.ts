@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ConversationProviderEvent } from '../provider';
+import type { ConversationProviderEvent } from '../../provider';
 import { usageUpdated } from './link-limit';
 import { SpokenTurns, type Speaker, type Utterance } from './link-turns';
 import { frameRejections, readFrame } from './read-frame';

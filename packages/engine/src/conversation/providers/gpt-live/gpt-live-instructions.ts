@@ -1,4 +1,4 @@
-import type { ConversationSetup } from '../provider';
+import type { ConversationSetup } from '../../provider';
 
 // Argo's own words, always first, so nothing the person writes can take them back.
 const argoInstructions = [

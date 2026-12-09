@@ -10,6 +10,7 @@ import type {
   ConversationProvider,
   ConversationProviderEvent,
 } from './provider';
+import type { ConversationProviders } from './providers/conversation-providers';
 import type { ConversationSessions } from './session-link';
 import type { ReadOut } from './transcript';
 
@@ -64,6 +65,8 @@ export type ConversationEvent =
       conversationId: string;
       sessionId: string;
       offer: string;
+      // The provider the person chose; the Server's default when left out or no longer on the Server.
+      provider?: string;
       // The voice the call speaks with and what it is told; the provider's own when left out.
       setup?: ConversationSetup;
       conduct?: CallConduct;
@@ -109,8 +112,8 @@ export const providerEvent = (
 });
 
 export interface ConversationInput {
-  // Absent when no Conversation provider is configured.
-  provider: ConversationProvider | null;
+  // Every Conversation provider the Server has; none when no provider is configured.
+  providers: ConversationProviders;
   // What the voice is told about a Session before it speaks.
   briefing: (sessionId: string) => string;
   // Overrides the idle timeout every call starts with, in milliseconds; tests shorten it.
@@ -127,6 +130,8 @@ export interface RunningCall {
   conversationId: string;
   sessionId: string;
   offer: string;
+  // The provider the person chose when the call started; the default when left out.
+  provider?: string;
   setup?: ConversationSetup;
   conduct?: CallConduct;
   connection?: AbortSignal;
@@ -181,10 +186,13 @@ export interface ConversationContext extends ConversationInput {
 export function callProvider(
   context: ConversationContext,
 ): ConversationProvider {
-  if (!context.provider)
-    throw new Error('No Conversation provider is configured');
+  const provider = context.providers.chosen(
+    runningCall(context).provider ?? null,
+  );
 
-  return context.provider;
+  if (!provider) throw new Error('No Conversation provider is configured');
+
+  return provider;
 }
 
 // The call `running` was entered for; `running` is only entered by `call.start`, which sets it.

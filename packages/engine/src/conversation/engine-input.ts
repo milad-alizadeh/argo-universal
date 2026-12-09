@@ -2,22 +2,29 @@ import type { ConversationHistorySources } from '../feed';
 import { createSessionReader } from '../sessions';
 import { briefingOf } from './briefing';
 import { FakeConversationProvider } from './fake-provider';
-import type { CodexAuth } from './gpt-live/codex-auth';
-import { createGptLiveProvider } from './gpt-live/gpt-live-provider';
-import type { ConversationProvider } from './provider';
+import type { CodexAuth } from './providers/gpt-live/codex-auth';
+import { createGptLiveProvider } from './providers/gpt-live/gpt-live-provider';
+import {
+  conversationProvidersOf,
+  type ConversationProviders,
+} from './providers/conversation-providers';
 
-// The Conversation provider a Server uses unless it is given one: the fake for development when asked for, otherwise GPT-Live.
-export function defaultConversationProvider(
+// The Conversation providers a Server has unless it is given one: the fake for development when asked for, otherwise GPT-Live, the default.
+export function defaultConversationProviders(
   environment: NodeJS.ProcessEnv,
   auth?: CodexAuth,
   missedPong?: () => void,
-): ConversationProvider | null {
-  return environment.ARGO_CONVERSATION_PROVIDER === 'fake'
-    ? new FakeConversationProvider()
-    : createGptLiveProvider({
-        ...(auth && { auth }),
-        ...(missedPong && { missedPong }),
-      });
+): ConversationProviders {
+  return conversationProvidersOf(
+    environment.ARGO_CONVERSATION_PROVIDER === 'fake'
+      ? [new FakeConversationProvider()]
+      : [
+          createGptLiveProvider({
+            ...(auth && { auth }),
+            ...(missedPong && { missedPong }),
+          }),
+        ],
+  );
 }
 
 // What the voice is told about a Session before it speaks: its title, working folder and recent Feed.

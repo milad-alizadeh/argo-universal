@@ -1,6 +1,6 @@
-import type { CodexReading } from '../src/conversation/gpt-live/codex-auth';
-import type { GptLiveCall } from '../src/conversation/gpt-live/gpt-live-call';
-import { createGptLiveProvider } from '../src/conversation/gpt-live/gpt-live-provider';
+import type { CodexReading } from '../src/conversation/providers/gpt-live/codex-auth';
+import type { GptLiveCall } from '../src/conversation/providers/gpt-live/gpt-live-call';
+import { createGptLiveProvider } from '../src/conversation/providers/gpt-live/gpt-live-provider';
 import type {
   ConversationProviderCall,
   ConversationProviderEvent,
