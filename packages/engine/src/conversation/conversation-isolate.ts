@@ -19,11 +19,16 @@ export function conversationRelayGate(): (
   };
 }
 
-// Set on the Server process for one measurement. The phone cannot turn this on, and Settings never shows it.
-export function conversationRelayQuiet(): boolean {
-  return (process.env.ARGO_CONVERSATION_ISOLATE ?? '')
+/*
+ * Set on the Server process for one measurement. The phone cannot turn this on, and Settings never shows it.
+ * The App type-checks this file without Node's `process` types, so the argument names the list as a string.
+ */
+export function conversationRelayQuiet(
+  raw: string | undefined = process.env.ARGO_CONVERSATION_ISOLATE,
+): boolean {
+  return (raw ?? '')
     .split(',')
-    .map((item) => item.trim())
+    .map((part) => part.trim())
     .includes('relay');
 }
 

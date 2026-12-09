@@ -1,5 +1,5 @@
 import type { ConversationUpdate } from '@repo/contracts';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   conversationRelayQuiet,
   conversationStandingKey,
@@ -22,16 +22,10 @@ const update = (text: string): ConversationUpdate => ({
 });
 
 describe('conversationRelayQuiet', () => {
-  afterEach(() => {
-    delete process.env.ARGO_CONVERSATION_ISOLATE;
-  });
-
-  it('stays off unless the Server process was started with the relay part', () => {
-    expect(conversationRelayQuiet()).toBe(false);
-    process.env.ARGO_CONVERSATION_ISOLATE = 'relay';
-    expect(conversationRelayQuiet()).toBe(true);
-    process.env.ARGO_CONVERSATION_ISOLATE = 'glow,relay';
-    expect(conversationRelayQuiet()).toBe(true);
+  it('stays off unless the list names relay', () => {
+    expect(conversationRelayQuiet('')).toBe(false);
+    expect(conversationRelayQuiet('relay')).toBe(true);
+    expect(conversationRelayQuiet('glow,relay')).toBe(true);
   });
 });
 
