@@ -1,6 +1,5 @@
 import type * as React from 'react';
 import { View } from 'react-native';
-import { Button, type ButtonProps } from '#primitives/actions/button';
 import {
   CentredModal,
   CentredModalDescription,
@@ -8,20 +7,17 @@ import {
 } from '#primitives/overlays/centred-overlay';
 import { Dialog } from '#primitives/overlays/dialog';
 import { Spinner } from '#primitives/status/spinner';
+import { AlertButtons } from './alert-buttons';
 import {
-  alertActionPress,
-  ignoreCloseWhileBusy,
-  isAlertActionEnabled,
-  isCancel,
-  isDestructive,
-  type AlertAction,
   answeredAlert,
+  ignoreCloseWhileBusy,
   type AlertProps,
   type AnsweredAlertProps,
 } from './alert-props';
 
+// A solid card. Glass over the scrim washes out to a flat grey, and the answers then have nothing steady to sit on.
 const contentClassName =
-  'z-50 mx-auto flex w-full min-w-80 max-w-sm flex-col gap-4 rounded-2xl p-6 web:w-96 web:rounded-sheet web:animate-in web:fade-in-0 web:zoom-in-95 web:max-w-full web:duration-200';
+  'z-50 mx-auto flex w-full min-w-80 max-w-sm flex-col gap-6 rounded-2xl bg-card p-6 shadow-card web:w-96 web:animate-in web:fade-in-0 web:zoom-in-95 web:max-w-full web:duration-200';
 
 // The web draws an alert as a centred dialog at every width, never as a sheet.
 export function Alert(input: AlertProps): React.JSX.Element {
@@ -36,7 +32,7 @@ export function Alert(input: AlertProps): React.JSX.Element {
 
 function AlertCard(props: AnsweredAlertProps): React.JSX.Element {
   return (
-    <CentredModal glass className={contentClassName}>
+    <CentredModal className={contentClassName}>
       <AlertHeading {...props} />
       <AlertButtons {...props} />
     </CentredModal>
@@ -67,49 +63,6 @@ function AlertTitleLine(props: AlertHeadingProps): React.JSX.Element {
         {props.title}
       </CentredModalTitle>
     </View>
-  );
-}
-
-function AlertButtons(
-  props: Pick<AnsweredAlertProps, 'actions' | 'onOpenChange'>,
-): React.JSX.Element {
-  return (
-    <View className="flex-row justify-end gap-2">
-      {cancelFirst(props.actions).map((action) => (
-        <AlertButton key={action.label} action={action} {...props} />
-      ))}
-    </View>
-  );
-}
-
-// The web reads left to right, so Cancel comes first and the answer sits at the trailing edge.
-function cancelFirst(actions: readonly AlertAction[]): AlertAction[] {
-  return [...actions].sort((a, b) => Number(isCancel(b)) - Number(isCancel(a)));
-}
-
-type AlertButtonProps = Pick<AnsweredAlertProps, 'actions' | 'onOpenChange'> & {
-  action: AlertAction;
-};
-
-function alertVariant(
-  action: AlertButtonProps['action'],
-): ButtonProps['variant'] {
-  if (isDestructive(action)) return 'danger';
-
-  return isCancel(action) ? 'secondary' : 'primary';
-}
-
-// A running answer draws the Button's own spinner; every answer waits for it.
-function AlertButton(props: AlertButtonProps): React.JSX.Element {
-  const { action } = props;
-
-  return (
-    <Button
-      label={action.label}
-      variant={alertVariant(action)}
-      disabled={!isAlertActionEnabled(action, props.actions) || action.loading}
-      onPress={alertActionPress(action, props.onOpenChange)}
-    />
   );
 }
 
