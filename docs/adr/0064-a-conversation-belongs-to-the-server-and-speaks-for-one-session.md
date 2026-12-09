@@ -219,6 +219,6 @@ xAI's realtime voice is one WebSocket that carries both audio and control. It ha
 
 Consequences:
 
-- xAI bills the realtime API per minute, and with server-side turn detection a whole Conversation is billed, silence included. A probe on 2026-12-08 suggested the sign-in carries the person's xAI team, so Conversations may bill that team's API credits instead of a Grok subscription. Milad confirms the billing before Grok voice is relied on.
+- xAI bills the realtime API per minute, and with server-side turn detection a whole Conversation is billed, silence included. A probe with Milad's sign-in suggested the sign-in carries the person's xAI team, so Conversations may bill that team's API credits instead of a Grok subscription. Milad confirms the billing before Grok voice is relied on.
 - xAI caps a session at 120 minutes. Grok voice closes the Conversation then and says why.
 - The Engine needs a WebRTC stack in Node, and possibly an Opus codec. The first Grok slice settles which.
