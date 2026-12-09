@@ -54,7 +54,7 @@ function UsageLimitRow({ limit }: { limit: UsageLimit }): JSX.Element {
 
 const manageLabel = 'Manage ›';
 
-// Which account the limits count against; Manage leaves for its page once the detail has closed.
+// Which account the limits count against, its plan beneath; Manage leaves for its page once the detail has closed.
 function UsageAccountLine({
   account,
   close,
@@ -63,23 +63,35 @@ function UsageAccountLine({
   close: Close;
 }): JSX.Element {
   return (
-    <View className="flex-row items-center justify-between gap-3">
-      <StatusText role="secondary" className="select-none shrink">
-        {account.line}
-      </StatusText>
-      <Button
-        label={manageLabel}
-        variant="text"
-        size="sm"
-        onPress={() => close(account.onManage)}
-      />
+    <View className="gap-0.5">
+      {/* Manage shares the name's line; the plan runs beneath both. */}
+      <View className="flex-row items-center justify-between gap-3">
+        <StatusText role="body" className="select-none shrink">
+          {account.name}
+        </StatusText>
+        {/* A control label is body-sized; the margin takes back its padding so it ends on the percents' edge. */}
+        <View className="-mr-1 -my-0.5">
+          <Button
+            label={manageLabel}
+            variant="text"
+            size="sm"
+            control
+            onPress={() => close(account.onManage)}
+          />
+        </View>
+      </View>
+      {account.plan && (
+        <StatusText role="secondary" className="select-none">
+          {account.plan}
+        </StatusText>
+      )}
     </View>
   );
 }
 
 function UsageHeading({ usage, close }: ContentProps): JSX.Element {
   return (
-    <View className="px-4 gap-1 pb-3">
+    <View className="px-4 gap-3 pb-3">
       <StatusText role={'heading'} className="select-none">
         Usage
       </StatusText>
@@ -106,7 +118,8 @@ const usageAccountSection = (
 ): JSX.Element => (
   <ListSection>
     <ListItem
-      title={account.line}
+      title={account.name}
+      subtitle={account.plan}
       value="Manage"
       disclosure
       onPress={() => close(account.onManage)}

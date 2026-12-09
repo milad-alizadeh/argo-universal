@@ -202,7 +202,7 @@ export const UsageLimitsDesktop: Story = {
 
 const manage = fn();
 
-// The account line sits under the heading, and Manage closes the detail before it leaves.
+// The account and its plan sit under the heading, and Manage closes the detail before it leaves.
 export const UsageAccountIsNamedAndManaged: Story = {
   render: () => (
     <SessionDetailView
@@ -214,9 +214,8 @@ export const UsageAccountIsNamedAndManaged: Story = {
     await settleLayout(layoutWidths.wide);
     await userEvent.click(canvas.getByRole('button', { name: usageLabel }));
     const panel = within(await within(document.body).findByRole('dialog'));
-    await waitFor(() =>
-      expect(panel.getByText('Claude Max · you@work.com')).toBeVisible(),
-    );
+    await waitFor(() => expect(panel.getByText('you@work.com')).toBeVisible());
+    await expect(panel.getByText('Claude Max')).toBeVisible();
     await userEvent.click(panel.getByRole('button', { name: 'Manage ›' }));
     await waitFor(() => expect(manage).toHaveBeenCalled());
   },

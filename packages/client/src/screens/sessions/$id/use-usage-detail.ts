@@ -8,7 +8,7 @@ import {
 import { useLookAtForNavigation } from '#features/servers';
 import { useNavigate } from '#lib/product/navigation/navigation';
 import { useServerScope } from '#lib/product/server-scope';
-import { accountLine } from './account-line';
+import { accountNames } from './account-names';
 
 function useUsageAccount(
   account: AgentAccount | undefined,
@@ -16,12 +16,12 @@ function useUsageAccount(
   const look = useLookAtForNavigation();
   const navigate = useNavigate();
   const { id: serverId } = useServerScope();
-  const line = accountLine(account);
+  const names = accountNames(account);
 
-  if (!account || !line) return undefined;
+  if (!account || !names) return undefined;
 
   return {
-    line,
+    ...names,
     onManage: () =>
       look(serverId, () => navigate(`/settings/agents/${account.agent}`)),
   };

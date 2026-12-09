@@ -13,13 +13,15 @@ export const composerTrayClass = `self-stretch mx-7 web:mx-4.5 web:z-2 bg-tray s
 /*
  * Each tray tucks 12px under the card, so its side and hairline never show in the card's rounded corner. The web's
  * card's fill is translucent, so on the web the tuck is clipped off at the card's edge: otherwise it
- * shows through the card as a band and a hairline. The 64px elsewhere keeps the tray's shadow, which reaches 44px.
+ * shows through the card as a band and a hairline. The clip stops 1px short of the card, so the card's own outer
+ * ring draws the seam; flush, the tray covers it and only the card's white inner highlight shows there. The 64px
+ * elsewhere keeps the tray's shadow, which reaches 44px.
  */
 export const composerTopTrayTuckClass =
-  '-mb-3 pb-3 web:[clip-path:inset(-64px_-64px_12px_-64px)]';
+  '-mb-3 pb-3 web:[clip-path:inset(-64px_-64px_13px_-64px)]';
 
 export const composerBottomTrayTuckClass =
-  '-mt-3 pt-3 web:[clip-path:inset(12px_-64px_-64px_-64px)]';
+  '-mt-3 pt-3 web:[clip-path:inset(13px_-64px_-64px_-64px)]';
 
 // The line between a tray's sections: the tray ring's own width and colour, light and dark.
 export const composerTrayDividerClass =
