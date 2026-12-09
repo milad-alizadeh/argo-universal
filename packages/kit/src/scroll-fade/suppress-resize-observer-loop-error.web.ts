@@ -5,14 +5,12 @@
  */
 const resizeObserverLoop = 'ResizeObserver loop';
 
-if (
-  typeof window !== 'undefined' &&
-  process.env.NODE_ENV !== 'production'
-) {
+if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
   window.addEventListener(
     'error',
     (event) => {
       if (event.error != null) return;
+
       if (!event.message.includes(resizeObserverLoop)) return;
 
       event.preventDefault();

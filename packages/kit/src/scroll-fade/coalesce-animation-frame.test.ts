@@ -22,6 +22,7 @@ describe('coalesceOnAnimationFrame', () => {
     pending.length = 0;
     vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => {
       pending.push(frame);
+
       return pending.length;
     });
   });
@@ -31,7 +32,7 @@ describe('coalesceOnAnimationFrame', () => {
   });
 
   it('runs the callback once when invoked many times in one frame', () => {
-    const callback = vi.fn();
+    const callback = vi.fn<() => void>();
     const run = coalesceOnAnimationFrame(callback);
 
     run();

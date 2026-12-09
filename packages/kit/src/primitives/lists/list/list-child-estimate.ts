@@ -26,12 +26,19 @@ const lookEstimate = ({ compact, menu }: ListLook): number =>
 const drawnAhead = (asked: Asked, outruns: boolean): number | undefined =>
   asked.drawDistance ?? (outruns ? longListDrawDistance : undefined);
 
-export function legendStreamMeasures(
-  asked: Asked,
-  look: ListLook,
-  rows: number,
-  height: number,
-): Measures {
+type LegendStreamSizing = {
+  asked: Asked;
+  look: ListLook;
+  rows: number;
+  height: number;
+};
+
+export function legendStreamMeasures({
+  asked,
+  look,
+  rows,
+  height,
+}: LegendStreamSizing): Measures {
   const estimate = asked.estimatedItemSize ?? lookEstimate(look);
 
   return {
@@ -53,5 +60,8 @@ export function useChildSizing(
   const { height } = useWindowDimensions();
   const look = useListLook();
 
-  return { height, ...legendStreamMeasures(asked, look, rows, height) };
+  return {
+    height,
+    ...legendStreamMeasures({ asked, look, rows, height }),
+  };
 }

@@ -51,12 +51,13 @@ function useStreamProps<Item>(
 ): Partial<ScrollFadeListProps<Item>> {
   const { height } = useWindowDimensions();
   const rows = props.items?.length ?? 0;
-  const { drawDistance, estimatedItemSize } = legendStreamMeasures(
-    props,
+
+  const { drawDistance, estimatedItemSize } = legendStreamMeasures({
+    asked: props,
     look,
     rows,
     height,
-  );
+  });
 
   return {
     ...anchorProps(props),
@@ -166,23 +167,31 @@ export function ListEnd(
 
 const noEdgeFades = { top: 'never', bottom: 'never' } as const;
 
-// Legend List row-pool sizing every nested list in a Section board or shelf should share with its parent.
-export type LegendStreamForward = Pick<
-  ListProps<unknown>,
-  | 'estimatedItemSize'
-  | 'drawDistance'
-  | 'recycleItems'
-  | 'getItemType'
-  | 'getFixedItemSize'
+// Row size and draw distance every Legend List in a List should share with its parent.
+export type LegendStreamMeasures = Pick<
+  ListProps<never>,
+  'estimatedItemSize' | 'drawDistance' | 'recycleItems'
 >;
 
-export function legendStreamForward(
-  props: LegendStreamForward,
-): LegendStreamForward {
+export function pickLegendStreamMeasures(
+  props: LegendStreamMeasures,
+): LegendStreamMeasures {
   return {
     estimatedItemSize: props.estimatedItemSize,
     drawDistance: props.drawDistance,
     recycleItems: props.recycleItems,
+  };
+}
+
+// Item typing for a nested list that draws the same rows as its parent.
+export type LegendStreamForward<Item = never> = LegendStreamMeasures &
+  Pick<ListProps<Item>, 'getItemType' | 'getFixedItemSize'>;
+
+export function legendStreamForward<Item>(
+  props: LegendStreamForward<Item>,
+): LegendStreamForward<Item> {
+  return {
+    ...pickLegendStreamMeasures(props),
     getItemType: props.getItemType,
     getFixedItemSize: props.getFixedItemSize,
   };

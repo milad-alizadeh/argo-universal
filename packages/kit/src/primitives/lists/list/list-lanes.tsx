@@ -10,6 +10,7 @@ import {
 import { OutsideColumn } from '../../../content-column/content-column';
 import { cn } from '../../../utils';
 import { useBoardEnd } from './list-board-end';
+import type { ListChild } from './list-children';
 import { DragScrollView } from './list-drag-scroll-view';
 import { ListHeader } from './list-header';
 import { useLaneDrag, useLaneRefuses } from './list-lane-drag';
@@ -94,7 +95,7 @@ const laneScroll = (list: ChildDataProps): LaneScroll => ({
   edges: list.edges,
   keyboardDismissMode: list.keyboardDismissMode,
   keyboardShouldPersistTaps: list.keyboardShouldPersistTaps,
-  ...legendStreamForward(list),
+  ...legendStreamForward<ListChild>(list),
 });
 
 /*

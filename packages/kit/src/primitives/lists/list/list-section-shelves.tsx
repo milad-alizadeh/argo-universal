@@ -5,7 +5,7 @@ import { RowHighlightProvider } from '../../../row-highlights';
 import { ScrollFadeList } from '../../../scroll-fade/scroll-fade-list';
 import type { ScrollFadeListProps } from '../../../scroll-fade/scroll-fade-list-props';
 import type { ListChild } from './list-children';
-import { legendStreamForward, ListEnd } from './list-scroll-props';
+import { pickLegendStreamMeasures, ListEnd } from './list-scroll-props';
 import { sectionItems } from './list-section-entries';
 import type { ListBlock } from './list-section-model';
 import type { TileListProps } from './list-tile-props';
@@ -41,7 +41,7 @@ function shelfScrollProps(
   return {
     maxHeight: props.maxHeight,
     fitHeight: props.fitHeight,
-    ...legendStreamForward(props),
+    ...pickLegendStreamMeasures(props),
     ...sectionTestId(props.testID),
     ListHeaderComponent: props.header ? <View>{props.header}</View> : undefined,
     ListFooterComponent: (

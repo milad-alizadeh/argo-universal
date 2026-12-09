@@ -131,9 +131,11 @@ function trackScrollFade(
   options: TrackOptions,
 ): () => void {
   const written: Written = new Map();
+
   const update = coalesceOnAnimationFrame(() =>
     updateFade(scroll, written, options),
   );
+
   const stopObserving = observeTrackedSize(scroll, update, options);
 
   scroll.addEventListener('scroll', update, { passive: true });
