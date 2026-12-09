@@ -37,8 +37,10 @@ function viewProps({
 }
 
 function Collapsible(props: CollapsibleProps): ReactElement {
-  const state = useOpenState(props);
   const disabled = Boolean(props.disabled);
+  const ownState = useOpenState(props);
+  // A disabled Collapsible has nothing to open, so it stays closed whatever its owner holds.
+  const state = { ...ownState, open: ownState.open && !disabled };
 
   return (
     <OpenContext.Provider value={state.open}>

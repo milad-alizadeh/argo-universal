@@ -45,8 +45,9 @@ function HeaderLabel({ label }: { label: string }): ReactElement {
 
 function HeaderChevron({ hovered }: { hovered: boolean }): ReactElement | null {
   const open = useContext(OpenContext);
+  const disabled = useContext(DisabledContext);
 
-  if (useContext(DisabledContext)) return null;
+  if (disabled) return null;
 
   return (
     <LineSlot>

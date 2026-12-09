@@ -107,6 +107,12 @@ function RawToolOutput({
   return sections.length > 0 ? <CodeSections sections={sections} /> : null;
 }
 
+const showsRawOutput = (row: ToolCallUpdate): boolean =>
+  withoutImages(row.content).length === row.content.length;
+
+const hasRawSection = (row: ToolCallUpdate): boolean =>
+  rawInputSection(row) !== undefined || rawOutputSection(row) !== undefined;
+
 // A call that returned images draws them as thumbnails on its header; its raw output only repeats their bytes.
 function ToolCallBody({
   row,
@@ -118,9 +124,7 @@ function ToolCallBody({
   if (content.length > 0)
     return <ToolOutput content={content} fileName={toolCallPath(row)} />;
 
-  return content.length === row.content.length ? (
-    <RawToolOutput row={row} />
-  ) : null;
+  return showsRawOutput(row) ? <RawToolOutput row={row} /> : null;
 }
 
 // Whether ToolCallRowOutput draws anything, so a call with nothing to show yet draws no chevron.
@@ -128,8 +132,7 @@ function hasRowOutput(row: ToolCallUpdate): boolean {
   return [
     mcpToolIdentity(row) !== undefined,
     withoutImages(row.content).length > 0,
-    rawInputSection(row) !== undefined,
-    rawOutputSection(row) !== undefined,
+    showsRawOutput(row) && hasRawSection(row),
     settledLabels.has(row.status),
   ].some(Boolean);
 }

@@ -91,10 +91,10 @@ function FileEditHeader({ file, nested }: FileEditProps): React.JSX.Element {
 export function FileEdit(props: FileEditProps): React.JSX.Element {
   const [open, setOpen] = useState(false);
   // A diff with no lines yet has nothing to open, so the header draws no chevron.
-  const empty = props.file.hunks.length === 0;
+  const noLines = props.file.hunks.length === 0;
 
   return (
-    <Collapsible open={open && !empty} onOpenChange={setOpen} disabled={empty}>
+    <Collapsible open={open} onOpenChange={setOpen} disabled={noLines}>
       <FileEditHeader {...props} />
       {/* The space above opens with the content; a gap on the root would appear at once. */}
       <CollapsibleContent className="pt-2">

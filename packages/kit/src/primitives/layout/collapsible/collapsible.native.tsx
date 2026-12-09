@@ -31,7 +31,8 @@ function useToggle(props: CollapsibleProps): Toggle & { open: boolean } {
   const [ownOpen, setOwnOpen] = useState(Boolean(props.defaultOpen));
 
   return {
-    open: props.open ?? ownOpen,
+    // A disabled Collapsible has nothing to open, so it stays closed whatever its owner holds.
+    open: (props.open ?? ownOpen) && !props.disabled,
     disabled: Boolean(props.disabled),
     onOpenChange: (next) => {
       if (props.open === undefined) setOwnOpen(next);

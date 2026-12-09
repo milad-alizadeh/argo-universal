@@ -120,15 +120,10 @@ function FeedDisclosureHeaderRow({
 
 export function FeedDisclosure(props: FeedDisclosureProps): React.JSX.Element {
   const { children, disabled, ...header } = props;
-  const { bodyKey, open, onOpenChange } = useDisclosureOpen(props);
+  const { bodyKey, ...open } = useDisclosureOpen(props);
 
   return (
-    <Collapsible
-      open={open && !disabled}
-      onOpenChange={onOpenChange}
-      disabled={disabled}
-      className="w-full"
-    >
+    <Collapsible {...open} disabled={disabled} className="w-full">
       <FeedDisclosureHeaderRow {...header} />
       <CollapsibleContent key={bodyKey} className="pt-2">
         {children}
