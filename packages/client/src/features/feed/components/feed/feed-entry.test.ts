@@ -164,6 +164,19 @@ describe('isStreamingEntry', () => {
   it('does not hold for a settled message', () => {
     expect(isStreamingEntry(message('settled'))).toBe(false);
   });
+
+  it('holds while words are still being said on a Conversation', () => {
+    expect(
+      isStreamingEntry({ ...said('person_transcript'), partial: true }),
+    ).toBe(true);
+    expect(
+      isStreamingEntry({ ...said('voice_transcript'), partial: true }),
+    ).toBe(true);
+  });
+
+  it('does not hold for a transcript that has settled into the Feed', () => {
+    expect(isStreamingEntry(said('person_transcript'))).toBe(false);
+  });
 });
 
 const said = (

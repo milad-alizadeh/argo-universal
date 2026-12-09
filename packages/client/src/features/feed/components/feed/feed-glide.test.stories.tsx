@@ -320,6 +320,81 @@ export const AnAnswerTheVoiceReadsOutGlides: Story = {
   },
 };
 
+// A line that fits the bubble, then a second paragraph, so the row being said grows taller.
+const saidStart = 'Can you check whether the release build passed on iOS?';
+
+const saidMore = `${saidStart}\n\nAnd whether the web build passed before the tag.`;
+
+const growingSpeech: { grow: (() => void) | null } = { grow: null };
+
+// The person's words on a call, drawn at the end of the long Feed and then given another line.
+function GrowingSpeech(): React.JSX.Element {
+  const [text, setText] = useState(saidStart);
+  useEffect(() => {
+    growingSpeech.grow = (): void => setText(saidMore);
+
+    return (): void => {
+      growingSpeech.grow = null;
+    };
+  }, []);
+
+  return (
+    <Feed
+      {...feedArgs}
+      sessionId={sessionId}
+      items={toFeedView(longTail, longSnapshot).items}
+      partials={[
+        {
+          speaker: 'person',
+          id: 'said-1',
+          rowId: 'call:person:said-1',
+          text,
+        },
+      ]}
+    />
+  );
+}
+
+// Words still being said grow the Feed's end the way an answer's lines do, and that growth glides.
+export const WordsBeingSaidGlideAsTheyWrap: Story = {
+  render: () => <GrowingSpeech />,
+  play: async ({ canvas, canvasElement }) => {
+    await settleLayout('wide');
+    const scroll = await canvas.findByTestId(feedScrollId);
+    await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true), settleWait);
+    await canvas.findByText(wholeText(saidStart));
+    await waitFor(() => expect(growingSpeech.grow).not.toBeNull(), settleWait);
+    await afterTwoFrames();
+    const frame = canvasElement.querySelector('.feed-scrollbar');
+    animate?.mockClear();
+    const before = scroll.scrollTop;
+
+    growingSpeech.grow?.();
+    // The words arrive on the pacer's ticks, split across the spans a line fades in with.
+    await canvas.findByText(
+      (_content, element) =>
+        element?.textContent?.includes('before the tag') === true &&
+        ![...(element?.children ?? [])].some((child) =>
+          child.textContent?.includes('before the tag'),
+        ),
+      undefined,
+      settleWait,
+    );
+    await waitFor(
+      () => expect(scroll.scrollTop).toBeGreaterThan(before),
+      settleWait,
+    );
+    await waitFor(
+      () =>
+        expect(
+          animate?.mock.contexts.filter((element) => element === frame)
+            .length,
+        ).toBeGreaterThan(0),
+      settleWait,
+    );
+  },
+};
+
 export const AReaderAwayFromTheEndSeesNoGlide: Story = {
   render: () => <StreamingFeed />,
   play: async ({ canvas, canvasElement }) => {
