@@ -2,7 +2,6 @@ import type { ConversationUpdate } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   conversationPartDisabled,
-  conversationStandingKey,
   conversationUpdateGate,
 } from './conversation-isolate-parts';
 
@@ -71,20 +70,6 @@ describe('conversationUpdateGate', () => {
     expect(gate(update('Not yet'))).toBeUndefined();
     expect(gate(update('Not', 'listening'))?.conversation?.state).toBe(
       'listening',
-    );
-  });
-});
-
-describe('conversationStandingKey', () => {
-  it('ignores the words being said', () => {
-    expect(conversationStandingKey(update('Not'))).toBe(
-      conversationStandingKey(update('Not yet')),
-    );
-  });
-
-  it('changes when the call starts speaking', () => {
-    expect(conversationStandingKey(update('Not', 'listening'))).not.toBe(
-      conversationStandingKey(update('Not', 'talking')),
     );
   });
 });

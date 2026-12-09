@@ -1,4 +1,7 @@
-import type { ConversationUpdate } from '@repo/contracts';
+import {
+  conversationStandingKey,
+  type ConversationUpdate,
+} from '@repo/contracts';
 
 // Parts a local measurement build can turn off. `drawing` is the call with nothing painted: the glow and the row.
 export type ConversationIsolatePart = 'glow' | 'levels' | 'row' | 'state';
@@ -39,27 +42,4 @@ export function conversationUpdateGate(
 
     return next;
   };
-}
-
-// What a Conversation update changes besides the words being said. Partials move many times a second; this does not.
-export function conversationStandingKey(update: ConversationUpdate): string {
-  const call = update.conversation;
-  const ended = update.ended;
-
-  return [
-    call?.conversationId ?? '',
-    call?.sessionId ?? '',
-    call?.status ?? '',
-    call?.state ?? '',
-    call?.trouble ?? '',
-    call?.startedAt ?? '',
-    call?.limit?.remaining ?? '',
-    call?.limit?.resetsAt ?? '',
-    ended?.conversationId ?? '',
-    ended?.sessionId ?? '',
-    ended?.reason ?? '',
-    update.enabled ? '1' : '0',
-    String(update.volume),
-    String(update.microphoneGain),
-  ].join('\u001f');
 }

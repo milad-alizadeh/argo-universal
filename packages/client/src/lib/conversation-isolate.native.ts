@@ -4,8 +4,6 @@ import {
   type ConversationIsolatePart,
 } from './conversation-isolate-parts';
 
-export { conversationStandingKey } from './conversation-isolate-parts';
-
 // The levels module reports the local measurement list. A build without that function isolates nothing.
 const isolateArgument =
   requireOptionalNativeModule<{
