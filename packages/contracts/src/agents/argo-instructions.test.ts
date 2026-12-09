@@ -33,6 +33,31 @@ it('gives the Agent session.new with the one param it needs', () => {
   expect(agents).toContain('session.new with params {"prompt"');
 });
 
+// Grok Build's Auto-review refused every `spawn_subagent`, so /code-review ran both axes inline in one pass; pi has no spawn tool at all (2026-12-09).
+it('tells an Agent that cannot spawn to run each subagent as a Started Session and read its answer', () => {
+  const noSpawnTool = argoInstructions.find(
+    ({ name }) => name === 'No spawn tool',
+  )?.text;
+
+  for (const phrase of [
+    'no subagent tool',
+    'refuses or fails',
+    'never do',
+    'session.new',
+    'operation_run',
+    'waitId',
+    'session.feed',
+    'followThrough',
+    'one Started Session per subagent',
+  ])
+    expect(noSpawnTool).toContain(phrase);
+
+  expect(argoInstructions.map(({ name }) => name).slice(1, 3)).toEqual([
+    'Agents',
+    'No spawn tool',
+  ]);
+});
+
 it('puts the Operation catalog before the Argo instructions', () => {
   expect(argoInstructionsMarkdown()).toMatch(
     /^## Operations\n\n[\s\S]*- session\.rename\(title, sessionId\?, server\?\)[\s\S]*## Todo list/,

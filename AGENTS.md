@@ -36,6 +36,7 @@ Single-context: the root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.
 
 - One round of agent reviews per PR; another only when the user explicitly asks. Follow-up fixes, conflict resolution and CI failures do not start one.
 - Run the `code-review` skill before you open a PR. If you have not run it yet, run it first, fix the real findings, then raise the PR.
+- That skill is `.agents/skills/code-review/SKILL.md`, with a Standards and a Spec axis, each in its own sub-agent. An Agent's bundled skill of the same name, such as Grok's, does not count, and neither does one pass that reviews both axes inline. If your sub-agent spawn is missing, refused or fails, run each axis as a Started Session (Argo's No spawn tool instruction).
 - Apply `docs/agents/pr-evidence.md` to every PR: it says what proves the change, how to format it, and how to capture it. If a capture fails, stop and tell the user before opening the PR.
 - Put all evidence in the PR body. Upload screenshots and recordings with `gh pr create --attach` or `gh pr edit --attach`. Never commit them.
 - When GitHub's REST limit is spent (`gh api rate_limit` shows `core` at 0), carry on through GraphQL: `gh pr create`, `gh pr view`/`list --json`, `gh pr edit --body-file`, `gh api graphql`, and `git` for pushes. Never wait or poll for the reset; leave `--attach` uploads, `gh run` and REST `gh api` calls for a later Turn.
