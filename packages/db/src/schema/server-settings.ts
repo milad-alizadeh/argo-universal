@@ -18,6 +18,8 @@ export const serverSettings = snakeCase.table(
     conversationInstructions: text().notNull().default(''),
     // How every Conversation behaves, as JSON: filler, opening, idle timeout, volume and gain; `{}` for the defaults.
     conversationOptions: text({ mode: 'json' }).notNull().default('{}'),
+    // The voice and language a provider keeps when it has no account, keyed by provider id. `{}` until one is chosen (ADR-0064).
+    conversationVoices: text({ mode: 'json' }).notNull().default('{}'),
   },
   (table) => [check('server_settings_singleton', sql`${table.singleton} = 1`)],
 );

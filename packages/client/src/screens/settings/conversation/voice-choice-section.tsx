@@ -8,10 +8,19 @@ import { HeldTextRow } from './voice-held-rows';
 import { appLocale, languageChoices } from './voice-languages';
 import { VoicePicker } from './voice-picker';
 
+const chatgptAccountFooter =
+  'The voice and the language are kept on your ChatGPT account. The next Conversation uses them and these instructions.';
+
+const serverFooter =
+  'The voice and the language are kept on this Server. The next Conversation uses them and these instructions.';
+
 // While the chosen provider cannot be used, its reason takes the footnote: no call starts until it is fixed.
 const conversationFooter = (props: ConversationDetailViewProps): string =>
-  providerReason(props) ??
-  'The voice and the language are kept on your ChatGPT account. The next Conversation uses them and these instructions.';
+  providerReason(props) ?? voiceKeptFooter(props);
+
+// GPT-Live keeps its voice and language on the ChatGPT account. Grok voice keeps both on this Server.
+const voiceKeptFooter = (props: ConversationDetailViewProps): string =>
+  settingsOf(props).provider === 'grok' ? serverFooter : chatgptAccountFooter;
 
 // Who speaks on the next call, and what it is told: the provider, the voice, the language, the instructions and the opening note.
 export const conversationSection = (

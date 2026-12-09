@@ -8,6 +8,7 @@ import { userEvent as browserUser } from 'vitest/browser';
 import { ConversationDetailView } from './conversation-detail-view';
 import {
   accountVoices,
+  grokVoice,
   longVoiceCatalog,
   stableVoice,
   unusableVoice,
@@ -262,6 +263,17 @@ export const ShowsTheGainWhereItCanChange: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText(gain)).toBeVisible();
     await expect(canvas.getByText('Volume')).toBeVisible();
+  },
+};
+
+const serverKeepsVoice =
+  'The voice and the language are kept on this Server. The next Conversation uses them and these instructions.';
+
+export const GrokVoiceSaysTheServerKeepsIt: Story = {
+  args: { voice: { status: 'loaded', settings: grokVoice } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(serverKeepsVoice)).toBeVisible();
+    await expect(canvas.getByText(/Grok voice/)).toBeVisible();
   },
 };
 
