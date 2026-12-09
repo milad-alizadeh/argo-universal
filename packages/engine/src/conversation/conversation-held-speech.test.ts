@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { providersOf } from './providers/conversation-providers';
 import { createActor, fromCallback, type Actor } from 'xstate';
 import type { ConversationEvent } from './conversation-types';
 import type { ConnectionWatch, SessionWatch } from './conversation-watchers';
 import { conversationMachine } from './conversation.machine';
 import { FakeConversationProvider } from './fake-provider';
 import { heldSpeechTiming } from './held-speech';
+import { providersOf } from './providers/conversation-providers';
 import { relayWords } from './relay-words';
 import {
   detachedSessions,

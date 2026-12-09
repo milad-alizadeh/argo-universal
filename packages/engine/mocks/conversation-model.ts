@@ -9,8 +9,8 @@ import type {
 } from '../src/conversation/conversation-watchers';
 import { conversationMachine } from '../src/conversation/conversation.machine';
 import { FakeConversationProvider } from '../src/conversation/fake-provider';
-import { providersOf } from '../src/conversation/providers/conversation-providers';
 import type { ProviderCallInput } from '../src/conversation/provider-call';
+import { providersOf } from '../src/conversation/providers/conversation-providers';
 
 const stub = <Input>(): ReturnType<
   typeof fromCallback<ConversationEvent, Input>

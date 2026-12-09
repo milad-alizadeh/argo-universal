@@ -68,6 +68,7 @@ async function offered(
   locale: string,
 ): Promise<Offered> {
   const options = await Promise.all(providers.all.map(optionOf));
+
   const usable = options.find(({ id }) => id === chosen.id)?.availability
     .usable;
 
@@ -83,9 +84,7 @@ export async function settingsOf(
   locale = serverLocale(),
 ): Promise<ConversationSettings> {
   const chosen = providers.chosen(stored.provider);
-  const choices = chosen
-    ? await offered(providers, chosen, locale)
-    : noChoices;
+  const choices = chosen ? await offered(providers, chosen, locale) : noChoices;
   const { enabled, instructions, options } = stored;
 
   return { enabled, ...choices, instructions, options };

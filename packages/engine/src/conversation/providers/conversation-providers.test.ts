@@ -4,19 +4,30 @@ import { start } from '#mocks/conversation-events';
 import { modelMachine, voiceModelInput } from '#mocks/conversation-model';
 import {
   defaultConversationSettings,
+  type ConversationSettingsStore,
   type StoredConversationSettings,
 } from '../conversation-settings';
 import { callProvider } from '../conversation-types';
 import { FakeConversationProvider } from '../fake-provider';
 import { VoiceChoices } from '../voice-choices';
-import { conversationProvidersOf } from './conversation-providers';
+import {
+  conversationProvidersOf,
+  type ConversationProviders,
+} from './conversation-providers';
 
 class SecondProvider extends FakeConversationProvider {
   public override readonly id = 'second';
 }
 
-const twoProviders = () => {
+type TwoProviders = {
+  first: FakeConversationProvider;
+  second: SecondProvider;
+  providers: ConversationProviders;
+};
+
+const twoProviders = (): TwoProviders => {
   const first = new FakeConversationProvider();
+
   const second = new SecondProvider({
     voices: [{ id: 'deep', label: 'Deep' }],
   });
@@ -25,7 +36,9 @@ const twoProviders = () => {
 };
 
 // Settings kept in memory, as the Server's database would keep them.
-const memoryStore = (stored = defaultConversationSettings) => {
+const memoryStore = (
+  stored = defaultConversationSettings,
+): Pick<ConversationSettingsStore, 'read' | 'write'> => {
   let kept: StoredConversationSettings = stored;
 
   return {
@@ -55,9 +68,11 @@ describe('A Server with two Conversation providers', () => {
 
   it('starts a call on the provider its start names, and on the default otherwise', () => {
     const { first, second, providers } = twoProviders();
+
     const named = createActor(modelMachine, {
       input: { ...voiceModelInput(), providers },
     }).start();
+
     const unnamed = createActor(modelMachine, {
       input: { ...voiceModelInput(), providers },
     }).start();

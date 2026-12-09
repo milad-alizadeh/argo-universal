@@ -82,7 +82,11 @@ export class VoiceChoices implements VoiceChoicesPort {
       await requiredProvider(provider).chooseLanguage(change.language);
 
     if (change.voice !== undefined)
-      await chooseVoice(requiredProvider(provider), change.voice, change.locale);
+      await chooseVoice(
+        requiredProvider(provider),
+        change.voice,
+        change.locale,
+      );
     await this.keep(kept(stored, change, providers));
 
     return this.settings(change.locale);

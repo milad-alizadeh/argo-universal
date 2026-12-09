@@ -42,6 +42,7 @@ describe('The Conversation provider a Server picks', () => {
       new OtherConversationProvider({ connect: 'manual' }),
       first.host.home,
     );
+
     const { sessionId } = await openConversationSession(voice);
 
     expect((await voice.host.caller.conversation.getSettings()).provider).toBe(

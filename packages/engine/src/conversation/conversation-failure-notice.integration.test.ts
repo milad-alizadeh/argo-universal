@@ -13,8 +13,8 @@ import {
 } from './conversation-watchers';
 import { conversationMachine } from './conversation.machine';
 import { FakeConversationProvider } from './fake-provider';
-import { providersOf } from './providers/conversation-providers';
 import type { ProviderCallInput } from './provider-call';
+import { providersOf } from './providers/conversation-providers';
 import type { ConversationSessions } from './session-link';
 
 // The actors that would send events back are stubs: a test sends every event itself, and the machine's own rules decide.
