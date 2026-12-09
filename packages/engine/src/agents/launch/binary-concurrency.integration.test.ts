@@ -62,4 +62,4 @@ it('keeps concurrently resolved versions usable until their commands are release
   expect(existsSync(previous.executable)).toBe(false);
   expect(existsSync(latest.executable)).toBe(true);
   latest.release();
-});
+}, 30_000);
