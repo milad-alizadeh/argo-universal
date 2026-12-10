@@ -5,6 +5,8 @@ import type { QueueContext } from './queue-command-types';
 
 const conversation: SentPromptSender = { type: 'conversation' };
 
+const followUp = 'Also check the tests';
+
 const plugin: SentPromptSender = {
   type: 'plugin',
   pluginId: 'prompter',
@@ -40,7 +42,7 @@ function append(context: QueueContext, sender: SentPromptSender): Landing {
     context,
     {
       action: 'append',
-      prompt: [{ type: 'text', text: 'Also check the tests' }],
+      prompt: [{ type: 'text', text: followUp }],
       sender,
       queuedId: 'q2',
       landed: (id) => (landed = id),
@@ -72,6 +74,34 @@ it.each([
     expect(append(context, conversation)).toEqual({ landed: 'q2', rows: 2 });
   },
 );
+
+it('keeps a paused queue’s Conversation Prompt as it is and queues new speech on its own', () => {
+  const paused = queueOf(waiting(conversation), {
+    promptQueue: {
+      items: [waiting(conversation)],
+      pauseReason: 'Server restarted',
+    },
+  });
+
+  const change = changePromptQueue(
+    paused,
+    {
+      action: 'append',
+      prompt: [{ type: 'text', text: followUp }],
+      sender: conversation,
+      queuedId: 'q2',
+    },
+    { createId: () => 'unused', now: () => 0 },
+  );
+
+  expect(change.promptQueue.pauseReason).toBe('Server restarted');
+  expect(
+    change.promptQueue.items.map(({ id, prompt }) => ({ id, prompt })),
+  ).toEqual([
+    { id: 'q1', prompt: [{ type: 'text', text: 'Pull the logs' }] },
+    { id: 'q2', prompt: [{ type: 'text', text: followUp }] },
+  ]);
+});
 
 it('never joins a Plugin’s request to the Conversation’s Prompt', () => {
   expect(append(queueOf(waiting(conversation)), plugin)).toEqual({

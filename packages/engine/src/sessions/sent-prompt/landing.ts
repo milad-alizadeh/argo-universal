@@ -36,6 +36,7 @@ const hasWork = ({
 /*
  * Appends under the id the Server chose, behind everything already queued; it never resumes a paused queue. The
  * Conversation's Prompt may instead join its own still waiting, and then lands under that one's id (ADR-0064).
+ * A paused queue never joins.
  */
 async function queuePrompt(
   sources: SendSources,
