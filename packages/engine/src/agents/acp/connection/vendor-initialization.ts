@@ -53,3 +53,13 @@ export function takesPromptInstructions(
 ): boolean {
   return launch.registryId === cursor;
 }
+
+/*
+ * Cursor ignores the `subagents` client capability for its Task tool and reports each subagent only as a
+ * `task` tool call, which Argo reads as a Subagent (`cursor-task-subagents.ts`).
+ */
+export function reportsSubagentsAsTaskCalls(
+  launch: Pick<AgentLaunch, 'registryId'>,
+): boolean {
+  return launch.registryId === cursor;
+}

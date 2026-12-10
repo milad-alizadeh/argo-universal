@@ -36,6 +36,7 @@ import {
   type AsyncTaskNotification,
 } from './async-tasks';
 import { createAgentClient, awaitAcpOpening } from './client';
+import { CursorTaskSubagents } from './cursor-task-subagents';
 import { createDraftSubagentTranslator } from './draft-subagent-updates';
 import { negotiateAcpInitialize } from './initialize';
 import { sessionCapabilities, openProtocolSession } from './open-session';
@@ -45,6 +46,7 @@ import { supportsSteering } from './steering';
 import { SubagentRoutes } from './subagent-routing';
 import { routeTerminalRequests } from './terminal-requests';
 import {
+  reportsSubagentsAsTaskCalls,
   takesPromptInstructions,
   takesSessionRules,
   vendorInitialization,
@@ -168,6 +170,8 @@ export class AcpConnection {
   private readonly translateDraftSubagents = createDraftSubagentTranslator(
     createRejectionCounter('ACP draft subagent updates'),
   );
+  // Set for a Cursor launch, whose Task tool calls are its Subagents.
+  private cursorTasks: CursorTaskSubagents | undefined;
   private readonly usageLimitRejections =
     createRejectionCounter('ACP Usage limits');
   private connection: ClientConnection | undefined;
@@ -187,6 +191,11 @@ export class AcpConnection {
       this.input.launchProcess?.(launch) ??
       launchAcpProcess(launch, this.input.runtimeDirectory);
     const process = await this.launching;
+
+    if (reportsSubagentsAsTaskCalls(launch))
+      this.cursorTasks = new CursorTaskSubagents(
+        createRejectionCounter('ACP Cursor task tool calls'),
+      );
     this.connection = this.connect(process.stream);
     this.observeExit(process, this.connection);
 
@@ -420,6 +429,7 @@ export class AcpConnection {
     return new WritableStream({
       write: async (message) => {
         this.recordOpening(message);
+        this.cursorTasks?.sent(message);
         await writer.write(message);
       },
       close: () => writer.close(),
@@ -435,7 +445,9 @@ export class AcpConnection {
           if (task.held) return this.asyncTask(task.notification);
           const registered = this.registerResponse(message);
 
-          for (const translated of this.translateDraftSubagents(message))
+          const read = this.cursorTasks?.received(message) ?? [message];
+
+          for (const translated of read.flatMap(this.translateDraftSubagents))
             controller.enqueue(translated);
           await registered;
         },
