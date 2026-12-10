@@ -22,7 +22,7 @@ import { useDeviceRows, useUnpairDevice } from './use-devices';
  * even asks; hiding a row in the App is not the check either way, since the Server refuses the call with
  * `serverDeviceProcedure`.
  */
-export function DeviceListScreen(): React.JSX.Element | null {
+export function DeviceListScreen(): React.JSX.Element {
   const paired = useServerPaired();
   const ownServerId = useOwnServerId();
   const ServerScope = useServerScopeComponent();

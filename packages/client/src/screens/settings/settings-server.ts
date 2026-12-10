@@ -7,10 +7,10 @@ import type { SettingsListViewProps } from './settings-list/settings-list-props'
  * a Mac looking at another Mac's Sessions still lists its own Devices. Only a Device with no Server of its own, such
  * as a phone, reads as paired.
  */
-export const settingsServer = (
+export const describeSettingsServer = (
   server: ServerScope,
-  ownServer: boolean,
+  runsOwnServer: boolean,
 ): Pick<SettingsListViewProps, 'serverName' | 'paired'> => ({
   serverName: server.name,
-  paired: !server.serverDevice && !ownServer,
+  paired: !server.serverDevice && !runsOwnServer,
 });

@@ -14,8 +14,8 @@ export const ownServerName = 'This computer';
 /*
  * The Server the App is looking at, and this Device's relationship to it. Server Device and Paired Device describe a
  * relationship to one Server rather than a kind of computer, so the same Device reads as the Server Device while the
- * App shows its own Server and as a Paired Device while it shows another computer's (GLOSSARY, ADR-0022). Everything
- * that differs between the two — the Device heading in Settings, the Server-Device-only pages — keys off this.
+ * App shows its own Server and as a Paired Device while it shows another computer's (GLOSSARY, ADR-0022). Pages that
+ * read the Server looked at key off this; Settings' Devices and Notifications also keep to the Server on this Device.
  */
 export interface ServerScope {
   id: string;

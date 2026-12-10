@@ -22,7 +22,7 @@ import {
   SettingsListView,
   type SettingsListViewProps,
 } from './settings-list/settings-list-view';
-import { settingsServer } from './settings-server';
+import { describeSettingsServer } from './settings-server';
 
 type ServerCounts = Pick<
   SettingsListViewProps,
@@ -67,7 +67,7 @@ function useSettingsList(query?: string): SettingsListViewProps {
     onThemeChange: theme.choose,
     textSize: text.size,
     onTextSizeChange: text.choose,
-    ...settingsServer(useServerScope(), useOwnServerId() !== undefined),
+    ...describeSettingsServer(useServerScope(), useOwnServerId() !== undefined),
   };
 }
 
