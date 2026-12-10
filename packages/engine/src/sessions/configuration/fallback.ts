@@ -3,6 +3,7 @@ import {
   isModelOption,
   type FeedUpdate,
   type SessionConfigOption,
+  type SessionConfigSelectOption,
 } from '@repo/contracts';
 import type { FeedEvent } from '../../feed';
 import type { AgentConfigValue } from './values';
@@ -10,27 +11,43 @@ import type { AgentConfigValue } from './values';
 export type ConfigReplacement = {
   configId: string;
   name: string;
+  isModel: boolean;
   previous: AgentConfigValue['value'];
   replacement: AgentConfigValue['value'];
 };
+
+const matchTier = {
+  none: 0,
+  sharedVendor: 1,
+  subsetFamily: 2,
+  exactFamily: 3,
+  baseMatch: 4,
+} as const;
 
 type ParsedValue = {
   base: string;
   params: Map<string, string>;
 };
 
-const parameterizedPattern = /^([^\[]+)\[([^\]]*)\]$/;
-const versionTokenPattern =
-  /^(?:v?\d+(?:\.\d+)*|\d{6,8}|\d+[km]|latest|preview|beta|alpha|rc\d*)$/;
+const parameterizedPattern = /^([^[]+)\[([^\]]*)\]$/;
+
+const versionPrefixes = new Set(['latest', 'preview', 'beta', 'alpha']);
+
+const isVersionToken = (token: string): boolean =>
+  versionPrefixes.has(token) ||
+  /^v?\d+(?:\.\d+)*$/.test(token) ||
+  /^\d+[km]$/.test(token) ||
+  /^rc\d*$/.test(token);
 
 function parseValue(value: string): ParsedValue {
   const match = parameterizedPattern.exec(value);
 
-  if (!match) return { base: value, params: new Map() };
+  if (!match?.[1] || match[2] === undefined)
+    return { base: value, params: new Map() };
 
   const params = new Map<string, string>();
 
-  for (const entry of match[2]!.split(',')) {
+  for (const entry of match[2].split(',')) {
     const separator = entry.indexOf('=');
 
     if (separator > 0)
@@ -40,14 +57,14 @@ function parseValue(value: string): ParsedValue {
       );
   }
 
-  return { base: match[1]!, params };
+  return { base: match[1], params };
 }
 
 const familyTokens = (base: string): string[] =>
   base
     .toLowerCase()
     .split(/[-_./\s]+/)
-    .filter((token) => token.length > 0 && !versionTokenPattern.test(token));
+    .filter((token) => token.length > 0 && !isVersionToken(token));
 
 function paramOverlap(
   requested: ReadonlyMap<string, string>,
@@ -65,29 +82,30 @@ function familyTier(
   requested: readonly string[],
   candidate: readonly string[],
 ): number {
-  if (requested.length === 0 || candidate.length === 0) return 0;
+  if (requested.length === 0 || candidate.length === 0) return matchTier.none;
 
   if (
     requested.length === candidate.length &&
     requested.every((token, index) => token === candidate[index])
   )
-    return 3;
+    return matchTier.exactFamily;
 
   const [shorter, longer] =
     requested.length <= candidate.length
       ? [requested, candidate]
       : [candidate, requested];
 
-  if (shorter.every((token) => longer.includes(token))) return 2;
+  if (shorter.every((token) => longer.includes(token)))
+    return matchTier.subsetFamily;
 
   if (
     requested.length >= 2 &&
     candidate.length >= 2 &&
     requested[0] === candidate[0]
   )
-    return 1;
+    return matchTier.sharedVendor;
 
-  return 0;
+  return matchTier.none;
 }
 
 type CandidateScore = {
@@ -100,6 +118,14 @@ type CandidateScore = {
   index: number;
 };
 
+type RequestMatch = {
+  parsed: ParsedValue;
+  base: string;
+  family: string[];
+  modelOption: boolean;
+  currentValue: string;
+};
+
 function isBetterCandidate(
   candidate: CandidateScore,
   best: CandidateScore,
@@ -109,7 +135,8 @@ function isBetterCandidate(
   if (candidate.familyTier !== best.familyTier)
     return candidate.familyTier > best.familyTier;
 
-  if (candidate.overlap !== best.overlap) return candidate.overlap > best.overlap;
+  if (candidate.overlap !== best.overlap)
+    return candidate.overlap > best.overlap;
 
   if (candidate.isDefault !== best.isDefault) return candidate.isDefault;
 
@@ -118,6 +145,64 @@ function isBetterCandidate(
 
   return candidate.index < best.index;
 }
+
+const candidateTier = (
+  request: RequestMatch,
+  baseMatch: boolean,
+  candidateFamily: readonly string[],
+): number => {
+  if (baseMatch) return matchTier.baseMatch;
+
+  return request.modelOption
+    ? familyTier(request.family, candidateFamily)
+    : matchTier.none;
+};
+
+function scoreCandidate(
+  request: RequestMatch,
+  choice: SessionConfigSelectOption,
+  index: number,
+): CandidateScore | undefined {
+  const parsed = parseValue(choice.value);
+  const baseMatch = parsed.base.toLowerCase() === request.base;
+  const candidateFamily = request.modelOption ? familyTokens(parsed.base) : [];
+  const tier = candidateTier(request, baseMatch, candidateFamily);
+
+  if (!baseMatch && tier === matchTier.none) return undefined;
+
+  return {
+    value: choice.value,
+    baseMatch,
+    familyTier: tier,
+    overlap: paramOverlap(request.parsed.params, parsed.params),
+    isDefault: choice.value === request.currentValue,
+    tokenDistance: Math.abs(candidateFamily.length - request.family.length),
+    index,
+  };
+}
+
+function bestOfferedChoice(
+  request: RequestMatch,
+  choices: readonly SessionConfigSelectOption[],
+): string | undefined {
+  let best: CandidateScore | undefined;
+
+  for (const [index, choice] of choices.entries()) {
+    const score = scoreCandidate(request, choice, index);
+
+    if (score && (!best || isBetterCandidate(score, best))) best = score;
+  }
+
+  return best?.value;
+}
+
+const defaultOfferedValue = (
+  currentValue: string,
+  choices: readonly SessionConfigSelectOption[],
+): string =>
+  choices.some((choice) => choice.value === currentValue)
+    ? currentValue
+    : (choices[0]?.value ?? currentValue);
 
 // Picks the closest offered value when a stored choice disappeared: same base/family for models, else the Agent's default.
 export function closestOfferedValue(
@@ -132,46 +217,21 @@ export function closestOfferedValue(
   if (choices.length === 0 || typeof requested !== 'string')
     return option.currentValue;
 
-  const parsedRequest = parseValue(requested);
-  const requestedBase = parsedRequest.base.toLowerCase();
-  const requestedFamily = isModelOption(option)
-    ? familyTokens(parsedRequest.base)
-    : [];
+  const parsed = parseValue(requested);
+  const modelOption = isModelOption(option);
 
-  let best: CandidateScore | undefined;
+  const request: RequestMatch = {
+    parsed,
+    base: parsed.base.toLowerCase(),
+    family: modelOption ? familyTokens(parsed.base) : [],
+    modelOption,
+    currentValue: option.currentValue,
+  };
 
-  for (const [index, choice] of choices.entries()) {
-    const parsedCandidate = parseValue(choice.value);
-    const baseMatch = parsedCandidate.base.toLowerCase() === requestedBase;
-    const candidateFamily = isModelOption(option)
-      ? familyTokens(parsedCandidate.base)
-      : [];
-    const tier = baseMatch
-      ? 4
-      : isModelOption(option)
-        ? familyTier(requestedFamily, candidateFamily)
-        : 0;
-
-    if (!baseMatch && tier === 0) continue;
-
-    const score: CandidateScore = {
-      value: choice.value,
-      baseMatch,
-      familyTier: tier,
-      overlap: paramOverlap(parsedRequest.params, parsedCandidate.params),
-      isDefault: choice.value === option.currentValue,
-      tokenDistance: Math.abs(candidateFamily.length - requestedFamily.length),
-      index,
-    };
-
-    if (!best || isBetterCandidate(score, best)) best = score;
-  }
-
-  if (best) return best.value;
-
-  return choices.some((choice) => choice.value === option.currentValue)
-    ? option.currentValue
-    : choices[0]!.value;
+  return (
+    bestOfferedChoice(request, choices) ??
+    defaultOfferedValue(option.currentValue, choices)
+  );
 }
 
 type FallbackNotice = Extract<FeedUpdate, { sessionUpdate: 'notice' }>;
@@ -184,7 +244,7 @@ const formatReplacement = ({
   `${name}: replaced ${String(previous)} with ${String(replacement)}`;
 
 const fallbackTitle = (replacements: readonly ConfigReplacement[]): string =>
-  replacements.length === 1 && replacements[0]!.configId === 'model'
+  replacements.length === 1 && replacements[0]?.isModel
     ? 'Model updated'
     : 'Configuration updated';
 

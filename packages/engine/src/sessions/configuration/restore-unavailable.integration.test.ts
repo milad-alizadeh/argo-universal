@@ -2,11 +2,20 @@ import type {
   PromptRequest,
   SessionConfigOption,
 } from '@agentclientprotocol/sdk/unstable';
+import type { FeedPageOutput } from '@repo/contracts';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 import { closeTestSession } from '#mocks/close-session';
 import { configuration } from './restore.test.mocks';
+
+const modelUpdatedTitle = 'Model updated';
+
+const claudeSonnet = 'claude-sonnet-4-6[context=200k]';
+
+const staleOpus = 'claude-opus-5-5[context=300k,effort=medium,fast=false]';
+
+const fallbackOpus = 'claude-opus-4-6[context=1m,effort=medium,fast=false]';
 
 const withoutValue = (
   options: SessionConfigOption[],
@@ -18,7 +27,9 @@ const withoutValue = (
       ? {
           ...option,
           options: option.options
-            .flatMap((choice) => ('value' in choice ? [choice] : choice.options))
+            .flatMap((choice) =>
+              'value' in choice ? [choice] : choice.options,
+            )
             .filter((choice) => choice.value !== value),
         }
       : option,
@@ -35,16 +46,22 @@ const withValue = (
       : option,
   );
 
+type NoticeRow = Extract<
+  FeedPageOutput['rows'][number],
+  { sessionUpdate: 'notice' }
+>;
+
 const configNotices = async (
   host: Awaited<ReturnType<typeof startAcpEngine>>,
   sessionId: string,
-) => {
+): Promise<NoticeRow[]> => {
   const feed = await host.caller.feed.page({ sessionId, direction: 'tail' });
 
   return feed.rows.filter(
-    (row) =>
+    (row): row is NoticeRow =>
       row.sessionUpdate === 'notice' &&
-      (row.title === 'Model updated' || row.title === 'Configuration updated'),
+      (row.title === modelUpdatedTitle ||
+        row.title === 'Configuration updated'),
   );
 };
 
@@ -160,32 +177,31 @@ it.each(['model', 'mode'] as const)(
 );
 
 it('picks the closest model in the same family on restore and keeps other options', async () => {
+  const modeOption: SessionConfigOption = {
+    id: 'mode',
+    name: 'Mode',
+    category: 'mode',
+    type: 'select',
+    currentValue: 'code',
+    options: [
+      { value: 'code', name: 'Code' },
+      { value: 'read-only', name: 'Read-only' },
+    ],
+  };
+
   const initialOptions: SessionConfigOption[] = [
     {
       id: 'model',
       name: 'Model',
       category: 'model',
       type: 'select',
-      currentValue: 'claude-sonnet-4-6[context=200k]',
+      currentValue: claudeSonnet,
       options: [
-        { value: 'claude-sonnet-4-6[context=200k]', name: 'Sonnet 4.6' },
-        {
-          value: 'claude-opus-5-5[context=300k,effort=medium,fast=false]',
-          name: 'Opus 5.5',
-        },
+        { value: claudeSonnet, name: 'Sonnet 4.6' },
+        { value: staleOpus, name: 'Opus 5.5' },
       ],
     },
-    {
-      id: 'mode',
-      name: 'Mode',
-      category: 'mode',
-      type: 'select',
-      currentValue: 'code',
-      options: [
-        { value: 'code', name: 'Code' },
-        { value: 'read-only', name: 'Read-only' },
-      ],
-    },
+    modeOption,
   ];
 
   const restartedOptions: SessionConfigOption[] = [
@@ -194,20 +210,17 @@ it('picks the closest model in the same family on restore and keeps other option
       name: 'Model',
       category: 'model',
       type: 'select',
-      currentValue: 'claude-sonnet-4-6[context=200k]',
+      currentValue: claudeSonnet,
       options: [
-        { value: 'claude-sonnet-4-6[context=200k]', name: 'Sonnet 4.6' },
+        { value: claudeSonnet, name: 'Sonnet 4.6' },
         {
           value: 'claude-opus-4-6[context=1m,effort=high,fast=false]',
           name: 'Opus 4.6 High',
         },
-        {
-          value: 'claude-opus-4-6[context=1m,effort=medium,fast=false]',
-          name: 'Opus 4.6 Medium',
-        },
+        { value: fallbackOpus, name: 'Opus 4.6 Medium' },
       ],
     },
-    initialOptions[1]!,
+    modeOption,
   ];
 
   const host = await startAcpEngine({
@@ -228,7 +241,7 @@ it('picks the closest model in the same family on restore and keeps other option
     ...created,
     configId: 'model',
     type: 'id',
-    value: 'claude-opus-5-5[context=300k,effort=medium,fast=false]',
+    value: staleOpus,
   });
   await host.caller.session.setConfigOption({
     ...created,
@@ -241,10 +254,7 @@ it('picks the closest model in the same family on restore and keeps other option
   await host.caller.session.open(created);
 
   expect((await host.caller.session.get(created)).configOptions).toMatchObject([
-    {
-      configId: 'model',
-      currentValue: 'claude-opus-4-6[context=1m,effort=medium,fast=false]',
-    },
+    { configId: 'model', currentValue: fallbackOpus },
     { configId: 'mode', currentValue: 'read-only' },
   ]);
 
@@ -254,18 +264,14 @@ it('picks the closest model in the same family on restore and keeps other option
       expect.objectContaining({
         sessionUpdate: 'notice',
         state: 'settled',
-        title: 'Model updated',
-        description: expect.stringContaining(
-          'claude-opus-5-5[context=300k,effort=medium,fast=false]',
-        ),
+        title: modelUpdatedTitle,
+        description: expect.stringContaining(staleOpus),
       }),
     ]);
 
   const [notice] = await configNotices(host, created.sessionId);
 
-  expect(notice?.description).toContain(
-    'claude-opus-4-6[context=1m,effort=medium,fast=false]',
-  );
+  expect(notice?.description).toContain(fallbackOpus);
 });
 
 it('still launches when the Agent rejects set_config_option during restore', async () => {
@@ -313,7 +319,7 @@ it('still launches when the Agent rejects set_config_option during restore', asy
       expect.objectContaining({
         sessionUpdate: 'notice',
         state: 'settled',
-        title: 'Model updated',
+        title: modelUpdatedTitle,
         description: expect.stringContaining('small'),
       }),
     ]);

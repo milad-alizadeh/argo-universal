@@ -1,4 +1,4 @@
-import type { SessionConfigOption } from '@repo/contracts';
+import { isModelOption, type SessionConfigOption } from '@repo/contracts';
 import type { createRejectionCounter } from '@repo/machine-log';
 import type { AcpSessionLease, createAcpResponseReaders } from '../../agents';
 import { readAcpConfiguration } from '../acp/acp-configuration';
@@ -127,6 +127,7 @@ const replacementFor = (
 ): ConfigReplacement => ({
   configId: option.configId,
   name: option.name,
+  isModel: isModelOption(option),
   previous,
   replacement,
 });
@@ -158,6 +159,7 @@ async function restoreOneChoice(
   if (!option) return { options };
 
   const resolved = resolveConfigChoice(options, requested);
+
   const desired = isOfferedConfigChoice(options, resolved)
     ? resolved
     : {
@@ -166,6 +168,7 @@ async function restoreOneChoice(
       };
 
   const nextOptions = await trySendChoice(target, options, desired);
+
   const actual = findOption(nextOptions, resolved.configId)?.currentValue;
 
   if (actual !== undefined && actual !== resolved.value)
@@ -187,20 +190,27 @@ export async function restoreChoices(
   list: Pick<ChoiceList, 'options' | 'choices'>,
   signal: AbortSignal,
 ): Promise<RestoredChoices> {
-  let { options } = list;
-  const replacements: ConfigReplacement[] = [];
-  let [choice, pending] = nextChoice(list.choices, options);
+  const state: RestoredChoices = { options: list.options, replacements: [] };
 
-  while (choice) {
+  for (
+    let [choice, pending] = nextChoice(list.choices, state.options);
+    choice;
+    [choice, pending] = nextChoice(pending, state.options)
+  ) {
     signal.throwIfAborted();
-    const step = await restoreOneChoice(target, options, choice);
-    options = step.options;
 
-    if (step.replacement) replacements.push(step.replacement);
-    [choice, pending] = nextChoice(pending, options);
+    const { options, replacement } = await restoreOneChoice(
+      target,
+      state.options,
+      choice,
+    );
+
+    state.options = options;
+
+    if (replacement) state.replacements.push(replacement);
   }
 
   signal.throwIfAborted();
 
-  return { options, replacements };
+  return state;
 }

@@ -53,7 +53,7 @@ export const events: OpenSessionsEvent[] = [
     {
       type: `xstate.done.actor.session:${sessionId}`,
       actorId: `session:${sessionId}`,
-      output: { failure: null },
+      output: { failure: null, openError: null },
     },
     {
       type: `xstate.error.actor.session:${sessionId}`,

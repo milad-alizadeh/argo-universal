@@ -71,6 +71,18 @@ const withoutFailedOpen = (
   );
 };
 
+const nextFailedOpens = (
+  failedOpens: Record<string, true>,
+  sessionId: string | undefined,
+  openFailed: boolean,
+): Record<string, true> => {
+  if (sessionId === undefined) return failedOpens;
+
+  return openFailed
+    ? { ...failedOpens, [sessionId]: true }
+    : withoutFailedOpen(failedOpens, sessionId);
+};
+
 // The Session open under this id; an own key only, since an id such as `constructor` names an Object builtin.
 export const openSessionActor = (
   context: Pick<OpenSessionsContext, 'sessions'>,
@@ -170,11 +182,11 @@ export const openSessionsMachine = setup({
     removeSession: enqueueActions(({ context, event, enqueue }): void => {
       if (!('actorId' in event)) return;
       enqueue.stopChild(event.actorId);
+
       const sessionId = sessionIdFromActorId(event.actorId);
+
       const openFailed =
-        'output' in event
-          ? event.output.openError !== null
-          : 'error' in event;
+        'output' in event ? event.output.openError !== null : 'error' in event;
 
       enqueue.assign({
         sessions: Object.fromEntries(
@@ -182,12 +194,11 @@ export const openSessionsMachine = setup({
             ([id]): boolean => sessionActorId(id) !== event.actorId,
           ),
         ),
-        failedOpens:
-          sessionId === undefined
-            ? context.failedOpens
-            : openFailed
-              ? { ...context.failedOpens, [sessionId]: true }
-              : withoutFailedOpen(context.failedOpens, sessionId),
+        failedOpens: nextFailedOpens(
+          context.failedOpens,
+          sessionId,
+          openFailed,
+        ),
       });
     }),
     logActorFailure: ({ event }): void => {

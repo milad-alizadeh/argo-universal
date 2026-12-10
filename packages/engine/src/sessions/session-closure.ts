@@ -9,8 +9,11 @@ import type { SessionActorRef } from './session-machine';
 
 type ClosingSessions = Pick<
   OpenSessions,
-  'admit' | 'live' | 'session' | 'isLaunchFailed' | 'queued' | 'context'
+  'admit' | 'live' | 'queued' | 'context'
 >;
+
+type CancellingSessions = ClosingSessions &
+  Pick<OpenSessions, 'session' | 'isLaunchFailed'>;
 
 const isClosing = (actor: SessionActorRef): boolean => {
   const snapshot = actor.getSnapshot();
@@ -57,16 +60,13 @@ export const closeSession = async (
 
 // Reads the Session as a Session caller's scope does, with the Writer's queued rows.
 export const cancelSession = async (
-  sessions: ClosingSessions & Pick<OpenSessions, 'write'>,
+  sessions: CancellingSessions & Pick<OpenSessions, 'write'>,
   sessionId: string,
 ): Promise<SessionCancelOutput> => {
   sessions.admit();
   requireWritableSession(sessions.queued(sessionId));
 
-  const live = sessions.session(sessionId);
-
-  if (live) sendSessionCommand(live, { type: 'session.cancel' });
-  else if (!sessions.isLaunchFailed(sessionId))
+  if (sessions.session(sessionId) || !sessions.isLaunchFailed(sessionId))
     sendSessionCommand(sessions.live(sessionId), { type: 'session.cancel' });
 
   await sessions.write(closeFollowThrough(sessionId));

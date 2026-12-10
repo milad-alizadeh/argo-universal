@@ -3,7 +3,12 @@ import { startAcpEngine } from '#mocks/acp-engine';
 import { promptedArchiveSession } from '#mocks/archive';
 import { closeTestSession } from '#mocks/close-session';
 
-it('treats a launch-failed Session as idle for archive, rename and cancel while closing', async () => {
+type LaunchFailedFixture = {
+  host: Awaited<ReturnType<typeof startAcpEngine>>;
+  sessionId: string;
+};
+
+async function launchFailedSession(): Promise<LaunchFailedFixture> {
   const host = await startAcpEngine({
     steps: [],
     responses: {
@@ -16,10 +21,15 @@ it('treats a launch-failed Session as idle for archive, rename and cancel while 
   const { sessionId } = await promptedArchiveSession(host);
   await closeTestSession(host, { sessionId });
 
-  // Open fails on resume and settles to closed; while failed, archive, rename and cancel all succeed.
   await expect(host.caller.session.open({ sessionId })).rejects.toThrow(
     'Resume failed on restart',
   );
+
+  return { host, sessionId };
+}
+
+it('renames a Session whose launch failed', async () => {
+  const { host, sessionId } = await launchFailedSession();
 
   await expect(
     host.caller.session.rename({
@@ -28,27 +38,26 @@ it('treats a launch-failed Session as idle for archive, rename and cancel while 
     }),
   ).resolves.toEqual({});
 
-  await expect(
-    host.caller.session.cancel({ sessionId }),
-  ).resolves.toEqual({});
+  expect(
+    (await host.caller.session.list({ archived: false })).sessions,
+  ).toMatchObject([{ sessionId, title: 'Renamed after failed launch' }]);
+});
+
+it('cancels a Session whose launch failed', async () => {
+  const { host, sessionId } = await launchFailedSession();
+
+  await expect(host.caller.session.cancel({ sessionId })).resolves.toEqual({});
+});
+
+it('archives a Session whose launch failed', async () => {
+  const { host, sessionId } = await launchFailedSession();
 
   await expect(
-    host.caller.session.archive({
-      sessionId,
-      inspectCheckout: true,
-    }),
+    host.caller.session.archive({ sessionId, inspectCheckout: true }),
   ).resolves.toEqual({});
-
-  await expect(
-    host.caller.session.archive({ sessionId }),
-  ).resolves.toEqual({});
+  await expect(host.caller.session.archive({ sessionId })).resolves.toEqual({});
 
   expect(
     (await host.caller.session.list({ archived: true })).sessions,
-  ).toMatchObject([
-    {
-      sessionId,
-      title: 'Renamed after failed launch',
-    },
-  ]);
+  ).toMatchObject([{ sessionId }]);
 });

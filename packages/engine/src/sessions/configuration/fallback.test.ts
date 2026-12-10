@@ -2,6 +2,10 @@ import type { SessionConfigOption } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import { closestOfferedValue } from './fallback';
 
+const cursorSonnet = 'claude-4.5-sonnet';
+
+const claudeSonnet = 'claude-sonnet-4-6[context=200k]';
+
 const selectOption = (
   overrides: Partial<Extract<SessionConfigOption, { type: 'select' }>>,
 ): Extract<SessionConfigOption, { type: 'select' }> => ({
@@ -17,9 +21,9 @@ const selectOption = (
 describe('closestOfferedValue', () => {
   it('picks the same model base with closest params for Cursor models', () => {
     const option = selectOption({
-      currentValue: 'claude-4.5-sonnet',
+      currentValue: cursorSonnet,
       options: [
-        { value: 'claude-4.5-sonnet', name: 'Claude 4.5 Sonnet' },
+        { value: cursorSonnet, name: 'Claude 4.5 Sonnet' },
         { value: 'auto-smart[optimize_for=fast]', name: 'Auto Smart (Fast)' },
         { value: 'gpt-5.4', name: 'GPT-5.4' },
       ],
@@ -32,9 +36,9 @@ describe('closestOfferedValue', () => {
 
   it('falls back to a parent family member when Cursor auto-smart becomes auto', () => {
     const option = selectOption({
-      currentValue: 'claude-4.5-sonnet',
+      currentValue: cursorSonnet,
       options: [
-        { value: 'claude-4.5-sonnet', name: 'Claude 4.5 Sonnet' },
+        { value: cursorSonnet, name: 'Claude 4.5 Sonnet' },
         { value: 'auto', name: 'Auto' },
       ],
     });
@@ -46,9 +50,9 @@ describe('closestOfferedValue', () => {
 
   it('picks the same model base with maximum matching params for Claude ACP models', () => {
     const option = selectOption({
-      currentValue: 'claude-sonnet-4-6[context=200k]',
+      currentValue: claudeSonnet,
       options: [
-        { value: 'claude-sonnet-4-6[context=200k]', name: 'Sonnet 4.6' },
+        { value: claudeSonnet, name: 'Sonnet 4.6' },
         {
           value: 'claude-opus-5-5[context=200k,effort=high,fast=true]',
           name: 'Opus 5.5 High Fast',
@@ -70,9 +74,9 @@ describe('closestOfferedValue', () => {
 
   it('picks the same model family across versions and preserves matching params', () => {
     const option = selectOption({
-      currentValue: 'claude-sonnet-4-6[context=200k]',
+      currentValue: claudeSonnet,
       options: [
-        { value: 'claude-sonnet-4-6[context=200k]', name: 'Sonnet 4.6' },
+        { value: claudeSonnet, name: 'Sonnet 4.6' },
         {
           value: 'claude-opus-4-6[context=1m,effort=high,fast=false]',
           name: 'Opus 4.6 High',

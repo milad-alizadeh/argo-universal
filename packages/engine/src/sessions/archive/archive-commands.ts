@@ -14,12 +14,25 @@ import { restoreArchivedSession } from './restore-archived-session';
 
 type ArchiveSources = HandlerSources<
   'readSession' | 'database' | 'findWriter' | 'archiveTerminals',
-  'admit' | 'session' | 'open' | 'live' | 'queued' | 'context'
+  | 'admit'
+  | 'session'
+  | 'isLaunchFailed'
+  | 'open'
+  | 'live'
+  | 'queued'
+  | 'context'
 >;
 
 type UnarchiveSources = HandlerSources<
   'readSession' | 'database' | 'findWriter' | 'findFeed' | 'archiveTerminals',
-  'admit' | 'session' | 'open' | 'live' | 'queued' | 'context' | 'write'
+  | 'admit'
+  | 'session'
+  | 'isLaunchFailed'
+  | 'open'
+  | 'live'
+  | 'queued'
+  | 'context'
+  | 'write'
 >;
 
 /*
@@ -47,15 +60,28 @@ export function requireArchivable(
     });
 }
 
-const isLaunchFailed = (live: SessionActorRef): boolean =>
-  live.getSnapshot().context.openError !== null;
+type IdleCheckSources = {
+  open: {
+    session: (sessionId: string) =>
+      | {
+          getSnapshot: () => {
+            can: (command: { type: typeof archiveCommandType }) => boolean;
+          };
+        }
+      | undefined;
+    isLaunchFailed: (sessionId: string) => boolean;
+  };
+};
 
-export function requireIdle(sources: ArchiveSources, sessionId: string): void {
+export function requireIdle(
+  sources: IdleCheckSources,
+  sessionId: string,
+): void {
   const live = sources.open.session(sessionId);
 
   if (
     live &&
-    !isLaunchFailed(live) &&
+    !sources.open.isLaunchFailed(sessionId) &&
     !live.getSnapshot().can({ type: archiveCommandType })
   )
     throw new TRPCError({
@@ -91,12 +117,16 @@ const openArchiving = (
     agent: sources.readSession(sessionId).agent,
   });
 
+type PrepareArchiveOptions = {
+  fingerprint?: string;
+  limitMs: number;
+};
+
 // The checks and the borrowers' closing come before the Session's own archive starts.
 async function prepareArchive(
   sources: ArchiveSources,
   sessionId: string,
-  fingerprint: string | undefined,
-  limitMs: number,
+  { fingerprint, limitMs }: PrepareArchiveOptions,
 ): Promise<SessionActorRef> {
   sources.open.admit();
   requireArchivable(sources, sessionId);
@@ -104,7 +134,7 @@ async function prepareArchive(
   const live = sources.open.session(sessionId);
 
   if (live) {
-    if (isLaunchFailed(live))
+    if (sources.open.isLaunchFailed(sessionId))
       await settleWithin(
         live,
         (snapshot) => snapshot.status !== 'active',
@@ -148,7 +178,7 @@ export async function archiveSession(
   const { limitMs = archiveSettleLimitMs, fingerprint } = options;
 
   const outcome = await settleWithin(
-    await prepareArchive(sources, sessionId, fingerprint, limitMs),
+    await prepareArchive(sources, sessionId, { fingerprint, limitMs }),
     (snapshot) => snapshot.hasTag('archived') || snapshot.status !== 'active',
     limitMs,
   );
