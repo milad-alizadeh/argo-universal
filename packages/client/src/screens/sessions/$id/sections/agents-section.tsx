@@ -11,15 +11,19 @@ import type { SectionTabHandle, SessionSection } from './session-section';
 
 const noAgents: SubagentListProps = { subagents: [] };
 
-// A row opens that Agent's Feed in the tab.
+// A Subagent row opens its Feed in the tab; a workflow row opens the list, where its agents nest.
 const agentsSummary = (
-  { subagents = noAgents }: SessionInspectorContent,
+  { subagents = noAgents, openSubagentFeed }: SessionInspectorContent,
   tab: SectionTabHandle,
 ): ReactNode => (
   <WorkbenchAgents
     {...subagents}
     onOpen={(agent) => {
       subagents.onSelect?.(agent);
+      tab.open();
+    }}
+    onOpenWorkflow={() => {
+      openSubagentFeed?.onBack();
       tab.open();
     }}
   />
@@ -32,6 +36,7 @@ const agentsFooter = (
 ): ReactNode => (
   <WorkbenchMoreAgents
     subagents={subagents.subagents}
+    workflows={subagents.workflows}
     onOpen={() => {
       openSubagentFeed?.onBack();
       tab.open();

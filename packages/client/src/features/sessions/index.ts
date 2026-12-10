@@ -49,10 +49,18 @@ export {
 } from './components/session-workbench';
 
 export {
-  isWorking as subagentIsWorking,
   WorkbenchAgents,
   WorkbenchMoreAgents,
 } from './components/session-workbench-agents';
+
+export {
+  agentEntries,
+  entryIsActive as agentEntryIsActive,
+} from './components/subagent-list/subagent-list-types';
+
+export { WorkflowRow } from './components/subagent-list/workflow-row';
+
+export { workflowIsRunning } from './components/subagent-list/workflow-format';
 
 export {
   activePreview,
