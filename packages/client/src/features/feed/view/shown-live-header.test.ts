@@ -200,4 +200,19 @@ describe('shownLiveHeader below a streaming answer', () => {
 
     expect(shownLiveHeader([streaming], retry)).toBe(retry);
   });
+
+  it('keeps Working below a blank message the Agent sent between Tool calls', () => {
+    const working = header({ type: 'working' });
+
+    const blank: FeedViewItem = {
+      type: 'row',
+      row: {
+        ...answer,
+        state: 'open',
+        content: [{ type: 'text', text: '\n' }],
+      },
+    };
+
+    expect(shownLiveHeader([blank], working)).toBe(working);
+  });
 });

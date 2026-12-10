@@ -7,6 +7,7 @@ import {
 } from 'react-native-keyboard-controller';
 import { useSharedValue } from 'react-native-reanimated';
 import { expect, fireEvent, waitFor } from 'storybook/test';
+import { composerImage } from '../../../../../mocks/composer-attachments';
 import { Composer, type ComposerProps } from './composer';
 import { edgeConnectedComposer } from './composer-conversation-edge-fixtures';
 import { conversationComposer } from './composer-conversation-fixtures';
@@ -339,6 +340,58 @@ function keyboardKeepsTheEditor(phone: Story): Story {
     },
   };
 }
+
+const manyLines = Array.from(
+  { length: 30 },
+  (_, line) => `Line ${line + 1} of a long draft`,
+).join('\n');
+
+// The point a person taps at the middle of a control lands on it: nothing scrolled it out of view.
+const reachable = (control: HTMLElement): boolean => {
+  const box = control.getBoundingClientRect();
+
+  const hit = document.elementFromPoint(
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+  );
+
+  return hit !== null && control.contains(hit);
+};
+
+/*
+ * A long draft scrolls above the controls' row: with the keyboard open, an attachment and more lines than fit, the
+ * attach button still stays in view at the foot of the field.
+ */
+function longDraftKeepsTheControls(phone: Story): Story {
+  const render = phone.render;
+
+  if (!render) throw new Error(missingRender);
+
+  return {
+    ...phone,
+    args: {
+      ...phone.args,
+      draft: { text: manyLines, attachments: [composerImage] },
+    },
+    render: (args, context) => (
+      <WithKeyboardProgress>{render(args, context)}</WithKeyboardProgress>
+    ),
+    play: async ({ canvas, userEvent }) => {
+      await settleLayout('phone');
+      const editor = canvas.getByRole('textbox', messageLabel);
+      const attach = canvas.getByRole('button', { name: 'Attach' });
+
+      await userEvent.click(editor);
+      await fireEvent.click(canvas.getByRole('button', toggleKeyboard));
+      await settleLayout('phone');
+
+      await waitFor(() => expect(reachable(attach)).toBe(true));
+    },
+  };
+}
+
+export const IosLongDraftKeepsTheControls =
+  longDraftKeepsTheControls(IosConversationReady);
 
 // With no call the keyboard opens the controls' row below the text; a call holds one row (`callHoldsOneRow`).
 export const IosKeyboardKeepsTheEditor =
