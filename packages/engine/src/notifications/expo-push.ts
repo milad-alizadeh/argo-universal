@@ -1,6 +1,7 @@
 import type { NotificationPushRoute } from '@repo/contracts';
 import { createRejectionCounter } from '@repo/machine-log';
 import { z } from 'zod';
+import { failure, type Refusal, requestError } from './expo-refusal';
 import { notificationQueueLimit } from './options';
 import type { PushRegistrations } from './push-registrations';
 import { schedulePush } from './push-timer';
@@ -40,14 +41,6 @@ export interface OutboxMessage {
 
 type ExpoMessage = OutboxMessage & { ttl: number };
 
-type DeliveryFailure = 'unregistered' | 'retry' | 'rejected';
-
-/** Why Expo did not take a push: its error code, or what went wrong reaching it. Never Expo's message. */
-interface Refusal {
-  kind: DeliveryFailure;
-  reason: string;
-}
-
 type PushTicket = { kind: 'accepted'; receiptId: string } | Refusal;
 
 type ReceiptOutcome = { kind: 'handed-off' } | { kind: 'pending' } | Refusal;
@@ -70,16 +63,6 @@ const Receipt = z.discriminatedUnion('status', [
 const TicketResponse = z.object({ data: Ticket });
 
 const ReceiptResponse = z.object({ data: z.record(z.string(), Receipt) });
-
-function failure(code: string | undefined): Refusal {
-  const reason = code ?? 'unnamed error';
-
-  if (code === 'DeviceNotRegistered') return { kind: 'unregistered', reason };
-
-  if (code === 'MessageRateExceeded') return { kind: 'retry', reason };
-
-  return { kind: 'rejected', reason };
-}
 
 type ReceiptRequest = { ids: string[] };
 
@@ -393,19 +376,6 @@ export class ExpoPush {
       return { kind: 'rejected', reason: 'invalid response JSON' };
     }
   }
-}
-
-const RequestErrors = z.object({
-  errors: z.array(z.object({ code: z.string() })),
-});
-
-// Expo names a refused request in `errors[].code`; the status stands in when it does not.
-async function requestError(response: Response): Promise<string> {
-  const body: unknown = await response.json().catch(() => undefined);
-  const code = RequestErrors.safeParse(body).data?.errors[0]?.code;
-  const status = `HTTP ${response.status}`;
-
-  return code ? `${status} ${code}` : status;
 }
 
 function reportPushFailure(): void {
