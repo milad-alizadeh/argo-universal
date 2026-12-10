@@ -17,13 +17,14 @@ const defaultSchedule = (callback: () => void): void => {
 
 /*
  * While the App is in the background — a locked phone in a Conversation or a hidden browser tab — the query cache
- * still takes every update, and subscriber notifications wait until the App leaves the background, then flush in one
- * batch. Unlike react-freeze's Suspense boundary, the screen is never hidden (`display: none`) and its layout effects
- * never tear down, so returning from the background shows the screen at once with no remount or fade.
+ * still takes every update, and subscriber draws wait until the App leaves the background, then flush in one tick so
+ * React batches them into one draw. Unlike react-freeze's Suspense boundary, the screen is never hidden
+ * (`display: none`) and its layout effects never tear down, so returning from the background shows the screen at once
+ * with no remount or fade.
  *
  * An inactive App, behind Control Center or a permission prompt, is still visible and keeps drawing.
  */
-export function pauseBackgroundNotificationsOn(
+export function pauseBackgroundCacheDrawsOn(
   source: AppStateSource,
 ): () => void {
   let background = isBackground(source.currentState);

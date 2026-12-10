@@ -2,11 +2,10 @@ import { Text } from '@repo/kit/primitives/content/text';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useEffect, useLayoutEffect } from 'react';
 import { expect } from 'storybook/test';
-import { pauseBackgroundNotifications } from './background-notifications';
+import { pauseBackgroundCacheDraws } from './background-cache-draws';
 
 const meta = {
-  title: 'Tests/Design System/Patterns/BackgroundNotifications',
-  tags: ['!autodocs'],
+  title: 'Tests/Design System/Patterns/BackgroundCacheDraws',
 } satisfies Meta;
 
 export default meta;
@@ -36,7 +35,7 @@ let layoutMounts = 0;
 let layoutCleanups = 0;
 
 function TrackedScreen(): React.JSX.Element {
-  useEffect(pauseBackgroundNotifications, []);
+  useEffect(pauseBackgroundCacheDraws, []);
 
   useEffect(() => {
     mounts += 1;

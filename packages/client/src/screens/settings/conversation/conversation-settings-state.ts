@@ -11,7 +11,6 @@ import type {
 export interface ConversationSettingsQuery {
   data?: ConversationSettings;
   isError: boolean;
-  refetch: () => void;
 }
 
 const settledState = (

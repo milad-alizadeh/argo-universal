@@ -19,7 +19,6 @@ const loadedSettings: ConversationSettings = {
 const loadedQuery = {
   data: loadedSettings,
   isError: false,
-  refetch: (): void => {},
 };
 
 describe('conversationLoadState', () => {
