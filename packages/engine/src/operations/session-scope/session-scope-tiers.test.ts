@@ -63,8 +63,8 @@ it.each(cases)('%j %s', async (scopedOperation, outcome) => {
   expect((await scoped(scopedOperation)).outcome).toBe(outcome);
 });
 
-it('runs a listing with the params it parsed once, in its own Project by default', async () => {
-  expect((await scoped(list({}))).invoked).toEqual([list({ projectId: 'p1' })]);
+it('runs a listing with the params it parsed once, across all Projects by default', async () => {
+  expect((await scoped(list({}))).invoked).toEqual([list({})]);
 });
 
 it('never runs an Operation whose params fail to parse', async () => {
