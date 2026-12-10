@@ -11,11 +11,39 @@ import { configuration } from './restore.test.mocks';
 
 const modelUpdatedTitle = 'Model updated';
 
+const plainSonnet = 'claude-sonnet-4-6';
+
+const sonnetLabel = 'Sonnet 4.6';
+
+const plainOpus = 'claude-opus-5-5';
+
 const claudeSonnet = 'claude-sonnet-4-6[context=200k]';
 
 const staleOpus = 'claude-opus-5-5[context=300k,effort=medium,fast=false]';
 
 const fallbackOpus = 'claude-opus-4-6[context=1m,effort=medium,fast=false]';
+
+const setOptionValue = (
+  option: SessionConfigOption,
+  value: string | boolean,
+): SessionConfigOption => {
+  if (option.type === 'boolean' && typeof value === 'boolean')
+    return { ...option, currentValue: value };
+
+  if (option.type === 'select' && typeof value === 'string')
+    return { ...option, currentValue: value };
+
+  return option;
+};
+
+const withOption = (
+  options: SessionConfigOption[],
+  id: string,
+  value: string | boolean,
+): SessionConfigOption[] =>
+  options.map((option) =>
+    option.id === id ? setOptionValue(option, value) : option,
+  );
 
 const withoutValue = (
   options: SessionConfigOption[],
@@ -197,7 +225,7 @@ it('picks the closest model in the same family on restore and keeps other option
       type: 'select',
       currentValue: claudeSonnet,
       options: [
-        { value: claudeSonnet, name: 'Sonnet 4.6' },
+        { value: claudeSonnet, name: sonnetLabel },
         { value: staleOpus, name: 'Opus 5.5' },
       ],
     },
@@ -212,7 +240,7 @@ it('picks the closest model in the same family on restore and keeps other option
       type: 'select',
       currentValue: claudeSonnet,
       options: [
-        { value: claudeSonnet, name: 'Sonnet 4.6' },
+        { value: claudeSonnet, name: sonnetLabel },
         {
           value: 'claude-opus-4-6[context=1m,effort=high,fast=false]',
           name: 'Opus 4.6 High',
@@ -327,4 +355,124 @@ it('still launches when the Agent rejects set_config_option during restore', asy
   const [notice] = await configNotices(host, created.sessionId);
 
   expect(notice?.description).toContain('large');
+});
+
+it('migrates bracketed config values into the plain base value plus matching separate options', async () => {
+  const initialOptions: SessionConfigOption[] = [
+    {
+      id: 'model',
+      name: 'Model',
+      category: 'model',
+      type: 'select',
+      currentValue: staleOpus,
+      options: [
+        { value: claudeSonnet, name: sonnetLabel },
+        { value: staleOpus, name: 'Opus 5.5' },
+      ],
+    },
+    {
+      id: 'effort',
+      name: 'Effort',
+      type: 'select',
+      currentValue: 'high',
+      options: [
+        { value: 'low', name: 'Low' },
+        { value: 'medium', name: 'Medium' },
+        { value: 'high', name: 'High' },
+      ],
+    },
+  ];
+
+  const plainOptions: SessionConfigOption[] = [
+    {
+      id: 'model',
+      name: 'Model',
+      category: 'model',
+      type: 'select',
+      currentValue: plainSonnet,
+      options: [
+        { value: plainSonnet, name: sonnetLabel },
+        { value: plainOpus, name: 'Opus 5.5' },
+      ],
+    },
+    {
+      id: 'context',
+      name: 'Context',
+      type: 'select',
+      currentValue: '200k',
+      options: [
+        { value: '200k', name: '200k' },
+        { value: '300k', name: '300k' },
+        { value: '1m', name: '1m' },
+      ],
+    },
+    {
+      id: 'effort',
+      name: 'Effort',
+      type: 'select',
+      currentValue: 'low',
+      options: [
+        { value: 'low', name: 'Low' },
+        { value: 'medium', name: 'Medium' },
+        { value: 'high', name: 'High' },
+      ],
+    },
+    {
+      id: 'fast',
+      name: 'Fast',
+      type: 'boolean',
+      currentValue: true,
+    },
+  ];
+
+  const afterModel = withOption(plainOptions, 'model', plainOpus);
+
+  const afterContext = withOption(afterModel, 'context', '300k');
+
+  const afterFast = withOption(afterContext, 'fast', false);
+
+  const afterEffort = withOption(afterFast, 'effort', 'high');
+
+  const host = await startAcpEngine({
+    steps: [],
+    configOptions: initialOptions,
+    responses: {
+      'session/resume': [{ result: { configOptions: plainOptions } }],
+      'session/set_config_option': [
+        { result: { configOptions: afterModel } },
+        { result: { configOptions: afterContext } },
+        { result: { configOptions: afterFast } },
+        { result: { configOptions: afterEffort } },
+      ],
+    },
+  });
+
+  const created = await host.caller.session.new({
+    ...emptySessionInput,
+    prompt: [{ type: 'text', text: 'First' }],
+  });
+
+  await waitForAcpSessionIdle(host, created.sessionId);
+  await closeTestSession(host, created);
+
+  await expect(host.caller.session.open(created)).resolves.toEqual({});
+
+  expect((await host.caller.session.get(created)).configOptions).toMatchObject([
+    expect.objectContaining({
+      configId: 'model',
+      currentValue: plainOpus,
+    }),
+    expect.objectContaining({
+      configId: 'context',
+      currentValue: '300k',
+    }),
+    expect.objectContaining({
+      configId: 'effort',
+      currentValue: 'high',
+    }),
+    expect.objectContaining({
+      configId: 'fast',
+      currentValue: false,
+    }),
+  ]);
 });

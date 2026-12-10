@@ -234,6 +234,45 @@ export function closestOfferedValue(
   );
 }
 
+const coerceParamValue = (
+  option: SessionConfigOption,
+  raw: string,
+): AgentConfigValue['value'] => {
+  if (option.type !== 'boolean') return raw;
+
+  if (raw === 'true') return true;
+
+  if (raw === 'false') return false;
+
+  return raw;
+};
+
+// Extracts `[k=v,...]` parameters from a bracketed value into matching separate options not already stored.
+export function migratedBracketChoices(
+  options: readonly SessionConfigOption[],
+  requested: AgentConfigValue['value'],
+  existingConfigIds: ReadonlySet<string>,
+): AgentConfigValue[] {
+  if (typeof requested !== 'string') return [];
+
+  const { params } = parseValue(requested);
+
+  if (params.size === 0) return [];
+
+  const migrated: AgentConfigValue[] = [];
+
+  for (const [configId, rawValue] of params) {
+    if (existingConfigIds.has(configId)) continue;
+
+    const option = options.find((candidate) => candidate.configId === configId);
+
+    if (option)
+      migrated.push({ configId, value: coerceParamValue(option, rawValue) });
+  }
+
+  return migrated;
+}
+
 type FallbackNotice = Extract<FeedUpdate, { sessionUpdate: 'notice' }>;
 
 const formatReplacement = ({

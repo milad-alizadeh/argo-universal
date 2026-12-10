@@ -2,7 +2,11 @@ import { isModelOption, type SessionConfigOption } from '@repo/contracts';
 import type { createRejectionCounter } from '@repo/machine-log';
 import type { AcpSessionLease, createAcpResponseReaders } from '../../agents';
 import { readAcpConfiguration } from '../acp/acp-configuration';
-import { closestOfferedValue, type ConfigReplacement } from './fallback';
+import {
+  closestOfferedValue,
+  migratedBracketChoices,
+  type ConfigReplacement,
+} from './fallback';
 import {
   findOption,
   hasChoice,
@@ -180,6 +184,55 @@ async function restoreOneChoice(
   return { options: nextOptions };
 }
 
+type RestoreRun = {
+  target: ConfigurationTarget;
+  state: RestoredChoices;
+  explicitIds: Set<string>;
+  signal: AbortSignal;
+};
+
+async function restoreMigratedParams(
+  run: RestoreRun,
+  requestedValue: AgentConfigValue['value'],
+): Promise<void> {
+  for (const extra of migratedBracketChoices(
+    run.state.options,
+    requestedValue,
+    run.explicitIds,
+  )) {
+    run.signal.throwIfAborted();
+    run.explicitIds.add(extra.configId);
+
+    const migrated = await restoreOneChoice(
+      run.target,
+      run.state.options,
+      extra,
+    );
+
+    run.state.options = migrated.options;
+
+    if (migrated.replacement) run.state.replacements.push(migrated.replacement);
+  }
+}
+
+async function applyRestoredChoice(
+  run: RestoreRun,
+  choice: AgentConfigValue,
+): Promise<void> {
+  const { options, replacement } = await restoreOneChoice(
+    run.target,
+    run.state.options,
+    choice,
+  );
+
+  run.state.options = options;
+
+  if (!replacement) return;
+
+  run.state.replacements.push(replacement);
+  await restoreMigratedParams(run, choice.value);
+}
+
 /*
  * Reapplies a stored Session's choices in Starting choices order without blocking launch: an option the Agent
  * withdrew is skipped, a value no longer offered falls back to the closest offered value (same model family,
@@ -190,27 +243,23 @@ export async function restoreChoices(
   list: Pick<ChoiceList, 'options' | 'choices'>,
   signal: AbortSignal,
 ): Promise<RestoredChoices> {
-  const state: RestoredChoices = { options: list.options, replacements: [] };
+  const run: RestoreRun = {
+    target,
+    state: { options: list.options, replacements: [] },
+    explicitIds: new Set(list.choices.map((choice) => choice.configId)),
+    signal,
+  };
 
   for (
-    let [choice, pending] = nextChoice(list.choices, state.options);
+    let [choice, pending] = nextChoice(list.choices, run.state.options);
     choice;
-    [choice, pending] = nextChoice(pending, state.options)
+    [choice, pending] = nextChoice(pending, run.state.options)
   ) {
     signal.throwIfAborted();
-
-    const { options, replacement } = await restoreOneChoice(
-      target,
-      state.options,
-      choice,
-    );
-
-    state.options = options;
-
-    if (replacement) state.replacements.push(replacement);
+    await applyRestoredChoice(run, choice);
   }
 
   signal.throwIfAborted();
 
-  return state;
+  return run.state;
 }
