@@ -13,6 +13,14 @@ const ToolName = z.object({
   'x.ai/tool': z.object({ name: z.literal('spawn_subagent') }),
 });
 
+const spawnOutput = z
+  .object({
+    output: z.string().nullish(),
+    subagent_id: z.string().nullish(),
+    subagent_type: z.string().nullish(),
+  })
+  .nullish();
+
 export const SpawnTool = z.object({
   method: z.literal(sessionUpdateMethod),
   params: z.object({
@@ -28,13 +36,7 @@ export const SpawnTool = z.object({
           description: z.string().nullish(),
         })
         .nullish(),
-      rawOutput: z
-        .object({
-          output: z.string().nullish(),
-          subagent_id: z.string().nullish(),
-          subagent_type: z.string().nullish(),
-        })
-        .nullish(),
+      rawOutput: spawnOutput,
       _meta: ToolName,
     }),
   }),
@@ -48,13 +50,7 @@ export const ToolUpdate = z.object({
       sessionUpdate: z.literal('tool_call_update'),
       toolCallId: z.string(),
       status: z.string().nullish(),
-      rawOutput: z
-        .object({
-          output: z.string().nullish(),
-          subagent_id: z.string().nullish(),
-          subagent_type: z.string().nullish(),
-        })
-        .nullish(),
+      rawOutput: spawnOutput,
     }),
   }),
 });

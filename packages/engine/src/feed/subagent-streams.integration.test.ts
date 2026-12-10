@@ -163,7 +163,11 @@ const cursorTaskCall = [
   },
 ];
 
-const startedCursorTask = async () => {
+const startedCursorTask = async (): Promise<{
+  host: Awaited<ReturnType<typeof startAcpEngine>>;
+  created: { sessionId: string };
+  snapshot: Awaited<ReturnType<typeof waitForAcpSnapshot>>;
+}> => {
   const host = await startAcpEngine(
     {
       steps: [],
