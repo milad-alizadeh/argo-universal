@@ -109,23 +109,27 @@ describe("the Conversation Live Activity's content", () => {
     });
   });
 
-  it('hands a live call the sweep its wave is on, and a muted call none, so its waveform is still', () => {
+  it('hands a live call the sweep its wave is on', () => {
     const sweep = nextWaveSweep(undefined, 1000);
-    const call = { conversationId: 'c1', sweep };
 
     const live = liveActivityContent(
-      { ...call, microphoneMuted: false },
-      colors,
-      pair,
-    );
-
-    const muted = liveActivityContent(
-      { ...call, microphoneMuted: true },
+      { conversationId: 'c1', microphoneMuted: false, sweep },
       colors,
       pair,
     );
 
     expect(live?.sweep).toBe(sweep);
+  });
+
+  it('hands a muted call no sweep, so its waveform is still', () => {
+    const sweep = nextWaveSweep(undefined, 1000);
+
+    const muted = liveActivityContent(
+      { conversationId: 'c1', microphoneMuted: true, sweep },
+      colors,
+      pair,
+    );
+
     expect(muted?.sweep).toBeUndefined();
   });
 
@@ -191,13 +195,13 @@ describe("the wave's sweeps", () => {
     });
   });
 
-  it('turns the bars round with every sweep, so the ones that rose fall', () => {
+  it('reverses the bars with every sweep, so the ones that rose fall', () => {
     const first = nextWaveSweep(undefined, 0);
     const second = nextWaveSweep(first, waveSweepMs);
     const third = nextWaveSweep(second, 2 * waveSweepMs);
 
-    expect(second.turned).toBe(!first.turned);
-    expect(third.turned).toBe(first.turned);
+    expect(second.reversed).toBe(!first.reversed);
+    expect(third.reversed).toBe(first.reversed);
   });
 });
 

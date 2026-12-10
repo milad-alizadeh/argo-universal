@@ -85,28 +85,28 @@ function useShown(
   return current;
 }
 
-/*
- * The sweep the wave is on while the call hears the person. The system draws each sweep by itself, so the App only
- * hands over the next one as the last ends; a muted call takes no sweep and so no update.
- */
+// The sweep the wave is on while it moves: a new one at once, then the next as each ends, and none once it stops.
 function useWaveSweep(moving: boolean): WaveSweep | undefined {
-  const [sweep, setSweep] = useState(() =>
-    nextWaveSweep(undefined, Date.now()),
-  );
+  const [sweep, setSweep] = useState<WaveSweep>();
 
   useEffect(() => {
     if (!moving) return;
 
-    const timer = setInterval(() => {
+    const turn = (): void => {
       setSweep((previous) => nextWaveSweep(previous, Date.now()));
-    }, waveSweepMs);
+    };
+
+    const first = setTimeout(turn, 0);
+    const timer = setInterval(turn, waveSweepMs);
 
     return (): void => {
+      clearTimeout(first);
       clearInterval(timer);
+      setSweep(undefined);
     };
   }, [moving]);
 
-  return moving ? sweep : undefined;
+  return sweep;
 }
 
 type ShownProps = ConversationLiveActivityProps & {
@@ -123,6 +123,7 @@ function ShownLiveActivity({
 }: ShownProps): null {
   const dark = useThemeColors();
 
+  // A muted call's wave is still, so it runs no sweep and sends no update for one.
   const sweep = useWaveSweep(Boolean(conversationId) && !microphoneMuted);
 
   const content = useMemo(

@@ -150,12 +150,12 @@ const lockScreenOf = <Color>(
 
 /*
  * One pass of the wave's bars. A Live Activity runs no animation of its own, but the system moves a timer bar between
- * two times by itself, so a sweep names those times and which bars rise; the next sweep turns them round.
+ * two times by itself, so a sweep names those times and which way the bars go; the next sweep reverses them.
  */
 export interface WaveSweep {
   from: number;
   to: number;
-  turned: boolean;
+  reversed: boolean;
 }
 
 export const waveSweepMs = 2000;
@@ -167,7 +167,7 @@ export const nextWaveSweep = (
 ): WaveSweep => ({
   from: now,
   to: now + waveSweepMs,
-  turned: !(previous?.turned ?? true),
+  reversed: !(previous?.reversed ?? true),
 });
 
 // Everything the Live Activity draws from: it runs outside the App, so it is handed each surface's look.

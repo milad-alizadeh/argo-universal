@@ -61,20 +61,18 @@ export function conversationLiveActivityLayout(
   };
 
   /*
-   * A Live Activity runs no animation of its own and a repeating symbol effect stays still in one, but the system
-   * moves a timer bar between two times by itself. So the wave is timer bars stood upright, half of them rising while
-   * the others fall; the App hands over the next sweep as each ends. The waveform is still while muted, and on the
-   * Always-On display, where the system runs no animation.
+   * The wave is system timer bars stood upright, half of them rising while the others fall through each sweep the
+   * App hands over. It is the still waveform without a sweep, and on the Always-On display, which runs no animation.
    */
   const wave = {
     thickness: 4,
     gap: 2,
-    upright: -90,
+    uprightDegrees: -90,
     bars: [
-      { share: 0.55, leads: true },
-      { share: 1, leads: false },
-      { share: 0.7, leads: true },
-      { share: 0.85, leads: false },
+      { share: 0.55, risesFirst: true },
+      { share: 1, risesFirst: false },
+      { share: 0.7, risesFirst: true },
+      { share: 0.85, risesFirst: false },
     ],
   };
 
@@ -84,21 +82,21 @@ export function conversationLiveActivityLayout(
     sweep: NonNullable<typeof content.sweep>,
   ): React.JSX.Element => (
     <HStack spacing={wave.gap} modifiers={[frame({ height: size })]}>
-      {wave.bars.map(({ share, leads }) => (
+      {wave.bars.map(({ share, risesFirst }) => (
         <ProgressView
           key={share}
           timerInterval={{
             lower: new Date(sweep.from),
             upper: new Date(sweep.to),
           }}
-          countsDown={leads === sweep.turned}
+          countsDown={risesFirst === sweep.reversed}
           modifiers={[
             progressViewStyle('linear'),
             tint(look.waveform),
             labelsHidden(),
             frame({ width: size * share, height: wave.thickness }),
             clipped(),
-            rotationEffect(wave.upright),
+            rotationEffect(wave.uprightDegrees),
             frame({ width: wave.thickness, height: size * share }),
           ]}
         />
