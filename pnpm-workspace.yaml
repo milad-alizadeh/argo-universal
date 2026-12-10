@@ -158,8 +158,6 @@ catalog:
   playwright-bdd: 9.2.1
   react: 19.3.0
   react-dom: 19.3.0
-  # react-native-screens freezes blurred screens with it; the App also freezes its screens while it is in the background.
-  react-freeze: 1.0.4
   react-native: 0.88.1
   react-native-gesture-handler: ~3.3.0
   react-native-keyboard-controller: 1.22.7
