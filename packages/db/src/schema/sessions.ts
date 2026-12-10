@@ -60,6 +60,8 @@ export const session = snakeCase.table(
     startedFrom: text({ mode: 'json' }),
     checkoutPath: text().notNull(),
     checkoutBranch: text(),
+    // The branch the Checkout started from, so Changes compare against it however the main Checkout moves; null on a detached HEAD and on Sessions made before it was kept.
+    checkoutBaseBranch: text(),
     checkoutType: text({ enum: ['worktree', 'main', 'starter'] }),
     vendorRef: text({ mode: 'json' }),
     // The config values the Session last ran with, as JSON, so a resume keeps its model and mode.

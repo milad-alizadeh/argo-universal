@@ -30,6 +30,7 @@ export {
   readCurrentBranch,
   readRepository,
   type Checkout,
+  type CreatedCheckout,
   type Repository,
   type CheckoutChoice,
 } from './repository';

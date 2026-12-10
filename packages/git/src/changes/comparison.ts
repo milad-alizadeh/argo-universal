@@ -9,19 +9,20 @@ import {
 
 const listRefsCommand = 'for-each-ref';
 
-// The default follows the main Checkout branch's upstream when available; explicit comparisons keep their selected ref.
+// The default follows the repository's default branch, as origin names it; explicit comparisons keep their selected ref.
 export type Comparison = 'main' | 'uncommitted' | { branch: string };
 
 /*
- * Which Checkout to read, and what to compare it against; the main comparison when none is given. `baseBranch` names the
- * branch the Session's work merges into, such as a pull request's base; the main comparison then follows it, on the
- * main branch's remote when it has one there, in place of the main Checkout's branch.
+ * Which Checkout to read, and what to compare it against; the main comparison when none is given. The main comparison
+ * follows the branch the Session's work merges into, in place of the default branch: `baseBranch`, the branch a Plugin
+ * names, such as its pull request's base, else `forkBranch`, the branch the Checkout forked from.
  */
 export type ChangesSelection = {
   checkout: string;
   projectCheckout: string;
   comparison?: Comparison;
   baseBranch?: string;
+  forkBranch?: string;
 };
 
 // Whether a comparison is the default one, the only comparison a named base branch moves.
@@ -45,36 +46,101 @@ async function branchUpstreams(checkout: string): Promise<Map<string, string>> {
   return new Map(output.split('\n').map(upstreamPair));
 }
 
-// The main branch, and the ref of the base branch a Plugin named when the repository holds one other than main.
-type ComparisonRefs = { main: string | null; base: string | undefined };
+// The default branch, and the refs of the named base and the forked branch, each when the repository holds another one.
+type ComparisonRefs = {
+  main: string | null;
+  base: string | undefined;
+  fork: string | undefined;
+};
 
 async function comparisonRefs(
   projectCheckout: string,
-  baseBranch: string | undefined,
+  selection: ChangesSelection,
 ): Promise<ComparisonRefs> {
+  const refs = await branchUpstreams(projectCheckout);
+  const main = await defaultBranchRef(projectCheckout, refs);
+
+  const other = (ref: string | undefined): string | undefined =>
+    ref === main ? undefined : ref;
+
+  return {
+    main,
+    base: other(
+      selection.baseBranch && baseRef(selection.baseBranch, main, refs),
+    ),
+    fork: other(
+      selection.forkBranch && forkRef(selection.forkBranch, main, refs),
+    ),
+  };
+}
+
+const originHead = `${remotesPrefix}${defaultRemote}/HEAD`;
+
+// The branch origin names as its default, while Git still tracks what it points at.
+async function originDefaultRef(
+  projectCheckout: string,
+  refs: ReadonlyMap<string, unknown>,
+): Promise<string | undefined> {
+  const target = await git(projectCheckout, [
+    'symbolic-ref',
+    '--quiet',
+    originHead,
+  ]).then(
+    (stdout): string => stdout.trim(),
+    (): string => '',
+  );
+
+  return target && refs.has(target) ? target : undefined;
+}
+
+/*
+ * The branch a Session's work merges into when nothing names one: the repository's default branch, as origin names it,
+ * else the main Checkout's branch, on its remote when it tracks one. A Checkout on a detached HEAD names none.
+ */
+export async function defaultBranchRef(
+  projectCheckout: string,
+  refs: ReadonlyMap<string, string>,
+): Promise<string | null> {
+  const origin = await originDefaultRef(projectCheckout, refs);
+
+  if (origin) return origin;
+
   const branch = (
     await git(projectCheckout, ['branch', '--show-current'])
   ).trim();
 
-  const refs = await branchUpstreams(projectCheckout);
-  const main = branch ? (trackedUpstream(branch, refs) ?? branch) : null;
-  const named = baseBranch ? baseRef(baseBranch, main, refs) : undefined;
-
-  return { main, base: named === main ? undefined : named };
+  return branch ? (trackedUpstream(branch, refs) ?? branch) : null;
 }
 
-// The base branch on the main branch's remote, else the local branch; undefined when the repository has neither.
-function baseRef(
+const remoteRef = (branch: string, main: string | null): string =>
+  `${remotesPrefix}${remoteOf(main) ?? defaultRemote}/${branch}`;
+
+// The first of the candidate refs the repository holds, read as given: a remote ref in full, a local branch by name.
+const firstRef = (
+  candidates: string[],
+  refs: ReadonlyMap<string, string>,
+): string | undefined =>
+  candidates.find((candidate) =>
+    refs.has(
+      candidate.startsWith('refs/') ? candidate : `${headsPrefix}${candidate}`,
+    ),
+  );
+
+// A named base branch is the remote's first, since that is what a pull request targets (ADR-0052).
+const baseRef = (
   baseBranch: string,
   main: string | null,
   refs: ReadonlyMap<string, string>,
-): string | undefined {
-  const remote = `${remotesPrefix}${remoteOf(main) ?? defaultRemote}/${baseBranch}`;
+): string | undefined =>
+  firstRef([remoteRef(baseBranch, main), baseBranch], refs);
 
-  if (refs.has(remote)) return remote;
-
-  return refs.has(`${headsPrefix}${baseBranch}`) ? baseBranch : undefined;
-}
+// A forked branch is the local one first, since that is the branch the Checkout was cut from.
+const forkRef = (
+  forkBranch: string,
+  main: string | null,
+  refs: ReadonlyMap<string, string>,
+): string | undefined =>
+  firstRef([forkBranch, remoteRef(forkBranch, main)], refs);
 
 function trackedUpstream(
   branch: string,
@@ -131,14 +197,17 @@ async function requireBranch(
   if (!local.includes(ref)) throw new Error(`No branch ${branch}`);
 }
 
-// The named base branch, unless main has left it behind (ADR-0052).
+// The named base branch, then the forked branch, then the default branch; a named base main has left behind stands down (ADR-0052).
 async function defaultComparisonRef(
   checkout: string,
-  { main, base }: ComparisonRefs,
+  { main, base, fork }: ComparisonRefs,
 ): Promise<string | null> {
-  if (!base || !main) return base ?? main;
+  const named =
+    base && main && (await leftBehindByMain(checkout, base, main))
+      ? undefined
+      : base;
 
-  return (await leftBehindByMain(checkout, base, main)) ? main : base;
+  return named ?? fork ?? main;
 }
 
 const forkPoint = (checkout: string, branch: string): Promise<string | null> =>
@@ -172,7 +241,7 @@ export async function comparisonBase(
 ): Promise<{ main: string | null; base: string }> {
   const main = await defaultComparisonRef(
     selection.checkout,
-    await comparisonRefs(selection.projectCheckout, selection.baseBranch),
+    await comparisonRefs(selection.projectCheckout, selection),
   );
 
   const base = await baseCommit(

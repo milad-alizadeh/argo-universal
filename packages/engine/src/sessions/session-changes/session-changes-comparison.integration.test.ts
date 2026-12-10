@@ -31,7 +31,7 @@ it.each([
     expect(
       await host.caller.session.changes({ sessionId, comparison }),
     ).toMatchObject({
-      mainBranch: 'trunk',
+      mainBranch: 'feature',
       files,
       nextCursor: null,
     });
@@ -44,13 +44,13 @@ it('lists Compare Against branches through the Session procedure', async () => {
   expect(await host.caller.session.listBranches({ sessionId })).toEqual({
     branches: [
       { name: 'trunk', ref: 'refs/heads/trunk' },
-      { name: branch, ref: `refs/heads/${branch}` },
       { name: 'feature', ref: 'refs/heads/feature' },
+      { name: branch, ref: `refs/heads/${branch}` },
     ],
   });
 });
 
-it('uses a linked Project Checkout branch for a Session comparison', async () => {
+it('keeps the branch a Session forked from when the Project Checkout moves', async () => {
   const host = await startAcpEngine({ steps: [] });
   const project = await projectPath(host);
   const linked = join(project, 'linked-project');
@@ -70,7 +70,7 @@ it('uses a linked Project Checkout branch for a Session comparison', async () =>
   });
 
   expect(await host.caller.session.changes(created)).toEqual({
-    mainBranch: 'linked',
+    mainBranch: 'feature',
     summary: { files: 0, additions: 0, deletions: 0 },
     files: [],
     nextCursor: null,

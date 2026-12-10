@@ -1,4 +1,5 @@
 import { git } from '../git';
+import { defaultBranchRef } from './comparison';
 import {
   defaultRemote,
   headsPrefix,
@@ -12,11 +13,12 @@ export const recentComparisonBranchLimit = 20;
 
 export type ComparisonBranch = { name: string; ref: string };
 
-// Where the branches are read: the Session's Checkout, the Project Checkout whose branch is main, and the pull request's base.
+// Where the branches are read: the Session's Checkout, the Project Checkout the default branch is read from, and the branches the default comparison may follow.
 export type BranchesSelection = {
   checkout: string;
   projectCheckout: string;
   baseBranch?: string;
+  forkBranch?: string;
 };
 
 // One line of `for-each-ref`: the ref, whether it is symbolic, the upstream it follows if any, and its commit's date.
@@ -74,28 +76,67 @@ function withUpstream(
   return upstream && refs.has(upstream) ? [upstream, local] : [local];
 }
 
-// The base branch on the main branch's remote, then the local branch of that name.
+const remoteRef = (branch: string, main: string[]): string =>
+  `${remotesPrefix}${remoteOf(main[0]) ?? defaultRemote}/${branch}`;
+
+// A named base branch, the remote's first, as the default comparison resolves it.
 const baseRefs = (baseBranch: string | undefined, main: string[]): string[] =>
   baseBranch
-    ? [
-        `${remotesPrefix}${remoteOf(main[0]) ?? defaultRemote}/${baseBranch}`,
-        `${headsPrefix}${baseBranch}`,
-      ]
+    ? [remoteRef(baseBranch, main), `${headsPrefix}${baseBranch}`]
     : [];
 
-// The Project's main branch, the pull request's base and the Session's branch, each that exists, once.
+// A forked branch, the local one first, as the default comparison resolves it.
+const forkRefs = (forkBranch: string | undefined, main: string[]): string[] =>
+  forkBranch
+    ? [`${headsPrefix}${forkBranch}`, remoteRef(forkBranch, main)]
+    : [];
+
+// The upstreams the default branch is resolved from, as that resolver reads them.
+const upstreams = (
+  refs: ReadonlyMap<string, RefRecord>,
+): ReadonlyMap<string, string> =>
+  new Map(
+    [...refs].map(([ref, record]): [string, string] => [
+      ref,
+      record.upstream ?? '',
+    ]),
+  );
+
+const asRef = (branch: string): string =>
+  branch.startsWith('refs/') ? branch : `${headsPrefix}${branch}`;
+
+// The repository's default branch, resolved by the default comparison's own rule, and the main Checkout's own branch.
+async function mainRefs(
+  selection: BranchesSelection,
+  refs: ReadonlyMap<string, RefRecord>,
+): Promise<string[]> {
+  const [defaultBranch, project] = await Promise.all([
+    defaultBranchRef(selection.projectCheckout, upstreams(refs)),
+    currentBranch(selection.projectCheckout),
+  ]);
+
+  return [
+    ...(defaultBranch ? [asRef(defaultBranch)] : []),
+    ...withUpstream(project, refs),
+  ];
+}
+
+// The default branch, the main Checkout's branch, the branches the default comparison may follow and the Session's branch, each that exists, once.
 async function pinnedRefs(
   selection: BranchesSelection,
   refs: ReadonlyMap<string, RefRecord>,
 ): Promise<string[]> {
-  const [project, session] = await Promise.all([
-    currentBranch(selection.projectCheckout),
+  const [main, session] = await Promise.all([
+    mainRefs(selection, refs),
     currentBranch(selection.checkout),
   ]);
 
-  const main = withUpstream(project, refs);
-  const base = baseRefs(selection.baseBranch, main);
-  const pinned = [...main, ...base, ...withUpstream(session, refs)];
+  const pinned = [
+    ...main,
+    ...baseRefs(selection.baseBranch, main),
+    ...forkRefs(selection.forkBranch, main),
+    ...withUpstream(session, refs),
+  ];
 
   return [...new Set(pinned)].filter((ref) => refs.has(ref));
 }

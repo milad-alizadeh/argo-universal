@@ -119,12 +119,25 @@ it("keeps the base branch's totals on the Session row when a Turn ends", async (
     .toEqual({ files: 1, additions: 1, deletions: 0 });
 });
 
-it("compares against the Project's main branch when no Plugin names a base branch", async () => {
+it('compares against the branch the Checkout forked from when no Plugin names a base branch', async () => {
   const { host, sessionId } = await featureSession();
 
   const changes = await host.caller.session.changes({ sessionId });
 
-  expect(changes.mainBranch).toBe('main');
+  expect(changes.mainBranch).toBe('feature');
+  expect(changes.files.map(({ path }) => path)).toEqual([ownFile]);
+});
+
+it('still compares against another branch when one is asked for', async () => {
+  const { host, sessionId } = await featureSession();
+
+  const changes = await host.caller.session.changes({
+    sessionId,
+    comparison: { branch: 'main' },
+  });
+
+  // The default comparison's branch is named whatever is selected, so the Compare Against picker labels it the same.
+  expect(changes.mainBranch).toBe('feature');
   expect(changes.files.map(({ path }) => path)).toEqual([mergedFile, ownFile]);
 });
 
