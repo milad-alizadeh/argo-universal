@@ -13,6 +13,7 @@ import type {
   QueryFilters,
 } from '@tanstack/react-query';
 import { z } from 'zod';
+import { matchesArchivedFilter } from '../utils/sessions-list-input';
 import { createCoalescedRefetch } from './coalesced-refetch';
 import { withoutSessionRows } from './drop-session-list-rows';
 import { refreshSessionList } from './refresh-session-list';
@@ -263,7 +264,7 @@ function matchesListScope(
 const filters: readonly Filter[] = [
   matchesListScope,
   (session, { archived }): boolean =>
-    archived === undefined || (session.archivedAt !== null) === archived,
+    matchesArchivedFilter(archived, session.archivedAt),
   (session, { query }): boolean =>
     query === undefined ||
     session.title.toLocaleLowerCase().includes(query.toLocaleLowerCase()),

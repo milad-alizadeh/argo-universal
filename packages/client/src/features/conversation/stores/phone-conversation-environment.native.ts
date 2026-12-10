@@ -34,6 +34,7 @@ import {
 } from './phone-conversation-audio';
 import { playPhoneCue } from './phone-cue';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
+import { voicePlaybackGain } from './voice-loudness';
 
 interface LevelsNative {
   addListener: (
@@ -53,6 +54,8 @@ interface LevelsNative {
   supportsDiagnostics?: () => boolean;
   // Missing from native builds made before it; their calls play no haptics while recording.
   allowHapticsDuringRecording?: () => void;
+  // Configures WebRTC + platform audio session for loudspeaker routing (when no headphones are connected) and haptics.
+  configureConversationAudioSession?: () => void;
 }
 
 const levels = requireOptionalNativeModule<LevelsNative>(
@@ -83,8 +86,15 @@ function recordNativeDiagnostic(
   record({ kind, state }, at);
 }
 
-const allowHapticsDuringRecording = (): void =>
+const configureNativeAudioSession = (): void => {
+  if (levels?.configureConversationAudioSession) {
+    levels.configureConversationAudioSession();
+
+    return;
+  }
+
   levels?.allowHapticsDuringRecording?.();
+};
 
 const silentBands: VoiceBands = { user: [0], agent: [0] };
 
@@ -246,24 +256,23 @@ function isAudioRtp({ kind, mediaType }: z.infer<typeof RtpReport>): boolean {
  * reapplying the audio session category during playback stalls jitter-buffer output.
  */
 class PhonePlayback implements VoicePlayback {
-  private readonly cancelSpeakerRoute =
-    Platform.OS === 'ios'
-      ? requestPhoneSpeakerRoute(
-          () =>
-            void configureConversationAudio(
-              setAudioModeAsync,
-              allowHapticsDuringRecording,
-            ),
-        )
-      : undefined;
+  private readonly cancelSpeakerRoute = requestPhoneSpeakerRoute(
+    () =>
+      void configureConversationAudio(
+        setAudioModeAsync,
+        configureNativeAudioSession,
+      ),
+  );
 
   public constructor(private readonly stream: PhoneStream) {}
 
   // The levels undo this volume, so the glow follows the voice as it arrives.
   public setVolume(volume: number): void {
+    const applied = volume * voicePlaybackGain;
+
     for (const track of this.stream.getAudioTracks()) {
-      track._setVolume(volume);
-      levels?.setVoiceVolume?.(track._peerConnectionId, volume);
+      track._setVolume(applied);
+      levels?.setVoiceVolume?.(track._peerConnectionId, applied);
     }
   }
 
@@ -287,13 +296,11 @@ const capturePhoneMicrophone = (): Promise<PhoneStream> =>
 
 const environment: ConversationEnvironment<PhoneStream> = {
   openMicrophone: async () => {
-    const stream = await (Platform.OS === 'ios'
-      ? openPhoneCapture(
-          setAudioModeAsync,
-          capturePhoneMicrophone,
-          allowHapticsDuringRecording,
-        )
-      : capturePhoneMicrophone());
+    const stream = await openPhoneCapture(
+      setAudioModeAsync,
+      capturePhoneMicrophone,
+      configureNativeAudioSession,
+    );
 
     return new PhoneMicrophone(stream);
   },

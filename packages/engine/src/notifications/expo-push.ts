@@ -1,6 +1,7 @@
 import type { NotificationPushRoute } from '@repo/contracts';
 import { createRejectionCounter } from '@repo/machine-log';
 import { z } from 'zod';
+import { failure, type Refusal, requestError } from './expo-refusal';
 import { notificationQueueLimit } from './options';
 import type { PushRegistrations } from './push-registrations';
 import { schedulePush } from './push-timer';
@@ -40,13 +41,9 @@ export interface OutboxMessage {
 
 type ExpoMessage = OutboxMessage & { ttl: number };
 
-type DeliveryFailure = 'unregistered' | 'retry' | 'rejected';
+type PushTicket = { kind: 'accepted'; receiptId: string } | Refusal;
 
-type PushTicket =
-  | { kind: 'accepted'; receiptId: string }
-  | {
-      kind: DeliveryFailure;
-    };
+type ReceiptOutcome = { kind: 'handed-off' } | { kind: 'pending' } | Refusal;
 
 const Failed = z.object({
   status: z.literal('error'),
@@ -67,19 +64,11 @@ const TicketResponse = z.object({ data: Ticket });
 
 const ReceiptResponse = z.object({ data: z.record(z.string(), Receipt) });
 
-function failure(code: string | undefined): DeliveryFailure {
-  if (code === 'DeviceNotRegistered') return 'unregistered';
-
-  if (code === 'MessageRateExceeded') return 'retry';
-
-  return 'rejected';
-}
-
 type ReceiptRequest = { ids: string[] };
 
 type ExpoResult =
   | { kind: 'response'; data: unknown }
-  | { kind: 'retry' | 'rejected' };
+  | (Refusal & { kind: 'retry' | 'rejected' });
 
 interface ExpoPushInput {
   registrations: Pick<PushRegistrations, 'invalidate'>;
@@ -230,12 +219,15 @@ export class ExpoPush {
     entry: Outgoing,
     { token, ticket }: { token: string; ticket: PushTicket },
   ): Promise<void> | void {
-    if (ticket.kind === 'unregistered')
+    if (ticket.kind === 'unregistered') {
+      this.refused(key, ticket);
+
       return this.input.registrations.invalidate(entry.deviceId, token);
+    }
 
-    if (ticket.kind === 'retry') return this.retry(key, entry);
+    if (ticket.kind === 'retry') return this.retry(key, entry, ticket);
 
-    if (ticket.kind !== 'accepted') return;
+    if (ticket.kind !== 'accepted') return this.refused(key, ticket);
     this.input.log(`Expo accepted push ${key}`);
     this.checkReceipt({
       receiptId: ticket.receiptId,
@@ -262,53 +254,57 @@ export class ExpoPush {
 
     if (this.stop.signal.aborted) return;
 
-    if (outcome === 'unregistered')
-      return this.input.registrations.invalidate(check.deviceId, check.token);
-
     if (
-      (outcome === 'pending' || outcome === 'retry') &&
+      (outcome.kind === 'pending' || outcome.kind === 'retry') &&
       check.attempt + 1 < receiptChecks
     )
       return this.checkReceipt({ ...check, attempt: check.attempt + 1 });
 
-    this.input.log(`Expo receipt for push ${check.key}: ${outcome}`);
+    if (outcome.kind === 'handed-off' || outcome.kind === 'pending')
+      return this.input.log(
+        `Expo receipt for push ${check.key}: ${outcome.kind}`,
+      );
+
+    this.refused(check.key, outcome);
+
+    if (outcome.kind === 'unregistered')
+      return this.input.registrations.invalidate(check.deviceId, check.token);
   }
 
-  private async receipt(
-    id: string,
-  ): Promise<'handed-off' | 'pending' | DeliveryFailure> {
+  private async receipt(id: string): Promise<ReceiptOutcome> {
     const response = await this.post(
       'getReceipts',
       { ids: [id] },
       this.stop.signal,
     );
 
-    if (response.kind !== 'response') return response.kind;
+    if (response.kind !== 'response') return response;
 
     const receipts = ReceiptResponse.safeParse(response.data).data?.data;
 
     if (!receipts) {
       this.rejected.report('malformed push receipt');
 
-      return 'rejected';
+      return { kind: 'rejected', reason: 'malformed receipt' };
     }
 
     const receipt = Object.hasOwn(receipts, id) ? receipts[id] : undefined;
 
-    if (!receipt) return 'pending';
+    if (!receipt) return { kind: 'pending' };
 
     return receipt.status === 'ok'
-      ? 'handed-off'
+      ? { kind: 'handed-off' }
       : failure(receipt.details?.error);
   }
 
-  private retry(key: string, entry: Outgoing): void {
-    if (
-      entry.attempt + 1 >= sendAttempts ||
-      this.sending !== key ||
-      this.queue.has(key)
-    )
-      return;
+  private retry(key: string, entry: Outgoing, refusal: Refusal): void {
+    if (this.sending !== key || this.queue.has(key)) return;
+
+    if (entry.attempt + 1 >= sendAttempts)
+      return this.refused(key, {
+        ...refusal,
+        reason: `${refusal.reason} after ${sendAttempts} attempts`,
+      });
 
     this.makeRoom();
     this.queue.set(key, {
@@ -318,22 +314,27 @@ export class ExpoPush {
     });
   }
 
+  // By its error code only: Expo's message may quote a Device token.
+  private refused(key: string, refusal: Refusal): void {
+    this.input.log(`Expo refused push ${key}: ${refusal.reason}`);
+  }
+
   private async ticket(message: ExpoMessage): Promise<PushTicket> {
     const response = await this.post('send', message, this.stop.signal);
 
-    if (response.kind !== 'response') return { kind: response.kind };
+    if (response.kind !== 'response') return response;
 
     const ticket = TicketResponse.safeParse(response.data).data?.data;
 
     if (!ticket) {
       this.rejected.report('malformed push ticket');
 
-      return { kind: 'rejected' };
+      return { kind: 'rejected', reason: 'malformed ticket' };
     }
 
     return ticket.status === 'ok'
       ? { kind: 'accepted', receiptId: ticket.id }
-      : { kind: failure(ticket.details?.error) };
+      : failure(ticket.details?.error);
   }
 
   private async post(
@@ -360,9 +361,10 @@ export class ExpoPush {
           response.status === tooManyRequests || response.status >= serviceError
             ? 'retry'
             : 'rejected',
+        reason: await requestError(response),
       };
     } catch {
-      return { kind: 'retry' };
+      return { kind: 'retry', reason: 'network failure' };
     }
   }
   private async readResponse(response: Response): Promise<ExpoResult> {
@@ -371,7 +373,7 @@ export class ExpoPush {
     } catch {
       this.rejected.report('invalid successful response JSON');
 
-      return { kind: 'rejected' };
+      return { kind: 'rejected', reason: 'invalid response JSON' };
     }
   }
 }

@@ -33,10 +33,6 @@ const defaults: Defaults = {
     ...params,
     projectId: params.projectId ?? caller.projectId,
   }),
-  'session.list': (params, caller) => ({
-    ...params,
-    projectId: params.projectId ?? caller.projectId,
-  }),
   // The caller's own Project and Agent, as session.new starts with, unless the params name a Session.
   'session.listSlashCommands': (params, caller, directory) =>
     params.sessionId === undefined

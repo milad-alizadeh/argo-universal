@@ -1,5 +1,9 @@
 package expo.modules.argoconversationlevels
 
+import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Trace
@@ -46,6 +50,7 @@ class ArgoConversationLevelsModule : Module() {
 
   // One Conversation's levels at a time.
   private var reading: Reading? = null
+  private var audioSessionConfigured = false
 
   // Run the callback on the UI runtime without Worklet.schedule's asynchronous argument lifetime issue.
   private val main = Handler(Looper.getMainLooper())
@@ -69,6 +74,11 @@ class ArgoConversationLevelsModule : Module() {
     Function("benchmarkMountRequested") {
       Trace.beginSection("ArgoVoiceGlowMount")
       Trace.endSection()
+    }
+
+    // Routes phone Conversation audio to the built-in speaker when no wired or Bluetooth headset is connected.
+    Function("configureConversationAudioSession") {
+      configureAudioSession()
     }
 
     // `peerConnectionId` is the id react-native-webrtc keeps the connection under.
@@ -168,7 +178,52 @@ class ArgoConversationLevelsModule : Module() {
     reading = Reading(peer, poll::stop)
   }
 
+  private fun configureAudioSession() {
+    val audioManager = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+    audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+    audioSessionConfigured = true
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      configureCommunicationDevice(audioManager)
+    } else {
+      configureLegacySpeakerphone(audioManager)
+    }
+  }
+
+  private fun configureCommunicationDevice(audioManager: AudioManager) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val devices = audioManager.availableCommunicationDevices
+    val types = devices.mapTo(mutableSetOf()) { it.type }
+    if (LevelCore.shouldRouteToSpeaker(types)) {
+      devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        ?.let { audioManager.setCommunicationDevice(it) }
+    } else {
+      audioManager.clearCommunicationDevice()
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  private fun configureLegacySpeakerphone(audioManager: AudioManager) {
+    val externalConnected =
+      audioManager.isWiredHeadsetOn || audioManager.isBluetoothScoOn || audioManager.isBluetoothA2dpOn
+    audioManager.isSpeakerphoneOn = !externalConnected
+  }
+
+  private fun releaseAudioSession() {
+    if (!audioSessionConfigured) return
+    audioSessionConfigured = false
+    val audioManager = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      audioManager.clearCommunicationDevice()
+    } else {
+      @Suppress("DEPRECATION")
+      audioManager.isSpeakerphoneOn = false
+    }
+    audioManager.mode = AudioManager.MODE_NORMAL
+  }
+
   private fun stopReading() {
+    releaseAudioSession()
     reading?.stop?.invoke()
     reading = null
   }

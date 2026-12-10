@@ -422,3 +422,93 @@ it('waits until a message is due before sending it', async () => {
   expect(sent(fetch)).toEqual([{ to: token, badge: 1, ttl: 60 }]);
   push.close();
 });
+
+const invalidCredentials = {
+  status: 'error',
+  message: `Could not find APNs credentials for ${token}`,
+  details: { error: 'InvalidCredentials' },
+};
+
+it('logs the code of a ticket Expo refuses, never its message', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({ data: invalidCredentials }),
+  );
+
+  const { push, log } = outbox(fetch);
+
+  push.send('alert', {
+    deviceId: 'phone',
+    message: () => ({ to: token }),
+    until: minute,
+  });
+  await vi.advanceTimersByTimeAsync(minute);
+
+  expect(log.mock.calls).toEqual([
+    ['Expo refused push alert: InvalidCredentials'],
+  ]);
+  push.close();
+});
+
+it('logs a push Expo would not take after its last attempt', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => unavailable());
+  const { push, log } = outbox(fetch);
+
+  push.send('alert', {
+    deviceId: 'phone',
+    message: () => ({ to: token }),
+    until: 10 * minute,
+  });
+  await vi.advanceTimersByTimeAsync(minute);
+
+  expect(log.mock.calls).toEqual([
+    ['Expo refused push alert: HTTP 503 after 3 attempts'],
+  ]);
+  push.close();
+});
+
+it('logs the code of a receipt Expo refuses', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async (url) =>
+    url === sendUrl
+      ? accepted('receipt-1')
+      : Response.json({ data: { 'receipt-1': invalidCredentials } }),
+  );
+
+  const { push, log, invalidate } = outbox(fetch);
+
+  push.send('alert', {
+    deviceId: 'phone',
+    message: () => ({ to: token }),
+    until: minute,
+  });
+  await vi.advanceTimersByTimeAsync(receiptDelay);
+
+  expect(log.mock.calls).toEqual([
+    ['Expo accepted push alert'],
+    ['Expo refused push alert: InvalidCredentials'],
+  ]);
+  expect(invalidate).not.toHaveBeenCalled();
+  push.close();
+});
+
+it('logs the code Expo gives for a request it refuses', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json(
+      { errors: [{ code: 'PUSH_TOO_MANY_EXPERIENCE_IDS', message: token }] },
+      { status: 400 },
+    ),
+  );
+
+  const { push, log } = outbox(fetch);
+
+  push.send('alert', {
+    deviceId: 'phone',
+    message: () => ({ to: token }),
+    until: minute,
+  });
+  await vi.advanceTimersByTimeAsync(minute);
+
+  expect(log.mock.calls).toEqual([
+    ['Expo refused push alert: HTTP 400 PUSH_TOO_MANY_EXPERIENCE_IDS'],
+  ]);
+  push.close();
+});

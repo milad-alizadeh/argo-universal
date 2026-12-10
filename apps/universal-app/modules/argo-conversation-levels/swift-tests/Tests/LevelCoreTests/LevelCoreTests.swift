@@ -81,6 +81,15 @@ final class LevelCoreTests: XCTestCase {
     XCTAssertEqual(LevelCore.voiceBeforeVolume(0.2, volume: -1), 0)
   }
 
+  func testOverridesToSpeakerOnlyWhenRoutedToEarpiece() {
+    XCTAssertTrue(LevelCore.shouldOverrideToSpeaker(outputPortTypes: [LevelCore.builtInReceiverPort]))
+    XCTAssertFalse(LevelCore.shouldOverrideToSpeaker(outputPortTypes: ["Speaker"]))
+    XCTAssertFalse(LevelCore.shouldOverrideToSpeaker(outputPortTypes: ["Headphones"]))
+    XCTAssertFalse(LevelCore.shouldOverrideToSpeaker(outputPortTypes: ["BluetoothHFP"]))
+    XCTAssertFalse(LevelCore.shouldOverrideToSpeaker(outputPortTypes: [LevelCore.builtInReceiverPort, "BluetoothA2DPOutput"]))
+    XCTAssertFalse(LevelCore.shouldOverrideToSpeaker(outputPortTypes: []))
+  }
+
   func testEachTickEmitsTheLevelsItRead() {
     let reads = Reads()
 

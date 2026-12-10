@@ -317,7 +317,7 @@ A named run of agents in phases that a Session's Agent starts in the background,
 _Avoid_: Background task (that is a Shell), job, pipeline
 
 **Agent account**:
-The account an Installed Agent is signed in to on one Server, as the Agent reports it over ACP: a label such as "Claude Max", and the email or organization when it gives them. Each Server has its own. It is not an **Account**, which is a Plugin sign-in. See ADR-0079.
+The account an Installed Agent is signed in to on one Server, as the Agent reports it over ACP: a label such as "Claude Max", and the email or organization when it gives them. Each Server has its own. Signing in with another account changes the account new Sessions use. A Session already running keeps the account it started with. It is not an **Account**, which is a Plugin sign-in. See ADR-0079 and ADR-0080.
 _Avoid_: Account (alone, in docs and messages; the Agent page's section title may read Account), login, subscription, profile
 
 **Usage limit**:
