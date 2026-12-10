@@ -81,6 +81,7 @@ const storedValues = (row: SessionRecord): StoredValues => ({
   projectId: row.projectId,
   agent: row.agent,
   checkout: { path: row.checkoutPath, branch: row.checkoutBranch },
+  checkoutBase: row.checkoutBaseBranch,
   // A stored value Argo no longer understands says nothing, rather than failing the opening.
   startedFrom: SessionStarter.safeParse(row.startedFrom).data ?? null,
   configValues: storedConfigValues.parse(row.configValues),

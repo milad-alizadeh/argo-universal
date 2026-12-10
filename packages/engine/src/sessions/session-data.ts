@@ -29,6 +29,8 @@ export interface SessionData {
   agent: string;
   vendorSessionId: string | null;
   checkout: Checkout;
+  // The branch the Checkout started from, which the Session's Changes compare against; null on a detached HEAD.
+  checkoutBase: string | null;
   // Who started the Session, for the Devices its Agent is told about at every opening.
   startedFrom: SessionStarter | null;
   // The values the Agent connects with: the `session.new` choices, then whatever the Agent last reported.

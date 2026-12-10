@@ -92,7 +92,7 @@ export async function resolveCheckoutBase(
 const branchPrefixes = ['refs/remotes/origin/', 'refs/heads/'];
 
 // The branch a resolved base names: a tracking or local ref's own name, or the main checkout's branch for its HEAD.
-async function baseBranchName(
+export async function baseBranchName(
   projectPath: string,
   base: string,
   signal?: AbortSignal,

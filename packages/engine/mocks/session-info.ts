@@ -20,6 +20,7 @@ export const stored = SessionRecord.parse({
   startedBySessionId: null,
   checkoutPath: '/project',
   checkoutBranch: 'main',
+  checkoutBaseBranch: null,
   vendorRef: null,
   configValues: [],
   heldConfig: [],

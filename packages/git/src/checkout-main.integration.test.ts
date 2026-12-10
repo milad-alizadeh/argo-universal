@@ -29,6 +29,7 @@ it('runs a main choice in the main Checkout when the Project is a linked worktre
   expect(await createCheckout(mainChoice(linked))).toEqual({
     path: directory,
     branch: 'main',
+    baseBranch: 'main',
   });
 });
 
@@ -47,5 +48,6 @@ it('reports no branch for a main Checkout on a detached HEAD', async (): Promise
   expect(await createCheckout(mainChoice(directory))).toEqual({
     path: directory,
     branch: null,
+    baseBranch: null,
   });
 });

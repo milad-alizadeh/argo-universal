@@ -3,9 +3,15 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { discardWorktree } from './checkout-removal';
 import { git } from './git';
-import { listBranches, type Checkout, type CheckoutChoice } from './repository';
+import {
+  listBranches,
+  type Checkout,
+  type CheckoutChoice,
+  type CreatedCheckout,
+} from './repository';
 import { sessionBranch, worktreeName } from './session-branch';
 import {
+  baseBranchName,
   resolveCheckoutBase,
   resolveTakenBranch,
   type TakenBranch,
@@ -122,12 +128,17 @@ async function materializeWorktree(
 export async function createWorktree(
   input: WorktreeInput,
   signal?: AbortSignal,
-): Promise<Checkout> {
+): Promise<CreatedCheckout> {
   const plan = await planWorktree(input, signal);
 
   await validateRequestedBranch(input, signal);
 
-  return materializeWorktree(input, plan, signal);
+  const checkout = await materializeWorktree(input, plan, signal);
+
+  return {
+    ...checkout,
+    baseBranch: await baseBranchName(input.projectPath, plan.base, signal),
+  };
 }
 
 async function canCleanAborted(

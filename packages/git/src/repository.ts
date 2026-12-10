@@ -57,6 +57,13 @@ export interface Checkout {
   branch: string | null;
 }
 
+/*
+ * The Checkout a creation made, and the branch it started from: the base ref's own branch name for a worktree, the
+ * branch it is on for the main Checkout, and null on a detached HEAD. A Session keeps it so its Changes compare against
+ * that branch, not against whatever branch the main Checkout is on when the Changes are read.
+ */
+export type CreatedCheckout = Checkout & { baseBranch: string | null };
+
 // Where a Session runs: a new worktree from a local branch, or the main checkout (ADR-0008).
 export type CheckoutChoice =
   | {

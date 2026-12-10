@@ -26,6 +26,7 @@ const sessionDefaults = {
   parentSessionId: null,
   startedBySessionId: null,
   checkoutBranch: null,
+  checkoutBaseBranch: null,
   vendorRef: null,
   configValues: [],
   heldConfig: [],
