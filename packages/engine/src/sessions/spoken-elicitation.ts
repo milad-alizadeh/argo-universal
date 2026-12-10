@@ -26,7 +26,7 @@ export function spokenElicitationContent(
 }
 
 // One option of a form's single choice: what the voice says, and the value Submit sends for it.
-export type SpokenChoice = { title: string; value: string };
+type SpokenChoice = { title: string; value: string };
 
 type ChoiceField = { field: string; choices: SpokenChoice[] };
 
