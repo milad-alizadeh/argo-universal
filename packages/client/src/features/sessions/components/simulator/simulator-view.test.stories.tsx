@@ -12,6 +12,7 @@ import {
   buildFailed,
   oneApp,
   metroFailed,
+  outsideSimulators,
   personInControl,
   poolLeases,
   placeholderSkin,
@@ -340,6 +341,52 @@ export const ShutsTheDeviceDownFromItsOwnMenu: Story = {
       agentDriving.selected,
     );
     await expect(args.simulator.onSelect).not.toHaveBeenCalled();
+  },
+};
+
+// The device a person's own tool booted: the picker says so, and only the picker's rows say it.
+export const SaysWhichSimulatorsWereBootedOutsideArgo: Story = {
+  args: { simulator: { ...simulator, status: outsideSimulators } },
+  play: async ({ canvas, userEvent }) => {
+    const rows = await openDeviceRows(canvas, userEvent);
+
+    const outside = rows.filter((row) =>
+      mark(row).includes('Booted outside Argo'),
+    );
+
+    await expect(outside.map(mark).join(' ')).toContain('Silverstone');
+    await expect(outside).toHaveLength(3);
+    await expect(mark(at(rows, 0))).not.toContain('Booted outside Argo');
+  },
+};
+
+// Argo never shuts an Outside Simulator down itself, so the menu offers one row per device and the person presses it.
+export const OffersToShutDownEachOutsideSimulator: Story = {
+  args: { simulator: { ...simulator, status: outsideSimulators } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: deviceActionsLabel }),
+    );
+
+    const shutdown = await screen.findByRole('menuitem', {
+      name: 'Shut down Silverstone',
+    });
+
+    await settleOverlays(shutdown);
+    await expect(
+      screen.getByRole('menuitem', { name: 'Shut down Baku · spare' }),
+    ).toBeVisible();
+    await expect(
+      screen.getByRole('menuitem', { name: 'Shut down Zandvoort · spare' }),
+    ).toBeVisible();
+    await expect(
+      screen.queryByRole('menuitem', { name: /^Shut down Argo Pool/u }),
+    ).toBeNull();
+
+    await userEvent.click(shutdown);
+    await expect(args.simulator.onShutdown).toHaveBeenCalledWith(
+      'outside-Silverstone',
+    );
   },
 };
 

@@ -35,7 +35,7 @@ const sweepEvery = 300_000;
  * on, an M4 Pro with 12 cores and 48 GB: a booted device costs about a core while it starts and some 4 GB, so three leave the
  * Mac enough for the Agents and builds beside them. It is one number here so a Settings option can replace it later.
  */
-export const maxSimulatorsInUse = 3;
+const maxSimulatorsInUse = 3;
 
 export const defaultPoolSettings: PoolSettings = {
   spares: 1,
