@@ -27,7 +27,7 @@ const reported = {
   signOut: true,
   cli: 'mock-cli',
   canSwitch: false,
-  sharesCliLogin: true,
+  sharesCliSignIn: true,
   runningSessions: 0,
 };
 

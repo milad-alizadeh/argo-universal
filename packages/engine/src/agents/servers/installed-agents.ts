@@ -151,13 +151,12 @@ const resolveLaunch = async (
 
   const launch = agentLaunch(command, subject);
 
-  // An account directory, once chosen, goes over the row so new processes use that account (ADR-0080).
   return {
     ...launch,
     cwd,
     env: {
       ...launch.env,
-      ...(await accountHomeEnvironment(input.home, subject.agent.id)),
+      ...accountHomeEnvironment(input.home, subject.agent.id),
     },
   };
 };

@@ -23,7 +23,7 @@ const signedInAccount = {
   account: { label: plan, email: email },
   signOut: true,
   canSwitch: false,
-  sharesCliLogin: true,
+  sharesCliSignIn: true,
   runningSessions: 0,
 };
 
@@ -60,7 +60,7 @@ it('names no account for an Agent without `auth.status`', async () => {
     agent: 'mock',
     signOut: true,
     canSwitch: false,
-    sharesCliLogin: true,
+    sharesCliSignIn: true,
     runningSessions: 0,
   });
 });
@@ -89,7 +89,7 @@ it('publishes an ACP sign-out to every watching Device', async () => {
     state: 'unauthenticated',
     signOut: true,
     canSwitch: false,
-    sharesCliLogin: true,
+    sharesCliSignIn: true,
     runningSessions: 0,
   };
 

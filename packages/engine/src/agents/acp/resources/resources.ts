@@ -60,7 +60,7 @@ class EngineAcpResources implements AcpResources {
       describe: (agent) => ({
         ...accountCliOf(agent),
         canSwitch: accountDirectoryVariable(agent) !== undefined,
-        sharesCliLogin: !accountHomeIsSet(input.runtimeDirectory, agent),
+        sharesCliSignIn: !accountHomeIsSet(input.runtimeDirectory, agent),
         runningSessions: this.accountUsage.turnsRunning(agent),
       }),
     });

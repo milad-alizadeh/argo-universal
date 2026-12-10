@@ -15,7 +15,7 @@ const read = (
   account,
   signOut: true,
   canSwitch: false,
-  sharesCliLogin: true,
+  sharesCliSignIn: true,
   runningSessions: 0,
 });
 

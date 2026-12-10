@@ -74,7 +74,6 @@ const manageActions = (account: UsageAccount, close: Close): MenuAction[] => {
   ];
 };
 
-// Manage opens the account page, or signs the next Sessions in with another account (ADR-0080).
 function UsageManageMenu({
   account,
   close,

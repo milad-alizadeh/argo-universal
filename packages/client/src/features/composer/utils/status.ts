@@ -21,7 +21,6 @@ export interface ComposerStatusProps {
       name: string;
       plan?: string;
       onManage: () => void;
-      // Present when a running Session can keep the account it started with.
       onSignInWithAnotherAccount?: () => void;
     };
   };

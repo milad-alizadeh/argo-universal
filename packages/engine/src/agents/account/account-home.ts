@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 import { accountDirectoryVariable } from '../vendor';
 
-// A second account lives in its own directory, so a Session already running keeps the one it started with (ADR-0080).
 const homesRoot = (home: string, agent: string): string =>
   join(home, 'agents', 'account-homes', agent);
 
@@ -14,21 +13,34 @@ const currentPath = (home: string, agent: string): string =>
 const missing = (error: Error): boolean =>
   'code' in error && error.code === 'ENOENT';
 
+const readCurrent = (home: string, agent: string): string | undefined => {
+  const root = homesRoot(home, agent);
+
+  try {
+    const directory = readFileSync(currentPath(home, agent), 'utf8').trim();
+
+    return directory.startsWith(root + sep) ? directory : undefined;
+  } catch (error) {
+    if (error instanceof Error && missing(error)) return undefined;
+
+    throw error;
+  }
+};
+
 export const accountHomeIsSet = (
   home: string | undefined,
   agent: string,
-): boolean => home !== undefined && existsSync(currentPath(home, agent));
+): boolean => home !== undefined && readCurrent(home, agent) !== undefined;
 
-// The directory new processes use, over a saved launch variable. None until the person switches.
-export async function accountHomeEnvironment(
+export function accountHomeEnvironment(
   home: string,
   agent: string,
-): Promise<Record<string, string>> {
+): Record<string, string> {
   const variable = accountDirectoryVariable(agent);
 
   if (!variable) return {};
 
-  const directory = await readCurrent(home, agent);
+  const directory = readCurrent(home, agent);
 
   return directory ? { [variable]: directory } : {};
 }
@@ -52,21 +64,4 @@ export async function beginAnotherAccount(
 
   await writeFile(draft, directory, { encoding: 'utf8', mode: 0o600 });
   await rename(draft, currentPath(home, agent));
-}
-
-async function readCurrent(
-  home: string,
-  agent: string,
-): Promise<string | undefined> {
-  const root = homesRoot(home, agent);
-
-  try {
-    const directory = (await readFile(currentPath(home, agent), 'utf8')).trim();
-
-    return directory.startsWith(root + sep) ? directory : undefined;
-  } catch (error) {
-    if (error instanceof Error && missing(error)) return undefined;
-
-    throw error;
-  }
 }

@@ -109,7 +109,6 @@ export const accountCliOf = (registryId: string): { cli?: string } => {
   return cli ? { cli } : {};
 };
 
-// Absent when a second login cannot be kept apart from the one a running Session already has.
 export const accountDirectoryVariable = (
   registryId: string,
 ): string | undefined => defaultsOf(registryId).accountDirectory;

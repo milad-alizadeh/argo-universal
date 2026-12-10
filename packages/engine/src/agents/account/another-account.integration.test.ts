@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises';
+import { join, sep } from 'node:path';
 import {
   scriptedAccount,
   signedInAs,
@@ -18,7 +19,7 @@ const sessionInput = { ...emptySessionInput, agent };
 
 const accountScenario = { ...scriptedAccount(work), steps: [] };
 
-it('gives new processes another directory and leaves a running Session on its account', async () => {
+it('leaves a running Session on its directory when the next process uses another', async () => {
   const host = await startAcpEngine(accountScenario, undefined, agent);
   const first = await host.caller.session.new(sessionInput);
   const running = sessionProcessesOf(host.agent.processes);
@@ -52,12 +53,16 @@ it('gives new processes another directory and leaves a running Session on its ac
 
   const directory = moved?.launch.env[directoryVariable] ?? '';
 
-  expect(directory).toContain(`/agents/account-homes/${agent}/`);
+  expect(
+    directory.startsWith(
+      join(host.home, 'agents', 'account-homes', agent) + sep,
+    ),
+  ).toBe(true);
   expect((await stat(directory)).isDirectory()).toBe(true);
   expect(switched).toMatchObject({
     agent,
     canSwitch: true,
-    sharesCliLogin: false,
+    sharesCliSignIn: false,
     state: 'authenticated',
   });
   expect(

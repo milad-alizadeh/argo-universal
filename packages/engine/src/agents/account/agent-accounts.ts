@@ -42,7 +42,7 @@ export type AccountPorts = {
     agent: string,
   ) => Pick<
     AgentAccount,
-    'cli' | 'canSwitch' | 'sharesCliLogin' | 'runningSessions'
+    'cli' | 'canSwitch' | 'sharesCliSignIn' | 'runningSessions'
   >;
 };
 
@@ -112,10 +112,10 @@ export class AgentAccounts {
 
     return this.answer(agent, report);
   }
-  // The next read uses the directory new Sessions will, and drops readings of the account before it.
   public async switched(agent: string): Promise<AgentAccount> {
     this.supersede(agent);
     await this.ports.forget(agent);
+    this.ports.replaced(agent);
 
     return this.refresh(agent);
   }

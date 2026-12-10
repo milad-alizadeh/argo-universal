@@ -11,16 +11,19 @@ export interface AgentSignOutQuestion {
   onSignOut: () => void;
 }
 
-const terminalWarning = ({ cli, sharesCliLogin }: AgentAccount): string[] =>
-  cli && sharesCliLogin
+const terminalWarning = ({ cli, sharesCliSignIn }: AgentAccount): string[] =>
+  cli && sharesCliSignIn
     ? [`This also signs out ${cli} in Terminal on this Mac.`]
     : [];
 
 const runningWarning = ({
   agentName,
-  account: { runningSessions },
+  account: { runningSessions, sharesCliSignIn },
 }: AgentSignOutQuestion): string[] => {
   if (runningSessions === 0) return [];
+
+  if (!sharesCliSignIn)
+    return ['Sessions that started on this account may stop.'];
 
   const sessions = runningSessions === 1 ? 'Session' : 'Sessions';
 

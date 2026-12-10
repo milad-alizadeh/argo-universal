@@ -14,7 +14,6 @@ export function createAgentAccountOperations(
     'agent.getAccount': ({ agent }) => accounts().read(agent),
     'agent.signInWithAnotherAccount': async ({ agent }) => {
       await deps.installedAgents.prepareAnotherAccount(agent);
-      deps.dropAgentConnections(agent);
 
       return accounts().switched(agent);
     },
