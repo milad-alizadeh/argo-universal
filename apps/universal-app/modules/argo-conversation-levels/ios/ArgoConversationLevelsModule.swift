@@ -187,7 +187,23 @@ public final class ArgoConversationLevelsModule: Module {
     stopReading()
 
     let timer = DispatchSource.makeTimerSource(queue: queue)
+    var timerSuspended = false
     var lifecycleTokens: [NSObjectProtocol] = []
+
+    let suspendTimer = {
+      if !timerSuspended {
+        timerSuspended = true
+        timer.suspend()
+      }
+    }
+
+    let resumeTimer = {
+      if timerSuspended {
+        timerSuspended = false
+        timer.resume()
+      }
+    }
+
     let poll = LevelPoll(
       read: { [queue] answer in
         ArgoPeerStats.read(for: NSNumber(value: peer), in: webRTC) { report in
@@ -198,34 +214,47 @@ public final class ArgoConversationLevelsModule: Module {
       },
       emit: emit,
       ended: {
+        // libdispatch requires a suspended timer to be resumed before cancelling.
+        resumeTimer()
         timer.cancel()
         let tokens = lifecycleTokens
         lifecycleTokens.removeAll()
         tokens.forEach(NotificationCenter.default.removeObserver)
       })
 
+    let pauseAll = {
+      poll.pause()
+      suspendTimer()
+    }
+
+    let resumeAll = {
+      poll.resume()
+      resumeTimer()
+    }
+
     let center = NotificationCenter.default
     lifecycleTokens = [
       center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: nil) { [queue] _ in
-        queue.async { poll.pause() }
+        queue.async(execute: pauseAll)
       },
       center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [queue] _ in
-        queue.async { poll.pause() }
+        queue.async(execute: pauseAll)
       },
       center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [queue] _ in
-        queue.async { poll.resume() }
+        queue.async(execute: resumeAll)
       },
     ]
-
-    DispatchQueue.main.async { [queue] in
-      if UIApplication.shared.applicationState != .active {
-        queue.async { poll.pause() }
-      }
-    }
 
     timer.schedule(deadline: .now(), repeating: readInterval)
     timer.setEventHandler { poll.tick() }
     timer.resume()
+
+    DispatchQueue.main.async { [queue] in
+      if UIApplication.shared.applicationState != .active {
+        queue.async(execute: pauseAll)
+      }
+    }
+
     reading = (peer, poll.stop)
   }
 

@@ -222,7 +222,7 @@ function foreground(link: ConnectionLink): void {
   if (link.state === 'resuming' && link.stateTimer === undefined)
     setState(link, 'resuming', resumeGraceMs);
 
-  if (isDown(link.state) && !isRefused(link.state)) allowNow(link);
+  nudge(link);
 }
 
 function nudge(link: ConnectionLink): void {

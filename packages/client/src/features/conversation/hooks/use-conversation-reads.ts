@@ -153,7 +153,10 @@ export function useStartCall(
       trpc.conversation.status.queryKey(),
     );
 
-    await armPcmIfNeeded(connection, update?.provider ?? status?.provider, () =>
+    const cachedProvider =
+      update?.provider === undefined ? status?.provider : update.provider;
+
+    await armPcmIfNeeded(connection, cachedProvider, () =>
       client.conversation.getSettings.query({}).then((s) => s.provider),
     );
 

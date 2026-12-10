@@ -92,14 +92,14 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     }
   }
 
-  /*
-   * A call that replaces another ends the old one silently: its ended cue would ring into the new microphone.
-   * One that already ended waits out that cue first, so the next microphone does not tear it down.
-   */
   public sampleRate(): number | undefined {
     return this.pcmRate;
   }
 
+  /*
+   * A call that replaces another ends the old one silently: its ended cue would ring into the new microphone.
+   * One that already ended waits out that cue first, so the next microphone does not tear it down.
+   */
   public async createOffer(): Promise<string> {
     await this.letEndedCueFinish();
     this.endPreview();

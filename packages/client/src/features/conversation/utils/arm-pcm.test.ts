@@ -38,6 +38,19 @@ describe('armPcmIfNeeded', () => {
     expect(armPcm).toHaveBeenCalledTimes(1);
   });
 
+  it('never probes getSettings when the cached provider is null (no provider configured)', async () => {
+    const armPcm = vi.fn<() => void>();
+
+    const readProvider = vi.fn<() => Promise<string | null>>(
+      async () => 'grok',
+    );
+
+    await armPcmIfNeeded({ armPcm }, null, readProvider);
+
+    expect(readProvider).not.toHaveBeenCalled();
+    expect(armPcm).not.toHaveBeenCalled();
+  });
+
   it('falls back to getSettings only for older Servers that omit provider from updates', async () => {
     const armPcm = vi.fn<() => void>();
 

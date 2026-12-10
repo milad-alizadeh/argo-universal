@@ -405,6 +405,8 @@ const conversationSetup = setup({
 
       return { call: { ...runningCall(context), agentWorking: event.running } };
     }),
+    forwardToRelay: sendTo('agentRelay', ({ event }) => event),
+    forwardToProvider: sendTo('providerCall', ({ event }) => event),
   },
   guards: {
     hasProvider: ({ context, event }): boolean =>
@@ -427,7 +429,7 @@ const conversationSetup = setup({
 
       return isErrorStatus(reported) || isErrorClose(reported);
     },
-    noTurnRunning: ({ context }): boolean =>
+    isQuiet: ({ context }): boolean =>
       !context.turnRunning &&
       !context.call?.agentWorking &&
       !context.call?.speaking &&
@@ -516,6 +518,25 @@ const turnsChanged = {
   reenter: true,
   actions: 'noteTurns',
 } as const;
+
+const transcriptActions = [
+  'storeTranscript',
+  'logReadOut',
+  'trackPartials',
+  'forwardToRelay',
+] as const;
+
+const voiceSpeakingActions = [
+  'foldProvider',
+  'discardInterruptedReadOut',
+  'forwardToRelay',
+] as const;
+
+const voiceSayActions = [
+  'forwardToProvider',
+  'logHandOver',
+  'noteReadOut',
+] as const;
 
 export const conversationMachine = conversationSetup.createMachine({
   id: 'conversation',
@@ -614,12 +635,7 @@ export const conversationMachine = conversationSetup.createMachine({
         'provider.event': [
           {
             guard: 'hearsTranscript',
-            actions: [
-              'storeTranscript',
-              'logReadOut',
-              'trackPartials',
-              sendTo('agentRelay', ({ event }) => event),
-            ],
+            actions: [...transcriptActions],
           },
           {
             guard: 'providerErrored',
@@ -641,22 +657,12 @@ export const conversationMachine = conversationSetup.createMachine({
           },
           {
             guard: 'voiceSpeaking',
-            actions: [
-              'foldProvider',
-              'discardInterruptedReadOut',
-              sendTo('agentRelay', ({ event }) => event),
-            ],
+            actions: [...voiceSpeakingActions],
           },
           { actions: ['foldProvider', 'logProviderClosure'] },
         ],
         'session.turn': { guard: 'turnChanged', actions: 'foldTurn' },
-        'voice.say': {
-          actions: [
-            sendTo('providerCall', ({ event }) => event),
-            'logHandOver',
-            'noteReadOut',
-          ],
-        },
+        'voice.say': { actions: [...voiceSayActions] },
       },
       states: {
         starting: {
@@ -679,22 +685,13 @@ export const conversationMachine = conversationSetup.createMachine({
             'provider.event': [
               {
                 guard: 'hearsTranscript',
-                actions: [
-                  'storeTranscript',
-                  'logReadOut',
-                  'trackPartials',
-                  sendTo('agentRelay', ({ event }) => event),
-                ],
+                actions: [...transcriptActions],
                 target: 'connected',
                 reenter: true,
               },
               {
                 guard: 'voiceSpeaking',
-                actions: [
-                  'foldProvider',
-                  'discardInterruptedReadOut',
-                  sendTo('agentRelay', ({ event }) => event),
-                ],
+                actions: [...voiceSpeakingActions],
                 target: 'connected',
                 reenter: true,
               },
@@ -720,16 +717,12 @@ export const conversationMachine = conversationSetup.createMachine({
             'voice.say': {
               target: 'connected',
               reenter: true,
-              actions: [
-                sendTo('providerCall', ({ event }) => event),
-                'logHandOver',
-                'noteReadOut',
-              ],
+              actions: [...voiceSayActions],
             },
           },
           after: {
             idle: {
-              guard: 'noTurnRunning',
+              guard: 'isQuiet',
               target: idleTarget,
               actions: endsWith('idle'),
             },

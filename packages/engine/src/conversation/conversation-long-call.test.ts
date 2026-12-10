@@ -14,19 +14,7 @@ describe('a long Conversation with pauses, turns, speech, and brief reconnects',
 
   it('stays connected for 12+ minutes without cutting off across pauses, typed Turns, speech, and brief drops', () => {
     const fiveMinutesMs = 5 * 60 * 1000;
-    const timeline: string[] = [];
     let elapsedMs = 0;
-
-    const advance = (ms: number, note: string): void => {
-      vi.advanceTimersByTime(ms);
-      elapsedMs += ms;
-      const snapshot = actor.getSnapshot();
-      timeline.push(
-        `t=${Math.round(elapsedMs / 1000)}s state=${JSON.stringify(snapshot.value)} ended=${snapshot.context.ended?.reason ?? 'none'} — ${note}`,
-      );
-      expect(snapshot.context.ended).toBeNull();
-      expect(snapshot.context.call?.conversationId).toBe('long-call-1');
-    };
 
     const appConnection = new AbortController();
 
@@ -36,6 +24,14 @@ describe('a long Conversation with pauses, turns, speech, and brief reconnects',
         idleMs: fiveMinutesMs,
       },
     }).start();
+
+    const advance = (ms: number): void => {
+      vi.advanceTimersByTime(ms);
+      elapsedMs += ms;
+      const snapshot = actor.getSnapshot();
+      expect(snapshot.context.ended).toBeNull();
+      expect(snapshot.context.call?.conversationId).toBe('long-call-1');
+    };
 
     actor.send({
       type: 'call.start',
@@ -48,19 +44,19 @@ describe('a long Conversation with pauses, turns, speech, and brief reconnects',
     actor.send(providerEvent({ type: 'status', status: 'connected' }));
 
     // 0s -> 180s: quiet thinking pause (3 min < 5 min idle)
-    advance(180_000, '3m quiet pause');
+    advance(180_000);
 
-    // 180s -> 490s: typed Turn runs for 5m10s (> 5m idle!) without any voice transcript
+    // 180s -> 490s: typed Turn runs for 5m10s (> 5m idle) without any voice transcript
     actor.send({ type: 'session.turn', running: true });
-    advance(310_000, '5m10s typed Turn running (past 5m idle)');
+    advance(310_000);
     actor.send({ type: 'session.turn', running: false });
 
-    // 490s -> 670s: 3m pause after typed Turn ends (must reset idle from Turn end!)
-    advance(180_000, '3m pause after typed Turn finished');
+    // 490s -> 670s: 3m pause after typed Turn ends (resets idle from Turn end)
+    advance(180_000);
 
     // 670s -> 700s: person starts speaking before transcript lands
     actor.send(providerEvent({ type: 'person.speaking', speaking: true }));
-    advance(30_000, '30s person speaking');
+    advance(30_000);
     actor.send(providerEvent({ type: 'person.speaking', speaking: false }));
     actor.send(
       providerEvent({
@@ -73,16 +69,14 @@ describe('a long Conversation with pauses, turns, speech, and brief reconnects',
 
     // 700s -> 725s: brief provider reconnect + voice speaking
     actor.send(providerEvent({ type: 'status', status: 'disconnected' }));
-    advance(5_000, '5s provider link reconnect');
+    advance(5_000);
     actor.send(providerEvent({ type: 'status', status: 'connected' }));
     actor.send(providerEvent({ type: 'speaking', speaking: true }));
-    advance(20_000, '20s voice speaking');
+    advance(20_000);
     actor.send(providerEvent({ type: 'speaking', speaking: false }));
 
-    // Total elapsed: 725s (12m 5s) with zero cut-offs!
     expect(elapsedMs).toBeGreaterThanOrEqual(12 * 60 * 1000);
     expect(actor.getSnapshot().context.ended).toBeNull();
-    expect(timeline.length).toBeGreaterThan(0);
 
     actor.stop();
   });

@@ -11,6 +11,7 @@ import { openAccessSession, sessionIdentityStep } from '#mocks/session-access';
 import type { CodexReading } from './providers/gpt-live/codex-auth';
 import {
   createGptLiveProvider,
+  defaultLostLinkLimitMs,
   type GptLiveProvider,
 } from './providers/gpt-live/gpt-live-provider';
 
@@ -93,5 +94,9 @@ describe('Conversation startup warm-up', () => {
     expect(read).not.toHaveBeenCalled();
 
     await finishSubscription(watching);
+  });
+
+  it('allows a 15 second control-link reconnect grace by default for brief Wi-Fi or cellular hiccups', () => {
+    expect(defaultLostLinkLimitMs).toBe(15_000);
   });
 });

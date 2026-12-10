@@ -331,6 +331,52 @@ describe('recovering after provider-closed endings', () => {
     ]);
   });
 
+  it('caps consecutive provider-closed auto-reopens when the replacement call also fails before connecting', async () => {
+    const { connection, hear } = app();
+
+    const reopen =
+      vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
+
+    const first = callIn('s1', { conversationId: 'call-1' });
+    await connection.createOffer();
+    await connection.accept('answer', first.conversationId);
+    hear(statusOf(first), reopen);
+
+    hear(
+      statusOf(null, {
+        ended: {
+          conversationId: first.conversationId,
+          sessionId: first.sessionId,
+          reason: providerClosed,
+        },
+      }),
+      reopen,
+    );
+    expect(reopen).toHaveBeenCalledTimes(1);
+
+    const replacement = callIn('s1', {
+      conversationId: 'call-2',
+      status: 'connecting',
+    });
+
+    await connection.createOffer();
+    await connection.accept('answer', replacement.conversationId);
+    hear(statusOf(replacement), reopen);
+
+    hear(
+      statusOf(null, {
+        ended: {
+          conversationId: replacement.conversationId,
+          sessionId: replacement.sessionId,
+          reason: providerClosed,
+        },
+      }),
+      reopen,
+    );
+
+    expect(reopen).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['idle', 'limit-reached'] as const)(
     'does not reopen a Conversation that ended for %s',
     async (reason) => {

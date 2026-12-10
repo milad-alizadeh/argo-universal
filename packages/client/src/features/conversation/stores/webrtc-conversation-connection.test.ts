@@ -51,19 +51,21 @@ describe('WebRTC voice connection', () => {
   });
 
   it('omits armPcm when Web Audio AudioContext is absent (iPhone)', () => {
-    const previous = globalThis.AudioContext;
+    const previous = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'AudioContext',
+    );
+
+    Reflect.deleteProperty(globalThis, 'AudioContext');
 
     try {
-      // @ts-expect-error simulating React Native / iPhone where Web AudioContext is absent
-      delete globalThis.AudioContext;
-
       const connection = createWebRtcConversationConnection(
         new FakeEnvironment(),
       );
 
       expect(connection.armPcm).toBeUndefined();
     } finally {
-      if (previous !== undefined) globalThis.AudioContext = previous;
+      if (previous) Object.defineProperty(globalThis, 'AudioContext', previous);
     }
   });
   it('offers the microphone, completes with the answer, and releases everything on close', async () => {

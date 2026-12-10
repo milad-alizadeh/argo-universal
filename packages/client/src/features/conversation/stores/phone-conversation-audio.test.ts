@@ -79,37 +79,35 @@ it('leaves haptics as they were when the audio setup failed', async () => {
   reported.mockRestore();
 });
 
-it('reactivates and reconfigures iOS audio when an interruption ends', async () => {
+it('does nothing when an iOS audio interruption begins', async () => {
   const order: string[] = [];
 
   const configure = vi.fn<typeof setAudioModeAsync>(async () => {
     order.push('configure');
   });
 
-  const reactivate = (): void => {
-    order.push('reactivate');
-  };
-
-  const allow = (): void => {
-    order.push('allow');
-  };
-
   await recoverPhoneAudioAfterInterruption('began', configure, {
-    reactivate,
-    allowHaptics: allow,
+    reactivate: () => order.push('reactivate'),
+    allowHaptics: () => order.push('allow'),
   });
+
   expect(order).toEqual([]);
-
-  await recoverPhoneAudioAfterInterruption('ended,should-resume', configure, {
-    reactivate,
-    allowHaptics: allow,
-  });
-  expect(order).toEqual(['reactivate', 'configure', 'allow']);
-
-  order.length = 0;
-  await recoverPhoneAudioAfterInterruption('ended', configure, {
-    reactivate,
-    allowHaptics: allow,
-  });
-  expect(order).toEqual(['reactivate', 'configure', 'allow']);
 });
+
+it.each(['ended,should-resume', 'ended'] as const)(
+  'reactivates and reconfigures iOS audio when an interruption reports %s',
+  async (state) => {
+    const order: string[] = [];
+
+    const configure = vi.fn<typeof setAudioModeAsync>(async () => {
+      order.push('configure');
+    });
+
+    await recoverPhoneAudioAfterInterruption(state, configure, {
+      reactivate: () => order.push('reactivate'),
+      allowHaptics: () => order.push('allow'),
+    });
+
+    expect(order).toEqual(['reactivate', 'configure', 'allow']);
+  },
+);

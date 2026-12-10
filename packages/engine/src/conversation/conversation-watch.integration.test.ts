@@ -20,14 +20,12 @@ it('publishes a starting Conversation while provider availability is pending', a
   const checking = Promise.withResolvers<void>();
   const availability = provider.availability.bind(provider);
 
-  vi.spyOn(provider, 'availability')
-    .mockImplementationOnce(availability)
-    .mockImplementation(async () => {
-      checking.resolve();
-      await release.promise;
+  vi.spyOn(provider, 'availability').mockImplementation(async () => {
+    checking.resolve();
+    await release.promise;
 
-      return availability();
-    });
+    return availability();
+  });
 
   let published: Conversation | null | undefined;
 

@@ -49,6 +49,8 @@ class ConversationFollower {
   private active = true;
   private retryEpoch = 0;
   private sawOutage = false;
+  // Caps consecutive provider-closed auto-reopens without a connected call in between.
+  private providerClosedReopened = false;
 
   public constructor(private readonly connection: ConversationConnection) {}
 
@@ -61,21 +63,27 @@ class ConversationFollower {
 
     if (status.ended) appConversation.forgetEnded(status.ended.conversationId);
     this.reopen = reopen;
+    this.updateTransport(online, active);
+    this.connection.setSound(status);
+    this.observeCall(status.conversation, status.ended, failed);
+  };
 
-    if ((this.online && !online) || (!this.active && active))
+  private updateTransport(online: boolean, active: boolean): void {
+    if ((this.online && !online) || (!this.active && active)) {
       this.retryEpoch += 1;
+      this.providerClosedReopened = false;
+    }
 
     this.online = online;
     this.active = active;
     this.sawOutage ||= !online;
-    this.connection.setSound(status);
-    this.observeCall(status.conversation, status.ended, failed);
-  };
+  }
 
   public recovering = (): boolean => this.pending !== undefined;
 
   public hangUp(): void {
     this.pending = undefined;
+    this.providerClosedReopened = false;
     this.connection.close();
   }
 
@@ -93,6 +101,8 @@ class ConversationFollower {
 
     if (call.conversationId !== this.previous?.conversationId)
       this.sawOutage = !this.online;
+
+    if (call.status === 'connected') this.providerClosedReopened = false;
 
     this.previous = call;
 
@@ -122,6 +132,11 @@ class ConversationFollower {
       return undefined;
 
     if (!(ended || this.sawOutage) || !canReopen(call, ended)) return undefined;
+
+    if (ended?.reason === 'provider-closed' && !this.sawOutage) {
+      if (this.providerClosedReopened) return undefined;
+      this.providerClosedReopened = true;
+    }
 
     return this.recoveryFor(call);
   }

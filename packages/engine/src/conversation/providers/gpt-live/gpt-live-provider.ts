@@ -30,22 +30,16 @@ export type GptLiveOptions = {
   missedPong?: () => void;
 };
 
-const lostLinkLimitMs = 15_000;
+export const defaultLostLinkLimitMs = 15_000;
 
 const pingEveryMs = 15_000;
-
-/*
- * A single-use handoff from `availability()` to the immediately following `start()` or `voices()` call,
- * so starting a Conversation does not spawn `codex app-server` twice back-to-back. Never stored across calls.
- */
-const handoffWindowMs = 5_000;
 
 const settingsOf = (options: GptLiveOptions): Required<GptLiveOptions> => ({
   auth: codexAppServerAuth(),
   callsUrl: 'https://chatgpt.com/backend-api/codex/realtime/calls',
   accountUrl: 'https://chatgpt.com/backend-api',
   linkUrl: 'wss://api.openai.com/v1/live',
-  lostLinkMs: lostLinkLimitMs,
+  lostLinkMs: defaultLostLinkLimitMs,
   pingMs: pingEveryMs,
   missedPong: (): void => {},
   ...options,
@@ -61,27 +55,20 @@ export class GptLiveProvider implements ConversationProvider {
   public readonly experimental = true;
   private readonly settings: Required<GptLiveOptions>;
   private readonly account: ChatGptAccount;
-  private handoff: { token: string; at: number } | undefined;
 
   public constructor(options: GptLiveOptions = {}) {
     this.settings = settingsOf(options);
     this.account = new ChatGptAccount(this.settings.accountUrl, () =>
-      this.consumeToken(),
+      this.token(),
     );
   }
 
   public async availability(): Promise<ConversationAvailability> {
     const reading = await this.settings.auth.read();
 
-    if (reading.signedIn) {
-      this.handoff = { token: reading.token, at: Date.now() };
-
-      return { usable: true };
-    }
-
-    this.handoff = undefined;
-
-    return { usable: false, reason: reading.reason };
+    return reading.signedIn
+      ? { usable: true }
+      : { usable: false, reason: reading.reason };
   }
 
   public voices(locale: string): Promise<AccountVoices> {
@@ -108,7 +95,7 @@ export class GptLiveProvider implements ConversationProvider {
 
   private async open(opening: CallOpening): Promise<GptLiveCall> {
     const { callsUrl, linkUrl } = this.settings;
-    const token = new StartToken(await this.consumeToken(), () => this.token());
+    const token = new StartToken(await this.token(), () => this.token());
 
     const created = await token.asking((fresh) =>
       createCall(callsUrl, fresh, opening),
@@ -136,18 +123,7 @@ export class GptLiveProvider implements ConversationProvider {
     });
   }
 
-  private consumeToken(): Promise<string> {
-    const pending = this.handoff;
-    this.handoff = undefined;
-
-    if (pending && Date.now() - pending.at <= handoffWindowMs)
-      return Promise.resolve(pending.token);
-
-    return this.token();
-  }
-
   private async token(): Promise<string> {
-    this.handoff = undefined;
     const reading = await this.settings.auth.read();
 
     if (!reading.signedIn) throw new Error(reading.reason);
