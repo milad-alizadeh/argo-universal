@@ -97,7 +97,7 @@ describe('the iOS app variants', () => {
               'group.app.argo.production',
             ],
           },
-          infoPlist: { CFBundleDisplayName: 'Argo Production' },
+          infoPlist: { CFBundleDisplayName: 'Argo' },
         },
       });
     },

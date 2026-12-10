@@ -72,8 +72,8 @@ cd ios && CI=1 TMPDIR=<own dir>/ xcodebuild -workspace Argo.xcworkspace -scheme 
 xcrun devicectl device install app --device <udid> <own dd>/Build/Products/Release-iphoneos/Argo.app
 ```
 
-- To use one or the other, tap its icon: "Argo Dev" loads from Metro on the computer, "Argo Production" carries its own JavaScript and runs with Metro stopped. From the computer, `xcrun devicectl device process launch --device <udid> app.argo.production` (or `app.argo.dev`).
-- `APP_VARIANT=production` (`app.config.ts`; `release` or no variable does the same) makes it `app.argo.production`, named "Argo Production", with the link scheme `argo-release`, so it installs beside `app.argo.dev`. The Xcode project is still `Argo`.
+- To use one or the other, tap its icon: "Argo Dev" loads from Metro on the computer, "Argo" carries its own JavaScript and runs with Metro stopped. From the computer, `xcrun devicectl device process launch --device <udid> app.argo.production` (or `app.argo.dev`).
+- `APP_VARIANT=production` (`app.config.ts`; `release` or no variable does the same) makes it `app.argo.production`, named "Argo", with the link scheme `argo-release`, so it installs beside `app.argo.dev`. The Xcode project is still `Argo`.
 - `generic/platform=iOS` builds without touching the phone. The team's wildcard profile signs it, so no new App ID is needed.
 - An install over the same bundle id keeps the App's data, pairing included.
 - Unset `NODE_PATH` first in a Session's shell. The Server's own start script leaves one that points at the main checkout, so `node` resolves packages the App does not depend on directly, `expo-modules-core` among them, from the main checkout and not from yours.
