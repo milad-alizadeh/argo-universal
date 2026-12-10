@@ -8,10 +8,9 @@ import { oldSideLabel } from '../../view/changes-images';
 import {
   type ChangesItem,
   type ChangesItems,
-  changesItems,
+  changesItemsKeeper,
   diffsLoading,
   isDiffItem,
-  itemKeeper,
   noLines,
 } from '../../view/changes-items';
 import type {
@@ -201,19 +200,19 @@ function useListItems(
   folded: ReadonlySet<string>,
   lines: ReadonlySet<string>,
 ): ChangesItems {
-  const [keep] = useState(itemKeeper);
+  const [keep] = useState(changesItemsKeeper);
   const viewed = useMemo(() => new Set(props.viewed), [props.viewed]);
 
-  return useMemo(() => {
-    const lists = changesItems(props.files, {
-      folded,
-      viewed,
-      diffs: props.diffs,
-      lines,
-    });
-
-    return { ...lists, items: keep(lists.items) };
-  }, [keep, props.files, folded, viewed, props.diffs, lines]);
+  return useMemo(
+    () =>
+      keep(props.files, {
+        folded,
+        viewed,
+        diffs: props.diffs,
+        lines,
+      }),
+    [keep, props.files, folded, viewed, props.diffs, lines],
+  );
 }
 
 type EndProps = Pick<FileListProps, 'moreFiles' | 'onLoadMoreFiles'> &

@@ -2,9 +2,15 @@ import { nextFrames } from '@repo/kit/mocks/next-frames';
 import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import type { JSX } from 'react';
+import { type JSX, useEffect, useState } from 'react';
+import { View } from 'react-native';
 import { expect, screen, waitFor, within } from 'storybook/test';
 import { userEvent as browserUser } from 'vitest/browser';
+import { useSessionPanels } from '#features/sessions';
+import {
+  type ChangesStoryFixture,
+  useChangesStory,
+} from '../../../features/changes/view/changes-story.mocks';
 import { settleChanges } from './session-changes-settle.test.mocks';
 import {
   ChangesInspectorStory,
@@ -20,6 +26,7 @@ import {
   scrollToFile,
   shortFile,
 } from './session-changes.test.mocks';
+import { SessionInspector } from './session-inspector';
 
 const meta = {
   title: 'Tests/Screens/Sessions/Session/ChangesFold',
@@ -305,7 +312,7 @@ export const FoldByMarkReturnsToHeaderWithoutAnimation: Story = {
     const firstFolded = frames.find((frame) => !frame.open);
 
     await expect(to).toBeLessThan(from);
-    await expect(travelling(frames, from, to).length).toBe(0);
+    await expect(travelling(frames, from, to)).toHaveLength(0);
     await expect(firstFolded?.scrollTop).toBeCloseTo(to, 0);
   },
 };
@@ -400,5 +407,219 @@ export const ViewedLabelOnlyWhenWide: Story = {
     await expect(screen.queryByText('Viewed')).toBeNull();
     await settleLayout('wide');
     await expect(await screen.findAllByText('Viewed')).not.toHaveLength(0);
+  },
+};
+
+const diffArrived = new EventTarget();
+
+const deliverDiff = (path: string): void => {
+  diffArrived.dispatchEvent(new CustomEvent('diff', { detail: path }));
+};
+
+function CollapsedAsyncDiffStory(props: {
+  changes: ChangesStoryFixture;
+}): JSX.Element {
+  const panels = useSessionPanels(['changes']);
+  const [shown, setShown] = useState(false);
+
+  if (!shown) {
+    panels.select('changes');
+    setShown(true);
+  }
+
+  const base = useChangesStory(props.changes);
+  const allPaths = (props.changes.files ?? []).map((f) => f.path);
+  const [folded, setFolded] = useState<string[]>(allPaths);
+  const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const onDiff = (event: Event): void => {
+      if (!(event instanceof CustomEvent) || typeof event.detail !== 'string')
+        return;
+
+      const path = event.detail;
+      setLoaded((current) => ({ ...current, [path]: true }));
+    };
+
+    diffArrived.addEventListener('diff', onDiff);
+
+    return (): void => diffArrived.removeEventListener('diff', onDiff);
+  }, []);
+
+  const diffs = Object.fromEntries(
+    Object.entries(base.diffs ?? {}).map(([path, diff]) => [
+      path,
+      loaded[path] ? diff : { pages: [], loading: true },
+    ]),
+  );
+
+  return (
+    <View className="h-175 w-full flex-row">
+      <SessionInspector
+        panels={panels}
+        changes={{
+          ...base,
+          folded,
+          diffs,
+          onOpenChange: (path, open): void =>
+            setFolded((current) =>
+              open ? current.filter((p) => p !== path) : [...current, path],
+            ),
+        }}
+      />
+    </View>
+  );
+}
+
+interface RowSample {
+  aboveTop: number | null;
+  targetTop: number | null;
+  belowTop: number | null;
+  delivered: boolean;
+}
+
+const labelOf = (element: HTMLElement): string =>
+  element.getAttribute('aria-label') ?? '';
+
+const headerTopByLabel = (label: string): number | null => {
+  const button = screen.queryByRole('button', { name: label });
+
+  return button ? topOf(button) : null;
+};
+
+interface ExpandCheck {
+  aboveLabel?: string;
+  targetPath: string;
+  targetLabel: string;
+  belowLabel: string;
+  press: Press;
+  settled: () => Promise<void>;
+}
+
+interface BeforeTops {
+  above: number | null;
+  target: number;
+  below: number;
+}
+
+async function assertSample(
+  sample: RowSample,
+  before: BeforeTops,
+): Promise<void> {
+  if (before.above !== null) {
+    await expect(sample.aboveTop).not.toBeNull();
+    await expect(sample.aboveTop ?? 0).toBeCloseTo(before.above, 0);
+  }
+
+  await expect(sample.targetTop).not.toBeNull();
+  await expect(sample.targetTop ?? 0).toBeCloseTo(before.target, 0);
+  await expect(sample.belowTop).not.toBeNull();
+
+  await (sample.delivered
+    ? expect(sample.belowTop ?? 0).toBeGreaterThanOrEqual(before.below - 1)
+    : expect(sample.belowTop ?? 0).toBeCloseTo(before.below, 0));
+}
+
+async function assertExpandStaysPut(check: ExpandCheck): Promise<void> {
+  const before: BeforeTops = {
+    above: check.aboveLabel ? headerTopByLabel(check.aboveLabel) : null,
+    target: topOf(fileHeader(check.targetPath)),
+    below: headerTopByLabel(check.belowLabel) ?? 0,
+  };
+
+  const samples: RowSample[] = [];
+  let delivered = false;
+  let frame = 0;
+
+  const record = (): void => {
+    samples.push({
+      aboveTop: check.aboveLabel ? headerTopByLabel(check.aboveLabel) : null,
+      targetTop: headerTopByLabel(check.targetLabel),
+      belowTop: headerTopByLabel(check.belowLabel),
+      delivered,
+    });
+    frame = requestAnimationFrame(record);
+  };
+
+  frame = requestAnimationFrame(record);
+
+  try {
+    await check.press(fileHeader(check.targetPath));
+    await waitFor(() =>
+      expect(fileHeader(check.targetPath)).toHaveAttribute(expanded, 'true'),
+    );
+    await nextFrames();
+    delivered = true;
+    deliverDiff(check.targetPath);
+    await check.settled();
+    await nextFrames();
+  } finally {
+    cancelAnimationFrame(frame);
+  }
+
+  await expect(samples.length).toBeGreaterThan(0);
+
+  for (const sample of samples) await assertSample(sample, before);
+
+  await expect(topOf(fileHeader(check.targetPath))).toBeCloseTo(
+    before.target,
+    0,
+  );
+  await expect(headerTopByLabel(check.belowLabel) ?? 0).toBeGreaterThan(
+    before.below,
+  );
+}
+
+/*
+ * Expanding the first collapsed row while its diff loads keeps that row in place and keeps the row below from jumping.
+ */
+export const ExpandFirstCollapsedRowStaysPut: Story = {
+  render: () => <CollapsedAsyncDiffStory changes={fewChanges} />,
+  play: async ({ userEvent }) => {
+    await settleChanges(layoutWidths.wide);
+
+    const [first, second] = fileHeaders().toSorted(
+      (a, b) => topOf(a) - topOf(b),
+    );
+
+    if (!first || !second) throw new Error('Expected at least two file rows');
+
+    await assertExpandStaysPut({
+      targetPath: largeFile,
+      targetLabel: labelOf(first),
+      belowLabel: labelOf(second),
+      press: (element) => userEvent.click(element),
+      settled: async () => {
+        await expect(await screen.findByText(lastAddedLine)).toBeVisible();
+      },
+    });
+  },
+};
+
+/*
+ * Expanding a middle collapsed row while its diff loads keeps that row and the row above in place without jumping below.
+ */
+export const ExpandMiddleCollapsedRowStaysPut: Story = {
+  render: () => <CollapsedAsyncDiffStory changes={fewChanges} />,
+  play: async ({ userEvent }) => {
+    await settleChanges(layoutWidths.wide);
+
+    const [first, second, third] = fileHeaders().toSorted(
+      (a, b) => topOf(a) - topOf(b),
+    );
+
+    if (!first || !second || !third)
+      throw new Error('Expected at least three file rows');
+
+    await assertExpandStaysPut({
+      aboveLabel: labelOf(first),
+      targetPath: shortFile,
+      targetLabel: labelOf(second),
+      belowLabel: labelOf(third),
+      press: (element) => userEvent.click(element),
+      settled: async () => {
+        await waitFor(() => expect(diffLines().length).toBeGreaterThan(0));
+      },
+    });
   },
 };

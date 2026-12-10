@@ -70,6 +70,8 @@ export type Lists = {
   diffs: Diffs;
   // The SVGs shown as their lines rather than drawn.
   lines: ReadonlySet<string>;
+  // Files that already entered the list stay in place if unfolded while their diff loads.
+  shown?: ReadonlySet<string>;
 };
 
 const hasLines = (diff: FileDiffPages): boolean =>
@@ -161,12 +163,12 @@ function diffItems(file: ChangedFile, lists: Lists): ChangesItem[] {
   ];
 }
 
-// Open files enter the list with their first diff page or its error.
+// Open files enter the list with their first diff page or its error; a file already shown stays in place.
 function readyFile(
   { path }: ChangedFile,
-  { folded, diffs }: Pick<Lists, 'folded' | 'diffs'>,
+  { folded, diffs, shown }: Pick<Lists, 'folded' | 'diffs' | 'shown'>,
 ): boolean {
-  if (folded.has(path)) return true;
+  if (folded.has(path) || shown?.has(path)) return true;
 
   return Object.hasOwn(diffs, path) && firstPageReady(diffs[path]);
 }
@@ -210,12 +212,18 @@ function sameItem(kept: ChangesItem, item: ChangesItem): boolean {
   );
 }
 
-// The last draw's item for any key whose fields are unchanged, so a diff page landing redraws only its own file's rows.
-export function itemKeeper(): (items: ChangesItem[]) => ChangesItem[] {
+// Builds the list's items while keeping unchanged rows' identity and remembering files that have entered the list.
+export function changesItemsKeeper(): (
+  files: readonly ChangedFile[],
+  lists: Omit<Lists, 'shown'>,
+) => ChangesItems {
   let last = new Map<string, ChangesItem>();
+  let shown = new Set<string>();
 
-  return (items) => {
-    const kept = items.map((item) => {
+  return (files, lists) => {
+    const next = changesItems(files, { ...lists, shown });
+
+    const kept = next.items.map((item) => {
       const previous = last.get(item.key);
 
       return previous && sameItem(previous, item) ? previous : item;
@@ -223,7 +231,11 @@ export function itemKeeper(): (items: ChangesItem[]) => ChangesItem[] {
 
     last = new Map(kept.map((item) => [item.key, item]));
 
-    return kept;
+    shown = new Set(
+      kept.flatMap((item) => (item.kind === 'header' ? [item.file.path] : [])),
+    );
+
+    return { ...next, items: kept };
   };
 }
 

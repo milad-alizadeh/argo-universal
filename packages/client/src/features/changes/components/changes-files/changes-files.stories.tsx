@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import type * as React from 'react';
+import * as React from 'react';
 import { View } from 'react-native';
 import { ChangesFiles } from './changes-files';
 import {
@@ -59,6 +59,54 @@ export const LoadingDiffs: Story = { args: loadingDiffs };
 
 // Each file's header sticks to the top while its diff scrolls under it, then the next header pushes it off.
 export const ManyFiles: Story = { args: manyFiles };
+
+function CollapsedChangesDemo(): React.JSX.Element {
+  const allPaths = manyFiles.files.map((file) => file.path);
+  const [folded, setFolded] = React.useState<string[]>(allPaths);
+  const [loaded, setLoaded] = React.useState<Record<string, boolean>>({});
+  const timers = React.useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  React.useEffect(
+    () => (): void => {
+      for (const timer of timers.current) clearTimeout(timer);
+    },
+    [],
+  );
+
+  const diffs = Object.fromEntries(
+    Object.entries(manyFiles.diffs).map(([path, diff]) => [
+      path,
+      loaded[path] ? diff : { pages: [], loading: true },
+    ]),
+  );
+
+  return (
+    <ChangesFiles
+      {...manyFiles}
+      viewed={allPaths}
+      folded={folded}
+      diffs={diffs}
+      onOpenChange={(path, open): void => {
+        setFolded((current) =>
+          open ? current.filter((item) => item !== path) : [...current, path],
+        );
+
+        if (open && !loaded[path]) {
+          timers.current.push(
+            setTimeout(() => {
+              setLoaded((current) => ({ ...current, [path]: true }));
+            }, 250),
+          );
+        }
+      }}
+    />
+  );
+}
+
+// Viewed files start collapsed and keep their row in place while their diff loads on expand.
+export const CollapsedFiles: Story = {
+  render: () => <CollapsedChangesDemo />,
+};
 
 // A modified image: the old side under the Comparison's name, the new under the Checkout, each with its sizes.
 export const ModifiedImage: Story = { args: modifiedImage };
