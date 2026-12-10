@@ -6,6 +6,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * `APP_VARIANT=development` keeps `app.argo.dev` from app.json. `APP_VARIANT=preview` is `app.argo.preview`.
  * Unset, `production` and `release` are `app.argo.production`. `eas build --profile production` leaves the
  * variable unset. The home-screen names are "Argo Dev" (app.json), "Argo Preview" and "Argo Production".
+ * Production keeps the `argo-release` scheme so existing links and Shortcuts still open it.
  * The name stays in Info.plist so the Xcode project stays `Argo`.
  */
 const productionAppGroup = 'group.app.argo.production';
