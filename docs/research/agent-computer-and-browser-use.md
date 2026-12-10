@@ -90,7 +90,9 @@ That path is also why a raw debugging port is the wrong way to attach. [Since Ch
 
 ### Computer use on the desktop
 
-[Computer Use](https://learn.chatgpt.com/docs/computer-use.md) lets Work or Codex see and operate Mac or Windows apps. Setup is Settings, Computer use, then Any App. During a task ChatGPT asks before it uses an app. Always allow stores that app for later. On macOS the app needs Screen Recording, to see, and Accessibility, to click and type. On macOS it can work in the background while the person uses another app. On Windows it runs on the active desktop and takes the pointer and the keyboard. The docs suggest a VM when Windows work should not take over the person's session.
+[Computer Use](https://learn.chatgpt.com/docs/computer-use.md) lets Work or Codex see and operate Mac or Windows apps. Setup is Settings, Computer use, then Any App. During a task ChatGPT asks before it uses an app. Always allow stores that app for later. On macOS the app needs Screen Recording, to see, and Accessibility, to click and type. On macOS it can work in the background while the person uses another app. On Windows it runs on the active desktop and takes the pointer and the keyboard. The docs suggest a VM when Windows work should leave the person's session free.
+
+The same page says ChatGPT can view screen content, take screenshots, and interact with windows, menus, keyboard input, and clipboard state in the app it was allowed to use. That is the published tool. Screen Recording is how it sees, and a screenshot is the picture it takes. Accessibility is how it clicks and types. The page does not describe an accessibility tree, a coordinate, or the shape of a click. Those details are unpublished. Issue reports mention a `cua.getApp` call for Chrome's native accessibility. That name is a reporter's, and it was not confirmed here.
 
 The feature cannot automate terminal apps or ChatGPT itself, because that would walk around its own policy. It also cannot authenticate as an administrator or click through macOS privacy prompts. File reads, edits and shell commands still follow the task's sandbox and approval settings. Actions in other apps can change state that the review pane will not show until it is saved into the project.
 
@@ -133,7 +135,7 @@ What Argo would actually use:
 
 ### How an agent drives a desktop
 
-[How Cua Driver works](https://cua.ai/docs/cua-driver/concepts/how-cua-driver-works.md) puts the model and the loop in the agent, and the driver under them. `get_window_state` returns one window's accessibility tree and a screenshot together. Each element has an `element_token`. `get_desktop_state` is the whole primary display. Input tools take a target. A window target can be delivered in the background, which does not raise the window or move the real pointer. A desktop target is foreground only.
+[How Cua Driver works](https://cua.ai/docs/cua-driver/concepts/how-cua-driver-works.md) leaves the loop in the Agent and puts the driver under it. `get_window_state` returns one window's accessibility tree and a screenshot together. Each element has an `element_token`. `get_desktop_state` is the whole primary display. Input tools take a target. A window target can be delivered in the background, which does not raise the window or move the real pointer. A desktop target is foreground only.
 
 The action ladder, in order, is an accessibility action such as `AXPerformAction` on macOS, then a pixel click in that window, then the browser tools over CDP, then one foreground retry. The response says whether the effect was confirmed by reading accessibility back. Electron and web content often cannot be confirmed that way. On macOS the capture path is ScreenCaptureKit per window, and the grants belong to `CuaDriver.app`, bundle id `com.trycua.driver`, not to the terminal that launched `cua-driver`. `cua-driver mcp` on macOS proxies to that daemon. That is the right place for the Screen Recording and Accessibility grants, because a new Agent process would otherwise need the grants again.
 
@@ -149,7 +151,9 @@ Chrome's own [agent configuration](https://developer.chrome.com/docs/devtools/ag
 
 ### Lume, and why it is not the Session browser
 
-[Lume](https://cua.ai/docs/lume.md) builds a macOS VM from Apple's restore image and can expose it over SSH, HTTP or MCP. The host needs Apple silicon, macOS 13 or later, about 8 GB free, and about 50 GB per guest. Apple's limit is two macOS guests at a time. A VM per Session will not fit a Mac that already runs many Sessions. Lume is the escape hatch for a task that must not touch the person's apps, and only when someone asks for it.
+[Lume](https://cua.ai/docs/lume.md) builds a macOS VM from Apple's restore image. The host needs Apple silicon, macOS 13 or later, about 8 GB free, and about 50 GB per guest. Apple's limit is two macOS guests at a time. A VM per Session will not fit a Mac that already runs many Sessions. Lume is the escape hatch for a task that must leave the person's apps alone, and only when someone asks for it.
+
+The agent drives that guest from outside the guest. The README's first loop is `lume run`, then `lume ssh` to run a command. The HTTP API and the MCP server on `127.0.0.1:7777` create, start and stop the VM. They do not click its UI. Clicks inside the guest come from Cua Driver, or from `cua-spacesd` when the image includes it. The SDK README shows `cua sb exec` and `cua sb screenshot` on a local sandbox, and says those images add processes, files, screenshots and input through Cua Driver. A VM is a machine the Agent reaches by SSH or the SDK. The desktop loop inside it is the same driver as on the host.
 
 ### How it could plug into Argo
 
@@ -163,20 +167,20 @@ The person is already signed in. The Agent should click, type and navigate in th
 
 | Option | What it reuses | What it costs |
 | --- | --- | --- |
-| Playwright MCP `--extension` | Logged-in tabs, a tab group named with `--session-name`, `--background` so the window is not stolen, a connect token | The extension must be installed. Core tools include code execution if the Agent talks to the server directly. Two clients on one Chrome are unverified |
+| Playwright MCP `--extension` | Logged-in tabs, a tab group named with `--session-name`, a color no other client is using, `--background` so the window stays put, a connect token | The extension must be installed. Core tools include code execution if the Agent talks to the server directly. Concurrent clients are the documented shape, and this research did not attach two |
 | `chrome-devtools-mcp --autoConnect` | Chrome's own consent dialog, Chrome 144 and later | A debugging consent on the real profile. A large tool list. Same reason not to hand it to the Agent raw |
 | Cua `existing_profile` | One daemon that also does the desktop | Full Disk Access on macOS 27, and a TCC identity that is Cua's |
 | A new extension and native host, as Codex does | Full control of the protocol | A store listing, a signed host, manifest install, and every bug in the Codex issues. Months of work for a result the Playwright extension already has |
 
 Use the Playwright extension, owned by the Server. The Server is the only MCP client. Sessions borrow tabs through Operations. The extension's debugger permission is the same class of grant Claude in Chrome documents: the [getting started page](https://support.claude.com/en/articles/12012173-get-started-with-claude-in-chrome.md) says the `debugger` permission is what lets Claude click, type and take screenshots, and `tabGroups` is how its tabs stay visually separate. Claude's `nativeMessaging` permission is for Claude Desktop and Claude Code, which is Codex's shape. Argo does not need a host of its own if the Server speaks to the Playwright extension.
 
-Auth and sign-in. The profile is already signed in, which is the point of this mode. The Agent still must not type a password, a one-time code, or into a field the snapshot marks as a password. If a task hits a login, the Operation pauses, the Inspector shows the page, and the person types. Claude's 1Password path, where the password manager fills the field and the model never sees it, is beta on macOS and is later work. Do not build it first.
+Auth and sign-in. The profile is already signed in, which is the point of this mode. The Agent still must not type a password, a one-time code, or into a field the snapshot marks as a password. If a task hits a login, the Operation pauses, the Inspector shows the page, and the person types. Claude's 1Password path, where the password manager fills the field and Claude never sees it, is beta on macOS and is later work. Do not build it first.
 
 Safety. A new host raises a Permission request whose card names the host. The default card is Allow once and Deny. Always allow is stored per Operation and Project, as the Schedule grants are, so turning it on for `browser.navigate` would allow every site. Do not offer it. A remembered site is a list the person edits in Settings, and the Operation checks that list before it asks. `askWhen` in `packages/contracts/src/operations/metadata.ts` only matches a fixed set of param values, so it cannot express "any host not yet allowed". The Operation asks in code, through the same Permission request the registry already raises.
 
 Page text, screenshots and console logs are untrusted, the same warning OpenAI, Anthropic and Playwright all write down. Do not expose cookie read or write, `browser_evaluate`, or `browser_run_code_unsafe` on this target. Playwright's capabilities page says those last two are core tools and cannot be disabled, which is why the Agent must not see the Playwright server. Full CDP stays off, matching Codex developer mode. Console messages and a network list are enough, and even those should be an explicit later Operation.
 
-Concurrency. One Chrome process, one lease for mutations, like the Simulator lease. A second Session waits or is told who holds it. Read-only snapshots of a tab the Session already owns can run without taking the lease. Playwright's README says one persistent profile cannot be used by two browser instances, and that an extension connection does not own the browser, so an idle timeout must only disconnect. The Server should keep a single extension connection and multiplex Sessions onto tab groups. Whether two Playwright extension servers can attach at once was not tested.
+Concurrency. One Chrome process, and one Playwright client per Session. The README gives each client a tab group, titled with `--session-name`, and a color no other client is using. Sessions can run at the same time, each in its own group. Two Sessions must not type into the same tab. A persistent profile still cannot be launched twice, which is a different mode. An extension connection does not own the browser, so an idle timeout only disconnects. This research did not attach two clients. The documented color rule is the evidence they can.
 
 What the person sees. The real Chrome window, with the Session's tab group in the colour `--session-color` sets, and the same page in an Inspector tab. Frames come from the page, not from a photo of the whole display.
 
@@ -186,18 +190,18 @@ This is the default. It is for localhost, for a page under development, and for 
 
 | Option | Fit |
 | --- | --- |
-| Playwright, launched by the Server, `--user-data-dir` per Session | The one to build. Headless or headed. Isolated cookies. Snapshots with refs, so the model is not guessing pixels |
+| Playwright, launched by the Server, `--user-data-dir` per Session | The one to build. Headless or headed. Isolated cookies. Snapshots with refs, so the Agent names an element |
 | Playwright `--isolated` | Memory only. Good for a throwaway, and the README says cookies die when the browser closes. A Session that must stay signed in for an hour wants a directory |
 | Cua `isolated_new` | Same idea, and it also avoids the keychain prompt. Pulls the desktop driver in before Argo needs it |
 | Codex's built-in browser | Closed, and unavailable to a process Argo spawned |
 
 Launch Chromium with a clean environment. Do not pass `ARGO_TOKEN` or the Session's secrets. Cua's isolated browser uses `--use-mock-keychain` on macOS for the same reason. Store the directory under Argo's data, not in the Checkout, and delete it when the Session is archived. A named profile the person asks to keep is a later switch, off by default.
 
-Playwright's default is headed, and a headless browser it launched closes after an hour without tool calls. For many Sessions the Inspector is the view, and the process should stay headless until someone opens the viewer or asks to show the window. Headless Chromium can still emit frames. A visible window is a Show window action, not the steady state, or a Mac with a dozen Sessions grows a dozen Chrome windows.
+Playwright's default is headed, and a headless browser it launched closes after an hour without tool calls. For many Sessions the Inspector is the view, and the process should stay headless until someone opens the Inspector or asks to show the window. Headless Chromium can still emit frames. A visible window is a Show window action, not the steady state, or a Mac with a dozen Sessions grows a dozen Chrome windows.
 
 Sign-in is the ChatGPT Work pattern, on a local page. The Agent navigates. A password field pauses the Agent and waits for the person. The person uses the Inspector, or the shown window, and hands control back. There is no timeout that hands it back, which is the Simulator rule in [ADR-0070](../adr/0070-the-simulator-streams-through-idb-companion.md). Cookies stay in that Session's directory until archive. Do not import the person's Chrome profile. Codex offers profile import for its built-in browser. Argo should not, until the person's-Chrome mode exists, because an import copies the daily cookies into a process the Agent can read.
 
-Safety. Localhost and the Checkout's own dev server run without a prompt. A new external origin asks once per Session, Allow once, with the host in the card. The Agent's browser is a smaller blast radius than the person's Chrome, and it is still a signed-in session once the person has logged in. Treat it as signed in from the first successful login. No cookie dump, no page JavaScript eval, no Playwright code tool.
+Safety. Localhost and the Checkout's Run open without a Permission request. A new external origin asks once per Session, Allow once, with the host in the card. The Agent's browser is a smaller blast radius than the person's Chrome, and it is still a signed-in session once the person has logged in. Treat it as signed in from the first successful login. No cookie dump, no page JavaScript eval, no Playwright code tool.
 
 Concurrency. One Chromium per Session that has used the browser, each with its own user data directory. Playwright says two clients cannot share one directory. Cap how many of these processes exist on the Mac, and close one that has been idle. The cap number needs a measurement. It is not in the sources.
 
@@ -212,7 +216,7 @@ Full computer use is a third mode. Use it for a Mac app, a menu, or a window out
 | ScreenCaptureKit plus AXUIElement, written here | What Cua already wraps. Screen Recording and Accessibility prompts, per-window capture, `AXUIElementPerformAction`, and background events through private window services. Easy to get wrong, and easy to steal focus |
 | A Lume macOS VM per Session | Two guests maximum, tens of gigabytes each, and a second copy of the apps. The right tool for a hostile or fully isolated task. The wrong default |
 
-One lease for the Mac. Cua already serialises native input, and two Agents in two apps will still fight over focus and dialogs. A second Session is told the desktop is in use. The person takes the lease by using the viewer, and the Agent's input is refused until they hand it back, the same rule as the Simulator.
+One lease for the Mac. Cua already serialises native input, and two Agents in two apps will still fight over focus and dialogs. A second Session is told the desktop is in use. The person takes the lease from the Inspector, and the Agent's input is refused until they hand it back, the same rule as the Simulator.
 
 The Agent must not drive Argo, Terminal, or System Settings privacy panes. Codex refuses terminal apps and itself for this reason. A click that dismisses a Permission request would make the ask theatre.
 
@@ -230,19 +234,19 @@ The Feed gets a short row for each action, the way a Tool call already appears. 
 
 ### Operations
 
-Put these on the existing registry. Names follow the noun.verb rule. The first Argo instruction, kept under the 1,000 character cap, tells the Agent the ids and the two rules: use the Session browser unless the person asked for their Chrome, and never type a password.
+Put these on the existing registry. Names follow the noun.verb rule. Each Operation has one tier. A Permission request that depends on the host or the app is raised in the Operation, because `askWhen` only matches a fixed list of param values. One Argo instruction, under the 1,000 character cap [ADR-0053](../adr/0053-core-gives-every-session-argo-instructions.md) sets for each instruction, tells the Agent the ids and the two rules: use the Session browser unless the person asked for their Chrome, and never type a password. The Todo list stays the first instruction.
 
-| Id | Tier | When it asks |
+| Id | Tier | What the Operation asks |
 | --- | --- | --- |
-| `browser.open` | act | Opens the Session browser, or waits for the Chrome lease |
-| `browser.snapshot` | read | No |
-| `browser.navigate` | confirm when the target is the person's Chrome or the URL is a new external origin. act for localhost on the Session browser | The host is in the card. Allow once only |
-| `browser.click` | act on the Session browser, confirm on the person's Chrome for a control the snapshot calls a submit, buy or delete | Password and one-time-code fields refuse, and the viewer takes over |
-| `browser.type` | act, with the same refusal | Refuse a password, and refuse a password field |
-| `browser.screenshot` | read | Returned to the Agent and shown in the Inspector |
-| `computer.listWindows` | read | No |
-| `computer.snapshot` | confirm the first time for that app | App name in the card |
-| `computer.click`, `computer.type` | confirm the first time for that app, then act while the lease is held | Same refusal for secure fields |
+| `browser.open` | act | Opens the Session browser, or attaches a tab group in the person's Chrome |
+| `browser.snapshot` | read | Nothing |
+| `browser.navigate` | act | A Permission request when the target is the person's Chrome, or the URL is a new external origin. Localhost on the Session browser runs. Allow once only |
+| `browser.click` | act | A Permission request on the person's Chrome when the snapshot calls the control a submit, buy or delete. A password field refuses, and the Inspector takes over |
+| `browser.type` | act | Refuses a password and a password field, then the Inspector takes over |
+| `browser.screenshot` | read | Nothing. The picture goes to the Agent and to the Inspector |
+| `computer.listWindows` | read | Nothing |
+| `computer.snapshot` | act | A Permission request the first time that Session uses that app. The card names the app |
+| `computer.click`, `computer.type` | act | The same first-time app ask, then the call runs while that Session holds the app. A secure field refuses |
 
 `browser.open` takes a target, `session` or `chrome`. That is the whole mode switch. A new origin on `chrome` asks even after `browser.open` was allowed, because opening Chrome is not permission to use a bank.
 
@@ -274,7 +278,7 @@ Put these on the existing registry. Names follow the noun.verb rule. The first A
 
 - The access-host table, the preload one-liner, the host name `com.openai.codexextension`, the extension id, and the plugin directory layout come from GitHub issues whose authors read installed files. This research did not open ChatGPT.app or `~/.codex/plugins` on this Mac. The official docs agree with the outcome, that CLI and IDE Browser does not work, and they do not publish the pipe protocol.
 - A single write-up of ChatGPT.app 26.928.21956 reported `playwright` in the bundled package map and no trycua reference. Not repeated here. Do not treat Codex as a Playwright embed, or as a Cua embed, on that basis.
-- Whether two Playwright MCP processes can attach with `--extension` at the same time was not tested. The design assumes the Server is the only client.
+- Two Playwright extension clients were not attached here. The README gives each client its own tab group and a color no other client uses, which is the documented concurrent shape.
 - The frame rate and byte cost of `Page.startScreencast` into the Inspector were not measured. The Simulator's H264 choice was measured for idb, not for Chrome.
 - How many Chromium processes this Mac can hold, one per active Session, was not measured.
 - pi's refusal of client `mcpServers` is from the 2026-11-21 research in [MCP servers for every Agent](mcp-servers-for-every-agent.md). It was not re-tested against today's pi.
