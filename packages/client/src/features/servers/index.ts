@@ -26,6 +26,7 @@ export { useAppServerStates } from './server-states';
 export {
   ServersContext,
   useAppServers,
+  useOwnServerId,
   useShowsServer,
 } from './servers-context';
 
