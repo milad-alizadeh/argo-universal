@@ -151,7 +151,14 @@ function changeOrder(
 
   if (command.action === 'move') insertRow(items, row, command.beforeId);
 
-  return withItems(context, items);
+  return {
+    promptQueue: {
+      ...context.promptQueue,
+      items,
+      pauseReason: items.length ? context.promptQueue.pauseReason : null,
+    },
+    queueHolds: context.queueHolds,
+  };
 }
 
 function insertRow(
