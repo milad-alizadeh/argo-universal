@@ -73,12 +73,14 @@ it('compares against a local branch by its name', async () => {
   expect(files).toEqual([]);
 });
 
-it('uses a linked Project Checkout as the main comparison', async () => {
+const sharedPath = 'shared.txt';
+
+it('never follows the branch a linked Project Checkout has checked out', async () => {
   const { directory, git } = await repository();
 
   await git('switch', '-q', 'feature');
-  writeFileSync(join(directory, 'shared.txt'), 'feature\n');
-  await git('add', 'shared.txt');
+  writeFileSync(join(directory, sharedPath), 'feature\n');
+  await git('add', sharedPath);
   await commit(git, 'Shared feature');
   await git('switch', '-q', 'main');
   const projectCheckout = join(directory, 'project');
@@ -95,9 +97,9 @@ it('uses a linked Project Checkout as the main comparison', async () => {
   const checkout = await sessionWorktree(directory, git);
 
   expect(await readChangedFiles({ checkout, projectCheckout })).toEqual({
-    mainBranch: 'project-linked',
-    files: [],
-    summary: { files: 0, additions: 0, deletions: 0 },
+    mainBranch: 'main',
+    files: [{ operation: 'add', path: sharedPath, additions: 1, deletions: 0 }],
+    summary: { files: 1, additions: 1, deletions: 0 },
     nextCursor: null,
   });
 });
@@ -133,7 +135,7 @@ it("compares against the branch origin calls its default, not the main Checkout'
 
 /*
  * A local branch with work its remote of the same name lacks, and a Session cut from it: the branch a Checkout started
- * from is the local one, while a pull request's base is the remote's (ADR-0052).
+ * from is the local one, and it stands over a remote base that lacks the work, since that work is not the Session's.
  */
 async function unpushedFeature(): Promise<{
   directory: string;
@@ -163,7 +165,7 @@ it('compares against the local branch a Checkout started from, not its remote', 
   ).toMatchObject({ mainBranch: 'feature', files: [] });
 });
 
-it("compares against a named base branch's remote, ahead of the local branch", async () => {
+it("prefers the nearer created-from branch over a named base branch's remote that lacks its work", async () => {
   const { directory, checkout } = await unpushedFeature();
 
   expect(
@@ -173,10 +175,5 @@ it("compares against a named base branch's remote, ahead of the local branch", a
       baseBranch: 'feature',
       forkBranch: 'feature',
     }),
-  ).toMatchObject({
-    mainBranch: 'origin/feature',
-    files: [
-      { operation: 'add', path: featurePath, additions: 1, deletions: 0 },
-    ],
-  });
+  ).toMatchObject({ mainBranch: 'feature', files: [] });
 });

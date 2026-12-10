@@ -70,12 +70,14 @@ it('rejects a comparison against a branch that does not exist', async () => {
   ).rejects.toThrow('No branch missing');
 });
 
-it('rejects the main comparison when the Project Checkout has no branch', async () => {
+it('rejects the main comparison when the repository has no branch to compare against', async () => {
   const { directory, git } = await repository();
 
+  // A detached main Checkout is not a base: with no default branch and nothing recorded, there is none.
   await git('switch', '-q', '--detach', 'main');
+  await git('branch', '-q', '-m', 'main', 'trunk');
 
   await expect(
     readChangedFiles({ checkout: directory, projectCheckout: directory }),
-  ).rejects.toThrow('The main Checkout has no branch');
+  ).rejects.toThrow('The repository has no branch to compare against');
 });
