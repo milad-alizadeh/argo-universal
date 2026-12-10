@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { expect, fn, screen, waitFor } from 'storybook/test';
 import { subagentMetrics } from '../subagent-list/subagent-format';
 import { SubagentFeed } from './subagent-feed';
+import { noMessagesSubagentFeed } from './subagent-feed-fixtures';
 import { subagentFeedBackLabel } from './subagent-feed-header';
 import { subagentFeedMeta } from './subagent-feed-meta';
 import {
@@ -164,6 +165,27 @@ export const ChildReportedResult: Story = {
       canvas.queryByText('Reported to the parent Session'),
     ).toBeNull();
   },
+};
+
+const noMessages = 'No messages';
+
+const noWork = 'This Agent reported none of its work.';
+
+const newSessionQuestion = 'What should we work on?';
+
+// A finished Agent with no rows never asks what to work on, on a wide window or a phone (#3212).
+export const ReportsNoWork: Story = {
+  args: noMessagesSubagentFeed,
+  play: async ({ canvas }) =>
+    eachLayout(async () => {
+      await waitFor(() =>
+        expect(canvas.getByRole('heading', { name: noMessages })).toBeVisible(),
+      );
+      await expect(canvas.getByText(noWork)).toBeVisible();
+      await expect(
+        canvas.queryByRole('heading', { name: newSessionQuestion }),
+      ).toBeNull();
+    }),
 };
 
 export const EarlierReports: Story = {

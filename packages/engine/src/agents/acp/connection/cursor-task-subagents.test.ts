@@ -19,10 +19,11 @@ type Wire = {
 
 const notification = (
   update: Wire | SessionNotification['update'],
+  sessionId = 'parent',
 ): AnyMessage => ({
   jsonrpc: '2.0',
   method: 'session/update',
-  params: { sessionId: 'parent', update },
+  params: { sessionId, update },
 });
 
 // What cursor-agent 2026.12.04 sends for its Task tool, captured over ACP.
@@ -57,13 +58,18 @@ const running = notification({
   state: { state: 'running' },
 });
 
-const task = notification({
+const taskUpdate = {
   sessionUpdate: 'session_message',
   messageId: 'task-1:task',
   senderSessionId: 'parent',
   recipientSessionId: 'task-1',
   content: [{ type: 'text', text: 'Reply with the single word pong' }],
-});
+} as const;
+
+// The parent copy attaches the prompt to the Started row. The child copy is the Feed row.
+const task = notification(taskUpdate);
+
+const childTask = notification(taskUpdate, 'task-1');
 
 const ended = (stopReason: string): AnyMessage =>
   notification({
@@ -105,7 +111,7 @@ const promptEnded = (stopReason: string): AnyMessage => ({
 it('turns a Task tool call into a running Subagent and its prompt into the task', () => {
   const { translate } = translator();
 
-  expect(translate(notification(started))).toEqual([running, task]);
+  expect(translate(notification(started))).toEqual([running, task, childTask]);
 });
 
 it('ends the Subagent when the Task completes and drops the tool call updates', () => {
@@ -138,6 +144,7 @@ it('starts and ends a Task that arrives already completed, as a replay does', ()
     running,
     task,
     ended('end_turn'),
+    childTask,
   ]);
 });
 

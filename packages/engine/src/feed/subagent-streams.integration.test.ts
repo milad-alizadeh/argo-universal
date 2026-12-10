@@ -2,7 +2,7 @@ import type {
   AnyMessage,
   InitializeRequest,
 } from '@agentclientprotocol/sdk/unstable';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSnapshot } from '#mocks/acp-feed';
 import { requireScriptedProcessAt } from '#mocks/scripted-agent';
@@ -197,4 +197,41 @@ it("lists Cursor's Task tool call as a finished child of its Session instead of 
       stopReason: 'end_turn',
     }),
   ]);
+
+  const childId = snapshot.subagents[0]?.sessionId;
+
+  if (!childId) throw new Error('Expected a child Session');
+
+  await vi.waitFor(async () => {
+    const page = await host.caller.feed.page({
+      sessionId: childId,
+      direction: 'tail',
+    });
+
+    expect(page.rows).toEqual([
+      expect.objectContaining({
+        sessionUpdate: 'session_message',
+        content: [{ type: 'text', text: task }],
+      }),
+    ]);
+  });
+
+  const parentPage = await host.caller.feed.page({
+    sessionId: created.sessionId,
+    direction: 'tail',
+  });
+
+  expect(
+    parentPage.rows.some((row) => row.sessionUpdate === 'session_message'),
+  ).toBe(false);
+  expect(parentPage.rows).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        sessionUpdate: 'subagent_update',
+        _meta: {
+          argo: { action: 'message', prompt: [{ type: 'text', text: task }] },
+        },
+      }),
+    ]),
+  );
 });
