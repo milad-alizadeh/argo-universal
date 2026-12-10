@@ -16,8 +16,14 @@ export interface ComposerStatusProps {
   usage?: {
     limits: UsageLimit[];
     onOpen?: () => void;
-    // The Agent account the limits count against, and its page.
-    account?: { name: string; plan?: string; onManage: () => void };
+    // The Agent account the limits count against, its page, and signing in with another.
+    account?: {
+      name: string;
+      plan?: string;
+      onManage: () => void;
+      // Present when a running Session can keep the account it started with.
+      onSignInWithAnotherAccount?: () => void;
+    };
   };
   context?: ComposerContext;
 }

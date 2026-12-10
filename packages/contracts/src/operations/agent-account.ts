@@ -13,12 +13,24 @@ export const agentAccountOperations = {
     policy: 'allow',
     keywords: ['account', 'sign in', 'signed in', 'plan', 'email', 'login'],
   },
+  'agent.signInWithAnotherAccount': {
+    id: 'agent.signInWithAnotherAccount',
+    label: 'Sign in with another account',
+    icon: 'agent',
+    description:
+      'Sign in with another account. New Sessions use the account signed in next. A Session already running keeps the account it started with, and this does not sign out the command line program. Fails when the Agent cannot keep those Sessions on their account.',
+    params: AgentAccountSubject,
+    result: AgentAccount,
+    tier: 'act',
+    policy: 'allow',
+    keywords: ['switch', 'account', 'sign in', 'login', 'another'],
+  },
   'agent.signOut': {
     id: 'agent.signOut',
     label: 'Sign out of Agent',
     icon: 'agent',
     description:
-      'Sign an Agent out. This also signs out its command line program on the Server’s Device and may stop running Sessions. Fails when the Agent cannot sign out.',
+      'Sign an Agent out of the account new Sessions use. A Session already on an earlier account keeps it. When the terminal program shares that directory, this also signs it out, and running Sessions may stop. Fails when the Agent cannot sign out.',
     params: AgentAccountSubject,
     result: AgentAccount,
     tier: 'confirm',

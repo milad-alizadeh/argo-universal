@@ -1,6 +1,6 @@
-import { Button } from '@repo/kit/primitives/actions/button';
 import { ListSection } from '@repo/kit/primitives/lists/list';
 import { ListItem } from '@repo/kit/primitives/lists/list-item';
+import { Menu, type MenuAction } from '@repo/kit/primitives/overlays/menu';
 import { useEffect, type JSX } from 'react';
 import { View } from 'react-native';
 import type { ComposerStatusProps, UsageLimit } from '../../utils/status';
@@ -52,9 +52,47 @@ function UsageLimitRow({ limit }: { limit: UsageLimit }): JSX.Element {
   );
 }
 
-const manageLabel = 'Manage ›';
+const manageLabel = 'Manage';
 
-// Which account the limits count against, its plan beneath; Manage leaves for its page once the detail has closed.
+const signInWithAnotherAccountLabel = 'Sign in with another account';
+
+type UsageAccount = NonNullable<Usage['account']>;
+
+const manageActions = (account: UsageAccount, close: Close): MenuAction[] => {
+  const signIn = account.onSignInWithAnotherAccount;
+
+  return [
+    { label: 'Account', onPress: () => close(account.onManage) },
+    ...(signIn
+      ? [
+          {
+            label: signInWithAnotherAccountLabel,
+            onPress: () => close(signIn),
+          },
+        ]
+      : []),
+  ];
+};
+
+// Manage opens the account page, or signs the next Sessions in with another account (ADR-0080).
+function UsageManageMenu({
+  account,
+  close,
+}: {
+  account: UsageAccount;
+  close: Close;
+}): JSX.Element {
+  return (
+    <Menu
+      accessibilityLabel={manageLabel}
+      align="end"
+      trigger={manageLabel}
+      actions={manageActions(account, close)}
+    />
+  );
+}
+
+// Which account the limits count against, its plan beneath. Manage waits until the detail has closed.
 function UsageAccountLine({
   account,
   close,
@@ -71,13 +109,7 @@ function UsageAccountLine({
         </StatusText>
         {/* A control label is body-sized; the margin takes back its padding so it ends on the percents' edge. */}
         <View className="-mr-1 -my-0.5">
-          <Button
-            label={manageLabel}
-            variant="text"
-            size="sm"
-            control
-            onPress={() => close(account.onManage)}
-          />
+          <UsageManageMenu account={account} close={close} />
         </View>
       </View>
       {account.plan && (
@@ -120,9 +152,7 @@ const usageAccountSection = (
     <ListItem
       title={account.name}
       subtitle={account.plan}
-      value="Manage"
-      disclosure
-      onPress={() => close(account.onManage)}
+      trailingAccessories={<UsageManageMenu account={account} close={close} />}
     />
   </ListSection>
 );

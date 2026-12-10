@@ -130,7 +130,7 @@ export type AcpResources = {
     projectId: string,
   ) => Promise<ConnectionAuthentication> | undefined;
   authChanges: Pick<AuthChanges, 'watch'>;
-  accounts: Pick<AgentAccounts, 'read' | 'signOut' | 'watch'>;
+  accounts: Pick<AgentAccounts, 'read' | 'signOut' | 'switched' | 'watch'>;
   usageLimits: Pick<UsageLimits, 'read' | 'watch' | 'owner'>;
   accountUsage: Pick<AccountUsageRefresh, 'refreshNow'>;
   // The Engine hands over how an Installed Agent's account is reached once its Installed Agents exist.

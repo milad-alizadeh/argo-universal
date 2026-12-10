@@ -38,7 +38,12 @@ export type AccountPorts = {
   // The account differs from the one the Agent's pooled connections started under.
   replaced: (agent: string) => void;
   reread: (agent: string) => void;
-  describe: (agent: string) => Pick<AgentAccount, 'cli' | 'runningSessions'>;
+  describe: (
+    agent: string,
+  ) => Pick<
+    AgentAccount,
+    'cli' | 'canSwitch' | 'sharesCliLogin' | 'runningSessions'
+  >;
 };
 
 type Reading = { report: AccountReport; readAt: number };
@@ -106,6 +111,13 @@ export class AgentAccounts {
     this.ports.reread(agent);
 
     return this.answer(agent, report);
+  }
+  // The next read uses the directory new Sessions will, and drops readings of the account before it.
+  public async switched(agent: string): Promise<AgentAccount> {
+    this.supersede(agent);
+    await this.ports.forget(agent);
+
+    return this.refresh(agent);
   }
   // A sign-in finished through Argo.
   public signedIn(agent: string): void {

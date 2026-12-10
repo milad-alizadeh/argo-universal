@@ -11,8 +11,10 @@ export interface AgentSignOutQuestion {
   onSignOut: () => void;
 }
 
-const terminalWarning = ({ cli }: AgentAccount): string[] =>
-  cli ? [`This also signs out ${cli} in Terminal on this Mac.`] : [];
+const terminalWarning = ({ cli, sharesCliLogin }: AgentAccount): string[] =>
+  cli && sharesCliLogin
+    ? [`This also signs out ${cli} in Terminal on this Mac.`]
+    : [];
 
 const runningWarning = ({
   agentName,
@@ -41,10 +43,12 @@ export function useSignOutAsk(
       open={open}
       onOpenChange={onOpenChange}
       title={`Sign out of ${question.agentName} on ${question.serverName}?`}
-      message={[
-        ...terminalWarning(question.account),
-        ...runningWarning(question),
-      ].join(' ')}
+      message={
+        [
+          ...terminalWarning(question.account),
+          ...runningWarning(question),
+        ].join(' ') || undefined
+      }
       actions={actions(question.onSignOut)}
     />
   );

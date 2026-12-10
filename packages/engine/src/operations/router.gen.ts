@@ -78,6 +78,18 @@ export function generatedOperations(runner: OperationRunner) {
             identity: ctx.identity,
           }),
         ),
+      signInWithAnotherAccount: authenticatedAppProcedure
+        .input(operations['agent.signInWithAnotherAccount'].params)
+        .output(operations['agent.signInWithAnotherAccount'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'agent.signInWithAnotherAccount',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
       signOut: authenticatedAppProcedure
         .input(operations['agent.signOut'].params)
         .output(operations['agent.signOut'].result)

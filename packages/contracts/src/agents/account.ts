@@ -28,6 +28,10 @@ export const AgentAccount = z.strictObject({
   signOut: z.boolean(),
   // The Agent's own command line program, which shares the sign-in; absent when Argo does not know it.
   cli: z.string().optional(),
+  // A second account can be signed in without stopping Sessions already running (ADR-0080).
+  canSwitch: z.boolean(),
+  // Sign out also signs out the terminal program. False once new Sessions use another directory.
+  sharesCliLogin: z.boolean(),
   // Sessions with a Turn of this Agent running now, which signing out may stop.
   runningSessions: z.number().int().min(0),
 });

@@ -36,6 +36,7 @@ import { stoppedOverQueueSession } from './session-detail-view-stopped-queue.moc
 import { subagentsSession } from './session-detail-view-subagents.mocks';
 import {
   usageAccountSession,
+  usageAnotherAccountSession,
   usageLimitsSession,
 } from './session-detail-view-usage.mocks';
 import {
@@ -86,6 +87,12 @@ export const UsageDetail: Story = {
 // The detail names the Agent account the limits count against.
 export const UsageDetailWithAccount: Story = {
   args: { state: 'open', ...usageAccountSession },
+  play: openUsage,
+};
+
+// Manage can sign the next Sessions in with another account, and a running Session keeps its own.
+export const UsageDetailWithAnotherAccount: Story = {
+  args: { state: 'open', ...usageAnotherAccountSession },
   play: openUsage,
 };
 

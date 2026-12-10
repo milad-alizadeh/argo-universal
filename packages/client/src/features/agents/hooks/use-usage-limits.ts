@@ -30,6 +30,8 @@ export interface UsageAccount {
   plan?: string;
   // Opens the Agent's page on the Server the usage came from.
   onManage: () => void;
+  // Signs in with another account. Absent when a running Session could not keep its own.
+  onSignInWithAnotherAccount?: () => void;
 }
 
 const aMinute = 60_000;

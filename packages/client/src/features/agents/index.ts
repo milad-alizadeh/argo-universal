@@ -44,4 +44,7 @@ export {
   type UsageLimitsRead,
 } from './hooks/use-usage-limits';
 
-export { useAgentAccount } from './hooks/use-agent-account';
+export {
+  useAgentAccount,
+  useSignInWithAnotherAccount,
+} from './hooks/use-agent-account';

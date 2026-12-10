@@ -27,6 +27,8 @@ type VendorDefaults = {
   terminalSuccess?: Readonly<Record<string, readonly string[]>>;
   // The Agent's own command line program, which shares its sign-in.
   cli?: string;
+  // The environment variable whose directory keeps this Agent's account apart from another (ADR-0080).
+  accountDirectory?: string;
   // The model that predicts Follow-up suggestions until the user picks one; a value from the Agent's own model list.
   suggestionModel?: SuggestionModelChoice;
 };
@@ -42,12 +44,14 @@ const vendors = new Map<string, VendorDefaults>([
       // A suggestion costs about a fiftieth of one on the Session's model, with the same quality (#2150).
       suggestionModel: { type: 'model', value: 'haiku' },
       cli: 'claude',
+      accountDirectory: 'CLAUDE_CONFIG_DIR',
     },
   ],
   [
     vendorRegistryIds.codex,
     {
       cli: 'codex',
+      accountDirectory: 'CODEX_HOME',
     },
   ],
 ]);
@@ -104,6 +108,11 @@ export const accountCliOf = (registryId: string): { cli?: string } => {
 
   return cli ? { cli } : {};
 };
+
+// Absent when a second login cannot be kept apart from the one a running Session already has.
+export const accountDirectoryVariable = (
+  registryId: string,
+): string | undefined => defaultsOf(registryId).accountDirectory;
 
 export const defaultSuggestionModel = (
   registryId: string,
