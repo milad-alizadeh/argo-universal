@@ -18,7 +18,7 @@ export const agentAccountOperations = {
     label: 'Sign in with another account',
     icon: 'agent',
     description:
-      'Sign in with another account. New Sessions use the account signed in next. A Session already running keeps the account it started with, and this does not sign out the command line program. Fails when the Agent cannot keep those Sessions on their account.',
+      'New account. New Sessions use the account signed in next. A Session already running keeps its account. Does not sign out the command line program. Fails when that would stop a running Session.',
     params: AgentAccountSubject,
     result: AgentAccount,
     tier: 'act',
@@ -30,7 +30,7 @@ export const agentAccountOperations = {
     label: 'Sign out of Agent',
     icon: 'agent',
     description:
-      'Sign an Agent out of the account new Sessions use. A Session already on an earlier account keeps it. When the terminal program shares that directory, this also signs it out, and running Sessions may stop. Fails when the Agent cannot sign out.',
+      'Sign an Agent out. A Session on an earlier account keeps it. Also signs out the terminal program when they share a directory, and Sessions on this account may stop. Fails when the Agent cannot sign out.',
     params: AgentAccountSubject,
     result: AgentAccount,
     tier: 'confirm',
