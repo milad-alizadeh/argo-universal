@@ -4,6 +4,7 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 import { expectRowInsideScroll } from '../../../../../mocks/composer-configuration/scroll-reachability';
 import { composerLongSettingsOptions } from '../../../../../mocks/composer-mock';
 import { ComposerAgentModelControl } from './composer-configuration';
+import { parameterizedModelOptions } from './composer-configuration-fixtures';
 import {
   agentModelLabel,
   configuration,
@@ -134,3 +135,55 @@ export const SpaceTogglesFastModeWide = spaceTogglesFastMode(layoutWidths.wide);
 export const SpaceTogglesFastModePhone = spaceTogglesFastMode(
   layoutWidths.phone,
 );
+
+// Cursor's parameterized model options: Effort is not shadowed by Thinking, Fast and Thinking are toggles sending string booleans, and Context is a picker.
+export const ParameterizedModelControls: Story = {
+  args: {
+    disabled: false,
+    configuration: {
+      ...parameterizedModelOptions.configuration,
+      onConfigChange,
+    },
+  },
+  play: async (context) => {
+    await settleLayout(layoutWidths.wide);
+    await expect(
+      context.canvas.getByTestId('fast-mode-on'),
+    ).toBeInTheDocument();
+    await context.userEvent.click(
+      context.canvas.getByRole('button', { name: agentModelLabel }),
+    );
+    await expect(
+      await overlay.findByRole('button', { name: /^Context, 300K/ }),
+    ).toBeInTheDocument();
+
+    const thinking = await overlay.findByRole('switch', { name: 'Thinking' });
+    const fast = await overlay.findByRole('switch', { name: 'Fast' });
+
+    await expect(thinking).toBeChecked();
+    await expect(fast).toBeChecked();
+
+    await context.userEvent.click(fast);
+    await expect(onConfigChange).toHaveBeenCalledWith('fast', 'false');
+
+    await context.userEvent.click(thinking);
+    await expect(onConfigChange).toHaveBeenCalledWith('thinking', 'false');
+
+    const effortGroup = overlay.queryByRole('group', { name: 'Effort' });
+
+    if (effortGroup) {
+      await context.userEvent.click(
+        within(effortGroup).getByRole('button', { name: 'Medium' }),
+      );
+    } else {
+      await context.userEvent.click(
+        await overlay.findByRole('button', { name: 'Effort' }),
+      );
+      await context.userEvent.click(
+        await overlay.findByRole('option', { name: 'Medium' }),
+      );
+    }
+
+    await expect(onConfigChange).toHaveBeenCalledWith('effort', 'medium');
+  },
+};

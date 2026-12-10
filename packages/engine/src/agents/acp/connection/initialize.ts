@@ -14,8 +14,11 @@ const clientCapabilities: ClientCapabilities = {
   elicitation: { form: {} },
   // Without it, claude-agent-acp and codex-acp draw a child Session's work as plain tool calls.
   subagents: {},
-  // Without it, claude-agent-acp does not report when a command it put in the background ends.
-  _meta: { terminal_output_delta: true },
+  /*
+   * `terminal_output_delta`: claude-agent-acp omits background command completion without it.
+   * `parameterizedModelPicker`: Cursor flattens model parameters into bracketed variant IDs without it.
+   */
+  _meta: { terminal_output_delta: true, parameterizedModelPicker: true },
 };
 
 const negotiate = async (

@@ -2,6 +2,7 @@ import {
   currentConfigurationChoice,
   effortSelection,
   hasOwnControl,
+  isBooleanSelect,
   type AgentServer,
   type EffortSelection,
   type SessionConfigOption,
@@ -16,15 +17,23 @@ export type SelectConfiguration = Extract<
 
 type BooleanConfiguration = Extract<SessionConfigOption, { type: 'boolean' }>;
 
+export type SwitchConfiguration = BooleanConfiguration | SelectConfiguration;
+
 type ConfigurationValues = Pick<ComposerConfigurationProps, 'configOptions'>;
 
 export function switches(
   configuration: ConfigurationValues,
-): BooleanConfiguration[] {
+): SwitchConfiguration[] {
   return configuration.configOptions.filter(
-    (option): option is BooleanConfiguration => option.type === 'boolean',
+    (option): option is SwitchConfiguration =>
+      option.type === 'boolean' || isBooleanSelect(option),
   );
 }
+
+export const isSwitchEnabled = (option: SwitchConfiguration): boolean =>
+  option.type === 'boolean'
+    ? option.currentValue
+    : option.currentValue === 'true';
 
 export function selection(
   configuration: ConfigurationValues,
@@ -41,7 +50,7 @@ export function otherSelections(
 ): SelectConfiguration[] {
   return configuration.configOptions
     .filter((option): option is SelectConfiguration => option.type === 'select')
-    .filter((option) => !hasOwnControl(option));
+    .filter((option) => !hasOwnControl(option) && !isBooleanSelect(option));
 }
 
 export const currentEffort = (

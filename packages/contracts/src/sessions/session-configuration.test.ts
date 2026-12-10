@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   effortSelection,
   hasOwnControl,
+  isBooleanSelect,
   isModelOption,
   startingCategory,
   startingRank,
@@ -138,5 +139,22 @@ describe('effort follows the model', () => {
 
   it('has no effort without an effort option', () => {
     expect(effortSelection([model('plain')]).choices).toEqual([]);
+  });
+
+  it('skips a boolean thought_level option when selecting effort', () => {
+    const thinking = select(
+      { configId: 'thinking', category: thoughtLevel },
+      'true',
+      [choice('false'), choice('true')],
+    );
+
+    expect(isBooleanSelect(thinking)).toBe(true);
+    expect(isBooleanSelect(effort('high'))).toBe(false);
+
+    const result = effortSelection([model('plain'), thinking, effort('high')]);
+
+    expect(result.option?.configId).toBe('effort');
+    expect(result.selected?.value).toBe('high');
+    expect(effortSelection([model('plain'), thinking]).option).toBeUndefined();
   });
 });

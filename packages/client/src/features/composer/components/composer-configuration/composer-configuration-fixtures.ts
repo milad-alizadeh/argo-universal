@@ -158,3 +158,79 @@ export const EffortMenu = effortFixture([
   { name: 'Maximum reasoning', value: 'max' },
   { name: 'Extended reasoning', value: 'ultra' },
 ]);
+
+// Cursor's parameterized ACP options: Context picker, Effort segments, and boolean-select Thinking and Fast toggles.
+export const parameterizedModelOptions = {
+  configuration: {
+    ...composerFastModeConfiguration(false),
+    agent: {
+      id: 'cursor',
+      name: 'Cursor',
+      version: '2026.12.04',
+      env: {},
+    },
+    agentId: 'cursor',
+    configOptions: [
+      {
+        configId: 'model',
+        name: 'Model',
+        category: 'model',
+        type: 'select',
+        currentValue: 'claude-opus-5',
+        options: [
+          { value: 'auto-smart', name: 'Auto' },
+          { value: 'grok-4.7', name: 'Grok 4.7' },
+          { value: 'claude-opus-5', name: 'Claude Opus 5' },
+        ],
+      },
+      {
+        configId: 'thinking',
+        name: 'Thinking',
+        category: 'thought_level',
+        type: 'select',
+        currentValue: 'true',
+        options: [
+          { value: 'false', name: 'Off' },
+          { value: 'true', name: 'On' },
+        ],
+      },
+      {
+        configId: 'context',
+        name: 'Context',
+        category: 'model_config',
+        type: 'select',
+        currentValue: '300k',
+        options: [
+          { value: '300k', name: '300K' },
+          { value: '1m', name: '1M' },
+        ],
+      },
+      {
+        configId: 'effort',
+        name: 'Effort',
+        category: 'thought_level',
+        type: 'select',
+        currentValue: 'high',
+        options: [
+          { value: 'low', name: 'Low' },
+          { value: 'medium', name: 'Medium' },
+          { value: 'high', name: 'High' },
+          { value: 'xhigh', name: 'Extra High' },
+          { value: 'max', name: 'Max' },
+        ],
+      },
+      {
+        configId: 'fast',
+        name: 'Fast',
+        category: 'model_config',
+        type: 'select',
+        currentValue: 'true',
+        options: [
+          { value: 'false', name: 'Off' },
+          { value: 'true', name: 'Fast' },
+        ],
+      },
+    ],
+  },
+  disabled: false,
+} satisfies ConfigurationFixture;
