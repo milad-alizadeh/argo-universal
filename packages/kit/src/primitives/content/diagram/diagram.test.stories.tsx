@@ -56,16 +56,21 @@ async function fittedWidth(): Promise<number> {
   return drawnWidth();
 }
 
-function zoomIn(): void {
+function wheel(deltaY: number, init?: WheelEventInit): void {
   page()
     .getByRole('application')
     .dispatchEvent(
       new WheelEvent('wheel', {
-        deltaY: -200,
+        deltaY,
         bubbles: true,
         cancelable: true,
+        ...init,
       }),
     );
+}
+
+function zoomIn(): void {
+  wheel(-200);
 }
 
 interface WidthStories {
@@ -179,6 +184,73 @@ export const ZoomsWithTheWheel = at(
   },
 );
 
+async function fitToScreen(
+  userEvent: UserEvent,
+  fitted: number,
+): Promise<void> {
+  await userEvent.click(page().getByRole('button', { name: 'Fit to screen' }));
+  await waitFor(() => expect(drawnWidth()).toBeCloseTo(fitted));
+}
+
+export const AccumulatesRapidWheelZoom = at(
+  layoutWidths.wide,
+  async ({ canvas, userEvent }) => {
+    await openViewer(canvas, userEvent);
+    const fitted = await fittedWidth();
+
+    wheel(-200);
+    await waitFor(() => expect(drawnWidth()).toBeGreaterThan(fitted));
+    const singleStep = drawnWidth();
+
+    await fitToScreen(userEvent, fitted);
+
+    for (let i = 0; i < 10; i++) wheel(-20);
+
+    await waitFor(() => expect(drawnWidth()).toBeCloseTo(singleStep, 0));
+  },
+);
+
+export const ZoomsInWithTouchpadPinch = at(
+  layoutWidths.wide,
+  async ({ canvas, userEvent }) => {
+    await openViewer(canvas, userEvent);
+    const fitted = await fittedWidth();
+
+    for (let i = 0; i < 30; i++) wheel(-2, { ctrlKey: true });
+
+    await waitFor(() => expect(drawnWidth() / fitted).toBeGreaterThan(1.5));
+  },
+);
+
+export const CtrlWheelNotchZoomsAsAMouseDoes = at(
+  layoutWidths.wide,
+  async ({ canvas, userEvent }) => {
+    await openViewer(canvas, userEvent);
+    const fitted = await fittedWidth();
+
+    wheel(-100, { ctrlKey: true });
+
+    await waitFor(() =>
+      expect(drawnWidth() / fitted).toBeCloseTo(Math.exp(0.2), 2),
+    );
+  },
+);
+
+export const ZoomsOutWithTouchpadPinch = at(
+  layoutWidths.wide,
+  async ({ canvas, userEvent }) => {
+    await openViewer(canvas, userEvent);
+    const fitted = await fittedWidth();
+
+    for (let i = 0; i < 30; i++) wheel(-2, { ctrlKey: true });
+    await waitFor(() => expect(drawnWidth()).toBeGreaterThan(fitted));
+
+    for (let i = 0; i < 30; i++) wheel(2, { ctrlKey: true });
+
+    await waitFor(() => expect(drawnWidth()).toBeCloseTo(fitted, 0));
+  },
+);
+
 export const FitsAgain = at(
   layoutWidths.wide,
   async ({ canvas, userEvent }) => {
@@ -187,11 +259,7 @@ export const FitsAgain = at(
     zoomIn();
     await waitFor(() => expect(drawnWidth()).toBeGreaterThan(fitted));
 
-    await userEvent.click(
-      page().getByRole('button', { name: 'Fit to screen' }),
-    );
-
-    await waitFor(() => expect(drawnWidth()).toBeCloseTo(fitted));
+    await fitToScreen(userEvent, fitted);
   },
 );
 
