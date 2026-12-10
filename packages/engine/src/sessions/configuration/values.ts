@@ -1,4 +1,5 @@
 import type { SessionSetConfigOptionInput } from '@repo/contracts';
+import type { FeedEvent } from '../../feed';
 import type {
   SessionCommand,
   SessionContext,
@@ -22,4 +23,5 @@ export type ConfigChoice = Extract<
 export type ConfigurationStep = {
   change: Partial<SessionContext>;
   writes: SessionWrite[];
+  notice?: FeedEvent;
 };

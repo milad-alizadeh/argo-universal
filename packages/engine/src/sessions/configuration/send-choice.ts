@@ -2,6 +2,7 @@ import type { SessionConfigOption } from '@repo/contracts';
 import type { createRejectionCounter } from '@repo/machine-log';
 import type { AcpSessionLease, createAcpResponseReaders } from '../../agents';
 import { readAcpConfiguration } from '../acp/acp-configuration';
+import { closestOfferedValue, type ConfigReplacement } from './fallback';
 import {
   findOption,
   hasChoice,
@@ -112,4 +113,94 @@ export async function applyChoices(
   signal.throwIfAborted();
 
   return options;
+}
+
+export type RestoredChoices = {
+  options: SessionConfigOption[];
+  replacements: ConfigReplacement[];
+};
+
+const replacementFor = (
+  option: SessionConfigOption,
+  previous: AgentConfigValue['value'],
+  replacement: AgentConfigValue['value'],
+): ConfigReplacement => ({
+  configId: option.configId,
+  name: option.name,
+  previous,
+  replacement,
+});
+
+async function trySendChoice(
+  target: ConfigurationTarget,
+  options: SessionConfigOption[],
+  choice: AgentConfigValue,
+): Promise<SessionConfigOption[]> {
+  if (hasChoice(options, choice)) return options;
+
+  try {
+    return await sendConfigChoice(target, choice);
+  } catch {
+    return options;
+  }
+}
+
+async function restoreOneChoice(
+  target: ConfigurationTarget,
+  options: SessionConfigOption[],
+  requested: AgentConfigValue,
+): Promise<{
+  options: SessionConfigOption[];
+  replacement?: ConfigReplacement;
+}> {
+  const option = findOption(options, requested.configId);
+
+  if (!option) return { options };
+
+  const resolved = resolveConfigChoice(options, requested);
+  const desired = isOfferedConfigChoice(options, resolved)
+    ? resolved
+    : {
+        configId: resolved.configId,
+        value: closestOfferedValue(option, resolved.value),
+      };
+
+  const nextOptions = await trySendChoice(target, options, desired);
+  const actual = findOption(nextOptions, resolved.configId)?.currentValue;
+
+  if (actual !== undefined && actual !== resolved.value)
+    return {
+      options: nextOptions,
+      replacement: replacementFor(option, requested.value, actual),
+    };
+
+  return { options: nextOptions };
+}
+
+/*
+ * Reapplies a stored Session's choices in Starting choices order without blocking launch: an option the Agent
+ * withdrew is skipped, a value no longer offered falls back to the closest offered value (same model family,
+ * else the Agent's default), and any replacement is returned for the Feed Notice.
+ */
+export async function restoreChoices(
+  target: ConfigurationTarget,
+  list: Pick<ChoiceList, 'options' | 'choices'>,
+  signal: AbortSignal,
+): Promise<RestoredChoices> {
+  let { options } = list;
+  const replacements: ConfigReplacement[] = [];
+  let [choice, pending] = nextChoice(list.choices, options);
+
+  while (choice) {
+    signal.throwIfAborted();
+    const step = await restoreOneChoice(target, options, choice);
+    options = step.options;
+
+    if (step.replacement) replacements.push(step.replacement);
+    [choice, pending] = nextChoice(pending, options);
+  }
+
+  signal.throwIfAborted();
+
+  return { options, replacements };
 }

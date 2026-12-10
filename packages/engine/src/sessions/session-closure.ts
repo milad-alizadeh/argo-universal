@@ -9,7 +9,7 @@ import type { SessionActorRef } from './session-machine';
 
 type ClosingSessions = Pick<
   OpenSessions,
-  'admit' | 'live' | 'queued' | 'context'
+  'admit' | 'live' | 'session' | 'isLaunchFailed' | 'queued' | 'context'
 >;
 
 const isClosing = (actor: SessionActorRef): boolean => {
@@ -62,7 +62,13 @@ export const cancelSession = async (
 ): Promise<SessionCancelOutput> => {
   sessions.admit();
   requireWritableSession(sessions.queued(sessionId));
-  sendSessionCommand(sessions.live(sessionId), { type: 'session.cancel' });
+
+  const live = sessions.session(sessionId);
+
+  if (live) sendSessionCommand(live, { type: 'session.cancel' });
+  else if (!sessions.isLaunchFailed(sessionId))
+    sendSessionCommand(sessions.live(sessionId), { type: 'session.cancel' });
+
   await sessions.write(closeFollowThrough(sessionId));
 
   return {};

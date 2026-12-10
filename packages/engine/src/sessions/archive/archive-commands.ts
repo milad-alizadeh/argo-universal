@@ -47,10 +47,17 @@ export function requireArchivable(
     });
 }
 
+const isLaunchFailed = (live: SessionActorRef): boolean =>
+  live.getSnapshot().context.openError !== null;
+
 export function requireIdle(sources: ArchiveSources, sessionId: string): void {
   const live = sources.open.session(sessionId);
 
-  if (live && !live.getSnapshot().can({ type: archiveCommandType }))
+  if (
+    live &&
+    !isLaunchFailed(live) &&
+    !live.getSnapshot().can({ type: archiveCommandType })
+  )
     throw new TRPCError({
       code: 'CONFLICT',
       message: 'Only an idle Session can be archived',
@@ -88,14 +95,24 @@ const openArchiving = (
 async function prepareArchive(
   sources: ArchiveSources,
   sessionId: string,
-  fingerprint?: string,
+  fingerprint: string | undefined,
+  limitMs: number,
 ): Promise<SessionActorRef> {
   sources.open.admit();
   requireArchivable(sources, sessionId);
 
   const live = sources.open.session(sessionId);
 
-  if (live) requireSessionCommand(live, { type: archiveCommandType });
+  if (live) {
+    if (isLaunchFailed(live))
+      await settleWithin(
+        live,
+        (snapshot) => snapshot.status !== 'active',
+        limitMs,
+      );
+    else requireSessionCommand(live, { type: archiveCommandType });
+  }
+
   await closeBorrowers(sources, sessionId);
   requireArchivable(sources, sessionId);
 
@@ -131,7 +148,7 @@ export async function archiveSession(
   const { limitMs = archiveSettleLimitMs, fingerprint } = options;
 
   const outcome = await settleWithin(
-    await prepareArchive(sources, sessionId, fingerprint),
+    await prepareArchive(sources, sessionId, fingerprint, limitMs),
     (snapshot) => snapshot.hasTag('archived') || snapshot.status !== 'active',
     limitMs,
   );
