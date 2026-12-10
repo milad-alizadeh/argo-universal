@@ -36,6 +36,7 @@ import {
   type AsyncTaskNotification,
 } from './async-tasks';
 import { createAgentClient, awaitAcpOpening } from './client';
+import { createCursorTaskTranslator } from './cursor-task-subagents';
 import { createDraftSubagentTranslator } from './draft-subagent-updates';
 import { negotiateAcpInitialize } from './initialize';
 import { sessionCapabilities, openProtocolSession } from './open-session';
@@ -45,6 +46,7 @@ import { supportsSteering } from './steering';
 import { SubagentRoutes } from './subagent-routing';
 import { routeTerminalRequests } from './terminal-requests';
 import {
+  reportsSubagentsAsTaskCalls,
   takesPromptInstructions,
   takesSessionRules,
   vendorInitialization,
@@ -168,6 +170,7 @@ export class AcpConnection {
   private readonly translateDraftSubagents = createDraftSubagentTranslator(
     createRejectionCounter('ACP draft subagent updates'),
   );
+  private translateTaskCalls = (message: AnyMessage): AnyMessage[] => [message];
   private readonly usageLimitRejections =
     createRejectionCounter('ACP Usage limits');
   private connection: ClientConnection | undefined;
@@ -187,6 +190,11 @@ export class AcpConnection {
       this.input.launchProcess?.(launch) ??
       launchAcpProcess(launch, this.input.runtimeDirectory);
     const process = await this.launching;
+
+    if (reportsSubagentsAsTaskCalls(launch))
+      this.translateTaskCalls = createCursorTaskTranslator(
+        createRejectionCounter('ACP Cursor task tool calls'),
+      );
     this.connection = this.connect(process.stream);
     this.observeExit(process, this.connection);
 
@@ -435,8 +443,9 @@ export class AcpConnection {
           if (task.held) return this.asyncTask(task.notification);
           const registered = this.registerResponse(message);
 
-          for (const translated of this.translateDraftSubagents(message))
-            controller.enqueue(translated);
+          for (const read of this.translateTaskCalls(message))
+            for (const translated of this.translateDraftSubagents(read))
+              controller.enqueue(translated);
           await registered;
         },
       }),
