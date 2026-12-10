@@ -10,10 +10,17 @@ import type { StoppedTurnCalloutProps } from '#features/sessions';
 
 type TurnEnding = Extract<FeedViewItem, { type: 'turn_end' }>;
 
-type EarlyStopReason = Exclude<StopReason, 'end_turn'>;
+// `auth_required` belongs to `AuthRequiredCard` / sign-in (ADR-0004); `end_turn` completed normally.
+type EarlyStopReason = Exclude<StopReason, 'end_turn' | 'auth_required'>;
+
+export type EarlyTurnEnd = Omit<TurnEnd, 'stopReason'> & {
+  stopReason: EarlyStopReason;
+};
+
+type EarlyTurnEnding = Omit<TurnEnding, 'end'> & { end: EarlyTurnEnd };
 
 export interface StoppedTurn {
-  ending: TurnEnding;
+  ending: EarlyTurnEnding;
   prompt: ContentBlock[];
 }
 
@@ -27,28 +34,26 @@ const promptOf = (item: FeedViewItem): ContentBlock[] =>
     ? item.row.content
     : [];
 
-const isPrompt = (item: FeedViewItem): boolean => promptOf(item).length > 0;
+const isUserPrompt = (item: FeedViewItem): boolean => promptOf(item).length > 0;
 
-const isAnyPrompt = (item: FeedViewItem): boolean =>
+const isSentPrompt = (item: FeedViewItem): boolean =>
   item.type === 'row' &&
-  (item.row.sessionUpdate === 'user_message' ||
-    item.row.sessionUpdate === 'prompt_message') &&
+  item.row.sessionUpdate === 'prompt_message' &&
   item.row.content.length > 0;
 
 const isTurnEdge = (item: FeedViewItem): boolean =>
-  item.type === 'turn_end' || isAnyPrompt(item);
+  item.type === 'turn_end' || isUserPrompt(item) || isSentPrompt(item);
 
-const isEarlyEnding = (item?: FeedViewItem): item is TurnEnding =>
-  item?.type === 'turn_end' && item.end.stopReason !== 'end_turn';
-
-const stoppedEarlyTitle = 'The Agent stopped early';
+const isEarlyEnding = (item?: FeedViewItem): item is EarlyTurnEnding =>
+  item?.type === 'turn_end' &&
+  item.end.stopReason !== 'end_turn' &&
+  item.end.stopReason !== 'auth_required';
 
 const earlyStopCopy: Record<
   EarlyStopReason,
-  (end: TurnEnd) => StoppedTurnCopy
+  (end: EarlyTurnEnd) => StoppedTurnCopy
 > = {
   error: (end) => ({
-    title: stoppedEarlyTitle,
     tone: 'danger',
     reason: end.error?.message || undefined,
   }),
@@ -60,37 +65,26 @@ const earlyStopCopy: Record<
       : `You stopped after ${formatElapsed(end.durationMs)}`,
   }),
   max_tokens: () => ({
-    title: stoppedEarlyTitle,
     tone: 'warning',
     reason: 'Stopped at the output limit',
   }),
   max_turn_requests: () => ({
-    title: stoppedEarlyTitle,
     tone: 'warning',
     reason: 'Stopped after too many steps in one Turn',
   }),
   refusal: () => ({
-    title: stoppedEarlyTitle,
     tone: 'neutral',
     reason: 'The Agent declined this request',
   }),
-  auth_required: (end) => ({
-    title: stoppedEarlyTitle,
-    tone: 'warning',
-    reason: end.error?.message || 'Authentication required',
-  }),
 };
 
-export function stoppedTurnCopy(end: TurnEnd): StoppedTurnCopy {
-  if (end.stopReason === 'end_turn')
-    return { title: stoppedEarlyTitle, tone: 'danger' };
-
+export function stoppedTurnCopy(end: EarlyTurnEnd): StoppedTurnCopy {
   return earlyStopCopy[end.stopReason](end);
 }
 
 // A Turn another sender started has no prompt of the person's, and the person's older prompt ran already.
 function withPrompt(
-  ending: TurnEnding,
+  ending: EarlyTurnEnding,
   earlier: readonly FeedViewItem[],
 ): StoppedTurn | undefined {
   const { turnId } = ending.row;
@@ -99,7 +93,7 @@ function withPrompt(
 
   const message = earlier.findLast(
     (item) =>
-      item.type === 'row' && item.row.turnId === turnId && isPrompt(item),
+      item.type === 'row' && item.row.turnId === turnId && isUserPrompt(item),
   );
 
   return message && { ending, prompt: promptOf(message) };

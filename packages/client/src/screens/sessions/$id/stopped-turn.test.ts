@@ -51,8 +51,6 @@ const sentPrompt: FeedViewItem = {
   },
 };
 
-const stoppedEarlyTitle = 'The Agent stopped early';
-
 const restartMessage = 'The Server restarted during this Turn';
 
 const interruptionDisclosure: FeedViewItem = {
@@ -87,7 +85,6 @@ describe('stoppedTurn', () => {
     'max_tokens',
     'max_turn_requests',
     'refusal',
-    'auth_required',
   ] as const)(
     'offers the prompt of a Turn that stopped early with %s',
     (stopReason) => {
@@ -118,16 +115,24 @@ describe('stoppedTurn', () => {
     );
   });
 
-  it('offers nothing after a Turn that completed normally', () => {
-    expect(stoppedTurn([prompt, ended('end_turn')], idle)).toBeUndefined();
-  });
+  it.each(['end_turn', 'auth_required'] as const)(
+    'offers nothing after a Turn that ended with %s',
+    (stopReason) => {
+      expect(stoppedTurn([prompt, ended(stopReason)], idle)).toBeUndefined();
+    },
+  );
 
-  it('offers nothing once a newer prompt follows the ending', () => {
-    expect(stoppedTurn([prompt, ended('error'), prompt], idle)).toBeUndefined();
-    expect(
-      stoppedTurn([prompt, ended('cancelled'), sentPrompt], idle),
-    ).toBeUndefined();
-  });
+  it.each([
+    ['user prompt', 'error', prompt],
+    ['sent prompt', 'cancelled', sentPrompt],
+  ] as const)(
+    'offers nothing once a newer %s follows the ending',
+    (_label, stopReason, next) => {
+      expect(
+        stoppedTurn([prompt, ended(stopReason), next], idle),
+      ).toBeUndefined();
+    },
+  );
 
   // 2026-12-07: a Turn the person did not prompt, such as one started by the Conversation, was cut off by a Server restart, and every Retry sent the person's last photo again.
   it("offers nothing when the stopped Turn did not start with the person's prompt", () => {
@@ -145,22 +150,26 @@ describe('stoppedTurn', () => {
   });
 
   // A retried prompt waits outside the Feed while the queue is paused, so the stopped Turn stays last; a second Retry would queue it again.
-  it('offers nothing while a Prompt is queued', () => {
-    const queued = {
-      items: [
-        { id: QueuedPromptId.parse('retried'), revision: 0, prompt: content },
-      ],
-      pauseReason: 'Server restarted',
-    };
+  it.each(['error', 'cancelled'] as const)(
+    'offers nothing for %s while a Prompt is queued',
+    (stopReason) => {
+      const queued = {
+        items: [
+          { id: QueuedPromptId.parse('retried'), revision: 0, prompt: content },
+        ],
+        pauseReason: 'Server restarted',
+      };
 
-    expect(stoppedTurn([prompt, ended('error')], queued)).toBeUndefined();
-    expect(stoppedTurn([prompt, ended('cancelled')], queued)).toBeUndefined();
-  });
+      expect(stoppedTurn([prompt, ended(stopReason)], queued)).toBeUndefined();
+    },
+  );
 
-  it('offers nothing when the prompt is on an older page', () => {
-    expect(stoppedTurn([ended('error')], idle)).toBeUndefined();
-    expect(stoppedTurn([ended('cancelled')], idle)).toBeUndefined();
-  });
+  it.each(['error', 'cancelled'] as const)(
+    'offers nothing for %s when the prompt is on an older page',
+    (stopReason) => {
+      expect(stoppedTurn([ended(stopReason)], idle)).toBeUndefined();
+    },
+  );
 });
 
 describe('stoppedTurnCopy', () => {
@@ -180,7 +189,6 @@ describe('stoppedTurnCopy', () => {
         },
       }),
     ).toEqual({
-      title: stoppedEarlyTitle,
       tone: 'danger',
       reason: restartMessage,
     });
@@ -188,7 +196,6 @@ describe('stoppedTurnCopy', () => {
 
   it('omits the reason for an error ending with no message', () => {
     expect(stoppedTurnCopy({ ...base, stopReason: 'error' })).toEqual({
-      title: stoppedEarlyTitle,
       tone: 'danger',
       reason: undefined,
     });
@@ -216,39 +223,14 @@ describe('stoppedTurnCopy', () => {
     });
   });
 
-  it('describes output-limit, step-limit, refusal, and auth_required endings', () => {
-    expect(stoppedTurnCopy({ ...base, stopReason: 'max_tokens' })).toEqual({
-      title: stoppedEarlyTitle,
-      tone: 'warning',
-      reason: 'Stopped at the output limit',
-    });
-    expect(
-      stoppedTurnCopy({ ...base, stopReason: 'max_turn_requests' }),
-    ).toEqual({
-      title: stoppedEarlyTitle,
-      tone: 'warning',
-      reason: 'Stopped after too many steps in one Turn',
-    });
-    expect(stoppedTurnCopy({ ...base, stopReason: 'refusal' })).toEqual({
-      title: stoppedEarlyTitle,
-      tone: 'neutral',
-      reason: 'The Agent declined this request',
-    });
-    expect(stoppedTurnCopy({ ...base, stopReason: 'auth_required' })).toEqual({
-      title: stoppedEarlyTitle,
-      tone: 'warning',
-      reason: 'Authentication required',
-    });
-    expect(
-      stoppedTurnCopy({
-        ...base,
-        stopReason: 'auth_required',
-        error: { code: -32000, message: 'Sign in expired' },
-      }),
-    ).toEqual({
-      title: stoppedEarlyTitle,
-      tone: 'warning',
-      reason: 'Sign in expired',
-    });
+  it.each([
+    ['max_tokens', { tone: 'warning', reason: 'Stopped at the output limit' }],
+    [
+      'max_turn_requests',
+      { tone: 'warning', reason: 'Stopped after too many steps in one Turn' },
+    ],
+    ['refusal', { tone: 'neutral', reason: 'The Agent declined this request' }],
+  ] as const)('describes %s endings', (stopReason, expected) => {
+    expect(stoppedTurnCopy({ ...base, stopReason })).toEqual(expected);
   });
 });
