@@ -95,69 +95,131 @@ const taskMessage = (parentId: string, task: Task): Update[] => {
   ];
 };
 
-const endUpdate = (
-  childId: string,
-  status: ToolStatus | null | undefined,
-): Update[] => {
-  const state = status ? endings[status] : undefined;
-
-  return state
-    ? [{ sessionUpdate: 'subagent_update', sessionId: childId, state }]
-    : [];
-};
-
 const notification = (sessionId: string, update: Update): AnyMessage => ({
   jsonrpc: '2.0',
   method: sessionUpdateMethod,
   params: { sessionId, update },
 });
 
-type CursorTaskTranslator = (message: AnyMessage) => AnyMessage[];
+const PromptRequest = z.object({
+  id: z.union([z.string(), z.number()]),
+  method: z.literal('session/prompt'),
+  params: z.object({ sessionId: z.string() }),
+});
+
+const PromptResponse = z.object({
+  id: z.union([z.string(), z.number()]),
+  result: z.object({ stopReason: z.string() }).optional(),
+});
+
+type PromptId = z.infer<typeof PromptRequest>['id'];
+
+type OpenTask = { parentId: string; ended: boolean };
 
 // A Task that does not match what Cursor sends is reported, counted and dropped; every other message passes through.
-export const createCursorTaskTranslator = (
-  rejections: RejectionReporter,
-): CursorTaskTranslator => {
-  // The Task tool calls of this connection that are already Subagents.
-  const tasks = new Set<string>();
+export class CursorTaskSubagents {
+  // This connection's Task tool calls that are Subagents, until their parent's Turn ends.
+  private readonly tasks = new Map<string, OpenTask>();
+  // The parent Session of each prompt in flight, by request id.
+  private readonly prompts = new Map<PromptId, string>();
+  public constructor(private readonly rejections: RejectionReporter) {}
 
-  const translateTask = (message: AnyMessage): AnyMessage[] => {
+  public sent(message: AnyMessage): void {
+    const prompt = PromptRequest.safeParse(message);
+
+    if (prompt.success)
+      this.prompts.set(prompt.data.id, prompt.data.params.sessionId);
+  }
+
+  public received(message: AnyMessage): AnyMessage[] {
+    if (TaskSignature.safeParse(message).success) return this.task(message);
+
+    return this.status(message) ?? this.turnEnd(message) ?? [message];
+  }
+
+  private task(message: AnyMessage): AnyMessage[] {
     const parsed = TaskNotification.safeParse(message);
 
     if (!parsed.success) {
-      rejections.report('Rejected Cursor task tool call', parsed.error);
+      this.rejections.report('Rejected Cursor task tool call', parsed.error);
 
       return [];
     }
 
     const { sessionId, update } = parsed.data.params;
 
-    const started = tasks.has(update.toolCallId)
+    const started = this.tasks.has(update.toolCallId)
       ? []
       : [runningUpdate(update), ...taskMessage(sessionId, update)];
 
-    tasks.add(update.toolCallId);
+    this.tasks.set(update.toolCallId, { parentId: sessionId, ended: false });
 
-    return [...started, ...endUpdate(update.toolCallId, update.status)].map(
+    return [...started, ...this.end(update.toolCallId, update.status)].map(
       (translated) => notification(sessionId, translated),
     );
-  };
+  }
 
-  const translateStatus = (message: AnyMessage): AnyMessage[] | undefined => {
+  // undefined: the update is not for a known Task, so it passes through.
+  private status(message: AnyMessage): AnyMessage[] | undefined {
     const parsed = StatusNotification.safeParse(message);
 
-    if (!parsed.success || !tasks.has(parsed.data.params.update.toolCallId))
+    if (
+      !parsed.success ||
+      !this.tasks.has(parsed.data.params.update.toolCallId)
+    )
       return undefined;
     const { sessionId, update } = parsed.data.params;
 
-    return endUpdate(update.toolCallId, update.status).map((translated) =>
+    return this.end(update.toolCallId, update.status).map((translated) =>
       notification(sessionId, translated),
     );
-  };
+  }
 
-  return (message) => {
-    if (TaskSignature.safeParse(message).success) return translateTask(message);
+  private end(
+    toolCallId: string,
+    status: ToolStatus | null | undefined,
+  ): Update[] {
+    const task = this.tasks.get(toolCallId);
+    const state = status ? endings[status] : undefined;
 
-    return translateStatus(message) ?? [message];
-  };
-};
+    if (!task || task.ended || !state) return [];
+    task.ended = true;
+
+    return [{ sessionUpdate: 'subagent_update', sessionId: toolCallId, state }];
+  }
+
+  // Cursor sends no ending for a Task its Turn cancels, so the Turn's end ends the Tasks still open, before its response.
+  private turnEnd(message: AnyMessage): AnyMessage[] | undefined {
+    const response = PromptResponse.safeParse(message);
+
+    if (!response.success || 'method' in message) return undefined;
+    const parentId = this.prompts.get(response.data.id);
+
+    if (parentId === undefined) return undefined;
+    this.prompts.delete(response.data.id);
+
+    const stopReason = response.data.result?.stopReason ?? 'error';
+
+    return [...this.endTurn(parentId, stopReason), message];
+  }
+
+  private endTurn(parentId: string, stopReason: string): AnyMessage[] {
+    const ended: AnyMessage[] = [];
+
+    for (const [toolCallId, task] of this.tasks) {
+      if (task.parentId !== parentId) continue;
+      this.tasks.delete(toolCallId);
+
+      if (!task.ended)
+        ended.push(
+          notification(parentId, {
+            sessionUpdate: 'subagent_update',
+            sessionId: toolCallId,
+            state: { state: 'idle', stopReason },
+          }),
+        );
+    }
+
+    return ended;
+  }
+}

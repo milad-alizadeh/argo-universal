@@ -4,7 +4,7 @@ import type {
 } from '@agentclientprotocol/sdk/unstable';
 import { createRejectionCounter } from '@repo/machine-log';
 import { expect, it, vi } from 'vitest';
-import { createCursorTaskTranslator } from './cursor-task-subagents';
+import { CursorTaskSubagents } from './cursor-task-subagents';
 
 // What Cursor may send for a tool call, including the shapes the translator must reject.
 type Wire = {
@@ -73,16 +73,34 @@ const ended = (stopReason: string): AnyMessage =>
   });
 
 type Translator = {
-  translate: ReturnType<typeof createCursorTaskTranslator>;
+  translate: (message: AnyMessage) => AnyMessage[];
+  subagents: CursorTaskSubagents;
   rejected: () => number;
 };
 
 const translator = (): Translator => {
   const rejections = createRejectionCounter('cursor tasks');
-  const translate = createCursorTaskTranslator(rejections);
+  const subagents = new CursorTaskSubagents(rejections);
 
-  return { translate, rejected: (): number => rejections.count() };
+  return {
+    translate: (message): AnyMessage[] => subagents.received(message),
+    subagents,
+    rejected: (): number => rejections.count(),
+  };
 };
+
+const prompt: AnyMessage = {
+  jsonrpc: '2.0',
+  id: 7,
+  method: 'session/prompt',
+  params: { sessionId: 'parent', prompt: [] },
+};
+
+const promptEnded = (stopReason: string): AnyMessage => ({
+  jsonrpc: '2.0',
+  id: 7,
+  result: { stopReason },
+});
 
 it('turns a Task tool call into a running Subagent and its prompt into the task', () => {
   const { translate } = translator();
@@ -181,4 +199,37 @@ it('rejects, reports and counts a Task without a tool call id', () => {
     translate(notification({ ...started, toolCallId: undefined })),
   ).toEqual([]);
   expect(rejected()).toBe(1);
+});
+
+it('ends a Task its cancelled Turn leaves open, before the prompt response', () => {
+  const { translate, subagents } = translator();
+
+  subagents.sent(prompt);
+  translate(notification(started));
+  translate(status('in_progress'));
+
+  expect(translate(promptEnded('cancelled'))).toEqual([
+    ended('cancelled'),
+    promptEnded('cancelled'),
+  ]);
+});
+
+it('ends no Task twice when its Turn ends after it completed', () => {
+  const { translate, subagents } = translator();
+
+  subagents.sent(prompt);
+  translate(notification(started));
+  translate(status('completed'));
+
+  expect(translate(promptEnded('end_turn'))).toEqual([promptEnded('end_turn')]);
+  expect(translate(status('completed'))).toEqual([status('completed')]);
+});
+
+it('ends no Task twice when Cursor repeats its completion', () => {
+  const { translate } = translator();
+
+  translate(notification(started));
+  translate(status('completed'));
+
+  expect(translate(status('completed'))).toEqual([]);
 });
