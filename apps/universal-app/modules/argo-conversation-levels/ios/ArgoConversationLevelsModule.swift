@@ -63,6 +63,14 @@ public final class ArgoConversationLevelsModule: Module {
       _ = try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
     }
 
+    // Release full-duplex playAndRecord hardware when a Conversation ends so AVAudioSession and WebRTC do not keep audio DSP awake outside calls.
+    Function("deactivateAudioSession") {
+      let session = AVAudioSession.sharedInstance()
+      RTCAudioSession.sharedInstance().audioSessionDidDeactivate(session)
+      _ = try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+      _ = try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
     Function("benchmarkMode") { benchmarkMode }
 
     Function("benchmarkColdMount") {
