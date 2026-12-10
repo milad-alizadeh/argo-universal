@@ -55,8 +55,8 @@ const base64ToBytes = (base64: string): Uint8Array => {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
 
-  for (const [index, character] of [...binary].entries())
-    bytes[index] = character.charCodeAt(0);
+  for (let index = 0; index < binary.length; index += 1)
+    bytes[index] = binary.charCodeAt(index);
 
   return bytes;
 };

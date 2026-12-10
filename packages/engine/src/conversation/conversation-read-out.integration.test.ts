@@ -69,7 +69,7 @@ describe('the voice reading out an Agent result', () => {
     ]);
   });
 
-  it('does not draw a verbatim read-out beside the Agent row', async () => {
+  it('stores a verbatim read-out and keeps its partial off the Feed', async () => {
     const work = await callAnswering('what day', answer);
     const { call } = work.provider;
 
@@ -81,9 +81,12 @@ describe('the voice reading out an Agent result', () => {
       final: false,
     });
     call.voiceSays(answer, 'v-readout');
-    await rowsDrawn(work, 1);
+    await rowsDrawn(work, 2);
 
-    expect(await messageRows(work)).toEqual([`agent_message: ${answer}`]);
+    expect(await messageRows(work)).toEqual([
+      `agent_message: ${answer}`,
+      `voice_transcript: ${answer}`,
+    ]);
     expect(
       (await work.host.caller.conversation.status()).partials.filter(
         (partial) => partial.speaker === 'voice',

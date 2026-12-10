@@ -75,7 +75,7 @@ const echoesAnswer = (
 };
 
 // Drops a voice row that repeats an Agent answer. The voice may say it once; the Feed shows the Agent's row.
-export function withoutAnswerEcho(
+function withoutAnswerEcho(
   items: readonly FeedViewItem[],
 ): readonly FeedViewItem[] {
   const answers = answerTexts(items);

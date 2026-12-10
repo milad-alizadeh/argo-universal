@@ -45,7 +45,6 @@ import {
   readOutAfter,
   readOutFrom,
   readOutLogLine,
-  repeatsResult,
   storeTranscript,
   type HearingCall,
   type TranscriptEvent,
@@ -287,8 +286,7 @@ const conversationSetup = setup({
     storeTranscript: ({ context, event, system }): void => {
       const heard = transcriptOf(event);
 
-      if (heard && !repeatsResult(context.readOut, heard))
-        storeTranscript(system, hearing(context), heard);
+      if (heard) storeTranscript(system, hearing(context), heard);
     },
     trackPartials: assign(
       ({ context, event }): Partial<ConversationContext> => {

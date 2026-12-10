@@ -43,7 +43,7 @@ export const pcmAppendMessage = (message: string): string | undefined => {
   return message;
 };
 
-export const pcmMessageType = (message: string): string | undefined =>
+const pcmMessageType = (message: string): string | undefined =>
   typed(message)?.type;
 
 export const isPcmDelta = (message: string): boolean =>

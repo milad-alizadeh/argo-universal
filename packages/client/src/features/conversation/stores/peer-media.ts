@@ -5,10 +5,7 @@ const iceGatheringLimitMs = 3000;
 interface OfferPeer<Offer> {
   iceGatheringState: string;
   localDescription: { sdp?: string | null } | null;
-  createDataChannel: (
-    label: string,
-    options?: { ordered?: boolean },
-  ) => object;
+  createDataChannel: (label: string, options?: { ordered?: boolean }) => object;
   createOffer: () => Promise<Offer>;
   setLocalDescription: (offer: Offer) => Promise<void>;
   addEventListener: (
