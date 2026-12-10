@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { type ChangesItems, changesItems, diffsLoading } from './changes-items';
+import {
+  type ChangesItems,
+  changesItems,
+  changesItemsKeeper,
+  diffsLoading,
+} from './changes-items';
 import type { ChangedFile, FileDiffPages } from './changes-view-props';
 
 const loading = { pages: [], loading: true };
@@ -128,5 +133,43 @@ describe('places in the list', () => {
       'gap',
       'end',
     ]);
+  });
+
+  it('keep an already-shown file in place when it opens while its diff loads', () => {
+    const files = paths.map(file);
+    const keep = changesItemsKeeper();
+
+    const collapsed = keep(files, {
+      folded: new Set(paths),
+      viewed: new Set(),
+      diffs: {},
+      lines: new Set(),
+    });
+
+    const expanded = keep(files, {
+      folded: new Set(['/b', '/c']),
+      viewed: new Set(),
+      diffs: { '/a': loading },
+      lines: new Set(),
+    });
+
+    expect(keysOf(expanded)).toEqual(keysOf(collapsed));
+  });
+
+  it('still wait for the first diff page before an unseen open file enters', () => {
+    const keep = changesItemsKeeper();
+
+    const { items } = keep([file('/a'), file('/b')], {
+      folded: new Set(),
+      viewed: new Set(),
+      diffs: { '/a': loading, '/b': settled },
+      lines: new Set(),
+    });
+
+    expect(
+      items
+        .filter((item) => item.kind === 'header')
+        .map((item) => item.file.path),
+    ).toEqual(['/b']);
   });
 });
