@@ -72,6 +72,14 @@ class LevelCoreTest {
   }
 
   @Test
+  fun routesToSpeakerOnlyWithoutExternalHeadset() {
+    assertEquals(true, LevelCore.shouldRouteToSpeaker(setOf(1, 2)))
+    assertEquals(false, LevelCore.shouldRouteToSpeaker(setOf(2, 3)))
+    assertEquals(false, LevelCore.shouldRouteToSpeaker(setOf(2, 7)))
+    assertEquals(false, LevelCore.shouldRouteToSpeaker(setOf(2, 26)))
+  }
+
+  @Test
   fun aLevelThatIsNotFiniteReadsAsSilence() {
     val stats = listOf(audio("media-source", Double.NaN), audio("inbound-rtp", Double.POSITIVE_INFINITY))
 

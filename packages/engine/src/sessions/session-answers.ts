@@ -16,7 +16,10 @@ import {
 import { requireWritableSession, sendSessionCommand } from './session-command';
 import type { SessionActorRef } from './session-machine';
 import type { HandlerSources } from './session-sources';
-import { spokenElicitationContent } from './spoken-elicitation';
+import {
+  spokenChoiceContent,
+  spokenElicitationContent,
+} from './spoken-elicitation';
 
 type AnswerSources = HandlerSources<'readSession', 'admit' | 'session'>;
 
@@ -84,7 +87,8 @@ export const answerSessionPermissionBySpeech = (
   return request ? answerWaiting(sources, request, answer) : 'settled';
 };
 
-type SpokenElicitationAnswer = 'allow' | 'reject';
+// A spoken allow or reject, or the title of the option the person picked by name.
+export type SpokenElicitationAnswer = 'allow' | 'reject' | { choose: string };
 
 export type SpokenElicitationOutcome = SpokenPermissionOutcome | 'needs-screen';
 
@@ -112,7 +116,12 @@ const acceptElicitation = (
   answer: SpokenElicitation,
   request: NonNullable<ReturnType<typeof waitingElicitation>>,
 ): SpokenElicitationOutcome => {
-  const content = spokenElicitationContent(request.requestedSchema);
+  const { kind } = answer;
+
+  const content =
+    typeof kind === 'object'
+      ? spokenChoiceContent(request.requestedSchema, kind.choose)
+      : spokenElicitationContent(request.requestedSchema);
 
   if (!content) return 'needs-screen';
 
@@ -126,7 +135,7 @@ const acceptElicitation = (
   return 'answered';
 };
 
-// A spoken allow or reject for an Elicitation, through the click's procedure, while it is the one waiting.
+// A spoken allow, reject or picked option for an Elicitation, through the click's procedure, while it is the one waiting.
 export const answerSessionElicitationBySpeech = (
   sources: AnswerSources,
   answer: SpokenElicitation,

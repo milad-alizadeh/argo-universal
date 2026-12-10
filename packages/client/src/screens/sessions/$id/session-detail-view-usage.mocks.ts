@@ -58,7 +58,7 @@ export const usageLimitsSession = {
 };
 
 // The same limits under a known Agent account.
-export const usageAccountSession = {
+export const usageAccountSession: typeof usageLimitsSession = {
   ...usageLimitsSession,
   composer: {
     ...usageLimitsSession.composer,

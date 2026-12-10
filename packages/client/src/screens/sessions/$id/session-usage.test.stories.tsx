@@ -1,8 +1,9 @@
 import type { ContextUsage } from '@repo/contracts';
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
-import { expect, fn, within, waitFor } from 'storybook/test';
+import { expect, fn, screen, within, waitFor } from 'storybook/test';
 import { composerStatus } from '#features/sessions';
 import { SessionDetailView } from './session-detail-view';
 import {
@@ -162,10 +163,16 @@ const usageLabel = 'Usage';
 function withManage(
   session: typeof usageAccountSession,
   onManage: () => void,
+  onSignInWithAnotherAccount?: () => void,
 ): typeof usageAccountSession {
   const { status } = session.composer;
   const usage = status?.usage;
-  const account = usage?.account && { ...usage.account, onManage };
+
+  const account = usage?.account && {
+    ...usage.account,
+    onManage,
+    ...(onSignInWithAnotherAccount && { onSignInWithAnotherAccount }),
+  };
 
   return {
     ...session,
@@ -202,7 +209,27 @@ export const UsageLimitsDesktop: Story = {
 
 const manage = fn();
 
-// The account and its plan sit under the heading, and Manage closes the detail before it leaves.
+const signInWithAnotherAccount = fn();
+
+type Play = Parameters<NonNullable<Story['play']>>[0];
+
+const openManage = async ({
+  canvas,
+  userEvent,
+}: Pick<Play, 'canvas' | 'userEvent'>): Promise<ReturnType<typeof within>> => {
+  await userEvent.click(canvas.getByRole('button', { name: usageLabel }));
+  const panel = within(await within(document.body).findByRole('dialog'));
+  await waitFor(() => expect(panel.getByText('you@work.com')).toBeVisible());
+  await settleOverlays();
+  await userEvent.click(panel.getByRole('button', { name: 'Manage' }));
+  const menu = within(await screen.findByRole('menu'));
+
+  await settleOverlays(menu.getByRole('menuitem', { name: 'Account' }));
+
+  return menu;
+};
+
+// The account and its plan sit under the heading, and Account closes the detail before it leaves.
 export const UsageAccountIsNamedAndManaged: Story = {
   render: () => (
     <SessionDetailView
@@ -212,12 +239,35 @@ export const UsageAccountIsNamedAndManaged: Story = {
   ),
   play: async ({ canvas, userEvent }) => {
     await settleLayout(layoutWidths.wide);
-    await userEvent.click(canvas.getByRole('button', { name: usageLabel }));
-    const panel = within(await within(document.body).findByRole('dialog'));
-    await waitFor(() => expect(panel.getByText('you@work.com')).toBeVisible());
-    await expect(panel.getByText('Claude Max')).toBeVisible();
-    await userEvent.click(panel.getByRole('button', { name: 'Manage ›' }));
+    const menu = await openManage({ canvas, userEvent });
+    await expect(menu.getByRole('menuitem', { name: 'Account' })).toBeVisible();
+    await expect(
+      menu.queryByRole('menuitem', { name: 'Sign in with another account' }),
+    ).toBeNull();
+    await userEvent.click(menu.getByRole('menuitem', { name: 'Account' }));
     await waitFor(() => expect(manage).toHaveBeenCalled());
+  },
+};
+
+// Signing in with another account closes the detail, then leaves for the account page once it has switched.
+export const UsageManageSignsInWithAnotherAccount: Story = {
+  render: () => (
+    <SessionDetailView
+      state="open"
+      {...withManage(usageAccountSession, manage, signInWithAnotherAccount)}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await settleLayout(layoutWidths.wide);
+    const menu = await openManage({ canvas, userEvent });
+
+    const signIn = menu.getByRole('menuitem', {
+      name: 'Sign in with another account',
+    });
+
+    await settleOverlays(signIn);
+    await userEvent.click(signIn);
+    await waitFor(() => expect(signInWithAnotherAccount).toHaveBeenCalled());
   },
 };
 

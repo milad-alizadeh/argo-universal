@@ -7,6 +7,10 @@ import type { Database } from '@repo/db';
 import { shellEnvironment } from '@repo/process/login-environment';
 import { TRPCError } from '@trpc/server';
 import { readProjectPath } from '../../projects';
+import {
+  accountHomeEnvironment,
+  beginAnotherAccount,
+} from '../account/account-home';
 import type { AcpResources } from '../acp';
 import type { AgentLaunch, DeferredAgentLaunch } from '../agent-launch';
 import { definedEnvironment } from '../launch/agent-environment';
@@ -44,6 +48,8 @@ export type InstalledAgents = {
     agent: InstalledAgent,
     signal: AbortSignal,
   ) => Promise<AgentLaunch>;
+  // Points new processes at a fresh account directory. A Session already running is left as it is.
+  prepareAnotherAccount: (id: string) => Promise<void>;
 };
 
 export type InstalledAgentsInput = {
@@ -67,6 +73,7 @@ export const createInstalledAgents = (
   launch: (agent, projectId, options) =>
     launchInstalledAgent(input, { agent, projectId, ...options }),
   accountLaunch: (agent, signal) => launchForAccount(input, agent, signal),
+  prepareAnotherAccount: (id) => prepareAnotherAccount(input, id),
 });
 
 const launchForAccount = async (
@@ -142,7 +149,26 @@ const resolveLaunch = async (
     entry,
   );
 
-  return { ...agentLaunch(command, subject), cwd };
+  const launch = agentLaunch(command, subject);
+
+  return {
+    ...launch,
+    cwd,
+    env: {
+      ...launch.env,
+      ...accountHomeEnvironment(input.home, subject.agent.id),
+    },
+  };
+};
+
+const prepareAnotherAccount = async (
+  input: InstalledAgentsInput,
+  id: string,
+): Promise<void> => {
+  if (!readAgentServer(input.database, id))
+    throw notInstalledError(`Agent "${id}" is not installed.`);
+
+  await beginAnotherAccount(input.home, id);
 };
 
 // The Project's main Checkout is the Agent's folder and the source of its login-shell env (ADR-0004).
@@ -180,7 +206,7 @@ const installationPorts = (
   },
 });
 
-// The row's env goes last, over the Registry distribution's and the vendor module's.
+// The row's env goes over the Registry distribution's and the vendor module's.
 const agentLaunch = (
   command: RegistryCommand,
   { agent, projectId }: LaunchSubject,

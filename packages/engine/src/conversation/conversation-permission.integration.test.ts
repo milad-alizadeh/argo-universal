@@ -20,7 +20,7 @@ const deployRequest = {
   target: 'npm run deploy',
 };
 
-const asked = 'How long will that take?';
+const asked = 'Yes, and how long will that take?';
 
 const spokenPermissions = (work: ConversationWork) => (): FakeVoiceMessage[] =>
   work.provider.call.sent.filter(

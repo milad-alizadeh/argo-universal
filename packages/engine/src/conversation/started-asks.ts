@@ -1,4 +1,6 @@
 import { relayWords } from './relay-words';
+import { mentionsAnswer } from './spoken-answer';
+import { mentionsChoice } from './spoken-choice';
 
 // One Input request of a Session the Conversation's Session started.
 export type StartedAsk = {
@@ -8,6 +10,8 @@ export type StartedAsk = {
   request: 'permission' | 'elicitation';
   what: string;
   accepts: boolean;
+  // The option titles a spoken pick may choose; empty unless the request is a question with options.
+  choices: string[];
 };
 
 export type AskSpeech = { text: string; opens: boolean };
@@ -76,9 +80,12 @@ export class StartedAsks {
     return next ? this.claim(next) : null;
   }
 
-  public covering(answer: string): string {
-    return this.open
-      ? `${relayWords.startedStillWaiting(this.open.what)} ${answer}`
+  // The answer to a request for work, led by the open request only when the person's words held an answer or named an option.
+  public covering(answer: string, said: string): string {
+    const { open } = this;
+
+    return open && (mentionsAnswer(said) || mentionsChoice(said, open.choices))
+      ? `${relayWords.startedStillWaiting(open.what)} ${answer}`
       : answer;
   }
 

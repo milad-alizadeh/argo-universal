@@ -1,6 +1,10 @@
 import type { ElicitationSchema } from '@repo/contracts';
 import { expect, it } from 'vitest';
-import { spokenElicitationContent } from './spoken-elicitation';
+import {
+  spokenChoiceContent,
+  spokenChoiceField,
+  spokenElicitationContent,
+} from './spoken-elicitation';
 
 const form = (
   properties: ElicitationSchema['properties'],
@@ -71,6 +75,60 @@ it('returns nothing when any required field has no default', () => {
         },
         ['room', 'note'],
       ),
+    ),
+  ).toBeNull();
+});
+
+const ownNavigator = 'Own navigator';
+
+const question = form({
+  question_0: {
+    type: 'string',
+    oneOf: [
+      { const: 'measure', title: 'Measure first (Recommended)' },
+      { const: 'own', title: ownNavigator },
+    ],
+  },
+  question_0_custom: { type: 'string', title: 'Other' },
+});
+
+it('reads the one choice of a question with options', () => {
+  expect(
+    spokenChoiceField(question)?.choices.map(({ title }) => title),
+  ).toEqual(['Measure first (Recommended)', ownNavigator]);
+});
+
+it('sends the picked option the way Submit does', () => {
+  expect(spokenChoiceContent(question, ownNavigator)).toEqual({
+    question_0: 'own',
+  });
+});
+
+it('picks nothing for a title no option has', () => {
+  expect(spokenChoiceContent(question, 'Rebuild it')).toBeNull();
+});
+
+it('has no spoken choice when another field is required without a default', () => {
+  expect(
+    spokenChoiceField(
+      form(
+        {
+          room: { type: 'string', enum: ['kitchen', 'hall'] },
+          note: { type: 'string' },
+        },
+        ['room', 'note'],
+      ),
+    ),
+  ).toBeNull();
+});
+
+it('has no spoken choice when the form asks two questions', () => {
+  expect(
+    spokenChoiceField(
+      form({
+        room: { type: 'string', enum: ['kitchen', 'hall'] },
+        light: { type: 'string', enum: ['on', 'off'] },
+      }),
     ),
   ).toBeNull();
 });
