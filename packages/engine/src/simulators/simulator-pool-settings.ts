@@ -1,4 +1,4 @@
-import type { PoolLimits, SweepLimits } from './simulator-pool-plan';
+import type { Crowded, PoolLimits, SweepLimits } from './simulator-pool-plan';
 
 // The share of memory that is free when nothing can be read.
 export const allFree = 100;
@@ -30,11 +30,18 @@ const hour = 60 * minute;
 
 const sweepEvery = 300_000;
 
+/*
+ * Simulators in use at once on one Mac, booted or leased, whoever booted them. Three on the Mac mini this Server was measured
+ * on, an M4 Pro with 12 cores and 48 GB: a booted device costs about a core while it starts and some 4 GB, so three leave the
+ * Mac enough for the Agents and builds beside them. It is one number here so a Settings option can replace it later.
+ */
+const maxSimulatorsInUse = 3;
+
 export const defaultPoolSettings: PoolSettings = {
   spares: 1,
   spareState: 'shutdown',
   keep: 2,
-  maxLeased: 2,
+  maxLeased: maxSimulatorsInUse,
   leaseWaitMs: 2 * minute,
   loadLimit: 30,
   minFreeMemoryPercent: 25,
@@ -45,6 +52,15 @@ export const defaultPoolSettings: PoolSettings = {
   sweepMs: sweepEvery,
 };
 
-// Why a lease was refused: the Mac was at the cap of Simulators in use for as long as the lease waited.
-export const fullMessage = (inUse: number, cap: number): string =>
-  `This Mac already has ${inUse} of ${cap} Simulators in use, booted or leased, and none ended in time. Try again when a Session or Run that uses one ends.`;
+/*
+ * Why a lease was refused: the Mac was at its cap of Simulators in use for as long as the lease waited. The count can pass the
+ * cap, since a Server with nothing in use leases anyway, so it is not read as `N of N`. Any booted outside Argo are named,
+ * since Argo never shuts one down itself and only a person can make room by doing so.
+ */
+export const fullMessage = ({ held, outside }: Crowded, cap: number): string =>
+  [
+    `This Mac has ${held} Simulators in use, booted or leased, and allows ${cap}; none ended in time.`,
+    outside.length > 0
+      ? `These were booted outside Argo: ${outside.join(', ')}. Only a person shuts one down, so ask them to; otherwise wait for a Session or Run that uses one to end.`
+      : 'Try again when a Session or Run that uses one ends.',
+  ].join(' ');

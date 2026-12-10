@@ -102,8 +102,45 @@ export const bootedCount = (listed: readonly PoolDevice[]): number =>
   listed.filter(({ booted }) => booted).length;
 
 /*
- * Whether a lease must wait for the cap, and how many are in use when it must. A device the Checkout holds or one already booted
- * adds no booted Simulator, so only the leases count; one that has to boot is held back by every booted Simulator on the Mac.
+ * What this Server has in use on the Mac: its leases of listed devices, and its own booted devices, a booted spare among them.
+ * Nothing in use is what reserves a Server its first lease, so a booted spare never buys that reservation.
+ */
+function inUseHere(record: PoolRecord, listed: readonly PoolDevice[]): number {
+  const owned = new Set(record.devices.map(({ udid }) => udid));
+
+  const booted = listed.filter(
+    ({ udid, booted: on }) => on && owned.has(udid),
+  ).length;
+
+  return Math.max(leasedCount(record, listed), booted);
+}
+
+/*
+ * The names of the booted Simulators the pool does not own: a person's own device, and one another tool such as arena-mobile's
+ * Native Lane booted. Argo counts them and reports them, and never shuts one down or deletes it (ADR-0074).
+ */
+export function outsideBooted(
+  record: PoolRecord,
+  listed: readonly PoolDevice[],
+): string[] {
+  const owned = new Set(record.devices.map(({ udid }) => udid));
+
+  return listed.flatMap(({ udid, booted, name }) =>
+    booted && !owned.has(udid) ? [name] : [],
+  );
+}
+
+// Why a lease must wait: how many Simulators are in use, and the names of those booted outside the pool.
+export interface Crowded {
+  held: number;
+  outside: string[];
+}
+
+/*
+ * Whether a lease must wait for the cap, and what is in use when it must. A device the Checkout holds or one already booted adds
+ * no booted Simulator, so only the leases count; one that has to boot is held back by every booted Simulator on the Mac. A
+ * Server with nothing of its own in use is never held back, so Simulators booted outside Argo can crowd its leases but never
+ * starve them of the first one.
  */
 export function crowding({
   record,
@@ -115,17 +152,21 @@ export function crowding({
   listed: readonly PoolDevice[];
   pick: DevicePick;
   cap: number;
-}): number | undefined {
+}): Crowded | undefined {
   if (pick.kind === 'held') return void 0;
 
   const booting =
     pick.kind === 'create' ||
     !listed.some(({ udid, booted }) => udid === pick.udid && booted);
 
+  if (inUseHere(record, listed) === 0) return void 0;
+
   const leased = leasedCount(record, listed);
   const count = booting ? Math.max(leased, bootedCount(listed)) : leased;
 
-  return count >= cap ? count : void 0;
+  return count >= cap
+    ? { held: count, outside: outsideBooted(record, listed) }
+    : void 0;
 }
 
 // Records the Checkout's lease of a device as used now: a lease it already holds is refreshed, else one is added.

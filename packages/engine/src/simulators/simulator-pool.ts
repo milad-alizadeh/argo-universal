@@ -1,10 +1,11 @@
 import type { RunCheckout } from '../runs';
 import { BootGate } from './boot-gate';
-import { LeaseWaiters } from './lease-waiters';
+import { type LeaseAttempt, LeaseWaiters, untilLent } from './lease-waiters';
 import { clearEnded } from './pool-clear';
 import { type PoolServers, shutDownLeft } from './pool-servers';
 import { PoolSpares } from './pool-spares';
 import {
+  type Crowded,
   freeDevices,
   holderKey,
   isWarm,
@@ -21,7 +22,6 @@ import {
 import {
   type MachineLoad,
   defaultPoolSettings,
-  fullMessage,
   type PoolSettings,
 } from './simulator-pool-settings';
 import type { DevicePool } from './simulator-ports';
@@ -63,9 +63,6 @@ export type InUse = (checkout: RunCheckout) => boolean;
 
 const noOneBusy: InUse = () => false;
 
-// A lease waiting for a device looks again this often, since a Simulator elsewhere may have been shut down.
-const recheckMs = 5000;
-
 /*
  * The Simulator Pool (ADR-0074): devices the Engine made, each lent to at most one Checkout, cleared and returned when the lease
  * ends, with a shut-down spare and nothing beyond a cap. Every change runs one at a time, since the Engine is the only process
@@ -101,31 +98,15 @@ export class SimulatorPool implements DevicePool {
     this.asking += 1;
 
     try {
-      return await this.untilLent(checkout);
+      return await untilLent({
+        attempt: () => this.exclusive(() => this.tryLease(checkout)),
+        refuseWhenClosing: () => this.refuseWhenClosing(),
+        waiters: this.waiters,
+        settings: this.settings,
+      });
     } finally {
       this.asking -= 1;
       this.settle();
-    }
-  }
-
-  private async untilLent(checkout: RunCheckout): Promise<string> {
-    const giveUp = Date.now() + this.settings.leaseWaitMs;
-
-    for (;;) {
-      this.refuseWhenClosing();
-
-      const attempt = await this.exclusive(() => this.tryLease(checkout));
-
-      if ('udid' in attempt) return attempt.udid;
-
-      this.refuseWhenClosing();
-
-      const left = giveUp - Date.now();
-
-      if (left <= 0)
-        throw new Error(fullMessage(attempt.held, this.settings.maxLeased));
-
-      await this.waiters.wait(Math.min(left, recheckMs));
     }
   }
 
@@ -133,10 +114,8 @@ export class SimulatorPool implements DevicePool {
     if (this.closing) throw new Error('This Server is closing.');
   }
 
-  // One go at leasing: the device, booted, or how many are leased when that is the cap.
-  private async tryLease(
-    checkout: RunCheckout,
-  ): Promise<{ udid: string } | { held: number }> {
+  // One go at leasing: the device, booted, or what is in use when the Mac is at the cap.
+  private async tryLease(checkout: RunCheckout): Promise<LeaseAttempt> {
     const record = await this.read();
     const lent = await this.lend(record, checkout);
 
@@ -262,7 +241,7 @@ export class SimulatorPool implements DevicePool {
   private async lend(
     record: PoolRecord,
     checkout: RunCheckout,
-  ): Promise<{ udid: string; cold: boolean } | { held: number }> {
+  ): Promise<{ udid: string; cold: boolean } | Crowded> {
     const template = await this.input.host.template();
 
     if (!template)
@@ -278,7 +257,7 @@ export class SimulatorPool implements DevicePool {
       cap: this.settings.maxLeased,
     });
 
-    if (crowded !== undefined) return { held: crowded };
+    if (crowded !== undefined) return crowded;
 
     const udid =
       pick.kind === 'create' ? await this.create(record, template) : pick.udid;

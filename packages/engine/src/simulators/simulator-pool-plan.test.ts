@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  crowding,
   nextPoolName,
+  outsideBooted,
   pickDevice,
   planPool,
   planSweep,
@@ -99,6 +101,91 @@ describe('pickDevice', () => {
     expect(
       pickDevice(record, [device('B')], { checkout: mine, template }),
     ).toEqual({ kind: 'claim', udid: 'B' });
+  });
+});
+
+const lane = (udid: string): PoolDevice =>
+  device(udid, { booted: true, name: `${udid} · spare` });
+
+describe('crowding', () => {
+  const full = { cap: 2 };
+
+  it('lets a Server holding no device through, however many others booted', () => {
+    const record = recordOf(['A']);
+    const listed = [device('A'), lane('LANE1'), lane('LANE2'), lane('LANE3')];
+
+    expect(
+      crowding({
+        record,
+        listed,
+        pick: { kind: 'claim', udid: 'A' },
+        ...full,
+      }),
+    ).toBeUndefined();
+  });
+
+  it('holds a lease back, naming what is booted outside, once this Server leases one at a full Mac', () => {
+    const record = recordOf(['A', 'B'], [lease('A', mine)]);
+
+    const listed = [
+      device('A', { booted: true }),
+      device('B'),
+      lane('LANE1'),
+      lane('LANE2'),
+    ];
+
+    expect(
+      crowding({
+        record,
+        listed,
+        pick: { kind: 'claim', udid: 'B' },
+        ...full,
+      }),
+    ).toEqual({ held: 3, outside: ['LANE1 · spare', 'LANE2 · spare'] });
+  });
+
+  it('holds a lease back when a booted device of this pool fills the Mac without a lease', () => {
+    const record = recordOf(['A', 'B']);
+
+    const listed = [
+      device('A', { booted: true }),
+      device('B', { booted: true }),
+      lane('LANE1'),
+    ];
+
+    // Two of this pool's own are booted as spares, so this Server has as much in use as the cap allows.
+    expect(
+      crowding({ record, listed, pick: { kind: 'create' }, ...full }),
+    ).toEqual({ held: 3, outside: ['LANE1 · spare'] });
+  });
+
+  it('never holds back the device a Checkout already holds', () => {
+    const record = recordOf(['A'], [lease('A', mine)]);
+
+    const listed = [
+      device('A', { booted: true }),
+      lane('LANE1'),
+      lane('LANE2'),
+    ];
+
+    expect(
+      crowding({ record, listed, pick: { kind: 'held', udid: 'A' }, ...full }),
+    ).toBeUndefined();
+  });
+});
+
+describe('outsideBooted', () => {
+  it('names only the booted devices the pool does not own', () => {
+    const record = recordOf(['A', 'B'], [lease('A', mine)]);
+
+    const listed = [
+      device('A', { booted: true }),
+      device('B', { booted: true }),
+      device('LANE', { booted: true, name: 'Silverstone' }),
+      device('OFF', { name: 'Monza' }),
+    ];
+
+    expect(outsideBooted(record, listed)).toEqual(['Silverstone']);
   });
 });
 

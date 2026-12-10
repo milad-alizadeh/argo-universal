@@ -29,6 +29,9 @@ export interface DeviceRow {
   divided: boolean;
 }
 
+// What a device booted by a person or another tool reads as: its own name, and the one fact Argo knows about it.
+const outsideDetail = 'Booted outside Argo';
+
 const joined = (parts: (string | undefined)[]): string =>
   parts.filter((part): part is string => Boolean(part)).join(' · ');
 
@@ -58,6 +61,9 @@ function textOf(device: SimulatorDevice): Pick<DeviceRow, 'title' | 'detail'> {
 
   if (use?.kind === 'leased') return heldText(device, use);
 
+  if (use?.kind === 'outside')
+    return { title: deviceTitle(device), detail: outsideDetail };
+
   if (use?.kind === 'spare')
     return {
       title: device.name,
@@ -76,6 +82,29 @@ const markOf = ({ use }: SimulatorDevice): DeviceMark => {
 
   return use.current ? 'current' : 'other';
 };
+
+// What a person can shut down to make room for a lease: one row per Simulator booted outside Argo.
+export interface OutsideShutdown {
+  udid: string;
+  label: string;
+  // Argo cannot tell whether another tool's device is busy, so the row reads as the destructive action it is.
+  tone: 'danger';
+}
+
+/*
+ * The Simulators booted outside Argo, as the actions that shut them down (ADR-0074). Argo counts them against the Mac's cap and
+ * never shuts one down itself, so this is how a person makes room.
+ */
+export const outsideShutdowns = ({
+  devices,
+}: Pick<SimulatorStatus, 'devices'>): OutsideShutdown[] =>
+  devices
+    .filter(({ use }) => use?.kind === 'outside')
+    .map(({ udid, name }) => ({
+      udid,
+      label: `Shut down ${name}`,
+      tone: 'danger' as const,
+    }));
 
 // The groups, top to bottom.
 const groups = { current: 0, other: 1, spare: 2, person: 3 } as const;

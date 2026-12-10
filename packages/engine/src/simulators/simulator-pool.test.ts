@@ -447,7 +447,9 @@ it('refuses a lease still held up past the wait, saying why', async () => {
 
   await pool.lease(first);
 
-  await expect(pool.lease(second)).rejects.toThrow(/1 of 1 Simulators in use/u);
+  await expect(pool.lease(second)).rejects.toThrow(
+    /has 1 Simulators in use, booted or leased, and allows 1/u,
+  );
   expect(await pool.lease(first)).toBe('NEW1');
 });
 
@@ -467,8 +469,14 @@ it('gives back a lease whose device would not boot', async () => {
 const bootedUdids = (mac: FakeMac): string[] =>
   mac.devices.filter(({ booted }) => booted).map(({ udid }) => udid);
 
-it('counts every booted Simulator on the Mac against the cap, whoever booted it', async () => {
-  const mac = fakeMac([person, { ...person, udid: 'OTHER', name: 'Lane' }]);
+const lane = (udid: string, name: string): PoolDevice => ({
+  ...person,
+  udid,
+  name,
+});
+
+it('counts every booted Simulator on the Mac against the cap once it holds one, whoever booted it', async () => {
+  const mac = fakeMac([lane('LANE1', 'Silverstone'), lane('LANE2', 'Baku')]);
 
   const pool = new SimulatorPool({
     host: mac.host,
@@ -476,8 +484,48 @@ it('counts every booted Simulator on the Mac against the cap, whoever booted it'
     settings: { maxLeased: 2, leaseWaitMs: 20, spares: 0, keep: 0 },
   });
 
-  await expect(pool.lease(first)).rejects.toThrow(/2 of 2 Simulators in use/u);
-  expect(mac.calls).toEqual([]);
+  // Nothing of this Server's is in use, so the first lease goes ahead beside the two booted outside it.
+  expect(await pool.lease(first)).toBe('NEW1');
+
+  await expect(pool.lease(second)).rejects.toThrow(
+    /has 3 Simulators in use, booted or leased, and allows 2/u,
+  );
+  expect(mac.calls).toEqual([createFirst, bootFirst]);
+});
+
+it('names the Simulators booted outside Argo in the refusal', async () => {
+  const mac = fakeMac([lane('LANE1', 'Silverstone'), lane('LANE2', 'Baku')]);
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    settings: { maxLeased: 2, leaseWaitMs: 20, spares: 0, keep: 0 },
+  });
+
+  await pool.lease(first);
+
+  await expect(pool.lease(second)).rejects.toThrow(
+    /booted outside Argo: Silverstone, Baku/u,
+  );
+});
+
+it('allows three Simulators in use on this Mac by default, and holds the fourth back', async () => {
+  const mac = fakeMac([lane('LANE1', 'Silverstone')]);
+  const third = { projectId: 'p', checkoutPath: '/third' };
+
+  const pool = new SimulatorPool({
+    host: mac.host,
+    registry: mac.registry,
+    settings: { leaseWaitMs: 20, spares: 0, keep: 0 },
+  });
+
+  // One booted outside Argo and two leases: three in use, which the default cap allows.
+  expect(await pool.lease(first)).toBe('NEW1');
+  expect(await pool.lease(second)).toBe('NEW2');
+
+  await expect(pool.lease(third)).rejects.toThrow(
+    /has 3 Simulators in use, booted or leased, and allows 3/u,
+  );
 });
 
 it('leases while the Mac is under the cap with a Simulator of someone else booted', async () => {
@@ -684,7 +732,10 @@ it('refuses a lease still waiting for a slot once the Server is closing', async 
     settings: { maxLeased: 2, spares: 0, keep: 0 },
   });
 
-  const lease = pool.lease(first);
+  // The first lease goes ahead; the second waits, since this Server now has a device in use at the cap.
+  await pool.lease(first);
+
+  const lease = pool.lease(second);
 
   await pool.close();
 

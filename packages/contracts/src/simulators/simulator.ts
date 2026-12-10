@@ -9,7 +9,7 @@ export const SimulatorFamily = z.enum(['iphone', 'ipad']);
 
 export type SimulatorFamily = z.infer<typeof SimulatorFamily>;
 
-// Who a Simulator Pool device is for (ADR-0074): a Checkout's lease, or a spare nobody holds. A device the person made has none.
+// Who a Simulator is for (ADR-0074): a Checkout's lease, a spare nobody holds, or booted by something that is not Argo.
 export const SimulatorDeviceUse = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('leased'),
@@ -21,6 +21,8 @@ export const SimulatorDeviceUse = z.discriminatedUnion('kind', [
     current: z.boolean(),
   }),
   z.strictObject({ kind: z.literal('spare') }),
+  // Booted on the Server Device by a person or another tool: it counts against the Mac's cap, and only a person shuts it down.
+  z.strictObject({ kind: z.literal('outside') }),
 ]);
 
 export type SimulatorDeviceUse = z.infer<typeof SimulatorDeviceUse>;
