@@ -11,7 +11,7 @@ const listOperationId = 'session.list';
 
 const projectBranchesId = 'project.listBranches';
 
-it('defaults a Session list to its caller Project and reads another Project when named', async () => {
+it('lists Sessions across all Projects by default and filters when projectId is named', async () => {
   const fixture = await sessionAccessHost();
   const otherId = await addOtherProject(fixture.host);
   const caller = await openAccessSession(fixture, 'Caller');
@@ -27,15 +27,6 @@ it('defaults a Session list to its caller Project and reads another Project when
     sessions: expect.arrayContaining([
       expect.objectContaining({ sessionId: caller.sessionId }),
       expect.objectContaining({ sessionId: sibling.sessionId }),
-    ]),
-  });
-  expect(
-    await runOperation(caller.caller.operations, {
-      id: listOperationId,
-      params: {},
-    }),
-  ).not.toMatchObject({
-    sessions: expect.arrayContaining([
       expect.objectContaining({ sessionId: foreign.sessionId }),
     ]),
   });

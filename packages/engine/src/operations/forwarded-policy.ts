@@ -35,10 +35,7 @@ export function requireForwarded({ id, params }: ForwardedOperation): void {
       message: 'The starter Checkout requires Sessions on one Server',
     });
 
-  if (
-    (id === 'session.list' || id === newSession) &&
-    (!('projectId' in input) || !input.projectId)
-  )
+  if (id === newSession && (!('projectId' in input) || !input.projectId))
     throw new TRPCError({
       code: 'BAD_REQUEST',
       message: 'Pass the destination Server’s projectId',

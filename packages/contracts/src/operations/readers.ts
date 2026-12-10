@@ -12,7 +12,11 @@ import {
 } from '../sessions/changes';
 import { SessionFeedInput, SessionFeedOutput } from '../sessions/feed';
 import { SessionGetInput, SessionGetOutput } from '../sessions/get';
-import { SessionListInput, SessionListOutput } from '../sessions/list';
+import {
+  SessionListInput,
+  SessionListOutput,
+  SessionListView,
+} from '../sessions/list';
 import { SessionShellsInput, SessionShellsOutput } from '../sessions/shells';
 import {
   SessionSubagentsInput,
@@ -75,8 +79,11 @@ export const readerOperations = {
     label: 'List Sessions',
     icon: 'sessions',
     description:
-      'List Sessions in a Project, ordered by most recent activity, with filters and paging.',
-    params: SessionListInput.extend({ server: ServerTarget }),
+      'List non-archived Sessions across all Projects on this Server, ordered by most recent activity, with compact items by default. Pass projectId to filter, archived true or all for archived Sessions, view full for full details, or server for a paired Server.',
+    params: SessionListInput.extend({
+      view: SessionListView.optional(),
+      server: ServerTarget,
+    }),
     result: SessionListOutput,
     tier: 'read',
     policy: 'allow',

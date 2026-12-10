@@ -263,7 +263,7 @@ function matchesListScope(
 const filters: readonly Filter[] = [
   matchesListScope,
   (session, { archived }): boolean =>
-    archived === undefined || (session.archivedAt !== null) === archived,
+    archived === 'all' || (session.archivedAt !== null) === (archived ?? false),
   (session, { query }): boolean =>
     query === undefined ||
     session.title.toLocaleLowerCase().includes(query.toLocaleLowerCase()),

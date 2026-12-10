@@ -5,8 +5,8 @@ import {
   sessionsStatusChoices,
 } from '../stores/sessions-view';
 
-// The `archived` filter of a status: whether its Sessions are archived, or undefined for both.
-const statusArchived = (status: SessionsStatus): boolean | undefined =>
+// The `archived` filter of a status: whether its Sessions are archived, or `'all'` for both.
+const statusArchived = (status: SessionsStatus): SessionListInput['archived'] =>
   sessionsStatusChoices.find((choice) => choice.value === status)?.archived;
 
 // Whether a Session shows under a status, by the same filter `session.list` applies.
@@ -16,7 +16,7 @@ export function showsUnderStatus(
 ): boolean {
   const archived = statusArchived(status);
 
-  return archived === undefined || (archivedAt !== null) === archived;
+  return archived === 'all' || (archivedAt !== null) === (archived ?? false);
 }
 
 // What `session.list` is asked for a view and a search: its status's `archived` filter; an empty search asks for every title.

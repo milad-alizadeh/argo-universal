@@ -5,16 +5,29 @@ import { CheckoutChoice } from './new';
 
 /*
  * Input of `session.list`, after ACP `ListSessionsRequest`, filtered by Project instead of `cwd`.
- * With no `archived`, active and archived Sessions both list; they always order by last activity, most recent first.
+ * With no `archived`, only non-archived Sessions list; pass `archived: true` for archived only, or `'all'` for both.
  */
+export const SessionListArchived = z.union([z.boolean(), z.literal('all')]);
+
+export type SessionListArchived = z.infer<typeof SessionListArchived>;
+
+export const SessionListView = z.enum(['compact', 'full']);
+
+export type SessionListView = z.infer<typeof SessionListView>;
+
+const maxSessionListLimit = 100;
+
+export const SessionListLimit = z.int().min(1).max(maxSessionListLimit);
+
 export const SessionListInput = z.strictObject({
   projectId: sessionColumns.shape.projectId.optional(),
   // Lists only this Session, such as a Plugin's SessionRow reading the one it draws; none when it is not top level.
   sessionId: sessionColumns.shape.id.optional(),
-  archived: z.boolean().optional(),
+  archived: SessionListArchived.optional(),
   // The App keeps tasks and the Sessions they start together in Scheduled: `started` lists the Sessions a task started, `tasks` the task Sessions too.
   taskSessions: z.enum(['exclude', 'started', 'tasks']).optional(),
   query: z.string().optional(),
+  limit: SessionListLimit.optional(),
   cursor: z.string().optional(),
   direction: z.literal('forward').optional(),
 });
@@ -100,3 +113,36 @@ export const SessionListOutput = z.strictObject({
 });
 
 export type SessionListOutput = z.infer<typeof SessionListOutput>;
+
+export const SessionPullRequestSummary = z.strictObject({
+  number: z.int().positive(),
+  stage: z.enum(['open', 'merged', 'closed']),
+  url: z.string(),
+});
+
+export type SessionPullRequestSummary = z.infer<
+  typeof SessionPullRequestSummary
+>;
+
+// Compact Session item returned by default to Agents and the CLI; pass `view: 'full'` for `SessionInfo`.
+export const SessionSummary = z.strictObject({
+  sessionId: sessionColumns.shape.id,
+  projectId: sessionColumns.shape.projectId,
+  projectName: z.string(),
+  agent: sessionColumns.shape.agent,
+  status: SessionStatus,
+  title: sessionColumns.shape.title,
+  activityAt: sessionColumns.shape.activityAt,
+  branch: sessionColumns.shape.checkoutBranch,
+  pullRequest: SessionPullRequestSummary.nullable(),
+  archivedAt: sessionColumns.shape.archivedAt,
+});
+
+export type SessionSummary = z.infer<typeof SessionSummary>;
+
+export const SessionListCompactOutput = z.strictObject({
+  sessions: z.array(SessionSummary),
+  nextCursor: z.string().nullable(),
+});
+
+export type SessionListCompactOutput = z.infer<typeof SessionListCompactOutput>;

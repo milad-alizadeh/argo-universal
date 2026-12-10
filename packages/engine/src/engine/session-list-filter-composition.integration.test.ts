@@ -75,6 +75,11 @@ it('lists only top-level Sessions, searches literal titles, filters archives, li
     (await caller.session.list({ query: 'title' })).sessions
       .map((row): string => row.sessionId)
       .slice(0, 2),
+  ).toEqual(['page-50', 'page-49']);
+  expect(
+    (await caller.session.list({ archived: 'all', query: 'title' })).sessions
+      .map((row): string => row.sessionId)
+      .slice(0, 2),
   ).toEqual(['archived', 'page-50']);
   expect(
     (await caller.session.list({ archived: false, projectId: 'missing' }))
