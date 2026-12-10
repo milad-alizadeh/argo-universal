@@ -63,3 +63,13 @@ export function reportsSubagentsAsTaskCalls(
 ): boolean {
   return launch.registryId === cursor;
 }
+
+/*
+ * Grok Build reports each subagent as a `spawn_subagent` tool call plus `_x.ai/session/update`, and streams
+ * none of the child's work. Argo reads that pair as a Subagent (`grok-spawn-subagents.ts`).
+ */
+export function reportsSubagentsAsSpawnCalls(
+  launch: Pick<AgentLaunch, 'registryId'>,
+): boolean {
+  return launch.registryId === grokBuild;
+}

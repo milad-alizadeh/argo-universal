@@ -30,7 +30,7 @@ async function changedFilesHost(): Promise<
 
 const getSession = 'session.get';
 
-it('lists Sessions through the user-token Operation and the generated App query', async () => {
+it('lists Sessions through the user-token Operation (compact by default, full with view) and the generated App query', async () => {
   const host = await startSessionJourney();
   await host.caller.session.prompt({
     sessionId: 'session-1',
@@ -38,18 +38,41 @@ it('lists Sessions through the user-token Operation and the generated App query'
   });
   const caller = await operationCaller(host);
 
-  const result = await runOperation(caller.operations, {
+  const compact = await runOperation(caller.operations, {
     id: 'session.list',
     params: { projectId: 'project-1' },
   });
 
-  expect(result).toMatchObject({
-    sessions: [expect.objectContaining({ sessionId: 'session-1' })],
+  expect(compact).toMatchObject({
+    sessions: [
+      {
+        sessionId: 'session-1',
+        projectId: 'project-1',
+        projectName: expect.any(String),
+        agent: 'mock',
+        title: 'Continue',
+        branch: null,
+        pullRequest: null,
+        archivedAt: null,
+      },
+    ],
     nextCursor: null,
   });
-  expect(result).toEqual(
+  expect(compact).not.toMatchObject({
+    sessions: [expect.objectContaining({ checkout: expect.anything() })],
+  });
+
+  const full = await runOperation(caller.operations, {
+    id: 'session.list',
+    params: { projectId: 'project-1', view: 'full' },
+  });
+
+  expect(full).toEqual(
     await host.caller.session.list({ projectId: 'project-1' }),
   );
+  await expect(
+    host.caller.session.list({ view: 'compact' }),
+  ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 });
 
 it('reads a stored Session snapshot without opening its Agent', async () => {

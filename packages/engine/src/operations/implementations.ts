@@ -1,3 +1,4 @@
+import type { SessionListCompactOutput } from '@repo/contracts';
 import type { operations, OperationId } from '@repo/contracts/operations';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import type { z } from 'zod';
@@ -30,18 +31,25 @@ type ResultsById = {
   [Id in OperationId]: z.output<(typeof operations)[Id]['result']>;
 };
 
+type TokenResultsById = Omit<ResultsById, 'session.list'> & {
+  'session.list': ResultsById['session.list'] | SessionListCompactOutput;
+};
+
 export type OperationParams<Id extends OperationId = OperationId> =
   ParamsById[Id];
 
 export type OperationResult<Id extends OperationId = OperationId> =
   ResultsById[Id];
 
+export type OperationTokenResult<Id extends OperationId = OperationId> =
+  TokenResultsById[Id];
+
 // What a token caller is answered: the Operation's own result, or the native work it started.
 export type RunAnswer<Result> =
   | { kind: 'result'; result: Result }
   | WorkExecution;
 
-export type OperationRunResult = RunAnswer<OperationResult>;
+export type OperationRunResult = RunAnswer<OperationTokenResult>;
 
 export const answer = <Result>(result: Result): RunAnswer<Result> => ({
   kind: 'result',
@@ -77,6 +85,12 @@ export type CallerImplementations<Args extends unknown[] = []> = {
   ) => Promise<ResultsById[Id]>;
 };
 
+export type TokenImplementations = {
+  [Id in OperationId]: (
+    params: ParamsById[Id],
+  ) => Promise<OperationTokenResult<Id>>;
+};
+
 export function createImplementations(
   deps: OperationsDeps,
   relay: PairedServerRelay,
@@ -104,7 +118,7 @@ export function createImplementations(
 export type SessionInvoke = <Id extends OperationId>(operation: {
   id: Id;
   params: ParamsById[Id];
-}) => Promise<OperationResult<Id>>;
+}) => Promise<OperationTokenResult<Id>>;
 
 type Operation = { id: OperationId; params: Json };
 

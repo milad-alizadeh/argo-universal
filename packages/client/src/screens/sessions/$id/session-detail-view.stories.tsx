@@ -33,10 +33,7 @@ import {
 } from './session-detail-view-fixtures';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { stoppedOverQueueSession } from './session-detail-view-stopped-queue.mocks';
-import {
-  subagentsSession,
-  workflowSession,
-} from './session-detail-view-subagents.mocks';
+import { subagentsSession } from './session-detail-view-subagents.mocks';
 import {
   usageAccountSession,
   usageLimitsSession,
@@ -224,12 +221,6 @@ export const LongElicitation: Story = {
 // The header opens the same Subagents list as the phone Composer, inside the Frame's Inspector.
 export const Subagents: Story = {
   args: subagentsSession,
-  render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
-};
-
-// A workflow's Session: the Workbench's Agents card draws the running workflow and counts the finished one.
-export const Workflow: Story = {
-  args: workflowSession,
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
 };
 

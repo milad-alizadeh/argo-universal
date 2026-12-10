@@ -1,5 +1,10 @@
+import type { SessionPullRequestSummary } from '@repo/contracts';
 import { writeLog } from '@repo/machine-log';
-import { watchTurnActivity, watchTurnEnds } from '../sessions';
+import {
+  watchTurnActivity,
+  watchTurnEnds,
+  type ReadSessionPullRequests,
+} from '../sessions';
 import { assemble, type Assembled, type PluginsOptions } from './assemble';
 import type { HookPort } from './hooks/hook-port';
 import { PluginOperationService } from './operations';
@@ -18,6 +23,7 @@ import {
 export class Plugins {
   readonly hooks: HookPort['hooks'];
   readonly baseBranch: BaseBranchPort['read'];
+  readonly sessionPullRequests: ReadSessionPullRequests;
   readonly router: PluginsRouterDeps;
   private readonly parts: Assembled;
   private readonly unwatchTurns: () => void;
@@ -31,6 +37,12 @@ export class Plugins {
     this.parts = assemble({ ...options, sessionActs: this.sessionActs });
     this.hooks = this.parts.hookPort.hooks;
     this.baseBranch = this.parts.baseBranchPort.read;
+    this.sessionPullRequests = (
+      contexts,
+    ): Promise<Map<string, SessionPullRequestSummary>> =>
+      this.parts.service
+        .sessionPullRequests(contexts)
+        .catch((): Map<string, SessionPullRequestSummary> => new Map());
     this.router = this.routerDeps(options.sessions);
     this.attachHooks();
 

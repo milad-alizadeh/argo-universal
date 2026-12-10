@@ -134,6 +134,8 @@ export function createWindow(url: string, options: WindowOptions): void {
   const saved = readWindowState(stateFile);
   const window = makeWindow(url, options, saved);
 
+  // Page zoom is gone (ADR-0026), but Chromium keeps a zoom an earlier build set for this origin; clear it so panels keep their widths.
+  window.webContents.setZoomLevel(0);
   restoreMaximized(window, saved);
   trackWindowState(window, stateFile, options.origin);
   reportWindowMinimized(window);

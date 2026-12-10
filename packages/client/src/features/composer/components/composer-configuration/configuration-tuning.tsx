@@ -1,17 +1,20 @@
-import type { SessionConfigOption } from '@repo/contracts';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import type * as React from 'react';
 import type { ComposerConfigurationProps } from './configuration-types';
-import { currentEffort, switches } from './configuration-values';
+import {
+  currentEffort,
+  isSwitchEnabled,
+  switches,
+  switchOptionValue,
+  type SwitchConfiguration,
+} from './configuration-values';
 
 interface TuningProps {
   configuration: ComposerConfigurationProps;
 }
 
-type BooleanOption = Extract<SessionConfigOption, { type: 'boolean' }>;
-
 interface SwitchProps extends TuningProps {
-  option: BooleanOption;
+  option: SwitchConfiguration;
 }
 
 // A call, so the section places each switch row.
@@ -28,9 +31,12 @@ function configurationSwitch(props: SwitchProps): React.JSX.Element {
     <FieldGroup.Toggle
       key={option.configId}
       title={option.name}
-      value={option.currentValue}
+      value={isSwitchEnabled(option)}
       onValueChange={(checked) =>
-        configuration.onConfigChange(option.configId, checked)
+        configuration.onConfigChange(
+          option.configId,
+          switchOptionValue(option, checked),
+        )
       }
     />
   );

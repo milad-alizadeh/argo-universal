@@ -38,6 +38,7 @@ import {
 import { createAgentClient, awaitAcpOpening } from './client';
 import { CursorTaskSubagents } from './cursor-task-subagents';
 import { createDraftSubagentTranslator } from './draft-subagent-updates';
+import { GrokSpawnSubagents } from './grok-spawn-subagents';
 import { negotiateAcpInitialize } from './initialize';
 import { sessionCapabilities, openProtocolSession } from './open-session';
 import { cancelledElicitation, cancelledPermission } from './refusals';
@@ -46,6 +47,7 @@ import { supportsSteering } from './steering';
 import { SubagentRoutes } from './subagent-routing';
 import { routeTerminalRequests } from './terminal-requests';
 import {
+  reportsSubagentsAsSpawnCalls,
   reportsSubagentsAsTaskCalls,
   takesPromptInstructions,
   takesSessionRules,
@@ -172,6 +174,8 @@ export class AcpConnection {
   );
   // Set for a Cursor launch, whose Task tool calls are its Subagents.
   private cursorTasks: CursorTaskSubagents | undefined;
+  // Set for a Grok Build launch, whose spawn_subagent tool calls are its Subagents.
+  private grokSpawns: GrokSpawnSubagents | undefined;
   private readonly usageLimitRejections =
     createRejectionCounter('ACP Usage limits');
   private connection: ClientConnection | undefined;
@@ -195,6 +199,11 @@ export class AcpConnection {
     if (reportsSubagentsAsTaskCalls(launch))
       this.cursorTasks = new CursorTaskSubagents(
         createRejectionCounter('ACP Cursor task tool calls'),
+      );
+
+    if (reportsSubagentsAsSpawnCalls(launch))
+      this.grokSpawns = new GrokSpawnSubagents(
+        createRejectionCounter('ACP Grok spawn tool calls'),
       );
     this.connection = this.connect(process.stream);
     this.observeExit(process, this.connection);
@@ -445,7 +454,8 @@ export class AcpConnection {
           if (task.held) return this.asyncTask(task.notification);
           const registered = this.registerResponse(message);
 
-          const read = this.cursorTasks?.received(message) ?? [message];
+          const read = this.cursorTasks?.received(message) ??
+            this.grokSpawns?.received(message) ?? [message];
 
           for (const translated of read.flatMap(this.translateDraftSubagents))
             controller.enqueue(translated);

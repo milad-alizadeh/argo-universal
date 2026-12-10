@@ -25,7 +25,7 @@ type LeaseInput = Pick<SimulatorsInput, 'pool' | 'sweepMs' | 'apps' | 'host'>;
  */
 export class SimulatorLeases {
   // Cleared when the Server closes.
-  private readonly timers: ReturnType<typeof setTimeout>[] = [];
+  private readonly stopTimers: (() => void)[] = [];
 
   public constructor(
     private readonly input: LeaseInput,
@@ -37,9 +37,12 @@ export class SimulatorLeases {
     if (!pool || !sweepMs) return;
 
     // The first sweep, soon after the Server starts, clears what earlier Servers and hand-made devices left.
-    this.timers.push(
-      setTimeout(() => void this.sweep(), firstSweepMs),
-      setInterval(() => void this.sweep(), sweepMs),
+    const first = setTimeout(() => void this.sweep(), firstSweepMs);
+    const periodic = setInterval(() => void this.sweep(), sweepMs);
+
+    this.stopTimers.push(
+      () => clearTimeout(first),
+      () => clearInterval(periodic),
     );
   }
 
@@ -131,7 +134,7 @@ export class SimulatorLeases {
 
   // Stops the sweeps and shuts down the free devices the pool booted; the leased ones keep running.
   public async close(): Promise<void> {
-    for (const timer of this.timers) clearTimeout(timer);
+    for (const stop of this.stopTimers) stop();
 
     await this.input.pool?.close?.().catch(() => void 0);
   }

@@ -8,15 +8,21 @@ import { useInstalledAgents } from '#features/agents';
 import { useConnectionState } from '#features/connection';
 import { useDeviceNotifications } from '#features/notifications';
 import { usePluginEntries } from '#features/plugins';
-import { useProjects, useThemeChoice } from '#features/settings';
+import { useOwnServerId } from '#features/servers';
+import {
+  useProjects,
+  useTextSizeChoice,
+  useThemeChoice,
+} from '#features/settings';
 import { useNavigate } from '#lib/product/navigation/navigation';
-import { type ServerScope, useServerScope } from '#lib/product/server-scope';
+import { useServerScope } from '#lib/product/server-scope';
 import { sections } from '../../lib/product/navigation/sections';
 import { connectionStatus } from './settings-connection-status';
 import {
   SettingsListView,
   type SettingsListViewProps,
 } from './settings-list/settings-list-view';
+import { describeSettingsServer } from './settings-server';
 
 type ServerCounts = Pick<
   SettingsListViewProps,
@@ -46,6 +52,7 @@ function useAgentCount(): number | undefined {
 function useSettingsList(query?: string): SettingsListViewProps {
   const navigate = useNavigate();
   const theme = useThemeChoice();
+  const text = useTextSizeChoice();
   const notifications = useDeviceNotifications();
   const deliverySetting = notifications?.settings.enabled ? 'On' : 'Off';
 
@@ -58,17 +65,11 @@ function useSettingsList(query?: string): SettingsListViewProps {
     theme: theme.choice,
     notificationsState: notifications ? deliverySetting : 'Unavailable',
     onThemeChange: theme.choose,
-    ...lookedAtServer(useServerScope()),
+    textSize: text.size,
+    onTextSizeChange: text.choose,
+    ...describeSettingsServer(useServerScope(), useOwnServerId() !== undefined),
   };
 }
-
-// Which Server the pages are of: a Server this Device paired with has Settings of its own (ADR-0022).
-const lookedAtServer = (
-  server: ServerScope,
-): Pick<SettingsListViewProps, 'serverName' | 'paired'> => ({
-  serverName: server.name,
-  paired: !server.serverDevice,
-});
 
 export interface SettingsListScreenProps {
   query: string;

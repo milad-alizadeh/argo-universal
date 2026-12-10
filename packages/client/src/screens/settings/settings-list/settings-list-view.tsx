@@ -23,7 +23,7 @@ import type {
   SettingsGroup,
   SettingsListViewProps,
 } from './settings-list-props';
-import { themeSection } from './settings-list-theme';
+import { showsTextSize, themeSection } from './settings-list-theme';
 
 export type { SettingsListViewProps } from './settings-list-props';
 
@@ -75,12 +75,17 @@ export function SettingsListView(
   );
 }
 
-// The Theme group, unless the search leaves out its one row.
+// The Theme group, unless the search leaves out all of its rows.
 const shownTheme = (props: SettingsListViewProps): ReactNode =>
   matchesSearch('Appearance', props.query) ||
+  (textSizeShown(props) && matchesSearch('Text size', props.query)) ||
   (props.paired && matchesSearch('Notifications', props.query))
     ? themeSection(props)
     : undefined;
+
+// The Text size row needs the web and desktop Apps and a choice from the screen.
+const textSizeShown = (props: SettingsListViewProps): boolean =>
+  showsTextSize && props.onTextSizeChange !== undefined;
 
 const sectionsOf = (groups: SettingsGroup[]): SettingsLayoutSections =>
   groups.map((group) => ({

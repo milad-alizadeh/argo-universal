@@ -56,7 +56,7 @@ export interface OpenSessionViewProps extends SessionInspectorContent {
   elicitation?: ElicitationFormProps;
   // Sign-in or launch trouble, drawn above the Composer.
   callout?: SessionCalloutProps;
-  // The Feed's last Turn ended in an error, drawn above the Composer with its Retry.
+  // The Feed's last Turn stopped early or was interrupted, drawn above the Composer with its Retry.
   stoppedTurn?: StoppedTurnCalloutProps;
   // A terminal sign-in method's panel or sheet.
   signInTerminal?: TerminalSignInProps;

@@ -24,10 +24,10 @@ describe('the Start Conversation App Shortcut', () => {
     );
   });
 
-  it('opens the Release variant under its own scheme', () => {
-    expect(intentSource(template, ['argo-release', 'dev.argo.app'])).toContain(
-      '"argo-release://sessions/new?conversation=start"',
-    );
+  it('opens the production variant under its own scheme', () => {
+    expect(
+      intentSource(template, ['argo-release', 'app.argo.production']),
+    ).toContain('"argo-release://sessions/new?conversation=start"');
   });
 
   it('leaves no placeholder in the Swift it writes', () => {

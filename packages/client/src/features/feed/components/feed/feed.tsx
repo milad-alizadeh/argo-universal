@@ -4,6 +4,7 @@ import type {
   ToolCallUpdate,
 } from '@repo/contracts';
 import { Text } from '@repo/kit/primitives/content/text';
+import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import type * as React from 'react';
 import { memo, useMemo } from 'react';
 import { ComposerCover } from '#lib/product/composer-cover';
@@ -88,6 +89,34 @@ function useFeedEntries(
 // What a Feed read without a Composer leaves for one at its end.
 const noComposerCover = 0;
 
+// A read-only Feed, such as an Agent's, has no Composer and never asks what to work on (#3212).
+const emptyAgentFeedTitle = 'Nothing reported';
+
+const emptyAgentFeedDescription = 'This Agent reported none of its work.';
+
+function EmptyAgentFeed(): React.JSX.Element {
+  return (
+    <EmptyState
+      title={emptyAgentFeedTitle}
+      description={emptyAgentFeedDescription}
+    />
+  );
+}
+
+function emptyFeedContent(props: Omit<FeedProps, 'partials'>): React.ReactNode {
+  if (props.items.length || props.hasOlder) return null;
+
+  if (props.opensAtStart) return <EmptyAgentFeed />;
+
+  return (
+    <NewSessionQuestion>
+      {!!props.checkoutBranch && (
+        <Text role="secondary">{props.checkoutBranch}</Text>
+      )}
+    </NewSessionQuestion>
+  );
+}
+
 // A Session's rows, oldest first, from the top of the view: it opens at the newest, follows the end while an answer streams in, and keeps the reader's place when older rows page in above.
 export function Feed({
   partials,
@@ -99,20 +128,15 @@ export function Feed({
   return <DrawFeed {...props} items={drawn} />;
 }
 
-const DrawFeed = memo(function DrawFeed({
-  checkoutBranch,
-  ...props
-}: Omit<FeedProps, 'partials'>): React.JSX.Element {
+const DrawFeed = memo(function DrawFeed(
+  props: Omit<FeedProps, 'partials'>,
+): React.JSX.Element {
   const feed = useFeedEntries(props);
 
   if (!feed.entries.length)
     return (
       <EmptyFeedAtEnd onAtEndChange={props.onAtEndChange}>
-        {!props.items.length && !props.hasOlder && (
-          <NewSessionQuestion>
-            {!!checkoutBranch && <Text role="secondary">{checkoutBranch}</Text>}
-          </NewSessionQuestion>
-        )}
+        {emptyFeedContent(props)}
       </EmptyFeedAtEnd>
     );
 

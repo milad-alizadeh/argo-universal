@@ -2,7 +2,11 @@ import { operations, type OperationId } from '@repo/contracts/operations';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import type { OperationParams, OperationResult } from '../implementations';
+import type {
+  OperationParams,
+  OperationResult,
+  OperationTokenResult,
+} from '../implementations';
 import { isNativeStartOperation, type NativeStartId } from '../native-start';
 import { operationPermission } from '../operation-permission';
 import { validateParams } from '../params';
@@ -52,7 +56,7 @@ export class SessionScope {
   public async run(
     context: ScopedRun,
     { id, params }: { id: OperationId; params: Json },
-  ): Promise<OperationResult> {
+  ): Promise<OperationTokenResult> {
     if (isNativeStartOperation(id)) {
       const policy = operationPermission(operations[id].policy, false);
       const targetProjectId = context.caller.projectId;
@@ -67,7 +71,7 @@ export class SessionScope {
   private runTargeted(
     context: ScopedRun,
     { id, params }: { id: TargetedId; params: Json },
-  ): Promise<OperationResult> {
+  ): Promise<OperationTokenResult> {
     if (id === 'project.list')
       return this.admit(context, parsed(id, params), (scoped) =>
         listProjects(context, scoped),

@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { expect, fn, screen, waitFor } from 'storybook/test';
 import { subagentMetrics } from '../subagent-list/subagent-format';
 import { SubagentFeed } from './subagent-feed';
+import { nothingReportedSubagentFeed } from './subagent-feed-fixtures';
 import { subagentFeedBackLabel } from './subagent-feed-header';
 import { subagentFeedMeta } from './subagent-feed-meta';
 import {
@@ -162,6 +163,19 @@ export const ChildReportedResult: Story = {
     await expect(canvas.getByText(reportedText)).toBeVisible();
     await expect(
       canvas.queryByText('Reported to the parent Session'),
+    ).toBeNull();
+  },
+};
+
+const newSessionQuestion = 'What should we work on?';
+
+// The question only draws on a wide window, which is where an empty Agent Feed used to ask it (#3212).
+export const ReportsNoWork: Story = {
+  args: nothingReportedSubagentFeed,
+  play: async ({ canvas }) => {
+    await settleLayout('wide');
+    await expect(
+      canvas.queryByRole('heading', { name: newSessionQuestion }),
     ).toBeNull();
   },
 };

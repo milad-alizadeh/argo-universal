@@ -1,6 +1,10 @@
 /// <reference lib="dom" />
 
-import type { DesktopBridge, ScreenSharePick } from '@repo/contracts';
+import type {
+  DesktopBridge,
+  ScreenSharePick,
+  TextSizeKey,
+} from '@repo/contracts';
 import type { ScreenCaptureAnswer } from '@repo/contracts/operations';
 import type {
   ChartPreviewAnswer,
@@ -11,7 +15,12 @@ import { productCompatibility } from '@repo/contracts/product-identity';
  * See the Electron documentation for details on how to use preload scripts:
  * https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
  */
-import { contextBridge, ipcRenderer, webFrame } from 'electron';
+import {
+  contextBridge,
+  ipcRenderer,
+  webFrame,
+  type IpcRendererEvent,
+} from 'electron';
 import { appleHandoffBridge } from './apple-handoff';
 import { pairingChannel } from './pairing-channel';
 
@@ -126,6 +135,18 @@ const desktopBridge = {
 
       return (): void => {
         linkListeners.delete(listener);
+      };
+    },
+  },
+  textSize: {
+    onKey: (listener): (() => void) => {
+      const forward = (_event: IpcRendererEvent, key: TextSizeKey): void =>
+        listener(key);
+
+      ipcRenderer.on('text-size:key', forward);
+
+      return (): void => {
+        ipcRenderer.off('text-size:key', forward);
       };
     },
   },

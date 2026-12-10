@@ -20,7 +20,7 @@ import type {
 } from './session-detail-view';
 import { feedItems } from './session-feed-items';
 import { sessionHeaderProps } from './session-header-props-source';
-import { type StoppedTurn, stoppedTurn } from './stopped-turn';
+import { type StoppedTurn, stoppedTurn, stoppedTurnCopy } from './stopped-turn';
 
 type SessionFeed = ReturnType<typeof useSessionFeed>;
 
@@ -121,7 +121,7 @@ const stoppedTurnProps = (
   open: OpenSession,
   { ending, prompt }: StoppedTurn,
 ): OpenSessionViewProps['stoppedTurn'] => ({
-  reason: ending.end.error?.message,
+  ...stoppedTurnCopy(ending.end),
   onRetry: () => open.commands.retryPrompt(prompt),
 });
 
