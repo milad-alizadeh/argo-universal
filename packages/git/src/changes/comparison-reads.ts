@@ -51,6 +51,7 @@ const selectionKey = (selection: ChangesSelection): string =>
     selection.projectCheckout,
     comparisonName(selection.comparison),
     selection.baseBranch ?? '',
+    selection.forkBranch ?? '',
   ].join('\0');
 
 export const readTrackedComparison = (

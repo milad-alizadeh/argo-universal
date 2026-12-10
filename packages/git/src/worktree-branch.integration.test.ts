@@ -39,8 +39,18 @@ it('starts from the origin default branch when the base branch was deleted or re
   expect(await resolveCheckoutBase(directory, 'dev')).toBe(remoteFeatureRef);
 });
 
-it('starts from the main checkout when the base branch is gone and origin names no default', async () => {
-  const { directory } = await repository();
+it('starts from the default branch, not the main checkout, when the base branch is gone and origin names no default', async () => {
+  const { directory, git } = await repository();
+
+  await git('switch', '-q', 'feature');
+
+  expect(await resolveCheckoutBase(directory, 'dev')).toBe('refs/heads/main');
+});
+
+it('starts from the main checkout only when the repository has no default branch either', async () => {
+  const { directory, git } = await repository();
+
+  await git('branch', '-q', '-m', 'main', 'trunk');
 
   expect(await resolveCheckoutBase(directory, 'dev')).toBe('HEAD');
 });
@@ -52,7 +62,7 @@ it('skips an origin default that points at a pruned branch', async () => {
   await git('symbolic-ref', originHead, remoteFeatureRef);
   await git('update-ref', '-d', remoteFeatureRef);
 
-  expect(await resolveCheckoutBase(directory, 'dev')).toBe('HEAD');
+  expect(await resolveCheckoutBase(directory, 'dev')).toBe('refs/heads/main');
 });
 
 it('refuses only when the Project has no commit to start from', async () => {

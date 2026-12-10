@@ -17,3 +17,7 @@ export const refName = (ref: string): string =>
   ref.slice(
     ref.startsWith(headsPrefix) ? headsPrefix.length : remotesPrefix.length,
   );
+
+// A branch as a full ref: a full ref as given, a bare name as its local branch.
+export const asRef = (branch: string): string =>
+  branch.startsWith('refs/') ? branch : `${headsPrefix}${branch}`;

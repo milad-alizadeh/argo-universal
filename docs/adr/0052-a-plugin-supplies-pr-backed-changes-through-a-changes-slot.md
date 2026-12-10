@@ -127,6 +127,19 @@ Proposed, pending the owner's approval, 2026-12-09. A Session cut from a feature
 
 Considered and rejected: dropping the Plugin-named base for strict parity with Claude Code, which has no pull requests, and so would reopen the counts this ADR's previous section fixed; and re-deriving the fork base at read time with `merge-base --fork-point`, which git's reflog expires.
 
+## A Session's Changes are only its Checkout's own work
+
+Proposed, pending the owner's approval, 2026-12-10 (#3206). In arena-design-system, Dialog showed 106 files where `git diff origin/main...HEAD` has 13, and Error message 157 for 10. `origin/HEAD` named `origin/dev`, which no longer exists, and those Sessions kept no started-from branch, so the default comparison fell back to the branch the main Checkout had checked out (`claude/deterministic-figma-sync`). Whatever a person checked out there moved every other Session's numbers, and a stale local `main` did the same where it was compared. Where this section conflicts with the sections above, this section holds.
+
+- **The default comparison is the nearest fork point.** The candidates are the branch a Plugin names, the branch the Checkout was created from, and the repository's default branch, each on the remote and locally. The one the Checkout forked from most recently, the one lacking the fewest of its commits, stands, and a tie keeps the earlier candidate. Uncommitted work shows on top, as before. A stale local `main`, a branch main has moved past, or a branch the Session was rebased away from forks earlier and stands down, so the left-behind-by-main check is this rule's special case.
+- **The main Checkout's branch is never a candidate.** The repository's default branch is the one `origin` names while Git still holds it, else `main` or `master`, with each one's upstream and `origin`'s branch of that name. With none of these and nothing recorded, the default comparison reports that there is no branch to compare against, never another branch.
+- **A pull request's base stands unless the Checkout forked later from another candidate.** When it forks the most recently, which is the usual case, the totals match the pull request. When the Checkout holds commits the base lacks but its created-from branch has, such as an unpushed feature branch, those commits are not the Session's, so the created-from branch stands.
+- **A new Checkout never records the main Checkout's branch either.** When the base asked for is gone, the worktree starts from origin's default branch, then `main` or `master`, and only in a repository with none of them from the main Checkout's commit, so a dead `origin/HEAD` no longer records whatever is checked out there as the Session's created-from branch.
+- **A Session whose work has landed shows nothing,** since a candidate that already holds every commit of the Checkout is the nearest; this is what `git diff origin/main...HEAD` shows too.
+- **Every surface reads the same base:** the Changes view, the Session row's totals, `session.changes`, `session.diff` and a changed file's images, since all of them read one selection. The archive check does not compare against a branch: it asks whether any commit is on no branch, remote or tag.
+
+Considered and rejected: a fixed precedence among the candidates, which is what let a stale or wrong branch win as long as it existed.
+
 ## Reconciling #1300
 
 Spec #1300 proposed a core Change module with a Forge port and a `gh` adapter, plus automated Reviews. Spec #2024 chose a different boundary for the first increment: the GitHub Plugin supplies PR data and core only draws it. This ADR is that boundary, so the ownership and production GitHub transport parts of #1300 point here: core has no GitHub client and no `gh pr` integration. The Review proposals in #1300 stay future work, and this change does not close it.

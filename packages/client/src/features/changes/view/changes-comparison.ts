@@ -1,6 +1,7 @@
 /*
  * What the Changes Inspector compares the Checkout with (owner, 2026-10-19). Untracked files count in each:
- * - main: the main Checkout branch's upstream at the fork point, falling back to its local branch when unavailable;
+ * - main: only the Checkout's own work, from its most recent fork point among the branch it was created from, a named
+ *   base branch and the repository's default branch; never the branch the main Checkout has checked out (#3206);
  * - uncommitted: `git diff HEAD`;
  * - branch: another branch at the fork point, `git diff $(git merge-base <branch> HEAD)`.
  */
@@ -13,7 +14,7 @@ export const uncommittedLabel = 'Uncommitted Changes';
 
 export const compareAgainstLabel = 'Compare Against';
 
-// Shown until the Server has said which branch the main checkout has checked out.
+// Shown until the Server has said which branch the default comparison follows.
 const unknownMainBranch = '…';
 
 const mainBranchName = (mainBranch: string | undefined): string =>

@@ -61,7 +61,14 @@ async function mainCheckoutHead(
   return head === null ? null : 'HEAD';
 }
 
-// A base deleted or renamed on the server must not block a new Session, so it falls back to origin's default branch, then the main checkout.
+// The repository's default branch when origin names none it still has: `main` or `master`, origin's first.
+const defaultBranchRefs = ['main', 'master'].flatMap(candidateBaseRefs);
+
+/*
+ * A base deleted or renamed on the server must not block a new Session, so it falls back to origin's default branch,
+ * then `main` or `master`, and only in a repository with none of them to the main checkout's commit, so the branch a
+ * person has checked out there is never recorded as another Session's base (#3206).
+ */
 async function fallbackBase(
   projectPath: string,
   refs: string[],
@@ -69,6 +76,7 @@ async function fallbackBase(
 ): Promise<string | null> {
   return (
     (await originDefault(projectPath, refs, signal)) ??
+    defaultBranchRefs.find((ref) => refs.includes(ref)) ??
     mainCheckoutHead(projectPath, signal)
   );
 }
