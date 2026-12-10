@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export type DeliveryFailure = 'unregistered' | 'retry' | 'rejected';
+type DeliveryFailure = 'unregistered' | 'retry' | 'rejected';
 
 /** Why Expo did not take a push: its error code, or what went wrong reaching it. Never Expo's message. */
 export interface Refusal {
