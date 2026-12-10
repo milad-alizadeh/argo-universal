@@ -14,7 +14,7 @@
       "infoPlist": {
         "NSSupportsLiveActivities": true,
         "NSUserActivityTypes": ["app.argo.place"],
-        "UIBackgroundModes": ["audio", "screen-capture"],
+        "UIBackgroundModes": ["audio"],
         "NSScreenCaptureUsageDescription": "Argo shares your screen with the Session you chose, so its Agent can see it when it asks. Your Agent's provider receives each picture the Agent looks at.",
         "NSBonjourServices": ["_argo._tcp"],
         "NSAppTransportSecurity": {

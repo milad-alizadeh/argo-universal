@@ -1,7 +1,12 @@
 import type { DeviceNotifications, NotificationDelivery } from '@repo/client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Linking } from 'react-native';
 import { expoPushSystem } from './expo-push-system.native';
 import { useNotificationPreference } from './notification-preference';
@@ -13,6 +18,7 @@ import {
   type PushAvailability,
   revoked,
 } from './push-availability';
+import { tokenRotation } from './push-token-rotation';
 import { presentSessionBadge } from './session-badge.native';
 
 const openSystemSettings = (): void => {
@@ -27,6 +33,23 @@ function deliveryOf(
   if (enabled === false) return revoked;
 
   return reading?.delivery ?? { kind: 'idle' };
+}
+
+// A rotated device token changes the Expo token the Server must hold; push-token-rotation.ts says what counts as one.
+function useRotatedToken(client: QueryClient, enabled: boolean): void {
+  const rotation = useRef(tokenRotation());
+
+  useEffect(() => {
+    if (!enabled) return;
+
+    const subscription = Notifications.addPushTokenListener((token) => {
+      if (!rotation.current.notice(token.data)) return;
+
+      void client.invalidateQueries({ queryKey: pushAvailabilityKey });
+    });
+
+    return (): void => subscription.remove();
+  }, [client, enabled]);
 }
 
 export function useAppNotifications(): DeviceNotifications {
@@ -53,16 +76,7 @@ export function useAppNotifications(): DeviceNotifications {
     },
   });
 
-  // A rotated device token changes the Expo token the Server must hold.
-  useEffect(() => {
-    if (enabled !== true) return;
-
-    const subscription = Notifications.addPushTokenListener(() => {
-      void client.invalidateQueries({ queryKey: pushAvailabilityKey });
-    });
-
-    return (): void => subscription.remove();
-  }, [client, enabled]);
+  useRotatedToken(client, enabled === true);
 
   const choose = (next: boolean): void => {
     if (next) {
