@@ -24,13 +24,15 @@ export type SessionHappening =
   | ({ type: 'permission.waiting'; requestId: string } & SpokenRequest)
   /*
    * An Elicitation is waiting for the person's answer. `message` is what it asks.
-   * `accepts` is true when a spoken allow can submit the form's defaults.
+   * `accepts` is true when a spoken allow can submit the form's defaults. `choices` are the titles of the options of a
+   * form whose one choice a spoken pick answers, in order; empty for any other form.
    */
   | {
       type: 'elicitation.waiting';
       requestId: string;
       message: string;
       accepts: boolean;
+      choices: string[];
     }
   // The waiting Elicitation no longer waits.
   | { type: 'elicitation.settled'; requestId: string }
@@ -55,6 +57,7 @@ export type SessionHappening =
       request: 'permission' | 'elicitation';
       what: string;
       accepts: boolean;
+      choices: string[];
     }
   // That Started Session's Input request no longer waits.
   | { type: 'started.settled'; sessionId: string; requestId: string }
@@ -84,6 +87,9 @@ export interface ConversationNotice {
 // The two answers speech may give a Permission request; always-allow is only a click (ADR-0044).
 export type SpokenPermissionAnswer = 'allow_once' | 'reject_once';
 
+// A spoken allow or reject of an Elicitation, or the title of the option the person picked by name.
+export type SpokenElicitationAnswer = 'allow' | 'reject' | { choose: string };
+
 // How a spoken answer landed: applied, too late because the request no longer waits, or not an option the Agent offered.
 type SpokenAnswerOutcome = 'answered' | 'settled' | 'not-offered';
 
@@ -101,11 +107,11 @@ export interface ConversationSessions {
     requestId: string,
     answer: SpokenPermissionAnswer,
   ) => Promise<SpokenAnswerOutcome>;
-  // Answers the Session's waiting Elicitation as the person's click does: decline, or accept with the form's defaults.
+  // Answers the Session's waiting Elicitation as the person's click does: decline, accept with the form's defaults, or pick the option with that title.
   answerElicitation: (
     sessionId: string,
     requestId: string,
-    answer: 'allow' | 'reject',
+    answer: SpokenElicitationAnswer,
   ) => Promise<SpokenApplyOutcome>;
   // Listens to the Session's Feed words and Turn ends; the returned function stops listening.
   watch: (

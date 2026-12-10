@@ -45,9 +45,13 @@ const permission = (
   request: 'permission',
   what: deploy,
   accepts: true,
+  choices: [],
 });
 
-const elicitation = (accepts: boolean): SessionHappening => ({
+const elicitation = (
+  accepts: boolean,
+  choices: string[] = [],
+): SessionHappening => ({
   type: 'started.waiting',
   sessionId: 'child',
   requestId: 'e1',
@@ -55,7 +59,12 @@ const elicitation = (accepts: boolean): SessionHappening => ({
   request: 'elicitation',
   what: lights,
   accepts,
+  choices,
 });
+
+const livingRoom = 'Living room';
+
+const rooms = ['Kitchen (Recommended)', livingRoom];
 
 const ownPermission: SessionHappening = {
   type: 'permission.waiting',
@@ -252,4 +261,57 @@ it('sends extra words as a request for work', async () => {
 
   expect(answer).not.toHaveBeenCalled();
   expect(prompt).toHaveBeenCalled();
+});
+
+it('tells the voice the options of a question', () => {
+  const { relay, heard } = answering();
+
+  relay.happened(elicitation(false, rooms));
+
+  expect(told(heard)).toContain('Kitchen (Recommended), or Living room');
+});
+
+it('picks the option the person names', async () => {
+  const { relay, heard, answerElicitation, prompt } = answering();
+
+  relay.happened(elicitation(false, rooms));
+  await say(relay, 'The living room one', 't1');
+
+  expect(answerElicitation).toHaveBeenCalledWith('child', 'e1', {
+    choose: livingRoom,
+  });
+  expect(prompt).not.toHaveBeenCalled();
+  expect(replies(heard)).toContain(relayWords.chose(lights, livingRoom));
+});
+
+it('applies nothing for a yes to a question with options, and asks which one', async () => {
+  const { relay, heard, answerElicitation } = answering();
+
+  relay.happened(elicitation(false, rooms));
+  await say(relay, 'Yes', 't1');
+
+  expect(answerElicitation).not.toHaveBeenCalled();
+  expect(replies(heard)).toContain(relayWords.pickAChoice(lights, rooms));
+});
+
+it('declines a question with options on a spoken reject', async () => {
+  const { relay, answerElicitation } = answering();
+
+  relay.happened(elicitation(false, rooms));
+  await say(relay, 'Rejected', 't1');
+
+  expect(answerElicitation).toHaveBeenCalledWith('child', 'e1', 'reject');
+});
+
+it("applies the option in the person's final words", async () => {
+  const { relay, heard, answerElicitation } = answering();
+
+  relay.happened(elicitation(false, rooms));
+  relay.personSaid({ id: 't1', text: livingRoom, final: true });
+  await relay.request('r1', 'Kitchen', 't1');
+
+  expect(answerElicitation).toHaveBeenCalledWith('child', 'e1', {
+    choose: livingRoom,
+  });
+  expect(replies(heard)).toContain(relayWords.chose(lights, livingRoom));
 });
