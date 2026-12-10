@@ -1,5 +1,9 @@
 package expo.modules.argoconversationlevels
 
+import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Trace
@@ -69,6 +73,11 @@ class ArgoConversationLevelsModule : Module() {
     Function("benchmarkMountRequested") {
       Trace.beginSection("ArgoVoiceGlowMount")
       Trace.endSection()
+    }
+
+    // Routes phone Conversation audio to the built-in speaker when no wired or Bluetooth headset is connected.
+    Function("configureConversationAudioSession") {
+      configureAudioSession()
     }
 
     // `peerConnectionId` is the id react-native-webrtc keeps the connection under.
@@ -166,6 +175,34 @@ class ArgoConversationLevelsModule : Module() {
 
     timer = thread.scheduleAtFixedRate({ poll.tick() }, 0, READ_INTERVAL_MS, TimeUnit.MILLISECONDS)
     reading = Reading(peer, poll::stop)
+  }
+
+  private fun configureAudioSession() {
+    val audioManager = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+    audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      val devices = audioManager.availableCommunicationDevices
+      val externalConnected = devices.any {
+        it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+          it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+          it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+          it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+          it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+      }
+      if (LevelCore.shouldRouteToSpeaker(externalConnected)) {
+        val speaker = devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        if (speaker != null) audioManager.setCommunicationDevice(speaker)
+      } else {
+        audioManager.clearCommunicationDevice()
+      }
+    } else {
+      @Suppress("DEPRECATION")
+      val externalConnected =
+        audioManager.isWiredHeadsetOn || audioManager.isBluetoothScoOn || audioManager.isBluetoothA2dpOn
+      @Suppress("DEPRECATION")
+      audioManager.isSpeakerphoneOn = LevelCore.shouldRouteToSpeaker(externalConnected)
+    }
   }
 
   private fun stopReading() {

@@ -38,6 +38,12 @@ object LevelCore {
 
   private const val QUIETEST_UNDONE_VOLUME = 0.1
 
+  /**
+   * True when no external headset or Bluetooth audio output is present, so a phone Conversation should route to the
+   * built-in loudspeaker rather than the earpiece.
+   */
+  fun shouldRouteToSpeaker(externalOutputConnected: Boolean): Boolean = !externalOutputConnected
+
   private fun isAudio(stat: LevelStat) = stat.values["kind"] == "audio" || stat.values["mediaType"] == "audio"
 
   private fun levelOf(stat: LevelStat): Double {

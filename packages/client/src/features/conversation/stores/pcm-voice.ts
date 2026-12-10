@@ -7,6 +7,11 @@ import {
 } from '@repo/contracts';
 import type { VoicePlayback } from '../types/conversation-environment';
 import { base64Pcm16ToFloat32, float32ToBase64Pcm16 } from './pcm-audio';
+import {
+  connectWithLimiter,
+  type LimiterNode,
+  voicePlaybackGain,
+} from './voice-loudness';
 
 // The WebRTC guide's capture size: about 100 ms, read through a 4096-sample processor.
 const chunkMs = 100;
@@ -106,6 +111,7 @@ export class PcmVoice implements VoicePlayback {
   private readonly context: AudioContext;
   private readonly channel: RTCDataChannel;
   private readonly output: GainNode;
+  private readonly limiter: LimiterNode | null;
   private stream: MediaStream;
   private processor: ScriptProcessorNode | undefined;
   private source: MediaStreamAudioSourceNode | undefined;
@@ -121,8 +127,14 @@ export class PcmVoice implements VoicePlayback {
     this.stream = input.stream;
     this.channel = input.channel;
     this.output = input.context.createGain();
+    this.output.gain.value = voicePlaybackGain;
+
     // The context clock plays each chunk. A media element restarts that clock between turns.
-    this.output.connect(input.context.destination);
+    this.limiter = connectWithLimiter(
+      this.output,
+      input.context.destination,
+      input.context,
+    );
     this.channel.onmessage = (event): void => {
       if (typeof event.data === 'string') this.message(event.data);
     };
@@ -137,7 +149,7 @@ export class PcmVoice implements VoicePlayback {
   }
 
   public setVolume(volume: number): void {
-    this.output.gain.value = volume;
+    this.output.gain.value = volume * voicePlaybackGain;
   }
 
   public setSpeaker(speaker: string | null): void {
@@ -160,6 +172,7 @@ export class PcmVoice implements VoicePlayback {
     this.processor?.disconnect();
     this.source?.disconnect();
     this.output.disconnect();
+    this.limiter?.disconnect();
     this.processor = undefined;
     this.source = undefined;
     this.channel.close();

@@ -55,6 +55,11 @@ public final class ArgoConversationLevelsModule: Module {
       _ = try? AVAudioSession.sharedInstance().setAllowHapticsAndSystemSoundsDuringRecording(true)
     }
 
+    // Configures WebRTC and AVAudioSession for loudspeaker playback (when no headphones are connected) and call-time haptics.
+    Function("configureConversationAudioSession") {
+      Self.configureAudioSession()
+    }
+
     Function("benchmarkMode") { benchmarkMode }
 
     Function("benchmarkColdMount") {
@@ -194,6 +199,37 @@ public final class ArgoConversationLevelsModule: Module {
     timer.setEventHandler { poll.tick() }
     timer.resume()
     reading = (peer, poll.stop)
+  }
+
+  private static func configureAudioSession() {
+    #if compiler(>=6.2)
+      let options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP]
+    #else
+      let options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
+    #endif
+
+    // Keep WebRTC's own session template on .videoChat + .defaultToSpeaker so it never resets back to .voiceChat (earpiece).
+    let rtcConfig = RTCAudioSessionConfiguration.webRTC()
+    rtcConfig.category = AVAudioSession.Category.playAndRecord.rawValue
+    rtcConfig.mode = AVAudioSession.Mode.videoChat.rawValue
+    rtcConfig.categoryOptions = options
+    RTCAudioSessionConfiguration.setWebRTCConfiguration(rtcConfig)
+
+    let rtcSession = RTCAudioSession.sharedInstance()
+    rtcSession.lockForConfiguration()
+    defer { rtcSession.unlockForConfiguration() }
+    _ = try? rtcSession.setConfiguration(rtcConfig)
+
+    let session = AVAudioSession.sharedInstance()
+    _ = try? session.setCategory(.playAndRecord, mode: .videoChat, options: options)
+    _ = try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+
+    let outputPorts = session.currentRoute.outputs.map { $0.portType.rawValue }
+    if LevelCore.shouldOverrideToSpeaker(outputPortTypes: outputPorts) {
+      _ = try? session.overrideOutputAudioPort(.speaker)
+    } else if outputPorts.contains(where: { $0 != AVAudioSession.Port.builtInSpeaker.rawValue }) {
+      _ = try? session.overrideOutputAudioPort(.none)
+    }
   }
 
   private func stopReading() {
