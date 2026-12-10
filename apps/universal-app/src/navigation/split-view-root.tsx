@@ -1,5 +1,4 @@
 import {
-  BackgroundFreeze,
   isCoreSection,
   isPage,
   NativeSidebarListPlace,
@@ -175,7 +174,7 @@ function SidebarColumn({
         {list && (
           <ScreenListColumn hideHeading>
             <NativePluginSidebar value={!isCoreSection(section)}>
-              <BackgroundFreeze>{list}</BackgroundFreeze>
+              {list}
             </NativePluginSidebar>
           </ScreenListColumn>
         )}

@@ -1,8 +1,4 @@
-import {
-  BackgroundFreeze,
-  ScreenBesideList,
-  PhoneConnectionBanner,
-} from '@repo/client';
+import { ScreenBesideList, PhoneConnectionBanner } from '@repo/client';
 import { useWide } from '@repo/client/size-class';
 import {
   ModalBackdropPage,
@@ -96,7 +92,7 @@ interface PagePolicy extends SessionPagePolicy {
   allServers: boolean;
 }
 
-// The screen keeps its place in the tree at every width. The freeze stays inside the page, below the stack (see BackgroundFreeze).
+// The screen keeps its place in the tree at every width; background cache updates pause in AppProviders without hiding the screen.
 function layout(
   { children, options, route }: ScreenLayoutProps,
   { allServers, ...policy }: PagePolicy,
@@ -104,7 +100,7 @@ function layout(
   return (
     <PageVisibility routeKey={route.key} {...policy}>
       <ScreenBesideList value={!nestedScreen(route)}>
-        <BackgroundFreeze>{children}</BackgroundFreeze>
+        {children}
       </ScreenBesideList>
       <NarrowBanner
         overHeader={options.headerTransparent === true}
