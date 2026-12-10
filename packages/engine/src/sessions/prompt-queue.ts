@@ -172,18 +172,21 @@ type AppendChange = AppendCommand &
   Pick<QueueChangeCommand, 'queuedId' | 'landed'>;
 
 // The Conversation's Prompt still waiting for its Turn, that no one is editing (ADR-0064).
+// A paused queue leaves that Prompt as it is, so speech after the pause is a row of its own.
 const waitingConversationRow = (
   { promptQueue, queueHolds, dispatchingQueueId }: QueueContext,
   sender?: SentPromptSender,
-): QueuedPrompt | undefined =>
-  sender?.type === 'conversation'
-    ? promptQueue.items.find(
-        ({ id, sender: from }) =>
-          from?.type === 'conversation' &&
-          id !== dispatchingQueueId &&
-          !queueHolds[id],
-      )
-    : undefined;
+): QueuedPrompt | undefined => {
+  if (sender?.type !== 'conversation' || promptQueue.pauseReason !== null)
+    return;
+
+  return promptQueue.items.find(
+    ({ id, sender: from }) =>
+      from?.type === 'conversation' &&
+      id !== dispatchingQueueId &&
+      !queueHolds[id],
+  );
+};
 
 // A request from the Conversation joins its Prompt still waiting, so one Turn takes them together; any other append is a row of its own.
 function appendRow(
