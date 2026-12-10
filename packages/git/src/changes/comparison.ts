@@ -1,5 +1,6 @@
 import { git } from '../git';
 import {
+  asRef,
   defaultRemote,
   headsPrefix,
   refName,
@@ -46,25 +47,20 @@ async function branchUpstreams(checkout: string): Promise<Map<string, string>> {
   return new Map(output.split('\n').map(upstreamPair));
 }
 
-/*
- * The refs the default comparison may follow, in precedence order: the named base branch, the branch the Checkout was
- * created from, then the repository's default branch, each on the remote first and then locally. The default branch
- * leads `main`, which only names where the remote refs live.
- */
-type ComparisonRefs = { main: string | null; candidates: string[] };
-
-const asRef = (branch: string): string =>
-  branch.startsWith('refs/') ? branch : `${headsPrefix}${branch}`;
-
 const branchRefs = (
   branch: string | undefined,
   main: string | null,
 ): string[] => (branch ? [remoteRef(branch, main), asRef(branch)] : []);
 
-async function comparisonRefs(
+/*
+ * The refs the default comparison may follow, in precedence order: the named base branch, the branch the Checkout was
+ * created from, then the repository's default branch, each on the remote first and then locally. The default branch
+ * names the remote the others are looked for on.
+ */
+async function comparisonCandidates(
   projectCheckout: string,
   selection: ChangesSelection,
-): Promise<ComparisonRefs> {
+): Promise<string[]> {
   const refs = await branchUpstreams(projectCheckout);
   const main = await defaultBranchRef(projectCheckout, refs);
 
@@ -74,10 +70,7 @@ async function comparisonRefs(
     ...defaultBranchRefs(refs, main),
   ];
 
-  return {
-    main,
-    candidates: [...new Set(candidates)].filter((ref) => refs.has(ref)),
-  };
+  return [...new Set(candidates)].filter((ref) => refs.has(ref));
 }
 
 const originHead = `${remotesPrefix}${defaultRemote}/HEAD`;
@@ -151,7 +144,7 @@ async function baseCommit(
 ): Promise<string> {
   if (comparison === 'uncommitted') return 'HEAD';
   const branch = comparisonBranchName(comparison, main);
-  const ref = branch.startsWith('refs/') ? branch : `${headsPrefix}${branch}`;
+  const ref = asRef(branch);
 
   // The branch check and the merge-base run together; a missing branch reports as such, not as git's merge-base error.
   const mergeBase = git(checkout, ['merge-base', ref, 'HEAD']);
@@ -191,11 +184,11 @@ async function requireBranch(
   if (!local.includes(ref)) throw new Error(`No branch ${branch}`);
 }
 
-// How many of the Checkout's commits the ref lacks: the fewer, the nearer the Checkout forked from it.
-const commitsAhead = (checkout: string, ref: string): Promise<number> =>
+// How many of the Checkout's commits the ref lacks, the fewer the nearer it forked; none when git cannot tell.
+const commitsAhead = (checkout: string, ref: string): Promise<number | null> =>
   git(checkout, ['rev-list', '--count', `${ref}..HEAD`]).then(
     (stdout) => Number(stdout.trim()),
-    () => Number.POSITIVE_INFINITY,
+    () => null,
   );
 
 /*
@@ -205,17 +198,22 @@ const commitsAhead = (checkout: string, ref: string): Promise<number> =>
  */
 async function defaultComparisonRef(
   checkout: string,
-  { candidates }: ComparisonRefs,
+  candidates: string[],
 ): Promise<string | null> {
   const ahead = await Promise.all(
     candidates.map((ref) => commitsAhead(checkout, ref)),
   );
 
-  const nearest = ahead.indexOf(Math.min(...ahead));
+  let nearest: string | null = null;
+  let fewest = Number.POSITIVE_INFINITY;
 
-  return nearest === -1 || ahead[nearest] === Number.POSITIVE_INFINITY
-    ? null
-    : (candidates[nearest] ?? null);
+  for (const [index, count] of ahead.entries())
+    if (count !== null && count < fewest) {
+      fewest = count;
+      nearest = candidates[index] ?? null;
+    }
+
+  return nearest;
 }
 
 // The comparison commit and the default comparison's branch name, including the remote when it tracks one.
@@ -224,7 +222,7 @@ export async function comparisonBase(
 ): Promise<{ main: string | null; base: string }> {
   const main = await defaultComparisonRef(
     selection.checkout,
-    await comparisonRefs(selection.projectCheckout, selection),
+    await comparisonCandidates(selection.projectCheckout, selection),
   );
 
   const base = await baseCommit(

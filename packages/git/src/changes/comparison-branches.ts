@@ -1,6 +1,7 @@
 import { git } from '../git';
 import { defaultBranchRef } from './comparison';
 import {
+  asRef,
   defaultRemote,
   headsPrefix,
   refName,
@@ -101,9 +102,6 @@ const upstreams = (
       record.upstream ?? '',
     ]),
   );
-
-const asRef = (branch: string): string =>
-  branch.startsWith('refs/') ? branch : `${headsPrefix}${branch}`;
 
 // The repository's default branch, resolved by the default comparison's own rule, and the main Checkout's own branch.
 async function mainRefs(
