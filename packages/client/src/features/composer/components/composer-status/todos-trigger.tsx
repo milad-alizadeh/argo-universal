@@ -96,13 +96,8 @@ function TodosRowProgress({
   entries,
 }: Pick<TodosTriggerProps, 'entries'>): JSX.Element {
   return (
-    <View className="shrink-0">
-      <Text
-        role="control"
-        selectable={false}
-        numberOfLines={1}
-        className="shrink-0 select-none web:whitespace-nowrap"
-      >
+    <View className="shrink-0 select-none web:whitespace-nowrap">
+      <Text role="control" selectable={false} numberOfLines={1}>
         {`Todos ${todosProgressLabel(entries)}`}
       </Text>
     </View>
