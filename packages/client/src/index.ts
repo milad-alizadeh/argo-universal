@@ -124,8 +124,6 @@ export {
   sections,
 } from './lib/product/navigation/sections';
 
-export { BackgroundFreeze } from './lib/product/background-freeze';
-
 export { withoutNewSession } from './lib/product/navigation/new-session';
 
 export { returnToOf } from './lib/product/navigation/return-to';

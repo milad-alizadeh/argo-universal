@@ -7,34 +7,15 @@ import {
   type TRPC,
 } from '#features/connection';
 import { useVoicePreview } from '#features/conversation';
-import type {
-  ConversationDetailViewProps,
-  ConversationSettingsLoad,
-} from './conversation-detail-view-props';
+import type { ConversationDetailViewProps } from './conversation-detail-view-props';
 import { controlsOf } from './conversation-settings-controls';
+import { conversationLoadState } from './conversation-settings-state';
 import { appLocale } from './voice-languages';
 
 type Controls = Omit<
   ConversationDetailViewProps,
   'onBack' | 'devices' | 'onDevicesChange' | 'adjustsGain'
 >;
-
-interface SettingsQuery {
-  data?: ConversationSettings;
-  isError: boolean;
-  refetch: () => void;
-}
-
-const settledState = (query: SettingsQuery): ConversationSettingsLoad =>
-  query.data
-    ? { status: 'loaded', settings: query.data }
-    : { status: query.isError ? 'error' : 'loading' };
-
-const loadState = (
-  connected: boolean,
-  query: SettingsQuery,
-): ConversationSettingsLoad =>
-  connected ? settledState(query) : { status: 'disconnected' };
 
 type SettingsAnswer = { onSuccess: (settings: ConversationSettings) => void };
 
@@ -91,7 +72,7 @@ const askedOf = (settings: SettingsChanges): Asked => ({
 
 // What the page shows besides its controls: the settings, and a change in flight or failed.
 const shownOf = (
-  load: ReturnType<typeof loadState>,
+  load: ReturnType<typeof conversationLoadState>,
   settings: SettingsChanges,
 ): Omit<Controls, keyof ReturnType<typeof controlsOf>> => ({
   voice: load,
@@ -107,7 +88,7 @@ export function useConversationSettings(): Controls {
 
   const settings = useSettingsChanges();
   const preview = useVoicePreview();
-  const load = loadState(useConnectionState() === 'open', query);
+  const load = conversationLoadState(useConnectionState(), query);
   const retry = (): void => void query.refetch();
 
   return {

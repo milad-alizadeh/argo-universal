@@ -36,6 +36,7 @@ import { FrameSessionMemoryProvider } from '#lib/product/frame-session-memory';
 import { FollowUpDismissalProvider } from './features/composer/stores/follow-up-dismissal';
 import { PairedOperationRelay } from './features/servers/paired-operation-relay';
 import { usePairedServerNames } from './features/servers/paired-server-names';
+import { pauseBackgroundNotifications } from './lib/product/background-notifications';
 import { keepServer } from './server-cache';
 import { ServerScope } from './server-scope';
 import { serversStoreHooks } from './servers-store-hooks';
@@ -57,6 +58,7 @@ export function AppProviders(props: AppProvidersProps): React.JSX.Element {
   const [queryClient] = useState(() => new QueryClient());
 
   useEffect(followsAppForeground, []);
+  useEffect(pauseBackgroundNotifications, []);
 
   const store = useMemo(
     () => createServersStore(props.serverUrl, serversStoreHooks(queryClient)),

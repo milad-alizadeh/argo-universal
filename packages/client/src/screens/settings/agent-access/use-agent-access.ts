@@ -6,18 +6,13 @@ import {
   type ServerMutation,
   type TRPC,
 } from '#features/connection';
-import type {
-  AgentAccessDetailViewProps,
-  AgentAccessLoad,
-} from './agent-access-detail-view';
+import type { AgentAccessDetailViewProps } from './agent-access-detail-view';
+import {
+  type AccessQuery,
+  agentAccessLoadState,
+} from './agent-access-load-state';
 
 type Controls = Omit<AgentAccessDetailViewProps, 'caption' | 'onBack'>;
-
-interface AccessQuery {
-  data?: { enabled: boolean };
-  isError: boolean;
-  refetch: () => void;
-}
 
 interface Sources {
   access: AccessQuery;
@@ -37,7 +32,7 @@ export function useAgentAccess(): Controls {
   const change = useAccessChange();
   const changeTodoList = useTodoListChange();
   const install = useMutation(trpc.agent.installInstructions.mutationOptions());
-  const state = loadState(useConnectionState() === 'open', access);
+  const state = agentAccessLoadState(useConnectionState(), access);
 
   const sources = {
     access,
@@ -134,18 +129,6 @@ function installedState(
   if (!data) return undefined;
 
   return data.updated ? 'updated' : 'written';
-}
-
-function loadState(connected: boolean, query: AccessQuery): AgentAccessLoad {
-  if (!connected) return { status: 'disconnected' };
-
-  return connectedState(query);
-}
-
-function connectedState(query: AccessQuery): AgentAccessLoad {
-  if (query.data) return { status: 'loaded', enabled: query.data.enabled };
-
-  return { status: query.isError ? 'error' : 'loading' };
 }
 
 function mutationError(sources: Sources): string | undefined {
