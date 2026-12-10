@@ -79,7 +79,7 @@ export const readerOperations = {
     label: 'List Sessions',
     icon: 'sessions',
     description:
-      'List non-archived Sessions across all Projects on this Server, ordered by most recent activity, with compact items by default. Pass projectId to filter, archived true or all for archived Sessions, view full for full details, or server for a paired Server.',
+      'List non-archived Sessions across all Projects, newest activity first, compact by default. Pass projectId to filter, archived true or all for archived Sessions, view full for full details, or server for a paired Server.',
     params: SessionListInput.extend({
       view: SessionListView.optional(),
       server: ServerTarget,
