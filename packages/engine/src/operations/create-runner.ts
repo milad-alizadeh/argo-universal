@@ -25,6 +25,7 @@ export function createRunner(
     startingDevice: (identity) => startingDevice(deps.database, identity),
     requireClearTarget: (sessionId) =>
       deps.sessions.requireClearTarget(sessionId),
+    listForOperation: (params) => deps.sessions.listForOperation(params),
     archive: new OperationArchive(deps.sessions.archives),
     scope: new SessionScope({
       directory,

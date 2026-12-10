@@ -12,7 +12,11 @@ export type { ConversationSessionWork } from './conversation-session-work';
 
 export type { StartedSessionObservation } from './opened-sessions';
 
-export type { SessionSources } from './session-sources';
+export type {
+  ReadSessionPullRequests,
+  SessionPullRequestContext,
+  SessionSources,
+} from './session-sources';
 
 export type { BaseBranchSession, ReadBaseBranch } from './changes-selection';
 

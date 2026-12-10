@@ -16,7 +16,7 @@ export const sessionsGroupChoices = [
   { value: 'none', label: 'One list', icon: 'one-list' },
 ] as const;
 
-// Each status with the `archived` filter `session.list` takes for it; All asks with none, for active and archived Sessions together.
+// Each status with the `archived` filter `session.list` takes for it; All asks with `'all'`, for active and archived Sessions together.
 export const sessionsStatusChoices = [
   { value: 'active', label: 'Active', icon: 'triage', archived: false },
   {
@@ -25,7 +25,7 @@ export const sessionsStatusChoices = [
     icon: 'archived',
     archived: true,
   },
-  { value: 'all', label: 'All', icon: 'all-sessions', archived: undefined },
+  { value: 'all', label: 'All', icon: 'all-sessions', archived: 'all' },
 ] as const;
 
 type ChoiceValue<Choices extends readonly { value: string }[]> =

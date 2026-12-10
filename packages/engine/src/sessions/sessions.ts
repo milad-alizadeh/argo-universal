@@ -1,5 +1,9 @@
 import type {
   SentPromptSender,
+  SessionListCompactOutput,
+  SessionListInput,
+  SessionListOutput,
+  SessionListView,
   SessionPromptInput,
   SessionStartParams,
 } from '@repo/contracts';
@@ -95,6 +99,18 @@ export class Sessions {
   }
   public get counts(): SessionList['counts'] {
     return this.list.counts;
+  }
+
+  // Operations (Agents, CLI, forwarded calls) page by most recent activity, compact by default.
+  public listForOperation({
+    view,
+    ...input
+  }: SessionListInput & {
+    view?: SessionListView;
+  }): Promise<SessionListCompactOutput | SessionListOutput> {
+    return view === 'full'
+      ? this.list.list(input, { order: 'activity' })
+      : this.list.listCompact(input);
   }
 
   public startDelegatedResults(

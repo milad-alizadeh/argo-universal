@@ -21,6 +21,8 @@ import { publishCliAddress } from '../mocks/operations-cli';
 
 const sessionNewOperation = 'session.new';
 
+const sessionListOperation = 'session.list';
+
 it('starts an Agent’s Session on the destination Server through the paired Connection', async () => {
   const local = await delegationJourney();
   const destinationAgent = 'destination-agent';
@@ -76,11 +78,35 @@ it('starts an Agent’s Session on the destination Server through the paired Con
   await expect
     .poll(() =>
       run({
-        id: 'session.list',
-        params: { projectId: 'project-1', server: serverId },
+        id: sessionListOperation,
+        params: { server: serverId },
       }),
     )
-    .toMatchObject({ sessions: [{ sessionId, agent: destinationAgent }] });
+    .toMatchObject({
+      sessions: [
+        {
+          sessionId,
+          projectId: 'project-1',
+          projectName: expect.any(String),
+          agent: destinationAgent,
+          pullRequest: null,
+        },
+      ],
+    });
+  await expect(
+    run({
+      id: sessionListOperation,
+      params: { server: serverId, view: 'full' },
+    }),
+  ).resolves.toMatchObject({
+    sessions: [
+      expect.objectContaining({
+        sessionId,
+        agent: destinationAgent,
+        checkout: expect.objectContaining({ type: expect.any(String) }),
+      }),
+    ],
+  });
   await expectPairedStart(local, remote, { sessionId, serverId, run });
   expect(openings).toEqual([
     expect.objectContaining({ cwd: destinationProject?.path }),
@@ -368,7 +394,7 @@ async function expectPairedPolicies(
   ).rejects.toThrow('Follow-through requires Sessions on one Server');
   await expect(
     app.client.operations.runForwarded.mutate({
-      id: 'session.list',
+      id: sessionListOperation,
       caller: 'session',
       params: { projectId: 'project-1' },
     }),

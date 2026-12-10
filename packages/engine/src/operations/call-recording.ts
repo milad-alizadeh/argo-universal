@@ -8,6 +8,7 @@ import {
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import type { CalledOperation, SessionOperationCall } from '../sessions';
 import type { OperationRunResult } from './implementations';
+import { isCompactSessionList } from './session-list-operation';
 import { wireJson } from './wire-json';
 
 // A Session's Operation, shown as its Tool call until its result or failure settles it.
@@ -54,6 +55,8 @@ export const recordedOutput =
   (id: OperationId) =>
   (value: OperationRunResult): Json => {
     if (value.kind !== 'result') return wireJson(value);
+
+    if (isCompactSessionList(value.result)) return wireJson(value.result);
 
     const operation: OperationDefinition = operations[id];
 

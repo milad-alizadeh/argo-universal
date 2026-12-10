@@ -228,7 +228,7 @@ function useTaskSessions(enabled: boolean): TaskSessions {
 
   const tasks = useInfiniteQuery(
     list.infiniteQueryOptions(
-      { taskSessions: 'tasks' },
+      { taskSessions: 'tasks', archived: 'all' },
       {
         enabled,
         getNextPageParam: (page) => page.nextCursor ?? undefined,
