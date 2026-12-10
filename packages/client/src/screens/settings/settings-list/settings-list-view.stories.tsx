@@ -4,6 +4,7 @@ import type * as React from 'react';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { action } from 'storybook/actions';
+import { defaultTextSize } from '#features/settings';
 import {
   SettingsListView,
   type SettingsListViewProps,
@@ -29,6 +30,8 @@ const meta = {
     ...readySettings,
     onSelect: action('select Settings page'),
     onThemeChange: action('choose theme'),
+    textSize: defaultTextSize,
+    onTextSizeChange: action('choose text size'),
   },
 } satisfies Meta<typeof SettingsListView>;
 

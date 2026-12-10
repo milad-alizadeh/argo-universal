@@ -11,6 +11,7 @@ import {
   SymbolImagesProvider,
   Toaster,
   useRestoredThemeChoice,
+  useTextSizeKeys,
 } from '@repo/client';
 import '../../global.css';
 import { registerDevMenuItems, setToolsButtonVisible } from 'expo-dev-client';
@@ -118,6 +119,7 @@ function RestoredApp(): React.JSX.Element | null {
 function ThemedApp(): React.JSX.Element {
   const { theme } = useUniwind();
   useWindowBackground();
+  useTextSizeKeys();
 
   return (
     <ThemeProvider value={useNavigationTheme()}>

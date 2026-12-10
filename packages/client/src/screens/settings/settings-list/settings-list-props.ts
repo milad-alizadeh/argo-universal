@@ -25,6 +25,9 @@ export interface SettingsListViewProps {
   // This Device's theme, chosen in place from the Theme group's Appearance row.
   theme?: ThemeChoice;
   onThemeChange: (theme: ThemeChoice) => void;
+  // This Device's text size on the web and desktop, chosen from the Theme group's Text size row; the row shows only when both are given.
+  textSize?: number;
+  onTextSizeChange?: (size: number) => void;
   notificationsState?: string;
   status?: 'ready' | 'loading' | 'disconnected';
   // The sidebar's search: only pages whose title matches show.

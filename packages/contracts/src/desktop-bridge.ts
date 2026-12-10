@@ -14,6 +14,9 @@ export interface AppleHandoffUserInfo {
 // How a Screen share's pick ended: the person shared, cancelled, or the system could not show the picker.
 export type ScreenSharePick = 'shared' | 'declined' | 'failed';
 
+// The View menu's text size keys: Command-plus and Command-minus step the text size, Command-0 returns it to the default.
+export type TextSizeKey = 'larger' | 'smaller' | 'reset';
+
 export interface DesktopBridge {
   serverUrl: string | null;
   pairing?: {
@@ -59,6 +62,11 @@ export interface DesktopBridge {
     onContinue(listener: (userInfo: AppleHandoffUserInfo) => void): () => void;
     // The place the page shows, which the Mac offers while its window is focused; `null` offers nothing.
     offer(place: AppleHandoffPlace | null): void;
+  };
+  // The View menu's text size keys (ADR-0026), which replace the page zoom the menu used to step.
+  textSize?: {
+    // Calls the listener with each key the person presses; returns the unsubscribe.
+    onKey(listener: (key: TextSizeKey) => void): () => void;
   };
   // One still picture of the main display for screen sight: the desktop App owns the capture and says why when it cannot.
   screen?: {
