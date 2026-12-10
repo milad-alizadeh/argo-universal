@@ -59,6 +59,7 @@ function connectionOf(link: Link): Connection {
     watch: noop,
     background: noop,
     foreground: noop,
+    nudge: noop,
     retry: noop,
     refuse: noop,
     stop: noop,

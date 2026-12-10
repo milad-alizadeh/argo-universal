@@ -150,6 +150,25 @@ describe('Connection attempts', () => {
     expect(allowed).toBe(1);
   });
 
+  it('nudge expedites a waiting retry while keeping background state intact', async () => {
+    open();
+    connection.background();
+    lose();
+    expect(connection.state()).toBe('resuming');
+    requestAttempt();
+
+    connection.nudge();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(allowed).toBe(1);
+    expect(connection.state()).toBe('resuming');
+
+    // A later loss while still in background must still count as background (resuming), not foreground reconnecting.
+    open();
+    lose();
+    expect(connection.state()).toBe('resuming');
+  });
+
   it('Try again while offline allows a waiting attempt at once and shows Reconnecting', async () => {
     loseOpenConnection();
     vi.advanceTimersByTime(offlineDelayMs);

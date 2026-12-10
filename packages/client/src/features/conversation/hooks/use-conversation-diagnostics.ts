@@ -79,7 +79,7 @@ function observePeer(
   link: Connection,
   record: RecordDiagnostic,
 ): () => void {
-  const pathChanged = retryOnConversationPathChange(link.foreground);
+  const pathChanged = retryOnConversationPathChange(link.nudge);
 
   const removeMedia = peer.observeDiagnostics?.((event, at) => {
     record(event, at);

@@ -1,6 +1,8 @@
 import type {
   ConversationStartInput,
   ConversationStartOutput,
+  ConversationStatus,
+  ConversationUpdate,
 } from '@repo/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useContext } from 'react';
@@ -17,6 +19,7 @@ import type {
   ConversationConnection,
   ConversationMutes,
 } from '../types/conversation-connection';
+import { armPcmIfNeeded } from '../utils/arm-pcm';
 
 // A Session's title as the Sessions list reads it; none until it loads, or without a Session.
 export function useSessionTitle(
@@ -135,16 +138,24 @@ export function useStartCall(
 ) => Promise<boolean> {
   const { id: serverId } = useServerScope();
   const placing = usePlacing(serverId, resumeFeed);
+  const trpc = useTRPC();
+  const cache = useQueryClient();
   const client = useTRPCClient();
 
   return async (sessionId, mutes, replaceConversationId) => {
     if (!connection) return Promise.resolve(false);
 
-    if (connection.armPcm) {
-      const settings = await client.conversation.getSettings.query({});
+    const update = cache.getQueryData<ConversationUpdate>(
+      trpc.conversation.updates.subscriptionOptions().queryKey,
+    );
 
-      if (settings.provider === 'grok') connection.armPcm();
-    }
+    const status = cache.getQueryData<ConversationStatus>(
+      trpc.conversation.status.queryKey(),
+    );
+
+    await armPcmIfNeeded(connection, update?.provider ?? status?.provider, () =>
+      client.conversation.getSettings.query({}).then((s) => s.provider),
+    );
 
     const placement = placedConversation.place(serverId, sessionId);
 

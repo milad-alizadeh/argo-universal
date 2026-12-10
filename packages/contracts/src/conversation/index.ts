@@ -119,6 +119,8 @@ export const ConversationUpdate = z.strictObject({
     .nullable(),
   // Whether the person keeps Conversations on; with them off no Composer offers the voice button.
   enabled: z.boolean(),
+  // The chosen provider id (null when none); sent so the App does not need to probe getSettings on start.
+  provider: z.string().min(1).nullable().optional(),
   // What is being said now, at most one per speaker; drawn at the tail of the Conversation's Session's Feed.
   partials: z.array(ConversationPartial),
   // The App plays the voice this loud and sends the microphone at this gain, a running Conversation included.

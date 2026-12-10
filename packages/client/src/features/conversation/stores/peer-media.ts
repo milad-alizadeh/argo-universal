@@ -12,6 +12,10 @@ interface OfferPeer<Offer> {
     type: 'icegatheringstatechange',
     listener: () => void,
   ) => void;
+  removeEventListener?: (
+    type: 'icegatheringstatechange',
+    listener: () => void,
+  ) => void;
 }
 
 // The provider receives the offer once its candidates are gathered or the wait expires.
@@ -28,12 +32,22 @@ export async function offerWithCandidates<Offer>(
     );
   await peer.setLocalDescription(await peer.createOffer());
   await new Promise<void>((resolve) => {
-    const check = (): void => {
-      if (peer.iceGatheringState === 'complete') resolve();
+    let settled = false;
+
+    const done = (): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(limit);
+      peer.removeEventListener?.('icegatheringstatechange', check);
+      resolve();
     };
 
+    const check = (): void => {
+      if (peer.iceGatheringState === 'complete') done();
+    };
+
+    const limit = setTimeout(done, iceGatheringLimitMs);
     peer.addEventListener('icegatheringstatechange', check);
-    setTimeout(resolve, iceGatheringLimitMs);
     check();
   });
 
@@ -71,8 +85,9 @@ export function firstVoiceStream<Stream>(
 
 interface PeerStateConnection {
   connectionState: string;
+  iceConnectionState?: string;
   addEventListener: (
-    type: 'connectionstatechange',
+    type: 'connectionstatechange' | 'iceconnectionstatechange',
     listener: () => void,
   ) => void;
 }
@@ -105,9 +120,24 @@ export const peerStateWatchers = (
   onFailure: (listener) => watchPeerFailure(connection, listener),
 });
 
-// Only a failed peer needs a new offer. An ICE disconnection may recover on its own.
+/*
+ * Only a failed peer needs a new offer. An ICE disconnection may recover on its own,
+ * but once either connectionState or iceConnectionState reaches failed, report it once.
+ */
 function watchPeerFailure(peer: PeerStateConnection, failed: () => void): void {
+  let reported = false;
+
+  const notify = (): void => {
+    if (reported) return;
+    reported = true;
+    failed();
+  };
+
   peer.addEventListener('connectionstatechange', () => {
-    if (peer.connectionState === 'failed') failed();
+    if (peer.connectionState === 'failed') notify();
+  });
+
+  peer.addEventListener('iceconnectionstatechange', () => {
+    if (peer.iceConnectionState === 'failed') notify();
   });
 }

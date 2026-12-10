@@ -167,3 +167,81 @@ describe('an idle call and a steered Prompt', () => {
     slow,
   );
 });
+
+describe('an idle call during active session work or ongoing speech', () => {
+  it(
+    'never cuts off while a typed Turn is running on the Session, and counts idle from when it ends',
+    async () => {
+      const typedGate = Promise.withResolvers<void>();
+
+      const work = await startConversationWork(
+        [{ prompt: 'Typed long job', holdUntil: typedGate.promise }],
+        { idleMs },
+      );
+
+      await work.start();
+      await work.host.caller.session.prompt({
+        sessionId: work.sessionId,
+        prompt: [{ type: 'text', text: 'Typed long job' }],
+      });
+      await expect.poll(() => work.prompts.length).toBe(2);
+
+      await pause(idleMs * 1.5);
+      expect((await statusOf(work)).conversation).not.toBeNull();
+
+      typedGate.resolve();
+      const resolvedAt = Date.now();
+
+      await pause(idleMs / 2);
+      expect((await statusOf(work)).conversation).not.toBeNull();
+
+      await expect
+        .poll(() => statusOf(work), waitForEnd)
+        .toMatchObject({ conversation: null, ended: { reason: 'idle' } });
+      expect(Date.now() - resolvedAt).toBeGreaterThanOrEqual(idleMs);
+    },
+    slow,
+  );
+
+  it(
+    'never cuts off while the voice is actively speaking past the idle period',
+    async () => {
+      const work = await startConversationWork([], { idleMs });
+      await work.start();
+
+      work.provider.call.emit({ type: 'speaking', speaking: true });
+      await pause(idleMs * 1.5);
+      expect((await statusOf(work)).conversation).not.toBeNull();
+
+      work.provider.call.emit({ type: 'speaking', speaking: false });
+      const stoppedAt = Date.now();
+
+      await expect
+        .poll(() => statusOf(work), waitForEnd)
+        .toMatchObject({ conversation: null, ended: { reason: 'idle' } });
+      expect(Date.now() - stoppedAt).toBeGreaterThanOrEqual(idleMs);
+    },
+    slow,
+  );
+
+  it(
+    'never cuts off while the person is speaking before a transcript arrives',
+    async () => {
+      const work = await startConversationWork([], { idleMs });
+      await work.start();
+
+      work.provider.call.emit({ type: 'person.speaking', speaking: true });
+      await pause(idleMs * 1.5);
+      expect((await statusOf(work)).conversation).not.toBeNull();
+
+      work.provider.call.emit({ type: 'person.speaking', speaking: false });
+      const stoppedAt = Date.now();
+
+      await expect
+        .poll(() => statusOf(work), waitForEnd)
+        .toMatchObject({ conversation: null, ended: { reason: 'idle' } });
+      expect(Date.now() - stoppedAt).toBeGreaterThanOrEqual(idleMs);
+    },
+    slow,
+  );
+});

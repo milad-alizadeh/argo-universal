@@ -31,6 +31,7 @@ import {
 import {
   configureConversationAudio,
   openPhoneCapture,
+  recoverPhoneAudioAfterInterruption,
 } from './phone-conversation-audio';
 import { playPhoneCue } from './phone-cue';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
@@ -53,6 +54,8 @@ interface LevelsNative {
   supportsDiagnostics?: () => boolean;
   // Missing from native builds made before it; their calls play no haptics while recording.
   allowHapticsDuringRecording?: () => void;
+  // Missing from native builds made before it; reactivates AVAudioSession after an iOS interruption ends.
+  reactivateAudioSession?: () => void;
 }
 
 const levels = requireOptionalNativeModule<LevelsNative>(
@@ -85,6 +88,8 @@ function recordNativeDiagnostic(
 
 const allowHapticsDuringRecording = (): void =>
   levels?.allowHapticsDuringRecording?.();
+
+const reactivateAudioSession = (): void => levels?.reactivateAudioSession?.();
 
 const silentBands: VoiceBands = { user: [0], agent: [0] };
 
@@ -143,9 +148,25 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     ice();
 
     const native = levels?.supportsDiagnostics?.()
-      ? levels.addListener('conversationDiagnostic', (event) =>
-          recordNativeDiagnostic(event, record),
-        )
+      ? levels.addListener('conversationDiagnostic', (event) => {
+          recordNativeDiagnostic(event, (diagnostic, at) => {
+            record(diagnostic, at);
+
+            if (
+              Platform.OS === 'ios' &&
+              diagnostic.kind === 'audio-interruption'
+            ) {
+              void recoverPhoneAudioAfterInterruption(
+                diagnostic.state,
+                setAudioModeAsync,
+                {
+                  reactivate: reactivateAudioSession,
+                  allowHaptics: allowHapticsDuringRecording,
+                },
+              );
+            }
+          });
+        })
       : undefined;
 
     return () => {

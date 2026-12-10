@@ -427,7 +427,11 @@ const conversationSetup = setup({
 
       return isErrorStatus(reported) || isErrorClose(reported);
     },
-    noTurnRunning: ({ context }): boolean => !context.turnRunning,
+    noTurnRunning: ({ context }): boolean =>
+      !context.turnRunning &&
+      !context.call?.agentWorking &&
+      !context.call?.speaking &&
+      !context.call?.personSpeaking,
     providerClosed: ({ event }): boolean =>
       providerEventOf(event).type === 'closed',
     turnChanged: ({ context, event }): boolean => {
@@ -438,6 +442,8 @@ const conversationSetup = setup({
     asksRelay: ({ event }): boolean => asksTheRelay(providerEventOf(event)),
     voiceSpeaking: ({ event }): boolean =>
       providerEventOf(event).type === 'speaking',
+    personSpeaking: ({ event }): boolean =>
+      providerEventOf(event).type === 'person.speaking',
     voiceCompleted: ({ event }): boolean =>
       providerEventOf(event).type === 'voice.turn.completed',
   },
@@ -666,7 +672,7 @@ export const conversationMachine = conversationSetup.createMachine({
             'provider.event': { guard: 'isConnected', target: 'connected' },
           },
         },
-        // Speech keeps the call alive; a call that hears none for the idle period ends, unless a Turn it started is running.
+        // Speech, active speech, or Session work keeps the call alive; a call that sees none for the idle period ends.
         connected: {
           entry: 'markStarted',
           on: {
@@ -683,12 +689,43 @@ export const conversationMachine = conversationSetup.createMachine({
                 reenter: true,
               },
               {
+                guard: 'voiceSpeaking',
+                actions: [
+                  'foldProvider',
+                  'discardInterruptedReadOut',
+                  sendTo('agentRelay', ({ event }) => event),
+                ],
+                target: 'connected',
+                reenter: true,
+              },
+              {
+                guard: 'personSpeaking',
+                actions: 'foldProvider',
+                target: 'connected',
+                reenter: true,
+              },
+              {
                 guard: 'isDisconnected',
                 target: 'reconnecting',
                 actions: 'foldProvider',
               },
             ],
             'call.turns': turnsChanged,
+            'session.turn': {
+              guard: 'turnChanged',
+              target: 'connected',
+              reenter: true,
+              actions: 'foldTurn',
+            },
+            'voice.say': {
+              target: 'connected',
+              reenter: true,
+              actions: [
+                sendTo('providerCall', ({ event }) => event),
+                'logHandOver',
+                'noteReadOut',
+              ],
+            },
           },
           after: {
             idle: {

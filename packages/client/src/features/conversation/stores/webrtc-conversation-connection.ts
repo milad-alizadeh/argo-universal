@@ -79,21 +79,23 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
   private readonly buffers = silentSpectrum();
   private readonly store = new ConversationMuteStore();
 
+  public readonly armPcm: (() => void) | undefined;
+
   public constructor(
     private readonly environment: ConversationEnvironment<Stream>,
     private readonly connectLimitMs = voiceConnectLimitMs,
-  ) {}
+  ) {
+    if (typeof AudioContext !== 'undefined') {
+      this.armPcm = (): void => {
+        this.pcmArmed = true;
+      };
+    }
+  }
 
   /*
    * A call that replaces another ends the old one silently: its ended cue would ring into the new microphone.
    * One that already ended waits out that cue first, so the next microphone does not tear it down.
    */
-  public armPcm(): void {
-    if (typeof AudioContext === 'undefined') return;
-
-    this.pcmArmed = true;
-  }
-
   public sampleRate(): number | undefined {
     return this.pcmRate;
   }

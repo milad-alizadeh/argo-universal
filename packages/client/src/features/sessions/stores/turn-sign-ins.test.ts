@@ -72,6 +72,7 @@ const serverConnection = (): Connection => ({
   watch: () => {},
   background: () => {},
   foreground: () => {},
+  nudge: () => {},
   retry: () => {},
   refuse: () => {},
   stop: () => {},

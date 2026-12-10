@@ -43,6 +43,8 @@ export interface Connection {
   background: () => void;
   // Coming to the foreground lets a waiting attempt go at once while the Connection is down.
   foreground: () => void;
+  // Expedites a waiting retry attempt (e.g. on network path change) without changing foreground/background state.
+  nudge: () => void;
   // Try again: while offline, shows Reconnecting and lets a waiting attempt go at once.
   retry: () => void;
   // The Server refused this Device's key: it stops trying, since another attempt would be refused the same way.
@@ -223,6 +225,10 @@ function foreground(link: ConnectionLink): void {
   if (isDown(link.state) && !isRefused(link.state)) allowNow(link);
 }
 
+function nudge(link: ConnectionLink): void {
+  if (isDown(link.state) && !isRefused(link.state)) allowNow(link);
+}
+
 function refuse(link: ConnectionLink): void {
   if (!isRefused(link.state)) setState(link, 'not-allowed');
 }
@@ -244,6 +250,7 @@ export function createConnection(): Connection {
     watch: (connectionState) => watch(link, connectionState),
     background: () => background(link),
     foreground: () => foreground(link),
+    nudge: () => nudge(link),
     retry: () => retry(link),
     refuse: () => refuse(link),
     stop: () => stop(link),

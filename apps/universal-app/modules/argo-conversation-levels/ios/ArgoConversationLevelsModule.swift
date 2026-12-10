@@ -3,6 +3,7 @@ import ExpoModulesCore
 import ExpoModulesWorklets
 import Foundation
 import os
+import UIKit
 import WebRTC
 
 // libwebrtc updates a level about nine times a second, so reading faster returns the same number.
@@ -53,6 +54,13 @@ public final class ArgoConversationLevelsModule: Module {
     // iOS mutes haptics while the audio session records, which a call does the whole time it runs. Off by default.
     Function("allowHapticsDuringRecording") {
       _ = try? AVAudioSession.sharedInstance().setAllowHapticsAndSystemSoundsDuringRecording(true)
+    }
+
+    // After an iOS audio session interruption ends, AVAudioSession stays inactive until explicitly reactivated.
+    Function("reactivateAudioSession") {
+      let session = AVAudioSession.sharedInstance()
+      _ = try? session.setActive(true)
+      _ = try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
     }
 
     Function("benchmarkMode") { benchmarkMode }
@@ -179,6 +187,7 @@ public final class ArgoConversationLevelsModule: Module {
     stopReading()
 
     let timer = DispatchSource.makeTimerSource(queue: queue)
+    var lifecycleTokens: [NSObjectProtocol] = []
     let poll = LevelPoll(
       read: { [queue] answer in
         ArgoPeerStats.read(for: NSNumber(value: peer), in: webRTC) { report in
@@ -188,7 +197,31 @@ public final class ArgoConversationLevelsModule: Module {
         }
       },
       emit: emit,
-      ended: { timer.cancel() })
+      ended: {
+        timer.cancel()
+        let tokens = lifecycleTokens
+        lifecycleTokens.removeAll()
+        tokens.forEach(NotificationCenter.default.removeObserver)
+      })
+
+    let center = NotificationCenter.default
+    lifecycleTokens = [
+      center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: nil) { [queue] _ in
+        queue.async { poll.pause() }
+      },
+      center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [queue] _ in
+        queue.async { poll.pause() }
+      },
+      center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [queue] _ in
+        queue.async { poll.resume() }
+      },
+    ]
+
+    DispatchQueue.main.async { [queue] in
+      if UIApplication.shared.applicationState != .active {
+        queue.async { poll.pause() }
+      }
+    }
 
     timer.schedule(deadline: .now(), repeating: readInterval)
     timer.setEventHandler { poll.tick() }

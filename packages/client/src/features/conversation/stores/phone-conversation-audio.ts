@@ -39,3 +39,23 @@ export async function openPhoneCapture<Stream>(
 
   return stream;
 }
+
+export interface AudioInterruptionRecovery {
+  reactivate?: () => void;
+  allowHaptics?: () => void;
+}
+
+/*
+ * When iOS ends an audio session interruption (phone call, Siri, alarm), AVAudioSession remains deactivated until
+ * reactivated and reconfigured for background recording and playback.
+ */
+export async function recoverPhoneAudioAfterInterruption(
+  state: string,
+  configure: ConfigureAudio,
+  hooks: AudioInterruptionRecovery = {},
+): Promise<void> {
+  if (state !== 'ended' && !state.startsWith('ended,')) return;
+
+  hooks.reactivate?.();
+  await configureConversationAudio(configure, hooks.allowHaptics);
+}

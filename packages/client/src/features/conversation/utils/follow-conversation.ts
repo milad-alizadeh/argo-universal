@@ -26,17 +26,13 @@ type Recovery = {
   starting: boolean;
 };
 
-function canReopen(
-  call: Conversation,
-  ended: Ended,
-  interrupted: boolean,
-): boolean {
+function canReopen(call: Conversation, ended: Ended): boolean {
   return (
     !ended ||
     (ended.conversationId === call.conversationId &&
       (ended.reason === 'app-disconnected' ||
         ended.reason === 'engine-stopped' ||
-        (ended.reason === 'provider-closed' && interrupted)))
+        ended.reason === 'provider-closed'))
   );
 }
 
@@ -95,7 +91,8 @@ class ConversationFollower {
       return;
     }
 
-    if (call !== this.previous) this.sawOutage = !this.online;
+    if (call.conversationId !== this.previous?.conversationId)
+      this.sawOutage = !this.online;
 
     this.previous = call;
 
@@ -114,7 +111,7 @@ class ConversationFollower {
       this.connection.close();
     }
 
-    if (this.pending && !canReopen(this.pending.call, ended, this.sawOutage))
+    if (this.pending && !canReopen(this.pending.call, ended))
       this.pending = undefined;
   }
 
@@ -124,8 +121,7 @@ class ConversationFollower {
     if (!call || call.conversationId !== this.connection.conversationId())
       return undefined;
 
-    if (!(ended || this.sawOutage) || !canReopen(call, ended, this.sawOutage))
-      return undefined;
+    if (!(ended || this.sawOutage) || !canReopen(call, ended)) return undefined;
 
     return this.recoveryFor(call);
   }

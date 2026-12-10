@@ -40,6 +40,7 @@ const testLink = (link: LinkState): Connection => ({
   watch: () => {},
   background: () => {},
   foreground: () => {},
+  nudge: () => {},
   retry: () => {},
   refuse: () => {},
   stop: () => {},

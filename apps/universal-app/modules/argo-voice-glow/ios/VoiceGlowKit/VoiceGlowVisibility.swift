@@ -40,6 +40,7 @@ final class VoiceGlowVisibilityView: UIView {
         let names: [Notification.Name] = [
             UIApplication.willResignActiveNotification,
             UIApplication.didBecomeActiveNotification,
+            ProcessInfo.thermalStateDidChangeNotification,
         ]
         tokens = names.map { name in
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -77,6 +78,8 @@ final class VoiceGlowVisibilityView: UIView {
 
     private static func shown(from view: UIView) -> Bool {
         if VoiceGlowRaster.suppressed { return false }
+        let thermal = ProcessInfo.processInfo.thermalState
+        if thermal == .serious || thermal == .critical { return false }
         guard view.window != nil, UIApplication.shared.applicationState == .active else { return false }
         var current: UIView? = view
         while let node = current {

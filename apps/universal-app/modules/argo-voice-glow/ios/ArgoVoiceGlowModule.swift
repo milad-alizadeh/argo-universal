@@ -80,15 +80,28 @@ struct ArgoVoiceGlowView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     ) {
       Color.clear
     }
-    // Fade the light into the Feed above the Composer.
-    .mask {
-      VStack(spacing: 0) {
-        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-          .frame(height: props.fadeHeight)
-        Rectangle()
-      }
-    }
+    // Fade the light into the Feed above the Composer only when a fade height is requested.
+    .modifier(TopFadeMask(fadeHeight: props.fadeHeight))
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+}
+
+private struct TopFadeMask: ViewModifier {
+  let fadeHeight: Double
+
+  @ViewBuilder
+  func body(content: Content) -> some View {
+    if fadeHeight > 0 {
+      content.mask {
+        VStack(spacing: 0) {
+          LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+            .frame(height: fadeHeight)
+          Rectangle()
+        }
+      }
+    } else {
+      content
+    }
   }
 }

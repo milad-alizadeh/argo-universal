@@ -24,6 +24,8 @@ function app(): App {
 
 const serverRestart = 'server-restart';
 
+const providerClosed = 'provider-closed' as const;
+
 const endedCueMs = 1_100;
 
 async function connectedCall(): Promise<
@@ -93,7 +95,7 @@ describe("the App's voice connection follows the Server's call", () => {
 describe('recovering this App’s Conversation', () => {
   it.each([
     'app-disconnected',
-    'provider-closed',
+    providerClosed,
     serverRestart,
     'person',
   ] as const)(
@@ -119,7 +121,7 @@ describe('recovering this App’s Conversation', () => {
               reason,
             };
 
-      if (reason === serverRestart || reason === 'provider-closed')
+      if (reason === serverRestart || reason === providerClosed)
         hear(statusOf(call), reopen, { online: false });
 
       hear(statusOf(null, { ended }), reopen);
@@ -271,6 +273,91 @@ describe('recovering this App’s Conversation', () => {
       call.conversationId,
     );
   });
+});
+
+describe('recovering after provider-closed endings', () => {
+  it('preserves sawOutage across status updates for the same Conversation so a late provider-closed still reopens', async () => {
+    const { connection, hear } = app();
+
+    const reopen =
+      vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
+
+    const call = callIn('s1');
+    await connection.createOffer();
+    await connection.accept('answer', call.conversationId);
+    hear(statusOf(call), reopen);
+
+    // Brief transport outage, then reconnect with a new status object for the SAME conversationId.
+    hear(statusOf(call), reopen, { online: false });
+    hear(statusOf(callIn('s1', { state: 'listening' })), reopen, {
+      online: true,
+    });
+
+    const ended = {
+      conversationId: call.conversationId,
+      sessionId: call.sessionId,
+      reason: providerClosed,
+    };
+
+    hear(statusOf(null, { ended }), reopen, { online: true });
+
+    expect(reopen.mock.calls.map((args) => args.slice(0, 2))).toEqual([
+      ['s1', { microphone: false, speaker: false }],
+    ]);
+  });
+
+  it('reopens once when the provider closes a running Conversation mid-call without a Server WebSocket outage', async () => {
+    const { connection, hear } = app();
+
+    const reopen =
+      vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
+
+    const call = callIn('s1');
+    await connection.createOffer();
+    await connection.accept('answer', call.conversationId);
+    hear(statusOf(call), reopen);
+
+    const ended = {
+      conversationId: call.conversationId,
+      sessionId: call.sessionId,
+      reason: providerClosed,
+    };
+
+    hear(statusOf(null, { ended }), reopen);
+    hear(statusOf(null, { ended }), reopen);
+
+    expect(reopen.mock.calls.map((args) => args.slice(0, 2))).toEqual([
+      ['s1', { microphone: false, speaker: false }],
+    ]);
+  });
+
+  it.each(['idle', 'limit-reached'] as const)(
+    'does not reopen a Conversation that ended for %s',
+    async (reason) => {
+      const { connection, hear } = app();
+
+      const reopen =
+        vi.fn<(sessionId: string, mutes: ConversationMutes) => void>();
+
+      const call = callIn('s1');
+      await connection.createOffer();
+      await connection.accept('answer', call.conversationId);
+      hear(statusOf(call), reopen);
+
+      hear(
+        statusOf(null, {
+          ended: {
+            conversationId: call.conversationId,
+            sessionId: call.sessionId,
+            reason,
+          },
+        }),
+        reopen,
+      );
+
+      expect(reopen).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('following the Server’s standing', () => {

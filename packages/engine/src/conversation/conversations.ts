@@ -131,6 +131,7 @@ export class Conversations implements ConversationsPort {
       ended,
       partials,
       enabled: this.choices.enabled(),
+      provider: this.choices.provider()?.id ?? null,
       volume,
       microphoneGain,
     };
