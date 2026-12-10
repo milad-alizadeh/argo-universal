@@ -6,8 +6,8 @@ import os
 import UIKit
 import WebRTC
 
-// libwebrtc updates a level about nine times a second, so reading faster returns the same number.
-private let readIntervalMilliseconds = 100
+// Reading ~6.7 times a second keeps VoiceGlow smooth under its envelope smoothing while cutting libwebrtc stats snapshots by a third.
+private let readIntervalMilliseconds = 150
 private let readInterval = DispatchTimeInterval.milliseconds(readIntervalMilliseconds)
 private let benchmarkPeer = -1
 private let benchmarkLog = OSLog(subsystem: "dev.argo.voice-glow", category: .pointsOfInterest)
@@ -207,7 +207,11 @@ public final class ArgoConversationLevelsModule: Module {
     let poll = LevelPoll(
       read: { [queue] answer in
         ArgoPeerStats.read(for: NSNumber(value: peer), in: webRTC) { report in
-          let stats = report?.statistics.values.map { LevelStat(type: $0.type, values: $0.values) }
+          // Only `media-source` and `inbound-rtp` carry audio levels; skip copying candidate/transport/codec dictionaries.
+          let stats = report?.statistics.values.compactMap { stat -> LevelStat? in
+            guard stat.type == "media-source" || stat.type == "inbound-rtp" else { return nil }
+            return LevelStat(type: stat.type, values: stat.values)
+          }
 
           queue.async { answer(stats) }
         }

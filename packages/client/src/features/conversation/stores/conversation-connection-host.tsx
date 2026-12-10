@@ -1,5 +1,4 @@
 import type { Conversation, ConversationStatus } from '@repo/contracts';
-import { useKeepAwake } from 'expo-keep-awake';
 import {
   useEffect,
   useEffectEvent,
@@ -8,7 +7,7 @@ import {
   type JSX,
   type ReactNode,
 } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import {
   ConversationFrameContext,
   type ConversationFrameSignal,
@@ -35,12 +34,6 @@ import {
 } from './placed-conversation';
 
 const appIsActive = (): boolean => AppState.currentState === 'active';
-
-function KeepConversationScreenAwake(): null {
-  useKeepAwake();
-
-  return null;
-}
 
 function observeAppState(notify: () => void): () => void {
   const subscription = AppState.addEventListener('change', notify);
@@ -127,7 +120,7 @@ export function ConversationConnectionHost({
   onIdle,
   onUnreached,
   haptic = playConversationHaptic,
-}: HostProps): JSX.Element {
+}: HostProps): JSX.Element | null {
   const active = useAppActive();
   const { id: serverId } = useServerScope();
 
@@ -272,9 +265,8 @@ function ConversationSystemControls({
   active: boolean;
   hangUp: () => void;
   onHangUp?: HostProps['onHangUp'];
-}): JSX.Element {
+}): JSX.Element | null {
   const { id: serverId } = useServerScope();
-  const keepScreenAwake = Platform.OS === 'ios' && active && owned;
 
   const end = (): void => {
     if (!owned || connection.conversationId() !== owned.conversationId) return;
@@ -284,17 +276,14 @@ function ConversationSystemControls({
     onHangUp?.(owned);
   };
 
+  if (!onHangUp) return null;
+
   return (
-    <>
-      {keepScreenAwake ? <KeepConversationScreenAwake /> : null}
-      {onHangUp && (
-        <CallLiveActivity
-          connection={connection}
-          active={active}
-          conversationId={owned?.conversationId}
-          end={end}
-        />
-      )}
-    </>
+    <CallLiveActivity
+      connection={connection}
+      active={active}
+      conversationId={owned?.conversationId}
+      end={end}
+    />
   );
 }

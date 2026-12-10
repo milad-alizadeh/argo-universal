@@ -17,6 +17,9 @@ export const offlineDelayMs = 10_000;
 // How long after the App returns to the foreground a lost Connection may take to reopen before it shows Reconnecting.
 export const resumeGraceMs = 3_000;
 
+// How long after a network path change a closing zombie socket reconnects immediately without waiting out backoff.
+const networkChangeWindowMs = 5_000;
+
 export const retryDelayBaseMs = 500;
 
 export const retryDelayCapMs = 30_000;
@@ -45,6 +48,8 @@ export interface Connection {
   foreground: () => void;
   // Expedites a waiting retry attempt (e.g. on network path change) without changing foreground/background state.
   nudge: () => void;
+  // Network path changed (cell handover, wifi join): resets backoff, opens an immediate-retry window, wakes waiting retries, and notifies transport to re-race addresses and probe an open socket.
+  networkChanged: () => void;
   // Try again: while offline, shows Reconnecting and lets a waiting attempt go at once.
   retry: () => void;
   // The Server refused this Device's key: it stops trying, since another attempt would be refused the same way.
@@ -68,6 +73,9 @@ interface ConnectionLink {
   inBackground: boolean;
   // Until when a loss counts as one from the background, after the App last returned to the foreground.
   resumeUntil: number;
+  // Until when a reconnect attempt after a network path change skips the initial backoff delay.
+  networkChangeUntil: number;
+  onNetworkChange: (() => void) | undefined;
   listeners: Set<() => void>;
   stopWatching: () => void;
 }
@@ -136,11 +144,21 @@ function allowNow(link: ConnectionLink): void {
   waiting.allow();
 }
 
-// The first attempt goes on the next tick, so a Connection closed straight away, as under StrictMode, never opens a WebSocket.
-const attemptDelayMs = (link: ConnectionLink): number =>
-  link.state === 'connecting' && link.attempts === 0
-    ? 0
-    : retryDelayMs(link.attempts);
+/*
+ * The first attempt goes on the next tick, so a Connection closed straight away, as under StrictMode, never opens a WebSocket.
+ * An attempt right after a network path change also skips the initial backoff delay so a dead zombie socket reconnects immediately.
+ */
+function attemptDelayMs(link: ConnectionLink): number {
+  if (link.state === 'connecting' && link.attempts === 0) return 0;
+
+  if (link.attempts === 0 && Date.now() < link.networkChangeUntil) {
+    link.networkChangeUntil = 0;
+
+    return 0;
+  }
+
+  return retryDelayMs(link.attempts);
+}
 
 function nextAttempt(link: ConnectionLink): Promise<void> {
   const delay = attemptDelayMs(link);
@@ -189,13 +207,15 @@ function stop(link: ConnectionLink): void {
   link.listeners.clear();
 }
 
-const newLink = (): ConnectionLink => ({
+const newLink = (onNetworkChange?: () => void): ConnectionLink => ({
   state: 'connecting',
   attempts: 0,
   waiting: undefined,
   stateTimer: undefined,
   inBackground: false,
   resumeUntil: 0,
+  networkChangeUntil: 0,
+  onNetworkChange,
   listeners: new Set(),
   stopWatching: () => {},
 });
@@ -229,6 +249,16 @@ function nudge(link: ConnectionLink): void {
   if (isDown(link.state) && !isRefused(link.state)) allowNow(link);
 }
 
+function networkChanged(link: ConnectionLink): void {
+  if (isRefused(link.state)) return;
+
+  link.attempts = 0;
+  link.networkChangeUntil = Date.now() + networkChangeWindowMs;
+  link.onNetworkChange?.();
+
+  if (isDown(link.state)) allowNow(link);
+}
+
 function refuse(link: ConnectionLink): void {
   if (!isRefused(link.state)) setState(link, 'not-allowed');
 }
@@ -239,9 +269,13 @@ function retry(link: ConnectionLink): void {
   allowNow(link);
 }
 
+interface ConnectionOptions {
+  onNetworkChange?: () => void;
+}
+
 // The App's Connection to the Server: its shown state over tRPC's link status, and the timing of every attempt to open it.
-export function createConnection(): Connection {
-  const link = newLink();
+export function createConnection(options: ConnectionOptions = {}): Connection {
+  const link = newLink(options.onNetworkChange);
 
   return {
     state: () => link.state,
@@ -251,6 +285,7 @@ export function createConnection(): Connection {
     background: () => background(link),
     foreground: () => foreground(link),
     nudge: () => nudge(link),
+    networkChanged: () => networkChanged(link),
     retry: () => retry(link),
     refuse: () => refuse(link),
     stop: () => stop(link),

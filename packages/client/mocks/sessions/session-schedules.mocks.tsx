@@ -30,6 +30,7 @@ const connection: Connection = {
   background: noop,
   foreground: noop,
   nudge: noop,
+  networkChanged: noop,
   retry: noop,
   refuse: noop,
   stop: noop,

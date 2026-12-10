@@ -595,6 +595,9 @@ export const conversationMachine = conversationSetup.createMachine({
           input: ({ context }): ConnectionWatch => ({
             signal: runningCall(context).connection,
             log: (line) => logConversation(context, line),
+            ...(context.appReconnectGraceMs !== undefined && {
+              graceMs: context.appReconnectGraceMs,
+            }),
           }),
         },
       ],

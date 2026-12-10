@@ -5,11 +5,19 @@ import type {
   ConversationMutes,
 } from '../types/conversation-connection';
 
+type ReopenOutcome = 'started' | 'aborted' | 'failed' | boolean | void;
+
 type Reopen = (
   sessionId: string,
   mutes: ConversationMutes,
   replaceConversationId?: string,
-) => Promise<boolean> | void;
+) => Promise<ReopenOutcome> | ReopenOutcome;
+
+const reopenRetryBaseMs = 500;
+
+const reopenRetryCapMs = 8_000;
+
+const maxReopenFailures = 5;
 
 type ConnectionStatus = {
   online?: boolean;
@@ -24,6 +32,8 @@ type Recovery = {
   mutes: ConversationMutes;
   attemptedDuring: number;
   starting: boolean;
+  failures: number;
+  retryTimer: ReturnType<typeof setTimeout> | undefined;
 };
 
 function canReopen(call: Conversation, ended: Ended): boolean {
@@ -82,9 +92,14 @@ class ConversationFollower {
   public recovering = (): boolean => this.pending !== undefined;
 
   public hangUp(): void {
-    this.pending = undefined;
+    this.clearPending();
     this.providerClosedReopened = false;
     this.connection.close();
+  }
+
+  private clearPending(): void {
+    if (this.pending) clearTimeout(this.pending.retryTimer);
+    this.pending = undefined;
   }
 
   private observeCall(
@@ -99,6 +114,14 @@ class ConversationFollower {
       return;
     }
 
+    this.recordActiveCall(call, failed);
+    this.tryReopen();
+  }
+
+  private recordActiveCall(
+    call: Conversation,
+    failed: string | undefined,
+  ): void {
     if (call.conversationId !== this.previous?.conversationId)
       this.sawOutage = !this.online;
 
@@ -106,11 +129,11 @@ class ConversationFollower {
 
     this.previous = call;
 
-    if (this.pending?.call.conversationId !== call.conversationId)
+    if (this.pending?.call.conversationId !== call.conversationId) {
+      this.clearPending();
       this.pending =
         call.conversationId === failed ? this.recoveryFor(call) : undefined;
-
-    this.tryReopen();
+    }
   }
 
   private release(ended: Ended): void {
@@ -122,7 +145,7 @@ class ConversationFollower {
     }
 
     if (this.pending && !canReopen(this.pending.call, ended))
-      this.pending = undefined;
+      this.clearPending();
   }
 
   private recoverableCall(ended: Ended): Recovery | undefined {
@@ -147,6 +170,8 @@ class ConversationFollower {
       mutes: this.connection.mutes(),
       attemptedDuring: -1,
       starting: false,
+      failures: 0,
+      retryTimer: undefined,
     };
   }
 
@@ -161,6 +186,7 @@ class ConversationFollower {
       !status?.enabled ||
       (!status.conversation && status.ended?.reason === 'engine-stopped') ||
       pending.starting ||
+      pending.retryTimer !== undefined ||
       pending.attemptedDuring === this.retryEpoch
     )
       return;
@@ -171,14 +197,47 @@ class ConversationFollower {
 
     void Promise.resolve(
       reopen(pending.call.sessionId, pending.mutes, replaceConversationId),
-    ).then((wanted) => {
-      pending.starting = false;
+    ).then((outcome) => this.finishReopen(pending, outcome));
+  }
 
-      if (this.pending === pending && wanted === false)
-        this.pending = undefined;
+  private finishReopen(pending: Recovery, outcome: ReopenOutcome): void {
+    pending.starting = false;
 
+    if (this.pending !== pending) return;
+
+    if (outcome === false || outcome === 'aborted') {
+      this.clearPending();
+
+      return;
+    }
+
+    if (outcome === 'failed') {
+      this.scheduleRetry(pending);
+
+      return;
+    }
+
+    this.tryReopen();
+  }
+
+  // Transient reopen failure (e.g. replacement Engine still booting after SIGTERM): retry with bounded backoff.
+  private scheduleRetry(pending: Recovery): void {
+    if (pending.failures >= maxReopenFailures) return;
+
+    const delay = Math.min(
+      reopenRetryBaseMs * 2 ** pending.failures,
+      reopenRetryCapMs,
+    );
+
+    pending.failures += 1;
+
+    pending.retryTimer = setTimeout(() => {
+      if (this.pending !== pending) return;
+
+      pending.retryTimer = undefined;
+      pending.attemptedDuring = -1;
       this.tryReopen();
-    });
+    }, delay);
   }
 }
 

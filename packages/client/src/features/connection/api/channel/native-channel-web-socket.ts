@@ -87,7 +87,8 @@ class NativeChannelWebSocket extends EventedSocket {
       case 'close':
         return this.closed(event);
       case 'bytes':
-        // Handshake bytes come before the hand-over; the module sends none after it.
+      case 'network-path':
+        // Handshake bytes come before the hand-over; network-path events are handled at the Connection level.
         return;
     }
   }

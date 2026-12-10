@@ -11,8 +11,13 @@ import UIKit
 /// `didMoveToWindow` is that signal. A focus prop would wait on JavaScript,
 /// which a frozen screen does not run. Leaving the app keeps the view in the
 /// window, so resigning active is watched on its own.
+struct VoiceGlowDisplayState: Equatable {
+    let shown: Bool
+    let throttled: Bool
+}
+
 struct VoiceGlowVisibility: UIViewRepresentable {
-    var onChange: (Bool) -> Void
+    var onChange: (VoiceGlowDisplayState) -> Void
 
     func makeUIView(context: Context) -> VoiceGlowVisibilityView {
         let view = VoiceGlowVisibilityView()
@@ -27,9 +32,9 @@ struct VoiceGlowVisibility: UIViewRepresentable {
 }
 
 final class VoiceGlowVisibilityView: UIView {
-    var onChange: ((Bool) -> Void)?
+    var onChange: ((VoiceGlowDisplayState) -> Void)?
     private var tokens: [NSObjectProtocol] = []
-    private var last: Bool?
+    private var last: VoiceGlowDisplayState?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -41,6 +46,7 @@ final class VoiceGlowVisibilityView: UIView {
             UIApplication.willResignActiveNotification,
             UIApplication.didBecomeActiveNotification,
             ProcessInfo.thermalStateDidChangeNotification,
+            Notification.Name.NSProcessInfoPowerStateDidChange,
         ]
         tokens = names.map { name in
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -69,23 +75,33 @@ final class VoiceGlowVisibilityView: UIView {
     func publish() {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            let shown = Self.shown(from: self)
-            guard shown != self.last else { return }
-            self.last = shown
-            self.onChange?(shown)
+            let state = Self.displayState(from: self)
+            guard state != self.last else { return }
+            self.last = state
+            self.onChange?(state)
         }
     }
 
-    private static func shown(from view: UIView) -> Bool {
-        if VoiceGlowRaster.suppressed { return false }
-        let thermal = ProcessInfo.processInfo.thermalState
-        if thermal == .serious || thermal == .critical { return false }
-        guard view.window != nil, UIApplication.shared.applicationState == .active else { return false }
+    private static func displayState(from view: UIView) -> VoiceGlowDisplayState {
+        if VoiceGlowRaster.suppressed {
+            return VoiceGlowDisplayState(shown: false, throttled: false)
+        }
+        let info = ProcessInfo.processInfo
+        let thermal = info.thermalState
+        if thermal == .serious || thermal == .critical {
+            return VoiceGlowDisplayState(shown: false, throttled: true)
+        }
+        let throttled = thermal == .fair || info.isLowPowerModeEnabled
+        guard view.window != nil, UIApplication.shared.applicationState == .active else {
+            return VoiceGlowDisplayState(shown: false, throttled: throttled)
+        }
         var current: UIView? = view
         while let node = current {
-            if node.isHidden { return false }
+            if node.isHidden {
+                return VoiceGlowDisplayState(shown: false, throttled: throttled)
+            }
             current = node.superview
         }
-        return true
+        return VoiceGlowDisplayState(shown: true, throttled: throttled)
     }
 }

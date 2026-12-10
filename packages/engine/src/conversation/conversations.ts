@@ -74,7 +74,16 @@ export class Conversations implements ConversationsPort {
   }
 
   public async status(): Promise<ConversationStatus> {
-    return { ...this.current(), availability: await this.availability() };
+    const update = this.current();
+
+    return {
+      ...update,
+      // While a Conversation is active on the chosen provider, avoid re-probing provider auth on every reconnect or status refresh.
+      availability:
+        update.conversation === null
+          ? await this.availability()
+          : { usable: true },
+    };
   }
 
   public onConfirmedReadOut(

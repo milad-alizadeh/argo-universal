@@ -202,3 +202,17 @@ it('keeps records in the order they were written when each is deflated off the e
     ),
   ).toEqual(Buffer.concat([first, second]));
 });
+
+it('closes the channel when the carrier ends its readable side without emitting close', async () => {
+  const { socket, carrier } = openChannel();
+
+  const closed = new Promise<void>((resolve) => {
+    socket.once('close', () => resolve());
+  });
+
+  // Mirrors ws.createWebSocketStream(), which pushes null on WebSocket close and leaves the Duplex half-open.
+  carrier.push(null);
+
+  await expect(closed).resolves.toBeUndefined();
+  expect(socket.destroyed).toBe(true);
+});

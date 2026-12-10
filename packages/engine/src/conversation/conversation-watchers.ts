@@ -60,13 +60,16 @@ export const watchSession = fromCallback<ConversationEvent, SessionWatch>(
 export type ConnectionWatch = {
   signal: AbortSignal | undefined;
   log: (line: string) => void;
+  graceMs?: number;
 };
 
-export const appReconnectGraceMs = 15_000;
+// Long enough for cellular handovers, brief dead zones and Tailscale DERP re-negotiation while keeping the live provider call and audio peer intact.
+export const appReconnectGraceMs = 60_000;
 
 // The original audio peer stays alive while its App reconnects to the Server.
 export const watchConnection = fromCallback<ConversationEvent, ConnectionWatch>(
   ({ input, sendBack, receive }) => {
+    const graceMs = input.graceMs ?? appReconnectGraceMs;
     let signal = input.signal;
     const app = signal && appOfConnection(signal);
     let deadline = 0;
@@ -85,9 +88,9 @@ export const watchConnection = fromCallback<ConversationEvent, ConnectionWatch>(
       else input.log('App connection closed without a WebSocket close report');
 
       if (!app) return expired();
-      deadline = performance.now() + appReconnectGraceMs;
-      input.log(`App reconnect grace started (${appReconnectGraceMs} ms)`);
-      timer = setTimeout(expired, appReconnectGraceMs);
+      deadline = performance.now() + graceMs;
+      input.log(`App reconnect grace started (${graceMs} ms)`);
+      timer = setTimeout(expired, graceMs);
     };
 
     receive((event) => {

@@ -15,6 +15,7 @@ import {
   heartbeatTimeoutMs,
   maxCrashesInWindow,
   readyTimeoutMs,
+  sleepJumpMarginMs,
   supervisorMachine,
 } from './machine';
 import {
@@ -171,6 +172,39 @@ describe('supervisor', (): void => {
     expect(latestEngine().askedToStop).toBe(true);
     expect(supervisor.getSnapshot().matches('backingOff')).toBe(true);
     expect(engines).toHaveLength(1);
+  });
+
+  it('does not SIGTERM a healthy Engine on a macOS sleep/wake wall-clock jump, then still stops a real hang', (): void => {
+    let wallClock = 1_000_000;
+
+    startSupervisorActor(
+      supervisorMachine.provide({
+        actors: { engine: createMockEngine({ exitsWhenAsked: true }) },
+      }),
+      {
+        now: (): number => wallClock,
+        home,
+        version: '1.2.3',
+        startedAt: supervisorStartedAt,
+        watch: false,
+      },
+    );
+
+    latestEngine().send({ type: readyEngineEvent, port: 7337 });
+    // Simulate a 5-minute macOS lid-close sleep: wall clock jumps far past heartbeatTimeoutMs + sleepJumpMarginMs.
+    wallClock += heartbeatTimeoutMs + sleepJumpMarginMs + 300_000;
+    vi.advanceTimersByTime(heartbeatTimeoutMs);
+
+    expect(latestEngine().askedToStop).toBe(false);
+    expect(supervisor.getSnapshot().value).toBe('running');
+    expect(engines).toHaveLength(1);
+
+    // If the Engine genuinely hangs after wake (wall clock matches elapsed timeout), it is still stopped.
+    wallClock += heartbeatTimeoutMs;
+    vi.advanceTimersByTime(heartbeatTimeoutMs);
+
+    expect(latestEngine().askedToStop).toBe(true);
+    expect(supervisor.getSnapshot().matches('backingOff')).toBe(true);
   });
 
   it('removes its own server.json when asked to stop', (): void => {

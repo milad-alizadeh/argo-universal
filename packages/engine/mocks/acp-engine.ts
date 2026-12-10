@@ -33,6 +33,7 @@ type AcpScenario = ScriptedScenario & { autoExit?: boolean } & Partial<
       | 'conversationProvider'
       | 'notificationOptions'
       | 'voiceIdleMs'
+      | 'voiceReconnectGraceMs'
       | 'archiveUndoMs'
       | 'terminalSpawner'
       | 'simulatorPorts'
@@ -135,6 +136,7 @@ const scenarioOptions = (scenario: AcpScenario): EngineTestOptions => ({
   conversationProvider: conversationProviderOf(scenario),
   notificationOptions: scenario.notificationOptions,
   voiceIdleMs: scenario.voiceIdleMs,
+  voiceReconnectGraceMs: scenario.voiceReconnectGraceMs,
   archiveUndoMs: scenario.archiveUndoMs,
   terminalSpawner: scenario.terminalSpawner,
   simulatorPorts: scenario.simulatorPorts,

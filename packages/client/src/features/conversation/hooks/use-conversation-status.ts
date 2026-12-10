@@ -5,8 +5,12 @@ import {
 } from '@repo/contracts';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
-import { useMemo } from 'react';
-import { useResubscribeOnReconnect, useTRPC } from '#features/connection';
+import { useEffect, useMemo, useRef } from 'react';
+import {
+  useConnectionState,
+  useResubscribeOnReconnect,
+  useTRPC,
+} from '#features/connection';
 import { useServerScope } from '#lib/product/server-scope';
 import { conversationPartOff } from '../../../lib/conversation-isolate';
 import { conversationUpdateGate } from '../../../lib/conversation-isolate-parts';
@@ -26,11 +30,32 @@ const loadingStatus: ConversationStatus = {
   microphoneGain: defaultConversationOptions.microphoneGain,
 };
 
+// When a replacement Engine reconnects after `engine-stopped`, clear any stale `engine-stopped` ending cached from the old Engine so recovery can proceed as soon as the new Engine answers.
+function useClearEngineStoppedOnReconnect(queryKey: readonly unknown[]): void {
+  const cache = useQueryClient();
+  const connectionState = useConnectionState();
+  const previousState = useRef(connectionState);
+
+  useEffect(() => {
+    const reconnected =
+      previousState.current !== 'open' && connectionState === 'open';
+
+    previousState.current = connectionState;
+
+    if (!reconnected) return;
+
+    cache.setQueryData<ConversationUpdate | undefined>(queryKey, (current) =>
+      current?.ended?.reason === 'engine-stopped'
+        ? { ...current, ended: null }
+        : current,
+    );
+  }, [cache, connectionState, queryKey]);
+}
+
 // Follow live data independently so a status query cannot delay or overwrite a stream update.
 function useConversationUpdate(): ConversationUpdate | undefined {
   const trpc = useTRPC();
   const cache = useQueryClient();
-  // While state is isolated, partials must not become a render. The standing is what may still land.
 
   const gate = useMemo(
     () => conversationUpdateGate(conversationPartOff('state')),
@@ -48,24 +73,24 @@ function useConversationUpdate(): ConversationUpdate | undefined {
   const subscription = useSubscription(options);
 
   // Older Servers only have the original status stream.
-  const legacy = useSubscription(
-    trpc.conversation.watch.subscriptionOptions(undefined, {
-      enabled: subscription.error?.data?.code === 'NOT_FOUND',
-      onData: (status) => {
-        cache.setQueryData(trpc.conversation.status.queryKey(), status);
-      },
-    }),
+  useResubscribeOnReconnect(
+    useSubscription(
+      trpc.conversation.watch.subscriptionOptions(undefined, {
+        enabled: subscription.error?.data?.code === 'NOT_FOUND',
+        onData: (status) => {
+          cache.setQueryData(trpc.conversation.status.queryKey(), status);
+        },
+      }),
+    ),
   );
 
-  const update = useQuery<ConversationUpdate>({
+  useResubscribeOnReconnect(subscription);
+  useClearEngineStoppedOnReconnect(options.queryKey);
+
+  return useQuery<ConversationUpdate>({
     queryKey: options.queryKey,
     queryFn: skipToken,
-  });
-
-  useResubscribeOnReconnect(subscription);
-  useResubscribeOnReconnect(legacy);
-
-  return update.data;
+  }).data;
 }
 
 // The Conversation's standing: read once, then followed from the Server on every Device, with a call this App is placing.

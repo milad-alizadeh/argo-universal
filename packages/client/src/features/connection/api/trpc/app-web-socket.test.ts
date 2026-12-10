@@ -10,14 +10,22 @@ class Socket extends EventTarget {
   }
 }
 
-function openSocket(): Socket {
+const closedLog = 'App connection closed';
+
+interface OpenedSocket {
+  socket: Socket;
+  diagnostics: AppSocketDiagnostics;
+}
+
+function openSocket(): OpenedSocket {
   vi.stubGlobal('WebSocket', { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
   const socket = new Socket();
+  const diagnostics = new AppSocketDiagnostics(socket);
 
-  new AppSocketDiagnostics(socket).start();
+  diagnostics.start();
   socket.dispatchEvent(new Event('open'));
 
-  return socket;
+  return { socket, diagnostics };
 }
 
 afterEach(() => {
@@ -26,18 +34,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('allows five seconds for a pong and logs a close caused by the timeout', () => {
+it('allows ten seconds for a pong and logs a close caused by the timeout', () => {
   vi.useFakeTimers();
   const log = vi.spyOn(console, 'info').mockImplementation(() => {});
-  const socket = openSocket();
+  const { socket } = openSocket();
 
   vi.advanceTimersByTime(30_000);
   expect(socket.send).toHaveBeenCalledWith('PING');
-  vi.advanceTimersByTime(4999);
+  vi.advanceTimersByTime(9999);
   expect(socket.readyState).toBe(WebSocket.OPEN);
   vi.advanceTimersByTime(1);
 
-  expect(log).toHaveBeenCalledWith('App connection closed', {
+  expect(log).toHaveBeenCalledWith(closedLog, {
     side: 'App',
     code: 4000,
     reason: 'App pong timeout',
@@ -48,9 +56,9 @@ it('allows five seconds for a pong and logs a close caused by the timeout', () =
 it('keeps the socket after a late pong and reports a Server close frame', () => {
   vi.useFakeTimers();
   const log = vi.spyOn(console, 'info').mockImplementation(() => {});
-  const socket = openSocket();
+  const { socket } = openSocket();
 
-  vi.advanceTimersByTime(33_000);
+  vi.advanceTimersByTime(38_000);
   socket.dispatchEvent(new MessageEvent('message', { data: 'PONG' }));
   vi.advanceTimersByTime(2000);
   expect(socket.readyState).toBe(WebSocket.OPEN);
@@ -58,10 +66,30 @@ it('keeps the socket after a late pong and reports a Server close frame', () => 
     new CloseEvent('close', { code: 4001, reason: 'Server pong timeout' }),
   );
 
-  expect(log).toHaveBeenCalledWith('App connection closed', {
+  expect(log).toHaveBeenCalledWith(closedLog, {
     side: 'Server',
     code: 4001,
     reason: 'Server pong timeout',
+    pongTimedOut: true,
+  });
+});
+
+it('probes immediately on network change and closes a zombie socket within three seconds', () => {
+  vi.useFakeTimers();
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+  const { socket, diagnostics } = openSocket();
+
+  diagnostics.probe();
+  expect(socket.send).toHaveBeenCalledWith('PING');
+  vi.advanceTimersByTime(2999);
+  expect(socket.readyState).toBe(WebSocket.OPEN);
+  vi.advanceTimersByTime(1);
+
+  expect(socket.readyState).toBe(WebSocket.CLOSED);
+  expect(log).toHaveBeenCalledWith(closedLog, {
+    side: 'App',
+    code: 4000,
+    reason: 'App pong timeout',
     pongTimedOut: true,
   });
 });

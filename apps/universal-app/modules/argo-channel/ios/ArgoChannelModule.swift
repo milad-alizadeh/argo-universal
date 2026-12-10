@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import Network
 
 struct OpenRecord: Record {
   @Field var url: String = ""
@@ -113,11 +114,25 @@ private final class Channel {
 public final class ArgoChannelModule: Module {
   private var channels: [String: Channel] = [:]
   private let channelsLock = NSLock()
+  private var pathMonitor: NWPathMonitor?
+  private var lastPathFingerprint: String?
 
   public func definition() -> ModuleDefinition {
     Name("ArgoChannel")
 
     Events("channel")
+
+    OnStartObserving {
+      self.startPathMonitor()
+    }
+
+    OnStopObserving {
+      self.stopPathMonitor()
+    }
+
+    OnDestroy {
+      self.stopPathMonitor()
+    }
 
     AsyncFunction("open") { (id: String, request: OpenRecord) async throws in
       let url = request.url
@@ -174,5 +189,53 @@ public final class ArgoChannelModule: Module {
     channelsLock.lock()
     channels[id] = nil
     channelsLock.unlock()
+  }
+
+  private func startPathMonitor() {
+    channelsLock.lock()
+    let alreadyRunning = pathMonitor != nil
+    let monitor = alreadyRunning ? nil : NWPathMonitor()
+    if let monitor { pathMonitor = monitor }
+    channelsLock.unlock()
+    guard let monitor else { return }
+
+    monitor.pathUpdateHandler = { [weak self] path in
+      guard let self else { return }
+      let status: String
+      switch path.status {
+      case .satisfied: status = "satisfied"
+      case .unsatisfied: status = "unsatisfied"
+      case .requiresConnection: status = "requires-connection"
+      @unknown default: status = "unknown"
+      }
+      let interfaces: [(NWInterface.InterfaceType, String)] = [
+        (.wifi, "wifi"), (.cellular, "cellular"), (.wiredEthernet, "ethernet"), (.other, "other")
+      ]
+      let types = interfaces.filter { path.usesInterfaceType($0.0) }.map { $0.1 }
+      let state = ([status] + types).joined(separator: ",")
+      // Include active interface names and gateways so same-interface cellular handovers still trigger reconnects.
+      let interfaceNames = path.availableInterfaces.map { "\($0.name):\($0.type)" }.joined(separator: "|")
+      let gateways = path.gateways.map { "\($0)" }.joined(separator: "|")
+      let fingerprint = "\(state)#\(interfaceNames)#\(gateways)"
+
+      self.channelsLock.lock()
+      let previous = self.lastPathFingerprint
+      self.lastPathFingerprint = fingerprint
+      self.channelsLock.unlock()
+
+      if previous != nil && previous != fingerprint && path.status == .satisfied {
+        self.sendEvent("channel", ["type": "network-path", "state": state])
+      }
+    }
+    monitor.start(queue: DispatchQueue(label: "dev.argo.channel-network-path"))
+  }
+
+  private func stopPathMonitor() {
+    channelsLock.lock()
+    let monitor = pathMonitor
+    pathMonitor = nil
+    lastPathFingerprint = nil
+    channelsLock.unlock()
+    monitor?.cancel()
   }
 }

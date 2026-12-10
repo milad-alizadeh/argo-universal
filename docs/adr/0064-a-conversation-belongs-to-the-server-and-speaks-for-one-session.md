@@ -233,3 +233,11 @@ Proposed 2026-12-09, pending Milad's approval. Milad asked to allow or reject, b
 - **A Permission request uses the click's procedure.** Allow once and reject once go through `answerSessionPermissionBySpeech`. An Agent that offers no allow-once or reject option leaves the request on screen.
 - **An Elicitation uses the click's procedure.** A spoken reject calls `answerSessionElicitation` with decline and no field values, the action Skip sends for a one-question form. A spoken allow calls it with accept when every required field already has a default, and the content is those defaults: what Submit sends when the person changes nothing. A form with no fields accepts empty content, as Submit does. When a field still needs a value the person would type or choose, the spoken allow applies nothing and the voice says to answer the form on screen.
 - **The screen is unchanged.** The request cards stay as they are. The person can still click.
+
+## Proposed: a 60-second App reconnect grace and Server keep-awake during a Conversation
+
+Proposed 2026-12-10, pending Milad's approval. Amends "A brief App reconnect keeps the Conversation" (2026-11-22) from 15 seconds to 60 seconds, and holds the Server Mac's idle-sleep assertion while a Conversation runs. Real cellular walks and Wi-Fi/cellular handovers over Tailscale DERP closed the App socket with `1006` and took longer than 15 seconds to re-establish while WebRTC audio stayed up; meanwhile the MacBook idle-slept between Turns during long Conversations, causing the supervisor's heartbeat timeout to `SIGTERM` the Engine on wake.
+
+- **App reconnect grace is 60 seconds.** An explicit hang-up still ends the Conversation immediately. When the App Connection drops, the Engine holds the Conversation for 60 seconds while the App immediately probes and races all announced addresses on network-path change.
+- **The Server Mac stays awake while a Conversation runs.** The Engine holds its idle-sleep assertion whenever a Conversation is active, even between Turns, and releases it when the Conversation ends and no Turn is running.
+

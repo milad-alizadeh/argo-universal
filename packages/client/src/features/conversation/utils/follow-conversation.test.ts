@@ -450,3 +450,40 @@ describe('following the Server’s standing', () => {
     await expect.poll(() => environment.microphone.gain).toBeCloseTo(1.2);
   });
 });
+
+describe('recovering when a replacement Engine is still booting', () => {
+  it('retries with backoff when reopening after engine-stopped fails transiently', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const { connection, hear } = app();
+
+      const reopen = vi
+        .fn<() => Promise<'started' | 'aborted' | 'failed'>>()
+        .mockResolvedValueOnce('failed')
+        .mockResolvedValueOnce('started');
+
+      const call = callIn('s1');
+      await connection.createOffer();
+      await connection.accept('answer', call.conversationId);
+      hear(statusOf(call));
+
+      const ended = {
+        conversationId: call.conversationId,
+        sessionId: call.sessionId,
+        reason: 'engine-stopped' as const,
+      };
+
+      hear(statusOf(null, { ended }), reopen);
+      hear(statusOf(null), reopen, { online: false });
+      hear(statusOf(null), reopen);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(reopen).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(500);
+      expect(reopen).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

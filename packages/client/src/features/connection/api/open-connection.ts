@@ -1,3 +1,8 @@
+import {
+  abnormalSocketClosure,
+  appPongTimeout,
+  serverPongTimeout,
+} from '@repo/contracts/app-web-socket';
 import { browseServers } from '../discovery/browse-servers';
 import {
   announcedAddresses,
@@ -72,8 +77,15 @@ const wiredTo = (
       }
     : { url: endpoint.url, channel: undefined };
 
+const isAbnormalDrop = (code: number): boolean =>
+  code === abnormalSocketClosure ||
+  code === appPongTimeout.code ||
+  code === serverPongTimeout.code;
+
 const closing =
-  (connection: Connection, trpc: ServerClient) => async (): Promise<void> => {
+  (connection: Connection, trpc: ServerClient, stopObservingPath: () => void) =>
+  async (): Promise<void> => {
+    stopObservingPath();
     connection.stop();
     await trpc.close();
   };
@@ -87,21 +99,46 @@ export const openConnection = (
   browse: BrowseServers | null = browseServers,
 ): OpenConnection => openOver(endpoint, { platform, browse });
 
-function openOver(endpoint: ServerEndpoint, network: Network): OpenConnection {
-  const connection = createConnection();
-  const { url, channel } = wiredTo(endpoint, network, connection);
+interface ConnectionHooks {
+  resetRoute?: () => void;
+  probeSocket?: () => void;
+}
 
-  const trpc = createTRPCClient(url, connection.nextAttempt, {
-    channel,
-    onClose: (event) => reportConnectionClose(connection, event),
+function openOver(endpoint: ServerEndpoint, network: Network): OpenConnection {
+  const hooks: ConnectionHooks = {};
+
+  const connection = createConnection({
+    onNetworkChange: () => {
+      hooks.resetRoute?.();
+      hooks.probeSocket?.();
+    },
   });
+
+  const wired = wiredTo(endpoint, network, connection);
+  hooks.resetRoute = wired.channel?.resetRoute;
+
+  const trpc = createTRPCClient(wired.url, connection.nextAttempt, {
+    channel: wired.channel,
+    onProbe: (probe) => {
+      hooks.probeSocket = probe;
+    },
+    onClose: (event) => {
+      if (isAbnormalDrop(event.code)) hooks.resetRoute?.();
+      reportConnectionClose(connection, event);
+    },
+  });
+
+  const stopObservingPath =
+    network.platform.nativeChannel?.onNetworkPathChange(() =>
+      connection.networkChanged(),
+    ) ?? ((): void => {});
 
   connection.watch(trpc.webSocketClient.connectionState);
 
   return {
     client: trpc.client,
     connection,
-    fetch: channel?.media,
-    close: closing(connection, trpc),
+    fetch: wired.channel?.media,
+    close: closing(connection, trpc, stopObservingPath),
   };
 }

@@ -20,48 +20,57 @@ struct VoiceGlowLayers: View {
         let bloomFade = min(95, fade * 100 + 2) / 100
 
         let scale = VoiceGlowRaster.scale
+        let innerOpacity = min(1, base * theme.innerOpacity * mono * g.innerOpacity)
+        let strokeOpacity = min(1, base * theme.strokeOpacity * mono * g.strokeOpacity)
+        let bloomOpacity = min(1, base * theme.bloomOpacity * mono * g.bloomOpacity)
         ZStack {
             // The stroke sits between the inner light and the bloom, so the soft
             // layers are two images with the full-size stroke between them.
-            soft(scale) { box in
+            if innerOpacity > 0.002 {
+                soft(scale) { box in
+                    layer(
+                        kind: 1, box: box, raster: scale,
+                        lobes: lobes(alpha: 0.46, sw: g.glowWidth * 0.9 * g.innerScale, sh: g.glowHeight * 0.9 * g.innerScale * g.innerHeight, y: 0, box: box, raster: scale),
+                        highlight: [],
+                        mask: edgeMask(170, 64, mid: 0.45, tail: 0.3, box: box, raster: scale),
+                        fade: fade,
+                        opacity: innerOpacity
+                    )
+                }
+            }
+            if strokeOpacity > 0.002 {
                 layer(
-                    kind: 1, box: box, raster: scale,
-                    lobes: lobes(alpha: 0.46, sw: g.glowWidth * 0.9 * g.innerScale, sh: g.glowHeight * 0.9 * g.innerScale * g.innerHeight, y: 0, box: box, raster: scale),
-                    highlight: [],
-                    mask: edgeMask(170, 64, mid: 0.45, tail: 0.3, box: box, raster: scale),
+                    kind: 0, box: size, raster: 1,
+                    lobes: lobes(alpha: 1, sw: g.glowWidth * g.strokeScale, sh: g.glowHeight * g.strokeScale, y: 2, box: size, raster: 1),
+                    highlight: highlight(box: size, raster: 1),
+                    mask: edgeMask(170, 64, mid: 0.45, tail: -1, box: size, raster: 1),
                     fade: fade,
-                    opacity: min(1, base * theme.innerOpacity * mono * g.innerOpacity)
+                    opacity: strokeOpacity
                 )
             }
-            layer(
-                kind: 0, box: size, raster: 1,
-                lobes: lobes(alpha: 1, sw: g.glowWidth * g.strokeScale, sh: g.glowHeight * g.strokeScale, y: 2, box: size, raster: 1),
-                highlight: highlight(box: size, raster: 1),
-                mask: edgeMask(170, 64, mid: 0.45, tail: -1, box: size, raster: 1),
-                fade: fade,
-                opacity: min(1, base * theme.strokeOpacity * mono * g.strokeOpacity)
-            )
             soft(scale) { box in
                 ZStack {
-                    // CSS blurs the bloom's gradients first and masks after.
-                    // The floor is in screen points; the small image then takes its share.
-                    layer(
-                        kind: 2, box: box, raster: scale,
-                        lobes: lobes(alpha: c.dark ? 0.9 : 0.7, sw: g.glowWidth * 1.15 * g.bloomScale, sh: g.glowHeight * 1.5 * g.bloomScale * g.bloomHeight, y: 0, box: box, raster: scale),
-                        highlight: [],
-                        mask: [],
-                        fade: bloomFade,
-                        opacity: 1
-                    )
-                    .blur(radius: max(0.5, 10 * g.glowSize) * scale)
-                    .mask {
+                    if bloomOpacity > 0.002 {
+                        // CSS blurs the bloom's gradients first and masks after.
+                        // The floor is in screen points; the small image then takes its share.
                         layer(
-                            kind: 3, box: box, raster: scale, lobes: [], highlight: [],
-                            mask: edgeMask(200, 130, mid: 0.35, tail: -1, box: box, raster: scale),
-                            fade: 1, opacity: 1
+                            kind: 2, box: box, raster: scale,
+                            lobes: lobes(alpha: c.dark ? 0.9 : 0.7, sw: g.glowWidth * 1.15 * g.bloomScale, sh: g.glowHeight * 1.5 * g.bloomScale * g.bloomHeight, y: 0, box: box, raster: scale),
+                            highlight: [],
+                            mask: [],
+                            fade: bloomFade,
+                            opacity: 1
                         )
+                        .blur(radius: max(0.5, 10 * g.glowSize) * scale)
+                        .mask {
+                            layer(
+                                kind: 3, box: box, raster: scale, lobes: [], highlight: [],
+                                mask: edgeMask(200, 130, mid: 0.35, tail: -1, box: box, raster: scale),
+                                fade: 1, opacity: 1
+                            )
+                        }
+                        .opacity(bloomOpacity)
                     }
-                    .opacity(min(1, base * theme.bloomOpacity * mono * g.bloomOpacity))
 
                     VoiceGlowBand(frame: f, config: c, size: box, raster: scale)
                         .opacity(f.presence * c.strength)
@@ -169,7 +178,7 @@ struct VoiceGlowBand: View {
     /// The canvas is already this fraction of the screen. Point lengths from the driver are multiplied by it.
     var raster: Double = 1
 
-    private static let samples = 56
+    private static let samples = 32
 
     var body: some View {
         Canvas { ctx, canvasSize in
@@ -278,9 +287,8 @@ struct VoiceGlowBand: View {
                          style: StrokeStyle(lineWidth: thickness * 2.2, lineCap: .round, lineJoin: .round))
         }
 
-        // The ridge: stacked strokes of shrinking width — a linear ramp across
-        // its thickness — red riding above, blue below, a faint green between.
-        let ramp: [(Double, Double)] = [(1, 0.16), (0.72, 0.2), (0.46, 0.26), (0.22, 0.34)]
+        // The ridge: two stacked strokes under blur match the 4-step ramp's falloff at half the CoreGraphics draw calls.
+        let ramp: [(Double, Double)] = [(1, 0.28), (0.45, 0.58)]
         let ridges: [(SIMD3<Float>, Double, Double, Double)] = [
             (fringe(colors.above, 1), 1, dx, -dy),
             (fringe(colors.mid, 0), 0.55, dx * 0.35, -dy * 0.35),

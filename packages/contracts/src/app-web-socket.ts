@@ -18,7 +18,11 @@ export const abnormalSocketClosure = 1006;
 
 const pingMs = 30_000;
 
-const pongWaitMs = 5000;
+// Cellular handovers and Tailscale DERP relays routinely add 3–7 s of jitter; 10 s avoids false code-4000 drops while staying well inside the Conversation reconnect grace.
+const pongWaitMs = 10_000;
+
+// Fast liveness probe after a network path change (e.g. cellular -> wifi) to detect a half-open zombie socket quickly.
+const probePongWaitMs = 3_000;
 
 interface KeepalivePort {
   // Returns false when the socket has already started closing.
@@ -40,6 +44,16 @@ export class AppSocketKeepalive {
     }
 
     if (this.deadline === undefined) this.schedule();
+  }
+
+  // Sends an immediate PING on an open socket so a half-open socket after a network change fails fast instead of waiting a full ping interval.
+  public probe(waitMs = probePongWaitMs): void {
+    clearTimeout(this.ping);
+    clearTimeout(this.deadline);
+    this.deadline = undefined;
+
+    if (this.port.ping())
+      this.deadline = setTimeout(this.port.timedOut, waitMs);
   }
 
   public stop(): void {
@@ -112,6 +126,10 @@ export class AppSocketDiagnostics {
     );
   }
 
+  public probe(): void {
+    this.keepalive.probe();
+  }
+
   private observeClose(): void {
     const { socket } = this;
     const close = socket.close.bind(socket);
@@ -150,6 +168,7 @@ export class AppSocketDiagnostics {
 export const observedAppSocket = (
   Socket: typeof WebSocket,
   onClose?: (report: AppSocketClose) => void,
+  onProbe?: (probe: () => void) => void,
 ): typeof WebSocket =>
   new Proxy(Socket, {
     construct: (
@@ -157,7 +176,9 @@ export const observedAppSocket = (
       [url, protocols]: ConstructorParameters<typeof WebSocket>,
     ) => {
       const socket = new target(url, protocols);
-      new AppSocketDiagnostics(socket, onClose).start();
+      const diagnostics = new AppSocketDiagnostics(socket, onClose);
+      diagnostics.start();
+      onProbe?.(() => diagnostics.probe());
 
       return socket;
     },

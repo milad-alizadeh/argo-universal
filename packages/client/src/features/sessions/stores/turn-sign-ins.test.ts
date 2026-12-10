@@ -73,6 +73,7 @@ const serverConnection = (): Connection => ({
   background: () => {},
   foreground: () => {},
   nudge: () => {},
+  networkChanged: () => {},
   retry: () => {},
   refuse: () => {},
   stop: () => {},

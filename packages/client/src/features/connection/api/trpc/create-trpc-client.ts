@@ -32,6 +32,8 @@ export interface ChannelTransport {
   fetch: typeof fetch;
   // Reads Blobs and Plugin assets on one channel it keeps, which `fetch` would open for each.
   media: typeof fetch;
+  // Clears the cached winning address so the next reconnect races every known address (e.g. LAN and Tailscale) in parallel.
+  resetRoute?: () => void;
 }
 
 // The address tRPC writes into a request that goes over a channel. The socket is already open to the one Server, so this names nothing.
@@ -43,13 +45,14 @@ const appInstanceBytes = 16;
 
 interface ClientOptions {
   onClose?: (report: AppSocketClose) => void;
+  onProbe?: (probe: () => void) => void;
   surface?: () => PluginSurface;
   channel?: ChannelTransport;
   keepAlive?: { intervalMs: number; pongTimeoutMs: number };
 }
 
-// A Connection that died without closing, after a Wi-Fi change for example, is noticed within about this long. tRPC's own ping interval is kept; its 1 s pong wait is stretched to 3 s because a phone on cellular or a Tailscale relay can answer slower than 1 s and would be cut off while still alive.
-const defaultKeepAlive = { intervalMs: 5000, pongTimeoutMs: 3000 };
+// A Connection that died without closing, after a Wi-Fi change for example, is noticed promptly (and via NWPathMonitor immediate probes) while 15s keepalives cut cellular radio wakeups 3x and survive brief latency spikes.
+const defaultKeepAlive = { intervalMs: 15_000, pongTimeoutMs: 10_000 };
 
 // `beforeConnect` waits out the retry delay, so foreground and Try again can cut it short.
 const urlAfter =
@@ -68,6 +71,7 @@ function createWebSocketClient(
     channel,
     keepAlive = defaultKeepAlive,
     onClose,
+    onProbe,
   }: ClientOptions,
 ): ServerClient['webSocketClient'] {
   const appInstance = bytesHex(
@@ -75,7 +79,11 @@ function createWebSocketClient(
   );
 
   return trpc.createWSClient({
-    WebSocket: observedAppSocket(channel?.WebSocket ?? WebSocket, onClose),
+    WebSocket: observedAppSocket(
+      channel?.WebSocket ?? WebSocket,
+      onClose,
+      onProbe,
+    ),
     url: urlAfter(serverUrl, beforeConnect),
     connectionParams: () => ({
       appInstance,

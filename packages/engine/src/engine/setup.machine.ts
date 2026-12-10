@@ -108,6 +108,7 @@ export interface EngineInput extends Pick<
   archiveUndoMs?: number;
   // How long a Conversation may pass without speech before it ends by itself; five minutes unless a test says otherwise.
   voiceIdleMs?: number;
+  voiceReconnectGraceMs?: number;
   notificationOptions?: NotificationOptions;
   // What an App lists this Server by; the computer's name unless a test says otherwise.
   discoveryName?: string;

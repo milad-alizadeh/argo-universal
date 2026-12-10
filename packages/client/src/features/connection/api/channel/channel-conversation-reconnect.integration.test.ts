@@ -178,9 +178,10 @@ async function generateTraffic(work: ConversationWork): Promise<void> {
 }
 
 it('reattaches the same Conversation while an upload and Feed catch-up share the link', async () => {
-  const work = await startConversationWork([
-    { prompt: 'Report progress', messages: [agentText] },
-  ]);
+  const work = await startConversationWork(
+    [{ prompt: 'Report progress', messages: [agentText] }],
+    { reconnectGraceMs: graceMs },
+  );
 
   const { host, sessionId } = work;
   const platform = nodeChannelPlatform(await pairedNodeDevice(host));
@@ -264,3 +265,91 @@ it('accepts a late diagnostic only from the App that placed the Conversation', a
     `${report} ${JSON.stringify({ at, event })}`,
   );
 });
+
+it('recovers a live Conversation across a 1006 close and network switch when LAN blackholes and Tailscale answers', async () => {
+  const work = await startConversationWork([], { reconnectGraceMs: 10_000 });
+  const { host, sessionId } = work;
+  const platform = nodeChannelPlatform(await pairedNodeDevice(host));
+  const endpoint = await endpointOf(host);
+
+  const lanAddress = { host: `192.168.68.${100}`, port: endpoint.port };
+  const tailscaleAddress = { host: `100.67.248.${59}`, port: endpoint.port };
+  let lanDead = false;
+  const openSockets: ByteSocket[] = [];
+  const hostsTriedAfterSwitch: string[] = [];
+
+  const openSocket: OpenSocket = async (address, headers) => {
+    if (lanDead) hostsTriedAfterSwitch.push(address.host);
+
+    if (address.host === lanAddress.host && lanDead)
+      return new Promise<ByteSocket>(() => {});
+
+    const socket = await platform.openSocket(endpoint, headers);
+    openSockets.push(socket);
+
+    return socket;
+  };
+
+  const channel = createChannelTransport(
+    {
+      address: lanAddress,
+      others: [tailscaleAddress],
+      serverPublicKey: endpoint.serverPublicKey,
+    },
+    { ...platform, openSocket },
+  );
+
+  let reconnectGate = Promise.resolve();
+  const closed = Promise.withResolvers<AppSocketClose>();
+
+  const phone = createTRPCClient(channelServerUrl, () => reconnectGate, {
+    channel,
+    onClose: (report) => {
+      if (report.code === 1006) channel.resetRoute?.();
+      closed.resolve(report);
+    },
+  });
+
+  onTestFinished(phone.close);
+
+  const { conversationId } = await phone.client.conversation.start.mutate({
+    sessionId,
+    offer: 'offer-sdp',
+  });
+
+  work.provider.call.connect();
+  const { returned } = await watchConversation(phone, conversationId);
+
+  // Simulate walking off home Wi-Fi onto cellular: LAN starts blackholing, network path switches, socket drops with 1006.
+  const resume = Promise.withResolvers<void>();
+  reconnectGate = resume.promise;
+  lanDead = true;
+  channel.resetRoute?.();
+
+  for (const socket of openSockets.splice(0)) socket.close();
+
+  await expect
+    .poll(() => {
+      try {
+        return readLog(host.home);
+      } catch {
+        return '';
+      }
+    })
+    .toContain(
+      `Conversation ${conversationId}: App reconnect grace started (10000 ms)`,
+    )
+    .finally(resume.resolve);
+  await returned;
+  expect(hostsTriedAfterSwitch).toContain(tailscaleAddress.host);
+  expect(await closed.promise).toMatchObject({ code: 1006 });
+
+  expect(await host.caller.conversation.status()).toMatchObject({
+    conversation: { conversationId },
+    ended: null,
+  });
+
+  expect(readLog(host.home)).toContain(
+    `Conversation ${conversationId}: App reconnect grace ended: reattached`,
+  );
+}, 15_000);

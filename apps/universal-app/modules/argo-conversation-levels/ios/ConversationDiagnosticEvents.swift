@@ -6,9 +6,10 @@ import Network
 final class ConversationDiagnosticEvents {
   private let monitor = NWPathMonitor()
   private var interruption: NSObjectProtocol?
+  private var lastPathState: String?
 
   init(emit: @escaping ([String: Any]) -> Void) {
-    monitor.pathUpdateHandler = { path in
+    monitor.pathUpdateHandler = { [weak self] path in
       let status: String
       switch path.status {
       case .satisfied: status = "satisfied"
@@ -21,6 +22,9 @@ final class ConversationDiagnosticEvents {
       ]
       let types = interfaces.filter { path.usesInterfaceType($0.0) }.map { $0.1 }
       let state = ([status] + types).joined(separator: ",")
+      // NWPathMonitor fires frequently on cellular for metadata updates that do not change status or interface type.
+      guard let self, state != self.lastPathState else { return }
+      self.lastPathState = state
       emit(Self.event("network-path", state))
     }
     monitor.start(queue: DispatchQueue(label: "dev.argo.conversation-network-path"))

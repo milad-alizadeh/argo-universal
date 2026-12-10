@@ -58,40 +58,44 @@ async function placeCall(
   placement: ConversationPlacement,
   connection: ConversationConnection | null,
   placing: Placing,
-): Promise<boolean> {
+): Promise<'started' | 'aborted' | 'failed'> {
   const { mutes } = placing;
 
-  await appConversation.start(connection, {
-    end: (id) => placing.end(placement.sessionId, id),
-    ...(placing.replaceConversationId && {
-      replaceConversationId: placing.replaceConversationId,
-    }),
-    send: (offer) => {
-      if (mutes) {
-        connection?.setMicrophoneMuted(mutes.microphone);
-        connection?.setSpeakerMuted(mutes.speaker);
-      }
+  const started =
+    (await appConversation.start(connection, {
+      end: (id) => placing.end(placement.sessionId, id),
+      ...(placing.replaceConversationId && {
+        replaceConversationId: placing.replaceConversationId,
+      }),
+      send: (offer) => {
+        if (mutes) {
+          connection?.setMicrophoneMuted(mutes.microphone);
+          connection?.setSpeakerMuted(mutes.speaker);
+        }
 
-      const sampleRate = connection?.sampleRate?.();
+        const sampleRate = connection?.sampleRate?.();
 
-      return placing.start({
-        sessionId: placement.sessionId,
-        offer,
-        ...(sampleRate !== undefined && { sampleRate }),
-        ...(placing.replaceConversationId && {
-          replaceConversationId: placing.replaceConversationId,
-        }),
-      });
-    },
-    resumeFeed: placing.resumeFeed,
-    followServer: placing.followServer,
-    refresh: placing.refresh,
-    signal: placement.signal,
-    onFailed: () => playConversationHaptic('failed'),
-  });
+        return placing.start({
+          sessionId: placement.sessionId,
+          offer,
+          ...(sampleRate !== undefined && { sampleRate }),
+          ...(placing.replaceConversationId && {
+            replaceConversationId: placing.replaceConversationId,
+          }),
+        });
+      },
+      resumeFeed: placing.resumeFeed,
+      followServer: placing.followServer,
+      refresh: placing.refresh,
+      signal: placement.signal,
+      onFailed: () => playConversationHaptic('failed'),
+    })) ?? false;
+
   placedConversation.finish(placement);
 
-  return !placement.signal.aborted;
+  if (placement.signal.aborted) return 'aborted';
+
+  return started ? 'started' : 'failed';
 }
 
 const endTimeoutMs = 10_000;
@@ -135,7 +139,7 @@ export function useStartCall(
   sessionId: string,
   mutes?: ConversationMutes,
   replaceConversationId?: string,
-) => Promise<boolean> {
+) => Promise<'started' | 'aborted' | 'failed'> {
   const { id: serverId } = useServerScope();
   const placing = usePlacing(serverId, resumeFeed);
   const trpc = useTRPC();
@@ -143,7 +147,7 @@ export function useStartCall(
   const client = useTRPCClient();
 
   return async (sessionId, mutes, replaceConversationId) => {
-    if (!connection) return Promise.resolve(false);
+    if (!connection) return Promise.resolve('aborted');
 
     const update = cache.getQueryData<ConversationUpdate>(
       trpc.conversation.updates.subscriptionOptions().queryKey,

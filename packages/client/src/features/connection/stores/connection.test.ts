@@ -202,4 +202,31 @@ describe('Connection attempts', () => {
 
     await expect(attempt).rejects.toThrow('The Connection is closed');
   });
+
+  it('networkChanged resets backoff and retries immediately when a zombie socket closes seconds later', async () => {
+    open();
+    // Network path flips (e.g. cellular -> wifi at 14:31:27) before the old socket closes with 1006 2s later.
+    connection.networkChanged();
+    vi.advanceTimersByTime(2_000);
+    lose();
+
+    expect(await waitForAllowedAttempt()).toBe(0);
+  });
+
+  it('networkChanged wakes a waiting retry immediately while preserving background resuming state', async () => {
+    open();
+    connection.background();
+    lose();
+    expect(connection.state()).toBe('resuming');
+    // Exhaust several attempts so backoff is large.
+    await waitForAllowedAttempt();
+    await waitForAllowedAttempt();
+
+    requestAttempt();
+    connection.networkChanged();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(allowed).toBe(3);
+    expect(connection.state()).toBe('resuming');
+  });
 });

@@ -24,7 +24,7 @@ interface StartedConversation {
 // The App owns at most one call, even when the next call starts on a different Server.
 export class AppConversation {
   private carried: StartedConversation | undefined;
-  private starting = Promise.resolve();
+  private starting: Promise<boolean> = Promise.resolve(false);
 
   public forgetEnded(id: string): void {
     if (this.carried?.id === id) this.carried = undefined;
@@ -38,12 +38,12 @@ export class AppConversation {
   public start(
     connection: ConversationConnection | null,
     call: CallStart,
-  ): Promise<void> | undefined {
+  ): Promise<boolean> | undefined {
     if (!connection) return undefined;
 
     this.starting = this.starting
       .then(() => this.place(connection, call))
-      .catch(() => {});
+      .catch(() => false);
 
     return this.starting;
   }
@@ -51,10 +51,10 @@ export class AppConversation {
   private async place(
     connection: ConversationConnection,
     call: CallStart,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { replaceConversationId, signal } = call;
 
-    if (signal?.aborted) return;
+    if (signal?.aborted) return false;
 
     const { carried } = this;
 
@@ -68,15 +68,15 @@ export class AppConversation {
       }
     }
 
-    if (signal?.aborted) return;
+    if (signal?.aborted) return false;
 
-    await this.offer(connection, call);
+    return this.offer(connection, call);
   }
 
   private async offer(
     connection: ConversationConnection,
     call: CallStart,
-  ): Promise<void> {
+  ): Promise<boolean> {
     call.followServer?.();
     let answered = false;
 
@@ -90,6 +90,8 @@ export class AppConversation {
     );
 
     if (!answered && !call.signal?.aborted) call.onFailed?.();
+
+    return answered && !call.signal?.aborted;
   }
 
   private async connect(

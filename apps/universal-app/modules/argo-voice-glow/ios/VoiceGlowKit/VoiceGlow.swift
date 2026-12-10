@@ -34,7 +34,10 @@ public struct VoiceGlow<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var engine = VoiceGlowEngine()
-    @State private var onScreen = false
+    @State private var display = VoiceGlowDisplayState(shown: false, throttled: false)
+    // `VoiceGlowEngine` is a plain reference type, so body does not automatically re-evaluate when fade-out finishes.
+    // Tracking `settled` in `@State` ensures `TimelineView` actually pauses once `!active && !engine.isVisible`.
+    @State private var settled = true
     @State private var warmup = VoiceGlowRaster.Warmup()
 
     /// - Parameters:
@@ -80,14 +83,15 @@ public struct VoiceGlow<Content: View>: View {
         content.overlay {
             GeometryReader { geo in
                 ZStack {
-                    VoiceGlowVisibility { shown in
-                        if shown != onScreen { onScreen = shown }
+                    VoiceGlowVisibility { state in
+                        if state != display { display = state }
                     }
-                    // Off-screen the timeline is gone, not paused: a paused one keeps its last frame on the GPU.
-                    if onScreen {
-                        // 30 frames a second. The soft layers are a small offscreen image; the stroke stays full size.
+                    // Off-screen or settled-inactive the timeline is gone, not merely paused, so no GPU frame stays alive.
+                    if display.shown && (active || !settled) {
+                        // 24 fps normally, 15 fps in Low Power Mode or fair thermal state.
+                        let interval = display.throttled ? (1.0 / 15) : (1.0 / 24)
                         TimelineView(
-                            .animation(minimumInterval: 1.0 / 30, paused: !active && !engine.isVisible)
+                            .animation(minimumInterval: interval, paused: !active && settled)
                         ) { timeline in
                             let config = VoiceGlowConfig(
                                 type: type, options: options, dark: isDark, colorVariant: colorVariant,
@@ -99,12 +103,25 @@ public struct VoiceGlow<Content: View>: View {
                             let frame = VoiceGlowRaster.advance(
                                 engine, state: warmup, input: sample, config: config, size: geo.size, time: now
                             )
+                            let _ = {
+                                if !active && !engine.isVisible && !settled {
+                                    DispatchQueue.main.async {
+                                        if !active && !engine.isVisible { settled = true }
+                                    }
+                                }
+                            }()
                             if frame.presence > 0.002 {
                                 VoiceGlowLayers(frame: frame, config: config, size: geo.size)
                             }
                         }
                     }
                 }
+            }
+            .onChange(of: active) { _, isActive in
+                if isActive { settled = false }
+            }
+            .onAppear {
+                if active { settled = false }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)

@@ -30,6 +30,8 @@ interface SupervisorContext extends SupervisorInput {
   port: number | null;
   // Times of recent Engine crashes, in Unix milliseconds, oldest first.
   crashTimes: number[];
+  // Wall-clock time when the Engine last reported ready or a heartbeat, used to distinguish a sleeping Mac waking up from a hung event loop.
+  lastHeartbeatAt: number | null;
 }
 
 type SupervisorEvent = EngineEvent | { type: 'server.stop' };
@@ -47,6 +49,9 @@ export const heartbeatTimeoutMs = 30_000;
 
 // Startup repairs the database before serving, and a crowded Mac can stretch that past a minute; a restart only starts it over.
 export const readyTimeoutMs = 120_000;
+
+// A wall-clock jump this far beyond the heartbeat budget means the Mac slept and just woke up, not that the Engine hung.
+export const sleepJumpMarginMs = 10_000;
 
 // Remembers the port an Engine reports and publishes it in server.json.
 const rememberEngine = [
@@ -70,6 +75,9 @@ export const supervisorMachine = setup({
   actions: {
     setPort: assign({
       port: (_, params: PortParameters): number => params.port,
+    }),
+    markHeartbeat: assign({
+      lastHeartbeatAt: ({ context }): number => context.now(),
     }),
     recordCrash: assign({
       crashTimes: ({ context }): SupervisorContext['crashTimes'] => {
@@ -101,6 +109,14 @@ export const supervisorMachine = setup({
   guards: {
     crashedTooOften: ({ context }): boolean =>
       context.crashTimes.length >= maxCrashesInWindow,
+    wokeFromSleep: ({ context }): boolean => {
+      if (context.lastHeartbeatAt === null) return false;
+      const budget = context.watch ? readyTimeoutMs : heartbeatTimeoutMs;
+
+      return (
+        context.now() - context.lastHeartbeatAt > budget + sleepJumpMarginMs
+      );
+    },
   },
   delays: {
     backoff: ({ context }): number =>
@@ -119,6 +135,7 @@ export const supervisorMachine = setup({
     ...input,
     port: null,
     crashTimes: [],
+    lastHeartbeatAt: null,
   }),
   initial: 'starting',
   on: {
@@ -145,12 +162,20 @@ export const supervisorMachine = setup({
       },
     },
     running: {
+      entry: 'markHeartbeat',
       after: {
-        heartbeatTimeout: {
-          target: 'backingOff',
-          actions: ({ context }): void =>
-            context.loadRecorder?.record('missed-heartbeat'),
-        },
+        heartbeatTimeout: [
+          {
+            guard: 'wokeFromSleep',
+            target: 'running',
+            reenter: true,
+          },
+          {
+            target: 'backingOff',
+            actions: ({ context }): void =>
+              context.loadRecorder?.record('missed-heartbeat'),
+          },
+        ],
       },
       on: {
         'engine.heartbeat': {

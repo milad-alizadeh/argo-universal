@@ -8,7 +8,8 @@ const batchSize = 32;
 
 const retained = 128;
 
-const batchDelayMs = 150;
+// Coalesce bursts (connection + network-path + rtp) into one radio transmission instead of waking cellular repeatedly.
+const batchDelayMs = 2_000;
 
 // Keep the timeline during a disconnect, including when the Server ends the call before the App gets back.
 export class ConversationDiagnosticOutbox {
@@ -16,6 +17,7 @@ export class ConversationDiagnosticOutbox {
   private sending = false;
   private requestedWhileSending = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private lastNetworkPath = new Map<string, string>();
 
   public constructor(
     private readonly online: () => boolean,
@@ -27,6 +29,11 @@ export class ConversationDiagnosticOutbox {
     event: AppDiagnostic,
     at: number,
   ): void {
+    if (event.kind === 'network-path') {
+      if (this.lastNetworkPath.get(conversationId) === event.state) return;
+      this.lastNetworkPath.set(conversationId, event.state);
+    }
+
     this.pending.push({ conversationId, at, event });
 
     if (this.pending.length > retained) this.pending.shift();
@@ -52,6 +59,7 @@ export class ConversationDiagnosticOutbox {
     this.timer = undefined;
     this.pending = [];
     this.requestedWhileSending = false;
+    this.lastNetworkPath.clear();
   };
 
   private async flush(): Promise<void> {

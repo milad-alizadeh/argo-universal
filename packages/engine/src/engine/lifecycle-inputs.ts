@@ -154,7 +154,12 @@ const sessionOpenIn =
 type ConversationInputArgs = {
   context: Pick<
     EngineContext,
-    'database' | 'home' | 'now' | 'conversationProvider' | 'voiceIdleMs'
+    | 'database'
+    | 'home'
+    | 'now'
+    | 'conversationProvider'
+    | 'voiceIdleMs'
+    | 'voiceReconnectGraceMs'
   >;
   self: Pick<AnyActorRef, 'system'>;
 };
@@ -174,6 +179,7 @@ export const conversationInput = ({
     findWriter: () => requireDatabaseWriter(self.system),
   }),
   idleMs: context.voiceIdleMs,
+  appReconnectGraceMs: context.voiceReconnectGraceMs,
   log: conversationLogOf(context.home),
   now: context.now,
   sessionOpen: sessionOpenIn(self.system),

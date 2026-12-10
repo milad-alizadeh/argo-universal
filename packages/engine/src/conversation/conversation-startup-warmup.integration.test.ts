@@ -65,6 +65,13 @@ describe('Conversation startup warm-up', () => {
     expect(started.conversationId).toBeTruthy();
     expect(read).toHaveBeenCalledTimes(1);
 
+    // Calling conversation.status() while a Conversation is active skips re-probing Codex auth.
+    read.mockClear();
+    const status = await host.caller.conversation.status();
+    expect(status.conversation?.conversationId).toBe(started.conversationId);
+    expect(status.availability).toEqual({ usable: true });
+    expect(read).not.toHaveBeenCalled();
+
     await host.caller.conversation.end({ sessionId });
   });
 
