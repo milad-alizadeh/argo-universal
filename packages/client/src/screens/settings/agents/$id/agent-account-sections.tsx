@@ -30,8 +30,14 @@ type SectionsProps = AgentAccountPanel & {
 
 const accountTitle = 'Account';
 
-const signedInFooter = ({ agentName, serverName }: SectionsProps): string =>
-  `This is the account ${agentName} uses on ${serverName}. To switch, sign out and sign in with the other account.`;
+const signedInFooter = ({
+  agentName,
+  serverName,
+  account,
+}: SectionsProps): string =>
+  account.sharesCliSignIn
+    ? `This is the account ${agentName} uses on ${serverName}. To switch, sign out and sign in with the other account.`
+    : `This is the account ${agentName} uses for new Sessions on ${serverName}. A Session already running keeps the account it started with.`;
 
 const identityRows = ({ account }: AgentAccount): React.JSX.Element[] =>
   [

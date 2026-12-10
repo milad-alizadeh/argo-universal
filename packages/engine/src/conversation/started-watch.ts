@@ -16,7 +16,7 @@ type Sources = WatchSources & Pick<ConversationSessionWork, 'watchStarted'>;
 
 type Waiting = Pick<
   Extract<SessionHappening, { type: 'started.waiting' }>,
-  'request' | 'what' | 'requestId' | 'accepts'
+  'request' | 'what' | 'requestId' | 'accepts' | 'choices'
 >;
 
 /*
@@ -40,6 +40,7 @@ const waitingOf = (happening: SessionHappening): Waiting | undefined => {
         what: happening.title,
         requestId: happening.requestId,
         accepts: true,
+        choices: [],
       };
     case 'elicitation.waiting':
       return {
@@ -47,6 +48,7 @@ const waitingOf = (happening: SessionHappening): Waiting | undefined => {
         what: happening.message,
         requestId: happening.requestId,
         accepts: happening.accepts,
+        choices: happening.choices,
       };
     default:
       return undefined;

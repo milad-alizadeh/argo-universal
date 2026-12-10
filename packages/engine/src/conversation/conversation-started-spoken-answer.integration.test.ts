@@ -44,6 +44,33 @@ const elicitation = (message: string, withDefault: boolean): ScriptedStep => ({
   },
 });
 
+const pillQuestion = 'How should the pill slide?';
+
+const measureFirst = 'Measure first (Recommended)';
+
+// A question with options, shaped as Claude's AskUserQuestion reaches Argo: one choice and an optional "Other".
+const choice: ScriptedStep = {
+  type: 'elicitation',
+  request: {
+    mode: 'form',
+    message: pillQuestion,
+    requestedSchema: {
+      type: 'object',
+      properties: {
+        question_0: {
+          type: 'string',
+          title: 'Pill engine',
+          oneOf: [
+            { const: measureFirst, title: measureFirst },
+            { const: 'Own navigator', title: 'Own navigator' },
+          ],
+        },
+        question_0_custom: { type: 'string', title: 'Other' },
+      },
+    },
+  },
+};
+
 const timing = { timeout: 30000 };
 
 const poll = { timeout: 10000 };
@@ -183,6 +210,27 @@ describe('a Spoken answer to a Started Session', timing, () => {
     );
   });
 
+  it('answers a question with the option the person names', async () => {
+    const call = await calling([{ prompt: build, steps: [choice] }]);
+
+    startSession(call);
+    const child = await oneChild(call);
+    await waitUntilSpoken(
+      call,
+      'Measure first (Recommended), or Own navigator',
+    );
+    answer(call, 'Measure first', 'turn-pick');
+
+    await expect
+      .poll(replyTo(call, 'turn-pick'), poll)
+      .toBe(relayWords.chose(pillQuestion, measureFirst));
+    await waitForAcpSnapshot(
+      call.journey.host,
+      child,
+      (snapshot) => snapshot.pendingElicitation === null,
+    );
+  });
+
   it('leaves an Elicitation on screen when the form has no defaults', async () => {
     const call = await calling([
       { prompt: build, steps: [elicitation(question, false)] },
@@ -244,6 +292,18 @@ describe('a Spoken answer to a Started Session', timing, () => {
     await expect
       .poll(replyTo(call, 'turn-more'), poll)
       .toBe(`${relayWords.startedStillWaiting(deploy)} ${relayWords.started}`);
+    expect(await permissionWaiting(call, child)).toBe(true);
+  });
+
+  it('does not repeat the waiting request to a request for work without an answer word', async () => {
+    const call = await calling([{ prompt: build, steps: [permission] }]);
+
+    startSession(call);
+    const child = await oneChild(call);
+    await waitUntilSpoken(call, askedPermission);
+    answer(call, 'What session is this?', 'turn-ask');
+
+    await expect.poll(replyTo(call, 'turn-ask'), poll).toBe(relayWords.started);
     expect(await permissionWaiting(call, child)).toBe(true);
   });
 

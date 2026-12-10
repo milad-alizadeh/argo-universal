@@ -12,7 +12,11 @@ export type { ConversationSessionWork } from './conversation-session-work';
 
 export type { StartedSessionObservation } from './opened-sessions';
 
-export type { SessionSources } from './session-sources';
+export type {
+  ReadSessionPullRequests,
+  SessionPullRequestContext,
+  SessionSources,
+} from './session-sources';
 
 export type { BaseBranchSession, ReadBaseBranch } from './changes-selection';
 
@@ -121,4 +125,9 @@ export { hasUnreadTurnResult } from './unread-turn-result';
 
 export { isSessionWorking, type SessionActorSnapshot } from './session-working';
 
-export { spokenElicitationContent } from './spoken-elicitation';
+export type { SpokenElicitationAnswer } from './session-answers';
+
+export {
+  spokenChoiceField,
+  spokenElicitationContent,
+} from './spoken-elicitation';

@@ -5,6 +5,7 @@ import type {
 } from '../types/device-sound';
 import { peakOf } from '../utils/analyser-peak';
 import { AudioElementPlayback } from './speaker-sink';
+import { chimePeakAmplitude } from './voice-loudness';
 
 const fftSize = 256;
 
@@ -89,7 +90,10 @@ function playNote(context: AudioContext, into: AudioNode, note: number): void {
 
   oscillator.frequency.value = note;
   envelope.gain.setValueAtTime(0, start);
-  envelope.gain.linearRampToValueAtTime(1, start + fadeSeconds);
+  envelope.gain.linearRampToValueAtTime(
+    chimePeakAmplitude,
+    start + fadeSeconds,
+  );
   envelope.gain.exponentialRampToValueAtTime(
     silent,
     start + noteSeconds + fadeSeconds,

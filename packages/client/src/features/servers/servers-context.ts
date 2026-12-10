@@ -27,3 +27,8 @@ export const useShowsServer = (): boolean => {
 
   return showsServer(servers, lookingAt);
 };
+
+// The Server on this Device, where it runs one: the desktop and web Apps do, a phone does not. None outside AppProviders, as in a story.
+export const useOwnServerId = (): string | undefined =>
+  useContext(ServersContext)?.servers.find(({ serverDevice }) => serverDevice)
+    ?.id;

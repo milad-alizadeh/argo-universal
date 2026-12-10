@@ -9,6 +9,9 @@ import {
 import { useSubscription } from '@trpc/tanstack-react-query';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
+  type CallFailure,
+  failureMessage,
+  subscriptionFailure,
   useConnectionState,
   useResubscribeOnReconnect,
   useTRPC,
@@ -30,6 +33,9 @@ import {
 } from './session-terminal-tabs';
 
 const pendingStatus: RunStatusResult = { configurations: [] };
+
+const messageOf = (error: CallFailure | null): string | undefined =>
+  error ? failureMessage(error) : undefined;
 
 // Keep Runs and Shells together under the Server-prefixed Session subscription key.
 function useRunStatus(sessionId: string, active: boolean): RunStatusResult {
@@ -60,17 +66,18 @@ function useRunStatus(sessionId: string, active: boolean): RunStatusResult {
   });
 
   useResubscribeOnReconnect(stream);
+  const failure = subscriptionFailure(stream);
   useErrorToast(
-    stream.error ? { title: 'Runs', message: stream.error.message } : undefined,
+    failure ? { title: 'Runs', message: failureMessage(failure) } : undefined,
   );
 
   return status.data ?? pendingStatus;
 }
 
-function showDraftError({ message }: { message: string }): void {
+function showDraftError(error: CallFailure): void {
   showToast({
     title: 'Runs',
-    message: message.split('\n', 1)[0],
+    message: failureMessage(error).split('\n', 1)[0],
     tone: 'danger',
   });
 }
@@ -99,7 +106,7 @@ function useRunCommands(sessionId: string): RunCommands {
     onStart: (name) => startRun({ sessionId, name }),
     onStop: (name) => stopRun({ sessionId, name }),
     onRestart: (name) => restartRun({ sessionId, name }),
-    error: startError?.message ?? stopError?.message ?? restartError?.message,
+    error: messageOf(startError ?? stopError ?? restartError),
   };
 }
 
@@ -181,7 +188,7 @@ function useShellControls(
   );
 
   return {
-    failure: openError?.message ?? closeError?.message,
+    failure: messageOf(openError ?? closeError),
     controls: {
       shells,
       openShell: active
@@ -221,8 +228,7 @@ function useRunGroupControls(
 
   const failedMember = started?.members.find((member) => 'error' in member);
 
-  const message =
-    startError?.message ?? stopError?.message ?? failedMember?.error;
+  const message = messageOf(startError ?? stopError) ?? failedMember?.error;
 
   useErrorToast(message ? { title: 'Runs', message } : undefined);
 
@@ -263,7 +269,7 @@ function ConnectedTerminal({
         { sessionId, ...target, cursor },
         {
           onData: receive,
-          onError: (error) => setFailure(error.message),
+          onError: (error) => setFailure(failureMessage(error)),
         },
       );
 
@@ -276,7 +282,7 @@ function ConnectedTerminal({
     async (input: string): Promise<void> => {
       await client.terminal.send
         .mutate({ sessionId, ...target, input })
-        .catch((error: Error) => setFailure(error.message));
+        .catch((error: Error) => setFailure(failureMessage(error)));
     },
     [client, sessionId, target],
   );
@@ -320,7 +326,7 @@ function useTerminalResize({
       pending.request({ columns, rows }, async (size) => {
         await client.terminal.resize
           .mutate({ sessionId, ...target, ...size })
-          .catch((error: Error) => setFailure(error.message));
+          .catch((error: Error) => setFailure(failureMessage(error)));
       });
     },
     [client, enabled, target, pending, sessionId, setFailure],

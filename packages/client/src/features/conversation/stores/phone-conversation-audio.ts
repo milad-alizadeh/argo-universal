@@ -22,7 +22,7 @@ export function configureConversationAudio(
     .catch((cause: unknown) => {
       const message = cause instanceof Error ? cause.message : String(cause);
 
-      console.error('Could not configure iPhone Conversation audio', message);
+      console.error('Could not configure phone Conversation audio', message);
     });
 }
 

@@ -34,6 +34,12 @@ const doing = (kind: string): string =>
 const onTarget = (target: string | null): string =>
   target ? `, on ${target}` : '';
 
+// Option titles as the voice reads them: "A, B, or C".
+const optionList = (choices: string[]): string =>
+  choices.length < 2
+    ? choices.join('')
+    : `${choices.slice(0, -1).join(', ')}, or ${choices.at(-1)}`;
+
 // What the relay says to the voice in its own words; the Agent's messages pass as they are.
 export const relayWords = {
   started: 'Sent to the Agent. It is working on it.',
@@ -79,6 +85,7 @@ export const relayWords = {
     request: 'permission' | 'elicitation';
     what: string;
     accepts: boolean;
+    choices: string[];
   }): string =>
     ask.request === 'permission'
       ? `The Session "${ask.title}" is waiting for permission: ${ask.what}. Ask the person: allow once, or reject? Hand over their answer in their own words. A yes or no answers only this request. Always allow is only on screen.`
@@ -117,13 +124,24 @@ export const relayWords = {
     `Nothing was applied: the Agent does not offer that answer. The person answers it on screen. Still waiting: ${title}.`,
   answerOnScreen: (title: string): string =>
     `Nothing was applied. This form needs an answer on screen. Still waiting: ${title}.`,
+  // A question with options was answered with the option the person picked by name.
+  chose: (question: string, choice: string): string =>
+    `Answered "${question}" with: ${choice}. The Session carries on.`,
+  // A yes picks no option of a question that has several.
+  pickAChoice: (question: string, choices: string[]): string =>
+    `Nothing was applied: a yes does not pick an option. Ask the person which one: ${optionList(choices)}. Still waiting: ${question}`,
 };
 
 const elicitationAsk = (ask: {
   title: string;
   what: string;
   accepts: boolean;
-}): string =>
-  ask.accepts
+  choices: string[];
+}): string => {
+  if (ask.choices.length > 0)
+    return `The Session "${ask.title}" is asking the person: ${ask.what} The options are: ${optionList(ask.choices)}. Ask the person which one, and hand over their answer in their own words: an option's name, or reject to decline. It answers only this request.`;
+
+  return ask.accepts
     ? `The Session "${ask.title}" is asking the person: ${ask.what} Ask the person: allow once, or reject? Allow once accepts the form's defaults. A yes or no answers only this request. Always allow is only on screen.`
     : `The Session "${ask.title}" is asking the person: ${ask.what} Say reject to decline it. The form needs an answer on screen. A yes or no answers only this request.`;
+};

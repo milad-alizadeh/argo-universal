@@ -15,7 +15,7 @@ import {
   type SessionOrigin,
   type StartingDevice,
 } from '../sessions';
-import { requireAppCaller } from './app-only';
+import { requireAppCaller, requireAppRunAllowed } from './app-only';
 import { newSession, requireForwarded } from './forwarded-policy';
 import {
   answer,
@@ -25,11 +25,13 @@ import {
   type SessionRun,
   type NativeStartImplementations,
   type OperationImplementations,
+  type OperationParams,
   type OperationResult,
   type OperationRunResult,
   type PlainImplementations,
   type PlainOperationId,
   type SessionInvoke,
+  type TokenImplementations,
 } from './implementations';
 import {
   acceptedResult,
@@ -50,6 +52,12 @@ import {
 import type { PairedServerRelay } from './paired-servers';
 import { parseResult, validateParams } from './params';
 import type { createRunStarts } from './runs';
+import {
+  listSession,
+  parseRemoteOperationResult,
+  parseSessionListResult,
+  type SessionListOperationResult,
+} from './session-list-operation';
 import { sessionOnly } from './session-only';
 import type { SessionScope } from './session-scope';
 import type { SessionCaller } from './session-tokens';
@@ -74,6 +82,9 @@ type RunnerPorts = {
   // The App's taps are a person's.
   appSimulatorInput: ReturnType<typeof createSimulatorInput>;
   requireClearTarget: (sessionId: string) => void;
+  listForOperation: (
+    params: OperationParams<'session.list'>,
+  ) => Promise<SessionListOperationResult>;
   scope: SessionScope;
   directory: SessionDirectory;
   screenSight: ScreenSight;
@@ -113,17 +124,7 @@ export class OperationRunner {
     requireAppCaller(run);
 
     if (run.kind === 'app') {
-      if (run.id === 'server.listPaired')
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Use an Agent or CLI token to list paired Servers',
-        });
-
-      if ('server' in run.params && run.params.server !== undefined)
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'Use operations.run to select a paired Server',
-        });
+      requireAppRunAllowed(run);
 
       return this.runApp(run);
     }
@@ -196,13 +197,18 @@ export class OperationRunner {
 
     return this.ports.relay
       .request({ type: 'run', server, operation })
-      .then((result) => parseResult(id.data, result))
+      .then((result) => parseRemoteOperationResult(id.data, params, result))
       .then(answer);
   }
   public async runForwarded(operation: ForwardedOperation): Promise<Json> {
     const { id, params, caller } = operation;
 
     requireForwarded(operation);
+
+    if (id === listSession)
+      return wireJson(
+        await this.invokeSessionList(validateParams(listSession, params)),
+      );
 
     if (!isNativeStartOperation(id))
       return wireJson(await this.invoke(id, params));
@@ -242,6 +248,11 @@ export class OperationRunner {
     const { id, params, admission } = run;
     this.requireCliAdmission(run);
 
+    if (id === listSession)
+      return answer(
+        await this.invokeSessionList(validateParams(listSession, params)),
+      );
+
     if (!isNativeStartOperation(id))
       return answer(await this.invoke(id, params));
 
@@ -274,17 +285,31 @@ export class OperationRunner {
     return answer(result);
   }
   private invokeSession(context: SessionContext): SessionInvoke {
-    const implementations: CallerImplementations = {
+    const implementations: TokenImplementations = {
       ...this.plain,
       ...sessionOnly(this.ports.screenSight, context.caller),
       'session.archive': this.ports.archive.forSession(
         context.caller.sessionId,
       ),
       ...sessionStarts(context, this.ports.directory, this.native),
+      'session.list': (params) => this.invokeSessionList(params),
     };
 
-    return async ({ id, params }) =>
-      parseResult(id, await implementations[id](params));
+    return async ({ id, params }) => {
+      const value = await implementations[id](params);
+
+      if (id === listSession) return value;
+
+      return parseResult(id, value);
+    };
+  }
+  private async invokeSessionList(
+    params: OperationParams<'session.list'>,
+  ): Promise<SessionListOperationResult> {
+    return parseSessionListResult(
+      params,
+      await this.ports.listForOperation(params),
+    );
   }
   private async invoke<Id extends PlainOperationId>(
     id: Id,

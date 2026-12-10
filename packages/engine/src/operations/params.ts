@@ -7,7 +7,11 @@ import {
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import type { OperationParams, OperationResult } from './implementations';
+import type {
+  OperationParams,
+  OperationResult,
+  OperationTokenResult,
+} from './implementations';
 
 // The registry read per Operation id, so a generic id keeps its own params and result types.
 const schemas: {
@@ -93,7 +97,7 @@ export function requireOperationId(id: string): OperationId {
 // An implementation's typed result still passes its registry result before it leaves the Server.
 export function parseResult<Id extends OperationId>(
   id: Id,
-  result: OperationResult<Id> | Json,
+  result: OperationTokenResult<Id> | Json,
 ): Promise<OperationResult<Id>> {
   return schemas[id].result.parseAsync(result);
 }

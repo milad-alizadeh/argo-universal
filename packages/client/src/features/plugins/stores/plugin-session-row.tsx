@@ -22,7 +22,7 @@ import { useSentRowItems } from '../hooks/use-session-row-answers';
 import { sentDrawing } from '../utils/session-row-drawing';
 
 // Which Sessions a row draws: a Plugin's only active ones (ADR-0057), the Feed's archived ones too.
-type Listed = { archived?: false };
+type Listed = { archived: false | 'all' };
 
 // The Session as the Sessions list reads it, live; none while it loads, or for one the Server does not list.
 function useListedSession(
@@ -128,4 +128,4 @@ export const drawPluginSessionRow = drawListedSessionRow({ archived: false });
  * How a kit SessionRow draws in the Feed, for the Sessions its Agent started: an archived Session keeps its row, as
  * the Sessions list draws it, since the Feed is a record of what was started.
  */
-export const drawFeedSessionRow = drawListedSessionRow({});
+export const drawFeedSessionRow = drawListedSessionRow({ archived: 'all' });

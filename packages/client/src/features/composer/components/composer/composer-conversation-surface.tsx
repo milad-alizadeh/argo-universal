@@ -31,7 +31,6 @@ import {
   conversationControlFadeDuration,
 } from './composer-control-sizes';
 import { ComposerCallPointer } from './composer-conversation-pointer';
-import { ComposerDraftScroll } from './composer-draft-scroll';
 import { conversationIsOpenHere } from './composer-edge';
 import { FollowUpAcceptance } from './composer-follow-up-acceptance';
 import { ComposerKeyboardField } from './composer-keyboard-field';
@@ -193,29 +192,28 @@ function ConversationDraft(props: DraftProps): JSX.Element {
       : undefined;
 
   return (
-    <ComposerDraftScroll followsCaret={hasAttachments}>
-      <ComposerAttachments {...layout} />
-      <ComposerKeyboardField
-        rowHeight={geometry[platform].call}
-        expandsWithKeyboard={!holdsOneRow}
-        onFieldLayout={measure}
-        leading={
-          layout.props.queueEdit ? (
-            <ComposerAttachmentOrCancel {...layout} />
-          ) : (
-            <ComposerActionsSheet {...layout} conversation />
-          )
-        }
-        trailing={<ConversationDraftControls {...props} />}
-      >
-        <RichTextarea
-          {...field}
-          hideNativeText={platform === 'android' && !primaryInField}
-          scrollWithParent={hasAttachments}
-          maxLines={holdsOneRow ? 1 : undefined}
-        />
-      </ComposerKeyboardField>
-    </ComposerDraftScroll>
+    <ComposerKeyboardField
+      rowHeight={geometry[platform].call}
+      attachments={<ComposerAttachments {...layout} />}
+      followsCaret={hasAttachments}
+      expandsWithKeyboard={!holdsOneRow}
+      onFieldLayout={measure}
+      leading={
+        layout.props.queueEdit ? (
+          <ComposerAttachmentOrCancel {...layout} />
+        ) : (
+          <ComposerActionsSheet {...layout} conversation />
+        )
+      }
+      trailing={<ConversationDraftControls {...props} />}
+    >
+      <RichTextarea
+        {...field}
+        hideNativeText={platform === 'android' && !primaryInField}
+        scrollWithParent={hasAttachments}
+        maxLines={holdsOneRow ? 1 : undefined}
+      />
+    </ComposerKeyboardField>
   );
 }
 

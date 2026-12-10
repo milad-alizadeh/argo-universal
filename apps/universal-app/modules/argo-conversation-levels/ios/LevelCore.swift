@@ -42,6 +42,15 @@ enum LevelCore {
 
   static let quietestUndoneVolume = 0.1
 
+  /// True when the phone's current audio outputs are only the built-in earpiece (receiver) with no headphones, Bluetooth,
+  /// or other external output connected, so Conversation audio should override to the loudspeaker.
+  static func shouldOverrideToSpeaker(outputPortTypes: [String]) -> Bool {
+    guard !outputPortTypes.isEmpty else { return false }
+    return outputPortTypes.allSatisfy { $0 == builtInReceiverPort }
+  }
+
+  static let builtInReceiverPort = "Receiver"
+
   private static func isAudio(_ stat: LevelStat) -> Bool {
     stat.values["kind"] as? String == "audio" || stat.values["mediaType"] as? String == "audio"
   }

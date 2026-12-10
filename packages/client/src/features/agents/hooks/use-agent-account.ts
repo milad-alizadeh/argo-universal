@@ -45,6 +45,31 @@ function useFollowAccount(input: AccountInput): void {
   useResubscribeOnReconnect(subscription);
 }
 
+export function useSignInWithAnotherAccount(): (
+  agent: string,
+  onSwitched: () => void,
+) => void {
+  const trpc = useTRPC();
+  const cache = useQueryClient();
+
+  const { mutate, error } = useMutation(
+    trpc.agent.signInWithAnotherAccount.mutationOptions({
+      onSuccess: (account): void => {
+        cache.setQueryData(
+          trpc.agent.getAccount.queryKey({ agent: account.agent }),
+          account,
+        );
+      },
+    }),
+  );
+
+  useErrorToast(errorToast('Could not sign in with another account', error));
+
+  return (agent, onSwitched): void => {
+    mutate({ agent }, { onSuccess: () => onSwitched() });
+  };
+}
+
 function useSignOut(agent: string | undefined): () => void {
   const trpc = useTRPC();
   const cache = useQueryClient();

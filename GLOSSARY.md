@@ -317,7 +317,7 @@ A named run of agents in phases that a Session's Agent starts in the background,
 _Avoid_: Background task (that is a Shell), job, pipeline
 
 **Agent account**:
-The account an Installed Agent is signed in to on one Server, as the Agent reports it over ACP: a label such as "Claude Max", and the email or organization when it gives them. Each Server has its own. It is not an **Account**, which is a Plugin sign-in. See ADR-0079.
+The account an Installed Agent is signed in to on one Server, as the Agent reports it over ACP: a label such as "Claude Max", and the email or organization when it gives them. Each Server has its own. Signing in with another account changes the account new Sessions use. A Session already running keeps the account it started with. It is not an **Account**, which is a Plugin sign-in. See ADR-0079 and ADR-0080.
 _Avoid_: Account (alone, in docs and messages; the Agent page's section title may read Account), login, subscription, profile
 
 **Usage limit**:
@@ -496,7 +496,7 @@ The voice saying an Agent's result aloud in a Conversation, from the hand-over u
 _Avoid_: Readback, voice summary
 
 **Spoken answer**:
-The person's allow-once or reject, said in a Conversation, to the one request the voice has asked about. That request is the Conversation's own Permission request, or a Permission request or Elicitation of a Session that Conversation's Session started. Argo reads it from the person's own words, heard after the voice announced that request, and applies it as a click would. Always-allow is never a Spoken answer. An Elicitation whose form still needs a value the person would type or choose stays on screen. Proposed, pending Milad's approval.
+The person's allow-once, reject or picked option, said in a Conversation, to the one request the voice has asked about. That request is the Conversation's own Permission request, or a Permission request or Elicitation of a Session that Conversation's Session started. Argo reads it from the person's own words, heard after the voice announced that request, and applies it as a click would. Always-allow is never a Spoken answer. A Started Session's question with options takes the option the person names. Any other Elicitation whose form still needs a value the person would type or choose stays on screen. Proposed, pending Milad's approval.
 _Avoid_: Voice consent, reply form, voice approval
 
 **Conversation provider**:

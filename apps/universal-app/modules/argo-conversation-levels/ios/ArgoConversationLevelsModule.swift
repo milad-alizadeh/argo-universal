@@ -25,6 +25,7 @@ public final class ArgoConversationLevelsModule: Module {
   // The peer connection being read and its poll: one Conversation's levels at a time.
   private var reading: (peer: Int, stop: () -> Void)?
   private var diagnosticEvents: ConversationDiagnosticEvents?
+  private var routeObserver: NSObjectProtocol?
 
   // The voice's volume is what the person chose for the voice, which libwebrtc folds into the voice's level.
   private let latest = OSAllocatedUnfairLock(
@@ -69,6 +70,11 @@ public final class ArgoConversationLevelsModule: Module {
       RTCAudioSession.sharedInstance().audioSessionDidDeactivate(session)
       _ = try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
       _ = try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    // Configures WebRTC and AVAudioSession for loudspeaker playback (when no headphones are connected) and haptics.
+    Function("configureConversationAudioSession") {
+      self.configureAudioSession()
     }
 
     Function("benchmarkMode") { benchmarkMode }
@@ -270,7 +276,63 @@ public final class ArgoConversationLevelsModule: Module {
     reading = (peer, poll.stop)
   }
 
+  private static var conversationCategoryOptions: AVAudioSession.CategoryOptions {
+    #if compiler(>=6.2)
+      return [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP]
+    #else
+      return [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
+    #endif
+  }
+
+  private func configureAudioSession() {
+    let options = Self.conversationCategoryOptions
+    Self.configureWebRtcSession(options: options)
+    let session = AVAudioSession.sharedInstance()
+    _ = try? session.setCategory(.playAndRecord, mode: .videoChat, options: options)
+    _ = try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+    Self.applySpeakerOverride(session: session)
+    observeRouteChanges()
+  }
+
+  // Keep WebRTC's own template on .videoChat + .defaultToSpeaker so it never resets back to .voiceChat (earpiece).
+  private static func configureWebRtcSession(options: AVAudioSession.CategoryOptions) {
+    let rtcConfig = RTCAudioSessionConfiguration.webRTC()
+    rtcConfig.category = AVAudioSession.Category.playAndRecord.rawValue
+    rtcConfig.mode = AVAudioSession.Mode.videoChat.rawValue
+    rtcConfig.categoryOptions = options
+    RTCAudioSessionConfiguration.setWebRTCConfiguration(rtcConfig)
+
+    let rtcSession = RTCAudioSession.sharedInstance()
+    rtcSession.lockForConfiguration()
+    defer { rtcSession.unlockForConfiguration() }
+    _ = try? rtcSession.setConfiguration(rtcConfig)
+  }
+
+  private static func applySpeakerOverride(session: AVAudioSession) {
+    let outputPorts = session.currentRoute.outputs.map { $0.portType.rawValue }
+    if LevelCore.shouldOverrideToSpeaker(outputPortTypes: outputPorts) {
+      _ = try? session.overrideOutputAudioPort(.speaker)
+    } else if outputPorts.contains(where: { $0 != AVAudioSession.Port.builtInSpeaker.rawValue }) {
+      _ = try? session.overrideOutputAudioPort(.none)
+    }
+  }
+
+  private func observeRouteChanges() {
+    guard routeObserver == nil else { return }
+    routeObserver = NotificationCenter.default.addObserver(
+      forName: AVAudioSession.routeChangeNotification,
+      object: AVAudioSession.sharedInstance(),
+      queue: nil
+    ) { _ in
+      Self.applySpeakerOverride(session: AVAudioSession.sharedInstance())
+    }
+  }
+
   private func stopReading() {
+    if let observer = routeObserver {
+      NotificationCenter.default.removeObserver(observer)
+      routeObserver = nil
+    }
     reading?.stop()
     reading = nil
   }

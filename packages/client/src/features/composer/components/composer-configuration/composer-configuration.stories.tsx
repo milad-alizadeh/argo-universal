@@ -29,6 +29,7 @@ import {
   newSessionConfiguration,
   openingConfiguration,
   otherOptionsConfiguration,
+  parameterizedModelOptions,
 } from './composer-configuration-fixtures';
 
 const meta = {
@@ -105,6 +106,13 @@ export const OtherOptions: Story = {
       canvas.getByRole('button', { name: 'Agent and model' }),
     );
   },
+};
+
+export const ParameterizedModelOptions: Story = {
+  name: 'Parameterized model options',
+  args: parameterizedModelOptions,
+  render: DefaultEffort.render,
+  play: OtherOptions.play,
 };
 
 // Before Send the same Drill adds Agent selection; after Send its row is read-only.

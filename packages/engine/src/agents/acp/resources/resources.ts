@@ -1,4 +1,5 @@
 import type { DeferredAgentLaunch } from '../..';
+import { accountHomeIsSet } from '../../account/account-home';
 import { AgentAccounts } from '../../account/agent-accounts';
 import { AuthChanges } from '../../auth/auth-changes';
 import type { ConnectionAuthentication } from '../../auth/authenticate';
@@ -7,7 +8,7 @@ import {
   AccountUsageRefresh,
   type AccountLaunch,
 } from '../../usage-limits/account-refresh';
-import { accountCliOf } from '../../vendor';
+import { accountCliOf, accountDirectoryVariable } from '../../vendor';
 import { awaitAcpOpening } from '../connection/client';
 import { AccountConnections } from './resource-account';
 import { AcpConnections } from './resource-connections';
@@ -42,13 +43,13 @@ class EngineAcpResources implements AcpResources {
     };
 
     this.accountConnections = new AccountConnections(input, shared);
-    this.accounts = this.createAccounts();
+    this.accounts = this.createAccounts(input);
     this.connections = new AcpConnections(input, {
       ...shared,
       accounts: this.accounts,
     });
   }
-  private createAccounts(): AgentAccounts {
+  private createAccounts(input: AcpResourceInput): AgentAccounts {
     return new AgentAccounts({
       connect: this.accountConnections.use,
       stored: (agent) => this.usageLimits.owner(agent),
@@ -58,6 +59,8 @@ class EngineAcpResources implements AcpResources {
       reread: (agent) => void this.accountUsage.reread(agent),
       describe: (agent) => ({
         ...accountCliOf(agent),
+        canSwitch: accountDirectoryVariable(agent) !== undefined,
+        sharesCliSignIn: !accountHomeIsSet(input.runtimeDirectory, agent),
         runningSessions: this.accountUsage.turnsRunning(agent),
       }),
     });
