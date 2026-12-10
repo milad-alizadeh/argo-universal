@@ -77,6 +77,7 @@ export class GrokCall
   private cancelLimit: (() => void) | undefined;
   private ended = false;
   private ready = false;
+  private connected = false;
   private responding = false;
   private dropping = false;
   private speak = false;
@@ -203,6 +204,23 @@ export class GrokCall
   }
 
   private take(event: ConversationProviderEvent): void {
+    if (this.repeatConnected(event)) return;
+
+    this.route(event);
+  }
+
+  // session.updated is mapped to connected on every frame. The call reports it once.
+  private repeatConnected(event: ConversationProviderEvent): boolean {
+    if (event.type !== 'status' || event.status !== 'connected') return false;
+
+    if (this.connected) return true;
+
+    this.connected = true;
+
+    return false;
+  }
+
+  private route(event: ConversationProviderEvent): void {
     if (
       event.type === 'person.transcript' ||
       event.type === 'person.turn.completed'
@@ -255,10 +273,7 @@ export class GrokCall
 
     for (const packet of this.waiting.splice(0)) this.socket?.send(packet);
 
-    if (!first) return;
-
-    this.emit({ type: 'status', status: 'connected' });
-    this.peer.send(pcmReadyMessage);
+    if (first) this.peer.send(pcmReadyMessage);
   }
 
   // PCM the App plays, and the interruption the guide uses to clear that playback.
