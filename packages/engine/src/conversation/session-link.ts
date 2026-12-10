@@ -1,4 +1,5 @@
 import type { AppScreenshotResult } from '@repo/contracts/operations';
+import type { SpokenElicitationAnswer } from '../sessions';
 import type { SpokenRequest } from './relay-words';
 
 /*
@@ -86,9 +87,6 @@ export interface ConversationNotice {
 
 // The two answers speech may give a Permission request; always-allow is only a click (ADR-0044).
 export type SpokenPermissionAnswer = 'allow_once' | 'reject_once';
-
-// A spoken allow or reject of an Elicitation, or the title of the option the person picked by name.
-export type SpokenElicitationAnswer = 'allow' | 'reject' | { choose: string };
 
 // How a spoken answer landed: applied, too late because the request no longer waits, or not an option the Agent offered.
 type SpokenAnswerOutcome = 'answered' | 'settled' | 'not-offered';

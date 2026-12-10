@@ -30,6 +30,12 @@ describe('how Argo reads the option the person picks by name', () => {
     expect(readSpokenChoice(said, titles)).toBeNull();
   });
 
+  it('reads a reject as no pick, even when an option names it', () => {
+    expect(
+      readSpokenChoice('Rejected', ['Reject the change', 'Keep it']),
+    ).toBeNull();
+  });
+
   it('reads nothing when the words fit more than one option', () => {
     expect(
       readSpokenChoice('Build it', ['Build it now', 'Build it later']),

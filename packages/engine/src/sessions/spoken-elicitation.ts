@@ -41,7 +41,7 @@ const choicesOf = (property: Property): SpokenChoice[] => {
   return (property.enum ?? []).map((value) => ({ title: value, value }));
 };
 
-const answeredWithout = (schema: ElicitationSchema, field: string): boolean => {
+const othersOptional = (schema: ElicitationSchema, field: string): boolean => {
   const required = new Set(schema.required ?? []);
 
   return Object.entries(schema.properties).every(
@@ -69,7 +69,7 @@ export function spokenChoiceField(
 
   if (fields.length !== 1 || !only) return null;
 
-  return answeredWithout(schema, only.field) ? only : null;
+  return othersOptional(schema, only.field) ? only : null;
 }
 
 // What Submit sends when the person picks the option titled `title` and changes nothing else; null when no option has that title.

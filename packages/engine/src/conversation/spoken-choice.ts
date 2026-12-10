@@ -1,4 +1,4 @@
-import { wordsOf } from './spoken-answer';
+import { holdsRejection, wordsOf } from './spoken-answer';
 
 // Words around a pick that name no option: "Let's go with the first one, please".
 const pickWords = new Set([
@@ -32,9 +32,6 @@ const pickWords = new Set([
   'thanks',
 ]);
 
-// A negation never picks: "not measure first" is no answer, and a reject is read as a reject.
-const negations = new Set(['no', 'not', 'dont', 'never', 'nope', 'nah']);
-
 const ordinals = ['first', 'second', 'third', 'fourth', 'fifth'];
 
 // A title's own words, without the "(Recommended)" an Agent adds to one option.
@@ -64,11 +61,10 @@ export const readSpokenChoice = (
   said: string,
   titles: string[],
 ): string | null => {
-  const words = wordsOf(said);
+  // A negation or reject word never picks, even one in an option's title: "Rejected" declines.
+  if (holdsRejection(said)) return null;
 
-  if (words.some((word) => negations.has(word))) return null;
-
-  const content = words.filter((word) => !pickWords.has(word));
+  const content = wordsOf(said).filter((word) => !pickWords.has(word));
 
   if (content.length === 0) return null;
 

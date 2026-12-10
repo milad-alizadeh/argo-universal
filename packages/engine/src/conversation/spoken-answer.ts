@@ -99,3 +99,7 @@ export const mentionsAnswer = (said: string): boolean =>
 
     return kind !== undefined && kind !== 'filler';
   });
+
+// Whether any word rejects, as a negation or a reject word does: such words never pick an option.
+export const holdsRejection = (said: string): boolean =>
+  wordsOf(said).some((word) => kindOf.get(word) === 'reject');
