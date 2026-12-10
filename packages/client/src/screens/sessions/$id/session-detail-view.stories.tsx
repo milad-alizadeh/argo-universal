@@ -34,11 +34,7 @@ import {
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
 import { stoppedOverQueueSession } from './session-detail-view-stopped-queue.mocks';
 import { subagentsSession } from './session-detail-view-subagents.mocks';
-import {
-  usageAccountSession,
-  usageAnotherAccountSession,
-  usageLimitsSession,
-} from './session-detail-view-usage.mocks';
+import { usageLimitsSession } from './session-detail-view-usage.mocks';
 import {
   emptySession,
   idleSession,
@@ -73,26 +69,14 @@ export const UsageLimits: Story = {
   args: { state: 'open', ...usageLimitsSession },
 };
 
-// The closed Usage control draws the same with or without an account, so these stories open its detail.
+// The closed Usage control draws the same with or without an account, so this story opens its detail.
 const openUsage: Story['play'] = async ({ canvas, userEvent }) => {
   await userEvent.click(canvas.getByRole('button', { name: 'Usage' }));
 };
 
-// The detail with no Agent account known: the limits alone.
+// The detail with no Agent account known: the limits alone. An account's own states live on UsageControl.
 export const UsageDetail: Story = {
   args: { state: 'open', ...usageLimitsSession },
-  play: openUsage,
-};
-
-// The detail names the Agent account the limits count against.
-export const UsageDetailWithAccount: Story = {
-  args: { state: 'open', ...usageAccountSession },
-  play: openUsage,
-};
-
-// Manage can sign the next Sessions in with another account, and a running Session keeps its own.
-export const UsageDetailWithAnotherAccount: Story = {
-  args: { state: 'open', ...usageAnotherAccountSession },
   play: openUsage,
 };
 

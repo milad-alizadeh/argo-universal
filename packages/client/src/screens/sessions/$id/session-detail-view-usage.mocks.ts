@@ -57,9 +57,8 @@ export const usageLimitsSession = {
   },
 };
 
-const accountSession = (
-  onSignInWithAnotherAccount?: () => void,
-): typeof usageLimitsSession => ({
+// The same limits under a known Agent account.
+export const usageAccountSession: typeof usageLimitsSession = {
   ...usageLimitsSession,
   composer: {
     ...usageLimitsSession.composer,
@@ -73,15 +72,8 @@ const accountSession = (
           name: 'you@work.com',
           plan: 'Claude Max',
           onManage: () => {},
-          ...(onSignInWithAnotherAccount && { onSignInWithAnotherAccount }),
         },
       },
     ),
   },
-});
-
-// The same limits under a known Agent account.
-export const usageAccountSession = accountSession();
-
-// Manage can sign the next Sessions in with another account (ADR-0080).
-export const usageAnotherAccountSession = accountSession(() => {});
+};
