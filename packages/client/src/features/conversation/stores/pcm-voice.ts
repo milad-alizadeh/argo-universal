@@ -45,7 +45,7 @@ type PcmVoiceInput = {
   announce: (playback: VoicePlayback) => void;
 };
 
-const readMessage = (text: string): PcmMessage | undefined => {
+export const readMessage = (text: string): PcmMessage | undefined => {
   let value: unknown;
 
   try {
