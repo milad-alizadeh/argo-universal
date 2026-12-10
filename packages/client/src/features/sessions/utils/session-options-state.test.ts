@@ -148,4 +148,31 @@ describe('Agent options state', () => {
       recorded,
     );
   });
+
+  it('keeps a boolean thought_level toggle independent from Effort picks', () => {
+    const withThinking: SessionConfigOption[] = [
+      {
+        configId: 'thinking',
+        name: 'Thinking',
+        category: 'thought_level',
+        type: 'select',
+        currentValue: 'true',
+        options: [
+          { value: 'false', name: 'Off' },
+          { value: 'true', name: 'On' },
+        ],
+      },
+      ...recorded,
+    ];
+
+    const base = fresh();
+
+    const state = base
+      .receive(base.owner, { ...update, configOptions: withThinking })
+      .pick('thinking', 'false')
+      .pick('effort', 'high');
+
+    expect(current(state, 'thinking')).toBe('false');
+    expect(current(state, 'effort')).toBe('high');
+  });
 });

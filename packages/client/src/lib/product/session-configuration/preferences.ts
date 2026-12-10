@@ -1,6 +1,7 @@
 import {
   configurationChoices,
   configurationEffortChoices,
+  isBooleanSelect,
   isModelOption,
   resolveDefaultModelValue,
   startingCategories,
@@ -19,7 +20,11 @@ export type RememberedOption = SelectOption & { category: Category };
 export function isRememberedConfiguration(
   option: SessionConfigOption,
 ): option is RememberedOption {
-  return option.type === 'select' && startingCategory(option) !== undefined;
+  return (
+    option.type === 'select' &&
+    !isBooleanSelect(option) &&
+    startingCategory(option) !== undefined
+  );
 }
 
 function orderedOptions(options: SessionConfigOption[]): RememberedOption[] {

@@ -35,6 +35,11 @@ export const isSwitchEnabled = (option: SwitchConfiguration): boolean =>
     ? option.currentValue
     : option.currentValue === 'true';
 
+export const switchOptionValue = (
+  option: SwitchConfiguration,
+  checked: boolean,
+): string | boolean => (option.type === 'boolean' ? checked : String(checked));
+
 export function selection(
   configuration: ConfigurationValues,
   category: string,

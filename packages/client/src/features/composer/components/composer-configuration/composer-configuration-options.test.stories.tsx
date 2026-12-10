@@ -169,20 +169,11 @@ export const ParameterizedModelControls: Story = {
     await context.userEvent.click(thinking);
     await expect(onConfigChange).toHaveBeenCalledWith('thinking', 'false');
 
-    const effortGroup = overlay.queryByRole('group', { name: 'Effort' });
+    const effortGroup = await overlay.findByRole('group', { name: 'Effort' });
 
-    if (effortGroup) {
-      await context.userEvent.click(
-        within(effortGroup).getByRole('button', { name: 'Medium' }),
-      );
-    } else {
-      await context.userEvent.click(
-        await overlay.findByRole('button', { name: 'Effort' }),
-      );
-      await context.userEvent.click(
-        await overlay.findByRole('option', { name: 'Medium' }),
-      );
-    }
+    await context.userEvent.click(
+      within(effortGroup).getByRole('button', { name: 'Medium' }),
+    );
 
     await expect(onConfigChange).toHaveBeenCalledWith('effort', 'medium');
   },

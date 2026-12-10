@@ -5,6 +5,7 @@ import {
   currentEffort,
   isSwitchEnabled,
   switches,
+  switchOptionValue,
   type SwitchConfiguration,
 } from './configuration-values';
 
@@ -34,7 +35,7 @@ function configurationSwitch(props: SwitchProps): React.JSX.Element {
       onValueChange={(checked) =>
         configuration.onConfigChange(
           option.configId,
-          option.type === 'boolean' ? checked : String(checked),
+          switchOptionValue(option, checked),
         )
       }
     />
