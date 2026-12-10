@@ -52,7 +52,7 @@ const todosPillProps = (
 });
 
 const todosRowClass =
-  'group w-full min-h-composer-tray-row flex-row items-center gap-1.5 pl-4 pr-3 rounded-t-2xl web:hover:bg-hover';
+  'group w-full min-h-composer-tray-row flex-row flex-nowrap items-center gap-1.5 pl-4 pr-3 rounded-t-2xl web:hover:bg-hover';
 
 const todosRowPress = (
   props: TodosTriggerProps,
@@ -85,11 +85,26 @@ function TodosRowWords({ entries }: TodosTriggerProps): JSX.Element {
   const current = entries.find((entry) => entry.status === 'in_progress');
 
   return (
-    <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
-      <Text role="control" selectable={false}>
+    <View className="min-w-0 flex-1 flex-row flex-nowrap items-center gap-1.5">
+      <TodosRowProgress entries={entries} />
+      {current && <TodosRowStep content={current.content} />}
+    </View>
+  );
+}
+
+function TodosRowProgress({
+  entries,
+}: Pick<TodosTriggerProps, 'entries'>): JSX.Element {
+  return (
+    <View className="shrink-0">
+      <Text
+        role="control"
+        selectable={false}
+        numberOfLines={1}
+        className="shrink-0 select-none web:whitespace-nowrap"
+      >
         {`Todos ${todosProgressLabel(entries)}`}
       </Text>
-      {current && <TodosRowStep content={current.content} />}
     </View>
   );
 }
