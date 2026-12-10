@@ -292,6 +292,7 @@ export class Conversations implements ConversationsPort {
       conversationId: randomUUID(),
       sessionId: input.sessionId,
       offer: input.offer,
+      ...(input.sampleRate !== undefined && { sampleRate: input.sampleRate }),
       ...(provider !== undefined && { provider }),
       setup,
       conduct: conductOf(this.choices.options()),

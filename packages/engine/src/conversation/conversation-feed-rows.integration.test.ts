@@ -31,6 +31,23 @@ describe('Feed rows during a Conversation', () => {
     ]);
   });
 
+  it('stores the voice row when the voice says the Agent’s answer verbatim', async () => {
+    const answer = 'Yes, I can hear you.';
+    const work = await callAnswering('can you hear me', answer);
+    const { call } = work.provider;
+
+    call.personSays('Can you hear me?', 'p1');
+    await untilHandedOver(work, 'can you hear me', answer);
+    call.voiceSays(answer, 'v1');
+    await rowsDrawn(work, 3);
+
+    expect(await messageRows(work)).toEqual([
+      'person_transcript: Can you hear me?',
+      `agent_message: ${answer}`,
+      `voice_transcript: ${answer}`,
+    ]);
+  });
+
   it("neither draws the Agent's silent [ANALYSIS] notes nor hands them to the voice", async () => {
     const analysis = 'The person may be stressed; keep the answer brief.';
 

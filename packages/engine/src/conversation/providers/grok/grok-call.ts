@@ -1,3 +1,4 @@
+import { pcmDeltaType, pcmSpeechStartedType } from '@repo/contracts';
 import type {
   ConversationProviderCall,
   ConversationProviderEvent,
@@ -5,7 +6,10 @@ import type {
   VoiceReplay,
 } from '../../provider';
 import { CallListeners } from '../../provider-listeners';
+import { relayWords } from '../../relay-words';
 import { eventsOf, readGrokText, type GrokFrame } from './grok-events';
+import { answerYourself, staysWithVoice } from './grok-greeting';
+import { pcmReadyMessage } from './grok-pcm';
 import type { GrokPeer } from './grok-peer';
 import {
   grokLimitMs,
@@ -16,6 +20,18 @@ import {
 import type { GrokSessionUpdate } from './grok-session';
 import type { GrokSocket } from './grok-socket';
 
+// These replies only record where the work landed. The voice does not speak them.
+const quietStatus = new Set<string>([
+  relayWords.started,
+  relayWords.steered,
+  relayWords.queued,
+]);
+
+const staySilent =
+  'Stay silent. When a line to say arrives, say that line in your own voice and add nothing.';
+
+const lineToSay = (text: string): string => `Line to say: ${text}`;
+
 export type GrokSchedule = (ms: number, fire: () => void) => () => void;
 
 type GrokOutbound =
@@ -24,12 +40,6 @@ type GrokOutbound =
       type: 'conversation.item.create';
       item:
         | { type: 'function_call_output'; call_id: string; output: string }
-        | {
-            type: 'force_message';
-            role: 'assistant';
-            interruptible: true;
-            content: [{ type: 'output_text'; text: string }];
-          }
         | {
             type: 'message';
             role: 'system';
@@ -60,16 +70,19 @@ export class GrokCall
   private readonly peer: GrokPeer;
   private readonly limitMs: number;
   private readonly schedule: GrokSchedule;
-  private readonly waiting: Buffer[] = [];
+  private readonly waiting: string[] = [];
   private readonly pending = new Set<string>();
   private readonly voiceText = new Map<string, string>();
   private socket: GrokSocket | undefined;
   private cancelLimit: (() => void) | undefined;
   private ended = false;
   private ready = false;
+  private connected = false;
   private responding = false;
   private dropping = false;
   private speak = false;
+  // The person's turn still open, so a tool call is tied to it rather than to the function item.
+  private personTurn: string | undefined;
 
   public constructor(options: GrokCallOptions) {
     super();
@@ -77,18 +90,24 @@ export class GrokCall
     this.peer = options.peer;
     this.limitMs = options.limitMs ?? grokLimitMs;
     this.schedule = options.schedule ?? timeoutSchedule;
-    this.peer.listen((packet) => this.personAudio(packet));
+    this.peer.listen((message) => this.personAudio(message));
   }
 
   public reply(requestId: string, text: string, delivery: VoiceDelivery): void {
+    const spoken = quietStatus.has(text) ? 'background' : delivery;
+
     this.send({
       type: 'conversation.item.create',
-      item: { type: 'function_call_output', call_id: requestId, output: text },
+      item: {
+        type: 'function_call_output',
+        call_id: requestId,
+        output: quietStatus.has(text) ? staySilent : text,
+      },
     });
 
     if (!this.pending.delete(requestId)) return;
 
-    if (delivery === 'speak') this.speak = true;
+    if (spoken === 'speak') this.speak = true;
 
     if (this.pending.size === 0 && this.speak) {
       this.speak = false;
@@ -103,20 +122,20 @@ export class GrokCall
   ): void {
     this.send({
       type: 'conversation.item.create',
-      item:
-        delivery === 'speak'
-          ? {
-              type: 'force_message',
-              role: 'assistant',
-              interruptible: true,
-              content: [{ type: 'output_text', text }],
-            }
-          : {
-              type: 'message',
-              role: 'system',
-              content: [{ type: 'input_text', text }],
-            },
+      item: {
+        type: 'message',
+        role: 'system',
+        content: [
+          {
+            type: 'input_text',
+            text: delivery === 'speak' ? lineToSay(text) : text,
+          },
+        ],
+      },
     });
+
+    // force_message is a separate text-to-speech voice. The session voice says the line.
+    if (delivery === 'speak') this.send({ type: 'response.create' });
   }
 
   public end(): void {
@@ -146,13 +165,14 @@ export class GrokCall
       return;
     }
 
-    if (read.kind === 'frame') this.frame(read.frame);
+    if (read.kind === 'frame') {
+      this.frame(read.frame);
+      this.forward(message, read.frame.type);
+    }
   }
 
-  public binary(packet: Buffer): void {
-    if (this.ended || this.dropping) return;
-
-    this.peer.send(packet);
+  public binary(_packet: Buffer): void {
+    // json transport delivers PCM as text frames. A binary frame is not played.
   }
 
   public lost(): void {
@@ -184,7 +204,47 @@ export class GrokCall
   }
 
   private take(event: ConversationProviderEvent): void {
-    if (event.type === 'work.requested') this.pending.add(event.requestId);
+    if (this.repeatConnected(event)) return;
+
+    this.route(event);
+  }
+
+  // session.updated is mapped to connected on every frame. The call reports it once.
+  private repeatConnected(event: ConversationProviderEvent): boolean {
+    if (event.type !== 'status' || event.status !== 'connected') return false;
+
+    if (this.connected) return true;
+
+    this.connected = true;
+
+    return false;
+  }
+
+  private route(event: ConversationProviderEvent): void {
+    if (
+      event.type === 'person.transcript' ||
+      event.type === 'person.turn.completed'
+    )
+      this.personTurn = event.id;
+
+    if (event.type === 'work.requested') {
+      this.pending.add(event.requestId);
+
+      // The model still calls ask_agent for hello. Answer here so it never becomes Agent work.
+      if (staysWithVoice(event.text)) {
+        this.reply(event.requestId, answerYourself, 'speak');
+
+        return;
+      }
+
+      const { personTurn } = this;
+
+      this.emit(
+        personTurn === undefined ? event : { ...event, turnId: personTurn },
+      );
+
+      return;
+    }
 
     this.emit(this.voiceOf(event));
   }
@@ -207,9 +267,21 @@ export class GrokCall
   }
 
   private markReady(): void {
+    const first = !this.ready;
+
     this.ready = true;
 
     for (const packet of this.waiting.splice(0)) this.socket?.send(packet);
+
+    if (first) this.peer.send(pcmReadyMessage);
+  }
+
+  // PCM the App plays, and the interruption the guide uses to clear that playback.
+  private forward(message: string, type: string): void {
+    if (type === pcmSpeechStartedType) this.peer.send(message);
+
+    if (type === pcmDeltaType && this.ready && !this.dropping)
+      this.peer.send(message);
   }
 
   // Speech during an open response drops audio not yet played, until that response ends.
@@ -220,16 +292,16 @@ export class GrokCall
     if (this.responding) this.dropping = true;
   }
 
-  private personAudio(packet: Buffer): void {
+  private personAudio(message: string): void {
     if (this.ended) return;
 
     if (!this.ready || !this.socket) {
-      this.waiting.push(packet);
+      this.waiting.push(message);
 
       return;
     }
 
-    this.socket.send(packet);
+    this.socket.send(message);
   }
 
   private cap(): void {

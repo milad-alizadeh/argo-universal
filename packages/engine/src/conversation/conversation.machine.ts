@@ -41,11 +41,11 @@ import { providerCall, type ProviderCallInput } from './provider-call';
 import { detachedSessions } from './session-link';
 import {
   isTranscript,
+  partialsAfterReadOut,
   readOutAfter,
   readOutFrom,
   readOutLogLine,
   storeTranscript,
-  withTranscript,
   type HearingCall,
   type TranscriptEvent,
 } from './transcript';
@@ -108,6 +108,7 @@ const newCall = (start: CallStartEvent): RunningCall => ({
   conversationId: start.conversationId,
   sessionId: start.sessionId,
   offer: start.offer,
+  ...(start.sampleRate !== undefined && { sampleRate: start.sampleRate }),
   ...(start.provider !== undefined && { provider: start.provider }),
   setup: start.setup,
   conduct: start.conduct ?? defaultConduct,
@@ -293,11 +294,11 @@ const conversationSetup = setup({
 
         return heard
           ? {
-              partials: withTranscript(
-                context.partials,
-                hearing(context),
-                heard,
-              ),
+              partials: partialsAfterReadOut(context.partials, {
+                call: hearing(context),
+                readOut: context.readOut,
+                event: heard,
+              }),
               readOut: readOutAfter(context.readOut, heard),
             }
           : {};
@@ -312,6 +313,7 @@ const conversationSetup = setup({
             readOut: readOutFrom(context.readOut, context.partials, {
               now: context.now(),
               turnId: event.say.turnId,
+              text: event.say.text,
             }),
           }
         : {};
@@ -492,6 +494,7 @@ const providerInput = (
   return {
     provider: callProvider(context),
     offer: call.offer,
+    ...(call.sampleRate !== undefined && { sampleRate: call.sampleRate }),
     setup: call.setup,
     briefing: context.briefing(call.sessionId),
     lastWords: lastWordsOf(self, call),

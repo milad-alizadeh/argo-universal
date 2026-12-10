@@ -31,8 +31,8 @@ const rowIdOf = (conversationId: string, event: TranscriptEvent): string =>
   `${conversationId}:${speakerOf(event)}:${event.id}`;
 
 // What is being said now, one entry per speaker: a partial replaces its speaker's, a final clears it. A read-out is drawn like any other voice words.
-export function withTranscript(
-  partials: ConversationPartial[],
+function withTranscript(
+  partials: readonly ConversationPartial[],
   call: { conversationId: string },
   event: TranscriptEvent,
 ): ConversationPartial[] {
@@ -93,6 +93,8 @@ export type ReadOut = {
   // For the Server's log: when the relay handed the voice the result, and whether the voice has begun saying it.
   handedAt: number;
   begun: boolean;
+  // Result text handed over in this read-out. A voice partial of one stays off the Feed.
+  lines: string[];
   completion?: {
     turnId: string;
     voiceId: string | null;
@@ -104,18 +106,28 @@ export type ReadOut = {
 interface HandedResult {
   now: number;
   turnId?: string;
+  text?: string;
 }
+
+const withLine = (readOut: ReadOut, text: string | undefined): ReadOut =>
+  text === undefined
+    ? readOut
+    : { ...readOut, lines: [...readOut.lines, text] };
 
 export const readOutFrom = (
   readOut: ReadOut | null,
   partials: readonly ConversationPartial[],
-  { now, turnId }: HandedResult,
+  { now, turnId, text }: HandedResult,
 ): ReadOut => {
-  const current: ReadOut = readOut ?? {
-    spared: voiceSaying(partials),
-    handedAt: now,
-    begun: false,
-  };
+  const current: ReadOut = withLine(
+    readOut ?? {
+      spared: voiceSaying(partials),
+      handedAt: now,
+      begun: false,
+      lines: [],
+    },
+    text,
+  );
 
   if (!turnId || current.completion?.turnId === turnId) return current;
 
@@ -128,6 +140,34 @@ export const readOutFrom = (
     },
   };
 };
+
+// A voice partial of a result just handed over. Drawing it puts the same sentence under the Agent's row.
+const coversLine = (readOut: ReadOut | null, text: string): boolean => {
+  const spoken = text.trim();
+
+  if (readOut === null || spoken.length === 0) return false;
+
+  return readOut.lines.some((line) => line.trim().startsWith(spoken));
+};
+
+// Partials of a handed result stay off the Feed. Any other transcript is kept as before.
+export function partialsAfterReadOut(
+  partials: readonly ConversationPartial[],
+  heard: {
+    call: { conversationId: string };
+    readOut: ReadOut | null;
+    event: TranscriptEvent;
+  },
+): ConversationPartial[] {
+  const { call, readOut, event } = heard;
+
+  if (speakerOf(event) === 'voice' && coversLine(readOut, event.text))
+    return partials.filter(
+      (partial) => partial.speaker !== 'voice' || partial.id !== event.id,
+    );
+
+  return withTranscript(partials, call, event);
+}
 
 // The id of the voice's words still being said, if any.
 const voiceSaying = (partials: readonly ConversationPartial[]): string | null =>

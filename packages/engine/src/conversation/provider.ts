@@ -78,6 +78,8 @@ export interface ConversationStartRequest extends ConversationSetup {
   offer: string;
   // What the voice is told about the Session before it speaks; it comes last.
   briefing: string;
+  // The App's AudioContext rate, for a provider that plays PCM at that rate.
+  sampleRate?: number;
 }
 
 export interface ConversationProviderCall {
