@@ -13,7 +13,7 @@ type ClosingSessions = Pick<
 >;
 
 type CancellingSessions = ClosingSessions &
-  Pick<OpenSessions, 'session' | 'isLaunchFailed'>;
+  Pick<OpenSessions, 'isLaunchFailed'>;
 
 const isClosing = (actor: SessionActorRef): boolean => {
   const snapshot = actor.getSnapshot();
@@ -66,7 +66,7 @@ export const cancelSession = async (
   sessions.admit();
   requireWritableSession(sessions.queued(sessionId));
 
-  if (sessions.session(sessionId) || !sessions.isLaunchFailed(sessionId))
+  if (!sessions.isLaunchFailed(sessionId))
     sendSessionCommand(sessions.live(sessionId), { type: 'session.cancel' });
 
   await sessions.write(closeFollowThrough(sessionId));

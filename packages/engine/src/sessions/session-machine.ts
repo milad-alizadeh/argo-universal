@@ -1911,9 +1911,6 @@ export const sessionMachine = sessionSetup.createMachine({
                 },
               ],
               on: {
-                'session.cancel': {
-                  guard: ({ context }): boolean => context.openError !== null,
-                },
                 'session.close': {},
                 'acp.update': { guard: 'isConfigUpdate' },
               },
@@ -1931,9 +1928,6 @@ export const sessionMachine = sessionSetup.createMachine({
             flushing: {
               tags: ['closing'],
               on: {
-                'session.cancel': {
-                  guard: ({ context }): boolean => context.openError !== null,
-                },
                 'session.close': {},
               },
               entry: ['flushSubagents', 'flushFeed'],
