@@ -5,6 +5,8 @@ import type { QueueContext } from './queue-command-types';
 
 const conversation: SentPromptSender = { type: 'conversation' };
 
+const followUp = 'Also check the tests';
+
 const plugin: SentPromptSender = {
   type: 'plugin',
   pluginId: 'prompter',
@@ -40,7 +42,7 @@ function append(context: QueueContext, sender: SentPromptSender): Landing {
     context,
     {
       action: 'append',
-      prompt: [{ type: 'text', text: 'Also check the tests' }],
+      prompt: [{ type: 'text', text: followUp }],
       sender,
       queuedId: 'q2',
       landed: (id) => (landed = id),
@@ -85,7 +87,7 @@ it('keeps a paused queue’s Conversation Prompt as it is and queues new speech 
     paused,
     {
       action: 'append',
-      prompt: [{ type: 'text', text: 'Also check the tests' }],
+      prompt: [{ type: 'text', text: followUp }],
       sender: conversation,
       queuedId: 'q2',
     },
@@ -97,7 +99,7 @@ it('keeps a paused queue’s Conversation Prompt as it is and queues new speech 
     change.promptQueue.items.map(({ id, prompt }) => ({ id, prompt })),
   ).toEqual([
     { id: 'q1', prompt: [{ type: 'text', text: 'Pull the logs' }] },
-    { id: 'q2', prompt: [{ type: 'text', text: 'Also check the tests' }] },
+    { id: 'q2', prompt: [{ type: 'text', text: followUp }] },
   ]);
 });
 

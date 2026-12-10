@@ -171,8 +171,10 @@ function insertRow(
 type AppendChange = AppendCommand &
   Pick<QueueChangeCommand, 'queuedId' | 'landed'>;
 
-// The Conversation's Prompt still waiting for its Turn, that no one is editing (ADR-0064).
-// A paused queue leaves that Prompt as it is, so speech after the pause is a row of its own.
+/*
+ * The Conversation's Prompt still waiting for its Turn, that no one is editing (ADR-0064).
+ * A paused queue leaves that Prompt as it is, so speech after the pause is a row of its own.
+ */
 const waitingConversationRow = (
   { promptQueue, queueHolds, dispatchingQueueId }: QueueContext,
   sender?: SentPromptSender,
