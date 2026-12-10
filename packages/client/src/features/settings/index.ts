@@ -17,11 +17,7 @@ export { type ThemeChoice, themeChoices } from './stores/theme-choice';
 
 export { textSizes, defaultTextSize } from './stores/text-size';
 
-export {
-  useTextSizeChoice,
-  useTextSizeKeys,
-  type TextSizeChoice,
-} from './hooks/use-text-size';
+export { useTextSizeChoice, useTextSizeKeys } from './hooks/use-text-size';
 
 export {
   slotChoicesQuery,

@@ -18,7 +18,7 @@ const agent = recordedAgentMessage('agent-1', 'edit-and-command');
 const paragraphInterval = 1000;
 
 // A fixed viewport lets the same answer cross the scroll threshold after several updates.
-const replayViewport = { height: 590 };
+const replayViewport = { height: 610 };
 
 function replayView(count: number): FeedView {
   const text = Array.from({ length: count }, (_unused, index) =>

@@ -21,7 +21,7 @@ const textSizeVariable = '--text-ui';
 
 const storageKey = 'text-size';
 
-export function isTextSize(size: number): boolean {
+function isTextSize(size: number): boolean {
   return (
     Number.isInteger(size) &&
     size >= smallestTextSize &&
