@@ -90,6 +90,25 @@ describe('drawDiagram', () => {
     expect(svg).not.toMatch(/red|green|var\(|<style|@import|\sstyle="/);
   });
 
+  it.each([
+    ['a flowchart', steering],
+    [
+      'a sequence diagram',
+      'sequenceDiagram\n participant A as Client\n A->>B: Hi',
+    ],
+    ['a state diagram', 'stateDiagram-v2\n [*] --> Idle'],
+    ['a class diagram', 'classDiagram\n Animal <|-- Dog'],
+    [
+      'an entity relationship diagram',
+      'erDiagram\n CUSTOMER ||--o{ ORDER : places',
+    ],
+  ])('drops renderer metadata from %s', (_kind, source) => {
+    const svg = svgOf(source);
+
+    expect(svg).toContain('<svg');
+    expect(svg).not.toMatch(/\sdata-[a-z0-9-]+=/i);
+  });
+
   it('gives each diagram its own marker ids', () => {
     const one = svgOf('flowchart LR\n A --> B');
     const two = svgOf('flowchart LR\n A --> C');
