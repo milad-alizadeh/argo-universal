@@ -7,6 +7,7 @@ import { requireTaken, sendPrompt, type TakenPrompt } from './sent-prompt';
 import {
   answerSessionElicitationBySpeech,
   answerSessionPermissionBySpeech,
+  type SpokenElicitationAnswer,
   type SpokenElicitationOutcome,
   type SpokenPermissionOutcome,
 } from './session-answers';
@@ -61,11 +62,11 @@ export class ConversationSessionWork {
     });
   }
 
-  // A spoken allow or decline for an Elicitation, through the click's procedure.
+  // A spoken allow, decline or picked option for an Elicitation, through the click's procedure.
   public answerElicitationFromConversation(
     sessionId: string,
     requestId: string,
-    kind: 'allow' | 'reject',
+    kind: SpokenElicitationAnswer,
   ): SpokenElicitationOutcome {
     return answerSessionElicitationBySpeech(this.sources, {
       sessionId,

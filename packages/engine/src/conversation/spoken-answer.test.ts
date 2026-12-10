@@ -11,6 +11,9 @@ describe("how Argo reads the person's spoken answer to a Permission request", ()
     'Go ahead',
     'Approve it',
     'OK, allow that just once',
+    'Allowed',
+    'Approved',
+    'Accepted',
   ])('allows once on %j', (words) => {
     expect(readSpokenAnswer(words)).toBe('allow');
   });
@@ -25,6 +28,9 @@ describe("how Argo reads the person's spoken answer to a Permission request", ()
     'Deny it',
     'No, allow it',
     "Yes, don't allow it",
+    'Rejected',
+    'Denied',
+    'Declined',
   ])('rejects on %j, since a negation never allows', (words) => {
     expect(readSpokenAnswer(words)).toBe('reject');
   });

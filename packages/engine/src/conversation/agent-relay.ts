@@ -142,7 +142,8 @@ export class AgentRelay {
     const outcome = isStopRequest(fullText)
       ? await stopWork(this.sessions, this.call.sessionId)
       : this.permission.answering(
-          this.asks.covering(await this.work(fullText)),
+          this.asks.covering(await this.work(fullText), fullText),
+          fullText,
         );
 
     this.reply(requestId, outcome);

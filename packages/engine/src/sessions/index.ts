@@ -125,4 +125,9 @@ export { hasUnreadTurnResult } from './unread-turn-result';
 
 export { isSessionWorking, type SessionActorSnapshot } from './session-working';
 
-export { spokenElicitationContent } from './spoken-elicitation';
+export type { SpokenElicitationAnswer } from './session-answers';
+
+export {
+  spokenChoiceField,
+  spokenElicitationContent,
+} from './spoken-elicitation';

@@ -19,6 +19,7 @@ const toAsk = (happening: StartedWaiting): StartedAsk => ({
   request: happening.request,
   what: happening.what,
   accepts: happening.accepts,
+  choices: happening.choices,
 });
 
 /*

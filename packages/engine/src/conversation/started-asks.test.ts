@@ -9,6 +9,7 @@ const deploy = (sessionId: string, requestId: string): StartedAsk => ({
   request: 'permission',
   what: 'Run npm run deploy',
   accepts: true,
+  choices: [],
 });
 
 const question = (sessionId: string, requestId: string): StartedAsk => ({
@@ -18,6 +19,7 @@ const question = (sessionId: string, requestId: string): StartedAsk => ({
   request: 'elicitation',
   what: 'Which lights?',
   accepts: false,
+  choices: [],
 });
 
 type Clocked = { asks: StartedAsks; at: { now: number } };
@@ -139,12 +141,38 @@ it('drops a queued request that settles before it is asked', () => {
   expect(asks.announced?.requestId).toBe('p1');
 });
 
-it('leads a later request for work with the open request', () => {
+const sent = 'Sent to the Agent.';
+
+it('leads a request for work that held an answer word with the open request', () => {
   const { asks } = asksAt();
 
   asks.arrive(deploy('child-1', 'p1'), false);
 
-  expect(asks.covering('Sent to the Agent.')).toBe(
-    `${relayWords.startedStillWaiting('Run npm run deploy')} Sent to the Agent.`,
+  expect(asks.covering(sent, 'Yes, and tidy up')).toBe(
+    `${relayWords.startedStillWaiting('Run npm run deploy')} ${sent}`,
+  );
+});
+
+it('does not repeat the open request to a request for work that held no answer', () => {
+  const { asks } = asksAt();
+
+  asks.arrive(deploy('child-1', 'p1'), false);
+
+  expect(asks.covering(sent, 'What session is this?')).toBe(sent);
+});
+
+it('leads a request for work that named an option with the open question', () => {
+  const { asks } = asksAt();
+
+  asks.arrive(
+    {
+      ...question('child-1', 'e1'),
+      choices: ['Measure first', 'Own navigator'],
+    },
+    false,
+  );
+
+  expect(asks.covering('Sent.', 'Measure first, and fix the docs')).toBe(
+    `${relayWords.startedStillWaiting('Which lights?')} Sent.`,
   );
 });
