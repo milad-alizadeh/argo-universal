@@ -1,6 +1,6 @@
 import type { SessionInfo } from '@repo/contracts';
 import { sessionRowSlotId } from '@repo/contracts/plugins/wire';
-import { formatAge } from '@repo/kit/format-elapsed';
+import { formatAge, millisecondsPerMinute } from '@repo/kit/format-elapsed';
 import type { SessionRowDrawingProps } from '@repo/kit/session-row-drawing';
 import { useClock } from '@repo/kit/use-clock';
 import { useQuery } from '@tanstack/react-query';
@@ -57,7 +57,7 @@ interface RowLook {
 
 function useRowLook(session: SessionInfo): RowLook {
   const agents = loadedAgents(useInstalledAgents());
-  const now = useClock(true);
+  const now = useClock(true, undefined, millisecondsPerMinute);
   const agent = agents.find(({ id }) => id === session.agent);
 
   return { logo: agent?.icon ?? '', age: formatAge(now - session.activityAt) };

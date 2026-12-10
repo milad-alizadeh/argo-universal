@@ -3,9 +3,14 @@ import {
   type ConversationStatus,
   type ConversationUpdate,
 } from '@repo/contracts';
-import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  skipToken,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
   useConnectionState,
   useResubscribeOnReconnect,
@@ -61,10 +66,71 @@ function useClearEngineStoppedOnReconnect(
   }, [cache, connectionState, statusKey, updatesKey]);
 }
 
+interface SubscriptionPool {
+  tokens: Set<symbol>;
+  listeners: Set<() => void>;
+}
+
+const updatePools = new WeakMap<QueryClient, Map<string, SubscriptionPool>>();
+
+function poolFor(cache: QueryClient, serverId: string): SubscriptionPool {
+  let byServer = updatePools.get(cache);
+
+  if (!byServer) {
+    byServer = new Map();
+    updatePools.set(cache, byServer);
+  }
+
+  let pool = byServer.get(serverId);
+
+  if (!pool) {
+    pool = { tokens: new Set(), listeners: new Set() };
+    byServer.set(serverId, pool);
+  }
+
+  return pool;
+}
+
+// Ensures only one `conversation.updates` WebSocket subscription opens per Server even when multiple screens read status.
+function useConversationUpdateOwner(
+  cache: QueryClient,
+  serverId: string,
+): boolean {
+  const token = useMemo(() => Symbol('conversation-updates'), []);
+  const pool = useMemo(() => poolFor(cache, serverId), [cache, serverId]);
+
+  const subscribe = useMemo(
+    () =>
+      (notify: () => void): (() => void) => {
+        pool.tokens.add(token);
+        pool.listeners.add(notify);
+
+        for (const listener of pool.listeners) listener();
+
+        return (): void => {
+          pool.tokens.delete(token);
+          pool.listeners.delete(notify);
+
+          for (const listener of pool.listeners) listener();
+        };
+      },
+    [pool, token],
+  );
+
+  const isOwner = (): boolean => pool.tokens.values().next().value === token;
+
+  return useSyncExternalStore(subscribe, isOwner, () => false);
+}
+
 // Follow live data independently so a status query cannot delay or overwrite a stream update.
 function useConversationUpdate(): ConversationUpdate | undefined {
   const trpc = useTRPC();
   const cache = useQueryClient();
+
+  const ownsSubscription = useConversationUpdateOwner(
+    cache,
+    useServerScope().id,
+  );
 
   const gate = useMemo(
     () => conversationUpdateGate(conversationPartOff('state')),
@@ -72,6 +138,7 @@ function useConversationUpdate(): ConversationUpdate | undefined {
   );
 
   const options = trpc.conversation.updates.subscriptionOptions(undefined, {
+    enabled: ownsSubscription,
     onData: (update) => {
       const next = gate(update);
 
@@ -85,7 +152,8 @@ function useConversationUpdate(): ConversationUpdate | undefined {
   useResubscribeOnReconnect(
     useSubscription(
       trpc.conversation.watch.subscriptionOptions(undefined, {
-        enabled: subscription.error?.data?.code === 'NOT_FOUND',
+        enabled:
+          ownsSubscription && subscription.error?.data?.code === 'NOT_FOUND',
         onData: (status) => {
           cache.setQueryData(trpc.conversation.status.queryKey(), status);
         },
