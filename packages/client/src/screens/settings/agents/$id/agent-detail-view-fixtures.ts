@@ -26,6 +26,8 @@ const reported = {
   agent: 'mock',
   signOut: true,
   cli: 'mock-cli',
+  canSwitch: false,
+  sharesCliSignIn: true,
   runningSessions: 0,
 };
 
@@ -40,6 +42,7 @@ export const signedInAccount = {
       organization: 'Work Ltd',
     },
     runningSessions: 2,
+    canSwitch: true,
   },
 } satisfies AccountFixture;
 

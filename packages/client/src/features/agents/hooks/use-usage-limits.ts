@@ -30,6 +30,7 @@ export interface UsageAccount {
   plan?: string;
   // Opens the Agent's page on the Server the usage came from.
   onManage: () => void;
+  onSignInWithAnotherAccount?: () => void;
 }
 
 const aMinute = 60_000;

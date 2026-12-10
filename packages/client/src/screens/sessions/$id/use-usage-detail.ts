@@ -3,6 +3,7 @@ import {
   type UsageAccount,
   type UsageLimitsRead,
   useAgentAccount,
+  useSignInWithAnotherAccount,
   useUsageLimits,
 } from '#features/agents';
 import { useLookAtForNavigation } from '#features/servers';
@@ -16,14 +17,22 @@ function useUsageAccount(
   const look = useLookAtForNavigation();
   const navigate = useNavigate();
   const { id: serverId } = useServerScope();
+  const signInWithAnotherAccount = useSignInWithAnotherAccount();
   const names = accountNames(account);
 
   if (!account || !names) return undefined;
 
+  const openAccount = (): void =>
+    look(serverId, () => navigate(`/settings/agents/${account.agent}`));
+
   return {
     ...names,
-    onManage: () =>
-      look(serverId, () => navigate(`/settings/agents/${account.agent}`)),
+    onManage: openAccount,
+    ...(account.canSwitch &&
+      account.state === 'authenticated' && {
+        onSignInWithAnotherAccount: (): void =>
+          signInWithAnotherAccount(account.agent, openAccount),
+      }),
   };
 }
 
