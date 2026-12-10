@@ -31,6 +31,21 @@ describe('the volume and microphone gain the person chose', () => {
     expect(environment.playback.volume).toBeCloseTo(0.25);
   });
 
+  it('leaves a running call alone when the Server repeats the sound it already has', async () => {
+    const environment = new FakeEnvironment();
+    const connection = createWebRtcConversationConnection(environment);
+    connection.setSound({ ...unchanged, volume: 40 });
+    await connection.createOffer();
+    environment.peer.voiceArrives();
+    const sets = environment.playback.volumeSets;
+
+    connection.setSound({ ...unchanged, volume: 40 });
+    connection.setSound({ ...unchanged, volume: 40 });
+
+    expect(environment.playback.volumeSets).toBe(sets);
+    expect(environment.peer.replaced).toBe(0);
+  });
+
   it('sends the microphone up as it is at full gain, never replacing what the peer sends', async () => {
     const environment = new FakeEnvironment();
     const connection = createWebRtcConversationConnection(environment);

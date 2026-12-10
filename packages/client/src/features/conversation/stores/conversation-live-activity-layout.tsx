@@ -18,8 +18,9 @@ import {
   frame,
   lineLimit,
   padding,
+  symbolEffect,
 } from '@expo/ui/swift-ui/modifiers';
-import type { LiveActivityLayout } from 'expo-widgets';
+import type { LiveActivityEnvironment, LiveActivityLayout } from 'expo-widgets';
 import type * as React from 'react';
 import type { ColorValue } from 'react-native';
 import type {
@@ -37,6 +38,7 @@ type Look = LiveActivityLook<ColorValue>;
  */
 export function conversationLiveActivityLayout(
   content: LiveActivityContent<ColorValue>,
+  environment: LiveActivityEnvironment,
 ): LiveActivityLayout {
   'widget';
 
@@ -53,9 +55,33 @@ export function conversationLiveActivityLayout(
     compactMicrophone: 18,
   };
 
-  // oxlint-disable-next-line unicorn/consistent-function-scoping -- expo-widgets runs this function's source on its own, so its helpers can't move out of it.
+  /*
+   * A Live Activity runs no timer and animates only as its content changes, for two seconds at most. A repeating
+   * symbol effect is the system's own drawing, so the waveform keeps moving for the whole call with no update from
+   * the App. It stays still on the Always-On display, where the system runs no animation.
+   */
+  const motion =
+    content.waveformMoves && !environment.isLuminanceReduced
+      ? [
+          symbolEffect(
+            {
+              effect: 'variableColor',
+              fillStyle: 'iterative',
+              inactiveLayers: 'dim',
+              playbackStyle: 'nonReversing',
+            },
+            { options: { repeat: 'continuous' } },
+          ),
+        ]
+      : [];
+
   const waveform = (look: Look, size: number): React.JSX.Element => (
-    <Image systemName="waveform" size={size} color={look.waveform} />
+    <Image
+      systemName="waveform"
+      size={size}
+      color={look.waveform}
+      modifiers={motion}
+    />
   );
 
   const microphone = (look: Look, size: number): React.JSX.Element => (

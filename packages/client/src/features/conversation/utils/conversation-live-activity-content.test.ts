@@ -82,6 +82,7 @@ describe("the Conversation Live Activity's content", () => {
       microphoneSymbol: 'mic.fill',
       microphoneLabel: 'Mute microphone',
       title: 'Conversation',
+      waveformMoves: true,
     });
     expect(live?.lockScreen).toMatchObject({
       waveform: pair('light --color-speech', 'dark --color-speech'),
@@ -99,6 +100,7 @@ describe("the Conversation Live Activity's content", () => {
       microphoneSymbol: 'mic.slash.fill',
       microphoneLabel: 'Unmute microphone',
       title: 'Muted',
+      waveformMoves: false,
     });
     expect(muted?.lockScreen).toMatchObject({
       waveform: pair('light --color-tertiary', 'dark --color-tertiary'),
