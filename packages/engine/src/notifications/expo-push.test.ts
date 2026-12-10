@@ -484,8 +484,31 @@ it('logs the code of a receipt Expo refuses', async () => {
 
   expect(log.mock.calls).toEqual([
     ['Expo accepted push alert'],
-    ['Expo receipt for push alert: rejected (InvalidCredentials)'],
+    ['Expo refused push alert: InvalidCredentials'],
   ]);
   expect(invalidate).not.toHaveBeenCalled();
+  push.close();
+});
+
+it('logs the code Expo gives for a request it refuses', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json(
+      { errors: [{ code: 'PUSH_TOO_MANY_EXPERIENCE_IDS', message: token }] },
+      { status: 400 },
+    ),
+  );
+
+  const { push, log } = outbox(fetch);
+
+  push.send('alert', {
+    deviceId: 'phone',
+    message: () => ({ to: token }),
+    until: minute,
+  });
+  await vi.advanceTimersByTimeAsync(minute);
+
+  expect(log.mock.calls).toEqual([
+    ['Expo refused push alert: HTTP 400 PUSH_TOO_MANY_EXPERIENCE_IDS'],
+  ]);
   push.close();
 });

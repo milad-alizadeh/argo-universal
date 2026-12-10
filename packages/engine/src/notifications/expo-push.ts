@@ -50,7 +50,7 @@ interface Refusal {
 
 type PushTicket = { kind: 'accepted'; receiptId: string } | Refusal;
 
-type ReceiptOutcome = { kind: 'handed-off' | 'pending' } | Refusal;
+type ReceiptOutcome = { kind: 'handed-off' } | { kind: 'pending' } | Refusal;
 
 const Failed = z.object({
   status: z.literal('error'),
@@ -277,10 +277,12 @@ export class ExpoPush {
     )
       return this.checkReceipt({ ...check, attempt: check.attempt + 1 });
 
-    const reason = 'reason' in outcome ? ` (${outcome.reason})` : '';
-    this.input.log(
-      `Expo receipt for push ${check.key}: ${outcome.kind}${reason}`,
-    );
+    if (outcome.kind === 'handed-off' || outcome.kind === 'pending')
+      return this.input.log(
+        `Expo receipt for push ${check.key}: ${outcome.kind}`,
+      );
+
+    this.refused(check.key, outcome);
 
     if (outcome.kind === 'unregistered')
       return this.input.registrations.invalidate(check.deviceId, check.token);
@@ -329,7 +331,7 @@ export class ExpoPush {
     });
   }
 
-  // Logs a push Expo did not take, by its error code only: Expo's message may quote a Device token.
+  // By its error code only: Expo's message may quote a Device token.
   private refused(key: string, refusal: Refusal): void {
     this.input.log(`Expo refused push ${key}: ${refusal.reason}`);
   }
@@ -376,7 +378,7 @@ export class ExpoPush {
           response.status === tooManyRequests || response.status >= serviceError
             ? 'retry'
             : 'rejected',
-        reason: `HTTP ${response.status}`,
+        reason: await requestError(response),
       };
     } catch {
       return { kind: 'retry', reason: 'network failure' };
@@ -391,6 +393,19 @@ export class ExpoPush {
       return { kind: 'rejected', reason: 'invalid response JSON' };
     }
   }
+}
+
+const RequestErrors = z.object({
+  errors: z.array(z.object({ code: z.string() })),
+});
+
+// Expo names a refused request in `errors[].code`; the status stands in when it does not.
+async function requestError(response: Response): Promise<string> {
+  const body: unknown = await response.json().catch(() => undefined);
+  const code = RequestErrors.safeParse(body).data?.errors[0]?.code;
+  const status = `HTTP ${response.status}`;
+
+  return code ? `${status} ${code}` : status;
 }
 
 function reportPushFailure(): void {
