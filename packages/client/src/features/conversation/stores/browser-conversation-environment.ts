@@ -17,6 +17,7 @@ import {
   peerStateWatchers,
 } from './peer-media';
 import { AudioElementPlayback } from './speaker-sink';
+import { connectWithLimiter, voicePlaybackGain } from './voice-loudness';
 
 function streamOf(microphone: Microphone): MediaStream {
   if (!(microphone instanceof BrowserMicrophone))
@@ -139,15 +140,64 @@ async function openMicrophone(
   );
 }
 
+interface BoostedPlayback {
+  anchor: HTMLAudioElement;
+  context: AudioContext;
+  gain: GainNode;
+  stream: MediaStream;
+}
+
+// Chromium only pulls remote WebRTC audio into Web Audio while the stream is attached to a muted element.
+function createMutedAnchor(stream: MediaStream): HTMLAudioElement {
+  const anchor = new Audio();
+  anchor.srcObject = stream;
+  anchor.muted = true;
+  void anchor.play().catch(() => {});
+
+  return anchor;
+}
+
+function createBoostedPlayback(stream: MediaStream): BoostedPlayback {
+  const anchor = createMutedAnchor(stream);
+  const context = new AudioContext();
+  const gain = context.createGain();
+  const destination = context.createMediaStreamDestination();
+
+  gain.gain.value = voicePlaybackGain;
+  context.createMediaStreamSource(stream).connect(gain);
+  connectWithLimiter(gain, destination, context);
+  void context.resume().catch(() => {});
+
+  return { anchor, context, gain, stream: destination.stream };
+}
+
 class BrowserPlayback extends AudioElementPlayback implements VoicePlayback {
   private readonly meter: LevelMeter;
+  private readonly boosted: BoostedPlayback | undefined;
 
   public constructor(stream: MediaStream, speaker: string | null) {
     super(new Audio());
-    this.audio.srcObject = stream;
     this.meter = new LevelMeter(stream);
+
+    if (typeof AudioContext === 'undefined') {
+      this.audio.srcObject = stream;
+    } else {
+      this.boosted = createBoostedPlayback(stream);
+      this.audio.srcObject = this.boosted.stream;
+    }
+
     this.setSpeaker(speaker);
     void this.audio.play();
+  }
+
+  public override setVolume(volume: number): void {
+    if (this.boosted) {
+      this.boosted.gain.gain.value = volume * voicePlaybackGain;
+
+      return;
+    }
+
+    super.setVolume(volume);
   }
 
   // The meter reads the stream before the volume, so a silenced voice still moves the glow.
@@ -163,6 +213,12 @@ class BrowserPlayback extends AudioElementPlayback implements VoicePlayback {
     this.meter.close();
     this.audio.pause();
     this.audio.srcObject = null;
+
+    if (this.boosted) {
+      this.boosted.anchor.pause();
+      this.boosted.anchor.srcObject = null;
+      void this.boosted.context.close();
+    }
   }
 }
 

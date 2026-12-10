@@ -4,13 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /*
- * Median RMS of the loudest 400 ms of the public GPT-Live previews ash, coral and sage, measured 2026-12-09.
- * Those are 24 kHz, the rate a live call plays, and the cues are scaled to that level. The person's volume
- * still multiplies the result.
+ * Every Conversation cue is normalized to -16.0 LUFS (true peak <= -1.5 dBTP), matching the +6 dB boosted voice stream
+ * and the Settings speaker test chime. At -16.0 LUFS the loudest 400 ms RMS of these short earcons sits around -12.2 dBFS.
  */
-const voiceSpeechRmsDbfs = -20.7;
+const targetLoudest400MsRmsDbfs = -12.2;
 
-const matchDb = 1.5;
+const matchDb = 1.0;
+
+const peakCeilingDbfs = -1.0;
 
 const windowMs = 400;
 
@@ -74,14 +75,26 @@ function loudestDbfs(file: string): number {
   return 20 * Math.log10(best);
 }
 
-describe('Conversation cue loudness', () => {
-  it.each(cues)(
-    '%s is about as loud as the voice, over its loudest 400 ms',
-    (file) => {
-      const level = loudestDbfs(file);
+function peakDbfs(file: string): number {
+  const { samples } = pcm(file);
+  let peak = 0;
 
-      expect(level).toBeGreaterThan(voiceSpeechRmsDbfs - matchDb);
-      expect(level).toBeLessThan(voiceSpeechRmsDbfs + matchDb);
-    },
-  );
+  for (const value of samples) {
+    const magnitude = Math.abs(value) / fullScale;
+
+    if (magnitude > peak) peak = magnitude;
+  }
+
+  return 20 * Math.log10(peak);
+}
+
+describe('Conversation cue loudness', () => {
+  it.each(cues)('%s sits at the -16 LUFS target without clipping', (file) => {
+    const level = loudestDbfs(file);
+    const peak = peakDbfs(file);
+
+    expect(level).toBeGreaterThan(targetLoudest400MsRmsDbfs - matchDb);
+    expect(level).toBeLessThan(targetLoudest400MsRmsDbfs + matchDb);
+    expect(peak).toBeLessThanOrEqual(peakCeilingDbfs);
+  });
 });

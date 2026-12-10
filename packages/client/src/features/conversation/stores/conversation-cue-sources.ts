@@ -6,7 +6,7 @@ import type { ConversationCue } from '../types/conversation-environment';
 
 /*
  * Each cue's sound, bundled with the App: 16-bit mono WAV at 44.1 kHz, which browsers, Electron, iOS and Android all
- * play. Raised 7.55 dB so the loudest 400 ms matches the GPT-Live voice previews. The person's volume still scales them.
+ * play. Normalized to -16.0 LUFS (true peak <= -1.5 dBTP) to match the boosted voice stream and test chime.
  */
 export const conversationCueSources: Record<ConversationCue, number | string> =
   {
