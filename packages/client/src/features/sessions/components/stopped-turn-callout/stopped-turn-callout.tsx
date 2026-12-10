@@ -4,7 +4,7 @@ import type * as React from 'react';
 import { View } from 'react-native';
 import { calloutCardClass } from '#features/composer';
 
-export type StoppedTurnTone = 'danger' | 'warning' | 'neutral';
+type StoppedTurnTone = 'danger' | 'warning' | 'neutral';
 
 export interface StoppedTurnCalloutProps {
   // Short heading for how the Turn stopped.
