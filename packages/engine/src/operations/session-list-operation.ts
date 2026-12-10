@@ -41,10 +41,5 @@ export function parseRemoteOperationResult(
 export function isCompactSessionList(
   value: OperationTokenResult,
 ): value is SessionListCompactOutput {
-  if (value === null || typeof value !== 'object' || !('sessions' in value))
-    return false;
-
-  const first = value.sessions[0];
-
-  return first !== undefined && 'projectName' in first;
+  return SessionListCompactOutput.safeParse(value).success;
 }

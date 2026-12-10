@@ -9,14 +9,20 @@ import {
 const statusArchived = (status: SessionsStatus): SessionListInput['archived'] =>
   sessionsStatusChoices.find((choice) => choice.value === status)?.archived;
 
+// Whether a Session's `archivedAt` matches a `session.list` `archived` filter (`undefined`/`false` excludes archived).
+export function matchesArchivedFilter(
+  archived: SessionListInput['archived'],
+  archivedAt: number | null,
+): boolean {
+  return archived === 'all' || (archivedAt !== null) === (archived ?? false);
+}
+
 // Whether a Session shows under a status, by the same filter `session.list` applies.
 export function showsUnderStatus(
   status: SessionsStatus,
   archivedAt: number | null,
 ): boolean {
-  const archived = statusArchived(status);
-
-  return archived === 'all' || (archivedAt !== null) === (archived ?? false);
+  return matchesArchivedFilter(statusArchived(status), archivedAt);
 }
 
 // What `session.list` is asked for a view and a search: its status's `archived` filter; an empty search asks for every title.

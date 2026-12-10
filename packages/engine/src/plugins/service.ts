@@ -138,7 +138,7 @@ export class PluginService {
   }
 
   // Primary pull request summary per Session from Plugins filling the Changes Slot (ADR-0052).
-  sessionPullRequests(
+  public sessionPullRequests(
     contexts: readonly SessionPullRequestContext[],
   ): Promise<Map<string, SessionPullRequestSummary>> {
     return readSessionPullRequests(this.deps, contexts);

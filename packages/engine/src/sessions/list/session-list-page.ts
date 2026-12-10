@@ -21,6 +21,45 @@ const activityCursorSchema = jsonCodec(
 
 type Cursor = { at: number; sessionId: string };
 
+type OrderCursor = {
+  parse: (decoded: string) => Cursor | undefined;
+  readAt: (row: SessionInfo) => number;
+  encode: (row: SessionInfo) => string;
+};
+
+const orderCursors: Record<SessionListOrder, OrderCursor> = {
+  created: {
+    parse: (decoded) => {
+      const parsed = createdCursorSchema.safeParse(decoded);
+
+      return parsed.success
+        ? { at: parsed.data.createdAt, sessionId: parsed.data.sessionId }
+        : undefined;
+    },
+    readAt: (row) => row.createdAt,
+    encode: (row) =>
+      z.encode(createdCursorSchema, {
+        createdAt: row.createdAt,
+        sessionId: row.sessionId,
+      }),
+  },
+  activity: {
+    parse: (decoded) => {
+      const parsed = activityCursorSchema.safeParse(decoded);
+
+      return parsed.success
+        ? { at: parsed.data.activityAt, sessionId: parsed.data.sessionId }
+        : undefined;
+    },
+    readAt: (row) => row.activityAt,
+    encode: (row) =>
+      z.encode(activityCursorSchema, {
+        activityAt: row.activityAt,
+        sessionId: row.sessionId,
+      }),
+  },
+};
+
 const defaultPageSize = 50;
 
 // Sessions page newest created first for the App, or most recently active first for Agents and the CLI.
@@ -57,18 +96,9 @@ function parseCursor(
   if (cursor === undefined) return undefined;
 
   const decoded = Buffer.from(cursor, 'base64url').toString('utf8');
+  const parsed = orderCursors[order].parse(decoded);
 
-  if (order === 'activity') {
-    const parsed = activityCursorSchema.safeParse(decoded);
-
-    if (parsed.success)
-      return { at: parsed.data.activityAt, sessionId: parsed.data.sessionId };
-  } else {
-    const parsed = createdCursorSchema.safeParse(decoded);
-
-    if (parsed.success)
-      return { at: parsed.data.createdAt, sessionId: parsed.data.sessionId };
-  }
+  if (parsed) return parsed;
 
   throw new TRPCError({
     code: 'BAD_REQUEST',
@@ -119,7 +149,7 @@ const matchers: readonly Matches[] = [
 
 function rowCursor(row: SessionInfo, order: SessionListOrder): Cursor {
   return {
-    at: order === 'activity' ? row.activityAt : row.createdAt,
+    at: orderCursors[order].readAt(row),
     sessionId: row.sessionId,
   };
 }
@@ -150,16 +180,5 @@ function nextCursor(
 ): string | null {
   if (rows.length <= pageSize || !last) return null;
 
-  const encoded =
-    order === 'activity'
-      ? z.encode(activityCursorSchema, {
-          activityAt: last.activityAt,
-          sessionId: last.sessionId,
-        })
-      : z.encode(createdCursorSchema, {
-          createdAt: last.createdAt,
-          sessionId: last.sessionId,
-        });
-
-  return Buffer.from(encoded).toString('base64url');
+  return Buffer.from(orderCursors[order].encode(last)).toString('base64url');
 }
