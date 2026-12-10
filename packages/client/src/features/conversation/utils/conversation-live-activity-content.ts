@@ -157,6 +157,8 @@ export interface LiveActivityContent<Color> {
   // What the mic button does next, as the Composer's says it.
   microphoneLabel: string;
   title: string;
+  // Whether the waveform moves: while the call hears the person, and still once they mute.
+  waveformMoves: boolean;
   island: LiveActivityLook;
   lockScreen: LiveActivityLook<Color>;
 }
@@ -184,6 +186,7 @@ export function liveActivityContent<Color>(
     microphoneSymbol: microphoneMuted ? 'mic.slash.fill' : 'mic.fill',
     microphoneLabel: microphoneMuted ? 'Unmute microphone' : 'Mute microphone',
     title: microphoneMuted ? 'Muted' : 'Conversation',
+    waveformMoves: !microphoneMuted,
     island: lookOf(microphoneMuted, islandOf(themes)),
     lockScreen: lookOf(microphoneMuted, lockScreenOf(themes, adapt)),
   };

@@ -282,8 +282,14 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     await this.held?.follow(previous, choice, this.environment);
   }
 
+  // The Server repeats the sound with every update of a call, so only a changed one reaches the tracks.
   public setSound(sound: VoiceSound): void {
-    this.sound = heldSoundOf(sound);
+    const next = heldSoundOf(sound);
+
+    if (next.volume === this.sound.volume && next.gain === this.sound.gain)
+      return;
+
+    this.sound = next;
     void this.held?.setSound(this.sound);
     this.previews.setSound(this.sound);
   }
