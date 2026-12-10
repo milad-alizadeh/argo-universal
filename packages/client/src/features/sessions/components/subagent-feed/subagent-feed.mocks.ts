@@ -105,8 +105,7 @@ const startingLiveHeader: LiveHeader = {
 
 export const emptyFeed = feedOf([], startingLiveHeader);
 
-// Finished, and the Agent reported no rows and no live header.
-export const noMessagesFeed = feedOf([], null);
+export const nothingReportedFeed = feedOf([], null);
 
 // The Agent reported no incoming view, so the Feed starts with the child's own output.
 export const noIncomingFeed = feedOf(childRows, liveToolCallHeader);

@@ -4,7 +4,7 @@ import {
   finishedFeed,
   finishedSubagent,
   noIncomingFeed,
-  noMessagesFeed,
+  nothingReportedFeed,
   runningFeed,
   runningSubagent,
   startingSubagent,
@@ -26,10 +26,9 @@ export const finishedSubagentFeed = {
   now: subagentFeedNow,
 } satisfies SubagentFeedFixture;
 
-// Finished, and the Agent reported no rows: the Feed says so.
-export const noMessagesSubagentFeed = {
+export const nothingReportedSubagentFeed = {
   subagent: finishedSubagent,
-  feed: noMessagesFeed,
+  feed: nothingReportedFeed,
   now: subagentFeedNow,
 } satisfies SubagentFeedFixture;
 

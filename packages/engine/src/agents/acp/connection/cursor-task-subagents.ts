@@ -10,8 +10,8 @@ import type { RejectionReporter } from './schema-reader';
  * ADR-0016's recorded exception: cursor-agent 2026.12.04 ignores the `subagents` client capability for its
  * Task tool. It reports a subagent only as a `task` tool call, so Argo reads that call as the standard
  * `subagent_update` before the SDK sees it. Cursor sends none of the child's own work, and its completion
- * carries no result text. The task prompt is also posted on the child's session id: a `session_message`
- * is a Feed row only on the transcript that reports it (#3212).
+ * carries no result text. The task prompt is also posted on the child's session id, because a
+ * `session_message` is a Feed row only for the Session that update names (#3212).
  * Delete this once Cursor sends a subagent update for its Task tool.
  */
 const sessionUpdateMethod = 'session/update';
@@ -81,8 +81,8 @@ const runningUpdate = (task: Task): Update => ({
 });
 
 /*
- * The prompt is the parent's first message to the child. The parent transcript only attaches it to the
- * Started row; the same message on the child's session id is that child's Feed row.
+ * The parent's Feed only attaches the prompt to the Started row. The same update on the child's
+ * session id is that child's Feed row.
  */
 const taskMessage = (parentId: string, task: Task): Update[] => {
   const text = nonEmpty(task.rawInput.prompt);
@@ -159,16 +159,16 @@ export class CursorTaskSubagents {
     return this.translate(sessionId, update);
   }
 
-  // Parent notifications first, so the child exists before its transcript copy arrives.
+  // Parent notifications first, so the child exists before its Feed row arrives.
   private translate(parentId: string, task: Task): AnyMessage[] {
-    const first = !this.tasks.has(task.toolCallId);
-    const messages = first ? taskMessage(parentId, task) : [];
+    const isFirst = !this.tasks.has(task.toolCallId);
+    const messages = isFirst ? taskMessage(parentId, task) : [];
 
     this.tasks.set(task.toolCallId, { parentId, ended: false });
 
     return [
       ...posted(parentId, [
-        ...(first ? [runningUpdate(task)] : []),
+        ...(isFirst ? [runningUpdate(task)] : []),
         ...messages,
         ...this.end(task.toolCallId, task.status),
       ]),

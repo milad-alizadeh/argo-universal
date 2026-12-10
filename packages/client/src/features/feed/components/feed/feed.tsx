@@ -90,7 +90,7 @@ function useFeedEntries(
 const noComposerCover = 0;
 
 // A read-only Feed, such as an Agent's, has no Composer and never asks what to work on (#3212).
-const emptyAgentFeedTitle = 'No messages';
+const emptyAgentFeedTitle = 'Nothing reported';
 
 const emptyAgentFeedDescription = 'This Agent reported none of its work.';
 
