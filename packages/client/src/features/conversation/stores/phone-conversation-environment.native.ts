@@ -36,6 +36,7 @@ import {
   recoverPhoneAudioAfterInterruption,
 } from './phone-conversation-audio';
 import { playPhoneCue, releasePhoneCues } from './phone-cue';
+import { PhoneSamplePlayback } from './phone-sample';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
 import { voicePlaybackGain } from './voice-loudness';
 
@@ -329,13 +330,6 @@ class PhonePlayback implements VoicePlayback {
   }
 }
 
-// The phone does not play stored greetings yet.
-const noPlayback: VoicePlayback = {
-  stop: () => {},
-  setVolume: () => {},
-  setSpeaker: () => {},
-};
-
 const capturePhoneMicrophone = (): Promise<PhoneStream> =>
   mediaDevices.getUserMedia({ audio: true });
 
@@ -359,7 +353,8 @@ const environment: ConversationEnvironment<PhoneStream> = {
   },
   createPeer: () => new PhonePeer(),
   playVoice: (stream) => new PhonePlayback(stream),
-  playSample: () => noPlayback,
+  playSample: (url) =>
+    new PhoneSamplePlayback(url, configureNativeAudioSession),
   // The phone's own route decides the speaker, as it does for the voice.
   playCue: (cue, _speaker, volume) => playPhoneCue(cue, volume),
   bands,
