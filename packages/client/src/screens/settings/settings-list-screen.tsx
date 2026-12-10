@@ -8,7 +8,11 @@ import { useInstalledAgents } from '#features/agents';
 import { useConnectionState } from '#features/connection';
 import { useDeviceNotifications } from '#features/notifications';
 import { usePluginEntries } from '#features/plugins';
-import { useProjects, useThemeChoice } from '#features/settings';
+import {
+  useProjects,
+  useTextSizeChoice,
+  useThemeChoice,
+} from '#features/settings';
 import { useNavigate } from '#lib/product/navigation/navigation';
 import { type ServerScope, useServerScope } from '#lib/product/server-scope';
 import { sections } from '../../lib/product/navigation/sections';
@@ -46,6 +50,7 @@ function useAgentCount(): number | undefined {
 function useSettingsList(query?: string): SettingsListViewProps {
   const navigate = useNavigate();
   const theme = useThemeChoice();
+  const text = useTextSizeChoice();
   const notifications = useDeviceNotifications();
   const deliverySetting = notifications?.settings.enabled ? 'On' : 'Off';
 
@@ -58,6 +63,8 @@ function useSettingsList(query?: string): SettingsListViewProps {
     theme: theme.choice,
     notificationsState: notifications ? deliverySetting : 'Unavailable',
     onThemeChange: theme.choose,
+    textSize: text.size,
+    onTextSizeChange: text.choose,
     ...lookedAtServer(useServerScope()),
   };
 }

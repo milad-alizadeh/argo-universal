@@ -13,10 +13,9 @@ type ThemeProps = Pick<
   | 'notificationsState'
   | 'onSelect'
   | 'query'
-> & {
-  textSize: number;
-  onTextSizeChange: (size: number) => void;
-};
+  | 'textSize'
+  | 'onTextSizeChange'
+>;
 
 const options = themeChoices.map(({ value, label }) => ({ value, label }));
 
@@ -33,8 +32,10 @@ const textSizeOptions = textSizes.map((size) => ({
 export const themeSection = (props: ThemeProps): ReactElement => (
   <FieldGroup.Section title={props.paired ? 'This Device' : 'Theme'}>
     {matchesSearch('Appearance', props.query) ? appearanceRow(props) : null}
-    {matchesSearch('Text size', props.query) && showsTextSize
-      ? textSizeRow(props)
+    {props.onTextSizeChange &&
+    showsTextSize &&
+    matchesSearch('Text size', props.query)
+      ? textSizeRow(props.textSize ?? defaultTextSize, props.onTextSizeChange)
       : null}
     {props.paired && matchesSearch('Notifications', props.query)
       ? notificationLink(props)
@@ -77,20 +78,26 @@ function chooseTheme(props: ThemeProps, value: string): void {
   if (choice) props.onThemeChange(choice.value);
 }
 
-const textSizeRow = (props: ThemeProps): ReactElement => (
+const textSizeRow = (
+  textSize: number,
+  onTextSizeChange: (size: number) => void,
+): ReactElement => (
   <FieldGroup.Picker
     title="Text size"
     leading="appearance"
     presentation="menu"
-    value={String(props.textSize)}
+    value={String(textSize)}
     options={textSizeOptions}
-    onValueChange={(value) => chooseTextSize(props, value)}
+    onValueChange={(value) => chooseTextSize(value, onTextSizeChange)}
   />
 );
 
 // The picker reports the option's value, which is always one of the text sizes.
-function chooseTextSize(props: ThemeProps, value: string): void {
+function chooseTextSize(
+  value: string,
+  onTextSizeChange: (size: number) => void,
+): void {
   const size = textSizes.find((entry) => String(entry) === value);
 
-  if (size !== undefined) props.onTextSizeChange(size);
+  if (size !== undefined) onTextSizeChange(size);
 }

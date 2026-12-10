@@ -12,7 +12,6 @@ import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import { use } from 'react';
 import type { ReactNode } from 'react';
 import type * as React from 'react';
-import { useTextSizeChoice, type TextSizeChoice } from '#features/settings';
 import {
   matchesSearch,
   settingsGroups,
@@ -37,7 +36,6 @@ export function SettingsListView(
   props: SettingsListViewProps,
 ): React.JSX.Element {
   const header = use(NativeSidebarHeader);
-  const textSize = useTextSizeChoice();
 
   if (header) {
     const selected = shownRow(
@@ -63,7 +61,7 @@ export function SettingsListView(
             })),
           }))}
         />
-        <FieldGroup>{shownTheme(props, textSize)}</FieldGroup>
+        <FieldGroup>{shownTheme(props)}</FieldGroup>
       </>
     );
   }
@@ -71,26 +69,23 @@ export function SettingsListView(
   return (
     <SettingsPages
       {...settingsPagesProps(props)}
-      lastSection={shownTheme(props, textSize)}
+      lastSection={shownTheme(props)}
       empty={<NoMatchingSettings query={props.query} />}
     />
   );
 }
 
 // The Theme group, unless the search leaves out all of its rows.
-const shownTheme = (
-  props: SettingsListViewProps,
-  textSize: TextSizeChoice,
-): ReactNode =>
+const shownTheme = (props: SettingsListViewProps): ReactNode =>
   matchesSearch('Appearance', props.query) ||
-  (showsTextSize && matchesSearch('Text size', props.query)) ||
+  (textSizeShown(props) && matchesSearch('Text size', props.query)) ||
   (props.paired && matchesSearch('Notifications', props.query))
-    ? themeSection({
-        ...props,
-        textSize: textSize.size,
-        onTextSizeChange: textSize.choose,
-      })
+    ? themeSection(props)
     : undefined;
+
+// The Text size row needs the web and desktop Apps and a choice from the screen.
+const textSizeShown = (props: SettingsListViewProps): boolean =>
+  showsTextSize && props.onTextSizeChange !== undefined;
 
 const sectionsOf = (groups: SettingsGroup[]): SettingsLayoutSections =>
   groups.map((group) => ({
