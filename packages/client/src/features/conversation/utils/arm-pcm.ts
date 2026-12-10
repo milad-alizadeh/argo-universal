@@ -1,6 +1,6 @@
 import type { ConversationConnection } from '../types/conversation-connection';
 
-// Arms PCM before creating an offer only on platforms with Web Audio, without probing getSettings when the provider is already known.
+// Arms PCM before creating an offer only where the App can carry a PCM call, without probing getSettings when the provider is already known.
 export async function armPcmIfNeeded(
   connection: Pick<ConversationConnection, 'armPcm'>,
   cachedProvider: string | null | undefined,

@@ -11,6 +11,7 @@ import type {
   Microphone,
   ConversationCue,
   ConversationEnvironment,
+  PcmClock,
 } from '../types/conversation-environment';
 import { ConnectionPreview } from './connection-preview';
 import {
@@ -57,7 +58,7 @@ const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
 class WebRtcConversationConnection<Stream> implements ConversationConnection {
   private offerSequence = 0;
   private pcmArmed = false;
-  private pcmContext: AudioContext | undefined;
+  private pcmContext: PcmClock | undefined;
   private pcmRate: number | undefined;
   private answeredId: string | undefined;
   private failed = false;
@@ -85,7 +86,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     private readonly environment: ConversationEnvironment<Stream>,
     private readonly connectLimitMs = voiceConnectLimitMs,
   ) {
-    if (typeof AudioContext !== 'undefined') {
+    if (environment.openPcm) {
       this.armPcm = (): void => {
         this.pcmArmed = true;
       };
@@ -106,8 +107,7 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     this.pcmRate = undefined;
 
     // The guide measures the AudioContext rate before opening the microphone, then captures at that rate.
-    if (this.pcmArmed && typeof AudioContext !== 'undefined')
-      this.pcmContext = new AudioContext();
+    if (this.pcmArmed) this.pcmContext = this.environment.openPcm?.();
 
     this.pcmArmed = false;
 
