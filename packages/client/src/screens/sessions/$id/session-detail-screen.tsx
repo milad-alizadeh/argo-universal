@@ -65,7 +65,7 @@ export function SessionDetailScreen({
   if (id === newSessionId)
     return (
       <SessionNewScreen
-        key={serverId}
+        key={`${serverId}:${projectId ?? ''}`}
         projectId={projectId}
         draft={draft}
         conversationRequested={conversationRequested}

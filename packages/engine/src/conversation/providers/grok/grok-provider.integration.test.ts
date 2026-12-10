@@ -253,6 +253,7 @@ describe('the socket and person audio', () => {
     server.send({ type: 'session.updated' });
     await waitFor(() => hasBinary(server));
     expect(server.incoming.find((message) => message.binary)?.text).toBe('mic');
+    expect(events).toContainEqual({ type: 'status', status: 'connected' });
 
     server.send({ type: 'response.created' });
     server.sendBinary(Buffer.from('one'));
