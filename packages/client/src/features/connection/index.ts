@@ -11,7 +11,6 @@ export {
 
 export {
   type CallFailure,
-  connectionLostMessage,
   failureMessage,
   subscriptionFailure,
 } from './utils/connection-failure';
