@@ -1,6 +1,9 @@
-import type { ContentBlock } from '@repo/contracts';
 import type { FeedViewItem } from '../view/feed-view';
-import { type FeedRow, isMessage } from '../view/message-row';
+import {
+  type FeedRow,
+  hasVisibleContent,
+  isMessage,
+} from '../view/message-row';
 import { turnEndNotice } from './turn-end/turn-end-notice';
 
 // Items the Feed draws whatever they hold; a row draws by its update (`drawsRow`).
@@ -20,13 +23,6 @@ const drawnItemTypes: Record<
 };
 
 const drawnRows = new Set<string>(['notice', 'compaction_update']);
-
-const isBlankText = (block: ContentBlock): boolean =>
-  block.type === 'text' && block.text.trim() === '';
-
-const hasVisibleContent = (
-  row: Extract<FeedRow, { content: unknown }>,
-): boolean => row.content.some((block) => !isBlankText(block));
 
 /*
  * A message of nothing but blank text draws nothing, and the Feed's space sits between what is

@@ -9,6 +9,12 @@ export {
   useResubscribeOnReconnect,
 } from './hooks/use-connection-state';
 
+export {
+  type CallFailure,
+  failureMessage,
+  subscriptionFailure,
+} from './utils/connection-failure';
+
 export { ConnectionContext, useConnection } from './stores/connection-context';
 
 export { observeConnectionClose } from './stores/connection-close-events';

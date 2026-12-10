@@ -4,6 +4,7 @@ import {
   type ToolCallUpdate,
 } from '@repo/contracts';
 import type { FeedActivity, FeedViewItem } from './feed-view';
+import { hasVisibleContent } from './message-row';
 
 function isOpenWork(item: FeedViewItem | undefined): boolean {
   if (!item) return false;
@@ -84,7 +85,8 @@ function drawnToolCalls(item: FeedViewItem | FeedActivity): ToolCallUpdate[] {
 
 /*
  * An answer streaming at the Feed's end already shows the Agent at work, so a bare Working line below it would only be
- * pushed down line by line. A header that names something else, such as a retry, still shows.
+ * pushed down line by line. A header that names something else, such as a retry, still shows. A blank message shows
+ * nothing at work, so Working stays below it rather than blinking out between Tool calls.
  */
 function streamsAnswer(
   newest: FeedViewItem | undefined,
@@ -95,7 +97,8 @@ function streamsAnswer(
   return (
     newest?.type === 'row' &&
     newest.row.sessionUpdate === 'agent_message' &&
-    newest.row.state === 'open'
+    newest.row.state === 'open' &&
+    hasVisibleContent(newest.row)
   );
 }
 
