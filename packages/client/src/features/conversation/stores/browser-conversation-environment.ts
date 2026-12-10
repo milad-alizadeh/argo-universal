@@ -2,6 +2,7 @@ import { grokVoiceChannel } from '@repo/contracts';
 import type {
   Microphone,
   ConversationEnvironment,
+  PcmClock,
   VoicePeer,
   VoicePlayback,
 } from '../types/conversation-environment';
@@ -31,8 +32,8 @@ class BrowserPeer implements VoicePeer {
   private pcmContext: AudioContext | undefined;
   private playbackListener: ((playback: VoicePlayback) => void) | undefined;
 
-  public usePcm(context: AudioContext): void {
-    this.pcmContext = context;
+  public usePcm(clock: PcmClock): void {
+    if (clock instanceof AudioContext) this.pcmContext = clock;
   }
 
   public onPlayback(listener: (playback: VoicePlayback) => void): void {
@@ -175,6 +176,9 @@ const playVoice = (
 export const browserConversationEnvironment: ConversationEnvironment = {
   openMicrophone,
   createPeer: () => new BrowserPeer(),
+  ...(typeof AudioContext !== 'undefined' && {
+    openPcm: () => new AudioContext(),
+  }),
   playVoice,
   playSample: (url, speaker) => new BrowserSamplePlayback(url, speaker),
   playCue: playBrowserCue,

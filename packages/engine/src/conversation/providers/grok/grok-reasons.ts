@@ -8,6 +8,10 @@ export const grokUnavailableReason = 'Grok voice is unavailable.';
 
 export const grokConnectReason = 'Grok voice could not connect.';
 
+// An App that sends no rate was built before it could carry Grok voice's audio.
+export const grokAppReason =
+  'This App cannot carry Grok voice yet. Update Argo on this Device.';
+
 export const grokRateReason =
   'Grok voice needs a PCM sample rate of 8000, 16000, 22050, 24000, 32000, 44100, or 48000 Hz.';
 

@@ -16,6 +16,7 @@ import { credentialOf, type GrokSignIn } from './grok-credential';
 import { grokInstructions } from './grok-instructions';
 import type { GrokPeer } from './grok-peer';
 import {
+  grokAppReason,
   grokConnectReason,
   grokRateReason,
   grokUnavailableReason,
@@ -59,11 +60,14 @@ export type GrokProviderOptions = {
 const failureOf = (caught: Error): Error =>
   caught.message === grokUnavailableReason ||
   caught.message === grokConnectReason ||
-  caught.message === grokRateReason
+  caught.message === grokRateReason ||
+  caught.message === grokAppReason
     ? caught
     : new Error(grokConnectReason);
 
 const rateOf = (sampleRate: number | undefined): PcmRate => {
+  if (sampleRate === undefined) throw new Error(grokAppReason);
+
   const parsed = PcmSampleRate.safeParse(sampleRate);
 
   if (!parsed.success) throw new Error(grokRateReason);
