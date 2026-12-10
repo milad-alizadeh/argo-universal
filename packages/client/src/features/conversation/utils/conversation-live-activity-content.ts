@@ -148,6 +148,28 @@ const lockScreenOf = <Color>(
   endGlyph: adapt(light.card, light.foreground),
 });
 
+/*
+ * One pass of the wave's bars. A Live Activity runs no animation of its own, but the system moves a timer bar between
+ * two times by itself, so a sweep names those times and which bars rise; the next sweep turns them round.
+ */
+export interface WaveSweep {
+  from: number;
+  to: number;
+  turned: boolean;
+}
+
+export const waveSweepMs = 2000;
+
+// The sweep after `previous`, starting now: the bars that rose fall, and the ones that fell rise.
+export const nextWaveSweep = (
+  previous: WaveSweep | undefined,
+  now: number,
+): WaveSweep => ({
+  from: now,
+  to: now + waveSweepMs,
+  turned: !(previous?.turned ?? true),
+});
+
 // Everything the Live Activity draws from: it runs outside the App, so it is handed each surface's look.
 export interface LiveActivityContent<Color> {
   endTarget: string;
@@ -157,21 +179,22 @@ export interface LiveActivityContent<Color> {
   // What the mic button does next, as the Composer's says it.
   microphoneLabel: string;
   title: string;
-  // Whether the waveform moves: while the call hears the person, and still once they mute.
-  waveformMoves: boolean;
+  // The wave's current sweep while the call hears the person; none once they mute, and the waveform is still.
+  sweep: WaveSweep | undefined;
   island: LiveActivityLook;
   lockScreen: LiveActivityLook<Color>;
 }
 
-// The call the Live Activity is for, and whether its microphone is muted.
+// The call the Live Activity is for, whether its microphone is muted, and the sweep its wave is on.
 export interface LiveActivityCall {
   conversationId: string | undefined;
   microphoneMuted: boolean;
+  sweep?: WaveSweep;
 }
 
 // What to draw for the call, or nothing without a call or before both themes have their colours.
 export function liveActivityContent<Color>(
-  { conversationId, microphoneMuted }: LiveActivityCall,
+  { conversationId, microphoneMuted, sweep }: LiveActivityCall,
   { light, dark }: Partial<Themes>,
   adapt: Adapt<Color>,
 ): LiveActivityContent<Color> | undefined {
@@ -186,7 +209,7 @@ export function liveActivityContent<Color>(
     microphoneSymbol: microphoneMuted ? 'mic.slash.fill' : 'mic.fill',
     microphoneLabel: microphoneMuted ? 'Unmute microphone' : 'Mute microphone',
     title: microphoneMuted ? 'Muted' : 'Conversation',
-    waveformMoves: !microphoneMuted,
+    sweep: microphoneMuted ? undefined : sweep,
     island: lookOf(microphoneMuted, islandOf(themes)),
     lockScreen: lookOf(microphoneMuted, lockScreenOf(themes, adapt)),
   };

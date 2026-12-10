@@ -3,6 +3,7 @@ import {
   Circle,
   HStack,
   Image,
+  ProgressView,
   Spacer,
   Text,
   VStack,
@@ -12,13 +13,17 @@ import {
   accessibilityLabel,
   background,
   buttonStyle,
+  clipped,
   fixedSize,
   font,
   foregroundStyle,
   frame,
+  labelsHidden,
   lineLimit,
   padding,
-  symbolEffect,
+  progressViewStyle,
+  rotationEffect,
+  tint,
 } from '@expo/ui/swift-ui/modifiers';
 import type { LiveActivityEnvironment, LiveActivityLayout } from 'expo-widgets';
 import type * as React from 'react';
@@ -56,33 +61,57 @@ export function conversationLiveActivityLayout(
   };
 
   /*
-   * A Live Activity runs no timer and animates only as its content changes, for two seconds at most. A repeating
-   * symbol effect is the system's own drawing, so the waveform keeps moving for the whole call with no update from
-   * the App. It stays still on the Always-On display, where the system runs no animation.
+   * A Live Activity runs no animation of its own and a repeating symbol effect stays still in one, but the system
+   * moves a timer bar between two times by itself. So the wave is timer bars stood upright, half of them rising while
+   * the others fall; the App hands over the next sweep as each ends. The waveform is still while muted, and on the
+   * Always-On display, where the system runs no animation.
    */
-  const motion =
-    content.waveformMoves && !environment.isLuminanceReduced
-      ? [
-          symbolEffect(
-            {
-              effect: 'variableColor',
-              fillStyle: 'iterative',
-              inactiveLayers: 'dim',
-              playbackStyle: 'nonReversing',
-            },
-            { options: { repeat: 'continuous' } },
-          ),
-        ]
-      : [];
+  const wave = {
+    thickness: 4,
+    gap: 2,
+    upright: -90,
+    bars: [
+      { share: 0.55, leads: true },
+      { share: 1, leads: false },
+      { share: 0.7, leads: true },
+      { share: 0.85, leads: false },
+    ],
+  };
 
-  const waveform = (look: Look, size: number): React.JSX.Element => (
-    <Image
-      systemName="waveform"
-      size={size}
-      color={look.waveform}
-      modifiers={motion}
-    />
+  const bars = (
+    look: Look,
+    size: number,
+    sweep: NonNullable<typeof content.sweep>,
+  ): React.JSX.Element => (
+    <HStack spacing={wave.gap} modifiers={[frame({ height: size })]}>
+      {wave.bars.map(({ share, leads }) => (
+        <ProgressView
+          key={share}
+          timerInterval={{
+            lower: new Date(sweep.from),
+            upper: new Date(sweep.to),
+          }}
+          countsDown={leads === sweep.turned}
+          modifiers={[
+            progressViewStyle('linear'),
+            tint(look.waveform),
+            labelsHidden(),
+            frame({ width: size * share, height: wave.thickness }),
+            clipped(),
+            rotationEffect(wave.upright),
+            frame({ width: wave.thickness, height: size * share }),
+          ]}
+        />
+      ))}
+    </HStack>
   );
+
+  const waveform = (look: Look, size: number): React.JSX.Element =>
+    content.sweep && !environment.isLuminanceReduced ? (
+      bars(look, size, content.sweep)
+    ) : (
+      <Image systemName="waveform" size={size} color={look.waveform} />
+    );
 
   const microphone = (look: Look, size: number): React.JSX.Element => (
     <Image

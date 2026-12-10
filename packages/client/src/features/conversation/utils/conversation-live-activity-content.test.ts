@@ -8,6 +8,8 @@ import {
   liveActivityPress,
   liveActivityStep,
   liveActivityTokens,
+  nextWaveSweep,
+  waveSweepMs,
   type LiveActivityContent,
 } from './conversation-live-activity-content';
 
@@ -82,7 +84,6 @@ describe("the Conversation Live Activity's content", () => {
       microphoneSymbol: 'mic.fill',
       microphoneLabel: 'Mute microphone',
       title: 'Conversation',
-      waveformMoves: true,
     });
     expect(live?.lockScreen).toMatchObject({
       waveform: pair('light --color-speech', 'dark --color-speech'),
@@ -100,13 +101,32 @@ describe("the Conversation Live Activity's content", () => {
       microphoneSymbol: 'mic.slash.fill',
       microphoneLabel: 'Unmute microphone',
       title: 'Muted',
-      waveformMoves: false,
     });
     expect(muted?.lockScreen).toMatchObject({
       waveform: pair('light --color-tertiary', 'dark --color-tertiary'),
       microphone: pair(lightDanger, darkDanger),
       title: pair(lightDanger, darkDanger),
     });
+  });
+
+  it('hands a live call the sweep its wave is on, and a muted call none, so its waveform is still', () => {
+    const sweep = nextWaveSweep(undefined, 1000);
+    const call = { conversationId: 'c1', sweep };
+
+    const live = liveActivityContent(
+      { ...call, microphoneMuted: false },
+      colors,
+      pair,
+    );
+
+    const muted = liveActivityContent(
+      { ...call, microphoneMuted: true },
+      colors,
+      pair,
+    );
+
+    expect(live?.sweep).toBe(sweep);
+    expect(muted?.sweep).toBeUndefined();
   });
 
   it("sits a muted mic on a wash of the danger colour, stronger on the dark theme's ground", () => {
@@ -160,6 +180,24 @@ describe("the Conversation Live Activity's content", () => {
     expect(
       contentOf('c1', false, { ...colors, dark: undefined }),
     ).toBeUndefined();
+  });
+});
+
+describe("the wave's sweeps", () => {
+  it('starts each sweep now, for one sweep long', () => {
+    expect(nextWaveSweep(undefined, 1000)).toMatchObject({
+      from: 1000,
+      to: 1000 + waveSweepMs,
+    });
+  });
+
+  it('turns the bars round with every sweep, so the ones that rose fall', () => {
+    const first = nextWaveSweep(undefined, 0);
+    const second = nextWaveSweep(first, waveSweepMs);
+    const third = nextWaveSweep(second, 2 * waveSweepMs);
+
+    expect(second.turned).toBe(!first.turned);
+    expect(third.turned).toBe(first.turned);
   });
 });
 

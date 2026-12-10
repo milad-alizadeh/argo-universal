@@ -4,7 +4,7 @@ import {
   type LiveActivity,
 } from 'expo-widgets';
 import type * as React from 'react';
-import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { DynamicColorIOS, type ColorValue } from 'react-native';
 import { ScopedTheme, useCSSVariable } from 'uniwind';
 import {
@@ -13,9 +13,12 @@ import {
   liveActivityPress,
   liveActivityStep,
   liveActivityTokens,
+  nextWaveSweep,
+  waveSweepMs,
   type LiveActivityColors,
   type Adapt,
   type LiveActivityContent,
+  type WaveSweep,
 } from '../utils/conversation-live-activity-content';
 import type { ConversationLiveActivityProps } from './conversation-live-activity';
 import { conversationLiveActivityLayout } from './conversation-live-activity-layout';
@@ -82,6 +85,30 @@ function useShown(
   return current;
 }
 
+/*
+ * The sweep the wave is on while the call hears the person. The system draws each sweep by itself, so the App only
+ * hands over the next one as the last ends; a muted call takes no sweep and so no update.
+ */
+function useWaveSweep(moving: boolean): WaveSweep | undefined {
+  const [sweep, setSweep] = useState(() =>
+    nextWaveSweep(undefined, Date.now()),
+  );
+
+  useEffect(() => {
+    if (!moving) return;
+
+    const timer = setInterval(() => {
+      setSweep((previous) => nextWaveSweep(previous, Date.now()));
+    }, waveSweepMs);
+
+    return (): void => {
+      clearInterval(timer);
+    };
+  }, [moving]);
+
+  return moving ? sweep : undefined;
+}
+
 type ShownProps = ConversationLiveActivityProps & {
   light: LiveActivityColors | undefined;
 };
@@ -96,14 +123,16 @@ function ShownLiveActivity({
 }: ShownProps): null {
   const dark = useThemeColors();
 
+  const sweep = useWaveSweep(Boolean(conversationId) && !microphoneMuted);
+
   const content = useMemo(
     () =>
       liveActivityContent(
-        { conversationId, microphoneMuted },
+        { conversationId, microphoneMuted, sweep },
         { light, dark },
         adapt,
       ),
-    [conversationId, microphoneMuted, light, dark],
+    [conversationId, microphoneMuted, sweep, light, dark],
   );
 
   const current = useShown(active, content);
