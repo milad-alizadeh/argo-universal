@@ -15,6 +15,7 @@ import {
   heartbeatTimeoutMs,
   maxCrashesInWindow,
   readyTimeoutMs,
+  sleepJumpMarginMs,
   supervisorMachine,
 } from './machine';
 import {
@@ -76,13 +77,16 @@ describe('supervisor', (): void => {
   const writeOtherServerJson = (): void =>
     writeFileSync(serverJsonPath(), JSON.stringify(otherServerAddress));
 
-  const startSupervisor = (options?: { watch: boolean }): typeof supervisor => {
+  const startSupervisor = (options?: {
+    watch?: boolean;
+    now?: () => number;
+  }): typeof supervisor => {
     startSupervisorActor(
       supervisorMachine.provide({
         actors: { engine: createMockEngine({ exitsWhenAsked: true }) },
       }),
       {
-        now: (): number => Date.now(),
+        now: options?.now ?? ((): number => Date.now()),
         home,
         version: '1.2.3',
         startedAt: supervisorStartedAt,
@@ -171,6 +175,35 @@ describe('supervisor', (): void => {
     expect(latestEngine().askedToStop).toBe(true);
     expect(supervisor.getSnapshot().matches('backingOff')).toBe(true);
     expect(engines).toHaveLength(1);
+  });
+
+  it('does not SIGTERM a healthy Engine on a macOS sleep/wake wall-clock jump', (): void => {
+    let wallClock = 1_000_000;
+
+    startSupervisor({ now: (): number => wallClock });
+    latestEngine().send({ type: readyEngineEvent, port: 7337 });
+    // Simulate a 5-minute macOS lid-close sleep: wall clock jumps far past heartbeatTimeoutMs + sleepJumpMarginMs.
+    wallClock += heartbeatTimeoutMs + sleepJumpMarginMs + 300_000;
+    vi.advanceTimersByTime(heartbeatTimeoutMs);
+
+    expect(latestEngine().askedToStop).toBe(false);
+    expect(supervisor.getSnapshot().value).toBe('running');
+    expect(engines).toHaveLength(1);
+  });
+
+  it('still stops an Engine that genuinely hangs after surviving a wake jump', (): void => {
+    let wallClock = 1_000_000;
+
+    startSupervisor({ now: (): number => wallClock });
+    latestEngine().send({ type: readyEngineEvent, port: 7337 });
+    wallClock += heartbeatTimeoutMs + sleepJumpMarginMs + 300_000;
+    vi.advanceTimersByTime(heartbeatTimeoutMs);
+
+    wallClock += heartbeatTimeoutMs;
+    vi.advanceTimersByTime(heartbeatTimeoutMs);
+
+    expect(latestEngine().askedToStop).toBe(true);
+    expect(supervisor.getSnapshot().matches('backingOff')).toBe(true);
   });
 
   it('removes its own server.json when asked to stop', (): void => {

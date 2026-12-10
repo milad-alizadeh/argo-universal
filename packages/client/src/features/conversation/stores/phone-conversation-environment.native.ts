@@ -30,9 +30,12 @@ import {
 } from './peer-media';
 import {
   configureConversationAudio,
+  ConversationAudioHold,
+  deactivateConversationAudio,
   openPhoneCapture,
+  recoverPhoneAudioAfterInterruption,
 } from './phone-conversation-audio';
-import { playPhoneCue } from './phone-cue';
+import { playPhoneCue, releasePhoneCues } from './phone-cue';
 import { requestPhoneSpeakerRoute } from './phone-speaker-route';
 import { voicePlaybackGain } from './voice-loudness';
 
@@ -54,6 +57,10 @@ interface LevelsNative {
   supportsDiagnostics?: () => boolean;
   // Missing from native builds made before it; their calls play no haptics while recording.
   allowHapticsDuringRecording?: () => void;
+  // Missing from native builds made before it; reactivates AVAudioSession after an iOS interruption ends.
+  reactivateAudioSession?: () => void;
+  // Missing from native builds made before it; deactivates AVAudioSession and RTCAudioSession once a call ends.
+  deactivateAudioSession?: () => void;
   // Configures WebRTC + platform audio session for loudspeaker routing (when no headphones are connected) and haptics.
   configureConversationAudioSession?: () => void;
 }
@@ -96,6 +103,22 @@ const configureNativeAudioSession = (): void => {
   levels?.allowHapticsDuringRecording?.();
 };
 
+const reactivateAudioSession = (): void => levels?.reactivateAudioSession?.();
+
+const deactivateAudioSession = (): void => levels?.deactivateAudioSession?.();
+
+const phoneAudioHold = new ConversationAudioHold((isCurrent) => {
+  releasePhoneCues();
+
+  if (Platform.OS === 'ios') {
+    void deactivateConversationAudio(
+      setAudioModeAsync,
+      deactivateAudioSession,
+      isCurrent,
+    );
+  }
+});
+
 const silentBands: VoiceBands = { user: [0], agent: [0] };
 
 const bands = makeMutable(silentBands);
@@ -109,11 +132,15 @@ const onLevels = createSerializable((input: number, output: number): void => {
 });
 
 class PhoneMicrophone implements Microphone {
-  public constructor(public readonly stream: PhoneStream) {}
+  public constructor(
+    public readonly stream: PhoneStream,
+    private readonly releaseAudio: () => void,
+  ) {}
 
   public stop(): void {
     for (const track of this.stream.getTracks()) track.stop();
     this.stream.release();
+    this.releaseAudio();
   }
 
   public setMuted(muted: boolean): void {
@@ -133,6 +160,7 @@ const streamOf = (microphone: Microphone): PhoneStream => {
 
 class PhonePeer implements VoicePeer<PhoneStream> {
   private readonly connection = new RTCPeerConnection();
+  private readonly releaseAudio = phoneAudioHold.acquire();
   private closed = false;
   private microphoneMuted = false;
 
@@ -153,9 +181,25 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     ice();
 
     const native = levels?.supportsDiagnostics?.()
-      ? levels.addListener('conversationDiagnostic', (event) =>
-          recordNativeDiagnostic(event, record),
-        )
+      ? levels.addListener('conversationDiagnostic', (event) => {
+          recordNativeDiagnostic(event, (diagnostic, at) => {
+            record(diagnostic, at);
+
+            if (
+              Platform.OS === 'ios' &&
+              diagnostic.kind === 'audio-interruption'
+            ) {
+              void recoverPhoneAudioAfterInterruption(
+                diagnostic.state,
+                setAudioModeAsync,
+                {
+                  reactivate: reactivateAudioSession,
+                  allowHaptics: configureNativeAudioSession,
+                },
+              );
+            }
+          });
+        })
       : undefined;
 
     return () => {
@@ -225,6 +269,7 @@ class PhonePeer implements VoicePeer<PhoneStream> {
     this.closed = true;
     levels?.stop(this.connection._pcId);
     this.connection.close();
+    this.releaseAudio();
   }
 }
 
@@ -296,13 +341,21 @@ const capturePhoneMicrophone = (): Promise<PhoneStream> =>
 
 const environment: ConversationEnvironment<PhoneStream> = {
   openMicrophone: async () => {
-    const stream = await openPhoneCapture(
-      setAudioModeAsync,
-      capturePhoneMicrophone,
-      configureNativeAudioSession,
-    );
+    const releaseAudio = phoneAudioHold.acquire();
 
-    return new PhoneMicrophone(stream);
+    try {
+      const stream = await openPhoneCapture(
+        setAudioModeAsync,
+        capturePhoneMicrophone,
+        configureNativeAudioSession,
+      );
+
+      return new PhoneMicrophone(stream, releaseAudio);
+    } catch (cause) {
+      releaseAudio();
+
+      throw cause;
+    }
   },
   createPeer: () => new PhonePeer(),
   playVoice: (stream) => new PhonePlayback(stream),

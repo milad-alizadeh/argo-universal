@@ -33,17 +33,19 @@ export interface ChannelHandOver {
 /*
  * What the module says about one socket. Before the hand-over it passes the Server's bytes on (`bytes`, base64) so JavaScript can run the handshake; after it, the module has opened, decrypted and framed everything itself and sends only finished messages.
  */
-export type NativeChannelEvent = { readonly id: string } & (
-  | { readonly type: 'bytes'; readonly data: string }
-  | { readonly type: 'open' }
-  | { readonly type: 'message'; readonly data: string }
-  | {
-      readonly type: 'close';
-      readonly code: number;
-      readonly reason: string;
-      readonly error?: string;
-    }
-);
+export type NativeChannelEvent =
+  | ({ readonly id: string } & (
+      | { readonly type: 'bytes'; readonly data: string }
+      | { readonly type: 'open' }
+      | { readonly type: 'message'; readonly data: string }
+      | {
+          readonly type: 'close';
+          readonly code: number;
+          readonly reason: string;
+          readonly error?: string;
+        }
+    ))
+  | { readonly type: 'network-path'; readonly state: string };
 
 // Where the module connects, how long it waits, and what its WebSocket upgrade carries.
 export interface OpenRequest {
@@ -102,12 +104,27 @@ export class NativeByteSocket implements ByteSocket {
 
 export class NativeChannel {
   private readonly handlers = new Map<string, Handler>();
+  private readonly pathListeners = new Set<(state: string) => void>();
   private opened = 0;
 
   public constructor(private readonly native: ChannelNative) {
-    native.addListener('channel', (event) =>
-      this.handlers.get(event.id)?.(event),
-    );
+    native.addListener('channel', (event) => {
+      if (event.type === 'network-path') {
+        for (const listener of this.pathListeners) listener(event.state);
+
+        return;
+      }
+
+      this.handlers.get(event.id)?.(event);
+    });
+  }
+
+  public onNetworkPathChange(listener: (state: string) => void): () => void {
+    this.pathListeners.add(listener);
+
+    return (): void => {
+      this.pathListeners.delete(listener);
+    };
   }
 
   // Opens the module's socket to the Server, ready for the handshake.

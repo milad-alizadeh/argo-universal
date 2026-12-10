@@ -49,6 +49,25 @@ describe('WebRTC voice connection', () => {
       createWebRtcConversationConnection(new FakeEnvironment()).bands,
     ).toBeUndefined();
   });
+
+  it('omits armPcm when Web Audio AudioContext is absent (iPhone)', () => {
+    const previous = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'AudioContext',
+    );
+
+    Reflect.deleteProperty(globalThis, 'AudioContext');
+
+    try {
+      const connection = createWebRtcConversationConnection(
+        new FakeEnvironment(),
+      );
+
+      expect(connection.armPcm).toBeUndefined();
+    } finally {
+      if (previous) Object.defineProperty(globalThis, 'AudioContext', previous);
+    }
+  });
   it('offers the microphone, completes with the answer, and releases everything on close', async () => {
     const { environment, connection } = await started();
 

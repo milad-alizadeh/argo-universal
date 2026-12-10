@@ -73,6 +73,33 @@ static float ellipseDistance(float2 p, float2 c, float2 r) {
     float2 center = size * 0.5;
     float2 rel = position - center;
 
+    // ── Early geometry cull for full-resolution edge stroke (kind 0) and inner light (kind 1) ──
+    float outerSDF = 0.0;
+    float geom = 1.0;
+    if (kind == 0) {
+        // The 1pt stroke ring runs at full native screen resolution; ~99.5% of pixels lie outside it.
+        outerSDF = roundedRectSDF(rel, center, radius);
+        if (outerSDF > 0.5 || outerSDF < -(borderWidth + 0.5)) {
+            return half4(0);
+        }
+        float outerCov = 1.0 - smoothstep(-0.5, 0.5, outerSDF);
+        float innerR = max(radius - borderWidth, 0.0);
+        float innerSDF = roundedRectSDF(rel, center - borderWidth, innerR);
+        float innerCov = 1.0 - smoothstep(-0.5, 0.5, innerSDF);
+        geom = max(outerCov - innerCov, 0.0);
+        if (geom <= 0.0) return half4(0);
+    } else if (kind == 1) {
+        outerSDF = roundedRectSDF(rel, center, radius);
+        if (outerSDF > 0.5) return half4(0);
+        float outerCov = 1.0 - smoothstep(-0.5, 0.5, outerSDF);
+        // mask-composite: the ellipse ∩ (top/bottom fades ∪ left/right fades)
+        float y = position.y, x = position.x;
+        float v = max(max(0.0, 1.0 - y / cornerFade), max(0.0, 1.0 - (size.y - y) / cornerFade));
+        float h = max(max(0.0, 1.0 - x / cornerFade), max(0.0, 1.0 - (size.x - x) / cornerFade));
+        geom = outerCov * (v + h * (1.0 - v));
+        if (geom <= 0.0) return half4(0);
+    }
+
     // ── Mask ──────────────────────────────────────────────────────────────
     float m = 1.0;
     if (maskCount >= 6) {
@@ -81,23 +108,6 @@ static float ellipseDistance(float2 p, float2 c, float2 r) {
     }
     if (kind == 3) {
         return half4(m, m, m, m);
-    }
-
-    // ── Geometry ──────────────────────────────────────────────────────────
-    float outerSDF = roundedRectSDF(rel, center, radius);
-    float outerCov = 1.0 - smoothstep(-0.5, 0.5, outerSDF);
-    float geom = 1.0;
-    if (kind == 0) {
-        float innerR = max(radius - borderWidth, 0.0);
-        float innerSDF = roundedRectSDF(rel, center - borderWidth, innerR);
-        float innerCov = 1.0 - smoothstep(-0.5, 0.5, innerSDF);
-        geom = max(outerCov - innerCov, 0.0);
-    } else if (kind == 1) {
-        // mask-composite: the ellipse ∩ (top/bottom fades ∪ left/right fades)
-        float y = position.y, x = position.x;
-        float v = max(max(0.0, 1.0 - y / cornerFade), max(0.0, 1.0 - (size.y - y) / cornerFade));
-        float h = max(max(0.0, 1.0 - x / cornerFade), max(0.0, 1.0 - (size.x - x) / cornerFade));
-        geom = outerCov * (v + h * (1.0 - v));
     }
     if (geom * m <= 0.0) return half4(0);
 

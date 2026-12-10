@@ -405,6 +405,8 @@ const conversationSetup = setup({
 
       return { call: { ...runningCall(context), agentWorking: event.running } };
     }),
+    forwardToRelay: sendTo('agentRelay', ({ event }) => event),
+    forwardToProvider: sendTo('providerCall', ({ event }) => event),
   },
   guards: {
     hasProvider: ({ context, event }): boolean =>
@@ -427,7 +429,11 @@ const conversationSetup = setup({
 
       return isErrorStatus(reported) || isErrorClose(reported);
     },
-    noTurnRunning: ({ context }): boolean => !context.turnRunning,
+    isQuiet: ({ context }): boolean =>
+      !context.turnRunning &&
+      !context.call?.agentWorking &&
+      !context.call?.speaking &&
+      !context.call?.personSpeaking,
     providerClosed: ({ event }): boolean =>
       providerEventOf(event).type === 'closed',
     turnChanged: ({ context, event }): boolean => {
@@ -438,6 +444,8 @@ const conversationSetup = setup({
     asksRelay: ({ event }): boolean => asksTheRelay(providerEventOf(event)),
     voiceSpeaking: ({ event }): boolean =>
       providerEventOf(event).type === 'speaking',
+    personSpeaking: ({ event }): boolean =>
+      providerEventOf(event).type === 'person.speaking',
     voiceCompleted: ({ event }): boolean =>
       providerEventOf(event).type === 'voice.turn.completed',
   },
@@ -511,6 +519,25 @@ const turnsChanged = {
   actions: 'noteTurns',
 } as const;
 
+const transcriptActions = [
+  'storeTranscript',
+  'logReadOut',
+  'trackPartials',
+  'forwardToRelay',
+] as const;
+
+const voiceSpeakingActions = [
+  'foldProvider',
+  'discardInterruptedReadOut',
+  'forwardToRelay',
+] as const;
+
+const voiceSayActions = [
+  'forwardToProvider',
+  'logHandOver',
+  'noteReadOut',
+] as const;
+
 export const conversationMachine = conversationSetup.createMachine({
   id: 'conversation',
   context: ({ input }): ConversationContext => ({
@@ -568,6 +595,9 @@ export const conversationMachine = conversationSetup.createMachine({
           input: ({ context }): ConnectionWatch => ({
             signal: runningCall(context).connection,
             log: (line) => logConversation(context, line),
+            ...(context.appReconnectGraceMs !== undefined && {
+              graceMs: context.appReconnectGraceMs,
+            }),
           }),
         },
       ],
@@ -608,12 +638,7 @@ export const conversationMachine = conversationSetup.createMachine({
         'provider.event': [
           {
             guard: 'hearsTranscript',
-            actions: [
-              'storeTranscript',
-              'logReadOut',
-              'trackPartials',
-              sendTo('agentRelay', ({ event }) => event),
-            ],
+            actions: [...transcriptActions],
           },
           {
             guard: 'providerErrored',
@@ -635,22 +660,12 @@ export const conversationMachine = conversationSetup.createMachine({
           },
           {
             guard: 'voiceSpeaking',
-            actions: [
-              'foldProvider',
-              'discardInterruptedReadOut',
-              sendTo('agentRelay', ({ event }) => event),
-            ],
+            actions: [...voiceSpeakingActions],
           },
           { actions: ['foldProvider', 'logProviderClosure'] },
         ],
         'session.turn': { guard: 'turnChanged', actions: 'foldTurn' },
-        'voice.say': {
-          actions: [
-            sendTo('providerCall', ({ event }) => event),
-            'logHandOver',
-            'noteReadOut',
-          ],
-        },
+        'voice.say': { actions: [...voiceSayActions] },
       },
       states: {
         starting: {
@@ -666,19 +681,26 @@ export const conversationMachine = conversationSetup.createMachine({
             'provider.event': { guard: 'isConnected', target: 'connected' },
           },
         },
-        // Speech keeps the call alive; a call that hears none for the idle period ends, unless a Turn it started is running.
+        // Speech, active speech, or Session work keeps the call alive; a call that sees none for the idle period ends.
         connected: {
           entry: 'markStarted',
           on: {
             'provider.event': [
               {
                 guard: 'hearsTranscript',
-                actions: [
-                  'storeTranscript',
-                  'logReadOut',
-                  'trackPartials',
-                  sendTo('agentRelay', ({ event }) => event),
-                ],
+                actions: [...transcriptActions],
+                target: 'connected',
+                reenter: true,
+              },
+              {
+                guard: 'voiceSpeaking',
+                actions: [...voiceSpeakingActions],
+                target: 'connected',
+                reenter: true,
+              },
+              {
+                guard: 'personSpeaking',
+                actions: 'foldProvider',
                 target: 'connected',
                 reenter: true,
               },
@@ -689,10 +711,21 @@ export const conversationMachine = conversationSetup.createMachine({
               },
             ],
             'call.turns': turnsChanged,
+            'session.turn': {
+              guard: 'turnChanged',
+              target: 'connected',
+              reenter: true,
+              actions: 'foldTurn',
+            },
+            'voice.say': {
+              target: 'connected',
+              reenter: true,
+              actions: [...voiceSayActions],
+            },
           },
           after: {
             idle: {
-              guard: 'noTurnRunning',
+              guard: 'isQuiet',
               target: idleTarget,
               actions: endsWith('idle'),
             },
@@ -710,3 +743,22 @@ export const conversationMachine = conversationSetup.createMachine({
 });
 
 export type ConversationActorRef = ActorRefFrom<typeof conversationMachine>;
+
+export function watchConversationActivity(
+  conversation: ConversationActorRef,
+  onChange: (active: boolean) => void,
+): () => void {
+  let active = conversation.getSnapshot().context.call !== null;
+
+  onChange(active);
+
+  const subscription = conversation.subscribe((snapshot) => {
+    const next = snapshot.context.call !== null;
+
+    if (next === active) return;
+    active = next;
+    onChange(next);
+  });
+
+  return (): void => subscription.unsubscribe();
+}

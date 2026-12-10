@@ -136,4 +136,25 @@ final class LevelCoreTests: XCTestCase {
     XCTAssertTrue(reads.pending.isEmpty)
     XCTAssertEqual(reads.ended, 1)
   }
+
+  func testPausingStopsPollingInBackgroundAndResumingRestoresIt() {
+    let reads = Reads()
+
+    reads.poll.tick()
+    reads.pending.removeFirst()([audio("media-source", 0.4), audio("inbound-rtp", 0.2)])
+    XCTAssertEqual(reads.emitted, [ConversationLevels(input: 0.4, output: 0.2)])
+
+    reads.poll.pause()
+    XCTAssertEqual(reads.emitted, [ConversationLevels(input: 0.4, output: 0.2), .silent])
+
+    reads.poll.tick()
+    XCTAssertTrue(reads.pending.isEmpty)
+    XCTAssertEqual(reads.ended, 0)
+
+    reads.poll.resume()
+    reads.poll.tick()
+    XCTAssertEqual(reads.pending.count, 1)
+    reads.pending.removeFirst()([audio("media-source", 0.1), audio("inbound-rtp", 0.3)])
+    XCTAssertEqual(reads.emitted.last, ConversationLevels(input: 0.1, output: 0.3))
+  }
 }

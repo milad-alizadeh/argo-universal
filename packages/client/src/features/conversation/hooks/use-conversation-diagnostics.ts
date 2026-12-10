@@ -17,6 +17,9 @@ const closeReasonLimit = 123;
 
 const packetSampleDelayMs = 2_000;
 
+// Avoid hammering RTCPeerConnection.getStats() during rapid connection flaps.
+const minPacketSampleIntervalMs = 5_000;
+
 function observeTransport(
   link: Connection,
   record: RecordDiagnostic,
@@ -64,7 +67,15 @@ function packetSampler(
   conversationId: string,
   record: RecordDiagnostic,
 ): () => void {
+  let lastSampleAt = 0;
+
   return (): void => {
+    const now = Date.now();
+
+    if (lastSampleAt > 0 && now - lastSampleAt < minPacketSampleIntervalMs)
+      return;
+
+    lastSampleAt = now;
     void peer
       .packetCounts?.()
       .then((counts) => {
@@ -79,7 +90,7 @@ function observePeer(
   link: Connection,
   record: RecordDiagnostic,
 ): () => void {
-  const pathChanged = retryOnConversationPathChange(link.foreground);
+  const pathChanged = retryOnConversationPathChange(link.networkChanged);
 
   const removeMedia = peer.observeDiagnostics?.((event, at) => {
     record(event, at);

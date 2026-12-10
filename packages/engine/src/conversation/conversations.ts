@@ -74,7 +74,16 @@ export class Conversations implements ConversationsPort {
   }
 
   public async status(): Promise<ConversationStatus> {
-    return { ...this.current(), availability: await this.availability() };
+    const update = this.current();
+
+    return {
+      ...update,
+      // While a Conversation is active on the chosen provider, avoid re-probing provider auth on every reconnect or status refresh.
+      availability:
+        update.conversation === null
+          ? await this.availability()
+          : { usable: true },
+    };
   }
 
   public onConfirmedReadOut(
@@ -131,6 +140,7 @@ export class Conversations implements ConversationsPort {
       ended,
       partials,
       enabled: this.choices.enabled(),
+      provider: this.choices.provider()?.id ?? null,
       volume,
       microphoneGain,
     };
@@ -140,7 +150,7 @@ export class Conversations implements ConversationsPort {
     input: ConversationStartInput,
     connection?: AbortSignal,
   ): Promise<ConversationStartOutput> {
-    await this.requireStartable();
+    this.requireStartable();
     const event = await this.callStart(input, connection);
     connection?.throwIfAborted();
 
@@ -300,16 +310,10 @@ export class Conversations implements ConversationsPort {
     };
   }
 
-  // Conversations are on and the provider can be used; the machine decides the rest when it is sent the start.
-  private async requireStartable(): Promise<void> {
+  // Conversations are on and a provider is configured; the provider checks its own sign-in once when starting.
+  private requireStartable(): void {
     if (!this.choices.enabled()) throw unavailable('Conversations are off');
-    await this.requireUsable();
-  }
 
-  // The provider can start a call now, or what asked is refused.
-  private async requireUsable(): Promise<void> {
-    const availability = await this.availability();
-
-    if (!availability.usable) throw unavailable(availability.reason);
+    if (!this.choices.provider()) throw unavailable(noProviderReason);
   }
 }

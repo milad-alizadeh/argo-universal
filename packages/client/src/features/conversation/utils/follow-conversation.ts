@@ -5,11 +5,21 @@ import type {
   ConversationMutes,
 } from '../types/conversation-connection';
 
+export type ReopenOutcome = 'started' | 'aborted' | 'failed';
+
+type ReopenResult = ReopenOutcome | boolean | void;
+
 type Reopen = (
   sessionId: string,
   mutes: ConversationMutes,
   replaceConversationId?: string,
-) => Promise<boolean> | void;
+) => Promise<ReopenResult> | ReopenResult;
+
+const reopenRetryBaseMs = 500;
+
+const reopenRetryCapMs = 8_000;
+
+const maxReopenFailures = 5;
 
 type ConnectionStatus = {
   online?: boolean;
@@ -24,19 +34,17 @@ type Recovery = {
   mutes: ConversationMutes;
   attemptedDuring: number;
   starting: boolean;
+  failures: number;
+  retryTimer: ReturnType<typeof setTimeout> | undefined;
 };
 
-function canReopen(
-  call: Conversation,
-  ended: Ended,
-  interrupted: boolean,
-): boolean {
+function canReopen(call: Conversation, ended: Ended): boolean {
   return (
     !ended ||
     (ended.conversationId === call.conversationId &&
       (ended.reason === 'app-disconnected' ||
         ended.reason === 'engine-stopped' ||
-        (ended.reason === 'provider-closed' && interrupted)))
+        ended.reason === 'provider-closed'))
   );
 }
 
@@ -53,6 +61,8 @@ class ConversationFollower {
   private active = true;
   private retryEpoch = 0;
   private sawOutage = false;
+  // Caps consecutive provider-closed auto-reopens without a connected call in between.
+  private providerClosedReopened = false;
 
   public constructor(private readonly connection: ConversationConnection) {}
 
@@ -65,22 +75,33 @@ class ConversationFollower {
 
     if (status.ended) appConversation.forgetEnded(status.ended.conversationId);
     this.reopen = reopen;
-
-    if ((this.online && !online) || (!this.active && active))
-      this.retryEpoch += 1;
-
-    this.online = online;
-    this.active = active;
-    this.sawOutage ||= !online;
+    this.updateTransport(online, active);
     this.connection.setSound(status);
     this.observeCall(status.conversation, status.ended, failed);
   };
 
+  private updateTransport(online: boolean, active: boolean): void {
+    if ((this.online && !online) || (!this.active && active)) {
+      this.retryEpoch += 1;
+      this.providerClosedReopened = false;
+    }
+
+    this.online = online;
+    this.active = active;
+    this.sawOutage ||= !online;
+  }
+
   public recovering = (): boolean => this.pending !== undefined;
 
   public hangUp(): void {
-    this.pending = undefined;
+    this.clearPending();
+    this.providerClosedReopened = false;
     this.connection.close();
+  }
+
+  private clearPending(): void {
+    if (this.pending) clearTimeout(this.pending.retryTimer);
+    this.pending = undefined;
   }
 
   private observeCall(
@@ -95,15 +116,26 @@ class ConversationFollower {
       return;
     }
 
-    if (call !== this.previous) this.sawOutage = !this.online;
+    this.recordActiveCall(call, failed);
+    this.tryReopen();
+  }
+
+  private recordActiveCall(
+    call: Conversation,
+    failed: string | undefined,
+  ): void {
+    if (call.conversationId !== this.previous?.conversationId)
+      this.sawOutage = !this.online;
+
+    if (call.status === 'connected') this.providerClosedReopened = false;
 
     this.previous = call;
 
-    if (this.pending?.call.conversationId !== call.conversationId)
+    if (this.pending?.call.conversationId !== call.conversationId) {
+      this.clearPending();
       this.pending =
         call.conversationId === failed ? this.recoveryFor(call) : undefined;
-
-    this.tryReopen();
+    }
   }
 
   private release(ended: Ended): void {
@@ -114,8 +146,8 @@ class ConversationFollower {
       this.connection.close();
     }
 
-    if (this.pending && !canReopen(this.pending.call, ended, this.sawOutage))
-      this.pending = undefined;
+    if (this.pending && !canReopen(this.pending.call, ended))
+      this.clearPending();
   }
 
   private recoverableCall(ended: Ended): Recovery | undefined {
@@ -124,8 +156,12 @@ class ConversationFollower {
     if (!call || call.conversationId !== this.connection.conversationId())
       return undefined;
 
-    if (!(ended || this.sawOutage) || !canReopen(call, ended, this.sawOutage))
-      return undefined;
+    if (!(ended || this.sawOutage) || !canReopen(call, ended)) return undefined;
+
+    if (ended?.reason === 'provider-closed' && !this.sawOutage) {
+      if (this.providerClosedReopened) return undefined;
+      this.providerClosedReopened = true;
+    }
 
     return this.recoveryFor(call);
   }
@@ -136,6 +172,8 @@ class ConversationFollower {
       mutes: this.connection.mutes(),
       attemptedDuring: -1,
       starting: false,
+      failures: 0,
+      retryTimer: undefined,
     };
   }
 
@@ -150,6 +188,7 @@ class ConversationFollower {
       !status?.enabled ||
       (!status.conversation && status.ended?.reason === 'engine-stopped') ||
       pending.starting ||
+      pending.retryTimer !== undefined ||
       pending.attemptedDuring === this.retryEpoch
     )
       return;
@@ -160,14 +199,51 @@ class ConversationFollower {
 
     void Promise.resolve(
       reopen(pending.call.sessionId, pending.mutes, replaceConversationId),
-    ).then((wanted) => {
-      pending.starting = false;
+    ).then((outcome) => this.finishReopen(pending, outcome));
+  }
 
-      if (this.pending === pending && wanted === false)
-        this.pending = undefined;
+  private finishReopen(pending: Recovery, outcome: ReopenResult): void {
+    pending.starting = false;
 
+    if (this.pending !== pending) return;
+
+    if (outcome === false || outcome === 'aborted') {
+      this.clearPending();
+
+      return;
+    }
+
+    if (outcome === 'failed') {
+      this.scheduleRetry(pending);
+
+      return;
+    }
+
+    this.tryReopen();
+  }
+
+  // Transient reopen failure (e.g. replacement Engine still booting after SIGTERM): retry with bounded backoff.
+  private scheduleRetry(pending: Recovery): void {
+    if (pending.failures >= maxReopenFailures) {
+      this.clearPending();
+
+      return;
+    }
+
+    const delay = Math.min(
+      reopenRetryBaseMs * 2 ** pending.failures,
+      reopenRetryCapMs,
+    );
+
+    pending.failures += 1;
+
+    pending.retryTimer = setTimeout(() => {
+      if (this.pending !== pending) return;
+
+      pending.retryTimer = undefined;
+      pending.attemptedDuring = -1;
       this.tryReopen();
-    });
+    }, delay);
   }
 }
 

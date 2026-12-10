@@ -2,7 +2,9 @@ import { scenarios } from '@repo/mocks/agent/scenarios';
 import { expect, it, vi } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle, waitForAcpSnapshot } from '#mocks/acp-feed';
+import { offer } from '#mocks/conversation-engine';
 import { requireScriptedProcessAt } from '#mocks/scripted-agent';
+import { FakeConversationProvider } from '../conversation/fake-provider';
 import type { Caffeinate } from './caffeinate';
 
 const waitForCancelStep = 'wait-for-cancel';
@@ -139,4 +141,29 @@ it('stopping the Engine actor releases an owned assertion even before graceful S
   await host.engine.getSnapshot().context.server?.close();
   await host.engine.getSnapshot().context.acpResources.shutdown();
   host.database.$client.close();
+});
+
+it('keeps the Mac awake while a Conversation runs even with no Turn running, and releases when it ends', async () => {
+  const release = vi.fn<() => void>();
+  const caffeinate = vi.fn<Caffeinate>(() => release);
+  const provider = new FakeConversationProvider({ connect: 'manual' });
+
+  const host = await startAcpEngine({
+    steps: [],
+    caffeinate,
+    conversationProvider: provider,
+  });
+
+  const { sessionId } = await host.caller.session.new(emptySessionInput);
+  expect(caffeinate).not.toHaveBeenCalled();
+
+  await host.caller.conversation.start({ sessionId, offer });
+  provider.call.connect();
+  await vi.waitFor(() =>
+    expect(caffeinate).toHaveBeenCalledExactlyOnceWith(process.pid),
+  );
+  expect(release).not.toHaveBeenCalled();
+
+  await host.caller.conversation.end({ sessionId });
+  await vi.waitFor(() => expect(release).toHaveBeenCalledOnce());
 });

@@ -32,6 +32,8 @@ interface FakeServer {
   tried: ChannelAddress[];
 }
 
+const operationTimedOut = 'Operation timed out';
+
 // A Server that answers only on `answering`; every other address gives the socket error a phone gets.
 function serverOn(...answering: ChannelAddress[]): FakeServer {
   const tried: ChannelAddress[] = [];
@@ -40,7 +42,7 @@ function serverOn(...answering: ChannelAddress[]): FakeServer {
     tried.push(address);
 
     if (answering.some((one) => one.host === address.host)) return opened;
-    throw new Error('Operation timed out');
+    throw new Error(operationTimedOut);
   };
 
   return { attempt, tried };
@@ -244,6 +246,46 @@ describe('ChannelRoute', () => {
   });
 });
 
+describe('ChannelRoute on network switch', () => {
+  it('races LAN and Tailscale in parallel after resetProven() on a network switch', async () => {
+    const route = new ChannelRoute(kept, announcing(), { others: [tailnet] });
+    // First open wins on LAN (kept), so LAN becomes proven.
+    await expect(route.open(serverOn(kept).attempt, noDiscard)).resolves.toBe(
+      opened,
+    );
+
+    // Network switches to cellular: LAN now blackholes (hangs) while Tailscale answers.
+    route.resetProven();
+
+    const attempt = async (address: ChannelAddress): Promise<string> =>
+      address.host === kept.host
+        ? new Promise<string>(() => {})
+        : `tailscale ${address.host}`;
+
+    await expect(route.open(attempt, noDiscard)).resolves.toBe(
+      `tailscale ${tailnet.host}`,
+    );
+  });
+
+  it('races multiple newly announced non-link-local addresses in parallel', async () => {
+    const newLan = lan(50);
+    const newTailnet: ChannelAddress = { host: `100.67.248.${59}`, port };
+    const route = new ChannelRoute(kept, announcing(newLan, newTailnet));
+
+    const attempt = async (address: ChannelAddress): Promise<string> => {
+      if (address.host === kept.host) throw new Error(operationTimedOut);
+
+      if (address.host === newLan.host) return new Promise<string>(() => {});
+
+      return `channel at ${address.host}`;
+    };
+
+    await expect(route.open(attempt, noDiscard)).resolves.toBe(
+      `channel at ${newTailnet.host}`,
+    );
+  });
+});
+
 describe('ChannelRoute with a one-shot Pairing Ticket', () => {
   it('tries one address at a time while a one-shot Pairing Ticket is presented, so a loser cannot spend it before the winner', async () => {
     const route = new ChannelRoute(kept, announcing(), {
@@ -261,7 +303,7 @@ describe('ChannelRoute with a one-shot Pairing Ticket', () => {
       await Promise.resolve();
       inFlight -= 1;
 
-      if (address.host === kept.host) throw new Error('Operation timed out');
+      if (address.host === kept.host) throw new Error(operationTimedOut);
 
       return opened;
     };

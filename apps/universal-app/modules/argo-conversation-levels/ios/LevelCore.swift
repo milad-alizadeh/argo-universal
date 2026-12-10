@@ -67,6 +67,7 @@ final class LevelPoll {
   private let emit: (ConversationLevels) -> Void
   private let ended: () -> Void
   private var reading = false
+  private var paused = false
   private var stopped = false
 
   /// `read` answers nil when the connection is gone; `ended` is called once, when the poll stops for either reason.
@@ -80,22 +81,36 @@ final class LevelPoll {
     self.ended = ended
   }
 
-  /// Reads the levels unless the read before it is still out.
+  /// Reads the levels unless paused, stopped, or the read before it is still out.
   func tick() {
-    if stopped || reading { return }
+    if stopped || paused || reading { return }
     reading = true
     read { [self] stats in
       reading = false
-      if stopped { return }
+      if stopped || paused { return }
       guard let stats else { return stop() }
       emit(LevelCore.levels(of: stats))
     }
+  }
+
+  /// Pauses reads while the app is backgrounded or inactive, resting levels to silence without ending the poll.
+  func pause() {
+    if stopped || paused { return }
+    paused = true
+    emit(.silent)
+  }
+
+  /// Resumes reads once the app returns to the foreground.
+  func resume() {
+    if stopped || !paused { return }
+    paused = false
   }
 
   /// Rests the levels; a read still out is dropped when it answers.
   func stop() {
     if stopped { return }
     stopped = true
+    paused = false
     emit(.silent)
     ended()
   }

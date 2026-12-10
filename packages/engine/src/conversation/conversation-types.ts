@@ -120,6 +120,8 @@ export interface ConversationInput {
   briefing: (sessionId: string) => string;
   // Overrides the idle timeout every call starts with, in milliseconds; tests shorten it.
   idleMs?: number;
+  // Overrides the App reconnect grace period, in milliseconds; tests shorten it.
+  appReconnectGraceMs?: number;
   // Writes a line to the Server's log.
   log: (line: string) => void;
   // The time now, in milliseconds since the epoch.

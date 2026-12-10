@@ -3,10 +3,11 @@ import ExpoModulesCore
 import ExpoModulesWorklets
 import Foundation
 import os
+import UIKit
 import WebRTC
 
-// libwebrtc updates a level about nine times a second, so reading faster returns the same number.
-private let readIntervalMilliseconds = 100
+// Reading ~6.7 times a second keeps VoiceGlow smooth under its envelope smoothing while cutting libwebrtc stats snapshots by a third.
+private let readIntervalMilliseconds = 150
 private let readInterval = DispatchTimeInterval.milliseconds(readIntervalMilliseconds)
 private let benchmarkPeer = -1
 private let benchmarkLog = OSLog(subsystem: "dev.argo.voice-glow", category: .pointsOfInterest)
@@ -54,6 +55,21 @@ public final class ArgoConversationLevelsModule: Module {
     // iOS mutes haptics while the audio session records, which a call does the whole time it runs. Off by default.
     Function("allowHapticsDuringRecording") {
       _ = try? AVAudioSession.sharedInstance().setAllowHapticsAndSystemSoundsDuringRecording(true)
+    }
+
+    // After an iOS audio session interruption ends, AVAudioSession stays inactive until explicitly reactivated.
+    Function("reactivateAudioSession") {
+      let session = AVAudioSession.sharedInstance()
+      _ = try? session.setActive(true)
+      _ = try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+    }
+
+    // Release full-duplex playAndRecord hardware when a Conversation ends so AVAudioSession and WebRTC do not keep audio DSP awake outside calls.
+    Function("deactivateAudioSession") {
+      let session = AVAudioSession.sharedInstance()
+      RTCAudioSession.sharedInstance().audioSessionDidDeactivate(session)
+      _ = try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+      _ = try? session.setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     // Configures WebRTC and AVAudioSession for loudspeaker playback (when no headphones are connected) and haptics.
@@ -185,20 +201,78 @@ public final class ArgoConversationLevelsModule: Module {
     stopReading()
 
     let timer = DispatchSource.makeTimerSource(queue: queue)
+    var timerSuspended = false
+    var lifecycleTokens: [NSObjectProtocol] = []
+
+    let suspendTimer = {
+      if !timerSuspended {
+        timerSuspended = true
+        timer.suspend()
+      }
+    }
+
+    let resumeTimer = {
+      if timerSuspended {
+        timerSuspended = false
+        timer.resume()
+      }
+    }
+
     let poll = LevelPoll(
       read: { [queue] answer in
         ArgoPeerStats.read(for: NSNumber(value: peer), in: webRTC) { report in
-          let stats = report?.statistics.values.map { LevelStat(type: $0.type, values: $0.values) }
+          // Only `media-source` and `inbound-rtp` carry audio levels; skip copying candidate/transport/codec dictionaries.
+          let stats = report?.statistics.values.compactMap { stat -> LevelStat? in
+            guard stat.type == "media-source" || stat.type == "inbound-rtp" else { return nil }
+            return LevelStat(type: stat.type, values: stat.values)
+          }
 
           queue.async { answer(stats) }
         }
       },
       emit: emit,
-      ended: { timer.cancel() })
+      ended: {
+        // libdispatch requires a suspended timer to be resumed before cancelling.
+        resumeTimer()
+        timer.cancel()
+        let tokens = lifecycleTokens
+        lifecycleTokens.removeAll()
+        tokens.forEach(NotificationCenter.default.removeObserver)
+      })
+
+    let pauseAll = {
+      poll.pause()
+      suspendTimer()
+    }
+
+    let resumeAll = {
+      poll.resume()
+      resumeTimer()
+    }
+
+    let center = NotificationCenter.default
+    lifecycleTokens = [
+      center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: nil) { [queue] _ in
+        queue.async(execute: pauseAll)
+      },
+      center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [queue] _ in
+        queue.async(execute: pauseAll)
+      },
+      center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [queue] _ in
+        queue.async(execute: resumeAll)
+      },
+    ]
 
     timer.schedule(deadline: .now(), repeating: readInterval)
     timer.setEventHandler { poll.tick() }
     timer.resume()
+
+    DispatchQueue.main.async { [queue] in
+      if UIApplication.shared.applicationState != .active {
+        queue.async(execute: pauseAll)
+      }
+    }
+
     reading = (peer, poll.stop)
   }
 

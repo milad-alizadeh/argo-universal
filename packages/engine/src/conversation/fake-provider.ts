@@ -105,6 +105,9 @@ export class FakeConversationProvider implements ConversationProvider {
   }
 
   public start(request: ConversationStartRequest): Promise<FakeConversation> {
+    if (this.options.usable === false)
+      return Promise.reject(new Error(this.options.reason ?? 'Not available'));
+
     const { failStart } = this.options;
 
     if (failStart !== undefined) return Promise.reject(new Error(failStart));

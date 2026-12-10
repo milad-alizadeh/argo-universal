@@ -27,6 +27,7 @@ export class ChannelSocket extends Duplex {
     this.remoteAddress = socket.remoteAddress;
     this.localAddress = socket.localAddress;
     socket.on('data', (chunk: Buffer): void => this.receive(chunk));
+    socket.once('end', (): void => this.finish());
     socket.once('close', (): void => this.finish());
     socket.once('error', (error: Error): void => void this.destroy(error));
   }
@@ -111,6 +112,7 @@ export class ChannelSocket extends Duplex {
    * Nothing is left half-open, because a half-open channel is one a Connection would wait on forever when the owner turns Local network access off under it.
    */
   private finish(): void {
+    if (this.destroyed) return;
     this.push(null);
     this.destroy();
   }

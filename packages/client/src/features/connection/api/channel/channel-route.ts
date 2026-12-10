@@ -16,6 +16,28 @@ export class ServerUnreachable extends Error {
 const linkLocal = (address: ChannelAddress): boolean =>
   address.host.startsWith('169.254.');
 
+const notLinkLocal = (address: ChannelAddress): boolean => !linkLocal(address);
+
+function* remainingStages(
+  kept: readonly ChannelAddress[],
+  announced: readonly ChannelAddress[],
+  alreadyAsked: readonly (ChannelAddress | undefined)[],
+): Generator<ChannelAddress[]> {
+  const asked = new Set(alreadyAsked.map((a) => a && keyOf(a)));
+
+  const everywhere = inOrder([...kept, ...announced]).filter(
+    (a) => !asked.has(keyOf(a)),
+  );
+
+  const direct = everywhere.filter(notLinkLocal);
+
+  if (direct.length > 0) yield direct;
+
+  const local = everywhere.filter(linkLocal);
+
+  if (local.length > 0) yield local;
+}
+
 const keyOf = (address: ChannelAddress): string =>
   `${address.host}:${address.port}`;
 
@@ -54,6 +76,7 @@ interface RouteOptions {
  */
 export class ChannelRoute {
   private proven: ChannelAddress | undefined;
+  private recent: ChannelAddress | undefined;
   private locating: Promise<readonly ChannelAddress[]> | undefined;
 
   public constructor(
@@ -61,6 +84,12 @@ export class ChannelRoute {
     private readonly locate: LocateServer = nothingAnnounced,
     private readonly options: RouteOptions = {},
   ) {}
+
+  // Drops the single-address fast path after a network switch or abnormal close so every known address (e.g. LAN and Tailscale) races in parallel on the next open.
+  public resetProven(): void {
+    if (this.proven) this.recent = this.proven;
+    this.proven = undefined;
+  }
 
   public async open<T>(
     attempt: (address: ChannelAddress) => Promise<T>,
@@ -72,6 +101,8 @@ export class ChannelRoute {
       this.tryAt(address, attempt, causes);
 
     for await (const stage of this.stages()) {
+      if (stage.length === 0) continue;
+
       const result = this.options.oneAtATime
         ? await firstInTurn(stage, tryAt)
         : await firstOf(stage.map(tryAt), discard);
@@ -88,20 +119,20 @@ export class ChannelRoute {
 
     if (last) yield [last];
     const announcing = this.lookAgain();
-
-    const kept = inOrder([this.keptAddress, ...(this.options.others ?? [])]);
-
-    const direct = kept
-      .filter(differentFrom(last))
-      .filter((a) => !linkLocal(a));
+    const kept = this.keptAddresses();
+    const direct = kept.filter(differentFrom(last)).filter(notLinkLocal);
 
     yield direct;
-    const asked = new Set([last, ...direct].map((a) => a && keyOf(a)));
-    const everywhere = inOrder([...kept, ...(await announcing)]);
 
-    for (const address of everywhere.filter((a) => !asked.has(keyOf(a)))) {
-      yield [address];
-    }
+    yield* remainingStages(kept, await announcing, [last, ...direct]);
+  }
+
+  private keptAddresses(): ChannelAddress[] {
+    return inOrder([
+      this.keptAddress,
+      ...(this.options.others ?? []),
+      ...(this.recent ? [this.recent] : []),
+    ]);
   }
 
   private async tryAt<T>(
@@ -113,6 +144,7 @@ export class ChannelRoute {
       const channel = await attempt(address);
 
       this.proven = address;
+      this.recent = undefined;
 
       return { channel };
     } catch (cause) {

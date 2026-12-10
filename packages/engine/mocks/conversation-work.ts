@@ -24,6 +24,8 @@ type ConversationWorkOptions = {
   steering?: boolean | 'refused';
   // How long the call may pass without speech before it ends by itself, in milliseconds.
   idleMs?: number;
+  // How long the call stays alive while its App reconnects, in milliseconds.
+  reconnectGraceMs?: number;
   // The Session is opened with no Prompt, so it has no Turns when the call starts.
   turnless?: boolean;
 };
@@ -181,6 +183,7 @@ function playOf(
     ...scenarioOf(replies, { prompts, provider }),
     ...steeringScenario(steered, options.steering),
     voiceIdleMs: options.idleMs,
+    voiceReconnectGraceMs: options.reconnectGraceMs,
   };
 
   return { provider, prompts, steered: steered.promise, scenario };

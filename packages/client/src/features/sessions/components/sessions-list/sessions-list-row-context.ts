@@ -1,4 +1,5 @@
 import type { AgentServer } from '@repo/contracts';
+import { millisecondsPerMinute } from '@repo/kit/format-elapsed';
 import { useClock } from '@repo/kit/use-clock';
 import { useMemo } from 'react';
 import type { SessionsListEntry } from '../sessions-list-entries';
@@ -61,9 +62,9 @@ function useRowActions(props: SessionsListProps): RowActions {
   );
 }
 
-// The time each row's age counts to; the clock ticks so ages stay current, and memoised rows redraw only when their text changes.
+// The time each row's age counts to; ages display whole minutes (`now`, `1m`, `1h`), so ticking once a minute avoids 60x idle re-renders.
 function useRowAge(): Pick<SessionRowContext, 'ageFrom'> {
-  const ageFrom = useClock(true);
+  const ageFrom = useClock(true, undefined, millisecondsPerMinute);
 
   return useMemo(() => ({ ageFrom }), [ageFrom]);
 }

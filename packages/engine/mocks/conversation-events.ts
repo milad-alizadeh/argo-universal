@@ -46,7 +46,11 @@ export const events: ConversationEvent[] = [
   { type: 'call.turns', running: false },
   { type: 'call.turns', running: true },
   providerEvent({ type: 'speaking', speaking: true }),
+  providerEvent({ type: 'speaking', speaking: false }),
+  providerEvent({ type: 'person.speaking', speaking: true }),
+  providerEvent({ type: 'person.speaking', speaking: false }),
   providerEvent({ type: 'trouble', trouble: 'microphone-blocked' }),
   { type: 'session.turn', running: true },
+  { type: 'session.turn', running: false },
   { type: 'sessions.attach', sessions: detachedSessions },
 ];

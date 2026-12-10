@@ -154,5 +154,6 @@ export function createChannelTransport(
       randomBytes: platform.randomBytes,
       fallback: fetch,
     }),
+    resetRoute: () => shared.route.resetProven(),
   };
 }

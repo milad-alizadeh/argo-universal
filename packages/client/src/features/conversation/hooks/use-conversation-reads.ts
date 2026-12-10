@@ -1,6 +1,8 @@
 import type {
   ConversationStartInput,
   ConversationStartOutput,
+  ConversationStatus,
+  ConversationUpdate,
 } from '@repo/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useContext } from 'react';
@@ -17,6 +19,8 @@ import type {
   ConversationConnection,
   ConversationMutes,
 } from '../types/conversation-connection';
+import { armPcmIfNeeded } from '../utils/arm-pcm';
+import type { ReopenOutcome } from '../utils/follow-conversation';
 
 // A Session's title as the Sessions list reads it; none until it loads, or without a Session.
 export function useSessionTitle(
@@ -55,40 +59,44 @@ async function placeCall(
   placement: ConversationPlacement,
   connection: ConversationConnection | null,
   placing: Placing,
-): Promise<boolean> {
+): Promise<ReopenOutcome> {
   const { mutes } = placing;
 
-  await appConversation.start(connection, {
-    end: (id) => placing.end(placement.sessionId, id),
-    ...(placing.replaceConversationId && {
-      replaceConversationId: placing.replaceConversationId,
-    }),
-    send: (offer) => {
-      if (mutes) {
-        connection?.setMicrophoneMuted(mutes.microphone);
-        connection?.setSpeakerMuted(mutes.speaker);
-      }
+  const started =
+    (await appConversation.start(connection, {
+      end: (id) => placing.end(placement.sessionId, id),
+      ...(placing.replaceConversationId && {
+        replaceConversationId: placing.replaceConversationId,
+      }),
+      send: (offer) => {
+        if (mutes) {
+          connection?.setMicrophoneMuted(mutes.microphone);
+          connection?.setSpeakerMuted(mutes.speaker);
+        }
 
-      const sampleRate = connection?.sampleRate?.();
+        const sampleRate = connection?.sampleRate?.();
 
-      return placing.start({
-        sessionId: placement.sessionId,
-        offer,
-        ...(sampleRate !== undefined && { sampleRate }),
-        ...(placing.replaceConversationId && {
-          replaceConversationId: placing.replaceConversationId,
-        }),
-      });
-    },
-    resumeFeed: placing.resumeFeed,
-    followServer: placing.followServer,
-    refresh: placing.refresh,
-    signal: placement.signal,
-    onFailed: () => playConversationHaptic('failed'),
-  });
+        return placing.start({
+          sessionId: placement.sessionId,
+          offer,
+          ...(sampleRate !== undefined && { sampleRate }),
+          ...(placing.replaceConversationId && {
+            replaceConversationId: placing.replaceConversationId,
+          }),
+        });
+      },
+      resumeFeed: placing.resumeFeed,
+      followServer: placing.followServer,
+      refresh: placing.refresh,
+      signal: placement.signal,
+      onFailed: () => playConversationHaptic('failed'),
+    })) ?? false;
+
   placedConversation.finish(placement);
 
-  return !placement.signal.aborted;
+  if (placement.signal.aborted) return 'aborted';
+
+  return started ? 'started' : 'failed';
 }
 
 const endTimeoutMs = 10_000;
@@ -132,19 +140,30 @@ export function useStartCall(
   sessionId: string,
   mutes?: ConversationMutes,
   replaceConversationId?: string,
-) => Promise<boolean> {
+) => Promise<ReopenOutcome> {
   const { id: serverId } = useServerScope();
   const placing = usePlacing(serverId, resumeFeed);
+  const trpc = useTRPC();
+  const cache = useQueryClient();
   const client = useTRPCClient();
 
   return async (sessionId, mutes, replaceConversationId) => {
-    if (!connection) return Promise.resolve(false);
+    if (!connection) return Promise.resolve('aborted');
 
-    if (connection.armPcm) {
-      const settings = await client.conversation.getSettings.query({});
+    const update = cache.getQueryData<ConversationUpdate>(
+      trpc.conversation.updates.subscriptionOptions().queryKey,
+    );
 
-      if (settings.provider === 'grok') connection.armPcm();
-    }
+    const status = cache.getQueryData<ConversationStatus>(
+      trpc.conversation.status.queryKey(),
+    );
+
+    const cachedProvider =
+      update?.provider === undefined ? status?.provider : update.provider;
+
+    await armPcmIfNeeded(connection, cachedProvider, () =>
+      client.conversation.getSettings.query({}).then((s) => s.provider),
+    );
 
     const placement = placedConversation.place(serverId, sessionId);
 

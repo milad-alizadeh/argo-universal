@@ -106,8 +106,8 @@ describe('createTRPCClient', () => {
 
     const pinged = (): boolean => send.mock.calls.some(([d]) => d === 'PING');
 
-    await expect.poll(pinged, { timeout: 8000 }).toBe(true);
-  }, 15_000);
+    await expect.poll(pinged, { timeout: 20_000 }).toBe(true);
+  }, 25_000);
 
   it('reports an updated surface when the App reconnects', async () => {
     const server = await startTransportTestServer();

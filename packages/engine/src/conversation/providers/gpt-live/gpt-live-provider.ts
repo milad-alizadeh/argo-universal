@@ -30,7 +30,7 @@ export type GptLiveOptions = {
   missedPong?: () => void;
 };
 
-const lostLinkLimitMs = 5000;
+export const defaultLostLinkLimitMs = 15_000;
 
 const pingEveryMs = 15_000;
 
@@ -39,7 +39,7 @@ const settingsOf = (options: GptLiveOptions): Required<GptLiveOptions> => ({
   callsUrl: 'https://chatgpt.com/backend-api/codex/realtime/calls',
   accountUrl: 'https://chatgpt.com/backend-api',
   linkUrl: 'wss://api.openai.com/v1/live',
-  lostLinkMs: lostLinkLimitMs,
+  lostLinkMs: defaultLostLinkLimitMs,
   pingMs: pingEveryMs,
   missedPong: (): void => {},
   ...options,

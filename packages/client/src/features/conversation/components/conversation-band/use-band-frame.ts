@@ -104,6 +104,11 @@ function useVoices(source?: SpectrumSource): SharedValue<VoiceBands> {
 
 const millisecondsPerSecond = 1000;
 
+const maxBandFramesPerSecond = 30;
+
+// Cap the band worklet to 30 fps even on 120 Hz ProMotion displays; voice levels only arrive ~7–10 times a second.
+const minStepIntervalSeconds = 1 / maxBandFramesPerSecond;
+
 // A frame that took longer than this was a pause, not a step to simulate.
 const longestFrame = 0.1;
 
@@ -113,18 +118,50 @@ interface Running {
   voices: SharedValue<VoiceBands>;
   sim: SharedValue<BandSim>;
   frame: SharedValue<BandFrame>;
+  elapsed: SharedValue<number>;
 }
 
-// One frame on the UI thread: steps the sim from the latest settings and voices, and publishes the bars.
+function consumeFrameDt(
+  elapsed: SharedValue<number>,
+  info: FrameInfo,
+): number | null {
+  'worklet';
+
+  const accumulated =
+    elapsed.get() + (info.timeSincePreviousFrame ?? 0) / millisecondsPerSecond;
+
+  if (accumulated > 0 && accumulated < minStepIntervalSeconds) {
+    elapsed.set(accumulated);
+
+    return null;
+  }
+
+  elapsed.set(0);
+
+  return Math.min(longestFrame, accumulated);
+}
+
+// One frame on the UI thread: steps the sim at <=30 fps from the latest settings and voices, and publishes the bars.
 function nextStep(run: Running, info: FrameInfo): void {
   'worklet';
 
-  if (run.motion?.get() === false) return;
+  if (run.motion?.get() === false) {
+    run.elapsed.set(0);
+
+    return;
+  }
+
+  const dt = consumeFrameDt(run.elapsed, info);
+
+  if (dt === null) return;
 
   const { reduced, ...scene } = run.settings.get();
-  const dt = (info.timeSincePreviousFrame ?? 0) / millisecondsPerSecond;
-  const tick = { dt: Math.min(longestFrame, dt), reduced };
-  const step = stepBand(run.sim.get(), { ...scene, ...run.voices.get(), tick });
+
+  const step = stepBand(run.sim.get(), {
+    ...scene,
+    ...run.voices.get(),
+    tick: { dt, reduced },
+  });
 
   run.sim.set(step.sim);
   run.frame.set(step.frame);
@@ -184,8 +221,9 @@ export function useBandFrame(
   const voices = useVoices(spectrum);
   const frame = useSharedValue(emptyFrame);
   const sim = useSharedValue(newSim());
+  const elapsed = useSharedValue(0);
 
-  useFrameStep({ motion, settings, voices, sim, frame });
+  useFrameStep({ motion, settings, voices, sim, frame, elapsed });
 
   return frame;
 }

@@ -5,8 +5,9 @@ import { conversationCueSources } from './conversation-cue-sources';
 const players = new Map<ConversationCue, AudioPlayer>();
 
 /*
- * One player per cue for the App's life. expo-audio deactivates the audio session when a player finishes or is
- * released, which would stop the call's microphone and voice; a player that keeps the session active never does.
+ * One player per cue while a call runs. expo-audio deactivates the audio session when a player without
+ * keepAudioSessionActive finishes, which would stop the call's microphone and voice; releasing all cue players once the
+ * call ends unregisters every activity keeper so AVAudioSession can power down outside calls.
  */
 function playerOf(cue: ConversationCue): AudioPlayer {
   const existing = players.get(cue);
@@ -20,6 +21,15 @@ function playerOf(cue: ConversationCue): AudioPlayer {
   players.set(cue, player);
 
   return player;
+}
+
+export function releasePhoneCues(): void {
+  for (const player of players.values()) {
+    player.pause();
+    player.remove();
+  }
+
+  players.clear();
 }
 
 /*

@@ -52,10 +52,19 @@ async function startOnApp(work: ConversationWork, app: App): Promise<string> {
   return started.conversationId;
 }
 
+const testGraceMs = 2_000;
+
+it('allows 60 seconds by default for cellular and Tailscale reconnects', () => {
+  expect(appReconnectGraceMs).toBe(60_000);
+});
+
 it(
   'keeps the same Conversation past the original deadline when its App reconnects',
   async () => {
-    const work = await startConversationWork([]);
+    const work = await startConversationWork([], {
+      reconnectGraceMs: testGraceMs,
+    });
+
     const app = appOf(work);
     const conversationId = await startOnApp(work, app);
     const watching = Promise.withResolvers<void>();
@@ -82,19 +91,22 @@ it(
     original?.close();
     await reattached.promise;
     expect(app.socket.connection?.ws).not.toBe(original);
-    await pause(appReconnectGraceMs);
+    await pause(testGraceMs + 300);
     expect(await work.host.caller.conversation.status()).toMatchObject({
       conversation: { conversationId },
       ended: null,
     });
   },
-  appReconnectGraceMs + 5000,
+  testGraceMs + 5000,
 );
 
 it(
   'ends after the grace period when only a different App instance connects',
   async () => {
-    const work = await startConversationWork([]);
+    const work = await startConversationWork([], {
+      reconnectGraceMs: testGraceMs,
+    });
+
     const app = appOf(work);
     const conversationId = await startOnApp(work, app);
     await app.socket.close();
@@ -117,7 +129,7 @@ it(
 
     await expect
       .poll(() => work.host.caller.conversation.status(), {
-        timeout: appReconnectGraceMs + 2000,
+        timeout: testGraceMs + 2000,
       })
       .toMatchObject({
         conversation: null,
@@ -142,7 +154,7 @@ it(
       }),
     );
   },
-  appReconnectGraceMs + 5000,
+  testGraceMs + 5000,
 );
 
 it('honors an explicit hang-up while waiting for the App', async () => {
