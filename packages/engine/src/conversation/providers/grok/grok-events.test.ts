@@ -61,6 +61,12 @@ describe('Grok voice events', () => {
     expect(JSON.stringify(events)).not.toContain(secret);
   });
 
+  it('reports connected once session.updated arrives', () => {
+    expect(eventsOf({ type: 'session.updated' })).toEqual([
+      { type: 'status', status: 'connected' },
+    ]);
+  });
+
   it('ignores a tool this provider did not offer', () => {
     expect(
       eventsOf({

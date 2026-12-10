@@ -2,7 +2,7 @@ import { startConversationParam } from '@repo/contracts/session-route';
 import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import type * as React from 'react';
-import { createElement, useEffect } from 'react';
+import { createElement, useEffect, useEffectEvent } from 'react';
 import {
   showsServer,
   useAppServers,
@@ -24,19 +24,21 @@ export function SessionRoute(): React.JSX.Element | null {
   const { look, lookingAt, servers } = useAppServers();
   const ServerScope = useServerScopeComponent();
   const focused = useIsFocused();
-  const switching = server !== undefined && server !== lookingAt;
   const available = server === undefined || showsServer(servers, server);
 
-  useEffect(() => {
-    if (!focused) return;
-
+  // Follow the route's Server when this page opens or its Server param changes, not when navigation moves lookingAt elsewhere.
+  const syncServer = useEffectEvent(() => {
     if (server === undefined && id !== newSessionId) {
       // Give older URLs a Server before Back can revisit them from another one.
       router.setParams({ server: lookingAt });
-    } else if (server !== undefined && switching && available) {
+    } else if (server !== undefined && server !== lookingAt && available) {
       look(server);
     }
-  }, [focused, id, server, lookingAt, switching, available, look]);
+  });
+
+  useEffect(() => {
+    if (focused) syncServer();
+  }, [focused, id, server, available]);
 
   if (!available)
     return (

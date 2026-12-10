@@ -131,6 +131,8 @@ const speakingStopped = (message: GrokFrame): ConversationProviderEvent[] => {
 // Provider events for one JSON frame. Vendor text, including an error body, is never copied out.
 export function eventsOf(message: GrokFrame): ConversationProviderEvent[] {
   switch (message.type) {
+    case 'session.updated':
+      return [{ type: 'status', status: 'connected' }];
     case 'input_audio_buffer.speech_started':
       return [{ type: 'person.speaking', speaking: true }];
     case 'input_audio_buffer.speech_stopped':
