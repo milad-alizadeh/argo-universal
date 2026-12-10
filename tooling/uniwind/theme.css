@@ -330,11 +330,18 @@
     @variant web {
       /* Paper "Rail · narrow variants", Variant B: the desktop's tinted rail. A tablet keeps Material's 80 rail. */
       --spacing-frame-rail: 56px;
-      /* The HIG's macOS Body and Headline, on the same loose 20 line as long passages take; Secondary is its Callout. */
-      --text-heading-wide: 13px;
-      --text-body-wide: 13px;
-      --text-control-wide: 13px;
-      --text-code-inline-wide: 12px;
+      /* The desktop text size (ADR-0026, text-size steps). Body, Heading and Control are this size; the other roles step
+         from it, so a larger size grows the text and its line, not the panels. The page's own value is set by Settings
+         and the View menu's text size keys; 14 is the default, Codex's UI size. */
+      --text-ui: 14px;
+      --text-heading-wide: var(--text-ui);
+      --text-body-wide: var(--text-ui);
+      --text-control-wide: var(--text-ui);
+      --text-code-inline-wide: calc(var(--text-ui) - 1px);
+      --text-secondary-wide: calc(var(--text-ui) - 2px);
+      --leading-heading-wide: calc(var(--text-ui) * 1.5);
+      --leading-body-wide: calc(var(--text-ui) * 1.5);
+      --leading-secondary-wide: calc(var(--text-ui) * 1.25);
     }
     @variant ios {
       --font-sans: System;

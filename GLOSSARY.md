@@ -684,6 +684,10 @@ _Avoid_: Chart (a Plugin's `Chart` draws data), graph
 **Chart**:
 A visual that plots named data series. A Chart has a label and a table that presents the plotted data to screen readers.
 
+**Text size**:
+The base size, in points, at which the web and desktop Apps draw their text, set per Device in Settings and stepped with Command-plus, Command-minus and Command-0. Panel widths do not change with it; the Frame keeps its pixel widths, and the text, its line and its controls grow.
+_Avoid_: Zoom, page zoom, font size, scale
+
 **Density**:
 How tightly a List or a Card draws its content: `regular` or `compact`. A compact List draws each row as one line on a wide desktop or web window; phones and narrow windows always draw regular rows.
 _Avoid_: Size, dense, condensed

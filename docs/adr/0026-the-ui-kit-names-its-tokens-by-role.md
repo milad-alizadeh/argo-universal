@@ -79,6 +79,8 @@ Typography keeps its nine text roles, plus `code-inline`, and icons keep the rol
 
 Owner amendment, 2026-11-02: each platform takes its own scale through the same roles, set only as token overrides in the theme. Body, Heading and row titles are 17/24 on iOS, 16/24 on Android and 13/20 on the web and desktop; Secondary and row details are 15/20, 14/20 and 12/16. Android adds Material's tracking, +0.5 on Body and +0.25 on Secondary. `code-inline` is code inside a sentence, one point under the text around it. In light mode `danger` and `warning` text uses the 700 shades, so it reads at small sizes.
 
+Proposed amendment, 2026-12-10 (pending Milad's approval; this ADR is not changed until he accepts it). The web and desktop base is 14, Codex's UI size, not 13. Body, Heading and Control draw at the base; Code-inline is one point under it, Secondary two points under it, and line heights are 1.5 times the base for Body and Heading and 1.25 times for Secondary. Command-plus and Command-minus step the base one point, from 12 to 20, and Command-0 returns to 14. Panel widths are pixels and do not change with the text size, so the panels keep their widths. The step is per Device and is kept in the page's storage; Settings › Appearance gains a Text size picker on the web and desktop, which needs no new control type. Page zoom (`setZoomLevel`) is no longer used by the desktop App. Native platforms keep their own scales.
+
 ## Considered options
 
 - Keep the shadcn names: `accent` would keep meaning a grey hover fill, and plugins would inherit the clash.

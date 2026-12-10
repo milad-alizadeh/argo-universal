@@ -1,6 +1,7 @@
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import type { ReactElement } from 'react';
-import { themeChoices } from '#features/settings';
+import { Platform } from 'react-native';
+import { textSizes, themeChoices, defaultTextSize } from '#features/settings';
 import { matchesSearch, notificationsRow } from './settings-list-data';
 import type { SettingsListViewProps } from './settings-list-props';
 
@@ -12,22 +13,37 @@ type ThemeProps = Pick<
   | 'notificationsState'
   | 'onSelect'
   | 'query'
->;
+> & {
+  textSize: number;
+  onTextSizeChange: (size: number) => void;
+};
 
 const options = themeChoices.map(({ value, label }) => ({ value, label }));
 
+const textSizeOptions = textSizes.map((size) => ({
+  value: String(size),
+  label: size === defaultTextSize ? `${size} (Default)` : String(size),
+}));
+
 /*
- * The Theme group's one row, Appearance, opens no page; its Picker chooses the theme in place. Appearance belongs to
- * this Device rather than to the Server, which only a Server this Device paired with has to say (ADR-0022).
+ * The Theme group's rows, Appearance and Text size, open no page; their Pickers choose in place. Appearance belongs to
+ * this Device rather than to the Server, which only a Server this Device paired with has to say (ADR-0022). Text size
+ * is this Device's too, and only the web and desktop Apps have it.
  */
 export const themeSection = (props: ThemeProps): ReactElement => (
   <FieldGroup.Section title={props.paired ? 'This Device' : 'Theme'}>
     {matchesSearch('Appearance', props.query) ? appearanceRow(props) : null}
+    {matchesSearch('Text size', props.query) && showsTextSize
+      ? textSizeRow(props)
+      : null}
     {props.paired && matchesSearch('Notifications', props.query)
       ? notificationLink(props)
       : null}
   </FieldGroup.Section>
 );
+
+// The text size keys and this row work where the page draws desktop type: the web and desktop Apps.
+export const showsTextSize = Platform.OS === 'web';
 
 function notificationLink(props: ThemeProps): ReactElement {
   const row = notificationsRow(props);
@@ -59,4 +75,22 @@ function chooseTheme(props: ThemeProps, value: string): void {
   const choice = themeChoices.find((entry) => entry.value === value);
 
   if (choice) props.onThemeChange(choice.value);
+}
+
+const textSizeRow = (props: ThemeProps): ReactElement => (
+  <FieldGroup.Picker
+    title="Text size"
+    leading="appearance"
+    presentation="menu"
+    value={String(props.textSize)}
+    options={textSizeOptions}
+    onValueChange={(value) => chooseTextSize(props, value)}
+  />
+);
+
+// The picker reports the option's value, which is always one of the text sizes.
+function chooseTextSize(props: ThemeProps, value: string): void {
+  const size = textSizes.find((entry) => String(entry) === value);
+
+  if (size !== undefined) props.onTextSizeChange(size);
 }
