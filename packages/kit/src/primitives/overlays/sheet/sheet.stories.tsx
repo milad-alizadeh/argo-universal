@@ -93,7 +93,17 @@ export const ScrollingList: Story = {
   render: (args) => <ListSheet {...args} />,
 };
 
-function ListSheet({ items = [], ...props }: SheetStoryProps): ReactElement {
+// The page's action sits in the header beside Close, drawn once.
+export const PageAction: Story = {
+  args: scrollingList,
+  render: (args) => <ListSheet {...args} action />,
+};
+
+function ListSheet({
+  items = [],
+  action,
+  ...props
+}: SheetStoryProps & { action?: boolean }): ReactElement {
   const [open, setOpen] = useState(false);
 
   return (
@@ -103,7 +113,13 @@ function ListSheet({ items = [], ...props }: SheetStoryProps): ReactElement {
       onOpenChange={setOpen}
       trigger={<MenuTrigger label={props.label ?? scrollingList.label} />}
     >
-      <Sheet.Screen name="items" title={props.label}>
+      <Sheet.Screen
+        name="items"
+        title={props.label}
+        action={
+          action ? { label: 'Add', icon: 'add', onPress: () => {} } : undefined
+        }
+      >
         <List appearance="plain">
           {items.map((item) => (
             <ListItem key={item} title={item} />
