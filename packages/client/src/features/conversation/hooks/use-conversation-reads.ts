@@ -69,9 +69,12 @@ async function placeCall(
         connection?.setSpeakerMuted(mutes.speaker);
       }
 
+      const sampleRate = connection?.sampleRate?.();
+
       return placing.start({
         sessionId: placement.sessionId,
         offer,
+        ...(sampleRate !== undefined && { sampleRate }),
         ...(placing.replaceConversationId && {
           replaceConversationId: placing.replaceConversationId,
         }),
@@ -132,9 +135,16 @@ export function useStartCall(
 ) => Promise<boolean> {
   const { id: serverId } = useServerScope();
   const placing = usePlacing(serverId, resumeFeed);
+  const client = useTRPCClient();
 
-  return (sessionId, mutes, replaceConversationId) => {
+  return async (sessionId, mutes, replaceConversationId) => {
     if (!connection) return Promise.resolve(false);
+
+    if (connection.armPcm) {
+      const settings = await client.conversation.getSettings.query({});
+
+      if (settings.provider === 'grok') connection.armPcm();
+    }
 
     const placement = placedConversation.place(serverId, sessionId);
 

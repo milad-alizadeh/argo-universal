@@ -15,6 +15,8 @@ const answer = 'It is Thursday.';
 
 const request = 'what day is it';
 
+const voiceTranscript = 'voice.transcript' as const;
+
 describe('the voice reading out an Agent result', () => {
   it('is drawn as live words', async () => {
     const work = await callAnswering('what day', answer);
@@ -23,7 +25,7 @@ describe('the voice reading out an Agent result', () => {
     call.voiceSays("Sure, I'll take a look.", 'v-filler');
     await untilHandedOver(work, request, answer);
     call.emit({
-      type: 'voice.transcript',
+      type: voiceTranscript,
       id: 'v-readout',
       text: 'It is Thursday, November 19th',
       final: false,
@@ -67,12 +69,34 @@ describe('the voice reading out an Agent result', () => {
     ]);
   });
 
+  it('does not draw a verbatim read-out beside the Agent row', async () => {
+    const work = await callAnswering('what day', answer);
+    const { call } = work.provider;
+
+    await untilHandedOver(work, request, answer);
+    call.emit({
+      type: voiceTranscript,
+      id: 'v-readout',
+      text: answer,
+      final: false,
+    });
+    call.voiceSays(answer, 'v-readout');
+    await rowsDrawn(work, 1);
+
+    expect(await messageRows(work)).toEqual([`agent_message: ${answer}`]);
+    expect(
+      (await work.host.caller.conversation.status()).partials.filter(
+        (partial) => partial.speaker === 'voice',
+      ),
+    ).toEqual([]);
+  });
+
   it('keeps the voice turn already under way at the hand-over', async () => {
     const work = await callAnswering('what day', answer);
     const { call } = work.provider;
 
     call.emit({
-      type: 'voice.transcript',
+      type: voiceTranscript,
       id: 'v-filler',
       text: 'Sure,',
       final: false,

@@ -94,4 +94,60 @@ describe('withPartialTranscripts', () => {
     expect(items.map(feedItemKey)).toEqual([person.rowId, voice.rowId]);
     expect(items[0]).toBe(personFinal);
   });
+
+  it('drops a voice line that repeats the Agent’s answer', () => {
+    const answer = "Good. I'm here.";
+
+    const agent: FeedViewItem = {
+      type: 'row',
+      row: {
+        id: 'agent-1',
+        messageId: 'agent-1',
+        sessionId: 's',
+        position: 1,
+        revision: 1,
+        turnId: 'turn-1',
+        state: 'settled',
+        sessionUpdate: 'agent_message',
+        content: [{ type: 'text', text: answer }],
+      },
+    };
+
+    const echo: FeedViewItem = {
+      type: 'row',
+      row: {
+        id: 'voice-1',
+        messageId: 'voice-1',
+        sessionId: 's',
+        position: 2,
+        revision: 2,
+        turnId: null,
+        state: 'settled',
+        sessionUpdate: 'voice_transcript',
+        content: [{ type: 'text', text: answer }],
+      },
+    };
+
+    const reading: ConversationPartial = {
+      speaker: 'voice',
+      id: 'v-read',
+      rowId: 'call-1:voice:v-read',
+      text: answer,
+    };
+
+    const ownWords: ConversationPartial = {
+      speaker: 'voice',
+      id: 'v-own',
+      rowId: 'call-1:voice:v-own',
+      text: 'Sure, one moment.',
+    };
+
+    const items = withPartialTranscripts(
+      [agent, echo],
+      [reading, ownWords],
+      's',
+    );
+
+    expect(items.map(feedItemKey)).toEqual(['agent-1', ownWords.rowId]);
+  });
 });

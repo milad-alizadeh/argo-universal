@@ -5,7 +5,10 @@ const iceGatheringLimitMs = 3000;
 interface OfferPeer<Offer> {
   iceGatheringState: string;
   localDescription: { sdp?: string | null } | null;
-  createDataChannel: (label: string) => object;
+  createDataChannel: (
+    label: string,
+    options?: { ordered?: boolean },
+  ) => object;
   createOffer: () => Promise<Offer>;
   setLocalDescription: (offer: Offer) => Promise<void>;
   addEventListener: (
@@ -17,8 +20,15 @@ interface OfferPeer<Offer> {
 // The provider receives the offer once its candidates are gathered or the wait expires.
 export async function offerWithCandidates<Offer>(
   peer: OfferPeer<Offer>,
+  channel: { label: string; ordered?: boolean; opened?: boolean } = {
+    label: 'oai-events',
+  },
 ): Promise<string> {
-  peer.createDataChannel('oai-events');
+  if (!channel.opened)
+    peer.createDataChannel(
+      channel.label,
+      channel.ordered ? { ordered: true } : undefined,
+    );
   await peer.setLocalDescription(await peer.createOffer());
   await new Promise<void>((resolve) => {
     const check = (): void => {

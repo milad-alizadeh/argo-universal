@@ -15,13 +15,14 @@ import type { ConversationDeviceChoice } from './conversation-device-choice';
 export const openChosen = (
   environment: Pick<ConversationEnvironment, 'openMicrophone'>,
   device: string | null,
+  sampleRate?: number,
 ): Promise<Microphone> =>
   environment
-    .openMicrophone(device)
+    .openMicrophone(device, sampleRate)
     .catch(() =>
       device === null
         ? Promise.reject(new MicrophoneUnavailable())
-        : environment.openMicrophone(null),
+        : environment.openMicrophone(null, sampleRate),
     )
     .catch(() => {
       throw new MicrophoneUnavailable();

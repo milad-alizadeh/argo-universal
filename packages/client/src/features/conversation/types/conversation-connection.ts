@@ -15,6 +15,10 @@ export interface ConversationConnection {
   >;
   // Opens the connection and returns the offer the Conversation provider answers.
   createOffer: () => Promise<string>;
+  // The next offer captures PCM at the browser's AudioContext rate. Absent where this page has no Web Audio.
+  armPcm?: () => void;
+  // That rate, once the offer has created the AudioContext. Undefined for a media-track call.
+  sampleRate?: () => number | undefined;
   // Completes the connection with the provider's answer.
   accept: (answer: string, conversationId?: string) => Promise<void>;
   // The Server's Conversation this App has answered with its own media peer.

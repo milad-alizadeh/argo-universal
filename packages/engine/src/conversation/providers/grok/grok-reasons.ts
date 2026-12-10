@@ -8,6 +8,9 @@ export const grokUnavailableReason = 'Grok voice is unavailable.';
 
 export const grokConnectReason = 'Grok voice could not connect.';
 
+export const grokRateReason =
+  'Grok voice needs a PCM sample rate of 8000, 16000, 22050, 24000, 32000, 44100, or 48000 Hz.';
+
 export const grokVoicesReason = 'Grok voice could not read its voices.';
 
 export const grokLimitWhy = 'Grok voice ends a Conversation after 120 minutes.';

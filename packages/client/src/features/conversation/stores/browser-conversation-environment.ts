@@ -1,3 +1,4 @@
+import { grokVoiceChannel } from '@repo/contracts';
 import type {
   Microphone,
   ConversationEnvironment,
@@ -8,6 +9,7 @@ import { playBrowserCue } from './browser-cue';
 import { BrowserMicrophone } from './browser-microphone';
 import { BrowserSamplePlayback } from './browser-sample';
 import { LevelMeter } from './level-meter';
+import { openVoiceChannel, PcmVoice } from './pcm-voice';
 import {
   firstVoiceStream,
   microphoneReplacer,
@@ -25,11 +27,47 @@ function streamOf(microphone: Microphone): MediaStream {
 
 class BrowserPeer implements VoicePeer {
   private readonly connection = new RTCPeerConnection();
+  private pcm: PcmVoice | undefined;
+  private pcmContext: AudioContext | undefined;
+  private playbackListener: ((playback: VoicePlayback) => void) | undefined;
+
+  public usePcm(context: AudioContext): void {
+    this.pcmContext = context;
+  }
+
+  public onPlayback(listener: (playback: VoicePlayback) => void): void {
+    this.playbackListener = listener;
+  }
 
   public async offer(microphone: Microphone): Promise<string> {
+    if (this.pcmContext) return this.offerPcm(microphone);
+
     this.sendUp(streamOf(microphone));
 
     return offerWithCandidates(this.connection);
+  }
+
+  private async offerPcm(microphone: Microphone): Promise<string> {
+    const context = this.pcmContext;
+
+    if (!context) return offerWithCandidates(this.connection);
+
+    const channel = openVoiceChannel(this.connection);
+
+    this.pcm = new PcmVoice({
+      context,
+      stream: streamOf(microphone),
+      channel,
+      announce: (playback): void => {
+        this.playbackListener?.(playback);
+      },
+    });
+
+    return offerWithCandidates(this.connection, {
+      label: grokVoiceChannel,
+      ordered: true,
+      opened: true,
+    });
   }
 
   private sendUp(stream: MediaStream): void {
@@ -38,7 +76,15 @@ class BrowserPeer implements VoicePeer {
   }
 
   // The sender keeps its place in the offer, so the provider hears the new microphone with no renegotiation.
-  public replaceMicrophone = microphoneReplacer(this.connection, streamOf);
+  public replaceMicrophone = async (microphone: Microphone): Promise<void> => {
+    if (this.pcm) {
+      this.pcm.replace(streamOf(microphone));
+
+      return;
+    }
+
+    await microphoneReplacer(this.connection, streamOf)(microphone);
+  };
 
   public async accept(answer: string): Promise<void> {
     await this.connection.setRemoteDescription({ type: 'answer', sdp: answer });
@@ -53,6 +99,8 @@ class BrowserPeer implements VoicePeer {
   }
 
   public close(): void {
+    this.pcm?.stop();
+    this.pcm = undefined;
     this.connection.close();
   }
 }
@@ -61,9 +109,33 @@ class BrowserPeer implements VoicePeer {
 const audioOf = (device: string | null): MediaTrackConstraints | true =>
   device === null ? true : { deviceId: { exact: device } };
 
-async function openMicrophone(device: string | null): Promise<Microphone> {
+// useAudioStream.ts in the WebRTC guide: the mic runs at the AudioContext rate, one channel, with the browser's echo controls.
+const pcmCapture = (
+  device: string | null,
+  sampleRate: number,
+): MediaTrackConstraints => {
+  const audio: MediaTrackConstraints = {
+    sampleRate,
+    channelCount: 1,
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+  };
+
+  if (device !== null) audio.deviceId = { exact: device };
+
+  return audio;
+};
+
+async function openMicrophone(
+  device: string | null,
+  sampleRate?: number,
+): Promise<Microphone> {
+  const audio =
+    sampleRate === undefined ? audioOf(device) : pcmCapture(device, sampleRate);
+
   return new BrowserMicrophone(
-    await navigator.mediaDevices.getUserMedia({ audio: audioOf(device) }),
+    await navigator.mediaDevices.getUserMedia({ audio }),
   );
 }
 

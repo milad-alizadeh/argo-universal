@@ -1,11 +1,13 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { Duplex } from 'node:stream';
-import type { VoiceOption } from '@repo/contracts';
+import { pcmDeltaType, type VoiceOption } from '@repo/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { MemoryVoices } from '#mocks/memory-voices';
 import type { ConversationProviderEvent } from '../../provider';
+import { relayWords } from '../../relay-words';
+import { answerYourself } from './grok-greeting';
 import { ScriptedGrokPeer } from './grok-peer';
 import { createGrokProvider, type GrokProvider } from './grok-provider';
 import {
@@ -13,6 +15,7 @@ import {
   grokLimitMs,
   grokLimitWhy,
   grokLostWhy,
+  grokRateReason,
   grokSignInReason,
   grokUnavailableReason,
   grokVoicesReason,
@@ -20,6 +23,8 @@ import {
 import { fallbackGrokVoices } from './grok-voices';
 
 const token = 'test-api-key';
+
+const functionDone = 'response.function_call_arguments.done';
 
 type KeptVoices = {
   voices: MemoryVoices;
@@ -53,6 +58,7 @@ const sentMessage = z.object({
       type: z.string().optional(),
       role: z.string().optional(),
       call_id: z.string().optional(),
+      output: z.string().optional(),
     })
     .optional(),
 });
@@ -153,15 +159,14 @@ const waitFor = async (ready: () => boolean): Promise<void> => {
 
 const textMessage = (message: { binary: boolean }): boolean => !message.binary;
 
-const binaryMessage = (message: { binary: boolean }): boolean => message.binary;
-
 const hasText = (realtime: FakeGrokRealtime | undefined): boolean =>
   realtime?.incoming.some(textMessage) === true;
 
-const hasBinary = (realtime: FakeGrokRealtime | undefined): boolean =>
-  realtime?.incoming.some(binaryMessage) === true;
+const receivedText = (text: string): boolean =>
+  server?.incoming.some((message) => message.text === text) === true;
 
-const playedThree = (packet: Buffer): boolean => packet.toString() === 'three';
+const playedText = (peer: ScriptedGrokPeer, text: string): boolean =>
+  peer.played.some((message) => message.includes(text));
 
 const isClosed = (event: ConversationProviderEvent): boolean =>
   event.type === 'closed';
@@ -197,6 +202,15 @@ const providerFor = (
   });
 
 describe('the socket and person audio', () => {
+  it('refuses a call without a documented PCM rate', async () => {
+    const peer = new ScriptedGrokPeer();
+
+    await expect(
+      providerFor(peer).start({ offer: 'offer', briefing: 'briefing' }),
+    ).rejects.toThrow(grokRateReason);
+    expect(peer.closed).toBe(true);
+  });
+
   it('sends the key on the socket, not in the url, and asks the sign-in for nothing', async () => {
     server = new FakeGrokRealtime();
     await server.listen();
@@ -211,6 +225,7 @@ describe('the socket and person audio', () => {
     const call = await provider.start({
       offer: 'v=0\r\noffer',
       briefing: 'briefing',
+      sampleRate: 24000,
     });
 
     await waitFor(() => hasText(server));
@@ -241,32 +256,49 @@ describe('the socket and person audio', () => {
     const call = await providerFor(peer).start({
       offer: 'offer',
       briefing: 'briefing',
+      sampleRate: 24000,
     });
 
     const events: ConversationProviderEvent[] = [];
     call.listen((event) => events.push(event));
 
-    peer.hear(Buffer.from('mic'));
+    const mic = JSON.stringify({
+      type: 'input_audio_buffer.append',
+      audio: 'mic',
+    });
+
+    peer.hear(mic);
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(server.incoming.filter((message) => message.binary)).toHaveLength(0);
+    expect(server.incoming.some((message) => message.text.includes(mic))).toBe(
+      false,
+    );
 
     server.send({ type: 'session.updated' });
-    await waitFor(() => hasBinary(server));
-    expect(server.incoming.find((message) => message.binary)?.text).toBe('mic');
+    await waitFor(() => receivedText(mic));
     expect(events).toContainEqual({ type: 'status', status: 'connected' });
+    expect(playedText(peer, 'xai.ready')).toBe(true);
+
+    server.send({ type: 'session.updated' });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(
+      events.filter(
+        (event) => event.type === 'status' && event.status === 'connected',
+      ),
+    ).toHaveLength(1);
 
     server.send({ type: 'response.created' });
-    server.sendBinary(Buffer.from('one'));
-    await waitFor(() => peer.played.length === 1);
+    server.send({ type: pcmDeltaType, delta: 'one' });
+    await waitFor(() => playedText(peer, '"one"'));
     server.send({ type: 'input_audio_buffer.speech_started' });
-    server.sendBinary(Buffer.from('two'));
+    server.send({ type: pcmDeltaType, delta: 'two' });
     await new Promise((resolve) => setTimeout(resolve, 30));
 
     expect(peer.drops).toBe(1);
-    expect(peer.played).toHaveLength(0);
+    expect(playedText(peer, '"two"')).toBe(false);
+    expect(playedText(peer, 'speech_started')).toBe(true);
     server.send({ type: 'response.done', response: { status: 'cancelled' } });
-    server.sendBinary(Buffer.from('three'));
-    await waitFor(() => peer.played.some(playedThree));
+    server.send({ type: pcmDeltaType, delta: 'three' });
+    await waitFor(() => playedText(peer, '"three"'));
     expect(
       events.some((event) => event.type === 'speaking' && event.interrupted),
     ).toBe(true);
@@ -282,6 +314,7 @@ describe('work handed to the Agent', () => {
     const call = await providerFor(peer).start({
       offer: 'offer',
       briefing: 'briefing',
+      sampleRate: 24000,
     });
 
     const events: ConversationProviderEvent[] = [];
@@ -290,13 +323,13 @@ describe('work handed to the Agent', () => {
     server.incoming.length = 0;
 
     server.send({
-      type: 'response.function_call_arguments.done',
+      type: functionDone,
       name: 'ask_agent',
       call_id: 'one',
       arguments: JSON.stringify({ request: 'continue' }),
     });
     server.send({
-      type: 'response.function_call_arguments.done',
+      type: functionDone,
       name: 'ask_agent',
       call_id: 'two',
       arguments: JSON.stringify({ request: 'stop' }),
@@ -306,7 +339,7 @@ describe('work handed to the Agent', () => {
     call.reply('two', 'stopped', 'speak');
     call.tell('Look here.', 'speak');
     call.tell('Quiet context.', 'background');
-    await waitFor(() => (server?.incoming.length ?? 0) >= 5);
+    await waitFor(() => (server?.incoming.length ?? 0) >= 6);
 
     const messages = server.incoming.map((message) =>
       sentMessage.parse(JSON.parse(message.text)),
@@ -317,18 +350,114 @@ describe('work handed to the Agent', () => {
     ).toHaveLength(2);
     expect(
       messages.filter((message) => message.type === 'response.create'),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     expect(messages.map((message) => message.item?.type)).toEqual([
       'function_call_output',
       'function_call_output',
       undefined,
-      'force_message',
+      'message',
+      undefined,
       'message',
     ]);
-    expect(messages[4]?.item?.role).toBe('system');
+    expect(messages[3]?.item?.role).toBe('system');
+    expect(messages[5]?.item?.role).toBe('system');
+    expect(
+      server.incoming.some((message) =>
+        message.text.includes('Line to say: Look here.'),
+      ),
+    ).toBe(true);
+    expect(JSON.stringify(messages)).not.toContain('force_message');
     expect(JSON.stringify(messages)).not.toContain(token);
   });
 
+  it('ties a tool call to the person’s turn and does not speak a status reply', async () => {
+    server = new FakeGrokRealtime();
+    await server.listen();
+
+    const call = await providerFor(new ScriptedGrokPeer()).start({
+      offer: 'offer',
+      briefing: 'briefing',
+      sampleRate: 24000,
+    });
+
+    const events: ConversationProviderEvent[] = [];
+    call.listen((event) => events.push(event));
+    await waitFor(() => (server?.incoming.length ?? 0) > 0);
+    server.incoming.length = 0;
+
+    server.send({
+      type: 'conversation.item.input_audio_transcription.completed',
+      item_id: 'person-1',
+      transcript: 'Yeah.',
+    });
+    server.send({
+      type: functionDone,
+      name: 'ask_agent',
+      call_id: 'call-9',
+      item_id: 'function-item',
+      arguments: JSON.stringify({ request: 'Yeah.' }),
+    });
+    await waitFor(() => workCount(events) === 1);
+    call.reply('call-9', relayWords.queued, 'speak');
+    await waitFor(() => (server?.incoming.length ?? 0) >= 1);
+
+    const work = events.find(isWork);
+
+    expect(work).toMatchObject({
+      requestId: 'call-9',
+      text: 'Yeah.',
+      turnId: 'person-1',
+    });
+
+    const sent = server.incoming.map((message) =>
+      sentMessage.parse(JSON.parse(message.text)),
+    );
+
+    expect(sent.map((message) => message.type)).toEqual([
+      'conversation.item.create',
+    ]);
+    expect(sent[0]?.item?.output).toContain('Stay silent');
+    expect(sent[0]?.item?.output).not.toContain(relayWords.queued);
+  });
+
+  it('answers a greeting itself and does not hand it to the Agent', async () => {
+    server = new FakeGrokRealtime();
+    await server.listen();
+
+    const call = await providerFor(new ScriptedGrokPeer()).start({
+      offer: 'offer',
+      briefing: 'briefing',
+      sampleRate: 24000,
+    });
+
+    const events: ConversationProviderEvent[] = [];
+    call.listen((event) => events.push(event));
+    await waitFor(() => (server?.incoming.length ?? 0) > 0);
+    server.incoming.length = 0;
+
+    server.send({
+      type: functionDone,
+      name: 'ask_agent',
+      call_id: 'hi',
+      arguments: JSON.stringify({ request: 'Hello' }),
+    });
+    await waitFor(() => (server?.incoming.length ?? 0) >= 2);
+
+    const messages = server.incoming.map((message) =>
+      sentMessage.parse(JSON.parse(message.text)),
+    );
+
+    expect(workCount(events)).toBe(0);
+    expect(messages.map((message) => message.type)).toEqual([
+      'conversation.item.create',
+      'response.create',
+    ]);
+    expect(messages[0]?.item?.type).toBe('function_call_output');
+    expect(messages[0]?.item?.output).toBe(answerYourself);
+  });
+});
+
+describe('a call signed in without an API key', () => {
   it('uses the sign-in token when no key is set', async () => {
     server = new FakeGrokRealtime();
     await server.listen();
@@ -346,7 +475,11 @@ describe('work handed to the Agent', () => {
       },
     });
 
-    await provider.start({ offer: 'offer', briefing: 'briefing' });
+    await provider.start({
+      offer: 'offer',
+      briefing: 'briefing',
+      sampleRate: 24000,
+    });
     await waitFor(() => server?.opened.length === 1);
 
     expect(reads.count).toBe(1);
@@ -363,7 +496,11 @@ describe('a refused call, the cap and a stored voice', () => {
     const peer = new ScriptedGrokPeer();
 
     await expect(
-      providerFor(peer).start({ offer: 'offer', briefing: 'briefing' }),
+      providerFor(peer).start({
+        offer: 'offer',
+        briefing: 'briefing',
+        sampleRate: 24000,
+      }),
     ).rejects.toThrow(grokUnavailableReason);
     expect(peer.closed).toBe(true);
 
@@ -388,7 +525,11 @@ describe('a refused call, the cap and a stored voice', () => {
       Promise.reject(new Error(`bad sdp ${token}`));
 
     await expect(
-      provider.start({ offer: 'offer', briefing: 'briefing' }),
+      provider.start({
+        offer: 'offer',
+        briefing: 'briefing',
+        sampleRate: 24000,
+      }),
     ).rejects.toThrow(grokConnectReason);
     expect(connects).toBe(0);
     expect(broken.closed).toBe(true);
@@ -416,7 +557,12 @@ describe('a refused call, the cap and a stored voice', () => {
       },
     });
 
-    const call = await provider.start({ offer: 'offer', briefing: 'briefing' });
+    const call = await provider.start({
+      offer: 'offer',
+      briefing: 'briefing',
+      sampleRate: 24000,
+    });
+
     const events: ConversationProviderEvent[] = [];
     call.listen((event) => events.push(event));
 
@@ -441,7 +587,12 @@ describe('a refused call, the cap and a stored voice', () => {
       },
     });
 
-    const capped = await second.start({ offer: 'offer', briefing: 'briefing' });
+    const capped = await second.start({
+      offer: 'offer',
+      briefing: 'briefing',
+      sampleRate: 24000,
+    });
+
     const closed: ConversationProviderEvent[] = [];
     capped.listen((event) => closed.push(event));
     cap?.();
@@ -458,6 +609,7 @@ describe('a refused call, the cap and a stored voice', () => {
     const call = await providerFor(new ScriptedGrokPeer()).start({
       offer: 'offer',
       briefing: 'briefing',
+      sampleRate: 24000,
     });
 
     const events: ConversationProviderEvent[] = [];
@@ -509,7 +661,11 @@ describe('a voice list from the endpoint', () => {
       (await provider.voices('en-US')).voices.map((voice) => voice.id),
     ).toEqual(['orion']);
     await provider.chooseVoice('orion');
-    await provider.start({ offer: 'offer', briefing: 'briefing' });
+    await provider.start({
+      offer: 'offer',
+      briefing: 'briefing',
+      sampleRate: 24000,
+    });
     await waitFor(() => hasText(server));
 
     expect(server.incoming.find((message) => !message.binary)?.text).toContain(
@@ -547,7 +703,11 @@ describe('a voice list from the endpoint', () => {
     });
 
     await expect(
-      provider.start({ offer: 'offer', briefing: 'briefing' }),
+      provider.start({
+        offer: 'offer',
+        briefing: 'briefing',
+        sampleRate: 24000,
+      }),
     ).rejects.toThrow(grokVoicesReason);
     expect(peer.closed).toBe(true);
     expect(peer.offer).toBe('');

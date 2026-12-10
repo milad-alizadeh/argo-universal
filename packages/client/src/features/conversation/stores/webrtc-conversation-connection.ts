@@ -56,6 +56,9 @@ const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
  */
 class WebRtcConversationConnection<Stream> implements ConversationConnection {
   private offerSequence = 0;
+  private pcmArmed = false;
+  private pcmContext: AudioContext | undefined;
+  private pcmRate: number | undefined;
   private answeredId: string | undefined;
   private failed = false;
   // The answered call's voice never reached the provider, by failure or by the limit.
@@ -85,24 +88,41 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
    * A call that replaces another ends the old one silently: its ended cue would ring into the new microphone.
    * One that already ended waits out that cue first, so the next microphone does not tear it down.
    */
+  public armPcm(): void {
+    if (typeof AudioContext === 'undefined') return;
+
+    this.pcmArmed = true;
+  }
+
+  public sampleRate(): number | undefined {
+    return this.pcmRate;
+  }
+
   public async createOffer(): Promise<string> {
     await this.letEndedCueFinish();
     this.endPreview();
+    this.pcmRate = undefined;
 
-    const microphone = await this.openForOffer();
+    // The guide measures the AudioContext rate before opening the microphone, then captures at that rate.
+    if (this.pcmArmed && typeof AudioContext !== 'undefined')
+      this.pcmContext = new AudioContext();
 
+    this.pcmArmed = false;
+
+    const microphone = await this.openForOffer(this.pcmContext?.sampleRate);
     const held = this.hold(microphone);
     this.watchPeer(held);
 
     return held.peer.offer(microphone);
   }
 
-  private async openForOffer(): Promise<Microphone> {
+  private async openForOffer(sampleRate?: number): Promise<Microphone> {
     const sequence = this.offerSequence;
 
     const microphone = await openChosen(
       this.environment,
       this.devices.microphone,
+      sampleRate,
     );
 
     if (sequence === this.offerSequence) return microphone;
@@ -172,12 +192,22 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
 
   // A connection holding what it sends up, playing the voice on the chosen speaker when it arrives.
   private hold(microphone: Microphone): HeldConversation<Stream> {
-    const held = new HeldConversation(
-      microphone,
-      this.environment.createPeer(),
-      this.sound,
-    );
+    const peer = this.environment.createPeer();
+    const context = this.pcmContext;
+    this.pcmContext = undefined;
 
+    if (context && peer.usePcm) {
+      peer.usePcm(context);
+      this.pcmRate = context.sampleRate;
+    } else if (context) void context.close();
+
+    const held = new HeldConversation(microphone, peer, this.sound);
+
+    peer.onPlayback?.((playback) => {
+      playback.setSpeaker(this.devices.speaker);
+      playback.setVolume(this.sound.volume);
+      held.play(playback);
+    });
     held.peer.onVoice((voice) => {
       held.play(this.environment.playVoice(voice, this.devices.speaker));
     });

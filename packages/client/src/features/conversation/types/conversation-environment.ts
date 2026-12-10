@@ -40,6 +40,10 @@ export interface VoicePeer<Stream = MediaStream> {
   >;
   // Sends the microphone up and opens the channel the provider expects; returns the complete offer.
   offer: (microphone: Microphone) => Promise<string>;
+  // Grok voice captures and plays PCM16 on this context, at its sampleRate. Absent for a media-track provider.
+  usePcm?: (context: AudioContext) => void;
+  // Playback that is not a remote media track, such as PCM queued on a data channel.
+  onPlayback?: (listener: (playback: VoicePlayback) => void) => void;
   // Sends another microphone's sound up in place of the one sending now, without a new offer.
   replaceMicrophone: (microphone: Microphone) => Promise<void>;
   // A muted track can still report input in native peer stats. Keep those levels silent until it is unmuted.
@@ -56,8 +60,14 @@ export interface VoicePeer<Stream = MediaStream> {
 
 // What the connection needs from the browser, so a test can stand in for it.
 export interface ConversationEnvironment<Stream = MediaStream> {
-  // Opens this microphone, or the system's for null; fails when it is refused or gone.
-  openMicrophone: (device: string | null) => Promise<Microphone>;
+  /*
+   * Opens this microphone, or the system's for null; fails when it is refused or gone.
+   * sampleRate is the WebRTC guide's capture rate: mono, with echo cancellation, at that rate.
+   */
+  openMicrophone: (
+    device: string | null,
+    sampleRate?: number,
+  ) => Promise<Microphone>;
   createPeer: () => VoicePeer<Stream>;
   playVoice: (stream: Stream, speaker: string | null) => VoicePlayback;
   // Plays a voice's sample from its address on this speaker, or the system's for null.

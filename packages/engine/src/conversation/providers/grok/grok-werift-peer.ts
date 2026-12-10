@@ -1,67 +1,30 @@
-import { randomInt } from 'node:crypto';
-import {
-  MediaStreamTrack,
-  RTCPeerConnection,
-  RtpHeader,
-  RtpPacket,
-  useOPUS,
-} from 'werift';
-import { opusPayload, type GrokPeer } from './grok-peer';
+import { grokVoiceChannel } from '@repo/contracts';
+import { RTCPeerConnection, type RTCDataChannel } from 'werift';
+import { isPcmDelta, pcmAppendMessage } from './grok-pcm';
+import type { GrokPeer } from './grok-peer';
 import { grokConnectReason } from './grok-reasons';
 
-// WebRTC Opus uses a 48 kHz clock, so 20 ms is 960. xAI documents 24 kHz packets. The payload is forwarded as it arrived.
-const opusStep = 960;
-
-// RTP sequence numbers are 16 bits and timestamps are 32. An SSRC stays in the positive 31-bit range.
-const rtpBits = 2 * 2 * 2 * 2;
-
-const sequenceBound = 2 ** rtpBits;
-
-const timestampBound = 2 ** (rtpBits * 2);
-
-const ssrcBound = timestampBound / 2 - 1;
-
-type AudioTransceiver = ReturnType<
-  RTCPeerConnection['getTransceivers']
->[number];
-
-// Answers the App with werift. setLocalDescription gathers host candidates before it resolves, so the answer is complete.
+// Answers the App with werift. Audio is PCM16 JSON on the xai-voice data channel, not a media track.
 class WeriftGrokPeer implements GrokPeer {
   // werift asks stun.l.google.com when iceServers is empty. The App gathers host candidates only, and so does this peer.
   private readonly connection = new RTCPeerConnection({
     iceServers: [],
     iceUseDefaultStunServer: false,
-    // oxlint-disable-next-line react-hooks/rules-of-hooks -- werift's Opus codec helper is named useOPUS and is not a React hook
-    codecs: { audio: [useOPUS()], video: [] },
   });
-  private readonly outbound = new MediaStreamTrack({ kind: 'audio' });
-  private onAudio: ((packet: Buffer) => void) | undefined;
-  private sequence = randomInt(0, sequenceBound);
-  private timestamp = randomInt(0, timestampBound);
-  private readonly ssrc = randomInt(1, ssrcBound);
-  private readonly heard = new Set<string>();
-  private payloadType = 111;
+  private onMessage: ((message: string) => void) | undefined;
+  private channel: RTCDataChannel | undefined;
+  private readonly waiting: string[] = [];
+
+  public constructor() {
+    this.connection.ondatachannel = (event): void => {
+      if (event.channel.label === grokVoiceChannel) this.take(event.channel);
+    };
+  }
 
   public async answer(offer: string): Promise<string> {
     await this.connection.setRemoteDescription({ type: 'offer', sdp: offer });
-    await this.prepare(this.audioTransceiver());
 
     return this.localAnswer();
-  }
-
-  private audioTransceiver(): AudioTransceiver | undefined {
-    return this.connection
-      .getTransceivers()
-      .find((transceiver) => transceiver.kind === 'audio');
-  }
-
-  private async prepare(audio: AudioTransceiver | undefined): Promise<void> {
-    if (!audio) throw new Error(grokConnectReason);
-
-    audio.direction = 'sendrecv';
-    await audio.sender.replaceTrack(this.outbound);
-    this.hear(audio.receiver.track);
-    audio.onTrack.subscribe((track) => this.hear(track));
   }
 
   private async localAnswer(): Promise<string> {
@@ -77,51 +40,59 @@ class WeriftGrokPeer implements GrokPeer {
     return sdp;
   }
 
-  public listen(onAudio: (packet: Buffer) => void): void {
-    this.onAudio = onAudio;
+  public listen(onMessage: (message: string) => void): void {
+    this.onMessage = onMessage;
   }
 
-  public send(packet: Buffer): void {
-    const header = new RtpHeader({
-      payloadType: this.payloadType,
-      sequenceNumber: this.sequence,
-      timestamp: this.timestamp,
-      ssrc: this.ssrc,
-    });
+  public send(message: string): void {
+    if (this.channel?.readyState !== 'open') {
+      this.waiting.push(message);
 
-    this.sequence = (this.sequence + 1) % sequenceBound;
-    this.timestamp = (this.timestamp + opusStep) >>> 0;
-    this.outbound.writeRtp(new RtpPacket(header, packet));
+      return;
+    }
+
+    this.channel.send(message);
   }
 
-  // Drops RTP the sender has not written yet. Packets already on the wire stay played.
+  // Drops PCM queued for the data channel. Bytes already sent stay with the App, which clears its own playback.
   public dropUnplayed(): void {
-    this.outbound.notifySourceChanged({
-      sequenceNumber: this.sequence,
-      timestamp: this.timestamp,
-    });
+    for (let index = this.waiting.length - 1; index >= 0; index -= 1) {
+      const message = this.waiting[index];
+
+      if (message !== undefined && isPcmDelta(message))
+        this.waiting.splice(index, 1);
+    }
   }
 
   public close(): void {
-    this.outbound.stop();
-    // Hangup does not wait on the transport. A rejection means it is already gone.
+    this.channel?.close();
     void this.connection.close().catch(() => {});
   }
 
-  private hear(track: MediaStreamTrack): void {
-    if (this.heard.has(track.uuid)) return;
+  private take(channel: RTCDataChannel): void {
+    this.channel = channel;
+    channel.onmessage = (event): void => {
+      const text =
+        typeof event.data === 'string'
+          ? event.data
+          : event.data.toString('utf8');
 
-    this.heard.add(track.uuid);
-    track.onReceiveRtp.subscribe((packet, _extensions, info) => {
-      const payload = opusPayload(packet.payload, info?.type);
+      const append = pcmAppendMessage(text);
 
-      if (!payload) return;
+      if (append) this.onMessage?.(append);
+    };
 
-      if (packet.header.payloadType)
-        this.payloadType = packet.header.payloadType;
+    channel.onopen = (): void => this.flush();
 
-      this.onAudio?.(Buffer.from(payload));
-    });
+    if (channel.readyState === 'open') this.flush();
+  }
+
+  private flush(): void {
+    const channel = this.channel;
+
+    if (channel?.readyState !== 'open') return;
+
+    for (const message of this.waiting.splice(0)) channel.send(message);
   }
 }
 

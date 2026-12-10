@@ -20,6 +20,7 @@ export type ProviderCallInput = {
   provider: ConversationProvider;
   offer: string;
   briefing: string;
+  sampleRate?: number;
   setup?: ConversationSetup;
   lastWords: LastWords;
 };
@@ -105,11 +106,13 @@ const asError = (error: Error | string): Error =>
 const requestOf = ({
   offer,
   briefing,
+  sampleRate,
   setup,
 }: ProviderCallInput): ConversationStartRequest => ({
   ...setup,
   offer,
   briefing,
+  ...(sampleRate !== undefined && { sampleRate }),
 });
 
 // Starts the provider's call, passes its events on, and ends it when the machine leaves `running`.

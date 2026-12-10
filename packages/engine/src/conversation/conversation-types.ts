@@ -65,6 +65,8 @@ export type ConversationEvent =
       conversationId: string;
       sessionId: string;
       offer: string;
+      // The App's AudioContext rate when it captures and plays PCM.
+      sampleRate?: number;
       // The provider the person chose; the Server's default when left out or no longer on the Server.
       provider?: string;
       // The voice the call speaks with and what it is told; the provider's own when left out.
@@ -130,6 +132,7 @@ export interface RunningCall {
   conversationId: string;
   sessionId: string;
   offer: string;
+  sampleRate?: number;
   // The provider the person chose when the call started; the default when left out.
   provider?: string;
   setup?: ConversationSetup;

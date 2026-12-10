@@ -9,6 +9,8 @@ export * from './devices';
 
 export * from './diagnostics';
 
+export * from './pcm';
+
 // How far a running Conversation has come: the Conversation provider has the App's offer and answered, then reports the Conversation joined.
 export const ConversationPhase = z.enum(['connecting', 'connected']);
 
@@ -144,6 +146,13 @@ export const ConversationStartInput = z.strictObject({
     .describe(
       'A Conversation whose media failed, still owned by the App making this offer.',
     ),
+  // The browser AudioContext rate, sent when the provider is Grok voice. Capture and playback use this same rate.
+  sampleRate: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe("The App's audio sample rate, in Hz."),
 });
 
 export type ConversationStartInput = z.infer<typeof ConversationStartInput>;

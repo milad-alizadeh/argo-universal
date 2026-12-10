@@ -1,7 +1,9 @@
-import type {
-  ConversationAvailability,
-  VoiceLanguage,
-  VoiceOption,
+import {
+  PcmSampleRate,
+  type ConversationAvailability,
+  type PcmSampleRate as PcmRate,
+  type VoiceLanguage,
+  type VoiceOption,
 } from '@repo/contracts';
 import type { ProviderVoices } from '../../conversation-settings';
 import type {
@@ -13,7 +15,11 @@ import { GrokCall, type GrokCallOptions, type GrokSchedule } from './grok-call';
 import { credentialOf, type GrokSignIn } from './grok-credential';
 import { grokInstructions } from './grok-instructions';
 import type { GrokPeer } from './grok-peer';
-import { grokConnectReason, grokUnavailableReason } from './grok-reasons';
+import {
+  grokConnectReason,
+  grokRateReason,
+  grokUnavailableReason,
+} from './grok-reasons';
 import { sessionUpdateOf, type GrokSessionUpdate } from './grok-session';
 import { readGrokSignIn, grokSignInFile } from './grok-sign-in';
 import {
@@ -52,9 +58,18 @@ export type GrokProviderOptions = {
 
 const failureOf = (caught: Error): Error =>
   caught.message === grokUnavailableReason ||
-  caught.message === grokConnectReason
+  caught.message === grokConnectReason ||
+  caught.message === grokRateReason
     ? caught
     : new Error(grokConnectReason);
+
+const rateOf = (sampleRate: number | undefined): PcmRate => {
+  const parsed = PcmSampleRate.safeParse(sampleRate);
+
+  if (!parsed.success) throw new Error(grokRateReason);
+
+  return parsed.data;
+};
 
 type OpenedSocket = {
   call: GrokCall;
@@ -168,6 +183,7 @@ export class GrokProvider implements ConversationProvider {
       instructions: grokInstructions(request),
       voice: grokVoiceOf(stored?.voice, catalog),
       language: stored?.language ?? 'auto',
+      sampleRate: rateOf(request.sampleRate),
     });
   }
 
