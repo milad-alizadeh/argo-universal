@@ -5,6 +5,8 @@ import SwiftUI
 /// halo (z4), and — light theme — the white epicentre wash over the band's
 /// halo.
 struct VoiceGlowLayers: View {
+    static let visibilityEpsilon: Double = 0.002
+
     let frame: VoiceGlowFrame
     let config: VoiceGlowConfig
     let size: CGSize
@@ -26,7 +28,7 @@ struct VoiceGlowLayers: View {
         ZStack {
             // The stroke sits between the inner light and the bloom, so the soft
             // layers are two images with the full-size stroke between them.
-            if innerOpacity > 0.002 {
+            if innerOpacity > Self.visibilityEpsilon {
                 soft(scale) { box in
                     layer(
                         kind: 1, box: box, raster: scale,
@@ -38,7 +40,7 @@ struct VoiceGlowLayers: View {
                     )
                 }
             }
-            if strokeOpacity > 0.002 {
+            if strokeOpacity > Self.visibilityEpsilon {
                 layer(
                     kind: 0, box: size, raster: 1,
                     lobes: lobes(alpha: 1, sw: g.glowWidth * g.strokeScale, sh: g.glowHeight * g.strokeScale, y: 2, box: size, raster: 1),
@@ -50,7 +52,7 @@ struct VoiceGlowLayers: View {
             }
             soft(scale) { box in
                 ZStack {
-                    if bloomOpacity > 0.002 {
+                    if bloomOpacity > Self.visibilityEpsilon {
                         // CSS blurs the bloom's gradients first and masks after.
                         // The floor is in screen points; the small image then takes its share.
                         layer(

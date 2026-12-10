@@ -31,7 +31,10 @@ const loadingStatus: ConversationStatus = {
 };
 
 // When a replacement Engine reconnects after `engine-stopped`, clear any stale `engine-stopped` ending cached from the old Engine so recovery can proceed as soon as the new Engine answers.
-function useClearEngineStoppedOnReconnect(queryKey: readonly unknown[]): void {
+function useClearEngineStoppedOnReconnect(
+  updatesKey: readonly unknown[],
+  statusKey: readonly unknown[],
+): void {
   const cache = useQueryClient();
   const connectionState = useConnectionState();
   const previousState = useRef(connectionState);
@@ -44,12 +47,18 @@ function useClearEngineStoppedOnReconnect(queryKey: readonly unknown[]): void {
 
     if (!reconnected) return;
 
-    cache.setQueryData<ConversationUpdate | undefined>(queryKey, (current) =>
+    cache.setQueryData<ConversationUpdate | undefined>(updatesKey, (current) =>
       current?.ended?.reason === 'engine-stopped'
         ? { ...current, ended: null }
         : current,
     );
-  }, [cache, connectionState, queryKey]);
+
+    cache.setQueryData<ConversationStatus | undefined>(statusKey, (current) =>
+      current?.ended?.reason === 'engine-stopped'
+        ? { ...current, ended: null }
+        : current,
+    );
+  }, [cache, connectionState, statusKey, updatesKey]);
 }
 
 // Follow live data independently so a status query cannot delay or overwrite a stream update.
@@ -85,7 +94,10 @@ function useConversationUpdate(): ConversationUpdate | undefined {
   );
 
   useResubscribeOnReconnect(subscription);
-  useClearEngineStoppedOnReconnect(options.queryKey);
+  useClearEngineStoppedOnReconnect(
+    options.queryKey,
+    trpc.conversation.status.queryKey(),
+  );
 
   return useQuery<ConversationUpdate>({
     queryKey: options.queryKey,

@@ -743,3 +743,22 @@ export const conversationMachine = conversationSetup.createMachine({
 });
 
 export type ConversationActorRef = ActorRefFrom<typeof conversationMachine>;
+
+export function watchConversationActivity(
+  conversation: ConversationActorRef,
+  onChange: (active: boolean) => void,
+): () => void {
+  let active = conversation.getSnapshot().context.call !== null;
+
+  onChange(active);
+
+  const subscription = conversation.subscribe((snapshot) => {
+    const next = snapshot.context.call !== null;
+
+    if (next === active) return;
+    active = next;
+    onChange(next);
+  });
+
+  return (): void => subscription.unsubscribe();
+}

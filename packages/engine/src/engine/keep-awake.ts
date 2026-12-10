@@ -2,6 +2,7 @@ import { fromCallback, type EventObject } from 'xstate';
 import {
   conversationMachine,
   conversationSystemId,
+  watchConversationActivity,
   type ConversationActorRef,
 } from '../conversation/conversation.machine';
 import { findMachineActor } from '../lib/machine-actor';
@@ -69,20 +70,13 @@ class IdleSleepAssertion {
   }
 
   private watchConversation(conversation: ConversationActorRef): () => void {
-    const update = (active: boolean): void => {
-      if (this.conversationActive === active) return;
+    const unwatch = watchConversationActivity(conversation, (active) => {
       this.conversationActive = active;
       this.sync();
-    };
-
-    update(conversation.getSnapshot().context.call !== null);
-
-    const subscription = conversation.subscribe((snapshot) =>
-      update(snapshot.context.call !== null),
-    );
+    });
 
     return (): void => {
-      subscription.unsubscribe();
+      unwatch();
       this.conversationActive = false;
     };
   }

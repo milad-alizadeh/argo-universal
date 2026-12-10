@@ -77,13 +77,16 @@ describe('supervisor', (): void => {
   const writeOtherServerJson = (): void =>
     writeFileSync(serverJsonPath(), JSON.stringify(otherServerAddress));
 
-  const startSupervisor = (options?: { watch: boolean }): typeof supervisor => {
+  const startSupervisor = (options?: {
+    watch?: boolean;
+    now?: () => number;
+  }): typeof supervisor => {
     startSupervisorActor(
       supervisorMachine.provide({
         actors: { engine: createMockEngine({ exitsWhenAsked: true }) },
       }),
       {
-        now: (): number => Date.now(),
+        now: options?.now ?? ((): number => Date.now()),
         home,
         version: '1.2.3',
         startedAt: supervisorStartedAt,
@@ -174,22 +177,10 @@ describe('supervisor', (): void => {
     expect(engines).toHaveLength(1);
   });
 
-  it('does not SIGTERM a healthy Engine on a macOS sleep/wake wall-clock jump, then still stops a real hang', (): void => {
+  it('does not SIGTERM a healthy Engine on a macOS sleep/wake wall-clock jump', (): void => {
     let wallClock = 1_000_000;
 
-    startSupervisorActor(
-      supervisorMachine.provide({
-        actors: { engine: createMockEngine({ exitsWhenAsked: true }) },
-      }),
-      {
-        now: (): number => wallClock,
-        home,
-        version: '1.2.3',
-        startedAt: supervisorStartedAt,
-        watch: false,
-      },
-    );
-
+    startSupervisor({ now: (): number => wallClock });
     latestEngine().send({ type: readyEngineEvent, port: 7337 });
     // Simulate a 5-minute macOS lid-close sleep: wall clock jumps far past heartbeatTimeoutMs + sleepJumpMarginMs.
     wallClock += heartbeatTimeoutMs + sleepJumpMarginMs + 300_000;
@@ -198,8 +189,16 @@ describe('supervisor', (): void => {
     expect(latestEngine().askedToStop).toBe(false);
     expect(supervisor.getSnapshot().value).toBe('running');
     expect(engines).toHaveLength(1);
+  });
 
-    // If the Engine genuinely hangs after wake (wall clock matches elapsed timeout), it is still stopped.
+  it('still stops an Engine that genuinely hangs after surviving a wake jump', (): void => {
+    let wallClock = 1_000_000;
+
+    startSupervisor({ now: (): number => wallClock });
+    latestEngine().send({ type: readyEngineEvent, port: 7337 });
+    wallClock += heartbeatTimeoutMs + sleepJumpMarginMs + 300_000;
+    vi.advanceTimersByTime(heartbeatTimeoutMs);
+
     wallClock += heartbeatTimeoutMs;
     vi.advanceTimersByTime(heartbeatTimeoutMs);
 

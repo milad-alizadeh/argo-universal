@@ -52,7 +52,38 @@ it('retries pending events when the Connection returns before the old send rejec
   expect(send.mock.calls[0]).toEqual(send.mock.calls[1]);
 });
 
-it('coalesces diagnostic bursts for 2 seconds and drops consecutive duplicate network-path events', async () => {
+it('coalesces diagnostic bursts for 2 seconds before sending', async () => {
+  vi.useFakeTimers();
+
+  const send = vi
+    .fn<(input: ConversationDiagnostics) => Promise<void>>()
+    .mockImplementation(async () => {});
+
+  const outbox = new ConversationDiagnosticOutbox(() => true, send);
+
+  const ice = { kind: 'ice', state: 'connected' } as const;
+  const peer = { kind: 'peer', state: 'connected' } as const;
+
+  outbox.record('call', ice, 100);
+  outbox.record('call', peer, 200);
+
+  await vi.advanceTimersByTimeAsync(1_999);
+  expect(send).not.toHaveBeenCalled();
+
+  await vi.advanceTimersByTimeAsync(1);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0]).toEqual([
+    {
+      conversationId: 'call',
+      events: [
+        { at: 100, event: ice },
+        { at: 200, event: peer },
+      ],
+    },
+  ]);
+});
+
+it('drops consecutive duplicate network-path events', async () => {
   vi.useFakeTimers();
 
   const send = vi
@@ -73,10 +104,7 @@ it('coalesces diagnostic bursts for 2 seconds and drops consecutive duplicate ne
   outbox.record('call', cellular, 300);
   outbox.record('call', wifi, 400);
 
-  await vi.advanceTimersByTimeAsync(1_999);
-  expect(send).not.toHaveBeenCalled();
-
-  await vi.advanceTimersByTimeAsync(1);
+  await vi.runAllTimersAsync();
   expect(send).toHaveBeenCalledTimes(1);
   expect(send.mock.calls[0]).toEqual([
     {

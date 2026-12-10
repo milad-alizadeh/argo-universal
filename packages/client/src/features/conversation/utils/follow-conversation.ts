@@ -5,13 +5,15 @@ import type {
   ConversationMutes,
 } from '../types/conversation-connection';
 
-type ReopenOutcome = 'started' | 'aborted' | 'failed' | boolean | void;
+export type ReopenOutcome = 'started' | 'aborted' | 'failed';
+
+type ReopenResult = ReopenOutcome | boolean | void;
 
 type Reopen = (
   sessionId: string,
   mutes: ConversationMutes,
   replaceConversationId?: string,
-) => Promise<ReopenOutcome> | ReopenOutcome;
+) => Promise<ReopenResult> | ReopenResult;
 
 const reopenRetryBaseMs = 500;
 
@@ -200,7 +202,7 @@ class ConversationFollower {
     ).then((outcome) => this.finishReopen(pending, outcome));
   }
 
-  private finishReopen(pending: Recovery, outcome: ReopenOutcome): void {
+  private finishReopen(pending: Recovery, outcome: ReopenResult): void {
     pending.starting = false;
 
     if (this.pending !== pending) return;
@@ -222,7 +224,11 @@ class ConversationFollower {
 
   // Transient reopen failure (e.g. replacement Engine still booting after SIGTERM): retry with bounded backoff.
   private scheduleRetry(pending: Recovery): void {
-    if (pending.failures >= maxReopenFailures) return;
+    if (pending.failures >= maxReopenFailures) {
+      this.clearPending();
+
+      return;
+    }
 
     const delay = Math.min(
       reopenRetryBaseMs * 2 ** pending.failures,

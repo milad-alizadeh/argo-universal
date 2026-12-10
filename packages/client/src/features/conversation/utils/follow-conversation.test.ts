@@ -26,6 +26,8 @@ const serverRestart = 'server-restart';
 
 const providerClosed = 'provider-closed' as const;
 
+const engineStopped = 'engine-stopped' as const;
+
 const endedCueMs = 1_100;
 
 async function connectedCall(): Promise<
@@ -151,7 +153,7 @@ describe('recovering this App’s Conversation', () => {
     const ended = {
       conversationId: call.conversationId,
       sessionId: call.sessionId,
-      reason: 'engine-stopped' as const,
+      reason: engineStopped,
     };
 
     hear(statusOf(null, { ended }), reopen);
@@ -471,7 +473,7 @@ describe('recovering when a replacement Engine is still booting', () => {
       const ended = {
         conversationId: call.conversationId,
         sessionId: call.sessionId,
-        reason: 'engine-stopped' as const,
+        reason: engineStopped,
       };
 
       hear(statusOf(null, { ended }), reopen);
@@ -482,6 +484,35 @@ describe('recovering when a replacement Engine is still booting', () => {
 
       await vi.advanceTimersByTimeAsync(500);
       expect(reopen).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops recovering after exhausting transient reopen retries', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const { follower } = await connectedCall();
+      const call = callIn('s1');
+
+      const reopen = vi
+        .fn<() => Promise<'started' | 'aborted' | 'failed'>>()
+        .mockResolvedValue('failed');
+
+      const ended = {
+        conversationId: call.conversationId,
+        sessionId: call.sessionId,
+        reason: engineStopped,
+      };
+
+      follower.hear(statusOf(null, { ended }), reopen);
+      follower.hear(statusOf(null), reopen, { online: false });
+      follower.hear(statusOf(null), reopen);
+      await vi.runAllTimersAsync();
+
+      expect(reopen).toHaveBeenCalledTimes(6);
+      expect(follower.recovering()).toBe(false);
     } finally {
       vi.useRealTimers();
     }

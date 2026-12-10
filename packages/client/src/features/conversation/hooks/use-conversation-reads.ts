@@ -20,6 +20,7 @@ import type {
   ConversationMutes,
 } from '../types/conversation-connection';
 import { armPcmIfNeeded } from '../utils/arm-pcm';
+import type { ReopenOutcome } from '../utils/follow-conversation';
 
 // A Session's title as the Sessions list reads it; none until it loads, or without a Session.
 export function useSessionTitle(
@@ -58,7 +59,7 @@ async function placeCall(
   placement: ConversationPlacement,
   connection: ConversationConnection | null,
   placing: Placing,
-): Promise<'started' | 'aborted' | 'failed'> {
+): Promise<ReopenOutcome> {
   const { mutes } = placing;
 
   const started =
@@ -139,7 +140,7 @@ export function useStartCall(
   sessionId: string,
   mutes?: ConversationMutes,
   replaceConversationId?: string,
-) => Promise<'started' | 'aborted' | 'failed'> {
+) => Promise<ReopenOutcome> {
   const { id: serverId } = useServerScope();
   const placing = usePlacing(serverId, resumeFeed);
   const trpc = useTRPC();

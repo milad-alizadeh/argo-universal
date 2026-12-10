@@ -110,7 +110,7 @@ public struct VoiceGlow<Content: View>: View {
                                     }
                                 }
                             }()
-                            if frame.presence > 0.002 {
+                            if frame.presence > VoiceGlowLayers.visibilityEpsilon {
                                 VoiceGlowLayers(frame: frame, config: config, size: geo.size)
                             }
                         }
