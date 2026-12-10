@@ -50,6 +50,7 @@ class ArgoConversationLevelsModule : Module() {
 
   // One Conversation's levels at a time.
   private var reading: Reading? = null
+  private var audioSessionConfigured = false
 
   // Run the callback on the UI runtime without Worklet.schedule's asynchronous argument lifetime issue.
   private val main = Handler(Looper.getMainLooper())
@@ -180,32 +181,49 @@ class ArgoConversationLevelsModule : Module() {
   private fun configureAudioSession() {
     val audioManager = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
     audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+    audioSessionConfigured = true
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      val devices = audioManager.availableCommunicationDevices
-      val externalConnected = devices.any {
-        it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-          it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-          it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-          it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-          it.type == AudioDeviceInfo.TYPE_USB_HEADSET
-      }
-      if (LevelCore.shouldRouteToSpeaker(externalConnected)) {
-        val speaker = devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-        if (speaker != null) audioManager.setCommunicationDevice(speaker)
-      } else {
-        audioManager.clearCommunicationDevice()
-      }
+      configureCommunicationDevice(audioManager)
     } else {
-      @Suppress("DEPRECATION")
-      val externalConnected =
-        audioManager.isWiredHeadsetOn || audioManager.isBluetoothScoOn || audioManager.isBluetoothA2dpOn
-      @Suppress("DEPRECATION")
-      audioManager.isSpeakerphoneOn = LevelCore.shouldRouteToSpeaker(externalConnected)
+      configureLegacySpeakerphone(audioManager)
     }
   }
 
+  private fun configureCommunicationDevice(audioManager: AudioManager) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val devices = audioManager.availableCommunicationDevices
+    val types = devices.mapTo(mutableSetOf()) { it.type }
+    if (LevelCore.shouldRouteToSpeaker(types)) {
+      devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        ?.let { audioManager.setCommunicationDevice(it) }
+    } else {
+      audioManager.clearCommunicationDevice()
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  private fun configureLegacySpeakerphone(audioManager: AudioManager) {
+    val externalConnected =
+      audioManager.isWiredHeadsetOn || audioManager.isBluetoothScoOn || audioManager.isBluetoothA2dpOn
+    audioManager.isSpeakerphoneOn = !externalConnected
+  }
+
+  private fun releaseAudioSession() {
+    if (!audioSessionConfigured) return
+    audioSessionConfigured = false
+    val audioManager = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      audioManager.clearCommunicationDevice()
+    } else {
+      @Suppress("DEPRECATION")
+      audioManager.isSpeakerphoneOn = false
+    }
+    audioManager.mode = AudioManager.MODE_NORMAL
+  }
+
   private fun stopReading() {
+    releaseAudioSession()
     reading?.stop?.invoke()
     reading = null
   }

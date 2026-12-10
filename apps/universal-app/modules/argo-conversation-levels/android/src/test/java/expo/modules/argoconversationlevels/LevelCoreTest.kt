@@ -73,8 +73,10 @@ class LevelCoreTest {
 
   @Test
   fun routesToSpeakerOnlyWithoutExternalHeadset() {
-    assertEquals(true, LevelCore.shouldRouteToSpeaker(false))
-    assertEquals(false, LevelCore.shouldRouteToSpeaker(true))
+    assertEquals(true, LevelCore.shouldRouteToSpeaker(setOf(1, 2)))
+    assertEquals(false, LevelCore.shouldRouteToSpeaker(setOf(2, 3)))
+    assertEquals(false, LevelCore.shouldRouteToSpeaker(setOf(2, 7)))
+    assertEquals(false, LevelCore.shouldRouteToSpeaker(setOf(2, 26)))
   }
 
   @Test

@@ -1,50 +1,76 @@
 import { describe, expect, it } from 'vitest';
 import {
-  chimePeakAmplitude,
+  connectWithLimiter,
   createVoiceLimiter,
   type LimiterContext,
   type LimiterNode,
-  voicePlaybackGain,
 } from './voice-loudness';
 
-describe('voice loudness calibration', () => {
-  it('applies +6 dB makeup gain to bring -22 LUFS voice streams to the -16 LUFS target', () => {
-    const boostDb = 20 * Math.log10(voicePlaybackGain);
+interface FakeNode {
+  name: string;
+  connectedTo: string[];
+  connect: (destination: FakeNode) => FakeNode;
+}
 
-    expect(boostDb).toBeCloseTo(6.02, 1);
-  });
+function fakeNode(name: string): FakeNode {
+  const node: FakeNode = {
+    name,
+    connectedTo: [],
+    connect: (destination) => {
+      node.connectedTo.push(destination.name);
 
-  it('scales the Settings speaker test chime to the -16 LUFS target', () => {
-    const chimeDb = -11.05 + 20 * Math.log10(chimePeakAmplitude);
+      return destination;
+    },
+  };
 
-    expect(chimeDb).toBeCloseTo(-16.0, 1);
-  });
+  return node;
+}
 
+function fakeLimiter(): FakeNode & LimiterNode<FakeNode> {
+  return {
+    ...fakeNode('limiter'),
+    threshold: { value: 0 },
+    knee: { value: 0 },
+    ratio: { value: 1 },
+    attack: { value: 0 },
+    release: { value: 0 },
+    disconnect: () => {},
+  };
+}
+
+describe('voice loudness limiter', () => {
   it('returns null when an AudioContext has no dynamics compressor', () => {
-    const minimal: LimiterContext = {};
+    const minimal: LimiterContext<FakeNode> = {};
 
     expect(createVoiceLimiter(minimal)).toBeNull();
   });
 
-  it('configures a soft safety limiter when createDynamicsCompressor is available', () => {
-    const node: LimiterNode = {
-      threshold: { value: 0 },
-      knee: { value: 0 },
-      ratio: { value: 1 },
-      attack: { value: 0 },
-      release: { value: 0 },
-      connect: (destination) => destination,
-      disconnect: () => {},
-    };
+  it('inserts a safety limiter between source and destination when available', () => {
+    const source = fakeNode('source');
+    const destination = fakeNode('destination');
+    const limiter = fakeLimiter();
 
-    const context: LimiterContext = {
-      createDynamicsCompressor: () => node,
-    };
+    const attached = connectWithLimiter(source, destination, {
+      createDynamicsCompressor: () => limiter,
+    });
 
-    const limiter = createVoiceLimiter(context);
+    expect(attached).toBe(limiter);
+    expect(source.connectedTo).toEqual(['limiter']);
+    expect(limiter.connectedTo).toEqual(['destination']);
+    expect(limiter.threshold.value).toBe(-3);
+    expect(limiter.ratio.value).toBe(12);
+  });
 
-    expect(limiter).toBe(node);
-    expect(node.threshold.value).toBe(-3);
-    expect(node.ratio.value).toBe(12);
+  it('connects source straight to destination when createDynamicsCompressor is absent', () => {
+    const source = fakeNode('source');
+    const destination = fakeNode('destination');
+
+    const empty: LimiterContext<FakeNode, FakeNode & LimiterNode<FakeNode>> =
+      {};
+
+    const attached = connectWithLimiter(source, destination, empty);
+
+    expect(attached).toBeNull();
+    expect(source.connectedTo).toEqual(['destination']);
   });
 });

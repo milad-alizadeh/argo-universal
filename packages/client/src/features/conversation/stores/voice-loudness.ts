@@ -21,27 +21,35 @@ const limiterAttackSeconds = 0.002;
 
 const limiterReleaseSeconds = 0.05;
 
-export interface LimiterNode {
+export interface LimiterNode<Destination = AudioNode> {
   threshold: { value: number };
   knee: { value: number };
   ratio: { value: number };
   attack: { value: number };
   release: { value: number };
-  connect: (destination: AudioNode) => AudioNode;
+  connect: (destination: Destination) => void;
   disconnect: () => void;
 }
 
-export interface LimiterContext {
-  createDynamicsCompressor?: () => LimiterNode;
+export interface LimiterContext<
+  Destination = AudioNode,
+  Limiter extends LimiterNode<Destination> = LimiterNode<Destination>,
+> {
+  createDynamicsCompressor?: () => Limiter;
+}
+
+export interface ConnectableSource<Target> {
+  connect: (destination: Target) => void;
 }
 
 /*
  * Gentle safety limiter after makeup gain so +6 dB voice boost never clips loud peaks in Web Audio.
  * Returns null in minimal environments whose AudioContext omits `createDynamicsCompressor`.
  */
-export function createVoiceLimiter(
-  context: LimiterContext,
-): LimiterNode | null {
+export function createVoiceLimiter<
+  Destination = AudioNode,
+  Limiter extends LimiterNode<Destination> = LimiterNode<Destination>,
+>(context: LimiterContext<Destination, Limiter>): Limiter | null {
   if (typeof context.createDynamicsCompressor !== 'function') return null;
 
   const limiter = context.createDynamicsCompressor();
@@ -55,14 +63,20 @@ export function createVoiceLimiter(
   return limiter;
 }
 
-export function connectWithLimiter(
-  source: AudioNode,
-  destination: AudioNode,
-  context: LimiterContext,
-): LimiterNode | null {
+export function connectWithLimiter<
+  Destination = AudioNode,
+  Limiter extends LimiterNode<NoInfer<Destination>> = LimiterNode<
+    NoInfer<Destination>
+  >,
+>(
+  source: ConnectableSource<NoInfer<Destination>> &
+    ConnectableSource<NoInfer<Limiter>>,
+  destination: Destination,
+  context: LimiterContext<NoInfer<Destination>, Limiter>,
+): Limiter | null {
   const limiter = createVoiceLimiter(context);
 
-  if (limiter && limiter instanceof AudioNode) {
+  if (limiter) {
     source.connect(limiter);
     limiter.connect(destination);
 

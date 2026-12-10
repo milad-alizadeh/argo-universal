@@ -24,6 +24,7 @@ public final class ArgoConversationLevelsModule: Module {
   // The peer connection being read and its poll: one Conversation's levels at a time.
   private var reading: (peer: Int, stop: () -> Void)?
   private var diagnosticEvents: ConversationDiagnosticEvents?
+  private var routeObserver: NSObjectProtocol?
 
   // The voice's volume is what the person chose for the voice, which libwebrtc folds into the voice's level.
   private let latest = OSAllocatedUnfairLock(
@@ -55,9 +56,9 @@ public final class ArgoConversationLevelsModule: Module {
       _ = try? AVAudioSession.sharedInstance().setAllowHapticsAndSystemSoundsDuringRecording(true)
     }
 
-    // Configures WebRTC and AVAudioSession for loudspeaker playback (when no headphones are connected) and call-time haptics.
+    // Configures WebRTC and AVAudioSession for loudspeaker playback (when no headphones are connected) and haptics.
     Function("configureConversationAudioSession") {
-      Self.configureAudioSession()
+      self.configureAudioSession()
     }
 
     Function("benchmarkMode") { benchmarkMode }
@@ -201,14 +202,26 @@ public final class ArgoConversationLevelsModule: Module {
     reading = (peer, poll.stop)
   }
 
-  private static func configureAudioSession() {
+  private static var conversationCategoryOptions: AVAudioSession.CategoryOptions {
     #if compiler(>=6.2)
-      let options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP]
+      return [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP]
     #else
-      let options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
+      return [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
     #endif
+  }
 
-    // Keep WebRTC's own session template on .videoChat + .defaultToSpeaker so it never resets back to .voiceChat (earpiece).
+  private func configureAudioSession() {
+    let options = Self.conversationCategoryOptions
+    Self.configureWebRtcSession(options: options)
+    let session = AVAudioSession.sharedInstance()
+    _ = try? session.setCategory(.playAndRecord, mode: .videoChat, options: options)
+    _ = try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+    Self.applySpeakerOverride(session: session)
+    observeRouteChanges()
+  }
+
+  // Keep WebRTC's own template on .videoChat + .defaultToSpeaker so it never resets back to .voiceChat (earpiece).
+  private static func configureWebRtcSession(options: AVAudioSession.CategoryOptions) {
     let rtcConfig = RTCAudioSessionConfiguration.webRTC()
     rtcConfig.category = AVAudioSession.Category.playAndRecord.rawValue
     rtcConfig.mode = AVAudioSession.Mode.videoChat.rawValue
@@ -219,11 +232,9 @@ public final class ArgoConversationLevelsModule: Module {
     rtcSession.lockForConfiguration()
     defer { rtcSession.unlockForConfiguration() }
     _ = try? rtcSession.setConfiguration(rtcConfig)
+  }
 
-    let session = AVAudioSession.sharedInstance()
-    _ = try? session.setCategory(.playAndRecord, mode: .videoChat, options: options)
-    _ = try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
-
+  private static func applySpeakerOverride(session: AVAudioSession) {
     let outputPorts = session.currentRoute.outputs.map { $0.portType.rawValue }
     if LevelCore.shouldOverrideToSpeaker(outputPortTypes: outputPorts) {
       _ = try? session.overrideOutputAudioPort(.speaker)
@@ -232,7 +243,22 @@ public final class ArgoConversationLevelsModule: Module {
     }
   }
 
+  private func observeRouteChanges() {
+    guard routeObserver == nil else { return }
+    routeObserver = NotificationCenter.default.addObserver(
+      forName: AVAudioSession.routeChangeNotification,
+      object: AVAudioSession.sharedInstance(),
+      queue: nil
+    ) { _ in
+      Self.applySpeakerOverride(session: AVAudioSession.sharedInstance())
+    }
+  }
+
   private func stopReading() {
+    if let observer = routeObserver {
+      NotificationCenter.default.removeObserver(observer)
+      routeObserver = nil
+    }
     reading?.stop()
     reading = nil
   }
