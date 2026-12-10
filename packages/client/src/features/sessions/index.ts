@@ -236,6 +236,7 @@ export { SessionCallout } from './components/session-callout/session-callout';
 export {
   StoppedTurnCallout,
   type StoppedTurnCalloutProps,
+  type StoppedTurnTone,
 } from './components/stopped-turn-callout/stopped-turn-callout';
 
 export { TerminalSignIn } from './components/terminal-sign-in/terminal-sign-in';

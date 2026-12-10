@@ -29,3 +29,19 @@ const retries = (width: number): Story => ({
 export const RetriesOnPhone = retries(layoutWidths.phone);
 
 export const RetriesWide = retries(layoutWidths.wide);
+
+export const RetriesStoppedTurn: Story = {
+  args: {
+    title: 'Turn stopped',
+    tone: 'neutral',
+    reason: 'You stopped after 1m 20s',
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await settleLayout(layoutWidths.wide);
+    await expect(canvas.getByRole('status')).toBeVisible();
+    await expect(canvas.getByText('Turn stopped')).toBeVisible();
+    await expect(canvas.getByText('You stopped after 1m 20s')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+    await expect(args.onRetry).toHaveBeenCalledOnce();
+  },
+};
