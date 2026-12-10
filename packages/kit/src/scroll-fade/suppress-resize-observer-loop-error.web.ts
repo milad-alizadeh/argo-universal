@@ -5,17 +5,21 @@
  */
 const resizeObserverLoop = 'ResizeObserver loop';
 
+function suppressResizeObserverLoopError(event: Event): void {
+  if ('error' in event && event.error != null) return;
+
+  if (
+    !('message' in event) ||
+    typeof event.message !== 'string' ||
+    !event.message.includes(resizeObserverLoop)
+  ) {
+    return;
+  }
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+
 if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
-  window.addEventListener(
-    'error',
-    (event) => {
-      if (event.error != null) return;
-
-      if (!event.message.includes(resizeObserverLoop)) return;
-
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    },
-    true,
-  );
+  window.addEventListener('error', suppressResizeObserverLoopError, true);
 }
