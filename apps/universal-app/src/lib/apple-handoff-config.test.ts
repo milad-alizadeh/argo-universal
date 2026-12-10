@@ -53,7 +53,10 @@ describe('the iOS app variants', () => {
 
     expect(configured()).toMatchObject({
       scheme: 'argo',
-      ios: { bundleIdentifier: 'app.argo.dev' },
+      ios: {
+        bundleIdentifier: 'app.argo.dev',
+        infoPlist: { CFBundleDisplayName: 'Argo Dev' },
+      },
       android: { package: 'app.argo.dev' },
     });
     expect(
@@ -94,7 +97,7 @@ describe('the iOS app variants', () => {
               'group.app.argo.production',
             ],
           },
-          infoPlist: { CFBundleDisplayName: 'Argo Release' },
+          infoPlist: { CFBundleDisplayName: 'Argo' },
         },
       });
     },

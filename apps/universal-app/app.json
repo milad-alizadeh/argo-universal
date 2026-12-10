@@ -12,6 +12,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.argo.dev",
       "infoPlist": {
+        "CFBundleDisplayName": "Argo Dev",
         "NSSupportsLiveActivities": true,
         "NSUserActivityTypes": ["app.argo.place"],
         "UIBackgroundModes": ["audio"],

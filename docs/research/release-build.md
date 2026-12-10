@@ -16,7 +16,7 @@ Short answer: the old "Argo Release" App crashed because it was built before #26
 
 ## The Release variant
 
-`APP_VARIANT=release` at `expo prebuild` (`apps/universal-app/app.config.ts`) sets the bundle id `dev.argo.app.release`, the name "Argo Release" and the link scheme `argo-release`. Build commands are in `docs/agents/profiling.md`. Both Apps still claim `exp+argo`, the link Expo opens a development build with.
+`APP_VARIANT=release` at `expo prebuild` (`apps/universal-app/app.config.ts`) sets the bundle id `dev.argo.app.release`, the name "Argo Release" and the link scheme `argo-release`. Build commands are in `docs/agents/profiling.md`. Since #3182 and this rename, that variant is the production App: bundle id `app.argo.production`, named "Argo", same `argo-release` scheme. Both Apps still claim `exp+argo`, the link Expo opens a development build with.
 
 ## Phone numbers
 

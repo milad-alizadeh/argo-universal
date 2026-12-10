@@ -21,7 +21,7 @@ const template = path.join(
   intentFile,
 );
 
-// The scheme Expo registers first: `argo`, or `argo-release` for the Release variant.
+// The scheme Expo registers first: `argo`, or `argo-release` for the production variant.
 export function linkScheme(scheme) {
   const first = Array.isArray(scheme) ? scheme[0] : scheme;
 
