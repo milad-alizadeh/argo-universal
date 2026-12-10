@@ -16,6 +16,9 @@ export function useContentWide(): boolean {
   return contentWide ?? windowWide;
 }
 
+// The CSS custom property a framed page sets to its content shift, so web Feed rows read it without re-rendering.
+export const contentShiftVar = '--content-shift';
+
 const ContentShift = createContext(0);
 
 // How far the column sits from its pane's centre, towards the leading edge: the Frame moves it aside for a Workbench in the gutter; elsewhere it is centred.
