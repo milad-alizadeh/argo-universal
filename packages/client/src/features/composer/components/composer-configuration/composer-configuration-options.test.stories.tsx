@@ -142,6 +142,19 @@ export const ParameterizedModelControls: Story = {
     disabled: false,
     configuration: {
       ...parameterizedModelOptions.configuration,
+      configOptions: parameterizedModelOptions.configuration.configOptions.map(
+        (option) =>
+          option.type === 'select' && option.configId === 'effort'
+            ? {
+                ...option,
+                options: [
+                  { value: 'low', name: 'Low' },
+                  { value: 'medium', name: 'Medium' },
+                  { value: 'high', name: 'High' },
+                ],
+              }
+            : option,
+      ),
       onConfigChange,
     },
   },
