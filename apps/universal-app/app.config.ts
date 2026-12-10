@@ -5,7 +5,8 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * link scheme and home-screen name, so development, preview and production can sit on one device.
  * `APP_VARIANT=development` keeps `app.argo.dev` from app.json. `APP_VARIANT=preview` is `app.argo.preview`.
  * Unset, `production` and `release` are `app.argo.production`. `eas build --profile production` leaves the
- * variable unset. The name stays in Info.plist so the Xcode project stays `Argo`.
+ * variable unset. The home-screen names are "Argo Dev" (app.json), "Argo Preview" and "Argo Production".
+ * The name stays in Info.plist so the Xcode project stays `Argo`.
  */
 const productionAppGroup = 'group.app.argo.production';
 
@@ -43,7 +44,7 @@ const variantIdentity = (
   return {
     scheme: 'argo-release',
     bundleIdentifier: 'app.argo.production',
-    displayName: 'Argo Release',
+    displayName: 'Argo Production',
     appGroup: productionAppGroup,
   };
 };
