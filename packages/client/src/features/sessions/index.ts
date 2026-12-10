@@ -49,7 +49,6 @@ export {
 } from './components/session-workbench';
 
 export {
-  isWorking as subagentIsWorking,
   WorkbenchAgents,
   WorkbenchMoreAgents,
 } from './components/session-workbench-agents';

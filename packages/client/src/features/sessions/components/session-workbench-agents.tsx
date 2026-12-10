@@ -1,6 +1,5 @@
 import type { Subagent, Workflow } from '@repo/contracts';
 import { Text } from '@repo/kit/primitives/content/text';
-import { TintedAvatar } from '@repo/kit/tinted-avatar';
 import { useClock } from '@repo/kit/use-clock';
 import { useId, type ReactElement, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
@@ -19,7 +18,11 @@ import {
   type SubagentListProps,
 } from './subagent-list/subagent-list-types';
 import { SubagentMark } from './subagent-list/subagent-mark';
-import { workflowSupporting } from './subagent-list/workflow-format';
+import {
+  workflowIsRunning,
+  workflowSupporting,
+} from './subagent-list/workflow-format';
+import { WorkflowMark } from './subagent-list/workflow-row';
 import { activePreview } from './workbench-preview';
 import { WorkbenchShowMore } from './workbench-show-more';
 
@@ -37,9 +40,6 @@ type RowProps = {
   mark: ReactNode;
   onOpen: () => void;
 };
-
-// An Agent the card draws as a row; the idle ones it counts in its footer.
-export const isWorking = (agent: Subagent): boolean => agent.state !== 'idle';
 
 export function WorkbenchAgents(props: Props): ReactElement {
   const { rows } = activePreview(agentEntries(props), entryIsActive);
@@ -97,19 +97,13 @@ function WorkflowCardRow({
   now: number;
   onOpen: () => void;
 }): ReactElement {
-  const { label, status, ...mark } = workflowMarkDescriptor(true);
-
   return (
     <AgentRow
       title={workflow.name}
       supporting={workflowSupporting(workflow, now)}
       mark={
-        <TintedAvatar
-          {...mark}
-          accessibilityLabel={label}
-          status={
-            status && { tone: status.tone, accessibilityLabel: status.label }
-          }
+        <WorkflowMark
+          mark={workflowMarkDescriptor(workflowIsRunning(workflow))}
         />
       }
       onOpen={onOpen}

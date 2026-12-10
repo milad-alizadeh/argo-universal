@@ -15,7 +15,7 @@ import {
 
 type MarkDescriptor = ReturnType<typeof workflowMarkDescriptor>;
 
-function WorkflowMark({
+export function WorkflowMark({
   mark: descriptor,
 }: {
   mark: MarkDescriptor;
