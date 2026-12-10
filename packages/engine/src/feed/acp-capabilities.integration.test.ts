@@ -25,7 +25,10 @@ it('Session connections advertise terminal auth, the `subagents` capability and 
       session: { notices: {}, compaction: {} },
       elicitation: { form: {} },
       subagents: {},
-      _meta: { terminal_output_delta: true },
+      _meta: {
+        terminal_output_delta: true,
+        parameterizedModelPicker: true,
+      },
     },
   });
   expect(initialization.clientCapabilities?.elicitation).not.toHaveProperty(
