@@ -22,6 +22,7 @@ const agentsSummary = (
       subagents.onSelect?.(agent);
       tab.open();
     }}
+    onOpenWorkflow={() => tab.open()}
   />
 );
 
@@ -32,6 +33,7 @@ const agentsFooter = (
 ): ReactNode => (
   <WorkbenchMoreAgents
     subagents={subagents.subagents}
+    workflows={subagents.workflows}
     onOpen={() => {
       openSubagentFeed?.onBack();
       tab.open();

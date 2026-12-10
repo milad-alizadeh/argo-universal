@@ -55,6 +55,19 @@ export {
 } from './components/session-workbench-agents';
 
 export {
+  agentEntries,
+  entryIsActive as agentEntryIsActive,
+  type AgentEntry,
+} from './components/subagent-list/subagent-list-types';
+
+export { WorkflowRow } from './components/subagent-list/workflow-row';
+
+export {
+  workflowIsRunning,
+  workflowSupporting,
+} from './components/subagent-list/workflow-format';
+
+export {
   activePreview,
   previewLimit as workbenchPreviewLimit,
 } from './components/workbench-preview';

@@ -62,7 +62,7 @@ export function subagentMarkDescriptor(subagent: Subagent): AgentMark {
   };
 }
 
-const workflowMark = {
+export const workflowMark = {
   icon: 'workflow',
   tone: 'success',
 } as const satisfies SubagentRoleMark;

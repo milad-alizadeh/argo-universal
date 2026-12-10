@@ -1,6 +1,7 @@
-import type { Subagent } from '@repo/contracts';
+import type { Subagent, Workflow } from '@repo/contracts';
 import { useSheet } from '@repo/kit/primitives/overlays/sheet';
 import { EmptyState } from '@repo/kit/primitives/status/empty-state';
+import { useClock } from '@repo/kit/use-clock';
 import type { ReactNode } from 'react';
 import { ScrollView } from 'react-native';
 import { ChangesFiles } from '#features/changes';
@@ -16,8 +17,13 @@ import {
   subagentMetrics,
   subagentStateLabel,
   workbenchPreviewLimit,
+  WorkflowRow,
+  workflowIsRunning,
 } from '#features/sessions';
-import { subagentMarkDescriptor } from '../../../lib/product/subagents/subagent-role';
+import {
+  subagentMarkDescriptor,
+  workflowMarkDescriptor,
+} from '../../../lib/product/subagents/subagent-role';
 import { pullRequestsOf, summaryOf } from './sections/changes-facts';
 import { withCheckoutFiles } from './sections/checkout-files';
 import { openOnCodeHost, openPullRequest } from './sections/open-pull-request';
@@ -160,6 +166,41 @@ function AgentDetail({
     renderFeed?.({ subagent: agent, onBack: sheet.back }) ?? (
       <EmptyState icon="sparkle" title={subagentStateLabel(agent)} />
     )
+  );
+}
+
+// A workflow's page is its row in the Agents list, with its agents nested under it.
+export const workflowRow = (
+  workflow: Workflow,
+  now: number | undefined,
+): WorkbenchRow => {
+  const mark = workflowMarkDescriptor(workflowIsRunning(workflow));
+
+  return {
+    key: `workflow:${workflow.id}`,
+    label: workflow.name,
+    leadingMark: mark,
+    status: { label: mark.status?.label ?? mark.label },
+    page: {
+      title: workflow.name,
+      children: <WorkflowPage workflow={workflow} now={now} />,
+    },
+  };
+};
+
+function WorkflowPage({
+  workflow,
+  now,
+}: {
+  workflow: Workflow;
+  now: number | undefined;
+}): ReactNode {
+  const clock = useClock(workflowIsRunning(workflow), now);
+
+  return (
+    <ScrollView>
+      <WorkflowRow workflow={workflow} now={clock} />
+    </ScrollView>
   );
 }
 

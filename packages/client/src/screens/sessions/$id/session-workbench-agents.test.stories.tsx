@@ -6,9 +6,13 @@ import {
   subagentStates,
   runningSubagent,
 } from '../../../features/sessions/components/subagent-list/subagent-list.mocks';
+import { runningWorkflow } from '../../../features/sessions/components/subagent-list/workflow-list.mocks';
 import type { SessionDetailViewProps } from './session-detail-view';
 import { FramedSessionPreview } from './session-detail-view-framed.mocks';
-import { subagentsSession } from './session-detail-view-subagents.mocks';
+import {
+  subagentsSession,
+  workflowSession,
+} from './session-detail-view-subagents.mocks';
 
 const meta = {
   title: 'Tests/Screens/Sessions/Session/WorkbenchAgents',
@@ -88,6 +92,26 @@ export const FinishedAgentsAreOneDoneRow: Story = {
     );
     await waitFor(() =>
       expect(canvas.getByRole('tab', { name: 'Agents: 2' })).toBeVisible(),
+    );
+  },
+};
+
+// A Claude workflow starts no Subagents, so the card draws it and counts the finished one.
+export const RunningWorkflowGetsARowWithoutSubagents: Story = {
+  args: { view: workflowSession },
+  play: async ({ canvas, userEvent }) => {
+    const content = within(await canvas.findByTestId(cardId));
+
+    const row = await content.findByRole('button', {
+      name: `Open ${runningWorkflow.name}`,
+    });
+
+    await expect(
+      content.getByRole('button', { name: 'Show 1 done' }),
+    ).toBeVisible();
+    await userEvent.click(row);
+    await waitFor(() =>
+      expect(canvas.getByRole('tab', { name: /^Agents: / })).toBeVisible(),
     );
   },
 };

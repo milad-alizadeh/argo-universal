@@ -1,6 +1,8 @@
 import type { RunConfigurationRow, ShellTerminal } from '@repo/contracts';
 import {
   activePreview,
+  agentEntries,
+  agentEntryIsActive,
   backgroundTaskIsRunning,
   runGroupState,
   runsIcon,
@@ -14,7 +16,6 @@ import {
   type SessionSimulator,
   showMoreLabel,
   simulatorRowMark,
-  subagentIsWorking,
 } from '#features/sessions';
 import { agentsFacts } from './sections/agents-facts';
 import { changesFacts } from './sections/changes-facts';
@@ -32,6 +33,7 @@ import { runTabKey, shellTabKey } from './session-terminal-keys';
 import {
   agentRow,
   changeRows,
+  workflowRow,
   taskRow,
   type Tasks,
 } from './session-workbench-details';
@@ -120,9 +122,12 @@ const agentsGroup = (
     {
       key: agentsFacts.key,
       title: agentsFacts.title,
-      items: content.subagents?.subagents ?? [],
-      live: subagentIsWorking,
-      row: (agent) => agentRow(agent, content),
+      items: content.subagents ? agentEntries(content.subagents) : [],
+      live: agentEntryIsActive,
+      row: (entry) =>
+        entry.kind === 'workflow'
+          ? workflowRow(entry.workflow, content.subagents?.now)
+          : agentRow(entry.subagent, content),
     },
     onVisit,
   );
