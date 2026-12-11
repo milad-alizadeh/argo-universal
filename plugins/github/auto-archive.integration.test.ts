@@ -7,7 +7,7 @@ import {
   tapArchive,
 } from './auto-archive-fixture';
 import { watch } from './auto-fix-fixture';
-import { attached, reference, slow } from './auto-merge-fixture';
+import { attached, pullOf12, reference, slow } from './auto-merge-fixture';
 import {
   archivedSessions,
   setTurn,
@@ -40,6 +40,22 @@ it(
     await discover(run);
 
     expect(await archiveOffer(run)).toEqual({ on: true, available: true });
+  },
+  slow,
+);
+
+it(
+  'auto-archives a Session for a pull request opened by someone else after discovery and merge',
+  async () => {
+    const run = await journey();
+
+    pullOf12(run).user = { login: 'someone-else' };
+
+    await discover(run);
+    end(run, 12, 'merged');
+    await watch(run);
+
+    expect(archivedSessions(run)).toEqual([sessionId]);
   },
   slow,
 );

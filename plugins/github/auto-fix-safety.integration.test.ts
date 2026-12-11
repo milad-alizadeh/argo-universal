@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import {
+  failChecks,
+  failedItem,
   fixCommentPrompt,
   reviewComments,
   texts,
@@ -90,7 +92,7 @@ it(
 );
 
 it(
-  'is unavailable, with why, on a pull request someone else opened',
+  'auto-fixes a pull request opened by someone else',
   async () => {
     const run = await attached();
 
@@ -99,12 +101,20 @@ it(
 
     expect((await automationOf(run)).fix).toEqual({
       on: false,
-      available: false,
-      reason: 'Only pull requests you opened',
+      available: true,
     });
-    await expect(tap(run, true)).rejects.toThrow(
-      'Only pull requests you opened can use Auto-fix.',
-    );
+
+    await tap(run, true);
+    failChecks(run, sha, 'lint');
+    reviewComments(run, { id: 1, ...remark });
+    await watch(run);
+
+    expect(texts(run)).toEqual([
+      fixCommentPrompt(sha, [
+        failedItem('lint'),
+        'Review comment on `src/app.ts` line 14:\n\n  > Rename this.',
+      ]),
+    ]);
   },
   slow,
 );

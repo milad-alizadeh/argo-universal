@@ -8,7 +8,7 @@ const repository = 'owner/repository';
 
 type Call = { endpoint: string; status: number };
 
-// The answers the fixture's `gh` gives as JSON, by endpoint: the signed-in login, the repository, each pull request, its review comments and its head's Check runs.
+// The answers the fixture's `gh` gives as JSON, by endpoint: the repository, each pull request, its review comments and its head's Check runs.
 function responsesOf(numbers: readonly number[]): string {
   const pulls = numbers.map((number) => [
     `repos/${repository}/pulls/${number}`,
@@ -21,7 +21,6 @@ function responsesOf(numbers: readonly number[]): string {
   ]);
 
   return JSON.stringify({
-    user: { login: 'octocat' },
     [`repos/${repository}`]: {},
     [`repos/${repository}/commits/${sha}/check-runs?per_page=100`]: {
       total_count: 1,
