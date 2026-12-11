@@ -49,7 +49,7 @@ function buildScreenShareHelper(): void {
 
 const config: ForgeConfig = {
   packagerConfig: {
-    asar: true,
+    asar: { unpack: 'sidebar-glass.node' },
     ...appIdentity(buildingApp),
     // The macOS Screen share helper ships beside the app's code, outside the asar archive.
     extraResource: process.platform === 'darwin' ? [screenShareHelper] : [],
@@ -65,7 +65,10 @@ const config: ForgeConfig = {
   rebuildConfig: {},
   hooks: {
     // Runs before both `start` and `package`, so a development run has the helper too.
-    generateAssets: async (): Promise<void> => buildScreenShareHelper(),
+    generateAssets: async (_config, platform): Promise<void> => {
+      process.env.ARGO_DESKTOP_BUILD_PLATFORM = platform;
+      buildScreenShareHelper();
+    },
     // Adds what the app runs, before it is signed.
     packageAfterCopy: async (_config, appPath): Promise<void> => {
       if (buildingApp) addAppResources(path.dirname(appPath));

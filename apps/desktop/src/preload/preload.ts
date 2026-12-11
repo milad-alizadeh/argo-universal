@@ -23,6 +23,11 @@ import {
 } from 'electron';
 import { appleHandoffBridge } from './apple-handoff';
 import { pairingChannel } from './pairing-channel';
+import { bindSidebarGlass } from './sidebar-glass';
+
+if (process.argv.includes('--native-sidebar-glass')) {
+  window.addEventListener('DOMContentLoaded', bindSidebarGlass);
+}
 
 // Page zoom resizes the CSS viewport, while native traffic lights keep their size.
 function reportBandHeight(): void {
