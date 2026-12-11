@@ -18,7 +18,7 @@ const readPath = /^(?:\/(?!\.{1,2}(?:\/|$))[\w.-]+)*$/;
 
 const readQuery = /^[\w%&=.~!'()*-]*$/;
 
-// The signed-in login, so a pull request read through the CLI is compared with the CLI's own account.
+// The signed-in login, so a Plugin reading through the CLI can read the CLI's own account.
 const viewerEndpoint = 'user';
 
 function isReadEndpoint(endpoint: string): boolean {

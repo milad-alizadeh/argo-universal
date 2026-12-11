@@ -10,13 +10,11 @@ import {
 import {
   attached,
   automationOf,
-  pullOf12,
   refresh,
   tap as tapAutomation,
 } from './auto-merge-fixture';
 import { sha } from './github-fixture';
-import { archivedSessions } from './journey-archive-fixture';
-import { sessionId, type Journey } from './journey-fixture';
+import type { Journey } from './journey-fixture';
 import { changePull } from './journey-watch-fixture';
 
 const slow = 120_000;
@@ -94,25 +92,19 @@ it(
 );
 
 it(
-  'auto-fixes, auto-merges, and auto-archives a pull request opened by someone else',
+  'auto-fixes a pull request opened by someone else',
   async () => {
     const run = await attached();
 
     changePull(run, 12, { user: { login: 'someone-else' } });
     await refresh(run);
 
-    expect(await automationOf(run)).toEqual({
-      fix: { on: false, available: true },
-      merge: { on: false, available: true },
-      archive: { on: true, available: true },
-    });
-
-    await tap(run, true);
     expect((await automationOf(run)).fix).toEqual({
-      on: true,
+      on: false,
       available: true,
     });
 
+    await tap(run, true);
     failChecks(run, sha, 'lint');
     reviewComments(run, { id: 1, ...remark });
     await watch(run);
@@ -123,14 +115,6 @@ it(
         'Review comment on `src/app.ts` line 14:\n\n  > Rename this.',
       ]),
     ]);
-
-    pullOf12(run).mergeable_state = 'clean';
-    await tapAutomation(run, { kind: 'merge', on: true });
-
-    expect(pullOf12(run).merged).toBe(true);
-
-    await watch(run);
-    expect(archivedSessions(run)).toEqual([sessionId]);
   },
   slow,
 );

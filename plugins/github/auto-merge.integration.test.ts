@@ -185,7 +185,7 @@ it.each(['clean', 'has_hooks', 'unstable'])(
 );
 
 it(
-  'queues auto-merge on a pull request opened by someone else and still refuses drafts',
+  'queues auto-merge on a pull request opened by someone else',
   async () => {
     const run = await attached();
 
@@ -200,11 +200,21 @@ it(
       },
     ]);
     expect(await mergeOf(run)).toEqual({ on: true, available: true });
+  },
+  slow,
+);
 
+it(
+  'refuses auto-merge on a draft pull request opened by someone else',
+  async () => {
+    const run = await attached();
+
+    pullOf12(run).user = { login: 'someone-else' };
     pullOf12(run).draft = true;
     await refresh(run);
+
     expect(await mergeOf(run)).toEqual({
-      on: true,
+      on: false,
       available: false,
       reason: "Draft pull requests can't auto-merge",
     });

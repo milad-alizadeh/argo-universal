@@ -81,7 +81,7 @@ async function offersOf(
   return (offered) =>
     fixOf(
       records.find((record) => sameLink(record, offered.link)),
-      offered,
+      offered.pull.head,
     );
 }
 

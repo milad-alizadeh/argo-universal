@@ -39,11 +39,11 @@ const stoppedOn = (record: FixRecord | undefined, head: string): boolean =>
  */
 export function fixOf(
   record: FixRecord | undefined,
-  { pull }: { pull: PullInfo },
+  head: string,
 ): AutomationState {
   if (isOn(record)) return { on: true, available: true };
 
-  return stoppedOn(record, pull.head) ? stoppedOf(pull.head) : idle;
+  return stoppedOn(record, head) ? stoppedOf(head) : idle;
 }
 
 // What Auto-fix's Watch turn works with: the Sessions it prompts, the record of what it has seen and sent, and its rests.
