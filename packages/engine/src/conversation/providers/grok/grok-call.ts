@@ -201,6 +201,10 @@ export class GrokCall
 
     if (message.type === 'input_audio_buffer.speech_started') this.interrupt();
 
+    this.noteResponse(message);
+  }
+
+  private noteResponse(message: GrokFrame): void {
     if (message.type === 'response.created') {
       this.responding = true;
       this.responseRequested = false;
@@ -296,9 +300,11 @@ export class GrokCall
       this.peer.send(message);
   }
 
-  // Speech during an open response drops audio not yet played, until that response ends.
-  // Queued Agent lines stay: they are not played yet, and the person still needs them.
-  // A requested response may be cancelled by this speech and never start, so it no longer holds the queue.
+  /*
+   * Speech during an open response drops audio not yet played, until that response ends.
+   * Queued Agent lines stay: they are not played yet, and the person still needs them.
+   * A requested response may be cancelled by this speech and never start, so it no longer holds the queue.
+   */
   private interrupt(): void {
     this.waiting.length = 0;
     this.responseRequested = false;

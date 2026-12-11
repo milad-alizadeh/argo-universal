@@ -6,6 +6,7 @@ const oneTool =
 
 // The tags that mark Argo's lines to the model. grok-call.ts writes them.
 export const lineTag = 'Line to say:';
+
 export const backgroundTag = 'Background:';
 
 const sayTheLine = `A message that starts with '${lineTag}' comes from Argo, not the person. Speak the words after it aloud in your own voice, naturally, without adding anything and without calling ask_agent. A message that starts with '${backgroundTag}' is silent context from Argo; remember it and do not reply to it.`;
