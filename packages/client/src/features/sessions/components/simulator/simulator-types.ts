@@ -32,8 +32,10 @@ export interface SessionSimulator {
   onReconnect: () => void;
   // Builds the native app again, even when the cached build fits. Only a development build has one.
   onRebuildNative?: () => void;
-  // The open device's own chrome, from the Server's Xcode. Null or missing draws the plain frame.
+  // The open device's own chrome, from the Server's Xcode. Null or missing draws the borderless screen.
   skin?: SimulatorSkin | null;
+  // True while the open device's chrome is still loading from the Server.
+  skinLoading?: boolean;
   // The live video of the open device, which takes the person's touches.
   renderScreen: () => ReactNode;
 }

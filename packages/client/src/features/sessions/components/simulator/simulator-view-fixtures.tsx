@@ -254,3 +254,14 @@ export const placeholderSkin: SimulatorSkin = {
   height: 908,
   screen: { x: 26, y: 17, width: 402, height: 874, cornerRadius: 63 },
 };
+
+// A stand-in for an iPad chrome, sized to the public 13-inch tablet proportions.
+const placeholderTabletBody =
+  "<svg xmlns='http://www.w3.org/2000/svg' width='1134' height='1477'><rect x='0' y='0' width='1134' height='1477' rx='56' fill='#555'/></svg>";
+
+export const placeholderTabletSkin: SimulatorSkin = {
+  image: `data:image/svg+xml;utf8,${encodeURIComponent(placeholderTabletBody)}`,
+  width: 1134,
+  height: 1477,
+  screen: { x: 51, y: 50.5, width: 1032, height: 1376, cornerRadius: 18 },
+};

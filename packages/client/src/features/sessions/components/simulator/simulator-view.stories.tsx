@@ -102,6 +102,14 @@ export const WideInspectorTablet: Story = {
 
 export const Tablet: Story = { args: withStatus(tablet) };
 
+export const LoadingFrame: Story = {
+  args: { simulator: { ...simulator, skinLoading: true } },
+};
+
+export const TabletLoadingFrame: Story = {
+  args: { simulator: { ...simulator, status: tablet, skinLoading: true } },
+};
+
 export const Starting: Story = { args: withStatus(startingNative) };
 
 export const StartingCached: Story = { args: withStatus(startingCached) };

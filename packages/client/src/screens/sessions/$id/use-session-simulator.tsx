@@ -177,17 +177,25 @@ function useScreen(
   return () => <SimulatorScreen listen={listen} onTouch={onTouch} />;
 }
 
-// The chrome never changes for a device, so it is read once. A failed read draws the plain frame.
-function useSimulatorSkin(
-  udid: string | undefined,
-): SimulatorSkin | null | undefined {
-  return useQuery(
+interface SimulatorSkinState {
+  skin: SimulatorSkin | null | undefined;
+  skinLoading: boolean;
+}
+
+// The chrome never changes for a device, so it is read once. While it loads, the stage reserves its place without a border.
+function useSimulatorSkin(udid: string | undefined): SimulatorSkinState {
+  const query = useQuery(
     useTRPC().simulator.skin.queryOptions(udid ? { udid } : skipToken, {
       // A skin never changes; no skin is asked for again when the view next shows.
-      staleTime: (query) => (query.state.data ? Infinity : 0),
+      staleTime: (cached) => (cached.state.data ? Infinity : 0),
       retry: false,
     }),
-  ).data;
+  );
+
+  return {
+    skin: query.data,
+    skinLoading: udid !== undefined && query.isPending,
+  };
 }
 
 // The first failure of any Operation the Simulator view calls shows as a toast.
@@ -335,10 +343,12 @@ export function useSessionSimulator(
   ]);
 
   const udid = status.selected ?? undefined;
+  const { skin, skinLoading } = useSimulatorSkin(udid);
 
   return {
     status,
-    skin: useSimulatorSkin(udid),
+    skin,
+    skinLoading,
     onOpen: autoOpenReady ? onOpen : waitToOpen,
     onPlay,
     onSelect,

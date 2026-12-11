@@ -1,9 +1,10 @@
+import type { SimulatorSkin, SimulatorStatus } from '@repo/contracts';
 import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import type { ReactElement } from 'react';
-import { View } from 'react-native';
-import { expect, fn, screen, within } from 'storybook/test';
+import { useState, type ReactElement } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import type { SessionSimulator, Size } from './simulator-types';
 import { SimulatorView } from './simulator-view';
 import {
@@ -16,8 +17,10 @@ import {
   personInControl,
   poolLeases,
   placeholderSkin,
+  placeholderTabletSkin,
   reconnectingLong,
   startingNative,
+  tablet,
   liveMetroStopped,
   liveOpeningApp,
 } from './simulator-view-fixtures';
@@ -450,4 +453,148 @@ export const DrawsTheLiveScreenInsideTheSkinsScreen: Story = {
       box.top + (hole.y + hole.height) * scale + 1,
     );
   },
+};
+
+function hasNoBorder(element: Element): boolean {
+  const style = getComputedStyle(element);
+
+  return (
+    style.borderTopWidth === '0px' &&
+    style.borderRightWidth === '0px' &&
+    style.borderBottomWidth === '0px' &&
+    style.borderLeftWidth === '0px'
+  );
+}
+
+function hasNoCustomBorderInSubtree(root: Element): boolean {
+  return [root, ...root.querySelectorAll('*')].every(hasNoBorder);
+}
+
+// Drives a loading-to-loaded transition in one mount so the test can compare the frame box before and after.
+function LoadingTransition({
+  initialStatus,
+  loadedStatus,
+  loadedSkin,
+  compact,
+}: {
+  initialStatus: SimulatorStatus;
+  loadedStatus: SimulatorStatus;
+  loadedSkin?: SimulatorSkin;
+  compact?: boolean;
+}): ReactElement {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <View className="flex-1">
+      <Pressable accessibilityRole="button" onPress={() => setLoaded(true)}>
+        <Text>Finish loading</Text>
+      </Pressable>
+      <SimulatorView
+        compact={compact}
+        simulator={{
+          ...simulator,
+          status: loaded ? loadedStatus : initialStatus,
+          skin: loaded ? loadedSkin : undefined,
+          skinLoading: !loaded && loadedSkin !== undefined,
+        }}
+      />
+    </View>
+  );
+}
+
+async function assertLoadsWithoutShift(
+  canvas: Parameters<NonNullable<Story['play']>>[0]['canvas'],
+  userEvent: Parameters<NonNullable<Story['play']>>[0]['userEvent'],
+  labels: {
+    loadingFrame: string;
+    loadedFrame?: string;
+    spinner: string;
+  },
+): Promise<void> {
+  const frame = await canvas.findByLabelText(labels.loadingFrame);
+  await settleLayout(layoutSettleMs);
+
+  await expect(
+    canvas.getByRole('progressbar', { name: labels.spinner }),
+  ).toBeVisible();
+  await expect(canvas.queryByText(screenTitle)).toBeNull();
+  await expect(hasNoCustomBorderInSubtree(frame)).toBe(true);
+
+  const loadingBox = frame.getBoundingClientRect();
+
+  await userEvent.click(canvas.getByRole('button', { name: 'Finish loading' }));
+
+  await waitFor(() => expect(canvas.getByText(screenTitle)).toBeVisible());
+  await waitFor(() => expect(canvas.queryByRole('progressbar')).toBeNull());
+  await settleLayout(layoutSettleMs);
+
+  const loadedBox = canvas
+    .getByLabelText(labels.loadedFrame ?? labels.loadingFrame)
+    .getBoundingClientRect();
+
+  await expect(Math.abs(loadedBox.left - loadingBox.left)).toBeLessThanOrEqual(
+    edge,
+  );
+  await expect(Math.abs(loadedBox.top - loadingBox.top)).toBeLessThanOrEqual(
+    edge,
+  );
+  await expect(
+    Math.abs(loadedBox.width - loadingBox.width),
+  ).toBeLessThanOrEqual(edge);
+  await expect(
+    Math.abs(loadedBox.height - loadingBox.height),
+  ).toBeLessThanOrEqual(edge);
+}
+
+export const HoldsThePhoneFramesPlaceWhileLoadingWithoutACustomBorder: Story = {
+  render: (): ReactElement => (
+    <LoadingTransition
+      initialStatus={agentDriving}
+      loadedStatus={agentDriving}
+      loadedSkin={placeholderSkin}
+    />
+  ),
+  play: ({ canvas, userEvent }) =>
+    assertLoadsWithoutShift(canvas, userEvent, {
+      loadingFrame: frameLabel,
+      spinner: 'Loading Checkout QA',
+    }),
+};
+
+export const HoldsTheTabletFramesPlaceWhileLoadingWithoutACustomBorder: Story =
+  {
+    render: (): ReactElement => (
+      <LoadingTransition
+        initialStatus={tablet}
+        loadedStatus={tablet}
+        loadedSkin={placeholderTabletSkin}
+      />
+    ),
+    play: ({ canvas, userEvent }) =>
+      assertLoadsWithoutShift(canvas, userEvent, {
+        loadingFrame: 'iPad Pro 13-inch screen',
+        spinner: 'Loading iPad Pro 13-inch',
+      }),
+  };
+
+const openingEmpty: SimulatorStatus = {
+  ...agentDriving,
+  selected: null,
+  phase: null,
+};
+
+export const ShowsAPlainLoadingStateOnCompactBeforeADeviceOpens: Story = {
+  render: (): ReactElement => (
+    <LoadingTransition
+      initialStatus={openingEmpty}
+      loadedStatus={agentDriving}
+      compact
+    />
+  ),
+  play: ({ canvas, userEvent }) =>
+    assertLoadsWithoutShift(canvas, userEvent, {
+      loadingFrame: 'Simulator screen',
+      loadedFrame: frameLabel,
+      spinner: 'Loading Simulator',
+    }),
 };
