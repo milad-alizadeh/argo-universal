@@ -45,7 +45,7 @@ type PcmVoiceInput = {
   announce: (playback: VoicePlayback) => void;
 };
 
-export const readMessage = (text: string): PcmMessage | undefined => {
+const readMessage = (text: string): PcmMessage | undefined => {
   let value: unknown;
 
   try {
@@ -62,6 +62,26 @@ export const readMessage = (text: string): PcmMessage | undefined => {
   if (!('delta' in value)) return { type: value.type };
 
   return { type: value.type, delta: value.delta };
+};
+
+type PcmVoiceEvents = {
+  ready: () => void;
+  delta: (delta: string) => void;
+  speechStarted: () => void;
+};
+
+// What the Engine sends down the xai-voice channel, on a browser and on a phone alike.
+export const routePcmMessage = (text: string, on: PcmVoiceEvents): void => {
+  const message = readMessage(text);
+
+  if (!message) return;
+
+  if (message.type === pcmReadyType) on.ready();
+
+  if (message.type === pcmDeltaType && typeof message.delta === 'string')
+    on.delta(message.delta);
+
+  if (message.type === pcmSpeechStartedType) on.speechStarted();
 };
 
 const copyInto = (
@@ -180,16 +200,11 @@ export class PcmVoice implements VoicePlayback {
   }
 
   private message(text: string): void {
-    const message = readMessage(text);
-
-    if (!message) return;
-
-    if (message.type === pcmReadyType) this.start();
-
-    if (message.type === pcmDeltaType && typeof message.delta === 'string')
-      this.play(message.delta);
-
-    if (message.type === pcmSpeechStartedType) this.stopPlayback();
+    routePcmMessage(text, {
+      ready: () => this.start(),
+      delta: (delta) => this.play(delta),
+      speechStarted: () => this.stopPlayback(),
+    });
   }
 
   private start(): void {

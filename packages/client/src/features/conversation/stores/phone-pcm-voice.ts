@@ -1,15 +1,9 @@
-import {
-  grokVoiceChannel,
-  pcmAppendType,
-  pcmDeltaType,
-  pcmReadyType,
-  pcmSpeechStartedType,
-} from '@repo/contracts';
+import { grokVoiceChannel, pcmAppendType } from '@repo/contracts';
 import type {
   Microphone,
   VoicePlayback,
 } from '../types/conversation-environment';
-import { readMessage } from './pcm-voice';
+import { routePcmMessage } from './pcm-voice';
 import { voicePlaybackGain } from './voice-loudness';
 
 // `modules/argo-pcm-voice`: the phone's microphone and voice as PCM16 base64, captured and played natively.
@@ -182,16 +176,13 @@ export class PhonePcmVoice implements VoicePlayback {
   }
 
   private message(text: string): void {
-    const message = readMessage(text);
+    if (this.stopped) return;
 
-    if (!message || this.stopped) return;
-
-    if (message.type === pcmReadyType) this.start();
-
-    if (message.type === pcmDeltaType && typeof message.delta === 'string')
-      this.play(message.delta);
-
-    if (message.type === pcmSpeechStartedType) this.interrupt();
+    routePcmMessage(text, {
+      ready: () => this.start(),
+      delta: (delta) => this.play(delta),
+      speechStarted: () => this.interrupt(),
+    });
   }
 
   private start(): void {
