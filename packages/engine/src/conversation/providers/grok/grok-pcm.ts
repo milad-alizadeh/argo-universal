@@ -61,7 +61,6 @@ const pcmMessageType = (message: string): string | undefined =>
 export const isPcmDelta = (message: string): boolean =>
   pcmMessageType(message) === pcmDeltaType;
 
-// Splits an oversized output_audio.delta into SCTP-safe frames on 8-char (6-byte / 3-sample) boundaries.
 export const pcmDeltaChunks = (
   message: string,
   maxBytes = maxPcmChannelBytes,

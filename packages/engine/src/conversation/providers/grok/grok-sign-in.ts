@@ -1,26 +1,16 @@
-import { execFile } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { missingSignIn, type GrokCredential } from './grok-credential';
-import { grokSignInReason, grokUnreadableReason } from './grok-reasons';
-
-const grokHome = (environment: NodeJS.ProcessEnv): string =>
-  environment.GROK_HOME ?? join(homedir(), '.grok');
+import { grokUnreadableReason } from './grok-reasons';
 
 // The sign-in file Grok Build keeps. GROK_HOME overrides the default folder. Never written here.
 export function grokSignInFile(environment: NodeJS.ProcessEnv): string {
-  return join(grokHome(environment), 'auth.json');
+  const home = environment.GROK_HOME ?? join(homedir(), '.grok');
+
+  return join(home, 'auth.json');
 }
-
-const grokProgram = (environment: NodeJS.ProcessEnv): string => {
-  const bundled = join(grokHome(environment), 'bin', 'grok');
-
-  return existsSync(bundled) ? bundled : 'grok';
-};
-
-const defaultRefreshTimeoutMs = 10_000;
 
 const signedInRecord = z.object({
   key: z.string().min(1),
@@ -94,72 +84,54 @@ const parsedSignIn = (text: string): z.infer<typeof signInFile> | undefined => {
   }
 };
 
-const credentialFrom = (text: string, now: number): GrokCredential => {
+type SignInReading =
+  | { kind: 'credential'; credential: GrokCredential }
+  | { kind: 'expired' };
+
+const inspectSignIn = (file: string, now: number): SignInReading => {
+  const text = readSignInText(file);
+
+  if (typeof text !== 'string') return { kind: 'credential', credential: text };
+
   const parsed = parsedSignIn(text);
 
-  if (parsed === undefined) return unreadable();
+  if (parsed === undefined)
+    return { kind: 'credential', credential: unreadable() };
 
-  const token = chosenToken(datedOf(parsed), now);
+  const entries = datedOf(parsed);
+  const token = chosenToken(entries, now);
 
-  if (token === undefined) return { present: false, reason: grokSignInReason };
+  if (token !== undefined)
+    return { kind: 'credential', credential: { present: true, token } };
 
-  return { present: true, token };
+  return entries.length > 0
+    ? { kind: 'expired' }
+    : { kind: 'credential', credential: missingSignIn() };
 };
+
+const credentialOfReading = (reading: SignInReading): GrokCredential =>
+  reading.kind === 'credential' ? reading.credential : missingSignIn();
 
 // The access token from the sign-in file. A past expires_at is not signed in. refresh_token is never read.
 export function readGrokSignIn(file: string, now = Date.now()): GrokCredential {
-  const text = readSignInText(file);
-
-  if (typeof text !== 'string') return text;
-
-  return credentialFrom(text, now);
+  return credentialOfReading(inspectSignIn(file, now));
 }
-
-const hasExpiredEntry = (file: string, now: number): boolean => {
-  const text = readSignInText(file);
-
-  if (typeof text !== 'string') return false;
-
-  const parsed = parsedSignIn(text);
-
-  if (parsed === undefined) return false;
-
-  const entries = datedOf(parsed);
-
-  return entries.length > 0 && chosenToken(entries, now) === undefined;
-};
 
 export type GrokSignInRefresh = () => Promise<void>;
 
-// Asks the installed Grok Build CLI to refresh its own sign-in; Argo never reads refresh_token or writes auth.json.
-export function refreshGrokCli(
-  environment: NodeJS.ProcessEnv,
-  timeoutMs = defaultRefreshTimeoutMs,
-): Promise<void> {
-  return new Promise((resolve) => {
-    execFile(
-      grokProgram(environment),
-      ['models'],
-      { env: environment, timeout: timeoutMs },
-      () => resolve(),
-    );
-  });
-}
-
-// Reads the sign-in; when every stored token is expired, asks Grok Build to refresh its own file and reads again.
 export async function readOrRefreshGrokSignIn(
   file: string,
   refresh: GrokSignInRefresh,
   now: () => number = Date.now,
 ): Promise<GrokCredential> {
-  const first = readGrokSignIn(file, now());
+  const first = inspectSignIn(file, now());
 
-  if (first.present || !hasExpiredEntry(file, now())) return first;
+  if (first.kind !== 'expired') return first.credential;
 
   try {
     await refresh();
   } catch {
-    // Fall through and re-read; an expired or missing sign-in reports signed out.
+    return missingSignIn();
   }
 
   return readGrokSignIn(file, now());

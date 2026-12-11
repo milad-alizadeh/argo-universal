@@ -2517,7 +2517,7 @@
         "packages/engine/src/engine/caffeinate.ts",
         "packages/engine/src/media/poster.ts",
         "packages/engine/src/conversation/providers/gpt-live/app-server-ask.ts",
-        "packages/engine/src/conversation/providers/grok/grok-sign-in.ts",
+        "packages/engine/src/conversation/providers/grok/grok-cli-refresh.ts",
         "packages/engine/src/plugins/host/connection.ts",
         "packages/engine/src/plugins/accounts/platform-opener.ts",
         "packages/engine/src/plugins/services/plugin-processes.ts",

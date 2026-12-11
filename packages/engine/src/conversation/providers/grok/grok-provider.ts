@@ -12,6 +12,7 @@ import type {
   ConversationStartRequest,
 } from '../../provider';
 import { GrokCall, type GrokCallOptions, type GrokSchedule } from './grok-call';
+import { refreshGrokCli } from './grok-cli-refresh';
 import { credentialOf, type GrokSignIn } from './grok-credential';
 import { grokInstructions } from './grok-instructions';
 import type { GrokPeer } from './grok-peer';
@@ -22,11 +23,7 @@ import {
   grokUnavailableReason,
 } from './grok-reasons';
 import { sessionUpdateOf, type GrokSessionUpdate } from './grok-session';
-import {
-  grokSignInFile,
-  readOrRefreshGrokSignIn,
-  refreshGrokCli,
-} from './grok-sign-in';
+import { grokSignInFile, readOrRefreshGrokSignIn } from './grok-sign-in';
 import {
   connectGrokSocket,
   type GrokSocket,

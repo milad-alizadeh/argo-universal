@@ -127,35 +127,44 @@ describe('the Grok Build sign-in', () => {
     expect(credential).toEqual({ present: true, token: 'refreshed-token' });
   });
 
-  it('does not refresh when the token is valid, missing, or corrupt', async () => {
-    const valid = fileWith({
-      one: { key: 'valid-token', expires_at: futureExpiry },
-    });
+  it.each([
+    {
+      label: 'valid',
+      setup: (): string =>
+        fileWith({ one: { key: 'valid-token', expires_at: futureExpiry } }),
+      expected: { present: true, token: 'valid-token' },
+    },
+    {
+      label: 'missing',
+      setup: (): string =>
+        join(mkdtempSync(join(tmpdir(), signInFolder)), authFile),
+      expected: { present: false, reason: grokSignInReason },
+    },
+    {
+      label: 'corrupt',
+      setup: (): string => {
+        const file = join(mkdtempSync(join(tmpdir(), signInFolder)), authFile);
+        writeFileSync(file, '{');
 
-    const missing = join(mkdtempSync(join(tmpdir(), signInFolder)), authFile);
-    const corrupt = join(mkdtempSync(join(tmpdir(), signInFolder)), authFile);
-    writeFileSync(corrupt, '{');
+        return file;
+      },
+      expected: { present: false, reason: grokUnreadableReason },
+    },
+  ])(
+    'does not refresh when the sign-in is $label',
+    async ({ setup, expected }) => {
+      let refreshes = 0;
 
-    let refreshes = 0;
+      const refresh = async (): Promise<void> => {
+        refreshes += 1;
+      };
 
-    const refresh = async (): Promise<void> => {
-      refreshes += 1;
-    };
-
-    expect(await readOrRefreshGrokSignIn(valid, refresh, () => now)).toEqual({
-      present: true,
-      token: 'valid-token',
-    });
-    expect(await readOrRefreshGrokSignIn(missing, refresh, () => now)).toEqual({
-      present: false,
-      reason: grokSignInReason,
-    });
-    expect(await readOrRefreshGrokSignIn(corrupt, refresh, () => now)).toEqual({
-      present: false,
-      reason: grokUnreadableReason,
-    });
-    expect(refreshes).toBe(0);
-  });
+      expect(
+        await readOrRefreshGrokSignIn(setup(), refresh, () => now),
+      ).toEqual(expected);
+      expect(refreshes).toBe(0);
+    },
+  );
 
   it('reports signed out when refreshing an expired sign-in fails', async () => {
     const file = fileWith({
