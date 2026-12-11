@@ -1,30 +1,84 @@
-import type { SimulatorPhase, SimulatorStatus } from '@repo/contracts';
+import type {
+  SimulatorFamily,
+  SimulatorPhase,
+  SimulatorSkin,
+  SimulatorStatus,
+} from '@repo/contracts';
+import { Spinner } from '@repo/kit/primitives/status/spinner';
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SimulatorSkinFrame } from './simulator-skin-frame';
 import {
   MetroStopped,
   StartupFailure,
   StartupStatus,
 } from './simulator-stage-states';
-import type { SessionSimulator, Size } from './simulator-types';
+import type {
+  SessionSimulator,
+  SimulatorSkinState,
+  Size,
+} from './simulator-types';
+import { useFrameReveal, type FrameReveal } from './use-frame-reveal';
 
-// An iPhone is tall, an iPad a thin-bezel tablet. The aspect is the device's own screen ratio.
-const iphoneWidth = 1206;
+// Real Xcode skin proportions, so the loading area holds the frame's place before the skin arrives.
+const iphoneSkinWidth = 454;
 
-const iphoneHeight = 2622;
+const iphoneSkinHeight = 908;
 
-const ipadWidth = 3;
+const ipadSkinWidth = 1134;
 
-const ipadHeight = 4;
+const ipadSkinHeight = 1477;
 
-const bezel = {
-  iphone: {
-    className: 'rounded-sheet border-4',
-    ratio: iphoneWidth / iphoneHeight,
-  },
-  ipad: { className: 'rounded-3xl border-8', ratio: ipadWidth / ipadHeight },
-} as const;
+const skinRatio: Record<SimulatorFamily, number> = {
+  iphone: iphoneSkinWidth / iphoneSkinHeight,
+  ipad: ipadSkinWidth / ipadSkinHeight,
+};
+
+// Plain screen proportions when a device has no Xcode chrome.
+const iphoneScreenWidth = 1206;
+
+const iphoneScreenHeight = 2622;
+
+const ipadScreenWidth = 3;
+
+const ipadScreenHeight = 4;
+
+const screenRatio: Record<SimulatorFamily, number> = {
+  iphone: iphoneScreenWidth / iphoneScreenHeight,
+  ipad: ipadScreenWidth / ipadScreenHeight,
+};
+
+function resolveStageRatio(
+  family: SimulatorFamily,
+  skin: SimulatorSkinState | undefined,
+  opening: boolean,
+): number {
+  if (skin?.kind === 'ready') return skin.skin.width / skin.skin.height;
+
+  return skin?.kind === 'loading' || opening
+    ? skinRatio[family]
+    : screenRatio[family];
+}
+
+function LoadingFrame({
+  label,
+  style,
+}: {
+  label: string;
+  style: FrameReveal['loadingStyle'];
+}): ReactElement {
+  return (
+    <Animated.View
+      style={[StyleSheet.absoluteFill, style]}
+      className="items-center justify-center"
+      accessibilityLiveRegion="polite"
+      pointerEvents="none"
+    >
+      <Spinner accessibilityLabel={label} />
+    </Animated.View>
+  );
+}
 
 // The largest box of this width-to-height ratio that fits the space, as wide as the pane allows.
 const fitted = (space: Size, ratio: number): Size => {
@@ -123,7 +177,88 @@ function Screen({
   );
 }
 
-// The open device: a frame round the live picture, or a dark one while it starts, fails or waits for Metro.
+function StageFrame({
+  simulator,
+  skin,
+  size,
+  onSkinSettled,
+}: {
+  simulator: SessionSimulator;
+  skin: SimulatorSkin | null;
+  size: Size;
+  onSkinSettled: (image: string) => void;
+}): ReactElement {
+  if (skin)
+    return (
+      <SimulatorSkinFrame
+        skin={skin}
+        size={size}
+        onSettled={() => onSkinSettled(skin.image)}
+      >
+        <Screen simulator={simulator} />
+      </SimulatorSkinFrame>
+    );
+
+  return (
+    <View className="flex-1 overflow-hidden rounded-2xl bg-scrim/90">
+      <Screen simulator={simulator} />
+    </View>
+  );
+}
+
+interface StageState {
+  family: SimulatorFamily;
+  label: string;
+  loadingLabel: string;
+  opening: boolean;
+  waitingForSkin: boolean;
+  readySkin: SimulatorSkin | null;
+  revealKey: string;
+}
+
+function deriveStageState({
+  status,
+  skin,
+}: Pick<SessionSimulator, 'status' | 'skin'>): StageState {
+  const open = status.devices.find(({ udid }) => udid === status.selected);
+  const opening = status.selected === null && status.phase === null;
+  const readySkin = skin?.kind === 'ready' ? skin.skin : null;
+
+  return {
+    family: open?.family ?? status.devices[0]?.family ?? 'iphone',
+    label: open ? `${open.name} screen` : 'Simulator screen',
+    loadingLabel: open ? `Loading ${open.name}` : 'Loading Simulator',
+    opening,
+    waitingForSkin: skin?.kind === 'loading' || opening,
+    readySkin,
+    revealKey: readySkin?.image ?? status.selected ?? 'stage',
+  };
+}
+
+function CompactStage({
+  simulator,
+  state,
+  loading,
+  frameStyle,
+}: {
+  simulator: SessionSimulator;
+  state: Pick<StageState, 'label' | 'opening'>;
+  loading: ReactNode;
+  frameStyle: FrameReveal['frameStyle'];
+}): ReactElement {
+  return (
+    <View className="min-h-0 flex-1" accessibilityLabel={state.label}>
+      {loading}
+      {!state.opening && (
+        <Animated.View style={[StyleSheet.absoluteFill, frameStyle]}>
+          <Screen simulator={simulator} compact />
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+// The open device: reserves the frame's place while loading, then cross-fades to the real frame.
 export function SimulatorStage({
   simulator,
   compact,
@@ -131,43 +266,44 @@ export function SimulatorStage({
   simulator: SessionSimulator;
   compact?: boolean;
 }): ReactElement {
-  const { status } = simulator;
-  const open = status.devices.find(({ udid }) => udid === status.selected);
-  const fullBleed = compact;
-  const frame = bezel[open?.family ?? 'iphone'];
+  const state = deriveStageState(simulator);
+  const [loadedImage, setLoadedImage] = useState<string | null>(null);
+  const imageReady = !state.readySkin || loadedImage === state.readySkin.image;
+  const ready = compact ? !state.opening : !state.waitingForSkin && imageReady;
+  const reveal = useFrameReveal(ready, state.revealKey);
 
-  if (fullBleed)
+  const loading = reveal.showLoading ? (
+    <LoadingFrame label={state.loadingLabel} style={reveal.loadingStyle} />
+  ) : null;
+
+  if (compact)
     return (
-      <View className="min-h-0 flex-1">
-        <Screen simulator={simulator} compact />
-      </View>
-    );
-
-  const label = open ? `${open.name} screen` : 'Simulator screen';
-
-  // The device's own chrome when the Server has it, else the plain frame.
-  const { skin } = simulator;
-
-  if (skin)
-    return (
-      <Fit ratio={skin.width / skin.height}>
-        {(size) => (
-          <SimulatorSkinFrame skin={skin} label={label} size={size}>
-            <Screen simulator={simulator} />
-          </SimulatorSkinFrame>
-        )}
-      </Fit>
+      <CompactStage
+        simulator={simulator}
+        state={state}
+        loading={loading}
+        frameStyle={reveal.frameStyle}
+      />
     );
 
   return (
-    <Fit ratio={frame.ratio}>
+    <Fit ratio={resolveStageRatio(state.family, simulator.skin, state.opening)}>
       {(size) => (
-        <View
-          className={`overflow-hidden border-scrim bg-scrim/90 ${frame.className}`}
-          style={size}
-          accessibilityLabel={label}
-        >
-          <Screen simulator={simulator} />
+        <View style={size} accessibilityLabel={state.label}>
+          {loading}
+          {!state.waitingForSkin && (
+            <Animated.View
+              style={[StyleSheet.absoluteFill, reveal.frameStyle]}
+              pointerEvents={ready ? 'auto' : 'none'}
+            >
+              <StageFrame
+                simulator={simulator}
+                skin={state.readySkin}
+                size={size}
+                onSkinSettled={setLoadedImage}
+              />
+            </Animated.View>
+          )}
         </View>
       )}
     </Fit>

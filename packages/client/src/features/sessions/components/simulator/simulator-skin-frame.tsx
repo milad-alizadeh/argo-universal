@@ -12,26 +12,29 @@ const percent = (part: number, whole: number): `${number}%` =>
 // The device's own chrome with the screen's contents in the hole it leaves. The screen's corners follow the chrome's.
 export function SimulatorSkinFrame({
   skin,
-  label,
   size,
+  onSettled,
   children,
 }: {
   skin: SimulatorSkin;
-  label: string;
   // The chrome's drawn size, at the skin's own ratio.
   size: Size;
+  onSettled: () => void;
   children: ReactNode;
 }): ReactElement {
   const { screen } = skin;
   const { width } = size;
 
   return (
-    <View style={size} accessibilityLabel={label}>
+    <View style={size}>
       <Image
+        key={skin.image}
         source={{ uri: skin.image }}
         contentFit="fill"
         style={StyleSheet.absoluteFill}
         accessible={false}
+        onLoad={onSettled}
+        onError={onSettled}
       />
       <View
         className="absolute overflow-hidden bg-scrim/90"
