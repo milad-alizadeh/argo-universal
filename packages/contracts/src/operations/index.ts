@@ -11,6 +11,7 @@ import { conversationSettingsOperations } from './conversation-settings';
 import { diagramOperations } from './diagram';
 import type { ImageVisibility } from './image-visibility';
 import type { OperationTier, OperationPolicy } from './metadata';
+import { notificationOperations } from './notifications';
 import { pairedServerOperations } from './paired-servers';
 import { pluginOperations } from './plugins';
 import { projectScheduleOperations } from './project-schedules';
@@ -60,6 +61,8 @@ export {
   OperationPolicy,
   OperationTier,
 } from './metadata';
+
+export { NotificationTestResult } from './notifications';
 
 export { readerOperations } from './readers';
 
@@ -116,6 +119,7 @@ export const operations = {
   ...voiceOperations,
   ...pluginOperations,
   ...pairedServerOperations,
+  ...notificationOperations,
   ...registryOperations,
   ...projectOperations,
   ...projectScheduleOperations,

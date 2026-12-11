@@ -444,7 +444,9 @@ it('logs the code of a ticket Expo refuses, never its message', async () => {
   await vi.advanceTimersByTimeAsync(minute);
 
   expect(log.mock.calls).toEqual([
-    ['Expo refused push alert: InvalidCredentials'],
+    [
+      "Expo refused push alert: InvalidCredentials (Expo holds no push key for this App: upload one with `eas credentials` for the App's bundle id)",
+    ],
   ]);
   push.close();
 });
@@ -484,7 +486,9 @@ it('logs the code of a receipt Expo refuses', async () => {
 
   expect(log.mock.calls).toEqual([
     ['Expo accepted push alert'],
-    ['Expo refused push alert: InvalidCredentials'],
+    [
+      "Expo refused push alert: InvalidCredentials (Expo holds no push key for this App: upload one with `eas credentials` for the App's bundle id)",
+    ],
   ]);
   expect(invalidate).not.toHaveBeenCalled();
   push.close();
@@ -510,5 +514,42 @@ it('logs the code Expo gives for a request it refuses', async () => {
   expect(log.mock.calls).toEqual([
     ['Expo refused push alert: HTTP 400 PUSH_TOO_MANY_EXPERIENCE_IDS'],
   ]);
+  push.close();
+});
+
+it('sends a test push at once and reports the receipt Expo writes', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async (url) =>
+    url === receiptsUrl
+      ? Response.json({ data: { receipt: { status: 'ok' } } })
+      : accepted(),
+  );
+
+  const { push } = outbox(fetch);
+
+  const probe = push.probe({ to: token, title: 'Test' });
+  await vi.advanceTimersByTimeAsync(3000);
+
+  await expect(probe).resolves.toEqual({
+    kind: 'accepted',
+    ticketId: 'receipt',
+    receipt: { kind: 'handed-off' },
+  });
+  expect(sent(fetch)).toEqual([{ to: token, title: 'Test', ttl: 60 }]);
+  push.close();
+});
+
+it('reports a test push Expo refuses by its code', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({
+      data: { status: 'error', details: { error: 'InvalidCredentials' } },
+    }),
+  );
+
+  const { push } = outbox(fetch);
+
+  await expect(push.probe({ to: token })).resolves.toEqual({
+    kind: 'rejected',
+    reason: 'InvalidCredentials',
+  });
   push.close();
 });

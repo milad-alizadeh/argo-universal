@@ -2,6 +2,7 @@ import type {
   NotificationStreamEvent,
   NotificationEvent,
 } from '@repo/contracts';
+import type { NotificationTestResult } from '@repo/contracts/operations/notifications';
 import type { RpcConnection } from '../rpc';
 import { hasUnreadTurnResult, type Sessions } from '../sessions';
 import { ExpoPush } from './expo-push';
@@ -9,6 +10,7 @@ import { ExpoTransport } from './expo-transport';
 import { type NotificationFact, notificationId } from './facts';
 import { inputRequestKey, pendingNotificationInputs } from './input-source';
 import { NotificationQueue } from './notification-queue';
+import { NotificationTests, type TestDestination } from './notification-test';
 import {
   type NotificationOptions,
   notificationOptions,
@@ -29,7 +31,8 @@ import { StreamTransport } from './stream-transport';
 interface Destination {
   connection: RpcConnection;
   deviceId: string;
-  // Attached to the queue only when the App wants Notifications.
+  // Whether the App wants Notifications; only then is the stream attached to the queue.
+  deliver: boolean;
   stream: StreamTransport;
   disconnect: () => void;
 }
@@ -51,6 +54,7 @@ export class Notifications {
   private readonly registrations: PushRegistrations;
   private readonly stopSources: () => void;
   private readonly sources: NotificationSourcesObserver;
+  private readonly tests: NotificationTests;
   private badges?: SessionBadgeUpdates;
 
   public constructor(private readonly input: NotificationsInput) {
@@ -59,6 +63,7 @@ export class Notifications {
       options: this.options,
       conversation: input.conversation,
       stillApplies: (event): boolean => this.stillApplies(event),
+      log: input.logNotification,
     });
     this.registrations = new PushRegistrations(
       input.database,
@@ -75,6 +80,23 @@ export class Notifications {
         outbox: this.outbox,
       }),
     );
+    this.tests = new NotificationTests({
+      database: input.database,
+      serverId: input.serverId,
+      registrations: this.registrations,
+      outbox: this.outbox,
+      destinations: (): TestDestination[] =>
+        Array.from(
+          this.destinations.values(),
+          (destination): TestDestination => ({
+            deviceId: destination.deviceId,
+            deliver: destination.deliver,
+            test: (test): void => destination.stream.test(test),
+          }),
+        ),
+      log: input.logNotification,
+      now: this.options.now,
+    });
     this.sources = new NotificationSourcesObserver(input, (fact) =>
       this.publish(fact),
     );
@@ -106,10 +128,23 @@ export class Notifications {
     );
   }
 
-  public acknowledge(connection: RpcConnection, id: string): boolean {
+  public acknowledge(
+    connection: RpcConnection,
+    id: string,
+    failure?: string,
+  ): boolean {
     const stream = this.destinations.get(connection.id)?.stream;
 
-    return stream !== undefined && this.queue.acknowledge(stream, id);
+    if (stream === undefined) return false;
+
+    if (this.tests.answer(id, failure)) return true;
+
+    return this.queue.acknowledge(stream, id);
+  }
+
+  /** Sends a test notification to every paired Device and reports each answer. */
+  public test(): Promise<NotificationTestResult> {
+    return this.tests.run();
   }
 
   public async *events(
@@ -123,8 +158,7 @@ export class Notifications {
     try {
       yield this.ready();
 
-      for await (const notification of destination.stream.events(combined))
-        yield { type: 'notification', notification };
+      yield* destination.stream.events(combined);
     } finally {
       this.disconnect(destination);
     }
@@ -161,18 +195,16 @@ export class Notifications {
 
     if (deliver) this.queue.attach(stream);
 
-    return this.track(connection, deviceId, stream);
+    return this.track(connection, { deviceId, stream, deliver });
   }
 
   private track(
     connection: RpcConnection,
-    deviceId: string,
-    stream: StreamTransport,
+    route: Pick<Destination, 'deviceId' | 'stream' | 'deliver'>,
   ): Destination {
     const destination: Destination = {
       connection,
-      deviceId,
-      stream,
+      ...route,
       disconnect: () => this.disconnect(destination),
     };
 
@@ -200,6 +232,9 @@ export class Notifications {
 
     if (this.recent.has(id)) return;
     this.remember(id);
+    this.input.logNotification(
+      `Notification ${id} published: ${fact.kind} in Session ${fact.sessionId}`,
+    );
 
     this.queue.publish({
       ...fact,

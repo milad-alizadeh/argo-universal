@@ -59,7 +59,11 @@ const acknowledgementRouter = routerFactory((deps: NotificationsDeps) =>
       .input(NotificationAcknowledgement)
       .output(z.boolean())
       .mutation(({ input, ctx }) =>
-        deps.notifications.acknowledge(liveNotifications(ctx), input.id),
+        deps.notifications.acknowledge(
+          liveNotifications(ctx),
+          input.id,
+          input.failure,
+        ),
       ),
   }),
 );

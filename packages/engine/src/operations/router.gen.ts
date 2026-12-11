@@ -901,6 +901,20 @@ export function generatedOperations(runner: OperationRunner) {
           }),
         ),
     }),
+    notifications: router({
+      test: authenticatedAppProcedure
+        .input(operations['notifications.test'].params)
+        .output(operations['notifications.test'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'notifications.test',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+    }),
     registry: router({
       get: publicProcedure
         .input(operations['registry.get'].params)

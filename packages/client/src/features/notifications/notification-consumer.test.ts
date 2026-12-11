@@ -234,3 +234,48 @@ describe('NotificationConsumer delivery', () => {
     expect(shown.filter((id) => id === 'n0')).toHaveLength(2);
   });
 });
+
+describe('NotificationConsumer test alerts', () => {
+  const test = {
+    id: 'test:1',
+    serverId: 'server',
+    title: 'Argo test notification',
+    body: 'Sent now',
+    occurredAt: 1,
+  };
+
+  it('answers a test alert the system showed', async () => {
+    const tested = new NotificationConsumer(
+      server.client,
+      () => true,
+      async () => ({ shown: true }),
+    );
+
+    tested.start();
+
+    tested.receive({ type: 'test', test });
+
+    await vi.waitFor(() => expect(server.acknowledged).toEqual(['test:1']));
+  });
+
+  it('answers a test alert the system refused with its reason', async () => {
+    const tested = new NotificationConsumer(
+      server.client,
+      () => true,
+      async () => ({
+        shown: false,
+        reason: 'Notifications are not allowed for this application',
+      }),
+    );
+
+    tested.start();
+
+    tested.receive({ type: 'test', test });
+
+    await vi.waitFor(() =>
+      expect(server.acknowledged).toEqual([
+        'test:1: Notifications are not allowed for this application',
+      ]),
+    );
+  });
+});

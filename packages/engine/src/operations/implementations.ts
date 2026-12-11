@@ -11,6 +11,7 @@ import { createChartOperations } from './chart';
 import { createConversationOperations } from './conversation';
 import { createDiagramOperations } from './diagram';
 import type { NativeStartId, StartedWork } from './native-start';
+import { createNotificationOperations } from './notifications';
 import type { OperationsDeps } from './operations';
 import type { PairedServerRelay } from './paired-servers';
 import { createPluginOperations } from './plugins';
@@ -103,6 +104,7 @@ export function createImplementations(
     'server.listPaired': () => relay.list(),
     ...createDiagramOperations(),
     ...createChartOperations(deps.chartPreview),
+    ...createNotificationOperations(deps.notifications),
     ...sessionImplementations(deps.sessions),
     ...createPluginOperations(deps.plugins.plugins),
     ...createRegistryOperations(deps),

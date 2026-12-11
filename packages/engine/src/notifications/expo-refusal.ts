@@ -30,3 +30,10 @@ export async function requestError(response: Response): Promise<string> {
 
   return code ? `${status} ${code}` : status;
 }
+
+// Expo holds no APNs or FCM key for the App's bundle id, so no push can reach that App.
+const credentialsHint =
+  " (Expo holds no push key for this App: upload one with `eas credentials` for the App's bundle id)";
+
+export const describeRefusal = ({ reason }: Refusal): string =>
+  reason.endsWith('InvalidCredentials') ? reason + credentialsHint : reason;

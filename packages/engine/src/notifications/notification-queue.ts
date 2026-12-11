@@ -49,7 +49,15 @@ interface NotificationQueueInput {
   conversation?: NotificationReadOutSource;
   /** Whether the Session still owes the person this Notification. */
   stillApplies: (event: NotificationEvent) => boolean;
+  /** Each decision about one Device: offered, or why not. */
+  log?: (line: string) => void;
 }
+
+/** Why a Notification does not go to a Device. */
+export type NotificationSkip =
+  | 'the Device shows its Session'
+  | 'its Read-out was heard on the Device'
+  | 'it no longer applies';
 
 /**
  * Every Device's Notifications, keyed by Device and Notification. It decides
@@ -103,9 +111,17 @@ export class NotificationQueue {
   }
 
   public publish(event: NotificationEvent): void {
-    for (const [deviceId, transports] of this.recipients())
-      if (this.eligible(deviceId, event))
-        this.admit(deviceId, event, transports);
+    const recipients = this.recipients();
+
+    if (recipients.size === 0)
+      this.log(event.id, 'held for no Device: none takes notifications');
+
+    for (const [deviceId, transports] of recipients) {
+      const skip = this.skip(deviceId, event);
+
+      if (skip) this.log(event.id, `skipped for ${deviceId}: ${skip}`);
+      else this.admit(deviceId, event, transports);
+    }
 
     this.wake();
   }
@@ -192,11 +208,11 @@ export class NotificationQueue {
     queued: Map<string, Queued>,
     entry: Queued,
   ): number {
-    if (
-      entry.awaiting.size === 0 ||
-      this.expired(entry) ||
-      !this.eligible(deviceId, entry.event)
-    ) {
+    const dropped = this.dropReason(deviceId, entry);
+
+    if (dropped !== undefined) {
+      if (dropped)
+        this.log(entry.event.id, `dropped for ${deviceId}: ${dropped}`);
       queued.delete(entry.event.id);
 
       return Infinity;
@@ -214,6 +230,7 @@ export class NotificationQueue {
       return;
     }
 
+    if (!entry.offered) this.log(entry.event.id, `offered to ${deviceId}`);
     entry.offered = true;
     entry.nextAt = this.now() + this.input.options.retryMs;
 
@@ -234,8 +251,15 @@ export class NotificationQueue {
     entry: Queued,
     transport: NotificationTransport,
   ): boolean {
-    if (this.expired(entry) || !this.eligible(deviceId, entry.event))
+    const dropped = this.expired(entry)
+      ? 'expired before a Device took it'
+      : this.skip(deviceId, entry.event);
+
+    if (dropped) {
+      this.log(entry.event.id, `not sent to ${deviceId}: ${dropped}`);
+
       return false;
+    }
 
     if (!this.held(deviceId, entry.event)) return true;
 
@@ -281,13 +305,30 @@ export class NotificationQueue {
     );
   }
 
-  private eligible(deviceId: string, event: NotificationEvent): boolean {
-    if (this.attention.includes(deviceId, event.sessionId)) return false;
+  // Why the queued entry leaves: '' when every transport took it, so nothing is worth logging.
+  private dropReason(deviceId: string, entry: Queued): string | undefined {
+    if (entry.awaiting.size === 0) return '';
+
+    if (this.expired(entry)) return 'expired before a Device took it';
+
+    return this.skip(deviceId, entry.event);
+  }
+
+  private skip(
+    deviceId: string,
+    event: NotificationEvent,
+  ): NotificationSkip | undefined {
+    if (this.attention.includes(deviceId, event.sessionId))
+      return 'the Device shows its Session';
 
     if (event.kind === 'turn_ended' && this.readOuts.heard(deviceId, event))
-      return false;
+      return 'its Read-out was heard on the Device';
 
-    return this.input.stillApplies(event);
+    return this.input.stillApplies(event) ? undefined : 'it no longer applies';
+  }
+
+  private log(id: string, decision: string): void {
+    this.input.log?.(`Notification ${id} ${decision}`);
   }
 
   // Give a Read-out that may play on this Device time to finish on its own.

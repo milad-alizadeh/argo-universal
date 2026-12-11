@@ -36,7 +36,7 @@ function endpoint<Recorded, Input>(
 
 interface Endpoints {
   attention: Endpoint<string | null, { sessionId: string | null }>;
-  acknowledge: Endpoint<string, { id: string }>;
+  acknowledge: Endpoint<string, { id: string; failure?: string }>;
 }
 
 function endpoints(refusing: () => boolean): Endpoints {
@@ -45,7 +45,14 @@ function endpoints(refusing: () => boolean): Endpoints {
       (input: { sessionId: string | null }) => input.sessionId,
       refusing,
     ),
-    acknowledge: endpoint((input: { id: string }) => input.id, refusing),
+    // A failed test alert's answer is recorded with its reason.
+    acknowledge: endpoint(
+      (input: { id: string; failure?: string }) =>
+        input.failure === undefined
+          ? input.id
+          : `${input.id}: ${input.failure}`,
+      refusing,
+    ),
   };
 }
 

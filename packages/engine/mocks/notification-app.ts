@@ -1,6 +1,7 @@
 import type {
   NotificationStreamEvent,
   NotificationEvent,
+  NotificationTest,
 } from '@repo/contracts';
 import { scenarios } from '@repo/mocks/agent/scenarios';
 import {
@@ -26,6 +27,7 @@ type Ready = Extract<NotificationStreamEvent, { type: 'ready' }>;
 export interface NotificationApp {
   client: TRPCClient<AppRouter>;
   notifications: NotificationEvent[];
+  tests: NotificationTest[];
   handshakes: Ready[];
   ready: Promise<Ready>;
   close: () => Promise<void>;
@@ -72,6 +74,7 @@ const notificationApp = (
   return {
     client: context.client,
     notifications: context.observation.notifications,
+    tests: context.observation.tests,
     handshakes: context.observation.handshakes,
     ready: context.observation.ready.promise,
     close,
@@ -88,12 +91,14 @@ const closeNotification =
 
 type Observation = {
   notifications: NotificationEvent[];
+  tests: NotificationTest[];
   handshakes: Ready[];
   ready: PromiseWithResolvers<Ready>;
 };
 
 const notificationObservation = (): Observation => ({
   notifications: [],
+  tests: [],
   handshakes: [],
   ready: Promise.withResolvers<Ready>(),
 });
@@ -118,5 +123,7 @@ const observeNotification = (
   if (event.type === 'ready') {
     observation.handshakes.push(event);
     observation.ready.resolve(event);
-  } else observation.notifications.push(event.notification);
+  } else if (event.type === 'notification')
+    observation.notifications.push(event.notification);
+  else observation.tests.push(event.test);
 };
