@@ -12,6 +12,7 @@ import type {
   ConversationStartRequest,
 } from '../../provider';
 import { GrokCall, type GrokCallOptions, type GrokSchedule } from './grok-call';
+import { refreshGrokCli } from './grok-cli-refresh';
 import { credentialOf, type GrokSignIn } from './grok-credential';
 import { grokInstructions } from './grok-instructions';
 import type { GrokPeer } from './grok-peer';
@@ -22,7 +23,7 @@ import {
   grokUnavailableReason,
 } from './grok-reasons';
 import { sessionUpdateOf, type GrokSessionUpdate } from './grok-session';
-import { readGrokSignIn, grokSignInFile } from './grok-sign-in';
+import { grokSignInFile, readOrRefreshGrokSignIn } from './grok-sign-in';
 import {
   connectGrokSocket,
   type GrokSocket,
@@ -99,13 +100,16 @@ export class GrokProvider implements ConversationProvider {
   private readonly schedule: GrokSchedule | undefined;
   private readonly peer: GrokPeer | undefined;
   private readonly connect: GrokConnect;
+  private refreshing: Promise<void> | undefined;
 
   public constructor(options: GrokProviderOptions) {
     this.environment = options.environment ?? blankEnvironment;
     this.readSignIn =
       options.readSignIn ??
       ((): ReturnType<GrokSignIn> =>
-        readGrokSignIn(grokSignInFile(this.environment)));
+        readOrRefreshGrokSignIn(grokSignInFile(this.environment), () =>
+          this.refreshSignIn(),
+        ));
     this.kept = options.voices;
     this.readVoices = options.readVoices ?? fetchGrokVoices;
     this.url = options.url ?? realtimeUrl;
@@ -116,7 +120,7 @@ export class GrokProvider implements ConversationProvider {
   }
 
   public async availability(): Promise<ConversationAvailability> {
-    const credential = credentialOf(this.environment, this.readSignIn);
+    const credential = await credentialOf(this.environment, this.readSignIn);
 
     return credential.present
       ? { usable: true }
@@ -149,18 +153,28 @@ export class GrokProvider implements ConversationProvider {
   }
 
   public async start(request: ConversationStartRequest): Promise<GrokCall> {
-    const token = this.token();
+    const token = await this.token();
     const peer = this.peer ?? createWeriftGrokPeer();
 
     return this.openedCall(peer, request, token);
   }
 
-  private token(): string {
-    const credential = credentialOf(this.environment, this.readSignIn);
+  private async token(): Promise<string> {
+    const credential = await credentialOf(this.environment, this.readSignIn);
 
     if (!credential.present) throw new Error(credential.reason);
 
     return credential.token;
+  }
+
+  private refreshSignIn(): Promise<void> {
+    if (!this.refreshing) {
+      this.refreshing = refreshGrokCli(this.environment).finally(() => {
+        this.refreshing = undefined;
+      });
+    }
+
+    return this.refreshing;
   }
 
   private callFor(peer: GrokPeer, answer: string): GrokCall {

@@ -2,7 +2,11 @@ import { VoiceLanguage } from '@repo/contracts';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import type * as React from 'react';
 import type { ConversationDetailViewProps } from './conversation-detail-view-props';
-import { providerReason, providerRow } from './conversation-provider-row';
+import {
+  isProviderUsable,
+  providerReason,
+  providerRow,
+} from './conversation-provider-row';
 import { settingsOf, waiting } from './conversation-settings-state';
 import { HeldTextRow } from './voice-held-rows';
 import { appLocale, languageChoices } from './voice-languages';
@@ -54,7 +58,7 @@ const pickerRow = (props: ConversationDetailViewProps): React.JSX.Element => (
   <VoicePicker
     key="voice"
     settings={settingsOf(props)}
-    disabled={waiting(props)}
+    disabled={waiting(props) || !isProviderUsable(props)}
     onVoiceChange={props.onVoiceChange}
     onPreviewVoice={props.onPreviewVoice}
   />
