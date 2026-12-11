@@ -92,4 +92,15 @@ describe('a Grok voice session', () => {
     expect(JSON.stringify(dutch)).not.toContain('language_hint');
     expect(JSON.stringify(spanish)).not.toContain('language_hint');
   });
+
+  it('allows natural acknowledgment when filler is enabled', () => {
+    const withFiller = grokInstructions({
+      offer: 'offer',
+      briefing: 'Briefing.',
+      filler: true,
+    });
+
+    expect(withFiller).toContain('briefly acknowledge');
+    expect(withFiller).not.toContain('Call ask_agent without speaking');
+  });
 });

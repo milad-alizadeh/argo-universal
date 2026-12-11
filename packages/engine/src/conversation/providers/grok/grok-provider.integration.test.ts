@@ -351,8 +351,11 @@ describe('work handed to the Agent', () => {
     await waitFor(() => workCount(events) === 2);
     call.reply('one', 'done', 'background');
     call.reply('two', 'stopped', 'speak');
+    await waitFor(() => (server?.incoming.length ?? 0) >= 3);
     call.tell('Look here.', 'speak');
     call.tell('Quiet context.', 'background');
+    await waitFor(() => (server?.incoming.length ?? 0) >= 4);
+    server.send({ type: 'response.done' });
     await waitFor(() => (server?.incoming.length ?? 0) >= 6);
 
     const messages = server.incoming.map((message) =>
@@ -370,14 +373,19 @@ describe('work handed to the Agent', () => {
       'function_call_output',
       undefined,
       'message',
-      undefined,
       'message',
+      undefined,
     ]);
-    expect(messages[3]?.item?.role).toBe('system');
-    expect(messages[5]?.item?.role).toBe('system');
+    expect(messages[3]?.item?.role).toBe('user');
+    expect(messages[4]?.item?.role).toBe('user');
     expect(
       server.incoming.some((message) =>
         message.text.includes('Line to say: Look here.'),
+      ),
+    ).toBe(true);
+    expect(
+      server.incoming.some((message) =>
+        message.text.includes('Background: Quiet context.'),
       ),
     ).toBe(true);
     expect(JSON.stringify(messages)).not.toContain('force_message');
