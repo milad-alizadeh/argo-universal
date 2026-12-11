@@ -48,6 +48,7 @@
     "./operations": "./src/operations/index.ts",
     "./navigation": "./src/navigation/index.ts",
     "./operations/paired-servers": "./src/operations/paired-servers.ts",
+    "./operations/notifications": "./src/operations/notifications.ts",
     "./operations/control": "./src/operations/control.ts",
     "./operations/registry": "./src/operations/registry.ts",
     "./operations/diagram": "./src/operations/diagram.ts",

@@ -1,6 +1,9 @@
-import type {
-  NotificationStreamEvent,
-  NotificationEvent,
+import {
+  type DesktopAlertResult,
+  notificationFailureLimit,
+  type NotificationStreamEvent,
+  type NotificationEvent,
+  type NotificationTest,
 } from '@repo/contracts';
 import type { AppRouter } from '@repo/engine/router';
 import type { TRPCClient } from '@trpc/client';
@@ -15,6 +18,11 @@ export interface NotificationClient {
 
 type Deliver = (notification: NotificationEvent) => boolean | Promise<boolean>;
 
+type DeliverTest = (test: NotificationTest) => Promise<DesktopAlertResult>;
+
+const unanswered: DeliverTest = () =>
+  Promise.resolve({ shown: false, reason: 'This App shows no test alerts' });
+
 const displayedNotificationLimit = 2048;
 
 export class NotificationConsumer {
@@ -28,6 +36,7 @@ export class NotificationConsumer {
   public constructor(
     private readonly client: NotificationClient,
     private readonly deliver: Deliver,
+    private readonly deliverTest: DeliverTest = unanswered,
   ) {}
 
   public start(): void {
@@ -53,7 +62,30 @@ export class NotificationConsumer {
     if (!this.active) return;
 
     if (event.type === 'ready') return this.connected(event.heartbeatMs);
+
+    if (event.type === 'test') return this.test(event.test);
     this.notification(event.notification);
+  }
+
+  // A test alert is answered either way, so the Server can report why the system did not show it.
+  private test(test: NotificationTest): void {
+    void this.deliverTest(test)
+      .catch((): DesktopAlertResult => ({
+        shown: false,
+        reason: 'The App could not show it',
+      }))
+      .then((result) =>
+        this.client.notifications.acknowledge.mutate(
+          result.shown
+            ? { id: test.id }
+            : {
+                id: test.id,
+                // The Server takes a reason of limited length; macOS's may be longer.
+                failure: result.reason.slice(0, notificationFailureLimit),
+              },
+        ),
+      )
+      .catch(() => {});
   }
 
   private connected(heartbeatMs: number): void {

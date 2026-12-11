@@ -19,6 +19,7 @@ import { handleScreenShare } from './handle-screen-share';
 import { launchMode } from './launch-mode';
 import { adoptLoginShellPath } from './login-path';
 import { answerAppPermissionRequests } from './microphone-permission';
+import { handleNotificationAlerts } from './notification-alerts';
 import { handleNotificationSettings } from './notification-settings';
 import { handlePairingChannel } from './pairing-channel';
 import { handleProjectFolder } from './project-folder';
@@ -101,6 +102,8 @@ handleWindowControls(windowOrigin);
 if (!staysHidden) handleWindowShow(windowOrigin);
 
 handleNotificationSettings(windowOrigin);
+
+handleNotificationAlerts(windowOrigin);
 
 handleWindowMinimized(windowOrigin);
 

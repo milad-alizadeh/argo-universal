@@ -51,6 +51,12 @@ export interface DesktopBridge {
   };
   setSessionBadge?: (attention: number) => void;
   openNotificationSettings?: () => void;
+  // The system's own notifications, shown by the desktop app so the page learns whether the system showed them.
+  notifications?: {
+    show(alert: DesktopAlert): Promise<DesktopAlertResult>;
+    // Calls the listener with the id of each alert the person clicks; returns the unsubscribe.
+    onClick(listener: (id: string) => void): () => void;
+  };
   // Screen links the system opens in this app (`argo://`), which the desktop app has already checked for shape.
   links: {
     // Calls the listener with each link, the ones that arrived before the page could listen first; returns the unsubscribe.
@@ -97,3 +103,15 @@ export interface DesktopBridge {
     }) => Promise<string | null>;
   };
 }
+
+export interface DesktopAlert {
+  id: string;
+  title: string;
+  body: string;
+  silent: boolean;
+}
+
+// `shown: false` carries the system's reason, such as macOS refusing an unsigned or unauthorised app.
+export type DesktopAlertResult =
+  | { shown: true }
+  | { shown: false; reason: string };

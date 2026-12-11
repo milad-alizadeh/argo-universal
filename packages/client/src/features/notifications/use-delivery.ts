@@ -3,6 +3,7 @@ import type { Navigate } from '#lib/product/navigation/navigation';
 import { useServerScope } from '#lib/product/server-scope';
 import {
   presentNotification,
+  presentTest,
   supportsNotificationDelivery,
   type NotificationDelivery,
 } from './notification-delivery';
@@ -27,5 +28,9 @@ export function useNotificationDelivery(
     [serverHandle],
   );
 
-  return { supported: supportsNotificationDelivery(), show };
+  return {
+    supported: supportsNotificationDelivery(),
+    show,
+    showTest: presentTest,
+  };
 }

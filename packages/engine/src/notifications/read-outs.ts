@@ -4,8 +4,11 @@ import { identityOfConnection } from '../rpc';
 import type { RpcIdentity } from '../rpc/identity';
 import { recentNotificationLimit } from './options';
 
+// The Device id the Server's own Device has in notifications, whatever its paired row's id.
+export const serverDeviceId = 'server-device';
+
 export const notificationDevice = (identity: RpcIdentity): string =>
-  identity.serverDevice ? 'server-device' : identity.deviceId;
+  identity.serverDevice ? serverDeviceId : identity.deviceId;
 
 const deviceFor = (connection: AbortSignal | undefined): string | undefined => {
   const identity = connection && identityOfConnection(connection);
