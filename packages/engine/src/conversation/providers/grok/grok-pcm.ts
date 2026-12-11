@@ -17,7 +17,7 @@ const pcmMessage = z.object({
 });
 
 // Safe below WebRTC SCTP's 262,144-byte max-message-size.
-export const maxPcmChannelBytes = 65_536;
+const maxPcmChannelBytes = 65_536;
 
 // 8 base64 chars = 6 raw bytes = 3 complete PCM16 samples, so every slice decodes cleanly with no split sample.
 const pcmBase64Step = 8;
