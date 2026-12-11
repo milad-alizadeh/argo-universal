@@ -1,5 +1,5 @@
 import { open, type FileHandle } from 'node:fs/promises';
-import type { TerminalOutputResponse } from '@agentclientprotocol/sdk';
+import type { TerminalOutputResponse } from '@agentclientprotocol/sdk/unstable';
 import { terminalOutputPreview } from './shell-output-preview';
 
 type Preview = Pick<TerminalOutputResponse, 'output' | 'truncated'>;

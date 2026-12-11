@@ -1,14 +1,17 @@
 // iOS draws the Screen's Actions as UIKit bar items and its search as the stock search bar.
 import { Stack } from 'expo-router';
-import type { ReactElement } from 'react';
+import { type ReactElement, use } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { useNativeTheme } from '#kit/native-theme';
 import { iconSymbols } from '#kit/symbols/icon-names';
 import type { ActionGroup, ScreenHeader } from '#primitives/actions/action';
+import { ScreenInlineTitleContext } from './screen-inline-title-context';
 import { useScreenMenu } from './screen-menu-context';
 import { toolbarOptionsButton } from './screen-options-item.ios';
 import type { PageOptions, ScreenHeaderInput } from './screen-props';
 import { ScreenSearchBar } from './screen-search-bar.ios';
 import { TitleMenu } from './screen-title-menu';
+import { toolbarTitleWidth, trailingItemCount } from './screen-title-width';
 import {
   overflowMenu,
   toolbarButton,
@@ -30,7 +33,11 @@ export function ScreenHeaderItems(
 
   return (
     <>
-      <TitleItem title={props.title} groups={props.titleGroups} />
+      <TitleItem
+        title={props.title}
+        groups={props.titleGroups}
+        trailing={trailingItemCount('ios', header, props.pageOptions)}
+      />
       <MenuItem />
       <HeaderItems header={header} options={props.pageOptions} />
       {props.search ? <ScreenSearchBar {...props} /> : null}
@@ -38,34 +45,54 @@ export function ScreenHeaderItems(
   );
 }
 
-type TitleProps = { title?: string; groups: ActionGroup[] };
+type TitleProps = { title?: string; groups: ActionGroup[]; trailing: number };
 
 type TitleDrawing = (() => ReactElement) | undefined;
 
 // A title with a menu is the menu's button; with none, the bar draws its own title, so a menu set before goes.
-function titleDrawing({ title, groups }: TitleProps): TitleDrawing {
-  if (!title || !groups.length) return undefined;
+function titleDrawing(props: TitleProps): TitleDrawing {
+  if (!props.title || !props.groups.length) return undefined;
 
-  return function TitleMenuDrawing() {
-    // Match the inline UIKit title and keep enlarged text within the toolbar.
-    return <TitleMenu title={title} level={1} groups={groups} inlineToolbar />;
-  };
+  // The stack calls this as a function inside its own header render, so hooks belong to a component it returns.
+  return () => <TitleMenuDrawing {...props} />;
+}
+
+function TitleMenuDrawing({
+  title,
+  groups,
+  trailing,
+}: TitleProps): ReactElement {
+  const { width } = useWindowDimensions();
+
+  // Match the inline UIKit title and keep enlarged text within the toolbar.
+  return (
+    <TitleMenu
+      title={title ?? ''}
+      level={1}
+      groups={groups}
+      inlineToolbar
+      maxWidth={toolbarTitleWidth('ios', width, trailing)}
+    />
+  );
 }
 
 /*
  * Every draw sets the title's options, since a navigator keeps what an earlier draw set: a title with a menu draws in
  * the bar's title place as the menu's button, inline, as a large title is UIKit's own text and could not open it; a
  * narrow root without one, which ☰ opens from, has the system's large title, and pushed pages keep the inline one.
+ * A root that heads its content with a bar of its own keeps the inline title too, since a large title grows and shrinks
+ * with the scroll and would draw over that bar.
  */
 function TitleItem(props: TitleProps): ReactElement {
   const headerTitle = titleDrawing(props);
   const root = useScreenMenu() !== null;
+  const inline = use(ScreenInlineTitleContext);
 
   return (
     <Stack.Screen
       options={{
         headerTitle,
-        headerLargeTitleEnabled: root && headerTitle === undefined,
+        headerLargeTitleEnabled: root && !inline && headerTitle === undefined,
       }}
     />
   );

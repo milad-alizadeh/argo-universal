@@ -24,6 +24,7 @@ export {
   hydrateStoredFeedRow,
   newestRows,
   readWrittenRow,
+  storedAgentMessageRevision,
   storedFeedColumns,
   toFeedRowWrite,
 } from './feed-row';
@@ -49,7 +50,9 @@ export { FeedRowsJob } from './feed-rows-job';
 
 export { outputBlobStored } from './stored-output';
 
-export { writeBlobFile } from './blob-files';
+export { BlobTooLarge, writeBlobFile, writeBlobStream } from './blob-files';
+
+export type { OutputBlob } from './acp/tool-output';
 
 export { publishTurnContent } from './publication';
 
@@ -103,4 +106,4 @@ export {
 
 export { VoiceMarkerStream } from './conversation-marker-stream';
 
-export { appendStoredNotice } from './stored-notice';
+export { appendStoredNotice, queuedNoticeJob } from './stored-notice';

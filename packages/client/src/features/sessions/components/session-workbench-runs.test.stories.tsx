@@ -35,7 +35,7 @@ export const ControlsRunWithoutOpeningIt: Story = {
     await expect(args.onOpen).not.toHaveBeenCalled();
 
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Open web Terminal' }),
+      canvas.getByRole('button', { name: /^Open web Terminal,/ }),
     );
 
     await expect(args.onOpen).toHaveBeenCalledTimes(1);
@@ -71,5 +71,17 @@ export const StopsPartiallyReadyDefaultGroup: Story = {
     await expect(args.defaultGroup?.onStop).toHaveBeenCalledTimes(1);
     await expect(args.onStop).not.toHaveBeenCalled();
     await expect(args.onOpen).not.toHaveBeenCalled();
+  },
+};
+
+export const OpensAnActiveAppInTheSimulator: Story = {
+  args: { simulatorRuns: ['web'], onStart: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Play web in Simulator' }),
+    );
+
+    await expect(args.onStart).toHaveBeenCalledWith('web');
+    await expect(args.onStop).not.toHaveBeenCalled();
   },
 };

@@ -7,7 +7,7 @@ import { type SizeClass, sizeClass } from './size-class';
 const androidTabletShortSide = 600;
 
 // The device idiom, not the window: iOS says iPad; Android reads the screen's shorter side.
-function isPhone(): boolean {
+export function isNativePhone(): boolean {
   if (Platform.OS === 'ios') return !Platform.isPad;
 
   const screen = Dimensions.get('screen');
@@ -23,7 +23,7 @@ export function useSizeClass(): SizeClass {
   const shown = sizeClass({
     medium: reaches(useResolveClassNames('hidden medium:flex')),
     wide: reaches(useResolveClassNames('hidden wide-type:flex')),
-    phone: isPhone(),
+    phone: isNativePhone(),
   });
 
   return useInCompactScope() ? 'compact' : shown;

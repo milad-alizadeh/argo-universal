@@ -77,6 +77,10 @@ describe('draftPrompt', () => {
   it.each([
     { name: 'brief.md', blob: brief },
     { name: 'logo.svg', blob: vector },
+    {
+      name: 'recording.mov',
+      blob: { blobId: 'blob-5', mime: 'video/quicktime', bytes: 50 },
+    },
   ])('sends $name as a link to its uploaded file', (upload) => {
     expect(draftPrompt('', [upload])).toEqual([
       {

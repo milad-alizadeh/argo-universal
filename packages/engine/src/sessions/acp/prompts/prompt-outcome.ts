@@ -1,4 +1,4 @@
-import { RequestError } from '@agentclientprotocol/sdk';
+import { RequestError } from '@agentclientprotocol/sdk/unstable';
 import type { StopReason, TurnError, TurnUsage } from '@repo/contracts';
 import type { AcpSessionLease } from '../../../agents';
 

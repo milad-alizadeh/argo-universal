@@ -1,7 +1,62 @@
-import type { MenuItemConstructorOptions } from 'electron';
+import type { TextSizeKey } from '@repo/contracts';
+import { BrowserWindow, type MenuItemConstructorOptions } from 'electron';
 
 // ⌘⇧V (Ctrl+Shift+V elsewhere) pastes plain text, as the Composer's rich text field expects.
 const pasteAsPlainTextAccelerator = 'CmdOrCtrl+Shift+V';
+
+/*
+ * The page is never zoomed (ADR-0026): the text size keys tell the page to change its text, and panels keep their
+ * widths. The key goes to the window the menu was used in; a window without a page to tell has nothing to change.
+ */
+function sendTextSizeKey(
+  key: TextSizeKey,
+): MenuItemConstructorOptions['click'] {
+  return (_item, window): void => {
+    if (window instanceof BrowserWindow) {
+      window.webContents.send('text-size:key', key);
+    }
+  };
+}
+
+const textSizeItems: MenuItemConstructorOptions[] = [
+  {
+    label: 'Make Text Bigger',
+    accelerator: 'CmdOrCtrl+Plus',
+    click: sendTextSizeKey('larger'),
+  },
+  // Command-equals is the same key without Shift; it works without a visible item.
+  {
+    label: 'Make Text Bigger',
+    accelerator: 'CmdOrCtrl+=',
+    visible: false,
+    acceleratorWorksWhenHidden: true,
+    click: sendTextSizeKey('larger'),
+  },
+  {
+    label: 'Make Text Smaller',
+    accelerator: 'CmdOrCtrl+-',
+    click: sendTextSizeKey('smaller'),
+  },
+  {
+    label: 'Actual Size',
+    accelerator: 'CmdOrCtrl+0',
+    click: sendTextSizeKey('reset'),
+  },
+];
+
+// Electron's View menu without its zoom items, which zoomed the whole page.
+const viewMenu: MenuItemConstructorOptions = {
+  role: 'viewMenu',
+  submenu: [
+    { role: 'reload' },
+    { role: 'forceReload' },
+    { role: 'toggleDevTools' },
+    { type: 'separator' },
+    ...textSizeItems,
+    { type: 'separator' },
+    { role: 'togglefullscreen' },
+  ],
+};
 
 const speechMenu: MenuItemConstructorOptions = {
   label: 'Speech',
@@ -39,7 +94,7 @@ export function applicationMenu(
     ...macAppMenu(isMac),
     { role: 'fileMenu' },
     editMenu(isMac),
-    { role: 'viewMenu' },
+    viewMenu,
     { role: 'windowMenu' },
     // On macOS the Help menu holds the menu search field.
     { role: 'help', submenu: [] },

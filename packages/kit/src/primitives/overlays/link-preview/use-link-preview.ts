@@ -1,15 +1,10 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  LinkPreviewContext,
-  type LinkPreviewSource,
-} from './link-preview-context';
+import { useEffect, useState } from 'react';
 
 const tooltipDelayMs = 500;
 
 const closeGraceMs = 150;
 
 export type PreviewState = {
-  data: ReactNode;
   open: boolean;
   setOpen: (open: boolean) => void;
   enter: () => void;
@@ -18,64 +13,11 @@ export type PreviewState = {
   close: () => void;
 };
 
-type PreviewLoad = { load: () => void; data: ReactNode };
-
-export function useLinkPreview(href: string): PreviewState {
-  const source = useContext(LinkPreviewContext);
-  const { load, data } = usePreviewLoad(source, href);
+export function useLinkPreview(): PreviewState {
   const [open, setOpen] = useState(false);
   const timer = usePreviewTimer(setOpen);
 
-  return {
-    data,
-    open,
-    setOpen,
-    ...timer,
-    enter: enterAndLoad(timer.enter, load),
-  };
-}
-
-function usePreviewLoad(
-  source: LinkPreviewSource | null,
-  href: string,
-): PreviewLoad {
-  const [data, setData] = useState<ReactNode>(null);
-  const alive = useAlive();
-  const pending = useRef(false);
-
-  return {
-    data,
-    load: (): void => requestPreview({ source, href, alive, pending, setData }),
-  };
-}
-
-type LoadRequest = {
-  source: LinkPreviewSource | null;
-  href: string;
-  alive: { current: boolean };
-  pending: { current: boolean };
-  setData: (value: ReactNode) => void;
-};
-
-function requestPreview(request: LoadRequest): void {
-  if (!canLoad(request)) return;
-  const { source, href, alive, pending, setData } = request;
-
-  if (!source) return;
-  pending.current = true;
-  void source
-    .load(href)
-    .then((value) => {
-      if (alive.current) setData(value);
-    })
-    .catch(() => {})
-    .finally(() => {
-      pending.current = false;
-    });
-}
-
-function canLoad({ source, href, pending }: LoadRequest): boolean {
-  return Boolean(source) && /^https?:\/\//i.test(href) && !pending.current;
+  return { open, setOpen, ...timer };
 }
 
 type PreviewTimer = Pick<PreviewState, 'enter' | 'leave' | 'clear' | 'close'>;
@@ -103,24 +45,4 @@ class HoverTimer implements PreviewTimer {
     this.clear();
     this.pending = setTimeout(() => this.setOpen(open), delay);
   }
-}
-
-function useAlive(): { current: boolean } {
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-
-    return (): void => {
-      alive.current = false;
-    };
-  }, []);
-
-  return alive;
-}
-
-function enterAndLoad(enter: () => void, load: () => void): () => void {
-  return (): void => {
-    enter();
-    load();
-  };
 }

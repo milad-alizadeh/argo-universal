@@ -9,10 +9,8 @@ import {
   TRPCProvider,
   type Connection,
 } from '#features/connection';
-import {
-  ConversationBand,
-  MiniConversationBand,
-} from '../components/conversation-band/conversation-band';
+import { ownServerId } from '#lib/product/server-scope';
+import { ConversationEdge } from '../components/conversation-edge/conversation-edge';
 import { sessionConversation } from '../utils/session-conversation';
 import {
   callIn,
@@ -31,7 +29,10 @@ const connection: Connection = {
   subscribe: () => noop,
   nextAttempt: () => Promise.resolve(),
   watch: noop,
+  background: noop,
   foreground: noop,
+  nudge: noop,
+  networkChanged: noop,
   retry: noop,
   refuse: noop,
   stop: noop,
@@ -87,17 +88,13 @@ export function conversationPublication(): ConversationPublication {
 
 function ConversationIndicators(): JSX.Element {
   const status = useConversationStatus();
-  const { band } = sessionConversation(inputOf(status, sessionId));
+  const { edge } = sessionConversation(inputOf(status, sessionId));
   const listed = useListedConversation();
 
   return (
     <>
-      {band && <ConversationBand {...band} />}
-      {listed && (
-        <View testID="listed-conversation">
-          <MiniConversationBand {...listed.band} />
-        </View>
-      )}
+      {edge && <ConversationEdge {...edge} />}
+      {listed && <View testID="listed-conversation" />}
     </>
   );
 }
@@ -113,6 +110,7 @@ export function ConversationPublicationPreview({
         <TRPCProvider
           trpcClient={fixture.client}
           queryClient={fixture.queryClient}
+          keyPrefix={ownServerId}
         >
           <ConversationIndicators />
         </TRPCProvider>

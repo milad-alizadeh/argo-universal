@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { BlobRef, maxBlobUploadBytes } from '@repo/contracts';
+import { attachmentLimitBytes, BlobRef } from '@repo/contracts';
 import type { Database } from '@repo/db';
 import { blob } from '@repo/db/schema';
 import { eq } from 'drizzle-orm';
@@ -31,7 +31,7 @@ const requireStoredBlobIdentityAndSize = (reference: BlobRef): void => {
   if (!/^[a-f0-9]{64}$/.test(reference.blobId))
     throw new Error('The attached Blob identity is invalid');
 
-  if (reference.bytes > maxBlobUploadBytes)
+  if (reference.bytes > attachmentLimitBytes(reference.mime))
     throw new Error('The attached Blob exceeds the upload limit');
 };
 

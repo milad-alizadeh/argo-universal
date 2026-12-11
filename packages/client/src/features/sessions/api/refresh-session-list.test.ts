@@ -1,12 +1,44 @@
-import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { describe, expect, it } from 'vitest';
+import type { AppRouter } from '@repo/engine/router';
+import { experimental_createQueryPersister } from '@tanstack/query-persist-client-core';
+import {
+  type InfiniteData,
+  InfiniteQueryObserver,
+  QueryClient,
+  QueryObserver,
+} from '@tanstack/react-query';
+import { createTRPCClient } from '@trpc/client';
+import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
+import { describe, expect, it, vi } from 'vitest';
 import { refreshSessionList } from './refresh-session-list';
 
 const liveTitle = 'Check the live list';
 
-const listKey = ['session', 'list'] as const;
+const { list } = createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
+  client: createTRPCClient<AppRouter>({ links: [] }),
+  queryClient: new QueryClient(),
+  keyPrefix: 'server-device',
+}).session;
 
-const listFilter = { queryKey: listKey };
+const listKey = list.queryKey({ archived: false });
+
+const pagedListKey = list.infiniteQueryKey({ archived: false });
+
+const listFilter = list.pathFilter();
+
+const neverTooOld = Number.POSITIVE_INFINITY;
+
+// The Server answers after the refresh has had its turn; a turn past that lets a stray rejection surface.
+const serverAnswersMs = 50;
+
+const settleMs = 100;
+
+// Past the restore's own turn, and well before the Server answers.
+const restoredMs = 10;
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise<void>((resolve): void => {
+    setTimeout(resolve, ms);
+  });
 
 // Enough turns for a cancelled fetch, the fetch that replaces it and its answer.
 const settleRounds = 20;
@@ -67,6 +99,98 @@ function heldSessionList(): HeldSessionList {
 const listedTitles = (client: QueryClient): string[] | undefined =>
   client.getQueryData<string[]>(listKey);
 
+const keptKey = ['kept', JSON.stringify(listKey)].join('-');
+
+const keptList = JSON.stringify({
+  queryKey: listKey,
+  queryHash: JSON.stringify(listKey),
+  buster: '',
+  state: { data: ['kept on the Device'], dataUpdatedAt: 1 },
+});
+
+// What the Device kept of a list whose reads failed or never answered: an entry with no rows.
+const keptWithoutRows = JSON.stringify({
+  queryKey: listKey,
+  queryHash: JSON.stringify(listKey),
+  buster: '',
+  state: { data: undefined, dataUpdatedAt: 1 },
+});
+
+// The Server's answer, after the refresh has had its turn; a dropped ask ends at once.
+const answer = ({ signal }: { signal: AbortSignal }): Promise<string[]> =>
+  new Promise<string[]>((resolve, reject): void => {
+    signal.addEventListener('abort', (): void => reject(signal.reason));
+    setTimeout((): void => resolve([liveTitle]), serverAnswersMs);
+  });
+
+interface Restored {
+  held: HeldSessionList;
+  uncaught: Error[];
+}
+
+/*
+ * A list the persister restores from the Device, if the Device holds one, whose fetch from the Server is still in
+ * flight when a live update refreshes it; whatever that leaves rejected and unhandled is collected.
+ */
+async function refreshWhileRestoring(
+  stored: Map<string, string>,
+  paged = false,
+): Promise<Restored> {
+  const persister = experimental_createQueryPersister({
+    prefix: 'kept',
+    maxAge: neverTooOld,
+    storage: {
+      getItem: async (key): Promise<string | null> => stored.get(key) ?? null,
+      setItem: async (key, value): Promise<void> => void stored.set(key, value),
+      removeItem: async (key): Promise<void> => void stored.delete(key),
+    },
+  });
+
+  const held = heldSessionList();
+
+  // The Sessions list reads in pages, as `session.list` does, here with nothing on the Device; the others read one answer.
+  if (paged)
+    new InfiniteQueryObserver(held.client, {
+      queryKey: pagedListKey,
+      queryFn: answer,
+      initialPageParam: null,
+      getNextPageParam: (): null => null,
+
+      staleTime: 0,
+    }).subscribe((): void => {});
+  else
+    new QueryObserver(held.client, {
+      queryKey: listKey,
+      queryFn: answer,
+      persister: persister.persisterFn,
+      staleTime: 0,
+    }).subscribe((): void => {});
+
+  const uncaught: Error[] = [];
+
+  const remember = (reason: Error): void => {
+    uncaught.push(reason);
+  };
+
+  process.on('unhandledRejection', remember);
+
+  try {
+    await vi.waitFor((): void => {
+      expect(
+        held.client.getQueryState(paged ? pagedListKey : listKey)?.fetchStatus,
+      ).toBe('fetching');
+    });
+    // The update arrives once the restore has had its turn, while the Server's answer is still on its way.
+    await sleep(restoredMs);
+    await refreshSessionList(held.client, listFilter);
+    await sleep(settleMs);
+  } finally {
+    process.off('unhandledRejection', remember);
+  }
+
+  return { held, uncaught };
+}
+
 describe('refreshing the Sessions list for a live update', () => {
   it('lists a Session the update announced while a fetch was in flight', async () => {
     const held = heldSessionList();
@@ -94,5 +218,42 @@ describe('refreshing the Sessions list for a live update', () => {
     await refreshed;
 
     expect(listedTitles(held.client)).toStrictEqual([liveTitle]);
+  });
+
+  it('leaves nothing uncaught when it replaces the fetch a restore from the Device started', async () => {
+    const { held, uncaught } = await refreshWhileRestoring(
+      new Map([[keptKey, keptList]]),
+    );
+
+    expect(uncaught).toStrictEqual([]);
+    expect(listedTitles(held.client)).toStrictEqual([liveTitle]);
+  });
+
+  // The Device kept the list without rows, so restoring it asks again while the first fetch is still on its way.
+  it('leaves nothing uncaught when the Device kept the list without rows', async () => {
+    const { held, uncaught } = await refreshWhileRestoring(
+      new Map([[keptKey, keptWithoutRows]]),
+    );
+
+    expect(uncaught).toStrictEqual([]);
+    expect(listedTitles(held.client)).toStrictEqual([liveTitle]);
+  });
+
+  // A Server the App has just moved to has no list on the Device, so its first fetch has no rows to fall back on.
+  it('leaves nothing uncaught when it replaces a first fetch that has no rows yet', async () => {
+    const { held, uncaught } = await refreshWhileRestoring(new Map());
+
+    expect(uncaught).toStrictEqual([]);
+    expect(listedTitles(held.client)).toStrictEqual([liveTitle]);
+  });
+
+  // The Sessions list a Server switch opens is paged and has no rows cached for that Server yet.
+  it('leaves nothing uncaught when it replaces the first page of a paged list', async () => {
+    const { held, uncaught } = await refreshWhileRestoring(new Map(), true);
+
+    expect(uncaught).toStrictEqual([]);
+    expect(
+      held.client.getQueryData<InfiniteData<string[]>>(pagedListKey)?.pages,
+    ).toStrictEqual([[liveTitle]]);
   });
 });

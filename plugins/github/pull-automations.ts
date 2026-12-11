@@ -6,7 +6,7 @@ import type { Pulls } from './pull-sync';
 
 // What a Watch turn reads pull requests through, and says changed with: the Plugin's one way to read GitHub.
 export type Fresh = {
-  pulls: Pick<Pulls, 'sync' | 'known'>;
+  pulls: Pick<Pulls, 'sync' | 'known' | 'read'>;
   changed: () => void;
 };
 

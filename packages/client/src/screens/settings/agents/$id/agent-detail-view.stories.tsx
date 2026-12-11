@@ -4,6 +4,10 @@ import { AgentDetailView } from './agent-detail-view';
 import {
   agentWithEnvironment,
   agentWithoutEnvironment,
+  signedInAccount,
+  signedOutAccount,
+  signInMethods,
+  unreportedAccount,
 } from './agent-detail-view-fixtures';
 
 const meta = {
@@ -27,6 +31,39 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+const accountActions = {
+  onSignOut: action('sign out'),
+  onAskSignOut: action('ask to sign out'),
+};
+
+const signIn = {
+  ...signInMethods,
+  onAuthenticate: action('authenticate'),
+  onCancel: action('cancel sign-in'),
+};
+
+export const SignedIn: Story = {
+  args: { account: { ...signedInAccount, ...accountActions } },
+};
+
+export const SignedOut: Story = {
+  args: { account: { ...signedOutAccount, ...accountActions, signIn } },
+};
+
+export const SigningIn: Story = {
+  args: {
+    account: {
+      ...signedOutAccount,
+      ...accountActions,
+      signIn: { ...signIn, pending: true },
+    },
+  },
+};
+
+export const AccountNotReported: Story = {
+  args: { account: { ...unreportedAccount, ...accountActions } },
+};
 
 export const NoVariables: Story = { args: { agent: agentWithoutEnvironment } };
 

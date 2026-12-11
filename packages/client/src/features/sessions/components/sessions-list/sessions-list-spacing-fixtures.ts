@@ -23,9 +23,3 @@ export const statusSessions = {
     ...flatSessions.sessions,
   ],
 };
-
-// The same Sessions as one Compact line each.
-export const compactStatusSessions = {
-  ...statusSessions,
-  view: { ...statusSessions.view, layout: 'compact' as const },
-};

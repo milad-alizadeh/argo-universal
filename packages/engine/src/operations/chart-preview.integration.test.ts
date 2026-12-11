@@ -11,7 +11,7 @@ const operationId = 'chart.preview';
 
 const validFence = [
   '```chart',
-  '{"kind":"line","label":"Weekly deliveries","series":[{"name":"Delivered","tone":"info","points":[{"x":1,"y":12},{"x":2,"y":19}]}]}',
+  '{"kind":"line","label":"Weekly deliveries","subtitle":"Per week","series":[{"name":"Delivered","role":"subject","points":[{"x":1,"y":12},{"x":2,"y":19}]},{"name":"Last month","role":"baseline","points":[{"x":1,"y":10},{"x":2,"y":14}]}]}',
   '```',
 ].join('\n');
 

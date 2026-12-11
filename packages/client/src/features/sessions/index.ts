@@ -1,8 +1,15 @@
+export { dropSessionListRows } from './api/drop-session-list-rows';
+
 export { SessionBandClaim } from './components/session-band-claim';
 
 export { SubagentList } from './components/subagent-list/subagent-list';
 
-export { subagentStateLabel } from './components/subagent-list/subagent-format';
+export {
+  subagentMetrics,
+  subagentStateLabel,
+} from './components/subagent-list/subagent-format';
+
+export { sessionAgentsRunning } from './components/subagent-list/agent-count';
 
 export { type SubagentListProps } from './components/subagent-list/subagent-list';
 
@@ -37,14 +44,23 @@ export {
 export {
   type SessionWorkbench,
   SessionWorkbenchColumn,
+  WorkbenchTextAction,
   type WorkbenchSection,
 } from './components/session-workbench';
 
 export {
-  isWorking as subagentIsWorking,
   WorkbenchAgents,
   WorkbenchMoreAgents,
 } from './components/session-workbench-agents';
+
+export {
+  agentEntries,
+  entryIsActive as agentEntryIsActive,
+} from './components/subagent-list/subagent-list-types';
+
+export { WorkflowRow } from './components/subagent-list/workflow-row';
+
+export { workflowIsRunning } from './components/subagent-list/workflow-format';
 
 export {
   activePreview,
@@ -64,8 +80,11 @@ export {
 } from './components/session-workbench-tasks';
 
 export {
-  closeSessionPanel,
+  closePanel,
+  type SessionPanelState,
+  useSessionPanelState,
   type SessionPanels,
+  type SessionPanelsState,
   useSessionPanels,
 } from './stores/session-panels';
 
@@ -108,6 +127,8 @@ export { useConnectionDropped } from './hooks/use-connection-dropped';
 
 export { useSessionListUpdates } from './hooks/use-session-list-updates';
 
+export { useListedTitle } from './hooks/use-listed-title';
+
 export { opensOnReconnect } from './utils/new-session-attempt';
 
 export { canOpenSession } from './utils/open-session';
@@ -142,7 +163,7 @@ export {
 
 export { toNewSessionInput } from './utils/open-session';
 
-export { composerStatus } from './utils/composer-status';
+export { composerStatus, openPlan } from './utils/composer-status';
 
 export { toSendError } from './utils/send-error';
 
@@ -177,7 +198,20 @@ export { type SessionConfigChange } from './hooks/use-session-config-change';
 export { liveUpdatesStopped } from './utils/live-updates-stopped';
 
 export {
+  mergeServerSessions,
+  type ScopedSession,
+  serverListKey,
+  type SessionScope,
+} from './utils/merged-server-sessions';
+
+export {
+  type ServerSessionRows,
+  selectServerSessions,
+} from './utils/select-server-sessions';
+
+export {
   type QueryProgress,
+  serversLoadState,
   sessionsLoadState,
 } from './utils/sessions-load-state';
 
@@ -249,6 +283,8 @@ export {
 
 export { archivedToast } from './components/archive-session/archived-toast';
 
+export { resumeSchedulesToast } from './components/archive-session/resume-schedules-toast';
+
 export { SessionRow } from './components/session-row/session-row';
 
 export {
@@ -263,7 +299,6 @@ export {
 } from './components/session-row/session-row-props';
 
 export {
-  SessionBar,
   type SessionBarEntry,
   type SessionBarProps,
 } from './components/session-bar/session-bar';
@@ -282,7 +317,6 @@ export {
   ScheduleList,
   schedulePreviewLimit,
   schedulePreviewValue,
-  scheduleMark,
   scheduleTitle,
 } from './components/schedule-list';
 
@@ -315,8 +349,47 @@ export { RunTerminal } from './components/run-terminal';
 export type { RunOutputSource } from './components/run-terminal-props';
 
 export {
+  runsIcon,
   WorkbenchRuns,
   type SessionRuns,
 } from './components/session-workbench-runs';
 
+export {
+  inOrder,
+  SimulatorScreen,
+  type SimulatorScreenProps,
+  SimulatorPhoneView,
+  SimulatorView,
+  simulatorDeviceMenu,
+  type SessionSimulator,
+  simulatorCardRows,
+  type SimulatorCardRow,
+  simulatorRowMark,
+  WorkbenchSimulators,
+} from './components/simulator';
+
 export { ShellTerminalInspector } from './components/shell-terminal-inspector';
+
+export { SessionListRow } from './components/sessions-list/sessions-list-rows';
+
+export { nestedSessionEntries } from './components/sessions-list/sessions-list-nesting';
+
+export {
+  nativeRowStatus,
+  nativeSessionRow,
+} from './components/sessions-list/native-session-row';
+
+export { rowStatusDot } from './components/session-row/session-row-status';
+
+export { sessionStatusLabels } from './session-status-dot';
+
+export {
+  SessionsServerTabs,
+  type SessionsServerFilter,
+} from './components/sessions-list/sessions-server-tabs';
+
+export {
+  UnarchiveFeedProvider,
+  useShowUnarchivedSession,
+  useUnarchiveFeed,
+} from './unarchive-feed';

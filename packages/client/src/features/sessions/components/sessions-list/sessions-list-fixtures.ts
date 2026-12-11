@@ -12,6 +12,7 @@ type SessionsListFixture = Omit<
   | 'onStartSession'
   | 'onRename'
   | 'onArchive'
+  | 'onUnarchive'
   | 'onEndReached'
   | 'onNewSession'
   | 'onProjectSettings'
@@ -21,7 +22,6 @@ export const sessionsByProject = {
   ...sessionsListProps,
 } satisfies SessionsListFixture;
 
-// Every Project keeps its heading, so one with no Sessions shows its own empty line.
 export const projectWithoutSessions = {
   ...sessionsListProps,
   projects: multipleProjects,

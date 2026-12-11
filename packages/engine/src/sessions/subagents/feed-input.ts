@@ -10,6 +10,7 @@ import {
   newestRows,
   storedFeedColumns,
 } from '../../feed';
+import { readLocalImage } from '../../media';
 import type { SubagentRouting } from './routing-types';
 
 const writtenRow =
@@ -55,12 +56,14 @@ const feedServices = (
   sessionId: string,
 ): Pick<
   FeedInput,
-  'now' | 'createId' | 'findWrittenRow' | 'storageFailing'
+  'now' | 'createId' | 'findWrittenRow' | 'storageFailing' | 'readLinkedImage'
 > => ({
   now: input.now,
   createId: input.createId,
   findWrittenRow: writtenRow(input, sessionId),
   storageFailing: input.storageFailing,
+  readLinkedImage: (path) =>
+    readLocalImage({ database: input.database }, { sessionId, path }),
 });
 
 const nextPosition = (

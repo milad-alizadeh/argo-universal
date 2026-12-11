@@ -47,7 +47,13 @@ export function usePairServer(
     browsed: false,
   });
 
-  useEffect((): (() => void) => () => held.running?.abort(), [held]);
+  useEffect(
+    (): (() => void) => () => {
+      held.running?.abort();
+      held.cancelEnding?.();
+    },
+    [held],
+  );
 
   return { state, ...actionsOf({ held, setState, onPaired }) };
 }
@@ -61,6 +67,7 @@ const actionsOf = (hook: Hook): Omit<PairServer, 'state'> => ({
   back: (): void => {
     hook.held.running?.abort();
     hook.held.running = null;
+    hook.held.cancelEnding?.();
     hook.setState(scanning);
   },
 });

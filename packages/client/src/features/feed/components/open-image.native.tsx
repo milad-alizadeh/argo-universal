@@ -1,0 +1,194 @@
+import type * as React from 'react';
+import { useRef, useState } from 'react';
+import {
+  FlatList,
+  Image,
+  type ListRenderItem,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Modal,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import type { ImageUrl } from '../hooks/use-blob-uri';
+import { usePageUri } from '../hooks/use-page-uri';
+import { imageLabel, type LabelledImage } from '../view/image-label';
+import { type PageImage, pageImage } from '../view/keyed-image';
+import { FullScreenClose } from './full-screen-close';
+import type { OpenImagePages, OpenImageProps } from './open-image-props';
+
+// iOS zooms a ScrollView's content by pinching; Android ignores the zoom props.
+const maximumZoomScale = 4;
+
+/*
+ * The phone's lightbox: the image fills the whole screen on black, as wide or as tall as its shape lets it be.
+ * Opened among other images, it swipes left and right between them a page at a time, as Photos does.
+ * A tap on the unzoomed image or the black around it, the close button, Back and the system's escape gesture all close it.
+ */
+export function OpenImage({
+  image,
+  uri,
+  open,
+  onOpenChange,
+  pages,
+}: OpenImageProps): React.JSX.Element {
+  const close = (): void => onOpenChange(false);
+
+  return (
+    <Modal
+      visible={open}
+      transparent
+      animationType="fade"
+      onRequestClose={close}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
+      <View
+        role="dialog"
+        aria-modal
+        className="flex-1 bg-scrim"
+        onAccessibilityEscape={close}
+      >
+        {pages ? (
+          <ImagePager {...pages} onPress={close} />
+        ) : (
+          <ZoomableImage uri={uri} label={labelOf(image)} onPress={close} />
+        )}
+        <FullScreenClose onPress={close} />
+      </View>
+    </Modal>
+  );
+}
+
+const labelOf = (image: LabelledImage): string => imageLabel(image) ?? 'Image';
+
+interface ImagePagerProps extends OpenImagePages {
+  onPress: () => void;
+}
+
+const keyOf = (page: PageImage): string => page.key;
+
+// Only the pages beside the one shown are drawn. Keyed on the window's width, so a turned phone redraws at the page it showed.
+function ImagePager({
+  images,
+  index,
+  imageUrl,
+  onSwipe,
+  onPress,
+}: ImagePagerProps): React.JSX.Element {
+  const { width } = useWindowDimensions();
+  const [at, setAt] = useState(index);
+
+  const renderItem: ListRenderItem<PageImage> = ({ item }) => (
+    <ImagePage page={item} imageUrl={imageUrl} onPress={onPress} />
+  );
+
+  const settle = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
+    const page = Math.round(event.nativeEvent.contentOffset.x / width);
+    const shown = images[page];
+
+    if (!shown) return;
+    setAt(page);
+    onSwipe(shown);
+  };
+
+  return (
+    <FlatList
+      key={width}
+      data={images}
+      keyExtractor={keyOf}
+      renderItem={renderItem}
+      horizontal
+      pagingEnabled
+      initialScrollIndex={at}
+      getItemLayout={(_, page) => ({
+        length: width,
+        offset: width * page,
+        index: page,
+      })}
+      initialNumToRender={1}
+      maxToRenderPerBatch={2}
+      windowSize={3}
+      showsHorizontalScrollIndicator={false}
+      onMomentumScrollEnd={settle}
+    />
+  );
+}
+
+interface ImagePageProps {
+  page: PageImage;
+  imageUrl: ImageUrl;
+  onPress: () => void;
+}
+
+function ImagePage({
+  page,
+  imageUrl,
+  onPress,
+}: ImagePageProps): React.JSX.Element {
+  const uri = usePageUri(imageUrl, page);
+
+  return (
+    <ZoomableImage
+      uri={uri}
+      label={labelOf(pageImage(page))}
+      onPress={onPress}
+    />
+  );
+}
+
+interface ZoomableImageProps {
+  uri: string;
+  label: string;
+  onPress: () => void;
+}
+
+// A tap closes the lightbox only at the image's own size, so a tap while zoomed in does not lose the place.
+interface TapCloses {
+  onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  onPress: () => void;
+}
+
+function useTapCloses(close: () => void): TapCloses {
+  const zoom = useRef(1);
+
+  return {
+    onScroll: (event) => {
+      zoom.current = event.nativeEvent.zoomScale ?? 1;
+    },
+    onPress: () => {
+      if (zoom.current <= 1) close();
+    },
+  };
+}
+
+function ZoomableImage(props: ZoomableImageProps): React.JSX.Element {
+  const window = useWindowDimensions();
+  const size = { width: window.width, height: window.height };
+  const tap = useTapCloses(props.onPress);
+
+  return (
+    <ScrollView
+      maximumZoomScale={maximumZoomScale}
+      minimumZoomScale={1}
+      centerContent
+      bouncesZoom
+      showsHorizontalScrollIndicator={false}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={size}
+      onScroll={tap.onScroll}
+      scrollEventThrottle={16}
+    >
+      <Pressable accessible={false} onPress={tap.onPress} style={size}>
+        <Image
+          source={{ uri: props.uri }}
+          resizeMode="contain"
+          accessibilityLabel={props.label}
+          style={size}
+        />
+      </Pressable>
+    </ScrollView>
+  );
+}

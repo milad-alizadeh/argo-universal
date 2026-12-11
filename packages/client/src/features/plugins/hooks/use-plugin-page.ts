@@ -1,7 +1,6 @@
 import type { WireNode } from '@repo/contracts/plugins/wire';
 import { pluginPageFallback } from '@repo/contracts/plugins/wire-limits';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useScreenFocused } from '#lib/product/navigation/navigation';
 import type { OnPageCall } from '../../../lib/product/plugin-registry';
 import {
@@ -9,11 +8,8 @@ import {
   useKeepLoadingTree,
   useLoadingTree,
 } from '../stores/loading-trees';
-import type {
-  KeptPage,
-  PageAddresses,
-  PageOpening,
-} from '../utils/page-addresses';
+import type { PageOpening } from '../utils/page-addresses';
+import { isLive } from '../utils/page-answer';
 import { pageCallsPorts } from '../utils/page-calls-ports';
 import { useLivePage } from './use-live-page';
 import { usePageAddresses } from './use-page-addresses';
@@ -38,69 +34,29 @@ export type PluginPageState = {
  */
 export function usePluginPage(opening: PageOpening): PluginPageState {
   const addresses = usePageAddresses();
-  const answer = useDrawn(addresses, opening);
+  const { data: pageState } = useQuery(addresses.state(opening));
 
-  useLivePage(addresses, opening, answer);
+  const { data, isError, error } = useQuery({
+    ...addresses.tree(opening, pageState),
+    subscribed: useScreenFocused(),
+  });
 
-  const root = useLastDrawn(answer);
+  useLivePage(addresses, opening, isLive(data));
+
+  const root = data?.root ?? (isError ? pluginPageFallback : null);
 
   useKeepLoadingTree(opening, root);
-
-  const onPageCall = useTreeCalls(
-    pageCallsPorts(addresses, opening, useOperationRunner()),
-  );
 
   return {
     root,
     loadingTree: useLoadingTree(opening),
-    onPageCall,
-    error: answer?.ok === false ? answer.error : null,
+    onPageCall: usePluginPageCalls(opening),
+    error: isError ? error.message : null,
   };
 }
 
-/*
- * A failed answer leaves the last tree on screen, as an App offline draws its last answer, or says the page
- * could not be shown when there is none. The Plugin's one drawing-failure toast says why (ADR-0037).
- */
-function useLastDrawn(answer: KeptPage | undefined): WireNode | null {
-  return useKeptRoot(rootOf(answer)) ?? fallbackOf(answer);
-}
-
-// The newest tree drawn, kept while a later answer has none.
-function useKeptRoot(root: WireNode | null): WireNode | null {
-  const [last, setLast] = useState<WireNode | null>(null);
-
-  if (isNewer(root, last)) setLast(root);
-
-  return root ?? last;
-}
-
-// A page that failed before it drew anything shows the fallback; one still loading shows nothing yet.
-const fallbackOf = (answer: KeptPage | undefined): WireNode | null =>
-  answer?.ok === false ? pluginPageFallback : null;
-
-const rootOf = (answer: KeptPage | undefined): WireNode | null =>
-  answer?.ok ? answer.root : null;
-
-const isNewer = (root: WireNode | null, last: WireNode | null): boolean =>
-  root !== null && root !== last;
-
-/*
- * The tree at the page's Page state; a new Page state draws the page at its next address. The Page state is read
- * here and handed to the tree's options, so the React Compiler, which keeps those options while their inputs
- * hold, sees the address change.
- */
-function useDrawn(
-  addresses: PageAddresses,
-  opening: PageOpening,
-): KeptPage | undefined {
-  const { data: pageState } = useQuery(addresses.state(opening));
-
-  const { data } = useQuery({
-    ...addresses.tree(opening, pageState),
-    placeholderData: keepPreviousData,
-    subscribed: useScreenFocused(),
-  });
-
-  return data;
+export function usePluginPageCalls(opening: PageOpening): OnPageCall {
+  return useTreeCalls(
+    pageCallsPorts(usePageAddresses(), opening, useOperationRunner()),
+  );
 }

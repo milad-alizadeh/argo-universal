@@ -1,4 +1,5 @@
 import type { ComposerSuggestion } from '@repo/kit/primitives/controls/rich-textarea';
+import { newSessionCatalogs } from '@repo/mocks/app';
 import type { ComposerMockProps } from '../../../../../mocks/composer-mock';
 import {
   imageAttachment,
@@ -26,6 +27,11 @@ const emptyDraft = { text: '', attachments: [] };
 
 // Nothing written yet: Send is blocked.
 export const emptyComposer = { draft: emptyDraft } satisfies ComposerFixture;
+
+export const placeholderAndDraftComposer = {
+  ...emptyComposer,
+  placeholder: 'Message the Agent',
+} satisfies ComposerFixture;
 
 // A prompt with something in it: Send is ready.
 export const readyComposer = {
@@ -95,6 +101,38 @@ export const startedSessionComposer = {
   draft: emptyDraft,
   sessionStarted: true,
 } satisfies ComposerFixture;
+
+const claudeRecording = newSessionCatalogs.bothAvailable.find(
+  (agent) => agent.id === 'agent-one',
+);
+
+if (!claudeRecording) throw new Error('Recorded catalog needs a Claude Agent.');
+
+export const claudeModelComposer = {
+  ...startedSessionComposer,
+  configuration: {
+    agent: { ...claudeRecording, name: 'Claude' },
+    configOptions: [
+      {
+        type: 'select',
+        configId: 'model',
+        name: 'Model',
+        category: 'model',
+        currentValue: 'opus',
+        options: [
+          { value: 'opus', name: 'Opus 5.5' },
+          { value: 'haiku', name: 'Haiku 4.5' },
+        ],
+      },
+    ],
+    checkout: { branch: 'main', newWorktree: false },
+  },
+} satisfies Omit<ComposerFixture, 'configuration'> & {
+  configuration: Omit<
+    NonNullable<ComposerFixture['configuration']>,
+    'onConfigChange'
+  >;
+};
 
 export const predictedReplyComposer = {
   ...startedSessionComposer,

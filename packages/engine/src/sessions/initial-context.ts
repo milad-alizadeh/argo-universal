@@ -1,5 +1,6 @@
 import { emptyPromptQueue } from '@repo/contracts';
 import { AcpSessionLifetime } from './acp/acp-lifetime';
+import { BackgroundWork } from './background-work';
 import { initialSessionData } from './initial-session-data';
 import {
   initialAcpState,
@@ -13,6 +14,7 @@ import {
   type SessionMachineInput,
 } from './session-context';
 import { createShells, readShellRecords } from './shells';
+import { WorkflowRecorder } from './workflows';
 
 const shellCallbacks = (
   send: (event: SessionEvent) => void,
@@ -24,18 +26,42 @@ const shellCallbacks = (
   },
 });
 
-type ShellState = Pick<
+type WorkState = Pick<
   SessionContext,
-  'acpLifetime' | 'shellRuntime' | 'shells'
+  'acpLifetime' | 'shellRuntime' | 'shells' | 'backgroundWorking'
 >;
 
-const initialShellState = (
+// Workflow storage failing stops the Session's storage as a Shell's does.
+const workflowRecorder = (
+  input: SessionMachineInput,
+  send: (event: SessionEvent) => void,
+): WorkflowRecorder =>
+  new WorkflowRecorder({
+    sessionId: input.sessionId,
+    database: input.database,
+    writer: input.writer,
+    now: input.now,
+    failed: (error): void => {
+      console.error('Workflow storage failed', error);
+      send({ type: storageFailingEvent });
+    },
+  });
+
+const initialWorkState = (
   input: SessionMachineInput,
   shellRuntime: ReturnType<typeof createShells>,
-): ShellState => ({
-  acpLifetime: new AcpSessionLifetime(input.acp, input.createId, shellRuntime),
+  send: (event: SessionEvent) => void,
+): WorkState => ({
+  acpLifetime: new AcpSessionLifetime(input.acp, input.createId, {
+    shells: shellRuntime,
+    workflows: workflowRecorder(input, send),
+    background: new BackgroundWork((working): void =>
+      send({ type: 'agent.backgroundWorkChanged', working }),
+    ),
+  }),
   shellRuntime,
   shells: readShellRecords(input.database, input.sessionId),
+  backgroundWorking: false,
 });
 
 // The initial Session has no Turn or requests; its stored Shells report changes and storage failures.
@@ -51,7 +77,7 @@ export const initialSessionContext = (
     ...initialSessionData(input),
     ...initialTurnState(),
     ...initialAdmissionState(input),
-    ...initialShellState(input, shellRuntime),
+    ...initialWorkState(input, shellRuntime, send),
     ...initialAcpState(input),
   };
 };

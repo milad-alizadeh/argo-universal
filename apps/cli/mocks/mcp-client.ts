@@ -24,17 +24,31 @@ function recordStderr(client: Client, transport: StdioClientTransport): void {
 
 type LauncherEnvironment = NonNullable<StdioServerParameters['env']>;
 
-const launcher = (
+interface McpClientFixture {
+  client: Client;
+  transport: StdioClientTransport;
+}
+
+export function createMcpClient(
   home: string,
-  token: string | undefined,
-  extra: LauncherEnvironment,
-): StdioClientTransport =>
-  new StdioClientTransport({
+  token?: string,
+  options: { cwd?: string; env?: LauncherEnvironment } = {},
+): McpClientFixture {
+  const client = new Client({ name: 'argo-test', version: '1.0.0' });
+
+  const transport = new StdioClientTransport({
     command: process.execPath,
     args: [entry, 'mcp'],
-    env: { ...clientEnvironment(home, token), ...extra },
+    cwd: options.cwd,
+    env: { ...clientEnvironment(home, token), ...options.env },
     stderr: 'pipe',
   });
+
+  recordStderr(client, transport);
+  onTestFinished(() => client.close());
+
+  return { client, transport };
+}
 
 // `extra` is what the Engine adds to the launcher's environment for one Session.
 export async function connectMcp(
@@ -42,11 +56,7 @@ export async function connectMcp(
   token?: string,
   extra: LauncherEnvironment = {},
 ): Promise<Client> {
-  const client = new Client({ name: 'argo-test', version: '1.0.0' });
-  const transport = launcher(home, token, extra);
-
-  recordStderr(client, transport);
-  onTestFinished(() => client.close());
+  const { client, transport } = createMcpClient(home, token, { env: extra });
   await client.connect(transport);
 
   return client;

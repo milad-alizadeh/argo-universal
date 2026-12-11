@@ -1,9 +1,8 @@
 import type {
   ContentBlock,
   InitializeResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { z } from 'zod';
-import { supportsOwnedSteering } from '../../vendor';
 import type { AcpSessionLease } from '../resources/resource-types';
 
 const capability = z.object({
@@ -14,12 +13,8 @@ const outcome = z.object({
   outcome: z.enum(['injected', 'promptRequired', 'failed', 'startedNewTurn']),
 });
 
-// These releases keep an idle race with the host and retain ownership of injected output.
 export function supportsSteering(initialization: InitializeResponse): boolean {
-  return [
-    capability.safeParse(initialization._meta).success,
-    supportsOwnedSteering(initialization.agentInfo),
-  ].every(Boolean);
+  return capability.safeParse(initialization._meta).success;
 }
 
 export async function steerAcpSession(

@@ -8,13 +8,27 @@ const projects = [
   { id: 'p-2', name: 'argo' },
 ];
 
-const facts = { serverId, projects, stray: false };
+const serverHandle = 'server-device';
+
+const facts = {
+  serverId,
+  serverHandle,
+  projects,
+  stray: false,
+  otherServers: new Map(),
+};
 
 const at = (segments: string[]): string => openRoutePath(segments);
 
 describe('a link for this Server', () => {
   it.each([
-    [['session', 's1'], { pathname: '/sessions/[id]', params: { id: 's1' } }],
+    [
+      ['session', 's1'],
+      {
+        pathname: '/sessions/[id]',
+        params: { id: 's1', server: serverHandle },
+      },
+    ],
     [['sessions'], '/sessions'],
     [['agents'], '/settings/agents'],
     [['settings'], '/settings'],
@@ -41,6 +55,62 @@ describe('a link for this Server', () => {
   });
 });
 
+describe('a link for another Server this App holds', () => {
+  // The link names a Server by the id it gives its own links; the App names it by its own key.
+  const miniLinkId = 'mini-link-id';
+  const otherServers = new Map([[miniLinkId, 'mini-key']]);
+
+  it('opens a Session by the Paired Server handle', () => {
+    expect(
+      openLinkOutcome({
+        ...facts,
+        otherServers,
+        link: at([miniLinkId, 'session', 's1']),
+      }),
+    ).toEqual({
+      status: 'open',
+      href: {
+        pathname: '/sessions/[id]',
+        params: { id: 's1', server: 'mini-key' },
+      },
+    });
+  });
+
+  it('looks at that Server before it opens anything but a Session', () => {
+    expect(
+      openLinkOutcome({
+        ...facts,
+        otherServers,
+        link: at([miniLinkId, 'agents']),
+      }),
+    ).toEqual({
+      status: 'look',
+      serverId: 'mini-key',
+      href: `/open/${miniLinkId}/agents`,
+    });
+  });
+
+  it('waits to learn the other Servers before refusing a link', () => {
+    expect(
+      openLinkOutcome({
+        ...facts,
+        otherServers: undefined,
+        link: at([miniLinkId, 'session', 's1']),
+      }),
+    ).toEqual({ status: 'loading' });
+  });
+
+  it('never resolves it against the Server the App is looking at', () => {
+    expect(
+      openLinkOutcome({
+        ...facts,
+        otherServers,
+        link: at([serverId, 'session', 's1']),
+      }),
+    ).toMatchObject({ status: 'open' });
+  });
+});
+
 describe('a link that cannot open', () => {
   it('waits for the Server to say which one it is', () => {
     expect(
@@ -52,9 +122,13 @@ describe('a link that cannot open', () => {
     ).toEqual({ status: 'loading' });
   });
 
-  it('never resolves a link for another Server against this one', () => {
+  it('refuses a link for a Server this App does not hold', () => {
     expect(
-      openLinkOutcome({ ...facts, link: at(['other', 'session', 's1']) }),
+      openLinkOutcome({
+        ...facts,
+        otherServers: new Map(),
+        link: at(['other', 'session', 's1']),
+      }),
     ).toMatchObject({
       status: 'refused',
       message: expect.stringContaining('another Server'),

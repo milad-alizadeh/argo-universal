@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';
 import type { FakeConversationProvider } from '../src/conversation/fake-provider';
 import type { startAcpEngine } from './acp-engine';

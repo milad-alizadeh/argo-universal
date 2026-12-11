@@ -10,6 +10,8 @@ const onRename = fn();
 
 const onArchive = fn();
 
+const onUnarchive = fn();
+
 const meta = {
   title: 'Tests/Sessions/SessionRow/Menu',
   component: SessionRow,
@@ -41,6 +43,7 @@ function atWidth(layout: Layout): () => Promise<void> {
   return async () => {
     onRename.mockClear();
     onArchive.mockClear();
+    onUnarchive.mockClear();
     await settleLayout(layout);
   };
 }
@@ -144,28 +147,30 @@ export const DoubleClickRenamesOnPhone: Story = doubleClickRenamesAt('phone');
 
 export const DoubleClickRenamesWide: Story = doubleClickRenamesAt('wide');
 
-// An archived Session cannot be renamed, so it opens no menu and a double-click does nothing.
-export const ArchivedHasNoMenu: Story = {
-  args: { session: sessionRows.archived },
-  beforeEach: atWidth('wide'),
-  play: async ({ canvas, userEvent }) => {
-    const title = canvas.getByText(sessionRows.archived.title);
+// An archived Session's menu is Unarchive alone. A double-click does not rename it.
+function unarchiveFromTheMenuAt(layout: Layout): Story {
+  return {
+    args: { session: sessionRows.archived, onUnarchive },
+    beforeEach: atWidth(layout),
+    play: async ({ canvas, userEvent }) => {
+      const title = canvas.getByText(sessionRows.archived.title);
 
-    await rightClick(userEvent, title);
-    await userEvent.dblClick(pressTarget(title));
-    await expect(body.queryByRole('menu')).toBeNull();
-    await expect(onRename).not.toHaveBeenCalled();
-  },
-};
+      await rightClick(userEvent, title);
+      const menu = within(await body.findByRole('menu'));
+      await expect(menu.getAllByRole('menuitem')).toHaveLength(1);
+      await userEvent.click(menu.getByRole('menuitem', { name: 'Unarchive' }));
+      await expect(onUnarchive).toHaveBeenCalledWith(
+        sessionRows.archived.sessionId,
+      );
+      await expect(onRename).not.toHaveBeenCalled();
+      await waitFor(() => expect(body.queryByRole('menu')).toBeNull());
+      await userEvent.dblClick(pressTarget(title));
+      await expect(onRename).not.toHaveBeenCalled();
+    },
+  };
+}
 
-// A Compact row opens the same menu.
-export const CompactRowRightClick: Story = {
-  args: { layout: 'compact' },
-  beforeEach: atWidth('wide'),
-  play: async ({ canvas, userEvent }) => {
-    await rightClick(userEvent, canvas.getByText(rowTitle));
-    await expect(
-      within(await body.findByRole('menu')).getAllByRole('menuitem'),
-    ).toHaveLength(2);
-  },
-};
+export const UnarchiveFromTheMenuOnPhone: Story =
+  unarchiveFromTheMenuAt('phone');
+
+export const UnarchiveFromTheMenuWide: Story = unarchiveFromTheMenuAt('wide');

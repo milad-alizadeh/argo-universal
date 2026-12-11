@@ -18,16 +18,19 @@ export interface ScrollFadeGradientProps {
   edge: ScrollFadeEdgeName;
   // The surface colour the content fades into.
   className?: string;
-  // Its depth across the edge: a height at the top or bottom, a width at the leading or trailing edge.
+  // Its depth across the edge: a height at the top or bottom.
   height: number;
   // How far something covers the list at this edge: the gradient ends there, and the surface fills the rest.
   inset?: number;
+  gradual?: boolean;
   // Its opacity, which a scroll view's frame drives on the UI thread.
   style?: StyleProp<AnimatedStyle<ViewStyle>>;
 }
 
 // Halfway through the gradient, the surface already nearly hides the content.
 const midOpacity = 0.85;
+
+const gradualMidOpacity = 0.5;
 
 // Each stop's offset and opacity, from the edge's surface out to the content.
 const fromEdge = [
@@ -43,31 +46,24 @@ const toEdge = [
   { offset: '1', stopOpacity: 1 },
 ] as const;
 
-const isHorizontal = (edge: ScrollFadeEdgeName): boolean =>
-  edge === 'leading' || edge === 'trailing';
-
-// Each edge's stops, top to bottom or left to right, and the direction the gradient runs.
+// Each edge's stops, top to bottom, and the direction the gradient runs.
 const gradients = {
   top: { stops: fromEdge, x2: '0', y2: '100%' },
   bottom: { stops: toEdge, x2: '0', y2: '100%' },
-  leading: { stops: fromEdge, x2: '100%', y2: '0' },
-  trailing: { stops: toEdge, x2: '100%', y2: '0' },
 } as const;
 
 // The gradient sits against its edge, and the inset fill beyond it.
 const placement = {
   top: { top: 0, left: 0, right: 0, flexDirection: 'column-reverse' },
   bottom: { bottom: 0, left: 0, right: 0, flexDirection: 'column' },
-  leading: { left: 0, top: 0, bottom: 0, flexDirection: 'row-reverse' },
-  trailing: { right: 0, top: 0, bottom: 0, flexDirection: 'row' },
 } as const;
 
 // Its length across the edge.
-const across = (
-  edge: ScrollFadeEdgeName,
-  length: number,
-): { width: number } | { height: number } =>
-  isHorizontal(edge) ? { width: length } : { height: length };
+interface Across {
+  height: number;
+}
+
+const across = (length: number): Across => ({ height: length });
 
 interface FadeSize {
   depth: number;
@@ -99,30 +95,36 @@ const overlayProps = (
 ): React.ComponentProps<typeof Animated.View> => ({
   ...decorative,
   testID: `scroll-fade-${edge}`,
-  style: [
-    overlay,
-    placement[edge],
-    across(edge, size.depth + size.inset),
-    style,
-  ],
+  style: [overlay, placement[edge], across(size.depth + size.inset), style],
 });
 
 interface FillProps {
   edge: ScrollFadeEdgeName;
   color: ColorValue | undefined;
+  gradual?: boolean;
 }
 
 function EdgeGradient({
   id,
   edge,
   color,
+  gradual,
 }: FillProps & { id: string }): React.JSX.Element {
   const { stops, x2, y2 } = gradients[edge];
 
   return (
     <LinearGradient id={id} x1="0" y1="0" x2={x2} y2={y2}>
       {stops.map((stop) => (
-        <Stop key={stop.offset} {...stop} stopColor={color} />
+        <Stop
+          key={stop.offset}
+          {...stop}
+          stopOpacity={
+            gradual && stop.offset === '0.5'
+              ? gradualMidOpacity
+              : stop.stopOpacity
+          }
+          stopColor={color}
+        />
       ))}
     </LinearGradient>
   );
@@ -147,7 +149,7 @@ function GradientFill({
   ...fill
 }: FillProps & { depth: number }): React.JSX.Element {
   return (
-    <View style={across(fill.edge, depth)}>
+    <View style={across(depth)}>
       <Svg key={depth} width="100%" height="100%">
         <GradientStops {...fill} />
       </Svg>
@@ -165,8 +167,13 @@ export function ScrollFadeGradient(
 
   return (
     <Animated.View {...overlayProps(edge, size, style)}>
-      <GradientFill edge={edge} color={backgroundColor} depth={size.depth} />
-      <View style={[across(edge, size.inset), { backgroundColor }]} />
+      <GradientFill
+        edge={edge}
+        color={backgroundColor}
+        depth={size.depth}
+        gradual={props.gradual}
+      />
+      <View style={[across(size.inset), { backgroundColor }]} />
     </Animated.View>
   );
 }

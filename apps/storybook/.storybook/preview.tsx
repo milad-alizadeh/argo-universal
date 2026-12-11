@@ -3,18 +3,11 @@ import {
   previewGlobals,
   previewGlobalTypes,
   previewParameters,
-  type RenderSymbolImage,
   SymbolImagesProvider,
 } from '@repo/client/storybook';
 import type { Decorator, Preview } from '@storybook/react-native-web-vite';
+import '@repo/kit/scroll-fade/suppress-resize-observer-loop-error.web';
 import '../global.css';
-
-declare global {
-  interface Window {
-    // Set by the desktop preload in `pnpm storybook:mac`; a browser has none.
-    argo?: { symbols?: { render: RenderSymbolImage } };
-  }
-}
 
 /*
  * In the macOS Storybook window, icons draw SF Symbols as the desktop app does; in a browser, Material Symbols.

@@ -1,4 +1,4 @@
-import type { TerminalOutputResponse } from '@agentclientprotocol/sdk';
+import type { TerminalOutputResponse } from '@agentclientprotocol/sdk/unstable';
 
 const continuationMask = 0xc0;
 

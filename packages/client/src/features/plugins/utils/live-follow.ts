@@ -6,7 +6,7 @@ import type {
 } from '@repo/contracts/plugins/page-live';
 import { hashKey, type QueryClient } from '@tanstack/react-query';
 import { LiveBackoff } from './live-backoff';
-import { failedAfter, liveAfter, type KeptPage } from './page-answer';
+import { liveAfter, type KeptPage } from './page-answer';
 import { treeKey } from './page-keys';
 
 // A live page's subscription for an address, naming what the App keeps, with each answer; the answer unsubscribes.
@@ -18,6 +18,7 @@ export type FollowPage = (
 // One address followed: the cache it writes, the subscription, the hash kept and who starts it over.
 export type Following = {
   client: QueryClient;
+  serverId: string;
   follow: FollowPage;
   address: PageAddress;
   known: string | undefined;
@@ -55,7 +56,7 @@ class KeptTree {
   private readonly key: ReturnType<typeof treeKey>;
 
   public constructor(private readonly following: Following) {
-    this.key = treeKey(following.address);
+    this.key = treeKey(following.serverId, following.address);
   }
 
   // Whether the answer was kept; a patch onto a tree not kept was not.
@@ -69,7 +70,10 @@ class KeptTree {
     const { client, backoff } = this.following;
     const wait = backoff.failed(hashKey(this.key));
 
-    client.setQueryData(this.key, failedAfter(this.kept(), error));
+    client.setQueryData<KeptPage>(
+      this.key,
+      (before) => before && { ...before, liveFailure: error },
+    );
     this.drawAgainIn(wait);
 
     return true;

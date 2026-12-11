@@ -1,4 +1,4 @@
-import type { CompactionUpdate as AcpCompactionUpdate } from '@agentclientprotocol/sdk';
+import type { CompactionUpdate as AcpCompactionUpdate } from '@agentclientprotocol/sdk/unstable';
 import {
   knownCompactionStatuses,
   type ContentBlock,

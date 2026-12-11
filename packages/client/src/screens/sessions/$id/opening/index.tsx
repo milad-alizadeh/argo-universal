@@ -8,6 +8,8 @@ import { useOpeningWiring } from './use-opening-wiring';
 interface EmptySessionOpeningProps {
   projectId?: string;
   draft?: string;
+  // Opened to start a Conversation at once, as the App Shortcut does.
+  conversationRequested: boolean;
   children: (props: SessionNewViewProps) => React.ReactNode;
 }
 
@@ -15,9 +17,10 @@ interface EmptySessionOpeningProps {
 export function EmptySessionOpening({
   projectId,
   draft,
+  conversationRequested,
   children,
 }: EmptySessionOpeningProps): React.JSX.Element {
-  const wiring = useOpeningWiring(projectId, draft);
+  const wiring = useOpeningWiring(projectId, draft, conversationRequested);
   const options = useOpenedConfiguration(openedSession(wiring));
   const callout = useNewSessionCallout({ ...wiring, ...options });
   const view = toSessionNewViewProps({ ...wiring, ...options, callout });

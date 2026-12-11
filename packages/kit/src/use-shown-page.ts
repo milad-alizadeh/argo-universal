@@ -1,84 +1,40 @@
-import { NavigationContext } from 'expo-router/react-navigation';
-import { createContext, use, useMemo, useSyncExternalStore } from 'react';
+import { useNavigationState } from 'expo-router/react-navigation';
+import { createContext, use } from 'react';
 import { useWide } from './use-wide/use-wide';
 
 // A retained page stays mounted while another page in the same route is shown.
 export const RetainedPageVisibility = createContext(true);
 
-type Navigation = NonNullable<React.ContextType<typeof NavigationContext>>;
+// The app and stacked previews supply the router's hook. A preview alone is focused.
+export const PageFocusHook = createContext<() => boolean>(() => true);
 
-interface FocusStore {
-  subscribe: (notify: () => void) => () => void;
-  read: () => boolean;
+// The top page of the stack the Frame keeps drawn under its modal.
+export const ModalBackdropPage = createContext(false);
+
+// A stack's local top is still the page it draws when its parent navigator loses focus.
+export function useStackTopPage(routeKey: string): boolean {
+  return useNavigationState(
+    (state) => state.routes[state.index]?.key === routeKey,
+  );
 }
 
-const idle = (): void => {};
-
-// Without a navigator, as in a preview, a page always is focused.
-const alwaysFocused: FocusStore = { subscribe: () => idle, read: () => true };
-
-function listenToFocus(navigation: Navigation, ask: () => void): () => void {
-  const offFocus = navigation.addListener('focus', ask);
-  const offBlur = navigation.addListener('blur', ask);
-
-  return (): void => {
-    offFocus();
-    offBlur();
-  };
-}
-
-// Asks the navigator again and tells the store's readers when the answer changed.
-function askerFor(
-  navigation: Navigation,
-  held: { focused: boolean },
-  notify: () => void,
-): () => void {
-  return (): void => {
-    const next = navigation.isFocused();
-
-    if (next === held.focused) return;
-
-    held.focused = next;
-    notify();
-  };
-}
-
-/*
- * React Navigation warns when `navigation.isFocused()` runs during render, so the store never calls it there.
- * It holds the last answer and asks again only once subscribed, and on every focus and blur, none of which is a render.
- * A page is taken as focused until then.
- */
-function focusStoreOf(navigation: Navigation | undefined): FocusStore {
-  if (!navigation) return alwaysFocused;
-
-  const held = { focused: true };
-
-  return {
-    subscribe: (notify) => {
-      const ask = askerFor(navigation, held, notify);
-      const off = listenToFocus(navigation, ask);
-
-      ask();
-
-      return off;
-    },
-    read: () => held.focused,
-  };
-}
-
-// A page its navigator keeps behind the shown one is not focused.
+// A page behind a modal is still drawn, but it no longer has navigation focus.
 export function usePageFocused(): boolean {
-  const navigation = use(NavigationContext);
-  const store = useMemo(() => focusStoreOf(navigation), [navigation]);
+  const focused = use(PageFocusHook)();
 
-  const visible = use(RetainedPageVisibility);
-
-  return useSyncExternalStore(store.subscribe, store.read) && visible;
+  return use(RetainedPageVisibility) && focused;
 }
 
-// The one rule for every Place: only the shown page may hold it, and only on a wide window.
+// The Frame's Places stay with the drawn page, including while a modal is above it.
+export function useDrawnPage(): boolean {
+  const focused = use(PageFocusHook)();
+  const backdrop = use(ModalBackdropPage);
+
+  return use(RetainedPageVisibility) && (focused || backdrop);
+}
+
 export function useIsShownPage(): boolean {
   const wide = useWide();
 
-  return usePageFocused() && wide;
+  return useDrawnPage() && wide;
 }

@@ -7,6 +7,7 @@ import {
 import { fn } from 'storybook/test';
 import type { ComposerDraft } from '#features/composer';
 import { startingFeed } from '#features/sessions';
+import { ownServerId } from '#lib/product/server-scope';
 import type { ReadySessionNewViewProps } from './session-new-view';
 
 const [firstAgent] = newSessionCatalogs.bothAvailable;
@@ -22,6 +23,9 @@ export const exampleProject = firstProject;
 export const readyNewSession: ReadySessionNewViewProps = {
   serverName: serverInfo.name,
   connected: true,
+  servers: [],
+  serverId: ownServerId,
+  onServerChange: fn(),
   projects: newSessionProjects,
   projectId: exampleProject.id,
   onProjectChange: fn(),
@@ -56,6 +60,13 @@ export const startingNewSession: Partial<ReadySessionNewViewProps> = {
   opening: true,
   canOpen: false,
   starting: startingFeed(typedDraft, Date.now()),
+};
+
+// The start has run long: the Feed says it is still starting and Stop gives the prompt back.
+export const startingSlowlyNewSession: Partial<ReadySessionNewViewProps> = {
+  ...startingNewSession,
+  starting: startingFeed(typedDraft, Date.now() - 25_000, true),
+  onStopSending: () => {},
 };
 
 // A first prompt typed while the Session opens and takes this device's last choices.

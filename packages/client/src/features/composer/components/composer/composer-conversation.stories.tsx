@@ -1,10 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
+import { useState } from 'react';
 import { action } from 'storybook/actions';
-import { SessionColumn } from '#lib/product/session-column';
+import { SessionLayout } from '#lib/product/session-layout';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import { Composer } from './composer';
-import { bandConnectingComposer } from './composer-conversation-band-fixtures';
+import {
+  edgeConnectingComposer,
+  edgeConnectedComposer,
+  edgeMutedComposer,
+} from './composer-conversation-edge-fixtures';
 import {
   callElsewhereComposer,
   conversationBothMutedComposer,
@@ -15,16 +20,30 @@ import {
   conversationReadyComposer,
   conversationSpeakerMutedComposer,
 } from './composer-conversation-fixtures';
+import { conversationIsOpenHere } from './composer-edge';
+import { ConversationComposerPreview } from './composer-surface';
 
 const meta = {
   title: 'Composer/Composer/Conversation',
   component: Composer,
-  render: (args): React.JSX.Element => (
-    <SessionColumn>
-      <Composer {...composerProps(args)} />
-    </SessionColumn>
-  ),
-  parameters: { previewPadding: false },
+  render: (args): React.JSX.Element => {
+    const props = composerProps(args);
+
+    return (
+      <SessionLayout
+        header={null}
+        feed={null}
+        composer={<Composer {...props} />}
+        conversation={
+          conversationIsOpenHere(props.conversation)
+            ? props.conversation
+            : undefined
+        }
+      />
+    );
+  },
+  // On a phone the Session draws under the home indicator, so native Storybook keeps no safe area round it: the glow runs to the screen's bottom edge, as in the App.
+  parameters: { screenPreview: true, noSafeArea: true },
   args: {
     ...conversationReadyComposer,
     onDraftChange: action('edit draft'),
@@ -43,7 +62,7 @@ type Story = StoryObj<typeof meta>;
 // Nothing written and no call: the voice button is the primary button.
 export const ConversationReady: Story = { args: conversationReadyComposer };
 
-// The call is connecting: End is already there with a ring turning inside it.
+// The call is connecting: End is already there.
 export const ConversationConnecting: Story = {
   args: conversationConnectingComposer,
 };
@@ -74,8 +93,91 @@ export const ConversationInAnotherSession: Story = {
   args: callElsewhereComposer,
 };
 
-/*
- * The Conversation band along the card's top edge, with the state and the timer at its right end. The band's own
- * states are in `Conversation/ConversationBand`.
- */
-export const BandConnecting: Story = { args: bandConnectingComposer };
+// The browser toolbar caption shows the timer once the Conversation connects.
+export const StatusConnecting: Story = { args: edgeConnectingComposer };
+
+export const StatusConnected: Story = { args: edgeConnectedComposer };
+
+export const StatusMuted: Story = { args: edgeMutedComposer };
+
+type PhonePlatform = 'ios' | 'android';
+
+function PhoneConversationPreview({
+  platform,
+  ...args
+}: React.ComponentProps<typeof Composer> & {
+  platform: PhonePlatform;
+}): React.JSX.Element {
+  const [draft, setDraft] = useState(args.draft);
+
+  return (
+    <ConversationComposerPreview value={platform}>
+      {meta.render({
+        ...args,
+        draft,
+        onDraftChange: setDraft,
+        onSend: (sent) => {
+          args.onSend(sent);
+          setDraft({ text: '', attachments: [] });
+        },
+      })}
+    </ConversationComposerPreview>
+  );
+}
+
+function phoneConversation(
+  platform: PhonePlatform,
+  args: Story['args'],
+): Story {
+  return {
+    args,
+    render: (props) => (
+      <PhoneConversationPreview
+        key={props.draft.text}
+        {...props}
+        platform={platform}
+      />
+    ),
+  };
+}
+
+// No call: the voice button sits in the field, where Send comes once the person types.
+export const IosConversationReady = phoneConversation(
+  'ios',
+  conversationReadyComposer,
+);
+
+export const IosConversationIdle = phoneConversation(
+  'ios',
+  conversationComposer,
+);
+
+export const IosConversationTyping = phoneConversation(
+  'ios',
+  conversationDraftComposer,
+);
+
+export const IosConversationMuted = phoneConversation(
+  'ios',
+  conversationMicMutedComposer,
+);
+
+export const AndroidConversationReady = phoneConversation(
+  'android',
+  conversationReadyComposer,
+);
+
+export const AndroidConversationIdle = phoneConversation(
+  'android',
+  conversationComposer,
+);
+
+export const AndroidConversationTyping = phoneConversation(
+  'android',
+  conversationDraftComposer,
+);
+
+export const AndroidConversationMuted = phoneConversation(
+  'android',
+  conversationMicMutedComposer,
+);

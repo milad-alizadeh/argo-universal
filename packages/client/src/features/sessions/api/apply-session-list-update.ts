@@ -1,4 +1,6 @@
 import {
+  listedSessionFacts,
+  matchesTaskSessions,
   type SessionInfo,
   SessionListInput,
   type SessionListOutput,
@@ -11,96 +13,160 @@ import type {
   QueryFilters,
 } from '@tanstack/react-query';
 import { z } from 'zod';
+import { matchesArchivedFilter } from '../utils/sessions-list-input';
+import { createCoalescedRefetch } from './coalesced-refetch';
+import { withoutSessionRows } from './drop-session-list-rows';
+import { refreshSessionList } from './refresh-session-list';
 
 type ListPages = InfiniteData<SessionListOutput, unknown>;
 
 type Outcome = 'asks' | 'placed' | 'unaffected';
 
-const keyedInput = z.object({ input: SessionListInput });
+type ListContext = {
+  query: Query;
+  input: SessionListInput;
+  shown: boolean;
+  fetching: boolean;
+};
+
+const keyedInput = z.object({ input: SessionListInput.optional() });
+
+// A burst retains the affected queries until the next refresh, without expanding it to the entire procedure.
+export function createSessionListUpdater(
+  client: QueryClient,
+  list: QueryFilters,
+): (update: SessionListUpdate) => void {
+  const pending = new Set<Query>();
+
+  const refetch = createCoalescedRefetch(() => {
+    const batch = new Set(pending);
+
+    pending.clear();
+
+    return refreshSessionList(client, {
+      ...list,
+      predicate: (query) => batch.has(query),
+    });
+  });
+
+  return (update) => {
+    for (const query of applySessionListUpdate(client, list, update))
+      pending.add(query);
+
+    if (pending.size) refetch();
+  };
+}
 
 /*
  * Applies a live update to the pages the list already holds, and says whether the Server must be asked again.
  * A changed row the list already shows is replaced where it sits, so a Session streaming for a minute costs no request.
  * A matching new row inside the loaded range also appears immediately. A fresh read reconciles page boundaries, removals and filter changes.
- * Pages order by creation, which no update changes, so a row older than the last loaded page is not in the list yet and asks nothing.
+ * Pages order by creation, which no update changes, so an older row asks nothing unless a pending read might bring it in.
  */
 export function applySessionListUpdate(
   client: QueryClient,
   list: QueryFilters,
   update: SessionListUpdate,
-): boolean {
-  if (update.type === 'removed') return true;
-
+): Query[] {
   return client
     .getQueryCache()
     .findAll(list)
-    .map((query): Outcome => applyToQuery(client, query, update.session))
-    .includes('asks');
+    .filter((query) => applyToQuery(client, query, update) === 'asks');
 }
 
 function applyToQuery(
   client: QueryClient,
   query: Query,
-  session: SessionInfo,
+  update: SessionListUpdate,
 ): Outcome {
+  const input = keyedInput.safeParse(query.queryKey.at(-1)).data?.input ?? {};
+
+  const sessionId =
+    update.type === 'removed' ? update.sessionId : update.session.sessionId;
+
+  if (input.sessionId !== undefined && input.sessionId !== sessionId)
+    return 'unaffected';
+
   const data = client.getQueryData<ListPages | SessionListOutput>(
     query.queryKey,
   );
 
-  if (!data) return 'unaffected';
+  const pages = data && ('pages' in data ? data.pages : [data]);
 
-  // Plugin Session rows also read this procedure, as an ordinary query without pages.
-  if (!('pages' in data)) return 'asks';
+  const context = {
+    query,
+    input,
+    shown:
+      pages?.some((page) =>
+        page.sessions.some((row) => row.sessionId === sessionId),
+      ) ?? false,
+    fetching: query.state.fetchStatus !== 'idle',
+  };
 
-  return applyToPages(client, { query, data }, session);
+  if (update.type === 'removed') {
+    // An unloaded removal can still change the last page's next cursor.
+    return context.shown || context.fetching || pages?.at(-1)?.nextCursor
+      ? 'asks'
+      : 'unaffected';
+  }
+
+  return data && 'pages' in data
+    ? applyToPages(client, { ...context, data }, update.session)
+    : ordinaryOutcome(context, update.session, data !== undefined);
+}
+
+function ordinaryOutcome(
+  { input, shown, fetching }: ListContext,
+  session: SessionInfo,
+  loaded: boolean,
+): Outcome {
+  // A slow answer may have been read while the row still matched a filter.
+  return shown ||
+    (loaded && matches(session, input)) ||
+    (fetching && matchesListScope(session, input))
+    ? 'asks'
+    : 'unaffected';
 }
 
 function applyToPages(
   client: QueryClient,
-  { query, data }: { query: Query; data: ListPages },
+  { query, data, input, shown, fetching }: ListContext & { data: ListPages },
   session: SessionInfo,
 ): Outcome {
-  const input = inputOf(query);
-  const outcome = outcomeFor(data, session, input);
+  const matching = matches(session, input);
 
-  if (
-    outcome === 'asks' &&
-    matches(session, input) &&
-    input.cursor === undefined
-  ) {
+  // A pending page may bring in a row that matched before the update.
+  if (!matching && !shown)
+    return fetching && matchesListScope(session, input) ? 'asks' : 'unaffected';
+
+  const outcome = matching ? matchedOutcome(data, session, shown) : 'asks';
+
+  if (outcome === 'asks' && (!matching || input.cursor === undefined)) {
     // An older in-flight read could otherwise replace the pages before the reconciliation runs.
     void client.cancelQueries(
       { queryKey: query.queryKey, exact: true },
-      { revert: true, silent: true },
+      { revert: true },
     );
-    client.setQueryData(query.queryKey, inserted(data, session));
+    client.setQueryData(
+      query.queryKey,
+      matching ? inserted(data, session) : removed(data, session.sessionId),
+    );
   }
 
-  if (outcome === 'placed')
+  if (outcome === 'placed' && !sameAsShown(data, session))
     client.setQueryData(query.queryKey, replaced(data, session));
 
-  return outcome;
+  // Even for an older row, a pending page may answer from before the update.
+  return fetching ? 'asks' : outcome;
 }
 
-function inputOf(query: Query): SessionListInput {
-  return keyedInput.safeParse(query.queryKey[1]).data?.input ?? {};
-}
+function removed(data: ListPages, sessionId: string): ListPages {
+  const gone = new Set([sessionId]);
 
-function outcomeFor(
-  data: ListPages,
-  session: SessionInfo,
-  input: SessionListInput,
-): Outcome {
-  const shown = isShown(data, session);
-
-  return matches(session, input)
-    ? matchedOutcome(data, session, shown)
-    : leftOutcome(shown);
-}
-
-// A row the list's filters no longer let in leaves it, which only a fresh read can say where.
-function leftOutcome(shown: boolean): Outcome {
-  return shown ? 'asks' : 'unaffected';
+  return {
+    ...data,
+    pages: data.pages.map((page) => withoutSessionRows(page, gone)),
+  };
 }
 
 function matchedOutcome(
@@ -113,9 +179,14 @@ function matchedOutcome(
   return isLoaded(data, session) ? 'asks' : 'unaffected';
 }
 
-function isShown(data: ListPages, session: SessionInfo): boolean {
-  return data.pages.some((page): boolean =>
-    page.sessions.some((row): boolean => row.sessionId === session.sessionId),
+// An older Server sends each move of `updatedAt`; placing one would draw the whole list again for nothing.
+function sameAsShown(data: ListPages, session: SessionInfo): boolean {
+  const row = data.pages
+    .flatMap((page) => page.sessions)
+    .find((listed) => listed.sessionId === session.sessionId);
+
+  return (
+    row !== undefined && listedSessionFacts(row) === listedSessionFacts(session)
   );
 }
 
@@ -179,14 +250,21 @@ function creationOrder(session: SessionInfo, end: SessionInfo): number {
 
 type Filter = (session: SessionInfo, input: SessionListInput) => boolean;
 
-// The Server's own filters, which the list applies to a row before it pages.
+// The Server filters a list to its Project and task scope before applying mutable row filters.
+function matchesListScope(
+  session: SessionInfo,
+  input: SessionListInput,
+): boolean {
+  return (
+    (input.projectId === undefined || session.projectId === input.projectId) &&
+    matchesTaskSessions(session, input)
+  );
+}
+
 const filters: readonly Filter[] = [
-  (session, { projectId }): boolean =>
-    projectId === undefined || session.projectId === projectId,
-  (session, { sessionId }): boolean =>
-    sessionId === undefined || session.sessionId === sessionId,
+  matchesListScope,
   (session, { archived }): boolean =>
-    archived === undefined || (session.archivedAt !== null) === archived,
+    matchesArchivedFilter(archived, session.archivedAt),
   (session, { query }): boolean =>
     query === undefined ||
     session.title.toLocaleLowerCase().includes(query.toLocaleLowerCase()),

@@ -57,6 +57,7 @@ function accountsOver(store: Store, source: Source): PluginAccounts {
     secretStore: source.secretStore,
     manifest: (pluginId) => pluginManifest(discovery, pluginId),
     firstParty: firstPartyIn(discovery),
+    log: () => {},
   });
 }
 

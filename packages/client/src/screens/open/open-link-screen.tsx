@@ -1,7 +1,8 @@
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
-import { Redirect } from 'expo-router';
+import { type Href, Redirect, useFocusEffect, useRouter } from 'expo-router';
 import type * as React from 'react';
-import { View } from 'react-native';
+import { useCallback } from 'react';
+import { Platform, View } from 'react-native';
 import { useOpenLink } from '#features/app-navigation';
 
 interface OpenLinkScreenProps {
@@ -20,13 +21,36 @@ const refusal = (
     ? { title: 'Link not opened', message: outcome.message }
     : undefined;
 
-function Landing({ outcome }: { outcome: Outcome }): React.JSX.Element {
-  if (outcome.status === 'open') return <Redirect href={outcome.href} />;
+// Carry Expo Router's native incoming-link behavior through the resolved landing, including nested stacks.
+const nativeLinkOptions = {
+  withAnchor: true,
+  __internal__popToNavigator: true,
+};
 
-  return outcome.status === 'refused' ? (
-    <Redirect href="/sessions" />
+function ReturnToFrame({ href }: { href: Href }): null {
+  const router = useRouter();
+
+  // The landing route sits above the Frame. Replacing it would leave a second Frame on the root stack.
+  useFocusEffect(
+    useCallback(
+      () => router.dismissTo(href, nativeLinkOptions),
+      [router, href],
+    ),
+  );
+
+  return null;
+}
+
+function Landing({ outcome }: { outcome: Outcome }): React.JSX.Element {
+  if (outcome.status === 'loading')
+    return <View className="flex-1 bg-content" />;
+
+  const href = outcome.status === 'open' ? outcome.href : '/sessions';
+
+  return Platform.OS === 'web' ? (
+    <Redirect href={href} />
   ) : (
-    <View className="flex-1 bg-content" />
+    <ReturnToFrame href={href} />
   );
 }
 

@@ -1,7 +1,7 @@
-import type { BlobRef } from '@repo/contracts';
 import type * as React from 'react';
 import { memo, Fragment } from 'react';
 import { View } from 'react-native';
+import type { ImageUrl } from '../hooks/use-blob-uri';
 import { toolCallFacts } from '../view/feed-row-facts';
 import {
   explorationTitle,
@@ -16,7 +16,9 @@ import { EditRow } from './edit-row/edit-row';
 import { FeedImageUrlContext } from './feed-image';
 import { renderRow } from './feed-message-row';
 import { FeedNotice } from './feed-notice/feed-notice';
+import { isLivePartial } from './feed/feed-entry';
 import { renderToolCallSlot } from './replaceable-feed-item';
+import { StartedSessionRows } from './started-sessions/started-session-rows';
 import { SubagentRow } from './subagent-row/subagent-row';
 import { ToolCallGroup } from './tool-call-group/tool-call-group';
 import { ToolCallRow } from './tool-call-row/tool-call-row';
@@ -24,7 +26,7 @@ import { TurnEndRow } from './turn-end/turn-end';
 
 export interface FeedItemProps {
   item: FeedViewItem;
-  imageUrl: (blob: BlobRef) => string;
+  imageUrl: ImageUrl;
   // Opens a Subagent row's Feed, where the Session offers one.
   onOpenSubagent?: (subagentSessionId: string) => void;
   // Fixes the clock a merged live header counts from, for stories and tests.
@@ -129,7 +131,7 @@ function renderFeedItem(
   if (item.type === 'delegated') return <DelegatedFeedRow item={item} />;
 
   if (item.type === 'row')
-    return renderRow(item.row, drawing, 'partial' in item && item.partial);
+    return renderRow(item.row, drawing, isLivePartial(item));
 
   return renderNonRow(item, drawing);
 }
@@ -156,6 +158,9 @@ function renderRemaining(
   if (item.type === 'subagent')
     return <SubagentRow item={item} onOpen={drawing.onOpenSubagent} />;
 
+  if (item.type === 'started_sessions')
+    return <StartedSessionRows item={item} />;
+
   return renderActivityItem(item, drawing.now);
 }
 
@@ -179,6 +184,7 @@ function renderActivityItem(
         | 'turn_end'
         | 'row'
         | 'subagent'
+        | 'started_sessions'
         | 'child_reply'
         | 'parent_result'
         | 'delegated';

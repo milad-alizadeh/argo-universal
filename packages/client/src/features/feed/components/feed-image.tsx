@@ -1,23 +1,20 @@
-import type { BlobRef, ImageContent } from '@repo/contracts';
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from '@repo/kit/primitives/overlays/dialog';
+import type { ImageContent } from '@repo/contracts';
 import type * as React from 'react';
 import { createContext, useContext, useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
-import { useOpenImageStyle } from '../hooks/use-open-image-style';
+import {
+  MediaThumbnail,
+  type ThumbnailSize,
+} from '#lib/product/media-thumbnail';
+import { type ImageUrl, useBlobRefSource } from '../hooks/use-blob-uri';
 import { imageLabel } from '../view/image-label';
-import type { KeyedImage } from '../view/keyed-image';
-
-type ImageUrl = (blob: BlobRef) => string;
+import type { PageImage } from '../view/keyed-image';
+import { OpenImage } from './open-image';
 
 export const FeedImageUrlContext = createContext<ImageUrl | null>(null);
 
 // Opens an image over the Feed it is drawn in; null where an image is drawn outside a Feed.
 export const OpenFeedImageContext = createContext<
-  ((image: KeyedImage) => void) | null
+  ((image: PageImage) => void) | null
 >(null);
 
 function useImageUrl(imageUrl: ImageUrl | undefined): ImageUrl {
@@ -33,71 +30,16 @@ function useImageUrl(imageUrl: ImageUrl | undefined): ImageUrl {
 interface ImageSourceProps {
   image: ImageContent;
   uri: string;
-}
-
-function FullImage({ image, uri }: ImageSourceProps): React.JSX.Element {
-  const label = imageLabel(image) ?? 'Image';
-
-  return (
-    <>
-      <DialogTitle className="sr-only">{label}</DialogTitle>
-      <Image
-        source={{ uri }}
-        resizeMode="contain"
-        accessibilityLabel={label}
-        style={useOpenImageStyle(image.blob)}
-      />
-    </>
-  );
-}
-
-interface OpenImageProps extends ImageSourceProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-// One image at its full size, over the page; its title and label follow the image it is given.
-export function OpenImage({
-  image,
-  uri,
-  ...dialog
-}: OpenImageProps): React.JSX.Element {
-  return (
-    <Dialog {...dialog}>
-      <DialogContent className="w-auto min-w-0 gap-0 overflow-hidden p-0 sm:max-w-none">
-        <FullImage image={image} uri={uri} />
-      </DialogContent>
-    </Dialog>
-  );
+  unavailable?: boolean;
 }
 
 // `feed` sits in a message; `row` ends a Tool call row; `stack` overlaps in a group header.
-export type FeedImageSize = 'feed' | 'row' | 'stack';
+export type FeedImageSize = ThumbnailSize;
 
 interface ThumbnailProps extends ImageSourceProps {
   size: FeedImageSize;
   onPress: () => void;
 }
-
-// A stack's card ring keeps overlapping thumbnails apart; the hairline edge sits inside it.
-const thumbnailClassNames: Record<FeedImageSize, string> = {
-  feed: 'h-21 w-30 rounded-lg',
-  row: 'size-6 rounded-sm',
-  stack: 'size-5.5 rounded-sm border-2 border-card',
-};
-
-// Every image thumbnail draws a hairline over its edge, so a white image still shows where it ends.
-const edgeClassNames: Record<FeedImageSize, string> = {
-  feed: 'rounded-lg',
-  row: 'rounded-sm',
-  stack: 'rounded-xs',
-};
-
-const edgeClassName = (size: FeedImageSize): string =>
-  `pointer-events-none absolute inset-0 border border-border ${edgeClassNames[size]}`;
-
-const thumbnailClassName = (size: FeedImageSize): string =>
-  `shrink-0 overflow-hidden bg-muted ${thumbnailClassNames[size]}`;
 
 function thumbnailLabel(image: ImageContent): string {
   const label = imageLabel(image);
@@ -106,18 +48,20 @@ function thumbnailLabel(image: ImageContent): string {
 }
 
 function ImageThumbnail(props: ThumbnailProps): React.JSX.Element {
-  const source = { uri: props.uri };
+  const name = imageLabel(props.image) ?? 'Image';
 
   return (
-    <Pressable
-      role="button"
-      aria-label={thumbnailLabel(props.image)}
-      onPress={props.onPress}
-      className={thumbnailClassName(props.size)}
-    >
-      <Image source={source} resizeMode="cover" className="size-full" />
-      <View aria-hidden className={edgeClassName(props.size)} />
-    </Pressable>
+    <MediaThumbnail
+      name={name}
+      uri={props.uri}
+      unavailable={props.unavailable}
+      size={props.size}
+      action={{
+        label: thumbnailLabel(props.image),
+        unavailableLabel: `${name}, image unavailable`,
+        onPress: props.onPress,
+      }}
+    />
   );
 }
 
@@ -137,7 +81,11 @@ function LoneImage(props: ThumbnailSource): React.JSX.Element {
 
   return (
     <>
-      <ImageThumbnail {...props} onPress={() => setOpen(true)} />
+      <ImageThumbnail
+        key={props.uri}
+        {...props}
+        onPress={() => setOpen(true)}
+      />
       <OpenImage
         open={open}
         onOpenChange={setOpen}
@@ -167,10 +115,11 @@ export function FeedImage({
   size = 'feed',
 }: FeedImageProps): React.JSX.Element {
   const openInFeed = useOpenInFeed(image, imageKey);
-  const source = { image, uri: useImageUrl(imageUrl)(image.blob), size };
+  const uri = useBlobRefSource(useImageUrl(imageUrl), image.blob);
+  const source = { image, uri: uri ?? '', unavailable: uri === null, size };
 
   return openInFeed ? (
-    <ImageThumbnail {...source} onPress={openInFeed} />
+    <ImageThumbnail key={source.uri} {...source} onPress={openInFeed} />
   ) : (
     <LoneImage {...source} />
   );

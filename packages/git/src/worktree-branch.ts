@@ -3,7 +3,9 @@ import { git } from './git';
 
 export class CheckoutBaseMissing extends Error {
   constructor(branch: string) {
-    super(`No local branch or origin tracking branch ${branch}`);
+    super(
+      `No branch ${branch}, and the Project has no commit to start a worktree from`,
+    );
   }
 }
 
@@ -20,17 +22,112 @@ function candidateBaseRefs(branch: string): string[] {
   return branch === 'HEAD' ? [local] : [`refs/remotes/origin/${branch}`, local];
 }
 
+const readOrNull = (
+  projectPath: string,
+  arguments_: string[],
+  signal?: AbortSignal,
+): Promise<string | null> =>
+  git(projectPath, arguments_, signal).then(
+    (stdout): string | null => stdout.trim() || null,
+    (): null => null,
+  );
+
+// The branch origin names as its default, while Git still tracks it.
+async function originDefault(
+  projectPath: string,
+  refs: string[],
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const target = await readOrNull(
+    projectPath,
+    ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'],
+    signal,
+  );
+
+  return target !== null && refs.includes(target) ? target : null;
+}
+
+// The main checkout's commit, unless the Project has none yet.
+async function mainCheckoutHead(
+  projectPath: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const head = await readOrNull(
+    projectPath,
+    ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'],
+    signal,
+  );
+
+  return head === null ? null : 'HEAD';
+}
+
+// The repository's default branch when origin names none it still has: `main` or `master`, origin's first.
+const defaultBranchRefs = ['main', 'master'].flatMap(candidateBaseRefs);
+
+/*
+ * A base deleted or renamed on the server must not block a new Session, so it falls back to origin's default branch,
+ * then `main` or `master`, and only in a repository with none of them to the main checkout's commit, so the branch a
+ * person has checked out there is never recorded as another Session's base (#3206).
+ */
+async function fallbackBase(
+  projectPath: string,
+  refs: string[],
+  signal?: AbortSignal,
+): Promise<string | null> {
+  return (
+    (await originDefault(projectPath, refs, signal)) ??
+    defaultBranchRefs.find((ref) => refs.includes(ref)) ??
+    mainCheckoutHead(projectPath, signal)
+  );
+}
+
 export async function resolveCheckoutBase(
   projectPath: string,
   branch: string,
   signal?: AbortSignal,
 ): Promise<string> {
   const refs = (await git(projectPath, baseRefs, signal)).split('\n');
-  const base = candidateBaseRefs(branch).find((ref) => refs.includes(ref));
+
+  const base =
+    candidateBaseRefs(branch).find((ref) => refs.includes(ref)) ??
+    (await fallbackBase(projectPath, refs, signal));
 
   if (!base) throw new CheckoutBaseMissing(branch);
 
   return base;
+}
+
+const branchPrefixes = ['refs/remotes/origin/', 'refs/heads/'];
+
+// The branch a resolved base names: a tracking or local ref's own name, or the main checkout's branch for its HEAD.
+export async function baseBranchName(
+  projectPath: string,
+  base: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const ref =
+    base === 'HEAD'
+      ? await readOrNull(
+          projectPath,
+          ['symbolic-ref', '--quiet', 'HEAD'],
+          signal,
+        )
+      : base;
+
+  const prefix = branchPrefixes.find((start) => ref?.startsWith(start));
+
+  return prefix && ref ? ref.slice(prefix.length) : null;
+}
+
+// The branch a new worktree from this saved base starts on, for the reader; the saved name while Git names none.
+export async function resolveWorktreeBaseBranch(
+  projectPath: string,
+  saved: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const base = await resolveCheckoutBase(projectPath, saved, signal);
+
+  return (await baseBranchName(projectPath, base, signal)) ?? saved;
 }
 
 export type TakenBranch = { path: string; action: 'reuse' | 'remove' };

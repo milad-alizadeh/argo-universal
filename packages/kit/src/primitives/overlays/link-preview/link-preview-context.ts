@@ -1,4 +1,4 @@
-import { createContext, type ReactNode } from 'react';
+import { createContext, type ComponentType, type ReactNode } from 'react';
 import type { StageMark } from '#kit/stage-marks';
 
 // What a link is marked with: the icon drawn before it, in the tone its label takes too, as the Session row draws a Change.
@@ -10,13 +10,13 @@ export type LiveLinkMarks = {
   track: (href: string) => void;
 };
 
-/*
- * `mark` draws beside a link before any hover, such as a pull request's state; it returns null for links that carry
- * none. `marks` does the same for marks that change while the link is on screen, and is drawn ahead of `mark`.
- */
+export type LinkPreviewContentProps = {
+  href: string;
+  children: (card: ReactNode) => ReactNode;
+};
+
 export type LinkPreviewSource = {
-  load: (href: string) => Promise<ReactNode>;
-  mark?: (href: string) => Promise<LinkMark | null> | null;
+  Content?: ComponentType<LinkPreviewContentProps>;
   marks?: LiveLinkMarks;
 };
 

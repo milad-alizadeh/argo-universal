@@ -12,6 +12,9 @@ type ClosingSessions = Pick<
   'admit' | 'live' | 'queued' | 'context'
 >;
 
+type CancellingSessions = ClosingSessions &
+  Pick<OpenSessions, 'isLaunchFailed'>;
+
 const isClosing = (actor: SessionActorRef): boolean => {
   const snapshot = actor.getSnapshot();
 
@@ -57,12 +60,15 @@ export const closeSession = async (
 
 // Reads the Session as a Session caller's scope does, with the Writer's queued rows.
 export const cancelSession = async (
-  sessions: ClosingSessions & Pick<OpenSessions, 'write'>,
+  sessions: CancellingSessions & Pick<OpenSessions, 'write'>,
   sessionId: string,
 ): Promise<SessionCancelOutput> => {
   sessions.admit();
   requireWritableSession(sessions.queued(sessionId));
-  sendSessionCommand(sessions.live(sessionId), { type: 'session.cancel' });
+
+  if (!sessions.isLaunchFailed(sessionId))
+    sendSessionCommand(sessions.live(sessionId), { type: 'session.cancel' });
+
   await sessions.write(closeFollowThrough(sessionId));
 
   return {};

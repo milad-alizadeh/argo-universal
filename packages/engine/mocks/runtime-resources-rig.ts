@@ -27,6 +27,8 @@ const services = {
   watchProjects: (): (() => void) => (): void => {},
   projectIds: async (): Promise<string[]> => ['p1'],
   limitedUntil: (): number | undefined => undefined,
+  budgetLeft: (): number | undefined => undefined,
+  replyCounts: (): undefined => undefined,
   handle: async (): Promise<PluginReply> => ({ ok: false, error: 'none' }),
   activate: (): void => {},
   release: (): void => {},

@@ -64,32 +64,26 @@ const workGroup = (item: ToolWork): FeedGroup => ({
   items: [item],
 });
 
-// A request, a retry and a thought stand on their own; only the Turn's work joins the Tool call before it.
+// Tool calls with no Agent text between them read as one line; a retry is about reaching the model, so it stands alone.
 type SourceType = LiveHeaderValue['source']['type'];
 
-const joinsWork = (source: SourceType): boolean =>
-  ['working', 'tool_call'].includes(source);
-
-function wrappedWork(
-  item: FeedViewItem,
-  source: SourceType,
-): FeedGroup | undefined {
-  return isToolWork(item) && joinsWork(source) ? workGroup(item) : undefined;
-}
+const joinsWork = (source: SourceType): boolean => source !== 'retry';
 
 function newestGroup(
   newest: FeedViewItem | undefined,
   source: SourceType,
 ): FeedGroup | undefined {
-  if (!newest) return undefined;
+  if (!newest || !joinsWork(source)) return undefined;
 
-  return isGroup(newest) ? newest : wrappedWork(newest, source);
+  if (isGroup(newest)) return newest;
+
+  return isToolWork(newest) ? workGroup(newest) : undefined;
 }
 
 /*
  * The drawn items, then the live header while it shows. A group last takes it as its title, and so
- * does a lone Tool call while the Agent works, wrapped in a group of its own: the Turn's work reads
- * as one row, and the Feed and the Session row say one line.
+ * does a lone Tool call, wrapped in a group of its own: the Turn's work reads as one row, and the
+ * Feed and the Session row say one line. A retry keeps a line of its own.
  */
 export function withLiveHeader(
   drawnItems: FeedViewItem[],
@@ -129,16 +123,39 @@ export function withLiveHeader(
 /*
  * Every message of a running Turn stays open until the Turn ends (ADR-0024), but the Agent writes
  * only at the Feed's end: a message with anything but the live header after it is finished, so it
- * draws no caret.
+ * draws no caret. Words still being said on a Conversation grow that same end, so they count as
+ * being written and their row glides as it gets taller.
  */
 export const isStreamingEntry = (entry: FeedEntry, next?: FeedEntry): boolean =>
-  isOpenAgentMessage(entry) && endsFeed(next);
+  isLivePartial(entry) || (isOpenAgentMessage(entry) && endsFeed(next));
+
+// A transcript still being said. Once it is stored it is no longer partial, and it has stopped growing.
+export const isLivePartial = (entry: FeedEntry): boolean =>
+  entry.type === 'row' && 'partial' in entry && entry.partial === true;
 
 const isOpenAgentMessage = (entry: FeedEntry): boolean =>
   isAgentMessage(entry) && entry.row.state === 'open';
 
 const endsFeed = (next?: FeedEntry): boolean =>
   !next || next.type === 'live_header' || next.type === 'delegated';
+
+// What the person and the voice say on a Conversation, which lands among the Turn's rows while the Agent still writes.
+const isConversationWords = (entry: FeedEntry | undefined): boolean =>
+  entry?.type === 'row' &&
+  (entry.row.sessionUpdate === 'person_transcript' ||
+    entry.row.sessionUpdate === 'voice_transcript');
+
+// The entry after `index` that the Agent wrote or is writing, past any words said on a Conversation.
+export function nextOfTurn(
+  entries: readonly FeedEntry[],
+  index: number,
+): FeedEntry | undefined {
+  let next = index + 1;
+
+  while (next < entries.length && isConversationWords(entries[next])) next++;
+
+  return entries[next];
+}
 
 export function newestKeyOf(drawnItems: readonly FeedViewItem[]): string {
   const newestItem = drawnItems.at(-1);

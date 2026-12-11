@@ -17,6 +17,7 @@ const keys = [
   { label: '↑', text: '\u001b[A' },
   { label: '↓', text: '\u001b[B' },
   { label: '→', text: '\u001b[C' },
+  { label: 'Enter', text: '\r' },
 ];
 
 const keyStyle: CSSProperties = {

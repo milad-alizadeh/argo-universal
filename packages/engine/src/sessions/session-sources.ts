@@ -1,11 +1,22 @@
+import type { SessionPullRequestSummary } from '@repo/contracts';
 import type { CoreHooks } from '@repo/contracts/plugins';
 import type { Database } from '@repo/db';
 import type { InstalledAgents } from '../agents';
 import type { FeedDeps } from '../feed';
 import type { ArchiveTerminals } from './archive/archive-terminals';
+import type { ReadBaseBranch } from './changes-selection';
 import type { OpenSessions } from './open-sessions';
 import type { OpenSessionsActorRef } from './open-sessions-machine';
 import type { createSessionReader } from './session-record';
+
+export type SessionPullRequestContext = {
+  sessionId: string;
+  projectId: string;
+};
+
+export type ReadSessionPullRequests = (
+  contexts: readonly SessionPullRequestContext[],
+) => Promise<ReadonlyMap<string, SessionPullRequestSummary>>;
 
 // What the Engine runs Sessions with; its composition hands them to `Sessions` once.
 export interface SessionSources extends Pick<
@@ -25,6 +36,10 @@ export interface SessionSources extends Pick<
   slashCommandsWaitMs?: number;
   // Plugin Hooks on starting a Session and submitting a prompt (ADR-0027).
   hooks: CoreHooks;
+  // The branch a Plugin names for a Session's work to merge into; its Changes are compared against it (ADR-0052).
+  baseBranch?: ReadBaseBranch;
+  // Primary PR summary per Session from Plugins filling the Changes Slot, used by compact session.list.
+  sessionPullRequests?: ReadSessionPullRequests;
 }
 
 // The Session sources a handler reads beside the open Sessions, which stand in for their actor.

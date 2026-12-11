@@ -66,6 +66,16 @@ export const AgentMessage = z.strictObject({
   ...envelope,
   sessionUpdate: kind('agent_message'),
   ...message,
+  _meta: createFeedMetadataSchema(
+    z.strictObject({
+      settlement: z
+        .strictObject({
+          revision: z.int(),
+          contentRevision: z.int(),
+        })
+        .optional(),
+    }),
+  ),
 });
 
 export type AgentMessage = z.infer<typeof AgentMessage>;

@@ -16,6 +16,14 @@ export const wideFrame = 'wide-frame';
 export const onPhone = (page: Page): boolean =>
   (page.viewportSize()?.width ?? 0) <= phone.width;
 
+export async function openPhoneWorkbench(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: 'Workbench', exact: true })
+    .click();
+}
+
 const isBlank = (page: Page): boolean => page.url() === 'about:blank';
 
 // The web export serves only its root, so a reload starts there; a blank web page is first loaded here, so a test boots the App once.

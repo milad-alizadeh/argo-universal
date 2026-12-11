@@ -12,7 +12,13 @@ export type { ConversationSessionWork } from './conversation-session-work';
 
 export type { StartedSessionObservation } from './opened-sessions';
 
-export type { SessionSources } from './session-sources';
+export type {
+  ReadSessionPullRequests,
+  SessionPullRequestContext,
+  SessionSources,
+} from './session-sources';
+
+export type { BaseBranchSession, ReadBaseBranch } from './changes-selection';
 
 export { type SessionData } from './session-data';
 
@@ -36,8 +42,6 @@ export {
 
 export { type SessionActorRef, sessionMachine } from './session-machine';
 
-export { pendingInputRequest } from './pending-input';
-
 export { createSessionSnapshotWatcher } from './snapshot';
 
 export { watchTurnActivity, watchTurnEnds } from './turn-activity';
@@ -48,7 +52,7 @@ export type { TurnHappening } from './turn-happenings';
 
 export { createSessionReader, readSessionRow } from './session-record';
 
-export { sessionChangesSelection } from './changes-selection';
+export { readSessionChanges } from './session-changes';
 
 export { createSessionActorInput } from './session-actor-input';
 
@@ -68,7 +72,10 @@ export {
   createSessionConnections,
 } from './session-connection';
 
-export { recoverArchivedCheckouts } from './archive/archive-operations';
+export {
+  ArchivedCheckoutSweep,
+  type CheckoutRecovery,
+} from './archive/archived-checkout-sweep';
 
 export { recoverShells } from './shells/recovery';
 
@@ -77,6 +84,7 @@ export { releaseShellGroups } from './shells/shell-record';
 export {
   type CalledOperation,
   type OperationCard,
+  type OperationConsent,
   type OperationCallRead,
   type SessionOperationCall,
 } from './operation-call';
@@ -102,10 +110,24 @@ export {
   userOrigin,
   type NativeStart,
   type NativeStartRequest,
+  type SessionOrigin,
 } from './prompt-sender';
+
+export { type StartingDevice } from './session-starter';
 
 export { OpenSessions } from './open-sessions';
 
 export { closeSession } from './session-closure';
 
 export { namedParam } from './named-param';
+
+export { hasUnreadTurnResult } from './unread-turn-result';
+
+export { isSessionWorking, type SessionActorSnapshot } from './session-working';
+
+export type { SpokenElicitationAnswer } from './session-answers';
+
+export {
+  spokenChoiceField,
+  spokenElicitationContent,
+} from './spoken-elicitation';

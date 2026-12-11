@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { AgentLaunch, DeferredAgentLaunch } from '../src/agents';
 import type { AcpOpenInput, AcpSessionDestination } from '../src/agents';
 

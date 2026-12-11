@@ -110,7 +110,7 @@ export class Operations {
 
     const call = this.deps.sessions.call(
       caller.sessionId,
-      discoveryCall(query),
+      discoveryCall(query, 'id' in query ? rows[0] : undefined),
     );
 
     const listed = async (): Promise<Row[]> =>

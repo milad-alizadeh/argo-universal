@@ -1,0 +1,160 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeEnvironment } from '../../../../mocks/conversation/fake-conversation-environment';
+import { createWebRtcConversationConnection } from './webrtc-conversation-connection';
+
+async function connected(): Promise<{
+  environment: FakeEnvironment;
+  connection: ReturnType<typeof createWebRtcConversationConnection>;
+}> {
+  const environment = new FakeEnvironment();
+  const connection = createWebRtcConversationConnection(environment);
+  await connection.createOffer();
+  await connection.accept('v=0 answer', 'conversation-1');
+
+  return { environment, connection };
+}
+
+const cuesOf = (environment: FakeEnvironment): string[] =>
+  environment.cues.map(({ cue }) => cue);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("a call's cues", () => {
+  it('plays start once as the call connects, on the chosen speaker at the chosen volume', async () => {
+    const { environment, connection } = await connected();
+    await connection.chooseDevices({ microphone: null, speaker: 'headset' });
+    connection.setSound({ volume: 40, microphoneGain: 100 });
+
+    connection.cueConnected();
+    connection.cueConnected();
+
+    expect(environment.cues).toEqual([
+      { cue: 'start', speaker: 'headset', volume: 0.4, microphoneOpen: false },
+    ]);
+  });
+
+  it('sends silence while the start cue rings, then the microphone, without showing a mute', async () => {
+    const { environment, connection } = await connected();
+
+    connection.cueConnected();
+    expect(environment.microphone.muted).toBe(true);
+    expect(connection.mutes().microphone).toBe(false);
+
+    vi.advanceTimersByTime(950);
+    expect(environment.microphone.muted).toBe(false);
+  });
+
+  it('closes the microphone before the mute cue, and opens it only once the unmute cue has rung out', async () => {
+    const { environment, connection } = await connected();
+    connection.cueConnected();
+    vi.advanceTimersByTime(950);
+
+    connection.setMicrophoneMuted(true);
+    connection.setMicrophoneMuted(false);
+
+    expect(environment.cues.slice(1)).toMatchObject([
+      { cue: 'mute', microphoneOpen: false },
+      { cue: 'unmute', microphoneOpen: false },
+    ]);
+    expect(connection.mutes().microphone).toBe(false);
+    vi.advanceTimersByTime(849);
+    expect(environment.microphone.muted).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(environment.microphone.muted).toBe(false);
+  });
+
+  it('keeps the microphone muted after a cue rings out when the person muted it meanwhile', async () => {
+    const { environment, connection } = await connected();
+
+    connection.cueConnected();
+    connection.setMicrophoneMuted(true);
+    vi.advanceTimersByTime(950);
+
+    expect(environment.microphone.muted).toBe(true);
+  });
+
+  it('plays no cue for a mute that changes nothing', async () => {
+    const { environment, connection } = await connected();
+
+    connection.setMicrophoneMuted(false);
+
+    expect(cuesOf(environment)).toEqual([]);
+  });
+
+  it('plays ended after the microphone is let go, only for a call that connected', async () => {
+    const { environment, connection } = await connected();
+    connection.cueConnected();
+
+    connection.close();
+    connection.close();
+
+    expect(environment.cues.at(-1)).toMatchObject({
+      cue: 'ended',
+      microphoneOpen: false,
+    });
+    expect(cuesOf(environment)).toEqual(['start', 'ended']);
+  });
+
+  it('keeps the call audio until the ended cue has played, including when close runs again', async () => {
+    const { environment, connection } = await connected();
+    environment.peer.voiceArrives();
+    connection.cueConnected();
+
+    connection.close();
+    connection.close();
+
+    expect(environment.playback.volume).toBe(0);
+    expect(environment.microphone.stopped).toBe(false);
+    expect(environment.peer.closed).toBe(false);
+    vi.advanceTimersByTime(1_099);
+    expect(environment.peer.closed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(environment.microphone.stopped).toBe(true);
+    expect(environment.peer.closed).toBe(true);
+    expect(cuesOf(environment)).toEqual(['start', 'ended']);
+  });
+
+  it('lets a new call start only after the ended cue has played, so a dropped connection still sounds', async () => {
+    const { environment, connection } = await connected();
+    connection.cueConnected();
+    connection.close();
+
+    let replaced = false;
+
+    const replacing = connection.createOffer().then(() => {
+      replaced = true;
+    });
+
+    await vi.advanceTimersByTimeAsync(1_099);
+    expect(replaced).toBe(false);
+    expect(environment.peer.closed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await replacing;
+    expect(environment.peers[0]?.closed).toBe(true);
+    expect(environment.peer.closed).toBe(false);
+    expect(cuesOf(environment)).toEqual(['start', 'ended']);
+  });
+
+  it('ends a call silently when a new one replaces it, so no cue rings into the new microphone', async () => {
+    const { environment, connection } = await connected();
+    connection.cueConnected();
+
+    await connection.createOffer();
+
+    expect(cuesOf(environment)).toEqual(['start']);
+  });
+
+  it('plays nothing when a call that never connected closes', async () => {
+    const { environment, connection } = await connected();
+
+    connection.close();
+
+    expect(cuesOf(environment)).toEqual([]);
+  });
+});

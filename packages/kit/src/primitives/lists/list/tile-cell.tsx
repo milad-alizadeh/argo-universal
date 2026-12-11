@@ -1,6 +1,6 @@
 import { useContext, useEffect, type ReactElement } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import { SvgCellVisible } from '#primitives/visual';
+import { DrawingCell } from '#primitives/visual';
 import { TileVisibility } from './tile-visibility';
 
 type CellProps = {
@@ -13,13 +13,14 @@ type CellProps = {
 };
 
 export function TileCell(props: CellProps): ReactElement {
-  const visible = useContext(TileVisibility).has(props.index);
+  const { indices, listId } = useContext(TileVisibility);
+  const visible = indices.has(props.index);
   useReleasedHeight(props);
 
   return (
-    <SvgCellVisible value={visible}>
+    <DrawingCell value={{ visible, listId, index: props.index }}>
       <CellFrame {...props} />
-    </SvgCellVisible>
+    </DrawingCell>
   );
 }
 

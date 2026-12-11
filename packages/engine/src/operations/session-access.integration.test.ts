@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type {
   AuthenticateRequest,
   TerminalOutputResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { createAgentMetadata } from '@repo/mocks/agent';
 import { protocolSessionLogin } from '@repo/mocks/agent/protocol-login';
 import { expect, it, onTestFinished } from 'vitest';

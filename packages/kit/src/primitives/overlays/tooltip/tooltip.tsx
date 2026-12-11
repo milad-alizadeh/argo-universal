@@ -5,6 +5,10 @@ import {
   useState,
 } from 'react';
 import { View } from 'react-native';
+import {
+  tooltipLabelClassName,
+  tooltipSurfaceClassName,
+} from '#kit/tooltip-styles';
 import { Text } from '#primitives/content/text';
 import type {
   TriggerElement,
@@ -145,7 +149,7 @@ function TooltipContent({ label }: Pick<TooltipProps, 'label'>): ReactElement {
       align="start"
       onOpenAutoFocus={preventFocus}
       onCloseAutoFocus={preventFocus}
-      className="w-auto max-w-64 rounded-sm border-0 bg-primary px-2 py-1 shadow-control"
+      className={tooltipSurfaceClassName}
     >
       <TooltipLabel label={label} />
     </PopoverContent>
@@ -155,10 +159,7 @@ function TooltipContent({ label }: Pick<TooltipProps, 'label'>): ReactElement {
 function TooltipLabel({ label }: Pick<TooltipProps, 'label'>): ReactElement {
   return (
     <View role="tooltip">
-      <Text
-        role="secondary"
-        className="text-primary-foreground whitespace-normal"
-      >
+      <Text role="secondary" className={tooltipLabelClassName}>
         {label}
       </Text>
     </View>

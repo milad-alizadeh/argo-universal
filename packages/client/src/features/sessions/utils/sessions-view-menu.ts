@@ -2,13 +2,11 @@ import type { MenuChoiceGroup } from '@repo/kit/primitives/overlays/menu';
 import {
   type SessionsView,
   sessionsGroupChoices,
-  sessionsLayoutChoices,
   sessionsStatusChoices,
 } from '../stores/sessions-view';
 
 // Each of the view's fields as one group of the menu, under its heading, in Paper's order; every option has its icon.
 const viewGroups = [
-  { field: 'layout', label: 'Layout', options: sessionsLayoutChoices },
   { field: 'group', label: 'Group by', options: sessionsGroupChoices },
   { field: 'status', label: 'Status', options: sessionsStatusChoices },
 ] as const;
@@ -17,6 +15,7 @@ type ViewGroup = (typeof viewGroups)[number];
 
 // A group keeps its options' own types, so iOS's toolbar menu lists them as they are.
 export interface SessionsViewGroup extends MenuChoiceGroup {
+  label: ViewGroup['label'];
   options: ViewGroup['options'];
 }
 

@@ -67,19 +67,32 @@ let inboxes: PluginInboxes | null = null;
 
 type Delivery = Exclude<WorkerCommand, 'ping'>;
 
+type ToPlugin = Exclude<Delivery, { type: 'reply' | 'test' }>;
+
+/*
+ * Commands can arrive before register() publishes these inboxes. They wait here.
+ * Dropping one leaves its shared token request pending, and on a test clock that request never
+ * reaches its deadline.
+ */
+const pending: ToPlugin[] = [];
+
 function deliver(command: Delivery): void {
   if (command.type === 'test') void answerTest(clock, command).then(post);
   else if (command.type === 'reply') calls.settle(command);
   else deliverToInbox(command);
 }
 
-type ToPlugin = Exclude<Delivery, { type: 'reply' | 'test' }>;
-
 // Plugin code runs inside the origin its delivery names, so every `argo` call it makes is for that.
 function deliverToInbox(command: ToPlugin): void {
   const ready = inboxes;
 
-  if (ready) scope.run(originOf(command), () => toInbox(ready, command));
+  if (!ready) {
+    pending.push(command);
+
+    return;
+  }
+
+  scope.run(originOf(command), () => toInbox(ready, command));
 }
 
 function toInbox(
@@ -98,9 +111,16 @@ parentPort?.on('message', (message) => {
   else deliver(command);
 });
 
+function publish(ready: PluginInboxes): void {
+  inboxes = ready;
+
+  for (const command of pending.splice(0)) deliverToInbox(command);
+}
+
 // Start the Plugin execution deadline after trusted imports, kit bundling and realm setup.
-inboxes = await registerPlugin(entry, bridge, {
+await registerPlugin(entry, bridge, {
   kit,
+  publish,
   initialized: () => post('bootstrap-ready'),
   clock,
   writeConsole,

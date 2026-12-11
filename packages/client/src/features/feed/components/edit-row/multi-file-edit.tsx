@@ -26,7 +26,11 @@ function MultiFileEditHeader({ count }: { count: number }): React.JSX.Element {
 
 export function MultiFileEdit(props: MultiFileEditProps): React.JSX.Element {
   return (
-    <Collapsible open={props.expanded} onOpenChange={props.onExpandedChange}>
+    <Collapsible
+      open={props.expanded}
+      onOpenChange={props.onExpandedChange}
+      disabled={props.files.length === 0}
+    >
       <MultiFileEditHeader count={props.files.length} />
       <CollapsibleContent className="gap-2 pt-2">
         {props.files.map((file) => (

@@ -15,6 +15,8 @@ export type FieldLinkRowProps = Omit<KitLink, 'leadingMark'> & {
   // App rows can also draw the stock SVG glyphs the desktop Workbench uses.
   leadingMark?: FieldLinkMarkData;
   status?: { label: string; tone?: Tone };
+  // Kit-only: names the page the link opens, so a Settings sidebar marks it selected when that is its `selected` page.
+  href?: string;
   roomy?: boolean;
   wrapSubtitle?: boolean;
 };

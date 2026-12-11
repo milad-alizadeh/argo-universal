@@ -4,6 +4,7 @@ import {
   finishedFeed,
   finishedSubagent,
   noIncomingFeed,
+  nothingReportedFeed,
   runningFeed,
   runningSubagent,
   startingSubagent,
@@ -22,6 +23,12 @@ export const runningSubagentFeed = {
 export const finishedSubagentFeed = {
   subagent: finishedSubagent,
   feed: finishedFeed,
+  now: subagentFeedNow,
+} satisfies SubagentFeedFixture;
+
+export const nothingReportedSubagentFeed = {
+  subagent: finishedSubagent,
+  feed: nothingReportedFeed,
   now: subagentFeedNow,
 } satisfies SubagentFeedFixture;
 

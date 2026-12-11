@@ -1,14 +1,13 @@
 import type {
   ConversationOptionsChange,
   ConversationSettings,
+  VoiceLanguage,
 } from '@repo/contracts';
 import type {
   DeviceMetersState,
   ConversationDeviceChoice,
 } from '#features/conversation';
 import type { ConversationDevices } from './conversation-devices-section';
-import type { CustomVoiceDraft } from './custom-voice-draft';
-import type { CustomVoiceEditor } from './custom-voice-props';
 
 export type ConversationSettingsLoad =
   | { status: 'loading' | 'error' | 'disconnected' }
@@ -23,10 +22,6 @@ export interface ConversationDetailViewState {
   meters?: DeviceMetersState;
   // Only where the App can change the microphone's gain.
   adjustsGain?: boolean;
-  // The custom voice form, while it is open.
-  editor?: CustomVoiceEditor;
-  // Why the last save or delete of a custom voice failed.
-  editorError?: string;
   saving?: boolean;
   error?: string;
 }
@@ -35,14 +30,11 @@ export interface ConversationDetailViewActions {
   onEnabledChange: (enabled: boolean) => void;
   onProviderChange: (provider: string) => void;
   onVoiceChange: (voice: string) => void;
-  onPreviewVoice: (voice: string) => void;
+  onLanguageChange: (language: VoiceLanguage) => void;
+  // Plays a voice's sample from its address.
+  onPreviewVoice: (previewUrl: string) => void;
   onInstructionsChange: (instructions: string) => void;
   onConversationOptionsChange: (change: ConversationOptionsChange) => void;
-  // Opens the custom voice form, or closes it with nothing.
-  onEditorChange: (editor?: CustomVoiceEditor) => void;
-  onSaveCustomVoice: (draft: CustomVoiceDraft) => void;
-  onDeleteCustomVoice: (id: string) => void;
-  onPreviewCustomVoice: (draft: CustomVoiceDraft) => void;
   onDevicesChange?: (change: Partial<ConversationDeviceChoice>) => void;
   onRetry: () => void;
   onBack?: () => void;

@@ -22,4 +22,10 @@ if (command === 'server') {
     fileURLToPath(new URL('../src/plugin-main.ts', import.meta.url)),
     args,
   );
-else launch(fileURLToPath(new URL('../src/main.ts', import.meta.url)));
+else {
+  // tsx reads the working directory's tsconfig, which for argo mcp is the Session's Checkout.
+  process.env.TSX_TSCONFIG_PATH = fileURLToPath(
+    new URL('../tsconfig.json', import.meta.url),
+  );
+  launch(fileURLToPath(new URL('../src/main.ts', import.meta.url)));
+}

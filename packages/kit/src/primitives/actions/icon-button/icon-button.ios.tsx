@@ -8,6 +8,7 @@ import {
   disabled,
   dynamicTypeSize,
   labelStyle,
+  symbolEffect,
 } from '@expo/ui/swift-ui/modifiers';
 import type { IconSize } from '@repo/contracts/kit-symbols';
 import type { IconButtonSize } from '@repo/contracts/kit-tokens';
@@ -20,7 +21,9 @@ import { useFixedSizeChrome } from './fixed-size-chrome';
 import type { IconButtonProps } from './icon-button';
 import { sizeOf, variantOf } from './icon-button-defaults';
 import { iconButtonGlyph } from './icon-button-glyph';
+import { InsetIconButton } from './icon-button-inset';
 import { pressOf } from './icon-button-press';
+import { PendingBreath } from './pending-breath';
 
 type SwiftProps = ComponentProps<typeof SwiftButton>;
 
@@ -59,12 +62,30 @@ const hostedGlyphSizes = {
 const styles = liquidGlassAvailable ? glassStyles : borderedStyles;
 
 /*
- * Expo UI's icon button: the label is the spoken name, the glyph its image, and the control size the size. A glyph
+ * The stock Expo UI button: the label is the spoken name, the glyph its image, and the control size the size. A glyph
  * with no SF Symbol is the Button's own label view, and VoiceOver names the Button from the spoken name.
  */
 export function IconButton(props: IconButtonProps): ReactElement {
+  return props.inset || props.insetCircle ? (
+    <InsetIconButton {...props} />
+  ) : (
+    <SystemIconButton {...props} />
+  );
+}
+
+function SystemIconButton(props: IconButtonProps): ReactElement {
   const fixed = useFixedSizeChrome();
-  const glyph = iconButtonGlyph(props.icon, props.selected ?? false);
+
+  const icon = props.alternateIcon?.visible
+    ? props.alternateIcon.name
+    : props.icon;
+
+  const glyph = iconButtonGlyph(icon, props.selected ?? false);
+
+  const modifiers = [
+    ...swiftButtonModifiers(props, fixed),
+    ...pendingModifiers(props),
+  ];
 
   return (
     <Host seed="primary" matchContents>
@@ -72,13 +93,13 @@ export function IconButton(props: IconButtonProps): ReactElement {
         <SwiftButton
           label={props.accessibilityLabel}
           systemImage={glyph.name}
-          modifiers={swiftButtonModifiers(props, fixed)}
+          modifiers={modifiers}
           onPress={pressOf(props)}
         />
       ) : (
         <SwiftButton
           modifiers={[
-            ...swiftButtonModifiers(props, fixed),
+            ...modifiers,
             accessibilityLabel(props.accessibilityLabel),
           ]}
           onPress={pressOf(props)}
@@ -86,7 +107,9 @@ export function IconButton(props: IconButtonProps): ReactElement {
           {glyph.kind === 'asset' ? (
             <Image assetName={glyph.name} />
           ) : (
-            <HostedGlyph {...props} />
+            <PendingBreath active={props.pending ?? false}>
+              <HostedGlyph {...props} icon={icon} />
+            </PendingBreath>
           )}
         </SwiftButton>
       )}
@@ -147,6 +170,16 @@ export function swiftButtonModifiers(
     ...(fixed ? [dynamicTypeSize('large')] : []),
   ];
 }
+
+// The SF Symbol breathes while what the button acts on is still starting.
+const breathing = symbolEffect(
+  { effect: 'breathe', style: 'pulse' },
+  { options: { repeat: 'continuous' } },
+);
+
+const pendingModifiers = (
+  props: Pick<IconButtonProps, 'pending'>,
+): NonNullable<SwiftProps['modifiers']> => (props.pending ? [breathing] : []);
 
 // Expo UI's shared icon name also allows an Android drawable; on iOS it is always an SF Symbol name.
 export function swiftSystemImage(

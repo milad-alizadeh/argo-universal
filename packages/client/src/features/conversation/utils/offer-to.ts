@@ -4,8 +4,13 @@ import type { ConversationConnection } from '../types/conversation-connection';
 export const offerTo = (
   connection: ConversationConnection | null,
   send: (offer: string) => Promise<void> | void,
+  signal?: AbortSignal,
 ): Promise<void> | undefined =>
   connection
     ?.createOffer()
-    .then(send)
-    .catch(() => connection.close());
+    .then((offer) => {
+      if (!signal?.aborted) return send(offer);
+    })
+    .catch(() => {
+      if (!signal?.aborted) connection.close();
+    });

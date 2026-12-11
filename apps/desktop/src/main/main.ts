@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { ServerAddress } from '@repo/contracts';
-import { app, BrowserWindow, dialog, Menu, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, session } from 'electron';
 import { createActor } from 'xstate';
 import {
   appOrigin,
@@ -9,10 +9,18 @@ import {
 } from './app-protocol';
 import { createWindow, originOf } from './app-window';
 import { applicationMenu } from './application-menu';
+import { handleDockBadge } from './dock-badge';
+import { handleAppleHandoff } from './handle-apple-handoff';
 import { handleChartPreview } from './handle-chart-preview';
 import { handleExternalLinks } from './handle-external-links';
+import { pageEvents, sendToWindow } from './handle-page-inbox';
 import { handleScreenCapture } from './handle-screen-capture';
+import { handleScreenShare } from './handle-screen-share';
+import { launchMode } from './launch-mode';
+import { adoptLoginShellPath } from './login-path';
 import { answerAppPermissionRequests } from './microphone-permission';
+import { handleNotificationSettings } from './notification-settings';
+import { handlePairingChannel } from './pairing-channel';
 import { handleProjectFolder } from './project-folder';
 import { reportUnexpectedFailure } from './report-unexpected-failure';
 import { reportFailure } from './server-failure-dialog';
@@ -45,8 +53,11 @@ const userDataDirectory = process.env.ARGO_USER_DATA_DIRECTORY;
 
 if (userDataDirectory) app.setPath('userData', userDataDirectory);
 
-// Tests open the window hidden and keep the app out of the Dock, so a run never takes focus.
-const runsInBackground = process.env.ARGO_BACKGROUND === '1';
+const { runsInBackground, staysHidden, ownsScheme, adoptsLoginPath } =
+  launchMode({
+    packaged: app.isPackaged,
+    background: process.env.ARGO_BACKGROUND,
+  });
 
 if (runsInBackground && process.platform === 'darwin') {
   app.setActivationPolicy('accessory');
@@ -87,7 +98,9 @@ const showAppWindow = (url: string): void =>
 
 handleWindowControls(windowOrigin);
 
-handleWindowShow(windowOrigin);
+if (!staysHidden) handleWindowShow(windowOrigin);
+
+handleNotificationSettings(windowOrigin);
 
 handleWindowMinimized(windowOrigin);
 
@@ -96,6 +109,8 @@ handleWindowBackground(windowOrigin);
 handleShareMenu(windowOrigin);
 
 handleProjectFolder(windowOrigin);
+
+handlePairingChannel(windowOrigin);
 
 if (process.platform === 'darwin') handleSymbolImages(windowOrigin);
 
@@ -107,11 +122,30 @@ let serverStarted = false;
 
 let currentUrl: string | null = null;
 
-// Screen links the system opens in this app (`argo://`), kept apart from `app://app`, which serves its assets.
-const links = handleExternalLinks(windowOrigin, (): void => {
+// A window for what the system hands over after the last one closed; before the Server is ready there is none to make.
+const openClosedWindow = (): void => {
   if (currentUrl && BrowserWindow.getAllWindows().length === 0)
     showAppWindow(currentUrl);
+};
+
+// Screen links the system opens in this app (`argo://`), kept apart from `app://app`, which serves its assets.
+const links = handleExternalLinks(windowOrigin, {
+  ownsScheme,
+  showWindow: openClosedWindow,
 });
+
+// Registered before `ready`, so the activity that starts a cold launch is not lost.
+handleAppleHandoff(
+  {
+    platform: process.platform,
+    app,
+    ipcMain,
+    windows: BrowserWindow,
+    pageEvents,
+    send: sendToWindow,
+  },
+  { windowOrigin, showWindow: openClosedWindow },
+);
 
 // The Server is listening: its page's media loads carry no Origin, so this process proves them with the user token (#1696).
 function serverReady(address: ServerAddress): void {
@@ -126,9 +160,11 @@ function serverReady(address: ServerAddress): void {
 }
 
 function listenToServer(): void {
+  const setOwnSessionBadge = handleDockBadge(windowOrigin);
+
   server.on('server.ready', ({ address }): void => serverReady(address));
   server.on('badge.changed', ({ attention }): void => {
-    app.dock?.setBadge(attention > 0 ? String(attention) : '');
+    setOwnSessionBadge(attention);
   });
   server.on('server.failed', ({ failure }): void =>
     reportFailure(failure, retryServer),
@@ -150,16 +186,15 @@ const start = (): void => {
   answerAppPermissionRequests(session.defaultSession, windowOrigin);
   // The screen picture for screen sight, taken here and handed to the App's own page only.
   handleScreenCapture(windowOrigin);
+  // A Screen share through Apple's own picker, from the App's own page only.
+  handleScreenShare(windowOrigin);
 
   listenToServer();
   server.start();
   serverStarted = true;
 
   // On macOS, clicking the dock icon with no window open opens one.
-  app.on('activate', (): void => {
-    if (currentUrl && BrowserWindow.getAllWindows().length === 0)
-      showAppWindow(currentUrl);
-  });
+  app.on('activate', openClosedWindow);
 };
 
 // A second launch hands over to the first one, which shows its window, and quits.
@@ -170,14 +205,16 @@ if (app.requestSingleInstanceLock()) {
     links.receiveLaunch(argv);
     const window = BrowserWindow.getAllWindows()[0];
 
-    if (!window) return;
+    if (!window || staysHidden) return;
 
     if (window.isMinimized()) window.restore();
     window.show();
     window.focus();
   });
 
-  void app.whenReady().then(start);
+  const loginPath = adoptsLoginPath ? adoptLoginShellPath() : undefined;
+
+  void Promise.all([app.whenReady(), loginPath]).then(start);
 } else {
   app.quit();
 }

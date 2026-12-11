@@ -8,10 +8,10 @@ import {
   movingContentStyle,
   OpenContext,
 } from './collapsible-context';
-import { LayoutSyncedContent } from './collapsible-layout-content';
 import { useNativeContentMotion } from './collapsible-native-motion';
 import type { CollapsibleContentProps as ContentProps } from './collapsible-props';
 import { CollapsibleRegion } from './collapsible-region';
+import { SnappedContent } from './collapsible-snapped-content';
 
 type NativeMotion = ReturnType<typeof useNativeContentMotion>;
 
@@ -97,12 +97,11 @@ function renderNativeContent(
   );
 }
 
-// A phone animates the content's measured height; a layout-synced list animates with its rows instead.
+// A phone animates the content's measured height on the UI thread; inside a virtualized list it snaps instead.
 export function CollapsibleContent(props: ContentProps): ReactElement | null {
   const layoutSync = useContext(CollapsibleLayoutSyncContext);
 
-  if (layoutSync)
-    return <LayoutSyncedContent {...props} layoutSync={layoutSync} />;
+  if (layoutSync) return <SnappedContent {...props} layoutSync={layoutSync} />;
 
   return <NativeContent {...props} />;
 }

@@ -42,3 +42,10 @@ export function count(value: Json, invalid: string, key: string): number {
 
   throw new Error(invalid);
 }
+
+// The `nodes` of a GraphQL connection, or none when it has no list.
+export const nodesOf = (value: Json | undefined): Json[] => {
+  const nodes = isObject(value) ? value.nodes : undefined;
+
+  return Array.isArray(nodes) ? nodes : [];
+};

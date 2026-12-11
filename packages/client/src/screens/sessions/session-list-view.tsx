@@ -10,6 +10,7 @@ import { View } from 'react-native';
 import {
   type SessionRowCall,
   type SessionsListPlugins,
+  type SessionsListProps,
   type SessionsLoadState,
   type SessionsView,
   serverSilentMessage,
@@ -28,11 +29,13 @@ export interface SessionListViewProps {
   agents: AgentServer[];
   sessions: SessionInfo[];
   query: string;
+  serverUnavailable?: boolean;
   // The phone's header search and a wide window's title row set it.
   onQueryChange: (query: string) => void;
-  // How the list orders, groups, filters and lays out its rows.
+  // How the list groups and filters its rows.
   view: SessionsView;
   selectedSessionId?: string;
+  logoMotion?: SessionsListProps['logoMotion'];
   // What the Plugins add to each row under this Device's choices, and the page an item opens.
   plugins?: SessionsListPlugins;
   // The live Conversation, marked on the row of the Session it is attached to; none without a call.
@@ -42,9 +45,11 @@ export interface SessionListViewProps {
   onRename?: (sessionId: string) => void;
   // Archive in a row's context menu.
   onArchive?: (sessionId: string) => void;
+  // Unarchive in an archived row's context menu.
+  onUnarchive?: (sessionId: string) => void;
   onNewSession: () => void;
   onNewSessionInProject: (projectId: string) => void;
-  onProjectSettings: (projectName: string) => void;
+  onProjectSettings: (projectName: string, projectId: string) => void;
   onLoadMore: () => void;
   onRefresh?: () => Promise<void>;
   // Desktop and the web: the Sessions chosen in selection mode; a phone has no selection mode.

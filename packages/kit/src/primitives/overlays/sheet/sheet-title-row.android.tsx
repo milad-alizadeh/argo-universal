@@ -1,6 +1,7 @@
-import { Text, TextButton, TopAppBar } from '@expo/ui/jetpack-compose';
+import { Column, Text, TextButton, TopAppBar } from '@expo/ui/jetpack-compose';
 import { padding } from '@expo/ui/jetpack-compose/modifiers';
 import type { ReactElement } from 'react';
+import { useNativeTheme } from '#kit/native-theme';
 import { HeaderIconButton } from '#primitives/native/header-icon-button';
 import { Host } from '#primitives/native/host';
 import { useMaterialPalette } from '#primitives/native/material-palette';
@@ -16,17 +17,25 @@ export function SheetTitleRow(props: TitleRowProps): ReactElement {
   return (
     <Host matchContents={{ vertical: true }}>
       <TopAppBar windowInsets={{}} colors={barColors}>
-        <TopAppBar.NavigationIcon>
-          <LeadingButton {...props} />
-        </TopAppBar.NavigationIcon>
+        {props.backLabel && (
+          <TopAppBar.NavigationIcon>
+            <HeaderIconButton
+              icon="arrow-left"
+              label={props.backLabel}
+              onPress={props.onBack}
+            />
+          </TopAppBar.NavigationIcon>
+        )}
         <TopAppBar.Title>
-          <Title title={props.title} />
+          <Title
+            title={props.title}
+            subtitle={props.subtitle}
+            backLabel={props.backLabel}
+          />
         </TopAppBar.Title>
         <TopAppBar.Actions>
           {trailing(props.action)}
-          {props.closeLabel && props.onClose && (
-            <TextAction label={props.closeLabel} onPress={props.onClose} />
-          )}
+          <CloseAction label={props.closeLabel} onClose={props.onClose} />
         </TopAppBar.Actions>
       </TopAppBar>
     </Host>
@@ -43,29 +52,61 @@ const titleStep = 16;
 
 const stackTitleKeyline = [padding(titleStep, 0, 0, 0)];
 
-function Title(props: Pick<TitleRowProps, 'title'>): ReactElement {
-  return (
-    <Text style={{ typography: 'titleLarge' }} modifiers={stackTitleKeyline}>
+// A subtitle sits under the title in the bar's supporting style, as Material's two-line top app bar sets it.
+function Title(
+  props: Pick<TitleRowProps, 'title' | 'subtitle' | 'backLabel'>,
+): ReactElement {
+  const modifiers = props.backLabel ? stackTitleKeyline : undefined;
+
+  const title = (
+    <Text
+      style={{ typography: 'titleLarge' }}
+      maxLines={1}
+      overflow="ellipsis"
+      modifiers={props.subtitle ? undefined : modifiers}
+    >
       {props.title}
+    </Text>
+  );
+
+  if (!props.subtitle) return title;
+
+  return (
+    <Column modifiers={modifiers}>
+      {title}
+      <Subtitle text={props.subtitle} />
+    </Column>
+  );
+}
+
+function Subtitle({ text }: { text: string }): ReactElement {
+  const { colors } = useNativeTheme();
+
+  return (
+    <Text
+      style={{ typography: 'bodyMedium' }}
+      color={colors.mutedForeground}
+      maxLines={1}
+      overflow="ellipsis"
+    >
+      {text}
     </Text>
   );
 }
 
-// Back on a pushed page, the sheet's close on the root, and nothing on a page that is given neither.
-function LeadingButton(props: TitleRowProps): ReactElement | null {
-  if (props.backLabel)
-    return (
-      <HeaderIconButton
-        icon="arrow-left"
-        label={props.backLabel}
-        onPress={props.onBack}
-      />
-    );
+function CloseAction({
+  label,
+  onClose,
+}: {
+  label?: string;
+  onClose?: () => void;
+}): ReactElement | null {
+  if (!onClose) return null;
 
-  if (!props.onClose || props.closeLabel) return null;
-
-  return (
-    <HeaderIconButton icon="close" label="Close" onPress={props.onClose} />
+  return label ? (
+    <TextAction label={label} onPress={onClose} />
+  ) : (
+    <HeaderIconButton icon="close" label="Close" onPress={onClose} />
   );
 }
 

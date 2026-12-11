@@ -178,12 +178,8 @@ async function setColour(
   await change(argo, { kind: 'light', id, body: { color: { xy } } });
 }
 
+// Hue answers a scene it no longer has with Not Found, which `change` words, so no read goes first.
 async function recallScene(argo: HueCalls, id: string): Promise<void> {
-  const { rooms } = householdRead(await homeData(argo));
-
-  if (!rooms.some(({ scenes }) => scenes.some((scene) => scene.id === id)))
-    throw new Error(`Scene "${id}" no longer exists in a Hue room.`);
-
   await change(argo, {
     kind: 'scene',
     id,

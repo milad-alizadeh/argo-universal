@@ -40,6 +40,7 @@ const meta = {
     onStartSession: { control: false },
     onRename: { control: false },
     onArchive: { control: false },
+    onUnarchive: { control: false },
     onEndReached: { control: false },
     onNewSession: { control: false },
     onProjectSettings: { control: false },

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { hostname } from 'node:os';
-import type { SystemInfo } from '@repo/contracts';
+import type { DevicePlatform, SystemInfo } from '@repo/contracts';
 import type { KeepRunningDeps } from './keep-running';
 
 export type SystemDeps = Pick<SystemInfo, 'version' | 'startedAt'> &
@@ -25,13 +25,31 @@ function macComputerName(): string | undefined {
 
 let computerName: string | undefined;
 
-export const readSystemInfo = (systemMetadata: SystemDeps): SystemInfo => {
-  computerName ??= readComputerName();
+const serverDeviceName = (): string => (computerName ??= readComputerName());
 
-  return {
-    version: systemMetadata.version,
-    startedAt: systemMetadata.startedAt,
-    pid: process.pid,
-    name: computerName,
-  };
+export function serverPlatform(): Extract<
+  DevicePlatform,
+  'macos' | 'windows' | 'linux'
+> {
+  if (process.platform === 'darwin') return 'macos';
+
+  return process.platform === 'win32' ? 'windows' : 'linux';
+}
+
+// What the Server Device is called and what kind of computer it is, as the Devices list and an Agent's Devices line say.
+export type ServerDeviceFacts = {
+  name: string;
+  platform: ReturnType<typeof serverPlatform>;
 };
+
+export const serverDeviceFacts = (): ServerDeviceFacts => ({
+  name: serverDeviceName(),
+  platform: serverPlatform(),
+});
+
+export const readSystemInfo = (systemMetadata: SystemDeps): SystemInfo => ({
+  version: systemMetadata.version,
+  startedAt: systemMetadata.startedAt,
+  pid: process.pid,
+  name: serverDeviceName(),
+});

@@ -6,10 +6,17 @@ import {
 import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { transcriptStyle } from '../transcript/transcript-style';
 
 const clampedLines = 4;
+
+/*
+ * A phone's Feed places the next rows against a row's first height, and a clamp only knows its height after it has
+ * measured its lines. So a prompt is read whole on iOS and Android, with no Show more, and its height is the one it
+ * is first laid out with. The web's list measures before it paints, and keeps the clamp.
+ */
+const clampsPrompts = Platform.OS === 'web';
 
 // "Show more" lands a layout after the bubble, which Legend List on the web misses until it next measures every row, so the Feed tells it.
 function useSyncLayoutWhenClampChanges(clamped: boolean): void {
@@ -44,13 +51,19 @@ interface BubbleProps {
   text: string;
   // The words are still being said (a Conversation's transcript), so they are drawn as a partial.
   partial?: boolean;
+  // Every line shows, with no Show more: what the person said on a Conversation is read whole.
+  unclamped?: boolean;
 }
 
 export function UserMessageBubble({
   text,
   partial = false,
+  unclamped = false,
 }: BubbleProps): React.JSX.Element {
-  const { clamped, expand, markdown } = useBubbleExpansion(partial);
+  const { clamped, expand, markdown } = useBubbleExpansion(
+    partial,
+    unclamped || !clampsPrompts,
+  );
 
   return (
     <View className={bubbleClassName}>
@@ -69,10 +82,14 @@ interface BubbleExpansion {
   >;
 }
 
-function useBubbleExpansion(partial: boolean): BubbleExpansion {
+function useBubbleExpansion(
+  partial: boolean,
+  unclamped: boolean,
+): BubbleExpansion {
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
-  const clamped = !expanded && overflowing;
+  const whole = expanded || unclamped;
+  const clamped = !whole && overflowing;
   useSyncLayoutWhenClampChanges(clamped);
 
   return {
@@ -80,8 +97,9 @@ function useBubbleExpansion(partial: boolean): BubbleExpansion {
     expand: () => setExpanded(true),
     markdown: {
       ...transcriptStyle(partial),
-      numberOfLines: expanded ? undefined : clampedLines,
-      onOverflowChange: setOverflowing,
+      numberOfLines: whole ? undefined : clampedLines,
+      // A bubble that never clamps has no overflow to measure.
+      onOverflowChange: unclamped ? undefined : setOverflowing,
     },
   };
 }

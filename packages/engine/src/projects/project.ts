@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import {
+  ProjectCheckoutChoice,
   ProjectInfo,
-  type ProjectCheckoutChoice,
   type ProjectsListOutput,
   type ProjectsBranchesInput,
 } from '@repo/contracts';
@@ -13,6 +13,7 @@ import {
   listBranches,
   readOriginHost,
   readRepository,
+  resolveWorktreeBaseBranch,
   type Repository,
 } from '@repo/git';
 import type { createRejectionCounter } from '@repo/machine-log';
@@ -72,22 +73,46 @@ async function readDefaultCheckoutChoice(
     : { type: 'worktree', baseBranch: currentBranch };
 }
 
-export function readProjectPath(
+// A saved base branch that Git no longer has gives way to the one a new worktree would start from instead.
+async function readStoredCheckoutChoice(
+  projectPath: string,
+  stored: NonNullable<StoredProject['checkoutChoice']>,
+): Promise<NonNullable<StoredProject['checkoutChoice']>> {
+  const choice = ProjectCheckoutChoice.safeParse(stored);
+
+  if (!choice.success || choice.data.type !== 'worktree') return stored;
+
+  const saved = choice.data.baseBranch;
+
+  // A folder Git cannot read keeps its saved choice rather than failing the list, as its remote host does.
+  const baseBranch = await resolveWorktreeBaseBranch(projectPath, saved).catch(
+    (): string => saved,
+  );
+
+  return { type: 'worktree', baseBranch };
+}
+
+export function readStoredProjectById(
   database: Database,
   projectId: ProjectsBranchesInput['projectId'],
-): string {
+): StoredProject {
   const stored = database
-    .select({ path: project.path })
+    .select()
     .from(project)
     .where(eq(project.id, projectId))
     .get();
 
-  if (stored) return stored.path;
+  if (stored) return stored;
   throw new TRPCError({
     code: 'NOT_FOUND',
     message: `No Project ${projectId}`,
   });
 }
+
+export const readProjectPath = (
+  database: Database,
+  projectId: ProjectsBranchesInput['projectId'],
+): string => readStoredProjectById(database, projectId).path;
 
 const hostNames = new Map([
   ['github.com', 'GitHub'],
@@ -119,26 +144,45 @@ type ProjectDetail = Pick<ProjectInfo, 'remoteHost' | 'folderExists'> & {
 };
 
 // A Project whose folder is gone keeps its stored choice and reads nothing from Git.
-const missingFolderDetail = (
+const readFolderCheckoutChoice = (
+  path: string,
   checkoutChoice: StoredProject['checkoutChoice'],
-): ProjectDetail => ({
-  checkoutChoice: checkoutChoice ?? { type: 'main' },
-  remoteHost: null,
-  folderExists: false,
-});
+): Promise<NonNullable<StoredProject['checkoutChoice']>> =>
+  checkoutChoice
+    ? readStoredCheckoutChoice(path, checkoutChoice)
+    : readDefaultCheckoutChoice(path);
 
 async function readProjectDetail({
   path,
   checkoutChoice,
 }: StoredProject): Promise<ProjectDetail> {
-  if (!(await isFolder(path))) return missingFolderDetail(checkoutChoice);
+  if (!(await isFolder(path)))
+    return {
+      checkoutChoice: checkoutChoice ?? { type: 'main' },
+      remoteHost: null,
+      folderExists: false,
+    };
 
   const [choice, remoteHost] = await Promise.all([
-    Promise.resolve(checkoutChoice ?? readDefaultCheckoutChoice(path)),
+    readFolderCheckoutChoice(path, checkoutChoice),
     readRemoteHost(path),
   ]);
 
   return { checkoutChoice: choice, remoteHost, folderExists: true };
+}
+
+// The Checkout a new Session takes when its start names none: the one the Project's list shows.
+export async function readProjectCheckoutChoice(
+  database: Database,
+  projectId: ProjectsBranchesInput['projectId'],
+): Promise<ProjectCheckoutChoice> {
+  const { path, checkoutChoice } = readStoredProjectById(database, projectId);
+
+  return ProjectCheckoutChoice.parse(
+    (await isFolder(path))
+      ? await readFolderCheckoutChoice(path, checkoutChoice)
+      : (checkoutChoice ?? { type: 'main' }),
+  );
 }
 
 export async function readStoredProject(

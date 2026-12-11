@@ -63,26 +63,20 @@ Then(
 );
 
 /*
- * The unfinished command's Turn is running, its Stop shown. The running command titles its group
- * and says its title once: its row draws only its output, with no title of its own.
+ * The unfinished command's Turn is running, its Stop shown. The running command titles its group and,
+ * behind the group's other rows, keeps a row of its own (#2044, #2837).
  */
-async function expectUntitledCommand(feed: Locator): Promise<void> {
-  await expect(
-    feed
-      .getByText(/cat greeting\.txt/)
-      .filter({ visible: true })
-      .first(),
-  ).toBeVisible();
+async function expectCommandRow(feed: Locator): Promise<void> {
   await expect(
     feed.getByRole('button', { name: commandLine, exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
 }
 
 export async function expectRunningCommand(page: Page): Promise<void> {
   const feed = page.getByTestId(feedScroll);
   // A hidden desktop window on Linux paints no frames, so this never waits for paint; unread.ts also comes through here.
   await openGroupTitled(feed, runningTitle, pressWithoutPaint);
-  await expectUntitledCommand(feed);
+  await expectCommandRow(feed);
   await expect(
     page.getByRole('button', { name: 'Stop', exact: true }),
   ).toBeVisible();

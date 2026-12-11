@@ -3,11 +3,14 @@ import type { AnyActorRef, InputFrom } from 'xstate';
 import {
   createInstalledAgents,
   defaultInstallPorts,
+  requireInstalledAgent,
   type InstalledAgents,
 } from '../agents';
 import { blobsFolderIn } from '../blob';
 import {
-  defaultConversationProvider,
+  ConversationSettingsStore,
+  defaultConversationProviders,
+  providersOf,
   sessionBriefing,
   type ConversationInput,
 } from '../conversation';
@@ -22,6 +25,7 @@ import type { writerMachine } from '../storage';
 import type { CloseAcpResourcesInput } from './agent-cleanup';
 import type { RecoveryInput } from './engine-recovery';
 import { createFeedSources } from './feed-sources';
+import { sendEngineMessage } from './ipc';
 import { requireRegistry } from './registry-input';
 import {
   openDatabaseOf,
@@ -64,6 +68,7 @@ type SessionsSource = {
     | 'acpResources'
     | 'installationPorts'
     | 'hookPort'
+    | 'baseBranchPort'
     | 'archiveUndoMs'
   >;
 };
@@ -74,14 +79,25 @@ const installedAgentsInput = ({
   self,
 }: SessionsSource & {
   self: Pick<AnyActorRef, 'system'>;
-}): InstalledAgents =>
-  createInstalledAgents({
+}): InstalledAgents => {
+  const installedAgents = createInstalledAgents({
     database: openDatabaseOf(context),
     home: context.home,
     registry: requireRegistry(self.system),
     resources: context.acpResources,
     ports: context.installationPorts ?? defaultInstallPorts,
   });
+
+  // Usage reads and Turn polls use the Installed Agent's own launch, never a Session's.
+  context.acpResources.provideAccountLaunch((id, signal) =>
+    installedAgents.accountLaunch(
+      requireInstalledAgent(installedAgents, id),
+      signal,
+    ),
+  );
+
+  return installedAgents;
+};
 
 export const sessionsInput = ({
   context,
@@ -101,16 +117,28 @@ export const sessionsInput = ({
 
 const sessionPolicies = (
   context: SessionsSource['context'],
-): Pick<OpenSessionsInput, 'hooks' | 'archiveUndoMs'> => ({
+): Pick<OpenSessionsInput, 'hooks' | 'baseBranch' | 'archiveUndoMs'> => ({
   hooks: context.hookPort.hooks,
+  baseBranch: context.baseBranchPort.read,
   archiveUndoMs: context.archiveUndoMs,
 });
 
-// A Conversation provider the Engine was given, null included, or the default one.
-const conversationProviderOf = (
-  given: EngineContext['conversationProvider'],
-): ConversationInput['provider'] =>
-  given === undefined ? defaultConversationProvider(process.env) : given;
+// The Conversation provider the Engine was given, null for none, or the default ones.
+const givenOrDefaultProviders = ({
+  context,
+  self,
+}: ConversationInputArgs): ConversationInput['providers'] =>
+  context.conversationProvider === undefined
+    ? defaultConversationProviders({
+        environment: process.env,
+        missedPong: (): void =>
+          sendEngineMessage({ type: 'missed-voice-pong' }),
+        voices: new ConversationSettingsStore(
+          openDatabaseOf(context),
+          requireDatabaseWriter(self.system),
+        ).providerVoices(),
+      })
+    : providersOf(context.conversationProvider);
 
 const conversationLogOf =
   (home: string) =>
@@ -126,7 +154,12 @@ const sessionOpenIn =
 type ConversationInputArgs = {
   context: Pick<
     EngineContext,
-    'database' | 'home' | 'now' | 'conversationProvider' | 'voiceIdleMs'
+    | 'database'
+    | 'home'
+    | 'now'
+    | 'conversationProvider'
+    | 'voiceIdleMs'
+    | 'voiceReconnectGraceMs'
   >;
   self: Pick<AnyActorRef, 'system'>;
 };
@@ -135,7 +168,7 @@ export const conversationInput = ({
   context,
   self,
 }: ConversationInputArgs): ConversationInput => ({
-  provider: conversationProviderOf(context.conversationProvider),
+  providers: givenOrDefaultProviders({ context, self }),
   briefing: sessionBriefing({
     database: openDatabaseOf(context),
     findFeed: (sessionId) =>
@@ -146,6 +179,7 @@ export const conversationInput = ({
     findWriter: () => requireDatabaseWriter(self.system),
   }),
   idleMs: context.voiceIdleMs,
+  appReconnectGraceMs: context.voiceReconnectGraceMs,
   log: conversationLogOf(context.home),
   now: context.now,
   sessionOpen: sessionOpenIn(self.system),

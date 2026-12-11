@@ -1,10 +1,10 @@
-import { bandsOf, peakOf } from '../utils/analyser-bands';
+import { bandsOf } from '../utils/analyser-bands';
+import { peakOf } from '../utils/analyser-peak';
 
 const fftSize = 512;
 
 /*
- * Reads how loud a stream is, from 0 to 1, from an AnalyserNode on its track: as the loudest frequency's strength, and
- * band by band across speech. The levels stay in the App: they only move the band.
+ * Reads how loud a stream is, from 0 to 1, from an AnalyserNode on its track: as the loudest frequency's strength, and stay in the App to drive the Composer glow.
  */
 export class LevelMeter {
   private readonly context = new AudioContext();
@@ -15,6 +15,8 @@ export class LevelMeter {
     this.analyser.fftSize = fftSize;
     this.bins = new Uint8Array(this.analyser.frequencyBinCount);
     this.context.createMediaStreamSource(stream).connect(this.analyser);
+    // The WebRTC tracks can carry sound while a separate metering context is suspended.
+    void this.context.resume().catch((): void => {});
   }
 
   public level(): number {

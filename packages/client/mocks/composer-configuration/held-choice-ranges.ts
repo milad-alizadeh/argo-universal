@@ -107,7 +107,7 @@ function differsFromCurrent(
   return choice.value !== effort?.currentValue;
 }
 
-export function sliderSteps(
+export function effortStepsBetween(
   offered: SessionConfigSelectOption[],
   current: number,
   target: number,

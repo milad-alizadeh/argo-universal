@@ -153,7 +153,7 @@ export const RunningTurnWithoutTuning: Story = {
     );
     await expect(overlay.queryByText(/next Turn/)).not.toBeInTheDocument();
     await expect(
-      overlay.queryByRole('slider', { name: 'Effort' }),
+      overlay.queryByRole('group', { name: 'Effort' }),
     ).not.toBeInTheDocument();
   },
 };

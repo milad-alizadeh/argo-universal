@@ -24,7 +24,8 @@ export type AgentAuthTerminalInput = z.infer<typeof AgentAuthTerminalInput>;
 
 export const AgentAuthSubject = z.strictObject({
   agent: z.string().min(1),
-  projectId: z.string().min(1),
+  // Empty names no Project: a sign-in started in the Agent's Settings (ADR-0079).
+  projectId: z.string(),
 });
 
 export const AgentAuthenticateInput = AgentAuthSubject.extend({
@@ -64,6 +65,20 @@ export type AgentAuthChange = z.infer<typeof AgentAuthChange>;
 export const AgentAuthTerminalRead = AgentAuthSubject.extend({
   cursor: z.number().int().min(0).max(authTerminalOutputLimit),
 });
+
+// A tracked frame's id is its output cursor. tRPC supplies it again after reconnecting.
+export const AgentAuthTerminalSubscribe = AgentAuthTerminalRead.extend({
+  lastEventId: z
+    .string()
+    .regex(/^\d+$/u)
+    .transform(Number)
+    .pipe(AgentAuthTerminalRead.shape.cursor)
+    .optional(),
+});
+
+export type AgentAuthTerminalSubscribe = z.infer<
+  typeof AgentAuthTerminalSubscribe
+>;
 
 export const AgentAuthTerminalFrame = z.strictObject({
   cursor: z.number().int().min(0).max(authTerminalOutputLimit),

@@ -40,12 +40,29 @@ const refuse = (code: 'BAD_REQUEST' | 'CONFLICT', message: string): never => {
 
 const nothingFound = (skipped: SkippedDraft[]): string =>
   [
-    `Nothing to draft Run Configurations from. Use the template from run.guide to write ${runConfigurationsFile}, or ask an Agent to do it.`,
+    'No sources in Checkout.',
+    `Use the template from run.guide to write ${runConfigurationsFile}, or ask an Agent to do it.`,
     'Argo looked for package.json scripts, a Procfile, .vscode/launch.json and .claude/launch.json.',
     ...skipped.map(
       ({ source, name, reason }) => `${source} ${name}: ${reason}`,
     ),
   ].join('\n');
+
+// `pnpm dev` and `pnpm run dev` run the same script; npm needs its `run`.
+const scriptCommand = (command: string): string =>
+  command.replace(/^(?<manager>pnpm|yarn|bun) run /u, '$<manager> ');
+
+const sameOrUnset = <Value>(
+  later: Value | undefined,
+  earlier: Value | undefined,
+): boolean => later === undefined || isDeepStrictEqual(later, earlier);
+
+const repeats = (earlier: Draft, later: Omit<Draft, 'name'>): boolean =>
+  scriptCommand(earlier.command) === scriptCommand(later.command) &&
+  earlier.cwd === later.cwd &&
+  isDeepStrictEqual(earlier.env, later.env) &&
+  sameOrUnset(later.port, earlier.port) &&
+  sameOrUnset(later.ready, earlier.ready);
 
 type Merged = Pick<DraftedRunConfigurations, 'configurations' | 'sources'>;
 
@@ -54,12 +71,8 @@ function merge(found: SourceDrafts[]): Merged {
 
   for (const { source, drafts } of found)
     for (const { name, ...draft } of drafts) {
-      const repeats = merged.configurations.some(
-        ({ name: _name, ...configuration }) =>
-          isDeepStrictEqual(configuration, draft),
-      );
-
-      if (repeats) continue;
+      if (merged.configurations.some((earlier) => repeats(earlier, draft)))
+        continue;
 
       const draftedName = uniqueName(
         name,

@@ -3,6 +3,7 @@ import type { FetchReply } from '@repo/contracts/plugins/argo-calls';
 import type { PluginClock } from '../clock';
 import type { Hop } from './plugin-fetch-response';
 import { HostSlots } from './plugin-host-slots';
+import { RateBudget } from './plugin-rate-budget';
 import { lower, rateLimited, refusal, reopensAt } from './plugin-rate-limit';
 
 export { concurrentPerHostLimit } from './plugin-host-slots';
@@ -14,6 +15,9 @@ type Send = (hop: Hop) => Promise<FetchReply>;
 type Closed = { until: number; touched: number };
 
 type Kept = { validators: Record<string, string>; reply: FetchReply };
+
+// The replies a service sent the Plugin: `paid` spent its rate limit, `free` were 304s that did not.
+export type ReplyCounts = { paid: number; free: number };
 
 // Enough for every pull request, Check list and page a Plugin reads at once; the oldest goes first past it.
 export const keptRepliesLimit = 500;
@@ -56,6 +60,16 @@ const credentialOf = (hop: Hop): string[] => {
 const gateKey = (hop: Hop): string =>
   digest([hop.url.origin, credentialOf(hop)]);
 
+// The first segment of a request's path, such as `repos` or `graphql`, which names the limit it spends once one says.
+const areaOf = (hop: Hop): string => hop.url.pathname.split('/')[1] ?? '';
+
+// The key of one limit of one gate; the empty resource is the whole origin's, for a refusal that names no limit.
+const limitKey = (gate: string, resource = ''): string => `${gate} ${resource}`;
+
+// The limit a reply named, such as GitHub's `core` or `graphql`; empty for a service that names none.
+const resourceOf = (reply: FetchReply): string =>
+  lower(reply.headers)['x-ratelimit-resource'] ?? '';
+
 const isGet = (hop: Hop): boolean => hop.method === 'GET';
 
 // The Plugin asked conditionally itself, so the 304 is its own to read.
@@ -89,21 +103,29 @@ const withValidators = (hop: Hop, kept: Kept | undefined): Hop =>
  * What `argo.fetch` keeps between one Plugin's calls, so a Plugin that reads the plain way is cheap on the services it
  * reads (#2197). A GET that came back with an `etag` or `last-modified` is asked again conditionally, and a 304 answers
  * what was kept. A rate-limited answer closes that origin for that credential until it resets: until then nothing is
- * sent, and each call answers 429 with the time left.
+ * sent, and each call answers 429 with the time left. When the answer names its limit (`x-ratelimit-resource`), only
+ * the paths that spend that limit close, so a service with separate limits, such as GitHub's REST `core` and its
+ * `graphql`, still answers through the other.
  */
 export class PluginFetchCache {
   private readonly replies = new Map<string, Kept>();
   private readonly closed = new Map<string, Closed>();
+  // The limit each area of each gate last said it spends.
+  private readonly resources = new Map<string, string>();
   private readonly slots = new HostSlots();
+  private readonly budget;
+  private readonly counts: ReplyCounts = { paid: 0, free: 0 };
   private keptBytes = 0;
 
-  constructor(private readonly clock: Pick<PluginClock, 'now'>) {}
+  constructor(private readonly clock: Pick<PluginClock, 'now'>) {
+    this.budget = new RateBudget(clock);
+  }
 
   fetch(hop: Hop, send: Send): Promise<FetchReply> {
     const gate = gateKey(hop);
-    const until = this.closedUntil(gate);
+    const closed = this.closedFor(gate, hop);
 
-    if (until !== undefined) return Promise.resolve(this.refuse(gate, until));
+    if (closed) return Promise.resolve(this.refuse(closed));
 
     return this.slots.run(hop.url.host, () =>
       this.sendWhileOpen(gate, hop, send),
@@ -111,10 +133,11 @@ export class PluginFetchCache {
   }
 
   /*
-   * When the limit its read ran into reopens, for the Query whose read began at `since`: the latest reopening among any
-   * of the Plugin's origins touched since then, whichever call of the Plugin touched it, as the cache does not know which
-   * call was this Query's. A Query that failed for another reason, with no origin of the Plugin limited, has none, and
-   * keeps its own backoff.
+   * When the limit its read ran into reopens, for the Query whose read began at `since`: the earliest reopening among
+   * the Plugin's limits touched since then, whichever call of the Plugin touched it, as the cache does not know which
+   * call was this Query's. A read that falls back to another limit can read again once either reopens, and a closed one
+   * still answers without asking, so the earlier reopening costs nothing. A Query that failed for another reason, with
+   * no limit of the Plugin closed, has none, and keeps its own backoff.
    */
   limitedUntil(since: number): number | undefined {
     const now = this.clock.now();
@@ -126,7 +149,17 @@ export class PluginFetchCache {
       )
       .toArray();
 
-    return reopenings.length > 0 ? Math.max(...reopenings) : undefined;
+    return reopenings.length > 0 ? Math.min(...reopenings) : undefined;
+  }
+
+  // The smallest share of a rate limit the Plugin's calls have left, as the services last said, if any did.
+  budgetLeft(): number | undefined {
+    return this.budget.left();
+  }
+
+  // Every reply that reached the service since the Plugin started, paid and free alike.
+  replyCounts(): ReplyCounts {
+    return { ...this.counts };
   }
 
   // A request that waited for its turn may find the origin closed by an answer that came in meanwhile.
@@ -135,14 +168,14 @@ export class PluginFetchCache {
     hop: Hop,
     send: Send,
   ): Promise<FetchReply> {
-    const until = this.closedUntil(gate);
+    const closed = this.closedFor(gate, hop);
 
-    if (until !== undefined) return this.refuse(gate, until);
+    if (closed) return this.refuse(closed);
 
-    const reply = await this.sendKept(hop, send);
+    const reply = await this.sendKept(hop, this.noted(gate, send));
 
     if (rateLimited(reply))
-      this.closed.set(gate, {
+      this.closed.set(limitKey(gate, resourceOf(reply)), {
         until: reopensAt(reply, this.clock.now()),
         touched: this.clock.now(),
       });
@@ -150,26 +183,50 @@ export class PluginFetchCache {
     return reply;
   }
 
-  // What a closed origin answers in the service's place; the call is noted as one the limit stopped.
-  private refuse(gate: string, until: number): FetchReply {
+  // What a closed limit answers in the service's place; the call is noted as one the limit stopped.
+  private refuse(closed: Closed): FetchReply {
     const now = this.clock.now();
-    const closed = this.closed.get(gate);
 
-    if (closed) closed.touched = now;
+    closed.touched = now;
 
-    return refusal(until, now);
+    return refusal(closed.until, now);
   }
 
-  private closedUntil(gate: string): number | undefined {
-    const closed = this.closed.get(gate);
+  // The closed limit a request would spend: the whole origin's, or the one its area last said it spends.
+  private closedFor(gate: string, hop: Hop): Closed | undefined {
+    const resource = this.resources.get(limitKey(gate, areaOf(hop)));
+
+    return (
+      this.open(limitKey(gate)) ??
+      (resource ? this.open(limitKey(gate, resource)) : undefined)
+    );
+  }
+
+  private open(key: string): Closed | undefined {
+    const closed = this.closed.get(key);
 
     if (!closed) return undefined;
 
-    if (closed.until > this.clock.now()) return closed.until;
+    if (closed.until > this.clock.now()) return closed;
 
-    this.closed.delete(gate);
+    this.closed.delete(key);
 
     return undefined;
+  }
+
+  // Every answer that reaches the service, a 304 too, says what its limit has left and which limit its area spends.
+  private noted(gate: string, send: Send): Send {
+    return async (hop) => {
+      const reply = await send(hop);
+      const resource = resourceOf(reply);
+
+      this.budget.note(gate, reply);
+      this.counts[reply.status === notModifiedStatus ? 'free' : 'paid'] += 1;
+
+      if (resource) this.resources.set(limitKey(gate, areaOf(hop)), resource);
+
+      return reply;
+    };
   }
 
   private async sendKept(hop: Hop, send: Send): Promise<FetchReply> {

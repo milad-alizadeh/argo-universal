@@ -5,7 +5,7 @@ import { commit, gitIn } from '../test-git.test.mocks';
 import { repository, sessionWorktree } from '../test-repository.test.mocks';
 import { readChangedFiles } from '.';
 
-it('uses the main Checkout branch merge-base and includes untracked files', async () => {
+it('uses the merge-base with the branch the Checkout was created from and includes untracked files', async () => {
   const { directory, git } = await repository();
 
   await git('branch', '-m', 'main', 'trunk');
@@ -14,7 +14,11 @@ it('uses the main Checkout branch merge-base and includes untracked files', asyn
   writeFileSync(join(checkout, 'draft.txt'), 'first\nsecond\n');
 
   expect(
-    await readChangedFiles({ checkout, projectCheckout: directory }),
+    await readChangedFiles({
+      checkout,
+      projectCheckout: directory,
+      forkBranch: 'trunk',
+    }),
   ).toEqual({
     mainBranch: 'trunk',
     files: [

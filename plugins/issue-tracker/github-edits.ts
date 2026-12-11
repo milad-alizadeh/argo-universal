@@ -5,14 +5,22 @@ import {
   issueUrl,
   repositoryUrl,
   restRequest,
+  RestLimitSpent,
   type GitHubRequest,
 } from './github-api';
+import {
+  assigneeOverGraphql,
+  createLabelOverGraphql,
+  labelOverGraphql,
+  listOverGraphql,
+  statusOverGraphql,
+  type Located,
+  type Target,
+} from './github-edits-graphql';
 import { labelColor, type IssueLabel, type IssueStatus } from './github-issues';
 import { isObject, nonEmpty, pick, type Json } from './json';
 
 type Fetch = Argo['fetch'];
-
-type Target = { repository: string; projectId: string };
 
 // What a person can put on an Issue: the repository's labels, in GitHub's colours, and the people it can be assigned to.
 export type Choices = { labels: IssueLabel[]; assignees: string[] };
@@ -83,7 +91,15 @@ export async function readChoices(
   { repository, projectId }: Target,
 ): Promise<Choices> {
   const read = (list: 'labels' | 'assignees'): Promise<Json[]> =>
-    listOf(fetch, projectId, `${repositoryUrl(repository)}/${list}`);
+    overGraphqlWhenSpent(
+      () => listOf(fetch, projectId, `${repositoryUrl(repository)}/${list}`),
+      () =>
+        listOverGraphql(
+          fetch,
+          { repository, projectId },
+          list === 'labels' ? 'labels' : 'assignableUsers',
+        ),
+    );
 
   const [labels, assignees] = await Promise.all([
     read('labels'),
@@ -105,64 +121,91 @@ const states = {
   closed: { state: 'closed', state_reason: 'completed' },
 } as const;
 
-type Located = Target & { number: number };
+// One call of an edit: the REST call, and the same call through GraphQL for while REST's limit is spent.
+type Step = { rest: GitHubRequest; graphql: () => Promise<void> };
 
-const labelCalls = (
-  url: string,
-  name: string,
-  on: boolean,
-): GitHubRequest[] => [
-  on
-    ? restRequest('POST', `${url}/labels`, { labels: [name] })
-    : restRequest('DELETE', `${url}/labels/${encodeURIComponent(name)}`),
-];
+// The REST call, or the same through GraphQL when GitHub refused it for REST's spent limit alone.
+async function overGraphqlWhenSpent<T>(
+  rest: () => Promise<T>,
+  graphql: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await rest();
+  } catch (error) {
+    if (error instanceof RestLimitSpent) return graphql();
+    throw error;
+  }
+}
 
-const assigneeCalls = (
-  url: string,
-  login: string,
-  on: boolean,
-): GitHubRequest[] => [
-  restRequest(on ? 'POST' : 'DELETE', `${url}/assignees`, {
-    assignees: [login],
-  }),
-];
+const labelStep = (
+  fetch: Fetch,
+  target: Located,
+  { name, on }: { name: string; on: boolean },
+): Step => {
+  const url = issueUrl(target.repository, target.number);
+
+  return {
+    rest: on
+      ? restRequest('POST', `${url}/labels`, { labels: [name] })
+      : restRequest('DELETE', `${url}/labels/${encodeURIComponent(name)}`),
+    graphql: () => labelOverGraphql(fetch, target, { name, on }),
+  };
+};
+
+const assigneeStep = (
+  fetch: Fetch,
+  target: Located,
+  { login, on }: { login: string; on: boolean },
+): Step => ({
+  rest: restRequest(
+    on ? 'POST' : 'DELETE',
+    `${issueUrl(target.repository, target.number)}/assignees`,
+    { assignees: [login] },
+  ),
+  graphql: () => assigneeOverGraphql(fetch, target, { login, on }),
+});
 
 // A label that is not there yet is made first, then put on the Issue.
-const newLabelCalls = (
-  repository: string,
-  url: string,
-  name: string,
-): GitHubRequest[] => [
-  restRequest('POST', `${repositoryUrl(repository)}/labels`, { name }),
-  ...labelCalls(url, name, true),
+const newLabelSteps = (fetch: Fetch, target: Located, name: string): Step[] => [
+  {
+    rest: restRequest('POST', `${repositoryUrl(target.repository)}/labels`, {
+      name,
+    }),
+    graphql: () => createLabelOverGraphql(fetch, target, name),
+  },
+  labelStep(fetch, target, { name, on: true }),
 ];
 
-type Change = Exclude<IssueEdit, { kind: 'new-label' | 'status' }>;
-
-const changeCalls = (url: string, edit: Change): GitHubRequest[] =>
-  edit.kind === 'assignee'
-    ? assigneeCalls(url, edit.login, edit.on)
-    : labelCalls(url, edit.name, edit.on);
+const statusStep = (
+  fetch: Fetch,
+  target: Located,
+  status: IssueStatus,
+): Step => ({
+  rest: restRequest(
+    'PATCH',
+    issueUrl(target.repository, target.number),
+    states[status],
+  ),
+  graphql: () => statusOverGraphql(fetch, target, status === 'open'),
+});
 
 // Each edit as the calls GitHub takes for it.
-const requestsOf = (
-  { repository, number }: Located,
-  edit: IssueEdit,
-): GitHubRequest[] => {
-  const url = issueUrl(repository, number);
+const stepsOf = (fetch: Fetch, target: Located, edit: IssueEdit): Step[] => {
+  if (edit.kind === 'status') return [statusStep(fetch, target, edit.status)];
 
-  if (edit.kind === 'status')
-    return [restRequest('PATCH', url, states[edit.status])];
+  if (edit.kind === 'new-label') return newLabelSteps(fetch, target, edit.name);
 
-  return edit.kind === 'new-label'
-    ? newLabelCalls(repository, url, edit.name)
-    : changeCalls(url, edit);
+  return [
+    edit.kind === 'assignee'
+      ? assigneeStep(fetch, target, edit)
+      : labelStep(fetch, target, edit),
+  ];
 };
 
 /*
  * Puts a label or a person on an Issue, takes them off, or closes or reopens it, as the signed-in person. The calls run in order, and the
  * first one GitHub refuses ends the edit with GitHub's own reason; Argo marks the Plugin's pages stale when the
- * Operation that calls this ends.
+ * Operation that calls this ends. A call refused for REST's spent limit alone is made through GraphQL instead.
  */
 export async function editIssue(
   fetch: Fetch,
@@ -172,6 +215,8 @@ export async function editIssue(
   // A status change never read GitHub's answer, and still does not.
   const answer = edit.kind === 'status' ? accepted : answerOf;
 
-  for (const request of requestsOf(target, edit))
-    await answer(fetch, target.projectId, request);
+  for (const { rest, graphql } of stepsOf(fetch, target, edit))
+    await overGraphqlWhenSpent(async () => {
+      await answer(fetch, target.projectId, rest);
+    }, graphql);
 }

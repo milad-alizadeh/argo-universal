@@ -34,6 +34,13 @@ const webPort = process.env.ARGO_E2E_WEB_PORT;
 
 const webUrl = `http://127.0.0.1:${webPort}`;
 
+// Metro emits development warnings that the Expo web export omits.
+const webDiagnostics = process.env.ARGO_E2E_WEB_DIAGNOSTICS === '1';
+
+const webCommand = webDiagnostics
+  ? `CI=1 APP_VARIANT=development EXPO_PUBLIC_ARGO_PAIR_LINK=1 pnpm --filter @repo/universal-app exec expo start --web --offline --port ${webPort}`
+  : `APP_VARIANT=development pnpm --filter @repo/universal-app exec expo serve --port ${webPort}`;
+
 export default defineConfig<AppOptions & ServerOptions>({
   // Specs live in one folder per flow, e2e/<flow>/ (AGENTS.md).
   testDir: defineBddConfig({
@@ -79,7 +86,8 @@ export default defineConfig<AppOptions & ServerOptions>({
   webServer: [
     {
       name: 'Web',
-      command: `pnpm --filter @repo/universal-app exec expo serve --port ${webPort}`,
+      command: webCommand,
+      ...(webDiagnostics && { timeout: 180_000 }),
       url: webUrl,
       cwd: repositoryRoot,
       reuseExistingServer: false,

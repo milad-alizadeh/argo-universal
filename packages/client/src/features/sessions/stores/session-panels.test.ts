@@ -111,6 +111,26 @@ describe("a Session's Inspector panels", () => {
     });
   });
 
+  it('forgets a tab closed while the Inspector is closed', () => {
+    const both = togglePanel(togglePanel(noPanels, 'subagents'), 'shells');
+
+    expect(
+      reopenPanels(closePanel(hidePanels(both), 'shells'), 'changes'),
+    ).toEqual({
+      tabs: ['subagents'],
+      shown: 'subagents',
+    });
+  });
+
+  it('forgets the closed Inspector when its last held tab closes', () => {
+    const closed = hidePanels(togglePanel(noPanels, 'shells'));
+
+    expect(reopenPanels(closePanel(closed, 'shells'), 'changes')).toEqual({
+      tabs: ['changes'],
+      shown: 'changes',
+    });
+  });
+
   it('drops a held tab whose section is no longer offered', () => {
     const both = togglePanel(togglePanel(noPanels, 'subagents'), 'shells');
 

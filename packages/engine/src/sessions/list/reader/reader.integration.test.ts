@@ -3,7 +3,11 @@ import { turn } from '@repo/db/schema';
 import { expect, it, onTestFinished } from 'vitest';
 import { createActor } from 'xstate';
 import { coreOnlyHooks } from '#mocks/core-hooks';
-import { countDatabaseReads, openTestDatabase } from '#mocks/database';
+import {
+  countDatabaseReads,
+  insertEndedTurn,
+  openTestDatabase,
+} from '#mocks/database';
 import { unlaunchedInstalledAgents } from '#mocks/installed-agents';
 import { unstartedWriter } from '#mocks/unstarted-writer';
 import { createAcpResources } from '../../../agents';
@@ -93,4 +97,54 @@ it('rejects a malformed cursor before reading Session rows', async (): Promise<v
     message: 'Invalid Session list cursor',
   });
   expect(counted.metrics.queries).toBe(0);
+});
+
+it('enriches compact Session list items with projectName and pullRequest', async (): Promise<void> => {
+  const { database, directory, remove } = openTestDatabase({
+    title: 'With PR',
+    checkoutBranch: 'feat/pr',
+  });
+
+  insertEndedTurn(database);
+  onTestFinished(remove);
+  const installedAgents = unlaunchedInstalledAgents(database, directory);
+
+  const sessions = createActor(openSessionsMachine, {
+    input: {
+      now: (): number => Date.now(),
+      createId: randomUUID,
+      hooks: coreOnlyHooks,
+      database,
+      runtimeDirectory: directory,
+      acpResources: createAcpResources(),
+      installedAgents,
+      writer: unstartedWriter(database),
+    },
+  });
+
+  const pr = {
+    number: 99,
+    stage: 'open' as const,
+    url: 'https://github.com/owner/repo/pull/99',
+  };
+
+  const list = createSessionList({
+    database,
+    sessions,
+    sessionPullRequests: async () => new Map([['session-1', pr]]),
+  });
+
+  const compact = await list.listCompact({});
+
+  expect(compact.sessions).toEqual([
+    expect.objectContaining({
+      sessionId: 'session-1',
+      projectId: 'project-1',
+      projectName: 'project',
+      title: 'With PR',
+      branch: 'feat/pr',
+      pullRequest: pr,
+      archivedAt: null,
+    }),
+  ]);
 });

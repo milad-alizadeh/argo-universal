@@ -20,6 +20,8 @@ export * from '#schema-registry-cache';
 
 export * from '#schema-shells';
 
+export * from '#schema-workflows';
+
 export * from '#schema-runs';
 
 export * from '#schema-server-identity';
@@ -33,3 +35,7 @@ export * from '#schema-devices';
 export * from '#schema-server-settings';
 
 export * from '#schema-local-network-access';
+
+export * from '#schema-operation-grants';
+
+export * from '#schema-agent-usage-limits';

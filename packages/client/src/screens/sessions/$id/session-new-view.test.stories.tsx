@@ -4,6 +4,7 @@ import { eachLayout } from '@repo/kit/mocks/story-layout';
 import { expect, fn, screen } from 'storybook/test';
 import {
   checkoutChoice,
+  longBaseBranch,
   narrowMainColumn,
 } from '../../../../mocks/new-session-view/new-session-checkout.test.mocks';
 import {
@@ -28,7 +29,9 @@ const messageLabel = 'Message';
 
 const failedStartMessage = 'Agent exited with status 1';
 
-const projectLabel = `Project: ${exampleProject.name}`;
+// The wide pill names its value; a phone's menu pill is named for the choice (#3124).
+const projectPill = (wide: boolean): string =>
+  wide ? `Project: ${exampleProject.name}` : 'Project';
 
 const meta = {
   ...sessionNewViewTestMeta,
@@ -41,11 +44,13 @@ export const NarrowMainColumn = narrowMainColumn;
 
 export const CheckoutChoice = checkoutChoice;
 
+export const LongBaseBranch = longBaseBranch;
+
 export const Ready: Story = {
   play: async ({ canvas }) =>
     eachLayout(async (wide) => {
       await expect(
-        await canvas.findByRole('button', { name: projectLabel }),
+        await canvas.findByRole('button', { name: projectPill(wide) }),
       ).toBeVisible();
       // The Server runs on this computer, so the host is not named.
       await expect(
@@ -99,10 +104,7 @@ export const Reconnecting: Story = {
   args: readyArgs({ connected: false, canOpen: false, draft: typedDraft }),
   play: async ({ canvas }) =>
     eachLayout(async () => {
-      await expect(
-        await canvas.findByRole('img', { name: 'Reconnecting' }),
-      ).toBeVisible();
-      await expect(canvas.getByText('Reconnecting…')).toBeVisible();
+      await expect(await canvas.findByText('Reconnecting…')).toBeVisible();
       await expect(
         canvas.getByRole('button', { name: sendLabel }),
       ).toBeDisabled();
@@ -112,7 +114,7 @@ export const Reconnecting: Story = {
 export const Starting: Story = {
   args: readyArgs(startingNewSession),
   play: async ({ canvas }) =>
-    eachLayout(async () => {
+    eachLayout(async (wide) => {
       const [prompt] = await canvas.findAllByText(typedDraft.text);
       await expect(prompt).toBeVisible();
       await expect(canvas.getByRole('status')).toHaveAccessibleName(/^Working/);
@@ -127,7 +129,7 @@ export const Starting: Story = {
       ).toBeDisabled();
       // A Session has no Project row, so it goes before the hand-off.
       await expect(
-        canvas.queryByRole('button', { name: projectLabel }),
+        canvas.queryByRole('button', { name: projectPill(wide) }),
       ).toBeNull();
     }),
 };

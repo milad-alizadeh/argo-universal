@@ -12,6 +12,7 @@ import { createQueuedSessionReader } from '../session-record';
 import { readLatestTurn } from '../session-storage';
 import { storedShells } from '../shells/reader';
 import { createSubagentsReader } from '../subagents';
+import { storedWorkflows } from '../workflows';
 import {
   toSessionSnapshot,
   type FeedSnapshot,
@@ -24,7 +25,10 @@ type SnapshotDeps = Pick<FeedDeps, 'database' | 'findFeed' | 'findWriter'>;
 
 type SessionState = ReturnType<SessionActorRef['getSnapshot']> | null;
 
-type FeedState = Pick<SessionSnapshot, 'epoch' | 'maxRevision'> & {
+type FeedState = Pick<
+  SessionSnapshot,
+  'epoch' | 'maxRevision' | 'checkoutRevision'
+> & {
   rows?: Record<string, SessionUpdate>;
   changes?: ChangesSummary;
 };
@@ -82,6 +86,7 @@ export class SessionSnapshotReader {
       promptQueue: PromptQueue.parse(stored.promptQueue),
       subagents: this.readSubagents(sessionId),
       shells: storedShells(this.deps.database, sessionId),
+      workflows: storedWorkflows(this.deps.database, sessionId),
     };
   }
 

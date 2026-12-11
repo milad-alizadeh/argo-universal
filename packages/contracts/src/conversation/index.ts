@@ -1,11 +1,15 @@
 import { z } from 'zod';
 import { sessionColumns } from '../columns';
-import { CustomVoice, VoiceOption } from '../voice/voices';
+import { VoiceLanguage, VoiceLocale, VoiceOption } from '../voice/voices';
 import { ConversationOptions } from './options';
 
 export * from './options';
 
 export * from './devices';
+
+export * from './diagnostics';
+
+export * from './pcm';
 
 // How far a running Conversation has come: the Conversation provider has the App's offer and answered, then reports the Conversation joined.
 export const ConversationPhase = z.enum(['connecting', 'connected']);
@@ -115,6 +119,8 @@ export const ConversationUpdate = z.strictObject({
     .nullable(),
   // Whether the person keeps Conversations on; with them off no Composer offers the voice button.
   enabled: z.boolean(),
+  // The chosen provider id (null when none); sent so the App does not need to probe getSettings on start.
+  provider: z.string().min(1).nullable().optional(),
   // What is being said now, at most one per speaker; drawn at the tail of the Conversation's Session's Feed.
   partials: z.array(ConversationPartial),
   // The App plays the voice this loud and sends the microphone at this gain, a running Conversation included.
@@ -135,6 +141,20 @@ export type ConversationStatus = z.infer<typeof ConversationStatus>;
 export const ConversationStartInput = z.strictObject({
   sessionId: conversationSessionId,
   offer: z.string().min(1).describe("The App's connection offer."),
+  replaceConversationId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'A Conversation whose media failed, still owned by the App making this offer.',
+    ),
+  // The browser AudioContext rate, sent when the provider is Grok voice. Capture and playback use this same rate.
+  sampleRate: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe("The App's audio sample rate, in Hz."),
 });
 
 export type ConversationStartInput = z.infer<typeof ConversationStartInput>;
@@ -158,6 +178,24 @@ export const ConversationEndInput = z.strictObject({
 
 export type ConversationEndInput = z.infer<typeof ConversationEndInput>;
 
+// The longest reason an App gives for a call that never connected.
+const failureLimit = 500;
+
+// If the App is discarding a late answer, only the Conversation that sent it should end.
+export const ConversationAppEndInput = ConversationEndInput.extend({
+  conversationId: z.string().min(1).optional(),
+  failure: z
+    .string()
+    .min(1)
+    .max(failureLimit)
+    .optional()
+    .describe(
+      "Why the App's voice could not connect; ends the Conversation as failed with this as its Notice.",
+    ),
+});
+
+export type ConversationAppEndInput = z.infer<typeof ConversationAppEndInput>;
+
 export const ConversationEndOutput = z.strictObject({ ended: z.boolean() });
 
 export type ConversationEndOutput = z.infer<typeof ConversationEndOutput>;
@@ -176,15 +214,16 @@ export type ConversationProviderOption = z.infer<
 
 /*
  * Settings › Conversation: what the person chose, and what they can choose from. `provider` and `voice` are null while the
- * Server has no provider; `voice` is a built-in voice's id or a custom voice's.
+ * Server has no provider; the voice and the language are the ChatGPT account's (ADR-0064), and `voice` is null when the
+ * account lists none or cannot be read.
  */
 export const ConversationSettings = z.strictObject({
   enabled: z.boolean(),
   provider: z.string().min(1).nullable(),
   voice: z.string().min(1).nullable(),
+  language: VoiceLanguage,
   providers: z.array(ConversationProviderOption),
   voices: z.array(VoiceOption),
-  customVoices: z.array(CustomVoice),
   instructions: z.string(),
   options: ConversationOptions,
 });
@@ -196,8 +235,13 @@ export const ConversationSettingsChange = z.strictObject({
   enabled: z.boolean().optional(),
   provider: z.string().min(1).optional(),
   voice: z.string().min(1).optional(),
+  language: VoiceLanguage.optional(),
+  // The App's language, so a voice is checked against the list it was chosen from.
+  locale: VoiceLocale.optional(),
 });
 
 export type ConversationSettingsChange = z.infer<
   typeof ConversationSettingsChange
 >;
+
+export { conversationStandingKey } from './standing';

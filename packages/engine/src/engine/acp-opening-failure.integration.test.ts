@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import type { NewSessionRequest } from '@agentclientprotocol/sdk';
+import type { NewSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { requireScriptedProcessAt } from '#mocks/scripted-agent';

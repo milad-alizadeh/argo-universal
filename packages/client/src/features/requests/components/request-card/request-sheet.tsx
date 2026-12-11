@@ -5,34 +5,47 @@ import { ContentWidthProvider } from '#lib/product/content-layout';
 import type { RequestCardProps } from './request-card';
 import { RequestFooter } from './request-footer';
 
-// The sheet holds the request's body, given as children; its footer is the card's own.
 type SheetRequestProps = Omit<RequestCardProps, 'children'> & {
   container: ReactNode;
   children: ReactNode;
 };
 
-// A compact window raises the request as a sheet.
 export function SheetWhenCompact(props: SheetRequestProps): ReactNode {
   return (
-    <SizeClass compact={<RequestSheet {...props} />} wide={props.container} />
+    <SizeClass
+      compact={<CompactRequestSheet {...props} />}
+      wide={props.container}
+    />
   );
 }
 
-// The app opens the sheet and only an answer closes it.
-const requestSheet = {
-  open: true,
-  onOpenChange: (): void => {},
-  dismissible: false,
-  detents: ['medium', 'large'],
-} as const satisfies Partial<SheetProps>;
+function CompactRequestSheet(props: SheetRequestProps): ReactNode {
+  if (!props.fittedSheet) return <PagedRequestSheet {...props} />;
 
-// The sheet's one page carries the request's title, as the native navigation title on iOS and Material's title row on Android.
-function RequestSheet(props: SheetRequestProps): ReactNode {
+  return (
+    <RequestSheet
+      {...props}
+      label={props.sheetLabel}
+      dismissible={false}
+      onOpenChange={keepOpen}
+    />
+  );
+}
+
+// The plan opens another page from its request, so it keeps a navigation root.
+function PagedRequestSheet(props: SheetRequestProps): ReactNode {
   return (
     <Sheet
-      {...requestSheet}
+      open
+      onOpenChange={keepOpen}
+      dismissible={false}
+      detents={['medium', 'large']}
       label={props.sheetLabel}
-      footer={<SheetFooter {...props} />}
+      footer={
+        <ContentWidthProvider wide={false}>
+          <RequestFooter {...props} />
+        </ContentWidthProvider>
+      }
     >
       <Sheet.Screen name="request" title={props.sheetLabel}>
         <ContentWidthProvider wide={false}>
@@ -43,10 +56,41 @@ function RequestSheet(props: SheetRequestProps): ReactNode {
   );
 }
 
-function SheetFooter(props: SheetRequestProps): ReactNode {
+const keepOpen = (): void => {};
+
+type RequestSheetProps = Pick<
+  SheetProps,
+  'label' | 'dismissible' | 'onOpenChange' | 'inset' | 'children'
+> &
+  Pick<
+    RequestCardProps,
+    'state' | 'mutedStatus' | 'actions' | 'footerClassName'
+  >;
+
+// The kit fits a single page to its content and scrolls it above the fixed footer.
+export function RequestSheet({
+  label,
+  dismissible,
+  onOpenChange,
+  inset,
+  children,
+  ...footer
+}: RequestSheetProps): ReactNode {
   return (
-    <ContentWidthProvider wide={false}>
-      <RequestFooter {...props} />
-    </ContentWidthProvider>
+    <Sheet
+      open
+      fitToViewport
+      label={label}
+      dismissible={dismissible}
+      onOpenChange={onOpenChange}
+      inset={inset}
+      footer={
+        <ContentWidthProvider wide={false}>
+          <RequestFooter {...footer} surface="tray" />
+        </ContentWidthProvider>
+      }
+    >
+      <ContentWidthProvider wide={false}>{children}</ContentWidthProvider>
+    </Sheet>
   );
 }

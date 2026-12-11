@@ -28,6 +28,13 @@ function settleExploration(activity: FeedActivity): void {
     : 'settled';
 }
 
+/*
+ * A group is keyed by its first drawn activity, not a thought the Feed never draws: once the call settles alone, the
+ * live header wraps it in a group keyed by the call, and the same key keeps the row in place instead of remounting it.
+ */
+const keyActivity = (activities: FeedActivity[]): FeedActivity | undefined =>
+  activities.find((activity) => activity.type !== 'thought');
+
 type LiveCall = Extract<FeedGroup, { state: 'open' }>['live'];
 
 type GroupState = Pick<FeedGroup, 'state'> & { live?: LiveCall };
@@ -131,7 +138,7 @@ export class OpenGroup {
   private toGroup(first: FeedActivity): FeedGroup {
     return {
       type: 'group',
-      id: feedItemKey(first),
+      id: feedItemKey(keyActivity(this.activities) ?? first),
       title: this.liveTitle ?? groupTitle(this.toolCalls),
       ...this.groupState(),
       items: this.activities,

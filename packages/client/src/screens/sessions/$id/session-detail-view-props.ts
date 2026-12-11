@@ -1,4 +1,7 @@
+import { useMemo } from 'react';
+import type { ComposerProps } from '#features/composer';
 import type { FeedProps, useSessionFeed } from '#features/feed';
+import { useComposerScreenShare } from '#features/screen-sight';
 import {
   openFailureText,
   sessionMissing,
@@ -17,7 +20,7 @@ import type {
 } from './session-detail-view';
 import { feedItems } from './session-feed-items';
 import { sessionHeaderProps } from './session-header-props-source';
-import { type StoppedTurn, stoppedTurn } from './stopped-turn';
+import { type StoppedTurn, stoppedTurn, stoppedTurnCopy } from './stopped-turn';
 
 type SessionFeed = ReturnType<typeof useSessionFeed>;
 
@@ -79,10 +82,9 @@ const openFeed = (feed: SessionFeed): OpenFeed | undefined =>
 
 const pagingProps = (
   feed: SessionFeed,
-): Pick<FeedProps, 'loadingOlder' | 'hasOlder' | 'historyCursor'> => ({
+): Pick<FeedProps, 'loadingOlder' | 'hasOlder'> => ({
   loadingOlder: feed.loadingOlder,
   hasOlder: feed.hasOlder,
-  historyCursor: feed.historyCursor,
 });
 
 const sessionFeedProps = (
@@ -92,8 +94,6 @@ const sessionFeedProps = (
   sessionId: open.sessionId,
   items: feedItems(open, stoppedEnding),
   partials: open.partials,
-  conversationActive:
-    open.conversation?.kind === 'connected' || !!open.partials?.length,
   liveHeader: open.snapshot.liveHeader,
   liveToolCall: open.feed.liveToolCall,
   ...pagingProps(open.feed),
@@ -113,13 +113,15 @@ const canPromptIdleSession = (open: OpenSessionSources): boolean =>
   ].every(Boolean);
 
 const retryableTurn = (open: OpenSessionSources): StoppedTurn | undefined =>
-  canPromptIdleSession(open) ? stoppedTurn(open.view.items) : undefined;
+  canPromptIdleSession(open)
+    ? stoppedTurn(open.view.items, open.snapshot.promptQueue)
+    : undefined;
 
 const stoppedTurnProps = (
   open: OpenSession,
   { ending, prompt }: StoppedTurn,
 ): OpenSessionViewProps['stoppedTurn'] => ({
-  reason: ending.end.error?.message,
+  ...stoppedTurnCopy(ending.end),
   onRetry: () => open.commands.retryPrompt(prompt),
 });
 
@@ -135,27 +137,100 @@ function feedAndStoppedTurn(
   };
 }
 
-function createPullRequest(
-  open: OpenSessionSources,
-): OpenSessionViewProps['createPullRequest'] {
-  if (open.snapshot.archivedAt !== null) return undefined;
-
-  const action = open.commands.createPullRequest;
-
-  return {
-    ...action,
-    disabled: action.disabled || !canPromptIdleSession(open),
-  };
+interface OpenParts {
+  screenShare: ComposerProps['screenShare'];
+  header: OpenSessionViewProps['header'];
+  subagents: NonNullable<OpenSessionViewProps['subagents']>;
+  createPullRequest: OpenSessionViewProps['createPullRequest'];
 }
 
-const openSessionProps = (open: OpenSessionSources): OpenSessionViewProps => ({
+type OpenSnapshot = OpenSession['snapshot'];
+
+// Keyed on the fields the header draws, not the snapshot, which is new with any change of the Session.
+function useHeaderPart(
+  sessionId: string | undefined,
+  snapshot: OpenSnapshot | undefined,
+): OpenParts['header'] | undefined {
+  const title = snapshot?.title;
+  const state = snapshot?.state;
+  const startedAt = snapshot?.liveHeader?.startedAt;
+  const archivedAt = snapshot?.archivedAt;
+
+  return useMemo(
+    () =>
+      sessionId !== undefined &&
+      title !== undefined &&
+      state !== undefined &&
+      archivedAt !== undefined
+        ? sessionHeaderProps({
+            sessionId,
+            title,
+            state,
+            startedAt: startedAt ?? null,
+            archived: archivedAt !== null,
+          })
+        : undefined,
+    [sessionId, title, state, startedAt, archivedAt],
+  );
+}
+
+function useSubagentsPart(
+  snapshot: OpenSnapshot | undefined,
+): OpenParts['subagents'] | undefined {
+  const subagents = snapshot?.subagents;
+  const workflows = snapshot?.workflows;
+
+  return useMemo(
+    () => subagents && workflows && { subagents, workflows },
+    [subagents, workflows],
+  );
+}
+
+function usePullRequestPart(
+  open: OpenSessionSources | undefined,
+): OpenParts['createPullRequest'] {
+  const action = open?.commands.createPullRequest;
+  const archived = open?.snapshot.archivedAt !== null;
+  const canPrompt = open ? canPromptIdleSession(open) : false;
+
+  return useMemo(
+    () =>
+      archived || !action
+        ? undefined
+        : { ...action, disabled: action.disabled || !canPrompt },
+    [archived, action, canPrompt],
+  );
+}
+
+/*
+ * What the header, the Workbench and the Inspector draw from an open Session, each the same object until what it is made
+ * of changes. The page is built again with each chunk of a streaming reply; these parts are none of the chunk, so what
+ * draws them is not drawn again.
+ */
+function useOpenParts(
+  open: OpenSessionSources | undefined,
+): OpenParts | undefined {
+  const header = useHeaderPart(open?.sessionId, open?.snapshot);
+  const subagents = useSubagentsPart(open?.snapshot);
+  const createPullRequest = usePullRequestPart(open);
+  const screenShare = useComposerScreenShare(open?.sessionId);
+
+  return (
+    header && subagents && { header, subagents, createPullRequest, screenShare }
+  );
+}
+
+const openSessionProps = (
+  open: OpenSessionSources,
+  parts: OpenParts,
+): OpenSessionViewProps => ({
   ...open.callouts,
   ...feedAndStoppedTurn(open),
   elicitation: open.elicitation,
-  header: sessionHeaderProps(open),
-  composer: sessionComposerProps(open),
-  createPullRequest: createPullRequest(open),
-  subagents: sessionAgents(open),
+  header: parts.header,
+  composer: { ...sessionComposerProps(open), screenShare: parts.screenShare },
+  createPullRequest: parts.createPullRequest,
+  subagents: parts.subagents,
   shells: open.shells,
   inspectorPanels: open.inspectorPanels,
   onDropFiles: (dropped) => void open.commands.attachDroppedFiles(dropped),
@@ -163,21 +238,17 @@ const openSessionProps = (open: OpenSessionSources): OpenSessionViewProps => ({
 });
 
 // What the Session view draws for the Feed's progress: failed, still opening, or open.
-export function toSessionViewProps(
+export function useSessionDetailProps(
   sources: SessionDetailViewSources,
 ): SessionDetailViewProps {
   const opened = openFeed(sources.feed);
+  const open = opened && { ...sources, ...opened };
+  const parts = useOpenParts(open);
 
   return (
     failedSession(sources, opened) ??
-    (opened
-      ? { state: 'open', ...openSessionProps({ ...sources, ...opened }) }
+    (open && parts
+      ? { state: 'open', ...openSessionProps(open, parts) }
       : { state: 'opening' })
   );
-}
-
-function sessionAgents(
-  open: OpenSessionSources,
-): NonNullable<OpenSessionViewProps['subagents']> {
-  return { subagents: open.snapshot.subagents };
 }

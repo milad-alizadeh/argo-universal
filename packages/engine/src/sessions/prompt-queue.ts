@@ -7,7 +7,11 @@ import type {
 import { TRPCError } from '@trpc/server';
 import { AtomicWriterJob, type WriterJob } from '../storage';
 import type { QueueChange, QueueContext } from './queue-command-types';
-import { appendedPrompt, type AppendCommand } from './queued-prompt-append';
+import {
+  appendedPrompt,
+  type AppendCommand,
+  type QueueRowSources,
+} from './queued-prompt-append';
 import { SessionRowUpdateJob } from './session-storage';
 
 export function queueWrite(
@@ -46,9 +50,9 @@ type QueueChangeCommand = Exclude<QueueCommand, { action: 'steer' }> & {
 export function changePromptQueue(
   context: QueueContext,
   command: QueueChangeCommand,
-  createId: () => string,
+  sources: QueueRowSources,
 ): QueueChange {
-  if (command.action === 'append') return appendRow(context, command, createId);
+  if (command.action === 'append') return appendRow(context, command, sources);
 
   if (command.action === 'resume')
     return {
@@ -147,7 +151,14 @@ function changeOrder(
 
   if (command.action === 'move') insertRow(items, row, command.beforeId);
 
-  return withItems(context, items);
+  return {
+    promptQueue: {
+      ...context.promptQueue,
+      items,
+      pauseReason: items.length ? context.promptQueue.pauseReason : null,
+    },
+    queueHolds: context.queueHolds,
+  };
 }
 
 function insertRow(
@@ -167,25 +178,30 @@ function insertRow(
 type AppendChange = AppendCommand &
   Pick<QueueChangeCommand, 'queuedId' | 'landed'>;
 
-// The Conversation's Prompt still waiting for its Turn, that no one is editing (ADR-0064).
+/*
+ * The Conversation's Prompt still waiting for its Turn, that no one is editing (ADR-0064).
+ * A paused queue leaves that Prompt as it is, so speech after the pause is a row of its own.
+ */
 const waitingConversationRow = (
   { promptQueue, queueHolds, dispatchingQueueId }: QueueContext,
   sender?: SentPromptSender,
-): QueuedPrompt | undefined =>
-  sender?.type === 'conversation'
-    ? promptQueue.items.find(
-        ({ id, sender: from }) =>
-          from?.type === 'conversation' &&
-          id !== dispatchingQueueId &&
-          !queueHolds[id],
-      )
-    : undefined;
+): QueuedPrompt | undefined => {
+  if (sender?.type !== 'conversation' || promptQueue.pauseReason !== null)
+    return;
+
+  return promptQueue.items.find(
+    ({ id, sender: from }) =>
+      from?.type === 'conversation' &&
+      id !== dispatchingQueueId &&
+      !queueHolds[id],
+  );
+};
 
 // A request from the Conversation joins its Prompt still waiting, so one Turn takes them together; any other append is a row of its own.
 function appendRow(
   context: QueueContext,
   command: AppendChange,
-  createId: () => string,
+  { createId, now }: QueueRowSources,
 ): QueueChange {
   const existing = context.promptQueue.items.find(
     ({ id }) => id === command.queuedId,
@@ -205,7 +221,7 @@ function appendRow(
         prompt: [...waiting.prompt, ...command.prompt],
         revision: waiting.revision + 1,
       }
-    : appendedPrompt(command, command.queuedId ?? createId());
+    : appendedPrompt(command, command.queuedId ?? createId(), now());
 
   command.landed?.(row.id);
 

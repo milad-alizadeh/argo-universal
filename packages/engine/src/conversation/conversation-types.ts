@@ -10,6 +10,7 @@ import type {
   ConversationProvider,
   ConversationProviderEvent,
 } from './provider';
+import type { ConversationProviders } from './providers/conversation-providers';
 import type { ConversationSessions } from './session-link';
 import type { ReadOut } from './transcript';
 
@@ -27,7 +28,21 @@ export type VoiceSay =
       delivery: VoiceDelivery;
     }
   | {
-      kind: 'tell' | 'result' | 'permission';
+      kind: 'tell';
+      text: string;
+      delivery: VoiceDelivery;
+      // Said at once even while the person speaks, such as a failure or a Session waiting on them.
+      urgent?: boolean;
+    }
+  | {
+      kind: 'result';
+      text: string;
+      delivery: VoiceDelivery;
+      turnId?: string;
+      urgent?: boolean;
+    }
+  | {
+      kind: 'permission';
       text: string;
       delivery: VoiceDelivery;
     }
@@ -50,6 +65,10 @@ export type ConversationEvent =
       conversationId: string;
       sessionId: string;
       offer: string;
+      // The App's AudioContext rate when it captures and plays PCM.
+      sampleRate?: number;
+      // The provider the person chose; the Server's default when left out or no longer on the Server.
+      provider?: string;
       // The voice the call speaks with and what it is told; the provider's own when left out.
       setup?: ConversationSetup;
       conduct?: CallConduct;
@@ -75,6 +94,13 @@ export type ConversationEvent =
 
 export type SendBack = (event: ConversationEvent) => void;
 
+export type ConfirmedReadOut = {
+  type: 'readOut.confirmed';
+  sessionId: string;
+  turnId: string;
+  connection: AbortSignal;
+};
+
 export const sessionGone = (reason: SessionGoneReason): ConversationEvent => ({
   type: 'call.sessionGone',
   reason,
@@ -88,12 +114,14 @@ export const providerEvent = (
 });
 
 export interface ConversationInput {
-  // Absent when no Conversation provider is configured.
-  provider: ConversationProvider | null;
+  // Every Conversation provider the Server has; none when no provider is configured.
+  providers: ConversationProviders;
   // What the voice is told about a Session before it speaks.
   briefing: (sessionId: string) => string;
   // Overrides the idle timeout every call starts with, in milliseconds; tests shorten it.
   idleMs?: number;
+  // Overrides the App reconnect grace period, in milliseconds; tests shorten it.
+  appReconnectGraceMs?: number;
   // Writes a line to the Server's log.
   log: (line: string) => void;
   // The time now, in milliseconds since the epoch.
@@ -106,6 +134,9 @@ export interface RunningCall {
   conversationId: string;
   sessionId: string;
   offer: string;
+  sampleRate?: number;
+  // The provider the person chose when the call started; the default when left out.
+  provider?: string;
   setup?: ConversationSetup;
   conduct?: CallConduct;
   connection?: AbortSignal;
@@ -113,6 +144,7 @@ export interface RunningCall {
   // When the call first connected.
   startedAt: string | null;
   speaking: boolean;
+  personSpeaking: boolean;
   // The Agent is working on the Session, whoever started its Turn.
   agentWorking: boolean;
   microphoneBlocked: boolean;
@@ -159,10 +191,13 @@ export interface ConversationContext extends ConversationInput {
 export function callProvider(
   context: ConversationContext,
 ): ConversationProvider {
-  if (!context.provider)
-    throw new Error('No Conversation provider is configured');
+  const provider = context.providers.chosen(
+    runningCall(context).provider ?? null,
+  );
 
-  return context.provider;
+  if (!provider) throw new Error('No Conversation provider is configured');
+
+  return provider;
 }
 
 // The call `running` was entered for; `running` is only entered by `call.start`, which sets it.

@@ -1,18 +1,31 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type * as React from 'react';
-import { StrictMode, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  StrictMode,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppProviders } from './app-providers';
+import { useFollowUpDismissal } from './features/composer';
 import {
   isPaired,
   openConnection,
   type OpenConnection,
   type ServerEndpoint,
 } from './features/connection';
-import { useTRPCClient } from './features/connection/api/trpc/context';
+import { useTRPC, useTRPCClient } from './features/connection/api/trpc/context';
+import { PinConversationServerContext } from './features/conversation/stores/conversation-connection-context';
+import { placedConversation } from './features/conversation/stores/placed-conversation';
 import { useAppServers } from './features/servers';
+import { ownServerId, useServerScope } from './lib/product/server-scope';
 import {
   currentReport,
+  ownComputerName,
+  pairedComputerName,
+  recordScreenAnswer,
   recordScreenCache,
   recordScreenState,
   recordScreenSubscription,
@@ -20,7 +33,7 @@ import {
 } from './websocket-report.mocks';
 
 // A paired Server is reached inside an encrypted channel, which a story has no network for; it is opened over the mock socket instead, since what these stories show is how many Connections the App holds.
-const openOverMockSocket = (endpoint: ServerEndpoint): OpenConnection => {
+export function openOverMockSocket(endpoint: ServerEndpoint): OpenConnection {
   const open = openConnection(
     isPaired(endpoint)
       ? { url: `ws://${endpoint.host}:${endpoint.port}` }
@@ -30,22 +43,31 @@ const openOverMockSocket = (endpoint: ServerEndpoint): OpenConnection => {
   return isPaired(endpoint)
     ? { ...open, fetch: async () => new Response() }
     : open;
-};
+}
 
 export interface ConnectionMockProps {
   strictMode?: boolean;
+  readServerAnswer?: boolean;
+  carryConversation?: boolean;
 }
 
 // Shows AppProviders' Connections over WebSocketMock; it starts unmounted, so StrictMode's double effects reach AppProviders.
 export function ConnectionMock({
   strictMode,
+  readServerAnswer,
+  carryConversation,
 }: ConnectionMockProps): React.JSX.Element {
   const controls = useConnectionControls();
 
   return (
     <View>
       <ControlButtonsMock {...controls} />
-      <ProvidersMock {...controls} strictMode={strictMode} />
+      <ProvidersMock
+        {...controls}
+        strictMode={strictMode}
+        readServerAnswer={readServerAnswer}
+        carryConversation={carryConversation}
+      />
       <ConnectionReportMock />
     </View>
   );
@@ -98,9 +120,15 @@ type ProvidersMockProps = ConnectionMockProps &
 
 function ProvidersMock(props: ProvidersMockProps): React.JSX.Element | null {
   const providers = props.mounted ? (
-    <AppProviders serverUrl={props.serverUrl} openServer={openOverMockSocket}>
+    <AppProviders
+      serverUrl={props.serverUrl}
+      openServer={openOverMockSocket}
+      conversation={props.carryConversation ? { desktop: true } : undefined}
+    >
+      {props.carryConversation && <PlaceConversationMock />}
       <LookAtKeptServerMock />
       <ScreenMock />
+      {props.readServerAnswer && <ScreenAnswerMock />}
     </AppProviders>
   ) : null;
 
@@ -111,12 +139,43 @@ function ProvidersMock(props: ProvidersMockProps): React.JSX.Element | null {
   );
 }
 
-// Looks at the Server this Device paired with, as the Servers page does.
-function LookAtKeptServerMock(): React.JSX.Element {
-  const { look } = useAppServers();
+const mockCallSession = 'conversation-session';
+
+function PlaceConversationMock(): React.JSX.Element {
+  const { id } = useServerScope();
+  const pin = useContext(PinConversationServerContext);
+
+  useEffect(
+    () => (): void => placedConversation.release(ownServerId, mockCallSession),
+    [],
+  );
 
   return (
-    <ButtonMock label="Look at Studio" onPress={() => look('studio-key')} />
+    <ButtonMock
+      label="Place Conversation"
+      onPress={() => {
+        placedConversation.place(id, mockCallSession);
+        pin(id);
+      }}
+    />
+  );
+}
+
+function LookAtKeptServerMock(): React.JSX.Element {
+  const { look, servers } = useAppServers();
+
+  return (
+    <>
+      {servers
+        .filter((server) => !server.serverDevice)
+        .map(({ id, name }) => (
+          <ButtonMock
+            key={id}
+            label={`Look at ${name}`}
+            onPress={() => look(id)}
+          />
+        ))}
+    </>
   );
 }
 
@@ -133,8 +192,26 @@ function ConnectionReportMock(): React.JSX.Element {
         {`Connection states the screens saw: ${current.statesScreensSaw.join(', ')}`}
       </Text>
       <Text>{`Caches the screens saw: ${current.cachesScreensSaw}`}</Text>
+      <Text>{`Answers the screens saw: ${current.answersScreensSaw.join(', ')}`}</Text>
     </>
   );
+}
+
+function ScreenAnswerMock(): React.JSX.Element | null {
+  const trpc = useTRPC();
+  const { id } = useServerScope();
+
+  const { data } = useQuery({
+    queryKey: trpc.system.info.queryKey(),
+    queryFn: async () =>
+      id === ownServerId ? ownComputerName : pairedComputerName,
+  });
+
+  useEffect(() => {
+    if (data) recordScreenAnswer(id, data);
+  }, [id, data]);
+
+  return data ? <Text>{`Answer: ${data}`}</Text> : null;
 }
 
 // Stands in for a screen: subscribes over the Connection from context and records its states; a closed one reads idle.
@@ -156,4 +233,70 @@ function ScreenMock(): null {
   }, [client]);
 
   return null;
+}
+
+// A Device that holds no Server, as a clean install of the phone App is: the call's host is drawn over screens that have no Connection.
+export function NoServerMock(): React.JSX.Element {
+  return (
+    <AppProviders conversation={{ desktop: true }}>
+      <Text>Pairing</Text>
+    </AppProviders>
+  );
+}
+
+export function FollowUpDismissalMock({
+  observeOther,
+}: {
+  observeOther?: boolean;
+}): React.JSX.Element {
+  return (
+    <AppProviders
+      serverUrl="ws://127.0.0.1:7337"
+      openServer={openOverMockSocket}
+    >
+      <DismissalOnServer />
+      {observeOther ? <OtherSessionDismissal /> : null}
+    </AppProviders>
+  );
+}
+
+function DismissalOnServer(): React.JSX.Element {
+  const { look, lookingAt, servers } = useAppServers();
+  const [session, setSession] = useState(0);
+  const dismissal = useFollowUpDismissal(`session-${session}`);
+  const turn = 'matching-turn';
+
+  return (
+    <>
+      <Text>{`Looking at: ${lookingAt}`}</Text>
+      <Text>{dismissal.turnId === turn ? 'Dismissed' : 'Offered'}</Text>
+      <ButtonMock
+        label="Visit next Session"
+        onPress={() => setSession(session + 1)}
+      />
+      <ButtonMock
+        label="Return to first Session"
+        onPress={() => setSession(0)}
+      />
+      <ButtonMock
+        label="Dismiss the suggestion"
+        onPress={() => dismissal.dismiss(turn)}
+      />
+      {servers.map(({ id }) => (
+        <ButtonMock
+          key={id}
+          label={`Switch to ${id}`}
+          onPress={() => look(id)}
+        />
+      ))}
+    </>
+  );
+}
+
+function OtherSessionDismissal(): React.JSX.Element {
+  const dismissal = useFollowUpDismissal('other-session');
+
+  return (
+    <Text>{dismissal.turnId ?? 'Other Session offers its suggestion'}</Text>
+  );
 }

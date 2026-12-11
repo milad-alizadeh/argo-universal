@@ -5,10 +5,11 @@ import {
   type AutoMergeInfo,
   type MergeSettings,
 } from './pull-automation';
-import { fetchAutoMerge, fetchMergeSettings } from './pull-automation-reads';
+import { fetchMergeSettings } from './pull-automation-reads';
 import { disableAutoMerge, enableAutoMerge } from './pull-automation-writes';
 import { checkoutIdentity } from './pull-checkout';
 import { requireAttached } from './pull-file-operations';
+import { invalidAutoMerge } from './pull-graphql';
 import type { PullInfo } from './pull-info';
 import { namedOf, type Scope } from './pull-operations';
 import { fetchPull } from './pull-reads';
@@ -92,14 +93,16 @@ type Read = {
   settings: MergeSettings;
 };
 
+// Auto-merge comes with the pull request's own record; one GitHub left it out of is refused, never taken for off.
 async function readAll(fetch: Fetch, target: Target): Promise<Read> {
-  const [pull, autoMerge, settings] = await Promise.all([
+  const [pull, settings] = await Promise.all([
     fetchPull(fetch, target),
-    fetchAutoMerge(fetch, target),
     fetchMergeSettings(fetch, target),
   ]);
 
-  return { pull, autoMerge, settings };
+  if (!pull.autoMerge) throw new Error(invalidAutoMerge);
+
+  return { pull, autoMerge: pull.autoMerge, settings };
 }
 
 async function turnOff(

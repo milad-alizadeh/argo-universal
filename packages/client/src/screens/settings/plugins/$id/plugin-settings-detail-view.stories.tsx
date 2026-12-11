@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { action } from 'storybook/actions';
 import { PluginSettingsDetailView } from './plugin-settings-detail-view';
 import {
+  disconnectedGitHub,
+  gitHubCliEnabled,
   loadedPlugin,
   signedOutPlugin,
   signedInPlugin,
@@ -55,3 +57,9 @@ export const SignedOut: Story = { args: { plugin: signedOutPlugin } };
 export const SignedIn: Story = { args: { plugin: signedInPlugin } };
 
 export const Stopped: Story = { args: { plugin: stoppedPlugin } };
+
+export const GitHubDisconnected: Story = {
+  args: { plugin: disconnectedGitHub },
+};
+
+export const GitHubCliEnabled: Story = { args: { plugin: gitHubCliEnabled } };

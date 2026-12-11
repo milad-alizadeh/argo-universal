@@ -4,6 +4,8 @@ export type FixturePull = {
   title: string;
   state: 'open' | 'closed';
   merged: boolean;
+  // When it merged; GitHub sends null for one that has not.
+  merged_at?: string | null;
   draft: boolean;
   mergeable_state: string;
   // GraphQL's id of the pull request, and its auto-merge when GitHub has it turned on.

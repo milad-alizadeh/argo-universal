@@ -1,4 +1,7 @@
-import type { PromptResponse, SessionUpdate } from '@agentclientprotocol/sdk';
+import type {
+  PromptResponse,
+  SessionUpdate,
+} from '@agentclientprotocol/sdk/unstable';
 import {
   imageReply,
   scenarios,

@@ -1,7 +1,7 @@
 import { errorToast } from '@repo/kit/error-toast';
 import { showToast } from '@repo/kit/primitives/overlays/toast';
 import { useMutation } from '@tanstack/react-query';
-import type { ReactElement } from 'react';
+import { type ReactElement, useCallback, useMemo } from 'react';
 import { useTRPC } from '#features/connection';
 import {
   ArchiveSessionAlert,
@@ -13,7 +13,13 @@ import {
   sessionHref,
 } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
-import { type ArchiveSession, useArchiveSession } from '../use-archive-session';
+import { useServerScope } from '#lib/product/server-scope';
+import {
+  type ArchiveSession,
+  type UnarchiveBanner,
+  useArchiveSession,
+  useUnarchiveBanner,
+} from '../use-archive-session';
 import {
   type RenamableSession,
   type RenameSession,
@@ -21,11 +27,6 @@ import {
 } from '../use-rename-session';
 import type { SessionDetailViewProps } from './session-detail-view';
 import { type PageRename, useRenamedTitle } from './use-renamed-title';
-
-type SessionMenuHandlers = Pick<
-  SessionMenu,
-  'onRename' | 'onArchive' | 'handoff'
->;
 
 export interface SessionPageMenu {
   // The page's props, with Rename and Archive in the open Session's header menu.
@@ -67,28 +68,63 @@ export function useSessionPageMenu(
   props: SessionDetailViewProps,
 ): SessionPageMenu {
   const { page, rename, archive } = useSessionActions(sessionId, props);
-
+  const unarchive = useUnarchiveBanner(sessionId);
   const handoff = useHandoff(sessionId);
+  const { onRename: renameSession } = rename;
+  const { onArchive: archiveSession } = archive;
 
-  const handlers = {
-    handoff,
-    onRename: (): void => rename.onRename(sessionId),
-    onArchive: (): void => archive.onArchive(sessionId),
-  };
+  const onRename = useCallback(
+    (): void => renameSession(sessionId),
+    [renameSession, sessionId],
+  );
+
+  const onArchive = useCallback(
+    (): void => archiveSession(sessionId),
+    [archiveSession, sessionId],
+  );
+
+  const held = page.props.state === 'open' ? page.props.header : undefined;
+
+  // The header with the menu's handlers: the same object until the header or a handler changes, so a chunk of a streaming reply does not redraw what the Session claims in the Frame.
+  const header = useMemo(
+    () =>
+      held?.menu && {
+        ...held,
+        menu: { ...held.menu, handoff, onRename, onArchive },
+      },
+    [held, handoff, onRename, onArchive],
+  );
 
   return {
-    props: withMenuHandlers(page.props, handlers),
+    props: pageMenuProps(page.props, header, unarchive),
     dialogs: sessionDialogs(rename, archive),
   };
+}
+
+type OpenHeader = Extract<SessionDetailViewProps, { state: 'open' }>['header'];
+
+function pageMenuProps(
+  props: SessionDetailViewProps,
+  header: OpenHeader | false | undefined,
+  unarchive: UnarchiveBanner,
+): SessionDetailViewProps {
+  const opened =
+    props.state === 'open' && header ? { ...props, header } : props;
+
+  return opened.state === 'open' && opened.archived
+    ? { ...opened, unarchive }
+    : opened;
 }
 
 function useHandoff(sessionId: string): NonNullable<SessionMenu['handoff']> {
   const trpc = useTRPC();
   const navigate = useNavigateFromShown();
+  const { id: serverId } = useServerScope();
 
-  const handoff = useMutation(
+  // Taken apart so the handoff stays the same between renders: a mutation's result is a new object each time, while `mutate` is not.
+  const { mutate, isPending } = useMutation(
     trpc.session.handoff.mutationOptions({
-      onSuccess: (next) => navigate(sessionHref(next.sessionId)),
+      onSuccess: (next) => navigate(sessionHref(next.sessionId, serverId)),
       onError: (error) => {
         const toast = errorToast('Handoff failed', error);
 
@@ -98,8 +134,8 @@ function useHandoff(sessionId: string): NonNullable<SessionMenu['handoff']> {
   );
 
   return {
-    pending: handoff.isPending,
-    onPress: () => handoff.mutate({ sessionId }),
+    pending: isPending,
+    onPress: () => mutate({ sessionId }),
   };
 }
 
@@ -113,15 +149,4 @@ function sessionDialogs(
       <ArchiveSessionAlert {...archive.alert} />
     </>
   );
-}
-
-function withMenuHandlers(
-  props: SessionDetailViewProps,
-  handlers: SessionMenuHandlers,
-): SessionDetailViewProps {
-  if (props.state !== 'open' || !props.header.menu) return props;
-
-  const menu = { ...props.header.menu, ...handlers };
-
-  return { ...props, header: { ...props.header, menu } };
 }

@@ -4,7 +4,7 @@ import { AgentProcessExitError } from '../src/agents';
 import type { AcpProcess } from '../src/agents';
 import { createScriptedAgentWire } from './scripted-agent-wire';
 
-export { createScriptedAgentWire } from './scripted-agent-wire';
+export { createScriptedAgentWire, initializeWire } from './scripted-agent-wire';
 
 export type ScriptedProcess = ReturnType<typeof createScriptedAgentWire> & {
   launch: AgentLaunch;
@@ -22,6 +22,12 @@ export const requireScriptedProcessAt = (
 
   return process;
 };
+
+// An account read starts its own Project-less process after a Turn, whenever it gets there.
+export const sessionProcessesOf = (
+  processes: ScriptedProcess[],
+): ScriptedProcess[] =>
+  processes.filter((process) => process.launch.projectId !== '');
 
 interface ScriptedAgentProcesses {
   processes: ScriptedProcess[];

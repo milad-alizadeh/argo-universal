@@ -1,11 +1,11 @@
 import { useNavigation, useRoute } from 'expo-router';
 import {
-  CommonActions,
   type NavigationProp,
   type ParamListBase,
 } from 'expo-router/react-navigation';
 import { useLayoutEffect } from 'react';
 import { repairedCoreRoutes } from './core-stack-below';
+import { resetSectionStack } from './reset-section-stack';
 
 /*
  * A page opened by its address has the root below it so Back has somewhere to go. Opened cold, the router gives the
@@ -25,9 +25,11 @@ export function RepairDeepLinkStack(): null {
 
     if (!routes) return;
 
-    navigation.dispatch(
-      CommonActions.reset({ ...stack, index: routes.length - 1, routes }),
-    );
+    resetSectionStack(navigation, {
+      ...stack,
+      index: routes.length - 1,
+      routes,
+    });
   }, [navigation, key]);
 
   return null;

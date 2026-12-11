@@ -45,7 +45,7 @@ export const composerTextFile: ComposerAttachment = {
 };
 
 // Any other file shows its kind.
-export const composerOtherFile: ComposerAttachment = {
+const composerOtherFile: ComposerAttachment = {
   id: 'report:file',
   name: 'quarterly-report.pdf',
   uri: 'file:///Users/me/quarterly-report.pdf',

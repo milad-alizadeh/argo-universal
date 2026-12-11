@@ -40,7 +40,10 @@ const createSessionCreationInput = (
   followUpSuggestions: event.followUpSuggestions,
   turnId: event.turnId,
   startedBySessionId: event.startedBySessionId,
+  remoteStarterSessionId: event.remoteStarterSessionId,
+  startedFrom: event.startedFrom,
   rememberCheckout: event.rememberCheckout,
+  keep: event.keep,
 });
 
 const sessionInput = (event: OpenSession): CreationInput | ExistingInput =>
@@ -58,6 +61,7 @@ export const createSessionActorInput = ({
   createId: context.createId,
   acp: createAcpSessionDependencies(context),
   hooks: context.hooks,
+  baseBranch: context.baseBranch,
   writer: context.writer,
   archiveUndoMs: context.archiveUndoMs,
   sessionId: event.sessionId,

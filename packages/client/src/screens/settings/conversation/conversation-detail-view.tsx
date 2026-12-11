@@ -7,7 +7,7 @@ import type { ConversationDetailViewProps } from './conversation-detail-view-pro
 import { audioSection } from './conversation-devices-section';
 import { callSection } from './conversation-section';
 import { settingsOf, waiting } from './conversation-settings-state';
-import { EditorDialog, conversationSection } from './voice-choice-section';
+import { conversationSection } from './voice-choice-section';
 
 export type { ConversationDetailViewProps } from './conversation-detail-view-props';
 
@@ -24,7 +24,6 @@ export function ConversationDetailView(
         compact={<FieldGroup>{sectionsOf(props)}</FieldGroup>}
         wide={<FieldGroup>{sectionsOf(props, audioSection(props))}</FieldGroup>}
       />
-      <EditorDialog {...props} />
     </Screen>
   );
 }

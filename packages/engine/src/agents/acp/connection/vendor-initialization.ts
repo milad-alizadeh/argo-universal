@@ -1,15 +1,17 @@
-import type { InitializeResponse } from '@agentclientprotocol/sdk';
+import type { InitializeResponse } from '@agentclientprotocol/sdk/unstable';
 import type { AgentLaunch } from '../../agent-launch';
 
 /*
  * Grok accepts ACP image blocks but omits image:true in initialize.
  * https://github.com/phuryn/grok-build-vscode/blob/main/research/vision-input.md
  */
+const grokBuild = 'grok-build';
+
 export function vendorInitialization(
   launch: Pick<AgentLaunch, 'registryId'>,
   initialization: InitializeResponse,
 ): InitializeResponse {
-  if (launch.registryId !== 'grok-build') return initialization;
+  if (launch.registryId !== grokBuild) return initialization;
 
   return withImagePrompts(initialization);
 }
@@ -27,4 +29,47 @@ function withImagePrompts(
       },
     },
   };
+}
+
+/*
+ * Grok advertises no ACP systemPrompt and cuts MCP server instructions off after about 2,000 characters,
+ * but appends `_meta.rules` on session/new to its system prompt. A resumed or loaded Session keeps that prompt
+ * and ignores any new rules. Grok Build user guide, "Agent mode", "Session _meta options".
+ */
+export function takesSessionRules(
+  launch: Pick<AgentLaunch, 'registryId'>,
+): boolean {
+  return launch.registryId === grokBuild;
+}
+
+/*
+ * Cursor advertises no ACP systemPrompt, reads no `_meta` rules on session/new, and never shows its model the
+ * instructions of the MCP servers a Client passes, so the Argo instructions go in the first prompt (#3173).
+ */
+const cursor = 'cursor';
+
+export function takesPromptInstructions(
+  launch: Pick<AgentLaunch, 'registryId'>,
+): boolean {
+  return launch.registryId === cursor;
+}
+
+/*
+ * Cursor ignores the `subagents` client capability for its Task tool and reports each subagent only as a
+ * `task` tool call, which Argo reads as a Subagent (`cursor-task-subagents.ts`).
+ */
+export function reportsSubagentsAsTaskCalls(
+  launch: Pick<AgentLaunch, 'registryId'>,
+): boolean {
+  return launch.registryId === cursor;
+}
+
+/*
+ * Grok Build reports each subagent as a `spawn_subagent` tool call plus `_x.ai/session/update`, and streams
+ * none of the child's work. Argo reads that pair as a Subagent (`grok-spawn-subagents.ts`).
+ */
+export function reportsSubagentsAsSpawnCalls(
+  launch: Pick<AgentLaunch, 'registryId'>,
+): boolean {
+  return launch.registryId === grokBuild;
 }

@@ -1,12 +1,17 @@
 import { MediaUrlContext } from '@repo/kit/primitives/content/media-url';
 import type * as React from 'react';
 import { type ReactNode, useMemo } from 'react';
-import type { OpenConnection } from '#features/connection';
+import type { BlobRead, OpenConnection } from '#features/connection';
 import {
+  BlobReadContext,
   BlobUrlContext,
+  createServerBlobRead,
   createServerBlobUrl,
   createServerMediaUrl,
   useChannelUrls,
+  createVideoStartUrl,
+  VideoStartUrlContext,
+  VideoUrlContext,
 } from '#features/connection';
 import type { AppServer } from '#features/servers';
 import { LinkPreviewProvider } from './link-preview-provider';
@@ -24,73 +29,75 @@ export function ServerUrls({
   read,
   children,
 }: ServerUrlsProps): React.JSX.Element {
-  return read ? (
-    <ChannelServerUrls read={read}>{children}</ChannelServerUrls>
-  ) : (
-    <LoopbackServerUrls serverUrl={server.url}>{children}</LoopbackServerUrls>
-  );
+  const channel = useChannelUrls(read, server.id);
+  const loopback = useLoopbackUrls(server.url, server.id);
+
+  if (channel && read)
+    return (
+      <UrlProviders {...channel} read={read}>
+        {children}
+      </UrlProviders>
+    );
+
+  if (!loopback) throw new Error('A Server with no URL needs a channel');
+
+  return <UrlProviders {...loopback}>{children}</UrlProviders>;
 }
 
-function ChannelServerUrls({
-  read,
-  children,
-}: {
-  read: typeof fetch;
-  children: ReactNode;
-}): React.JSX.Element {
-  const { blobUrl, mediaUrl } = useChannelUrls(read);
+function useLoopbackUrls(
+  serverUrl: string | undefined,
+  serverId: string,
+): LoopbackUrls | undefined {
+  return useMemo(() => {
+    if (serverUrl === undefined) return;
 
-  return (
-    <UrlProviders blobUrl={blobUrl} mediaUrl={mediaUrl}>
-      {children}
-    </UrlProviders>
-  );
-}
+    const blobUrl = createServerBlobUrl(serverUrl);
+    const read = createServerBlobRead(serverUrl);
 
-function useLoopbackUrls(serverUrl: string | undefined): ServerUrlFns {
-  if (serverUrl === undefined)
-    throw new Error('A Server with no URL needs a channel');
-
-  return useMemo(
-    () => ({
-      blobUrl: createServerBlobUrl(serverUrl),
+    return {
+      blobUrl,
+      // The loopback route serves ranges, so the player reads and seeks the Blob itself.
+      videoUrl: blobUrl,
+      videoStartUrl: createVideoStartUrl(read, serverId),
       mediaUrl: createServerMediaUrl(serverUrl),
-    }),
-    [serverUrl],
-  );
-}
-
-function LoopbackServerUrls({
-  serverUrl,
-  children,
-}: {
-  serverUrl: string | undefined;
-  children: ReactNode;
-}): React.JSX.Element {
-  const { blobUrl, mediaUrl } = useLoopbackUrls(serverUrl);
-
-  return (
-    <UrlProviders blobUrl={blobUrl} mediaUrl={mediaUrl}>
-      {children}
-    </UrlProviders>
-  );
+      read,
+    };
+  }, [serverUrl, serverId]);
 }
 
 function UrlProviders({
   blobUrl,
+  videoUrl,
+  videoStartUrl,
   mediaUrl,
+  read,
   children,
-}: ServerUrlFns & { children: ReactNode }): React.JSX.Element {
+}: ServerUrlFns & {
+  read: BlobRead;
+  children: ReactNode;
+}): React.JSX.Element {
   return (
     <BlobUrlContext.Provider value={blobUrl}>
-      <MediaUrlContext.Provider value={mediaUrl}>
-        <LinkPreviewProvider>{children}</LinkPreviewProvider>
-      </MediaUrlContext.Provider>
+      <VideoUrlContext.Provider value={videoUrl}>
+        <VideoStartUrlContext.Provider value={videoStartUrl}>
+          <BlobReadContext.Provider value={read}>
+            <MediaUrlContext.Provider value={mediaUrl}>
+              <LinkPreviewProvider>{children}</LinkPreviewProvider>
+            </MediaUrlContext.Provider>
+          </BlobReadContext.Provider>
+        </VideoStartUrlContext.Provider>
+      </VideoUrlContext.Provider>
     </BlobUrlContext.Provider>
   );
 }
 
 interface ServerUrlFns {
   blobUrl: ReturnType<typeof createServerBlobUrl>;
+  videoUrl: ReturnType<typeof createServerBlobUrl>;
+  videoStartUrl: ReturnType<typeof createServerBlobUrl>;
   mediaUrl: ReturnType<typeof createServerMediaUrl>;
+}
+
+interface LoopbackUrls extends ServerUrlFns {
+  read: BlobRead;
 }

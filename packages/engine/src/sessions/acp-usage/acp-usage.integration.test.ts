@@ -2,7 +2,7 @@ import type {
   InitializeResponse,
   PromptResponse,
   UsageUpdate,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { TurnUsage, type ContextUsage } from '@repo/contracts';
 import { scenarios } from '@repo/mocks/agent/scenarios';
 import { expect, it } from 'vitest';

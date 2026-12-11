@@ -13,7 +13,7 @@ import {
   type OperationPermission,
   requirePermissionTurn,
 } from '../../operations/operation-permission';
-import type { OperationCard } from '../../sessions';
+import type { OperationCard, OperationConsent } from '../../sessions';
 import { checkRun, type CheckedRun } from './checked-run';
 import {
   declaredOperations,
@@ -26,9 +26,16 @@ import type { Answer } from './plugin-operations';
  * What running a Plugin's own Operation needs of the Plugin service: the declared Plugins, a worker
  * that is running, and the call itself (ADR-0044).
  */
+type OperationFailure = CheckedRun & {
+  pluginId: string;
+  name: string;
+  message: string;
+};
+
 export type OperationsPort = {
   list: () => Promise<PluginList>;
   requireRunning: (pluginId: string) => Promise<void>;
+  onFailure?: (failure: OperationFailure) => void;
   call: (
     pluginId: string,
     request: {
@@ -56,7 +63,7 @@ export type OperationRun = {
   serverDevice?: boolean;
   authenticatedApp?: boolean;
   // Requests approval in the calling Session’s active Turn.
-  confirm?: (card: OperationCard) => Promise<void>;
+  confirm?: (card: OperationCard) => Promise<OperationConsent>;
 };
 
 // Every enabled Plugin's declared Operations, as the registry lists them.
@@ -84,7 +91,15 @@ export async function runDeclaredOperation(
     ...(input.serverDevice && { serverDevice: true }),
   });
 
-  if (!answer.ok) throw new Error(answer.error);
+  if (!answer.ok) {
+    port.onFailure?.({
+      ...checked,
+      pluginId: input.pluginId,
+      name: input.name,
+      message: answer.error,
+    });
+    throw new Error(answer.error);
+  }
 
   return answer.result;
 }

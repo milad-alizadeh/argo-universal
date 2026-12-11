@@ -36,6 +36,8 @@ Each has the nine shade tokens, `--color-tone-<tone>-100` through `-900`, revers
 Only marks take them: the tinted avatar, the tone mark and the leading mark of `FieldGroup.Link`, which the phone's Agents list draws through. A Plugin can therefore choose either hue for a leading mark, as it chooses any other tone there. Canvas `intensity`, `Text` and `Icon` do not take them.
 Orange was rejected as too close to amber, and red stays `danger`.
 
+Owner amendment, 2026-11-30: four more hue tones, `cyan`, `indigo`, `lime` and `slate`, give Chart categories enough colours that mean nothing (ADR-0028). Each has the nine shade tokens, reversed in dark mode. Chart series draw from them through the Chart's palette only; no Plugin prop names them, and the marks above keep `teal` and `pink`. Orange stays out.
+
 ## Colour as data
 
 Owner amendment, 2026-11-20: a Plugin may pass a colour when the colour is the data itself, such as a light's colour, a calendar's or a label's. Tones still name meanings, and everything else still takes them. A second owner amendment the same day adds `Fader` `fill`: a Fader is a range control whose surface holds any kit content, its fill showing the value as a share of the range.
@@ -57,6 +59,10 @@ Owner amendment, 2026-10-15: interaction fills have separate `hover`, `selected`
 - **Surfaces:** `card` (the Composer and request cards too), `tray` (the Composer envelope), `glass` and `overlay` (popovers and menus). `card`, `tray` and `glass` each pair a fill with the shadow of the same name; `overlay` uses the `card` fill with `shadow-card` on desktop and `shadow-raised` on phones. iOS 26 draws `glass` with system Liquid Glass, Android uses tonal surfaces, and shadows draw on web and desktop only.
 - **Density:** `default` and `compact`.
 
+Owner amendment, 2026-12-03: The Android Composer may use frosted glass during a Conversation if Release measurements show smooth frame times with VoiceGlow active. Keep the tonal surface when the platform lacks hardware blur or the measurements fail. Across two Android emulator runs per surface, tonal p95 ranged from 263 to 316 ms. The Expo RenderNode trial ranged from 321 to 349 ms and logged 99.2% janky frames. Android keeps the tonal surface.
+
+Proposed amendment, 2026-12-04 (pending Milad's approval). Popovers, menus and secondary surfaces drawn by Argo share the sidebar's glass material. The material uses system Liquid Glass where available and the sidebar's shared web treatment in the renderer. Settings, dialogs and alerts keep a solid card. Bottom sheets and diagram viewers keep their existing materials. Android keeps its tonal fallback, and native menus keep their system appearance where the OS draws the surface.
+
 ## Size classes
 
 | Size class | Window width | Layout |
@@ -73,7 +79,13 @@ Typography keeps its nine text roles, plus `code-inline`, and icons keep the rol
 
 Owner amendment, 2026-11-02: each platform takes its own scale through the same roles, set only as token overrides in the theme. Body, Heading and row titles are 17/24 on iOS, 16/24 on Android and 13/20 on the web and desktop; Secondary and row details are 15/20, 14/20 and 12/16. Android adds Material's tracking, +0.5 on Body and +0.25 on Secondary. `code-inline` is code inside a sentence, one point under the text around it. In light mode `danger` and `warning` text uses the 700 shades, so it reads at small sizes.
 
+Proposed amendment, 2026-12-10 (pending Milad's approval; this ADR is not changed until he accepts it). The web and desktop base is 14, Codex's UI size, not 13. Body, Heading and Control draw at the base; Code-inline is one point under it, Secondary two points under it, and line heights are 1.5 times the base for Body and Heading and 1.25 times for Secondary. Command-plus and Command-minus step the base one point, from 12 to 20, and Command-0 returns to 14. Panel widths are pixels and do not change with the text size, so the panels keep their widths. The step is per Device and is kept in the page's storage; the Theme group in Settings gains a Text size picker on the web and desktop, which needs no new control type. Page zoom (`setZoomLevel`) is no longer used by the desktop App. Native platforms keep their own scales.
+
 ## Considered options
 
 - Keep the shadcn names: `accent` would keep meaning a grey hover fill, and plugins would inherit the clash.
 - Name tokens per component: the kit could not share states and surfaces, and plugins would depend on Argo's internals.
+
+## iPad navigation amendment
+
+Owner amendment, 2026-11-23 (#2681). On iPadOS 26 and later, the App uses the system split view for its sidebar and Inspector at every window width. iPadOS decides when the sidebar collapses. Phone, web, Android and older versions of iPadOS use the existing Frame and drawer rules.

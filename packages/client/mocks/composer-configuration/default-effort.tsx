@@ -4,8 +4,9 @@ import { PortalProvider } from '@repo/kit/primitives/overlays/portal';
 import { createRoot } from 'react-dom/client';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { expect, fn, waitFor, within } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { ComposerAgentModelControl } from '../../src/features/composer/components/composer-configuration/composer-configuration';
+import { findEffortControl } from '../composer/configure.test.mocks';
 import {
   agentModelLabel,
   type Story,
@@ -67,7 +68,7 @@ async function runDefaultEffort(
   controlled.render(scenario.recorded.configuration);
   const controls = await openDefaultEffort(context, scenario.width);
   await assertDefaultEffort(
-    controls.slider,
+    controls.segmented,
     scenario.recorded,
     controlled.onConfigChange,
   );
@@ -94,18 +95,16 @@ function renderControlledConfiguration(
 async function openDefaultEffort(
   { canvas, userEvent }: PlayContext,
   width: number,
-): Promise<{ trigger: HTMLElement; slider: HTMLElement }> {
+): Promise<{ trigger: HTMLElement; segmented: HTMLElement }> {
   await settleLayout(width);
   const trigger = await canvas.findByRole('button', { name: agentModelLabel });
   await userEvent.click(trigger);
 
-  const slider = await within(document.body).findByRole('slider', {
-    name: 'Effort',
-  });
+  const segmented = await findEffortControl();
 
-  await waitFor(() => expect(slider).toBeVisible());
+  await waitFor(() => expect(segmented).toBeVisible());
 
-  return { trigger, slider };
+  return { trigger, segmented };
 }
 
 function committedDefaultEffort({

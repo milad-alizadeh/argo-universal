@@ -1,9 +1,10 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import { acpConfiguration } from '@repo/mocks/agent/acp-configuration';
 import { fixtureAgents } from '@repo/mocks/agent/app-fixtures';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
 import { waitForAcpSessionIdle } from '#mocks/acp-feed';
+import { plain } from '#mocks/plain-feed';
 
 const configuredSessionId = 'configured-session';
 
@@ -42,7 +43,7 @@ it.each(fixtureAgents.map(({ agent }) => agent))(
     ).rejects.toThrow(unavailableModel);
 
     const feed = (
-      await host.caller.feed.subscribe({ ...created, after: null })
+      await plain(host.caller.feed.subscribe({ ...created, after: null }))
     )[Symbol.asyncIterator]();
 
     expect((await feed.next()).value).toMatchObject({
@@ -106,6 +107,7 @@ it.each(fixtureAgents.map(({ agent }) => agent))(
     await host.caller.session.cancel(created);
     await setting;
     await waitForAcpSessionIdle(host, created.sessionId);
+    await expect.poll(() => commands).toHaveLength(2);
     expect(commands).toMatchObject([
       { prompt: [{ text: cancellationPrompt }] },
       { sessionId: configuredSessionId },

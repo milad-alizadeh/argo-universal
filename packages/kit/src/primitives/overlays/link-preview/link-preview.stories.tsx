@@ -12,13 +12,15 @@ import {
   webLinkPreviewCard,
   webWithImageLinkPreviewCard,
 } from './link-preview-card-fixtures';
-import { LinkPreviewContext, type LinkMark } from './link-preview-context';
+import {
+  LinkPreviewContext,
+  type LinkPreviewContentProps,
+} from './link-preview-context';
 import { gitStateMark } from './link-preview-git';
 
 const source = {
-  load: async (): Promise<ReactNode> => (
-    <LinkPreviewCard data={webLinkPreviewCard.data} />
-  ),
+  Content: ({ children }: LinkPreviewContentProps): ReactNode =>
+    children(<LinkPreviewCard data={webLinkPreviewCard.data} />),
 };
 
 /*
@@ -57,14 +59,28 @@ export const Hover: Story = {
 
 const states = ['open', 'draft', 'merged', 'closed'] as const;
 
-// Each link's last digit picks its state.
+const issueHref = 'https://example.com/issues/42';
+
+const issueStoryHref = 'https://example.com/issue/0';
+
+const pullHref = (index: number): string => `https://example.com/pull/${index}`;
+
+const noop = (): void => {};
+
 const markedSource = {
-  load: async (): Promise<ReactNode> => null,
-  mark: async (href: string): Promise<LinkMark> =>
-    gitStateMark({
-      kind: href.includes('/issue/') ? 'issue' : 'pullRequest',
-      state: states[Number(href.slice(-1))] ?? 'open',
-    }),
+  marks: {
+    of: new Map([
+      [issueStoryHref, gitStateMark({ kind: 'issue', state: 'open' })],
+      ...states.map(
+        (state, index) =>
+          [
+            pullHref(index),
+            gitStateMark({ kind: 'pullRequest', state }),
+          ] as const,
+      ),
+    ]),
+    track: noop,
+  },
 };
 
 // A pull request link draws its state before the text, and its label in the state's tone, so it reads without a hover.
@@ -74,17 +90,12 @@ export const StateMark: Story = {
       <LinkPreviewContext value={markedSource}>
         <View className="gap-2">
           <Text role="body">
-            The issue is{' '}
-            <Link href="https://example.com/issue/0" label="Issue #1" />.
+            The issue is <Link href={issueStoryHref} label="Issue #1" />.
           </Text>
           {states.map((state, index) => (
             <Text key={state} role="body">
               The {state} change is{' '}
-              <Link
-                href={`https://example.com/pull/${index}`}
-                label={`PR #${index + 1}`}
-              />
-              .
+              <Link href={pullHref(index)} label={`PR #${index + 1}`} />.
             </Text>
           ))}
         </View>
@@ -95,8 +106,10 @@ export const StateMark: Story = {
 
 function issueLink(state: 'open' | 'closed'): Story {
   const issueSource = {
-    load: async (): Promise<ReactNode> => null,
-    mark: async (): Promise<LinkMark> => gitStateMark({ kind: 'issue', state }),
+    marks: {
+      of: new Map([[issueHref, gitStateMark({ kind: 'issue', state })]]),
+      track: noop,
+    },
   };
 
   return {
@@ -105,8 +118,7 @@ function issueLink(state: 'open' | 'closed'): Story {
         <LinkPreviewContext value={issueSource}>
           <Text role="body">
             The {state} issue is{' '}
-            <Link href="https://example.com/issues/42" label="example/app#42" />
-            .
+            <Link href={issueHref} label="example/app#42" />.
           </Text>
         </LinkPreviewContext>
       </WebOnly>

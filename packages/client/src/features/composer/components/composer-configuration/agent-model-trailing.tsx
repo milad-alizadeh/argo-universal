@@ -3,6 +3,7 @@ import type * as React from 'react';
 import type { ComposerConfigurationProps } from './configuration-types';
 import {
   currentEffort,
+  isSwitchEnabled,
   selectedChoice,
   switches,
   isFastMode,
@@ -18,7 +19,7 @@ export function AgentModelTrailing({
   configuration,
 }: TrailingProps): React.JSX.Element | null {
   const fast = switches(configuration).some(
-    (option) => isFastMode(option) && option.currentValue,
+    (option) => isFastMode(option) && isSwitchEnabled(option),
   );
 
   return fast ? <Icon name="fast-mode" filled testID="fast-mode-on" /> : null;

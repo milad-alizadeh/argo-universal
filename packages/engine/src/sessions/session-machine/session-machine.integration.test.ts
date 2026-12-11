@@ -2,12 +2,17 @@ import type {
   RequestPermissionResponse,
   CreateElicitationResponse,
   NewSessionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { permissionOptions } from '@repo/contracts';
 import type { FeedSubscribeOutput } from '@repo/contracts';
 import { expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
-import { waitForAcpSnapshot, waitForAcpSessionIdle } from '#mocks/acp-feed';
+import {
+  waitForAcpRow,
+  waitForAcpSnapshot,
+  waitForAcpSessionIdle,
+} from '#mocks/acp-feed';
+import { plain } from '#mocks/plain-feed';
 import { requireScriptedProcessAt } from '#mocks/scripted-agent';
 import {
   promptInput,
@@ -19,6 +24,8 @@ import {
   snapshotEvent,
   rowUpsertEvent,
 } from './session-machine.test.mocks';
+
+const acceptedText = 'Still accepting content';
 
 it('rejected ACP requests publish warning Notices while the Turn continues accepting content', async () => {
   const host = await startAcpEngine({
@@ -36,7 +43,7 @@ it('rejected ACP requests publish warning Notices while the Turn continues accep
         type: 'update',
         update: {
           sessionUpdate: 'agent_message_chunk',
-          content: { type: 'text', text: 'Still accepting content' },
+          content: { type: 'text', text: acceptedText },
         },
       },
       { type: 'hold' },
@@ -69,13 +76,17 @@ it('rejected ACP requests publish warning Notices while the Turn continues accep
   expect(
     await waitForAcpSnapshot(host, created.sessionId, () => true),
   ).toMatchObject({ state: 'running', usage: null });
-  await expect
-    .poll(async () =>
-      (
-        await host.caller.feed.page({ ...created, direction: 'tail' })
-      ).rows.filter((row) => row.sessionUpdate === 'agent_message'),
-    )
-    .toMatchObject([{ content: [{ text: 'Still accepting content' }] }]);
+  expect(
+    await waitForAcpRow(
+      host,
+      created.sessionId,
+      (row) =>
+        row.sessionUpdate === 'agent_message' &&
+        row.content.some(
+          (block) => block.type === 'text' && block.text === acceptedText,
+        ),
+    ),
+  ).toMatchObject({ content: [{ text: acceptedText }] });
 });
 
 function requireValue<T>(value: T | null, message: string): T {
@@ -243,7 +254,7 @@ it('streams Session snapshots only when projected configuration changes', async 
   const created = await host.caller.session.new(emptySessionInput);
 
   const updates = (
-    await host.caller.feed.subscribe({ ...created, after: null })
+    await plain(host.caller.feed.subscribe({ ...created, after: null }))
   )[Symbol.asyncIterator]();
 
   expect((await updates.next()).value).toMatchObject({
@@ -336,10 +347,12 @@ it('attaches live Feed updates when a subscription starts while the Session open
   await opening.promise;
 
   const updates = (
-    await host.caller.feed.subscribe({
-      ...created,
-      after: null,
-    })
+    await plain(
+      host.caller.feed.subscribe({
+        ...created,
+        after: null,
+      }),
+    )
   )[Symbol.asyncIterator]();
 
   expect((await updates.next()).value).toMatchObject({

@@ -20,8 +20,6 @@ const sameEntryLabel = 'Refresh entry';
 
 const nextEntryLabel = 'Show another entry';
 
-const noop = (): void => {};
-
 const imageUrl = (): string => '';
 
 const groupTitle = 'Ran 1 command';
@@ -62,8 +60,6 @@ function ReusedRow({
         spaceBelow=""
         streaming={false}
         imageUrl={imageUrl}
-        onMotionChange={noop}
-        onGrow={noop}
       />
     </>
   );

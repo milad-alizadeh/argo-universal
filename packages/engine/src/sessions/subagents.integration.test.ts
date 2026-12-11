@@ -1,13 +1,11 @@
 import type { SubagentState, SubagentUpdate } from '@repo/contracts';
 import { feedRow, turn } from '@repo/db/schema';
-import { smallModelUpdate } from '@repo/mocks/agent/acp-configuration';
 import { subagentSessionId } from '@repo/mocks/agent/subagent-scenarios';
-import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';
-import { waitForAcpSnapshot } from '#mocks/acp-feed';
+import { openAcpFeedSession, waitForAcpSnapshot } from '#mocks/acp-feed';
 import { insertSession } from '#mocks/database';
-import { associate, onTranscript, played } from '#mocks/subagent-steps';
+import { associate, onTranscript } from '#mocks/subagent-steps';
 import { toFeedRowWrite } from '../feed';
 
 const latestTurn = {
@@ -187,22 +185,38 @@ it('rejects Subagent queries for an unknown parent Session', async (): Promise<v
   ).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
-it('keeps a model reported before the child starts its Turn', async () => {
-  const { database, childId } = await played([
-    associate(subagentSessionId),
-    onTranscript(smallModelUpdate, subagentSessionId),
-    onTranscript({
-      sessionUpdate: 'subagent_update',
-      sessionId: subagentSessionId,
-      state: { state: 'running' },
-    }),
+it('keeps the concrete default model reported before the child starts its Turn', async () => {
+  const { host, sessionId } = await openAcpFeedSession({
+    steps: [
+      associate(subagentSessionId),
+      onTranscript(
+        {
+          sessionUpdate: 'config_option_update',
+          configOptions: [
+            {
+              id: 'model',
+              type: 'select',
+              category: 'model',
+              name: 'Model',
+              currentValue: 'default',
+              options: [
+                { value: 'default', name: 'Default', description: 'Opus 5.5' },
+                { value: 'opus', name: 'Opus 5.5' },
+              ],
+            },
+          ],
+        },
+        subagentSessionId,
+      ),
+      onTranscript({
+        sessionUpdate: 'subagent_update',
+        sessionId: subagentSessionId,
+        state: { state: 'running' },
+      }),
+    ],
+  });
+
+  expect(await host.caller.session.listAgents({ sessionId })).toMatchObject([
+    { state: 'running', model: 'opus' },
   ]);
-
-  const stored = database
-    .select()
-    .from(turn)
-    .where(eq(turn.sessionId, childId(subagentSessionId)))
-    .get();
-
-  expect(stored).toMatchObject({ status: 'running', model: 'small' });
 });

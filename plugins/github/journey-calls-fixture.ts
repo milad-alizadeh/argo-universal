@@ -3,7 +3,9 @@ import { onTestFinished } from 'vitest';
 import {
   caller,
   changesSlot,
+  comparisonSlot,
   project,
+  rowSlot,
   sessionId,
   type Caller,
   type Journey,
@@ -19,6 +21,19 @@ export async function attach(
     name: 'attach',
     params: { reference },
     caller: as,
+  });
+}
+
+// What a person's attach from the App does: Auto-archive stays off, as for a pull request the Session did not open.
+export async function attachAsPerson(
+  { test }: Journey,
+  reference: string,
+  session: Caller = caller,
+): Promise<void> {
+  await test.operations.run({
+    name: 'attach',
+    params: { reference, sessionId: session.sessionId },
+    caller: { projectId: session.projectId, person: true },
   });
 }
 
@@ -52,9 +67,7 @@ export async function detach(
   });
 }
 
-const rowSlot = 'argo/session/row/v1';
-
-type SlotId = typeof changesSlot | typeof rowSlot;
+type SlotId = typeof changesSlot | typeof rowSlot | typeof comparisonSlot;
 
 type Answer =
   ReturnType<PluginTest['slotItems']> extends AsyncGenerator<infer Item>
@@ -97,6 +110,12 @@ export const attributedChangesOf = (
   run: Journey,
   session: Caller = caller,
 ): Promise<Attributed[]> => attributedOf(run, session, changesSlot);
+
+// The base branch the Plugin names for one Session, as Argo reads it to compare the Session's Changes.
+export const comparisonOf = (
+  run: Journey,
+  session: Caller = caller,
+): Promise<Attributed[]> => attributedOf(run, session, comparisonSlot);
 
 // What the Session row's Slot answers for one Session: each item with the Plugin that sent it, in Slot order.
 export const attributedRowItemsOf = (

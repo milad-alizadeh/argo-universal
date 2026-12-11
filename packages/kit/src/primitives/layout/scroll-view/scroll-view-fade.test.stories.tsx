@@ -33,7 +33,7 @@ function GrowingScroll({
       </button>
       <ScrollFadeFrame
         tracking={{}}
-        depth={{ top: 28, bottom: 36, leading: 24, trailing: 24 }}
+        depth={{ top: 28, bottom: 36 }}
         edges={edges}
         virtualized={virtualized}
       >

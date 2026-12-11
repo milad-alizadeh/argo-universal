@@ -1,6 +1,7 @@
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { questionsRequest } from '../../../../../mocks/elicitation-questions';
 import {
   elicitationProps,
@@ -9,6 +10,7 @@ import {
   configurationValues,
   refactorRequest,
 } from '../request.mocks';
+import { manyChoicesElicitation } from './elicitation-form-fixtures';
 import { ElicitationSheet } from './elicitation-sheet';
 
 const meta = {
@@ -218,5 +220,48 @@ export const QuestionShownOnce: Story = {
     await expect(
       sheet.getAllByRole('heading', { name: questionsRequest.message }),
     ).toHaveLength(1);
+  },
+};
+
+export const SheetGrowsAndKeepsActionsReachable: Story = {
+  args: {
+    request: {
+      ...refactorRequest,
+      requestedSchema: {
+        properties: {
+          ...refactorRequest.requestedSchema.properties,
+          ...manyChoicesElicitation.request.requestedSchema.properties,
+        },
+      },
+    },
+  },
+  play: async ({ userEvent }) => {
+    const dialog = await within(document.body).findByRole('dialog');
+    await settleOverlays(dialog);
+    const sheet = within(dialog);
+    const shortHeight = dialog.getBoundingClientRect().height;
+
+    await userEvent.click(sheet.getByRole('button', { name: nextQuestion }));
+    const body = sheet.getByRole('region', { name: refactorRequest.message });
+    const submit = sheet.getByRole('button', { name: 'Submit' });
+    const skip = sheet.getByRole('button', { name: 'Skip' });
+
+    await waitFor(() =>
+      expect(dialog.getBoundingClientRect().height).toBeGreaterThan(
+        shortHeight,
+      ),
+    );
+    await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+    await expect(skip.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
+    const footerTop = submit.getBoundingClientRect().top;
+    await expect(footerTop).toBeGreaterThanOrEqual(
+      body.getBoundingClientRect().bottom,
+    );
+
+    body.scrollTop = body.scrollHeight;
+    await waitFor(() => expect(body.scrollTop).toBeGreaterThan(0));
+    await expect(submit.getBoundingClientRect().top).toBe(footerTop);
   },
 };

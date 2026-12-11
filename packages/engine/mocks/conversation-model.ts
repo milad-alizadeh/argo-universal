@@ -10,6 +10,7 @@ import type {
 import { conversationMachine } from '../src/conversation/conversation.machine';
 import { FakeConversationProvider } from '../src/conversation/fake-provider';
 import type { ProviderCallInput } from '../src/conversation/provider-call';
+import { providersOf } from '../src/conversation/providers/conversation-providers';
 
 const stub = <Input>(): ReturnType<
   typeof fromCallback<ConversationEvent, Input>
@@ -28,7 +29,7 @@ export const voiceModelIdleMs = 60_000;
 
 // A fresh input for each actor, so no two tests share one provider.
 export const voiceModelInput = (): ConversationInput => ({
-  provider: new FakeConversationProvider(),
+  providers: providersOf(new FakeConversationProvider()),
   briefing: () => '',
   idleMs: voiceModelIdleMs,
   log: () => {},

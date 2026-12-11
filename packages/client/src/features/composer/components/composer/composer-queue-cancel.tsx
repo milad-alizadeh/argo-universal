@@ -2,6 +2,7 @@ import { IconButton } from '@repo/kit/primitives/actions/icon-button';
 import type { ReactElement } from 'react';
 import { ComposerAttachMenu } from './composer-attach-menu';
 import type { LeftControlsLayout } from './composer-toolbar-types';
+import { usesPhoneComposer } from './phone-composer';
 
 export function ComposerAttachmentOrCancel(
   layout: LeftControlsLayout,
@@ -13,6 +14,7 @@ export function ComposerAttachmentOrCancel(
   return (
     <IconButton
       {...cancelProps}
+      inset={usesPhoneComposer(layout.wide)}
       disabled={layout.inactive}
       onPress={edit.cancel}
     />

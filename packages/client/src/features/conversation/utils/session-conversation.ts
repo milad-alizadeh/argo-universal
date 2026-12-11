@@ -8,16 +8,14 @@ import type {
   ComposerConversation,
   ComposerConversationMutes,
 } from '#features/composer';
-import type { ConversationBandProps } from '../components/conversation-band/conversation-band';
-import type {
-  ConversationMutes,
-  VoiceSpectrum,
-} from '../types/conversation-connection';
+import type { ConversationEdgeProps } from '../components/conversation-edge/conversation-edge';
+import type { ConversationMutes } from '../types/conversation-connection';
+import type { ConversationMoment } from './conversation-haptics';
 
 // What the view asks of the App when the person presses something.
 export interface SessionConversationActions {
   start: () => void;
-  end: () => void;
+  end: (conversationId: string) => void;
   setMicrophoneMuted: (muted: boolean) => void;
   setSpeakerMuted: (muted: boolean) => void;
   // Takes the person to a Session.
@@ -27,16 +25,18 @@ export interface SessionConversationActions {
 export interface SessionConversationInput {
   // The Server's standing for the one Conversation, as `conversation.status` and `conversation.watch` give it.
   status: ConversationStatus;
+  // The Conversation this App carries, including one it has just begun placing.
+  carriedConversationId: string | undefined;
   // The Session the page shows.
   sessionId: string;
   // The time, for the call's timer.
   now: number;
   // What the connection holds muted; the connection is the only owner of it.
   mutes: ConversationMutes;
-  // The App's own bands of speech, read by the band each frame.
-  spectrum: () => VoiceSpectrum;
   // A Session's title as the Sessions list reads it, when it is known.
   titleOf: (sessionId: string) => string | undefined;
+  // Answers a press with the phone's haptic for it.
+  haptic: (moment: ConversationMoment) => void;
   actions: SessionConversationActions;
 }
 
@@ -44,8 +44,8 @@ export interface SessionConversationInput {
 export interface SessionConversation {
   // The Composer's voice slot: the voice button, End with its mutes, or the pointer; absent with nothing to offer.
   composer: ComposerConversation | undefined;
-  // The band along the Composer's top edge, drawn while a call here connects or runs; only in the Session it runs in.
-  band: ConversationBandProps | undefined;
+  // The status along the Composer's top edge, drawn while a call here connects or runs; only in the Session it runs in.
+  edge: ConversationEdgeProps | undefined;
   // What is being said now, drawn at the tail of the Feed; only in the Session the call runs in.
   partials: ConversationPartial[];
 }
@@ -58,20 +58,31 @@ const fallbackTitle = 'another Session';
 const conversationOffered = (status: ConversationStatus): boolean =>
   status.enabled && status.availability.usable;
 
-// The call is here when the Session is the one it runs in.
-const hereOf = (
-  call: ConversationStatus['conversation'],
-  sessionId: string,
-): Conversation | undefined =>
-  call?.sessionId === sessionId ? call : undefined;
+// A press is felt first, then asked of the App.
+const withHaptic =
+  (
+    haptic: SessionConversationInput['haptic'],
+    moment: ConversationMoment,
+    press: () => void,
+  ) =>
+  (): void => {
+    haptic(moment);
+    press();
+  };
 
-function mutesOf(
-  mutes: ConversationMutes,
-  actions: SessionConversationActions,
-): ComposerConversationMutes {
+function mutesOf({
+  mutes,
+  actions,
+  haptic,
+}: SessionConversationInput): ComposerConversationMutes {
+  const microphoneMuted = !mutes.microphone;
+
+  // The microphone's mute is the one the person feels; the speaker's has no haptic in the research's table.
   return {
     ...mutes,
-    onMicrophone: () => actions.setMicrophoneMuted(!mutes.microphone),
+    onMicrophone: withHaptic(haptic, microphoneMuted ? 'mute' : 'unmute', () =>
+      actions.setMicrophoneMuted(microphoneMuted),
+    ),
     onSpeaker: () => actions.setSpeakerMuted(!mutes.speaker),
   };
 }
@@ -91,10 +102,12 @@ function hereSlotOf(
   call: Conversation,
   input: SessionConversationInput,
 ): ComposerConversation {
-  const onEnd = input.actions.end;
+  const onEnd = withHaptic(input.haptic, 'end', () =>
+    input.actions.end(call.conversationId),
+  );
 
   return call.status === 'connected'
-    ? { kind: 'connected', onEnd, mutes: mutesOf(input.mutes, input.actions) }
+    ? { kind: 'connected', onEnd, mutes: mutesOf(input) }
     : { kind: 'connecting', onEnd };
 }
 
@@ -103,26 +116,32 @@ const idleSlotOf = (
   input: NewSessionConversationInput,
 ): ComposerConversation | undefined =>
   conversationOffered(input.status)
-    ? { kind: 'start', onStart: input.actions.start }
+    ? {
+        kind: 'start',
+        onStart: withHaptic(input.haptic, 'start', input.actions.start),
+      }
     : undefined;
 
 // The Composer's one voice slot, resolved here so the Composer only draws it.
 function composerOf(
   input: SessionConversationInput,
+  here: Conversation | undefined,
 ): ComposerConversation | undefined {
   const { conversation: call } = input.status;
 
   if (!call) return idleSlotOf(input);
 
+  if (here) return hereSlotOf(here, input);
+
   return call.sessionId === input.sessionId
-    ? hereSlotOf(call, input)
+    ? undefined
     : elsewhereOf(call, input);
 }
 
 // What New Session needs for its slot: there is no Session yet, so nothing runs here and nothing is muted.
 export type NewSessionConversationInput = Pick<
   SessionConversationInput,
-  'status' | 'titleOf'
+  'status' | 'titleOf' | 'haptic'
 > & {
   actions: Pick<SessionConversationActions, 'start' | 'open'>;
 };
@@ -136,15 +155,14 @@ export function newSessionConversation(
   return call ? elsewhereOf(call, input) : idleSlotOf(input);
 }
 
-function bandOf(
+function edgeOf(
   here: Conversation | undefined,
   input: SessionConversationInput,
-): ConversationBandProps | undefined {
+): ConversationEdgeProps | undefined {
   return (
     here && {
       call: { ...here, microphoneMuted: input.mutes.microphone },
       elapsed: formatCallTime(here.startedAt, input.now),
-      spectrum: input.spectrum,
     }
   );
 }
@@ -152,16 +170,26 @@ function bandOf(
 /*
  * A Session's view of the Conversation: one answer, from the Server's status and the Session the page shows, to "is the
  * call here, elsewhere or none" and to everything drawn from it: the Composer's voice button, mutes and pointer, the
- * band along its edge, and the words being said. Mutes are read from the connection and never written by a page.
+ * status along its edge, and the words being said. Mutes are read from the connection and never written by a page.
  */
 export function sessionConversation(
   input: SessionConversationInput,
 ): SessionConversation {
-  const here = hereOf(input.status.conversation, input.sessionId);
+  const {
+    status: { conversation: call },
+    sessionId,
+    carriedConversationId,
+  } = input;
+
+  const here =
+    call?.sessionId === sessionId &&
+    call.conversationId === carriedConversationId
+      ? call
+      : undefined;
 
   return {
-    composer: composerOf(input),
-    band: bandOf(here, input),
+    composer: composerOf(input, here),
+    edge: edgeOf(here, input),
     partials: here ? input.status.partials : noPartials,
   };
 }

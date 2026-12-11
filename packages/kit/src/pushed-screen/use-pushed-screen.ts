@@ -21,11 +21,21 @@ interface PushedScreen {
   content: () => ReactNode;
   // Called once the page has left the stack.
   onExit?: () => void;
+  /*
+   * `sheet` presents the page as a full-size sheet from the bottom that no swipe drags or dismisses, for a page whose
+   * swipes are its content's own, such as a Simulator's picture; its header's own Action closes it. A push otherwise.
+   */
+  presentation?: 'push' | 'sheet';
 }
+
+const routeOf = {
+  push: '/screen/[id]',
+  sheet: '/sheet/[id]',
+} as const;
 
 /*
  * Pushes a page on the screen's own navigation stack, the App's Expo Router stack or a story's `withStack`, through
- * the one route `/screen/[id]` that both define. Returns the press that pushes it. The page stays current with this
+ * the routes `/screen/[id]` and, for a sheet, `/sheet/[id]` that both define. Returns the press that pushes it. The page stays current with this
  * component's props while it is shown, and `onExit` runs when Back (or `router.back()`) takes it away.
  */
 export function usePushedScreen(page: PushedScreen): () => void {
@@ -42,7 +52,10 @@ export function usePushedScreen(page: PushedScreen): () => void {
   return () => {
     showPushedScreen(id, page.content());
     setOpen(true);
-    router.push({ pathname: '/screen/[id]', params: { id } });
+    router.push({
+      pathname: routeOf[page.presentation ?? 'push'],
+      params: { id },
+    });
   };
 }
 

@@ -41,29 +41,61 @@ function moreEntries(
 function moreAction(
   menu: SessionMenu | undefined,
   plugins: readonly SessionPluginAction[],
+  workbench: (() => void) | undefined,
 ): React.JSX.Element[] {
   const entries = moreEntries(menu, plugins);
 
-  if (!entries.length) return [];
+  if (!workbench && !entries.length) return [];
 
   return [
     <Action key="more" label="More" icon="more">
+      {workbench && (
+        <Action.Section key="workbench">
+          <Action
+            key="open"
+            label="Workbench"
+            icon="workbench"
+            onPress={workbench}
+          />
+        </Action.Section>
+      )}
       {entries}
     </Action>,
   ];
 }
 
-/*
- * The Session header's direct Actions precede the More menu.
- */
-export function sessionHeaderActions(
+// What a wide window's title bar draws of a Session's Actions: the title's menu, and the icons beside it.
+export interface SessionTitleBarActions {
+  titleMenu: React.JSX.Element[];
+  actions: React.JSX.Element[];
+}
+
+// In a wide window's title bar the More menu's entries are the title's own menu, and the direct Actions stay beside it as icons.
+export function sessionTitleBarActions(
   menu: SessionMenu | undefined,
   plugins: SessionPluginActions,
   direct: readonly React.JSX.Element[] = [],
+): SessionTitleBarActions {
+  return {
+    titleMenu: moreEntries(menu, plugins.menu),
+    actions: [...plugins.beside.map(pluginAction), ...direct],
+  };
+}
+
+interface CompactSessionActions {
+  workbench?: () => void;
+  terminal?: readonly React.JSX.Element[];
+}
+
+// The phone has one menu, with Workbench above the Session and Plugin Actions.
+export function sessionHeaderActions(
+  menu: SessionMenu | undefined,
+  plugins: SessionPluginActions,
+  { workbench, terminal }: CompactSessionActions = {},
 ): React.JSX.Element[] {
   return [
     ...plugins.beside.map(pluginAction),
-    ...direct,
-    ...moreAction(menu, plugins.menu),
+    ...(terminal ?? []),
+    ...moreAction(menu, plugins.menu, workbench),
   ];
 }

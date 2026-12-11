@@ -1,7 +1,7 @@
 import type {
   AgentRequestParamsByMethod,
   AgentRequestResponsesByMethod,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 
 type ResponseExample<Method extends keyof AgentRequestResponsesByMethod> = {
   method: Method;

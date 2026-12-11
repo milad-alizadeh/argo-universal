@@ -14,7 +14,7 @@ export function CanvasFrame(props: CanvasFrameProps): React.JSX.Element {
   const input = useNativeInput(props);
 
   return (
-    <View {...input.responder.panHandlers} {...nativeFrameProps(props)}>
+    <View {...input.responder.panHandlers} {...nativeFrameProps(props, input)}>
       {props.children}
     </View>
   );
@@ -22,12 +22,17 @@ export function CanvasFrame(props: CanvasFrameProps): React.JSX.Element {
 
 function nativeFrameProps(
   props: CanvasFrameProps,
+  input: NativeCanvasInput,
 ): React.ComponentProps<typeof View> {
   return {
+    ref: input.holdFrame,
     accessible: true,
     accessibilityRole: 'image',
     accessibilityLabel: props.label,
     style: { width: '100%', height: '100%', overflow: 'hidden' },
-    onLayout: ({ nativeEvent }) => props.onSize(nativeEvent.layout),
+    onLayout: ({ nativeEvent }) => {
+      input.measure();
+      props.onSize(nativeEvent.layout);
+    },
   };
 }

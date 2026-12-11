@@ -1,27 +1,42 @@
 import { SizeClass } from '@repo/kit/size-class/size-class';
-import {
-  RetainedPageVisibility,
-  usePageFocused,
-} from '@repo/kit/use-shown-page';
+import { RetainedPageVisibility, useDrawnPage } from '@repo/kit/use-shown-page';
 import { useIsPreview } from 'expo-router';
-import { memo, useDeferredValue, useState } from 'react';
+import {
+  createElement,
+  memo,
+  use,
+  useDeferredValue,
+  useMemo,
+  useState,
+} from 'react';
 import type * as React from 'react';
 import { View, type ViewStyle } from 'react-native';
+import { FeedMediaProvider } from '#features/feed';
 import {
   ConnectedReplaceableSlots,
+  FeedSessionRowProvider,
   LinkMarksProvider,
+  useOpenPluginPage,
 } from '#features/plugins';
+import { useServerScopeComponent } from '#features/servers';
+import { useServerScope } from '#lib/product/server-scope';
 import { newSessionId } from '../../../lib/product/navigation/new-session';
-import { sessionsInDrawOrder, retainSession } from './retained-sessions';
+import {
+  sessionsInDrawOrder,
+  retainSession,
+  sessionAddress,
+  type RetainedSessionAddress,
+} from './retained-sessions';
 import {
   SessionDetailView,
   type SessionDetailViewProps,
+  type SessionHeaderPage,
 } from './session-detail-view';
 import { SessionNewScreen } from './session-new-screen';
 import { ConnectedSessionHeader } from './session-page-header';
 import { type SessionPageMenu, useSessionPageMenu } from './session-page-menu';
-import { sessionHeader } from './session-plugin-cards';
 import { useDelegatedAttention } from './use-delegated-attention';
+import { MarkFeedSeen } from './use-mark-seen';
 import {
   type OpenedSession,
   type SessionPage,
@@ -34,6 +49,8 @@ export interface SessionDetailScreenProps {
   projectId?: string;
   // New Session's Composer text, when a Plugin opened it with one.
   draft?: string;
+  // New Session was opened to start a Conversation at once, as the App Shortcut does.
+  conversationRequested?: boolean;
 }
 
 // One Session, or New Session for the id no Session has: the first prompt's hand-off only changes the id, so the route keeps its screen. A new id starts every piece of state over.
@@ -41,21 +58,38 @@ export function SessionDetailScreen({
   id,
   projectId,
   draft,
+  conversationRequested,
 }: SessionDetailScreenProps): React.ReactNode {
+  const { id: serverId } = useServerScope();
+
   if (id === newSessionId)
-    return <SessionNewScreen projectId={projectId} draft={draft} />;
+    return (
+      <SessionNewScreen
+        key={`${serverId}:${projectId ?? ''}`}
+        projectId={projectId}
+        draft={draft}
+        conversationRequested={conversationRequested}
+      />
+    );
 
   return (
     <SizeClass
       wide={<RetainedSessions sessionId={id} />}
-      compact={<ConnectedSession key={id} sessionId={id} />}
+      compact={
+        <ConnectedSession
+          key={sessionAddress(serverId, id).key}
+          sessionId={id}
+        />
+      }
     />
   );
 }
 
-function useRecentSessions(sessionId: string): string[] {
-  const [recent, setRecent] = useState([sessionId]);
-  const next = retainSession(recent, sessionId);
+function useRecentSessions(
+  address: RetainedSessionAddress,
+): RetainedSessionAddress[] {
+  const [recent, setRecent] = useState([address]);
+  const next = retainSession(recent, address);
 
   if (next !== recent) setRecent(next);
 
@@ -72,18 +106,39 @@ function RetainedSessions({
 }: {
   sessionId: string;
 }): React.JSX.Element {
-  const shown = useDeferredValue(sessionId);
+  const { id: serverId } = useServerScope();
+
+  const address = useMemo(
+    () => sessionAddress(serverId, sessionId),
+    [serverId, sessionId],
+  );
+
+  const shown = useDeferredValue(address);
   const recent = useRecentSessions(shown);
 
+  const drawn = useDrawnPage();
+
   return (
-    <View style={{ flex: 1 }}>
-      {sessionsInDrawOrder(recent).map((id) => (
-        <RetainedSession key={id} sessionId={id} visible={id === shown} />
+    <View {...shownOrHidden(drawn, coveredStyle)}>
+      {sessionsInDrawOrder(recent).map((address) => (
+        <RetainedSession
+          key={address.key}
+          address={address}
+          visible={address.key === shown.key}
+        />
       ))}
     </View>
   );
 }
 
+/*
+ * A wide window keeps the page Back returns to laid out under the shown one, which is see-through. The page hides
+ * itself whenever it is not the drawn page, by the same focus that decides which page holds the Frame's header, so
+ * its Feed never shows through the Session in front. It keeps its place, so Back finds its Feed where it was left.
+ */
+const coveredStyle = { flex: 1, opacity: 0 } as const;
+
+// A kept Session page lies over the shown one, unseen, so mounting it never moves the shown page.
 const retainedStyle = {
   position: 'absolute',
   width: '100%',
@@ -91,52 +146,65 @@ const retainedStyle = {
   opacity: 0,
 } as const;
 
-const sessionStyle = (visible: boolean): ViewStyle =>
-  visible ? { flex: 1 } : retainedStyle;
-
-const sessionPointer = (visible: boolean): 'auto' | 'none' =>
-  visible ? 'auto' : 'none';
-
-function retainedProps(visible: boolean): React.ComponentProps<typeof View> {
+// Shown, or kept mounted but unseen, unread and unclickable.
+function shownOrHidden(
+  shown: boolean,
+  hiddenStyle: ViewStyle,
+): React.ComponentProps<typeof View> {
   return {
-    'aria-hidden': !visible,
-    className: visible ? undefined : 'web:invisible',
-    pointerEvents: sessionPointer(visible),
-    style: sessionStyle(visible),
+    'aria-hidden': !shown,
+    className: shown ? undefined : 'web:invisible',
+    pointerEvents: shown ? 'auto' : 'none',
+    style: shown ? { flex: 1 } : hiddenStyle,
   };
 }
 
 // Memoised, so a page redraws from its own state and not with the navigator above it.
 const RetainedSession = memo(function RetainedSession({
-  sessionId,
+  address,
   visible,
 }: {
-  sessionId: string;
+  address: RetainedSessionAddress;
   visible: boolean;
 }): React.JSX.Element {
+  const ServerScope = useServerScopeComponent();
+  const page = <ConnectedSession sessionId={address.sessionId} />;
+
   return (
-    <RetainedPageVisibility value={visible}>
-      <View {...retainedProps(visible)}>
-        <ConnectedSession sessionId={sessionId} />
+    // A page its stack has covered stays quiet whichever of its Sessions is shown.
+    <RetainedPageVisibility value={use(RetainedPageVisibility) && visible}>
+      <View {...shownOrHidden(visible, retainedStyle)}>
+        {ServerScope
+          ? createElement(ServerScope, { serverId: address.serverId }, page)
+          : page}
       </View>
     </RetainedPageVisibility>
   );
 });
 
-// A Feed row a Plugin replaces runs its Operations for this Session and its Project. The cards' pages are drawn beside the page, so a preview draws the same cards.
+// A Feed row a Plugin replaces runs its Operations for this Session and its Project; the Sessions its Agent started draw as the Sessions list's own rows. The cards' pages are drawn beside the page, so a preview draws the same cards.
 function ConnectedSession({
   sessionId,
 }: Pick<SessionPage, 'sessionId'>): React.JSX.Element {
   const preview = useIsPreview();
   const opened = useSessionPage({ sessionId, preview });
   const body = { sessionId, preview, opened };
+  const openPage = useOpenPluginPage();
 
   return (
     <ConnectedReplaceableSlots session={opened.session}>
       <LinkMarksProvider projectId={opened.session.projectId}>
-        <SessionPageBody {...body} />
+        <FeedMediaProvider sessionId={sessionId}>
+          <FeedSessionRowProvider onOpenPluginPage={openPage}>
+            <MarkFeedSeen
+              sessionId={sessionId}
+              revision={opened.seenRevision}
+            />
+            <SessionPageBody {...body} />
+          </FeedSessionRowProvider>
+        </FeedMediaProvider>
       </LinkMarksProvider>
-      {opened.cards.held}
+      {opened.cards.follows}
     </ConnectedReplaceableSlots>
   );
 }
@@ -149,7 +217,12 @@ function SessionPageBody({
 }: SessionPage & { opened: OpenedSession }): React.JSX.Element {
   const menu = useSessionPageMenu(sessionId, opened.props);
 
-  if (preview) return <SessionDetailView {...previewed(menu.props)} />;
+  if (preview)
+    return (
+      <View className="min-h-0 flex-1 overflow-hidden bg-content">
+        <SessionDetailView {...previewed(menu.props)} />
+      </View>
+    );
 
   return headed(sessionId, opened.cards, menu);
 }
@@ -160,8 +233,8 @@ function headed(
   cards: OpenedSession['cards'],
   { props, dialogs }: SessionPageMenu,
 ): React.JSX.Element {
-  const drawHeader = (page: SessionDetailViewProps): React.JSX.Element => (
-    <ConnectedSessionHeader {...sessionHeader(sessionId, cards, page)} />
+  const drawHeader = (page: SessionHeaderPage): React.JSX.Element => (
+    <ConnectedSessionHeader page={page} sessionId={sessionId} cards={cards} />
   );
 
   return (
@@ -189,23 +262,13 @@ function DelegatedSessionView({
   ...props
 }: Extract<SessionDetailViewProps, { state: 'open' }> & {
   sessionId: string;
-  drawHeader: (page: SessionDetailViewProps) => React.JSX.Element;
+  drawHeader: (page: SessionHeaderPage) => React.JSX.Element;
 }): React.JSX.Element {
   const delegated = useDelegatedAttention(sessionId);
-  const shown = usePageFocused();
 
-  const feed = delegated.items.length
-    ? { ...props.feed, items: [...props.feed.items, ...delegated.items] }
+  const feed = delegated.length
+    ? { ...props.feed, items: [...props.feed.items, ...delegated] }
     : props.feed;
 
-  return (
-    <SessionDetailView
-      {...props}
-      feed={feed}
-      elicitation={
-        props.elicitation ?? (shown ? delegated.elicitation : undefined)
-      }
-      drawHeader={drawHeader}
-    />
-  );
+  return <SessionDetailView {...props} feed={feed} drawHeader={drawHeader} />;
 }

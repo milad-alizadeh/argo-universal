@@ -1,26 +1,17 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app } from 'electron';
 import { externalScheme, LinkInbox, screenLinkIn } from './external-links';
-import { isTrustedWindow } from './trusted-window';
+import { pageEvents, sendToWindow } from './handle-page-inbox';
+import { listenWhenPageAsks } from './page-inbox';
+
+export interface ExternalLinksHost {
+  // Makes this app the one the system opens `argo://` links in.
+  ownsScheme: boolean;
+  showWindow: () => void;
+}
 
 export interface ExternalLinks {
   receive: (link: string) => void;
   receiveLaunch: (argv: string[]) => void;
-}
-
-function sendToWindow(link: string): void {
-  BrowserWindow.getAllWindows()[0]?.webContents.send('links:open', link);
-}
-
-// The page asks for links once it listens, and a reload stops it until it asks again.
-function listenWhenPageAsks(inbox: LinkInbox, windowOrigin: string): void {
-  ipcMain.on('links:ready', (event): void => {
-    if (isTrustedWindow(event, windowOrigin)) inbox.listen();
-  });
-  app.on('browser-window-created', (_event, window): void => {
-    window.webContents.on('did-start-loading', (): void =>
-      inbox.stopListening(),
-    );
-  });
 }
 
 // macOS hands a link over as an event, and does so before `ready` on a cold start.
@@ -46,18 +37,21 @@ const launchLinks =
  */
 export function handleExternalLinks(
   windowOrigin: string,
-  showWindow: () => void,
+  { ownsScheme, showWindow }: ExternalLinksHost,
 ): ExternalLinks {
-  const inbox = new LinkInbox(sendToWindow);
+  const inbox = new LinkInbox((link): void => sendToWindow('links:open', link));
 
   const receive = (link: string): void => {
     if (inbox.receive(link)) showWindow();
   };
 
   // Packaged builds own the scheme; a development run would register the bare Electron binary.
-  if (app.isPackaged) app.setAsDefaultProtocolClient(externalScheme);
+  if (ownsScheme) app.setAsDefaultProtocolClient(externalScheme);
 
-  listenWhenPageAsks(inbox, windowOrigin);
+  listenWhenPageAsks(pageEvents, inbox, {
+    ready: 'links:ready',
+    windowOrigin,
+  });
 
   handleOpenUrl(receive);
 

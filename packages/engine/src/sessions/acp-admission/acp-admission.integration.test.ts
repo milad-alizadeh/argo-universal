@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import { appFixtureAgentIds } from '@repo/mocks/agent/app-fixtures';
 import { describe, expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
@@ -117,7 +117,7 @@ describe.each(appFixtureAgentIds)('%s ACP lifecycle', (agentId) => {
       }),
     ).rejects.toThrow('cannot accept');
     completion.resolve();
-    expect(requests).toHaveLength(1);
+    await expect.poll(() => requests).toHaveLength(1);
   });
 });
 

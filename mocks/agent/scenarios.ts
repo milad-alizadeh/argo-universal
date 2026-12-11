@@ -1,13 +1,20 @@
-import type { SessionUpdate } from '@agentclientprotocol/sdk';
+import type { SessionUpdate } from '@agentclientprotocol/sdk/unstable';
 import {
   acpConfiguration,
   heldModeSteps,
   smallModelUpdate,
 } from './acp-configuration.ts';
 import { cancellableScenarios } from './cancellable-scenarios.ts';
-import { changedFilesSteps } from './changed-files-scenario.ts';
+import {
+  changedFilesSteps,
+  plannedEditSteps,
+  successiveGreetingSteps,
+} from './changed-files-scenario.ts';
 import { contextUsageScenarios } from './context-usage.ts';
-import { delegationSteps } from './delegation-scenario.ts';
+import {
+  delegationSteps,
+  pairedDelegationSteps,
+} from './delegation-scenario.ts';
 import { feedHistoryScenario } from './feed-history-scenario.ts';
 import {
   feedWorkSteps,
@@ -19,6 +26,7 @@ import { permissionScenarios } from './permission-command-scenario.ts';
 import { planModeScenarios } from './plan-mode-scenario.ts';
 import { agentExit, exitScenarios } from './process-exit-scenarios.ts';
 import { queueScenarios } from './queue-scenarios.ts';
+import { scheduleGrantSteps } from './schedule-grant-scenario.ts';
 import type { ScriptedScenario, ScriptedStep } from './scripted-scenario.ts';
 import { shellScenarios } from './shell-scenarios.ts';
 import { signInScenarios } from './sign-in-scenarios.ts';
@@ -77,16 +85,21 @@ const scenario = (steps: ScriptedStep[]): ScriptedScenario => ({
 export const scenarios = {
   reply: scenario([reply]),
   'session-delegation': scenario(delegationSteps),
+  'paired-session-delegation': scenario(pairedDelegationSteps),
+  'schedule-grant': scenario(scheduleGrantSteps),
   ...cancellableScenarios(scenario, reply),
   ...notificationScenarios,
   ...shellScenarios,
   ...subagentScenarios,
   'subagent-reports': subagentReports,
   'changed-files': scenario(changedFilesSteps),
+  'planned-edit': scenario(plannedEditSteps),
+  'successive-greeting-edits': scenario(successiveGreetingSteps),
   'feed-history': feedHistoryScenario,
   'feed-work': scenario(feedWorkReplySteps),
   'completed-tool-held-turn': scenario([...feedWorkSteps, { type: 'hold' }]),
   'feed-interrupted': scenario([...unfinishedFeedWorkSteps, { type: 'hold' }]),
+  'reply-after-release': scenario([{ type: 'wait-for-release' }, reply]),
   'terminal-login': { ...scenario([reply]), ...terminalLogin },
   image: scenario([message(imageReply)]),
   file: scenario([message(fileReply)]),

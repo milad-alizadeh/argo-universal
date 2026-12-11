@@ -1,5 +1,4 @@
 import { usePathname } from 'expo-router';
-import type * as React from 'react';
 import { useState } from 'react';
 import type { SectionList, SectionLists } from '#features/frame';
 import {
@@ -8,16 +7,12 @@ import {
 } from '#features/sessions';
 import {
   type FirstPage,
-  newSessionHref,
+  type Navigate,
   useNavigate,
 } from '#lib/product/navigation/navigation';
 import { newSessionId } from '../lib/product/navigation/new-session';
-import {
-  ScheduledListScreen,
-  useScheduleContext,
-} from './scheduled/scheduled-list-screen';
-import { LiveSessionList } from './sessions/live-session-list';
-import { SessionsRootScreen } from './sessions/sessions-root-screen';
+import { ScheduledListScreen } from './scheduled/scheduled-list-screen';
+import { SessionsSectionList } from './sessions/sessions-section-list';
 import {
   SettingsListScreen,
   type SettingsListScreenProps,
@@ -34,29 +29,17 @@ function shownSessionId(path: string): string | undefined {
 function sessionsList(
   sessions: SessionsViewState,
   path: string,
-  onNewSession: () => void,
+  navigate: Navigate,
 ): SectionList {
   const list = (
-    <SessionsRootScreen {...sessions} onNewSession={onNewSession}>
-      {sessionsListBody(sessions, path)}
-    </SessionsRootScreen>
+    <SessionsSectionList
+      {...{ sessions, navigate }}
+      selectedSessionId={shownSessionId(path)}
+    />
   );
 
   return { list, emptyPage: noSessionShown };
 }
-
-// The list takes only what it draws from, and is memoised on it: the Frame's other redraws pass it by.
-const sessionsListBody = (
-  { query, onQueryChange, view }: SessionsViewState,
-  path: string,
-): React.JSX.Element => (
-  <LiveSessionList
-    query={query}
-    onQueryChange={onQueryChange}
-    view={view}
-    selectedSessionId={shownSessionId(path)}
-  />
-);
 
 const noSessionShown = {
   title: 'Select a Session',
@@ -77,20 +60,26 @@ function settingsList(search: SettingsListScreenProps): SectionList {
  * Each section's list under its Screen, which declares the header, with the Sessions view and the Settings search held
  * once for the Frame: the sidebar's list and a narrow root's list are the same element, so a width change keeps them.
  */
-export function useSectionLists(): SectionLists {
-  const path = usePathname();
+export function useSectionLists(backdropPath?: string): SectionLists {
+  const currentPath = usePathname();
+  const path = backdropPath ?? currentPath;
   const navigate = useNavigate();
-  const scheduleContext = useScheduleContext(shownSessionId(path));
+  const sessionId = shownSessionId(path);
+  const [scheduleSessionId, setScheduleSessionId] = useState(sessionId);
   const sessions = useSessionsViewState();
   const [query, onQueryChange] = useState('');
 
+  // Scheduled keeps the Session the person opened on this Server, even after navigating away.
+  if (sessionId && sessionId !== scheduleSessionId)
+    setScheduleSessionId(sessionId);
+
   return {
-    sessions: sessionsList(sessions, path, () => navigate(newSessionHref())),
+    sessions: sessionsList(sessions, path, navigate),
     scheduled: {
       list: (
         <ScheduledListScreen
           selectedId={shownScheduleId(path)}
-          context={scheduleContext}
+          sessionId={scheduleSessionId}
         />
       ),
       emptyPage: {

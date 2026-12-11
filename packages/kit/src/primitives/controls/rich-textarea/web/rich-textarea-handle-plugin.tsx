@@ -69,6 +69,7 @@ export function HandlePlugin({
   const [editor] = useLexicalComposerContext();
 
   const build = (): RichTextareaHandle => ({
+    focus: (): void => editor.focus(),
     insertWord: (word) => $focusedInsert(editor, word),
   });
 

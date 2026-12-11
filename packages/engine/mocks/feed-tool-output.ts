@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { SessionUpdate } from '@agentclientprotocol/sdk';
+import type { SessionUpdate } from '@agentclientprotocol/sdk/unstable';
 import type { SessionUpdate as FeedRow } from '@repo/contracts';
 import type { ToolCallUpdate } from '@repo/contracts';
 import { feedScenario } from '@repo/mocks/agent/feed-scenarios';
@@ -8,7 +8,7 @@ import { assert, expect, vi } from 'vitest';
 import { emptySessionInput, startAcpEngine } from './acp-engine';
 import { waitForAcpSessionIdle } from './acp-feed';
 
-export const previewBytes = 64 * 1024;
+export const previewBytes = 16 * 1024;
 
 const largeText = (label: string): string =>
   `${label}-head ${'x'.repeat(200_000)} ${label}-tail`;
@@ -54,6 +54,18 @@ export const readToolRow = async (
   });
 
   return requireToolRow(page.rows);
+};
+
+export const readToolRowAgain = async (
+  host: Awaited<ReturnType<typeof startAcpEngine>>,
+  row: ToolCallUpdate,
+): Promise<ToolCallUpdate> => {
+  const tail = await host.caller.feed.page({
+    sessionId: row.sessionId,
+    direction: 'tail',
+  });
+
+  return requireToolRow(tail.rows);
 };
 
 const requireToolRow = (rows: readonly FeedRow[]): ToolCallUpdate => {

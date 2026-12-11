@@ -40,11 +40,14 @@
     "#contract-columns": "./src/columns.ts"
   },
   "exports": {
+    "./session-route": "./src/sessions/session-route.ts",
     ".": "./src/index.ts",
     "./app-web-socket": "./src/app-web-socket.ts",
     "./product-identity": "./src/product-identity.ts",
+    "./apple-handoff": "./src/apple-handoff.ts",
     "./operations": "./src/operations/index.ts",
     "./navigation": "./src/navigation/index.ts",
+    "./operations/paired-servers": "./src/operations/paired-servers.ts",
     "./operations/control": "./src/operations/control.ts",
     "./operations/registry": "./src/operations/registry.ts",
     "./operations/diagram": "./src/operations/diagram.ts",
@@ -104,6 +107,7 @@
     "./kit-tokens": "./src/kit-tokens.ts",
     "./chart-fence": "./src/chart/chart-fence.ts",
     "./kit-diagram": "./src/diagram/index.ts",
+    "./kit-chart": "./src/chart/chart-swatches.ts",
     "./kit-moves": "./src/kit-moves.ts",
     "./kit-presses": "./src/kit-presses.ts",
     "./plugins/wire-node-key": "./src/plugins/wire-node-key.ts",

@@ -107,7 +107,31 @@ export const datePickerDefaults = { mode: 'date' } as const;
 
 export const menuDefaults = { align: 'end' } as const;
 
-export const chartDefaults = { grid: false } as const;
+export const chartDefaults = { grid: false, palette: 'categories' } as const;
+
+// Hues with no meaning, for telling marks apart once the tones that name a meaning are spent (ADR-0026).
+export const hueTones = [
+  'teal',
+  'pink',
+  'cyan',
+  'indigo',
+  'lime',
+  'slate',
+] as const;
+
+// What a Chart series is; Argo picks its colour and line from the role (ADR-0028).
+export const chartRoles = [
+  'subject',
+  'compare',
+  'baseline',
+  'target',
+  'good',
+  'risk',
+  'bad',
+] as const;
+
+// How a Chart colours the series that have no role or tone: unordered categories, an ordered scale, or bad to good.
+export const chartPalettes = ['categories', 'ordered', 'diverging'] as const;
 
 // How wide a Screen's content runs on a window: the centred reading column, the whole region, or the region with no side margins.
 export const screenWidths = ['content', 'full', 'bleed'] as const;

@@ -7,6 +7,7 @@ import { FieldSlider } from '#primitives/fields/field-slider';
 import { FieldSecret, FieldText } from '#primitives/fields/field-text';
 import { FieldToggle } from '#primitives/fields/field-toggle';
 import { FieldValue } from '#primitives/fields/field-value';
+import { FieldGroupSegmented } from './field-group-segmented';
 
 // The rows a FieldGroup offers as FieldGroup.<Name>; each platform's FieldGroup adds its own Section. A grouped List of them draws natively.
 export const fieldGroupRowComponents = nativeRows({
@@ -19,4 +20,5 @@ export const fieldGroupRowComponents = nativeRows({
   TextField: FieldText,
   SecretField: FieldSecret,
   Row: FieldComposedRow,
+  Segmented: FieldGroupSegmented,
 });

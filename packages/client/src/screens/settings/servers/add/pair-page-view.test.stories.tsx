@@ -68,3 +68,17 @@ export const TypedCodeOffersANewCode: Story = {
     await expect(args.onAction).toHaveBeenCalledOnce();
   },
 };
+
+export const DesktopConnectionFailureOffersRetry: Story = {
+  args: {
+    kind: 'connection-failed',
+    way: 'type',
+    message: 'No answer at studio.tailnet.ts.net:7337',
+  },
+  beforeEach: (): Promise<void> => settleLayout('wide'),
+  play: async ({ canvas, args, userEvent }) => {
+    await expect(canvas.getByText(/No answer at studio/)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+    await expect(args.onAction).toHaveBeenCalledOnce();
+  },
+};

@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  attachmentLimitBytes,
+  attachmentMime,
   type BlobUploadInput,
   type BlobUploadOutput,
-  maxBlobUploadBytes,
 } from '@repo/contracts';
 import type { Database } from '@repo/db';
 import { blob, blobRef, run } from '@repo/db/schema';
@@ -17,7 +18,10 @@ import {
   writeDatabaseJobAndWaitForCommit,
 } from '../storage';
 import { BlobMetadataUpsertJob, storedBlobIds } from './blob-storage';
+import { sniffImageMime } from './image-mime';
 import { noQueuedBlobReference } from './queued-blob-reference';
+
+export { imageSniffBytes, sniffImageMime } from './image-mime';
 
 export const unusedBlobAge = 86_400_000;
 
@@ -30,39 +34,8 @@ const unlessMissing =
     throw error;
   };
 
-const hasBytesAt = (bytes: Buffer, offset: number, expected: Buffer): boolean =>
-  bytes.subarray(offset, offset + expected.length).equals(expected);
-
-const webpFormatOffset = 8;
-
-const imageSignatures: [mime: string, matches: (bytes: Buffer) => boolean][] = [
-  [
-    'image/png',
-    (bytes): boolean => hasBytesAt(bytes, 0, Buffer.from('89504e47', 'hex')),
-  ],
-  [
-    'image/jpeg',
-    (bytes): boolean => hasBytesAt(bytes, 0, Buffer.from('ffd8ff', 'hex')),
-  ],
-  [
-    'image/gif',
-    (bytes): boolean => hasBytesAt(bytes, 0, Buffer.from('GIF8', 'latin1')),
-  ],
-  [
-    'image/webp',
-    (bytes): boolean =>
-      hasBytesAt(bytes, 0, Buffer.from('RIFF', 'latin1')) &&
-      hasBytesAt(bytes, webpFormatOffset, Buffer.from('WEBP', 'latin1')),
-  ],
-];
-
-const mimeOf = (bytes: Buffer, declared: string): string => {
-  const detected = imageSignatures.find(([, matches]): boolean =>
-    matches(bytes),
-  );
-
-  return detected ? detected[0] : declaredMime(declared);
-};
+const mimeOf = (bytes: Buffer, declared: string): string =>
+  sniffImageMime(bytes) ?? declaredMime(declared);
 
 const declaredMime = (declared: string): string =>
   declared || 'application/octet-stream';
@@ -76,37 +49,46 @@ export async function uploadBlob(
   resources: BlobUploadDeps,
   file: z.output<typeof BlobUploadInput>,
 ): Promise<BlobUploadOutput> {
-  checkUploadSize(file.size);
+  const declared = attachmentMime(
+    file.type,
+    file instanceof File ? file.name : '',
+  );
+
+  checkUploadSize(file.size, declared);
   const bytes = Buffer.from(await file.arrayBuffer());
+  const mime = mimeOf(bytes, declared);
+  checkUploadSize(file.size, mime);
   const blobId = blobIdentity(bytes);
   await writeBlobFile(resources.blobsFolder, blobId, bytes);
-  const mime = mimeOf(bytes, file.type);
   const metadata = { id: blobId, mime, bytes: bytes.length };
-  await saveMetadata(resources.databaseWriter, metadata);
 
-  return { blobId, mime, bytes: bytes.length };
+  return saveMetadata(resources.databaseWriter, metadata);
 }
 
 const blobIdentity = (bytes: Buffer): string =>
   createHash('sha256').update(bytes).digest('hex');
 
-const checkUploadSize = (size: number): void => {
-  if (size > maxBlobUploadBytes)
+const checkUploadSize = (size: number, mimeType: string): void => {
+  const limit = attachmentLimitBytes(mimeType);
+
+  if (size > limit)
     throw new TRPCError({
       code: 'PAYLOAD_TOO_LARGE',
-      message: `An upload is at most ${maxBlobUploadBytes} bytes`,
+      message: `An upload is at most ${limit} bytes`,
     });
 };
 
-const saveMetadata = async (
+export const saveMetadata = async (
   writer: WriterActorRef,
   blobMetadata: { id: string; mime: string; bytes: number },
-): Promise<void> => {
-  await writeDatabaseJobAndWaitForCommit(
-    writer,
-    new BlobMetadataUpsertJob({ blob: blobMetadata }),
-    true,
-  );
+): Promise<BlobUploadOutput> => {
+  const job = new BlobMetadataUpsertJob({ blob: blobMetadata });
+
+  await writeDatabaseJobAndWaitForCommit(writer, job, true);
+
+  if (!job.stored) throw new Error('The committed Blob metadata is missing');
+
+  return job.stored;
 };
 
 export async function removeUnusedBlobs(options: {

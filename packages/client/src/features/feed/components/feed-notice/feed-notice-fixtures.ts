@@ -55,6 +55,15 @@ export const warningNotice = {
 
 export const errorNotice = { row: noticeOf('error') } satisfies FeedNoticeProps;
 
+export const piProviderRetriesFailed = {
+  row: {
+    ...errorNotice.row,
+    title: 'Provider retries failed',
+    description:
+      '429 This request would exceed your account’s rate limit. Please try again later.',
+  },
+} satisfies FeedNoticeProps;
+
 export const unrecognisedNotice = {
   row: noticeOf('unrecognised'),
 } satisfies FeedNoticeProps;
@@ -74,3 +83,29 @@ export const compactionFailedNotice = {
 export const compactionStoppedNotice = {
   row: compactionOf('cancelled'),
 } satisfies FeedNoticeProps;
+
+function skippedSchedule(
+  reason: 'offline' | 'waiting',
+  at: number,
+): FeedNoticeProps {
+  return {
+    row: {
+      ...infoNotice.row,
+      title: 'Skipped Schedule occurrence',
+      turnId: null,
+      _meta: {
+        argo: { skippedSchedule: { at, reason, timeZone: 'Europe/London' } },
+      },
+    },
+  };
+}
+
+export const SkippedWhileOffline = skippedSchedule(
+  'offline',
+  Date.UTC(2026, 10, 23, 9),
+);
+
+export const SkippedWhileWaiting = skippedSchedule(
+  'waiting',
+  Date.UTC(2026, 10, 25, 9),
+);

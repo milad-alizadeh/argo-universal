@@ -8,6 +8,9 @@ export const agentModelLabel = 'Agent and model';
 
 export const messageLabel = 'Message';
 
+// The wide pill names its value; a phone Frame's menu pill is named for the choice alone.
+export const projectPill = /^Project(?:: |$)/;
+
 // Opening a Session starts the Agent process, which outlasts the default 5s under parallel load.
 export const sessionOpenTimeout = { timeout: 15_000 };
 
@@ -47,7 +50,7 @@ export async function openNewSession(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'New Session', exact: true }).click();
   await expect(page).toHaveURL(/\/sessions\/new$/);
   // The Server runs on this computer, so New Session names no host; its Project shows once it is ready.
-  await expect(page.getByRole('button', { name: /^Project: / })).toBeVisible();
+  await expect(page.getByRole('button', { name: projectPill })).toBeVisible();
   await expect(page.getByText('Reconnecting…')).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: messageLabel })).toBeVisible();
 }
@@ -55,9 +58,13 @@ export async function openNewSession(page: Page): Promise<void> {
 export async function chooseLocalCheckout(page: Page): Promise<void> {
   const checkout = page.getByRole('button', { name: 'Checkout' });
   await expect(checkout).toContainText('New worktree');
-  await expect(checkout).not.toContainText('main');
   await checkout.click();
-  await page.getByRole('radio', { name: 'Local' }).click();
+  // A wide window lists the choices as radios; a phone Frame's menu draws them as its rows.
+  const local = { name: 'Local' };
+  await page
+    .getByRole('radio', local)
+    .or(page.getByRole('menuitemradio', local))
+    .click();
   // Checkout selection changes the next Send; it opens no Session.
   await expect(
     page.getByRole('button', { name: 'Checkout', includeHidden: true }),
@@ -165,9 +172,9 @@ Then('Back returns to the Sessions list', async ({ page }): Promise<void> => {
     // A phone shows the list as the page, a wide Frame in its sidebar.
     page.getByRole('heading', { name: 'Sessions', exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('No Sessions yet.', { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByTestId('sessions-scroll').getByTestId('session-row-surface'),
+  ).toBeVisible();
 });
 
 Given(

@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { WorkbenchAgents, WorkbenchMoreAgents } from '#features/sessions';
-import type { SubagentListProps } from '#features/sessions';
+import {
+  sessionAgentsRunning,
+  type SubagentListProps,
+} from '#features/sessions';
 import { SessionAgentsTab } from '../session-agents-tab';
 import type { SessionInspectorContent } from '../session-inspector-content';
 import { agentsFacts } from './agents-facts';
@@ -8,15 +11,19 @@ import type { SectionTabHandle, SessionSection } from './session-section';
 
 const noAgents: SubagentListProps = { subagents: [] };
 
-// A row opens that Agent's Feed in the tab.
+// A Subagent row opens its Feed in the tab; a workflow row opens the list, where its agents nest.
 const agentsSummary = (
-  { subagents = noAgents }: SessionInspectorContent,
+  { subagents = noAgents, openSubagentFeed }: SessionInspectorContent,
   tab: SectionTabHandle,
 ): ReactNode => (
   <WorkbenchAgents
     {...subagents}
     onOpen={(agent) => {
       subagents.onSelect?.(agent);
+      tab.open();
+    }}
+    onOpenWorkflow={() => {
+      openSubagentFeed?.onBack();
       tab.open();
     }}
   />
@@ -29,6 +36,7 @@ const agentsFooter = (
 ): ReactNode => (
   <WorkbenchMoreAgents
     subagents={subagents.subagents}
+    workflows={subagents.workflows}
     onOpen={() => {
       openSubagentFeed?.onBack();
       tab.open();
@@ -43,10 +51,8 @@ export const agentsSection: SessionSection = {
     footer: agentsFooter(content, tab),
   }),
   tab: ({ subagents = noAgents, renderSubagentFeed, openSubagentFeed }) => ({
-    count: subagents.subagents.length,
-    countTone: subagents.subagents.some((one) => one.state !== 'idle')
-      ? 'success'
-      : 'muted',
+    count: agentsFacts.count({ subagents }),
+    countTone: sessionAgentsRunning(subagents) ? 'success' : 'muted',
     body: (
       <SessionAgentsTab
         {...subagents}

@@ -41,6 +41,10 @@ export const session = snakeCase.table(
     keepCheckout: integer({ mode: 'boolean' }).notNull().default(false),
     seenRevision: integer().notNull().default(0),
     activityAt: integer().notNull().default(0),
+    // The Checkout's totals as last read; all three are null until a read stores them.
+    changesFiles: integer(),
+    changesAdditions: integer(),
+    changesDeletions: integer(),
     failure: text(),
     vendorSessionId: text(),
     parentSessionId: text().references((): AnySQLiteColumn => session.id, {
@@ -50,8 +54,14 @@ export const session = snakeCase.table(
     startedBySessionId: text().references((): AnySQLiteColumn => session.id, {
       onDelete: 'set null',
     }),
+    // A paired Server reports provenance without creating a local Session relationship.
+    remoteStarterSessionId: text(),
+    // Who started the Session and from which Device, so every opening tells its Agent where it is; null on Sessions made before it was kept.
+    startedFrom: text({ mode: 'json' }),
     checkoutPath: text().notNull(),
     checkoutBranch: text(),
+    // The branch the Checkout started from, so Changes compare against it however the main Checkout moves; null on a detached HEAD and on Sessions made before it was kept.
+    checkoutBaseBranch: text(),
     checkoutType: text({ enum: ['worktree', 'main', 'starter'] }),
     vendorRef: text({ mode: 'json' }),
     // The config values the Session last ran with, as JSON, so a resume keeps its model and mode.
@@ -105,10 +115,17 @@ export const sessionSchedule = snakeCase.table(
       .references(() => session.id, { onDelete: 'cascade' }),
     prompt: text().notNull(),
     intervalSeconds: integer(),
+    // A calendar repeat in a time zone, as JSON; null for a one-time or interval Schedule.
+    calendar: text(),
+    // Where an interval or calendar repeat counts from; null counts from nextAt.
+    anchorAt: integer(),
     endsAt: integer(),
     nextAt: integer().notNull(),
     lastQueuedAt: integer(),
+    lastSkippedAt: integer(),
     paused: integer({ mode: 'boolean' }).notNull().default(false),
+    // A task Schedule's creation settings, as JSON; it is listed in Scheduled. Null for one made inside a Session.
+    task: text(),
   },
   (row) => [index('session_schedule_due').on(row.paused, row.nextAt)],
 );
@@ -140,28 +157,3 @@ export const closedFollowThrough = snakeCase.table('closed_follow_through', {
     .primaryKey()
     .references(() => turn.id, { onDelete: 'cascade' }),
 });
-
-// A proposed native command waits for an explicit action in its destination Session.
-export const delegatedSkill = snakeCase.table(
-  'delegated_skill',
-  {
-    id: text().primaryKey(),
-    starterId: text()
-      .notNull()
-      .references(() => session.id, { onDelete: 'cascade' }),
-    originTurnId: text()
-      .notNull()
-      .references(() => turn.id, { onDelete: 'cascade' }),
-    destinationId: text()
-      .notNull()
-      .references(() => session.id, { onDelete: 'cascade' }),
-    name: text().notNull(),
-    arguments: text().notNull(),
-    commandDigest: text().notNull(),
-    dispatched: integer({ mode: 'boolean' }).notNull().default(false),
-    skipped: integer({ mode: 'boolean' }).notNull().default(false),
-  },
-  (table) => [
-    index('delegated_skill_destination_index').on(table.destinationId),
-  ],
-);

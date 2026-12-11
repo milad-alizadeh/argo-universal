@@ -13,11 +13,12 @@ export interface NotificationClient {
   >;
 }
 
-type Deliver = (notification: NotificationEvent) => boolean;
+type Deliver = (notification: NotificationEvent) => boolean | Promise<boolean>;
 
 const displayedNotificationLimit = 2048;
 
 export class NotificationConsumer {
+  private readonly scheduling = new Set<string>();
   private readonly displayed = new Set<string>();
   private sessionId: string | null = null;
   private heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -74,9 +75,30 @@ export class NotificationConsumer {
 
     if (this.displayed.has(key)) return this.acknowledge(notification.id);
 
-    if (!this.deliver(notification)) return;
+    if (this.scheduling.has(key)) return;
+
+    const delivered = this.deliver(notification);
+
+    if (typeof delivered === 'boolean') {
+      if (delivered) this.shown(key, notification.id);
+
+      return;
+    }
+
+    this.scheduling.add(key);
+    void delivered.then(
+      (shown) => {
+        this.scheduling.delete(key);
+
+        if (shown) this.shown(key, notification.id);
+      },
+      () => this.scheduling.delete(key),
+    );
+  }
+
+  private shown(key: string, id: string): void {
     this.remember(key);
-    this.acknowledge(notification.id);
+    this.acknowledge(id);
   }
 
   private acknowledge(id: string): void {

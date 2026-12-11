@@ -12,7 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   backoffBaseMs,
   crashWindowMs,
+  heartbeatTimeoutMs,
   maxCrashesInWindow,
+  readyTimeoutMs,
+  sleepJumpMarginMs,
   supervisorMachine,
 } from './machine';
 import {
@@ -74,17 +77,20 @@ describe('supervisor', (): void => {
   const writeOtherServerJson = (): void =>
     writeFileSync(serverJsonPath(), JSON.stringify(otherServerAddress));
 
-  const startSupervisor = (): typeof supervisor => {
+  const startSupervisor = (options?: {
+    watch?: boolean;
+    now?: () => number;
+  }): typeof supervisor => {
     startSupervisorActor(
       supervisorMachine.provide({
         actors: { engine: createMockEngine({ exitsWhenAsked: true }) },
       }),
       {
-        now: (): number => Date.now(),
+        now: options?.now ?? ((): number => Date.now()),
         home,
         version: '1.2.3',
         startedAt: supervisorStartedAt,
-        watch: false,
+        watch: options?.watch ?? false,
       },
     );
 
@@ -135,6 +141,69 @@ describe('supervisor', (): void => {
 
     expect(engines).toHaveLength(1);
     expect(supervisor.getSnapshot().value).toBe('running');
+  });
+
+  // A file change stops heartbeats until the replacement Engine is ready. On 2026-12-08 that gap passed 30 seconds and the Supervisor killed the replacement before it listened.
+  it('keeps a watch-mode Engine silent for a whole restart, then stops a longer silence', (): void => {
+    startSupervisor({ watch: true });
+    latestEngine().send({ type: readyEngineEvent, port: 7337 });
+
+    vi.advanceTimersByTime(readyTimeoutMs - 1);
+
+    expect(supervisor.getSnapshot().value).toBe('running');
+    expect(latestEngine().askedToStop).toBe(false);
+    expect(engines).toHaveLength(1);
+
+    latestEngine().send({ type: readyEngineEvent, port: 7337 });
+
+    expect(engines).toHaveLength(1);
+    expect(supervisor.getSnapshot().value).toBe('running');
+
+    vi.advanceTimersByTime(readyTimeoutMs);
+
+    expect(latestEngine().askedToStop).toBe(true);
+    expect(supervisor.getSnapshot().matches('backingOff')).toBe(true);
+    expect(engines).toHaveLength(1);
+  });
+
+  it('stops an Engine that stays silent for one heartbeat when watch is off', (): void => {
+    startSupervisor();
+    latestEngine().send({ type: readyEngineEvent, port: 7337 });
+
+    vi.advanceTimersByTime(heartbeatTimeoutMs);
+
+    expect(latestEngine().askedToStop).toBe(true);
+    expect(supervisor.getSnapshot().matches('backingOff')).toBe(true);
+    expect(engines).toHaveLength(1);
+  });
+
+  it('does not SIGTERM a healthy Engine on a macOS sleep/wake wall-clock jump', (): void => {
+    let wallClock = 1_000_000;
+
+    startSupervisor({ now: (): number => wallClock });
+    latestEngine().send({ type: readyEngineEvent, port: 7337 });
+    // Simulate a 5-minute macOS lid-close sleep: wall clock jumps far past heartbeatTimeoutMs + sleepJumpMarginMs.
+    wallClock += heartbeatTimeoutMs + sleepJumpMarginMs + 300_000;
+    vi.advanceTimersByTime(heartbeatTimeoutMs);
+
+    expect(latestEngine().askedToStop).toBe(false);
+    expect(supervisor.getSnapshot().value).toBe('running');
+    expect(engines).toHaveLength(1);
+  });
+
+  it('still stops an Engine that genuinely hangs after surviving a wake jump', (): void => {
+    let wallClock = 1_000_000;
+
+    startSupervisor({ now: (): number => wallClock });
+    latestEngine().send({ type: readyEngineEvent, port: 7337 });
+    wallClock += heartbeatTimeoutMs + sleepJumpMarginMs + 300_000;
+    vi.advanceTimersByTime(heartbeatTimeoutMs);
+
+    wallClock += heartbeatTimeoutMs;
+    vi.advanceTimersByTime(heartbeatTimeoutMs);
+
+    expect(latestEngine().askedToStop).toBe(true);
+    expect(supervisor.getSnapshot().matches('backingOff')).toBe(true);
   });
 
   it('removes its own server.json when asked to stop', (): void => {

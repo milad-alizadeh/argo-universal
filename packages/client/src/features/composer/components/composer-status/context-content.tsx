@@ -83,6 +83,7 @@ const compactButtonProps = {
   variant: 'secondary',
   label: 'Compact',
   icon: 'compaction',
+  size: 'xs',
 } as const;
 
 type CompactContextProps = Pick<ContextContentProps, 'context' | 'close'>;

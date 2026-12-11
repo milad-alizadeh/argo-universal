@@ -2,11 +2,17 @@ import { Text } from '@repo/kit/primitives/content/text';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState } from 'react';
-import { Pressable, TextInput } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { expect, fn, waitFor, within } from 'storybook/test';
+import { useFeedEndClearance } from './composer-cover';
+import { ConversationFrameContext } from './conversation-frame-context';
+import { FrameBackdrop } from './frame-backdrop';
+import { Screen } from './screen/screen';
 import { SessionLayout } from './session-layout';
 
 const feedText = 'Read 2 files, edited 1 file';
+
+const rimSelector = '[data-conversation-rim]';
 
 const meta = {
   title: 'Tests/Design System/Patterns/SessionLayout',
@@ -174,5 +180,134 @@ export const NoDraftNoZone: Story = {
     drag(feed, 'dragenter');
     await expect(drag(feed, 'dragover').defaultPrevented).toBe(false);
     await expect(canvas.queryByText(dropLabel)).toBeNull();
+  },
+};
+
+export const ConversationRimFillsTheUnframedSession: Story = {
+  args: { conversation: { level: () => 0.5 } },
+  play: async ({ canvas, canvasElement }) => {
+    const pane = canvas.getByTestId('session-layout');
+    const rim = canvasElement.querySelector(rimSelector);
+
+    if (!rim) throw new Error('The Session needs its Conversation rim.');
+
+    await waitFor(async () => {
+      const glow = rim.getBoundingClientRect();
+      const bounds = pane.getBoundingClientRect();
+
+      await expect(glow.left).toBeCloseTo(bounds.left);
+      await expect(glow.top).toBeCloseTo(bounds.top);
+      await expect(glow.right).toBeCloseTo(bounds.right);
+      await expect(glow.bottom).toBeCloseTo(bounds.bottom);
+    });
+    await expect(canvasElement.querySelector('[data-voice-beam]')).toBeNull();
+  },
+};
+
+function FramedConversation(
+  props: React.ComponentProps<typeof SessionLayout>,
+): React.JSX.Element {
+  const [shown, setShown] = useState(true);
+  const [active, setActive] = useState(true);
+
+  return (
+    <View testID="frame" className="relative min-h-0 flex-1 flex-row">
+      <ConversationFrameContext
+        value={{ active, muted: false, level: () => 0.5 }}
+      >
+        <FrameBackdrop>
+          <Pressable accessibilityRole="button" onPress={() => setShown(false)}>
+            <Text>Show another Session</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setActive(false)}
+          >
+            <Text>End call</Text>
+          </Pressable>
+          {shown ? (
+            <SessionLayout {...props} />
+          ) : (
+            <Screen>
+              <Text>Another Session</Text>
+            </Screen>
+          )}
+        </FrameBackdrop>
+      </ConversationFrameContext>
+    </View>
+  );
+}
+
+export const ConversationRimFollowsTheCallAcrossSessions: Story = {
+  args: { conversation: { level: () => 0.5 } },
+  render: (args) => <FramedConversation {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    const frame = canvas.getByTestId('frame');
+    const pane = canvas.getByTestId('session-layout');
+    const findRim = (): HTMLElement | null => frame.querySelector(rimSelector);
+    const rim = findRim();
+
+    if (!rim) throw new Error('The Frame needs its Conversation rim.');
+
+    await expect(pane).not.toContainElement(rim);
+    await expect(rim.getBoundingClientRect().width).toBeCloseTo(
+      frame.getBoundingClientRect().width,
+    );
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Show another Session' }),
+    );
+    await expect(canvas.getByText('Another Session')).toBeVisible();
+    await expect(findRim()).toBe(rim);
+    await userEvent.click(canvas.getByRole('button', { name: 'End call' }));
+    await waitFor(() => expect(findRim()).toBeNull());
+  },
+};
+
+function FeedClearance(): React.JSX.Element {
+  const { endSpace, floatingBottom } = useFeedEndClearance();
+
+  return (
+    <>
+      <Text testID="feed-end-space">{endSpace}</Text>
+      <Text testID="jump-offset">{floatingBottom}</Text>
+    </>
+  );
+}
+
+function SwitchableConversation(): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <SessionLayout
+      header={
+        <Pressable accessibilityRole="button" onPress={() => setOpen(true)}>
+          <Text>Start Conversation</Text>
+        </Pressable>
+      }
+      conversation={open ? { level: () => 0.5 } : undefined}
+      feed={<FeedClearance />}
+      composer={<TextInput accessibilityLabel="Message" />}
+    />
+  );
+}
+
+export const ConversationKeepsTheNormalJumpGap: Story = {
+  render: () => <SwitchableConversation />,
+  play: async ({ canvas, userEvent }) => {
+    const clearance = (): number =>
+      Number(canvas.getByTestId('feed-end-space').textContent);
+
+    const jump = (): number =>
+      Number(canvas.getByTestId('jump-offset').textContent);
+
+    const idleEndSpace = clearance();
+    const idleJump = jump();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Start Conversation' }),
+    );
+    await expect(jump()).toBe(idleJump);
+    await expect(clearance()).toBeLessThanOrEqual(idleEndSpace);
   },
 };

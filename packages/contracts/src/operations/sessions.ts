@@ -17,8 +17,8 @@ import {
   SessionSetConfigOptionInput,
   SessionSetConfigOptionOutput,
 } from '../sessions/set-config-option';
-import { delegatedSkillOperations } from './delegated-skill';
 import type { OperationDefinition } from './index';
+import { ServerTarget } from './paired-servers';
 import { scheduleOperations } from './schedules';
 import { sessionAgentOperations } from './session-agent-operations';
 import { queueOperations } from './session-queue-operations';
@@ -27,7 +27,6 @@ import { shellOperations } from './shells';
 
 export const sessionOperations = {
   ...scheduleOperations,
-  ...delegatedSkillOperations,
   ...queueOperations,
   'session.new': {
     id: 'session.new',
@@ -35,7 +34,7 @@ export const sessionOperations = {
     icon: 'new-session',
     description:
       'Start a Session with an optional first Prompt. A Session may pass the `starter` Checkout to run the new Session in its own working tree, uncommitted changes included. A worktree Checkout can name its branch. If that branch is held by a clean unowned linked worktree, the conflict reports its path and offers a retry with checkout.takenBranch.',
-    params: SessionNewParams,
+    params: SessionNewParams.extend({ server: ServerTarget }),
     result: SessionNewOutput,
     tier: 'act',
     policy: 'allow',
@@ -59,7 +58,7 @@ export const sessionOperations = {
     icon: 'message',
     description:
       'Send a prompt to a Session. An idle Session starts a Turn; a busy one takes it into its running Turn when its Agent supports steering, and otherwise queues it. The result says which: started, steered or queued.',
-    params: SessionPromptInput,
+    params: SessionPromptInput.extend({ server: ServerTarget }),
     result: SessionPromptOutput,
     tier: 'act',
     policy: 'allow',
@@ -92,20 +91,20 @@ export const sessionOperations = {
     label: 'Archive Session',
     icon: 'archive',
     description:
-      'Archive a Session and remove its Checkout after the Undo window when safe. Work that would be lost needs approval.',
-    params: SessionArchiveInput,
+      'Archive a Session. Undo restores it during the Undo window. Cleanup keeps Checkouts with uncommitted work unless the person approves removal in the App.',
+    params: SessionArchiveInput.extend({ server: ServerTarget }),
     result: SessionArchiveOutput,
     tier: 'act',
-    policy: 'archive',
+    policy: 'allow',
     keywords: ['archive', 'remove', 'checkout'],
   },
   'session.unarchive': {
     id: 'session.unarchive',
-    label: 'Undo Session archive',
+    label: 'Unarchive Session',
     icon: 'archive',
     description:
-      'Restore an archived Session during its Undo window, before its Checkout is removed.',
-    params: SessionUnarchiveInput,
+      'Restore an archived Session. During the Undo window this is Undo. After the window, recreate its Checkout from the saved branch so it can be prompted again. Schedules stay paused.',
+    params: SessionUnarchiveInput.extend({ server: ServerTarget }),
     result: SessionUnarchiveOutput,
     tier: 'act',
     policy: 'allow',
@@ -145,7 +144,7 @@ export const sessionOperations = {
     icon: 'rename',
     description:
       'Set the title shown for a Session in the Sessions list and Feed.',
-    params: SessionRenameParams,
+    params: SessionRenameParams.extend({ server: ServerTarget }),
     result: SessionRenameOutput,
     tier: 'act',
     policy: 'allow',

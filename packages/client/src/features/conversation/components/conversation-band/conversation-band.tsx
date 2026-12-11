@@ -1,10 +1,8 @@
 import { useAnimatedStyle } from '@repo/kit/animated-hooks';
-import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
-import { useState } from 'react';
-import { type LayoutChangeEvent, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { type SharedValue } from 'react-native-reanimated';
-import type { VoiceSpectrum } from '../../types/conversation-connection';
+import { type BarPiece, barPiecesOf, barPieceStyleOf } from './band-bar-style';
 import type { BandFrame } from './band-frame';
 import {
   type BarLayout,
@@ -14,16 +12,9 @@ import {
   barWidth,
   stripHeight,
 } from './band-layout';
-import { bandLookOf, type BandLook, type EdgeCall } from './band-state';
-import { useBandFrame } from './use-band-frame';
-
-export interface ConversationBandProps {
-  call: EdgeCall;
-  // How long the call has run, as the timer reads it.
-  elapsed: string;
-  // The call's bands of speech, read each frame. A phone carries no call audio yet, so it has none and the bars rest.
-  spectrum?: () => VoiceSpectrum;
-}
+import type { BandState } from './band-motion';
+import { bandStateOf, type BandCall } from './band-state';
+import { type BandSources, useBandFrame } from './use-band-frame';
 
 interface BarProps {
   index: number;
@@ -32,55 +23,41 @@ interface BarProps {
   frame: SharedValue<BandFrame>;
 }
 
-// A bar's height and colour, set on the UI thread from the shared frame.
-function useBarStyle({
-  index,
-  frame,
-  scale,
-}: Pick<BarProps, 'index' | 'frame' | 'scale'>): ReturnType<
-  typeof useAnimatedStyle
-> {
-  return useAnimatedStyle(() => {
-    const height = frame.get().heights[index] ?? barWidth;
-
-    return {
-      height: height * scale,
-      top: ((stripHeight - height) * scale) / 2,
-      backgroundColor: frame.get().fills[index],
-    };
-  }, [frame, index, scale]);
+// One piece of a bar, set on the UI thread from the shared frame.
+function usePieceStyle(
+  { index, frame, scale }: Pick<BarProps, 'index' | 'frame' | 'scale'>,
+  piece: BarPiece,
+): ReturnType<typeof useAnimatedStyle> {
+  return useAnimatedStyle(
+    () => barPieceStyleOf(piece, { frame: frame.get(), index, scale }),
+    [frame, index, scale, piece],
+  );
 }
 
 function Bar(props: BarProps): React.JSX.Element {
-  const width = barWidth * props.scale;
+  const pieces = barPiecesOf(props.scale);
 
   return (
     <Animated.View
       testID="conversation-band-bar"
-      style={[
-        {
-          position: 'absolute',
-          left: props.left,
-          width,
-          borderRadius: width / 2,
-        },
-        useBarStyle(props),
-      ]}
-    />
+      // Android draws a view's opacity onto each child unless asked to draw the bar as one layer; the caps overlap the middle.
+      needsOffscreenAlphaCompositing
+      style={[pieces.box, { left: props.left }, usePieceStyle(props, 'bar')]}
+    >
+      <Animated.View style={[pieces.cap, usePieceStyle(props, 'topCap')]} />
+      <Animated.View style={[pieces.middle, usePieceStyle(props, 'middle')]} />
+      <Animated.View style={[pieces.cap, usePieceStyle(props, 'bottomCap')]} />
+    </Animated.View>
   );
 }
 
-interface StripProps {
-  state: BandLook['state'];
-  spectrum?: () => VoiceSpectrum;
+interface StripProps extends BandSources {
+  state: BandState;
 }
-
-const measured = (event: LayoutChangeEvent): number =>
-  event.nativeEvent.layout.width;
 
 interface BarsProps extends StripProps {
   width: number;
-  scale?: number;
+  scale: number;
 }
 
 const barsOf = (
@@ -98,80 +75,12 @@ const barsOf = (
     />
   ));
 
-function Bars({
-  width,
-  state,
-  spectrum,
-  scale = 1,
-}: BarsProps): React.JSX.Element {
+function Bars(props: BarsProps): React.JSX.Element {
+  const { width, state, spectrum, scale, motion } = props;
   const layout = barLayoutOf(width);
+  const frame = useBandFrame(state, layout.count, { spectrum, motion });
 
-  return (
-    <>{barsOf(layout, useBandFrame(state, layout.count, spectrum), scale)}</>
-  );
-}
-
-// The bars fill the room the label leaves; their count follows its width.
-function BarStrip(props: StripProps): React.JSX.Element {
-  const [width, setWidth] = useState(0);
-
-  return (
-    <View
-      testID="conversation-band-strip"
-      aria-hidden
-      className="min-w-0 flex-1"
-      style={{ height: stripHeight }}
-      onLayout={(event) => setWidth(measured(event))}
-    >
-      <Bars width={width} {...props} />
-    </View>
-  );
-}
-
-// The timer waits until the call connects; its digits are tabular, so it does not shift the label as it counts.
-function Timer({ elapsed }: { elapsed: string }): React.JSX.Element {
-  return (
-    <View className="tabular-nums">
-      <Text role="secondary" tone="muted">
-        {elapsed}
-      </Text>
-    </View>
-  );
-}
-
-// The label hugs its words, so the bars take every point it leaves.
-interface LabelProps {
-  look: BandLook;
-  elapsed: string;
-}
-
-function BandLabel({ look, elapsed }: LabelProps): React.JSX.Element {
-  return (
-    <View
-      testID="conversation-band-label"
-      className="ml-4 shrink-0 flex-row items-baseline gap-1.25"
-    >
-      <Text role="badge" tone={look.tone}>
-        {look.label}
-      </Text>
-      {look.timer && <Timer elapsed={elapsed} />}
-    </View>
-  );
-}
-
-const rowClass = 'h-11 w-full flex-row items-center px-4 pt-2.5';
-
-export function ConversationBand(
-  props: ConversationBandProps,
-): React.JSX.Element {
-  const look = bandLookOf(props.call);
-
-  return (
-    <View testID="conversation-band" className={rowClass}>
-      <BarStrip state={look.state} spectrum={props.spectrum} />
-      <BandLabel look={look} elapsed={props.elapsed} />
-    </View>
-  );
+  return <>{barsOf(layout, frame, scale)}</>;
 }
 
 const miniScale = 0.5;
@@ -180,15 +89,15 @@ const miniBarCount = 5;
 
 const miniWidth = (miniBarCount - 1) * barPitch + barWidth;
 
-export type MiniConversationBandProps = Pick<
-  ConversationBandProps,
-  'call' | 'spectrum'
->;
+export interface MiniConversationBandProps extends BandSources {
+  call: BandCall;
+}
 
 // The Session row gives the same band five bars in a fixed space beside the timer.
 export function MiniConversationBand({
   call,
   spectrum,
+  motion,
 }: MiniConversationBandProps): React.JSX.Element {
   return (
     <View
@@ -198,8 +107,9 @@ export function MiniConversationBand({
       <Bars
         width={miniWidth}
         scale={miniScale}
-        state={bandLookOf(call).state}
+        state={bandStateOf(call)}
         spectrum={spectrum}
+        motion={motion}
       />
     </View>
   );

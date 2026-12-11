@@ -12,4 +12,6 @@ Agents need to show data in an explanation and see how it will look before they 
 - The Operation sends the PNG to the Agent for inspection. The Tool call record keeps only the preview status. The published Chart lives in the Agent message as source.
 - The initial Feed integration checks cover all four Apps. Each preview captures only the web render.
 
+Owner amendment, 2026-11-30: the Chart's `label` is its visible title, with an optional `subtitle` and a swatch legend (ADR-0028). Agents give series roles or leave them to the palette instead of choosing tones for looks; the Argo instruction and the preview Operation's field guide say so. Two or more `chart` fences sent back to back, with nothing between them, share a row once the message is at least 600 points wide (`--breakpoint-medium`), two to a row; below that they stack. No new fence format: a lone fence draws as before.
+
 Chart is the first format. SVG and Canvas have separate design decisions for markup checks and gestures in the Feed.

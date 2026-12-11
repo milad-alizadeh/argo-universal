@@ -8,6 +8,7 @@ import { PromptQueue, emptyPromptQueue } from './prompt-queue';
 import { SessionConfigOption } from './set-config-option';
 import { Shell } from './shells';
 import { Subagent } from './subagent';
+import { Workflow } from './workflow';
 
 export * from './elicitation';
 
@@ -18,6 +19,9 @@ export const ContextUsage = z.strictObject({
   used: z.int(),
   size: z.int(),
   scope: z.enum(['model-call', 'unverified']).optional(),
+  breakdown: z
+    .array(z.strictObject({ label: z.string(), tokens: z.int().nonnegative() }))
+    .optional(),
   cost: z
     .strictObject({
       amount: z.number(),
@@ -121,8 +125,11 @@ export const SessionSnapshot = z.strictObject({
   pendingElicitation: PendingElicitation.nullable(),
   configOptions: z.array(SessionConfigOption),
   changes: ChangesSummary,
+  // Live Checkout refresh signal. Older Servers omit it.
+  checkoutRevision: z.int().nonnegative().optional(),
   shells: z.array(Shell).default([]),
   subagents: z.array(Subagent),
+  workflows: z.array(Workflow).default([]),
   maxRevision: sessionColumns.shape.maxRevision,
   epoch: sessionColumns.shape.epoch,
 });

@@ -1,8 +1,11 @@
 import type { Argo } from '@argo/plugin-kit';
+import { githubReadFetch } from './github-cli-reads';
 import { definePace } from './pace-page';
+import { registerProjectAccess } from './project-access';
 import { createAutoArchive } from './pull-auto-archive';
 import { createAutoFix } from './pull-auto-fix';
 import { defineAutomationReads } from './pull-automation-reads';
+import { baseBranchBySession } from './pull-base-branch';
 import type { ChangeItem } from './pull-change';
 import { changesBySession, type ChangesSource } from './pull-changes';
 import { checkoutIdentity, markCheckout } from './pull-checkout';
@@ -11,12 +14,7 @@ import { keptShown } from './pull-kept';
 import { linkMarks, markedLinks } from './pull-link-marks';
 import { definePullReads } from './pull-reads';
 import { createPullRecords } from './pull-records';
-import {
-  registerFiles,
-  registerOperations,
-  registerReads,
-  type Parts,
-} from './pull-register';
+import { registerFiles, registerOperations, type Parts } from './pull-register';
 import { rowItemsBySession } from './pull-row-items';
 import { createPullStore } from './pull-store';
 import { createPulls, type Pulls } from './pull-sync';
@@ -104,12 +102,19 @@ function registerLinkMarks(argo: Argo, pulls: Pulls): void {
   );
 }
 
-function registerRowItems(argo: Argo, { source, pulls }: Parts): void {
-  const shown = pulls.slot();
-
-  // The pull requests of a Session on its row, before the Issues (ADR-0035), from the record the Changes read too.
+/*
+ * The pull requests of a Session on its row, before the Issues (ADR-0035), and the branch its work merges into, which
+ * Argo compares its Changes against, both from the record the Changes read too. Neither asks GitHub (ADR-0052): the open
+ * Session's Changes and the Watch keep the record, so a sidebar of many Sessions spends no rate limit.
+ */
+function registerRecordSlots(argo: Argo, { source }: Parts): void {
   argo.slots.register('argo/session/row/v1', async ({ contexts }) =>
-    rowItemsBySession(await shown(await linksOf(source, contexts))),
+    rowItemsBySession(await source.records.of(await linksOf(source, contexts))),
+  );
+  argo.slots.register('argo/session/comparison/v1', async ({ contexts }) =>
+    baseBranchBySession(
+      await source.records.of(await linksOf(source, contexts)),
+    ),
   );
 }
 
@@ -122,17 +127,26 @@ function registerWatch(argo: Argo, { source, pulls }: Parts): void {
   });
 }
 
-export function register(argo: Argo): void {
-  const source = sourceOf(argo);
+function registerProjectPages(host: Argo, argo: Argo): void {
+  definePace(argo);
+  registerProjectAccess(host);
+}
 
+/*
+ * Every part of the Plugin reads GitHub through the one `fetch` that falls back to the GitHub CLI, so a repository in an
+ * organization that has not approved Argo's app still reads. Every REST `GET` is diverted; GraphQL and writes stay on the
+ * Project's Account.
+ */
+export function register(host: Argo): void {
+  const argo = { ...host, fetch: githubReadFetch(host) };
+  const source = sourceOf(argo);
   const pulls = createPulls(source, () => argo.changed());
 
-  definePace(argo);
+  registerProjectPages(host, argo);
   registerOperations(argo, { source, pulls });
-  registerReads(argo, pulls);
   registerFiles(argo, { source, pulls });
   registerChanges(argo, { source, pulls });
-  registerRowItems(argo, { source, pulls });
+  registerRecordSlots(argo, { source, pulls });
   registerLinkMarks(argo, pulls);
   registerWatch(argo, { source, pulls });
 }

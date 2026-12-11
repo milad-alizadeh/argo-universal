@@ -1,5 +1,6 @@
 import type { SessionListUpdate } from '@repo/contracts';
 import { expect, it, onTestFinished } from 'vitest';
+import { waitForAcpSessionIdle } from '#mocks/acp-feed';
 import { insertEndedTurn, openTestDatabase } from '#mocks/database';
 import { startEngineTestHost } from '#mocks/engine';
 import {
@@ -34,7 +35,8 @@ it('keeps a streaming Session at one activity time, so streamed chunks do not ma
     responses: { 'session/prompt': [{ waitFor: completed.promise }] },
   });
 
-  const { createCaller } = await startEngineTestHost({ database, ...input });
+  const host = await startEngineTestHost({ database, ...input });
+  const { createCaller } = host;
   const { caller, controller } = watchEngineList(createCaller);
   const stream = await caller.session.listUpdates();
   const updates = stream[Symbol.asyncIterator]();
@@ -73,6 +75,9 @@ it('keeps a streaming Session at one activity time, so streamed chunks do not ma
     await pause(betweenChunks);
   }
 
+  const sessionId = 'session-1';
+  const { maxRevision } = await caller.session.get({ sessionId });
+  await caller.session.markSeen({ sessionId, revision: maxRevision });
   controller.abort();
   completed.resolve();
   await finishSubscription(updates);
@@ -85,6 +90,10 @@ it('keeps a streaming Session at one activity time, so streamed chunks do not ma
   );
 
   expect([...times]).toHaveLength(1);
+  await waitForAcpSessionIdle(host, sessionId);
+  expect(
+    (await host.caller.session.list({ sessionId })).sessions,
+  ).toMatchObject([{ sessionId, status: 'idle' }]);
 });
 
 async function collect(

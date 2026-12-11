@@ -52,3 +52,8 @@ export const configureSheet = {
   contentScrolls: true,
   trigger: <MenuTrigger label="Configure" />,
 } satisfies PagedSheetFixture;
+
+export const fittedDetailsSheet = {
+  label: 'Details',
+  fitToViewport: true,
+} satisfies Pick<SheetProps, 'label' | 'fitToViewport'>;

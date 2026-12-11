@@ -17,7 +17,6 @@ export {
   oversizedComposerImage,
   composerFiles,
   composerTextFile,
-  composerOtherFile,
   composerTodos,
   composerTodosDone,
 } from './composer-attachments';

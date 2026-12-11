@@ -7,6 +7,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type { z } from 'zod';
 import { useTRPC } from '#features/connection';
+import { useServerScope } from '#lib/product/server-scope';
 import { draftComments } from '../stores/draft-comments';
 import type { PageOpening } from '../utils/page-addresses';
 import { stateKey } from '../utils/page-keys';
@@ -66,12 +67,13 @@ export function useDraftChoose(
   opening: PageOpening,
   draft: DraftPage | null,
 ): DraftChooseControl {
+  const serverId = useServerScope().id;
   const options = useTRPC().plugin.draft.choose.mutationOptions();
 
   const { mutate, reset, isPending, isSuccess, error, variables } = useMutation(
     {
       ...options,
-      mutationKey: [...options.mutationKey, ...stateKey(opening)],
+      mutationKey: [...options.mutationKey, ...stateKey(serverId, opening)],
       // Keep notes created while the submitted comments are in flight.
       onSuccess: (_choice, { comments }) =>
         draftComments.sent(opening, comments),

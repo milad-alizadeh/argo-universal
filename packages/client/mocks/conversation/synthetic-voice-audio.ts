@@ -68,3 +68,10 @@ export function syntheticVoiceAudio(): VoiceAudio {
 
   return { levels, spectrum };
 }
+
+// Speech-like levels for Storybook without opening the microphone.
+export const syntheticVoiceLevel = (): number => {
+  const { input, output } = levels();
+
+  return Math.max(input, output);
+};

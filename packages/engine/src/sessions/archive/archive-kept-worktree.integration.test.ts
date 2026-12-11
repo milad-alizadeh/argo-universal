@@ -61,7 +61,12 @@ it('follows the setting at the next archive once one is undone', async () => {
   await setArchiveCleanup(host, true);
   await host.caller.session.archive({ sessionId: created.sessionId });
   await host.stop();
-  await restart(host);
 
-  expect(existsSync(created.path)).toBe(false);
+  const restarted = await startEngineTestHost({ home: host.home });
+
+  // The restart pass runs behind the listener, so it needs the Engine alive to finish.
+  await expect
+    .poll(() => existsSync(created.path), { timeout: 10_000 })
+    .toBe(false);
+  await restarted.stop();
 }, 15000);

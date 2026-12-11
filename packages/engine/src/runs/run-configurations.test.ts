@@ -161,3 +161,19 @@ it.each(['(', String.raw`\a`])(
     expect(result.ok ? '' : result.error.message).toMatch(/pattern/);
   },
 );
+
+const readApp = (kind: string): ReturnType<typeof readRunConfigurations> =>
+  readRunConfigurations(
+    JSON.stringify({
+      configurations: [{ name: 'metro', command: 'x', app: { kind } }],
+    }),
+  );
+
+it('reads an app block for Expo or bare React Native, and refuses any other toolchain', () => {
+  expect(readApp('react-native')).toMatchObject({
+    ok: true,
+    configurations: [{ app: { kind: 'react-native', platform: 'ios' } }],
+  });
+  expect(readApp('expo').ok).toBe(true);
+  expect(readApp('flutter').ok).toBe(false);
+});

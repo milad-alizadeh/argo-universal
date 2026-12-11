@@ -18,6 +18,9 @@ const tooManyRequests = 429;
 // Core's fetch keeps a rate-limited origin closed this long when GitHub does not say until when.
 const backoffMs = 60_000;
 
+// Core wakes each Query that rested on a limit at a random point up to this long after it reopens.
+const catchUpSpreadMs = 30_000;
+
 it(
   'keeps a rate-limited pull request as last read and says so, asks GitHub nothing more until the limit resets, then reads again',
   async () => {
@@ -44,7 +47,7 @@ it(
     expect(run.github.pullReads()).toHaveLength(asked);
 
     run.github.failWith.status = null;
-    await run.test.clock.advance(backoffMs);
+    await run.test.clock.advance(backoffMs + catchUpSpreadMs);
     await refreshed(run);
 
     await expect

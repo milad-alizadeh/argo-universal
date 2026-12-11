@@ -3,6 +3,7 @@ import {
   type PropsWithChildren,
   createContext,
   useContext,
+  useMemo,
   useState,
 } from 'react';
 import type * as React from 'react';
@@ -22,7 +23,8 @@ const MeasuredHeight = createContext<Height>([0, (): void => {}]);
 export function LiveHeaderMeasurement({
   children,
 }: PropsWithChildren): React.JSX.Element {
-  const measured = useState(0);
+  const [height, measure] = useState(0);
+  const measured = useMemo<Height>(() => [height, measure], [height, measure]);
 
   return <MeasuredHeight value={measured}>{children}</MeasuredHeight>;
 }

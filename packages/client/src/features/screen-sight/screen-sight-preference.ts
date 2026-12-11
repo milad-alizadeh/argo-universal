@@ -31,7 +31,7 @@ async function saveScreenSightEnabled(enabled: boolean): Promise<void> {
   }
 }
 
-const preference = queryOptions({
+export const screenSightPreference = queryOptions({
   queryKey: ['screen-sight-enabled'],
   queryFn: loadScreenSightEnabled,
   staleTime: Infinity,
@@ -46,12 +46,12 @@ type ScreenSightPreference = {
 // What the Screen sight switch on the Agent access page reads and writes.
 export function useScreenSightEnabled(): ScreenSightPreference {
   const client = useQueryClient();
-  const enabled = useQuery(preference).data ?? false;
+  const enabled = useQuery(screenSightPreference).data ?? false;
 
   return {
     enabled,
     setEnabled: (next) => {
-      client.setQueryData(preference.queryKey, next);
+      client.setQueryData(screenSightPreference.queryKey, next);
       void saveScreenSightEnabled(next);
     },
   };

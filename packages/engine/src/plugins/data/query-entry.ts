@@ -2,6 +2,7 @@ import type { PluginDataState } from '@repo/contracts/plugins/argo-calls';
 import type { PageAddress } from '@repo/contracts/plugins/page-address';
 import { runtimeError } from '../protocol/runtime';
 import { queryState, readQuery, type QueryReaders } from './query-answer';
+import { heldBack } from './query-budget';
 import { changed, shows, unreadable, waitsForDraw } from './query-changes';
 import { QueryHolders, reading } from './query-holders';
 import { QueryRest, restServices } from './query-rest';
@@ -22,15 +23,16 @@ export class QueryEntry {
   private flight: Promise<void> | undefined;
   // Whether code outside a draw, such as a Slot's provider, read it, so a list's clock may make it due.
   private readOutside = false;
+  private readBySlot = false;
 
   constructor(
     readonly owner: QueryOwner,
     private readonly services: EntryServices,
   ) {
     this.timing = new QueryTiming(services.clock);
-    this.rest = new QueryRest(restServices(owner, services), () => {
-      void this.refreshHeld();
-    });
+    this.rest = new QueryRest(restServices(owner, services), () =>
+      this.retry(),
+    );
   }
 
   /*
@@ -41,9 +43,16 @@ export class QueryEntry {
    * answers differently (ADR-0060); a first draw, a pull and a background pass wait for the read.
    */
   async read(read: QueryRead): Promise<PluginDataState> {
+    if (this.saving(read)) return this.state;
+
     const kept = this.serving(read);
 
     if (read.outside) this.readOutside = true;
+
+    if (read.slot) {
+      this.readBySlot = true;
+      this.rest.wakeWhenRested();
+    }
 
     this.holders.hold(read.holder, reading);
 
@@ -53,6 +62,14 @@ export class QueryEntry {
     this.holders.hold(read.holder, this.state.revision);
 
     return this.state;
+  }
+
+  // Whether a rate limit running low holds the read back, so it is served what was kept and nothing is asked.
+  private saving(read: QueryRead): boolean {
+    return (
+      this.servable() &&
+      heldBack(read, this.services.services.budgetLeft(this.owner.pluginId))
+    );
   }
 
   // Whether the read is served what was kept: no one pulled it fresh, and its address has a tree or it answers a Slot.
@@ -73,7 +90,7 @@ export class QueryEntry {
    * An answer to serve while a fresh one is read: one the last read did not fail, and not a paged list's that is due
    * or old, which only a draw can read.
    */
-  private servable(every: number | undefined): boolean {
+  private servable(every?: number): boolean {
     return (
       this.state.data !== undefined &&
       this.state.error === undefined &&
@@ -146,7 +163,7 @@ export class QueryEntry {
     const before = this.state;
 
     this.publish(queryState(this.state, reply));
-    this.rest.read(reply.ok, this.holders.any, this.timing.overtaken);
+    this.rest.read(reply.ok, this.wantsRetry(), this.timing.overtaken);
 
     if (shows(before, this.state, this.readOutside)) this.markHolders();
   }
@@ -162,11 +179,21 @@ export class QueryEntry {
     const error = runtimeError(cause);
     const before = this.state;
 
-    this.rest.read(false, this.holders.any, this.timing.overtaken);
+    this.rest.read(false, this.wantsRetry(), this.timing.overtaken);
     this.services.log(`Plugin ${this.owner.pluginId}: Query failed: ${error}`);
     this.publish({ ...this.state, error, stale: false });
 
     if (shows(before, this.state, this.readOutside)) this.markHolders();
+  }
+
+  private wantsRetry(): boolean {
+    return this.holders.any || this.readBySlot;
+  }
+
+  // An open Slot drives the read once the failed entry's rest ends.
+  private retry(): void {
+    if (this.holders.any) void this.refreshHeld();
+    else this.services.marked(this.owner.pluginId, []);
   }
 
   private finished(): void {

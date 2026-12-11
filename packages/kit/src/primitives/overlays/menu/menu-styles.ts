@@ -20,8 +20,8 @@ export const menuContentClassName = cn(
 // An action menu's web drawing, as the Session header's menus drew it before Menu took actions.
 export const actionContentClassName = cn(
   menuContentClassName,
-  'min-w-65 shadow-raised web:shadow-card',
-  'web:animate-in web:fade-in-0 web:zoom-in-95 web:max-h-(--radix-dropdown-menu-content-available-height) web:overflow-y-auto web:origin-(--radix-dropdown-menu-content-transform-origin) web:z-50 web:cursor-default',
+  'min-w-65',
+  'web:animate-in web:fade-in-0 web:slide-in-from-top-1 web:max-h-(--radix-dropdown-menu-content-available-height) web:max-w-(--radix-dropdown-menu-content-available-width) web:overflow-y-auto web:origin-(--radix-dropdown-menu-content-transform-origin) web:z-50 web:cursor-default',
 );
 
 export const actionItemClassName = cn(

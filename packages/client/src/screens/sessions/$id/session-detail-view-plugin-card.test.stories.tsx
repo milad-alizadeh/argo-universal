@@ -1,3 +1,4 @@
+import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type { JSX } from 'react';
@@ -50,7 +51,9 @@ const workbenchId = 'desktop-workbench';
 export const CardsFollowArgosInTheWorkbench: Story = {
   play: async ({ canvas }) => {
     const workbench = within(await canvas.findByTestId(workbenchId));
-    await expect(workbench.getByText(issueCardSummary)).toBeVisible();
+    await waitFor(() =>
+      expect(workbench.getByText(issueCardSummary)).toBeVisible(),
+    );
     await expect(workbench.getByText(coverageCardSummary)).toBeVisible();
 
     const changes = workbench
@@ -77,7 +80,7 @@ export const CardOpensItsInspectorTab: Story = {
     );
 
     const tab = within(await canvas.findByRole('tabpanel', { name: 'Issue' }));
-    await expect(tab.getByText(issueCardFullView)).toBeVisible();
+    await waitFor(() => expect(tab.getByText(issueCardFullView)).toBeVisible());
   },
 };
 
@@ -101,7 +104,7 @@ export const PressingARowInACardOpensItsTab: Story = {
     await userEvent.click(await canvas.findByText(listCardRow));
 
     const tab = within(await canvas.findByRole('tabpanel', { name: 'Rows' }));
-    await expect(tab.getByText(issueCardFullView)).toBeVisible();
+    await waitFor(() => expect(tab.getByText(issueCardFullView)).toBeVisible());
   },
 };
 
@@ -119,7 +122,7 @@ const roundedBackground =
     );
   };
 
-// A surface is anything drawn with rounded corners over a background or inside an edge; the card is the one surface in it. The wrapper around the card draws none, so its background is what none looks like.
+// A surface is anything drawn with rounded corners over a background or inside an edge. The card is a section of the Workbench's one glass panel, so nothing in it draws a surface: its wrapper's background is what none looks like.
 const surfacesIn = (element: HTMLElement): Element[] =>
   [...element.querySelectorAll('*')].filter(
     roundedBackground(getComputedStyle(element).backgroundColor),
@@ -133,7 +136,7 @@ export const AListInACardDrawsNoCardOfItsOwn: Story = {
     );
 
     await canvas.findByText(listCardRow);
-    await expect(surfacesIn(card)).toHaveLength(1);
+    await expect(surfacesIn(card)).toHaveLength(0);
   },
 };
 
@@ -160,11 +163,16 @@ export const AMenuRowInACardOpensTheTabAndKeepsItsMenu: Story = {
 
     await userEvent.pointer({ keys: '[MouseRight]', target: row });
 
-    const item = await within(document.body).findByRole('menuitem', {
-      name: 'Archive',
-    });
+    const portal = within(document.body);
 
-    await waitFor(() => expect(item).toBeVisible());
+    await portal.findByRole('menu');
+    // The menu's rows are queryable while its entrance still has zero opacity.
+    await settleOverlays();
+    await expect(
+      within(portal.getByRole('menu')).getByRole('menuitem', {
+        name: 'Archive',
+      }),
+    ).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(row);
 
@@ -172,6 +180,6 @@ export const AMenuRowInACardOpensTheTabAndKeepsItsMenu: Story = {
       await canvas.findByRole('tabpanel', { name: 'Menu rows' }),
     );
 
-    await expect(tab.getByText(issueCardFullView)).toBeVisible();
+    await waitFor(() => expect(tab.getByText(issueCardFullView)).toBeVisible());
   },
 };

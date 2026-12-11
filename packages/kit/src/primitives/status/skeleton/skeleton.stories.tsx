@@ -41,7 +41,7 @@ export const SomeData: Story = {
   render: (args): ReactElement => <SkeletonWithRows {...args} />,
 };
 
-// Content that labels itself: a drawer destination, a metadata field and a folded parent row say nothing here.
+// Content that labels itself: a drawer destination, a metadata field and a parent row say nothing here.
 export const LabelledContent: Story = {
   args: loadingSkeleton,
   render: (args): ReactElement => <SkeletonLabels {...args} />,

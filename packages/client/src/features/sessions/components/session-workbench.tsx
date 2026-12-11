@@ -1,4 +1,5 @@
-import { Card, type CardProps } from '@repo/kit/primitives/layout/card';
+import { ListPlaceContext } from '@repo/kit/list-place';
+import { type CardProps, CardSection } from '@repo/kit/primitives/layout/card';
 import type { ReactElement, ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { WorkbenchColumn, type WorkbenchColumnCard } from './workbench-column';
@@ -41,9 +42,8 @@ interface SectionCardProps {
   handle: ReactNode;
 }
 
-// Every Section's card collapses, and starts open.
+// Every Section's card collapses, and starts open; the Workbench's one panel draws the surface they share.
 const cardProps = ({ section, handle }: SectionCardProps): CardProps => ({
-  kind: 'glass',
   density: 'compact',
   collapsible: true,
   defaultOpen: true,
@@ -64,15 +64,28 @@ function RowsEdge({
 }): ReactNode {
   if (section.noRows) return children;
 
-  return <View className="-mx-1">{children}</View>;
+  return (
+    <ListPlaceContext value="workbench">
+      <View className="-mx-1">{children}</View>
+    </ListPlaceContext>
+  );
+}
+
+// A text Button keeps 12 beside its label; RowsEdge gives back 4, this the other 8, so its icon sits on the title's edge.
+export function WorkbenchTextAction({
+  children,
+}: {
+  children: ReactNode;
+}): ReactElement {
+  return <View className="-ms-2 self-start">{children}</View>;
 }
 
 function SectionCard(props: SectionCardProps): ReactElement {
   return (
     <View testID={`workbench-${props.section.key}`}>
-      <Card {...cardProps(props)}>
+      <CardSection {...cardProps(props)}>
         <SectionSummary section={props.section} />
-      </Card>
+      </CardSection>
     </View>
   );
 }

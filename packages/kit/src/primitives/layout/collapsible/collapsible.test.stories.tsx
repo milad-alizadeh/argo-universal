@@ -116,7 +116,7 @@ export const RowBelowRestsOnce: Story = {
   },
 };
 
-// A disabled Collapsible keeps its content closed when its header is pressed.
+// A disabled Collapsible keeps its content closed when its header is pressed, and draws no chevron.
 export const DisabledStaysClosed: Story = {
   render: () => (
     <Collapsible disabled>
@@ -133,6 +133,9 @@ export const DisabledStaysClosed: Story = {
     await expect(trigger).toHaveAttribute(expanded, 'false');
     await expect(
       canvas.queryByTestId(animatedDetailId),
+    ).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByTestId('icon-chevron-right'),
     ).not.toBeInTheDocument();
   },
 };

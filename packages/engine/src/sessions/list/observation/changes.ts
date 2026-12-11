@@ -1,4 +1,8 @@
-import type { SessionCounts, SessionListUpdate } from '@repo/contracts';
+import {
+  listedSessionFacts,
+  type SessionCounts,
+  type SessionListUpdate,
+} from '@repo/contracts';
 import type { SessionListState } from './machine';
 
 type Listed = { row: SessionListState[number]; json: string };
@@ -38,7 +42,7 @@ function listedRows(
 function listed(row: SessionListState[number], before?: Listed): Listed {
   return before?.row === row
     ? before
-    : { row, json: JSON.stringify(row.information) };
+    : { row, json: listedSessionFacts(row.information) };
 }
 
 function changedSessions(
@@ -85,11 +89,17 @@ function countActiveSessions(rows: SessionListState): SessionCounts {
     (row): boolean => row.information.archivedAt === null,
   );
 
+  const needAttention = active.filter(
+    (row): boolean =>
+      row.information.status === 'needs_input' ||
+      row.information.status === 'unread',
+  );
+
   return {
-    attention: active.filter(
-      (row): boolean =>
-        row.information.status === 'needs_input' ||
-        row.information.status === 'unread',
+    attention: needAttention.length,
+    // Scheduled lists these, and Sessions hides them (`matchesTaskSessions`).
+    scheduledAttention: needAttention.filter(
+      (row): boolean => !!row.information.taskSessionId,
     ).length,
     running: active.filter((row): boolean => row.running).length,
   };

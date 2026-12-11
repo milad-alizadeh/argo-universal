@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { Linking } from 'react-native';
 import { useNavigate } from '#lib/product/navigation/navigation';
 import {
   AccountDetailView,
@@ -16,7 +17,7 @@ export interface AccountDetailScreenProps {
 
 function useAccountDetailProps(accountId: string): AccountDetailViewProps {
   const navigate = useNavigate();
-  const { title, account } = useAccountDetail(accountId);
+  const { title, account, manageUrl } = useAccountDetail(accountId);
   const back = (): void => navigate('/settings/accounts');
   const host = account.status === 'loaded' ? account.host : undefined;
 
@@ -27,6 +28,9 @@ function useAccountDetailProps(accountId: string): AccountDetailViewProps {
     onAllow: useGrantAccess(accountId, host, true),
     onSignOut: useSignOut(accountId, back),
     onBack: back,
+    onReviewAccess: manageUrl
+      ? () => void Linking.openURL(manageUrl)
+      : undefined,
   };
 }
 

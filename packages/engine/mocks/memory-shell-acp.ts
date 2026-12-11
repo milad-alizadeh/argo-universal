@@ -1,4 +1,4 @@
-import type { AnyMessage } from '@agentclientprotocol/sdk';
+import type { AnyMessage } from '@agentclientprotocol/sdk/unstable';
 import { onTestFinished } from 'vitest';
 import { createAgentClient } from '../src/agents';
 import type { Shells } from '../src/sessions';

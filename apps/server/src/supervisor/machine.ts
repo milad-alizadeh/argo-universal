@@ -12,11 +12,13 @@ import {
 } from 'xstate';
 import type { EngineEvent } from './engine-message';
 import { engineProcess } from './engine-process';
+import type { startLoadRecorder } from './load-recorder';
 
 type PortParameters = { port: number };
 
 export interface SupervisorInput {
   home: string;
+  loadRecorder?: ReturnType<typeof startLoadRecorder>;
   now: () => number;
   version: string;
   startedAt: string;
@@ -28,6 +30,8 @@ interface SupervisorContext extends SupervisorInput {
   port: number | null;
   // Times of recent Engine crashes, in Unix milliseconds, oldest first.
   crashTimes: number[];
+  // Wall-clock time when the Engine last reported ready or a heartbeat, used to distinguish a sleeping Mac waking up from a hung event loop.
+  lastHeartbeatAt: number | null;
 }
 
 type SupervisorEvent = EngineEvent | { type: 'server.stop' };
@@ -40,11 +44,14 @@ export const backoffBaseMs = 500;
 
 const backoffCapMs = 30_000;
 
-// A busy Mac can hold the Engine's event loop for seconds, and an Engine stopping for a watch restart sends nothing until it has stopped; neither is a hang.
+// A busy Mac can hold the Engine's event loop for seconds before the next heartbeat.
 export const heartbeatTimeoutMs = 30_000;
 
 // Startup repairs the database before serving, and a crowded Mac can stretch that past a minute; a restart only starts it over.
 export const readyTimeoutMs = 120_000;
+
+// A wall-clock jump this far beyond the heartbeat budget means the Mac slept and just woke up, not that the Engine hung.
+export const sleepJumpMarginMs = 10_000;
 
 // Remembers the port an Engine reports and publishes it in server.json.
 const rememberEngine = [
@@ -68,6 +75,9 @@ export const supervisorMachine = setup({
   actions: {
     setPort: assign({
       port: (_, params: PortParameters): number => params.port,
+    }),
+    markHeartbeat: assign({
+      lastHeartbeatAt: ({ context }): number => context.now(),
     }),
     recordCrash: assign({
       crashTimes: ({ context }): SupervisorContext['crashTimes'] => {
@@ -99,6 +109,14 @@ export const supervisorMachine = setup({
   guards: {
     crashedTooOften: ({ context }): boolean =>
       context.crashTimes.length >= maxCrashesInWindow,
+    wokeFromSleep: ({ context }): boolean => {
+      if (context.lastHeartbeatAt === null) return false;
+      const budget = context.watch ? readyTimeoutMs : heartbeatTimeoutMs;
+
+      return (
+        context.now() - context.lastHeartbeatAt > budget + sleepJumpMarginMs
+      );
+    },
   },
   delays: {
     backoff: ({ context }): number =>
@@ -106,7 +124,9 @@ export const supervisorMachine = setup({
         backoffBaseMs * 2 ** (context.crashTimes.length - 1),
         backoffCapMs,
       ),
-    heartbeatTimeout: heartbeatTimeoutMs,
+    // Node drops the watched Engine's IPC as soon as a file changes, so heartbeats stop through shutdown and the next startup. A pull on 2026-12-08 outlasted one heartbeat and the Supervisor killed the replacement before it listened. Watch mode uses the startup budget for that gap.
+    heartbeatTimeout: ({ context }): number =>
+      context.watch ? readyTimeoutMs : heartbeatTimeoutMs,
     readyTimeout: readyTimeoutMs,
   },
 }).createMachine({
@@ -115,6 +135,7 @@ export const supervisorMachine = setup({
     ...input,
     port: null,
     crashTimes: [],
+    lastHeartbeatAt: null,
   }),
   initial: 'starting',
   on: {
@@ -127,6 +148,8 @@ export const supervisorMachine = setup({
         input: ({ context }): InputFrom<typeof engineProcess> => ({
           watch: context.watch,
           entry: context.engineEntry,
+          missedPong: (): void =>
+            context.loadRecorder?.record('missed-voice-pong'),
         }),
       }),
       after: { readyTimeout: { target: 'backingOff' } },
@@ -139,9 +162,29 @@ export const supervisorMachine = setup({
       },
     },
     running: {
-      after: { heartbeatTimeout: { target: 'backingOff' } },
+      entry: 'markHeartbeat',
+      after: {
+        heartbeatTimeout: [
+          {
+            guard: 'wokeFromSleep',
+            target: 'running',
+            reenter: true,
+          },
+          {
+            target: 'backingOff',
+            actions: ({ context }): void =>
+              context.loadRecorder?.record('missed-heartbeat'),
+          },
+        ],
+      },
       on: {
-        'engine.heartbeat': { target: 'running', reenter: true },
+        'engine.heartbeat': {
+          target: 'running',
+          reenter: true,
+          actions: ({ context, event }): void => {
+            if (event.load) context.loadRecorder?.engine(event.load);
+          },
+        },
         // In watch mode the Engine restarts itself after a file change and is ready again.
         'engine.ready': {
           target: 'running',

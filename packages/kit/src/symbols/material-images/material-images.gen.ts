@@ -79,6 +79,7 @@ import material_inbox from '../assets/material-light/inbox.xml';
 import material_info from '../assets/material-light/info.xml';
 import material_inventory_2 from '../assets/material-light/inventory_2.xml';
 import material_key_vertical from '../assets/material-light/key_vertical.xml';
+import material_keyboard from '../assets/material-light/keyboard.xml';
 import material_keyboard_return from '../assets/material-light/keyboard_return.xml';
 import material_label from '../assets/material-light/label.xml';
 import material_language from '../assets/material-light/language.xml';
@@ -132,6 +133,7 @@ import material_stacks from '../assets/material-light/stacks.xml';
 import material_stop from '../assets/material-light/stop.xml';
 import material_subdirectory_arrow_right from '../assets/material-light/subdirectory_arrow_right.xml';
 import material_table from '../assets/material-light/table.xml';
+import material_tablet from '../assets/material-light/tablet.xml';
 import material_target from '../assets/material-light/target.xml';
 import material_terminal from '../assets/material-light/terminal.xml';
 import material_timer from '../assets/material-light/timer.xml';
@@ -139,6 +141,7 @@ import material_toggle_on from '../assets/material-light/toggle_on.xml';
 import material_topic from '../assets/material-light/topic.xml';
 import material_travel_explore from '../assets/material-light/travel_explore.xml';
 import material_tune from '../assets/material-light/tune.xml';
+import material_undo from '../assets/material-light/undo.xml';
 import material_unfold_more from '../assets/material-light/unfold_more.xml';
 import material_verified_user from '../assets/material-light/verified_user.xml';
 import material_vertical_align_center from '../assets/material-light/vertical_align_center.xml';
@@ -386,6 +389,7 @@ export const materialImages = {
   info: material_info,
   inventory_2: material_inventory_2,
   key_vertical: material_key_vertical,
+  keyboard: material_keyboard,
   keyboard_return: material_keyboard_return,
   label: material_label,
   language: material_language,
@@ -439,6 +443,7 @@ export const materialImages = {
   stop: material_stop,
   subdirectory_arrow_right: material_subdirectory_arrow_right,
   table: material_table,
+  tablet: material_tablet,
   target: material_target,
   terminal: material_terminal,
   timer: material_timer,
@@ -446,6 +451,7 @@ export const materialImages = {
   topic: material_topic,
   travel_explore: material_travel_explore,
   tune: material_tune,
+  undo: material_undo,
   unfold_more: material_unfold_more,
   verified_user: material_verified_user,
   vertical_align_center: material_vertical_align_center,

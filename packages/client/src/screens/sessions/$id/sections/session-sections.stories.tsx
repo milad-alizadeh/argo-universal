@@ -28,6 +28,7 @@ import {
   shellTerminal,
   shellTerminalActions,
 } from '../session-shell-terminal-fixtures';
+import { leasedSimulator } from '../session-simulator-fixtures';
 import { runTabKey, shellTabKey } from '../session-terminal-tabs';
 import { coverageCard, issueTrackerCard } from './plugin-card.mocks';
 import { itemsOf } from './session-section';
@@ -112,6 +113,32 @@ export const AllSections: Story = {};
 const includingRuns = { ...everySection, runs: runActions };
 
 export const Runs: Story = { args: { content: includingRuns } };
+
+// The Simulator Pool device lent to the Checkout, listed under the Runs as the Runs card lists its Runs.
+export const Simulators: Story = {
+  args: {
+    content: {
+      ...includingRuns,
+      simulator: { ...leasedSimulator, onSelect: fn(), onShow: fn() },
+    },
+  },
+};
+
+// No .argo/run.json yet: the Runs card offers to create one, drawn like the Follow-ups card's action below it.
+export const RunSetup: Story = {
+  args: {
+    content: {
+      ...everySection,
+      schedules: emptyFollowUps,
+      runs: {
+        ...runActions,
+        runs: [],
+        defaultGroup: undefined,
+        draft: { pending: false, onPress: fn() },
+      },
+    },
+  },
+};
 
 // One pull request with a long title, 15 files and 10/23 checks: the number and diff total stay on the second line, the checks at its trailing edge.
 export const BusyPullRequest: Story = {
@@ -200,6 +227,9 @@ export const Schedules: Story = {
             id: 'build',
             sessionId: 'session',
             intervalSeconds: 300,
+            calendar: null,
+            lastSkippedAt: null,
+            listed: false,
             state: 'active',
             endsAt: 86_400_000,
             paused: false,
@@ -211,6 +241,9 @@ export const Schedules: Story = {
             id: 'nightly',
             sessionId: 'session',
             intervalSeconds: 3600,
+            calendar: null,
+            lastSkippedAt: null,
+            listed: false,
             state: 'paused',
             endsAt: null,
             paused: true,

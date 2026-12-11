@@ -1,6 +1,6 @@
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import { View } from 'react-native';
-import { expect, waitFor } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { userEvent as browserUser } from 'vitest/browser';
 import { fadedEdges } from '../../../../../mocks/scroll-fade';
 import { firstAndLastRowsReachable } from '../../../../../mocks/sessions-list/first-and-last-rows.test.mocks';
@@ -24,6 +24,7 @@ import {
 } from '../../../../../mocks/sessions-list/sessions-list-story-context.test.mocks';
 import { SidebarFrame } from '../../../../../mocks/sessions-list/sidebar-frame.test.mocks';
 import { SessionsList } from './sessions-list';
+import { projectWithoutSessions } from './sessions-list-fixtures';
 import { NoSessionsYet } from './sessions-list-rows';
 import { largeSessions, sessionsListProps } from './sessions-list.mocks';
 
@@ -59,7 +60,10 @@ export const ProjectActions: Story = {
     await expect(settings).toBeVisible();
     await expect(newSession).toBeVisible();
     await userEvent.click(settings);
-    await expect(onProjectSettings).toHaveBeenCalledWith(exampleProjectName);
+    await expect(onProjectSettings).toHaveBeenCalledWith(
+      exampleProjectName,
+      sessionsListProps.projects[0]?.id,
+    );
     await userEvent.click(newSession);
     await expect(onNewSession).toHaveBeenCalledWith(
       sessionsListProps.projects[0]?.id,
@@ -71,6 +75,52 @@ export const ProjectActions: Story = {
     await browserUser.hover(heading);
     await userEvent.click(newSession);
     await expect(heading).toHaveAttribute(expandedAttribute, 'false');
+  },
+};
+
+const emptyProjectButton = { name: 'Empty Project' };
+
+const emptyMessage = /No Sessions yet/;
+
+export const EmptyProjectsStartCollapsed: Story = {
+  args: projectWithoutSessions,
+  play: async ({ canvas }) => {
+    const emptyProject = await canvas.findByRole('button', emptyProjectButton);
+
+    const populatedProject = canvas.getByRole('button', {
+      name: exampleProjectName,
+    });
+
+    await expect(populatedProject).toHaveAttribute(expandedAttribute, 'true');
+    await expect(emptyProject).toHaveAttribute(expandedAttribute, 'false');
+    await expect(canvas.queryByText(emptyMessage)).not.toBeInTheDocument();
+  },
+};
+
+export const ExpandEmptyProject: Story = {
+  args: projectWithoutSessions,
+  play: async ({ canvas, userEvent }) => {
+    const emptyProject = await canvas.findByRole('button', emptyProjectButton);
+
+    await userEvent.click(emptyProject);
+    await expect(emptyProject).toHaveAttribute(expandedAttribute, 'true');
+    await expect(await canvas.findByText(emptyMessage)).toBeVisible();
+  },
+};
+
+export const CollapseEmptyProject: Story = {
+  args: projectWithoutSessions,
+  play: async ({ canvas, userEvent }) => {
+    const emptyProject = await canvas.findByRole('button', emptyProjectButton);
+
+    await userEvent.click(emptyProject);
+    await canvas.findByText(emptyMessage);
+
+    await userEvent.click(emptyProject);
+    await expect(emptyProject).toHaveAttribute(expandedAttribute, 'false');
+    await waitFor(() =>
+      expect(canvas.queryByText(emptyMessage)).not.toBeInTheDocument(),
+    );
   },
 };
 
@@ -138,6 +188,76 @@ export const LargeListRendersWindow: Story = {
     ).toBeLessThan(100);
   },
 };
+
+const reportRows = fn<(ids: readonly string[]) => void>();
+
+function rowsInsideViewport(scroll: HTMLElement): string[] {
+  const viewport = scroll.getBoundingClientRect();
+  const rows = scroll.querySelectorAll('[data-testid="session-row-surface"]');
+
+  return [...rows].flatMap((row) => {
+    const bounds = row.getBoundingClientRect();
+    const label = row.querySelector('[aria-label^="Large Session "]');
+
+    const number = /Large Session (\d+),/.exec(
+      label?.getAttribute('aria-label') ?? '',
+    )?.[1];
+
+    return number &&
+      bounds.top < viewport.bottom &&
+      bounds.bottom > viewport.top
+      ? [`large-${number}`]
+      : [];
+  });
+}
+
+export const ReportsVisibleSessionsWhileScrolling: Story = {
+  args: {
+    sessions: largeSessions.slice(0, 100),
+    view: { ...sessionsListProps.view, group: 'project' },
+    plugins: { rows: new Map(), onRowsDrawn: reportRows },
+  },
+  beforeEach: async () => {
+    reportRows.mockClear();
+    await settleLayout('wide');
+  },
+  play: async ({ canvas, userEvent }) => {
+    const scroll = await canvas.findByTestId(sessionsScrollId);
+
+    const project = await canvas.findByRole('button', {
+      name: exampleProjectName,
+    });
+
+    await expectReportedRows(scroll, 'large-0');
+    await userEvent.click(project);
+    await waitFor(() => expect(reportRows.mock.lastCall?.[0]).toEqual([]));
+    await userEvent.click(project);
+    await expectReportedRows(scroll, 'large-0');
+
+    for (const fraction of [0.3, 0.6, 1]) {
+      scroll.scrollTop = scroll.scrollHeight * fraction;
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+    }
+
+    await expectReportedRows(scroll, 'large-99');
+  },
+};
+
+function expectReportedRows(
+  scroll: HTMLElement,
+  session: string,
+): Promise<void> {
+  return waitFor(async () => {
+    const reported = reportRows.mock.lastCall?.[0];
+
+    await expect(reported).toContain(session);
+    await expect(new Set(reported)).toEqual(
+      new Set(rowsInsideViewport(scroll)),
+    );
+  });
+}
 
 export const ScrollFade: Story = {
   parameters: { screenPreview: true },

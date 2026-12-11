@@ -5,6 +5,7 @@ import { expect, waitFor } from 'storybook/test';
 import { type LayoutName, settleLayout } from '#mocks/story-layout';
 import { canPointAt } from '../../../../mocks/point-hit';
 import { Markdown } from './index';
+import { numberedListMarkdown } from './markdown-fixtures';
 
 const meta = {
   title: 'Tests/Design System/Primitives/Content/Markdown/Lists',
@@ -116,4 +117,34 @@ export const WideCodeScrollsInContentSizedItemWide: Story = {
 export const WideTableScrollsInContentSizedItemWide: Story = {
   ...scrollsInItem(wideTable, lastColumn, 'wide'),
   decorators: [contentSized],
+};
+
+// Where an element's own glyphs are drawn, rather than its box.
+function glyphs(element: HTMLElement): DOMRect {
+  const range = document.createRange();
+
+  range.selectNodeContents(element);
+
+  return range.getBoundingClientRect();
+}
+
+const distinct = (values: number[]): number =>
+  new Set(values.map((value) => Math.round(value))).size;
+
+// From 1. to 12. every number's dot ends at one x, and every item's text starts at one x.
+export const NumbersAndTextLineUp: Story = {
+  args: numberedListMarkdown,
+  play: async ({ canvas }) => {
+    const numbers = Array.from({ length: 12 }, (_, index) =>
+      canvas.getByText(`${index + 1}.`),
+    );
+
+    const texts = canvas.getAllByText(/placeholder text|Another short line/);
+
+    await expect(texts).toHaveLength(12);
+    await expect(distinct(numbers.map((number) => glyphs(number).right))).toBe(
+      1,
+    );
+    await expect(distinct(texts.map((text) => glyphs(text).left))).toBe(1);
+  },
 };

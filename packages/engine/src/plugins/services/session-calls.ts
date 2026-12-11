@@ -59,7 +59,10 @@ async function archiveSession(
   call.access().checkSessions('sessions:archive');
   call.logCall();
   await requireProjectSession(call, sessionId);
-  await available(call.options.archiveSession, 'Archiving')(sessionId);
+  await available(call.options.archiveSession, 'Archiving')(
+    sessionId,
+    pluginSender(call),
+  );
 
   return null;
 }

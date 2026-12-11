@@ -9,8 +9,10 @@ export type Held = Pick<
   | 'files'
   | 'accepted'
   | 'parents'
+  | 'defaultBranches'
   | 'failWith'
   | 'stall'
+  | 'latency'
   | 'checks'
   | 'checksFailWith'
   | 'comments'
@@ -21,13 +23,18 @@ export type Held = Pick<
 
 const notFound = 404;
 
-export const refusal = (message: string, status: number): FixtureAnswer => ({
-  status,
-  json: { message },
-});
+export const refusal = (
+  message: string,
+  status: number,
+  headers: Record<string, string> = {},
+): FixtureAnswer => ({ status, json: { message }, headers });
 
 const serverError = (status: number): FixtureAnswer =>
   refusal('Server Error', status);
+
+// The refusal `failWith` sets: GitHub's own words and headers when the test gives them, a plain server error when not.
+const failure = ({ failWith }: Held, status: number): FixtureAnswer =>
+  refusal(failWith.message ?? 'Server Error', status, failWith.headers);
 
 export const pullPath = /^\/repos\/([^/]+\/[^/]+)\/pulls\/(\d+)$/;
 
@@ -159,6 +166,7 @@ function repoAnswer(held: Held, repository: string): FixtureAnswer {
     json: {
       ...settingsOf(held, repository),
       full_name: repository,
+      default_branch: held.defaultBranches.get(repository) ?? 'main',
       parent: parent ? { full_name: parent } : null,
     },
   };
@@ -191,7 +199,7 @@ function route(held: Held, path: string): FixtureAnswer {
 
 // The repository endpoints of `api.github.com`; while `failWith` is set, each one fails with that status.
 export function rest(held: Held, path: string): FixtureAnswer {
-  if (held.failWith.status) return serverError(held.failWith.status);
+  if (held.failWith.status) return failure(held, held.failWith.status);
 
   return route(held, path);
 }

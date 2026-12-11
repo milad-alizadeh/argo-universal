@@ -11,6 +11,8 @@ import {
   PluginSettingsDetailView,
 } from './plugin-settings-detail-view';
 import {
+  disconnectedGitHub,
+  gitHubCliEnabled,
   signedInPlugin,
   stoppedPlugin,
 } from './plugin-settings-detail-view-fixtures';
@@ -233,5 +235,29 @@ export const StoppedStillOffersSignIn: Story = {
       'type',
       'password',
     );
+  },
+};
+
+export const GitHubDisconnectedOpensProvider: Story = {
+  args: { plugin: disconnectedGitHub },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByText('GitHub not connected')).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('link', { name: 'Continue with GitHub' }),
+    );
+    await expect(args.onOpenSignIn).toHaveBeenCalledWith(
+      '/sign-in',
+      'issue-tracker',
+    );
+  },
+};
+
+export const GitHubCliOffersAccountFallback: Story = {
+  args: { plugin: gitHubCliEnabled },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('GitHub Account fallback')).toBeVisible();
+    await expect(
+      canvas.getByRole('link', { name: 'Continue with GitHub' }),
+    ).toBeVisible();
   },
 };

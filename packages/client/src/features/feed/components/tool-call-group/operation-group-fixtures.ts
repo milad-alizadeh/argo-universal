@@ -2,7 +2,9 @@ import type { ToolCallUpdate } from '@repo/contracts';
 import { recordedAcpContent } from '../../../../lib/product/acp-feed-content.mocks';
 import type { FeedGroup } from '../../view/feed-view';
 import type { OperationParams } from '../../view/operation-call';
+import { recordedClaudeOperationIdentity } from '../../view/operation-call.mocks';
 import { toFeedView } from '../../view/to-feed-view';
+import { mcpDetails } from '../tool-call-row/tool-call-row-fixtures';
 import { recordedToolCall } from '../tool-call.mocks';
 import type { ToolCallGroupProps } from './tool-call-group';
 import { renderOperationActivity } from './tool-call-group-preview.mocks';
@@ -46,6 +48,15 @@ const untargeted: ToolCallUpdate = {
   ...agentCall('untargeted-call', 3),
   status: 'failed',
   rawInput: { server, tool: 'operation_run', arguments: {} },
+};
+
+const unknown = agentCall('unknown.operation', 4);
+
+const screenshot: ToolCallUpdate = {
+  ...mcpDetails.row,
+  id: 'figma-screenshot',
+  toolCallId: 'figma-screenshot',
+  position: 5,
 };
 
 const feedOperation = 'session.feed';
@@ -106,6 +117,8 @@ export const settledOperations = {
     plugin,
     recorded,
     untargeted,
+    unknown,
+    screenshot,
   ]),
   initialOpen: true,
   renderActivity: renderOperationActivity,
@@ -123,6 +136,41 @@ export const parallelOperations = {
   group: operationGroup(
     [...parallelFeedCalls].sort((a, b) => a.position - b.position),
   ),
+  initialOpen: true,
+  renderActivity: renderOperationActivity,
+} satisfies OperationStoryArgs;
+
+function claudeCall(
+  id: string,
+  position: number,
+  params: OperationParams = {},
+): ToolCallUpdate {
+  return {
+    ...agentCall(id, position),
+    ...recordedClaudeOperationIdentity,
+    kind: 'other',
+    rawInput: { id, params },
+  };
+}
+
+export const claudeOperations = {
+  group: operationGroup([
+    claudeCall('session.feed', 0, {
+      sessionId: 'remote-session',
+      server: 'remote-server',
+      limit: 3,
+    }),
+    claudeCall('session.listSlashCommands', 1, { agent: 'example-agent' }),
+    claudeCall('unknown.operation', 2),
+    {
+      ...claudeCall('session.new', 3, {
+        agent: 'example-agent',
+        checkout: { type: 'worktree' },
+      }),
+      state: 'open',
+      status: 'in_progress',
+    },
+  ]),
   initialOpen: true,
   renderActivity: renderOperationActivity,
 } satisfies OperationStoryArgs;

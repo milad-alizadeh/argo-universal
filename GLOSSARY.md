@@ -48,6 +48,18 @@ _Avoid_: Client, machine (for a phone)
 The Device that a Server runs on. Each Server has one.
 _Avoid_: Host, host Device, Server machine
 
+**Own Server**:
+The Server that runs on the same Device as the App. The App reaches it without Pairing.
+
+**Paired Server**:
+A Server the App can reach through Pairing with another Device.
+
+**Server scope**:
+The Server a part of the App reads from and acts on.
+
+**Looked-at Server**:
+The Server currently selected for the App's Frame. The App can hold Connections to other Servers at the same time.
+
 **Pairing**:
 Giving a Device access to a Server that runs on another Device.
 _Avoid_: Linking, enrolment, registration
@@ -88,13 +100,17 @@ _Avoid_: Actor, principal, user (for an Agent)
 An Operation's read or write classification. Its permission policy determines whether a caller can run it, must ask, or must use an authenticated App action.
 _Avoid_: Permission level, risk level
 
-**Prompt chain**:
-How many Prompts stand behind the one a Session is serving: the user's Prompt is 0, and a Prompt an Agent sends from its Turn is one more than the Prompt that started that Turn. Sessions in one Project prompt each other without asking, and past ten the call is `confirm`, so no cascade runs on forever with no user in it.
-_Avoid_: Prompt depth, delegation depth (the cap on which Sessions exist), Hook chain
-
 **Screen link**:
 A typed link to a Screen on one Server, such as `argo://open/<Server id>/session/<Session id>`, or `/open/...` on the web's own origin. It names a destination by stable ids, never by an address of the App's routes, and only navigates: it never prompts, pairs, grants access or runs an Operation. The `app.open` Operation sends a destination to the one desktop App on the Server Device and answers `delivered` or `not_opened`; `delivered` never claims the Screen opened.
 _Avoid_: Deep link (for the typed form), URL scheme, route
+
+**App Shortcut**:
+An action Argo offers to iOS without any setup, so the Action button, Shortcuts and Siri can run it. Start Conversation opens New Session with its usual Server, Project and Agent, and presses its voice button as the person would. It only opens the App: nothing runs in the background, and a locked iPhone asks to be unlocked first.
+_Avoid_: Shortcut (alone), intent, Siri shortcut
+
+**Apple Handoff**:
+The place an App is showing on one Server, offered to the person's other Apple Devices so they can pick up there: between an iPhone or iPad and a Mac, in either direction. It carries the place only, never unsent text. It is not a Screen link, and not the Session menu's Handoff action, which starts a fresh Session from a summary.
+_Avoid_: Handoff (alone)
 
 **Operation work**:
 What an Operation started that its caller can wait for by a wait id: a Session opening, a Turn, or the Operation's own Tool call. A wait gives up after ninety seconds and never stops the work.
@@ -207,7 +223,7 @@ A kit component of columns of cards that a person moves between columns, by drag
 _Avoid_: Kanban, lanes (for the Plugin's columns)
 
 **SessionRow**:
-A kit component that draws one of the App's own Sessions as its row in the Sessions list, from the live Session. A Plugin sends only the Session's id, and needs `sessions:read`; it opens the Session when pressed. A Session the App does not list draws nothing. Not the Session row Slot, which adds items to the list's own rows.
+A kit component that draws one of the App's own Sessions as its row in the Sessions list, from the live Session. A Plugin sends only the Session's id, and needs `sessions:read`; it opens the Session when pressed. The Feed draws the Sessions its Agent started with it too. A Session the App does not list draws nothing. Not the Session row Slot, which adds items to the list's own rows.
 _Avoid_: Session card, attached Session row
 
 **Capability**:
@@ -233,9 +249,6 @@ _Avoid_: Call context, call scope, caller
 **Query holder**:
 What keeps a Query's answer wanted: a Page address whose last draw read it. A Background pass holds nothing and reads fresh. A changed answer marks the Page addresses holding it stale.
 _Avoid_: Subscriber, owner, registration
-
-**Session follow-up**:
-A stored instruction for the Server to send a Prompt once or at an interval in an existing Session. Each occurrence goes through that Session’s Prompt queue and uses its Checkout. The person manages it from Follow-ups in the Workbench.
 
 **Background pass**:
 One run of a Plugin's declared background entry on its interval, for one Project: its Loader runs and its answer is discarded. It may set its own nav badge; it draws nothing and never raises a Notification.
@@ -280,8 +293,12 @@ A coding agent program that Argo drives, such as Claude or Codex. The Agents pag
 _Avoid_: Harness, provider, vendor, model
 
 **Session**:
-One line of work with one Agent: its Prompts, Turns and Feed, with an Argo id and the Agent's own session id.
+One line of work with one Agent: its Prompts, Turns and Feed, with an Argo id and the Agent's own session id. An App names a Session by its Server and its id.
 _Avoid_: Chat, thread, Conversation (that is the spoken feature)
+
+**Unarchive**:
+An archived Session brought back so it can be prompted, with its Checkout.
+_Avoid_: Undo
 
 **Empty Session**:
 A Session that New Session opened in the Project's main checkout and no prompt has reached yet. It is not listed, and leaving New Session discards it.
@@ -295,8 +312,16 @@ _Avoid_: Subagent, child agent, task agent
 What an Agent (the second sense) is for: Explore, Plan, Implement, Review, Test or General. Its parent's Agent declares it through `session.declareSubagentRole` before the spawn, since most Agents' spawn tools cannot carry one; a role the Agent itself reports counts only when none was declared, and an Agent with neither is General. Argo draws each role with its own mark, in its own colour, in the Feed and the Agents list.
 _Avoid_: Agent type, subagent type
 
+**Workflow**:
+A named run of agents in phases that a Session's Agent starts in the background, as Claude Code's dynamic workflows do. Its agents are not Sessions and have no Feed; the Agents list shows the Workflow as a parent row, its phases as the step bar and its agents nested under it, and each agent counts as one of the Session's Agents. The Server stores each Workflow with its Session and loses one still running when a new Agent connection opens.
+_Avoid_: Background task (that is a Shell), job, pipeline
+
+**Agent account**:
+The account an Installed Agent is signed in to on one Server, as the Agent reports it over ACP: a label such as "Claude Max", and the email or organization when it gives them. Each Server has its own. Signing in with another account changes the account new Sessions use. A Session already running keeps the account it started with. It is not an **Account**, which is a Plugin sign-in. See ADR-0079 and ADR-0080.
+_Avoid_: Account (alone, in docs and messages; the Agent page's section title may read Account), login, subscription, profile
+
 **Usage limit**:
-One limit on the plan an Agent is signed in with, such as Claude's 5-hour or weekly window, read from what the Agent reports. Each says how much is used, when it resets and whether it is exhausted; a number the Agent did not report is unknown, never zero. The Server keeps the latest Usage limits for each Agent and Project, the same pair its sign-in is kept for. The shape follows Copilot's quota observations.
+One limit on the plan an Agent is signed in with, such as Claude's 5-hour or weekly window, read from what the Agent reports. Each says how much is used, when it resets and whether it is exhausted; a number the Agent did not report is unknown, never zero. Usage limits belong to the account the Agent is signed in to on the Server's Device, so the Server keeps one set for each Agent, and every Project and Session reads the same one. The shape follows Copilot's quota observations.
 _Avoid_: Quota, rate limit, plan limit, subscription usage
 
 **Started Session**:
@@ -311,12 +336,16 @@ _Avoid_: Shell, terminal (that is a Terminal), process
 An objective that the Agent keeps working toward across Turns, starting the next Turn itself until the Goal is met.
 _Avoid_: Target, loop
 
-**Project Schedule**:
-A Project’s stored instructions and cadence for starting fresh Sessions on its Server. Each occurrence can start a Session with its own Checkout. The person finds Project Schedules in Scheduled.
+**Schedule**:
+A cadence and a Prompt attached to one Session, which each occurrence sends into that Session. One made as a task in Scheduled creates its Session when saved and is listed there; one made inside a Session is not (ADR-0067).
+_Avoid_: Project Schedule, Session follow-up, scheduled run
 
 **Checkout**:
 The git working tree that a Session runs in: its own worktree, or the Project's main checkout.
 _Avoid_: Workspace, worktree (when the main checkout is also possible)
+
+**Checkout choice**:
+The Checkout a Project's new Sessions take, set in the Project's settings: a new worktree from a base branch, or the main checkout. A `session.new` that names no Checkout takes it, and only a Session the person starts saves its own Checkout as the new choice.
 
 **Run Configuration**:
 A named way to run a Project's own app, such as its dev server, that the Project checks in for every Checkout to use. A group of Run Configurations starts and stops together.
@@ -329,6 +358,18 @@ _Avoid_: Dev server, process, job, Background Task
 **Terminal**:
 An interactive terminal that runs in a Checkout on the Server Device: a Run's own, or a shell a person opened. Each one is an Inspector tab.
 _Avoid_: Shell (that was the old name for a Background Task), console, PTY
+
+**Simulator**:
+A device Argo's Server Device runs for a Checkout's app, shown as an Inspector tab or a phone's full-screen view: an iOS Simulator today, iPhone or iPad. Shutting a Simulator down is never a Run's Stop. A person's touch takes input from the Agent until they hand it back.
+_Avoid_: Emulator, preview pane, device (alone), simulator toggle
+
+**Simulator Pool**:
+The Simulator devices the Engine made, each lent to at most one Checkout at a time and cleared when its lease ends (ADR-0074). Agents lease a device from it and never make their own.
+_Avoid_: Spare simulators, device farm
+
+**Outside Simulator**:
+A booted Simulator on the Server Device that the Simulator Pool does not own: one a person booted, or another tool such as arena-mobile's Native Lane. Argo counts it against the Mac's cap of Simulators in use and names it in the device list and in a refused lease, and never boots, shuts down or deletes one by itself; only a person shuts one down.
+_Avoid_: Foreign simulator, external device, rogue simulator
 
 **Change**:
 One line of work in a Session, named by its branch, at one of five stages: Working, Branch, Open, Merged or Closed. A Session can have several at once.
@@ -379,7 +420,7 @@ The code host's own promise to merge an Open pull request once its required Chec
 _Avoid_: Merge when ready (for the concept), auto-land
 
 **Auto-archive**:
-A person's choice, per PR association, that the Session is archived once that pull request is Merged or Closed and the Session has no other Open Change and no uncommitted files. It is off until turned on.
+A choice, per PR association, that the Session is archived once that pull request is Merged or Closed and the Session has no other Open Change and no uncommitted files. It starts on for a pull request of the Session's own branch, found by discovery, and for one the Session's Agent attached; it starts off for one a person attached. Either way the person can turn it.
 _Avoid_: Auto-close, cleanup
 
 **Pull request record**:
@@ -387,7 +428,7 @@ What a Plugin last read of one pull request, kept in its own storage: the pull r
 _Avoid_: PR cache, PR status, snapshot
 
 **Comparison**:
-What a Checkout's changed files are measured against: `main`, `uncommitted`, or another branch.
+What a Checkout's changed files are measured against: `main`, `uncommitted`, or another branch. `main`, the default, is the branch a Plugin names for the Session's work to merge into, such as its pull request's base, unless main has left that branch behind; otherwise the Project's main branch. That branch is the pull request's base branch in git's and GitHub's sense; never call the Comparison itself the base.
 _Avoid_: Base, diff target
 
 **Composer**:
@@ -407,7 +448,7 @@ A Session configuration choice made while a Turn runs, held and sent to the Agen
 _Avoid_: Pending option, queued config
 
 **Slash command**:
-A command or skill the Agent offers, named in a prompt as `/name` with optional arguments. Argo has two of its own, `/clear` and `/reload`, which act on the Session's Agent session and never reach the Agent; the Agent's own wins a name both have.
+A command or skill the Agent offers, named in a prompt as `/name` with optional arguments. Argo has two of its own, `/clear` and `/reload`, which act on the Session's Agent session and never reach the Agent; the Agent's own wins a name both have. An Agent may begin its own Prompt to a Session with one, which runs as the person's would (ADR-0012); `session.listSlashCommands` lists them, the repository's skills among them.
 _Avoid_: Command (alone), shortcut, action
 
 **Composer suggestion**:
@@ -427,15 +468,15 @@ An Issue named in a prompt as `#` and its number.
 _Avoid_: Mention, issue link, tag
 
 **Prompt**:
-What is sent to a Session's Agent to start a Turn. It comes from the user, from another Session or from a Plugin, and the Feed shows which; only the user's is the user's own message.
+What is sent to a Session's Agent to start a Turn. It comes from the user, from another Session, from a Plugin or from a Schedule, and the Feed shows which; only the user's is the user's own message.
 _Avoid_: Message (alone), input, instruction
 
 **Queued Prompt**:
-A Prompt waiting in a Session’s ordered queue for a Turn of its own: the person’s, a Plugin’s, the Conversation’s or another Session’s. It is future work, outside the Feed until it starts. A Plugin may withdraw one it sent, never anyone else’s. A Conversation keeps at most one waiting: its next request joins that one until it starts or the person edits it (ADR-0064).
+A Prompt waiting in a Session’s ordered queue for a Turn of its own: the person’s, a Plugin’s, a Schedule’s, the Conversation’s or another Session’s. It is future work, outside the Feed until it starts. A Plugin may withdraw one it sent, never anyone else’s. A Conversation keeps at most one waiting: its next request joins that one until it starts or the person edits it (ADR-0064).
 _Avoid_: Pending message, draft Prompt
 
 **Sent Prompt**:
-A Prompt from a sender other than the person: another Session, a Plugin or a Conversation. An idle Session starts a Turn with it; a busy or paused one takes it at the end of its queue with its sender, and never resumes a paused queue. When the Agent supports steering, the running Turn takes it in at once, unless a Plugin sent it. The person's own Prompt is typed, not sent, and keeps its own busy behaviour.
+A Prompt from a sender other than the person: another Session, a Plugin, a Schedule or a Conversation. An idle Session starts a Turn with it; a busy or paused one takes it at the end of its queue with its sender, and never resumes a paused queue. When the Agent supports steering, the running Turn takes it in at once, unless a Plugin sent it. The person's own Prompt is typed, not sent, and keeps its own busy behaviour.
 _Avoid_: Plugin Prompt, non-user Prompt, steered Prompt
 
 **Turn**:
@@ -447,28 +488,28 @@ A live spoken exchange between the person and a voice model, attached to one Ses
 _Avoid_: Voice call, call, voice mode, live, chat
 
 **Voice**:
-One of a Conversation provider's voices, or a custom voice built on one, that a Conversation speaks with.
+One of the voices the person's ChatGPT account lists for a Conversation provider, each with a name, a description, an accent and a sample. The account keeps the chosen one, with the language the person speaks.
 _Avoid_: Persona, speaker
 
 **Read-out**:
-The voice saying an Agent's result aloud in a Conversation, from the hand-over until the person speaks again. The Agent's message is the record, so a Read-out is never a Feed row.
+The voice saying an Agent's result aloud in a Conversation, from the hand-over until the person speaks again. Its words are stored and drawn as the voice's transcript rows, like any other voice words (proposed in ADR-0064).
 _Avoid_: Readback, voice summary
 
 **Spoken answer**:
-The person's allow-once or reject to a Permission request, said in a Conversation. Argo reads it from the person's own words, heard after the voice announced the request, and applies it as a click would. Always-allow is never a Spoken answer.
+The person's allow-once, reject or picked option, said in a Conversation, to the one request the voice has asked about. That request is the Conversation's own Permission request, or a Permission request or Elicitation of a Session that Conversation's Session started. Argo reads it from the person's own words, heard after the voice announced that request, and applies it as a click would. Always-allow is never a Spoken answer. A Started Session's question with options takes the option the person names. Any other Elicitation whose form still needs a value the person would type or choose stays on screen. Proposed, pending Milad's approval.
 _Avoid_: Voice consent, reply form, voice approval
 
 **Conversation provider**:
-A service or local model that runs a Conversation.
+A service or local model that runs a Conversation. A Server can have several; the person picks one in Settings › Conversation, and GPT-Live is the default.
 _Avoid_: Voice provider, realtime provider, voice backend
 
-**Preview clip**:
-A voice's one-line greeting as the App recorded it from the voice's first preview, kept on the Server and replayed by the App with no Conversation provider call. It is kept by the provider, the voice, its description and the name it greets with. It is the only audio the App hands to the Server.
-_Avoid_: Sample, voice recording, cached preview
-
 **Screen sight**:
-Letting an Agent or the voice of a Voice call see the person's whole screen as one still picture, taken by the desktop App when asked. Nothing asks the person before a capture. Off until the person turns it on for the Device, shown to the person as one Notice, and never stored. The person reads it as "Screen sharing", the label of its switch on the Agent access page; "Screen sight" is the term in code and docs.
-_Avoid_: Screen share, screen capture, screenshot (for the feature; `app.screenshot` is the Operation); "Screen sight" in any text the person reads
+Letting an Agent or the voice of a Voice call see the Server Device’s whole screen as one still picture, taken by the desktop App when asked. An Agent can also ask for one picture of the foreground Argo window on a selected iOS or Android Paired Device. Nothing asks the person before a capture. Off until the person turns it on for the Device, shown to the person as one Notice, and never stored. The person reads it as "Screen sharing", the label of its switch on the Agent access page; "Screen sight" is the term in code and docs.
+_Avoid_: Screen share (that is the person's own, below), screen capture, screenshot (for the feature; `app.screenshot` is the Operation); "Screen sight" in any text the person reads
+
+**Screen share**:
+The person sharing one Device's whole screen with one Session, started from the Composer's plus menu. The system asks for consent each time it starts. While it runs, the Device keeps only the newest frame in memory, and the Session's Agent sees that frame through `app.screenshot` when it asks. Nothing streams to the Server and nothing is stored. It stops only when the person stops it or the system ends it, such as when the screen locks; Argo never stops it by itself. When the system ends it, the Session's Feed and its Agent are told why. iOS 27 and later, Android and the Mac desktop App. Proposed, pending Milad's approval.
+_Avoid_: Screen sight (the no-prompt capture behind the Settings switch), broadcast, screen recording, stream
 
 **Stored Turn**:
 A Turn as read back from storage, before the Writer's queued changes are laid over it.
@@ -559,6 +600,10 @@ _Avoid_: Link, attachment
 A question from the Agent, or from Argo about an Operation the Agent called, to let a Tool call run, with options to allow or reject. The answer is only the chosen option. An Agent's request to leave plan mode is one: its Tool call carries the plan.
 _Avoid_: Approval, prompt, Plan proposal
 
+**Always allow grant**:
+The person's Always allow answer to Argo's Permission request for an Operation that offers it (the Schedule Operations): Sessions whose delegation chain starts in the calling Session's Project then run that Operation in the same target Project without asking, during an active Turn. Settings › Agent access lists the grants, and revoking one makes those Sessions ask again.
+_Avoid_: Allowlist, permission rule, trust
+
 **Elicitation**:
 A question from the Agent that asks the user for information.
 _Avoid_: User question, ask
@@ -572,8 +617,11 @@ A point where the Agent condensed the Session history so that the Session can co
 _Avoid_: Summarisation, context reset
 
 **Unread**:
-A Session whose Feed changed after anyone last saw its end, on any App.
+An idle Session with an Agent message that nobody has seen in its Feed on any App. Idle means no Turn runs or is about to start and the Agent reports no background work; for 2 s after its last background task ends, a Session still counts as working, since Claude Code starts its follow-up Turn only then.
 _Avoid_: New, unseen
+
+**Session badge**:
+The count of Sessions that are Unread or have a pending Input request. Each qualifying Session counts once.
 
 **Live header**:
 The one line that says what the Agent is doing while a Turn runs, such as "Running pnpm test".
@@ -636,12 +684,16 @@ _Avoid_: Chart (a Plugin's `Chart` draws data), graph
 **Chart**:
 A visual that plots named data series. A Chart has a label and a table that presents the plotted data to screen readers.
 
+**Text size**:
+The base size, in points, at which the web and desktop Apps draw their text, set per Device in Settings and stepped with Command-plus, Command-minus and Command-0. Panel widths do not change with it; the Frame keeps its pixel widths, and the text, its line and its controls grow.
+_Avoid_: Zoom, page zoom, font size, scale
+
 **Density**:
 How tightly a List or a Card draws its content: `regular` or `compact`. A compact List draws each row as one line on a wide desktop or web window; phones and narrow windows always draw regular rows.
 _Avoid_: Size, dense, condensed
 
 **Nested row**:
-A ListItem written inside another ListItem, its parent. A wide desktop or web window draws it one tree lane further in, with a rail from its parent, and folds it under its parent's chevron; phones draw it flat, right after its parent.
+A ListItem written inside another ListItem, its parent. A wide desktop or web window draws it one tree lane further in, with a rail from its parent; phones draw it flat, right after its parent. It always shows: a parent never folds.
 _Avoid_: Sub-item, child row, tree item
 
 **Pill**:
@@ -685,8 +737,12 @@ Whether a content column is at least the threshold (`--container-content-wide`) 
 _Avoid_: Container query, second measurement
 
 **Centred modal**:
-The one overlay a Dialog and a web Sheet both open in: a card centred over a dimmed backdrop that keeps focus inside, closes on Escape, a backdrop press or the back button unless its content holds unsaved input, and hands focus back to what opened it.
+The one overlay a Dialog and a web Sheet both open in: a card centred over a dimmed backdrop, blurred on web and Electron, that keeps focus inside, closes on Escape, a backdrop press or the back button unless its content holds unsaved input, and hands focus back to what opened it.
 _Avoid_: Dialog overlay, modal sheet (for the shared overlay)
+
+**Settings modal**:
+Settings on a wide window: a Centred modal over the whole dimmed window, holding Settings' list beside its open page, above the nav item the person left. A phone shows Settings as a nav item instead (ADR-0068).
+_Avoid_: Settings dialog, Settings sheet, preferences window
 
 **Actions**:
 The verbs a Screen, a row or a tile offers, in sections, declared once and drawn as each platform draws them: header controls for a Screen, a context menu for a row or tile. They hold verbs only; a choice is a Menu.
@@ -709,7 +765,7 @@ The column beside a Session's Feed with summary cards for its sections, includin
 _Avoid_: Inspector, right panel, second sidebar
 
 **Place**:
-Somewhere in the Frame that a page fills while it is shown: the window band, the sidebar or the Inspector column. The Frame offers it and a page claims it with what to draw; only the shown page holds it, and only on a wide window. The newest claim shows, and an older one is not restored when it ends. Selection mode is the one Place where the first claim holds it, unless a selecting List claims it.
+Somewhere in the Frame that a page fills while it is shown: the window band, the sidebar or the Inspector column. The Frame offers it and a page claims it with what to draw; only the drawn page holds it. Most Places are offered on wide windows. The native iPad Inspector offers its Place at every width. The newest claim shows, and an older one is not restored when it ends. Selection mode is the one Place where the first claim holds it, unless a selecting List claims it.
 _Avoid_: Host, slot (a Slot is a Plugin's)
 
 **Inspector**:

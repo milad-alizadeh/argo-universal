@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { Profiler, useState } from 'react';
 import { View } from 'react-native';
 import { expect } from 'storybook/test';
+import type { PhoneOverrides } from '#kit/list-look';
 import { renderCounter } from '#mocks/render-counts';
 import { settleLayout, type LayoutName } from '#mocks/story-layout';
 import { Text } from '#primitives/content/text';
@@ -225,5 +226,56 @@ export const ParentDrawLeavesRowsAlone: Story = {
     });
 
     await expect(counts.DataListRow).toBeUndefined();
+  },
+};
+
+const phoneRenders = renderCounter();
+
+/*
+ * A parent that builds its phone overrides afresh each time it draws, as the Sessions list did for every Session
+ * update: equal overrides leave the List's look, and so its rows, alone.
+ */
+// Takes the draw so React Compiler builds the overrides again on each draw; an inline literal it would hoist as a constant.
+const phoneOverridesFor = (_draws: number): PhoneOverrides => ({
+  appearance: 'grouped',
+});
+
+function PhoneOverridesDrawnAgain(): React.JSX.Element {
+  const [draws, draw] = useState(0);
+  const onPhones = phoneOverridesFor(draws);
+
+  return (
+    <Profiler id={phoneRenders.id} onRender={phoneRenders.onRender}>
+      <ListItem title={`Drawn ${draws}`} onPress={() => draw(draws + 1)} />
+      <View style={{ height: 300 }}>
+        <List
+          onPhones={onPhones}
+          items={rowTitles}
+          keyExtractor={(title) => title}
+          renderItem={drawRowTitle}
+        />
+      </View>
+    </Profiler>
+  );
+}
+
+export const EqualPhoneOverridesLeaveRowsAlone: Story = {
+  render: () => <PhoneOverridesDrawnAgain />,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText(rowTitles[2] ?? '');
+
+    const counts = await phoneRenders.during(canvasElement, async () => {
+      (await canvas.findByText('Drawn 0')).click();
+      await canvas.findByText('Drawn 1');
+    });
+
+    const drawnAgain = [
+      ...(counts.ListItem?.updates ?? []),
+      ...(counts.ChoosingItem?.updates ?? []),
+    ].filter(
+      (props) => 'title' in props && rowTitles.includes(String(props.title)),
+    );
+
+    await expect(drawnAgain).toEqual([]);
   },
 };

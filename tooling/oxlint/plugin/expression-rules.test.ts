@@ -14,6 +14,11 @@ const canvasImport = "await import('./canvas-renderer');";
 const orbLoader =
   '/repo/packages/kit/src/primitives/status/orb/orb-loader.web.tsx';
 
+const videoLoader =
+  '/repo/packages/client/src/features/feed/components/feed-media/open-video.native.tsx';
+
+const hostedImport = "lazy(() => import('./hosted-player'));";
+
 ruleTester.run('vendor-name', vendorName, {
   valid: ["const agent = 'anthropic';", "const name = 'claudette';"],
   invalid: [
@@ -95,6 +100,7 @@ ruleTester.run('static-imports', staticImports, {
       code: "await import('./orb-renderer');",
       filename: orbLoader,
     },
+    { code: hostedImport, filename: videoLoader },
   ],
   invalid: [
     {
@@ -105,6 +111,16 @@ ruleTester.run('static-imports', staticImports, {
     {
       code: "await import('./orb-renderer');",
       filename: canvasLoader,
+      errors: [{ messageId: 'staticImports' }],
+    },
+    {
+      code: hostedImport,
+      filename: canvasLoader,
+      errors: [{ messageId: 'staticImports' }],
+    },
+    {
+      code: "lazy(() => import('./open-video'));",
+      filename: videoLoader,
       errors: [{ messageId: 'staticImports' }],
     },
     {

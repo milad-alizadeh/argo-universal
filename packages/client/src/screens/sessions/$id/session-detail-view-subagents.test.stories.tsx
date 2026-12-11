@@ -48,7 +48,7 @@ async function openList(
   }
 
   const card = within(await canvas.findByTestId(agentsCard));
-  const [row] = card.getAllByRole('button', { name: cardRow });
+  const [row] = await card.findAllByRole('button', { name: cardRow });
 
   await userEvent.click(row ?? card.getByRole('button'));
 }
@@ -82,7 +82,7 @@ async function assertPresentation(
       canvas.getByRole('button', { name: 'Toggle Workbench' }),
     );
     const card = within(canvas.getByTestId(agentsCard));
-    const [row] = card.getAllByRole('button', { name: cardRow });
+    const [row] = await card.findAllByRole('button', { name: cardRow });
 
     await userEvent.click(row ?? card.getByRole('button'));
     await expect(tab).toHaveAttribute(...selected);

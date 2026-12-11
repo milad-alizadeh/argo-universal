@@ -10,7 +10,7 @@ import { SessionChangesTab } from '../session-changes-tab';
 import type { SessionInspectorContent } from '../session-inspector-content';
 import { changesFacts, pullRequestsOf, summaryOf } from './changes-facts';
 import { withCheckoutFiles } from './checkout-files';
-import { openPullRequest } from './open-pull-request';
+import { openOnCodeHost, openPullRequest } from './open-pull-request';
 import type {
   SectionCard,
   SectionTabHandle,
@@ -22,11 +22,11 @@ const checkoutRowsOf = (
   content: SessionInspectorContent,
   tab: SectionTabHandle,
 ): SessionPullRequest[] =>
-  withCheckoutFiles(
-    pullRequestsOf(content),
-    content.changes?.onComparisonChange,
-    tab.open,
-  );
+  withCheckoutFiles(pullRequestsOf(content), {
+    compareWith: content.changes?.onComparisonChange,
+    open: tab.open,
+    openUrl: openOnCodeHost,
+  });
 
 const changesSummary = (
   content: SessionInspectorContent,

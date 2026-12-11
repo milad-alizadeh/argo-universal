@@ -1,22 +1,43 @@
+import { useViewability } from '@legendapp/list/react-native';
 import { DiffScroll } from '@repo/kit/primitives/content/code';
 import { Text } from '@repo/kit/primitives/content/text';
 import type * as React from 'react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { DiffFileHeader, isDeletedFile } from '#features/feed';
-import { type ChangesItem, isDiffItem } from '../../view/changes-items';
+import { isSvgPath } from '../../view/changes-images';
+import type { ChangesItem } from '../../view/changes-items';
 import type {
   ChangedFile,
+  ChangesDiffReads,
   ChangesViewProps,
   FileDiffPages,
 } from '../../view/changes-view-props';
+import { fileHunks } from '../../view/file-hunks';
+import { ImageRow } from './changes-image-row';
+import { SvgViewSwitch } from './svg-view-switch';
 import type { OpenFiles } from './use-open-files';
 
-export type RowContext = Pick<
-  ChangesViewProps,
-  'viewed' | 'onViewedChange' | 'onLoadDiff'
-> &
-  OpenFiles;
+// Which SVGs show their lines rather than their drawing; the list keeps this for itself.
+export interface ShownLines {
+  lines: ReadonlySet<string>;
+  setLines: (path: string, lines: boolean) => void;
+}
+
+// What every row reads beside its own item: actions and a label, the same from one press to the next.
+export type RowContext = Pick<ChangesViewProps, 'onViewedChange'> &
+  Pick<ChangesDiffReads, 'onLoadDiff'> &
+  Pick<OpenFiles, 'setOpen'> &
+  Pick<ShownLines, 'setLines'> & {
+    // The name over a changed image's old side.
+    oldLabel: string;
+  };
+
+// Prefetched rows can mount above the reader when a fold scrolls back to its header.
+export const diffPageViewability = {
+  id: 'diff-page',
+  itemVisiblePercentThreshold: 100,
+};
 
 type ItemOf<Kind extends ChangesItem['kind']> = Extract<
   ChangesItem,
@@ -32,98 +53,140 @@ const assertNever = (value: never): never => {
   throw new Error(`Unhandled Changes row: ${JSON.stringify(value)}`);
 };
 
-export function ChangesRow(
-  props: RowProps<ChangesItem['kind']>,
-): React.JSX.Element {
-  const { item, context } = props;
-
-  return isDiffItem(item) ? (
-    <DiffRow item={item} context={context} />
-  ) : (
-    <FileRow item={item} context={context} />
-  );
-}
-
-function FileRow({
+/*
+ * A header's open, Viewed and lines marks are on its item, so a press changes one item and the context stays the same:
+ * the list draws again only the rows whose items changed.
+ */
+export function ChangesRow({
   item,
   context,
-}: RowProps<'separator' | 'header'>): React.JSX.Element {
+}: RowProps<ChangesItem['kind']>): React.JSX.Element {
   switch (item.kind) {
     case 'separator':
       return <SeparatorRow />;
+    case 'end':
+    case 'gap':
+      return <View />;
     case 'header':
-      return <HeaderRow item={item} context={context} />;
+      return (
+        <HeaderRow
+          item={item}
+          setOpen={context.setOpen}
+          setLines={context.setLines}
+          onViewedChange={context.onViewedChange}
+        />
+      );
+    case 'image':
+      return (
+        <ImageRow
+          file={item.file}
+          oldLabel={context.oldLabel}
+          fallback={<ImageFallback item={item} />}
+        />
+      );
+    case 'lines':
+      return <LinesRow item={item} />;
+    case 'more':
+      return (
+        <MoreRow
+          path={item.file.path}
+          nextPages={item.nextPages}
+          onLoadDiff={context.onLoadDiff}
+        />
+      );
+    case 'status':
+      return <StatusRow item={item} />;
     default:
       return assertNever(item);
   }
 }
 
-function DiffRow({
-  item,
-  context,
-}: RowProps<'page' | 'more' | 'status'>): React.JSX.Element {
-  return item.kind === 'status' ? (
-    <StatusRow item={item} />
-  ) : (
-    <LinesRow item={item} context={context} />
-  );
-}
-
-function LinesRow({
-  item,
-  context,
-}: RowProps<'page' | 'more'>): React.JSX.Element {
-  return item.kind === 'page' ? (
-    <PageRow item={item} />
-  ) : (
-    <MoreRow item={item} context={context} />
-  );
-}
+export const pageBoundaryHeight = 1;
 
 function SeparatorRow(): React.JSX.Element {
-  return <View className="h-px bg-border" />;
+  return <View className="bg-border" style={{ height: pageBoundaryHeight }} />;
+}
+
+interface HeaderActions {
+  setOpen: RowContext['setOpen'];
+  setLines: RowContext['setLines'];
+  onViewedChange: RowContext['onViewedChange'];
 }
 
 // Marking a file Viewed folds it; clearing the mark opens it again, as on GitHub.
-const viewedChange =
-  (path: string, context: Pick<RowContext, 'setOpen' | 'onViewedChange'>) =>
-  (viewed: boolean): void => {
-    context.setOpen(path, !viewed);
-    context.onViewedChange(path, viewed);
-  };
-
-function HeaderRow({ item, context }: RowProps<'header'>): React.JSX.Element {
-  const { path } = item.file;
+function HeaderRow({
+  item,
+  setOpen,
+  setLines,
+  onViewedChange,
+}: HeaderActions & { item: ItemOf<'header'> }): React.JSX.Element {
+  const { file, open, viewed, lines } = item;
+  const { path } = file;
 
   return (
     <DiffFileHeader
-      file={item.file}
-      open={!context.folded.has(path)}
-      onOpenChange={(open) => context.setOpen(path, open)}
-      viewed={context.viewed.includes(path)}
-      onViewedChange={viewedChange(path, context)}
+      file={file}
+      open={open}
+      onOpenChange={(next) => setOpen(path, next)}
+      viewed={viewed}
+      onViewedChange={(next) => {
+        setOpen(path, !next);
+        onViewedChange(path, next);
+      }}
+      accessory={
+        isSvgPath(path) && (
+          <SvgViewSwitch
+            lines={lines}
+            onLinesChange={(next) => setLines(path, next)}
+          />
+        )
+      }
     />
   );
 }
 
-function PageRow({ item }: Pick<RowProps<'page'>, 'item'>): React.JSX.Element {
+// Every loaded page of a file's diff in one sideways scroll, so the whole file moves as one.
+function LinesRow({
+  item,
+}: Pick<RowProps<'lines'>, 'item'>): React.JSX.Element {
   return (
     <View className="bg-card medium:bg-content">
-      <DiffScroll hunks={item.hunks} inline={false} path={item.file.path} />
+      <DiffScroll
+        hunks={fileHunks(item.pages)}
+        inline={false}
+        path={item.file.path}
+      />
     </View>
   );
 }
 
-// Holds a place at the end of the pages so far, so the next is asked for only once the list draws it near the reader.
-function MoreRow({ item, context }: RowProps<'more'>): React.JSX.Element {
-  const { file, nextPages } = item;
-  const { onLoadDiff } = context;
+interface MoreRowProps {
+  path: string;
+  nextPages: number;
+  onLoadDiff: RowContext['onLoadDiff'];
+}
 
+// Holds a place at the end of the pages so far, so the next is asked for only once its boundary enters the viewport.
+function MoreRow({
+  path,
+  nextPages,
+  onLoadDiff,
+}: MoreRowProps): React.JSX.Element {
+  const [visible, setVisible] = useState(false);
+  useViewability(
+    ({ isViewable }) => setVisible(isViewable),
+    diffPageViewability.id,
+  );
   useEffect(() => {
-    onLoadDiff(file.path, nextPages);
-  }, [file.path, onLoadDiff, nextPages]);
+    if (visible) onLoadDiff(path, nextPages);
+  }, [visible, path, onLoadDiff, nextPages]);
 
-  return <View className="h-px bg-card medium:bg-content" />;
+  return (
+    <View
+      className="bg-card medium:bg-content"
+      style={{ height: pageBoundaryHeight }}
+    />
+  );
 }
 
 function statusText(text: string, tone: 'danger' | 'muted'): React.JSX.Element {
@@ -152,7 +215,10 @@ function StatusRow({
   item,
 }: Pick<RowProps<'status'>, 'item'>): React.JSX.Element {
   return (
-    <View className="items-center bg-card px-4 py-3 medium:bg-content">
+    <View
+      testID="changes-status-row"
+      className="items-center bg-card px-4 py-3 medium:bg-content"
+    >
       <StatusContent file={item.file} diff={item.diff} />
     </View>
   );
@@ -166,4 +232,18 @@ function StatusContent(props: {
     return statusText(props.diff.loadError, 'danger');
 
   return statusText(emptyDiffText(props.file), 'muted');
+}
+
+/*
+ * A changed image the Device cannot draw: an SVG falls back to its lines, any other image to today's status row.
+ */
+function ImageFallback({
+  item,
+}: Pick<RowProps<'image'>, 'item'>): React.JSX.Element {
+  if (isSvgPath(item.file.path) && item.diff.pages.length > 0)
+    return (
+      <LinesRow item={{ ...item, kind: 'lines', pages: item.diff.pages }} />
+    );
+
+  return <StatusRow item={{ ...item, kind: 'status' }} />;
 }

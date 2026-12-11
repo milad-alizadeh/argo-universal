@@ -16,6 +16,9 @@
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "catalog:",
+    "@expo/fingerprint": "catalog:",
+    "@grpc/grpc-js": "catalog:",
+    "@grpc/proto-loader": "catalog:",
     "@jridgewell/trace-mapping": "catalog:",
     "@napi-rs/keyring": "catalog:",
     "@repo/contracts": "workspace:*",
@@ -32,6 +35,8 @@
     "esbuild": "catalog:",
     "fflate": "catalog:",
     "jsonc-parser": "catalog:",
+    "lru-cache": "catalog:",
+    "marked": "catalog:",
     "minisearch": "catalog:",
     "multicast-dns": "catalog:",
     "node-pty": "catalog:",
@@ -40,6 +45,7 @@
     "react": "catalog:",
     "semver": "catalog:",
     "tar": "catalog:",
+    "werift": "catalog:",
     "ws": "catalog:",
     "xstate": "catalog:",
     "zod": "catalog:"
@@ -62,6 +68,9 @@
     "./compose": "./src/engine/compose.ts",
     "./router": "./src/engine/router.ts",
     "./mocks": "./mocks/engine.ts",
+    "./mocks/session-access": "./mocks/session-access.ts",
+    "./mocks/navigation-app": "./mocks/navigation-app.ts",
+    "./mocks/session-delegation": "./mocks/session-delegation.ts",
     "./mocks/operation-waits": "./mocks/operation-waits.ts",
     "./mocks/chart-preview-app": "./mocks/chart-preview-app.ts",
     "./mocks/screen-sight-app": "./mocks/screen-sight-app.ts",
@@ -70,6 +79,7 @@
     "./ipc": "./src/engine/ipc.ts",
     "./server-runtime": "./src/server-runtime.ts",
     "./stored-keep-running": "./src/system/stored-keep-running.ts",
+    "./agent-runtime": "./src/agents/acp/server-exports.ts",
     "./shell-runtime": "./src/sessions/shells/server-exports.ts",
     "./plugins": "./src/plugins/index.ts",
     "./plugin-validation": "./src/plugins/authoring/validate.ts",
@@ -83,6 +93,7 @@
     "./pairing-vector": "./src/pairing/noise-vector-fixtures.ts",
     "./mocks/acp-engine": "./mocks/acp-engine.ts",
     "./mocks/acp-feed": "./mocks/acp-feed.ts",
+    "./mocks/conversation-work": "./mocks/conversation-work.ts",
     "./voice-prompt": "./src/feed/conversation-markers.ts"
   }
 }

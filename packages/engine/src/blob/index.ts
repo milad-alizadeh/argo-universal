@@ -2,8 +2,13 @@ export {
   type BlobUploadDeps,
   blobsFolderIn,
   removeUnusedBlobs,
+  saveMetadata,
+  imageSniffBytes,
+  sniffImageMime,
   uploadBlob,
 } from './blob';
+
+export { storedBlobMime } from './blob-storage';
 
 export { createBlobRouter } from './router';
 

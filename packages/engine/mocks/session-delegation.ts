@@ -1,7 +1,7 @@
 import type {
   TerminalOutputResponse,
   PromptRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { SessionNewOutput, type SessionNewInput } from '@repo/contracts';
 import { OperationExecution } from '@repo/contracts/operations';
 import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';

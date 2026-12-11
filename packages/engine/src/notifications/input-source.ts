@@ -1,4 +1,4 @@
-import { pendingInputRequest, type SessionActorRef } from '../sessions';
+import type { SessionActorRef } from '../sessions';
 import type { NotificationFact } from './facts';
 
 export type InputNotification = Omit<
@@ -6,22 +6,40 @@ export type InputNotification = Omit<
   'sessionId' | 'title'
 >;
 
-export function pendingNotificationInput(
+export function pendingNotificationInputs(
   session: SessionActorRef,
-): InputNotification | null {
-  const { context } = session.getSnapshot();
-  const pending = pendingInputRequest(context);
+): InputNotification[] {
+  const {
+    permissionQueue: [permission],
+    elicitationQueue: [elicitation],
+    activeTurnId: turnId,
+  } = session.getSnapshot().context;
 
-  return pending
-    ? {
-        kind: 'input_requested',
-        requestKind: pending.kind,
-        requestId: pending.request.requestId,
-        turnId: context.activeTurnId,
-      }
-    : null;
+  const requests: InputNotification[] = [];
+
+  // Each queue's first request can be reviewed in the Feed independently.
+  if (permission)
+    requests.push({
+      kind: 'input_requested',
+      requestKind: permission.plan ? 'plan' : 'permission',
+      requestId: permission.requestId,
+      turnId,
+    });
+
+  if (elicitation)
+    requests.push({
+      kind: 'input_requested',
+      requestKind: 'elicitation',
+      requestId: elicitation.requestId,
+      turnId,
+    });
+
+  return requests;
 }
 
-export const inputRequestId = (
-  input: InputNotification | null,
-): string | null => input?.requestId ?? null;
+export const inputRequestKey = ({
+  requestId,
+  requestKind,
+  turnId,
+}: InputNotification): string =>
+  JSON.stringify([requestKind, requestId, turnId]);

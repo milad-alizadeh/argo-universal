@@ -99,17 +99,34 @@ Then(
 
 const chooseModelLabel = /^Model,/;
 
-// The Effort slider names itself and speaks its level; Configure must be open.
-const effortSlider = (page: Page): Locator =>
-  page.getByRole('slider', { name: 'Effort' });
+const effortLabel = 'Effort';
+
+const effortSegments = (page: Page): Locator =>
+  page.getByRole('group', { name: effortLabel, exact: true });
+
+const effortPicker = (page: Page): Locator =>
+  page.getByRole('button', { name: effortLabel, exact: true });
+
+const effortControl = (page: Page): Locator =>
+  effortSegments(page).or(effortPicker(page));
 
 async function chooseEffort(page: Page, effort: string): Promise<void> {
-  const slider = effortSlider(page);
-  await slider.focus();
-  await slider.press('Home');
+  await expect(effortControl(page)).toBeVisible();
 
-  if ((await slider.getAttribute('aria-valuetext')) !== effort)
-    await slider.press('End');
+  const segments = effortSegments(page);
+
+  if (await segments.isVisible()) {
+    await segments.getByRole('button', { name: effort, exact: true }).click();
+
+    return;
+  }
+
+  await effortPicker(page).click();
+
+  const option = page.getByRole('option', { name: effort, exact: true });
+
+  await option.click();
+  await expect(option).toHaveCount(0);
 }
 
 // The Model page closes itself when a model is chosen and Configure stays open; Escape then closes Configure.
@@ -169,5 +186,15 @@ async function expectModel(page: Page, model: string): Promise<void> {
 }
 
 async function expectEffort(page: Page, effort: string): Promise<void> {
-  await expect(effortSlider(page)).toHaveAttribute('aria-valuetext', effort);
+  await expect(effortControl(page)).toBeVisible();
+
+  const selected = effortSegments(page).getByRole('button', {
+    name: effort,
+    exact: true,
+    pressed: true,
+  });
+
+  const menuValue = effortPicker(page).getByText(effort, { exact: true });
+
+  await expect(selected.or(menuValue)).toBeVisible();
 }

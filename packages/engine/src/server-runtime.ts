@@ -24,10 +24,10 @@ let unrecognisedAddresses = 0;
 // The last damaged text reported, so a poller reports one damaged file once.
 let lastUnrecognisedText: string | null = null;
 
-const defaultRuntimeDirectory = (): string =>
+// The Server and desktop share the ARGO_HOME boundary, including an empty override.
+export const defaultRuntimeDirectory = (): string =>
   join(homedir(), productCompatibility.directory);
 
-// The Server and desktop share the ARGO_HOME boundary, including an empty override.
 export const resolveRuntimeDirectory = (): string =>
   process.env[productCompatibility.environment.home] ??
   defaultRuntimeDirectory();

@@ -5,6 +5,7 @@ import type { OpenSessionsCommand } from '../open-sessions-machine';
 import type { NativeStart, NativeStartRequest } from '../prompt-sender';
 import type { SessionActorRef } from '../session-machine';
 import type { HandlerSources } from '../session-sources';
+import { sessionStarter } from '../session-starter';
 import {
   observeSessionCreation,
   type AcceptedSessionStart,
@@ -28,7 +29,6 @@ type SessionCreation = NativeStart<AcceptedSessionStart>;
 
 type PreparedCreation = {
   newSession: SessionNewInput;
-  // A Session's own id may be allocated first, so a delegation limit can hold its place before it opens.
   origin: NativeStartRequest;
   projectPath: string;
 };
@@ -43,7 +43,11 @@ const creationCommand = (
   ...ids,
   ...newSession,
   startedBySessionId: origin.startedBySessionId ?? undefined,
-  rememberCheckout: origin.sender.type !== 'schedule',
+  remoteStarterSessionId: origin.remoteStarterSessionId,
+  startedFrom: sessionStarter(origin),
+  // Only the person's own choice becomes the Project's; an Agent, Plugin or Schedule start leaves it alone.
+  rememberCheckout: origin.sender.type === 'user',
+  keep: origin.sender.type === 'schedule',
   projectPath,
 });
 
@@ -74,7 +78,7 @@ function openCreation(
   prepared: PreparedCreation,
 ): SessionCreation {
   const ids = {
-    sessionId: prepared.origin.sessionId ?? sources.createId(),
+    sessionId: sources.createId(),
     turnId: sources.createId(),
   };
 

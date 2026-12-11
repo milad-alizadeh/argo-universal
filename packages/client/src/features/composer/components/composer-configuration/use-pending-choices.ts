@@ -30,21 +30,24 @@ export interface PendingChoices {
  * end the wait in silence: the control went on reading the value the Session already had, which is what a
  * misclick looks like (#1481). The wait now ends in a word, in the register a failed call already has.
  */
+const noOptions: SessionConfigOption[] = [];
+
 export function usePendingChoices(
-  configuration: ComposerConfigurationProps,
+  configuration: ComposerConfigurationProps | undefined,
 ): PendingChoices {
   const [pending, setPending] = useState<Pending>({});
   const [dropped, setDropped] = useState<readonly string[]>([]);
-  const open = unconfirmed(pending, configuration.configOptions);
+  const options = configuration?.configOptions ?? noOptions;
+  const open = unconfirmed(pending, options);
 
   if (open !== pending) setPending(open);
 
   useForgetChoices(held(open, configuration), setPending, setDropped);
-  useErrorToast(droppedChoiceToast(dropped, configuration.configOptions));
+  useErrorToast(droppedChoiceToast(dropped, options));
 
   return {
     pending: open,
-    choose: choosing(configuration.onConfigChange, setPending, setDropped),
+    choose: choosing(configuration?.onConfigChange, setPending, setDropped),
   };
 }
 
@@ -56,8 +59,8 @@ interface Held {
 
 const held = (
   pending: Pending,
-  configuration: ComposerConfigurationProps,
-): Held => ({ pending, hold: configuration.holdChoiceMs ?? holdChoice });
+  configuration: ComposerConfigurationProps | undefined,
+): Held => ({ pending, hold: configuration?.holdChoiceMs ?? holdChoice });
 
 // A choice the options now carry is no longer this hook's to hold: the subscription speaks for it again.
 function unconfirmed(
@@ -82,11 +85,13 @@ const optionValue = (
 // A new choice clears the last failure, so a second attempt that also fails is reported again.
 const choosing =
   (
-    change: ComposerConfigurationProps['onConfigChange'],
+    change: ComposerConfigurationProps['onConfigChange'] | undefined,
     setPending: Dispatch<SetStateAction<Pending>>,
     setDropped: Dispatch<SetStateAction<readonly string[]>>,
   ) =>
   (configId: string, value: OptionValue): void => {
+    if (!change) return;
+
     setDropped([]);
     setPending((open) => ({ ...open, [configId]: value }));
     change(configId, value);

@@ -1,3 +1,11 @@
 export { Markdown } from './markdown';
 
-export type { MarkdownFence, MarkdownProps } from './markdown-props';
+export { MarkdownClampLineHeight } from './markdown-clamp';
+
+export { MarkdownWriting } from './markdown-writing';
+
+export type {
+  MarkdownFence,
+  MarkdownFencePairing,
+  MarkdownProps,
+} from './markdown-props';

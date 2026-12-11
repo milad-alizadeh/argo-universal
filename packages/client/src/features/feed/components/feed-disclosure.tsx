@@ -28,6 +28,8 @@ export interface FeedDisclosureProps extends Omit<
   title?: ReactNode;
   failed?: boolean;
   initialOpen?: boolean;
+  // Nothing to open: the header draws no chevron and does not toggle.
+  disabled?: boolean;
   // The identity of a group whose header can stay mounted in a recycled cell.
   entryKey?: string;
   // Drawn at the far end of the header row, outside the trigger, so it can take its own taps.
@@ -62,7 +64,7 @@ function feedDisclosureIcon(
   if (!props.icon) return undefined;
 
   return (
-    <IconSlot size="sm">
+    <IconSlot>
       <Icon name={props.icon} className={cn({ 'text-danger': props.failed })} />
     </IconSlot>
   );
@@ -117,11 +119,11 @@ function FeedDisclosureHeaderRow({
 }
 
 export function FeedDisclosure(props: FeedDisclosureProps): React.JSX.Element {
-  const { children, ...header } = props;
+  const { children, disabled, ...header } = props;
   const { bodyKey, ...open } = useDisclosureOpen(props);
 
   return (
-    <Collapsible {...open} className="w-full">
+    <Collapsible {...open} disabled={disabled} className="w-full">
       <FeedDisclosureHeaderRow {...header} />
       <CollapsibleContent key={bodyKey} className="pt-2">
         {children}

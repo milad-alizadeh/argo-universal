@@ -107,7 +107,23 @@ const verifyTitle = /^Verify the build/;
 // A group's child is titled with its command line; the group's own title keeps the Agent's description.
 const verifyCommand = /^pnpm verify/;
 
-// With other calls before it, the live call still titles the group, and says its title once: its detail draws in its place, untitled.
+// With other calls before it, the live call still titles the group, and keeps its own row: its detail stays closed under its own header.
+type PlayContext = Parameters<NonNullable<Story['play']>>[0];
+
+async function expectOwnRow({
+  canvas,
+  userEvent,
+}: Pick<PlayContext, 'canvas' | 'userEvent'>): Promise<void> {
+  const command = canvas.getByRole('button', { name: verifyCommand });
+
+  await expect(command).toBeVisible();
+  await expect(canvas.queryByTestId('code-text')).not.toBeInTheDocument();
+  await userEvent.click(command);
+  await expect(await canvas.findByTestId('code-text')).toHaveTextContent(
+    'pnpm verify',
+  );
+}
+
 export const LiveCallAfterOthers: Story = {
   args: { group: genericGroup(pendingCall, priorCall) },
   play: async ({ canvas, userEvent }) => {
@@ -119,16 +135,11 @@ export const LiveCallAfterOthers: Story = {
     await expect(
       canvas.getByRole('button', { name: /^Read the issue/ }),
     ).toBeVisible();
-    await expect(
-      canvas.queryByRole('button', { name: verifyCommand }),
-    ).not.toBeInTheDocument();
-    await expect(canvas.getByTestId('code-text')).toHaveTextContent(
-      'pnpm verify',
-    );
+    await expectOwnRow({ canvas, userEvent });
   },
 };
 
-// Wherever the live call sits, the group's title names it once and its detail opens with the group.
+// The group's title names the live call wherever it sits; only a leading call's detail opens with the group, untitled.
 function headerOwnership(width: number, followsOthers: boolean): Story {
   return {
     args: {
@@ -142,6 +153,13 @@ function headerOwnership(width: number, followsOthers: boolean): Story {
       await expect(
         canvas.getAllByRole('button', { name: verifyTitle }),
       ).toHaveLength(1);
+
+      if (followsOthers) {
+        await expectOwnRow({ canvas, userEvent });
+
+        return;
+      }
+
       await expect(
         canvas.queryByRole('button', { name: verifyCommand }),
       ).not.toBeInTheDocument();

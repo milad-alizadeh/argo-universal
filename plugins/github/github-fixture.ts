@@ -11,6 +11,8 @@ import {
   type AutoMergeCall,
   type FixtureRepository,
 } from './github-fixture-automation';
+import { budgetOf, metered, type FixtureBudget } from './github-fixture-budget';
+import { graphqlReadAnswer } from './github-fixture-graphql';
 import {
   filesPath,
   listPath,
@@ -42,12 +44,20 @@ export type GitHubFixture = FixtureServices & {
   files: Map<string, FixtureFile[]>;
   // Every token GitHub accepts; empty means every call is a 401.
   accepted: Set<string>;
-  // Set to make every call to `api.github.com` fail with this status, once signed in.
-  failWith: { status: number | null };
+  // Set to make every call to `api.github.com` fail with this status, once signed in; `message` and `headers` are what GitHub says of it.
+  failWith: {
+    status: number | null;
+    message?: string;
+    headers?: Record<string, string>;
+  };
   // Set to hold every call to `api.github.com` until the promise settles: a GitHub that answers slowly.
   stall: { until: Promise<void> | null };
+  // Set to make every call to `api.github.com` take this many real milliseconds to arrive at GitHub: a loaded runner's delay.
+  latency: { ms: number };
   // The repository each fork was made from, by `owner/repository`.
   parents: Map<string, string>;
+  // The default branch GitHub reports, by `owner/repository`; one not set is `main`.
+  defaultBranches: Map<string, string>;
   // The merge settings GitHub reports, by `owner/repository`; one not set allows every method.
   repositories: Map<string, FixtureRepository>;
   // Set to make every GraphQL call fail with this status, once signed in.
@@ -60,6 +70,8 @@ export type GitHubFixture = FixtureServices & {
   // Calls listing a pull request's files.
   fileReads: () => FixtureRequest[];
   checkReads: () => FixtureRequest[];
+  // GitHub's rate limit for the signed-in token: every call spends one request, except a GET GitHub answers 304.
+  budget: FixtureBudget;
 };
 
 export const sha = '0123456789abcdef0123456789abcdef01234567';
@@ -123,19 +135,36 @@ const deviceCode = (): FixtureAnswer => ({
 const bearerOf = ({ headers }: Pick<FixtureRequest, 'headers'>): string =>
   String(headers.authorization).replace(/^Bearer /, '');
 
-const restAnswer = (held: Held, path: string): FixtureAnswer =>
-  path === '/user' ? { json: { login: 'octocat' } } : rest(held, path);
+// A spent REST limit refuses `/user` too; any other refusal `failWith` sets is for the repository endpoints only.
+const restSpent = ({ failWith }: Held): boolean =>
+  failWith.headers?.['x-ratelimit-remaining'] === '0';
 
-async function api(held: Held, call: FixtureRequest): Promise<FixtureAnswer> {
+const restAnswer = (held: Held, path: string): FixtureAnswer =>
+  path === '/user' && !restSpent(held)
+    ? { json: { login: 'octocat' } }
+    : rest(held, path);
+
+async function answerOf(
+  held: Held,
+  call: FixtureRequest,
+): Promise<FixtureAnswer> {
+  await new Promise((resolve) => setTimeout(resolve, held.latency.ms));
   await held.stall.until;
 
   if (!held.accepted.has(bearerOf(call)))
     return refusal('Bad credentials', unauthorized);
 
-  if (call.path === graphqlPath) return graphqlAnswer(held, call);
+  if (call.path === graphqlPath)
+    return graphqlReadAnswer(held, call) ?? graphqlAnswer(held, call);
 
   return restAnswer(held, call.path);
 }
+
+const api = async (
+  held: Held & Pick<GitHubFixture, 'budget'>,
+  call: FixtureRequest,
+): Promise<FixtureAnswer> =>
+  metered(held.budget, call, await answerOf(held, call));
 
 const githubCom = (request: FixtureRequest): FixtureAnswer =>
   request.path === '/login/device/code'
@@ -143,17 +172,20 @@ const githubCom = (request: FixtureRequest): FixtureAnswer =>
     : { json: { access_token: 'token-1' } };
 
 const handle =
-  (held: Held) =>
+  (held: Held & Pick<GitHubFixture, 'budget'>) =>
   (request: FixtureRequest): FixtureAnswer | Promise<FixtureAnswer> =>
     request.host === 'github.com' ? githubCom(request) : api(held, request);
 
-const heldOf = (): Held => ({
+const heldOf = (): Held & Pick<GitHubFixture, 'budget'> => ({
+  budget: budgetOf(),
   pulls: new Map(),
   files: new Map(),
   accepted: new Set(['token-1']),
   parents: new Map(),
+  defaultBranches: new Map(),
   failWith: { status: null },
   stall: { until: null },
+  latency: { ms: 0 },
   checks: new Map(),
   checksFailWith: new Map(),
   comments: new Map(),

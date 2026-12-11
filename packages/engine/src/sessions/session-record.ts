@@ -20,21 +20,35 @@ const checkoutColumns = {
   id: session.id,
   checkoutPath: session.checkoutPath,
   checkoutBranch: session.checkoutBranch,
+  checkoutBaseBranch: session.checkoutBaseBranch,
   checkoutType: session.checkoutType,
+};
+
+// The stored Checkout, with the branch it forked from: a Session that borrows this one takes the same base.
+export type StoredCheckout = ReturnType<typeof toSessionCheckout> & {
+  baseBranch: string | null;
 };
 
 export function readStoredCheckout(
   database: Database,
   sessionId: string,
-): ReturnType<typeof toSessionCheckout> | undefined {
+): StoredCheckout | undefined {
   const row = database
     .select(checkoutColumns)
     .from(session)
     .where(eq(session.id, sessionId))
     .get();
 
-  return row && toSessionCheckout(row);
+  return (
+    row && { ...toSessionCheckout(row), baseBranch: row.checkoutBaseBranch }
+  );
 }
+
+// The branch this Session's Checkout started from, for the default comparison; null on a detached HEAD and on Sessions made before it was kept.
+export const readCheckoutBaseBranch = (
+  database: Database,
+  sessionId: string,
+): string | null => readStoredCheckout(database, sessionId)?.baseBranch ?? null;
 
 export function ownsStoredWorktree(
   database: Database,
@@ -52,6 +66,7 @@ const sessionFieldColumns = {
   agent: session.agent,
   parentSessionId: session.parentSessionId,
   startedBySessionId: session.startedBySessionId,
+  remoteStarterSessionId: session.remoteStarterSessionId,
   promptQueue: session.promptQueue,
   epoch: session.epoch,
   maxRevision: session.maxRevision,

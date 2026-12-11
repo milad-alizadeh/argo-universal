@@ -1,0 +1,117 @@
+import { basename } from 'node:path';
+import type { SimulatorDevice, SimulatorTouchPhase } from '@repo/contracts';
+import type { RunCheckout } from '../runs';
+import type { PlayPorts, PlayTarget } from './play-ports';
+
+// The Server Device's own `simctl`: what Argo asks of devices, never of a device it was not asked about.
+export interface SimulatorHost {
+  list: () => Promise<SimulatorDevice[]>;
+  // Boots the device, or does nothing when it is already booted.
+  boot: (udid: string) => Promise<void>;
+  shutdown: (udid: string) => Promise<void>;
+  // Opens the installed app; rejects with the reason when the device has no such app.
+  launchApp: (udid: string, bundleId: string) => Promise<void>;
+}
+
+// One chunk of H264 video from a device.
+export interface DeviceFrame {
+  keyframe: boolean;
+  data: Uint8Array;
+}
+
+// A live link to one booted device through its companion.
+export interface DeviceConnection {
+  size: { width: number; height: number };
+  openPrompt?: () => Promise<string | undefined>;
+  // Video for one viewer: its first frame is a keyframe that carries the parameter sets.
+  frames: (signal: AbortSignal) => AsyncIterable<DeviceFrame>;
+  // Points are fractions of the screen, 0 to 1.
+  tap: (point: DevicePoint) => Promise<void>;
+  swipe: (
+    from: DevicePoint,
+    to: DevicePoint,
+    durationMs: number,
+  ) => Promise<void>;
+  // One finger's live path, each phase sent as it happens.
+  touch: (phase: SimulatorTouchPhase, point: DevicePoint) => Promise<void>;
+  // Types on the device's keyboard, into the focused field.
+  type: (text: string) => Promise<void>;
+  // Settles when the link is lost; the device itself keeps running.
+  closed: Promise<void>;
+  // Ends the link. It never shuts the device down.
+  close: () => void;
+}
+
+export interface DevicePoint {
+  x: number;
+  y: number;
+}
+
+// Starts one idb companion for a device, on a port of its own.
+export interface DeviceCompanions {
+  connect: (udid: string) => Promise<DeviceConnection>;
+}
+
+// The app a Checkout can run on a device, and the Run that serves it.
+export interface CheckoutApp {
+  bundleId: string;
+  // An installed standalone build needs no Metro; a development build loads its JavaScript from the Run.
+  build: 'installed' | 'metro';
+  // For a development build: the Metro Run and whether it is ready.
+  metro?: { runName: string; ready: boolean };
+  // The ways Play can open a development build, best source first. Present only for an Expo development build.
+  targets?: { target: PlayTarget; ready: boolean; starting?: boolean }[];
+}
+
+export interface CheckoutApps {
+  find: (checkout: RunCheckout) => Promise<CheckoutApp | undefined>;
+}
+
+// The Simulator Pool as the Simulators use it (ADR-0074).
+export interface DevicePool {
+  lease: (checkout: RunCheckout) => Promise<string>;
+  leased: (checkout: RunCheckout) => Promise<string | undefined>;
+  holder: (udid: string) => Promise<RunCheckout | undefined>;
+  owns: (udid: string) => Promise<boolean>;
+  release: (checkout: RunCheckout) => Promise<string | undefined>;
+  sweep: (busy: (checkout: RunCheckout) => boolean) => Promise<void>;
+  // The Server is closing: the free devices the pool booted shut down.
+  close?: () => Promise<void>;
+}
+
+// How a Checkout that leases a device is named in the device list.
+interface HolderName {
+  project: string;
+  // The Checkout's latest open Session, if it has a title.
+  session: string | null;
+  checkout: string;
+}
+
+export interface HolderNames {
+  of: (checkout: RunCheckout) => Promise<HolderName>;
+}
+
+// Without a database to ask, the Checkout's folder is the only name.
+export const checkoutFolders: HolderNames = {
+  of: async ({ checkoutPath }) => ({
+    project: '',
+    session: null,
+    checkout: basename(checkoutPath),
+  }),
+};
+
+export interface SimulatorsInput {
+  host: SimulatorHost;
+  companions: DeviceCompanions;
+  apps: CheckoutApps;
+  // How long to wait before a lost link tries again.
+  retryMs?: number;
+  // The toolchain Play builds and opens a development build with; without it a development build only opens.
+  play?: PlayPorts;
+  // Lends a device to a Checkout that names none; without it the first booted iPhone opens, as before the pool.
+  pool?: DevicePool;
+  // How often the pool is swept; the first sweep runs this long after the Simulators start. None without a pool.
+  sweepMs?: number;
+  // Names the Checkout that holds a pool device; without it the Checkout's folder names it.
+  holders?: HolderNames;
+}

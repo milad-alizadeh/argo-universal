@@ -53,7 +53,8 @@ const labelColor = (props: ButtonProps): LabelColor =>
 function useButtonTextStyle(
   props: ButtonProps,
 ): NonNullable<ComponentProps<typeof Text>['textStyle']> {
-  const body = useTextStyle('body');
+  // Only a control label takes the body size, so no other label resolves it.
+  const body = useTextStyle(props.control ? 'body' : undefined);
   const color = useNativeTheme().colors[labelColor(props)];
 
   if (props.control)

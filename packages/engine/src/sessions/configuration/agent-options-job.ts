@@ -8,7 +8,7 @@ import { eq } from 'drizzle-orm';
 import type { StorageTransaction, WriterJob } from '../../storage';
 import type { QueuedAgentOptionsChange } from './agent-options-read';
 import { decode, ownerWhere, type Stored } from './agent-options-shared';
-import { isOfferedConfigChoice } from './offered';
+import { isOfferedConfigChoice, resolveConfigValue } from './offered';
 
 type Update = {
   authoritative: boolean;
@@ -47,7 +47,10 @@ const retainChoice = (
   previous: Stored | undefined,
   option: SessionConfigOption,
 ): SessionConfigOption => {
-  const value = savedChoice(previous, option.configId);
+  const saved = savedChoice(previous, option.configId);
+
+  const value =
+    saved === undefined ? undefined : resolveConfigValue(option, saved);
 
   return value !== undefined &&
     isOfferedConfigChoice(options, { configId: option.configId, value })

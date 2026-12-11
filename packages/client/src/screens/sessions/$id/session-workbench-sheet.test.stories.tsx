@@ -1,9 +1,10 @@
 import { settleOverlays } from '@repo/kit/mocks/settle-overlays';
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { expect, screen, within } from 'storybook/test';
+import { expect, fn, screen, within } from 'storybook/test';
 import { failedShell } from '../../../features/sessions/components/shell-list/shell-list.mocks';
 import { subagentStates } from '../../../features/sessions/components/subagent-list/subagent-list.mocks';
+import { leasedSimulator } from './session-simulator-fixtures';
 import {
   followUps,
   issueFullView,
@@ -42,7 +43,7 @@ if (!working.length || !firstIdle)
 const [shownFollowUp, secondFollowUp, laterFollowUp] = followUps.items;
 
 if (!shownFollowUp || !secondFollowUp || !laterFollowUp)
-  throw new Error('Recorded catalog needs three Follow-ups.');
+  throw new Error('Recorded catalog needs three Schedules.');
 
 const promptOf = ({ prompt }: typeof shownFollowUp): string =>
   prompt.find((block) => block.type === 'text')?.text ?? '';
@@ -81,7 +82,7 @@ export const DrawsEachCardAsATitledSection: Story = {
       'Agents',
       'Background Tasks',
       'Runs',
-      'Follow-ups',
+      'Scheduled',
       'Issue Tracker',
     ].map((title) => sheet.getByText(title));
 
@@ -197,12 +198,12 @@ export const PreviewsFollowUpsAndOpensTheirList: Story = {
     ).toBeNull();
     await expect(sheet.getByRole('link', titled('1 more'))).toBeVisible();
 
-    await press(sheet, userEvent, 'Add follow-up');
+    await press(sheet, userEvent, 'Add Schedule');
     await expect(
-      await sheet.findByRole('heading', { name: 'Follow-ups' }),
+      await sheet.findByRole('heading', { name: 'Scheduled' }),
     ).toBeVisible();
     await expect(
-      sheet.getByRole('button', { name: 'Add follow-up' }),
+      sheet.getByRole('button', { name: 'Add Schedule' }),
     ).toBeVisible();
   },
 };
@@ -223,5 +224,29 @@ export const DrawsAPluginCardsRowsAndOpensItsFullView: Story = {
     await expect(
       sheet.getByRole('button', { name: 'Back to Workbench' }),
     ).toBeVisible();
+  },
+};
+
+// The Simulators section follows the Runs, and its row opens the phone's Simulator view.
+export const OpensTheSimulatorFromItsRow: Story = {
+  args: {
+    content: {
+      ...populated,
+      simulator: { ...leasedSimulator, onSelect: fn(), onShow: fn() },
+    },
+  },
+  play: async ({ args, userEvent }) => {
+    const sheet = await openSheet();
+
+    await expect(
+      sheet
+        .getByText('Runs')
+        .compareDocumentPosition(sheet.getByText('Simulators')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await press(sheet, userEvent, 'Argo Pool 1');
+
+    await expect(args.content.simulator?.onShow).toHaveBeenCalledOnce();
+    await expect(args.content.simulator?.onSelect).not.toHaveBeenCalled();
   },
 };

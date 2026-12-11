@@ -1,5 +1,5 @@
 import { delimiter, join } from 'node:path';
-import type { TerminalOutputResponse } from '@agentclientprotocol/sdk';
+import type { TerminalOutputResponse } from '@agentclientprotocol/sdk/unstable';
 import { createAgentMetadata } from '@repo/mocks/agent';
 import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';
 import { expect, it } from 'vitest';

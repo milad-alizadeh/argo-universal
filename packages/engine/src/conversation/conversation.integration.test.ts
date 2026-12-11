@@ -134,6 +134,37 @@ describe('Conversation', () => {
     expect(await callOf(host)).toMatchObject({ sessionId });
   });
 
+  it('connects when the provider reports connected before start resolves', async () => {
+    class EarlyConnectedProvider extends FakeConversationProvider {
+      public override async start(
+        request: Parameters<FakeConversationProvider['start']>[0],
+      ): ReturnType<FakeConversationProvider['start']> {
+        const call = await super.start(request);
+        const listen = call.listen.bind(call);
+        call.listen = (listener): (() => void) => {
+          const unlisten = listen(listener);
+          listener({ type: 'status', status: 'connected' });
+
+          return unlisten;
+        };
+
+        return call;
+      }
+    }
+
+    const voice = await startConversationEngine(
+      new EarlyConnectedProvider({ connect: 'manual' }),
+    );
+
+    const { host } = voice;
+    const { sessionId } = await openConversationSession(voice);
+
+    await host.caller.conversation.start({ sessionId, offer });
+    await expect
+      .poll(() => callOf(host))
+      .toMatchObject({ sessionId, status: 'connected' });
+  });
+
   it('fails a start the provider cannot make', async () => {
     const voice = await startConversationEngine();
     const { host, provider } = voice;

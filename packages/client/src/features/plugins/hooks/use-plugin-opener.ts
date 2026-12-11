@@ -24,14 +24,17 @@ export function usePluginOpener(): (
   const sections = usePluginSections();
 
   // The section is read at the press: a page kept behind the shown one is not redrawn when the path changes.
-  return (pluginId, opening = {}) =>
-    (path) => {
-      const current = sectionOf(pathShown());
-      const route = pluginPageRoute(sections, { pluginId, current }, path);
+  return useCallback(
+    (pluginId, opening = {}) =>
+      (path) => {
+        const current = sectionOf(pathShown());
+        const route = pluginPageRoute(sections, { pluginId, current }, path);
 
-      if (route) pushPluginPage(route, opening);
-      else pageUnavailable(path);
-    };
+        if (route) pushPluginPage(route, opening);
+        else pageUnavailable(path);
+      },
+    [sections],
+  );
 }
 
 /*

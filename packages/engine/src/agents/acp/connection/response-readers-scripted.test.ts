@@ -1,7 +1,7 @@
 import type {
   InitializeRequest,
   NewSessionRequest,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { expect, it, vi } from 'vitest';
 import { createResourceOpening } from '#mocks/acp-resource';
 import { createScriptedAgentProcess } from '#mocks/scripted-agent';

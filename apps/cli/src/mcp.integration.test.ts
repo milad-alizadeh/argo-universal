@@ -3,18 +3,26 @@ import {
   chartPreviewImage,
   connectChartPreviewApp,
 } from '@repo/engine/mocks/chart-preview-app';
+import {
+  connectAsDevice,
+  keepDeviceApp,
+} from '@repo/engine/mocks/engine-channel';
 import { startPermissionWaitHost } from '@repo/engine/mocks/operation-waits';
 import {
   capturedImage,
   connectScreenSightApp,
 } from '@repo/engine/mocks/screen-sight-app';
-import { expect, it } from 'vitest';
+import {
+  openAccessSession,
+  sessionAccessHost,
+} from '@repo/engine/mocks/session-access';
+import { expect, it, onTestFinished } from 'vitest';
 import { callMcp, connectMcp, mcpValue } from '../mocks/mcp-client';
-import { startCliHost } from '../mocks/operations-cli';
+import { publishCliAddress, startCliHost } from '../mocks/operations-cli';
+
+const screenshotOperation = 'app.screenshot';
 
 const projectList = 'project.list';
-
-const archiveSession = 'session.archive';
 
 it('advertises exactly two tools without loading Operation definitions', async () => {
   const host = await startCliHost();
@@ -183,8 +191,7 @@ it('reports the user refusal when observing previously started work', async () =
   const client = await connectMcp(host.home, host.token);
 
   const response = await callMcp(client, {
-    id: archiveSession,
-    params: host.target,
+    ...host.operation,
   });
 
   expect(response.isError).not.toBe(true);
@@ -214,8 +221,7 @@ it('completes a waiting write only after the user allows it', async () => {
   const client = await connectMcp(host.home, host.token);
 
   const running = callMcp(client, {
-    id: archiveSession,
-    params: host.target,
+    ...host.operation,
     wait: true,
   });
 
@@ -224,7 +230,10 @@ it('completes a waiting write only after the user allows it', async () => {
   const response = await running;
 
   expect(response.isError).not.toBe(true);
-  expect(mcpValue(response)).toEqual({ kind: 'result', result: {} });
+  expect(mcpValue(response)).toEqual({
+    kind: 'result',
+    result: { enabled: false },
+  });
 }, 30_000);
 
 it('returns resumable work at thirty seconds without cancelling the Operation', async () => {
@@ -232,8 +241,7 @@ it('returns resumable work at thirty seconds without cancelling the Operation', 
   const client = await connectMcp(host.home, host.token);
 
   const running = callMcp(client, {
-    id: archiveSession,
-    params: host.target,
+    ...host.operation,
     wait: true,
   });
 
@@ -248,7 +256,7 @@ it('returns resumable work at thirty seconds without cancelling the Operation', 
     {
       id: pending.id,
       status: 'settled',
-      result: {},
+      result: { enabled: false },
     },
   );
 }, 30_000);
@@ -259,16 +267,112 @@ it('hands an Agent a captured screen as an image, not as text', async () => {
   await app.ready;
   const client = await connectMcp(host.home);
 
-  const seen = await callMcp(client, { id: 'app.screenshot', params: {} });
+  const seen = await callMcp(client, { id: screenshotOperation, params: {} });
 
   expect(seen.content).toEqual([
     {
       type: 'text',
-      text: JSON.stringify({ kind: 'result', result: { status: 'captured' } }),
+      text: JSON.stringify({
+        kind: 'result',
+        result: { status: 'captured', source: 'desktop' },
+      }),
     },
     { type: 'image', data: capturedImage.data, mimeType: 'image/png' },
   ]);
 }, 30_000);
+
+it.each(['ios', 'android'] as const)(
+  'returns the selected %s Device’s image and ignores a reply from another Connection',
+  async (platform) => {
+    const access = await sessionAccessHost();
+    const { host } = access;
+    const session = await openAccessSession(access, 'Capture Argo on my phone');
+    publishCliAddress(host);
+    const desktop = connectScreenSightApp(host.url);
+    await desktop.ready;
+    const { invite } = await host.caller.pairing.mint();
+
+    const device = await connectAsDevice(host, {
+      ticket: invite.ticket,
+      platform,
+    });
+
+    const phone = await keepDeviceApp(device, platform);
+    onTestFinished(phone.close);
+
+    const ready = Promise.withResolvers<void>();
+    const request = Promise.withResolvers<string>();
+
+    const subscription = phone.caller.screenSight.requests.subscribe(
+      undefined,
+      {
+        onData: (event) => {
+          if (event.type === 'ready') ready.resolve();
+          else request.resolve(event.requestId);
+        },
+        onError: (error) => {
+          ready.reject(error);
+        },
+      },
+    );
+
+    onTestFinished(() => subscription.unsubscribe());
+    await ready.promise;
+
+    const client = await connectMcp(host.home, session.token);
+
+    const capture = callMcp(client, {
+      id: screenshotOperation,
+      params: { deviceId: device.deviceId },
+      wait: true,
+    });
+
+    const requestId = await Promise.race([
+      request.promise,
+      capture.then((response) => {
+        throw new Error(
+          `Capture settled without reaching the Device: ${JSON.stringify(response.content)}`,
+        );
+      }),
+    ]);
+
+    await device.caller.screenSight.answer.mutate({
+      requestId,
+      answer: { status: 'refused', reason: 'off' },
+    });
+    await phone.caller.screenSight.answer.mutate({
+      requestId,
+      answer: { status: 'captured', image: capturedImage },
+    });
+
+    expect((await capture).content).toEqual([
+      {
+        type: 'text',
+        text: JSON.stringify({
+          kind: 'result',
+          result: { status: 'captured' },
+        }),
+      },
+      { type: 'image', data: capturedImage.data, mimeType: 'image/png' },
+    ]);
+
+    const feed = await host.caller.feed.page({
+      sessionId: session.sessionId,
+      direction: 'tail',
+    });
+
+    expect(
+      feed.rows.filter(
+        (row) =>
+          row.sessionUpdate === 'notice' && row.title === 'Screen captured',
+      ),
+    ).toHaveLength(1);
+    expect(JSON.stringify(feed)).not.toContain(capturedImage.data);
+
+    expect(desktop.asked).toEqual([]);
+  },
+  30_000,
+);
 
 it('hands the Agent a Chart PNG and its render metadata as separate content', async () => {
   const host = await startCliHost();

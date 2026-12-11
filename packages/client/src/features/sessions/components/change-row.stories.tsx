@@ -1,3 +1,4 @@
+import { Card } from '@repo/kit/primitives/layout/card';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { View } from 'react-native';
@@ -12,6 +13,8 @@ import {
   draftChangeRow,
   mergedChangeRow,
   rateLimitedChangeRow,
+  disconnectedChangeRow,
+  largeChangeRow,
 } from './change-row-fixtures';
 
 // Paper 24GB-0: Components / ChangeRow, including the checks StatusDot states.
@@ -21,7 +24,7 @@ const meta = {
   decorators: [
     (Story): React.JSX.Element => (
       <View className="w-full">
-        <View className="w-frame-list">
+        <View className="w-frame-workbench">
           <Story />
         </View>
       </View>
@@ -47,6 +50,17 @@ type Story = StoryObj<typeof meta>;
 
 // The glyph, the number and the title, then a meta line of the diff total and the Change's checks.
 export const ChecksRunning: Story = { args: checksRunningChangeRow };
+
+export const LargeChange: Story = {
+  args: largeChangeRow,
+  decorators: [
+    (Story) => (
+      <Card kind="glass" title="Changes">
+        <Story />
+      </Card>
+    ),
+  ],
+};
 
 export const ChecksFailing: Story = { args: checksFailingChangeRow };
 
@@ -85,5 +99,19 @@ export const ChecksOverflow: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: /CI Checks 24\/24/ }),
     );
+  },
+};
+
+export const GitHubSignInRequired: Story = {
+  args: disconnectedChangeRow,
+};
+
+export const GitHubAccessRequired: Story = {
+  args: {
+    change: {
+      ...checksPassedChangeRow.change,
+      repository: 'arenaclub/arena-ui',
+      stale: 'access',
+    },
   },
 };

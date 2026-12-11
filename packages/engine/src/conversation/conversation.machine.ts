@@ -2,6 +2,7 @@ import type { ConversationEnd } from '@repo/contracts';
 import {
   assertEvent,
   assign,
+  enqueueActions,
   not,
   sendTo,
   setup,
@@ -25,8 +26,13 @@ import {
   type ConversationContext,
   type ConversationEvent,
   type ConversationInput,
+  type ConfirmedReadOut,
 } from './conversation-types';
-import { watchConnection, watchSession } from './conversation-watchers';
+import {
+  watchConnection,
+  watchSession,
+  type ConnectionWatch,
+} from './conversation-watchers';
 import type {
   ConversationConnectionStatus,
   ConversationProviderEvent,
@@ -35,10 +41,11 @@ import { providerCall, type ProviderCallInput } from './provider-call';
 import { detachedSessions } from './session-link';
 import {
   isTranscript,
+  partialsAfterReadOut,
   readOutAfter,
   readOutFrom,
+  readOutLogLine,
   storeTranscript,
-  withTranscript,
   type HearingCall,
   type TranscriptEvent,
 } from './transcript';
@@ -101,12 +108,15 @@ const newCall = (start: CallStartEvent): RunningCall => ({
   conversationId: start.conversationId,
   sessionId: start.sessionId,
   offer: start.offer,
+  ...(start.sampleRate !== undefined && { sampleRate: start.sampleRate }),
+  ...(start.provider !== undefined && { provider: start.provider }),
   setup: start.setup,
   conduct: start.conduct ?? defaultConduct,
   connection: start.connection,
   answer: null,
   startedAt: null,
   speaking: false,
+  personSpeaking: false,
   agentWorking: false,
   microphoneBlocked: false,
   trail: [],
@@ -129,6 +139,9 @@ type Reports = {
 // What each provider report changes about the running call; reports not listed change nothing.
 const reports: Reports = {
   speaking: (event) => ({ speaking: event.speaking }),
+  'person.speaking': (event) => ({ personSpeaking: event.speaking }),
+  status: (event) =>
+    event.status === 'disconnected' ? { personSpeaking: false } : {},
   trouble: (event) => ({ microphoneBlocked: event.trouble !== null }),
   // A usage report that says how much allowance is left warns as a limit report does.
   usage: ({ inputTokens, outputTokens, limit }) => ({
@@ -185,10 +198,19 @@ const finished = (
   readOut: null,
 });
 
-// The running call as its transcript is kept: where, and whether the voice is reading out a result.
+// A line of the running Conversation's in the Server's log.
+function logConversation(
+  context: ConversationContext,
+  line: string | null,
+): void {
+  if (context.call && line)
+    context.log(`Conversation ${context.call.conversationId}: ${line}`);
+}
+
+// The running call as its transcript is kept: where it is stored.
 const hearing = (context: ConversationContext): HearingCall => ({
   ...runningCall(context),
-  readOut: context.readOut,
+  log: context.log,
 });
 
 function transcriptOf(event: ConversationEvent): TranscriptEvent | undefined {
@@ -203,6 +225,7 @@ const conversationSetup = setup({
     input: {} as ConversationInput,
     context: {} as ConversationContext,
     events: {} as ConversationEvent,
+    emitted: {} as ConfirmedReadOut,
   },
   delays: { idle: ({ context }): number => idleOf(context) },
   actors: { providerCall, agentRelay, watchSession, watchConnection },
@@ -271,11 +294,11 @@ const conversationSetup = setup({
 
         return heard
           ? {
-              partials: withTranscript(
-                context.partials,
-                hearing(context),
-                heard,
-              ),
+              partials: partialsAfterReadOut(context.partials, {
+                call: hearing(context),
+                readOut: context.readOut,
+                event: heard,
+              }),
               readOut: readOutAfter(context.readOut, heard),
             }
           : {};
@@ -286,9 +309,64 @@ const conversationSetup = setup({
       assertEvent(event, 'voice.say');
 
       return event.say.kind === 'result'
-        ? { readOut: readOutFrom(context.readOut, context.partials) }
+        ? {
+            readOut: readOutFrom(context.readOut, context.partials, {
+              now: context.now(),
+              turnId: event.say.turnId,
+              text: event.say.text,
+            }),
+          }
         : {};
     }),
+    confirmReadOut: enqueueActions(({ context, event, enqueue }): void => {
+      const reported = providerEventOf(event);
+      const candidate = context.readOut?.completion;
+      const call = context.call;
+
+      if (
+        reported.type === 'voice.turn.completed' &&
+        candidate?.voiceId === reported.id &&
+        call?.connection &&
+        !call.connection.aborted
+      )
+        enqueue.emit({
+          type: 'readOut.confirmed',
+          sessionId: call.sessionId,
+          turnId: candidate.turnId,
+          connection: call.connection,
+        });
+    }),
+    discardInterruptedReadOut: assign(
+      ({ context, event }): Partial<ConversationContext> => {
+        const reported = providerEventOf(event);
+        const readOut = context.readOut;
+
+        if (!readOut || reported.type !== 'speaking' || !reported.interrupted)
+          return {};
+
+        return { readOut: { ...readOut, completion: undefined } };
+      },
+    ),
+    // What the voice is handed to say aloud goes to the Server's log, so a voice that stays silent can be traced.
+    logHandOver: ({ context, event }): void => {
+      assertEvent(event, 'voice.say');
+      const { say } = event;
+
+      if (say.kind !== 'image' && say.delivery === 'speak')
+        logConversation(
+          context,
+          `handed the voice a ${say.kind} to speak: ${Buffer.byteLength(say.text)} bytes`,
+        );
+    },
+    logReadOut: ({ context, event }): void => {
+      const heard = transcriptOf(event);
+
+      if (heard)
+        logConversation(
+          context,
+          readOutLogLine(context.readOut, heard, context.now()),
+        );
+    },
     recordFailure: assign(({ event }): Partial<ConversationContext> => {
       assertEvent(event, 'call.failed');
 
@@ -300,6 +378,12 @@ const conversationSetup = setup({
       return { call: { ...runningCall(context), connection: event.signal } };
     }),
     recordProviderFailure: assign({ failure: providerFailure }),
+    logProviderClosure: ({ context, event }): void => {
+      const report = providerEventOf(event);
+
+      if (report.type === 'trail' && report.closure)
+        logConversation(context, `Provider closure: ${report.note}`);
+    },
     foldProvider: assign(
       ({ context, event }): Partial<ConversationContext> => ({
         call: reported(runningCall(context), providerEventOf(event)),
@@ -321,9 +405,12 @@ const conversationSetup = setup({
 
       return { call: { ...runningCall(context), agentWorking: event.running } };
     }),
+    forwardToRelay: sendTo('agentRelay', ({ event }) => event),
+    forwardToProvider: sendTo('providerCall', ({ event }) => event),
   },
   guards: {
-    hasProvider: ({ context }): boolean => context.provider !== null,
+    hasProvider: ({ context, event }): boolean =>
+      context.providers.chosen(startOf(event).provider ?? null) !== null,
     sessionOpen: ({ context, event }): boolean =>
       context.sessionOpen(startOf(event).sessionId),
     endsThisCall: ({ context, event }): boolean => {
@@ -342,7 +429,11 @@ const conversationSetup = setup({
 
       return isErrorStatus(reported) || isErrorClose(reported);
     },
-    noTurnRunning: ({ context }): boolean => !context.turnRunning,
+    isQuiet: ({ context }): boolean =>
+      !context.turnRunning &&
+      !context.call?.agentWorking &&
+      !context.call?.speaking &&
+      !context.call?.personSpeaking,
     providerClosed: ({ event }): boolean =>
       providerEventOf(event).type === 'closed',
     turnChanged: ({ context, event }): boolean => {
@@ -351,12 +442,16 @@ const conversationSetup = setup({
       return runningCall(context).agentWorking !== event.running;
     },
     asksRelay: ({ event }): boolean => asksTheRelay(providerEventOf(event)),
+    voiceSpeaking: ({ event }): boolean =>
+      providerEventOf(event).type === 'speaking',
+    personSpeaking: ({ event }): boolean =>
+      providerEventOf(event).type === 'person.speaking',
+    voiceCompleted: ({ event }): boolean =>
+      providerEventOf(event).type === 'voice.turn.completed',
   },
 });
 
 type SessionWatchInput = { sessionId: string };
-
-type ConnectionWatchInput = { signal: AbortSignal | undefined };
 
 const idleTarget = '#conversation.idle';
 
@@ -386,16 +481,16 @@ const providerClose = ({
   event: ConversationEvent;
 }): EndParameters => closeEndingOf(providerEventOf(event));
 
-// The words the voice said up to a hang-up are kept as any others, unless they are a read-out.
+// The words the voice said up to a hang-up are kept as any others.
 const lastWordsOf =
   (self: AnyActorRef, call: RunningCall) =>
   (event: ConversationProviderEvent): void => {
     // SAFETY: `self` is this machine's own actor, whose snapshot's context is a ConversationContext.
-    const { readOut } = (self.getSnapshot() as { context: ConversationContext })
+    const { log } = (self.getSnapshot() as { context: ConversationContext })
       .context;
 
     if (isTranscript(event))
-      storeTranscript(self.system, { ...call, readOut }, event);
+      storeTranscript(self.system, { ...call, log }, event);
   };
 
 const providerInput = (
@@ -407,6 +502,7 @@ const providerInput = (
   return {
     provider: callProvider(context),
     offer: call.offer,
+    ...(call.sampleRate !== undefined && { sampleRate: call.sampleRate }),
     setup: call.setup,
     briefing: context.briefing(call.sessionId),
     lastWords: lastWordsOf(self, call),
@@ -422,6 +518,25 @@ const turnsChanged = {
   reenter: true,
   actions: 'noteTurns',
 } as const;
+
+const transcriptActions = [
+  'storeTranscript',
+  'logReadOut',
+  'trackPartials',
+  'forwardToRelay',
+] as const;
+
+const voiceSpeakingActions = [
+  'foldProvider',
+  'discardInterruptedReadOut',
+  'forwardToRelay',
+] as const;
+
+const voiceSayActions = [
+  'forwardToProvider',
+  'logHandOver',
+  'noteReadOut',
+] as const;
 
 export const conversationMachine = conversationSetup.createMachine({
   id: 'conversation',
@@ -477,8 +592,12 @@ export const conversationMachine = conversationSetup.createMachine({
         {
           id: 'appConnection',
           src: 'watchConnection',
-          input: ({ context }): ConnectionWatchInput => ({
+          input: ({ context }): ConnectionWatch => ({
             signal: runningCall(context).connection,
+            log: (line) => logConversation(context, line),
+            ...(context.appReconnectGraceMs !== undefined && {
+              graceMs: context.appReconnectGraceMs,
+            }),
           }),
         },
       ],
@@ -519,11 +638,7 @@ export const conversationMachine = conversationSetup.createMachine({
         'provider.event': [
           {
             guard: 'hearsTranscript',
-            actions: [
-              'storeTranscript',
-              'trackPartials',
-              sendTo('agentRelay', ({ event }) => event),
-            ],
+            actions: [...transcriptActions],
           },
           {
             guard: 'providerErrored',
@@ -539,15 +654,18 @@ export const conversationMachine = conversationSetup.createMachine({
             guard: 'asksRelay',
             actions: sendTo('agentRelay', ({ event }) => event),
           },
-          { actions: 'foldProvider' },
+          {
+            guard: 'voiceCompleted',
+            actions: 'confirmReadOut',
+          },
+          {
+            guard: 'voiceSpeaking',
+            actions: [...voiceSpeakingActions],
+          },
+          { actions: ['foldProvider', 'logProviderClosure'] },
         ],
         'session.turn': { guard: 'turnChanged', actions: 'foldTurn' },
-        'voice.say': {
-          actions: [
-            sendTo('providerCall', ({ event }) => event),
-            'noteReadOut',
-          ],
-        },
+        'voice.say': { actions: [...voiceSayActions] },
       },
       states: {
         starting: {
@@ -563,28 +681,51 @@ export const conversationMachine = conversationSetup.createMachine({
             'provider.event': { guard: 'isConnected', target: 'connected' },
           },
         },
-        // Speech keeps the call alive; a call that hears none for the idle period ends, unless a Turn it started is running.
+        // Speech, active speech, or Session work keeps the call alive; a call that sees none for the idle period ends.
         connected: {
           entry: 'markStarted',
           on: {
             'provider.event': [
               {
                 guard: 'hearsTranscript',
-                actions: [
-                  'storeTranscript',
-                  'trackPartials',
-                  sendTo('agentRelay', ({ event }) => event),
-                ],
+                actions: [...transcriptActions],
                 target: 'connected',
                 reenter: true,
               },
-              { guard: 'isDisconnected', target: 'reconnecting' },
+              {
+                guard: 'voiceSpeaking',
+                actions: [...voiceSpeakingActions],
+                target: 'connected',
+                reenter: true,
+              },
+              {
+                guard: 'personSpeaking',
+                actions: 'foldProvider',
+                target: 'connected',
+                reenter: true,
+              },
+              {
+                guard: 'isDisconnected',
+                target: 'reconnecting',
+                actions: 'foldProvider',
+              },
             ],
             'call.turns': turnsChanged,
+            'session.turn': {
+              guard: 'turnChanged',
+              target: 'connected',
+              reenter: true,
+              actions: 'foldTurn',
+            },
+            'voice.say': {
+              target: 'connected',
+              reenter: true,
+              actions: [...voiceSayActions],
+            },
           },
           after: {
             idle: {
-              guard: 'noTurnRunning',
+              guard: 'isQuiet',
               target: idleTarget,
               actions: endsWith('idle'),
             },
@@ -602,3 +743,22 @@ export const conversationMachine = conversationSetup.createMachine({
 });
 
 export type ConversationActorRef = ActorRefFrom<typeof conversationMachine>;
+
+export function watchConversationActivity(
+  conversation: ConversationActorRef,
+  onChange: (active: boolean) => void,
+): () => void {
+  let active = conversation.getSnapshot().context.call !== null;
+
+  onChange(active);
+
+  const subscription = conversation.subscribe((snapshot) => {
+    const next = snapshot.context.call !== null;
+
+    if (next === active) return;
+    active = next;
+    onChange(next);
+  });
+
+  return (): void => subscription.unsubscribe();
+}

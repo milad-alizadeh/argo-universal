@@ -45,7 +45,7 @@ function ComposerAttachChoices(menu: AttachMenuProps): React.JSX.Element {
   if (!menu.layout.wide) return <PhoneAttachChoices {...menu} />;
 
   return (
-    <View className="bg-content wide:bg-card">
+    <View className="android:bg-content">
       {/* A popover fits its rows. */}
       <List appearance="plain" fit>
         <ListSection>

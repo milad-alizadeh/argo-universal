@@ -81,6 +81,7 @@ export function renderRow(
 
   return (
     <ContextActions
+      menu={feedRowMenu}
       actions={
         <Action
           icon="copy"
@@ -93,6 +94,9 @@ export function renderRow(
     </ContextActions>
   );
 }
+
+// A Feed row is laid out in the commit that draws it: the list places the next rows against its first size.
+const feedRowMenu = { ownLayout: true };
 
 async function copyMessage(text: string): Promise<void> {
   const copied = await setStringAsync(text).catch(() => false);

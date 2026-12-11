@@ -2,7 +2,7 @@ import type {
   NewSessionResponse,
   NewSessionRequest,
   ResumeSessionResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { expect, it, vi } from 'vitest';
 import {
   createResourceOpening,

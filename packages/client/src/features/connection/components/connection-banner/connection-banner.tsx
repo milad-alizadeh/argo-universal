@@ -4,10 +4,11 @@ import { LiquidGlass } from '@repo/kit/primitives/content/liquid-glass';
 import { Text } from '@repo/kit/primitives/content/text';
 import { NativeOnlyAnimatedView } from '@repo/kit/primitives/native/native-only-animated-view';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
+import { StatusDot } from '@repo/kit/primitives/status/status-dot';
 import type * as React from 'react';
 import { View } from 'react-native';
 import { Keyframe } from 'react-native-reanimated';
-import type { ConnectionState } from '../../stores/connection';
+import { type ConnectionState, showsBanner } from '../../stores/connection';
 
 export interface ConnectionBannerProps {
   state: ConnectionState;
@@ -35,7 +36,7 @@ export function ConnectionBanner({
   serverName,
   onRetry,
 }: ConnectionBannerProps): React.JSX.Element | null {
-  if (state !== 'reconnecting' && state !== 'offline') return null;
+  if (!showsBanner(state)) return null;
 
   return (
     <BannerCapsule state={state} serverName={serverName} onRetry={onRetry} />
@@ -120,7 +121,7 @@ function Offline({
 }: Pick<ConnectionBannerProps, 'serverName' | 'onRetry'>): React.JSX.Element {
   return (
     <>
-      <View className="size-2 shrink-0 rounded-full bg-warning" />
+      <StatusDot tone="warning" />
       <OfflineMessage serverName={serverName} />
       <RetryButton onRetry={onRetry} />
     </>

@@ -1,14 +1,15 @@
-import type { VoicePreviewClip } from '@repo/contracts';
+import { listenerSet } from '@repo/kit/listener-set';
 import {
   silentSpectrum,
+  type VoiceSpectrum,
   type ConversationConnection,
   type VoiceLevels,
   type ConversationMutes,
   type VoiceSound,
-  type VoiceSpectrum,
 } from '../types/conversation-connection';
 import type {
   Microphone,
+  ConversationCue,
   ConversationEnvironment,
 } from '../types/conversation-environment';
 import { ConnectionPreview } from './connection-preview';
@@ -22,11 +23,27 @@ import {
   openChosen,
   type HeldSound,
 } from './held-conversation';
-import { latencyProbe } from './latency-probe';
 
 const noLevels: VoiceLevels = { input: 0, output: 0 };
 
 const percent = 100;
+
+// Media normally reaches the provider within two seconds of the answer. Past this, the network is blocking it.
+const voiceConnectLimitMs = 10_000;
+
+/*
+ * How long a cue that plays while the microphone is open stays loud enough to reach it, in milliseconds: past this the
+ * cue is below -50 dBFS. Measured after the cues were normalized to -16 LUFS. The microphone sends silence until then,
+ * so the provider never hears it, whatever echo cancellation the platform has. Mute plays with the microphone already
+ * closed. The ended cue mutes it, and the call's audio stays up until the cue has played.
+ */
+const cueRingMs = { start: 950, unmute: 850 } as const;
+
+/*
+ * `call-ended.wav` is 1.1s. The cue's play() runs after `close` returns, on the call's own audio session, so the
+ * microphone and peer stay until the file has played. Stopping either one deactivates that session and the cue is silent.
+ */
+const endedCueMs = 1_100;
 
 const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
   volume: volume / percent,
@@ -35,68 +52,138 @@ const heldSoundOf = ({ volume, microphoneGain }: VoiceSound): HeldSound => ({
 
 /*
  * The App's side of a call on a browser or Electron page: the microphone goes up and the voice comes down.
- * A call is never recorded or stored; only a preview's greeting may be, for the Server to keep (ADR-0064).
+ * A call is never recorded or stored (ADR-0064).
  */
 class WebRtcConversationConnection<Stream> implements ConversationConnection {
+  private offerSequence = 0;
+  private pcmArmed = false;
+  private pcmContext: AudioContext | undefined;
+  private pcmRate: number | undefined;
+  private answeredId: string | undefined;
+  private failed = false;
+  // The answered call's voice never reached the provider, by failure or by the limit.
+  private unreached = false;
+  private connected = false;
+  // The call's connected cue played, so its ended cue plays when it closes.
+  private cued = false;
+  // Resolves once the ended cue has played and the call's audio has been let go.
+  private ending: Promise<void> | undefined;
+  private connectLimit: ReturnType<typeof setTimeout> | undefined;
+  private readonly mediaChanges = listenerSet();
   private held: HeldConversation<Stream> | undefined;
-  private readonly previews = new ConnectionPreview<Stream>();
+  private readonly previews = new ConnectionPreview();
   // The microphone and speaker this Device chose; every call starts on them.
   private devices = systemDevices;
   // The volume and gain the person chose; every call starts with them.
   private sound: HeldSound = { volume: 1, gain: 1 };
+  private readonly buffers = silentSpectrum();
   private readonly store = new ConversationMuteStore();
-  // Refilled on every read, so the band reading each frame makes no garbage.
-  private readonly bands = silentSpectrum();
+
+  public readonly armPcm: (() => void) | undefined;
 
   public constructor(
     private readonly environment: ConversationEnvironment<Stream>,
-  ) {}
+    private readonly connectLimitMs = voiceConnectLimitMs,
+  ) {
+    if (typeof AudioContext !== 'undefined') {
+      this.armPcm = (): void => {
+        this.pcmArmed = true;
+      };
+    }
+  }
 
+  public sampleRate(): number | undefined {
+    return this.pcmRate;
+  }
+
+  /*
+   * A call that replaces another ends the old one silently: its ended cue would ring into the new microphone.
+   * One that already ended waits out that cue first, so the next microphone does not tear it down.
+   */
   public async createOffer(): Promise<string> {
-    this.close();
+    await this.letEndedCueFinish();
     this.endPreview();
-    // SPIKE (latency on a phone): the call's clock starts here, as near the tap as the connection gets.
-    latencyProbe.begin();
+    this.pcmRate = undefined;
+
+    // The guide measures the AudioContext rate before opening the microphone, then captures at that rate.
+    if (this.pcmArmed && typeof AudioContext !== 'undefined')
+      this.pcmContext = new AudioContext();
+
+    this.pcmArmed = false;
+
+    const microphone = await this.openForOffer(this.pcmContext?.sampleRate);
+    const held = this.hold(microphone);
+    this.watchPeer(held);
+
+    return held.peer.offer(microphone);
+  }
+
+  private async openForOffer(sampleRate?: number): Promise<Microphone> {
+    const sequence = this.offerSequence;
 
     const microphone = await openChosen(
       this.environment,
       this.devices.microphone,
+      sampleRate,
     );
 
-    const held = this.holdMicrophone(microphone);
+    if (sequence === this.offerSequence) return microphone;
+
+    microphone.stop();
+
+    throw new Error('Conversation ended before microphone capture started');
+  }
+
+  private watchPeer(held: HeldConversation<Stream>): void {
     this.held = held;
-    const offer = await held.peer.offer(microphone);
-    latencyProbe.mark('offer');
-    latencyProbe.watch(held.peer);
+    held.peer.onConnected(() => {
+      if (this.held !== held) return;
 
-    return offer;
+      this.connected = true;
+      this.stopConnectLimit();
+    });
+    held.peer.onFailure?.(() => {
+      if (this.held !== held) return;
+
+      // A peer that never connected would fail the same way again on this network.
+      if (this.connected) this.failed = true;
+      else this.markUnreached();
+      this.mediaChanges.notify();
+    });
   }
 
-  private holdMicrophone(microphone: Microphone): HeldConversation<Stream> {
-    latencyProbe.mark('microphone');
-
-    return this.hold(microphone);
+  private markUnreached(): void {
+    this.stopConnectLimit();
+    this.unreached = true;
   }
 
-  public async preview(
-    answerFor: (offer: string) => Promise<string>,
-    onRecorded?: (clip: VoicePreviewClip) => void,
-  ): Promise<void> {
-    const silence = this.environment.openSilence();
-    const held = this.hold(silence, this.recorder(onRecorded));
-    this.previews.adopt(held);
+  private startConnectLimit(held: HeldConversation<Stream>): void {
+    if (this.connected) return;
 
-    try {
-      await held.peer.accept(await answerFor(await held.peer.offer(silence)));
-    } catch (error) {
-      if (this.previews.isLive(held)) this.endPreview();
-      throw error;
-    }
+    this.connectLimit = setTimeout(() => {
+      if (this.held !== held || this.connected) return;
+
+      this.markUnreached();
+      this.mediaChanges.notify();
+    }, this.connectLimitMs);
   }
 
-  // A stored greeting in place of any preview, on the chosen speaker at the chosen volume.
-  public playClip(clip: VoicePreviewClip): void {
-    const playback = this.environment.playClip(clip, this.devices.speaker);
+  // A new call starts with no news of its media.
+  private forgetMedia(): void {
+    this.failed = false;
+    this.unreached = false;
+    this.connected = false;
+    this.stopConnectLimit();
+  }
+
+  private stopConnectLimit(): void {
+    clearTimeout(this.connectLimit);
+    this.connectLimit = undefined;
+  }
+
+  // A voice's sample in place of any preview, on the chosen speaker at the chosen volume.
+  public playSample(url: string): void {
+    const playback = this.environment.playSample(url, this.devices.speaker);
     playback.setVolume(this.sound.volume);
     this.previews.play(playback);
   }
@@ -105,49 +192,84 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
     this.previews.end();
   }
 
-  // Records a preview's voice as it arrives, where the page can record.
-  private recorder(
-    onRecorded?: (clip: VoicePreviewClip) => void,
-  ): ((voice: Stream, held: HeldConversation<Stream>) => void) | undefined {
-    if (!onRecorded) return undefined;
-
-    return (voice, held) =>
-      this.previews.record(
-        held,
-        this.environment.recordVoice(voice),
-        onRecorded,
-      );
-  }
-
   // A connection holding what it sends up, playing the voice on the chosen speaker when it arrives.
-  private hold(
-    microphone: Microphone,
-    heard?: (voice: Stream, held: HeldConversation<Stream>) => void,
-  ): HeldConversation<Stream> {
-    const held = new HeldConversation(
-      microphone,
-      this.environment.createPeer(),
-      this.sound,
-    );
+  private hold(microphone: Microphone): HeldConversation<Stream> {
+    const peer = this.environment.createPeer();
+    const context = this.pcmContext;
+    this.pcmContext = undefined;
 
+    if (context && peer.usePcm) {
+      peer.usePcm(context);
+      this.pcmRate = context.sampleRate;
+    } else if (context) void context.close();
+
+    const held = new HeldConversation(microphone, peer, this.sound);
+
+    peer.onPlayback?.((playback) => {
+      playback.setSpeaker(this.devices.speaker);
+      playback.setVolume(this.sound.volume);
+      held.play(playback);
+    });
     held.peer.onVoice((voice) => {
       held.play(this.environment.playVoice(voice, this.devices.speaker));
-      heard?.(voice, held);
     });
 
     return held;
   }
 
-  public async accept(answer: string): Promise<void> {
-    latencyProbe.mark('answer');
-    await this.held?.peer.accept(answer);
-    latencyProbe.mark('accepted');
+  public async accept(answer: string, conversationId?: string): Promise<void> {
+    const held = this.held;
+
+    if (!held) return;
+    await held.peer.accept(answer);
+
+    if (this.held === held) {
+      this.answeredId = conversationId;
+      this.startConnectLimit(held);
+
+      this.mediaChanges.notify();
+    }
   }
 
+  public conversationId = (): string | undefined => this.answeredId;
+
+  public observeDiagnostics: NonNullable<
+    ConversationConnection['observeDiagnostics']
+  > = (record) => this.held?.peer.observeDiagnostics?.(record);
+
+  public packetCounts: NonNullable<ConversationConnection['packetCounts']> =
+    async () => this.held?.peer.packetCounts?.();
+
+  public failedConversationId = (): string | undefined =>
+    this.failed ? this.answeredId : undefined;
+
+  public unreachedConversationId = (): string | undefined =>
+    this.unreached ? this.answeredId : undefined;
+
+  // Plays once, as the call connects, with the microphone silent until the cue has rung out.
+  public cueConnected(): void {
+    const { held } = this;
+
+    if (!held || this.cued) return;
+    this.cued = true;
+    held.holdMicrophone(cueRingMs.start);
+    this.playCue('start');
+  }
+
+  private playCue(cue: ConversationCue): void {
+    this.environment.playCue?.(cue, this.devices.speaker, this.sound.volume);
+  }
+
+  // Mute closes the microphone before its cue plays; unmute opens it only once its cue has rung out.
   public setMicrophoneMuted(muted: boolean): void {
     if (!this.held) return;
+    const changed = muted !== this.store.read().microphone;
+
+    if (changed && !muted) this.held.holdMicrophone(cueRingMs.unmute);
     this.held.setMicrophoneMuted(muted);
     this.store.change({ microphone: muted });
+
+    if (changed) this.playCue(muted ? 'mute' : 'unmute');
   }
 
   public setSpeakerMuted(muted: boolean): void {
@@ -170,32 +292,84 @@ class WebRtcConversationConnection<Stream> implements ConversationConnection {
 
   public mutes = (): ConversationMutes => this.store.read();
 
-  public subscribe = (listener: () => void): (() => void) =>
-    this.store.subscribe(listener);
+  public subscribe = (listener: () => void): (() => void) => {
+    const stopMutes = this.store.subscribe(listener);
+    const stopMedia = this.mediaChanges.subscribe(listener);
+
+    return (): void => {
+      stopMutes();
+      stopMedia();
+    };
+  };
 
   public levels(): VoiceLevels {
     return this.held?.levels() ?? noLevels;
   }
 
+  public get bands(): ConversationConnection['bands'] {
+    return this.environment.bands;
+  }
+
   public spectrum(): VoiceSpectrum {
-    if (this.held) this.held.spectrum(this.bands);
+    if (this.held) this.held.spectrum(this.buffers);
     else {
-      this.bands.input.fill(0);
-      this.bands.output.fill(0);
+      this.buffers.input.fill(0);
+      this.buffers.output.fill(0);
     }
 
-    return this.bands;
+    return this.buffers;
   }
 
   public close(): void {
-    const { held } = this;
+    const { held, cued } = this;
+    this.cued = false;
+    this.offerSequence += 1;
     this.held = undefined;
+    this.answeredId = undefined;
+    this.forgetMedia();
+    this.mediaChanges.notify();
     this.store.reset();
-    latencyProbe.stop();
-    held?.release();
+    this.finish(held, cued);
+  }
+
+  // A second close, the voice hanging up after the button, leaves the cue that is already playing.
+  private finish(
+    held: HeldConversation<Stream> | undefined,
+    cued: boolean,
+  ): void {
+    if (!held) return;
+
+    if (!cued) return held.release();
+
+    this.holdForEndedCue(held);
+  }
+
+  // Silence the call, play the cue, then let the audio go. A new call waits on `ending`.
+  private holdForEndedCue(held: HeldConversation<Stream>): void {
+    held.setMicrophoneMuted(true);
+    held.setSpeakerMuted(true);
+    this.playCue('ended');
+    this.ending = new Promise((resolve) => {
+      setTimeout(() => {
+        this.ending = undefined;
+        held.release();
+        resolve();
+      }, endedCueMs);
+    });
+  }
+
+  private async letEndedCueFinish(): Promise<void> {
+    this.cued = false;
+    const ringing = this.ending;
+
+    if (ringing) await ringing;
+
+    this.close();
   }
 }
 
 export const createWebRtcConversationConnection = <Stream>(
   environment: ConversationEnvironment<Stream>,
-): ConversationConnection => new WebRtcConversationConnection(environment);
+  connectLimitMs?: number,
+): ConversationConnection =>
+  new WebRtcConversationConnection(environment, connectLimitMs);

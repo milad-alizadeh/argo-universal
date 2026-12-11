@@ -2,18 +2,16 @@ import { hasLiquidGlass } from '@repo/kit/native-header';
 import { ActionShortcutScope } from '@repo/kit/primitives/actions/action';
 import { List } from '@repo/kit/primitives/lists/list';
 import { useSidebarGutterHeld } from '@repo/kit/sidebar-gutter';
-import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { type ReactNode, useCallback } from 'react';
+import { Platform, View } from 'react-native';
+import { useSidebarRows } from '../session-row/session-row-sidebar';
 import type { SessionsListEntry } from '../sessions-list-entries';
 import { EmptySessionsList } from './empty-sessions-list';
-import { DrawnRows } from './sessions-list-drawn-rows';
 import { listsFlat, searchesAsOneList } from './sessions-list-entries-state';
 import { type ListRows, useListRows } from './sessions-list-entry-rows';
 import { sessionsListLook } from './sessions-list-look';
 import type { SessionsListProps } from './sessions-list-props';
-import { useScrolling } from './sessions-list-scrolling';
 import { standardTopPadding } from './sessions-list-top-padding';
 import {
   useSessionsSelection,
@@ -35,8 +33,13 @@ function entryKind(entry: SessionsListEntry): SessionsListEntry['kind'] {
 
 const fillStyle = { minHeight: 0 };
 
-// A Regular row and the 8 below it; a Compact row is one line.
-const estimatedItemSize = { regular: 80, compact: 38 } as const;
+// Web Session rows measure 40–44px. The compact estimate gives the initial pool room for headers.
+const webRowEstimate = 36;
+
+const nativeRowEstimate = 80;
+
+const estimatedItemSize =
+  Platform.OS === 'web' ? webRowEstimate : nativeRowEstimate;
 
 const listBehaviour = {
   testID: 'sessions-scroll',
@@ -53,27 +56,16 @@ const sessionsFade = {
   edges: { top: hasLiquidGlass ? 'never' : 'scrolled', bottom: 'always' },
 } as const;
 
-function surfaceClassName(glide: boolean): string {
-  return cn(
-    // iOS keeps this view out of the native tree, so the large title finds the list; the stack paints the page behind it.
-    'relative flex-1 overflow-hidden bg-content wide:bg-transparent ios:overflow-visible ios:bg-transparent web:select-none web:**:select-none!',
-    // Rows glide to their new places only while the list reorders, never on first load, a tab switch or a scroll.
-    glide &&
-      'web:[&_[data-testid=sessions-scroll]>div>div>div]:transition-[top,transform] web:[&_[data-testid=sessions-scroll]>div>div>div]:duration-200',
-  );
-}
+// iOS keeps this view out of the native tree so the large title finds the list.
+const surfaceClassName =
+  'relative flex-1 overflow-hidden bg-content wide:bg-transparent ios:overflow-visible ios:bg-transparent web:select-none web:**:select-none!';
 
-interface SessionsListSurfaceProps {
-  glide: boolean;
+function SessionsListSurface(props: {
   children: ReactNode;
-}
-
-function SessionsListSurface(
-  props: SessionsListSurfaceProps,
-): React.JSX.Element {
+}): React.JSX.Element {
   return (
     <ActionShortcutScope>
-      <View className={surfaceClassName(props.glide)} style={fillStyle}>
+      <View className={surfaceClassName} style={fillStyle}>
         {props.children}
       </View>
     </ActionShortcutScope>
@@ -87,14 +79,19 @@ interface ListChrome {
 
 function listChrome(props: SessionsListProps): ListChrome {
   return {
-    empty: <EmptySessionsList query={props.query} view={props.view} />,
-    estimatedItemSize: estimatedItemSize[props.view.layout],
+    empty: (
+      <EmptySessionsList
+        query={props.query}
+        view={props.view}
+        serverUnavailable={props.serverUnavailable}
+      />
+    ),
+    estimatedItemSize,
   };
 }
 
 interface SessionsLegendListProps extends SessionsListProps {
   rows: ListRows;
-  onScroll: () => void;
   selection?: React.ComponentProps<typeof List<SessionsListEntry>>['selection'];
   actions?: ReactNode;
 }
@@ -109,20 +106,17 @@ function sessionListSection(
 
 type SessionListOptions = Pick<
   React.ComponentProps<typeof List<SessionsListEntry>>,
-  | 'appearance'
-  | 'density'
-  | 'getSectionKey'
-  | 'onPhones'
-  | 'padding'
-  | 'paddingTop'
+  'appearance' | 'getSectionKey' | 'onPhones' | 'padding' | 'paddingTop'
 >;
 
 function sessionListOptions(
   props: SessionsListProps,
   held: boolean,
+  sidebar: boolean,
 ): SessionListOptions {
   return {
-    ...sessionsListLook(props.view.layout, held ? 'inset' : 'padded'),
+    ...sessionsListLook(held ? 'inset' : 'padded'),
+    ...(sidebar && { onPhones: undefined }),
     getSectionKey: sessionListSection(props),
     paddingTop: searchesAsOneList(props)
       ? searchTopPadding
@@ -130,43 +124,50 @@ function sessionListOptions(
   };
 }
 
+type ReportViewableRows = NonNullable<
+  React.ComponentProps<typeof List<SessionsListEntry>>['onViewableItemsChanged']
+>;
+
+const viewableRows = { itemVisiblePercentThreshold: 1 };
+
 function SessionsLegendList(props: SessionsLegendListProps): React.JSX.Element {
+  const report = props.plugins?.onRowsDrawn;
+
+  const onViewableItemsChanged = useCallback<ReportViewableRows>(
+    ({ viewableItems }) => {
+      const sessions = viewableItems.flatMap(({ item }) =>
+        item.kind === 'session' ? [item.session.sessionId] : [],
+      );
+
+      // Legend List can report in its layout effect, before the parent commits the Sessions' Server routing.
+      queueMicrotask(() => report?.(sessions));
+    },
+    [report],
+  );
+
   return (
     <List
       {...listBehaviour}
       {...sessionsFade}
-      {...sessionListOptions(props, useSidebarGutterHeld())}
+      {...sessionListOptions(props, useSidebarGutterHeld(), useSidebarRows())}
       {...sessionsListBehaviours(props)}
-      onScroll={props.onScroll}
-      {...listRows(props.rows)}
+      onViewableItemsChanged={report ? onViewableItemsChanged : undefined}
+      viewabilityConfig={report ? viewableRows : undefined}
+      {...props.rows}
       {...listChrome(props)}
     />
   );
 }
 
-// The rows' data without the flag that only the surface reads.
-function listRows({
-  animating: _animating,
-  ...rows
-}: ListRows): Omit<ListRows, 'animating'> {
-  return rows;
-}
-
-type TreeListProps = SessionsListProps & { treeDrawn: boolean };
-
-export function SessionsListContent(props: TreeListProps): React.JSX.Element {
-  const scrolling = useScrolling();
-  const rows = useListRows(props, props.treeDrawn);
+export function SessionsListContent(
+  props: SessionsListProps,
+): React.JSX.Element {
+  const rows = useListRows(props);
   const selection = useSessionsSelection(props);
 
   return (
-    <SessionsListSurface glide={rows.animating && !scrolling.scrolling}>
-      <DrawnRows onRowsDrawn={props.plugins?.onRowsDrawn}>
-        <SessionsLegendList
-          {...{ ...props, ...selection, rows }}
-          onScroll={scrolling.onScroll}
-        />
-      </DrawnRows>
+    <SessionsListSurface>
+      <SessionsLegendList {...{ ...props, ...selection, rows }} />
     </SessionsListSurface>
   );
 }

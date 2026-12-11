@@ -1,7 +1,7 @@
 import type { LiveHeader } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import type { FeedViewItem } from '../../view/feed-view';
-import { isStreamingEntry, withLiveHeader } from './feed-entry';
+import { isStreamingEntry, nextOfTurn, withLiveHeader } from './feed-entry';
 
 const thought: LiveHeader = {
   text: 'Moving temp directory',
@@ -45,6 +45,25 @@ describe('withLiveHeader', () => {
 
     expect(withLiveHeader([settled], thought)).toEqual([
       { ...settled, liveHeader: thought },
+    ]);
+  });
+
+  it('keeps a retry its own line below a group', () => {
+    const retry: LiveHeader = {
+      text: 'Retrying in 5s',
+      source: { type: 'retry' },
+      startedAt: 1_000,
+    };
+
+    const settled: FeedViewItem = { ...openGroup, state: 'settled' };
+
+    expect(withLiveHeader([settled], retry)).toEqual([
+      settled,
+      { type: 'live_header', liveHeader: retry, toolCall: undefined },
+    ]);
+    expect(withLiveHeader([openGroup], retry)).toEqual([
+      openGroup,
+      { type: 'live_header', liveHeader: retry, toolCall: undefined },
     ]);
   });
 
@@ -144,5 +163,62 @@ describe('isStreamingEntry', () => {
 
   it('does not hold for a settled message', () => {
     expect(isStreamingEntry(message('settled'))).toBe(false);
+  });
+
+  it('holds while words are still being said on a Conversation', () => {
+    expect(isStreamingEntry(said('person_transcript', true))).toBe(true);
+    expect(isStreamingEntry(said('voice_transcript', true))).toBe(true);
+  });
+
+  it('does not hold for a transcript that has settled into the Feed', () => {
+    expect(isStreamingEntry(said('person_transcript'))).toBe(false);
+  });
+});
+
+type SpokenRow = Extract<FeedViewItem, { type: 'row' }>;
+
+const said = (
+  sessionUpdate: 'person_transcript' | 'voice_transcript',
+  partial?: true,
+): SpokenRow => {
+  const entry: SpokenRow = {
+    type: 'row',
+    row: {
+      id: `call-1:${sessionUpdate}`,
+      sessionId: 'session-1',
+      turnId: null,
+      position: 2,
+      revision: 2,
+      state: 'open',
+      sessionUpdate,
+      messageId: sessionUpdate,
+      content: [{ type: 'text', text: 'Both builds passed' }],
+    },
+  };
+
+  if (partial) entry.partial = true;
+
+  return entry;
+};
+
+describe('nextOfTurn', () => {
+  // The voice reads an answer out while the Agent writes it, and its words are drawn after the answer.
+  it('passes over words said on a Conversation', () => {
+    const entries = [
+      message('open'),
+      said('voice_transcript'),
+      said('person_transcript'),
+    ];
+
+    expect(nextOfTurn(entries, 0)).toBeUndefined();
+    expect(isStreamingEntry(message('open'), nextOfTurn(entries, 0))).toBe(
+      true,
+    );
+  });
+
+  it('stops at what the Agent wrote after them', () => {
+    const entries = [message('open'), said('voice_transcript'), openGroup];
+
+    expect(nextOfTurn(entries, 0)).toBe(openGroup);
   });
 });

@@ -1,15 +1,16 @@
-import type { AgentAuthTerminalInput } from '@repo/contracts';
+import type {
+  AgentAuthTerminalFrame,
+  AgentAuthTerminalInput,
+} from '@repo/contracts';
 import type { FitAddon } from '@xterm/addon-fit';
 import type { Terminal } from '@xterm/xterm';
 import { terminalInputChunks } from './terminal-input';
-import type { LoginTerminalProps } from './terminal-props';
-
-const pollInterval = 150;
+import type { TerminalReaderProps } from './terminal-props';
 
 export type TerminalRuntimeInput = {
   terminal: Terminal;
   fit: FitAddon;
-  props: () => LoginTerminalProps;
+  props: () => TerminalReaderProps;
   control: (text: string) => string;
 };
 
@@ -18,7 +19,7 @@ export class TerminalRuntime {
   private blocked = false;
   private cursor = 0;
   private queue = Promise.resolve();
-  private timer?: ReturnType<typeof setTimeout>;
+  private reading = false;
   private readonly observer: ResizeObserver;
   private readonly data: { dispose: () => void };
   public constructor(private readonly input: TerminalRuntimeInput) {
@@ -28,7 +29,6 @@ export class TerminalRuntime {
     if (element) this.observer.observe(element.parentElement ?? element);
     this.data = input.terminal.onData((text) => this.send(input.control(text)));
     this.resize();
-    void this.poll();
   }
   public send(text: string): void {
     this.focus();
@@ -41,7 +41,6 @@ export class TerminalRuntime {
   }
   public close(): void {
     this.stopped = true;
-    clearTimeout(this.timer);
     this.observer.disconnect();
     this.data.dispose();
   }
@@ -69,39 +68,40 @@ export class TerminalRuntime {
     const { cols, rows } = this.input.terminal;
     this.enqueue({ type: 'resize', cols, rows });
   }
-  private async poll(): Promise<void> {
-    if (this.stopped) return;
-
-    if (this.enabled()) await this.read();
-    this.schedule();
-  }
   private async read(): Promise<void> {
-    try {
-      const frame = await this.input.props().onRead(this.cursor);
+    if (this.reading) return;
 
-      if (this.stopped) return;
-      this.input.terminal.write(frame.output);
-      this.cursor = frame.cursor;
-      this.finishFrame(frame.closed);
+    this.reading = true;
+
+    try {
+      while (this.enabled()) {
+        const frame = await this.input.props().onRead(this.cursor);
+
+        if (!frame || this.stopped) return;
+
+        this.receive(frame);
+      }
     } catch {
       await this.fail('Terminal output is unavailable. Reconnect to continue.');
+    } finally {
+      this.reading = false;
     }
   }
-  private schedule(): void {
-    if (this.stopped) return;
-    this.timer = setTimeout(() => {
-      void this.poll();
-    }, pollInterval);
-  }
-  private finishFrame(closed: boolean | undefined): void {
-    if (closed) this.close();
+  private receive(frame: AgentAuthTerminalFrame): void {
+    if (frame.output) this.input.terminal.write(frame.output);
+    this.cursor = frame.cursor;
+
+    if (frame.closed) this.close();
   }
   public refresh(): void {
     this.blocked = false;
     this.updateTheme();
     this.input.terminal.options.disableStdin = !this.enabled();
 
-    if (this.enabled()) this.resize();
+    if (!this.enabled()) return;
+
+    this.resize();
+    void this.read();
   }
   private updateTheme(): void {
     const colors = this.input.props().appearance;

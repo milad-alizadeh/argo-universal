@@ -47,7 +47,9 @@ function useMessageField(): ComposerLayout['field'] {
     handle.current?.insertWord(word);
   }, []);
 
-  return { attach, insertWord };
+  const focus = useCallback(() => handle.current?.focus(), []);
+
+  return { attach, focus, insertWord };
 }
 
 function draftSender(

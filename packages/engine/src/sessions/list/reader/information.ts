@@ -7,10 +7,11 @@ import {
 } from '@repo/contracts';
 import { newestRows, readFeedMemory, readQueuedRows } from '../../../feed';
 import type { SessionActorRef } from '../../session-machine';
+import { isSessionWorking } from '../../session-working';
 import { latestTurnOf } from '../../stored-turn';
 import { toSessionInfo, type SessionInfoInput } from '../information';
 import type { SessionListState } from '../state';
-import { readStoredActivity } from './activity-query';
+import { readStoredActivity, unreadAgentMessage } from './activity-query';
 import type { ListReadInput } from './input';
 
 type HeaderRead = ReturnType<ListReadInput['readLiveHeader']>;
@@ -54,7 +55,7 @@ class SessionInformationRead {
     const { writer, row } = this.input;
 
     return [
-      ...readStoredActivity(this.input, row.id),
+      ...readStoredActivity(this.input, row),
       ...readQueuedRows(writer, row.id),
       ...readFeedMemory(this.live?.children.feed),
     ];
@@ -104,6 +105,9 @@ class SessionInformationRead {
       row: this.input.row,
       turns: this.input.turns,
       message: lastMessage(updates),
+      hasUnreadAgentMessage: updates.some((update): boolean =>
+        unreadAgentMessage(update, this.input.row.seenRevision),
+      ),
       plan: selectPlanRowWithLatestContent(updates),
       ...this.liveInput(),
       ...headerInput(header),
@@ -111,9 +115,10 @@ class SessionInformationRead {
     };
   }
 
-  private liveInput(): Pick<SessionInfoInput, 'live' | 'feed'> {
+  private liveInput(): Pick<SessionInfoInput, 'live' | 'liveRunning' | 'feed'> {
     return {
       live: this.live ? this.live.context : null,
+      liveRunning: this.live ? isSessionWorking(this.live) : false,
       feed: this.feed() ?? null,
     };
   }

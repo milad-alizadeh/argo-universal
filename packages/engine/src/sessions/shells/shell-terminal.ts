@@ -1,7 +1,7 @@
 import type {
   TerminalExitStatus,
   TerminalOutputResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { awaitAcpOpening, type AgentLaunch } from '../../agents';
 import { createShellOutput, removeShellOutput } from './files';
 import { ShellCapture, type ShellCaptureInput } from './shell-capture';

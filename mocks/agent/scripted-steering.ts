@@ -1,4 +1,7 @@
-import type { AgentApp, PromptRequest } from '@agentclientprotocol/sdk';
+import type {
+  AgentApp,
+  PromptRequest,
+} from '@agentclientprotocol/sdk/unstable';
 import { z } from 'zod';
 
 export interface ScriptedSteering {

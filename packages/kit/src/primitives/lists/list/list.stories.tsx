@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { expect } from 'storybook/test';
 import { kitArgTypes } from '#kit/kit-arg-types';
 import { List } from '../list';
 import {
@@ -48,7 +47,7 @@ export const Collapsible: Story = {
   parameters: { screenPreview: true },
 };
 
-// Child ListItems under their parents, in the tree lane: chevrons on parents, rails beside children, an elbow on a last child.
+// Child ListItems under their parents, in the tree lane: rails from parents, rails beside children, an elbow on a last child.
 export const Nested: Story = {
   args: nestedList,
   parameters: { screenPreview: true },
@@ -58,19 +57,4 @@ export const Nested: Story = {
 export const NestedRegular: Story = {
   args: nestedRegularList,
   parameters: { screenPreview: true },
-};
-
-// A folded parent hides its children behind a closed chevron.
-export const NestedFolded: Story = {
-  args: nestedList,
-  parameters: { screenPreview: true },
-  play: async ({ canvas, userEvent }) => {
-    const toggle = await canvas.findByRole('button', {
-      name: 'Second parent item',
-      expanded: true,
-    });
-
-    await userEvent.click(toggle);
-    await expect(canvas.queryByText('Its only child')).toBeNull();
-  },
 };

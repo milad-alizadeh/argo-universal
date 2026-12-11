@@ -22,6 +22,8 @@ export { PluginRuntime } from './runtime/plugin-runtime';
 
 export { HookPort } from './hooks/hook-port';
 
+export { BaseBranchPort } from './slots/base-branch-port';
+
 export { HeldSecrets } from './services/held-secrets';
 
 export {

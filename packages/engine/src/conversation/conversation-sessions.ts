@@ -22,6 +22,7 @@ export type ConversationSessionWork = Pick<
   | 'promptFromConversation'
   | 'stopFromConversation'
   | 'answerFromConversation'
+  | 'answerElicitationFromConversation'
   | 'watchTurns'
   | 'watchStarted'
   | 'agentName'
@@ -129,6 +130,8 @@ export const conversationSessions = (
   stop: (sessionId) => work.stopFromConversation(sessionId),
   answer: async (sessionId, requestId, answer) =>
     work.answerFromConversation(sessionId, requestId, answer),
+  answerElicitation: async (sessionId, requestId, answer) =>
+    work.answerElicitationFromConversation(sessionId, requestId, answer),
   capture: (sessionId) => work.capture(sessionId),
   watch: watchOf(sources, work),
   notice: feedNotices(sources),

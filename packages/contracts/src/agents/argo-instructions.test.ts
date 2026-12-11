@@ -33,9 +33,34 @@ it('gives the Agent session.new with the one param it needs', () => {
   expect(agents).toContain('session.new with params {"prompt"');
 });
 
+// ADR-0053, 2026-12-09 amendment.
+it('tells an Agent that cannot spawn to run each subagent as a Started Session and read its answer', () => {
+  const noSpawnTool = argoInstructions.find(
+    ({ name }) => name === 'No spawn tool',
+  )?.text;
+
+  for (const phrase of [
+    'no subagent tool',
+    'refuses or fails',
+    'never do',
+    'Start each with session.new',
+    'operation_run',
+    'waitId',
+    'session.feed',
+    'followThrough',
+    'one Started Session per subagent',
+  ])
+    expect(noSpawnTool).toContain(phrase);
+
+  expect(argoInstructions.map(({ name }) => name).slice(1, 3)).toEqual([
+    'Agents',
+    'No spawn tool',
+  ]);
+});
+
 it('puts the Operation catalog before the Argo instructions', () => {
   expect(argoInstructionsMarkdown()).toMatch(
-    /^## Operations\n\n[\s\S]*- session\.rename\(title, sessionId\?\)[\s\S]*## Todo list/,
+    /^## Operations\n\n[\s\S]*- session\.rename\(title, sessionId\?, server\?\)[\s\S]*## Todo list/,
   );
 });
 
@@ -139,4 +164,88 @@ it('asks the Agent to preview its exact Chart fence before sending it', () => {
     'operation_list',
   ])
     expect(charts).toContain(phrase);
+});
+
+// Agents started dev servers as background commands, so the app showed up as a Background Task and not as the Checkout's Run.
+it("asks the Agent to start the Project's app through Runs, naming every Operation it needs", () => {
+  const runs = argoInstructions.find(({ name }) => name === 'Runs')?.text;
+
+  for (const word of [
+    'run.status',
+    'run.start',
+    'run.restart',
+    'run.draft',
+    '.argo/run.json',
+    'run.logs',
+    'terminal.read',
+    'terminal.send',
+    'operation_run',
+  ])
+    expect(runs).toContain(word);
+});
+
+// Delegated work skipped the repository's own workflow skills, which only a person could type.
+it("asks the Agent to look up the target repository's Slash commands and begin a fitting Prompt with one, naming none", () => {
+  const skills = argoInstructions.find(
+    ({ name }) => name === 'Repository skills',
+  )?.text;
+
+  for (const word of [
+    'session.listSlashCommands',
+    'operation_run',
+    'session.new',
+    'session.prompt',
+    '`/name args`',
+    'only a person may invoke',
+  ])
+    expect(skills).toContain(word);
+
+  expect(argoInstructionsMarkdown()).not.toContain('session.offerSkill');
+});
+
+// A voice Agent had nothing to read when asked how much of a weekly limit was left (#2905).
+it('names agent.getUsage for usage questions and before choosing a model or starting long work', () => {
+  const usage = argoInstructions.find(({ name }) => name === 'Usage limits');
+
+  expect(usage?.text).toContain('agent.getUsage');
+  expect(usage?.text).toContain('before you choose a model');
+  expect(usage?.text).toContain('Each limit has its own observedAt');
+  expect(argoInstructionsMarkdown()).toContain('## Usage limits');
+});
+
+// Sessions in arena-mobile followed its native-lane skill, booted their own devices and warm spares, and drove load to 150-400.
+it('overrides repository simulator tooling and tells the Agent to lease', () => {
+  const simulators = argoInstructions.find(
+    ({ name }) => name === 'Simulators',
+  )?.text;
+
+  expect(simulators).toContain('overrides');
+  expect(simulators).toContain('Native Lane');
+  expect(simulators).toContain('lane up');
+  expect(simulators).toContain('xcrun simctl boot');
+  expect(simulators).toContain('simulator.lease');
+  expect(simulators).toContain('simulator.play');
+  expect(simulators).toContain('second device');
+});
+
+// Native Lane's devices filled the Mac, and an Agent whose lease was refused had nothing to tell the person (ADR-0074).
+it('tells an Agent to report the Simulators booted outside Argo instead of acting on them', () => {
+  const simulators = argoInstructions.find(
+    ({ name }) => name === 'Simulators',
+  )?.text;
+
+  expect(simulators).toContain('booted outside Argo');
+  expect(simulators).toContain('Only a person shuts one down');
+});
+
+// An arena-design-system Session leased nothing: agent-device made its own Simulator and `bun run ios` booted Xcode's default.
+it('points device tools and native builds at the leased Simulator', () => {
+  const simulators = argoInstructions.find(
+    ({ name }) => name === 'Simulators',
+  )?.text;
+
+  expect(simulators).toContain('agent-device');
+  expect(simulators).toContain('--udid');
+  expect(simulators).toContain('expo run:ios --device');
+  expect(simulators).toContain('never a bare `expo run:ios` or `bun run ios`');
 });

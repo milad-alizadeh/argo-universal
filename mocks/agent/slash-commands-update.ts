@@ -1,4 +1,4 @@
-import type { AvailableCommand } from '@agentclientprotocol/sdk';
+import type { AvailableCommand } from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedStep } from './scripted-scenario.ts';
 
 // The update an Agent sends to replace its Slash command list.

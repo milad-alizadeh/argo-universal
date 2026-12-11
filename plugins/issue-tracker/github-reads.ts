@@ -13,20 +13,13 @@ import type { Overview } from './overview';
  */
 export type Settled<Value> =
   | { ok: true; value: Value }
-  | { ok: false; signIn: boolean; message: string };
+  | { ok: false; message: string };
 
 // The value of a read, or the error its page handles: `SignInRequired` draws the sign-in.
 export function unwrap<Value>(settled: Settled<Value>): Value {
   if (settled.ok) return settled.value;
 
-  throw settled.signIn
-    ? new SignInRequired(settled.message)
-    : new Error(settled.message);
-}
-
-// A rejected sign-in is the page's to answer, so it is thrown; any other failure is a line the page can show.
-function throwIfSignIn(settled: Settled<unknown>): void {
-  if (!settled.ok && settled.signIn) unwrap(settled);
+  throw new SignInRequired(settled.message);
 }
 
 export type Answered<Value> = { value: Value | null; message: string };
@@ -34,13 +27,13 @@ export type Answered<Value> = { value: Value | null; message: string };
 export async function answered<Value>(
   read: Promise<Settled<Value>>,
 ): Promise<Answered<Value>> {
-  const settled = await read;
+  try {
+    return { value: unwrap(await read), message: '' };
+  } catch (cause) {
+    if (cause instanceof SignInRequired) throw cause;
 
-  throwIfSignIn(settled);
-
-  return settled.ok
-    ? { value: settled.value, message: '' }
-    : { value: null, message: settled.message };
+    return { value: null, message: String(Object(cause).message) };
+  }
 }
 
 async function settle<Value>(
@@ -49,9 +42,9 @@ async function settle<Value>(
   try {
     return { ok: true, value: await run() };
   } catch (cause) {
-    const message = cause instanceof Error ? cause.message : String(cause);
+    if (!(cause instanceof SignInRequired)) throw cause;
 
-    return { ok: false, signIn: cause instanceof SignInRequired, message };
+    return { ok: false, message: cause.message };
   }
 }
 

@@ -2,6 +2,7 @@ import {
   currentConfigurationChoice,
   effortSelection,
   hasOwnControl,
+  isBooleanSelect,
   type AgentServer,
   type EffortSelection,
   type SessionConfigOption,
@@ -16,15 +17,28 @@ export type SelectConfiguration = Extract<
 
 type BooleanConfiguration = Extract<SessionConfigOption, { type: 'boolean' }>;
 
+export type SwitchConfiguration = BooleanConfiguration | SelectConfiguration;
+
 type ConfigurationValues = Pick<ComposerConfigurationProps, 'configOptions'>;
 
 export function switches(
   configuration: ConfigurationValues,
-): BooleanConfiguration[] {
+): SwitchConfiguration[] {
   return configuration.configOptions.filter(
-    (option): option is BooleanConfiguration => option.type === 'boolean',
+    (option): option is SwitchConfiguration =>
+      option.type === 'boolean' || isBooleanSelect(option),
   );
 }
+
+export const isSwitchEnabled = (option: SwitchConfiguration): boolean =>
+  option.type === 'boolean'
+    ? option.currentValue
+    : option.currentValue === 'true';
+
+export const switchOptionValue = (
+  option: SwitchConfiguration,
+  checked: boolean,
+): string | boolean => (option.type === 'boolean' ? checked : String(checked));
 
 export function selection(
   configuration: ConfigurationValues,
@@ -41,7 +55,7 @@ export function otherSelections(
 ): SelectConfiguration[] {
   return configuration.configOptions
     .filter((option): option is SelectConfiguration => option.type === 'select')
-    .filter((option) => !hasOwnControl(option));
+    .filter((option) => !hasOwnControl(option) && !isBooleanSelect(option));
 }
 
 export const currentEffort = (
@@ -99,6 +113,15 @@ export function isDangerous(choice?: SessionConfigSelectOption): boolean {
 
 function shortModelName(choice: SessionConfigSelectOption): string | undefined {
   return choiceMetadata(choice)?.shortName;
+}
+
+// A new worktree's trigger names the branch it starts from, once that branch is known.
+export function newWorktreeLabel(
+  checkout: ComposerConfigurationProps['checkout'],
+): string {
+  return checkout.branch
+    ? `New worktree from ${checkout.branch}`
+    : 'New worktree';
 }
 
 export function checkoutName(

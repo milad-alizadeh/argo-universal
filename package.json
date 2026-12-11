@@ -5,6 +5,7 @@
   "scripts": {
     "argo": "node apps/cli/bin/argo.mjs",
     "build": "turbo run build",
+    "build:app": "turbo run build --filter=@repo/universal-app && pnpm --filter @repo/desktop build:app",
     "check-types": "turbo run check-types",
     "db:generate": "pnpm --filter @repo/db db:generate",
     "docs:build": "pnpm generate:plugin-kit && pnpm --filter @repo/contracts generate:plugin-reference",
@@ -42,7 +43,7 @@
     "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "packageManager": "pnpm@12.8.1",
+  "packageManager": "pnpm@12.9.0",
   "engines": {
     "node": "24.x"
   }

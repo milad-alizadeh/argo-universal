@@ -17,6 +17,8 @@ export const QueuedPrompt = z.strictObject({
   followUpSuggestions: SessionPromptInput.shape.followUpSuggestions,
   // A Plugin's Prompt keeps its sender (ADR-0055); the person's own Prompts carry none.
   sender: SentPromptSender.optional(),
+  // When the Server queued it, in Unix milliseconds; rows queued before it was kept have none.
+  queuedAt: z.int().nonnegative().optional(),
 });
 
 export type QueuedPrompt = z.infer<typeof QueuedPrompt>;
@@ -84,3 +86,10 @@ export const SessionQueueInput = z.strictObject({
 });
 
 export type SessionQueueInput = z.infer<typeof SessionQueueInput>;
+
+// Input of `session.resumeQueue`: the Session whose paused Prompt queue runs again.
+export const SessionResumeQueueInput = z.strictObject({
+  sessionId: SessionPromptInput.shape.sessionId,
+});
+
+export type SessionResumeQueueInput = z.infer<typeof SessionResumeQueueInput>;

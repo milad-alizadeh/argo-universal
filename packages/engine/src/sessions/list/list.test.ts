@@ -4,8 +4,11 @@ import { sessionListPage } from './session-list-page';
 
 it.each([
   { archived: false },
+  { archived: true },
+  { archived: 'all' },
   { archived: false, direction: 'forward' },
-  // No `archived` lists active and archived Sessions both.
+  { limit: 10 },
+  // No `archived` excludes archived Sessions by default.
   {},
 ])('accepts the Session list paging mock %j', (pagingInput): void => {
   expect(SessionListInput.parse(pagingInput)).toEqual(pagingInput);
@@ -26,6 +29,9 @@ it.each([
   { unexpected: true },
   // The list always orders by creation time, so it takes no order.
   { order: 'created' },
+  { limit: 0 },
+  { limit: 101 },
+  { archived: 'none' },
 ])('rejects unsupported paging mock fields %j', (pagingInput): void => {
   expect(
     SessionListInput.safeParse({ archived: false, ...pagingInput }).success,
@@ -55,6 +61,7 @@ function listedSession(index: number): SessionInfo {
     subagents: { running: 0, total: 0 },
     shells: { running: 0, total: 0 },
     archivedAt: null,
+    changes: null,
     pullRequest: null,
   };
 }
@@ -93,4 +100,48 @@ it.each([
   expect(() => sessionListPage({ cursor }, readRows)).toThrow(
     'Invalid Session list cursor',
   );
+});
+
+it('excludes archived Sessions by default, filters archived only with true, and lists both with all', (): void => {
+  const mixed = [
+    listedSession(1),
+    { ...listedSession(2), archivedAt: 50 },
+    listedSession(3),
+  ];
+
+  expect(ids(sessionListPage({}, () => mixed).sessions)).toEqual([
+    'session-01',
+    'session-03',
+  ]);
+  expect(
+    ids(sessionListPage({ archived: true }, () => mixed).sessions),
+  ).toEqual(['session-02']);
+  expect(
+    ids(sessionListPage({ archived: 'all' }, () => mixed).sessions),
+  ).toEqual(['session-01', 'session-02', 'session-03']);
+});
+
+it('pages by most recent activity when ordered by activity and respects limit', (): void => {
+  const first = sessionListPage({ limit: 2 }, readRows, 'activity');
+
+  // Higher index has higher activityAt (and lower createdAt).
+  expect(ids(first.sessions)).toEqual(['session-50', 'session-49']);
+  expect(first.nextCursor).not.toBeNull();
+
+  const second = sessionListPage(
+    { limit: 2, cursor: first.nextCursor ?? undefined },
+    readRows,
+    'activity',
+  );
+
+  expect(ids(second.sessions)).toEqual(['session-48', 'session-47']);
+
+  // An activity cursor is rejected by the created-order page reader and vice versa.
+  expect(() =>
+    sessionListPage(
+      { cursor: first.nextCursor ?? undefined },
+      readRows,
+      'created',
+    ),
+  ).toThrow('Invalid Session list cursor');
 });

@@ -47,16 +47,26 @@ const onOpenOf = (
 
 const workbenchId = 'desktop-workbench';
 
-// The strip's "+2", which only the strip under a phone's header draws.
+// The "+2" that would list the other Plugins' lines under a header.
 const moreLines = '2 more Plugin lines';
 
-// A card opens its Plugin's page, so it is spoken as the strip's Open is.
+// A card is spoken by the Plugin whose page it opens.
 const openName = (pluginName: string): string => `Open ${pluginName}`;
 
 type Canvas = ReturnType<typeof within>;
 
 const findWorkbench = async (canvas: Canvas): Promise<Canvas> =>
-  within(await canvas.findByTestId(workbenchId));
+  waitFor(async () => {
+    const panel = canvas.getByTestId(workbenchId);
+
+    const content = within(panel).getByRole('region', {
+      name: 'Workbench overview',
+    });
+
+    await expect(content).toBeVisible();
+
+    return within(panel);
+  });
 
 // A wide window draws no strip under the header: each Plugin's line is its own Workbench card (#2012).
 export const WideLinesAreWorkbenchCards: Story = {
@@ -201,12 +211,15 @@ export const HidingTheWorkbenchHidesTheLines: Story = {
   },
 };
 
-// A phone has no Workbench column, so the line keeps its strip under the header.
-export const PhoneKeepsTheStrip: Story = {
+// A phone draws nothing under its header either: the lines are in its Workbench sheet.
+export const PhoneDrawsNoStrip: Story = {
+  decorators: [withStack()],
   beforeEach: (): Promise<void> => settleLayout(layoutWidths.phone),
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText(issue.text)).toBeVisible();
-    await expect(canvas.getByRole('button', { name: moreLines })).toBeVisible();
+    await canvas.findByRole('button', { name: 'More' });
+
+    await expect(canvas.queryByText(issue.text)).toBeNull();
+    await expect(canvas.queryByRole('button', { name: moreLines })).toBeNull();
   },
 };
 

@@ -1,4 +1,7 @@
-import type { TerminalOutputResponse } from '@agentclientprotocol/sdk';
+import type {
+  NewSessionRequest,
+  TerminalOutputResponse,
+} from '@agentclientprotocol/sdk/unstable';
 import type { OperationWaitClock } from '../src/operations';
 import type { startAcpEngine } from './acp-engine';
 import { recordingSource, writeHookPlugins } from './hook-plugins';
@@ -9,13 +12,23 @@ export const autoAllowPlugin = 'auto-allow';
 export const permissionScenario = (
   outputs: TerminalOutputResponse[],
   release: PromiseWithResolvers<void>,
-  operationWaitClock: OperationWaitClock | undefined,
+  {
+    operationWaitClock,
+    openings,
+  }: {
+    operationWaitClock: OperationWaitClock | undefined;
+    // Receives every `session/new` the Agent is sent.
+    openings: NewSessionRequest[];
+  },
 ): Parameters<typeof startAcpEngine>[0] => ({
   operationWaitClock,
   steps: [],
   sessionIds: ['permission-session'],
   configOptions: [bypassMode],
-  responses: promptResponses(outputs, release),
+  responses: {
+    ...promptResponses(outputs, release),
+    'session/new': [{ requests: openings }],
+  },
   installPlugins: installAutoAllow,
 });
 

@@ -7,7 +7,7 @@ const session = z.looseObject({
   type: z.never().optional(),
   model: z.string(),
   instructions: z.string(),
-  audio: z.looseObject({ output: z.looseObject({ voice: z.string() }) }),
+  audio: z.unknown().optional(),
   delegation: z.looseObject({ type: z.string() }),
 });
 

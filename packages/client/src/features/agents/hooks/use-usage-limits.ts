@@ -3,15 +3,34 @@ import type {
   UsageLimit,
   UsageLimitsSubject,
 } from '@repo/contracts';
-import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useSubscription } from '@trpc/tanstack-react-query';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useResubscribeOnReconnect, useTRPC } from '#features/connection';
 
 // The Agent's latest Usage limits, and the current minute their resets count down from.
 export interface UsageLimitsRead {
   limits: readonly UsageLimit[];
   now: Date;
+  // Asks the Server for a fresh reading; the Usage detail calls it each time it opens.
+  refresh?: () => void;
+  // The Agent account these limits count against, when it is known.
+  account?: UsageAccount;
+}
+
+export interface UsageAccount {
+  // Such as "you@work.com".
+  name: string;
+  // Such as "Claude Max", shown under the name.
+  plan?: string;
+  // Opens the Agent's page on the Server the usage came from.
+  onManage: () => void;
+  onSignInWithAnotherAccount?: () => void;
 }
 
 const aMinute = 60_000;
@@ -33,7 +52,7 @@ function useCurrentMinute(): Date {
 type UsageLimitsInput = UsageLimitsSubject | typeof skipToken;
 
 // The cache key of a skipped read; nothing is ever written under it.
-const noSubject: UsageLimitsSubject = { agent: '', projectId: '' };
+const noSubject: UsageLimitsSubject = { agent: '' };
 
 const keyInput = (input: UsageLimitsInput): UsageLimitsSubject =>
   input === skipToken ? noSubject : input;
@@ -58,7 +77,7 @@ function useFollowUsageLimits(input: UsageLimitsInput): void {
 const limitsOf = (read: AgentUsageLimits | undefined): UsageLimit[] =>
   read?.limits ?? [];
 
-// The Agent's Usage limits: read once, then followed.
+// The Agent's Usage limits: read once, then followed; `refresh` asks the Server to read the account again.
 export function useUsageLimits(
   subject: UsageLimitsSubject | undefined,
 ): UsageLimitsRead {
@@ -66,7 +85,21 @@ export function useUsageLimits(
   const input = subject ?? skipToken;
   const read = useQuery(trpc.agents.usageLimits.queryOptions(input));
 
+  // The fresh reading arrives through `usageLimitsChanges`, so the Operation's answer is ignored.
+  const { mutate } = useMutation(trpc.operations.run.mutationOptions());
+
+  const agent = subject?.agent;
+
+  // Stable per Agent, so a Usage detail that stays open asks once, not on each draw.
+  const refresh = useCallback((): void => {
+    if (agent) mutate({ id: 'agent.getUsage', params: { agent } });
+  }, [agent, mutate]);
+
   useFollowUsageLimits(input);
 
-  return { limits: limitsOf(read.data), now: useCurrentMinute() };
+  return {
+    limits: limitsOf(read.data),
+    now: useCurrentMinute(),
+    refresh: agent ? refresh : undefined,
+  };
 }

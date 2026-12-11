@@ -1,5 +1,13 @@
-import { Button, Toolbar, ToolbarItem } from '@expo/ui/swift-ui';
-import { type ModifierConfig, tint } from '@expo/ui/swift-ui/modifiers';
+import { Button, Text, Toolbar, ToolbarItem, VStack } from '@expo/ui/swift-ui';
+import {
+  type ModifierConfig,
+  accessibilityAddTraits,
+  accessibilityElement,
+  font,
+  foregroundStyle,
+  lineLimit,
+  tint,
+} from '@expo/ui/swift-ui/modifiers';
 import type { ReactElement } from 'react';
 import { useNativeTheme } from '#kit/native-theme';
 import { nativeIconName } from '../../../symbols/native-icon-name';
@@ -9,16 +17,14 @@ import type { SheetScreenEntry } from './sheet-screens';
 type ToolbarProps = {
   page: SheetScreenEntry;
   /*
-   * The sheet's own way out, which only the root page carries: there is nothing below it for the system's
-   * Back to return to, and the leading end of the bar would otherwise stand empty (owner, 2026-10-21).
+   * The root page dismisses the sheet. Pushed pages use the system Back button.
    */
   onClose?: () => void;
   children: ReactElement;
 };
 
 /*
- * A page's close and action in SwiftUI's own toolbar (Toolbar/index.d.ts, `toolbar(content:)`), beside the
- * inline navigation title: the close leading, the action trailing.
+ * SwiftUI draws the inline title and Back, with Close and the page action in the trailing toolbar.
  */
 export function SheetScreenToolbar(props: ToolbarProps): ReactElement {
   const items = toolbarItems(props);
@@ -37,6 +43,16 @@ function toolbarItems(props: ToolbarProps): ReactElement[] {
   const { action } = props.page;
 
   return [
+    ...(props.page.title && props.page.subtitle
+      ? [
+          <TitleItem
+            key="title"
+            title={props.page.title}
+            subtitle={props.page.subtitle}
+          />,
+        ]
+      : []),
+    ...(action ? [<ScreenAction key="action" action={action} />] : []),
     ...(props.onClose
       ? [
           <CloseItem
@@ -51,6 +67,38 @@ function toolbarItems(props: ToolbarProps): ReactElement[] {
 }
 
 /*
+ * SwiftUI exposes no navigationSubtitle here, so a page with a subtitle draws its inline title in the principal
+ * slot: the title in the bar's headline style with the subtitle below it, as Mail and Messages stack theirs. The
+ * page keeps its navigationTitle, which still names it to Back on the page above.
+ */
+function TitleItem(props: { title: string; subtitle: string }): ReactElement {
+  return (
+    <ToolbarItem placement="principal">
+      <VStack
+        spacing={0}
+        modifiers={[
+          accessibilityElement('combine'),
+          accessibilityAddTraits(['isHeader']),
+        ]}
+      >
+        <Text modifiers={[font({ textStyle: 'headline' }), lineLimit(1)]}>
+          {props.title}
+        </Text>
+        <Text
+          modifiers={[
+            font({ textStyle: 'caption' }),
+            foregroundStyle('secondary'),
+            lineLimit(1),
+          ]}
+        >
+          {props.subtitle}
+        </Text>
+      </VStack>
+    </ToolbarItem>
+  );
+}
+
+/*
  * SwiftUI's own close button (Button/index.d.ts, role `close`): given no label the system draws it as the
  * xmark, the glyph every other sheet on the platform is dismissed by.
  */
@@ -62,7 +110,7 @@ function CloseItem({
   onClose: () => void;
 }): ReactElement {
   return (
-    <ToolbarItem placement={label ? 'topBarTrailing' : 'topBarLeading'}>
+    <ToolbarItem placement="topBarTrailing">
       <Button
         role={label ? undefined : 'close'}
         label={label}

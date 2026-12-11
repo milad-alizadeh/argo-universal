@@ -8,7 +8,6 @@ import {
   type ScrollFadeEdgeName,
   edgeInset,
   edgeMode,
-  fadeEdgesFor,
 } from './scroll-fade-options';
 import { useTrackScrollFade } from './track-scroll-fade.web';
 
@@ -65,14 +64,14 @@ function edgeVariables(
   };
 }
 
-// The lengths the `scroll-fade` class in react-native-web.css reads, for the two edges its axis fades.
+// The lengths the `scroll-fade` class in react-native-web.css reads, for its top and bottom edges.
 function fadeLengths(options: FadeOptions): FadeLengths {
-  const [start, end] = fadeEdgesFor(options.horizontal);
-
-  return { ...edgeVariables(start, options), ...edgeVariables(end, options) };
+  return {
+    ...edgeVariables('top', options),
+    ...edgeVariables('bottom', options),
+  };
 }
 
-// A horizontal scroll view takes `scroll-fade-inline`, which fades its leading and trailing edges instead.
 function FadeLayer({
   children,
   ...options
@@ -81,7 +80,7 @@ function FadeLayer({
 
   const className = cn(
     'scroll-fade',
-    options.horizontal && 'scroll-fade-inline',
+    options.gradual?.bottom && 'scroll-fade-gradual',
   );
 
   return (
@@ -91,13 +90,20 @@ function FadeLayer({
   );
 }
 
-// Around a scroll view: CSS fades its content itself at each edge as it scrolls, over whatever lies behind, with pixel distances that stay stable as content grows.
+// Around a scroll view: a horizontal one fades nothing; otherwise CSS fades its content itself at each edge as it scrolls, over whatever lies behind, with pixel distances that stay stable as content grows.
 export function ScrollFadeFrame({
   className,
   style,
   children,
   ...options
 }: ScrollFadeFrameProps): React.JSX.Element {
+  if (options.horizontal)
+    return (
+      <View className={cn('relative', className)} style={style}>
+        <OfferColumn>{children}</OfferColumn>
+      </View>
+    );
+
   return (
     <View className={cn('relative', className)} style={style}>
       <FadeLayer {...options}>{children}</FadeLayer>

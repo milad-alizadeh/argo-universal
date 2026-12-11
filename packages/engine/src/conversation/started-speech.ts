@@ -4,11 +4,7 @@ import type { SessionHappening } from './session-link';
 type Told = Extract<
   SessionHappening,
   {
-    type:
-      | 'elicitation.waiting'
-      | 'started.ended'
-      | 'started.waiting'
-      | 'agent.ended';
+    type: 'elicitation.waiting' | 'started.ended' | 'agent.ended';
   }
 >;
 
@@ -29,15 +25,6 @@ function startedEnding({
     : relayWords.startedStopped(title, stopReason);
 }
 
-const startedWaiting = ({
-  title,
-  request,
-  what,
-}: Of<'started.waiting'>): string =>
-  request === 'permission'
-    ? relayWords.startedWaitingPermission(title, what)
-    : relayWords.startedAsking(title, what);
-
 const agentEnding = ({ title, stopReason }: Of<'agent.ended'>): string =>
   stopReason === null || stopReason === cleanStop
     ? relayWords.agentFinished(title)
@@ -46,7 +33,6 @@ const agentEnding = ({ title, stopReason }: Of<'agent.ended'>): string =>
 const toldTypes = new Set<string>([
   'elicitation.waiting',
   'started.ended',
-  'started.waiting',
   'agent.ended',
 ] satisfies Told['type'][]);
 
@@ -54,12 +40,15 @@ const toldTypes = new Set<string>([
 export const isTold = (happening: SessionHappening): happening is Told =>
   toldTypes.has(happening.type);
 
-const startedSpeech = (
-  happening: Of<'started.ended' | 'started.waiting'>,
-): string =>
-  happening.type === 'started.ended'
-    ? startedEnding(happening)
-    : startedWaiting(happening);
+/*
+ * News that waits on the person or reports a failure is said at once, even while the person speaks (#2811).
+ * Only an ending carries a stop reason, and only a Started Session's ending can carry an error.
+ * A Started Session's Input request is spoken by the relay, one open request at a time.
+ */
+export const isUrgentNews = (happening: Told): boolean =>
+  'error' in happening
+    ? happening.error !== null
+    : !('stopReason' in happening);
 
 // What the voice says of a question its Session asks, or of a Session or Agent its Session started (ADR-0064).
 export function speechOf(happening: Told): string {
@@ -68,5 +57,5 @@ export function speechOf(happening: Told): string {
 
   return happening.type === 'agent.ended'
     ? agentEnding(happening)
-    : startedSpeech(happening);
+    : startedEnding(happening);
 }

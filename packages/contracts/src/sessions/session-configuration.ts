@@ -79,6 +79,19 @@ export function configurationChoices(
   );
 }
 
+// Cursor reports boolean model parameters (`fast`, `thinking`) as select options with `"true"` and `"false"` values.
+export function isBooleanSelect(
+  option: SessionConfigOption,
+): option is SelectOption {
+  if (option.type !== 'select') return false;
+
+  const values = configurationChoices(option).map((choice) => choice.value);
+
+  return (
+    values.length === 2 && values.includes('true') && values.includes('false')
+  );
+}
+
 export function currentConfigurationChoice(
   option?: SelectOption,
   choices: SessionConfigSelectOption[] = configurationChoices(option),
@@ -130,11 +143,21 @@ const selectOf = (
       option.type === 'select' && option.category === category,
   );
 
+const effortOptionOf = (
+  options: SessionConfigOption[],
+): SelectOption | undefined =>
+  options.find(
+    (option): option is SelectOption =>
+      option.type === 'select' &&
+      option.category === 'thought_level' &&
+      !isBooleanSelect(option),
+  );
+
 // The effort the model allows and the level it shows: effort always has one, the nearest offered level below the Agent's value, else the middle.
 export function effortSelection(
   options: SessionConfigOption[],
 ): EffortSelection {
-  const option = selectOf(options, 'thought_level');
+  const option = effortOptionOf(options);
 
   const choices = configurationEffortChoices(
     selectOf(options, 'model'),

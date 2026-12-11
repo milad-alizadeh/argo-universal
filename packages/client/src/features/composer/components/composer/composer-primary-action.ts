@@ -10,25 +10,50 @@ export const conversationButtonId = 'composer-conversation';
 
 type IconButtonProps = React.ComponentProps<typeof IconButton>;
 
-type PrimaryAction = (layout: SendLayout) => IconButtonProps;
+type PrimaryAction = (layout: SendLayout, phone: boolean) => IconButtonProps;
+
+function conversationGlyph(
+  ending: boolean,
+  crossfade: boolean,
+): Pick<IconButtonProps, 'icon' | 'alternateIcon'> {
+  if (!crossfade) return { icon: ending ? 'close' : 'voice-bars' };
+
+  return {
+    icon: 'voice-bars',
+    alternateIcon: { name: 'close', visible: ending },
+  };
+}
 
 function sendAction(layout: SendLayout): IconButtonProps {
+  const queue = sendsToQueue(layout.props);
+
   return {
-    accessibilityLabel: sendsToQueue(layout.props) ? 'Queue' : 'Send',
+    accessibilityLabel: queue ? 'Queue' : 'Send',
     icon: 'arrow-up',
+    glassTint: queue ? undefined : 'dark',
     disabled: layout.sendState !== 'ready',
     onPress: layout.send,
   };
 }
 
-function endAction(layout: SendLayout): IconButtonProps {
+function endAction(layout: SendLayout, crossfade: boolean): IconButtonProps {
   return {
     accessibilityLabel: 'End',
     testID: endButtonId,
-    icon: 'close',
+    ...conversationGlyph(true, crossfade),
     onPress: (): void => endOf(layout.props.conversation)?.(),
   };
 }
+
+// While the call connects End is already there, and breathes until it connects; pressing it still hangs up.
+const connectingAction = (
+  layout: SendLayout,
+  crossfade: boolean,
+): IconButtonProps => ({
+  ...endAction(layout, crossfade),
+  pending: true,
+  'aria-busy': true,
+});
 
 // End belongs to a call connecting or connected here.
 const endOf = (
@@ -42,20 +67,25 @@ const startOf = (
   conversation?.kind === 'start' ? conversation.onStart : undefined;
 
 function stopButtonAction(layout: Pick<SendLayout, 'props'>): IconButtonProps {
+  const { onStopSending, onStop, disabled } = layout.props;
+
   return {
     accessibilityLabel: 'Stop',
     icon: 'cancelled',
-    disabled: layout.props.disabled,
-    onPress: (): void => layout.props.onStop?.(),
+    disabled: onStopSending ? false : disabled,
+    onPress: (): void => (onStopSending ?? onStop)?.(),
   };
 }
 
 // Option B of the Conversation page's button states: Send's circle with the voice bars, which starts a call.
-function conversationAction(layout: SendLayout): IconButtonProps {
+function conversationAction(
+  layout: SendLayout,
+  crossfade: boolean,
+): IconButtonProps {
   return {
     accessibilityLabel: 'Start Conversation',
     testID: conversationButtonId,
-    icon: 'voice-bars',
+    ...conversationGlyph(false, crossfade),
     onPress: (): void => startOf(layout.props.conversation)?.(),
   };
 }
@@ -63,12 +93,14 @@ function conversationAction(layout: SendLayout): IconButtonProps {
 const primaryActions: Record<SendLayout['sendState'], PrimaryAction> = {
   stop: stopButtonAction,
   end: endAction,
-  connecting: endAction,
+  connecting: connectingAction,
   ready: sendAction,
   sending: sendAction,
   blocked: sendAction,
   conversation: conversationAction,
 };
 
-export const sendButtonAction = (layout: SendLayout): IconButtonProps =>
-  primaryActions[layout.sendState](layout);
+export const sendButtonAction = (
+  layout: SendLayout,
+  phone: boolean,
+): IconButtonProps => primaryActions[layout.sendState](layout, phone);

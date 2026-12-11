@@ -1,13 +1,22 @@
-import { session } from '@repo/db/schema';
+import { feedRow, session } from '@repo/db/schema';
 import { eq } from 'drizzle-orm';
 import { expect, it, onTestFinished } from 'vitest';
 import { startAcpEngine } from '#mocks/acp-engine';
 import { insertEndedTurn } from '#mocks/database';
+import { storedMessage } from '#mocks/feed';
+import { toFeedRowWrite } from '../feed';
 
 // `session-1` with an ended Turn and three Feed revisions, none of them seen.
 async function startUnreadSession(): ReturnType<typeof startAcpEngine> {
   const engine = await startAcpEngine({ steps: [] });
   insertEndedTurn(engine.database);
+  engine.database
+    .insert(feedRow)
+    .values([
+      { ...toFeedRowWrite(storedMessage(0, 3)), sessionId: 'session-1' },
+      { ...toFeedRowWrite(storedMessage(1, 2)), sessionId: 'session-1' },
+    ])
+    .run();
   engine.database
     .update(session)
     .set({ maxRevision: 3 })

@@ -1,11 +1,8 @@
 import { Text } from '@repo/kit/primitives/content/text';
 import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
-import { useContext } from 'react';
 import { Platform } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
-import { FeedRowVisible } from './feed-row-visibility';
-import { piecesOf, shimmered, useBandSweep } from './shimmer-sweep';
+import { ShimmerSweep } from './shimmer-sweep';
 
 interface ShimmerTextProps {
   text: string;
@@ -44,21 +41,17 @@ function PaintedShimmer({
   );
 }
 
-// A piece at a time, where there is no mask to sweep.
 function SweptShimmer({
   text,
   className,
   emphasized,
 }: ShimmerProps): React.JSX.Element {
-  const reducedMotion = useReducedMotion();
-  const visible = useContext(FeedRowVisible);
-  const paused = reducedMotion || !visible;
-  const sweep = useBandSweep(paused, text.length);
-
   return (
-    <Text numberOfLines={1} selectable={false} className={className}>
-      {paused ? text : shimmered({ pieces: piecesOf(text), sweep, emphasized })}
-    </Text>
+    <ShimmerSweep emphasized={emphasized}>
+      <Text numberOfLines={1} selectable={false} className={className}>
+        {text}
+      </Text>
+    </ShimmerSweep>
   );
 }
 

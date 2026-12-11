@@ -6,6 +6,7 @@ import {
   finishedSubagentFeed,
   loadingSubagentFeed,
   noIncomingMessageFeed,
+  nothingReportedSubagentFeed,
   runningSubagentFeed,
 } from './subagent-feed-fixtures';
 import {
@@ -54,6 +55,9 @@ export const Finished: Story = { args: finishedSubagentFeed };
 
 // Just spawned: nothing reported yet, so only the live row shows.
 export const Empty: Story = { args: emptySubagentFeed };
+
+// Finished with no rows.
+export const NothingReported: Story = { args: nothingReportedSubagentFeed };
 
 // The Agent reported no incoming message, so the Feed starts with the Subagent's own output.
 export const NoIncomingMessage: Story = { args: noIncomingMessageFeed };

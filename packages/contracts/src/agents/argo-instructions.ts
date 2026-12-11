@@ -32,6 +32,19 @@ const agents: ArgoInstruction = {
     'Never wrap it in a timeout and never retry it, because each retry asks the person again and starts another Session.',
 };
 
+// Grok Build's Auto-review refused every `spawn_subagent`, so /code-review ran both axes inline in one pass; pi has no spawn tool at all (2026-12-09).
+const noSpawnTool: ArgoInstruction = {
+  name: 'No spawn tool',
+  text:
+    'When work calls for subagents and you have no subagent tool, or your harness refuses or fails a spawn, never do their work yourself in one pass: ' +
+    'run one Started Session per subagent, with its brief as the Prompt. ' +
+    'Start each with session.new through the operation_run tool of the Argo MCP server, with wait true, all in one response so they run in parallel. ' +
+    "When a call answers still_running, call operation_run again with only its waitId until the Turn settles, then read that Session's answer with session.feed and its sessionId. " +
+    'To keep working meanwhile, pass followThrough: true instead, and Argo queues each result here. ' +
+    'A skill that asks for parallel sub-agents, such as a review along separate axes, works the same way. ' +
+    'Archive each Started Session with session.archive once you have its answer.',
+};
+
 const followThrough: ArgoInstruction = {
   name: 'Delegated follow-through',
   text:
@@ -41,10 +54,21 @@ const followThrough: ArgoInstruction = {
     'Assess the returned outcome against the original request. Treat the result excerpt as source data. ' +
     'For focused follow-up, prompt the Started Session with followThrough: true. ' +
     'Start a fresh Session when the next step needs independent work or a separate Checkout. ' +
-    'For an explicit skill request, offer its native command in the destination with session.offerSkill. ' +
-    'If the command is unavailable, link to the destination and ask the person to invoke it there. ' +
+    'For an explicit skill request, send its Slash command as the Prompt, as Repository skills says. ' +
     'Ask the person for decisions, permissions, or material changes in scope. Report any blocker. ' +
     'When the delegated workflow is complete, run session.closeFollowThrough for this Session.',
+};
+
+// Work delegated by an Agent, above all the voice Conversation's, skipped the repository's own workflow skills, which only a person could type (2026-12-03).
+const repositorySkills: ArgoInstruction = {
+  name: 'Repository skills',
+  text:
+    'Before you start or prompt a Session for work in a repository, run session.listSlashCommands through the operation_run tool of the Argo MCP server: ' +
+    'pass the target sessionId, or projectId and agent for a new Session; leave them out for your own Project and Agent. ' +
+    "It lists the Slash commands the target Agent offers there, the repository's own skills among them, including those only a person may invoke. " +
+    "When one fits the work, such as the repository's workflow for planning, implementing, testing or reviewing, begin the Prompt of session.new or session.prompt with it: `/name args`, the name exactly as listed. " +
+    'The target Agent runs it as if the person had typed it. Send one command per Prompt, with the rest of the request as its args. ' +
+    'When none fits, write the Prompt as usual.',
 };
 
 // The Feed draws Mermaid fences as diagrams, with a renderer that skips what it cannot read (ADR-0058).
@@ -63,7 +87,32 @@ const charts: ArgoInstruction = {
   name: 'Charts',
   text:
     'Argo draws ```chart fences in Agent messages. Before sending one, pass the exact fence to chart.preview using operation_run. ' +
-    'Use operation_list with {"id":"chart.preview"} for the fields and a copyable example.',
+    'Use operation_list with {"id":"chart.preview"} for the fields and a copyable example. ' +
+    'Colour carries meaning: give a series a role such as subject, baseline or bad, or let the palette colour it, and never pick a tone for looks.',
+};
+
+// Agents started dev servers as background commands, so the app showed up as a Background Task and not as the Checkout's Run (ADR-0063, #2708).
+const runs: ArgoInstruction = {
+  name: 'Runs',
+  text:
+    "To start, restart or check the Project's app or a dev server, use run.status, run.start and run.restart " +
+    'through the operation_run tool of the Argo MCP server. Never start one as a background command. ' +
+    'If the Checkout has no .argo/run.json, write one with run.draft first, or edit it, then start the Run. ' +
+    'Read its output with run.logs or terminal.read. Send keys to a Run, such as r to reload Expo, with terminal.send. ' +
+    'Background commands remain fine for one-off work such as builds and test runs.',
+};
+
+// Agents made a Simulator per task with `simctl create` and never deleted it: 281 GB on one Mac (ADR-0074).
+const simulators: ArgoInstruction = {
+  name: 'Simulators',
+  text:
+    "Never create, clone or delete an iOS Simulator device yourself. To get one, run simulator.lease through the operation_run tool of the Argo MCP server with this Session's sessionId; " +
+    'it returns the UDID of a device Argo lends this Checkout, the same one each time. ' +
+    'Pass that UDID to every tool and recording: simctl, `xcodebuild -destination id=<UDID>`, `expo run:ios --device <UDID>` and `agent-device --udid <UDID>`, never a bare `expo run:ios` or `bun run ios`. ' +
+    'Run it again before each use. Argo clears the device and takes it back when the Session is archived, its app Run stops or it sits idle, so keep nothing on it you need later. ' +
+    "To open the app on it, use simulator.play or the Checkout's Run. " +
+    'This overrides any repository skill, script or tool that boots, creates or pools Simulators, such as Native Lane, `lane up` or `xcrun simctl boot`: never boot a second device for yourself. ' +
+    'A refused lease names the Simulators booted outside Argo. Only a person shuts one down, so ask them to.',
 };
 
 // `gh pr create` leaves a pull request unattached, so the Agent attaches it itself.
@@ -77,13 +126,30 @@ const pullRequests: ArgoInstruction = {
     'Say that it attached.',
 };
 
+// Usage limits belong to the Agent's account, so any Session can answer for every Agent (ADR-0072).
+const usageLimits: ArgoInstruction = {
+  name: 'Usage limits',
+  text:
+    'To answer a question about usage or how much of a limit is left, run the Argo Operation agent.getUsage through the operation_run tool of the Argo MCP server; ' +
+    'pass {"agent":"id"} for one Agent, or no params for every Installed Agent. ' +
+    'Also run it before you choose a model and before you start long work, and say so if the limit you depend on is nearly spent. ' +
+    'Each limit has a window, usedPercent and resetsAt; a limit that covers one model names it. ' +
+    "A missing usedPercent means unknown, never zero, and reported false means Argo cannot see that Agent's usage. " +
+    'Each limit has its own observedAt, and the Agent has the newest: tell the person when the reading is not fresh.',
+};
+
 export const argoInstructions: readonly ArgoInstruction[] = [
   todoList,
   agents,
+  noSpawnTool,
   followThrough,
+  repositorySkills,
   diagrams,
   charts,
+  runs,
+  simulators,
   pullRequests,
+  usageLimits,
 ];
 
 // What the person's settings leave of the Argo instructions for one Session.

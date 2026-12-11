@@ -63,9 +63,18 @@ export const fixtures = [
   { type: supervisorExitedEvent, reason: exitReason },
   { type: retryServerEvent },
   { type: 'app.quit' },
-  { type: countsChangedEvent, counts: { running: 2, attention: 1 } },
-  { type: countsChangedEvent, counts: { running: 0, attention: 0 } },
-  { type: countsChangedEvent, counts: { running: 0, attention: 3 } },
+  {
+    type: countsChangedEvent,
+    counts: { running: 2, attention: 1, scheduledAttention: 0 },
+  },
+  {
+    type: countsChangedEvent,
+    counts: { running: 0, attention: 0, scheduledAttention: 0 },
+  },
+  {
+    type: countsChangedEvent,
+    counts: { running: 0, attention: 3, scheduledAttention: 0 },
+  },
   { type: 'keepRunning.changed', enabled: true },
   { type: 'keepRunning.changed', enabled: false },
   { type: 'counts.disconnected' },

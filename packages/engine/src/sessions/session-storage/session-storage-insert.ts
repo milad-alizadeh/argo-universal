@@ -18,11 +18,15 @@ const sessionDefaults = {
   keepCheckout: false,
   seenRevision: 0,
   activityAt: 0,
+  changesFiles: null,
+  changesAdditions: null,
+  changesDeletions: null,
   failure: null,
   vendorSessionId: null,
   parentSessionId: null,
   startedBySessionId: null,
   checkoutBranch: null,
+  checkoutBaseBranch: null,
   vendorRef: null,
   configValues: [],
   heldConfig: [],
@@ -85,6 +89,8 @@ export class SessionInsertJob
           ...sessionDefaults,
           ...stored,
           checkoutType: stored.checkoutType ?? null,
+          remoteStarterSessionId: stored.remoteStarterSessionId ?? null,
+          startedFrom: stored.startedFrom ?? null,
         })
       : current;
   }

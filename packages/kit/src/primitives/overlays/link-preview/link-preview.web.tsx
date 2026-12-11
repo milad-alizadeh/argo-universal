@@ -1,16 +1,26 @@
 import * as WebPopover from '@radix-ui/react-popover';
-import type {
-  FocusEvent,
-  PointerEvent,
-  ReactElement,
-  ReactNode,
-  HTMLAttributes,
+import {
+  useContext,
+  useRef,
+  type FocusEvent,
+  type PointerEvent,
+  type ReactElement,
+  type ReactNode,
+  type HTMLAttributes,
 } from 'react';
 import TextAncestorContext from 'react-native-web/dist/exports/Text/TextAncestorContext';
+import {
+  tooltipLabelClassName,
+  tooltipSurfaceClassName,
+} from '#kit/tooltip-styles';
 import { Text } from '#primitives/content/text';
 import { Popover, PopoverContent } from '#primitives/overlays/popover';
 import { ToneMark } from '../../../tone-mark';
-import { LinkToneContext, type LinkMark } from './link-preview-context';
+import {
+  LinkPreviewContext,
+  LinkToneContext,
+  type LinkMark,
+} from './link-preview-context';
 import type { LinkPreviewProps } from './link-preview-props';
 import { useLinkMark } from './use-link-mark';
 import { useLinkPreview, type PreviewState } from './use-link-preview';
@@ -22,31 +32,23 @@ export function LinkPreview(props: LinkPreviewProps): ReactElement {
 }
 
 function Preview({ href, children }: LinkPreviewProps): ReactElement {
-  const state = useLinkPreview(href);
-  const mark = useLinkMark(href, state.data);
+  const state = useLinkPreview();
+  const mark = useLinkMark(href);
+  const anchor = useRef<HTMLSpanElement>(null);
 
   return (
-    <Popover open={state.open} onOpenChange={state.setOpen} inline>
-      <PreviewAnchor state={state}>
+    <span>
+      <span ref={anchor} {...anchorHandlers(state)}>
         <LinkMarkGlyph mark={mark} />
         <LinkToneContext value={mark?.tone ?? null}>{children}</LinkToneContext>
-      </PreviewAnchor>
-      <PreviewContent href={href} state={state} />
-    </Popover>
-  );
-}
-
-function PreviewAnchor({
-  state,
-  children,
-}: {
-  state: PreviewState;
-  children: ReactNode;
-}): ReactElement {
-  return (
-    <WebPopover.Anchor asChild>
-      <span {...anchorHandlers(state)}>{children}</span>
-    </WebPopover.Anchor>
+      </span>
+      {state.open && (
+        <Popover open onOpenChange={state.setOpen} frameless>
+          <WebPopover.Anchor virtualRef={anchor} />
+          <PreviewContent href={href} state={state} />
+        </Popover>
+      )}
+    </span>
   );
 }
 
@@ -87,43 +89,34 @@ function PreviewContent({
   href: string;
   state: PreviewState;
 }): ReactElement {
-  return (
-    <PopoverContent {...contentProps(href, state)}>
-      <PreviewBody href={href} state={state} />
+  const Content = useContext(LinkPreviewContext)?.Content;
+
+  const draw = (card: ReactNode): ReactElement => (
+    <PopoverContent {...contentProps(href, card)}>
+      {/* The portal keeps the Link's Text context. The card needs to draw block Views and Texts. */}
+      <TextAncestorContext.Provider value={false}>
+        <div onPointerEnter={state.clear} onPointerLeave={state.leave}>
+          {card || <UrlTooltip href={href} />}
+        </div>
+      </TextAncestorContext.Provider>
     </PopoverContent>
   );
-}
 
-// The Link sits inside a Text; the portal keeps that React context, which would draw the card's Views and Texts inline.
-function PreviewBody({
-  href,
-  state,
-}: {
-  href: string;
-  state: PreviewState;
-}): ReactElement {
-  return (
-    <TextAncestorContext.Provider value={false}>
-      <div onPointerEnter={state.clear} onPointerLeave={state.leave}>
-        {state.data || <UrlTooltip href={href} />}
-      </div>
-    </TextAncestorContext.Provider>
+  return Content && /^https?:\/\//i.test(href) ? (
+    <Content href={href}>{draw}</Content>
+  ) : (
+    draw(null)
   );
 }
 
 function contentClassName(data: ReactNode): string {
-  return data
-    ? 'w-80 max-w-full overflow-hidden p-0'
-    : 'w-auto max-w-64 rounded-sm border-0 bg-primary px-2 py-1 shadow-control';
+  return data ? 'w-80 max-w-full overflow-hidden p-0' : tooltipSurfaceClassName;
 }
 
 function UrlTooltip({ href }: { href: string }): ReactElement {
   return (
     <div role="tooltip">
-      <Text
-        role="secondary"
-        className="text-primary-foreground whitespace-normal"
-      >
+      <Text role="secondary" className={tooltipLabelClassName}>
         {href}
       </Text>
     </div>
@@ -142,15 +135,15 @@ function anchorHandlers(state: PreviewState): HTMLAttributes<HTMLSpanElement> {
 
 function contentProps(
   href: string,
-  state: PreviewState,
+  data: ReactNode,
 ): React.ComponentProps<typeof PopoverContent> {
   return {
     side: 'bottom',
     align: 'start',
     sideOffset: 4,
-    accessibilityLabel: state.data ? 'Link preview' : href,
+    accessibilityLabel: data ? 'Link preview' : href,
     onOpenAutoFocus: preventFocus,
     onCloseAutoFocus: preventFocus,
-    className: contentClassName(state.data),
+    className: contentClassName(data),
   };
 }

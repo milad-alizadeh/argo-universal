@@ -1,17 +1,32 @@
 import { type SetStateAction, useCallback, useSyncExternalStore } from 'react';
-import { StoreListeners } from '../store-listeners';
 
 // Sessions remembered at once: the one shown, and the ones the person switched away from most recently.
 export const rememberedSessions = 20;
 
+type Listener = () => void;
+
 // What a Session's page holds about how it is laid out, kept while the person is in another Session, for this run of the App.
 export class SessionMemory<State> {
   private readonly kept = new Map<string, State>();
-  private readonly listeners = new StoreListeners();
+  private readonly listeners = new Map<string, Set<Listener>>();
 
   public constructor(private readonly initial: State) {}
 
-  public readonly subscribe = this.listeners.subscribe;
+  public subscribe(sessionId: string, listener: Listener): () => void {
+    const listeners = this.listeners.get(sessionId) ?? new Set<Listener>();
+
+    listeners.add(listener);
+    this.listeners.set(sessionId, listeners);
+
+    return () => {
+      if (listeners.delete(listener) && listeners.size === 0)
+        this.listeners.delete(sessionId);
+    };
+  }
+
+  private notify(sessionId: string): void {
+    for (const listener of this.listeners.get(sessionId) ?? []) listener();
+  }
 
   public read(sessionId: string): State {
     return this.kept.get(sessionId) ?? this.initial;
@@ -24,7 +39,7 @@ export class SessionMemory<State> {
     if (Object.is(next, current)) return;
 
     this.remember(sessionId, next);
-    this.listeners.notify();
+    this.notify(sessionId);
   }
 
   // The longest-unused Session is forgotten first; a Session left as it opened is not kept at all.
@@ -42,6 +57,7 @@ export class SessionMemory<State> {
     if (this.kept.size <= rememberedSessions || oldest === undefined) return;
 
     this.kept.delete(oldest);
+    this.notify(oldest);
   }
 }
 
@@ -54,8 +70,13 @@ export function useSessionMemory<State>(
   memory: SessionMemory<State>,
   sessionId: string,
 ): [State, (action: SetStateAction<State>) => void] {
+  const subscribe = useCallback(
+    (listener: Listener) => memory.subscribe(sessionId, listener),
+    [memory, sessionId],
+  );
+
   const state = useSyncExternalStore(
-    memory.subscribe,
+    subscribe,
     () => memory.read(sessionId),
     () => memory.read(sessionId),
   );

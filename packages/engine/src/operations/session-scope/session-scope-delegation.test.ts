@@ -1,68 +1,50 @@
 import { expect, it } from 'vitest';
 import {
   newScope,
-  outcomeOf,
   promptTo,
-  ran,
   runs,
   scoped,
   sessionCaller,
   startIn,
 } from './scope-fixtures';
 
-it('blocks starts past two levels of delegation', async () => {
-  expect((await scoped(startIn('p1'), sessionCaller('started'))).outcome).toBe(
+// Two Sessions prompting each other back and forth through one scope, with no user in it.
+const backAndForth = async (hops: number): Promise<string[]> => {
+  const scope = newScope();
+  const outcomes: string[] = [];
+
+  for (let hop = 0; hop < hops; hop += 1) {
+    const [from, to] =
+      hop % 2 === 0 ? ['caller', 'unrelated'] : ['unrelated', 'caller'];
+
+    outcomes.push(
+      (await scoped(promptTo(to), sessionCaller(from), scope)).outcome,
+    );
+  }
+
+  return outcomes;
+};
+
+it('starts and prompts at any depth of delegation', async () => {
+  expect((await scoped(startIn('p1'), sessionCaller('deep'))).outcome).toBe(
     runs,
   );
-  expect((await scoped(startIn('p1'), sessionCaller('middle'))).outcome).toBe(
-    'CONFLICT',
-  );
-  expect(
-    (await scoped(promptTo('middle'), sessionCaller('started'))).outcome,
-  ).toBe(runs);
   expect(
     (await scoped(promptTo('deep'), sessionCaller('middle'))).outcome,
-  ).toBe('CONFLICT');
+  ).toBe(runs);
 });
 
-it('blocks a sixth running Agent, but not for a Session started without a Prompt', async () => {
-  const full = sessionCaller('full');
-
-  expect((await scoped(startIn('p1'), full)).outcome).toBe('CONFLICT');
-  expect((await scoped(startIn('p1', []), full)).outcome).toBe(runs);
-  expect((await scoped(startIn('p1'), sessionCaller('busy'))).outcome).toBe(
-    runs,
+it('lets two Sessions prompt each other back and forth with no chain limit', async () => {
+  expect(await backAndForth(25)).toEqual(
+    Array.from({ length: 25 }, () => runs),
   );
 });
 
-it('counts a start still being admitted against the running Agents until it settles', async () => {
-  const scope = newScope();
-  const held = Promise.withResolvers<never>();
-  const busy = sessionCaller('busy');
-
-  const first = scope
-    .run(
-      {
-        caller: busy,
-        call: { confirm: async () => {} },
-        invoke: () => held.promise,
-      },
-      startIn('p1'),
-    )
-    .catch(outcomeOf);
-
-  expect((await scoped(startIn('p1'), busy, scope)).outcome).toBe('CONFLICT');
-  held.reject(ran);
-  expect(await first).toBe(runs);
-  expect((await scoped(startIn('p1'), busy, scope)).outcome).toBe(runs);
-});
-
-it('starts with the new Session id it reserved', async () => {
-  expect((await scoped(startIn('p1'))).invoked).toEqual([
-    {
-      id: 'session.new',
-      params: expect.objectContaining({ projectId: 'p1' }),
-      start: { sessionId: 'new-session' },
-    },
-  ]);
+it('prompts the Session that started it, and one it is unrelated to', async () => {
+  expect(
+    (await scoped(promptTo('caller'), sessionCaller('started'))).outcome,
+  ).toBe(runs);
+  expect(
+    (await scoped(promptTo('started'), sessionCaller('unrelated'))).outcome,
+  ).toBe(runs);
 });

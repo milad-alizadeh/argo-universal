@@ -22,7 +22,9 @@ const whenListed = (
 
 // A Session lists before its first Turn only when an Agent started it or it already holds a prompt.
 const listsBeforeTurn = (row: SessionRecord, prompt: ContentBlock[]): boolean =>
-  row.startedBySessionId !== null || prompt.length > 0;
+  row.startedBySessionId !== null ||
+  row.remoteStarterSessionId != null ||
+  prompt.length > 0;
 
 const hasTurn = (row: SessionRecord, turns: Turns): boolean =>
   Boolean(latestTurnOf(turns, row.id));
@@ -35,13 +37,13 @@ const hasTurn = (row: SessionRecord, turns: Turns): boolean =>
 export function listedSession(
   rejected: ReadonlySet<string>,
   inputOf: (sessionId: string) => SessionInput | undefined,
-  { row, turns }: { row: SessionRecord; turns: Turns },
+  { row, turns, task }: { row: SessionRecord; turns: Turns; task?: boolean },
 ): SessionRecord | undefined {
   if (rejected.has(row.id)) return undefined;
 
   const prompt = promptOf(inputOf(row.id));
 
-  const listed = listsBeforeTurn(row, prompt) || hasTurn(row, turns);
+  const listed = task || listsBeforeTurn(row, prompt) || hasTurn(row, turns);
 
   return whenListed(listed, titled(row, prompt));
 }

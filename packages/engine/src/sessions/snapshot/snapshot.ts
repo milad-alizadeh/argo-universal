@@ -6,7 +6,7 @@ import { snapshotState, type SessionState } from './state';
 // The Live header reader's active Turn and Live header, with the Feed's revision.
 export type FeedSnapshot = Pick<
   SessionSnapshot,
-  'epoch' | 'maxRevision' | 'liveHeader' | 'activeTurnId'
+  'epoch' | 'maxRevision' | 'liveHeader' | 'activeTurnId' | 'checkoutRevision'
 > & { changes?: SessionSnapshot['changes'] };
 
 export type StoredSnapshot = Pick<
@@ -20,8 +20,9 @@ export type StoredSnapshot = Pick<
   | 'archivedAt'
   | 'checkout'
   | 'subagents'
+  | 'workflows'
   | 'shells'
->;
+> & { remoteStarterSessionId?: string | null };
 
 type SessionDisplayContext = Pick<
   SessionState['context'],
@@ -43,6 +44,7 @@ type StoredFields = Pick<
   | 'archivedAt'
   | 'checkout'
   | 'subagents'
+  | 'workflows'
 >;
 
 type SessionFields = Pick<
@@ -74,6 +76,7 @@ export function toSessionSnapshot(
     ...sessionFields(session),
     ...activeTurnFields(session, feed),
     changes: feed.changes ?? emptyChangesSummary,
+    checkoutRevision: feed.checkoutRevision,
     ...revisionFields(feed),
     shells: session ? liveShells(session) : stored.shells,
   };
@@ -82,13 +85,15 @@ export function toSessionSnapshot(
 function storedFields(stored: StoredSnapshot): StoredFields {
   return {
     projectId: stored.projectId,
-    startedBySessionId: stored.startedBySessionId,
+    startedBySessionId:
+      stored.startedBySessionId ?? stored.remoteStarterSessionId ?? null,
     agent: stored.agent,
     title: stored.title,
     titleSource: stored.titleSource,
     archivedAt: stored.archivedAt,
     checkout: stored.checkout,
     subagents: stored.subagents,
+    workflows: stored.workflows,
   };
 }
 

@@ -16,6 +16,10 @@ export type MenuAction = Actions['actions'][number] & {
   content?: ReactNode;
   wrap?: KitDrawingWrapper;
   section?: { title?: string };
+  // Web drawing: the row's icon stands in the check's place, so a choice menu of devices leads with each device's glyph. The row keeps its checked state for assistive tech.
+  iconInCheckPlace?: boolean;
+  // Web drawing: a small status dot on the icon's corner, solid or a ring. System menus draw the icon alone.
+  iconBadge?: 'solid' | 'ring';
   shortcut?: ActionShortcut;
   tone?: 'danger';
   // A line under the label, such as why the action is disabled.
@@ -74,6 +78,8 @@ export interface MenuTriggerProps {
   tone?: 'muted' | 'danger';
   // A narrow row, such as the phone Composer's: the label is hidden and read out as the trigger's name, and the chevron goes.
   iconOnly?: boolean;
+  // Drawn without the pill's surface, as a plain row of icon, label and chevron, as it already looks wide.
+  bare?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
   testID?: string;

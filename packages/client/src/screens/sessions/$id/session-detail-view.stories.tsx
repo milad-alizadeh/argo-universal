@@ -1,9 +1,12 @@
+import { withStack } from '@repo/kit/story-stack';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { fn } from 'storybook/test';
 import type { FeedDelegated } from '#features/feed';
-import type { ElicitationFormProps } from '#features/requests';
-import { composerTodos } from '../../../../mocks/composer-mock';
+import {
+  composerTodos,
+  composerTodosDone,
+} from '../../../../mocks/composer-mock';
 import {
   elicitationProps,
   longQuestionRequest,
@@ -13,13 +16,18 @@ import {
 import { claudeDescribedRequest } from '../../../../mocks/requests/elicitation/claude-elicitation';
 import { SessionDetailView } from './session-detail-view';
 import { sessionPageBar } from './session-detail-view-bar.mocks';
-import { changedSession } from './session-detail-view-changes-pill.mocks';
+import {
+  changedLongSession,
+  changedSession,
+} from './session-detail-view-changes-pill.mocks';
 import { ConversationRehearsal } from './session-detail-view-conversation-rehearsal.mocks';
+import { ConversationReplayView } from './session-detail-view-conversation-replay.mocks';
 import {
   ElicitationPreview,
   elicitationSession,
 } from './session-detail-view-elicitation.mocks';
 import {
+  ConfigurationOverFeed as configurationOverFeed,
   estimatedContext,
   estimateSources,
 } from './session-detail-view-fixtures';
@@ -30,6 +38,7 @@ import { usageLimitsSession } from './session-detail-view-usage.mocks';
 import {
   emptySession,
   idleSession,
+  fastFlingSession,
   longSession,
   runningSession,
 } from './session-detail-view.mocks';
@@ -38,7 +47,6 @@ import {
   phonePluginActions,
   pluginActionsSession,
 } from './session-header-actions.mocks';
-import { skillOfferElicitation } from './skill-offer-elicitation';
 
 const meta = {
   title: 'Screens/Sessions/Session',
@@ -61,6 +69,17 @@ export const UsageLimits: Story = {
   args: { state: 'open', ...usageLimitsSession },
 };
 
+// The closed Usage control draws the same with or without an account, so this story opens its detail.
+const openUsage: Story['play'] = async ({ canvas, userEvent }) => {
+  await userEvent.click(canvas.getByRole('button', { name: 'Usage' }));
+};
+
+// The detail with no Agent account known: the limits alone. An account's own states live on UsageControl.
+export const UsageDetail: Story = {
+  args: { state: 'open', ...usageLimitsSession },
+  play: openUsage,
+};
+
 // The last Turn ended in an error: the Retry card above the Composer, which keeps its prompt.
 export const StoppedTurn: Story = {
   args: {
@@ -80,12 +99,33 @@ export const StoppedTurnOverQueue: Story = {
 };
 
 // Every recording in turn, so the Feed scrolls under a pinned header and Composer.
-export const LongFeed: Story = { args: { state: 'open', ...longSession } };
+export const LongFeed: Story = {
+  args: { state: 'open', ...fastFlingSession },
+};
 
 // A long Feed in the Frame: the rail's toggle collapses and expands the sidebar while the Feed keeps its layout and only slides.
 export const LongFeedInFrame: Story = {
   args: { state: 'open', ...longSession },
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
+};
+
+export const ConfigurationOverFeed: Story = {
+  args: {
+    ...configurationOverFeed,
+    composer: {
+      ...configurationOverFeed.composer,
+      configuration: {
+        ...configurationOverFeed.composer.configuration,
+        onConfigChange: fn(),
+      },
+    },
+  },
+  render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Agent and model' }),
+    );
+  },
 };
 
 // The Plugins' Session bar lines: a Workbench card each on a wide window; under the header on a narrow one, the first Plugin shown and two more behind "+2".
@@ -136,6 +176,12 @@ export const ConversationStartsAndEnds: Story = {
   render: (): React.JSX.Element => <ConversationRehearsal />,
 };
 
+// A call replayed at the Feed's end: the person's words, the answer streaming in bursts, and the voice reading it out.
+export const ConversationReplay: Story = {
+  args: { state: 'open', ...idleSession },
+  render: (): React.JSX.Element => <ConversationReplayView />,
+};
+
 export const Opening: Story = { args: { state: 'opening' } };
 
 // The page behind the failure's toast stays blank, whether or not the Server gave a reason.
@@ -177,13 +223,26 @@ export const PluginActions: Story = {
 
 // As iOS and Android place them: every Plugin action inside "…".
 export const PluginActionsOnPhone: Story = {
-  args: pluginActionsSession(phonePluginActions()),
+  decorators: [withStack()],
+  args: pluginActionsSession(phonePluginActions(), {
+    ...idleSession.header,
+    menu: idleSession.header.menu && {
+      ...idleSession.header.menu,
+      handoff: { pending: false, onPress: fn() },
+    },
+  }),
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
 };
 
 // The Checkout has changes: the Composer's Changes pill shows their files and lines, centred above it.
 export const ChangesPill: Story = {
   args: changedSession,
+  render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
+};
+
+// A long Feed scrolled to its end: the last row rests above the Changes pill, and Jump to latest is gone.
+export const ChangesPillAtFeedEnd: Story = {
+  args: changedLongSession,
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
 };
 
@@ -209,14 +268,31 @@ export const ChangesAndTodos: Story = {
   render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
 };
 
-const delegatedStory = (
-  items: FeedDelegated[],
-  elicitation?: ElicitationFormProps,
-): Story => ({
+// A long Feed scrolled under a wide window's two trays, so their glass shows the Feed through it as the card's does.
+export const TraysOverFeed: Story = {
+  args: {
+    state: 'open',
+    ...longSession,
+    composer: {
+      ...longSession.composer,
+      status: {
+        plan: composerTodosDone,
+        usage: {
+          limits: [
+            { label: '5-hour limit', usedPercent: 95, resets: 'Resets in 1h' },
+          ],
+        },
+        context: { used: 110_000, size: 1_000_000, onCompact: fn() },
+      },
+    },
+  },
+  render: (args): React.JSX.Element => <FramedSessionPreview {...args} />,
+};
+
+const delegatedStory = (items: FeedDelegated[]): Story => ({
   args: {
     state: 'open',
     ...runningSession,
-    elicitation,
     feed: {
       ...runningSession.feed,
       items: [...runningSession.feed.items, ...items],
@@ -242,27 +318,3 @@ export const DelegatedInput = delegatedStory([
     onOpen: fn(),
   },
 ]);
-
-const delegatedSkillStory = (args: string): Story =>
-  delegatedStory(
-    [
-      {
-        type: 'delegated',
-        id: 'offer',
-        sourceSessionId: 'starter',
-        title: 'the starter Session',
-        kind: 'offered_skill',
-        onOpen: fn(),
-      },
-    ],
-    skillOfferElicitation(
-      { id: 'offer', name: 'implement', arguments: args },
-      fn(),
-    ),
-  );
-
-export const DelegatedSkill = delegatedSkillStory('#12345');
-
-export const DelegatedSkillLong = delegatedSkillStory(
-  '#12345 Review changes in the destination Checkout and run the verification requested in the original Session.',
-);

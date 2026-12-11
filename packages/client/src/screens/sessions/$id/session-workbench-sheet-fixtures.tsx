@@ -10,10 +10,12 @@ import {
   subagentNow,
   subagentStates,
 } from '../../../features/sessions/components/subagent-list/subagent-list.mocks';
+import { pluginCardLines } from './sections/plugin-card-rows';
 import type { SessionPluginCard } from './sections/plugin-card-section';
 import { detachableIssuesBar } from './session-detail-view-bar.mocks';
 import type { SessionInspectorContent } from './session-inspector-content';
 import { runActions } from './session-run-inspector-fixtures';
+import { leasedSimulator } from './session-simulator-fixtures';
 
 const noop = (): void => {};
 
@@ -25,6 +27,9 @@ const followUp = (id: string, text: string, at: number): Schedule => ({
   id,
   sessionId: 'session',
   intervalSeconds: 300,
+  calendar: null,
+  lastSkippedAt: null,
+  listed: false,
   state: 'active',
   endsAt: null,
   paused: false,
@@ -74,7 +79,7 @@ const issueCard: SessionPluginCard = {
   },
   page: <Text>{`${issueRow.title} · ${issueRow.value}`}</Text>,
   tab: <Text>{issueFullView}</Text>,
-  tree: { subscribe: () => noop, read: () => issueTree },
+  lines: pluginCardLines(issueTree),
 };
 
 // A Session with every Workbench card: pull requests and changed files, Agents, Background Tasks, Runs, Follow-ups and a Plugin's card.
@@ -100,4 +105,10 @@ export const populated: SessionInspectorContent = {
 export const populatedSheet = {
   content: { ...populated, pluginCards: undefined },
   bar: detachableIssuesBar,
+};
+
+// The phone's Workbench with the Checkout's Simulator open, listed after the Runs.
+export const simulatorSheet = {
+  ...populatedSheet,
+  content: { ...populatedSheet.content, simulator: leasedSimulator },
 };

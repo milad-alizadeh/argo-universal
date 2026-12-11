@@ -1,6 +1,7 @@
 import { errorToast } from '@repo/kit/error-toast';
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import { useMutation } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useContext } from 'react';
 import {
   ServerConnectionsContext,
@@ -14,13 +15,15 @@ import {
  */
 export function useUnpairServer(id: string, onDone: () => void): () => void {
   const connection = useContext(ServerConnectionsContext).get(id);
-  const { remove } = useAppServers();
+  const { lookingAt, remove } = useAppServers();
 
   const unpair = useMutation({
     mutationFn: () => tellServer(connection),
     onSuccess: () => {
       remove(id);
-      onDone();
+
+      if (lookingAt === id) router.replace('/sessions');
+      else onDone();
     },
   });
 

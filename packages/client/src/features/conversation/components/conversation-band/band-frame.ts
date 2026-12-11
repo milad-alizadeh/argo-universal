@@ -1,3 +1,9 @@
+/*
+ * One frame of the Conversation band: from the state, the voices' bands and the time a frame lasted, the height and
+ * colour of every bar. Worklets over plain objects, so the UI thread runs the same code on every platform and a test
+ * runs it without a screen. A step returns the sim to carry into the next frame, and leaves the old one alone.
+ */
+import type { VoiceBands } from '../../types/conversation-connection';
 import {
   fillOf,
   nearPulse,
@@ -5,12 +11,7 @@ import {
   strengthOf,
   type Palette,
 } from './band-bars';
-/*
- * One frame of the Conversation band: from the state, the voices' bands and the time a frame lasted, the height and
- * colour of every bar. Worklets over plain objects, so the UI thread runs the same code on every platform and a test
- * runs it without a screen. A step returns the sim to carry into the next frame, and leaves the old one alone.
- */
-import { cssColourOf } from './band-colour';
+import { cssRgbOf } from './band-colour';
 import { barReach, barWidth } from './band-layout';
 import {
   poseTargetOf,
@@ -21,12 +22,12 @@ import {
   type Tick,
 } from './band-motion';
 import { easePose } from './band-pose';
-import { reachAt, smoothBands, type Voices } from './band-voices';
+import { reachAt, smoothBands } from './band-voices';
 
 export type { Palette } from './band-bars';
 
 // What carries over from one frame to the next.
-export interface BandSim extends Voices {
+export interface BandSim extends VoiceBands {
   pose: Pose;
   time: number;
   springs: Spring[];
@@ -44,8 +45,10 @@ export interface BandInput {
 
 export interface BandFrame {
   heights: number[];
-  // Each bar's colour and strength, as a CSS colour.
+  // Each bar's colour, as an opaque CSS colour.
   fills: string[];
+  // Each bar's strength, 0 to 1, drawn as the bar's opacity.
+  strengths: number[];
 }
 
 export interface BandStep {
@@ -76,7 +79,7 @@ const positionOf = (index: number, count: number): number => {
 interface Field {
   pose: Pose;
   time: number;
-  voices: Voices;
+  voices: VoiceBands;
   count: number;
   palette: Palette;
   tick: Tick;
@@ -116,14 +119,24 @@ const heightOf = ([lift]: Spring): number => {
   );
 };
 
-const fillAt = (spring: Spring, index: number, field: Field): string => {
+const strengthAt = (spring: Spring, index: number, field: Field): number => {
   'worklet';
 
   const position = positionOf(index, field.count);
   const near = nearPulse(field.time, field.tick.reduced, position);
-  const strength = strengthOf(field.pose, Math.max(0, spring[0]), near);
 
-  return cssColourOf(fillOf(field.pose, field.palette, position), strength);
+  return Math.min(
+    1,
+    Math.max(0, strengthOf(field.pose, Math.max(0, spring[0]), near)),
+  );
+};
+
+const fillAt = (index: number, field: Field): string => {
+  'worklet';
+
+  return cssRgbOf(
+    fillOf(field.pose, field.palette, positionOf(index, field.count)),
+  );
 };
 
 const fieldOf = (sim: BandSim, input: BandInput): Field => {
@@ -155,7 +168,10 @@ export function stepBand(sim: BandSim, input: BandInput): BandStep {
     sim: { ...field.voices, pose: field.pose, time: field.time, springs },
     frame: {
       heights: springs.map(heightOf),
-      fills: springs.map((spring, index) => fillAt(spring, index, field)),
+      fills: springs.map((_, index) => fillAt(index, field)),
+      strengths: springs.map((spring, index) =>
+        strengthAt(spring, index, field),
+      ),
     },
   };
 }

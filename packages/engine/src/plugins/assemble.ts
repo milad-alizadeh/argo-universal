@@ -1,4 +1,5 @@
 import type { Database } from '@repo/db';
+import { writeLog } from '@repo/machine-log';
 import type { OpenSessionsActorRef } from '../sessions';
 import type { WriterActorRef } from '../storage';
 import { PluginAccounts } from './accounts/plugin-accounts';
@@ -19,6 +20,7 @@ import type { PluginNetwork } from './services/plugin-fetch';
 import { osSecretStore, type SecretStore } from './services/secret-store';
 import type { SessionActs } from './session-acts';
 import { PluginSettings } from './settings/plugin-settings';
+import { BaseBranchPort } from './slots/base-branch-port';
 
 export type PluginServerOptions = {
   firstPartyPluginsDirectory?: string;
@@ -41,6 +43,8 @@ export type PluginsOptions = PluginServerOptions & {
   sessions: OpenSessionsActorRef;
   // Where Sessions reach Plugin Hooks; the runtime attaches to it while the server runs.
   hookPort?: HookPort;
+  // Where Sessions ask Plugins for their base branch; the runtime attaches to it while the server runs.
+  baseBranchPort?: BaseBranchPort;
   // What `argo.sessions.archive` reaches; the Engine attaches the App's archive to it.
   sessionActs?: SessionActs;
 };
@@ -57,6 +61,7 @@ export type Assembled = {
   listChanges: PluginListChanges;
   runtime: PluginRuntime;
   hookPort: HookPort;
+  baseBranchPort: BaseBranchPort;
 };
 
 export type Foundations = {
@@ -79,6 +84,7 @@ function accountsFor(
     ...options,
     secretStore,
     manifest: (pluginId) => pluginManifest(discovery, pluginId),
+    log: (line) => writeLog({ home: options.home, label: 'plugins', line }),
     firstParty: async (pluginId) =>
       (await discoverPlugins(discovery)).plugins.some(
         (plugin) => plugin.manifest.id === pluginId && plugin.firstParty,
@@ -136,7 +142,6 @@ function depsFor(
   return {
     ...(options.watchPlugins === true && { dev: true }),
     ...parts.discovery,
-    pluginAccounts: parts.accounts,
     pluginRuntime: runtime,
     pluginSettings: parts.settings,
   };
@@ -160,5 +165,6 @@ export function assemble(options: PluginsOptions): Assembled {
     accounts: parts.accounts,
     listChanges: parts.listChanges,
     hookPort: parts.hookPort,
+    baseBranchPort: options.baseBranchPort ?? new BaseBranchPort(),
   };
 }

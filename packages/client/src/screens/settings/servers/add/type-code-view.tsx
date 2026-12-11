@@ -11,6 +11,7 @@ import { AddressField } from './type-code-address';
 export interface TypeCodeViewProps {
   // Whether the code just typed is being asked of the Servers on the network; the field keeps what was typed.
   looking?: boolean;
+  onBack?: () => void;
   // What the owner typed, as its characters, and the address if they gave one. Whether the characters are a code is for the caller to say, so a mistyped one is told the same way whatever the mistake.
   onSubmit: (typed: string, host?: string) => void;
   // The way back to the camera, for a Device that has one: a text control under Connect, since Back leaves Add a Server altogether.
@@ -18,14 +19,14 @@ export interface TypeCodeViewProps {
 }
 
 const instruction =
-  'On the other computer, open Settings › Devices › Pair a Device. The code is under the QR code. Both must be on the same Wi-Fi.';
+  'On the other computer, open Settings › Devices › Pair a Device. The code is under the QR code.';
 
 /*
  * The way into Add a Server for a Device with no camera (#1502), from the "Enter code" page of the approved designs (#1490, option B): the code the other computer shows under its picture, an optional Server address as `host:port`, and Connect held at the foot of the page, with a way back to the camera under it where there is one.
  */
 export function TypeCodeView(props: TypeCodeViewProps): React.JSX.Element {
   return (
-    <Screen title="Enter code">
+    <Screen title="Enter code" onBack={props.onBack}>
       <CodeForm {...props} />
     </Screen>
   );

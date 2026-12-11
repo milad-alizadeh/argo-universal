@@ -53,7 +53,7 @@ it('stops a running Shell on request and then reports it neither stoppable nor k
   claim(first, running);
 
   expect(shells.canStop(first)).toBe(true);
-  shells.stop(first);
+  void shells.stop(first);
   await commands[0]?.exited;
 
   await vi.waitFor(() =>

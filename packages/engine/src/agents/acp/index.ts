@@ -19,6 +19,12 @@ export type {
 
 export type { TerminalRequests } from './connection/terminal-requests';
 
+export {
+  asyncTaskEnded,
+  stopAsyncTask,
+  type AsyncTaskUpdate,
+} from './connection/async-tasks';
+
 export { awaitAcpOpening, createAgentClient } from './connection/client';
 
 export {
@@ -29,3 +35,5 @@ export {
 export type { ExitNotice } from './exit-notice';
 
 export { steerAcpSession } from './connection/steering';
+
+export { releaseAgentGroups } from './process-recovery';

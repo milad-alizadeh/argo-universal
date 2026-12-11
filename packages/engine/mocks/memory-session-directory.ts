@@ -1,10 +1,9 @@
 import { TRPCError } from '@trpc/server';
 import type { DirectorySession, SessionDirectory } from '../src/sessions';
 
-// A Session the test names: still opening has no row yet, and running has a running Turn.
+// A Session the test names: still opening has no row yet.
 export type MemorySession = DirectorySession & {
   opening?: true;
-  running?: true;
   title?: string;
   agent?: string;
 };
@@ -47,15 +46,5 @@ export function memorySessionDirectory(
     opening: (sessionId) => fields(find(sessionId)),
     title: (sessionId) => find(sessionId).title ?? sessionId,
     agent: (sessionId) => find(sessionId).agent ?? 'mock',
-    running: (callerId) => runningSessions(sessions, callerId),
   };
 }
-
-const runningSessions = (
-  sessions: Record<string, MemorySession>,
-  callerId: string,
-): string[] =>
-  Object.entries(sessions)
-    .filter(([, item]) => item.startedBySessionId === callerId)
-    .filter(([, item]) => item.running)
-    .map(([sessionId]) => sessionId);

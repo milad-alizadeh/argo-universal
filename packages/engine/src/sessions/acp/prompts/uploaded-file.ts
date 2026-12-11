@@ -2,11 +2,13 @@ import { pathToFileURL } from 'node:url';
 import type {
   ContentBlock as AcpContentBlock,
   PromptCapabilities,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import {
+  attachmentMime,
   blobPath,
   inlineTextLimitBytes,
   isPlainText,
+  isVideoAttachment,
   type UploadedFileLink,
 } from '@repo/contracts';
 import {
@@ -59,7 +61,10 @@ const uploadedFilePrompt = (
   capabilities: PromptCapabilities,
 ): AcpContentBlock => {
   const uri = pathToFileURL(attached.path).href;
-  const text = inlineText(attached, capabilities);
+
+  const text = isVideoAttachment(attachmentMime(upload.blob.mime, upload.name))
+    ? undefined
+    : inlineText(attached, capabilities);
 
   return text === undefined
     ? linkedFile(upload, uri)

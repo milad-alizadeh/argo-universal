@@ -47,6 +47,7 @@ function toolbarAction(action: DeclaredAction): ToolbarButton {
     accessibilityLabel: action.label,
     children: action.label,
     disabled: action.disabled,
+    selected: action.selected,
     onPress: action.onPress,
   };
 }

@@ -164,3 +164,52 @@ it(
   },
   slow,
 );
+
+// A pull request merging the origin's `branch` into another of its branches: never a Session's work when `branch` is the default.
+const mergedBack = (number: number, branch: string): [string, FixturePull] =>
+  pullOf(ownRepository, number, {
+    state: 'closed',
+    merged: true,
+    head: headFrom('owner', branch),
+  });
+
+it(
+  "attaches nothing on the origin's default branch, whatever pull requests come from it",
+  async () => {
+    const run = await journey();
+
+    run.github.defaultBranches.set(ownRepository, 'trunk');
+    run.github.pulls.set(...mergedBack(30, 'trunk'));
+    run.github.pulls.set(...mergedBack(31, 'trunk'));
+    switchBranch(run, 'trunk');
+
+    expect(await discoverUnlessAttached(run)).toEqual({
+      result: 'no-match',
+      branch: 'trunk',
+      repositories: [],
+    });
+    expect(run.github.listReads()).toEqual([]);
+    expect(await changesOf(run)).toEqual([]);
+  },
+  slow,
+);
+
+it(
+  "still finds a fork's pull request from its default branch in the repository it was forked from",
+  async () => {
+    const run = await journey();
+
+    run.github.parents.set(ownRepository, upstream);
+    run.github.pulls.set(...mergedBack(32, 'main'));
+    run.github.pulls.set(
+      ...pullOf(upstream, 40, { head: headFrom('owner', 'main') }),
+    );
+    switchBranch(run, 'main');
+
+    expect(await discover(run)).toEqual({
+      result: 'found',
+      pullRequests: [{ repository: upstream, number: 40 }],
+    });
+  },
+  slow,
+);

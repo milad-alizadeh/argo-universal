@@ -1,6 +1,7 @@
 import { layoutWidths, settleLayout } from '@repo/kit/mocks/story-layout';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { composerFastModeConfiguration } from '../composer-mock';
+import { findEffortControl } from '../composer/configure.test.mocks';
 import {
   agentModelLabel,
   renderArgs,
@@ -61,7 +62,14 @@ async function assertFastModeTabOrder(
   { userEvent }: PlayContext,
   fast: HTMLElement,
 ): Promise<void> {
-  within(document.body).getByRole('slider', { name: 'Effort' }).focus();
+  const control = await findEffortControl();
+
+  const focus =
+    control.getAttribute('role') === 'group'
+      ? within(control).getByRole('button', { pressed: true })
+      : control;
+
+  focus.focus();
 
   await userEvent.tab();
   await expect(fast).toHaveFocus();

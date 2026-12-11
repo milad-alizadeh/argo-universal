@@ -1,5 +1,7 @@
+import { nativePhoneTouchTargetClass } from '@repo/kit/primitives/actions/pressable';
 import { TextClassContext } from '@repo/kit/primitives/content/text';
 import { TintedAvatar } from '@repo/kit/tinted-avatar';
+import { cn } from '@repo/kit/utils';
 import type * as React from 'react';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -42,8 +44,6 @@ function SubagentRowBody({ item, opens }: RowBodyProps): React.JSX.Element {
   );
 }
 
-const rowClassName = 'max-w-full self-start';
-
 interface RowPressProps extends SubagentRowProps {
   onHoveredChange: (hovered: boolean) => void;
 }
@@ -59,7 +59,10 @@ const pressProps = (
   onPress: openRow(props),
   onHoverIn: () => props.onHoveredChange(true),
   onHoverOut: () => props.onHoveredChange(false),
-  className: rowClassName,
+  className: cn(
+    'max-w-full self-start justify-center',
+    nativePhoneTouchTargetClass(),
+  ),
 });
 
 // Without an opener the row is only its words: assistive technology is offered no button to press.

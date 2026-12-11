@@ -3,10 +3,12 @@ import {
   operations,
   type OperationDefinition,
   type OperationId,
+  type OperationRow,
 } from '@repo/contracts/operations';
 import type { Json } from '@repo/contracts/plugins/hook-protocol';
 import type { CalledOperation, SessionOperationCall } from '../sessions';
 import type { OperationRunResult } from './implementations';
+import { isCompactSessionList } from './session-list-operation';
 import { wireJson } from './wire-json';
 
 // A Session's Operation, shown as its Tool call until its result or failure settles it.
@@ -54,6 +56,8 @@ export const recordedOutput =
   (value: OperationRunResult): Json => {
     if (value.kind !== 'result') return wireJson(value);
 
+    if (isCompactSessionList(value.result)) return wireJson(value.result);
+
     const operation: OperationDefinition = operations[id];
 
     return (
@@ -64,9 +68,14 @@ export const recordedOutput =
 
 export const discoveryCall = (
   input: { filter: string } | { id: string },
+  target?: Pick<OperationRow, 'label'>,
 ): CalledOperation => ({
   name: discoveryOperation.id,
-  label: discoveryOperation.label,
+  label:
+    'id' in input
+      ? (target?.label ?? 'Argo Operation')
+      : discoveryOperation.label,
+  icon: discoveryOperation.icon,
   input,
 });
 

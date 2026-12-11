@@ -8,9 +8,17 @@ const longestBackoffMs = 300_000;
 // A rate limit that reopens later than this is not waited out in full.
 export const longestLimitMs = 3_600_000;
 
+/*
+ * Queries that rested on one rate limit would all read again the moment it reopens and spend a burst of it, so each
+ * wakes at a random point up to this long after the reset instead.
+ */
+export const catchUpSpreadMs = 30_000;
+
 // What a failed Query needs of the Server: the time, a timer, and when the limit its read ran into reopens.
 export type RestServices = {
   now: () => number;
+  // A number in [0, 1) that spreads the wake after a rate limit; `Math.random` on the Server.
+  random: () => number;
   schedule: (callback: () => void, ms: number) => () => void;
   limitedUntil: (since: number) => number | undefined;
 };
@@ -21,6 +29,7 @@ export const restServices = (
   { clock, services }: QueryServices,
 ): RestServices => ({
   now: clock.now,
+  random: Math.random,
   schedule: clock.schedule,
   limitedUntil: (since) => services.limitedUntil(pluginId, since),
 });
@@ -44,6 +53,11 @@ export class QueryRest {
 
   get resting(): boolean {
     return this.services.now() < this.until;
+  }
+
+  // A reader can arrive during a rest that started without anyone waiting.
+  wakeWhenRested(): void {
+    if (this.resting && !this.cancelTimer) this.wake(true);
   }
 
   // A read begins: a limit it runs into is one that was touched from now on.
@@ -89,8 +103,15 @@ export class QueryRest {
     );
 
     this.failures += 1;
-    this.until = Math.max(now + this.backoff(), limited);
+    this.until = Math.max(now + this.backoff(), this.spread(limited));
     this.wake(held);
+  }
+
+  // A limit's reset, moved later by a random share of the spread, so the Queries it held do not all read at once.
+  private spread(limited: number): number {
+    return limited > 0
+      ? limited + Math.floor(this.services.random() * catchUpSpreadMs)
+      : 0;
   }
 
   private backoff(): number {

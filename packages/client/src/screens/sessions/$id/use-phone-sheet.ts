@@ -1,5 +1,5 @@
 import { NavigationContext } from 'expo-router/react-navigation';
-import { use, useEffect, useState } from 'react';
+import { use, useCallback, useEffect, useMemo, useState } from 'react';
 import type { SessionPanels } from '#features/sessions';
 import { useScreenFocused } from '#lib/product/navigation/navigation';
 
@@ -23,17 +23,22 @@ function useDismissOnBlur(dismiss: () => void): void {
 function useSheetAllowed(focused: boolean): [boolean, () => void] {
   const [state, setState] = useState({ focused, allowed: true });
 
-  useDismissOnBlur(() =>
-    setState((current) => ({ ...current, allowed: false })),
+  const dismiss = useCallback(
+    () => setState((current) => ({ ...current, allowed: false })),
+    [],
   );
+
+  useDismissOnBlur(dismiss);
 
   if (state.focused !== focused)
     setState({ focused, allowed: visibleWhenFocused(focused, state.allowed) });
 
-  return [
-    visibleWhenFocused(focused, state.allowed),
+  const show = useCallback(
     () => setState({ focused, allowed: true }),
-  ];
+    [focused],
+  );
+
+  return [visibleWhenFocused(focused, state.allowed), show];
 }
 
 const reopen =
@@ -61,5 +66,10 @@ export function usePhoneSheet(panels: SessionPanels): PhoneSheet {
   const focused = useScreenFocused();
   const [visible, show] = useSheetAllowed(focused);
 
-  return { visible, panels: sheetPanels(panels, show, visible) };
+  const sheet = useMemo(
+    () => sheetPanels(panels, show, visible),
+    [panels, show, visible],
+  );
+
+  return useMemo(() => ({ visible, panels: sheet }), [visible, sheet]);
 }

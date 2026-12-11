@@ -7,6 +7,7 @@ import { cn } from '#kit/utils';
 import { useSkeletonLoading } from '#primitives/status/skeleton';
 import { isPerSizeClass } from '../../../use-size-class/size-class-value';
 import { useSizeClassValue } from '../../../use-size-class/use-size-class-value';
+import { TextElement } from './text-element';
 import type { TextProps, TextRole } from './text-props';
 import { skeletonWords } from './text-skeleton';
 import { toneClass } from './text-tone';
@@ -28,10 +29,40 @@ const textRoles = {
   'row-detail': 'type-row-detail',
 } as const satisfies Record<TextRole, string>;
 
-export function useTextStyle(
-  role: TextRole,
-): ReturnType<typeof useResolveClassNames> {
-  return useResolveClassNames(cn('font-sans', textRoles[role]));
+type TextStyle = ReturnType<typeof useResolveClassNames>;
+
+const bodyClassName = cn('font-sans', textRoles.body);
+
+// The body style, resolved once for the App, which every `useTextStyle('body')` under it reads.
+const BodyTextStyleContext = React.createContext<TextStyle | null>(null);
+
+/*
+ * Resolving a class reads the page's styles and draws its component twice at every mount, too much for a screen
+ * a Session opens afresh. Above those, this resolves the body style once, and again when the theme or size changes.
+ */
+export function BodyTextStyleProvider({
+  children,
+}: React.PropsWithChildren): ReactElement {
+  return (
+    <BodyTextStyleContext value={useResolveClassNames(bodyClassName)}>
+      {children}
+    </BodyTextStyleContext>
+  );
+}
+
+/*
+ * The style a role draws with. A caller that needs it only sometimes passes no role the rest of the time, and the
+ * body style comes from the provider above where there is one; either way nothing is resolved here.
+ */
+export function useTextStyle(role: TextRole | undefined): TextStyle {
+  const shared = React.useContext(BodyTextStyleContext);
+  const provided = role === 'body' ? shared : null;
+
+  const own = useResolveClassNames(
+    role && !provided ? cn('font-sans', textRoles[role]) : '',
+  );
+
+  return provided ?? own;
 }
 
 const TextClassContext = React.createContext<string | undefined>(undefined);
@@ -48,7 +79,7 @@ const secondaryClass = (
 
 type RoleTextProps = Omit<TextProps, 'role'> & { role?: TextRole };
 
-type RNTextProps = React.ComponentProps<typeof RNText> & {
+type DrawnTextProps = React.ComponentProps<typeof TextElement> & {
   key?: React.Key | null;
 };
 
@@ -115,9 +146,16 @@ const useInheritedClasses = (): [string | undefined, string | undefined] => [
   React.useContext(SecondaryTextClassContext),
 ];
 
-function useDrawnProps(options: RoleTextProps): RNTextProps {
-  const { className, role, tone, dimmed, accessibilityRole, ...props } =
-    options;
+function useDrawnProps(options: RoleTextProps): DrawnTextProps {
+  const {
+    className,
+    role,
+    tone,
+    dimmed,
+    accessibilityRole,
+    keepLocaleOnAppend: _keepLocaleOnAppend,
+    ...props
+  } = options;
 
   const key = useNativeTextKey();
   const inherited = useInheritedClasses();
@@ -133,8 +171,9 @@ function useDrawnProps(options: RoleTextProps): RNTextProps {
 function RoleText(options: RoleTextProps): ReactElement {
   // The words come last, so a line standing in for itself draws its placeholder instead of nothing.
   const words = useWords(options.role, options.children);
+  const element = options.keepLocaleOnAppend ? TextElement : RNText;
 
-  return React.createElement(RNText, useDrawnProps(options), words);
+  return React.createElement(element, useDrawnProps(options), words);
 }
 
 function SizeClassText(options: TextProps): ReactElement {
@@ -147,6 +186,23 @@ function Text(options: TextProps): ReactElement {
     <SizeClassText {...options} />
   ) : (
     <RoleText {...options} role={options.role} />
+  );
+}
+
+export function ClockText({
+  align = 'center',
+  ...props
+}: Omit<TextProps, 'className' | 'style'> & {
+  align?: 'start' | 'center';
+}): ReactElement {
+  return (
+    <Text
+      {...props}
+      className={cn(
+        'min-w-12 tabular-nums',
+        align === 'start' ? 'text-left' : 'text-center',
+      )}
+    />
   );
 }
 

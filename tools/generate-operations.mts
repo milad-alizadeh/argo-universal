@@ -40,7 +40,7 @@ function routerSource(
 function procedureSource({ id, tier, policy }: OperationDefinition): string {
   const procedure = procedureName({ tier, policy });
 
-  return `${procedure}.input(operations['${id}'].params).output(operations['${id}'].result).${tier === 'read' ? 'query' : 'mutation'}(({ input, ctx }) => runner.run({ kind: 'app', id: '${id}', params: input, connectionSignal: ctx.connection.signal }))`;
+  return `${procedure}.input(operations['${id}'].params).output(operations['${id}'].result).${tier === 'read' ? 'query' : 'mutation'}(({ input, ctx }) => runner.run({ kind: 'app', id: '${id}', params: input, connectionSignal: ctx.connection.signal, identity: ctx.identity }))`;
 }
 
 const output = new URL(

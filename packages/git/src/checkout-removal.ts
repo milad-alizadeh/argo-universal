@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { realpath, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { git } from './git';
+import { findIgnoredEnvFiles } from './ignored-env-files';
 import { listBranches, readMainCheckout, type Checkout } from './repository';
 
 // Removes a worktree that no Turn ran in, with its new branch.
@@ -122,3 +123,26 @@ const archiveRemovalArgs = (path: string, force: boolean): string[] => [
   ...(force ? ['--force'] : []),
   path,
 ];
+
+// A folder an interrupted removal left: Git no longer lists it and it has no `.git`, so it holds no repository.
+export async function removeArchivedLeftover(
+  projectPath: string,
+  path: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (!isRemovalLeftover(await listWorktrees(projectPath, signal), path))
+    throw new Error(`${path} is not a leftover of a removed worktree`);
+
+  await rm(path, { recursive: true, force: true });
+}
+
+// Deletes the ignored build output of a Checkout kept for its work. Tracked, untracked and env files stay.
+export async function removeIgnoredOutput(
+  path: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  // `git clean -X` removes an ignored folder whole, env files inside it too.
+  if ((await findIgnoredEnvFiles(path)).inIgnoredFolder) return;
+
+  await git(path, ['clean', '-f', '-d', '-X', '-e', '!.env*'], signal);
+}

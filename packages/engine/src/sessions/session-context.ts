@@ -7,6 +7,7 @@ import type {
   SessionConfigOption,
   SlashCommand,
   SessionOpenError,
+  SessionUnarchiveOutput,
   ShellRecord,
 } from '@repo/contracts';
 import type { CoreHooks } from '@repo/contracts/plugins';
@@ -26,6 +27,7 @@ import type { LocalSubmission } from './acp/prompts/submission';
 import type { ElicitationAnswerContent } from './acp/requests/elicitation-types';
 import type { AgentWorkCommand, AgentWorkState } from './agent-work';
 import type { ArchiveTerminals } from './archive/archive-terminals';
+import type { ReadBaseBranch } from './changes-selection';
 import type {
   SessionCreationReceipt,
   SessionCreationSettled,
@@ -77,6 +79,8 @@ export type SessionMachineInput = SessionInput & {
   archiveUndoMs?: number;
   // Plugin Hooks on Permission requests and settled Turns (ADR-0027).
   hooks: CoreHooks;
+  // The branch a Plugin names for the Session's work to merge into; its Changes are compared against it (ADR-0052).
+  baseBranch?: ReadBaseBranch;
 };
 
 export type SessionCommand =
@@ -115,6 +119,7 @@ export type SessionEvent =
   | { type: typeof serverStoppingEvent }
   | { type: 'session.shutdown' }
   | { type: 'agent.shellChanged'; shell: ShellRecord }
+  | { type: 'agent.backgroundWorkChanged'; working: boolean }
   | PermissionHooked
   | NativePermissionEvent
   | SessionCreationSettled;
@@ -128,6 +133,7 @@ export interface SessionContext extends SessionData, AgentWorkState {
   queueCommitted: Promise<void>;
   dispatchingQueueId: string | null;
   archiveRequested: boolean;
+  archivePausedSchedules?: SessionUnarchiveOutput['resumableSchedules'];
   archiveTerminals?: ArchiveTerminals;
   activeTurnId: string | null;
   // When the running Turn started, in epoch milliseconds.
@@ -167,6 +173,8 @@ export interface SessionContext extends SessionData, AgentWorkState {
   subagents: Subagents;
   shells: ShellRecord[];
   shellRuntime: Shells;
+  // The Agent reports work in the background, which keeps the Session from being idle.
+  backgroundWorking: boolean;
   // The database writer refused this Turn's Feed rows, so the Turn is cancelled and ends with a storage error.
   storageFailedTurn: boolean;
 }

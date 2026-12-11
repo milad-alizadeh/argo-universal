@@ -24,6 +24,13 @@ type PageViewProps = PageOpening & {
  * Operation call is carried out.
  */
 export function PluginPageDetailView(props: PageViewProps): React.ReactNode {
+  const { pluginId, path, projectId, sessionId } = props;
+  const key = JSON.stringify([pluginId, path, projectId, sessionId]);
+
+  return <OpenedPage key={key} {...props} />;
+}
+
+function OpenedPage(props: PageViewProps): React.ReactNode {
   const { title, onOpenPage, onBack, ...opening } = props;
   const { root, onPageCall, loadingTree, error } = usePluginPage(opening);
 

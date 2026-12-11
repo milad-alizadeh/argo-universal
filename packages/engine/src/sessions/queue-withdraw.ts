@@ -52,7 +52,11 @@ export function withdrawRow(
   decided(items.length < context.promptQueue.items.length);
 
   return {
-    promptQueue: { ...context.promptQueue, items },
+    promptQueue: {
+      ...context.promptQueue,
+      items,
+      pauseReason: items.length ? context.promptQueue.pauseReason : null,
+    },
     queueHolds: context.queueHolds,
   };
 }

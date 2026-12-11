@@ -1,13 +1,17 @@
-import type { CreateElicitationResponse } from '@agentclientprotocol/sdk';
+import type { CreateElicitationResponse } from '@agentclientprotocol/sdk/unstable';
 import type {
   AcpResources,
   AcpSessionDestination,
   AcpSessionLease,
 } from '../../agents';
 import type { DeferredAgentLaunch, InstalledAgents } from '../../agents';
-import { requireInstalledAgent } from '../../agents';
+import { requireInstalledAgent, stopAsyncTask } from '../../agents';
+import { serverDeviceFacts } from '../../system';
+import type { BackgroundWork } from '../background-work';
 import type { SessionData } from '../session-data';
+import { devicesMarkdown } from '../session-starter';
 import type { Shells } from '../shells';
+import type { WorkflowRecorder } from '../workflows';
 import {
   isWithdrawn,
   createLifetimeDestination,
@@ -26,6 +30,13 @@ export type AcpSessionDependencies = {
 
 type SendLifetimeEvent = (event: AcpLifetimeEvent) => void;
 
+// What the Session runs beside its Turns, each told what the Agent reports.
+export type SessionWork = {
+  shells?: Shells;
+  workflows?: WorkflowRecorder;
+  background?: BackgroundWork;
+};
+
 export class AcpSessionLifetime {
   private readonly suggestions = new BackgroundSuggestions();
   private readonly bound = Promise.withResolvers<SendLifetimeEvent>();
@@ -39,7 +50,7 @@ export class AcpSessionLifetime {
   public constructor(
     private readonly dependencies: AcpSessionDependencies | undefined,
     createId: () => string,
-    private readonly shells?: Shells,
+    private readonly work: SessionWork = {},
   ) {
     this.requests = new AcpSessionRequests(createId);
   }
@@ -62,17 +73,35 @@ export class AcpSessionLifetime {
       if (this.attached) sendBack(event);
     });
 
-    return this.attachShells({
-      ...destination,
-      registrationFinished: this.registration.promise,
-    });
+    return this.attachBackgroundWork(
+      this.attachWorkflows(
+        this.attachShells({
+          ...destination,
+          registrationFinished: this.registration.promise,
+        }),
+      ),
+    );
+  }
+  private attachBackgroundWork(
+    destination: AcpSessionDestination,
+  ): AcpSessionDestination {
+    return this.work.background?.attach(destination) ?? destination;
+  }
+  private attachWorkflows(
+    destination: AcpSessionDestination,
+  ): AcpSessionDestination {
+    return this.work.workflows?.attach(destination) ?? destination;
   }
   private attachShells(
     destination: AcpSessionDestination,
   ): AcpSessionDestination {
-    return this.shells ? this.shells.attach(destination) : destination;
+    return this.work.shells?.attach(destination) ?? destination;
   }
   public followUpSuggestions = (): BackgroundSuggestions => this.suggestions;
+  // A Turn that starts ends the wait for one after background work.
+  public turnStarted(): void {
+    this.work.background?.turnStarted();
+  }
   public get signal(): AbortSignal {
     return this.controller.signal;
   }
@@ -91,9 +120,14 @@ export class AcpSessionLifetime {
     const launch = await this.launchAgent(session);
     this.lease = await this.openLease(session, launch, destination);
     // Shells run with the connection's launch; Agent messages wait for registration, which follows this open.
-    this.shells?.configure(session, this.lease.launch);
+    this.configureShells(session, this.lease);
 
     return this.lease;
+  }
+  private configureShells(session: SessionData, lease: AcpSessionLease): void {
+    this.work.shells?.configure(session, lease.launch, (taskId) =>
+      stopAsyncTask(lease, taskId),
+    );
   }
   // Open and Retry launch only an Installed Agent; one removed since shows Send's error.
   private launchAgent(session: SessionData): Promise<DeferredAgentLaunch> {
@@ -114,6 +148,7 @@ export class AcpSessionLifetime {
       launch,
       sessionId: session.sessionId,
       opening: selectSessionOpening(session),
+      devices: devicesMarkdown(serverDeviceFacts(), session.startedFrom),
       destination,
       signal: this.controller.signal,
     });
@@ -140,6 +175,7 @@ export class AcpSessionLifetime {
     this.finishRegistration();
     this.requests.cancelAll();
     this.suggestions.cancel();
+    this.work.background?.close();
     this.controller.abort();
     this.closing ??= this.closeOwned(status);
 
@@ -148,7 +184,7 @@ export class AcpSessionLifetime {
   // Shells end first: an Agent waiting on one may not answer session/close.
   private async closeOwned(status: 'lost' | 'stopped'): Promise<void> {
     try {
-      await this.shells?.close(status);
+      await this.work.shells?.close(status);
     } finally {
       await this.closeLease();
     }

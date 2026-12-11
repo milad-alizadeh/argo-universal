@@ -1,6 +1,7 @@
 import { WireNode } from '@repo/contracts/plugins/wire';
 import { Platform } from 'react-native';
 import { loadingTree } from '#features/plugins';
+import githubAccessTree from './github-access-tree.json' with { type: 'json' };
 import homeC2 from './home-c2-fixture.json';
 import homePower from './home-power-pending-fixture.json';
 import paceTrees from './plugin-detail-view-development-pace.json' with { type: 'json' };
@@ -111,3 +112,5 @@ export const homeNoMatchingScenes = homeEditorFixture(
 export const homeNoScenes = homeEditorFixture(WireNode.parse(homeC2.empty));
 
 export const homeOffLight = { root: WireNode.parse(homeC2.off) };
+
+export const githubAccess = { root: WireNode.parse(githubAccessTree) };

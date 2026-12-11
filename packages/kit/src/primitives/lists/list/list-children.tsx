@@ -76,11 +76,10 @@ function shownEntries(look: ListLook, blocks: ListBlock[]): ListChild[] {
 
 const noneFolded: ReadonlySet<string> = new Set();
 
-// The List owns which parents are folded: every parent starts open, and its chevron folds it.
+// The List owns which collapsible Sections are folded: every Section starts open, and its header folds it.
 function useFolding(): TreeFolding {
   const [folded, setFolded] = useState(noneFolded);
   const [kept] = useState(keptContents);
-  const { treeDrawn: drawn } = useListLook();
 
   const toggle = (key: string): void =>
     setFolded((current) => {
@@ -92,7 +91,7 @@ function useFolding(): TreeFolding {
     });
 
   // The React Compiler keeps `toggle` and this object while what they read is the same.
-  return { folded, toggle, drawn, kept };
+  return { folded, toggle, kept };
 }
 
 // How one List reads its children: under its own key, as its rows fold.

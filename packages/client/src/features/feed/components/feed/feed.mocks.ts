@@ -135,8 +135,6 @@ export const olderPromptRows: readonly SessionUpdate[] = [
   .slice(0, pageSize + olderPromptPageSize)
   .map((row, index) => ({ ...row, position: index + 1 }));
 
-export const splitGroupStepInTail = `Step ${splitGroupSize - 2}`;
-
 export const splitGroupLastStep = `Step ${splitGroupSize}`;
 
 // The split group as the newest page draws it, and its first command there.

@@ -1,4 +1,4 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import type { AcpSessionDestination } from '../../agents';
 import type {
   AcpRequestEvent,

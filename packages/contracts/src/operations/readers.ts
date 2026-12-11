@@ -1,4 +1,8 @@
 import {
+  SessionSlashCommandsInput,
+  SessionSlashCommandsOutput,
+} from '../sessions/agent-options';
+import {
   SessionBranchesInput,
   SessionBranchesOutput,
   SessionChangesInput,
@@ -8,13 +12,18 @@ import {
 } from '../sessions/changes';
 import { SessionFeedInput, SessionFeedOutput } from '../sessions/feed';
 import { SessionGetInput, SessionGetOutput } from '../sessions/get';
-import { SessionListInput, SessionListOutput } from '../sessions/list';
+import {
+  SessionListInput,
+  SessionListOutput,
+  SessionListView,
+} from '../sessions/list';
 import { SessionShellsInput, SessionShellsOutput } from '../sessions/shells';
 import {
   SessionSubagentsInput,
   SessionSubagentsOutput,
 } from '../sessions/subagent';
 import type { OperationDefinition } from './index';
+import { ServerTarget } from './paired-servers';
 
 export const readerOperations = {
   'session.diff': {
@@ -47,7 +56,7 @@ export const readerOperations = {
     icon: 'message',
     description:
       'Read recent Agent messages, with older pages by cursor; excludes thoughts, prompts and Tool calls.',
-    params: SessionFeedInput,
+    params: SessionFeedInput.extend({ server: ServerTarget }),
     result: SessionFeedOutput,
     tier: 'read',
     policy: 'allow',
@@ -58,8 +67,8 @@ export const readerOperations = {
     label: 'Read Session',
     icon: 'message',
     description:
-      'Read a Session snapshot, including its current Turn and pending input, without opening its Agent.',
-    params: SessionGetInput,
+      'Read a Session snapshot with its current Turn and pending input. This leaves its Agent closed if it was closed. Omit server to check locally, then on reachable paired Servers.',
+    params: SessionGetInput.extend({ server: ServerTarget }),
     result: SessionGetOutput,
     tier: 'read',
     policy: 'allow',
@@ -70,8 +79,11 @@ export const readerOperations = {
     label: 'List Sessions',
     icon: 'sessions',
     description:
-      'List Sessions in a Project, ordered by most recent activity, with filters and paging.',
-    params: SessionListInput,
+      'List non-archived Sessions across all Projects, newest activity first, compact by default. Pass projectId to filter, archived true or all for archived Sessions, view full for full details, or server for a paired Server.',
+    params: SessionListInput.extend({
+      view: SessionListView.optional(),
+      server: ServerTarget,
+    }),
     result: SessionListOutput,
     tier: 'read',
     policy: 'allow',
@@ -106,11 +118,23 @@ export const readerOperations = {
     label: 'List Session branches',
     icon: 'branch',
     description:
-      'List local comparison branches for a Session Checkout with their full Git refs.',
+      'List the live branches a Session Checkout can be compared against, with their full Git refs.',
     params: SessionBranchesInput,
     result: SessionBranchesOutput,
     tier: 'read',
     policy: 'allow',
     keywords: ['git', 'compare', 'diff'],
+  },
+  'session.listSlashCommands': {
+    id: 'session.listSlashCommands',
+    label: 'List Slash commands',
+    icon: 'sparkle',
+    description:
+      "List the Slash commands, the repository's skills among them, that a Session's Agent or an Agent in a Project offers. Send `/name args` as a Prompt to run one as the person would type it.",
+    params: SessionSlashCommandsInput,
+    result: SessionSlashCommandsOutput,
+    tier: 'read',
+    policy: 'allow',
+    keywords: ['skills', 'commands', 'workflow', 'delegate', 'prompt'],
   },
 } as const satisfies Record<string, OperationDefinition>;

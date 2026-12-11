@@ -1,8 +1,11 @@
 import type { Argo } from '@argo/plugin-kit';
 import { defineFilterPage } from './filter-page';
-import { githubSignIn, provideGitHub } from './github-account';
+import {
+  githubConnectionStatus,
+  githubSignIn,
+  provideGitHub,
+} from './github-account';
 import { defineReads } from './github-reads';
-import { createIssueChanges } from './issue-changes';
 import type { IssueDeps } from './issue-deps';
 import { registerIssueOperations } from './issue-operations';
 import { defineIssuePages } from './issue-pages';
@@ -22,7 +25,7 @@ const projectDetails = 'argo/project/details/v1';
 const createSource = (
   api: Argo,
   trackers: TrackerRegistry,
-): Omit<IssueDeps, 'changes' | 'signIn' | 'reads'> => ({
+): Omit<IssueDeps, 'signIn' | 'reads'> => ({
   listProjects: api.projects.list,
   getSession: api.sessions.get,
   storage: createTrackerStorage(api, trackers.has),
@@ -35,7 +38,6 @@ function createDeps(api: Argo): IssueDeps {
 
   return {
     ...base,
-    changes: createIssueChanges(),
     signIn: githubSignIn(api),
     reads: defineReads(api, base),
   };
@@ -45,7 +47,11 @@ export async function register(api: Argo): Promise<void> {
   const deps = createDeps(api);
 
   await provideGitHub(api, deps.signIn);
-  registerIssueOperations(api, { storage: registerSessionFills(api, deps) });
+  api.operations.register('githubConnectionStatus', () =>
+    githubConnectionStatus(api),
+  );
+  registerIssueOperations(api, deps);
+  registerSessionFills(api, deps);
   registerStatusOperation(api, deps);
   defineIssuePages(api, deps);
   defineFilterPage(api, deps);

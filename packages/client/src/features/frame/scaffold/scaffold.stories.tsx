@@ -1,10 +1,12 @@
 import { Inspector } from '@repo/kit/primitives/scaffolds/inspector';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
+import { useState } from 'react';
 import { action } from 'storybook/actions';
 import { sectionOrder } from '../../../lib/product/navigation/sections';
 import { InspectorFilesMock } from './inspector-files.mocks';
 import {
+  closedPanelsScaffold,
   collapsedSidebarScaffold,
   mediumScaffold,
   openInspectorScaffold,
@@ -54,7 +56,13 @@ type Story = StoryObj<typeof meta>;
 // The rail, the sidebar's list and the page; callbacks report rail and divider changes.
 export const Wide: Story = { args: wideScaffold };
 
-// Paper's "Rail B · collapsed": only the rail stays on the glass, on the window surface.
+// The sidebar and the Inspector closed, their controls in the title bar's leading and trailing capsules.
+export const PanelsClosed: Story = {
+  name: 'Panels closed',
+  args: closedPanelsScaffold,
+};
+
+// The sidebar closed with the rail, beside the page and its open Inspector.
 export const SidebarHidden: Story = {
   name: 'Sidebar hidden',
   args: collapsedSidebarScaffold,
@@ -82,4 +90,32 @@ export const MediumInspector: Story = {
       </Inspector>
     </>
   ),
+};
+
+// A page that owns no Session but holds its own Inspector, as a Plugin's page: Expand and the Inspector toggle, without the Workbench's.
+export const PageInspector: Story = {
+  name: 'Page Inspector',
+  args: openInspectorScaffold,
+  render: (args) => <PageInspectorMock {...args} />,
+};
+
+// The page's Inspector follows its own toggle and Expand, as a Plugin page's does.
+function PageInspectorMock(args: ScaffoldMockProps): React.JSX.Element {
+  const [inspectorState, setInspectorState] = useState(args.inspectorState);
+
+  return (
+    <ScaffoldMock
+      {...args}
+      band={null}
+      inspectorState={inspectorState}
+      onInspectorStateChange={setInspectorState}
+    />
+  );
+}
+
+// The same page with its Inspector closed: the toggle waits on the title bar's trailing capsule to open it again.
+export const PageInspectorClosed: Story = {
+  name: 'Page Inspector closed',
+  args: wideScaffold,
+  render: (args) => <ScaffoldMock {...args} band={null} />,
 };

@@ -12,11 +12,17 @@ export interface DiagramDrawing {
   height: number;
 }
 
-// Nothing reaches the drawing that fetches a font or a URL, or needs CSS a native SVG cannot read.
+/*
+ * Nothing reaches the drawing that fetches a font or a URL, or needs CSS a native SVG cannot read.
+ * Data attributes are the renderer's metadata: SvgXml camelCases `data-type` to `dataType`, which React rejects on web.
+ */
 function plainSvg(svg: string): string {
   return svg
     .replaceAll(/<style>[\s\S]*?<\/style>/g, '')
-    .replace(/(<svg\b[^>]*?)\sstyle="[^"]*"/, '$1');
+    .replace(/(<svg\b[^>]*?)\sstyle="[^"]*"/, '$1')
+    .replaceAll(/<[^<>]*>/g, (tag) =>
+      tag.replaceAll(/\sdata-[a-z0-9-]+="[^"]*"/gi, ''),
+    );
 }
 
 // Every diagram in a Feed shares one page on the web, so each keeps its own marker ids.

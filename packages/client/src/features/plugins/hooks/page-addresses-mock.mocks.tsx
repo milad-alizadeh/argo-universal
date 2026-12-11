@@ -10,6 +10,7 @@ import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Text } from 'react-native';
 import { TRPCProvider } from '#features/connection';
+import { ownServerId } from '#lib/product/server-scope';
 import type { PageAddresses } from '../utils/page-addresses';
 import {
   cacheOverMemory,
@@ -37,6 +38,31 @@ function clientDrawing(
   return createTRPCClient<AppRouter>({ links: [link] });
 }
 
+export function MockPageDraws({
+  draw,
+  children,
+}: {
+  draw: (request: DrawRequest) => Promise<DrawAnswer>;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  const [queryClient] = React.useState(() => new QueryClient());
+  const [client] = React.useState(() => clientDrawing(draw));
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TRPCProvider
+        trpcClient={client}
+        queryClient={queryClient}
+        keyPrefix={ownServerId}
+      >
+        {children}
+      </TRPCProvider>
+    </QueryClientProvider>
+  );
+}
+
+export const useMockPageAddresses = usePageAddresses;
+
 const idle = (): TRPCClient<AppRouter> =>
   clientDrawing(() => Promise.reject(new Error('Nothing is drawn')));
 
@@ -56,7 +82,11 @@ function Providers(props: {
 }): React.JSX.Element {
   return (
     <QueryClientProvider client={props.queryClient}>
-      <TRPCProvider trpcClient={props.client} queryClient={props.queryClient}>
+      <TRPCProvider
+        trpcClient={props.client}
+        queryClient={props.queryClient}
+        keyPrefix={ownServerId}
+      >
         <Caller found={props.found} />
         <Caller found={props.found} />
       </TRPCProvider>

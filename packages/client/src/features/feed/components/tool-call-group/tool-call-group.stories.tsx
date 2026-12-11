@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
+import { View } from 'react-native';
 import { recordedImageUrl } from '../../../../lib/product/feed-message.mocks';
 import { FeedImageUrlContext } from '../feed-image';
 import {
+  claudeOperations,
   parallelOperations,
   runningOperations,
   settledOperations,
@@ -17,8 +19,10 @@ import {
   runningGroup,
   settledGroup,
   failedCommandsGroup,
+  commandLinesGroup,
   imageReadsExpandedGroup,
   imageReadsGroup,
+  liveCallOnlyGroup,
 } from './tool-call-group-fixtures';
 import { renderRecordedActivity } from './tool-call-group-preview.mocks';
 
@@ -65,6 +69,9 @@ export const AllowedOnce: Story = { args: allowedOnceGroup };
 
 export const FailedCommands: Story = { args: failedCommandsGroup };
 
+// Commands an Agent titled by their command lines, each opening by changing into the Checkout.
+export const CommandLines: Story = { args: commandLinesGroup };
+
 export const AnsweredLiveHeader: Story = { args: allowedOnceHeaderGroup };
 
 // Reads that returned images: the header ends in an overlapping stack of their thumbnails.
@@ -84,3 +91,17 @@ export const SettledOperations: Story = {
 export const ParallelOperations: Story = {
   args: parallelOperations,
 };
+
+export const ClaudeOperations: Story = {
+  args: claudeOperations,
+  decorators: [
+    (Story): React.JSX.Element => (
+      <View className="w-full max-w-160">
+        <Story />
+      </View>
+    ),
+  ],
+};
+
+// The live call is the only row and has no detail yet, so the header draws no chevron.
+export const LiveCallOnly: Story = { args: liveCallOnlyGroup };

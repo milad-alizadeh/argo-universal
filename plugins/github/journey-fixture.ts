@@ -10,6 +10,7 @@ import {
   type TestSession,
 } from '@argo/plugin-kit/testing';
 import { onTestFinished } from 'vitest';
+import { cliPath } from './github-cli-fixture';
 import { githubFixture, pullOf, type GitHubFixture } from './github-fixture';
 import { archiveRecorder } from './journey-archive-fixture';
 import { promptRecorder, withdrawRecorder } from './journey-prompts-fixture';
@@ -42,7 +43,14 @@ export const secondSessionId = 'session-2';
 
 export const foreignSessionId = 'foreign-session';
 
+// A Session the Agent of `sessionId` started with session.new.
+export const startedSessionId = 'started-session';
+
 export const changesSlot = 'argo/session/changes/v1';
+
+export const rowSlot = 'argo/session/row/v1';
+
+export const comparisonSlot = 'argo/session/comparison/v1';
 
 export type Journey = {
   test: PluginTest;
@@ -91,6 +99,12 @@ const sessionsOf = (): Sessions => ({
     title: 'Work',
   },
   [secondSessionId]: { projectId: project.id, branch: null, title: 'Other' },
+  [startedSessionId]: {
+    projectId: project.id,
+    branch: null,
+    title: 'Started',
+    startedBySessionId: sessionId,
+  },
   [foreignSessionId]: {
     projectId: otherProject.id,
     branch: null,
@@ -105,6 +119,7 @@ type Sessions = Record<
   | typeof sessionId
   | typeof secondSessionId
   | typeof foreignSessionId
+  | typeof startedSessionId
   | typeof gitlabSessionId,
   SessionState
 >;
@@ -135,15 +150,19 @@ const baseOptions = (
   archiveSession: archiveRecorder(github),
 });
 
+type JourneyOptions = Pick<PluginTestOptions, 'path' | 'settings'>;
+
 async function startOver(
   github: GitHubFixture,
-  keep: Keep,
+  options: Keep & JourneyOptions,
   sessions: Sessions,
 ): Promise<PluginTest> {
   const test = await startPluginTest({
     ...baseOptions(github, sessions),
     directory: await pluginsFolder(),
-    ...keep,
+    // No `gh` of the machine is ever read: a journey's CLI is logged out unless it brings its own.
+    path: await cliPath('denied'),
+    ...options,
   });
 
   onTestFinished(() => closeOnce(test));
@@ -160,7 +179,9 @@ async function keepFolder(): Promise<Keep> {
 }
 
 // The Plugin over a fixture GitHub, nobody signed in.
-export async function signedOutJourney(): Promise<Journey> {
+export async function signedOutJourney(
+  options: JourneyOptions = {},
+): Promise<Journey> {
   const github = await githubFixture();
 
   for (const [key, pull] of defaultPulls) github.pulls.set(key, { ...pull });
@@ -169,7 +190,7 @@ export async function signedOutJourney(): Promise<Journey> {
   const sessions = sessionsOf();
 
   return {
-    test: await startOver(github, keep, sessions),
+    test: await startOver(github, { ...keep, ...options }, sessions),
     sessions,
     github,
     keep,
@@ -177,17 +198,24 @@ export async function signedOutJourney(): Promise<Journey> {
 }
 
 // The same, with the person already signed in.
-export async function journey(): Promise<Journey> {
-  const run = await signedOutJourney();
+export async function journey(options: JourneyOptions = {}): Promise<Journey> {
+  const run = await signedOutJourney(options);
 
   await signIn(run.test);
 
   return run;
 }
 
-// A Server restart: the Plugin starts again over the same storage, Accounts and GitHub, with nothing kept in memory.
-export async function restart(run: Journey): Promise<void> {
+/*
+ * A Server restart: the Plugin starts again over the same storage, Accounts and GitHub, with nothing kept in memory.
+ * `whileDown` changes GitHub before the Plugin is back, so the reads it starts with already meet the change.
+ */
+export async function restart(
+  run: Journey,
+  whileDown: () => void = (): void => {},
+): Promise<void> {
   await closeOnce(run.test);
+  whileDown();
   run.test = await startOver(run.github, run.keep, run.sessions);
   // The Server starts every Plugin at launch; this host starts one when it is first used, so wake the provider.
   await run.test.operations.run({ name: 'cancelSignIn', pluginId: provider });

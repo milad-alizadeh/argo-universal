@@ -1,7 +1,9 @@
 import type { ComposerConversation } from '#features/composer';
 import { sessionHref } from '#lib/product/navigation/navigation';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
+import { useServerScope } from '#lib/product/server-scope';
 import { useConversationConnection } from '../stores/conversation-connection-context';
+import { playConversationHaptic } from '../stores/conversation-haptics';
 import type { ConversationConnection } from '../types/conversation-connection';
 import {
   type NewSessionConversationInput,
@@ -19,10 +21,11 @@ function useActions(
 ): NewSessionConversationInput['actions'] {
   const start = useStartCall(connection);
   const navigate = useNavigateFromShown();
+  const { id: serverId } = useServerScope();
 
   return {
-    start: () => openForCall(start),
-    open: (target) => navigate(sessionHref(target)),
+    start: () => openForCall((sessionId) => void start(sessionId)),
+    open: (target) => navigate(sessionHref(target, serverId)),
   };
 }
 
@@ -37,6 +40,7 @@ function useInput(
   return {
     status,
     titleOf: (id) => (id === callSession ? title : undefined),
+    haptic: playConversationHaptic,
     actions: useActions(connection, openForCall),
   };
 }

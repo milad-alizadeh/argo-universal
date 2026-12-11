@@ -3,8 +3,10 @@ import {
   type AnyMessage,
   type AnyRequest,
   type AgentConnection,
+  type ClientConnection,
+  PROTOCOL_VERSION,
   type Stream,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { createScriptedAgent } from '@repo/mocks/agent/scripted-agent';
 import type {
   ScriptedScenario,
@@ -145,4 +147,15 @@ const readRequest = async (observation: Observation): Promise<AnyRequest> => {
     throw new Error('Expected an ACP request');
 
   return message;
+};
+
+// The SDK's Agent side refuses every method before `initialize`, so a hand-wired client sends it first.
+export const initializeWire = async (
+  client: ClientConnection,
+  wire: ScriptedAgentWire,
+): Promise<void> => {
+  await client.agent.request('initialize', {
+    protocolVersion: PROTOCOL_VERSION,
+  });
+  await wire.readRequest();
 };

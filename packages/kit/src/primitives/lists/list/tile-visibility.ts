@@ -1,7 +1,15 @@
 import type { OnViewableItemsChanged } from '@legendapp/list/react-native';
 import { createContext, useCallback, useState } from 'react';
 
-export const TileVisibility = createContext<ReadonlySet<number>>(new Set());
+interface TileViewport {
+  indices: ReadonlySet<number>;
+  listId: string;
+}
+
+export const TileVisibility = createContext<TileViewport>({
+  indices: new Set(),
+  listId: '',
+});
 
 interface Visibility<Item> {
   indices: ReadonlySet<number>;

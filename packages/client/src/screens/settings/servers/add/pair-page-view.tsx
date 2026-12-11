@@ -19,6 +19,8 @@ export interface PairPageViewProps {
   serverName: string;
   // Whether the code was scanned or typed, for the pages whose words name the camera.
   way?: PairWay;
+  message?: string;
+  onBack?: () => void;
   // The page's one action: Cancel while it waits, then scan again or try again. The way back is the header's.
   onAction: () => void;
 }
@@ -37,10 +39,12 @@ export function PairPageView(props: PairPageViewProps): React.JSX.Element {
 // The wait is a card over the scanner as the scan page draws it, with its frame dark where the camera was.
 function WaitingScreen(props: PairPageViewProps): React.JSX.Element {
   return (
-    <Screen title="Add a Server">
-      <PinnedFooter footer={null}>
-        <CodeScanner {...scannerProps(looking)} />
-      </PinnedFooter>
+    <Screen title="Add a Server" onBack={props.onBack}>
+      {props.way !== 'type' && (
+        <PinnedFooter footer={null}>
+          <CodeScanner {...scannerProps(looking)} />
+        </PinnedFooter>
+      )}
       <WaitingAlert {...props} />
     </Screen>
   );
@@ -52,11 +56,11 @@ function EndedScreen(
   const copy = pairCopy(props.kind, props.serverName, props.way);
 
   return (
-    <Screen title="Add a Server">
+    <Screen title="Add a Server" onBack={props.onBack}>
       <EmptyState
         icon={copy.icon}
         title={copy.title}
-        description={copy.description}
+        description={props.message ?? copy.description}
         action={actionOf(props, copy.action)}
       />
     </Screen>

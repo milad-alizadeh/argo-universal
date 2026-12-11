@@ -5,21 +5,25 @@ import type {
   SessionBranchesOutput,
 } from '@repo/contracts';
 import { listComparisonBranches } from '@repo/git';
+import { sessionChangesSelection } from './changes-selection';
 import type { SessionSources } from './session-sources';
 import { createSubagentsReader } from './subagents';
 
 type ReaderSources = Pick<
   SessionSources,
-  'readSession' | 'database' | 'findFeed' | 'findWriter'
+  'readSession' | 'database' | 'findFeed' | 'findWriter' | 'baseBranch'
 >;
 
 export async function listSessionBranches(
   sources: ReaderSources,
   { sessionId }: SessionBranchesInput,
 ): Promise<SessionBranchesOutput> {
-  const session = sources.readSession(sessionId);
+  const selection = await sessionChangesSelection(sources, {
+    ...sources.readSession(sessionId),
+    sessionId,
+  });
 
-  return { branches: await listComparisonBranches(session.checkout.path) };
+  return { branches: await listComparisonBranches(selection) };
 }
 
 export function createSessionAgentReader(

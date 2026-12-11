@@ -1,7 +1,7 @@
 import type {
   ContentBlock as AcpContentBlock,
   PromptCapabilities,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { type ContentBlock, isUploadedFile } from '@repo/contracts';
 import { type AttachmentStorage, readBlobBytes } from '../../../blob';
 import { promptMetadata } from './prompt-metadata';

@@ -48,6 +48,8 @@ it('times the expected Operation from the Turn start and counts what came before
     agentCallsBefore: 3,
     searchesBefore: 1,
     toolLoadsBefore: 1,
+    runsBefore: 1,
+    failedRunsBefore: 0,
     turnMs: 8000,
     model: 'opus',
     totalTokens: 1200,
@@ -82,4 +84,28 @@ it('misses an Operation the Turn ended without running, and says why a Turn neve
       newSession,
     ),
   ).toMatchObject({ outcome: 'waiting' });
+});
+
+it('counts the operation_run attempts before the expected Operation, and the ones that failed', () => {
+  const calls = [
+    { ...agent(2000, 'mcp__argo-1__operation_run'), status: 'failed' },
+    agent(2500, 'mcp__argo-1__operation_list'),
+    argo(2600, 'operations.list'),
+    agent(3000, 'mcp__argo-1__operation_run'),
+    argo(3100, newSession),
+  ];
+
+  expect(measureRun(turn, calls, newSession)).toMatchObject({
+    runsBefore: 2,
+    failedRunsBefore: 1,
+    searchesBefore: 1,
+  });
+});
+
+it('accepts any of the Operations that answer a task equally well', () => {
+  const calls = [agent(2000, run), argo(2100, 'session.setTodos')];
+
+  expect(
+    measureRun(turn, calls, ['session.setTodoStep', 'session.setTodos']),
+  ).toMatchObject({ outcome: 'found', msToOperation: 1100 });
 });

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CloseSessionRequest } from '@agentclientprotocol/sdk';
+import type { CloseSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import { shell } from '@repo/db/schema';
 import {
   shellScenarios,

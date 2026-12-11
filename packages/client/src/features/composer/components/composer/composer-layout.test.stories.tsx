@@ -91,10 +91,7 @@ export const TraysClearCardCorners: Story = {
   play: async ({ canvas }) => {
     await settleLayout(layoutWidths.wide);
     const card = composerCard(canvas.getByRole('textbox', { name: 'Message' }));
-    const statusTray = card.nextElementSibling;
-
-    if (!statusTray)
-      throw new Error('The wide Composer needs its status tray.');
+    const statusTray = canvas.getByTestId('composer-status-tray');
     await expectTrayClearsCorners(card, statusTray);
     await expectTrayClearsCorners(card, canvas.getByTestId(trayId));
   },

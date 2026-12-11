@@ -3,6 +3,7 @@ import {
   withoutVoiceInstruction,
   withVoiceInstruction,
   type ContentBlock,
+  type ImageContent,
   type QueuedPrompt,
 } from '@repo/contracts';
 
@@ -29,8 +30,26 @@ export function editedPrompt(
   ];
 }
 
+const isImage = (block: ContentBlock): block is ImageContent =>
+  block.type === 'image';
+
+// What names a queued image: its filename, else that it is one.
+export const imageName = (image: ImageContent): string => image.name ?? 'Image';
+
+// The images a row previews as thumbnails, each Blob once.
+export const queuedImages = (prompt: ContentBlock[]): ImageContent[] => [
+  ...new Map(
+    prompt.flatMap((block) =>
+      isImage(block) ? [[block.blob.blobId, block] as const] : [],
+    ),
+  ).values(),
+];
+
+// The attachments a row has no thumbnail for, such as files.
 export function attachmentSummary(prompt: ContentBlock[]): string {
-  const count = prompt.filter((block) => block.type !== 'text').length;
+  const count = prompt.filter(
+    (block) => block.type !== 'text' && !isImage(block),
+  ).length;
 
   if (count === 0) return '';
 
@@ -45,7 +64,7 @@ const snippetLimit = 200;
 // A delegated result's Prompt opens with the same lines for the Agent, so its row names the source Session and what it said.
 export function queueLabel({ prompt, sender }: QueuedPrompt): QueueLabel {
   if (sender?.type !== 'session' || !sender.delegatedResult)
-    return { text: promptText(prompt) };
+    return { text: promptText(prompt) || imageTitle(prompt) };
 
   const { title, excerpt } = sender.resultPreview ?? {
     title: sender.title,
@@ -63,6 +82,37 @@ export function queueLabel({ prompt, sender }: QueuedPrompt): QueueLabel {
   return snippet
     ? { text: snippet + suffix, from: title }
     : { text: title + suffix };
+}
+
+// A row with no words names its image.
+function imageTitle(prompt: ContentBlock[]): string {
+  const [image] = queuedImages(prompt);
+
+  return image ? imageName(image) : '';
+}
+
+const clockTime = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+const dayOf = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+});
+
+// When a row was queued: its time today, else its day. Rows queued before the Server kept the time show none.
+export function queuedTime(
+  queuedAt: number | undefined,
+  now: number | undefined,
+): string | undefined {
+  if (queuedAt === undefined || now === undefined) return undefined;
+
+  const queued = new Date(queuedAt);
+  const today = queued.toDateString() === new Date(now).toDateString();
+
+  return today ? clockTime.format(queued) : dayOf.format(queued);
 }
 
 // Results queued before preview metadata stored each outcome as one line of JSON.

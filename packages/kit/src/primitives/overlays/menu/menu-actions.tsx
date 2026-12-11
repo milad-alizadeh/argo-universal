@@ -200,7 +200,9 @@ function MenuActionDrawing({
           {...actionRow(action)}
           {...(selectDrawing && { dataSet: { kitDrawingSelection: true } })}
         >
-          <ChoiceCheck selected={action.selected} />
+          {!action.iconInCheckPlace && (
+            <ChoiceCheck selected={action.selected} />
+          )}
           <MenuActionLabel {...action} />
         </View>
       </RadixMenu.Item>

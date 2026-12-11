@@ -1,7 +1,7 @@
-import type { SessionNotification } from '@agentclientprotocol/sdk';
+import type { SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import { acpUpdates } from '@repo/mocks/agent/update-scenarios';
 import { expect, it } from 'vitest';
-import { createScriptedAgentWire } from '#mocks/scripted-agent';
+import { createScriptedAgentWire, initializeWire } from '#mocks/scripted-agent';
 import { createAgentClient } from './client';
 
 const sessionId = 'session-one';
@@ -34,6 +34,8 @@ it.each(acpUpdates)(
       requestPermission: () => ({ outcome: { outcome: 'cancelled' } }),
       createElicitation: () => ({ action: 'cancel' }),
     });
+
+    await initializeWire(connection, peer);
 
     const completion = connection.agent
       .request(promptMethod, {
@@ -81,6 +83,8 @@ it.each(acpUpdates)(
       requestPermission: () => ({ outcome: { outcome: 'cancelled' } }),
       createElicitation: () => ({ action: 'cancel' }),
     });
+
+    await initializeWire(connection, peer);
 
     const completion = connection.agent
       .request(promptMethod, {
@@ -142,6 +146,8 @@ it('accepts notifications before the new Session response identifies its Session
     requestPermission: () => ({ outcome: { outcome: 'cancelled' } }),
     createElicitation: () => ({ action: 'cancel' }),
   });
+
+  await initializeWire(connection, peer);
 
   const opening = connection.agent
     .request('session/new', { cwd: '/checkout/one', mcpServers: [] })

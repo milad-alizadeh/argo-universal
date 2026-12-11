@@ -8,6 +8,10 @@ import type * as React from 'react';
 import { View } from 'react-native';
 import { comparisonKey } from '../../state/changes-state';
 import { noChangesDescription } from '../../view/changes-comparison';
+import {
+  ChangesImagesContext,
+  noChangesImages,
+} from '../../view/changes-images';
 import type {
   ChangedFile,
   ChangesViewProps,
@@ -63,7 +67,11 @@ function Loaded(props: LoadedProps): React.ReactNode {
   if (!props.files.length) return props.header ?? <NoChanges {...props} />;
 
   // Each comparison gets its own list, so its files start open again.
-  return <FileList key={comparisonKey(props.comparison)} {...props} />;
+  return (
+    <ChangesImagesContext value={props.images ?? noChangesImages}>
+      <FileList key={comparisonKey(props.comparison)} {...props} />
+    </ChangesImagesContext>
+  );
 }
 
 const loadErrorToast = (message: string | undefined): ErrorToast | undefined =>

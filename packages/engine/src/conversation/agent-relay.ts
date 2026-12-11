@@ -1,7 +1,9 @@
 import { withVoiceInstruction } from '../feed';
 import { AgentWords } from './agent-words';
 import type { RelayCall, VoiceSay } from './conversation-types';
-import type { PersonWords } from './person-turns';
+import { HeldSpeech } from './held-speech';
+import { PersonTurns, type PersonWords } from './person-turns';
+import type { ConversationProviderEvent } from './provider';
 import { relayWords } from './relay-words';
 import { SentPrompts, type SentPrompt } from './sent-prompts';
 import type {
@@ -10,7 +12,10 @@ import type {
   ConversationSessions,
 } from './session-link';
 import { SpokenConsent } from './spoken-consent';
-import { isTold, speechOf } from './started-speech';
+import { isStopRequest, stopWork } from './spoken-stop';
+import { StartedAskRelay } from './started-ask-relay';
+import { StartedAsks } from './started-asks';
+import { isTold, isUrgentNews, speechOf } from './started-speech';
 import {
   isPermissionHappening,
   WaitingPermission,
@@ -20,6 +25,9 @@ import {
 type Speak = (say: VoiceSay) => void;
 
 type HandOver = 'delegated' | 'completed' | 'recovered';
+
+// GPT-Live often hands over work before the final transcript arrives (ADR-0064).
+const finalTranscriptWaitMs = 750;
 
 const shortAnswer = /^(?:yes|yeah|yep|yup|ok|okay)[.!]*$/iu;
 
@@ -62,8 +70,14 @@ export interface RelayReports {
 export class AgentRelay {
   private readonly prompts = new SentPrompts();
   private readonly permission = new WaitingPermission();
+  private readonly asks = new StartedAsks();
   private readonly words: AgentWords;
+  private readonly held: HeldSpeech;
   private readonly spoken: SpokenConsent;
+  private readonly started: StartedAskRelay;
+  private readonly turns = new PersonTurns();
+  private closed = false;
+  private workOrder: Promise<unknown> = Promise.resolve();
   private readonly handOvers = new Map<string, HandOver>();
 
   public constructor(
@@ -71,12 +85,30 @@ export class AgentRelay {
     private readonly call: RelayCall,
     private readonly reports: RelayReports,
   ) {
-    this.words = new AgentWords(reports.speak);
+    this.held = new HeldSpeech(reports.speak);
+    this.words = new AgentWords((say, handedOver) =>
+      this.held.say(say, handedOver),
+    );
     this.spoken = new SpokenConsent({
       sessions,
       sessionId: call.sessionId,
       permission: this.permission,
+      started: this.asks,
+      turns: this.turns,
     });
+    this.started = new StartedAskRelay({
+      asks: this.asks,
+      tell: (text): void => this.words.tell(text, 'speak', 'urgent'),
+      opened: (): void => this.openedAsk(),
+      holding: (): boolean => this.permission.holding,
+    });
+  }
+
+  // A Started Session request became the spoken target: the previous five seconds of naming end.
+  private openedAsk(): void {
+    this.permission.releaseSettled();
+    this.words.takeQuestion();
+    this.spoken.announced();
   }
 
   /*
@@ -88,37 +120,74 @@ export class AgentRelay {
     text: string,
     turnId?: string,
   ): Promise<void> {
-    if (turnId === undefined) this.words.takeQuestion();
-    else {
-      const prior = this.handOvers.get(turnId);
+    if (this.alreadyRecovered(turnId)) {
+      this.reports.speak({
+        kind: 'reply',
+        requestId,
+        text: 'Argo already handled this reply.',
+        delivery: 'background',
+      });
 
-      if (prior === 'recovered') {
-        this.reports.speak({
-          kind: 'reply',
-          requestId,
-          text: 'Argo already handled this reply.',
-          delivery: 'background',
-        });
-
-        return;
-      }
-
-      if (prior === undefined) this.words.takeQuestion();
-      this.handOvers.set(turnId, 'delegated');
+      return;
     }
 
     const control = this.spoken.answer(text, turnId);
 
-    this.reply(
-      requestId,
-      control
-        ? await control
-        : this.permission.answering(await this.work(text)),
-    );
+    if (control) return this.reply(requestId, await control);
+
+    const fullText = await this.orderedWorkText(text, turnId);
+
+    if (this.closed) return;
+
+    const outcome = isStopRequest(fullText)
+      ? await stopWork(this.sessions, this.call.sessionId)
+      : this.permission.answering(
+          this.asks.covering(await this.work(fullText), fullText),
+          fullText,
+        );
+
+    this.reply(requestId, outcome);
+  }
+
+  private alreadyRecovered(turnId: string | undefined): boolean {
+    const prior = turnId === undefined ? undefined : this.handOvers.get(turnId);
+
+    if (prior === 'recovered') return true;
+
+    if (prior === undefined) this.words.takeQuestion();
+
+    if (turnId !== undefined) this.handOvers.set(turnId, 'delegated');
+
+    return false;
+  }
+
+  // Match the full utterance before dispatching, in the order the provider handed requests over.
+  private orderedWorkText(
+    text: string,
+    turnId: string | undefined,
+  ): Promise<string> {
+    const heard =
+      turnId === undefined
+        ? null
+        : this.turns.workText(turnId, finalTranscriptWaitMs);
+
+    const ordered = this.workOrder.then(async () => (await heard) ?? text);
+
+    this.workOrder = ordered;
+
+    return ordered;
+  }
+
+  public hearSpeech(event: ConversationProviderEvent): void {
+    this.held.heard(event);
+  }
+
+  public say(say: VoiceSay): void {
+    this.held.say(say);
   }
 
   public personSaid(words: PersonWords): void {
-    this.spoken.heard(words);
+    this.turns.heard(words);
   }
 
   // GPT-Live sometimes transcribes a reply, then only acknowledges it locally.
@@ -129,6 +198,8 @@ export class AgentRelay {
     id: string;
     text: string;
   }): Promise<void> {
+    this.turns.completedTurn(id, text);
+
     if (this.handOvers.has(id)) return;
 
     this.handOvers.set(id, 'completed');
@@ -137,8 +208,14 @@ export class AgentRelay {
 
     const asked = this.words.takeQuestion();
 
-    // Permission answers still need a provider hand-over and the spoken consent checks.
-    if (!asked || this.permission.announced || !shortAnswer.test(text)) return;
+    // Spoken answers still need a provider hand-over and the spoken consent checks.
+    if (
+      !asked ||
+      this.permission.announced ||
+      this.asks.announced ||
+      !shortAnswer.test(text)
+    )
+      return;
 
     this.handOvers.set(id, 'recovered');
 
@@ -147,12 +224,14 @@ export class AgentRelay {
     const sent =
       outcome === relayWords.started || outcome === relayWords.steered;
 
-    this.words.tell(outcome, sent ? 'background' : 'speak');
+    this.words.tell(outcome, sent ? 'background' : 'speak', 'urgent');
   }
 
   // The call ended: nothing the person said applies any more.
   public close(): void {
+    this.closed = true;
     this.spoken.close();
+    this.held.close();
   }
 
   // Sends the Agent a Prompt and answers with what the voice is told of where it landed.
@@ -180,12 +259,20 @@ export class AgentRelay {
   public happened(happening: SessionHappening): void {
     if (happening.type === 'turn.ended') {
       this.permission.turnEnded();
+      this.started.promote();
 
       return this.words.turnEnded(happening);
     }
 
     if (isPermissionHappening(happening))
       return this.permissionHeard(happening);
+
+    if (happening.type === 'started.waiting')
+      return this.started.arrive(happening);
+
+    if (happening.type === 'started.settled')
+      return this.started.settled(happening);
+
     this.wordsHeard(happening);
   }
 
@@ -193,20 +280,30 @@ export class AgentRelay {
   private wordsHeard(
     happening: Exclude<
       SessionHappening,
-      { type: 'turn.ended' } | PermissionHappening
+      | { type: 'turn.ended' }
+      | PermissionHappening
+      | { type: 'started.waiting' | 'started.settled' }
     >,
   ): void {
+    if (happening.type === 'elicitation.settled') return;
+
     if (happening.type === 'elicitation.waiting') this.words.takeQuestion();
 
-    if (isTold(happening)) this.words.tell(speechOf(happening), 'speak');
+    if (isTold(happening))
+      this.words.tell(
+        speechOf(happening),
+        'speak',
+        isUrgentNews(happening) ? 'urgent' : 'tell',
+      );
     else this.words.said(happening);
   }
 
   private permissionHeard(happening: PermissionHappening): void {
     const announcement = this.permission.heard(happening);
 
-    if (announcement === null) return;
+    if (announcement === null) return this.started.promote();
 
+    this.started.suspend();
     this.words.takeQuestion();
     this.spoken.announced();
     this.words.tell(announcement, 'speak', 'permission');

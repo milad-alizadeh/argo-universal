@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { productName } from '@repo/contracts/product-identity';
 import { TRPCError } from '@trpc/server';
 import type { AccessGrant, ArgoToolsState } from '../agents';
+import type { RpcIdentity } from '../rpc';
 
 export type SessionCaller = {
   kind: 'session';
@@ -12,7 +13,12 @@ export type SessionCaller = {
 export type UserCaller = { kind: 'user' };
 
 // The App calls Operations from its own procedures, with neither a token nor a Tool call.
-export type AppCaller = { kind: 'app'; connectionSignal?: AbortSignal };
+export type AppCaller = {
+  kind: 'app';
+  connectionSignal?: AbortSignal;
+  // The Device the App's Connection proved, which a Session it starts is told it started from.
+  identity?: RpcIdentity;
+};
 
 // Every kind of caller an Operation has.
 type OperationCaller = AppCaller | UserCaller | SessionCaller;

@@ -16,6 +16,12 @@ import type { PluginNetwork } from './plugin-fetch';
 // The Plugin a Prompt is sent as; the Feed names it by `title`.
 export type PluginPromptSender = { pluginId: string; title: string };
 
+// Archives a Session for a Plugin; a refusal the person can fix names the Plugin in the Feed.
+export type ArchiveSession = (
+  sessionId: string,
+  plugin: PluginPromptSender,
+) => Promise<void>;
+
 export type PromptSession = (
   sessionId: string,
   text: string,
@@ -46,7 +52,7 @@ export type PluginServiceOptions = {
   // Answers `argo.sessions.get`; without it every Session reads as unknown.
   sessionInfo?: (sessionId: string) => Promise<PluginSessionInfo | null>;
   // Archives a Session as the App's archive does, and throws when the Session may not be archived; without it no Session archives.
-  archiveSession?: (sessionId: string) => Promise<void>;
+  archiveSession?: ArchiveSession;
   // Sends a Plugin's Prompt to a Session as the Plugin; without it no Plugin prompts.
   promptSession?: PromptSession;
   // Withdraws a Plugin's own Queued Prompt; without it no Plugin withdraws.

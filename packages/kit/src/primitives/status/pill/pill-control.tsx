@@ -26,6 +26,8 @@ const ownKeys = [
   'disabled',
   'leading',
   'trailing',
+  'inset',
+  'bare',
 ] as const;
 
 function nativeHandlers(props: PillProps): ComponentProps<typeof Pressable> {
@@ -74,7 +76,7 @@ function ControlSurface(props: PillProps & { pressed: boolean }): ReactElement {
     </View>
   );
 
-  return props.appearance === 'glass' ? (
+  return props.appearance === 'glass' && !props.inset ? (
     <GlassControlSurface fill={props.fill}>{content}</GlassControlSurface>
   ) : (
     content
@@ -108,7 +110,9 @@ const appearanceClass = {
 function surfaceContentClass(props: PillProps & { pressed: boolean }): string {
   return cn(
     pillContentClass(props),
-    appearanceClass[props.appearance ?? pillDefaults.appearance],
+    !props.inset &&
+      !props.bare &&
+      appearanceClass[props.appearance ?? pillDefaults.appearance],
     tintTransitionClassName,
     interactionClass(props),
   );

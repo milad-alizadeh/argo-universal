@@ -4,4 +4,4 @@ export { ComposerAgentModelControl } from './agent-model-control';
 
 export { ComposerModeControl } from './mode-control';
 
-export { CheckoutContents, ComposerCheckoutControl } from './checkout-control';
+export { ComposerCheckoutControl } from './checkout-control';

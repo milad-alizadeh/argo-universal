@@ -1,19 +1,13 @@
-import { type Dispatch, type SetStateAction, useState } from 'react';
-import { SessionMemory, useSessionMemory } from './session-memory';
+import { type Dispatch, type SetStateAction, useMemo } from 'react';
+import {
+  noSessionPanels as noPanels,
+  type SessionPanelsState,
+  useFrameSessionMemory,
+} from '#lib/product/frame-session-memory';
 
-// The open tabs, each a section's key, in the order they opened, and the one shown; no tabs means the Inspector is closed.
-export interface SessionPanelsState {
-  tabs: readonly string[];
-  shown?: string;
-  // How often a card asked each tab to start over at its first page, as a Change row asks Changes for its detail after Files was picked.
-  requests?: Readonly<Record<string, number>>;
-  // The tabs a closed Inspector held, which it opens with again; only closing each tab by hand forgets them.
-  hidden?: HiddenPanels;
-}
+export { noPanels, type SessionPanelsState };
 
 type HiddenPanels = Pick<SessionPanelsState, 'tabs' | 'shown'>;
-
-export const noPanels: SessionPanelsState = { tabs: [] };
 
 // Closing the Inspector keeps its tabs to open with again.
 export function hidePanels(state: SessionPanelsState): SessionPanelsState {
@@ -56,12 +50,31 @@ export function selectPanel(
   return { ...state, tabs: [...state.tabs, panel], shown: panel };
 }
 
-// Closing the shown tab shows the last one left; closing a tab that is not open changes nothing.
+// Closing the shown tab shows the last one left; a closed Inspector forgets the tab; any other tab changes nothing.
 export function closePanel(
   state: SessionPanelsState,
   panel: string,
 ): SessionPanelsState {
-  return state.tabs.includes(panel) ? closeOpenPanel(state, panel) : state;
+  if (state.tabs.includes(panel)) return closeOpenPanel(state, panel);
+
+  return state.hidden?.tabs.includes(panel)
+    ? closeHiddenPanel(state, state.hidden, panel)
+    : state;
+}
+
+function closeHiddenPanel(
+  state: SessionPanelsState,
+  hidden: HiddenPanels,
+  panel: string,
+): SessionPanelsState {
+  const { hidden: _, ...rest } = state;
+  const tabs = hidden.tabs.filter((tab) => tab !== panel);
+
+  if (tabs.length === 0) return rest;
+
+  const shown = hidden.shown === panel ? tabs.at(-1) : hidden.shown;
+
+  return { ...rest, hidden: { tabs, shown } };
 }
 
 function closeOpenPanel(
@@ -151,37 +164,56 @@ const changeWith =
   (panel: string): void =>
     setState((current) => change(current, panel));
 
-const panelMemory = new SessionMemory(noPanels);
+export type SessionPanelState = [
+  SessionPanelsState,
+  Dispatch<SetStateAction<SessionPanelsState>>,
+];
 
-// A Session's tabs, remembered while the person opens another; without a Session, the page's own.
-function usePanelState(
-  sessionId: string | undefined,
-): [SessionPanelsState, Dispatch<SetStateAction<SessionPanelsState>>] {
-  const own = useState(noPanels);
-  const remembered = useSessionMemory(panelMemory, sessionId ?? '');
+export const useSessionPanelState = (sessionId?: string): SessionPanelState =>
+  useFrameSessionMemory('tabs', sessionId);
 
-  return sessionId === undefined ? own : remembered;
+/*
+ * The tabs the Session offers as one array until they differ. The page builds the offer again with each render, and a
+ * new array each time would make new panels, and redraw whatever holds them, with each chunk of a streaming reply.
+ */
+function useOfferedTabs(offered: readonly string[]): readonly string[] {
+  // A tab key holds no NUL, so the offer joined by it names the offer.
+  const key = offered.join('\0');
+
+  return useMemo((): string[] => (key ? key.split('\0') : []), [key]);
 }
 
-// Closes one Session's tab from outside its page, as when a Plugin card that had something has nothing.
-export const closeSessionPanel = (sessionId: string, panel: string): void =>
-  panelMemory.write(sessionId, (state) => closePanel(state, panel));
+/*
+ * The panels for the remembered tabs, limited to the offered ones: the same object until a tab or the offer changes,
+ * so what draws them is not drawn again with each render of the page.
+ */
+export function useOfferedPanels(
+  state: SessionPanelState,
+  offered: readonly string[],
+): SessionPanels {
+  const [remembered, setState] = state;
+  const tabs = useOfferedTabs(offered);
+
+  return useMemo(
+    () => sessionPanelActions([remembered, setState], tabs),
+    [remembered, setState, tabs],
+  );
+}
 
 // The Inspector's tabs for one open Session, limited to the sections it offers.
 export function useSessionPanels(
   offered: readonly string[],
   sessionId?: string,
 ): SessionPanels {
-  const [state, setState] = usePanelState(sessionId);
-
-  // Only drawn limited to what is offered: a tab whose section is not yet offered, as on a page that has just opened, stays remembered.
-  return panelActions(offeredPanels(state, offered), setState);
+  return useOfferedPanels(useSessionPanelState(sessionId), offered);
 }
 
-function panelActions(
-  state: SessionPanelsState,
-  setState: Dispatch<SetStateAction<SessionPanelsState>>,
+function sessionPanelActions(
+  [remembered, setState]: SessionPanelState,
+  offered: readonly string[],
 ): SessionPanels {
+  // A tab that is not yet offered on a page that has just opened stays remembered.
+  const state = offeredPanels(remembered, offered);
   const on = changeWith(setState);
 
   return {

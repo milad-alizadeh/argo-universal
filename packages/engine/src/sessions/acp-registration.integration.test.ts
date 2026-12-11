@@ -1,4 +1,4 @@
-import type { CloseSessionRequest } from '@agentclientprotocol/sdk';
+import type { CloseSessionRequest } from '@agentclientprotocol/sdk/unstable';
 import { scenarios } from '@repo/mocks/agent/scenarios';
 import { expect, it, vi } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';
@@ -45,7 +45,7 @@ it('configuration sent immediately after session/new reaches the opened Session'
   const snapshot = await waitForAcpSnapshot(
     host,
     created.sessionId,
-    () => true,
+    ({ configOptions }) => configOptions.length > 0,
   );
 
   expect(snapshot.configOptions).toContainEqual(

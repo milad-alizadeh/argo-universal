@@ -4,6 +4,7 @@ import {
   type ToolCallUpdate,
 } from '@repo/contracts';
 import { toolCallFacts } from './feed-row-facts';
+import { mcpToolTitle } from './mcp-tool-call';
 
 function readPath(row: ToolCallUpdate): string | undefined {
   if (row.kind !== 'read') return undefined;
@@ -16,8 +17,14 @@ function commandLabel(row: ToolCallUpdate): string | undefined {
 
   if (facts.explores) return undefined;
 
-  return facts.command?.trim();
+  return facts.command && withoutLeadingCd(facts.command.trim());
 }
+
+// Agents open commands by changing into the Checkout, a long absolute path hiding what differs; a relative cd stays.
+const leadingCd = /^cd\s+(?:"\/[^"]*"|'\/[^']*'|\/\S*)\s*(?:;|&&)\s*(?=\S)/;
+
+const withoutLeadingCd = (command: string): string =>
+  command.replace(leadingCd, '');
 
 const actionTitles: Partial<
   Record<CommandAction['type'], (action: CommandAction) => string>
@@ -64,14 +71,27 @@ function impliedToolTitle(row: ToolCallUpdate): string {
 const approvalTitle = (row: ToolCallUpdate): string =>
   toolCallFacts(row).agentTitle ?? row.title;
 
+export function namedToolCallTitle(row: ToolCallUpdate): string | undefined {
+  return toolCallFacts(row).operation?.label ?? mcpToolTitle(row);
+}
+
+// A title that is the command itself can be dozens of lines. The row keeps the first.
+const oneLine = (title: string): string => {
+  if (!title.includes('\n')) return title;
+
+  const line = title.split('\n').find((part) => part.trim());
+
+  return (line ?? title).trim();
+};
+
 export function toolCallTitle(
   row: ToolCallUpdate,
   awaitingApproval?: boolean,
   showCommand?: boolean,
 ): string {
-  return (
-    toolCallFacts(row).operation?.label ??
-    fallbackTitle(row, awaitingApproval, showCommand)
+  return oneLine(
+    namedToolCallTitle(row) ??
+      fallbackTitle(row, awaitingApproval, showCommand),
   );
 }
 

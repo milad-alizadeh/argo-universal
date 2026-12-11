@@ -1,10 +1,9 @@
-import type { VoicePreviewClip } from '@repo/contracts';
 import type {
   Microphone,
+  ConversationCue,
   ConversationEnvironment,
   VoicePeer,
   VoicePlayback,
-  VoiceRecording,
 } from '../../src/features/conversation/types/conversation-environment';
 
 // The connection hands the stream straight to the environment, so a test never reads from it.
@@ -32,11 +31,11 @@ class FakeMicrophone implements Microphone {
   }
 
   public level(): number {
-    return 0.4;
+    return this.muted ? 0 : 0.4;
   }
 
   public spectrum(into: Float32Array): void {
-    into.fill(this.muted ? 0 : 0.4);
+    into.fill(this.level());
   }
 }
 
@@ -66,33 +65,38 @@ class FakePlayback implements VoicePlayback {
   }
 
   public spectrum(into: Float32Array): void {
-    into.fill(this.voiceLevel);
-  }
-}
-
-// A recording that keeps what was asked of it, and answers `finish` with the clip a test chose.
-export class FakeRecording implements VoiceRecording {
-  public cancelled = false;
-
-  public constructor(private readonly clip: VoicePreviewClip | null) {}
-
-  public finish(): Promise<VoicePreviewClip | null> {
-    return Promise.resolve(this.clip);
-  }
-
-  public cancel(): void {
-    this.cancelled = true;
+    into.fill(this.level());
   }
 }
 
 class FakePeer implements VoicePeer {
   public answered: string | undefined;
   public closed = false;
+  public microphoneMuted = false;
   // The microphone whose sound goes up now.
   public sending: Microphone | undefined;
   // How often the sound sent up was replaced without a new offer.
   public replaced = 0;
   private listener: ((stream: MediaStream) => void) | undefined;
+  private failed: (() => void) | undefined;
+  private connected: (() => void) | undefined;
+
+  public onFailure(listener: () => void): void {
+    this.failed = listener;
+  }
+
+  public fail(): void {
+    this.failed?.();
+  }
+
+  public onConnected(listener: () => void): void {
+    this.connected = listener;
+  }
+
+  // Media reaches the provider.
+  public connect(): void {
+    this.connected?.();
+  }
 
   public offer(microphone: Microphone): Promise<string> {
     this.sending = microphone;
@@ -105,6 +109,10 @@ class FakePeer implements VoicePeer {
     this.replaced += 1;
 
     return Promise.resolve();
+  }
+
+  public setMicrophoneMuted(muted: boolean): void {
+    this.microphoneMuted = muted;
   }
 
   public accept(answer: string): Promise<void> {
@@ -133,8 +141,6 @@ export class FakeEnvironment implements ConversationEnvironment {
   public microphone = new FakeMicrophone(null);
   // How often the microphone was opened.
   public microphonesOpened = 0;
-  // The silence a listening-only connection sends, the latest one made.
-  public silence = new FakeMicrophone(null);
   public readonly playback = new FakePlayback();
   // Microphones that were taken out: opening one fails, as the browser's exact constraint does.
   public readonly missing = new Set<string>();
@@ -148,12 +154,6 @@ export class FakeEnvironment implements ConversationEnvironment {
     this.microphonesOpened += 1;
 
     return Promise.resolve(this.microphone);
-  }
-
-  public openSilence(): Microphone {
-    this.silence = new FakeMicrophone(null);
-
-    return this.silence;
   }
 
   private refuses(device: string | null): boolean {
@@ -181,32 +181,37 @@ export class FakeEnvironment implements ConversationEnvironment {
     return this.playback;
   }
 
-  public recorded: VoicePreviewClip | null = {
-    mimeType: 'audio/webm',
-    data: 'AAEC',
-  };
-  public canRecord = true;
-  public readonly recordings: FakeRecording[] = [];
-  // Every stored greeting played, oldest first, and the playback of the latest.
-  public readonly clipsPlayed: VoicePreviewClip[] = [];
-  public clipPlayback = new FakePlayback();
+  // Every cue played, oldest first, with the speaker and volume it played at.
+  public readonly cues: {
+    cue: ConversationCue;
+    speaker: string | null;
+    volume: number;
+    // Whether the microphone was sending sound as the cue started.
+    microphoneOpen: boolean;
+  }[] = [];
 
-  public recordVoice(): VoiceRecording | null {
-    if (!this.canRecord) return null;
-    const recording = new FakeRecording(this.recorded);
-    this.recordings.push(recording);
-
-    return recording;
+  public playCue(
+    cue: ConversationCue,
+    speaker: string | null,
+    volume: number,
+  ): void {
+    this.cues.push({
+      cue,
+      speaker,
+      volume,
+      microphoneOpen: !this.microphone.muted && !this.microphone.stopped,
+    });
   }
 
-  public playClip(
-    clip: VoicePreviewClip,
-    speaker: string | null,
-  ): VoicePlayback {
-    this.clipsPlayed.push(clip);
-    this.clipPlayback = new FakePlayback();
-    this.clipPlayback.speaker = speaker;
+  // Every sample played, oldest first, and the playback of the latest.
+  public readonly samplesPlayed: string[] = [];
+  public samplePlayback = new FakePlayback();
 
-    return this.clipPlayback;
+  public playSample(url: string, speaker: string | null): VoicePlayback {
+    this.samplesPlayed.push(url);
+    this.samplePlayback = new FakePlayback();
+    this.samplePlayback.speaker = speaker;
+
+    return this.samplePlayback;
   }
 }

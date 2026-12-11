@@ -62,7 +62,7 @@ export const listsComponents = {
     },
   ),
   ListItem: defineKitComponent(
-    'A slotted row or media tile, arranged by its List, with selection, a corner badge and context Actions. Child ListItems nest under it and fold on desktop. Its meta slot accepts Label, Pill, Avatar.',
+    'A slotted row or media tile, arranged by its List, with selection, a corner badge and context Actions. Child ListItems nest under it and always show. Its meta slot accepts Label, Pill, Avatar.',
     listItemProps,
     {
       group: 'lists',

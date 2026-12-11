@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import type * as React from 'react';
 import { useState } from 'react';
 import { expect, fn } from 'storybook/test';
+import { RememberedWorkbenchTab } from '../../../../../../mocks/settings/session-workbench-preview.mocks';
 import { noWorkbenchCards } from './session-workbench-preview';
 import type { SlotPlugin } from './slot-detail-model';
 import { SlotDetailView } from './slot-detail-view';
@@ -88,5 +89,27 @@ export const SaysWhenNoPluginAddsACard: Story = {
 export const OffersNoOwnerChoice: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole('radio')).toBeNull();
+  },
+};
+
+export const AnEmptyPreviewClosesTheRememberedSessionTab: Story = {
+  render: () => <RememberedWorkbenchTab />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Open Notes tab' }),
+    );
+    await expect(canvas.getByText('Session tab open')).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Preview Workbench' }),
+    );
+    await expect(
+      await canvas.findByText('Preview answered empty'),
+    ).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Revisit Session' }),
+    );
+    await expect(canvas.getByText('Session tab closed')).toBeVisible();
   },
 };

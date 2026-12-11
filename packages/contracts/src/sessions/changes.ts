@@ -72,6 +72,7 @@ export const SessionDiffInput = z.strictObject({
   path: z.string(),
   comparison: SessionComparison.optional(),
   ...pageInput,
+  direction: z.literal('forward').optional(),
 });
 
 export type SessionDiffInput = z.infer<typeof SessionDiffInput>;

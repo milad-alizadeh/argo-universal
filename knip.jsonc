@@ -4,8 +4,6 @@
   "ignore": ["**/*.gen.*", "tooling/oxlint/anti-slop/**"],
   // These aliases give the same value two domain names used by consumers.
   "ignoreIssues": {
-    // Kept for the planned form controls.
-    "packages/kit/src/form-focus.tsx": ["exports"],
     "packages/contracts/src/plugins/accounts.ts": ["duplicates"],
     "packages/engine/src/agents/acp/connection/draft-subagent-fixtures.ts": [
       "duplicates"
@@ -23,7 +21,9 @@
     },
     "packages/client": {
       // Metro selects platform modules by filename rather than by a literal import.
-      "entry": ["src/**/*.@(android|ios|native|web).{ts,tsx}"]
+      "entry": ["src/**/*.@(android|ios|native|web).{ts,tsx}"],
+      // Expo Router loads this optional peer when the Sessions Material Top Tabs render.
+      "ignoreDependencies": ["react-native-tab-view"]
     },
     "packages/kit": {
       // Metro selects platform modules by filename rather than by a literal import.
@@ -90,6 +90,10 @@
         "expo-image-picker",
         "expo-secure-store",
         "expo-video",
+        "react-native-nitro-modules",
+        "react-native-pager-view",
+        "react-native-quick-base64",
+        "react-native-quick-crypto",
         "react-native-webrtc",
         "react-native-zeroconf",
         // Knip assumes OTA updates are installed unless Expo config explicitly disables them.

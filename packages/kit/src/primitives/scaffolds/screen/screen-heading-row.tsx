@@ -1,5 +1,5 @@
-import type { ReactElement, ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { type ReactElement, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { useHeadingInset } from '#kit/content-column/content-column';
 import { useEnlargedText } from '#kit/enlarged-text';
 import type { ScreenHeader } from '#primitives/actions/action';
@@ -15,34 +15,39 @@ import { HeadingActions } from './screen-heading-actions';
 import { HeadingLayout, type HeadingContent } from './screen-heading-layout';
 import { SearchHeading } from './screen-heading-search';
 import type { ScreenHeaderInput, ScreenProps } from './screen-props';
-import { ScreenTitle } from './screen-title-menu';
+import { ScreenTitle, type TitleRole } from './screen-title-menu';
 
 /*
  * The Screen's own heading, drawn where its plan puts the header there. Wide, it starts at the body's top, which
  * `wide:mt-frame-inset` sets level with the rail's first tile, so its title sits on the sidebar title's line.
  */
 export function ScreenHeadingBody(
-  props: ScreenHeaderInput & { standalone?: boolean },
+  props: ScreenHeaderInput & {
+    standalone?: boolean;
+    headingColumn?: (children: ReactNode) => ReactNode;
+  },
 ): ReactElement {
+  const inset = useHeadingInset();
+
+  const content = (
+    <View className="gap-1" style={{ paddingHorizontal: inset }}>
+      <HeadingRow {...props} />
+      <HeadingCaption {...props} />
+    </View>
+  );
+
   return (
     <View
       className={props.standalone ? 'mt-frame-inset pb-6' : 'py-6 wide:pt-0'}
     >
-      <ScreenColumn width={insetWidth(props.width)}>
-        <View className="gap-1" style={headingInset(useHeadingInset())}>
-          <HeadingRow {...props} />
-          <HeadingCaption {...props} />
-        </View>
-      </ScreenColumn>
+      {props.headingColumn ? (
+        props.headingColumn(content)
+      ) : (
+        <ScreenColumn width={insetWidth(props.width)}>{content}</ScreenColumn>
+      )}
     </View>
   );
 }
-
-// A phone-width page of grouped cards starts its title and caption on its rows' text line.
-const headingInset = (inset: number): ViewStyle => ({
-  paddingLeft: inset,
-  paddingRight: inset,
-});
 
 // A List that is selecting owns the header, so the page's caption stands down with its title.
 function HeadingCaption(props: ScreenHeaderInput): ReactNode {
@@ -61,7 +66,7 @@ function HeadingCaption(props: ScreenHeaderInput): ReactNode {
  * sidebar's, its buttons the window band's size, since it sits above a list beside its page. A List that is selecting replaces it with its
  * own header (ADR-0043).
  */
-type HeadingPlacement = 'page' | 'list';
+type HeadingPlacement = 'page' | 'list' | 'bar';
 
 type HeadingRowProps = ScreenHeaderInput & { placement?: HeadingPlacement };
 
@@ -94,7 +99,14 @@ function DeclaredHeading(props: DeclaredHeadingProps): ReactElement {
   );
 }
 
-type Look = { titleLevel: number; buttonSize: IconButtonSize };
+type Look = {
+  titleLevel: number;
+  buttonSize: IconButtonSize;
+  // The title bar draws the header's buttons among the window's own, apart from the title.
+  apartActions?: boolean;
+  // A title in the window's title bar is the Heading role, bold at body size, as a window's title is.
+  titleRole?: TitleRole;
+};
 
 // The title, a menu button when it has a menu, and the header's buttons, in the placement's looks.
 const headingContent = (
@@ -102,7 +114,7 @@ const headingContent = (
   look: Look,
 ): HeadingContent => ({
   title: headingTitle(props, look),
-  actions: headingActions(props, look),
+  actions: look.apartActions ? null : headingActions(props, look),
 });
 
 const headingTitle = (
@@ -113,6 +125,7 @@ const headingTitle = (
     title={props.title}
     level={look.titleLevel}
     groups={props.titleGroups}
+    role={look.titleRole}
   />
 );
 
@@ -134,7 +147,27 @@ const headingActions = (
 const placements: Record<HeadingPlacement, Look & { sidebar: boolean }> = {
   page: { titleLevel: 1, buttonSize: chromeControlSize, sidebar: false },
   list: { titleLevel: 2, buttonSize: chromeControlSize, sidebar: true },
+  bar: {
+    titleLevel: 1,
+    buttonSize: chromeControlSize,
+    sidebar: false,
+    titleRole: 'heading',
+    apartActions: true,
+  },
 };
+
+// The header's buttons in the window's title bar, at the window controls' size.
+export function TitleBarActions(props: ScreenHeaderInput): ReactElement {
+  return (
+    <FixedSizeChrome>
+      <HeadingActions
+        header={props.headers.heading}
+        size={placements.bar.buttonSize}
+        options={props.pageOptions}
+      />
+    </FixedSizeChrome>
+  );
+}
 
 function Heading(props: {
   content: HeadingContent;

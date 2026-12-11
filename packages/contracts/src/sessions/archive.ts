@@ -29,8 +29,11 @@ export const SessionArchiveOutput = z.strictObject({
 export type SessionArchiveOutput = z.infer<typeof SessionArchiveOutput>;
 
 /*
- * Unarchive is only Undo during the 5-second archive window. The Engine returns
- * CONFLICT after Checkout removal, or after the same window for a main Checkout.
+ * Unarchive during the Undo window is Undo: the Session and its borrowers come
+ * back while the Checkout is still there. After the window, Unarchive clears
+ * the archive and recreates a removed Checkout from the saved branch. It
+ * returns CONFLICT, and leaves the Session archived, when that branch is gone
+ * or the Checkout cannot be recreated. Schedules stay paused.
  */
 export const SessionUnarchiveInput = z.strictObject({
   sessionId: sessionColumns.shape.id,
@@ -38,6 +41,12 @@ export const SessionUnarchiveInput = z.strictObject({
 
 export type SessionUnarchiveInput = z.infer<typeof SessionUnarchiveInput>;
 
-export const SessionUnarchiveOutput = z.strictObject({});
+export const SessionUnarchiveOutput = z.strictObject({
+  resumableSchedules: z
+    .array(
+      z.strictObject({ sessionId: sessionColumns.shape.id, id: z.string() }),
+    )
+    .optional(),
+});
 
 export type SessionUnarchiveOutput = z.infer<typeof SessionUnarchiveOutput>;

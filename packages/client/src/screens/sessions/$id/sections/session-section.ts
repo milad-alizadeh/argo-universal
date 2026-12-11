@@ -7,11 +7,13 @@ import type { SessionInspectorContent } from '../session-inspector-content';
 
 // What decides which Sections a Session offers, read from its snapshot or from the page's props alike.
 export type SessionItems = Partial<
-  Pick<SessionSnapshot, 'subagents' | 'shells'>
+  Pick<SessionSnapshot, 'subagents' | 'workflows' | 'shells'>
 > & {
   followUpsAvailable?: boolean;
   runNames?: readonly string[];
   terminalIds?: readonly string[];
+  // The Checkout has an app a Simulator can open.
+  simulator?: boolean;
 };
 
 // What a Section is, before anything draws it: its name, and what the Session has in it.
@@ -80,10 +82,12 @@ export const offeredKeys = (
 // The page's props carry the same items the snapshot does.
 export const itemsOf = (content: SessionInspectorContent): SessionItems => ({
   subagents: content.subagents?.subagents,
+  workflows: content.subagents?.workflows,
   followUpsAvailable: content.schedules !== undefined,
   shells: content.shells?.shells,
   runNames: content.runs?.runs.map(({ name }) => name),
   terminalIds: content.runs?.shells?.map(({ id }) => id),
+  simulator: content.simulator?.status.available,
 });
 
 // A Section draws a Workbench card only while it is offered and has something to count.

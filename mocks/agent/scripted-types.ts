@@ -1,4 +1,5 @@
 import type {
+  AuthStatusResponse,
   AgentContext,
   CreateTerminalRequest,
   TerminalOutputResponse,
@@ -10,7 +11,7 @@ import type {
   RequestPermissionResponse,
   CreateElicitationResponse,
   JsonRpcId,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type {
   ScriptedResponses,
   ScriptedNotifications,
@@ -76,7 +77,14 @@ export type ScriptedStep =
 
 export type ScriptedCredentials = { signedIn: boolean };
 
+// What `auth/status` answers, shared like the credentials above; `logout` and a sign-in replace it.
+export type ScriptedAccount = {
+  status: AuthStatusResponse;
+  signsInAs?: AuthStatusResponse;
+};
+
 export type ScriptedScenario = {
+  account?: ScriptedAccount;
   /*
    * The Agent's stored sign-in, shared like a real Agent's credentials: every
    * scripted Agent given the same store sees one sign-in. `session/new` needs

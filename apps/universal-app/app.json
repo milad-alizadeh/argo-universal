@@ -10,10 +10,23 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "supportsTablet": true,
-      "bundleIdentifier": "dev.argo.app",
+      "bundleIdentifier": "app.argo.dev",
       "infoPlist": {
+        "CFBundleDisplayName": "Argo Dev",
+        "NSSupportsLiveActivities": true,
+        "NSUserActivityTypes": ["app.argo.place"],
         "UIBackgroundModes": ["audio"],
+        "NSScreenCaptureUsageDescription": "Argo shares your screen with the Session you chose, so its Agent can see it when it asks. Your Agent's provider receives each picture the Agent looks at.",
         "NSBonjourServices": ["_argo._tcp"],
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true,
+          "NSExceptionDomains": {
+            "ts.net": {
+              "NSIncludesSubdomains": true,
+              "NSExceptionAllowsInsecureHTTPLoads": true
+            }
+          }
+        },
         "NSLocalNetworkUsageDescription": "Argo finds your Server on the local network.",
         "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
         "UISupportedInterfaceOrientations~ipad": [
@@ -32,19 +45,21 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "dev.argo.app"
+      "package": "app.argo.dev"
     },
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "asyncRoutes": { "web": false } }],
       "expo-dev-client",
+      "expo-notifications",
+      "expo-widgets",
       [
         "expo-camera",
         {
-          "cameraPermission": "Argo uses the camera to read the code on your computer.",
+          "cameraPermission": "Argo uses the camera to pair a Device and attach photos to a prompt.",
           "recordAudioAndroid": false
         }
       ],
@@ -52,10 +67,13 @@
         "expo-build-properties",
         {
           "ios": {
-            "deploymentTarget": "18.0"
+            "deploymentTarget": "18.0",
+            "buildReactNativeFromSource": true
           },
           "android": {
-            "usesCleartextTraffic": true
+            "extraProguardRules": "# Jitsi WebRTC M155 ships an unused JNI shim for an omitted Java decoder. Remove once the upstream AAR drops the shim.\n-dontwarn org.webrtc.Dav1dDecoder$Natives",
+            "usesCleartextTraffic": true,
+            "minSdkVersion": 28
           }
         }
       ],
@@ -63,11 +81,12 @@
         "@config-plugins/react-native-webrtc",
         {
           "microphonePermission": "Argo uses the microphone so you can talk to a Session.",
-          "cameraPermission": "Argo uses the camera to read the code on your computer."
+          "cameraPermission": "Argo uses the camera to pair a Device and attach photos to a prompt."
         }
       ],
       "./plugins/with-custom-symbols.mjs",
       "./plugins/with-font-scale-config-change.mjs",
+      "./plugins/with-app-shortcuts.mjs",
       [
         "expo-splash-screen",
         {
@@ -80,6 +99,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "miladalizadeh",
+    "extra": {
+      "eas": {
+        "projectId": "b84bf355-d986-47cc-b68d-6a20c46f314b"
+      }
     }
   }
 }

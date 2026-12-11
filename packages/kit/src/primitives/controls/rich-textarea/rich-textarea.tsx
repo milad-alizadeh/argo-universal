@@ -36,7 +36,11 @@ import { TypeaheadPlugin } from './web/rich-textarea-typeahead-plugin';
 
 type MessageFieldProps = Pick<
   RichTextareaProps,
-  'accessibilityLabel' | 'placeholder' | 'fieldClassName' | 'scrollWithParent'
+  | 'accessibilityLabel'
+  | 'placeholder'
+  | 'fieldClassName'
+  | 'scrollWithParent'
+  | 'maxLines'
 >;
 
 // Ten lines at the field's active line height, plus the Composer's vertical padding.
@@ -55,6 +59,15 @@ const messageEditableClass = (
     fieldClassName,
   );
 
+// A set line count caps the text itself, at the field's own line height, so its padding stays outside the cap.
+const linesStyle = ({
+  maxLines,
+  scrollWithParent,
+}: MessageFieldProps): React.CSSProperties | undefined =>
+  maxLines === undefined || scrollWithParent
+    ? undefined
+    : { maxHeight: `${maxLines}lh`, boxSizing: 'content-box' };
+
 function MessageEditable(props: MessageFieldProps): React.JSX.Element {
   const { accessibilityLabel, placeholder = '', fieldClassName } = props;
   const hint = <Placeholder text={placeholder} className={fieldClassName} />;
@@ -66,6 +79,7 @@ function MessageEditable(props: MessageFieldProps): React.JSX.Element {
       aria-placeholder={placeholder}
       placeholder={hint}
       className={messageEditableClass(props.scrollWithParent, fieldClassName)}
+      style={linesStyle(props)}
     />
   );
 }

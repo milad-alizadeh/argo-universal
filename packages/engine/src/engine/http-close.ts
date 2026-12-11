@@ -28,6 +28,8 @@ async function closeHttpServices(
 ): Promise<void> {
   setup.notifications.close();
   await Promise.all([
+    setup.simulators.close(),
+    setup.checkoutSweep.close(),
     closeConnections(),
     setup.plugins.close(),
     setup.runs.terminalLifecycle.close(),

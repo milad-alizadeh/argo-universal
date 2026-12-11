@@ -1,45 +1,74 @@
-import type { LegendListRef } from '@legendapp/list/react-native';
+import type { LegendListState } from '@legendapp/list/react-native';
 import type * as React from 'react';
 import { type RefObject, useEffect, useEffectEvent, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { useResolveClassNames } from 'uniwind';
 import { Icon } from '#primitives/content/icon';
 import { LiquidGlass } from '#primitives/content/liquid-glass';
 
-type ListRef = RefObject<LegendListRef | null>;
+// Only what listening for the end reads, so a caller can hand over a list that offers no more.
+type ListRef = RefObject<{
+  getState: () => Pick<LegendListState, 'listen'>;
+} | null>;
+
+// Which of Legend List's own states says the reader is at the end.
+type AtEndState = 'isWithinMaintainScrollAtEndThreshold' | 'isNearEnd';
+
+interface LeftEndOptions {
+  /*
+   * `isWithinMaintainScrollAtEndThreshold` (the default) is true while the list follows its end. `isNearEnd` is
+   * true only while the end is within `onEndReachedThreshold` of the view, whatever the list is following.
+   */
+  atEnd?: AtEndState;
+  // The list opens away from its end, where neither state changes until the reader reaches the end.
+  opensAway?: boolean;
+}
 
 const listenAtEnd = (
   list: ListRef,
+  atEnd: AtEndState,
   onAtEndChange: (atEnd: boolean) => void,
 ): (() => void) | undefined =>
-  list.current
-    ?.getState()
-    .listen('isWithinMaintainScrollAtEndThreshold', onAtEndChange);
+  list.current?.getState().listen(atEnd, onAtEndChange);
 
 // The newest row's key when the reader left the end of a list that follows its end, as the Feed and a Shell's output do; null while they are at the end.
 export function useNewestKeyWhenLeftEnd(
   list: ListRef,
   newestKey: string,
+  {
+    atEnd = 'isWithinMaintainScrollAtEndThreshold',
+    opensAway = false,
+  }: LeftEndOptions = {},
 ): string | null {
-  const [leftEndAt, setLeftEndAt] = useState<string | null>(null);
-
-  const onAtEndChange = useEffectEvent((atEnd: boolean) =>
-    setLeftEndAt(atEnd ? null : newestKey),
+  const [leftEndAt, setLeftEndAt] = useState<string | null>(
+    opensAway ? newestKey : null,
   );
 
-  useEffect(() => listenAtEnd(list, onAtEndChange), [list]);
+  const onAtEndChange = useEffectEvent((endShown: boolean) =>
+    setLeftEndAt(endShown ? null : newestKey),
+  );
+
+  useEffect(() => listenAtEnd(list, atEnd, onAtEndChange), [list, atEnd]);
 
   return leftEndAt;
 }
 
-const jumpToLatestClassName =
-  'size-8 items-center justify-center rounded-full active:opacity-70';
+const jumpToLatestSizeClassName = 'size-8';
+
+export function useJumpToLatestHeight(): number {
+  const { height } = useResolveClassNames(jumpToLatestSizeClassName);
+
+  return typeof height === 'number' ? height : 0;
+}
+
+const jumpToLatestClassName = `${jumpToLatestSizeClassName} items-center justify-center rounded-full active:opacity-70`;
 
 // The shared floating material, edge included, as the Composer's status Pills draw it: system glass where supported, the shared readable fallback elsewhere and under Reduce Transparency. It inherits a parent that already owns the material instead of nesting another effect.
 const jumpToLatestSurface = {
   corners: 'pill',
   interactive: true,
   inherit: true,
-  className: 'size-8',
+  className: jumpToLatestSizeClassName,
 } as const;
 
 const newRowsDot = (

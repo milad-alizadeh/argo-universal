@@ -1,6 +1,7 @@
 import type { ShellRecord } from '@repo/contracts';
 import type { AcpSessionDestination, AgentLaunch } from '../../agents';
 import type { SessionData } from '../session-data';
+import type { StopTask } from './adapter-shells';
 import {
   ShellRuntime,
   type ShellReports,
@@ -13,10 +14,17 @@ export type { ShellReports, ShellSession };
 export type Shells = {
   // The destination gains the Agent's terminal requests and learns which Tool call owns which terminal.
   attach: (destination: AcpSessionDestination) => AcpSessionDestination;
-  // Shells run with the connection's launch and the Session's Checkout.
-  configure: (session: SessionData, launch: AgentLaunch) => void;
+  /*
+   * Shells run with the connection's launch and the Session's Checkout.
+   * `stopTask` stops a command the Agent runs itself.
+   */
+  configure: (
+    session: SessionData,
+    launch: AgentLaunch,
+    stopTask?: StopTask,
+  ) => void;
   canStop: (id: string) => boolean;
-  stop: (id: string) => void;
+  stop: (id: string) => void | Promise<void>;
   // Kills every running Shell and records it with the status; later requests are refused.
   close: (status: 'lost' | 'stopped') => Promise<void>;
 };

@@ -60,7 +60,7 @@ export const SessionNewInput = z.strictObject({
 
 export type SessionNewInput = z.infer<typeof SessionNewInput>;
 
-// What `session.new` runs with: a Session that runs it gives its own Project and Agent, and the main Checkout is the default.
+// What `session.new` runs with: a Session that runs it gives its own Project and Agent, and the Project's Checkout choice is the default.
 export const SessionNewParams = SessionNewInput.extend({
   followThrough: z
     .boolean()
@@ -74,11 +74,17 @@ export const SessionNewParams = SessionNewInput.extend({
   agent: SessionNewInput.shape.agent
     .optional()
     .describe('The Agent; a Session that runs this starts its own.'),
-  checkout: NewSessionCheckout.default({ type: 'main' }),
+  checkout: NewSessionCheckout.optional().describe(
+    "Where the Session runs; the Project's Checkout choice for new Sessions when left out.",
+  ),
   configOptions: z.array(InitialConfigOption).default([]),
 });
 
 export type SessionNewParams = z.infer<typeof SessionNewParams>;
+
+// A start with its Project and Agent named; a Checkout left out is the Project's choice.
+export type SessionStartParams = Omit<SessionNewInput, 'checkout'> &
+  Pick<SessionNewParams, 'checkout' | 'followThrough'>;
 
 export const SessionNewOutput = z.strictObject({
   sessionId: sessionColumns.shape.id,

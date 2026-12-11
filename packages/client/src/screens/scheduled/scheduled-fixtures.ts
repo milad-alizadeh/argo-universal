@@ -1,7 +1,5 @@
-import type {
-  ProjectSchedule,
-  ProjectScheduleHistoryEntry,
-} from '@repo/contracts/operations';
+import type { ProjectSchedule } from '@repo/contracts/operations';
+import { sessionRows } from '@repo/mocks/app';
 import { scheduleCadenceDraft } from './schedule-cadence-draft';
 import type { ScheduleFormViewProps } from './schedule-form-view';
 
@@ -61,8 +59,11 @@ export const firstSchedule = {
   cadence: { type: 'weekdays', localTime: '09:00', timeZone: london },
   nextAt: Date.UTC(2026, 10, 21, 14),
   paused: false,
+  sessionId: 'build-review-session',
   latestSessionId: null,
 } satisfies ProjectSchedule;
+
+const latestSessionId = 'latest-session';
 
 export const latestSchedule = {
   ...firstSchedule,
@@ -70,45 +71,38 @@ export const latestSchedule = {
   name: 'Review recent changes',
   instructions: 'Review recent changes and flag regressions.',
   cadence: { type: 'interval', intervalSeconds: 1800 },
-  latestSessionId: 'latest-session',
+  sessionId: latestSessionId,
+  latestSessionId,
 } satisfies ProjectSchedule;
 
 export const pausedSchedule: ProjectSchedule = {
   ...latestSchedule,
   id: 'schedule-paused',
   name: 'Audit flaky tests',
+  sessionId: 'audit-flaky-tests-session',
+  latestSessionId: 'audit-flaky-tests-session',
   paused: true,
 };
 
-export const scheduledListFixture = {
-  schedules: [firstSchedule, latestSchedule, pausedSchedule],
-  selectedId: firstSchedule.id,
+const archivedSchedule = {
+  ...pausedSchedule,
+  id: 'schedule-archived',
+  name: 'Summarize the test results',
+  sessionId: 'archived-task-session',
+  latestSessionId: 'archived-task-session',
+  archived: true,
 };
 
-export const scheduleHistoryFixture: readonly ProjectScheduleHistoryEntry[] = [
-  {
-    id: 'occurrence-new',
-    occurrence: {
-      at: Date.UTC(2026, 10, 21, 14),
-      outcome: 'started',
-      sessionId: 'latest-session',
-    },
-  },
-  {
-    id: 'occurrence-skipped',
-    occurrence: {
-      at: Date.UTC(2026, 10, 21, 13),
-      outcome: 'skipped',
-      through: Date.UTC(2026, 10, 21, 13, 30),
-      reason: 'The Server was offline when this Schedule was due.',
-    },
-  },
-  {
-    id: 'occurrence-older',
-    occurrence: {
-      at: Date.UTC(2026, 10, 21, 12),
-      outcome: 'started',
-      sessionId: 'earlier-session',
-    },
-  },
-];
+export const startedSession = {
+  ...sessionRows.idle,
+  sessionId: 'check-logs',
+  projectId: firstSchedule.projectId,
+  startedBySessionId: firstSchedule.sessionId,
+  taskSessionId: firstSchedule.sessionId,
+  title: 'Check the build logs',
+};
+
+export const scheduledListFixture = {
+  schedules: [firstSchedule, latestSchedule, pausedSchedule, archivedSchedule],
+  selectedId: firstSchedule.id,
+};

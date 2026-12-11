@@ -1,17 +1,27 @@
 import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
-import { use, useCallback } from 'react';
+import { use, useCallback, useMemo } from 'react';
 import { useInstalledAgents } from '#features/agents';
 import { useBlobUrl } from '#features/connection';
-import { useSessionWork } from '#features/sessions';
+import {
+  closePanel,
+  type SessionSimulator,
+  type SessionPanelState,
+  useListedTitle,
+  useSessionPanelState,
+  useSessionWork,
+  useShowUnarchivedSession,
+} from '#features/sessions';
 import { useNavigateFromShown } from '#lib/product/navigation/use-navigate-from-shown';
 import { renderSubagentFeed } from './connected-subagent-feed';
 import type { SessionPluginCard } from './sections/plugin-card-section';
 import type { SessionDetailViewProps } from './session-detail-view';
 import {
   type SessionDetailViewSources,
-  toSessionViewProps,
+  useSessionDetailProps,
 } from './session-detail-view-props';
+import { withListedTitle } from './session-page-title';
 import { offeredWith, withPluginCards } from './session-plugin-cards';
+import { useSimulatorScreen } from './simulator-screen-page';
 import { useConnectedFeed, type ConnectedFeed } from './use-connected-feed';
 import { useFeedRequests } from './use-feed-requests';
 import { useMarkSeen } from './use-mark-seen';
@@ -20,6 +30,7 @@ import { useChangedSession } from './use-session-changes';
 import { useSessionLink } from './use-session-link';
 import { useSessionReadOptions } from './use-session-read-options';
 import { useSessionRuns } from './use-session-runs';
+import { useSessionSimulator } from './use-session-simulator';
 import { useWithSessionBar } from './use-with-session-bar';
 import { useWithSessionPullRequests } from './use-with-session-pull-requests';
 import {
@@ -39,6 +50,7 @@ export interface OpenedSession {
   props: SessionDetailViewProps;
   cards: WorkbenchCards;
   session: CardSession;
+  seenRevision: number;
 }
 
 // Everything one Session page reads, with the Plugin cards it has open folded into its props (ADR-0035).
@@ -47,19 +59,40 @@ export function useSessionPage(page: SessionPage): OpenedSession {
   const shown = use(RetainedPageVisibility);
   const sources = useConnectedFeed(page.sessionId, shown);
 
+  useShowUnarchivedSession(page.sessionId, sources.feed.reload);
+
   const session = {
     sessionId: page.sessionId,
     projectId: sources.feed.snapshot?.projectId,
   };
 
-  const cards = useWorkbenchCards(session);
+  const panels = useSessionPanelState(page.sessionId);
+  const [, keepPanels] = panels;
+
+  const closeCardTab = useCallback(
+    (key: string) => keepPanels((current) => closePanel(current, key)),
+    [keepPanels],
+  );
+
+  const cards = useWorkbenchCards(session, closeCardTab);
+  const seen = useMarkSeen(sources.feed.revision, page.preview);
 
   return {
-    props: useSessionViewProps(page, cards.open, sources),
+    props: useSessionViewProps(
+      { ...page, panels, onAtEndChange: seen.onAtEndChange },
+      cards.open,
+      sources,
+    ),
     cards,
     session,
+    seenRevision: seen.revision,
   };
 }
+
+type SessionPageState = SessionPage & {
+  panels: SessionPanelState;
+  onAtEndChange: SessionDetailViewSources['onAtEndChange'];
+};
 
 type SessionSurroundings =
   | 'agents'
@@ -74,7 +107,7 @@ type SessionSurroundings =
   | 'inspectorPanels';
 
 function useSessionSurroundings(
-  { sessionId, preview }: SessionPage,
+  { sessionId, panels, onAtEndChange }: SessionPageState,
   offered: ReturnType<typeof offeredWith>,
   { feed }: ConnectedFeed,
 ): Pick<SessionDetailViewSources, SessionSurroundings> {
@@ -83,17 +116,17 @@ function useSessionSurroundings(
   return {
     onStartReached: useCallback(() => void loadOlder(), [loadOlder]),
     ...useFeedRequests(sessionId, feed),
-    ...useSessionWork(sessionId, feed.snapshot, offered),
+    ...useSessionWork(sessionId, feed.snapshot, { offered, kept: panels }),
     agents: useInstalledAgents(),
     navigate: useNavigateFromShown(),
     imageUrl: useBlobUrl(),
     ...useSessionLink({ sessionId, resumeFeed: feed.resumeAfterCommand }),
-    onAtEndChange: useMarkSeen(sessionId, feed.revision, preview),
+    onAtEndChange,
   };
 }
 
 function useSessionViewProps(
-  page: SessionPage,
+  page: SessionPageState,
   cards: readonly SessionPluginCard[],
   sources: ConnectedFeed,
 ): SessionDetailViewProps {
@@ -108,19 +141,13 @@ function useSessionViewProps(
     ? sources.schedules
     : undefined;
 
-  return withPluginCards(withAgentFeed(changes), cards, schedules);
-}
+  const listedTitle = useListedTitle(sessionId);
 
-// What the view draws, from the Session's own sources and everything the page read around it.
-const pageProps = (
-  sessionId: string,
-  sources: ConnectedFeed,
-  around: Pick<
-    SessionDetailViewSources,
-    SessionSurroundings | 'options' | 'callouts'
-  >,
-): SessionDetailViewProps =>
-  toSessionViewProps({ sessionId, ...sources, ...around });
+  return withListedTitle(
+    withPluginCards(withAgentFeed(changes), cards, schedules),
+    listedTitle,
+  );
+}
 
 function usePageCallout(
   sessionId: string,
@@ -147,22 +174,57 @@ const withAgentFeed = (
 const hasFollowUps = (schedules: ConnectedFeed['schedules']): boolean =>
   schedules.canCreate || schedules.items.length > 0;
 
+interface CheckoutWork {
+  runs: ReturnType<typeof useSessionRuns>;
+  simulator: ReturnType<typeof useSessionSimulator>;
+}
+
+// What the Checkout runs, and its Simulator, both watched only while the Session is shown, open and unarchived.
+function useCheckoutWork(
+  sessionId: string,
+  shown: false | ConnectedFeed,
+): CheckoutWork {
+  const active =
+    shown !== false &&
+    shown.feed.ready &&
+    shown.feed.snapshot?.archivedAt === null;
+
+  const runs = useSessionRuns(sessionId, active);
+  const simulator = useSessionSimulator(sessionId, active);
+  const metro = runs.runs.find(({ name }) => name === simulator.status.appRun);
+  const { onStart } = runs;
+
+  const metroRun = useMemo(
+    (): SessionSimulator['metroRun'] =>
+      metro && {
+        status: metro.status,
+        onStart: () => onStart(metro.name),
+      },
+    [metro, onStart],
+  );
+
+  const withMetro = useMemo(
+    () => ({ ...simulator, metroRun }),
+    [simulator, metroRun],
+  );
+
+  return { runs, simulator: withMetro };
+}
+
 function usePageProps(
-  page: SessionPage,
+  page: SessionPageState,
   cards: readonly SessionPluginCard[],
   sources: ConnectedFeed,
 ): SessionDetailViewProps {
   const { sessionId, preview } = page;
   const shown = use(RetainedPageVisibility);
 
-  const runs = useSessionRuns(
+  const { runs, simulator } = useCheckoutWork(
     sessionId,
-    shown &&
-      !preview &&
-      sources.feed.ready &&
-      sources.feed.snapshot?.archivedAt === null,
+    shown && !preview && sources,
   );
 
+  const onShowSimulator = useSimulatorScreen(simulator);
   const runNames = runs.runs.map(({ name }) => name);
   const terminalIds = runs.shells?.map(({ id }) => id);
 
@@ -171,13 +233,22 @@ function usePageProps(
     offeredWith(cards, hasFollowUps(sources.schedules), {
       runNames,
       terminalIds,
+      simulator: simulator.status.available,
     }),
     sources,
   );
 
   const reads = usePageCallout(sessionId, sources, surroundings.agents);
 
-  const props = pageProps(sessionId, sources, { ...surroundings, ...reads });
+  // What the view draws, from the Session's own sources and everything the page read around it.
+  const props = useSessionDetailProps({
+    sessionId,
+    ...sources,
+    ...surroundings,
+    ...reads,
+  });
 
-  return props.state === 'open' ? { ...props, runs } : props;
+  return props.state === 'open'
+    ? { ...props, runs, simulator, onShowSimulator }
+    : props;
 }

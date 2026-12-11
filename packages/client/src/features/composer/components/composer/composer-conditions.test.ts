@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { maxVideoAttachmentMebibytes } from '@repo/contracts';
+import { describe, expect, it, vi } from 'vitest';
 import { composerProps } from '../../../../../mocks/composer-mock';
 import { callPointer, sendButtonState } from './composer-conditions';
+import { sendButtonAction } from './composer-primary-action';
 import type {
   ComposerProps,
   ComposerConversation,
@@ -89,6 +91,43 @@ const shown = (props: ComposerProps): Shown =>
   callPointer(props) ? 'pointer' : sendButtonState(props);
 
 describe('send button', () => {
+  it('offers the current phone action with the same glyph pair', () => {
+    const onStart = vi.fn<() => void>();
+    const onEnd = vi.fn<() => void>();
+    const props = composer(idle);
+
+    const start = sendButtonAction(
+      {
+        props: { ...props, conversation: { kind: 'start', onStart } },
+        sendState: 'conversation',
+        callPointer: undefined,
+        send: noop,
+        wide: false,
+      },
+      true,
+    );
+
+    const end = sendButtonAction(
+      {
+        props: { ...props, conversation: { kind: 'connecting', onEnd } },
+        sendState: 'connecting',
+        callPointer: undefined,
+        send: noop,
+        wide: false,
+      },
+      true,
+    );
+
+    expect(end.icon).toBe(start.icon);
+    expect(start.alternateIcon?.name).toBe(end.alternateIcon?.name);
+    expect(start.alternateIcon?.visible).toBe(false);
+    expect(end.alternateIcon?.visible).toBe(true);
+    start.onPress?.();
+    end.onPress?.();
+    expect(onStart).toHaveBeenCalledOnce();
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
   it.each(rows)(
     'with a %s draft, conversation slot %s and Turn %s shows %s',
     (...row) => {
@@ -123,8 +162,81 @@ describe('send button', () => {
     expect(shown({ ...composer(pointing), sending: true })).toBe('sending');
   });
 
+  it.each(['start', 'connecting', 'connected', 'elsewhere'] as const)(
+    'keeps Send disabled while a whitespace-only draft occupies the %s call slot',
+    (slot) => {
+      const props = composer(['empty', slot, 'idle', 'blocked']);
+
+      expect(shown({ ...props, draft: { text: ' ', attachments: [] } })).toBe(
+        'blocked',
+      );
+    },
+  );
+
   it('is not the conversation button while sending or disabled', () => {
     expect(shown({ ...composer(idle), sending: true })).toBe('sending');
     expect(shown({ ...composer(idle), disabled: true })).toBe('blocked');
   });
+});
+
+const maxVideoBytes = maxVideoAttachmentMebibytes * 1_048_576;
+
+it.each([
+  { bytes: maxVideoBytes, expected: 'ready' },
+  { bytes: maxVideoBytes + 1, expected: 'blocked' },
+])(
+  'makes Send $expected for a video of $bytes bytes',
+  ({ bytes, expected }) => {
+    const props = composerProps({
+      onDraftChange: noop,
+      onAttachImages: noop,
+      onSend: noop,
+      draft: {
+        text: '',
+        attachments: [
+          {
+            id: 'video',
+            name: 'recording.mp4',
+            uri: 'blob:recording',
+            mimeType: 'video/mp4',
+            bytes,
+          },
+        ],
+      },
+    });
+
+    expect(sendButtonState(props)).toBe(expected);
+  },
+);
+
+// New Session while its start runs long: the sent prompt shows in the Feed, the Composer stands empty and still, and the one button stops waiting.
+it('makes the one button an enabled Stop that stops waiting on a slow start', () => {
+  const onStopSending = vi.fn<() => void>();
+
+  const props = composerProps({
+    onDraftChange: noop,
+    onAttachImages: noop,
+    onSend: noop,
+    draft: { text: '', attachments: [] },
+    disabled: true,
+    conversation: { kind: 'start', onStart: noop },
+    onStopSending,
+  });
+
+  expect(sendButtonState(props)).toBe('stop');
+
+  const stop = sendButtonAction(
+    {
+      props,
+      sendState: 'stop',
+      send: noop,
+      wide: false,
+      callPointer: undefined,
+    },
+    true,
+  );
+
+  expect(stop).toMatchObject({ accessibilityLabel: 'Stop', disabled: false });
+  stop.onPress?.();
+  expect(onStopSending).toHaveBeenCalledOnce();
 });

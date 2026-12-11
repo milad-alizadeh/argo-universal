@@ -32,9 +32,12 @@ type AcpScenario = ScriptedScenario & { autoExit?: boolean } & Partial<
       | 'slashCommandsWaitMs'
       | 'argoToolsGraceMs'
       | 'conversationProvider'
+      | 'notificationOptions'
       | 'voiceIdleMs'
+      | 'voiceReconnectGraceMs'
       | 'archiveUndoMs'
       | 'terminalSpawner'
+      | 'simulatorPorts'
     >
   > &
   Pick<
@@ -133,9 +136,12 @@ const scenarioOptions = (scenario: AcpScenario): EngineTestOptions => ({
   slashCommandsWaitMs: scenario.slashCommandsWaitMs ?? 0,
   argoToolsGraceMs: scenario.argoToolsGraceMs ?? Number.POSITIVE_INFINITY,
   conversationProvider: conversationProviderOf(scenario),
+  notificationOptions: scenario.notificationOptions,
   voiceIdleMs: scenario.voiceIdleMs,
+  voiceReconnectGraceMs: scenario.voiceReconnectGraceMs,
   archiveUndoMs: scenario.archiveUndoMs,
   terminalSpawner: scenario.terminalSpawner,
+  simulatorPorts: scenario.simulatorPorts,
 });
 
 const fixtureAgents = (

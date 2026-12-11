@@ -7,6 +7,7 @@ import { observable } from '@trpc/server/observable';
 import * as React from 'react';
 import { View } from 'react-native';
 import { TRPCProvider } from '#features/connection';
+import { ownServerId } from '#lib/product/server-scope';
 import { PluginTree } from '../../../lib/product/plugin-registry/plugin-registry';
 import { issuesTree } from '../components/draft-comment/draft-comment-fixtures';
 import { DraftPage } from '../components/draft-page/draft-page';
@@ -148,7 +149,11 @@ export function ChooseBarMock(props: {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TRPCProvider trpcClient={client} queryClient={queryClient}>
+      <TRPCProvider
+        trpcClient={client}
+        queryClient={queryClient}
+        keyPrefix={ownServerId}
+      >
         <View
           className={
             props.showPage

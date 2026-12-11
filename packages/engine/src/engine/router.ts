@@ -6,6 +6,7 @@ import { createConversationRouter } from '../conversation';
 import { createDevicesRouter } from '../devices';
 import { createFeedRouter } from '../feed';
 import { createServerLinkPreviewRouter } from '../link-preview';
+import { createMediaRouter } from '../media';
 import { createNetworkRouter } from '../network-access';
 import { createNotificationsRouter } from '../notifications';
 import { createOperationProcedures } from '../operations';
@@ -15,6 +16,7 @@ import { mergeRouters, router, routerFactory } from '../rpc';
 import { createRunRouter } from '../runs/router';
 import { createScreenSightRouter } from '../screen-sight';
 import { createShellRouter, Sessions } from '../sessions';
+import { createSimulatorRouter } from '../simulators';
 import { createSystemRouter } from '../system';
 import { attachConversation } from './attach-conversation';
 import type { AppRouterDeps } from './router-deps';
@@ -24,6 +26,7 @@ const createAppProcedures = routerFactory((deps: AppRouterDeps) =>
   router({
     blob: createBlobRouter(deps),
     linkPreview: createServerLinkPreviewRouter(deps),
+    media: createMediaRouter(deps),
     plugins: createPluginsRouter(deps.plugins),
     agents: createAgentsRouter(deps),
     system: createSystemRouter(deps),
@@ -41,8 +44,8 @@ const createAppProcedures = routerFactory((deps: AppRouterDeps) =>
 // The Plugins' Session acts run through the Session procedures a client calls; a Plugin's archive adds the uncommitted-files refusal.
 function attachSessionActs(deps: AppRouterDeps, sessions: Sessions): void {
   deps.plugins.sessionActs.attach({
-    archive: async (sessionId) => {
-      await sessions.archiveFromPlugin(sessionId);
+    archive: async (sessionId, { title }) => {
+      await sessions.archiveFromPlugin({ sessionId, pluginTitle: title });
     },
     prompt: (sessionId, text, { pluginId, title }) =>
       sessions.promptFromPlugin(
@@ -69,22 +72,31 @@ const createOperationRouters = routerFactory((deps: AppRouterDeps) => {
   const sessions = new Sessions({
     ...deps,
     archiveTerminals: {
-      close: (target): Promise<void> =>
-        deps.runs.terminalLifecycle.endArchived(target),
-      removeCheckout: (checkout, remove): Promise<void> =>
-        deps.runs.terminalLifecycle.removeCheckout(checkout, remove),
+      // The Checkout's Simulator lease ends with its Runs (ADR-0074).
+      close: async (target): Promise<void> => {
+        await Promise.all([
+          deps.runs.terminalLifecycle.endArchived(target),
+          target.checkout && deps.simulators.leases.release(target.checkout),
+        ]);
+      },
+      removeCheckout: async (checkout, remove): Promise<void> => {
+        await deps.simulators.leases.release(checkout);
+        await deps.runs.terminalLifecycle.removeCheckout(checkout, remove);
+      },
     },
     autoStartRuns: (sessionId): void => autoStartRuns(deps, sessionId),
   });
 
-  if (deps.sessionCommandSignal)
-    sessions.startDelegatedResults(
-      deps.sessionCommandSignal,
-      deps.logSessionResult ?? ((): void => {}),
-    );
+  if (deps.sessionCommandSignal) {
+    const log = deps.logSessionResult ?? ((): void => {});
+
+    sessions.startDelegatedResults(deps.sessionCommandSignal, log);
+    sessions.startScheduleMigration(log);
+  }
 
   attachSessionActs(deps, sessions);
   attachConversation(deps, sessions);
+  deps.notifications.observeSessionBadges(sessions.counts);
 
   const operations = createOperationProcedures({ ...deps, sessions });
 
@@ -92,6 +104,7 @@ const createOperationRouters = routerFactory((deps: AppRouterDeps) => {
     ...operations,
     session: mergeRouters(sessions.router, operations.session),
     run: mergeRouters(createRunRouter(deps), operations.run),
+    simulator: mergeRouters(createSimulatorRouter(deps), operations.simulator),
     shell: mergeRouters(createShellRouter(deps), operations.shell),
     conversation: mergeRouters(
       createConversationRouter(deps),

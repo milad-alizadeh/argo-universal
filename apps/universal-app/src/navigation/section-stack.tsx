@@ -3,8 +3,9 @@ import { useWide } from '@repo/client/size-class';
 import { type NativeStackNavigationOptions, Stack } from 'expo-router';
 import type * as React from 'react';
 import type { ComponentProps, PropsWithChildren } from 'react';
+import { Platform } from 'react-native';
 import { useCSSVariable } from 'uniwind';
-import { screenLayout } from './screen-layout';
+import { screenLayout, sessionsScreenLayout } from './screen-layout';
 
 type StackProps = ComponentProps<typeof Stack>;
 
@@ -43,13 +44,23 @@ export function SectionStack({
   section,
   children,
 }: SectionStackProps): React.JSX.Element {
-  return <ScreenStack title={sections[section].title}>{children}</ScreenStack>;
+  return (
+    <ScreenStack
+      title={sections[section].title}
+      screenLayout={
+        section === 'sessions' ? sessionsScreenLayout : screenLayout
+      }
+    >
+      {children}
+    </ScreenStack>
+  );
 }
 
 interface ScreenStackProps extends PropsWithChildren {
   // The root's title until its Screen mounts, so the web header never shows the route's name.
   title: string;
   rootName?: string;
+  screenLayout?: StackProps['screenLayout'];
   fullScreenGestureEnabled?: boolean;
   singular?: ComponentProps<typeof Stack.Screen>['dangerouslySingular'];
 }
@@ -66,7 +77,10 @@ export function ScreenStack(props: ScreenStackProps): React.JSX.Element {
   };
 
   return (
-    <Stack screenOptions={screenOptions} screenLayout={screenLayout}>
+    <Stack
+      screenOptions={screenOptions}
+      screenLayout={props.screenLayout ?? screenLayout}
+    >
       <Stack.Screen {...rootScreen(props, wide)} />
       {props.children}
     </Stack>
@@ -98,8 +112,30 @@ export const pushedScreen = {
   options: { ...narrowOptions, headerShown: true },
 } satisfies ComponentProps<typeof Stack.Screen>;
 
+/*
+ * The route for pages a component presents as a sheet over the Frame (`app/sheet/[id]`), such as the phone's Simulator:
+ * full size from the bottom, with the stock header and no Back. No swipe drags or dismisses it, so every swipe reaches
+ * its content; its header's own Action closes it. The web pushes it as any other page.
+ */
+export const pushedSheet = {
+  name: 'sheet/[id]',
+  options: {
+    ...pushedScreen.options,
+    ...Platform.select({
+      native: {
+        presentation: 'fullScreenModal',
+        gestureEnabled: false,
+        headerBackVisible: false,
+      },
+      default: {},
+    }),
+  },
+} satisfies ComponentProps<typeof Stack.Screen>;
+
+const pushedRoutes = new Set<string>([pushedScreen.name, pushedSheet.name]);
+
 // The root stack's layout: a pushed page gets the section screens' (Connection banner, return to origin); every other root screen draws itself.
 export const rootScreenLayout: NonNullable<StackProps['screenLayout']> = (
   props,
 ) =>
-  props.route.name === pushedScreen.name ? screenLayout(props) : props.children;
+  pushedRoutes.has(props.route.name) ? screenLayout(props) : props.children;

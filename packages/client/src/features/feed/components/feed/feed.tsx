@@ -1,15 +1,16 @@
 import type {
-  BlobRef,
   ConversationPartial,
   LiveHeader as LiveHeaderValue,
   ToolCallUpdate,
 } from '@repo/contracts';
 import { Text } from '@repo/kit/primitives/content/text';
+import { EmptyState } from '@repo/kit/primitives/status/empty-state';
 import type * as React from 'react';
 import { memo, useMemo } from 'react';
 import { ComposerCover } from '#lib/product/composer-cover';
-import { useContentWide } from '#lib/product/content-layout';
 import { NewSessionQuestion } from '#lib/product/new-session-question';
+import { useFeedTrayInset } from '#lib/product/session-column';
+import type { ImageUrl } from '../../hooks/use-blob-uri';
 import type { FeedViewItem } from '../../view/feed-view';
 import { usePartialTranscripts } from '../../view/use-partial-transcripts';
 import { drawnFeedItems } from '../drawn-feed-item';
@@ -25,18 +26,15 @@ export interface FeedProps {
   sessionId?: string;
   items: readonly FeedViewItem[];
   partials?: readonly ConversationPartial[];
-  // The Conversation is on this Session, including the interval between utterances.
-  conversationActive?: boolean;
   // The Turn's live line, drawn last while a Turn runs and no open group already draws the work.
   liveHeader: LiveHeaderValue | null;
   // The Feed row a `tool_call` live header names, for its icon.
   liveToolCall?: ToolCallUpdate;
   loadingOlder: boolean;
   hasOlder?: boolean;
-  historyCursor?: number | null;
   // Asks for older rows when the reader nears the top.
   onStartReached: () => void;
-  imageUrl: (blob: BlobRef) => string;
+  imageUrl: ImageUrl;
   // The checkout's branch, under the empty Feed's heading.
   checkoutBranch?: string;
   // Fixes the live header's clock, for stories and tests.
@@ -47,6 +45,8 @@ export interface FeedProps {
   onAtEndChange?: (atEnd: boolean) => void;
   // A Feed read without a Composer, such as a Subagent's: it opens on the first row, pins no prompt and does not follow the end, and nothing at its end clears a Composer.
   opensAtStart?: boolean;
+  // The Session row's preview opens at the latest message and leaves the Session's reading position alone.
+  preview?: boolean;
 }
 
 // An empty Feed's end is always on screen, even when its rows are hidden.
@@ -71,7 +71,7 @@ function useDrawnItems(items: FeedProps['items']): FeedViewItem[] {
 
 function useFeedEntries(
   props: FeedProps,
-): Pick<FeedListProps, 'entries' | 'newestKey' | 'turnRunning'> {
+): Pick<FeedListProps, 'entries' | 'newestKey'> {
   const { liveHeader, liveToolCall, sessionId } = props;
   const drawnItems = useDrawnItems(props.items);
 
@@ -83,11 +83,39 @@ function useFeedEntries(
   const turnRunning = liveHeader !== null;
   const visible = useExitingLiveHeader(entries, sessionId, turnRunning);
 
-  return { entries: visible, newestKey: newestKeyOf(drawnItems), turnRunning };
+  return { entries: visible, newestKey: newestKeyOf(drawnItems) };
 }
 
 // What a Feed read without a Composer leaves for one at its end.
 const noComposerCover = 0;
+
+// A read-only Feed, such as an Agent's, has no Composer and never asks what to work on (#3212).
+const emptyAgentFeedTitle = 'Nothing reported';
+
+const emptyAgentFeedDescription = 'This Agent reported none of its work.';
+
+function EmptyAgentFeed(): React.JSX.Element {
+  return (
+    <EmptyState
+      title={emptyAgentFeedTitle}
+      description={emptyAgentFeedDescription}
+    />
+  );
+}
+
+function emptyFeedContent(props: Omit<FeedProps, 'partials'>): React.ReactNode {
+  if (props.items.length || props.hasOlder) return null;
+
+  if (props.opensAtStart) return <EmptyAgentFeed />;
+
+  return (
+    <NewSessionQuestion>
+      {!!props.checkoutBranch && (
+        <Text role="secondary">{props.checkoutBranch}</Text>
+      )}
+    </NewSessionQuestion>
+  );
+}
 
 // A Session's rows, oldest first, from the top of the view: it opens at the newest, follows the end while an answer streams in, and keeps the reader's place when older rows page in above.
 export function Feed({
@@ -100,24 +128,27 @@ export function Feed({
   return <DrawFeed {...props} items={drawn} />;
 }
 
-const DrawFeed = memo(function DrawFeed({
-  checkoutBranch,
-  ...props
-}: Omit<FeedProps, 'partials'>): React.JSX.Element {
+const DrawFeed = memo(function DrawFeed(
+  props: Omit<FeedProps, 'partials'>,
+): React.JSX.Element {
   const feed = useFeedEntries(props);
 
   if (!feed.entries.length)
     return (
       <EmptyFeedAtEnd onAtEndChange={props.onAtEndChange}>
-        {!props.items.length && !props.hasOlder && (
-          <NewSessionQuestion>
-            {!!checkoutBranch && <Text role="secondary">{checkoutBranch}</Text>}
-          </NewSessionQuestion>
-        )}
+        {emptyFeedContent(props)}
       </EmptyFeedAtEnd>
     );
 
-  return <FeedWithImages {...props} {...feed} />;
+  return (
+    <FeedWithImages
+      {...props}
+      {...feed}
+      sessionId={props.preview ? undefined : props.sessionId}
+      opensAtStart={!props.preview && props.opensAtStart}
+      alignItemsAtEnd={props.preview}
+    />
+  );
 });
 
 // The Feed's images open above its list, so one stays open when its row scrolls out and is no longer drawn.
@@ -131,11 +162,11 @@ function FeedWithImages(props: FeedListProps & FeedProps): React.JSX.Element {
 
 // A Feed that opens at its start has no Composer at its end, so it keeps no room for one.
 function FeedWithCover(props: FeedListProps): React.JSX.Element {
-  const wide = useContentWide();
+  const inset = useFeedTrayInset(props.opensAtStart);
 
   if (!props.opensAtStart)
     return (
-      <FeedTrayInset.Provider value={wide}>
+      <FeedTrayInset.Provider value={inset}>
         <FeedList {...props} />
       </FeedTrayInset.Provider>
     );

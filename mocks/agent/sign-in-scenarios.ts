@@ -1,4 +1,4 @@
-import type { AuthMethod } from '@agentclientprotocol/sdk';
+import type { AuthMethod } from '@agentclientprotocol/sdk/unstable';
 import { acpConfiguration } from './acp-configuration.ts';
 import { agentExit } from './process-exit-scenarios.ts';
 import {

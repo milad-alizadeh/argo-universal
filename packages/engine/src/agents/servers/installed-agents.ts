@@ -4,14 +4,18 @@ import {
   type AgentServerEnvironment,
 } from '@repo/contracts';
 import type { Database } from '@repo/db';
+import { shellEnvironment } from '@repo/process/login-environment';
 import { TRPCError } from '@trpc/server';
 import { readProjectPath } from '../../projects';
+import {
+  accountHomeEnvironment,
+  beginAnotherAccount,
+} from '../account/account-home';
 import type { AcpResources } from '../acp';
 import type { AgentLaunch, DeferredAgentLaunch } from '../agent-launch';
 import { definedEnvironment } from '../launch/agent-environment';
 import { getEntryCommand, getRegistryEntry } from '../launch/get-command';
 import type { InstallPorts } from '../launch/ports';
-import { shellEnvironment } from '../launch/shell-env';
 import type { CommandInput, RegistryCommand } from '../launch/types';
 import type { RegistryActor } from '../registry/registry-machine';
 import { readAgentServer } from './agent-servers-sql';
@@ -39,6 +43,13 @@ export type InstalledAgents = {
       onInstalling?: (progress?: number) => void;
     },
   ) => Promise<DeferredAgentLaunch>;
+  // The Agent's own launch, read at once for its account: no Project, so it runs in the Server's home folder.
+  accountLaunch: (
+    agent: InstalledAgent,
+    signal: AbortSignal,
+  ) => Promise<AgentLaunch>;
+  // Points new processes at a fresh account directory. A Session already running is left as it is.
+  prepareAnotherAccount: (id: string) => Promise<void>;
 };
 
 export type InstalledAgentsInput = {
@@ -61,7 +72,24 @@ export const createInstalledAgents = (
   },
   launch: (agent, projectId, options) =>
     launchInstalledAgent(input, { agent, projectId, ...options }),
+  accountLaunch: (agent, signal) => launchForAccount(input, agent, signal),
+  prepareAnotherAccount: (id) => prepareAnotherAccount(input, id),
 });
+
+const launchForAccount = async (
+  input: InstalledAgentsInput,
+  agent: InstalledAgent,
+  signal: AbortSignal,
+): Promise<AgentLaunch> => {
+  const entry = await getRegistryEntry({ ...input, id: agent.id, signal });
+
+  // `projectId` names no Project: the launch starts no Session.
+  return resolveLaunch(
+    input,
+    { agent, projectId: '', signal },
+    { entry, cwd: input.home },
+  );
+};
 
 // New Session, Send, open, Retry and sign-in admit only an Installed Agent, and all show this one open failure otherwise.
 export const requireInstalledAgent = (
@@ -96,7 +124,11 @@ const launchInstalledAgent = async (
 ): Promise<DeferredAgentLaunch> => {
   const { agent, projectId, signal } = subject;
   const entry = await getRegistryEntry({ ...input, id: agent.id, signal });
-  const cwd = readProjectPath(input.database, projectId);
+
+  // A sign-in started in Settings names no Project, and runs in the Server's home folder.
+  const cwd = projectId
+    ? readProjectPath(input.database, projectId)
+    : input.home;
 
   return {
     agentId: agent.id,
@@ -117,7 +149,26 @@ const resolveLaunch = async (
     entry,
   );
 
-  return { ...agentLaunch(command, subject), cwd };
+  const launch = agentLaunch(command, subject);
+
+  return {
+    ...launch,
+    cwd,
+    env: {
+      ...launch.env,
+      ...accountHomeEnvironment(input.home, subject.agent.id),
+    },
+  };
+};
+
+const prepareAnotherAccount = async (
+  input: InstalledAgentsInput,
+  id: string,
+): Promise<void> => {
+  if (!readAgentServer(input.database, id))
+    throw notInstalledError(`Agent "${id}" is not installed.`);
+
+  await beginAnotherAccount(input.home, id);
 };
 
 // The Project's main Checkout is the Agent's folder and the source of its login-shell env (ADR-0004).
@@ -155,7 +206,7 @@ const installationPorts = (
   },
 });
 
-// The row's env goes last, over the Registry distribution's and the vendor module's.
+// The row's env goes over the Registry distribution's and the vendor module's.
 const agentLaunch = (
   command: RegistryCommand,
   { agent, projectId }: LaunchSubject,

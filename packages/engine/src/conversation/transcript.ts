@@ -30,16 +30,20 @@ const kinds = {
 const rowIdOf = (conversationId: string, event: TranscriptEvent): string =>
   `${conversationId}:${speakerOf(event)}:${event.id}`;
 
-// What is being said now, one entry per speaker: a partial replaces its speaker's, a final clears it. A read-out is never drawn.
-export function withTranscript(
-  partials: ConversationPartial[],
-  call: { conversationId: string; readOut: ReadOut | null },
+// What is being said now, one entry per speaker: a partial replaces its speaker's, a final clears it. A read-out is drawn like any other voice words.
+function withTranscript(
+  partials: readonly ConversationPartial[],
+  call: { conversationId: string },
   event: TranscriptEvent,
 ): ConversationPartial[] {
   const speaker = speakerOf(event);
   const others = partials.filter((partial) => partial.speaker !== speaker);
 
-  if (event.final || isReadOut(call.readOut, event)) return others;
+  if (event.final)
+    return partials.filter(
+      (partial) => partial.speaker !== speaker || partial.id !== event.id,
+    );
+
   const { id, text } = event;
   const rowId = rowIdOf(call.conversationId, event);
 
@@ -63,7 +67,7 @@ const transcriptUpdate = (
 const transcriptRow = (
   conversationId: string,
   event: TranscriptEvent,
-): FeedEvent => ({
+): Extract<FeedEvent, { type: 'feed.change' }> => ({
   type: 'feed.change',
   turnId: null,
   blobs: [],
@@ -77,56 +81,175 @@ interface ActorLookup {
 const feedOf = (
   system: ActorLookup,
   sessionId: string,
-): { send: (event: FeedEvent) => void } | undefined =>
+): AnyActorRef | undefined =>
   system.get(sessionActorId(sessionId))?.getSnapshot().children.feed;
 
 /*
- * The voice reading an Agent's result aloud (ADR-0064), from the hand-over until the person speaks again. The Agent's
- * answer is the record and the read-out only says it again, so its words are neither stored nor drawn. The voice turn
- * already under way at the hand-over, such as the filler line, is the voice's own and is kept.
+ * The voice reading an Agent's result aloud (ADR-0064), from the hand-over until the person speaks again. Its words are
+ * stored and drawn like the voice's own; the read-out is tracked so the Server can log it and confirm the result was said.
  */
-export type ReadOut = { spared: string | null };
+export type ReadOut = {
+  spared: string | null;
+  // For the Server's log: when the relay handed the voice the result, and whether the voice has begun saying it.
+  handedAt: number;
+  begun: boolean;
+  // Result text handed over in this read-out. A voice partial of one stays off the Feed.
+  lines: string[];
+  completion?: {
+    turnId: string;
+    voiceId: string | null;
+    spared: string | null;
+  };
+};
 
 // The read-out that starts when the relay hands the voice a result; a result handed over during one continues it.
+interface HandedResult {
+  now: number;
+  turnId?: string;
+  text?: string;
+}
+
+const withLine = (readOut: ReadOut, text: string | undefined): ReadOut =>
+  text === undefined
+    ? readOut
+    : { ...readOut, lines: [...readOut.lines, text] };
+
 export const readOutFrom = (
   readOut: ReadOut | null,
   partials: readonly ConversationPartial[],
-): ReadOut => readOut ?? { spared: voiceSaying(partials) };
+  { now, turnId, text }: HandedResult,
+): ReadOut => {
+  const current: ReadOut = withLine(
+    readOut ?? {
+      spared: voiceSaying(partials),
+      handedAt: now,
+      begun: false,
+      lines: [],
+    },
+    text,
+  );
+
+  if (!turnId || current.completion?.turnId === turnId) return current;
+
+  return {
+    ...current,
+    completion: {
+      turnId,
+      voiceId: null,
+      spared: current.completion?.voiceId ?? voiceSaying(partials),
+    },
+  };
+};
+
+// A voice partial of a result just handed over. Drawing it puts the same sentence under the Agent's row.
+const coversLine = (readOut: ReadOut | null, text: string): boolean => {
+  const spoken = text.trim();
+
+  if (readOut === null || spoken.length === 0) return false;
+
+  return readOut.lines.some((line) => line.trim().startsWith(spoken));
+};
+
+// Partials of a handed result stay off the Feed. Any other transcript is kept as before.
+export function partialsAfterReadOut(
+  partials: readonly ConversationPartial[],
+  heard: {
+    call: { conversationId: string };
+    readOut: ReadOut | null;
+    event: TranscriptEvent;
+  },
+): ConversationPartial[] {
+  const { call, readOut, event } = heard;
+
+  if (speakerOf(event) === 'voice' && coversLine(readOut, event.text))
+    return partials.filter(
+      (partial) => partial.speaker !== 'voice' || partial.id !== event.id,
+    );
+
+  return withTranscript(partials, call, event);
+}
 
 // The id of the voice's words still being said, if any.
 const voiceSaying = (partials: readonly ConversationPartial[]): string | null =>
   partials.find(({ speaker }) => speaker === 'voice')?.id ?? null;
-
-// The person speaking ends the read-out.
-export const readOutAfter = (
-  readOut: ReadOut | null,
-  event: TranscriptEvent,
-): ReadOut | null => (speakerOf(event) === 'person' ? null : readOut);
 
 const isReadOut = (readOut: ReadOut | null, event: TranscriptEvent): boolean =>
   readOut !== null &&
   speakerOf(event) === 'voice' &&
   event.id !== readOut.spared;
 
-// A running call as its transcript is kept: where it is stored, and whether the voice is reading out a result.
+export function readOutAfter(
+  readOut: ReadOut | null,
+  event: TranscriptEvent,
+): ReadOut | null {
+  if (speakerOf(event) === 'person') return null;
+
+  if (!readOut || !isReadOut(readOut, event)) return readOut;
+  const { completion } = readOut;
+
+  if (
+    completion?.voiceId === null &&
+    event.id !== completion.spared &&
+    event.text.trim()
+  )
+    return {
+      ...readOut,
+      begun: true,
+      completion: { ...completion, voiceId: event.id },
+    };
+
+  return { ...readOut, begun: true };
+}
+
+// A read-out the voice has not begun is logged once: when it begins, or when the person speaks first.
+export function readOutLogLine(
+  readOut: ReadOut | null,
+  event: TranscriptEvent,
+  now: number,
+): string | null {
+  if (readOut === null || readOut.begun) return null;
+  const waited = now - readOut.handedAt;
+
+  if (speakerOf(event) === 'person')
+    return `the person spoke ${waited} ms after a hand-over the voice had not begun reading out`;
+
+  return isReadOut(readOut, event)
+    ? `the voice began the read-out ${waited} ms after the hand-over`
+    : null;
+}
+
+// A running call as its transcript is kept: where it is stored.
 export type HearingCall = {
   conversationId: string;
   sessionId: string;
-  readOut: ReadOut | null;
+  log: (line: string) => void;
 };
 
-// Final words are kept; words still changing are live state, and a read-out is never kept.
-const kept = (call: HearingCall, event: TranscriptEvent): boolean =>
-  event.final && !isReadOut(call.readOut, event);
-
-// Stores a final transcript in the Session's Feed, unless it is a read-out. A Session that is gone keeps nothing.
+// Stores a final transcript in the Session's Feed. A Session that is gone keeps nothing.
 export function storeTranscript(
   system: ActorLookup,
   call: HearingCall,
   event: TranscriptEvent,
 ): void {
-  if (kept(call, event))
-    feedOf(system, call.sessionId)?.send(
-      transcriptRow(call.conversationId, event),
+  // Final words are kept; words still changing are live state.
+  if (!event.final) return;
+
+  const rowId = rowIdOf(call.conversationId, event);
+
+  const rejected = (cause: unknown): void =>
+    call.log(
+      `could not write transcript ${rowId} in Session ${call.sessionId}: ${String(cause)}`,
     );
+
+  const feed = feedOf(system, call.sessionId);
+
+  if (feed?.getSnapshot().status !== 'active')
+    return rejected('Feed unavailable');
+
+  const change: FeedEvent = {
+    ...transcriptRow(call.conversationId, event),
+    committed: { resolve: () => {}, reject: rejected, waitForRetry: true },
+  };
+
+  feed.send(change);
 }

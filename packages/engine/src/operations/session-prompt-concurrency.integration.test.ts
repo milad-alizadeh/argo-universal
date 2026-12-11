@@ -1,4 +1,4 @@
-import type { PromptRequest } from '@agentclientprotocol/sdk';
+import type { PromptRequest } from '@agentclientprotocol/sdk/unstable';
 import { OperationExecution } from '@repo/contracts/operations';
 import { assert, expect, it } from 'vitest';
 import { z } from 'zod';

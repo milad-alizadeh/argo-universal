@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./native-sidebar": "./src/native-sidebar/index.ts",
     "./custom-symbol-paths.json": "./src/symbols/custom-symbol-paths.json",
     "./mocks/*": "./mocks/*.ts",
     "./native-theme": "./src/native-theme.ts",
@@ -11,6 +12,7 @@
     "./use-size-class": "./src/use-size-class/index.ts",
     "./scroll-fade/scroll-fade": "./src/scroll-fade/scroll-fade.tsx",
     "./scroll-fade/scroll-fade-gradient": "./src/scroll-fade/scroll-fade-gradient.tsx",
+    "./scroll-fade/scroll-fade-list": "./src/scroll-fade/scroll-fade-list.tsx",
     "./size-class/size-class": "./src/size-class/size-class.tsx",
     "./fitted-row/fitted-row": "./src/fitted-row/fitted-row.tsx",
     "./symbols/assets/file-diff.xml": {
@@ -18,7 +20,9 @@
       "default": "./src/symbols/assets/file-diff.xml"
     },
     "./symbols/assets/*": "./src/symbols/assets/*",
+    "./symbols/native-symbol": "./src/symbols/native-symbol-entry.ts",
     "./symbols/symbol-images": "./src/symbols/symbol-images.tsx",
+    "./pushed-screen": "./src/pushed-screen/index.ts",
     "./pushed-screen/routes": "./src/pushed-screen/routes.tsx",
     "./story-stack": "./src/story-stack/index.ts",
     "./story-stack/routes": "./src/story-stack/routes.tsx",
@@ -87,6 +91,7 @@
     "expo-symbols": "catalog:",
     "expo-video": "catalog:",
     "lexical": "catalog:",
+    "lru-cache": "catalog:",
     "marked": "catalog:",
     "prismjs": "catalog:",
     "react-native-gesture-handler": "catalog:",
@@ -100,6 +105,7 @@
     "uniwind": "catalog:",
     "vaul": "catalog:",
     "victory-native": "catalog:",
+    "voice-glow": "catalog:",
     "zod": "catalog:"
   },
   "peerDependencies": {

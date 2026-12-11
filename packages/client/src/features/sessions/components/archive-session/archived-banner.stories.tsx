@@ -1,16 +1,27 @@
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
+import { action } from 'storybook/actions';
 import { ArchivedBanner } from './archived-banner';
 
-// The banner declares no props, so there is nothing for a Control or a props table to carry.
 const meta = {
   title: 'Sessions/ArchivedBanner',
   component: ArchivedBanner,
-  tags: ['!autodocs'],
+  argTypes: {
+    restoring: {
+      control: 'boolean',
+      description: 'The Checkout is being put back, and Unarchive waits.',
+    },
+    onUnarchive: { control: false },
+  },
+  args: {
+    restoring: false,
+    onUnarchive: action('unarchive Session'),
+  },
 } satisfies Meta<typeof ArchivedBanner>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-// An archived Session's Feed stays readable; this takes the Composer's place.
-export const Archived: Story = {};
+export const Idle: Story = {};
+
+export const Restoring: Story = { args: { restoring: true } };

@@ -8,6 +8,8 @@ export const discoveryServiceType = productCompatibility.discoveryService;
 
 export const discoveryProtocol = 'tcp';
 
+export const defaultServerPort = 7337;
+
 // The announcement's TXT field holding the hash of the Server's static public key: what survives a rename, a new router and a new address. The key itself is never announced; it reaches an App out of band (ADR-0045).
 export const discoveryKeyHashField = 'keyhash';
 

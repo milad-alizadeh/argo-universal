@@ -1,8 +1,8 @@
 import type { LiveHeader, ToolCallUpdate } from '@repo/contracts';
-import { toolCallFacts } from '../../view/feed-row-facts';
 import type { FeedActivity, FeedGroup } from '../../view/feed-view';
 import { groupTitle } from '../../view/group-title';
-import { toolCallTitle } from '../../view/tool-call-title';
+import { mcpToolIdentity } from '../../view/mcp-tool-call';
+import { namedToolCallTitle, toolCallTitle } from '../../view/tool-call-title';
 
 type LiveToolCall = Extract<FeedGroup, { state: 'open' }>['live'];
 
@@ -48,7 +48,7 @@ function namesCall(
   header: LiveHeader,
   live: NonNullable<LiveToolCall>,
 ): boolean {
-  if (toolCallFacts(live.toolCall).operation) return true;
+  if (namedToolCallTitle(live.toolCall)) return true;
 
   const title = toolCallTitle(
     live.toolCall,
@@ -133,6 +133,7 @@ function genericOutput(
     row.content.length > 0,
     row.rawInput != null,
     row.rawOutput != null,
+    mcpToolIdentity(row) !== undefined,
   ].some(Boolean);
 }
 
@@ -194,9 +195,16 @@ export function headerLiveCall(group: FeedGroup): LiveToolCall {
   return titled ?? openLive(group);
 }
 
+// The title may name a call behind other rows, but owns its body only when the call leads, so a body never sits under an unrelated row.
+export function bodyLiveCall(group: FeedGroup): LiveToolCall {
+  const live = headerLiveCall(group);
+
+  return live && leadsGroup(group, live.toolCall.id) ? live : undefined;
+}
+
 // The call the group's title names says its title once: its row leaves the list but for any detail, which draws without a title.
 export function visibleActivities(group: FeedGroup): FeedActivity[] {
-  const live = headerLiveCall(group);
+  const live = bodyLiveCall(group);
   const drawn = drawnActivities(group);
 
   if (!live) return drawn;

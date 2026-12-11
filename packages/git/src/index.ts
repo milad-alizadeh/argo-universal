@@ -2,12 +2,20 @@ export * from './changes';
 
 export { createCheckout } from './checkout';
 
-export { resolveCheckoutBase, CheckoutBaseMissing } from './worktree-branch';
+export { restoreMissingCheckout } from './checkout-restore';
+
+export {
+  resolveCheckoutBase,
+  resolveWorktreeBaseBranch,
+  CheckoutBaseMissing,
+} from './worktree-branch';
 
 export {
   discardCheckout,
   removeCheckout,
   removeArchivedCheckout,
+  removeArchivedLeftover,
+  removeIgnoredOutput,
 } from './checkout-removal';
 
 export {
@@ -22,6 +30,7 @@ export {
   readCurrentBranch,
   readRepository,
   type Checkout,
+  type CreatedCheckout,
   type Repository,
   type CheckoutChoice,
 } from './repository';

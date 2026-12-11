@@ -5,6 +5,7 @@ import type {
   RunLogsResult,
   RunOutput,
   RunOutputCursor,
+  RunStartResult,
   RunStatusResult,
   ShellTerminal,
 } from '@repo/contracts';
@@ -13,7 +14,9 @@ import type { RunConfigurations } from './run-configurations';
 import { readRunFile, requireRunConfiguration } from './run-file';
 import { distinctMembers } from './run-groups';
 import { readRunOutputTail, runOutputFor } from './run-output';
+import { awaitReady } from './run-ready';
 import { watchRunOutput, type RunRecording } from './run-replay';
+import { configurationFingerprint } from './run-settings';
 import type { RunRecord } from './run-store';
 import { RunUpdates } from './run-updates';
 import type { RunCheckout } from './runs';
@@ -38,6 +41,8 @@ type OutputRequest = {
 };
 
 const defaultTailCharacters = 4000;
+
+const existingRunTimeoutMs = 60_000;
 
 export const statusOf = (
   record: RunRecord | undefined,
@@ -100,6 +105,32 @@ export class RunView {
   private readonly updates = new RunUpdates();
 
   public constructor(private readonly runs: ReadRuns) {}
+
+  public waitForExisting(
+    checkout: RunCheckout,
+    name: string,
+  ): Promise<RunStartResult> | undefined {
+    const run = this.runs.live(checkout, name);
+
+    return run ? awaitReady(run, existingRunTimeoutMs) : undefined;
+  }
+
+  // Whether the Run that lives was started from the Run Configuration as the file has it now. No live Run is current by default.
+  public async isCurrent(
+    checkout: RunCheckout,
+    name: string,
+  ): Promise<boolean> {
+    const live = this.runs.live(checkout, name);
+
+    if (!live) return true;
+
+    const configuration = await requireRunConfiguration(
+      checkout.checkoutPath,
+      name,
+    );
+
+    return live.fingerprint === configurationFingerprint(configuration);
+  }
 
   public async status(
     checkout: RunCheckout,

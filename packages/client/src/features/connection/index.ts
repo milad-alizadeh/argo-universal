@@ -1,5 +1,7 @@
 export type { Connection, ConnectionState } from './stores/connection';
 
+export { signalAppForeground } from './stores/app-foreground';
+
 export { holdCacheOnline } from './stores/cache-online';
 
 export {
@@ -7,7 +9,15 @@ export {
   useResubscribeOnReconnect,
 } from './hooks/use-connection-state';
 
+export {
+  type CallFailure,
+  failureMessage,
+  subscriptionFailure,
+} from './utils/connection-failure';
+
 export { ConnectionContext, useConnection } from './stores/connection-context';
+
+export { observeConnectionClose } from './stores/connection-close-events';
 
 export { type OpenConnection, openConnection } from './api/open-connection';
 
@@ -36,11 +46,21 @@ export {
 } from './discovery/resolve-server';
 
 export {
+  type BlobRead,
+  BlobReadContext,
+  type BlobUrl,
   BlobUrlContext,
+  createServerBlobRead,
   createServerBlobUrl,
   createServerMediaUrl,
+  createVideoStartUrl,
+  useBlobRead,
   useBlobUrl,
   useChannelUrls,
+  useVideoStartUrl,
+  useVideoUrl,
+  VideoStartUrlContext,
+  VideoUrlContext,
 } from './api/trpc/blob-url';
 
 export {

@@ -25,7 +25,7 @@ describe("New Session's voice slot", () => {
     expect(slot?.kind).toBe('start');
     press(slot);
 
-    expect(asked).toEqual(['start']);
+    expect(asked).toEqual(['haptic:start', 'start']);
   });
 
   it('offers nothing while Conversations are off or the provider is not usable', () => {

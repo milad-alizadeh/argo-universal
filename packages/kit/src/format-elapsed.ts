@@ -1,5 +1,7 @@
 export const millisecondsPerSecond = 1000;
 
+export const millisecondsPerMinute = 60 * millisecondsPerSecond;
+
 const pad = (value: number): string => String(value).padStart(2, '0');
 
 // A Turn's elapsed time for the live header: "41s", "2m 14s", "1h 02m".

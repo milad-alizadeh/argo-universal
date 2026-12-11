@@ -1,6 +1,10 @@
 import type { SessionSnapshot } from '@repo/contracts';
 import type { ShellPanelProps } from '../components/shell-list/shell-panel';
-import { type SessionPanels, useSessionPanels } from '../stores/session-panels';
+import {
+  type SessionPanels,
+  type SessionPanelState,
+  useOfferedPanels,
+} from '../stores/session-panels';
 import { useSessionShells } from './use-session-shells';
 
 interface SessionWork {
@@ -18,10 +22,16 @@ const workOf = (snapshot: Work | null): Work => snapshot ?? noWork;
 export function useSessionWork(
   sessionId: string,
   snapshot: Work | null,
-  offered: (work: Work) => readonly string[],
+  {
+    offered,
+    kept,
+  }: {
+    offered: (work: Work) => readonly string[];
+    kept: SessionPanelState;
+  },
 ): SessionWork {
   const work = workOf(snapshot);
-  const panels = useSessionPanels(offered(work), sessionId);
+  const panels = useOfferedPanels(kept, offered(work));
   const shown = panels.state.shown === 'shells';
 
   return {

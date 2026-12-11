@@ -1,5 +1,6 @@
 import { type BlobRef, type LinkPreviewData } from '@repo/contracts';
 import { gitPreview, gitTarget, type GitTarget } from './github';
+import { oembedUrl, readOEmbed } from './oembed';
 import { openGraph, type OpenGraph } from './opengraph';
 import { PreviewUnavailable } from './preview-unavailable';
 import { previewUrl, type PreviewResponse } from './read-url';
@@ -36,12 +37,36 @@ async function fetchWeb(
   sources: PreviewSources,
   url: URL,
 ): Promise<LinkPreviewData | null> {
+  const video = await fetchVideo(sources, url);
+
+  if (video) return video;
   const response = await sources.read(url.href);
 
   if (!/^text\/html(?:;|$)/i.test(response.type)) return null;
   const data = openGraph(response.bytes.toString('utf8'), response.url);
 
   return data ? webValue(sources, response.url, data) : null;
+}
+
+// A video site's page described by the site's own oEmbed, so its poster and title come without reading the page; the page is read when that fails.
+async function fetchVideo(
+  sources: PreviewSources,
+  url: URL,
+): Promise<LinkPreviewData | undefined> {
+  const endpoint = oembedUrl(url);
+
+  if (!endpoint) return undefined;
+  const response = await sources.read(endpoint).catch(ignoreUnavailable);
+  const video = response && readOEmbed(response.bytes);
+
+  if (!video) return undefined;
+
+  return {
+    kind: 'web',
+    title: video.title,
+    domain: url.hostname,
+    image: await image(sources, video.image),
+  };
 }
 
 async function webValue(

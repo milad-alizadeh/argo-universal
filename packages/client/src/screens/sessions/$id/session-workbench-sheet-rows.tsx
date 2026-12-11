@@ -1,3 +1,4 @@
+import type { WireNode } from '@repo/contracts/plugins/wire';
 import { FieldGroup } from '@repo/kit/primitives/fields/field-group';
 import { List } from '@repo/kit/primitives/lists/list';
 import {
@@ -5,7 +6,12 @@ import {
   type SheetDestination,
   type SheetScreenProps,
 } from '@repo/kit/primitives/overlays/sheet';
-import type { ComponentProps, ReactElement } from 'react';
+import { useMemo, type ComponentProps, type ReactElement } from 'react';
+import { type PageOpening, usePluginPageSelections } from '#features/plugins';
+import {
+  pluginCardLines,
+  type PluginCardLine,
+} from './sections/plugin-card-rows';
 
 type RowAppearance = Pick<
   ComponentProps<typeof FieldGroup.Link>,
@@ -24,7 +30,7 @@ export interface WorkbenchRow extends RowAppearance {
   page?: Omit<SheetScreenProps, 'name'>;
   // Another row whose page this row opens, as a card's lines all open the card's one page.
   visits?: WorkbenchRow;
-  // A page the sheet holds outside the Workbench's rows, such as a Run's Terminal.
+  // A page the sheet holds outside the Workbench's rows, such as the Runs page.
   opens?: string | SheetDestination;
   // The row's page is in the sheet, but its section draws it only behind a row that opens the full list.
   hidden?: boolean;
@@ -38,7 +44,18 @@ export interface WorkbenchGroup {
   key: string;
   title?: string;
   rows: readonly WorkbenchRow[];
+  pageRows?: {
+    opening: PageOpening;
+    rows: (lines: readonly PluginCardLine[]) => readonly WorkbenchRow[];
+  };
 }
+
+// The row naming how many of a section's items wait behind the page it opens.
+export const moreRow = (
+  key: string,
+  more: number,
+  visits: WorkbenchRow,
+): WorkbenchRow => ({ key: `${key}:more`, label: `${more} more`, visits });
 
 export type Visit = (row: WorkbenchRow) => void;
 
@@ -70,8 +87,53 @@ export function WorkbenchOverview({
 }: OverviewProps): ReactElement {
   const open = useOpenRow(onVisit);
 
+  const pages = groups.flatMap(({ key, pageRows }) =>
+    pageRows ? [{ key, ...pageRows }] : [],
+  );
+
+  return pages.length > 0 ? (
+    <LiveOverview groups={groups} pages={pages} open={open} />
+  ) : (
+    <FieldGroup>
+      {groups.map((group) => fieldSection(group, group.rows, open))}
+    </FieldGroup>
+  );
+}
+
+interface LiveOverviewProps {
+  groups: readonly WorkbenchGroup[];
+  pages: readonly ({ key: string } & NonNullable<WorkbenchGroup['pageRows']>)[];
+  open: (row: WorkbenchRow) => void;
+}
+
+// Keep every selected row an immediate Section child so the kit supplies its frame and divider.
+function LiveOverview({
+  groups,
+  pages,
+  open,
+}: LiveOverviewProps): ReactElement {
+  const selections = useMemo(
+    () =>
+      pages.map(({ opening, rows }) => ({
+        opening,
+        select: ({
+          root,
+        }: {
+          root: WireNode | null;
+        }): readonly WorkbenchRow[] => rows(pluginCardLines(root)),
+      })),
+    [pages],
+  );
+
+  const selected = usePluginPageSelections(selections);
+  const rows = new Map(pages.map(({ key }, at) => [key, selected[at]]));
+
   return (
-    <FieldGroup>{groups.map((group) => fieldSection(group, open))}</FieldGroup>
+    <FieldGroup>
+      {groups.map((group) =>
+        fieldSection(group, rows.get(group.key) ?? group.rows, open),
+      )}
+    </FieldGroup>
   );
 }
 
@@ -79,7 +141,8 @@ const shown = (rows: readonly WorkbenchRow[]): WorkbenchRow[] =>
   rows.filter((row) => !row.hidden);
 
 const fieldSection = (
-  { key, title, rows }: WorkbenchGroup,
+  { key, title }: WorkbenchGroup,
+  rows: readonly WorkbenchRow[],
   open: (row: WorkbenchRow) => void,
 ): ReactElement => (
   <FieldGroup.Section key={key} title={title}>

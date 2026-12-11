@@ -1,6 +1,7 @@
 import type { PluginManifest } from '@repo/contracts/plugins';
 import type { PluginDraws } from '../pages';
 import { runtimeError } from '../protocol/runtime';
+import type { ReplyCounts } from '../services/plugin-fetch-cache';
 import {
   backgroundBudgetMs,
   backgroundFloorMs,
@@ -28,12 +29,30 @@ export const passTerms: Record<PassKind, { name: string; floorMs: number }> = {
   watch: { name: 'watch', floorMs: watchFloorMs },
 };
 
-export type BackgroundServices = Pick<QueryServices, 'clock' | 'log'> & {
+export type BackgroundServices = Pick<
+  QueryServices,
+  'clock' | 'log' | 'during'
+> & {
   kind: PassKind;
-  draws: PluginDraws;
+  draws: Pick<PluginDraws, 'load'>;
   // A removed Project's kept answers end with its passes.
   projectRemoved: (projectId: string) => void;
+  // The replies the Plugin's calls were sent so far, so a Watch can say what its pass cost.
+  replyCounts: (pluginId: string) => ReplyCounts | undefined;
 };
+
+/*
+ * What the Plugin was sent while one Watch pass ran: paid replies, a 200 or a refusal, spent a rate limit, and free ones
+ * were 304s; a call a closed limit refused never reached the service and is neither. Other calls
+ * the Plugin made meanwhile, such as an open Slot's, are counted too, since the cache cannot tell whose a call was.
+ */
+const costOf = (
+  before: ReplyCounts | undefined,
+  after: ReplyCounts | undefined,
+): string =>
+  before && after
+    ? `cost ${after.paid - before.paid} paid, ${after.free - before.free} free (304)`
+    : 'cost unknown';
 
 // `enter` holds the pass back while too many others are running, and answers with its release.
 type PassServices = BackgroundServices & { enter: () => Promise<() => void> };
@@ -50,8 +69,12 @@ export class BackgroundPass {
     private readonly services: PassServices,
   ) {}
 
+  /*
+   * The pass is work in flight from its tick until its next tick is scheduled, so a test's `settled()` waits for it
+   * rather than read the clock while a pass that started on an earlier tick still runs.
+   */
   start(): void {
-    void this.run();
+    void this.services.during(() => this.run());
   }
 
   close(): void {
@@ -61,10 +84,18 @@ export class BackgroundPass {
   }
 
   private async run(): Promise<void> {
-    const leave = await this.services.enter();
+    const gate = await this.services.enter();
+    let left = false;
+
+    // An overrunning pass leaves the shared gate at its budget, and once more when it ends, so it never leaves twice.
+    const leave = (): void => {
+      if (left) return;
+      left = true;
+      gate();
+    };
 
     try {
-      await this.activateAndPass();
+      await this.activateAndPass(leave);
     } catch (cause) {
       this.line(`failed: ${runtimeError(cause)}`);
     } finally {
@@ -75,12 +106,12 @@ export class BackgroundPass {
   }
 
   // Closing while the pass waited its turn at the gate, or while the Plugin started, ends it here.
-  private async activateAndPass(): Promise<void> {
+  private async activateAndPass(leave: () => void): Promise<void> {
     if (this.closed) return;
     await this.entry.activate();
 
     if (this.closed) return;
-    await this.pass();
+    await this.pass(leave);
   }
 
   private schedule(): void {
@@ -91,24 +122,51 @@ export class BackgroundPass {
     );
   }
 
-  // The budget is scheduled before the load's own limit of the same length, so on that clock it ends first.
-  private async pass(): Promise<void> {
-    const ended = Promise.withResolvers<string>();
+  /*
+   * The load has no limit of its own, so it ends when the Plugin's code does or its worker ends, and this Project's
+   * next pass waits for that. At the budget the pass says so and leaves the gate, so other Plugins' and Projects'
+   * passes run; each interval after, it says it is still running. Nothing here ends the worker.
+   */
+  private async pass(leave: () => void): Promise<void> {
+    const closed = Promise.withResolvers<string>();
+    let cancel: (() => void) | undefined;
 
-    const deadline = this.services.clock.schedule((): void => {
-      ended.resolve(`reached ${backgroundBudgetMs} ms`);
-    }, backgroundBudgetMs);
+    const remind = (afterMs: number, message: string): void => {
+      cancel = this.services.clock.schedule((): void => {
+        this.line(message);
+        leave();
+        remind(this.entry.declaration.interval, 'still running');
+      }, afterMs);
+    };
+
+    remind(backgroundBudgetMs, `reached ${backgroundBudgetMs} ms`);
 
     this.finish = (): void => {
-      ended.resolve('closed');
+      closed.resolve('closed');
     };
 
     try {
-      this.line(await Promise.race([this.load(), ended.promise]));
+      await this.costed(() => Promise.race([this.load(), closed.promise]));
     } finally {
-      deadline();
+      cancel?.();
       this.finish = (): void => {};
     }
+  }
+
+  // The pass's end, and for a Watch that ran to its end, what it cost in replies.
+  private async costed(run: () => Promise<string>): Promise<void> {
+    const counts = (): ReplyCounts | undefined =>
+      this.services.replyCounts(this.entry.pluginId);
+
+    const before = counts();
+    const ended = await run();
+
+    this.line(ended);
+
+    if (this.services.kind === 'watch' && ended !== 'closed')
+      this.services.log(
+        `Plugin ${this.entry.pluginId}: watch ${costOf(before, counts())} (Project ${this.projectId})`,
+      );
   }
 
   private async load(): Promise<string> {
@@ -121,7 +179,7 @@ export class BackgroundPass {
         projectId: this.projectId,
         ...(this.services.kind === 'watch' && { watch: true }),
       },
-      backgroundBudgetMs,
+      null,
     );
 
     return loaded.ok ? 'completed' : `failed: ${loaded.error}`;

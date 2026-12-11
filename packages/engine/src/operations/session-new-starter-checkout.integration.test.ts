@@ -42,6 +42,20 @@ it("starts a Session in its starter's worktree, on the starter's branch", async 
   });
 });
 
+it('compares a borrowed Checkout against the branch its owner started from', async () => {
+  const journey = await delegationJourney({
+    checkout: { type: 'worktree', baseBranch: 'feature' },
+  });
+
+  const started = await startDelegated(journey, journey.caller, starter);
+
+  expect(
+    await journey.host.caller.session.changes({
+      sessionId: started.sessionId,
+    }),
+  ).toMatchObject({ mainBranch: 'feature' });
+});
+
 it("starts a Session in the main checkout when its starter runs there, and leaves the Project's own choice alone", async () => {
   const journey = await delegationJourney();
   await journey.host.caller.project.update({

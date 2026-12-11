@@ -15,6 +15,7 @@ import {
   TRPCProvider,
   type Connection,
 } from '#features/connection';
+import { ownServerId } from '#lib/product/server-scope';
 
 // An open Connection that never changes, which is all a page asks of it.
 const nothing = (): void => {};
@@ -25,6 +26,9 @@ const openConnection: Connection = {
   nextAttempt: () => Promise.resolve(),
   watch: nothing,
   foreground: nothing,
+  background: nothing,
+  nudge: nothing,
+  networkChanged: nothing,
   retry: nothing,
   refuse: nothing,
   stop: nothing,
@@ -115,7 +119,11 @@ export function DraftServer(props: {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TRPCProvider trpcClient={client} queryClient={queryClient}>
+      <TRPCProvider
+        trpcClient={client}
+        queryClient={queryClient}
+        keyPrefix={ownServerId}
+      >
         <ConnectionContext value={openConnection}>
           <View className="h-96 w-full bg-content">{props.children}</View>
         </ConnectionContext>

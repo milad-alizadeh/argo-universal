@@ -16,10 +16,11 @@ import type {
 function imageSource(
   icon: NativeSymbolProps['name'],
   filled: boolean | undefined,
+  fallback: ImageProps['systemName'],
 ): Pick<ImageProps, 'assetName' | 'systemName'> {
   const image = iosImage(icon, filled);
 
-  if (!image) return {};
+  if (!image) return { systemName: fallback };
 
   return image.kind === 'asset'
     ? { assetName: image.name }
@@ -55,7 +56,7 @@ export function NativeSymbol(props: NativeSymbolProps): React.JSX.Element {
 
   return (
     <Image
-      {...imageSource(props.name, props.filled)}
+      {...imageSource(props.name, props.filled, props.swiftUIFallback)}
       size={pixels}
       color={props.color ?? toneColor}
       modifiers={[frame({ width: lane, height: lane }), accessibilityHidden()]}

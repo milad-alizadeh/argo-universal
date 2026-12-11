@@ -2,11 +2,12 @@ import type { PluginTest } from '@argo/plugin-kit/testing';
 import { onTestFinished } from 'vitest';
 import { headFrom, pullOf } from './github-fixture';
 import type { FixturePull } from './github-fixture-types';
-import { attach } from './journey-calls-fixture';
+import { attach, attachAsPerson } from './journey-calls-fixture';
 import {
   caller,
   changesSlot,
   journey,
+  rowSlot,
   type Caller,
   type Journey,
 } from './journey-fixture';
@@ -64,11 +65,12 @@ const listOf = (
 export function openChanges(
   { test }: Journey,
   session: Caller = caller,
+  slotId: typeof changesSlot | typeof rowSlot = changesSlot,
 ): OpenChanges {
   const controller = new AbortController();
 
   const answers = test.slotItems(
-    { slotId: changesSlot, contexts: [session] },
+    { slotId, contexts: [session] },
     { signal: controller.signal },
   );
 
@@ -80,9 +82,30 @@ export function openChanges(
 // Argo's Changes clock, in milliseconds.
 const refreshMs = 30_000;
 
-// The Changes clock ticks once.
+/*
+ * The Changes clock ticks once, after the reads in flight have answered. A refresh is as long as a named read's time
+ * limit, so jumping the test clock over a read still in flight ends it at that limit, kept as a failure GitHub never gave.
+ */
 export async function tick({ test }: Journey): Promise<void> {
+  await test.settled();
   await test.clock.advance(refreshMs);
+}
+
+/*
+ * Holds every GitHub call until the returned function lets them through. It first lets the reads in flight land: one
+ * that reached GitHub after the stall would hold a later settle, such as `tick`'s, open until the test's own timeout.
+ */
+export async function stallGitHub(run: Journey): Promise<() => void> {
+  await run.test.settled();
+
+  const { promise, resolve } = Promise.withResolvers<void>();
+
+  run.github.stall.until = promise;
+
+  return () => {
+    run.github.stall.until = null;
+    resolve();
+  };
 }
 
 // What `argo run github.refresh` answers: the retry.
@@ -126,6 +149,18 @@ export async function attached(...numbers: number[]): Promise<Journey> {
   for (const number of numbers) {
     changePull(run, number, {});
     await attach(run, `#${number}`);
+  }
+
+  return run;
+}
+
+// The same, attached by a person, so no automation is on and only what is drawn reads GitHub.
+export async function attachedByPerson(...numbers: number[]): Promise<Journey> {
+  const run = await journey();
+
+  for (const number of numbers) {
+    changePull(run, number, {});
+    await attachAsPerson(run, `#${number}`);
   }
 
   return run;

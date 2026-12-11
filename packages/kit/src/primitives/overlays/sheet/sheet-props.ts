@@ -20,6 +20,10 @@ export type SheetProps = KitProps<'Sheet'> & {
   floating?: boolean;
   // The pages scroll themselves, as a FieldGroup does, so the sheet gives them its height and wraps them in no scroller of its own; a page may say otherwise.
   contentScrolls?: boolean;
+  // Opens at the stack's height when its other pages are supplied by drills at runtime.
+  keepPageHeight?: boolean;
+  // Caps a fitted single page at the native viewport, with its body scrolling above any footer.
+  fitToViewport?: boolean;
   // A container for actions and feedback, fixed below the scrollable page and above the safe area.
   footer?: ReactNode;
   // Pads composed content, such as a form or a Plugin's, with the standard sheet inset; lists and pages that draw their own margins, a FieldGroup among them, leave it off.
@@ -44,6 +48,8 @@ export interface SheetScreenProps {
   onExit?: () => void;
   // Shown in the page's title row; a pushed page also gets a back button.
   title?: string;
+  // One line under the title in the page's header, such as the model and tokens of the Agent the page shows.
+  subtitle?: string;
   // The page's one header action, at the trailing end of its title row.
   action?: SheetScreenAction;
   // Fixed controls stay below the native header.

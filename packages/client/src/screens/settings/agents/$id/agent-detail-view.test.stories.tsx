@@ -1,9 +1,15 @@
 import { settleLayout } from '@repo/kit/mocks/story-layout';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
-import { expect, fn, userEvent } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { newLinePlaceholder } from '#features/settings';
 import { AgentDetailView, environmentFooter } from './agent-detail-view';
-import { agentWithEnvironment } from './agent-detail-view-fixtures';
+import {
+  agentWithEnvironment,
+  signedInAccount,
+  signedOutAccount,
+  signInMethods,
+  unreportedAccount,
+} from './agent-detail-view-fixtures';
 
 const savedEnvironment = agentWithEnvironment.env;
 
@@ -26,6 +32,16 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+const accountActions = { onSignOut: fn(), onAskSignOut: fn() };
+
+const signedIn = { ...signedInAccount, ...accountActions };
+
+const signIn = { ...signInMethods, onAuthenticate: fn(), onCancel: fn() };
+
+const signedOut = { ...signedOutAccount, ...accountActions, signIn };
+
+const unreported = { ...unreportedAccount, ...accountActions };
 
 // Replaces a line's text and leaves the field, as a person tabbing away does.
 async function rewrite(line: HTMLElement, text: string): Promise<void> {
@@ -107,5 +123,55 @@ export const AMissingAgentSaysSo: Story = {
       canvas.getByText(/no Installed Agent named old-agent/),
     ).toBeVisible();
     await expect(canvas.queryByPlaceholderText(newLinePlaceholder)).toBeNull();
+  },
+};
+
+export const SignOutAsksFirst: Story = {
+  args: { account: signedIn },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Sign out' }));
+    await expect(signedIn.onAskSignOut).toHaveBeenCalled();
+
+    const alert = within(await within(document.body).findByRole('dialog'));
+
+    // The running Sessions are counted in the question, which fades in.
+    await waitFor(() => expect(alert.getByText(/2 Sessions/)).toBeVisible());
+    await expect(signedIn.onSignOut).not.toHaveBeenCalled();
+    await userEvent.click(alert.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(signedIn.onSignOut).toHaveBeenCalledOnce());
+  },
+};
+
+export const SignedOutOffersTheSignInCallout: Story = {
+  args: { account: signedOut },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Sign-in needed')).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Claude subscription' }),
+    );
+    await expect(signIn.onAuthenticate).toHaveBeenCalledWith('subscription');
+  },
+};
+
+export const WithoutAReportedAccountOnlySignOutShows: Story = {
+  args: { account: unreported },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('button', { name: 'Sign out' }),
+    ).toBeVisible();
+    await expect(canvas.queryByText('Account')).toBeNull();
+  },
+};
+
+export const AnAgentWithoutSignOutShowsNone: Story = {
+  args: {
+    account: {
+      ...unreported,
+      account: { ...unreported.account, signOut: false },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('button', { name: 'Sign out' })).toBeNull();
   },
 };

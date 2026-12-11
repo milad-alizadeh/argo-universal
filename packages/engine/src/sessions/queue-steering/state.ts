@@ -80,7 +80,7 @@ function reserveRow(
 ): QueueSteering {
   requireFree(context, revision, row);
 
-  requireQueueSteeringAuthority(row.sender);
+  requireQueueSteeringAuthority(row);
 
   return {
     ...reservePrompt(context, row.prompt),

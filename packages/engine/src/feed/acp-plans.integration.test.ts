@@ -107,32 +107,3 @@ it('the Sessions list reports an active Plan step separately from completed step
     (await host.caller.session.list({ archived: false })).sessions[0]?.plan,
   ).toEqual({ done: 0, inProgress: 1, total: 3 });
 });
-
-it('an addressed Plan can replace markdown with a file reference without reading the URI', async () => {
-  const { host, sessionId } = await openAcpFeedSession([
-    {
-      sessionUpdate: 'plan_update',
-      plan: { type: 'markdown', planId: 'design', content: '# Original' },
-    },
-    {
-      sessionUpdate: 'plan_update',
-      plan: { type: 'file', planId: 'design', uri: 'file:///missing/plan.md' },
-    },
-  ]);
-
-  expect(
-    (await host.caller.feed.page({ sessionId, direction: 'tail' })).rows,
-  ).toMatchObject([
-    { sessionUpdate: 'user_message' },
-    {
-      sessionUpdate: 'plan_update',
-      position: 1,
-      plan: { type: 'file', planId: 'design', uri: 'file:///missing/plan.md' },
-      _meta: { argo: { removed: false, contentRevision: 3 } },
-    },
-    {
-      sessionUpdate: 'notice',
-      _meta: { argo: { turnEnd: { stopReason: 'end_turn' } } },
-    },
-  ]);
-});

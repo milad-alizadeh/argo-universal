@@ -15,6 +15,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'agent.getAccess',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       setAccess: authenticatedAppProcedure
@@ -26,6 +27,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'agent.setAccess',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       installInstructions: authenticatedAppProcedure
@@ -37,6 +39,79 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'agent.installInstructions',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      listGrants: authenticatedAppProcedure
+        .input(operations['agent.listGrants'].params)
+        .output(operations['agent.listGrants'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'agent.listGrants',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      revokeGrant: authenticatedAppProcedure
+        .input(operations['agent.revokeGrant'].params)
+        .output(operations['agent.revokeGrant'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'agent.revokeGrant',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      getAccount: publicProcedure
+        .input(operations['agent.getAccount'].params)
+        .output(operations['agent.getAccount'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'agent.getAccount',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      signInWithAnotherAccount: authenticatedAppProcedure
+        .input(operations['agent.signInWithAnotherAccount'].params)
+        .output(operations['agent.signInWithAnotherAccount'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'agent.signInWithAnotherAccount',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      signOut: authenticatedAppProcedure
+        .input(operations['agent.signOut'].params)
+        .output(operations['agent.signOut'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'agent.signOut',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      getUsage: publicProcedure
+        .input(operations['agent.getUsage'].params)
+        .output(operations['agent.getUsage'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'agent.getUsage',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       getTodoList: publicProcedure
@@ -48,6 +123,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'agent.getTodoList',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       setTodoList: authenticatedAppProcedure
@@ -59,6 +135,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'agent.setTodoList',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       list: publicProcedure
@@ -70,6 +147,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'agent.list',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       install: authenticatedAppProcedure
@@ -81,6 +159,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'agent.install',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       remove: authenticatedAppProcedure
@@ -92,6 +171,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'agent.remove',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       setEnvironment: authenticatedAppProcedure
@@ -103,6 +183,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'agent.setEnvironment',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       getSuggestionModels: publicProcedure
@@ -114,6 +195,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'agent.getSuggestionModels',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       setSuggestionModel: authenticatedAppProcedure
@@ -125,6 +207,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'agent.setSuggestionModel',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),
@@ -138,6 +221,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'app.open',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       screenshot: authenticatedAppProcedure
@@ -149,6 +233,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'app.screenshot',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),
@@ -162,6 +247,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'diagram.validate',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),
@@ -175,6 +261,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'chart.preview',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),
@@ -188,6 +275,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.diff',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       changes: publicProcedure
@@ -199,6 +287,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.changes',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       feed: publicProcedure
@@ -210,6 +299,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.feed',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       get: publicProcedure
@@ -221,6 +311,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.get',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       list: publicProcedure
@@ -232,6 +323,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.list',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       listAgents: publicProcedure
@@ -243,6 +335,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.listAgents',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       listShells: publicProcedure
@@ -254,6 +347,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.listShells',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       listBranches: publicProcedure
@@ -265,6 +359,19 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.listBranches',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      listSlashCommands: publicProcedure
+        .input(operations['session.listSlashCommands'].params)
+        .output(operations['session.listSlashCommands'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'session.listSlashCommands',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       schedulePrompt: authenticatedAppProcedure
@@ -276,6 +383,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.schedulePrompt',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       listSchedules: publicProcedure
@@ -287,6 +395,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.listSchedules',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       manageSchedule: authenticatedAppProcedure
@@ -298,28 +407,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.manageSchedule',
             params: input,
             connectionSignal: ctx.connection.signal,
-          }),
-        ),
-      offerSkill: authenticatedAppProcedure
-        .input(operations['session.offerSkill'].params)
-        .output(operations['session.offerSkill'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'session.offerSkill',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-          }),
-        ),
-      confirmSkill: authenticatedAppProcedure
-        .input(operations['session.confirmSkill'].params)
-        .output(operations['session.confirmSkill'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'session.confirmSkill',
-            params: input,
-            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       submit: authenticatedAppProcedure
@@ -331,6 +419,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.submit',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       queue: authenticatedAppProcedure
@@ -342,6 +431,19 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.queue',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      resumeQueue: authenticatedAppProcedure
+        .input(operations['session.resumeQueue'].params)
+        .output(operations['session.resumeQueue'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'session.resumeQueue',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       new: authenticatedAppProcedure
@@ -353,6 +455,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.new',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       handoff: authenticatedAppProcedure
@@ -364,6 +467,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.handoff',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       prompt: authenticatedAppProcedure
@@ -375,6 +479,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.prompt',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       closeFollowThrough: authenticatedAppProcedure
@@ -386,6 +491,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.closeFollowThrough',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       cancel: authenticatedAppProcedure
@@ -397,6 +503,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.cancel',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       archive: authenticatedAppProcedure
@@ -408,6 +515,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.archive',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       unarchive: authenticatedAppProcedure
@@ -419,6 +527,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.unarchive',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       setConfigOption: authenticatedAppProcedure
@@ -430,6 +539,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.setConfigOption',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       savePlan: authenticatedAppProcedure
@@ -441,6 +551,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.savePlan',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       setTodos: authenticatedAppProcedure
@@ -452,6 +563,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.setTodos',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       setTodoStep: authenticatedAppProcedure
@@ -463,6 +575,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.setTodoStep',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       declareSubagentRole: authenticatedAppProcedure
@@ -474,6 +587,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.declareSubagentRole',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       reload: authenticatedAppProcedure
@@ -485,6 +599,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.reload',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       clear: authenticatedAppProcedure
@@ -496,6 +611,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.clear',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       rename: authenticatedAppProcedure
@@ -507,6 +623,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'session.rename',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),
@@ -520,6 +637,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'shell.stop',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),
@@ -533,6 +651,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'conversation.status',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       start: authenticatedAppProcedure
@@ -544,6 +663,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'conversation.start',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       end: authenticatedAppProcedure
@@ -555,6 +675,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'conversation.end',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       hangUp: authenticatedAppProcedure
@@ -566,6 +687,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'conversation.hangUp',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       getSettings: publicProcedure
@@ -577,6 +699,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'conversation.getSettings',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       setSettings: authenticatedAppProcedure
@@ -588,6 +711,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'conversation.setSettings',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       setInstructions: authenticatedAppProcedure
@@ -599,6 +723,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'conversation.setInstructions',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       setOptions: authenticatedAppProcedure
@@ -610,6 +735,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'conversation.setOptions',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       listDevices: publicProcedure
@@ -621,6 +747,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'conversation.listDevices',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       chooseDevices: authenticatedAppProcedure
@@ -632,6 +759,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'conversation.chooseDevices',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),
@@ -645,6 +773,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'voice.listVoices',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       setVoice: authenticatedAppProcedure
@@ -656,61 +785,19 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'voice.setVoice',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
-      saveCustomVoice: authenticatedAppProcedure
-        .input(operations['voice.saveCustomVoice'].params)
-        .output(operations['voice.saveCustomVoice'].result)
+      setLanguage: authenticatedAppProcedure
+        .input(operations['voice.setLanguage'].params)
+        .output(operations['voice.setLanguage'].result)
         .mutation(({ input, ctx }) =>
           runner.run({
             kind: 'app',
-            id: 'voice.saveCustomVoice',
+            id: 'voice.setLanguage',
             params: input,
             connectionSignal: ctx.connection.signal,
-          }),
-        ),
-      deleteCustomVoice: authenticatedAppProcedure
-        .input(operations['voice.deleteCustomVoice'].params)
-        .output(operations['voice.deleteCustomVoice'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'voice.deleteCustomVoice',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-          }),
-        ),
-      preview: authenticatedAppProcedure
-        .input(operations['voice.preview'].params)
-        .output(operations['voice.preview'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'voice.preview',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-          }),
-        ),
-      getPreviewClip: authenticatedAppProcedure
-        .input(operations['voice.getPreviewClip'].params)
-        .output(operations['voice.getPreviewClip'].result)
-        .query(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'voice.getPreviewClip',
-            params: input,
-            connectionSignal: ctx.connection.signal,
-          }),
-        ),
-      storePreviewClip: authenticatedAppProcedure
-        .input(operations['voice.storePreviewClip'].params)
-        .output(operations['voice.storePreviewClip'].result)
-        .mutation(({ input, ctx }) =>
-          runner.run({
-            kind: 'app',
-            id: 'voice.storePreviewClip',
-            params: input,
-            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),
@@ -724,6 +811,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'plugin.list',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       activate: authenticatedAppProcedure
@@ -735,6 +823,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'plugin.activate',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       draft: router({
@@ -747,6 +836,7 @@ export function generatedOperations(runner: OperationRunner) {
               id: 'plugin.draft.show',
               params: input,
               connectionSignal: ctx.connection.signal,
+              identity: ctx.identity,
             }),
           ),
         choose: authenticatedAppProcedure
@@ -758,6 +848,7 @@ export function generatedOperations(runner: OperationRunner) {
               id: 'plugin.draft.choose',
               params: input,
               connectionSignal: ctx.connection.signal,
+              identity: ctx.identity,
             }),
           ),
         pick: publicProcedure
@@ -769,6 +860,7 @@ export function generatedOperations(runner: OperationRunner) {
               id: 'plugin.draft.pick',
               params: input,
               connectionSignal: ctx.connection.signal,
+              identity: ctx.identity,
             }),
           ),
       }),
@@ -781,6 +873,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'plugin.setEnabled',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       getSettings: publicProcedure
@@ -792,6 +885,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'plugin.getSettings',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       setSetting: authenticatedAppProcedure
@@ -803,6 +897,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'plugin.setSetting',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       guide: publicProcedure
@@ -814,6 +909,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'plugin.guide',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       new: authenticatedAppProcedure
@@ -825,6 +921,21 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'plugin.new',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+    }),
+    server: router({
+      listPaired: publicProcedure
+        .input(operations['server.listPaired'].params)
+        .output(operations['server.listPaired'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'server.listPaired',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),
@@ -838,6 +949,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'registry.get',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       refresh: authenticatedAppProcedure
@@ -849,6 +961,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'registry.refresh',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       sync: authenticatedAppProcedure
@@ -860,6 +973,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'registry.sync',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),
@@ -873,6 +987,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.list',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       add: authenticatedAppProcedure
@@ -884,6 +999,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.add',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       clone: authenticatedAppProcedure
@@ -895,6 +1011,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.clone',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       create: authenticatedAppProcedure
@@ -906,6 +1023,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.create',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       update: authenticatedAppProcedure
@@ -917,6 +1035,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.update',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       listBranches: publicProcedure
@@ -928,6 +1047,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.listBranches',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       scheduleCreate: authenticatedAppProcedure
@@ -939,6 +1059,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.scheduleCreate',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       schedulePreview: publicProcedure
@@ -950,6 +1071,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.schedulePreview',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       scheduleList: publicProcedure
@@ -961,6 +1083,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.scheduleList',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       scheduleEdit: authenticatedAppProcedure
@@ -972,6 +1095,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.scheduleEdit',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       scheduleManage: authenticatedAppProcedure
@@ -983,6 +1107,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.scheduleManage',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       scheduleHistory: publicProcedure
@@ -994,6 +1119,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.scheduleHistory',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       scheduleRunNow: authenticatedAppProcedure
@@ -1005,6 +1131,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'project.scheduleRunNow',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),
@@ -1018,6 +1145,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'run.start',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       stop: authenticatedAppProcedure
@@ -1029,6 +1157,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'run.stop',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       restart: authenticatedAppProcedure
@@ -1040,6 +1169,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'run.restart',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       startGroup: authenticatedAppProcedure
@@ -1051,6 +1181,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'run.startGroup',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       stopGroup: authenticatedAppProcedure
@@ -1062,6 +1193,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'run.stopGroup',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       getSettings: authenticatedAppProcedure
@@ -1073,6 +1205,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'run.getSettings',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       listSettings: authenticatedAppProcedure
@@ -1084,6 +1217,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'run.listSettings',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       updateSettings: authenticatedAppProcedure
@@ -1095,6 +1229,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'run.updateSettings',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       status: publicProcedure
@@ -1106,6 +1241,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'run.status',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       logs: publicProcedure
@@ -1117,6 +1253,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'run.logs',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       guide: publicProcedure
@@ -1128,6 +1265,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'run.guide',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       draft: authenticatedAppProcedure
@@ -1139,6 +1277,153 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'run.draft',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+    }),
+    simulator: router({
+      select: authenticatedAppProcedure
+        .input(operations['simulator.select'].params)
+        .output(operations['simulator.select'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.select',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      play: authenticatedAppProcedure
+        .input(operations['simulator.play'].params)
+        .output(operations['simulator.play'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.play',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      rebuildNative: authenticatedAppProcedure
+        .input(operations['simulator.rebuildNative'].params)
+        .output(operations['simulator.rebuildNative'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.rebuildNative',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      shutdown: authenticatedAppProcedure
+        .input(operations['simulator.shutdown'].params)
+        .output(operations['simulator.shutdown'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.shutdown',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      takeControl: authenticatedAppProcedure
+        .input(operations['simulator.takeControl'].params)
+        .output(operations['simulator.takeControl'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.takeControl',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      handBack: authenticatedAppProcedure
+        .input(operations['simulator.handBack'].params)
+        .output(operations['simulator.handBack'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.handBack',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      lease: authenticatedAppProcedure
+        .input(operations['simulator.lease'].params)
+        .output(operations['simulator.lease'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.lease',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      status: publicProcedure
+        .input(operations['simulator.status'].params)
+        .output(operations['simulator.status'].result)
+        .query(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.status',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      tap: authenticatedAppProcedure
+        .input(operations['simulator.tap'].params)
+        .output(operations['simulator.tap'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.tap',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      swipe: authenticatedAppProcedure
+        .input(operations['simulator.swipe'].params)
+        .output(operations['simulator.swipe'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.swipe',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      touch: authenticatedAppProcedure
+        .input(operations['simulator.touch'].params)
+        .output(operations['simulator.touch'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.touch',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
+          }),
+        ),
+      type: authenticatedAppProcedure
+        .input(operations['simulator.type'].params)
+        .output(operations['simulator.type'].result)
+        .mutation(({ input, ctx }) =>
+          runner.run({
+            kind: 'app',
+            id: 'simulator.type',
+            params: input,
+            connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),
@@ -1152,6 +1437,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'terminal.close',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       open: authenticatedAppProcedure
@@ -1163,6 +1449,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'terminal.open',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       read: publicProcedure
@@ -1174,6 +1461,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'terminal.read',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       resize: authenticatedAppProcedure
@@ -1185,6 +1473,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'terminal.resize',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
       send: authenticatedAppProcedure
@@ -1196,6 +1485,7 @@ export function generatedOperations(runner: OperationRunner) {
             id: 'terminal.send',
             params: input,
             connectionSignal: ctx.connection.signal,
+            identity: ctx.identity,
           }),
         ),
     }),

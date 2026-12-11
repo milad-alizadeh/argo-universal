@@ -2,7 +2,7 @@ import type {
   CreateElicitationResponse,
   PromptRequest,
   RequestPermissionResponse,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import type { ScriptedStep } from '@repo/mocks/agent/scripted-scenario';
 import { describe, expect, it } from 'vitest';
 import { emptySessionInput, startAcpEngine } from '#mocks/acp-engine';

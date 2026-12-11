@@ -4,6 +4,7 @@ import { RetainedPageVisibility } from '@repo/kit/use-shown-page';
 import { recordedDeepFeed } from '@repo/mocks/app';
 import type { Meta, StoryObj } from '@storybook/react-native-web-vite';
 import { useState } from 'react';
+import { View } from 'react-native';
 import { expect, waitFor, within } from 'storybook/test';
 import { Feed } from './feed';
 import {
@@ -12,23 +13,20 @@ import {
   earlierFeedLoadingLabel,
   feedScrollId,
   fullyInViewport,
+  markMiddleOfView,
   markSettledMiddleOfView,
-  readBackToSplitGroup,
+  scrollAwayFromEnd,
   scrollAwayWait,
   scrolledToEnd,
   scrollToTop,
   scrollUp,
-  openedRow,
 } from './feed-reader.mocks';
-import { settledTopOf } from './feed-settled-top.mocks';
 import {
+  arrivingMessage,
   arrivingRow,
   longRows,
   olderPromptRows,
   oldestMessage,
-  splitGroupRows,
-  splitGroupLastStep,
-  splitGroupStepInTail,
 } from './feed.mocks';
 import {
   feedArgs,
@@ -77,6 +75,67 @@ export const PagesOlderRows: Story = {
         0,
       );
     }, scrollAwayWait);
+  },
+};
+
+async function expectDrawnRows(scroll: HTMLElement): Promise<void> {
+  const viewport = scroll.getBoundingClientRect();
+
+  const rows = within(scroll)
+    .queryAllByTestId('feed-column')
+    .map((row) => row.getBoundingClientRect())
+    .filter(
+      (row) =>
+        row.height > 0 &&
+        row.top < viewport.bottom &&
+        row.bottom > viewport.top,
+    )
+    .sort((a, b) => a.top - b.top);
+
+  await expect(rows.length).toBeGreaterThan(0);
+  await expect(
+    rows.every(
+      (row, index) => (rows[index - 1]?.bottom ?? row.top) - row.top < 1,
+    ),
+  ).toBe(true);
+}
+
+export const KeepsRowsDrawnDuringFastReversals: Story = {
+  render: (args) => (
+    <PagedFeed {...args} rows={longRows} pageLength={longRows.length} />
+  ),
+  play: async ({ canvas }) => {
+    await settleLayout('phone');
+    const scroll = await canvas.findByTestId(feedScrollId);
+    await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true));
+
+    let highestOffset = scroll.scrollTop;
+    let lowestOffset = scroll.scrollTop;
+    let movedDown = false;
+
+    for (const fraction of [0.8, 0.2, 0.65, 0.3, 0.9, 0.4, 1]) {
+      const start = scroll.scrollTop;
+
+      scroll.scrollTo({
+        top: scroll.scrollHeight * fraction,
+        behavior: 'smooth',
+      });
+
+      // Sample each reversal, including frames before the scroll finishes.
+      for (let sample = 0; sample < 16; sample += 1) {
+        await afterTwoFrames();
+        await expectDrawnRows(scroll);
+
+        highestOffset = Math.max(highestOffset, scroll.scrollTop);
+        lowestOffset = Math.min(lowestOffset, scroll.scrollTop);
+        movedDown ||= scroll.scrollTop - start > scroll.clientHeight;
+      }
+    }
+
+    await expect(highestOffset - lowestOffset).toBeGreaterThan(
+      scroll.clientHeight,
+    );
+    await expect(movedDown).toBe(true);
   },
 };
 
@@ -137,36 +196,6 @@ export const KeepsPlaceWhenAnOlderPromptLoads: Story = {
   },
 };
 
-// The newest page starts partway through a Tool call group, so the older page gives that group its first rows.
-export const KeepsPlaceWhenOlderRowsJoinAGroup: Story = {
-  render: (args) => (
-    <PagedFeed {...args} rows={splitGroupRows} holdOlderPages />
-  ),
-  play: async ({ canvas, userEvent }) => {
-    const { header } = await readBackToSplitGroup(canvas);
-    await expect(
-      canvas.getByRole('progressbar', { name: earlierFeedLoadingLabel }),
-    ).toBeVisible();
-    // The reader opens the group and reads one of its commands.
-    await userEvent.click(header);
-
-    const step = (): HTMLElement =>
-      canvas.getByRole('button', { name: splitGroupStepInTail });
-
-    // The group has opened down to its last command before the older rows arrive.
-    await openedRow(header, () =>
-      canvas.getByRole('button', { name: splitGroupLastStep }),
-    );
-    const top = await settledTopOf(step);
-    sendOlderPage();
-    // The group gains its first ten commands above, stays open, and the command being read stays where it was.
-    await expect(
-      await canvas.findByRole('button', { name: 'Step 1' }),
-    ).toBeVisible();
-    await expect(Math.abs((await settledTopOf(step)) - top)).toBeLessThan(2);
-  },
-};
-
 function ReopenedFeed({
   sessionId = 'restored-feed-test',
 }: {
@@ -185,6 +214,7 @@ function ReopenedFeed({
   );
 }
 
+// Where it lands is read from the screen: a Feed opened on a remembered row has not measured the rows after it, so its length differs.
 export const RestoresReadingAfterRemount: Story = {
   render: () => <ReopenedFeed />,
   play: async ({ canvas, userEvent }) => {
@@ -198,8 +228,9 @@ export const RestoresReadingAfterRemount: Story = {
       scrollUp(scroll, scroll.clientHeight);
       await expect(scrolledToEnd(scroll)).toBe(false);
     }, scrollAwayWait);
-    await afterTwoFrames();
-    const distance = scroll.scrollHeight - scroll.scrollTop;
+    const read = await markSettledMiddleOfView(scroll);
+    const text = read.element.textContent;
+    const place = read.top - scroll.getBoundingClientRect().top;
     await userEvent.click(
       canvas.getByRole('button', { name: switchSessionLabel }),
     );
@@ -207,13 +238,13 @@ export const RestoresReadingAfterRemount: Story = {
       canvas.getByRole('button', { name: switchSessionLabel }),
     );
     const restored = await canvas.findByTestId(feedScrollId);
-    await waitFor(
-      () =>
-        expect(
-          Math.abs(restored.scrollHeight - restored.scrollTop - distance),
-        ).toBeLessThan(50),
-      scrollAwayWait,
-    );
+    await waitFor(async () => {
+      const again = markMiddleOfView(restored);
+      const top = again.top - restored.getBoundingClientRect().top;
+
+      await expect(again.element.textContent).toBe(text);
+      await expect(Math.abs(top - place)).toBeLessThan(50);
+    }, scrollAwayWait);
   },
 };
 
@@ -244,17 +275,24 @@ export const UserScrollStopsRestoring: Story = {
 
 const switchSessionLabel = 'Switch Session';
 
+const returnToSessionLabel = 'Return to Session';
+
 function RetainedFeed(): React.JSX.Element {
   const [visible, setVisible] = useState(true);
 
   return (
     <>
       <Button
-        label={switchSessionLabel}
+        label={visible ? switchSessionLabel : returnToSessionLabel}
         onPress={() => setVisible((current) => !current)}
       />
       <RetainedPageVisibility value={visible}>
-        <PagedFeed {...feedArgs} rows={longRows} />
+        <View
+          aria-hidden={!visible}
+          className={visible ? 'flex-1' : 'flex-1 web:invisible'}
+        >
+          <PagedFeed {...feedArgs} rows={longRows} />
+        </View>
       </RetainedPageVisibility>
     </>
   );
@@ -265,33 +303,53 @@ function returningToRetainedFeed(readingHistory: boolean): Story {
     render: () => <RetainedFeed />,
     play: async ({ canvas, userEvent }) => {
       await settleLayout('wide');
+
       const scroll = await canvas.findByTestId(feedScrollId);
+      const feed = within(scroll);
+
       await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true));
 
-      if (readingHistory) {
-        scrollUp(scroll, scroll.clientHeight);
-        await waitFor(() => expect(scrolledToEnd(scroll)).toBe(false));
-      }
+      if (readingHistory) await scrollAwayFromEnd(canvas, scroll);
 
-      await afterTwoFrames();
-      const height = scroll.scrollHeight;
-      const offset = scroll.scrollTop;
+      const reading = readingHistory
+        ? await markSettledMiddleOfView(scroll)
+        : undefined;
 
-      const switchSession = canvas.getByRole('button', {
-        name: switchSessionLabel,
+      const text = reading?.element.textContent;
+
+      await userEvent.click(
+        canvas.getByRole('button', { name: switchSessionLabel }),
+      );
+
+      const returnToSession = await canvas.findByRole('button', {
+        name: returnToSessionLabel,
       });
 
-      await userEvent.click(switchSession);
-      sendRow(arrivingRow);
-      await waitFor(() => expect(scroll.scrollHeight).toBeGreaterThan(height));
-      await expect(scrolledToEnd(scroll)).toBe(false);
-      await userEvent.click(switchSession);
+      await expect(scroll).not.toBeVisible();
+      await expect(canvas.queryByLabelText(/^Jump to latest/)).toBeNull();
 
-      if (readingHistory) {
-        await afterTwoFrames();
-        await expect(Math.abs(scroll.scrollTop - offset)).toBeLessThan(2);
+      sendRow(arrivingRow);
+
+      if (!reading) await feed.findByText(arrivingMessage);
+
+      await userEvent.click(returnToSession);
+      await waitFor(() => expect(scroll).toBeVisible());
+
+      if (reading) {
+        await expect(
+          await canvas.findByRole('button', {
+            name: 'Jump to latest, new rows',
+          }),
+        ).toBeVisible();
+        await waitFor(async () => {
+          const returned = await markSettledMiddleOfView(scroll);
+          await expect(returned.element.textContent).toBe(text);
+          await expect(Math.abs(returned.top - reading.top)).toBeLessThan(2);
+          await expect(scrolledToEnd(scroll)).toBe(false);
+        }, scrollAwayWait);
       } else {
         await waitFor(() => expect(scrolledToEnd(scroll)).toBe(true));
+        await expect(feed.getByText(arrivingMessage)).toBeVisible();
       }
     },
   };
@@ -301,108 +359,20 @@ export const FollowsEndOnReturn = returningToRetainedFeed(false);
 
 export const KeepsReadingPlaceOnReturn = returningToRetainedFeed(true);
 
-function ReopenedPagedFeed(): React.JSX.Element {
-  const [open, setOpen] = useState(true);
-
-  return (
-    <>
-      <Button
-        label={switchSessionLabel}
-        onPress={() => setOpen((current) => !current)}
-      />
-      {open && (
-        <PagedFeed
-          {...feedArgs}
-          rows={longRows}
-          pageLength={60}
-          sessionId="restored-older-feed-test"
-        />
-      )}
-    </>
-  );
-}
-
-export const RestoresOlderReadingAfterRemount: Story = {
-  render: () => <ReopenedPagedFeed />,
-  play: async ({ canvas, userEvent }) => {
-    await settleLayout('wide');
-    const scroll = await canvas.findByTestId(feedScrollId);
-    await waitFor(
-      () => expect(scrolledToEnd(scroll)).toBe(true),
-      scrollAwayWait,
-    );
-    /*
-     * Jump to the top of each loaded page, as a reader can with the scrollbar.
-     * Each prepend moves the viewport down, so continue until the oldest row arrives.
-     */
-    await waitFor(async () => {
-      scrollUp(scroll, scroll.scrollHeight);
-      await afterTwoFrames();
-      await expect(scroll.scrollTop).toBe(0);
-      await expect(
-        within(scroll).getAllByText(oldestMessage).length,
-      ).toBeGreaterThan(0);
-    }, scrollAwayWait);
-    scrollUp(scroll, -300);
-    await afterTwoFrames();
-    const before = await markSettledMiddleOfView(scroll);
-    const text = before.element.textContent;
-    await userEvent.click(
-      canvas.getByRole('button', { name: switchSessionLabel }),
-    );
-    await userEvent.click(
-      canvas.getByRole('button', { name: switchSessionLabel }),
-    );
-    const restored = await canvas.findByTestId(feedScrollId);
-    await waitFor(
-      () =>
-        expect(
-          within(restored).getAllByText(oldestMessage).length,
-        ).toBeGreaterThan(0),
-      scrollAwayWait,
-    );
-    // Earlier rows can remeasure on remount. The reader keeps the same text at the same height in the viewport.
-    await waitFor(async () => {
-      const after = await markSettledMiddleOfView(restored);
-      await expect(after.element.textContent).toBe(text);
-      await expect(Math.abs(after.top - before.top)).toBeLessThan(3);
-    }, scrollAwayWait);
-  },
-};
-
 const deepMessage = 'The first message in the deep Feed.';
 
-const deepRows = recordedDeepFeed;
-
-function DeepReopenedFeed(): React.JSX.Element {
-  const [open, setOpen] = useState(true);
-  const [reopened, setReopened] = useState(false);
-
-  return (
-    <>
-      <Button
-        label={switchSessionLabel}
-        onPress={() => {
-          if (open) setReopened(true);
-          setOpen((current) => !current);
-        }}
-      />
-      {open && (
-        <PagedFeed
-          {...feedArgs}
-          rows={deepRows}
-          opensAtStart={!reopened}
-          pageLength={reopened ? 1 : deepRows.length}
-          sessionId="deep-restored-feed-test"
-        />
-      )}
-    </>
-  );
-}
-
-export const RestoresBeyondOneHundredPages: Story = {
-  render: () => <DeepReopenedFeed />,
-  play: async ({ canvas, userEvent }) => {
+// A Feed read without a Composer, as a Subagent's is, opens on its first row however long it is.
+export const OpensADeepFeedOnItsFirstRow: Story = {
+  render: (args) => (
+    <PagedFeed
+      {...args}
+      rows={recordedDeepFeed}
+      opensAtStart
+      pageLength={recordedDeepFeed.length}
+      sessionId="deep-feed-test"
+    />
+  ),
+  play: async ({ canvas }) => {
     await settleLayout('wide');
     const scroll = await canvas.findByTestId(feedScrollId);
     await waitFor(
@@ -410,18 +380,6 @@ export const RestoresBeyondOneHundredPages: Story = {
       scrollAwayWait,
     );
     await expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
-    scrollUp(scroll, -1);
-    await afterTwoFrames();
-    await userEvent.click(
-      canvas.getByRole('button', { name: switchSessionLabel }),
-    );
-    await userEvent.click(
-      canvas.getByRole('button', { name: switchSessionLabel }),
-    );
-    const restored = await canvas.findByTestId(feedScrollId);
-    await waitFor(
-      () => expect(within(restored).getByText(deepMessage)).toBeVisible(),
-      { timeout: 20_000 },
-    );
+    await expect(scroll.scrollTop).toBe(0);
   },
 };

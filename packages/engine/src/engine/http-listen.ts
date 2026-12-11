@@ -13,6 +13,7 @@ export async function listenWithPlugins(
 ): Promise<ServerListener> {
   const listener = await bindOrCleanUp(server, port, setup);
   setup.plugins.listening();
+  setup.checkoutSweep.start();
 
   return listener;
 }
@@ -34,5 +35,6 @@ async function bindOrCleanUp(
 
 async function abandon(setup: RoutedSetup): Promise<void> {
   setup.notifications.close();
+  await setup.checkoutSweep.close();
   await setup.plugins.close();
 }

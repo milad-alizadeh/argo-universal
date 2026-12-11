@@ -1,6 +1,10 @@
 /// <reference lib="dom" />
 
-import type { DesktopBridge } from '@repo/contracts';
+import type {
+  DesktopBridge,
+  ScreenSharePick,
+  TextSizeKey,
+} from '@repo/contracts';
 import type { ScreenCaptureAnswer } from '@repo/contracts/operations';
 import type {
   ChartPreviewAnswer,
@@ -11,15 +15,27 @@ import { productCompatibility } from '@repo/contracts/product-identity';
  * See the Electron documentation for details on how to use preload scripts:
  * https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
  */
-import { contextBridge, ipcRenderer, webFrame } from 'electron';
+import {
+  contextBridge,
+  ipcRenderer,
+  webFrame,
+  type IpcRendererEvent,
+} from 'electron';
+import { appleHandoffBridge } from './apple-handoff';
+import { pairingChannel } from './pairing-channel';
 
 // Page zoom resizes the CSS viewport, while native traffic lights keep their size.
 function reportBandHeight(): void {
-  const height = getComputedStyle(document.documentElement).getPropertyValue(
-    '--spacing-frame-control',
-  );
+  const style = getComputedStyle(document.documentElement);
 
-  ipcRenderer.send('window:band-height', Number.parseFloat(height));
+  const pixels = (name: string): number =>
+    Number.parseFloat(style.getPropertyValue(name));
+
+  // The title bar's band, where the panes start, so the window buttons centre with its buttons.
+  ipcRenderer.send(
+    'window:band-height',
+    pixels('--spacing-frame-top') + pixels('--spacing-frame-title-bar'),
+  );
 }
 
 if (process.platform === 'darwin') {
@@ -76,6 +92,7 @@ ipcRenderer.on('links:open', (_event, link: string): void => {
 // ADR-0002 permits native sharing of text and URLs alongside window controls and system symbols.
 const desktopBridge = {
   serverUrl,
+  pairing: pairingChannel,
   chooseProjectFolder:
     process.platform === 'darwin'
       ? (): Promise<string | null> =>
@@ -103,6 +120,14 @@ const desktopBridge = {
       };
     },
   },
+  openNotificationSettings:
+    process.platform === 'darwin'
+      ? (): void => ipcRenderer.send('notifications:open-system-settings')
+      : undefined,
+  setSessionBadge:
+    process.platform === 'darwin'
+      ? (attention): void => ipcRenderer.send('badge:sessions', attention)
+      : undefined,
   links: {
     onOpen: (listener): (() => void) => {
       linkListeners.add(listener);
@@ -113,6 +138,38 @@ const desktopBridge = {
       };
     },
   },
+  textSize: {
+    onKey: (listener): (() => void) => {
+      const forward = (_event: IpcRendererEvent, key: TextSizeKey): void =>
+        listener(key);
+
+      ipcRenderer.on('text-size:key', forward);
+
+      return (): void => {
+        ipcRenderer.off('text-size:key', forward);
+      };
+    },
+  },
+  appleHandoff:
+    process.platform === 'darwin' ? appleHandoffBridge(ipcRenderer) : undefined,
+  screenShare:
+    process.platform === 'darwin'
+      ? {
+          pick: (): Promise<ScreenSharePick> =>
+            ipcRenderer.invoke('screen-share:pick'),
+          frame: (): Promise<string | null> =>
+            ipcRenderer.invoke('screen-share:frame'),
+          stop: (): void => ipcRenderer.send('screen-share:stop'),
+          onStopped: (listener): (() => void) => {
+            const stopped = (): void => listener();
+            ipcRenderer.on('screen-share:stopped', stopped);
+
+            return (): void => {
+              ipcRenderer.off('screen-share:stopped', stopped);
+            };
+          },
+        }
+      : undefined,
   chartPreview: {
     capture: (draft: ChartPreviewDraft): Promise<ChartPreviewAnswer> =>
       ipcRenderer.invoke('chart:preview', draft),

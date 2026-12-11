@@ -10,6 +10,7 @@ import { type OpenState, useOpenState } from '#primitives/overlays/open-state';
 import { CollapsibleContent } from './collapsible-content';
 import {
   CollapsibleLayoutSyncContext,
+  DisabledContext,
   OpenContext,
 } from './collapsible-context';
 import { createCollapsibleHeader } from './collapsible-header';
@@ -36,16 +37,20 @@ function viewProps({
 }
 
 function Collapsible(props: CollapsibleProps): ReactElement {
-  const state = useOpenState(props);
   const disabled = Boolean(props.disabled);
+  const ownState = useOpenState(props);
+  // A disabled Collapsible has nothing to open, so it stays closed whatever its owner holds.
+  const state = { ...ownState, open: ownState.open && !disabled };
 
   return (
     <OpenContext.Provider value={state.open}>
-      <ToggleContext value={{ ...state, disabled }}>
-        <RadixCollapsible.Root {...state} disabled={disabled}>
-          <View {...viewProps(props)} />
-        </RadixCollapsible.Root>
-      </ToggleContext>
+      <DisabledContext value={disabled}>
+        <ToggleContext value={{ ...state, disabled }}>
+          <RadixCollapsible.Root {...state} disabled={disabled}>
+            <View {...viewProps(props)} />
+          </RadixCollapsible.Root>
+        </ToggleContext>
+      </DisabledContext>
     </OpenContext.Provider>
   );
 }

@@ -23,7 +23,7 @@ describe("a Session's view of the Conversation", () => {
     const view = sessionConversation(inputOf(statusOf(null), 's1'));
 
     expect(view.composer?.kind).toBe('start');
-    expect(view.band).toBeUndefined();
+    expect(view.edge).toBeUndefined();
   });
 
   it('offers the voice button only while Conversations are on and the provider is usable', () => {
@@ -52,7 +52,7 @@ describe("a Session's view of the Conversation", () => {
     },
   );
 
-  it('shows a call that is connecting here as connecting, with no mutes and a band that says so', () => {
+  it('shows a call that is connecting here as connecting, with no mutes and status that says so', () => {
     const connecting = callIn('s1', {
       status: 'connecting',
       state: 'none',
@@ -65,39 +65,39 @@ describe("a Session's view of the Conversation", () => {
       kind: 'connecting',
       onEnd: expect.any(Function),
     });
-    expect(view.band).toMatchObject({
+    expect(view.edge).toMatchObject({
       call: { state: 'none', trouble: null },
       elapsed: '0:00',
     });
   });
 
-  it('shows a connected call here with mutes and a band that has its timer', () => {
+  it('shows a connected call here with mutes and status that has its timer', () => {
     const view = sessionConversation(inputOf(statusOf(callIn('s1')), 's1'));
 
     expect(view.composer).toMatchObject({
       kind: 'connected',
       mutes: { microphone: false, speaker: false },
     });
-    expect(view.band).toMatchObject({
+    expect(view.edge).toMatchObject({
       call: { state: 'listening' },
       elapsed: '4:12',
     });
   });
 
-  it('gives the edge band the call, its timer and whether the microphone is muted, only here', () => {
+  it('gives the edge the call, its timer and whether the microphone is muted, only here', () => {
     const input = inputOf(statusOf(callIn('s1', { state: 'talking' })), 's1');
     const muted = { ...input, mutes: { microphone: true, speaker: false } };
 
-    expect(sessionConversation(muted).band).toMatchObject({
+    expect(sessionConversation(muted).edge).toMatchObject({
       call: { state: 'talking', trouble: null, microphoneMuted: true },
       elapsed: '4:12',
     });
     expect(
-      sessionConversation(inputOf(statusOf(callIn('s-call')), 's1')).band,
+      sessionConversation(inputOf(statusOf(callIn('s-call')), 's1')).edge,
     ).toBeUndefined();
   });
 
-  it('points a Session at the call in another Session, with that Session’s title, and draws no band', () => {
+  it('points a Session at the call in another Session, with that Session’s title, and draws no status edge', () => {
     const asked: Asked = [];
 
     const view = sessionConversation(
@@ -134,7 +134,11 @@ describe("a Session's view of the Conversation", () => {
     mutes?.onMicrophone();
     mutes?.onSpeaker();
     expect(mutes).toMatchObject({ microphone: true, speaker: false });
-    expect(asked).toEqual(['microphone:false', 'speaker:true']);
+    expect(asked).toEqual([
+      'haptic:unmute',
+      'microphone:false',
+      'speaker:true',
+    ]);
   });
 
   it('draws the same mutes in another Session as in this one, because the connection holds them', () => {
@@ -150,6 +154,44 @@ describe("a Session's view of the Conversation", () => {
     expect(mutesOf(back)).toMatchObject(muted);
   });
 
+  it('hands over what is being said only for the Session the call is in', () => {
+    const partials: ConversationStatus['partials'] = [
+      { speaker: 'person', id: 'p1', rowId: 'call-1:person:p1', text: 'Hello' },
+    ];
+
+    const call = statusOf(callIn('s1'), { partials });
+
+    expect(sessionConversation(inputOf(call, 's1')).partials).toBe(partials);
+    expect(sessionConversation(inputOf(call, 's2')).partials).toEqual([]);
+  });
+
+  it.each([undefined, 'previous-call'])(
+    'keeps the plain Composer when this App carries %s',
+    (carriedConversationId) => {
+      const call = statusOf(callIn('s1'), {
+        partials: [
+          {
+            speaker: 'person',
+            id: 'p1',
+            rowId: 'call-1:person:p1',
+            text: 'Hello',
+          },
+        ],
+      });
+
+      const input = { ...inputOf(call, 's1'), carriedConversationId };
+
+      expect(sessionConversation(input)).toEqual({
+        composer: undefined,
+        edge: undefined,
+        partials: [],
+      });
+    },
+  );
+});
+
+// Each press on the voice slot is felt as the phone's haptic for it, then asked of the App.
+describe('pressing the voice slot', () => {
   it('starts and ends the call as the person asks', () => {
     const asked: Asked = [];
 
@@ -165,17 +207,11 @@ describe("a Session's view of the Conversation", () => {
 
     press(running.composer);
 
-    expect(asked).toEqual(['start', 'end']);
-  });
-
-  it('hands over what is being said only for the Session the call is in', () => {
-    const partials: ConversationStatus['partials'] = [
-      { speaker: 'person', id: 'p1', rowId: 'call-1:person:p1', text: 'Hello' },
-    ];
-
-    const call = statusOf(callIn('s1'), { partials });
-
-    expect(sessionConversation(inputOf(call, 's1')).partials).toBe(partials);
-    expect(sessionConversation(inputOf(call, 's2')).partials).toEqual([]);
+    expect(asked).toEqual([
+      'haptic:start',
+      'start',
+      'haptic:end',
+      'end:call-1',
+    ]);
   });
 });

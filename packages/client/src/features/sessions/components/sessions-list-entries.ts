@@ -56,12 +56,15 @@ function projectBody(
   return nestedSessionEntries(projectSessions);
 }
 
+export const projectHeadingId = (projectId: string): string =>
+  `project:${projectId}`;
+
 function projectEntries(
   project: ListedProject,
   projectSessions: SessionInfo[],
   collapsed: ReadonlySet<string>,
 ): SessionsListEntry[] {
-  const headingId = `project:${project.id}`;
+  const headingId = projectHeadingId(project.id);
 
   const heading: SessionsListEntry = {
     kind: 'project',

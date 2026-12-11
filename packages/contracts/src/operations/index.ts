@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { IconName } from '../kit-symbols';
 import { agentAccessOperations } from './agent-access';
+import { agentAccountOperations } from './agent-account';
+import { agentUsageOperations } from './agent-usage';
 import { appOperations } from './app';
 import { chartOperations } from './chart';
 import { conversationOperations } from './conversation';
@@ -9,6 +11,7 @@ import { conversationSettingsOperations } from './conversation-settings';
 import { diagramOperations } from './diagram';
 import type { ImageVisibility } from './image-visibility';
 import type { OperationTier, OperationPolicy } from './metadata';
+import { pairedServerOperations } from './paired-servers';
 import { pluginOperations } from './plugins';
 import { projectScheduleOperations } from './project-schedules';
 import { projectOperations } from './projects';
@@ -17,20 +20,28 @@ import { registryOperations } from './registry';
 import { runOperations } from './runs';
 import { operationJsonSchema } from './schema-json';
 import { sessionOperations } from './sessions';
+import { simulatorOperations } from './simulators';
 import { terminalOperations } from './terminals';
 import { todoListOperations } from './todo-list';
 import { voiceOperations } from './voice';
 
-export { AgentAccess } from './agent-access';
+export { AgentAccess, OperationGrant } from './agent-access';
+
+export { AgentUsage, AgentUsageLimit } from './agent-usage';
 
 export { appOperations, AppOpenResult } from './app';
 
 export {
   AppScreenshotResult,
   ScreenCaptureAnswer,
+  maxMobileScreenImageLength,
+  maxScreenShareEndDetail,
   ScreenImage,
   ScreenRequester,
+  ScreenShareEnd,
+  ScreenShareState,
   ScreenSightReply,
+  ScreenSource,
   ScreenSightStreamEvent,
 } from './screen-sight';
 
@@ -61,6 +72,7 @@ export {
   ProjectScheduleCadence,
   ProjectScheduleInput,
   ProjectScheduleOccurrence,
+  ScheduleCalendar,
   ScheduleWeekday,
   projectScheduleOperations,
 } from './project-schedules';
@@ -68,6 +80,8 @@ export {
 export { ProjectAdded, projectOperations } from './projects';
 
 export { runOperations } from './runs';
+
+export { simulatorOperations } from './simulators';
 
 export { terminalOperations } from './terminals';
 
@@ -80,12 +94,16 @@ export interface OperationDefinition {
   result: z.ZodType;
   tier: OperationTier;
   policy: OperationPolicy;
+  // The Permission request also offers Always allow, which the person can revoke in Settings (ADR-0044).
+  alwaysAllowable?: true;
   keywords: readonly string[];
   imageVisibility?: ImageVisibility;
 }
 
 export const operations = {
   ...agentAccessOperations,
+  ...agentAccountOperations,
+  ...agentUsageOperations,
   ...appOperations,
   ...diagramOperations,
   ...chartOperations,
@@ -97,10 +115,12 @@ export const operations = {
   ...conversationDeviceOperations,
   ...voiceOperations,
   ...pluginOperations,
+  ...pairedServerOperations,
   ...registryOperations,
   ...projectOperations,
   ...projectScheduleOperations,
   ...runOperations,
+  ...simulatorOperations,
   ...terminalOperations,
 } as const satisfies Record<string, OperationDefinition>;
 

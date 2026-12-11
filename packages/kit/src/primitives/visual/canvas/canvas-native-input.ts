@@ -1,20 +1,20 @@
+import type { ComponentRef } from 'react';
 import {
   PanResponder,
   type GestureResponderEvent,
   type PanResponderCallbacks,
+  type View,
 } from 'react-native';
 import { CanvasGesture, type CanvasPointer } from './canvas-gesture';
-import type { CanvasFrameProps } from './canvas-props';
+import type { CanvasFrameProps, Point } from './canvas-props';
+import { framePoint, framePointers } from './canvas-touch-points';
 
-function pointers(event: GestureResponderEvent): CanvasPointer[] {
-  return event.nativeEvent.touches.map((touch) => ({
-    id: touch.identifier,
-    point: { x: touch.locationX, y: touch.locationY },
-  }));
-}
+type FrameView = ComponentRef<typeof View>;
 
 export class NativeCanvasInput {
   private props: CanvasFrameProps;
+  private origin: Point = { x: 0, y: 0 };
+  private frame: FrameView | null = null;
   private readonly gesture = new CanvasGesture();
   public readonly responder;
 
@@ -27,13 +27,30 @@ export class NativeCanvasInput {
     this.props = props;
   }
 
+  public holdFrame = (frame: FrameView | null): void => {
+    this.frame = frame;
+  };
+
+  /*
+   * Measuring answers a frame later, so it runs only with every finger off the screen: an origin that landed
+   * mid-gesture would move the drawing under the fingers already on it.
+   */
+  public measure(): void {
+    this.frame?.measureInWindow((x, y) => {
+      this.origin = { x, y };
+    });
+  }
+
   public begin(event: GestureResponderEvent): void {
-    for (const pointer of pointers(event))
+    for (const pointer of this.pointers(event))
       this.gesture.begin(pointer, this.props.view);
   }
 
   public move(event: GestureResponderEvent): void {
-    const views = pointers(event).map((pointer) => this.gesture.move(pointer));
+    const views = this.pointers(event).map((pointer) =>
+      this.gesture.move(pointer),
+    );
+
     const view = views.at(-1);
 
     if (view && this.props.camera === 'pan-zoom') this.props.onCamera(view);
@@ -42,8 +59,11 @@ export class NativeCanvasInput {
   public release(event: GestureResponderEvent): void {
     for (const touch of event.nativeEvent.changedTouches) {
       if (this.gesture.release(touch.identifier))
-        this.props.onPress({ x: touch.locationX, y: touch.locationY });
+        this.props.onPress(framePoint(touch, this.origin));
     }
+
+    // The frame may have moved since its layout, so the next gesture starts from a fresh origin.
+    if (event.nativeEvent.touches.length === 0) this.measure();
   }
 
   public end(event: GestureResponderEvent): void {
@@ -53,8 +73,13 @@ export class NativeCanvasInput {
   public cancel(): void {
     this.gesture.cancelAll();
   }
+
   public canTerminate(): boolean {
     return this.props.camera === 'fixed';
+  }
+
+  private pointers(event: GestureResponderEvent): CanvasPointer[] {
+    return framePointers(event.nativeEvent.touches, this.origin);
   }
 }
 

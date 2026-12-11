@@ -1,5 +1,5 @@
 import type { SessionInfo } from '@repo/contracts';
-import { formatAge } from '@repo/kit/format-elapsed';
+import { formatAge, millisecondsPerMinute } from '@repo/kit/format-elapsed';
 import { useClock } from '@repo/kit/use-clock';
 import { useQuery } from '@tanstack/react-query';
 import type * as React from 'react';
@@ -56,7 +56,9 @@ function usePreviewData(
 
   return {
     session,
-    age: formatAge(useClock(true) - session.activityAt),
+    age: formatAge(
+      useClock(true, undefined, millisecondsPerMinute) - session.activityAt,
+    ),
     // The stand-in is never asked about, so it has no answers.
     sent: useSentRowItems(latest),
     lookup: usePluginLookup(),

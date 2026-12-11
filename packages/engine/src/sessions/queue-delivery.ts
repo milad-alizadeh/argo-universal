@@ -67,7 +67,7 @@ async function appendToStoredQueue(
       dispatchingQueueId: null,
     },
     { ...command, sender, queuedId },
-    () => queuedId,
+    { createId: () => queuedId, now: Date.now },
   );
 
   await sessions.write(

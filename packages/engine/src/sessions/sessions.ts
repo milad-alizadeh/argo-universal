@@ -1,19 +1,26 @@
 import type {
   SentPromptSender,
-  SessionNewInput,
-  SessionNewParams,
+  SessionListCompactOutput,
+  SessionListInput,
+  SessionListOutput,
+  SessionListView,
   SessionPromptInput,
+  SessionStartParams,
 } from '@repo/contracts';
 import type {
   PluginPromptAnswer,
   PluginWithdrawAnswer,
 } from '@repo/contracts/plugins/argo-calls';
 import { TRPCError } from '@trpc/server';
-import { archiveSessionFromPlugin } from './archive/plugin-archive';
+import { readProjectCheckoutChoice } from '../projects';
+import {
+  archiveSessionFromPlugin,
+  type PluginArchive,
+} from './archive/plugin-archive';
 import { SessionArchives } from './archive/session-archives';
 import { ConversationSessionWork } from './conversation-session-work';
 import { startSessionCreation } from './creation/session-creation';
-import { createSessionList } from './list/session-list';
+import { createSessionList, type SessionList } from './list/session-list';
 import { OpenSessions } from './open-sessions';
 import {
   beginOperationCall,
@@ -46,6 +53,8 @@ import { createSessionWorkSource, type SessionWorkSource } from './work-source';
  * with stays behind this interface.
  */
 export class Sessions {
+  // Every Schedule, made as a task in Scheduled or inside a Session, fires through this one runner (ADR-0067).
+  private readonly schedules: Schedules;
   public readonly projectSchedules: ProjectSchedules;
   public readonly archives: SessionArchives;
   // The Session Operations that answer with their result, keyed by Operation id.
@@ -58,56 +67,91 @@ export class Sessions {
   public readonly conversation: ConversationSessionWork;
   // The Session procedures that are not Operations.
   public readonly router: ReturnType<typeof createSessionRouter>;
+  private readonly list: SessionList;
   private readonly sources: SessionHandlerSources;
   public constructor(sources: SessionSources) {
-    const list = createSessionList(sources);
+    this.list = createSessionList(sources);
 
     this.sources = handlerSources(sources);
+    this.schedules = new Schedules(this.sources, sources.sessionCommandSignal);
     this.projectSchedules = new ProjectSchedules(
       this.sources,
+      this.schedules,
       sources.sessionCommandSignal,
     );
-    this.implementations = this.operations(sources, list);
+    this.implementations = sessionOperationImplementations(
+      this.sources,
+      this.list,
+      this.schedules,
+    );
     this.directory = createSessionDirectory(this.sources);
     this.work = createSessionWorkSource(this.sources);
-    this.router = createSessionRouter({ sources: this.sources, list });
+    this.router = createSessionRouter({
+      sources: this.sources,
+      list: this.list,
+      schedules: this.schedules,
+    });
     this.archives = new SessionArchives(this.sources);
     this.conversation = new ConversationSessionWork(
       this.sources,
       this.implementations,
     );
   }
+  public get counts(): SessionList['counts'] {
+    return this.list.counts;
+  }
+
+  // Operations (Agents, CLI, forwarded calls) page by most recent activity, compact by default.
+  public listForOperation({
+    view,
+    ...input
+  }: SessionListInput & {
+    view?: SessionListView;
+  }): Promise<SessionListCompactOutput | SessionListOutput> {
+    return view === 'full'
+      ? this.list.list(input, { order: 'activity' })
+      : this.list.listCompact(input);
+  }
+
   public startDelegatedResults(
     signal: AbortSignal,
     log: (message: string) => void,
   ): void {
     new DelegatedResults(this.sources, signal, log).start();
   }
-  private operations(
-    { sessionCommandSignal }: SessionSources,
-    list: ReturnType<typeof createSessionList>,
-  ): SessionOperationImplementations {
-    const schedules = new Schedules(this.sources, sessionCommandSignal);
-
-    return sessionOperationImplementations(this.sources, list, schedules);
+  // Gives each Project Schedule stored before ADR-0067 its one Session.
+  public startScheduleMigration(log: (message: string) => void): void {
+    void this.projectSchedules.migrate(log);
   }
   // Opens a Session from storage, or waits for its open, without a Turn.
   public async open(sessionId: string): Promise<void> {
     await this.sources.open.ready(sessionId, 'session.open');
     this.sources.autoStartRuns?.(sessionId);
   }
-  // Starts a new Session; the request's signal also stops its admission.
-  public create(
-    input: SessionNewInput & Pick<SessionNewParams, 'followThrough'>,
+  // Starts a new Session, in the Project's Checkout choice unless it names one; the request's signal also stops its admission.
+  public async create(
+    input: SessionStartParams,
     request: NativeStartRequest,
   ): ReturnType<typeof startSessionCreation> {
-    const { followThrough, ...creation } = input;
+    const { followThrough, checkout, ...creation } = input;
 
     const sender = followThrough
       ? this.delegatedSender(request.sender, input.prompt.length > 0)
       : request.sender;
 
-    return startSessionCreation(this.sources, creation, { ...request, sender });
+    return startSessionCreation(
+      this.sources,
+      {
+        ...creation,
+        checkout:
+          checkout ??
+          (await readProjectCheckoutChoice(
+            this.sources.database,
+            creation.projectId,
+          )),
+      },
+      { ...request, sender },
+    );
   }
   private delegatedSender(
     sender: NativeStartRequest['sender'],
@@ -184,9 +228,9 @@ export class Sessions {
   }
   // A Plugin's archive: the App's, refused while the Checkout has uncommitted files (ADR-0055).
   public archiveFromPlugin(
-    sessionId: string,
+    request: PluginArchive,
   ): ReturnType<typeof archiveSessionFromPlugin> {
-    return archiveSessionFromPlugin(this.sources, sessionId);
+    return archiveSessionFromPlugin(this.sources, request);
   }
   public requireClearTarget(sessionId: string): void {
     requireWritableSession(this.sources.readSession(sessionId));

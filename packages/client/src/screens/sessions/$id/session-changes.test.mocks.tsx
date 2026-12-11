@@ -1,16 +1,8 @@
 import { layoutWidths } from '@repo/kit/mocks/story-layout';
-import { type JSX, useState } from 'react';
-import { View } from 'react-native';
 import { expect, screen, waitFor } from 'storybook/test';
-import { type ChangesViewProps, useChanges } from '#features/changes';
 import type { FileDiff } from '#features/feed';
-import { type SessionHeaderProps, useSessionPanels } from '#features/sessions';
 import { recordedFile } from '../../../../mocks/feed-edit-mock';
-import {
-  type MemoryCatalog,
-  memoryChanges,
-} from '../../../features/changes/source/memory-changes.mocks';
-import { SessionInspector } from './session-inspector';
+import { changesProps } from '../../../features/changes/view/changes-story.mocks';
 
 const branchNames = [
   'main',
@@ -37,111 +29,135 @@ const fewFiles: FileDiff[] = [
 ];
 
 // One recorded edit under many paths: the same list, only longer.
-const manyFiles: FileDiff[] = Array.from({ length: 60 }, (_, index) => ({
-  ...recordedFile('agent-1'),
-  path: `/repo/src/module-${index + 1}/index.ts`,
-}));
+const moduleFiles = (count: number): FileDiff[] =>
+  Array.from({ length: count }, (_, index) => ({
+    ...recordedFile('agent-1'),
+    path: `/repo/src/module-${index + 1}/index.ts`,
+  }));
+
+const manyFiles = moduleFiles(60);
 
 if (fewFiles[0]?.path !== largeFile)
   throw new Error('Recorded catalog needs the long file first');
 
-const always =
-  (files: readonly FileDiff[]): MemoryCatalog['files'] =>
-  () =>
-    files;
+const branchProps = { names: branchNames };
 
-const onMain =
-  (files: readonly FileDiff[]): MemoryCatalog['files'] =>
-  (comparison) =>
-    comparison === 'main' ? files : [];
+export const fewChanges = { ...changesProps(fewFiles), branches: branchProps };
 
-const catalog = (files: MemoryCatalog['files']): MemoryCatalog => ({
-  files,
-  mainBranch: 'main',
-  branches: branchNames,
-});
+export const manyChanges = changesProps(manyFiles);
 
-export const fewChanges = catalog(always(fewFiles));
+// A hundred and more files, so a press has many rows it must leave alone.
+export const hundredsOfChanges = changesProps(moduleFiles(120));
 
-export const manyChanges = catalog(always(manyFiles));
+export const hundredsFirstFile = '/repo/src/module-1/index.ts';
 
-// The few files against main, and nothing against anything else.
-export const changesOnMain = catalog(onMain(fewFiles));
+const longPatchLines = 600;
 
-// The long file after a short one, with more below: folding it has somewhere to return to and files to pull up.
-export const longFileInMiddle = catalog(
-  always([...fewFiles.slice(0, 2).reverse(), ...manyFiles.slice(0, 10)]),
-);
+export const longPatchPath = '/repo/src/large-file.ts';
 
-export const noChanges = catalog(always([]));
+const longLines = Array.from({ length: longPatchLines }, (_, index) => ({
+  kind: 'added' as const,
+  number: index + 1,
+  text: `export const field${index} = ${index};`,
+}));
+
+export const longPatchChanges = changesProps([
+  {
+    ...recordedFile('agent-1'),
+    path: longPatchPath,
+    operation: 'add',
+    added: longPatchLines,
+    removed: 0,
+    hunks: [{ header: `@@ -0,0 +1,${longPatchLines} @@`, lines: longLines }],
+  },
+]);
+
+// Explicit fixture states: the view must not request all 600 lines as soon as it opens the file.
+const longPatchPage = (start: number, end: number): FileDiff['hunks'] => [
+  {
+    header: `@@ -0,0 +1,${longPatchLines} @@`,
+    lines: longLines.slice(start, end),
+  },
+];
+
+const firstPatchPage = longPatchPage(0, 80);
+
+const secondPatchPage = longPatchPage(80, 160);
+
+export const longPatchDiffs = [
+  { [longPatchPath]: { pages: [firstPatchPage], more: true } },
+  { [longPatchPath]: { pages: [firstPatchPage, secondPatchPage], more: true } },
+  {
+    [longPatchPath]: {
+      pages: [
+        firstPatchPage,
+        secondPatchPage,
+        longPatchPage(160, longPatchLines),
+      ],
+    },
+  },
+];
+
+export const noChanges = changesProps([]);
+
+export const changesOnMain = {
+  ...fewChanges,
+  otherComparison: { ...noChanges, branches: branchProps },
+};
+
+export const longFileInMiddle = changesProps([
+  ...fewFiles.slice(0, 2).reverse(),
+  ...manyFiles.slice(0, 10),
+]);
 
 // The same file twice, as two pages can send it: the list and its counts take it once.
-export const repeatedChanges = catalog(always([...fewFiles, ...fewFiles]));
+export const repeatedChanges = changesProps([...fewFiles, ...fewFiles]);
 
-// A comparison the Server has not answered yet.
-export const loadingChanges = catalog(() => {});
+export const loadingChanges = { mainBranch: 'main', branches: branchProps };
 
 const loadError = "Git couldn't find main.";
 
 export const unloadableChanges = { ...loadingChanges, loadError };
 
-// A refresh that failed after the files loaded.
 export const staleChanges = { ...fewChanges, loadError };
 
-// Smaller pages than the Server's, so a story reaches the end of each in a few scrolls.
-export const pagedChanges = {
-  ...catalog(always([...fewFiles, ...manyFiles])),
-  filesPerPage: 20,
-  linesPerPage: 20,
+export const pagedChanges = changesProps([...fewFiles, ...manyFiles]);
+
+const firstHunks = fewFiles[0]?.hunks ?? [];
+
+export const firstDiff = {
+  ...fewChanges,
+  diffs: {
+    ...fewChanges.diffs,
+    [largeFile]: { pages: [], loading: true },
+  },
 };
 
-const noRevision = {};
+export const loadedDiffPages = {
+  ...fewChanges,
+  diffs: {
+    ...fewChanges.diffs,
+    [largeFile]: {
+      pages: [
+        firstHunks.map((hunk) => ({ ...hunk, lines: hunk.lines.slice(0, 20) })),
+        firstHunks.map((hunk) => ({ ...hunk, lines: hunk.lines.slice(20) })),
+      ],
+    },
+  },
+};
 
-// A Session's Changes over an in-memory Server, as the screen reads them from the real one.
-export function useMemoryChanges(
-  memory: MemoryCatalog,
-  open = true,
-): ChangesViewProps {
-  const [source] = useState(() => memoryChanges(memory));
-
-  return useChanges(
-    { sessionId: 'memory-session', open, revision: noRevision },
-    source,
-  );
-}
-
-interface MemoryInspectorProps {
-  catalog: MemoryCatalog;
-  header?: SessionHeaderProps;
-}
-
-// The Session's Inspector with its Changes tab shown: the Inspector when wide, the sheet on a phone.
-export function MemoryChangesInspector(
-  props: MemoryInspectorProps,
-): JSX.Element {
-  const panels = useSessionPanels(['changes']);
-  const [shown, setShown] = useState(false);
-
-  if (!shown) {
-    panels.select('changes');
-    setShown(true);
-  }
-
-  const changes = useMemoryChanges(
-    props.catalog,
-    panels.state.shown === 'changes',
-  );
-
-  return (
-    <View className="h-175 w-full flex-row">
-      <SessionInspector
-        panels={panels}
-        changes={changes}
-        header={props.header}
-      />
-    </View>
-  );
-}
+export const firstDiffPage = {
+  ...fewChanges,
+  diffs: {
+    ...fewChanges.diffs,
+    [largeFile]: {
+      pages: [
+        firstHunks.map((hunk) => ({ ...hunk, lines: hunk.lines.slice(0, 20) })),
+      ],
+      more: true,
+    },
+  },
+};
 
 export const widths = [layoutWidths.phone, layoutWidths.wide];
 

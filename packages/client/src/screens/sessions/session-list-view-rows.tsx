@@ -12,9 +12,11 @@ type ListData = Pick<
   | 'agents'
   | 'sessions'
   | 'query'
+  | 'serverUnavailable'
   | 'view'
   | 'selectedSessionId'
   | 'plugins'
+  | 'logoMotion'
 >;
 
 function listData(props: SessionListViewProps): ListData {
@@ -23,9 +25,11 @@ function listData(props: SessionListViewProps): ListData {
     agents: props.agents,
     sessions: props.sessions,
     query: props.query,
+    serverUnavailable: props.serverUnavailable,
     view: props.view,
     selectedSessionId: props.selectedSessionId,
     plugins: props.plugins,
+    logoMotion: props.logoMotion,
   };
 }
 
@@ -37,6 +41,7 @@ type ListActions = Pick<
   | 'onSelect'
   | 'onRename'
   | 'onArchive'
+  | 'onUnarchive'
   | 'onArchiveMany'
   | 'onRefresh'
   | 'onEndReached'
@@ -50,6 +55,7 @@ function listActions(props: SessionListViewProps): ListActions {
     onSelect: props.onSelect,
     onRename: props.onRename,
     onArchive: props.onArchive,
+    onUnarchive: props.onUnarchive,
     onArchiveMany: props.onArchiveMany,
     onRefresh: props.onRefresh,
     onEndReached: props.onLoadMore,

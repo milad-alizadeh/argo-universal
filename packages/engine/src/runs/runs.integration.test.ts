@@ -145,6 +145,21 @@ it('starts a Run and returns its URL and port once its output says it is ready',
   });
 });
 
+it('remembers a split readiness line even when a burst of output follows before the waiter starts', async () => {
+  const { terminals, call } = await startRuns({ configurations: [web] });
+
+  const started = call(startRun, { name: 'web', timeoutMs: 1000 });
+  const terminal = await terminals.next();
+  terminal.print('  Lo');
+  terminal.print('cal: http://localhost\n');
+  terminal.print('x'.repeat(70_000));
+
+  await expect(started).resolves.toMatchObject({
+    ready: true,
+    port: terminal.launch.port,
+  });
+});
+
 it('gives the Run its port as $PORT and its Checkout’s block as $ARGO_PORT_0..9', async () => {
   const { terminals, call } = await startRuns({
     configurations: [{ ...web, env: { MODE: 'dev' } }],
@@ -233,6 +248,40 @@ it('returns the end of the output when the Run is not ready in time, and leaves 
   expect(terminal.stopped).toBe(false);
   expect(await call(statusRun)).toMatchObject({
     configurations: [{ name: 'web', status: 'starting' }],
+  });
+});
+
+it('can still become ready after a silent Run times out', async () => {
+  const { terminals, call } = await startRuns({ configurations: [web] });
+
+  const started = call(startRun, { name: 'web', timeoutMs: 200 });
+  const terminal = await terminals.next();
+
+  await expect(started).resolves.toMatchObject({
+    ready: false,
+    status: 'starting',
+    tail: '',
+  });
+
+  terminal.print('Local:');
+  await expect
+    .poll(() => call(statusRun))
+    .toMatchObject({ configurations: [{ name: 'web', status: 'ready' }] });
+});
+
+it('reports the exit when a Run emits its readiness line as it crashes', async () => {
+  const { terminals, call } = await startRuns({ configurations: [web] });
+
+  const started = call(startRun, { name: 'web' });
+  const terminal = await terminals.next();
+  terminal.print('Local:\n');
+  terminal.exit(4);
+
+  await expect(started).resolves.toMatchObject({
+    ready: false,
+    status: 'crashed',
+    exitCode: 4,
+    tail: 'Local:\n',
   });
 });
 

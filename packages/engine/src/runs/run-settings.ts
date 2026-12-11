@@ -32,14 +32,27 @@ export function configurationFingerprint({
   command,
   cwd,
   env,
+  app,
 }: RunConfiguration): string {
   const variables = Object.keys(env)
     .sort()
     .map((key) => [key, env[key]]);
 
-  return createHash('sha256')
-    .update(JSON.stringify([command, cwd, variables]))
-    .digest('hex');
+  return (
+    createHash('sha256')
+      /*
+       * `app.build` is a command Play runs and `app.root` says where, so changing either asks for trust again. A Run with no
+       * `app` hashes as it always did.
+       */
+      .update(
+        JSON.stringify(
+          app
+            ? [command, cwd, variables, app.build ?? null, app.root ?? null]
+            : [command, cwd, variables],
+        ),
+      )
+      .digest('hex')
+  );
 }
 
 const readSettings = (

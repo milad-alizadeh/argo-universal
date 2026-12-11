@@ -15,14 +15,18 @@ export interface ChangeRowProps {
   // Copy the Change's link, and take it off the Session; the menu leaves out an item with no handler.
   onCopyLink?: () => void;
   onDetach?: () => void;
-  // Opens the Checkout's Changes against main from the diff total; without it the total is plain text.
+  // Opens the Change's files from the diff total: the Checkout's Changes against main, or the PR's files on its code host.
   onOpenFiles?: () => void;
   // Ticks or unticks an automation the Change offers; the menu leaves the automation items out without it.
   onSetAutomation?: SessionPullRequest['onSetAutomation'];
 }
 
-// The total opens the Checkout's own Changes, never the pull request's files (ADR-0052), so it says so.
+// The Checkout's own Change opens the Checkout's Changes, never the pull request's files (ADR-0052), so it says so.
 export const checkoutChangesLabel = "Show the Checkout's Changes against main";
+
+// Any other pull request's total opens its files on the code host.
+export const pullRequestFilesLabel = (number: number): string =>
+  `Show the files of Change #${number} on GitHub`;
 
 const rowClassName = 'flex-row items-start gap-2 px-1 py-2';
 
@@ -100,23 +104,53 @@ const rateLimitedPart = (): ReactElement => (
   </View>
 );
 
+function accessRequired(repository?: string): ReactElement {
+  const owner = repository?.split('/')[0];
+
+  return (
+    <View className="ml-auto">
+      <Text role="secondary" tone="muted">
+        {owner
+          ? `Review GitHub access for ${owner} in Accounts`
+          : 'Review GitHub access in Accounts'}
+      </Text>
+    </View>
+  );
+}
+
 function trailingPart(
   change: SessionPullRequest,
   onOpen: () => void,
 ): ReactElement | undefined {
+  if (change.stale === 'access') return accessRequired(change.repository);
+
+  if (change.stale === 'signIn')
+    return (
+      <View className="ml-auto">
+        <Text role="secondary" tone="muted">
+          GitHub sign-in required
+        </Text>
+      </View>
+    );
+
   if (change.stale === 'rateLimited') return rateLimitedPart();
 
   return change.checks && checksPart(change.checks, onOpen);
 }
 
-// The diff total on the Checkout's own Change opens the Checkout's Changes; a pointer over it underlines it as the title does.
+// The diff total opens the Change's files; a pointer over it underlines it as the title does.
 const pressableTotal = (
   total: ReactElement,
+  change: SessionPullRequest,
   onOpenFiles: () => void,
 ): ReactElement => (
   <Pressable
     role="button"
-    accessibilityLabel={checkoutChangesLabel}
+    accessibilityLabel={
+      change.filesOnCodeHost
+        ? pullRequestFilesLabel(change.number)
+        : checkoutChangesLabel
+    }
     onPress={onOpenFiles}
     className="web:hover:underline"
   >
@@ -132,7 +166,7 @@ function DiffTotalPart({
 
   const total = <ChangeDiffTotal {...change.summary} icon />;
 
-  return onOpenFiles ? pressableTotal(total, onOpenFiles) : total;
+  return onOpenFiles ? pressableTotal(total, change, onOpenFiles) : total;
 }
 
 // The number and the diff total, with the checks at the trailing edge, under the menu; the checks list each check on the web, and on a phone open the Change.

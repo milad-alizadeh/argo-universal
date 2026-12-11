@@ -5,6 +5,7 @@ import { action } from 'storybook/actions';
 import type { ElicitationFormProps } from './elicitation-form';
 import {
   formFieldsElicitation,
+  manyChoicesElicitation,
   multipleChoiceElicitation,
   severalQuestionsElicitation,
   singleChoiceElicitation,
@@ -53,6 +54,8 @@ type Story = StoryObj<typeof meta>;
 export const SeveralQuestions: Story = { args: severalQuestionsElicitation };
 
 export const SingleChoice: Story = { args: singleChoiceElicitation };
+
+export const ManyChoices: Story = { args: manyChoicesElicitation };
 
 export const MultipleChoice: Story = { args: multipleChoiceElicitation };
 
