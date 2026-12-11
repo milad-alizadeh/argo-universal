@@ -362,6 +362,7 @@ export {
   SimulatorView,
   simulatorDeviceMenu,
   type SessionSimulator,
+  type SimulatorSkinState,
   simulatorCardRows,
   type SimulatorCardRow,
   simulatorRowMark,

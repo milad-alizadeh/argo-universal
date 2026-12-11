@@ -4,32 +4,24 @@ import type {
   SimulatorSkin,
   SimulatorStatus,
 } from '@repo/contracts';
-import { useAnimatedStyle } from '@repo/kit/animated-hooks';
-import { bezierEasing } from '@repo/kit/bezier-easing';
-import { easingCurve, motionDuration } from '@repo/kit/motion';
 import { Spinner } from '@repo/kit/primitives/status/spinner';
-import { useReducedMotionNow } from '@repo/kit/use-reduced-motion-now';
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import {
-  StyleSheet,
-  View,
-  type LayoutChangeEvent,
-  type ViewStyle,
-} from 'react-native';
-import Animated, {
-  cancelAnimation,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SimulatorSkinFrame } from './simulator-skin-frame';
 import {
   MetroStopped,
   StartupFailure,
   StartupStatus,
 } from './simulator-stage-states';
-import type { SessionSimulator, Size } from './simulator-types';
+import type {
+  SessionSimulator,
+  SimulatorSkinState,
+  Size,
+} from './simulator-types';
+import { useFrameReveal, type FrameReveal } from './use-frame-reveal';
 
-// Real Xcode skin proportions, so the loading area holds the frame's final size and position before the skin arrives.
+// Real Xcode skin proportions, so the loading area holds the frame's place before the skin arrives.
 const iphoneSkinWidth = 454;
 
 const iphoneSkinHeight = 908;
@@ -57,61 +49,34 @@ const screenRatio: Record<SimulatorFamily, number> = {
   ipad: ipadScreenWidth / ipadScreenHeight,
 };
 
-const frameFadeEase = bezierEasing(easingCurve.decelerate);
-
-const stageRatio = (
+function resolveStageRatio(
   family: SimulatorFamily,
-  skin: SimulatorSkin | null | undefined,
-  waitingForSkin: boolean,
-): number => {
-  if (skin) return skin.width / skin.height;
+  skin: SimulatorSkinState | undefined,
+  opening: boolean,
+): number {
+  if (skin?.kind === 'ready') return skin.skin.width / skin.skin.height;
 
-  return waitingForSkin ? skinRatio[family] : screenRatio[family];
-};
-
-// Fades the real frame in once it is ready, holding still under Reduce Motion.
-function useFrameOpacity(
-  ready: boolean,
-): ReturnType<typeof useAnimatedStyle<ViewStyle>> {
-  const reduced = useReducedMotionNow();
-  const opacity = useSharedValue(ready ? 1 : 0);
-
-  useEffect(() => {
-    if (!ready) {
-      cancelAnimation(opacity);
-      opacity.set(0);
-
-      return;
-    }
-
-    if (reduced) {
-      opacity.set(1);
-
-      return;
-    }
-
-    opacity.set(
-      withTiming(1, {
-        duration: motionDuration.enter,
-        easing: frameFadeEase,
-      }),
-    );
-  }, [ready, reduced, opacity]);
-
-  useEffect(() => (): void => cancelAnimation(opacity), [opacity]);
-
-  return useAnimatedStyle(() => ({ opacity: opacity.get() }), [opacity]);
+  return skin?.kind === 'loading' || opening
+    ? skinRatio[family]
+    : screenRatio[family];
 }
 
-function LoadingFrame({ label }: { label: string }): ReactElement {
+function LoadingFrame({
+  label,
+  style,
+}: {
+  label: string;
+  style: FrameReveal['loadingStyle'];
+}): ReactElement {
   return (
-    <View
-      style={StyleSheet.absoluteFill}
+    <Animated.View
+      style={[StyleSheet.absoluteFill, style]}
       className="items-center justify-center"
       accessibilityLiveRegion="polite"
+      pointerEvents="none"
     >
       <Spinner accessibilityLabel={label} />
-    </View>
+    </Animated.View>
   );
 }
 
@@ -212,24 +177,23 @@ function Screen({
   );
 }
 
-// The real Xcode skin when available, else the borderless screen with no custom bezel.
 function StageFrame({
   simulator,
+  skin,
   size,
-  onSkinReady,
+  onSkinSettled,
 }: {
   simulator: SessionSimulator;
+  skin: SimulatorSkin | null;
   size: Size;
-  onSkinReady: (image: string) => void;
+  onSkinSettled: (image: string) => void;
 }): ReactElement {
-  const { skin } = simulator;
-
   if (skin)
     return (
       <SimulatorSkinFrame
         skin={skin}
         size={size}
-        onReady={() => onSkinReady(skin.image)}
+        onSettled={() => onSkinSettled(skin.image)}
       >
         <Screen simulator={simulator} />
       </SimulatorSkinFrame>
@@ -248,23 +212,53 @@ interface StageState {
   loadingLabel: string;
   opening: boolean;
   waitingForSkin: boolean;
+  readySkin: SimulatorSkin | null;
+  revealKey: string;
 }
 
-function stageState(simulator: SessionSimulator): StageState {
-  const { status } = simulator;
+function deriveStageState({
+  status,
+  skin,
+}: Pick<SessionSimulator, 'status' | 'skin'>): StageState {
   const open = status.devices.find(({ udid }) => udid === status.selected);
   const opening = status.selected === null && status.phase === null;
+  const readySkin = skin?.kind === 'ready' ? skin.skin : null;
 
   return {
     family: open?.family ?? status.devices[0]?.family ?? 'iphone',
     label: open ? `${open.name} screen` : 'Simulator screen',
     loadingLabel: open ? `Loading ${open.name}` : 'Loading Simulator',
     opening,
-    waitingForSkin: Boolean(simulator.skinLoading) || opening,
+    waitingForSkin: skin?.kind === 'loading' || opening,
+    readySkin,
+    revealKey: readySkin?.image ?? status.selected ?? 'stage',
   };
 }
 
-// The open device: a quiet loading area holding the final frame's place until ready, then the real frame faded in.
+function CompactStage({
+  simulator,
+  state,
+  loading,
+  frameStyle,
+}: {
+  simulator: SessionSimulator;
+  state: Pick<StageState, 'label' | 'opening'>;
+  loading: ReactNode;
+  frameStyle: FrameReveal['frameStyle'];
+}): ReactElement {
+  return (
+    <View className="min-h-0 flex-1" accessibilityLabel={state.label}>
+      {loading}
+      {!state.opening && (
+        <Animated.View style={[StyleSheet.absoluteFill, frameStyle]}>
+          <Screen simulator={simulator} compact />
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+// The open device: reserves the frame's place while loading, then cross-fades to the real frame.
 export function SimulatorStage({
   simulator,
   compact,
@@ -272,43 +266,41 @@ export function SimulatorStage({
   simulator: SessionSimulator;
   compact?: boolean;
 }): ReactElement {
-  const { skin } = simulator;
-
-  const { family, label, loadingLabel, opening, waitingForSkin } =
-    stageState(simulator);
-
+  const state = deriveStageState(simulator);
   const [loadedImage, setLoadedImage] = useState<string | null>(null);
-  const imageReady = !skin || loadedImage === skin.image;
-  const frameReady = compact ? !opening : !waitingForSkin && imageReady;
-  const fadeStyle = useFrameOpacity(frameReady);
+  const imageReady = !state.readySkin || loadedImage === state.readySkin.image;
+  const ready = compact ? !state.opening : !state.waitingForSkin && imageReady;
+  const reveal = useFrameReveal(ready, state.revealKey);
+
+  const loading = reveal.showLoading ? (
+    <LoadingFrame label={state.loadingLabel} style={reveal.loadingStyle} />
+  ) : null;
 
   if (compact)
     return (
-      <View className="min-h-0 flex-1" accessibilityLabel={label}>
-        {opening ? (
-          <LoadingFrame label={loadingLabel} />
-        ) : (
-          <Animated.View style={[StyleSheet.absoluteFill, fadeStyle]}>
-            <Screen simulator={simulator} compact />
-          </Animated.View>
-        )}
-      </View>
+      <CompactStage
+        simulator={simulator}
+        state={state}
+        loading={loading}
+        frameStyle={reveal.frameStyle}
+      />
     );
 
   return (
-    <Fit ratio={stageRatio(family, skin, waitingForSkin)}>
+    <Fit ratio={resolveStageRatio(state.family, simulator.skin, state.opening)}>
       {(size) => (
-        <View style={size} accessibilityLabel={label}>
-          {!frameReady && <LoadingFrame label={loadingLabel} />}
-          {!waitingForSkin && (
+        <View style={size} accessibilityLabel={state.label}>
+          {loading}
+          {!state.waitingForSkin && (
             <Animated.View
-              style={[StyleSheet.absoluteFill, fadeStyle]}
-              pointerEvents={frameReady ? 'auto' : 'none'}
+              style={[StyleSheet.absoluteFill, reveal.frameStyle]}
+              pointerEvents={ready ? 'auto' : 'none'}
             >
               <StageFrame
                 simulator={simulator}
+                skin={state.readySkin}
                 size={size}
-                onSkinReady={setLoadedImage}
+                onSkinSettled={setLoadedImage}
               />
             </Animated.View>
           )}

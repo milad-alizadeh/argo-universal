@@ -13,13 +13,13 @@ const percent = (part: number, whole: number): `${number}%` =>
 export function SimulatorSkinFrame({
   skin,
   size,
-  onReady,
+  onSettled,
   children,
 }: {
   skin: SimulatorSkin;
   // The chrome's drawn size, at the skin's own ratio.
   size: Size;
-  onReady?: () => void;
+  onSettled: () => void;
   children: ReactNode;
 }): ReactElement {
   const { screen } = skin;
@@ -33,8 +33,8 @@ export function SimulatorSkinFrame({
         contentFit="fill"
         style={StyleSheet.absoluteFill}
         accessible={false}
-        onLoad={onReady}
-        onError={onReady}
+        onLoad={onSettled}
+        onError={onSettled}
       />
       <View
         className="absolute overflow-hidden bg-scrim/90"

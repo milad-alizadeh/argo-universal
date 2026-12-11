@@ -10,7 +10,7 @@ export { SimulatorScreen } from './simulator-screen';
 
 export type { SimulatorScreenProps } from './simulator-screen-props';
 
-export type { SessionSimulator } from './simulator-types';
+export type { SessionSimulator, SimulatorSkinState } from './simulator-types';
 
 export {
   simulatorCardRows,

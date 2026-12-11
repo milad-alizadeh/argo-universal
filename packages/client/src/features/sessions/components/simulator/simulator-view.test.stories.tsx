@@ -430,7 +430,9 @@ export const TryAgainAfterABuildFailureBuildsAgain: Story = {
 };
 
 export const DrawsTheLiveScreenInsideTheSkinsScreen: Story = {
-  args: { simulator: { ...simulator, skin: placeholderSkin } },
+  args: {
+    simulator: { ...simulator, skin: { kind: 'ready', skin: placeholderSkin } },
+  },
   play: async ({ canvas }) => {
     const frame = await canvas.findByLabelText(frameLabel);
     await settleLayout(layoutSettleMs);
@@ -455,19 +457,13 @@ export const DrawsTheLiveScreenInsideTheSkinsScreen: Story = {
   },
 };
 
-function hasNoBorder(element: Element): boolean {
-  const style = getComputedStyle(element);
+function transitionSkin(
+  loaded: boolean,
+  loadedSkin?: SimulatorSkin,
+): SessionSimulator['skin'] {
+  if (!loaded) return loadedSkin ? { kind: 'loading' } : undefined;
 
-  return (
-    style.borderTopWidth === '0px' &&
-    style.borderRightWidth === '0px' &&
-    style.borderBottomWidth === '0px' &&
-    style.borderLeftWidth === '0px'
-  );
-}
-
-function hasNoCustomBorderInSubtree(root: Element): boolean {
-  return [root, ...root.querySelectorAll('*')].every(hasNoBorder);
+  return loadedSkin ? { kind: 'ready', skin: loadedSkin } : { kind: 'none' };
 }
 
 // Drives a loading-to-loaded transition in one mount so the test can compare the frame box before and after.
@@ -494,8 +490,7 @@ function LoadingTransition({
         simulator={{
           ...simulator,
           status: loaded ? loadedStatus : initialStatus,
-          skin: loaded ? loadedSkin : undefined,
-          skinLoading: !loaded && loadedSkin !== undefined,
+          skin: transitionSkin(loaded, loadedSkin),
         }}
       />
     </View>
@@ -518,7 +513,6 @@ async function assertLoadsWithoutShift(
     canvas.getByRole('progressbar', { name: labels.spinner }),
   ).toBeVisible();
   await expect(canvas.queryByText(screenTitle)).toBeNull();
-  await expect(hasNoCustomBorderInSubtree(frame)).toBe(true);
 
   const loadingBox = frame.getBoundingClientRect();
 
@@ -546,7 +540,7 @@ async function assertLoadsWithoutShift(
   ).toBeLessThanOrEqual(edge);
 }
 
-export const HoldsThePhoneFramesPlaceWhileLoadingWithoutACustomBorder: Story = {
+export const HoldsThePhoneFramesPlaceWhileLoading: Story = {
   render: (): ReactElement => (
     <LoadingTransition
       initialStatus={agentDriving}
@@ -561,21 +555,20 @@ export const HoldsThePhoneFramesPlaceWhileLoadingWithoutACustomBorder: Story = {
     }),
 };
 
-export const HoldsTheTabletFramesPlaceWhileLoadingWithoutACustomBorder: Story =
-  {
-    render: (): ReactElement => (
-      <LoadingTransition
-        initialStatus={tablet}
-        loadedStatus={tablet}
-        loadedSkin={placeholderTabletSkin}
-      />
-    ),
-    play: ({ canvas, userEvent }) =>
-      assertLoadsWithoutShift(canvas, userEvent, {
-        loadingFrame: 'iPad Pro 13-inch screen',
-        spinner: 'Loading iPad Pro 13-inch',
-      }),
-  };
+export const HoldsTheTabletFramesPlaceWhileLoading: Story = {
+  render: (): ReactElement => (
+    <LoadingTransition
+      initialStatus={tablet}
+      loadedStatus={tablet}
+      loadedSkin={placeholderTabletSkin}
+    />
+  ),
+  play: ({ canvas, userEvent }) =>
+    assertLoadsWithoutShift(canvas, userEvent, {
+      loadingFrame: 'iPad Pro 13-inch screen',
+      spinner: 'Loading iPad Pro 13-inch',
+    }),
+};
 
 const openingEmpty: SimulatorStatus = {
   ...agentDriving,

@@ -1,4 +1,4 @@
-import type { SimulatorSkin, SimulatorStatus } from '@repo/contracts';
+import type { SimulatorStatus } from '@repo/contracts';
 import { useErrorToast } from '@repo/kit/primitives/overlays/toast';
 import {
   type QueryClient,
@@ -20,6 +20,7 @@ import {
   SimulatorScreen,
   type SessionSimulator,
   type SimulatorScreenProps,
+  type SimulatorSkinState,
 } from '#features/sessions';
 import { readinessOf, type SimulatorReadiness } from './simulator-readiness';
 import { useDeviceTyping } from './use-device-typing';
@@ -177,11 +178,6 @@ function useScreen(
   return () => <SimulatorScreen listen={listen} onTouch={onTouch} />;
 }
 
-interface SimulatorSkinState {
-  skin: SimulatorSkin | null | undefined;
-  skinLoading: boolean;
-}
-
 // The chrome never changes for a device, so it is read once. While it loads, the stage reserves its place without a border.
 function useSimulatorSkin(udid: string | undefined): SimulatorSkinState {
   const query = useQuery(
@@ -192,10 +188,9 @@ function useSimulatorSkin(udid: string | undefined): SimulatorSkinState {
     }),
   );
 
-  return {
-    skin: query.data,
-    skinLoading: udid !== undefined && query.isPending,
-  };
+  if (udid !== undefined && query.isPending) return { kind: 'loading' };
+
+  return query.data ? { kind: 'ready', skin: query.data } : { kind: 'none' };
 }
 
 // The first failure of any Operation the Simulator view calls shows as a toast.
@@ -343,12 +338,10 @@ export function useSessionSimulator(
   ]);
 
   const udid = status.selected ?? undefined;
-  const { skin, skinLoading } = useSimulatorSkin(udid);
 
   return {
     status,
-    skin,
-    skinLoading,
+    skin: useSimulatorSkin(udid),
     onOpen: autoOpenReady ? onOpen : waitToOpen,
     onPlay,
     onSelect,
