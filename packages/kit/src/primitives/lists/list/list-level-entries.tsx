@@ -1,6 +1,7 @@
-import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { flattenedChildren } from '../../../flattened-children';
 import { listPosition } from '../../../list-context';
+import { isKitElement } from '../../../typed-children';
 import type { ListChild } from './list-children';
 import { sectionNodeOf } from './list-entries';
 import { rowIdOf, type RowId } from './list-move-model';
@@ -43,7 +44,7 @@ export interface Level {
 export function isSection(
   child: ReactNode,
 ): child is ReactElement<ListSectionProps> {
-  return isValidElement<ListSectionProps>(child) && child.type === ListSection;
+  return isKitElement<ListSectionProps>(child, ListSection);
 }
 
 // A Section's key and props, whether it is a `List.Section` element or a Section held as the nodes of its rows.

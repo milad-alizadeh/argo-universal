@@ -1,5 +1,5 @@
 import { isStockIconName } from '@repo/contracts/kit-symbols';
-import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { flattenedChildren } from '#kit/flattened-children';
 import { Icon } from '#primitives/content/icon';
 import { isFieldGroupSection } from '#primitives/fields/field-group';
@@ -11,6 +11,7 @@ import {
 import { ListSection } from '#primitives/lists/list';
 import { ListItem } from '#primitives/lists/list-item';
 import { Menu } from '#primitives/overlays/menu';
+import { isKitElement } from '../../../typed-children';
 import type { FieldLinkRowProps } from '../../fields/field-link/field-link-props';
 
 /*
@@ -41,7 +42,7 @@ function sidebarChoice(
 }
 
 const isLink = (node: ReactNode): node is ReactElement<FieldLinkRowProps> =>
-  isValidElement(node) && node.type === FieldLink;
+  isKitElement<FieldLinkRowProps>(node, FieldLink);
 
 const isSinglePicker = (
   node: ReactNode,

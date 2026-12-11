@@ -11,6 +11,7 @@ import type { ReactElement } from 'react';
 import { useWindowDimensions } from 'react-native';
 import {
   segmentedLabelSize,
+  segmentTitle,
   type SegmentedControlProps,
   type SegmentOption,
 } from './segmented-control-props';
@@ -54,7 +55,7 @@ function Option(props: SegmentOption & { labelSize?: number }): ReactElement {
           : []),
       ]}
     >
-      {props.label}
+      {segmentTitle(props)}
     </Text>
   );
 }

@@ -9,6 +9,7 @@ import type { ReactElement } from 'react';
 import { useNativeTheme } from '#kit/native-theme';
 import {
   segmentedLabelSize,
+  segmentTitle,
   type SegmentedControlProps,
   type SegmentOption,
 } from './segmented-control-props';
@@ -44,7 +45,7 @@ function Segment(props: SegmentProps): ReactElement {
         <Text
           style={props.sizing ? { fontSize: segmentedLabelSize } : undefined}
         >
-          {props.option.label}
+          {segmentTitle(props.option)}
         </Text>
       </SegmentedButton.Label>
     </SegmentedButton>

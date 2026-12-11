@@ -26,10 +26,10 @@ async function untilPageReports(reduced: boolean): Promise<void> {
 }
 
 async function setMotionPreference(
-  value?: 'reduce' | 'no-preference',
+  value: 'reduce' | 'no-preference',
 ): Promise<void> {
   await cdp().send('Emulation.setEmulatedMedia', {
-    features: value ? [{ name: motionFeature, value }] : [],
+    features: [{ name: motionFeature, value }],
   });
   await untilPageReports(value === 'reduce');
 }
@@ -42,7 +42,7 @@ async function setMotionPreference(
 export async function reduceMotion(): Promise<() => Promise<void>> {
   await setMotionPreference('reduce');
 
-  return () => setMotionPreference();
+  return allowMotion;
 }
 
 // Browser stories start with motion enabled. A story can opt into reduced motion for its own run.

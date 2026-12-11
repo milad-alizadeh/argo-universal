@@ -35,8 +35,9 @@ interface StackProps {
 export function SheetScreenStack(props: StackProps): ReactElement {
   useSheetOpened(props.stack);
 
+  // A sheet that declares no pages draws no title row, so its content takes the top inset, below the drag handle.
   if (props.stack.pages.length === 0)
-    return <SheetScreenContent {...props} insetTop={props.hideRootTitle} />;
+    return <SheetScreenContent {...props} insetTop />;
 
   return <StackScreens {...props} />;
 }
