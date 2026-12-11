@@ -99,6 +99,17 @@ export class OpenSessions {
   public context(sessionId: string): SessionContext | undefined {
     return this.session(sessionId)?.getSnapshot().context;
   }
+  // Whether the Session's latest launch failed (either still closing or already closed).
+  public isLaunchFailed(sessionId: string): boolean {
+    const live = this.session(sessionId);
+
+    if (live) return live.getSnapshot().context.openError !== null;
+
+    return Object.hasOwn(
+      this.actor.getSnapshot().context.failedOpens,
+      sessionId,
+    );
+  }
   public live(sessionId: string): SessionActorRef {
     return (
       this.session(sessionId) ?? fail('NOT_FOUND', `No Session ${sessionId}`)

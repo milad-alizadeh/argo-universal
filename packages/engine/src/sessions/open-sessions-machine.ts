@@ -54,7 +54,34 @@ export interface OpenSessionsInput {
 
 interface OpenSessionsContext extends OpenSessionsInput {
   sessions: Record<string, SessionActorRef>;
+  failedOpens: Record<string, true>;
 }
+
+const sessionIdFromActorId = (actorId: string): string | undefined =>
+  actorId.startsWith('session:') ? actorId.slice('session:'.length) : undefined;
+
+const withoutFailedOpen = (
+  failedOpens: Record<string, true>,
+  sessionId: string,
+): Record<string, true> => {
+  if (!Object.hasOwn(failedOpens, sessionId)) return failedOpens;
+
+  return Object.fromEntries(
+    Object.entries(failedOpens).filter(([id]) => id !== sessionId),
+  );
+};
+
+const nextFailedOpens = (
+  failedOpens: Record<string, true>,
+  sessionId: string | undefined,
+  openFailed: boolean,
+): Record<string, true> => {
+  if (sessionId === undefined) return failedOpens;
+
+  return openFailed
+    ? { ...failedOpens, [sessionId]: true }
+    : withoutFailedOpen(failedOpens, sessionId);
+};
 
 // The Session open under this id; an own key only, since an id such as `constructor` names an Object builtin.
 export const openSessionActor = (
@@ -141,17 +168,36 @@ export const openSessionsMachine = setup({
           input: createSessionActorInput({ context, event }),
         });
 
-        return withSession(context, event.sessionId, session);
+        return {
+          ...withSession(context, event.sessionId, session),
+          ...(event.type === 'sessions.archive' && {
+            failedOpens: withoutFailedOpen(
+              context.failedOpens,
+              event.sessionId,
+            ),
+          }),
+        };
       },
     ),
     removeSession: enqueueActions(({ context, event, enqueue }): void => {
       if (!('actorId' in event)) return;
       enqueue.stopChild(event.actorId);
+
+      const sessionId = sessionIdFromActorId(event.actorId);
+
+      const openFailed =
+        'output' in event ? event.output.openError !== null : 'error' in event;
+
       enqueue.assign({
         sessions: Object.fromEntries(
           Object.entries(context.sessions).filter(
             ([id]): boolean => sessionActorId(id) !== event.actorId,
           ),
+        ),
+        failedOpens: nextFailedOpens(
+          context.failedOpens,
+          sessionId,
+          openFailed,
         ),
       });
     }),
@@ -195,6 +241,7 @@ export const openSessionsMachine = setup({
   context: ({ input }): OpenSessionsContext => ({
     ...input,
     sessions: {},
+    failedOpens: {},
   }),
   initial: 'running',
   on: {

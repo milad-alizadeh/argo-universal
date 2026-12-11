@@ -135,6 +135,10 @@ const expectCheckoutTimeout = (step: ModelStep, limit: number): void => {
   expect(step.state.status).toBe('done');
   expect(step.state.output).toEqual({
     failure: expect.stringContaining(`${limit} ms`),
+    openError: {
+      type: 'failed',
+      message: expect.stringContaining(`${limit} ms`),
+    },
   });
 };
 
