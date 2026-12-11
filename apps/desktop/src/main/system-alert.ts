@@ -5,7 +5,7 @@ const answerMs = 5000;
 
 /** What showing an alert needs from Electron's Notification. */
 // Electron's own event, which the alert passes before macOS's reason.
-export interface AlertEvent {
+interface AlertEvent {
   preventDefault: () => void;
 }
 
