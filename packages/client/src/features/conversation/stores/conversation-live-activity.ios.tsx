@@ -13,8 +13,6 @@ import {
   liveActivityPress,
   liveActivityStep,
   liveActivityTokens,
-  nextWaveSweep,
-  waveSweepMs,
   type LiveActivityColors,
   type Adapt,
   type LiveActivityContent,
@@ -22,6 +20,7 @@ import {
 } from '../utils/conversation-live-activity-content';
 import type { ConversationLiveActivityProps } from './conversation-live-activity';
 import { conversationLiveActivityLayout } from './conversation-live-activity-layout';
+import { runWaveSweeps, waveMoves } from './wave-sweeps';
 
 type Content = LiveActivityContent<ColorValue>;
 
@@ -85,26 +84,11 @@ function useShown(
   return current;
 }
 
-// The sweep the wave is on while it moves: a new one at once, then the next as each ends, and none once it stops.
+// The sweep the wave is on while it moves, and none once it stops.
 function useWaveSweep(moving: boolean): WaveSweep | undefined {
   const [sweep, setSweep] = useState<WaveSweep>();
 
-  useEffect(() => {
-    if (!moving) return;
-
-    const turn = (): void => {
-      setSweep((previous) => nextWaveSweep(previous, Date.now()));
-    };
-
-    const first = setTimeout(turn, 0);
-    const timer = setInterval(turn, waveSweepMs);
-
-    return (): void => {
-      clearTimeout(first);
-      clearInterval(timer);
-      setSweep(undefined);
-    };
-  }, [moving]);
+  useEffect(() => (moving ? runWaveSweeps(setSweep) : undefined), [moving]);
 
   return sweep;
 }
@@ -124,7 +108,7 @@ function ShownLiveActivity({
   const dark = useThemeColors();
 
   // A muted call's wave is still, so it runs no sweep and sends no update for one.
-  const sweep = useWaveSweep(Boolean(conversationId) && !microphoneMuted);
+  const sweep = useWaveSweep(waveMoves(conversationId, microphoneMuted));
 
   const content = useMemo(
     () =>
