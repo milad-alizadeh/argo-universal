@@ -41,7 +41,7 @@ export const notificationOperations = {
     label: 'Test notifications',
     icon: 'notifications',
     description:
-      'Send a test notification to every paired Device and report what each answered: Expo and Apple or Google for phones, the macOS result for the desktop App. Use it when notifications do not arrive.',
+      'Send a test notification to every paired Device and report each answer. Checks Expo and Apple or Google for phones and the desktop App on macOS; use it when notifications do not arrive.',
     params: z.strictObject({}),
     result: NotificationTestResult,
     tier: 'act',
