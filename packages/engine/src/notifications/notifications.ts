@@ -20,6 +20,7 @@ import { PushRegistrations } from './push-registrations';
 import {
   notificationDevice,
   type NotificationReadOutSource,
+  serverDeviceId,
 } from './read-outs';
 import { SessionBadgeUpdates } from './session-badges';
 import {
@@ -189,7 +190,7 @@ export class Notifications {
 
     const deviceId = connection.identity
       ? notificationDevice(connection.identity)
-      : 'server-device';
+      : serverDeviceId;
 
     const stream = new StreamTransport(deviceId);
 

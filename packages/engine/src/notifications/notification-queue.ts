@@ -57,7 +57,8 @@ interface NotificationQueueInput {
 export type NotificationSkip =
   | 'the Device shows its Session'
   | 'its Read-out was heard on the Device'
-  | 'it no longer applies';
+  | 'it no longer applies'
+  | 'it expired before a Device took it';
 
 /**
  * Every Device's Notifications, keyed by Device and Notification. It decides
@@ -208,11 +209,16 @@ export class NotificationQueue {
     queued: Map<string, Queued>,
     entry: Queued,
   ): number {
+    if (entry.awaiting.size === 0) {
+      queued.delete(entry.event.id);
+
+      return Infinity;
+    }
+
     const dropped = this.dropReason(deviceId, entry);
 
-    if (dropped !== undefined) {
-      if (dropped)
-        this.log(entry.event.id, `dropped for ${deviceId}: ${dropped}`);
+    if (dropped) {
+      this.log(entry.event.id, `dropped for ${deviceId}: ${dropped}`);
       queued.delete(entry.event.id);
 
       return Infinity;
@@ -251,9 +257,7 @@ export class NotificationQueue {
     entry: Queued,
     transport: NotificationTransport,
   ): boolean {
-    const dropped = this.expired(entry)
-      ? 'expired before a Device took it'
-      : this.skip(deviceId, entry.event);
+    const dropped = this.dropReason(deviceId, entry);
 
     if (dropped) {
       this.log(entry.event.id, `not sent to ${deviceId}: ${dropped}`);
@@ -305,11 +309,11 @@ export class NotificationQueue {
     );
   }
 
-  // Why the queued entry leaves: '' when every transport took it, so nothing is worth logging.
-  private dropReason(deviceId: string, entry: Queued): string | undefined {
-    if (entry.awaiting.size === 0) return '';
-
-    if (this.expired(entry)) return 'expired before a Device took it';
+  private dropReason(
+    deviceId: string,
+    entry: Queued,
+  ): NotificationSkip | undefined {
+    if (this.expired(entry)) return 'it expired before a Device took it';
 
     return this.skip(deviceId, entry.event);
   }

@@ -9,7 +9,7 @@ import { showDesktopNotification } from './show-desktop-notification.web';
 
 let clickAlert: (() => void) | undefined;
 
-class DesktopAlert {
+class PageNotification {
   static readonly permission = 'granted';
   close = vi.fn<() => void>();
 
@@ -38,7 +38,7 @@ it('opens Server B and its exact request when the desktop alert is clicked', () 
     requestKind: 'permission',
   };
 
-  vi.stubGlobal('Notification', DesktopAlert);
+  vi.stubGlobal('Notification', PageNotification);
   vi.stubGlobal('window', { argo: { window: { show } } });
   expect(showDesktopNotification(event, 'server-b-pairing-key', open)).toBe(
     true,

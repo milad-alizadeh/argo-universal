@@ -279,3 +279,27 @@ describe('NotificationConsumer test alerts', () => {
     );
   });
 });
+
+it('shortens a long refusal reason to what the Server takes', async () => {
+  const tested = new NotificationConsumer(
+    server.client,
+    () => true,
+    async () => ({ shown: false, reason: 'x'.repeat(500) }),
+  );
+
+  tested.start();
+  tested.receive({
+    type: 'test',
+    test: {
+      id: 'test:2',
+      serverId: 'server',
+      title: 'T',
+      body: 'B',
+      occurredAt: 1,
+    },
+  });
+
+  await vi.waitFor(() =>
+    expect(server.acknowledged).toEqual([`test:2: ${'x'.repeat(200)}`]),
+  );
+});

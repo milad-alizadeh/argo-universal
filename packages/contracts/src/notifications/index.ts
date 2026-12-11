@@ -33,12 +33,12 @@ export const NotificationSubscription = z.strictObject({
   deliver: z.boolean(),
 });
 
-const failureLimit = 200;
+export const notificationFailureLimit = 200;
 
 export const NotificationAcknowledgement = z.strictObject({
   id: z.string().min(1),
   // Only a test notification is answered when it fails: why the system did not show it.
-  failure: z.string().max(failureLimit).optional(),
+  failure: z.string().max(notificationFailureLimit).optional(),
 });
 
 // A diagnostic alert the Server sends to check that a Device shows notifications at all; it opens nothing.

@@ -1,8 +1,9 @@
-import type {
-  DesktopAlertResult,
-  NotificationStreamEvent,
-  NotificationEvent,
-  NotificationTest,
+import {
+  type DesktopAlertResult,
+  notificationFailureLimit,
+  type NotificationStreamEvent,
+  type NotificationEvent,
+  type NotificationTest,
 } from '@repo/contracts';
 import type { AppRouter } from '@repo/engine/router';
 import type { TRPCClient } from '@trpc/client';
@@ -77,7 +78,11 @@ export class NotificationConsumer {
         this.client.notifications.acknowledge.mutate(
           result.shown
             ? { id: test.id }
-            : { id: test.id, failure: result.reason },
+            : {
+                id: test.id,
+                // The Server takes a reason of limited length; macOS's may be longer.
+                failure: result.reason.slice(0, notificationFailureLimit),
+              },
         ),
       )
       .catch(() => {});

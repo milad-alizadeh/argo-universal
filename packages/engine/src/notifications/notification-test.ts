@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { NotificationTest } from '@repo/contracts';
+import type { DesktopAlertResult, NotificationTest } from '@repo/contracts';
 import type {
   NotificationTestDevice,
   NotificationTestResult,
@@ -10,11 +10,18 @@ import type { ExpoPush, PushProbe } from './expo-push';
 import { describeRefusal } from './expo-refusal';
 import type { PushRegistrations } from './push-registrations';
 import { schedulePush } from './push-timer';
+import { serverDeviceId } from './read-outs';
 
 // How long a desktop App has to say whether the system showed the alert.
 const defaultAnswerMs = 8000;
 
-const testTitle = 'Argo test notification';
+// What every test says, on every Device: a title and when it was sent.
+const testMessage = (
+  sentAt: number,
+): Pick<NotificationTest, 'title' | 'body'> => ({
+  title: 'Argo test notification',
+  body: `Sent at ${new Date(sentAt).toISOString()}`,
+});
 
 /** One App Connection that can carry a test alert. */
 export interface TestDestination {
@@ -40,7 +47,7 @@ interface PairedDevice {
   platform: string;
 }
 
-type Answer = { shown: true } | { shown: false; reason: string };
+type Answer = DesktopAlertResult;
 
 type Outcome = Pick<NotificationTestDevice, 'via' | 'outcome' | 'detail'>;
 
@@ -98,8 +105,7 @@ export class NotificationTests {
       .from(device)
       .all()
       .map(({ id, name, platform, serverDevice }) => ({
-        // The Server's own Device connects as `server-device`, as notifications.ts names it.
-        deviceId: serverDevice ? 'server-device' : id,
+        deviceId: serverDevice ? serverDeviceId : id,
         name,
         platform,
       }));
@@ -124,8 +130,7 @@ export class NotificationTests {
   private async phone(token: string, sentAt: number): Promise<Outcome> {
     const probe = await this.input.outbox.probe({
       to: token,
-      title: testTitle,
-      body: `Sent at ${new Date(sentAt).toISOString()}`,
+      ...testMessage(sentAt),
       sound: 'default',
     });
 
@@ -143,8 +148,7 @@ export class NotificationTests {
       destination.test({
         id,
         serverId: this.input.serverId,
-        title: testTitle,
-        body: `Sent at ${new Date(sentAt).toISOString()}`,
+        ...testMessage(sentAt),
         occurredAt: sentAt,
       });
 
